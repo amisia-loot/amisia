@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.138.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.138.0) (2026-12-12)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.3...v2.138.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(dungeons): your own position on the dungeon map (F-290)
 
     Since the game update of 2026-12-05 addons get no position inside dungeons and raids. The map can now show a point

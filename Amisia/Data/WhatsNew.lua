@@ -7,8 +7,17 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.137.3",
+version="2.138.0",
 versions={
+{"2.138.0",{
+{"F-290","Eigene Position auf der Dungeonkarte","Your own position on the dungeon map","dungeons"},
+{"F-291","Kleine Dungeonkarte, Bossbilder auf der Karte, zwölf neue Karten","A small dungeon map beside the game, boss portraits and twelve more maps","dungeons"},
+{"F-294","Bosse auf der Dungeonkarte markieren, die du töten willst","Mark the bosses you want to kill","dungeons"},
+{"F-295","Beute nach Dropchance oder Qualität, Set-Marken zeigen ihre Set-Teile","Set tokens show their set pieces, and a boss's loot sorts by quality or drop chance","dungeons"},
+{"F-292","Modul Charaktere: alle eigenen Charaktere auf einer Seite","All your characters on one page, the new module Characters","characters"},
+{"F-293","Wer von deinen Charakteren hat das Item: Seite Gegenstände und Tooltip","Which of your characters has an item","characters"},
+{"F-296","Bossbilder für Council of Thorns und erneutes Fragen nach fehlenden Bildern","Council of Thorns has a portrait, a missing portrait is asked for again","forever"},
+}},
 {"2.137.3",{
 {"F-289","Onyxias ganze Beute und die Set-Marken der Raidbosse","Onyxia shows her whole loot, and raid bosses show their set tokens","forever"},
 }},
@@ -21,10 +30,6 @@ versions={
 }},
 {"2.137.0",{
 {"F-285","Raidbosse mit Stufe 63, Bild und der ganzen Beute von Hyjal Summit und Barrow Deeps","Raid bosses show level 63, a portrait and the whole loot of the new raids","forever"},
-}},
-{"2.136.0",{
-{"F-283","Boss als Quelle einer Vergabe","The boss as an award's source","all"},
-{"F-284","Eigener Wurf bleibt nach dem Rundenende im Würfel-Fenster","Your own roll stays after the round ends","all"},
 }},
 },
 }
