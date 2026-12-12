@@ -5,6 +5,58 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(dungeons): your own position on the dungeon map (F-290)
+
+    Since the game update of 2026-12-05 addons get no position inside dungeons and raids. The map can now show a point
+    where you stand again: switch on "Position" at the map. Amisia works the place out from the game's own
+    navigation marker, and the circle around the point shows how sure it is. For this it borrows your tracked target
+    while the map is open, so the game's arrow to your quest is gone meanwhile and comes back when you close the map.
+    It pauses in combat. It is off by default and new, so please test it: `/amisia selftest position` outdoors tells you how
+    well it works for you. "Follow" keeps your point in view and changes the level, and the line under the map names
+    the next boss and how far away it is.
+
+- feat(dungeons): a small dungeon map beside the game, boss portraits and twelve more maps (F-291)
+
+    The dungeon map now also opens in a small window you can move and size: with "Map" on the dungeon bar, in the minimap
+    menu, with `/amisia map small` or with a key of your choice (the game's key bindings, "Amisia: Dungeon map"). Bosses
+    stand on the map with their portrait, grey once killed, the next one with a gold rim; a click opens the boss. Shadowfang
+    Keep, Razorfen Kraul, Zul'Farrak, Dalaran, the Drowned City, Blackmaw Hold, Hyjal Summit, Alcaz Prison, the
+    Excavation Site, the Shaper's Terrace, Krol'dok Stronghold and the Barrow Deeps have a map now. Please close WoW
+    completely and start it again once after this update; a /reload is not enough.
+
+- feat(dungeons): mark the bosses you want to kill (F-294)
+
+    A right click on a boss of the dungeon map, the large one or the small one, marks it with the game's skull; the same
+    works in the boss list of the dungeon bar. While a dungeon has marks, "next boss" means the next marked one, and the
+    line under the map counts them: "Marked bosses: 1/3". Another right click takes a mark away, "Clear marks" in the list
+    takes all of them. Marks are kept per character and stay for the next run.
+
+- feat(dungeons): set tokens show their set pieces, and a boss's loot sorts by quality or drop chance (F-295)
+
+    A click on a set token in a boss's loot, like "Corrupted Helm of the Sentinel", opens the set pieces it stands for, each
+    with its class and spec, your class first. They have their tooltip, the wish star and the gain for you like any other
+    item. With a spec chosen at the top only your own token and your own piece stay. Two words at the boss's name choose the
+    order of the loot: "Drop chance" or "Quality".
+
+- feat(characters): all your characters on one page, the new module Characters (F-292)
+
+    Amisia has a new tab "Characters" (the addon "Amisia: Characters", folder Amisia_Characters, on from the start). It
+    shows every character you have played with Amisia: level and experience, rest, item level, gold and the total, free
+    bag slots, durability, professions, when you last played it and where it stands, and marks for a raid ID, a profession
+    cooldown that is ready and mail that expires soon. A click opens the details with the worn gear and the mail, a
+    right-click pins, hides or forgets a character. The page "IDs & cooldowns" puts the raid IDs of your characters side by
+    side and lists their profession cooldowns. A card on the overview and one chat line after the login point to mail
+    that expires within three days. `/amisia characters` opens the page. Log in once with each character and open its bank and
+    mailbox once, so Amisia knows them; everything stays on your computer. Please close WoW completely and start it again once
+    after this update; a /reload is not enough.
+
+- feat(characters): which of your characters has an item (F-293)
+
+    The page "Items" searches the bags, bank, mail and gear of all your characters and the counted guild bank, and the
+    tooltip of an item names the characters that have it and where. Amisia's search finds your characters and their items
+    too, and `/amisia characters <text>` searches at once. The tooltip lines can be switched off in the settings under
+    "Characters".
+
 ## [v2.137.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.137.3) (2026-12-12)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.2...v2.137.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

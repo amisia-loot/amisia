@@ -967,6 +967,9 @@ local OPTIONAL = {
     "C_Container.GetContainerItemQuestInfo", "GetQuestID", "GetNumQuestItems",
     "C_QuestLog.GetQuestObjectives", "C_QuestLog.GetNumQuestLogEntries", "GetCursorInfo", "DeleteCursorItem",
     "PickupContainerItem",
+    -- the own characters (module Charaktere, F-292): gold, rest, the mailbox, free bag slots
+    "GetMoney", "GetXPExhaustion", "IsResting", "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxItem",
+    "GetInventoryItemDurability", "C_Container.GetContainerNumFreeSlots",
 }
 ST.OPTIONAL = OPTIONAL
 
@@ -1035,6 +1038,9 @@ local EVENTS = {
     "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "TRADE_PLAYER_ITEM_CHANGED", "UI_INFO_MESSAGE",
     -- the learned entrances (MapPlaces.lua)
     "LOADING_SCREEN_ENABLED", "PLAYER_LEAVING_WORLD", "CONFIRM_SUMMON",
+    -- the own characters (module Charaktere, F-292)
+    "PLAYER_MONEY", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "UPDATE_INVENTORY_DURABILITY",
+    "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
 }
 ST.EVENTS = EVENTS
 
@@ -1166,6 +1172,11 @@ local function sectionItems(R)
     -- F-255: the client's count of one item in the bags against Amisia's own count of its stacks, so the crafting
     -- counts, the mage scrolls and the bank-or-bag hint (C_Item.GetItemCount) can be trusted
     check(R, L["Anzahl in den Taschen"], function() return ST.BagCount() end)
+    -- F-292: what the module Charaktere reads of this character now
+    check(R, L["Charaktere"], function()
+        if not ns.Chars then return "WERT", L["Modul nicht geladen"] end
+        return "WERT", ns.Chars.ProbeText()
+    end)
 end
 
 -- The first item in the bags that is not worn: the client's count (C_Item.GetItemCount, else GetItemCount, without
@@ -1804,10 +1815,11 @@ end
 
 ns.ShowSelfTest = function() return ST.Show() end
 
-ns.RegisterSlash("selbsttest", { en = "selftest", args = L["[kurz] [wegpunkt] [kalender [schreiben]] [gruppe] [daten]"],
-    desc = L["prüft den Client, Bericht zum Kopieren (kurz: nur Probleme im Chat; kalender: die Kalender-Prüfung; kalender schreiben: die Schreibprüfung, schreibt in den Kalender; gruppe: Einladen, Raid-IDs, Buffs, Haltbarkeit, Verzauberungen; daten: NPC-Namen, Quests und Modelle per Nummer)"], run = function(rest)
+ns.RegisterSlash("selbsttest", { en = "selftest", args = L["[kurz] [wegpunkt] [kalender [schreiben]] [gruppe] [daten] [position [kampf]]"],
+    desc = L["prüft den Client, Bericht zum Kopieren (kurz: nur Probleme im Chat; kalender: die Kalender-Prüfung; kalender schreiben: die Schreibprüfung, schreibt in den Kalender; gruppe: Einladen, Raid-IDs, Buffs, Haltbarkeit, Verzauberungen; daten: NPC-Namen, Quests und Modelle per Nummer; position: wie genau Amisia deinen Ort misst, 20 Sekunden)"], run = function(rest)
     local opts = {}
     local short, calendar, write, group, data = false, false, false, false, false
+    local position, fight = false, false
     for word in tostring(rest or ""):lower():gmatch("%S+") do
         if word == "kurz" or word == "short" then -- l10n-ok: the German and English sub-words
             short = true
@@ -1821,7 +1833,16 @@ ns.RegisterSlash("selbsttest", { en = "selftest", args = L["[kurz] [wegpunkt] [k
             group = true
         elseif word == "daten" or word == "data" then -- l10n-ok: the German and English sub-words
             data = true
+        elseif word == "position" then
+            position = true
+        elseif word == "kampf" or word == "combat" then -- l10n-ok: the German and English sub-words
+            fight = true
         end
+    end
+    -- the position test (Gear/PosDiag.lua of the dungeon module, F-290): runs for 20 seconds
+    if position then
+        if ns.PosDiag then return ns.PosDiag.Start(fight) end
+        return ns.msg(L["Der Positionstest gehört zum Modul Dungeons & Raids. Schalte es in den Einstellungen ein."])
     end
     -- the data probe (SelfTestData.lua): asks for NPCs and quests by id and waits for the answers
     if data and ST.Data then return ST.Data.Start() end

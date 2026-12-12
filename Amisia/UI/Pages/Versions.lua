@@ -197,7 +197,8 @@ end
 ---------------------------------------------------------------------------
 -- What a row shows
 ---------------------------------------------------------------------------
-local MOD_NAMES = { gear = L["Ausrüstung"], dungeons = L["Dungeons & Raids"], talents = L["Talente"], quests = L["Quests##Modul"] }
+local MOD_NAMES = { gear = L["Ausrüstung"], dungeons = L["Dungeons & Raids"], talents = L["Talente"], quests = L["Quests##Modul"],
+    characters = L["Charaktere"] }
 
 local function lastText(at)
     if type(at) ~= "number" then return "-" end
@@ -288,7 +289,7 @@ local function buildRow(row)
     -- the modules: the symbols of their tabs, side by side
     local mx = colOf("mods")[2]
     row.mods = {}
-    for i = 1, 4 do
+    for i = 1, 5 do
         local t = row:CreateTexture(nil, "ARTWORK")
         t:SetSize(V.MOD_ICON, V.MOD_ICON)
         t:SetPoint("LEFT", mx + (i - 1) * (V.MOD_ICON + V.MOD_GAP), 0)

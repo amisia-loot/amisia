@@ -38,6 +38,70 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Andere Zeilen innerhalb eines Eintrags sind ein Fehler (der Test nennt die Zeile).
 
 ## Addon: Grundlagen
+### F-292 Modul Charaktere: alle eigenen Charaktere auf einer Seite
+- Version: 2.138.0
+- Status: gebaut
+- Prüfung: Wenn du den Reiter "Charaktere" öffnest, dann stehen dort alle deine Charaktere, die Amisia schon kennt; die noch nicht neu eingeloggten haben "-" bei Gold.
+- Prüfung: Wenn du dich mit einem Twink einloggst, seine Bank und den Briefkasten öffnest, dich ausloggst und zurück wechselst, dann zeigt seine Zeile Gold, freie Plätze, Haltbarkeit und Ruhe (mit "etwa"), und "Gold gesamt" zählt ihn mit.
+- Prüfung: Wenn du auf seine Zeile klickst, dann siehst du Ort, Gasthaus, Berufe, Raid-IDs, Abklingzeiten, Post mit Ablauf und die angelegte Ausrüstung; ein Rechtsklick auf die Zeile heftet ihn oben an, blendet ihn aus oder vergisst ihn nach einer Rückfrage.
+- Prüfung: Wenn ein Charakter eine Raid-ID oder eine Berufs-Abklingzeit hat, dann steht sie auf der Seite "IDs & Abklingzeiten" mit Reset oder Restzeit.
+- Prüfung: Wenn ein Twink ausgeruht ist und du dich nach einigen Stunden mit ihm einloggst, dann liegt der neue Wert bei "Ruhe" nahe an dem, der vorher mit "etwa" dort stand.
+- Notiz: Spec `docs/specs/2026-12-12-charaktere.md`, DECISIONS D-219. Eigenes Addon `Amisia_Characters` (an ab Werk), auch `/amisia charaktere`. Auf der Übersicht im Reiter Raid steht die Karte "Charaktere", nach dem Login eine Chatzeile, wenn Post mit Inhalt in höchstens 3 Tagen abläuft.
+- Notiz: Einmal auf dem PC die Verknüpfung des neuen Ordners anlegen und WoW ganz neu starten; `/reload` reicht nicht.
+- Notiz: `/amisia selbsttest` zeigt in der Zeile "Charaktere", was das Spiel zu Gold, Ruhe, Taschen, Bank und Post antwortet.
+
+### F-293 Wer von deinen Charakteren hat das Item: Seite Gegenstände und Tooltip
+- Version: 2.138.0
+- Status: gebaut
+- Prüfung: Wenn du auf der Seite "Gegenstände" einen Stoff suchst, den ein Twink auf der Bank hat, dann steht dort sein Name mit Anzahl und "Bank".
+- Prüfung: Wenn du mit der Maus auf so ein Item gehst, dann nennt der Tooltip "Deine Charaktere" mit der Summe und je Charakter eine Zeile, höchstens sechs.
+- Prüfung: Wenn du ein Item nur in den eigenen Taschen hast, dann kommt keine solche Zeile dazu.
+- Prüfung: Wenn du im Suchfeld des Hauptfensters den Namen eines Twinks oder eines seiner Items tippst, dann steht unter "Deine Charaktere" ein Treffer, und ein Klick öffnet ihn.
+- Notiz: Spec `docs/specs/2026-12-12-charaktere.md`, DECISIONS D-219. Bank und Post kennt Amisia erst, wenn der Charakter sie einmal geöffnet hat; Nachnahme zählt nicht. Die Gildenbank steht daneben, zählt aber nicht zur Summe.
+
+### F-295 Beute nach Dropchance oder Qualität, Set-Marken zeigen ihre Set-Teile
+- Version: 2.138.0
+- Status: gebaut
+- Prüfung: Wenn du unter Dungeons & Raids > Raids > Onyxias Hort rechts im Kopf des Bosses auf "Qualität" klickst, dann stehen die epischen Items oben; ein Klick auf "Dropchance" stellt die alte Reihenfolge her, und die Wahl bleibt nach `/reload`.
+- Prüfung: Wenn du dort auf "Verderbter Helm der Schildwache" klickst, dann klappen darunter sechs Helme auf, je mit Klasse und Spec (Paladin dreimal, Schurke, Priester zweimal), deine Klasse zuerst; ein zweiter Klick klappt sie zu.
+- Prüfung: Wenn du auf so einem Helm mit der Maus stehst, dann zeigt der Tooltip das Set-Teil mit seinen Werten; der Stern setzt es auf die Wunschliste, Strg-Klick zeigt die Anprobe.
+- Prüfung: Wenn du im Kopf deine Spec wählst, dann steht nur noch die Marke deiner Klasse da und darunter nur das Teil deiner Spec; bringt es dir etwas, steht der Zuwachs schon an der Marke.
+- Notiz: DECISIONS D-221. 2026-12-12, Nutzer mit Bild von Onyxia: "können wir auch einstellen das wir nach quali oder drop rate sortieren können und wenn man auf tier kopf token klick das richtige items für die specs sieht". Gilt für alle 18 Marken (auch Hyjal Summit).
+
+### F-294 Bosse auf der Dungeonkarte markieren, die du töten willst
+- Version: 2.138.0
+- Status: gebaut
+- Prüfung: Wenn du auf der kleinen oder großen Dungeonkarte einen Boss rechts anklickst, dann trägt er einen Totenkopf an der Ecke, bekommt den goldenen Rand als nächster Boss und unter der Karte steht "Markierte Bosse: 0/1 · als Nächstes ..."; ein zweiter Rechtsklick nimmt die Markierung weg.
+- Prüfung: Wenn du in der Dungeon-Leiste "Bosse" öffnest und einen Boss rechts anklickst, dann steht dort derselbe Totenkopf davor wie auf der Karte; "Markierungen löschen" am Ende der Liste nimmt alle weg.
+- Prüfung: Wenn du alle markierten Bosse getötet hast, dann steht unter der Karte "Alle markierten Bosse besiegt", und keiner ist mehr der nächste.
+- Prüfung: Wenn du `/reload` machst oder den Dungeon neu betrittst, dann sind die Markierungen noch da; auf einem anderen Charakter nicht.
+- Notiz: DECISIONS D-220. Baut auf F-291 auf. Mit eingeschalteter "Position" steht unter der Karte statt der Zahl der Weg zum nächsten markierten Boss.
+
+### F-290 Eigene Position auf der Dungeonkarte
+- Version: 2.138.0
+- Status: gebaut
+- Prüfung: Wenn du in Orgrimmar oder Stormwind `/amisia selbsttest position` eingibst (oder in den Einstellungen unter "Dungeonkarte" auf "Position testen" klickst) und tust, was der Chat sagt, dann steht nach gut 20 Sekunden im Chat "Position: auf etwa ... m genau" mit höchstens 3 m und "Dein verfolgtes Ziel ist zurück.", wenn du vorher eine Quest verfolgt hast.
+- Prüfung: Wenn du in Ragefireabgrund unter Dungeons & Raids den Reiter Karte öffnest, "Position" einschaltest und zu Oggleflint läufst, dann steht nach kurzer Zeit ein Punkt am Eingang, läuft mit und erreicht Oggleflints Bild, wenn du bei ihm stehst.
+- Prüfung: Wenn du dabei die Kamera steil nach unten stellst, dann bleibt der Punkt an der richtigen Stelle oder wird blass; er springt nie an einen falschen Ort.
+- Prüfung: Wenn ein Kampf beginnt, dann wird der Punkt blass und unter der Karte steht "Im Kampf pausiert"; nach dem Kampf läuft er weiter, ohne Fehlermeldung und ohne "blockiert".
+- Prüfung: Wenn du vorher eine Quest verfolgt hast und die Karte schließt, dann zeigt das Spiel wieder seinen Pfeil zu dieser Quest.
+- Notiz: Wenn du in Burg Schattenfang oder Scholomance an einer Stelle stehst, an der zwei Ebenen übereinander liegen, dann steht unter der Karte "Ebene 1? Wähle deine mit den Pfeilen.", und nach einem Klick auf deine Ebene bleibt der Punkt dort.
+- Notiz: Spec `docs/specs/2026-12-12-live-position-dungeons.md`, DECISIONS D-218 (Ausnahme zu D-62), ergänzt D-210. Standard aus ("Eigene Position in Dungeons zeigen"). Bisher nur gegen eine simulierte Kamera geprüft, nicht im Spiel.
+- Notiz: Nach dem Update WoW einmal ganz schließen und neu starten; `/reload` reicht nicht (neue Dateien, neue Tastenbelegung).
+- Notiz: Bitte auch einmal `/amisia selbsttest position kampf` vor einem Kampf im Dungeon eingeben: Amisia liest dann 15 Sekunden mit und schaltet nichts um. Danach den Spielstand wie gewohnt (`/reload` oder Ausloggen); auf dem N100 liest `tools/pos_replay.py` die Messungen, `build.py errors` zeigt blockierte Aktionen.
+
+### F-291 Kleine Dungeonkarte, Bossbilder auf der Karte, zwölf neue Karten
+- Version: 2.138.0
+- Status: gebaut
+- Prüfung: Wenn du in einem Dungeon in der Dungeon-Leiste auf "Karte", im Minimap-Menü auf "Dungeonkarte zeigen" oder die Taste drückst, die du in der Tastenbelegung des Spiels unter "Amisia: Dungeonkarte" gewählt hast, dann öffnet sich die kleine Karte neben dem Spiel; "Karte" und die Taste schließen sie wieder, und Platz und Größe bleiben nach `/reload`.
+- Prüfung: Wenn du die Karte eines Dungeons ansiehst, dann stehen die Bosse mit ihrem runden Bild darauf; ein in diesem Lauf getöteter ist grau, der nächste hat einen goldenen Rand, und ein Klick öffnet den Boss.
+- Prüfung: Wenn du Burg Schattenfang, den Kral der Klingenhauer, Zul'Farrak, Blackmaw Hold, Dalaran, Drowned City, Alcaz Prison, Excavation Site, Shaper's Terrace, Krol'dok Stronghold, Hyjal Summit oder Barrow Deeps öffnest und "Karte" wählst, dann steht dort eine Karte ohne leere, verdrehte oder versetzte Stücke.
+- Prüfung: Wenn du bei Burg Schattenfang, Drowned City, Blackmaw Hold oder Alcaz Prison auf die Ebenenpfeile klickst, dann zeigt jede Ebene ihren Namen und ihr eigenes Bild.
+- Prüfung: Wenn "Position" und "Folgen" an sind und du in Gnomeregan auf eine andere Ebene läufst, dann wechselt die Karte einmal auf diese Ebene und flackert nicht hin und her.
+- Notiz: Spec `docs/specs/2026-12-12-live-position-dungeons.md`, DECISIONS D-218. Die kleine Karte öffnet auch mit `/amisia karte klein` und mit "Kleine Karte" auf der Seite; von selbst beim Betreten nur mit der Einstellung dafür (aus).
+- Notiz: Nach dem Update WoW einmal ganz schließen und neu starten; `/reload` reicht nicht (neue Dateien, neue Tastenbelegung).
+- Notiz: Auf manchen Ebenen kennt keine Quelle die Höhe (z. B. Burg Schattenfang); liegen dort zwei Ebenen übereinander, kann der Punkt auf der falschen stehen, bis du die richtige mit den Pfeilen wählst.
+
 ### F-275 Fehlerbericht mit Umfeld: Build, Gruppe, Instanz, Fehlerzahl
 - Version: 2.130.0
 - Status: gebaut
@@ -119,11 +183,11 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.129.0
 - Status: gebaut
 - Prüfung: Wenn du unter Dungeons & Raids die Todesminen öffnest und "Karte" wählst, ohne je drin gewesen zu sein, dann steht dort eine Karte der Instanz statt "Amisia kennt die Karte dieser Instanz noch nicht", ohne verdrehte, gespiegelte oder versetzte Kacheln.
-- Prüfung: Wenn du mit der Maus auf einen Totenkopf der Karte gehst, dann nennt der Tooltip den Boss und "Ort nach Classic-Daten, in Forever kann er abweichen."; der grüne Dungeon-Punkt heißt "Eingang".
+- Prüfung: Wenn du mit der Maus auf das Bild eines Bosses auf der Karte gehst, dann nennt der Tooltip den Boss und "Ort nach Classic-Daten, in Forever kann er abweichen."; der grüne Dungeon-Punkt heißt "Eingang".
 - Prüfung: Wenn du das Scharlachrote Kloster: Bibliothek öffnest und "Karte" wählst, dann öffnet sie auf der Ebene der Bibliothek, und die Pfeile wechseln durch "Ebene n von 7".
-- Prüfung: Wenn du in einem Lauf einen Boss getötet hast, dann ist sein Totenkopf auf der Karte grau.
-- Prüfung: Wenn du Burg Schattenfang oder einen Forever-Dungeon ohne Kacheln öffnest, dann steht dort wie bisher der Hinweis, und Mausrad und Ziehen tun nichts.
+- Prüfung: Wenn du in einem Lauf einen Boss getötet hast, dann ist sein Bild auf der Karte grau.
 - Notiz: Spec `docs/specs/2026-12-06-dungeonkarten-kacheln.md`, DECISIONS D-202. Kacheln und Orte aus den ForeverDB-Daten (D-201), die Bossorte sind Classic-Daten (CMaNGOS). 19 Instanzen mit Karte; ohne: sfk, rfk, zf, dalaran, excavation, drowned, blackmaw, hyjal, alcaz, shaper, kroldok, barrow.
+- Notiz: Seit F-291 haben auch diese zwölf eine Karte, und die Bosse stehen mit ihrem Bild statt des Totenkopfs (D-218).
 
 ### F-269 Ganze Beute der Bosse, echte Namen und Porträts
 - Version: 2.129.0
@@ -913,7 +977,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du auf der Startseite suchst oder Passend/Quests wählst, dann bleiben nur passende Zeilen.
 - Prüfung: Wenn ein Teil aus deiner Wunschliste fällt, dann kommt eine Meldung mit Ton.
 - Prüfung: Wenn der Client eine Karte für die Instanz hat, dann zeigt der Reiter Karte sie mit Ebenen und Zoom.
-- Prüfung: Wenn du in Ragefireabgrund stehst und dort unter Dungeons & Raids den Reiter Karte öffnest, dann steht oben rechts "Das Spiel zeigt deine Position hier nicht." statt des Mausrad-Hinweises (die Kartensperre des Spiels seit dem 2026-12-05, D-210); die Karte eines anderen Dungeons zeigt den Mausrad-Hinweis.
+- Prüfung: Wenn du in Ragefireabgrund stehst und dort unter Dungeons & Raids den Reiter Karte öffnest, dann steht, solange "Position" aus ist (F-290), unter der Karte "Das Spiel zeigt deine Position hier nicht." statt des Mausrad-Hinweises (die Kartensperre des Spiels seit dem 2026-12-05, D-210); die Karte eines anderen Dungeons zeigt den Mausrad-Hinweis.
 - Notiz: Spec docs/specs/2026-11-07-hauptfenster-journal.md, Schritte 3 bis 5.
 
 ### F-145 Hauptfenster nach dem Vorbild: Kopf mit Logo, Symbolzeilen, Breite, Minimieren

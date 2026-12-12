@@ -79,4 +79,48 @@ NS.MapSetPoint({ map = 1436, x = 0.3, y = 0.3 }, "Questgeber", "Q:4")
 assert(W.sets == sets and not WorldMapFrame:IsShown())
 NS.MapClearTarget()
 STUB.instance = { name = "Westfall", type = "none", id = 0 }
+
+-- the own position in an instance (F-290, D-218) is the one exception: it lends the followed target to flight masters
+-- out of combat and gives it back; waypoint and world map stay as untouched as before, and nothing happens in a fight
+local sim = dofile(ADDON_DIR .. "/../tests/pos_sim.lua")
+local P = NS.PosTrack
+STUB.tick(5)
+STUB.instance = { name = "Ragefireabgrund", type = "party", id = 389 }
+STUB.faction = "Horde"
+local nodes = {}
+for id, text in pairs(NS.Data("NAV_ANCHORS")) do
+    local x, y, z = text:match("^([^:]+):([^:]+):([^:]+)")
+    nodes[id] = { id = id, xw = tonumber(x), yw = tonumber(y), zw = tonumber(z) }
+end
+local T = STUB.navigation({ nodes = nodes, screen = sim.Screen })
+STUB.cam = sim.Camera({ x = 0.8, y = -8.2, z = -15, yaw = 2.5, zoom = 15 })
+AmisiaDB.settings.dungeonmap = { live = true }
+C_SuperTrack.SetSuperTrackedMapPin(0, 1234)
+T.calls = {}
+sets, clears = W.sets, W.clears
+local opens = STUB.mapOpens
+P.Want("journal", true)
+for _ = 1, 90 do STUB.frame(1 / 60, P.frame) end
+assert(P.State() == "track" and not Map.ClientSafe(), "measured in the instance, where the map stays unsafe")
+STUB.combat = true
+STUB.fire("PLAYER_REGEN_DISABLED")
+for _ = 1, 60 do STUB.frame(1 / 60, P.frame) end
+P.Want("journal", false)
+for _ = 1, 60 do STUB.frame(1 / 60, P.frame) end
+assert(T.hot == 0, "no call of C_SuperTrack in a fight")
+STUB.combat = false
+STUB.fire("PLAYER_REGEN_ENABLED")
+for _ = 1, 90 do STUB.frame(1 / 60, P.frame) end
+assert(T.pin[1] == 0 and T.pin[2] == 1234, "the player's map pin is back")
+assert(W.sets == sets and W.clears == clears and STUB.mapOpens == opens and not WorldMapFrame:IsShown() and #STUB.mapWrites == 0)
+for _, c in ipairs(T.calls) do
+    assert(not c.combat and (c.fn == "SetSuperTrackedMapPin" or c.fn == "ClearSuperTrackedMapPin"), c.fn)
+end
+-- and in the file itself: one place changes the client's tracking, none its waypoint or map
+local fh = assert(io.open(ADDON_FILE("Gear/PosTrack.lua"), "r"))
+local code = fh:read("*a"):gsub("%-%-[^\n]*", "")
+fh:close()
+for _, word in ipairs({ "UserWaypoint%(", "OpenWorldMap", "hooksecurefunc", "SetAlpha%(", "SetScript%(\"OnShow", "C_SuperTrack%.Set" }) do
+    for hit in code:gmatch("[%w_%.]*" .. word) do assert(hit == "HasUserWaypoint(", "PosTrack.lua uses " .. hit) end
+end
 print("map client safe ok")

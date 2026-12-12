@@ -8,7 +8,8 @@
 -- Loading (D-128, D-130): the client runs an addon's files first and loads its SavedVariables after
 -- them, but most files translate texts while they load. So this file, the first of the core's TOC, runs
 -- at once; every other file puts its body in ns.Load(function() ... end). Amisia is a core (this addon)
--- and its modules (F-228, D-158: Amisia_Gear, Amisia_Dungeons, Amisia_Talents; F-253, D-187: Amisia_Quests; the raid part is the core's), addons of their own
+-- and its modules (F-228, D-158: Amisia_Gear, Amisia_Dungeons, Amisia_Talents; F-253, D-187: Amisia_Quests;
+-- F-292, D-219: Amisia_Characters; the raid part is the core's), addons of their own
 -- that load right after it and share its namespace (their Module.lua). This file runs the bodies once
 -- AmisiaDB (and with it the chosen language) is there and every module that will load has loaded its
 -- files: core, then each module, each in TOC order; then the core's own ADDON_LOADED (ns.CoreLoaded). A body that fails stops only itself, as
@@ -64,7 +65,7 @@ end
 _G.AmisiaCore = ns
 -- the core's addon name: the ADDON_LOADED the handlers of every part wait for (ns.CoreLoaded)
 ns.ADDON = ADDON
--- the modules whose files are loaded: { gear = true, dungeons = true, talents = true, quests = true } (ns.HasModule,
+-- the modules whose files are loaded: { gear = true, dungeons = true, talents = true, quests = true, characters = true } (ns.HasModule,
 -- Core/Registry.lua)
 ns.MODULES = {}
 -- the modules' addons in load order (each module's TOC names the ones before it as optional
@@ -73,8 +74,10 @@ ns.MODULE_ADDONS = { { key = "gear", addon = "Amisia_Gear", forever = true },
                      { key = "dungeons", addon = "Amisia_Dungeons", forever = true },
                      { key = "talents", addon = "Amisia_Talents", forever = true },
                      -- F-253, D-187: needs Dungeons & Raids (its TOC's Dependencies)
-                     { key = "quests", addon = "Amisia_Quests", forever = true, needs = "dungeons" } }
-local PARTS = { core = 1, gear = 2, dungeons = 3, talents = 4, quests = 5 }
+                     { key = "quests", addon = "Amisia_Quests", forever = true, needs = "dungeons" },
+                     -- F-292, D-219: the own characters; on from the start, needs the core only
+                     { key = "characters", addon = "Amisia_Characters", forever = true } }
+local PARTS = { core = 1, gear = 2, dungeons = 3, talents = 4, quests = 5, characters = 6 }
 -- the addons that were modules once and are the core's now (F-228: Amisia_Raid): a folder left over
 -- from an update by hand loads its files a second time; their bodies never run (ns.LoadPart), and
 -- Core/Modules.lua says to delete the folder (ns.OLD_MODULES_LOADED)

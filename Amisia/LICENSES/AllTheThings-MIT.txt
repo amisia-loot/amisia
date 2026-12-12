@@ -1,4 +1,4 @@
-Amisia_Gear/Data/BisData.lua (the bosses' NPC ids), Amisia_Gear/Data/DungeonData.lua (the bosses' NPC ids, the encounters of the new dungeons), Amisia_Gear/Data/DungeonQuestData.lua, Amisia_Gear/Data/GearData.lua, Amisia_Gear/Data/MageScrollData.lua,
+Amisia_Dungeons/Data/TierTokens.lua (the set tokens' names and classes), Amisia_Gear/Data/BisData.lua (the bosses' NPC ids), Amisia_Gear/Data/DungeonData.lua (the bosses' NPC ids, the encounters of the new dungeons), Amisia_Gear/Data/DungeonQuestData.lua, Amisia_Gear/Data/GearData.lua, Amisia_Gear/Data/MageScrollData.lua,
 Amisia_Gear/Data/MapData.lua, Amisia_Gear/Data/ProfessionData.lua, Amisia_Gear/Data/QuestData.lua and Amisia_Gear/Data/QuestItemData.lua (the module Amisia: Gear & Dungeons) are generated in part or whole from the hand-kept WoW Forever data of AllTheThings
 (https://github.com/ATTWoWAddon/AllTheThings, folder .contrib/.db/forever), used under this licence:
 

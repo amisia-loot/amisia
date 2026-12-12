@@ -1499,6 +1499,9 @@ die dort geheim sind. F-134 öffnete die Karte per Klick und setzte Ziele an Dun
 gelöscht wurden.
 **Folge:** In Instanzen kein Spiel-Wegpunkt und keine Karte aus Amisia; neue Aufrufe von Client-Funktionen, die den
 Tracker, die Karte oder die Verfolgung anstoßen, gehen durch `Map.ClientSafe()`.
+**Ausnahme (2026-12-12, F-290, D-218):** Nur `Gear/PosTrack.lua` darf in einer Instanz die Verfolgung ändern, und nur so:
+einen Flugmeister-Kartenpunkt verfolgen und das vorige Ziel zurückgeben, nie im Kampf und nie in der Kampfsperre. Wegpunkt
+und Weltkarte bleiben verboten.
 **Durchgesetzt durch:** `tests/test_map_client_safe.lua`.
 
 ## D-63 Questweg: Quelle der Questangaben, Zieltext nur selbst gesehen
@@ -4692,6 +4695,7 @@ neue Datendatei einen Eintrag in `DATA_HOME`, sonst weiß kein Bauer, wohin; am 
 das Modul), `tests/test_module_load.lua` (vier Teile, Reihenfolge, alter Raid-Ordner), `tests/test_modules.lua`,
 `tests/test_version.lua` (`rgdt`), `tools/tests/test_install_junctions.py`.
 
+**Geändert durch D-219 (2026-12-12):** Ein sechster Teil, das Modul `Amisia_Characters` (Charaktere), an ab Werk.
 **Geändert durch D-187 (2026-12-02):** Die Quests sind ein fünfter Teil, das Modul `Amisia_Quests`; Dungeons & Raids
 behält die Dungeon-Quests.
 
@@ -6127,6 +6131,10 @@ sind Classic-Daten (CMaNGOS classic-db, GPL-3.0) und als solche markiert, bis Fo
 sfk, rfk, zf, dalaran, excavation (ForeverDB hat für sie keine Kacheln) und drowned, blackmaw, hyjal, alcaz, shaper,
 kroldok, barrow (nicht in den ForeverDB-Karten). Ob die Drehung im Spiel stimmt, prüft der Nutzer (F-270); falls nicht,
 ist es eine Zeile (`P.TURN` in `JournalParts.lua`).
+**Nachtrag 2026-12-12 (F-290, F-291, D-218):** Die Kartenansicht steht jetzt in `UI/DungeonMapView.lua`, die Drehung also in
+`V.TURN`. Die zwölf genannten Instanzen haben ihre Karte aus einer zweiten Quelle (zusammen 31 Instanzen, 67 Ebenen),
+jede Ebene kennt ihren Ort in der Welt, und die Bosse stehen mit ihrem Bild statt des Totenkopfs. Kacheln von ForeverDB
+gehen vor, sobald es sie gibt.
 **Durchgesetzt durch:** `tools/tests/test_build_dungeonmaps.py` (Kacheln, Ebenen ohne Kacheln, Namen, Bossorte nur per
 Encounter-ID, Eingang, Legende, fehlender Cache), `tests/test_dungeon_tile_map.lua` (Drehungen ohne Spiegel, Kacheln
 und Ebenen der Todesminen, Ebenenwechsel, Tooltip, Kill grau, uiMap-Grafik gewinnt, ohne beides der alte Text),
@@ -6381,6 +6389,9 @@ mehr sehen)
     Karte verspricht darum nicht mehr "Betritt sie einmal, dann merkt sich Amisia ihre Ebenen.", er sagt nur "Amisia
     kennt die Karte dieser Instanz noch nicht.". Schon gelernte Ebenen bleiben.
   - Die anderen Leser der Karte in Instanzen (Ausrüstung, Quests, Karte, Routen) nehmen dort schon `GetInstanceInfo`.
+- **Nachtrag 2026-12-12 (F-290, D-218):** Es gibt doch einen Weg: den Navigationspunkt des Spiels. Wer "Position" an der Karte
+  einschaltet, sieht seinen Punkt. Der Satz "Das Spiel zeigt deine Position hier nicht." bleibt, wo das aus ist oder das
+  Spiel auch diesen Weg schließt.
 **Durchgesetzt durch:** `tests/test_journal_parts.lua` (Abschnitt Karte), `tests/test_journal_review.lua`.
 
 ## D-211 Offene Quellen täglich automatisch prüfen und bauen
@@ -6519,3 +6530,142 @@ Datei allein bestätigt). `build_dungeonart.KNOWN_SCREENS` trägt sie als eigene
 Tabellen geht vor, sobald es sie gibt. Barrow Deeps behält das Ersatzbild (D-192), bis eine Datei geprüft ist: keine der
 anderen geprüften Dateien (8423397 bis 8423399) passt. Keine Suche im Netz oder in anderen Addons nannte die Dateien.
 **Durchgesetzt durch:** `tools/tests/test_build_dungeonart.py::test_a_screen_checked_in_game_for_a_dungeon_whose_row_is_missing`.
+
+## D-218 Eigene Position in Instanzen aus dem Navigationspunkt des Spiels, Karten für zwölf weitere Instanzen
+
+**Datum:** 2026-12-12
+**Entscheidung:** (F-290, F-291, Spec `docs/specs/2026-12-12-live-position-dungeons.md`, Auftrag des Nutzers 2026-12-12 mit dem
+Bild eines anderen Addons: ansehen, wie andere Instanzkarten und die Position in Dungeons lösen, und es besser machen)
+- **Weg:** Das Spiel nennt in Instanzen weder Karte noch Ort noch Blickrichtung (D-210), hält seinen Navigationspunkt aber auch
+  dort über dem verfolgten Kartenpunkt. Amisia lässt es nacheinander Flugmeister verfolgen, deren Ort in der Welt aus der
+  Client-Tabelle TaxiNodes bekannt ist, liest je Flugmeister die Stelle auf dem Bildschirm und rechnet daraus Kamera und
+  Spieler: den ersten Ort aus vielen Marken auf einmal (`Gear/PosSolve.lua`), danach mit einem Kalman-Filter von Marke
+  zu Marke (`Gear/PosTrack.lua`). Rein lokal, es wird nichts gesendet.
+- **Ausnahme zu D-62, genau diese:** In einer Instanz darf `Gear/PosTrack.lua`, und nur diese Datei, (1) einen
+  Flugmeister-Kartenpunkt verfolgen lassen (`SetSuperTrackedMapPin`, `ClearSuperTrackedMapPin`) und (2) zurückgeben, was der
+  Spieler vorher verfolgte (Quest, Kartenmarkierung, Kartenpunkt, Inhalt, Vignette). Nie im Kampf, nie in der Kampfsperre, nie
+  bei offener Weltkarte (außer der Rückgabe beim Ausloggen und vor `/reload`), nur solange eine Karte von Amisia sichtbar ist (oder der Positionstest läuft). Eine einzige Funktion
+  macht diese Aufrufe. Wegpunkt setzen, Wegpunkt löschen und Weltkarte öffnen bleiben in Instanzen verboten.
+- **Was der Spieler wählt, gilt:** Nimmt er oder ein anderes Addon inzwischen ein anderes Ziel, hört Amisia auf und gibt
+  nichts zurück. Steht er still, schaltet Amisia nicht um.
+- **Ebene unklar heißt fragen:** Passen mehrere übereinander liegende Ebenen zum Ort (Höhe unbekannt oder Höhenbänder
+  überlappen), sagt die Zeile "Ebene n? Wähle deine mit den Pfeilen.", bis der Spieler wählt; nie eine stille Vermutung.
+- **Aus, bis der Spieler es will:** `dungeonmap.live` ist aus. Beim ersten Einschalten sagt ein Fenster, was geliehen wird.
+  Über den Standard entscheidet erst die Messung im Spiel; bis dahin zeichnet `dungeonmap.diag` Messdaten auf.
+- **Marken am Bildrand zählen von Anfang an mit** (mit strengeren Grenzen): Bei steiler Kamera gibt es keine anderen, und ohne
+  sie stünde dort kein Punkt. Passen sie im Spiel nicht zur Rechnung, lässt der Filter sie für diese Messung von selbst weg. Die
+  Regel für den Rand ist eine Annahme, bis der Positionstest sie bestätigt.
+- **Lieber kein Punkt als ein falscher:** Der Kreis zeigt die Unsicherheit (das Anderthalbfache der Standardabweichung,
+  mindestens 1 m); über 12 m kommt kein neuer Ort, nach 3 Sekunden ohne passende Marke wird der Punkt blass.
+- **Schließt das Spiel auch diesen Weg, fällt die Position weg:** fehlende Funktion, geheimer Wert außerhalb des Kampfs,
+  kein angenommener Flugmeister oder kein Navigationspunkt beenden sie bis zum nächsten Login, mit einer Chatzeile. Bleibt er
+  nach einem Spielupdate zu oder verunreinigt er den Client (D-62), gehen F-290 und diese Ausnahme wieder aus
+  dem Code; die Karten und das kleine Fenster (F-291) bleiben. Das Spiel hat die Position in Instanzen
+  absichtlich gesperrt, und dieser Weg umgeht das (Spec, Frage 2); einen weiteren suchen wir danach nicht.
+- **Übernommener Code:** `Gear/PosSolve.lua` (der Löser) und die Reihenfolge einer Sitzung in `Gear/PosTrack.lua` sind
+  Bearbeitungen eines Addons unter GPL-3.0-or-later, zulässig, weil Amisia unter GPL-3.0 steht (D-157). Urheber, Version,
+  Quelle und "geändert für Amisia" stehen im Dateikopf und in `Amisia/LICENSES/THIRD-PARTY.md`.
+- **Ausnahme zu D-05, genau diese:** Der Name dieses Addons steht nur dort, wo die Lizenz ihn verlangt: in `THIRD-PARTY.md`, in
+  den Dateiköpfen von `PosSolve.lua` und `PosTrack.lua`, in den Kartendaten (`Data/DungeonMaps.lua`,
+  `tools/forever_dungeon_tiles.json`) und in den zwei Werkzeugen, die sie schreiben. Kein Text im Spiel, keine Chatzeile, kein
+  anderes Dokument, kein Commit nennt ihn.
+- **Karten der zwölf Instanzen ohne Kacheln (D-202):** Burg Schattenfang, Kral der Klingenhauer, Zul'Farrak, Dalaran, Excavation
+  Site, Drowned City, Blackmaw Hold, Hyjal Summit, Alcaz Prison, Shaper's Terrace, Krol'dok Stronghold und Barrow Deeps
+  bekommen ihre Ebenen aus den Daten desselben Addons: nur Datei-IDs der Minikarten-Texturen, die der Client selbst hat, und
+  ihr Ort, keine Bilder. Dessen Ordner mit Kartenbildern (alle Rechte vorbehalten) und mit Kopien der Grafik des Spiels werden
+  nicht angefasst. `tools/import_dungeontiles.py` schreibt sie von Hand nach `tools/forever_dungeon_tiles.json`;
+  ForeverDBs Kacheln gehen vor. Bossorte dort aus EG Link (CC BY 4.0, wo Spieler den Boss in Forever angegriffen haben), sonst
+  Classic-Daten; der Tooltip sagt, welches von beiden.
+- **Ort in der Welt:** Jede Ebene trägt Maßstab, Nullpunkt, Höhen und Drehung. Der Bau prüft die Geländekacheln gegen das
+  Raster des Spiels (533,33 m) und schreibt sonst keinen Ort; ohne Ort gibt es auf der Karte keinen Punkt.
+**Grund:** Seit 2026-12-05 sieht der Spieler in Dungeons auf keiner Karte mehr, wo er steht. Der Weg ist der einzige, den das
+Spiel noch lässt, und er rechnet nur mit dem, was es selbst zeigt. Der Fehler aus D-62 kam aus Aufrufen an Wegpunkt und
+Verfolgung in einer Instanz; welcher es war, ist nie getrennt worden. Darum die enge Ausnahme, darum aus.
+**Folge:** Belegt ist bisher nur die Rechnung (Simulation mit eigener Kamera), nicht das Spiel. Offen und nur im Spiel zu klären:
+ob das Verfolgen den Client verunreinigt (`build.py errors` nach einem Lauf mit Kampf), die Regel am Bildrand, ob der
+Navigationspunkt im Kampf lesbar ist. Dafür gibt es `/amisia selbsttest position` und `position kampf`;
+`tools/pos_replay.py` rechnet die Läufe nach. Wegen neuer Dateien in der TOC und der Tastenbelegung muss WoW einmal ganz neu
+gestartet werden.
+**Durchgesetzt durch:** `tests/test_map_client_safe.lua` (die Ausnahme: kein Aufruf im Kampf, Wegpunkt und Weltkarte
+unberührt), `tests/test_pos_track.lua`, `tests/test_pos_solve.lua`, `tests/test_pos_floor.lua`, `tests/test_pos_diag.lua`,
+`tests/test_dungeon_map_view.lua`, `tests/test_dungeon_map_player.lua`, `tests/test_dungeon_map_window.lua`,
+`tools/tests/test_build_dungeonmaps.py`, `tools/tests/test_import_dungeontiles.py`, `tools/tests/test_build_navanchors.py`,
+`tools/tests/test_pos_replay.py`, `tools/tests/test_contracts.py::test_other_addons_are_not_named_in_the_addon`,
+`tools/tests/test_contracts.py::test_the_named_exception_stays_narrow`.
+
+## D-219 Modul Charaktere: die eigenen Charaktere, rein lokal, an ab Werk
+
+**Datum:** 2026-12-12
+**Entscheidung:** (F-292, F-293, Spec `docs/specs/2026-12-12-charaktere.md`; der Nutzer wählte aus fünf Vorschlägen für neue
+Module "mach 2") Amisia hat sechs Teile; der sechste ist **Charaktere** `Amisia_Characters/` (nur Forever, eigener Reiter nach
+Gilde, Symbol aus derselben Linienkunst wie die anderen).
+- **An ab Werk, braucht nur den Kern:** anders als die übrigen Module (D-158) ohne `## DefaultState: disabled`, denn es
+  nützt erst, wenn es schon beim Spielen jedes Charakters mitschreibt. Ausgeschaltet sammelt es nichts; `AmisiaDB.chars` bleibt.
+- **Rein lokal:** Gold, Taschen, Bank und Post gehen niemanden etwas an. Keine Nachricht, keine Blob-Art, keine Exportzeile,
+  nichts auf der Website, nicht in der Feedback-Meldung und nicht im Datenlauf des N100. Keine Auktionspreise, kein Vermögenswert
+  (Nutzer 2026-11-06), keine Spielzeit.
+- **Keine zweite Speicherung:** Raid-IDs, Abklingzeiten, Itemstufe, Stufe und Gilde liest das Modul aus dem Kern
+  (`ns.RaidIDsOwn`, `ns.ProfCooldowns.Own(true)`, `ns.AccountChars`). Die Berufe mit ihrer Fertigkeit fehlten dort für Twinks
+  (das Berufsfenster nennt Sammelberufe nie): sie stehen jetzt im Kern, `AmisiaDB.account.chars[name].profs`, aus dem Zauberbuch.
+  Der Kern behält die Raid-IDs jetzt von 50 statt 12 Charakteren; die Gilde hört weiter nur die 12 zuletzt gespielten (D-46).
+- **Lieber der alte Wert als ein falscher:** gelesen wird nur außerhalb des Kampfs, jede Antwort des Clients geschützt. Geheim,
+  noch nicht geladen oder leer (Taschen ohne Plätze, weniger Items als belegte Plätze, eine Bank, die beim Schließen schon weg ist)
+  überschreibt nichts. Post zählt erst nach der Antwort des Briefkastens; Nachnahme ist kein Besitz.
+- **Ruhe ist hochgerechnet:** 5 % einer Stufe je 8 Stunden im Gasthaus oder in der Hauptstadt, draußen ein Viertel, höchstens 150 %:
+  die Regel von Classic, für Forever nicht belegt. Darum steht "etwa" davor, und der nächste Login misst nach.
+- **Ausblenden und Vergessen:** Ausgeblendete zählen nirgends (Liste, Summen, Tooltip, Suche). "Vergessen" löscht, was das Modul
+  gespeichert hat, und merkt sich nur den Namen (`chars.gone`), weil der Kern den Charakter für andere Seiten weiter kennt; der nächste
+  Login holt ihn zurück. Der gespielte Charakter lässt sich nicht vergessen.
+- **Tooltip:** "Deine Charaktere" nur, wenn ein anderer Charakter das Item hat oder es auf der eigenen Bank oder in der eigenen Post
+  liegt. Nennt er die Twinks, lässt die Zeile "Gebunden in der Gilde" (D-176) sie weg. Die gezählte Gildenbank steht nur auf der
+  Seite Gegenstände und nie in der Summe.
+**Grund:** Wer mehrere Charaktere spielt, musste umloggen oder mehrere Reiter öffnen, um Gold, Ruhe, freie IDs, bereite
+Abklingzeiten oder ein Item auf einem Twink zu finden.
+**Folge:** Neuer Schlüssel `AmisiaDB.chars`, Abschnitt `chars`, Buchstabe `c` im Versions-Hallo (`rgdtqc` alle; fünf Symbole auf
+der Seite Amisia-Versionen), Befehl `/amisia charaktere`. `ns.BankTabs` und `ns.IsBanker` stehen jetzt im Kern (`Gear/ProfRoute.lua`).
+Auf dem PC einmal die Verknüpfung `Amisia_Characters` in `_forever_` anlegen (`tools/install_junctions.ps1` oder eine Zeile
+`New-Item -ItemType Junction`), dann WoW ganz neu starten. Offen und nur im Spiel zu klären: ob Forever Ruhe wie Classic
+gutschreibt, ob Briefkasten und Banktaschen wie erwartet antworten (`/amisia selbsttest`, Zeile "Charaktere").
+**Durchgesetzt durch:** `tests/test_chars.lua` (Sammler, geheime Werte, Kampf, nicht geladene Taschen, andere GUID, Bank, Post,
+Grenzen, Schätzung, nichts in Nachricht und Export), `tests/test_char_items.lua` (Index, Tooltip, Suche, Gildenbank),
+`tests/test_chars_page.lua`, `tests/test_chars_page_en.lua`, `tests/test_without_characters.lua` (jede Seite ohne das Modul, die
+Daten bleiben), `tests/test_module_load.lua` (Fall 10), `tests/test_modules.lua`, `tests/test_versions_page.lua`,
+`tools/tests/test_module_deps.py`, `tools/tests/test_install_junctions.py`, `tools/tests/test_contracts.py::test_every_saved_key_has_its_row`.
+
+## D-220 Bosse markieren: Rechtsklick auf der Karte, der nächste Boss ist dann der nächste markierte
+
+**Datum:** 2026-12-12
+**Entscheidung:** (F-294, Auftrag des Nutzers 2026-12-12 mit dem Bild des Knopfs "Karte auf dem Bildschirm minimieren" eines
+anderen Addons: "so eine mini map machen und bosse markieren die man killen will und wenn ein anderes addon schon die maps
+macht nimm die") Die kleine Karte gibt es mit F-291, ihre Kartenstücke aus freien Quellen mit D-218; neu ist das Markieren.
+- **Rechtsklick** auf einen Boss der Karte (groß und klein) oder in der Bossliste der Dungeon-Leiste; der Linksklick öffnet
+  weiter den Boss. Zeichen ist der Totenkopf der Schlachtzugssymbole, den jeder als "das töten wir" kennt.
+- **Ein "nächster Boss" für alle:** `DBar.Bosses` entscheidet, Leiste, Karte und Zeile unter der Karte folgen. Mit Markierungen
+  ist es der erste markierte lebende in der Reihenfolge des Spiels, sind alle markierten tot, keiner.
+- **Je Charakter und dauerhaft:** Was man braucht, hängt am Charakter, und wer einen Boss farmt, will nicht jeden Lauf neu
+  markieren. Löschen mit einem zweiten Rechtsklick oder "Markierungen löschen".
+- **Rein lokal:** nichts geht an die Gruppe, und es wird kein Schlachtzugssymbol auf ein Wesen gesetzt.
+**Grund:** Wer nur für zwei Bosse in einen Dungeon geht, dem nennt die feste Reihenfolge den falschen nächsten Boss.
+**Folge:** Neuer Schlüssel `AmisiaDB.bossMarks`, neue Datei `Gear/BossMarks.lua`, Ereignis `BOSS_MARKS`.
+**Durchgesetzt durch:** `tests/test_boss_marks.lua`.
+
+## D-221 Set-Marken zeigen ihre Set-Teile in der Beute, Beute nach Dropchance oder Qualität
+
+**Datum:** 2026-12-12
+**Entscheidung:** (F-295, Nutzer 2026-12-12 mit Bild: "können wir auch einstellen das wir nach quali oder drop rate sortieren
+können und wenn man auf tier kopf token klick das richtige items für die specs sieht") Ergänzt D-204 und D-212 (F-289).
+- **Marke und Set-Teil** treffen sich über Klasse und Platz: 18 Marken (sechs Plätze, je drei Klassen) und 18 Sets der
+  Client-Tabelle `ItemSet` (2098 bis 2115) mit je sechs Teilen gehen genau auf. Keine Quelle nennt die Paare selbst; ein Bild
+  des Nutzers aus dem Spiel bestätigt sie am Helm der Schildwache (sechs Helme für Paladin, Priester und Schurke, darunter
+  280924). Klasse und Spec je Set stehen von Hand in `tools/build_tiertokens.py`, abgelesen an Werten und Boni. Geht etwas
+  nicht auf, bricht der Bau ab.
+- **Aufklappen statt Fenster:** Die Teile stehen als eingerückte Zeilen unter der Marke wie die Rezepte eines Bosses, mit Name,
+  Klasse, Spec, Zuwachs und Stern. Eigene Klasse zuerst, in ihr die eigene Spec. Offen nur im Speicher der Seite.
+- **Die Marke zählt als das eigene Teil:** Zuwachs, Besitz und Wunsch des Teils für Klasse und Spec stehen an der Marke, und mit
+  einer Spec im Kopf bleibt nur die eigene. Vorher fielen mit einer Spec alle Marken weg ("keine Ausrüstung").
+- **Reihenfolge:** "Dropchance" (Standard, D-204) oder "Qualität" im Kopf des Bosses, gespeichert in `settings.bis.lootSort`. Bei
+  gleicher Qualität gilt die Reihenfolge nach Dropchance.
+- **Nicht gemacht:** Der Planer kennt für die Set-Teile weiter keine Quelle; die Marke als ihre Quelle ist ein eigener Schritt.
+**Grund:** Eine Marke sagt nicht, was man dafür bekommt, und ihr Tooltip nennt nur drei Klassen.
+**Folge:** Neue Dateien `Amisia_Dungeons/Data/TierTokens.lua`, `Gear/TierTokens.lua`.
+**Durchgesetzt durch:** `tests/test_tier_tokens.lua`, `tools/tests/test_build_tiertokens.py`.

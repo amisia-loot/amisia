@@ -12,7 +12,7 @@ local L = ns.L
 local NOTE_AFTER = 8   -- seconds after the login: the chat is there and the login's lines have passed
 
 local MODULE_NAME = { gear = L["Ausrüstung##Modul"], dungeons = L["Dungeons & Raids##Modul"], talents = L["Talente##Modul"],
-    quests = L["Quests##Modul"] }
+    quests = L["Quests##Modul"], characters = L["Charaktere"] }
 
 -- The client's function: C_AddOns on every client of Amisia, the old global as fallback.
 local function api(key)
@@ -237,5 +237,8 @@ ns.RegisterSettings{ key = "modules", label = L["Module"], order = 86, group = "
     { key = "modules.quests", type = "custom", label = ns.ModuleName("quests"),
       tip = L["Das Modul Amisia: Quests (Ordner Amisia_Quests, nur WoW Forever): die Seite Quests mit allen Quests der Welt, die Questgegenstände zum Aufräumen und der Quest-Start. Braucht Dungeons & Raids; dessen Dungeon-Quests gehen auch ohne. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."],
       build = buildRow("quests"), fill = fillRow("quests") },
+    { key = "modules.characters", type = "custom", label = ns.ModuleName("characters"),
+      tip = L["Das Modul Amisia: Charaktere (Ordner Amisia_Characters, nur WoW Forever): alle deine Charaktere auf einer Seite, wer welches Item hat, Raid-IDs und Abklingzeiten. Ausgeschaltet merkt sich Amisia nichts Neues mehr; was schon gespeichert ist, bleibt. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."],
+      build = buildRow("characters"), fill = fillRow("characters") },
 }}
 end)

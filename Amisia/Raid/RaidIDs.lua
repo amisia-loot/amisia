@@ -28,7 +28,8 @@ local ANSWER_EVERY = 600     -- one answer per officer in this many seconds
 local ANSWER_SPREAD = 20     -- the answer waits 0 to this many seconds
 local ANSWER_TTL = 30
 local MAX_IDS = 6            -- IDs per character (raids first)
-local MAX_OWN = 12           -- characters of the account kept (the newest logins)
+local MAX_OWN = 50           -- characters of the account kept (the newest logins; as many as AmisiaDB.chars, F-292)
+local SEND_OWN = 12          -- of them the guild hears the newest (PER_SENDER is all a receiver takes)
 local OWN_DAYS = 60          -- a character of the account without a login for this long goes
 local HEARD_DAYS = 30
 local HEARD_MAX = 300
@@ -94,7 +95,7 @@ end
 -- Saved: AmisiaDB.raidcheck = { v = 1, own = { [char] = { at, c, l, ids } }, heard = { [char] = { by,
 -- at, c, l, ids } }, names = { [instance] = name }, sent = epoch of the last login report }
 ---------------------------------------------------------------------------
--- IDs past their reset go; own characters after 60 days without a login, the 12 newest; heard ones
+-- IDs past their reset go; own characters after 60 days without a login, the 50 newest; heard ones
 -- after 30 days, the 300 newest; the instance names 100 at most.
 function ns.RaidIDsLoaded(root)
     local s = type(root.raidcheck) == "table" and root.raidcheck or {}
@@ -186,7 +187,7 @@ function ns.RaidIDsReadOwn()
     local _, class = UnitClass("player")
     class = ns.Plain(class)
     own[name] = { at = t, c = CLASSES[class or ""] and class or nil, l = tonumber(ns.Plain(UnitLevel("player"))), ids = ids }
-    -- the 12 newest characters
+    -- the newest characters
     local list = {}
     for cn, r in pairs(own) do list[#list + 1] = { name = cn, at = r.at } end
     if #list > MAX_OWN then
@@ -220,14 +221,17 @@ local function canSend()
     return DB ~= nil and IsInGuild() and ns.Get("raidcheck.lockouts") ~= false and ns.CommReady and ns.CommReady()
 end
 
--- Every character of the account to the guild (low priority). Returns how many were queued.
+-- The newest SEND_OWN characters of the account to the guild (low priority). Returns how many were queued.
 function ns.RaidIDsSendAll(chan, target, opts)
     if not canSend() then return 0 end
-    local names = {}
-    for name in pairs(DB.raidcheck.own) do names[#names + 1] = name end
-    table.sort(names)
+    local names, own = {}, DB.raidcheck.own
+    for name in pairs(own) do names[#names + 1] = name end
+    table.sort(names, function(a, b)
+        if own[a].at ~= own[b].at then return own[a].at > own[b].at end
+        return a < b
+    end)
     local n = 0
-    for i = 1, math.min(#names, MAX_OWN) do
+    for i = 1, math.min(#names, SEND_OWN) do
         local o = {}
         for k, v in pairs(opts or {}) do o[k] = v end
         if chan == "GUILD" then o.key = "IV:" .. names[i] end
@@ -604,6 +608,17 @@ function ns.RaidIDsRows(m, opts)
             p.alt = not ns.SameName(p.n, g.main) and (i > 1)
             out[#out + 1] = p
         end
+    end
+    return out
+end
+
+-- The own characters with their IDs that still hold: { [name] = { at, c, l, ids = { { m, d, r, k, t } } } }
+-- (copies; the page "IDs & Abklingzeiten", F-292).
+function ns.RaidIDsOwn()
+    local st = DB and DB.raidcheck
+    local out, t = {}, now()
+    for name, r in pairs(st and st.own or {}) do
+        out[name] = { at = r.at, c = r.c, l = r.l, ids = cleanIds(r.ids, t) }
     end
     return out
 end

@@ -43,7 +43,7 @@ assert(F.head and F.head.logo and F.head.name:GetText() == "Amisia" and F.head.s
 assert(F.head.close and F.head.min and F.head.feedback and F.search, "the buttons and the search box in the head")
 assert(F.viewText:GetText():find(NS.VERSION, 1, true) and F.viewText:GetText():find("Raider", 1, true), F.viewText:GetText())
 -- the tabs in their order, the gear at the right end; the open one chosen
-assert(tabsShown() == "gear dungeons prof talents raid guild amisia", tabsShown())
+assert(tabsShown() == "gear dungeons prof talents raid guild characters amisia", tabsShown())
 assert(F.tabs.dungeons.on and F.tabs.dungeons.line:IsShown() and not F.tabs.raid.on and not F.tabs.raid.line:IsShown(), "the open tab")
 assert(F.tabs.amisia.points.TOPRIGHT and F.tabs.gear.points.TOPLEFT.x == M.TAB_X, "the gear tab at the right end")
 assert(F.tabs.dungeons.label:GetText() == "Dungeons & Raids" and F.tabs.dungeons.icon:IsShown(), "a tab's symbol and name")
@@ -132,7 +132,7 @@ local calls, versions = NS.Panel("calls"), NS.Panel("versions")
 local keep = { bank.available, members.available, cal.available, duels.available, calls.available, versions.available }
 for _, p in ipairs({ bank, members, cal, duels, calls, versions }) do p.available = function() return false end end
 NS.Set("ui.view", "raider"); STUB.tick(0)      -- the guild tab has no page left: gone, the page falls back
-assert(tabsShown() == "gear dungeons prof talents raid amisia", tabsShown())
+assert(tabsShown() == "gear dungeons prof talents raid characters amisia", tabsShown())
 assert(NS.CurrentPage() == "overview" and F.tabs.raid.on, "the open page fell back: " .. NS.CurrentPage())
 bank.available, members.available, cal.available, duels.available, calls.available, versions.available = keep[1], keep[2], keep[3], keep[4], keep[5], keep[6]
 NS.Refresh()

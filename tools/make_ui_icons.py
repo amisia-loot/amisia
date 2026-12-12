@@ -8,7 +8,8 @@ rim so it reads on the dark hub, scaled down to SIZE and written to
 Amisia/Media/Icons/ui/<key>.tga. The keys are those of ns.Theme.NAV_ICONS and T.TAB_ICONS
 ("tab_<group>" for a tab). Also Amisia's own shapes of the item slots: slot_ring (a thin rounded
 frame, white, coloured by the addon) and slot_mask (the rounded icon inside it); boss_ring, the
-target window's dial compass_ring (F-203) and the map pin's light, beacon_beam and beacon_ring (F-206).
+target window's dial compass_ring (F-203), the map pin's light, beacon_beam and beacon_ring (F-206), and the
+own point's direction on an instance map, map_wedge (F-290).
 
     python tools/make_ui_icons.py [--preview DIR] [--offline]
 
@@ -40,7 +41,7 @@ RIM_GROW, RIM_BLUR, RIM_ALPHA = 13, 4, 0.85
 ICONS = {
     # the tabs (T.TAB_ICONS)
     'tab_gear': 'shield', 'tab_dungeons': 'swords', 'tab_prof': 'hammer', 'tab_talents': 'sparkles',
-    'tab_raid': 'dices', 'tab_guild': 'users', 'tab_amisia': 'settings',
+    'tab_raid': 'dices', 'tab_guild': 'users', 'tab_characters': 'circle-user-round', 'tab_amisia': 'settings',
     # Raid
     'overview': 'layout-dashboard', 'lineup': 'list-ordered', 'raidcheck': 'clipboard-check', 'softres': 'bookmark',
     'rolls': 'dices', 'awards': 'gift', 'raidlog': 'scroll-text', 'points': 'coins', 'stats': 'chart-column',
@@ -51,6 +52,9 @@ ICONS = {
     'dungeons': 'castle', 'raidjournal': 'skull', 'quests': 'flag', 'map': 'map',
     # Gilde, Amisia
     'members': 'users', 'calls': 'megaphone', 'versions': 'badge-check', 'calendar': 'calendar-days', 'bank': 'landmark', 'duels': 'swords', 'tools': 'wrench',
+    # Charaktere (F-292): its three pages and a row's marks (a raid ID, a cooldown that is ready, mail that expires)
+    'characters': 'circle-user-round', 'charitems': 'backpack', 'charlocks': 'calendar-clock',
+    'mark_lock': 'lock', 'mark_ready': 'hourglass', 'mark_mail': 'mail',
     'settings': 'settings', 'about': 'info', 'feedback': 'message-square',
     # the side windows
     'win_talents': 'network', 'win_rolls': 'dice-5', 'win_softres': 'clipboard-list',
@@ -206,6 +210,22 @@ def beacon_ring():
 BEACON_RING = 128
 
 
+def map_wedge():
+    """The direction of the own point on an instance map (F-290): an arrowhead at the top of the square (white,
+    coloured by the addon) with a dark rim; the dot covers the middle, so the addon turns the square around it."""
+    from PIL import ImageDraw
+    big = SIZE * SHAPE_SCALE
+    img = Image.new('RGBA', (big, big), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    c = big / 2
+
+    def head(top, foot, half, dent, color):
+        d.polygon([(c, top * big), (c + half * big, foot * big), (c, (foot - dent) * big), (c - half * big, foot * big)], fill=color)
+    head(0.02, 0.36, 0.25, 0.08, (0, 0, 0, 210))
+    head(0.09, 0.315, 0.165, 0.05, (255, 255, 255, 255))
+    return img.resize((SIZE, SIZE), Image.LANCZOS)
+
+
 SHAPES = {
     'slot_ring': lambda: rounded(False, 0, RING_RADIUS, RING_STROKE),
     'slot_mask': lambda: rounded(True, MASK_INSET, MASK_RADIUS),
@@ -213,6 +233,7 @@ SHAPES = {
     'compass_ring': compass_ring,
     'beacon_beam': beacon_beam,
     'beacon_ring': beacon_ring,
+    'map_wedge': map_wedge,
 }
 
 

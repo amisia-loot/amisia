@@ -302,9 +302,9 @@ def test_the_module_map_has_every_toc_file(arch):
 # the Forever parts (D-57): exactly these files load on Forever only; tests/test_tbc_raid.lua loads the rest alone
 FOREVER_DIRS = ('Data/', 'Collect/', 'Gear/')
 FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
-                 'UI/ItemKit.lua'} | {
+                 'UI/ItemKit.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua'} | {
     f'UI/Pages/{p}.lua' for p in ('Gear', 'JournalParts', 'Dungeons', 'RaidJournal', 'Map', 'Professions', 'Quests', 'Talents',
-                                  'MageScrolls', 'Duels', 'Tools', 'Export', 'Planner')}
+                                  'MageScrolls', 'Duels', 'Tools', 'Export', 'Planner', 'Characters', 'CharItems', 'CharLocks')}
 # generated data every client reads: the news after an update (F-236, D-168)
 ALL_CLIENTS = {'Data/WhatsNew.lua'}
 
@@ -687,7 +687,7 @@ def test_no_foreign_libraries_menus_or_combat_log():
 # other addons are never named in what ships (AllTheThings only where its licence asks; see D-04)
 OTHER_ADDONS = ('gargul', 'rclootcouncil', 'questie', 'atlasloot', 'oneforall', 'restedxp', 'tomtom', 'weakauras',
                 'bigwigs', 'deadly boss mods', 'cepgp', 'monolithdkp', 'essentialdkp', 'zygor', 'guidelime',
-                'fojji', 'foreverdungeonjournal', 'layerswap')
+                'fojji', 'foreverdungeonjournal', 'layerswap', 'foreverdungeonroutes', 'forever dungeon routes')
 
 # D-05, exception of 2026-11-14 (F-205, D-131): the folder names of the addons that show a dungeon's bosses
 # and time stand in one line of code, the list the dungeon bar looks for; nowhere else, no text, no comment.
@@ -696,6 +696,8 @@ NAMED_IN_CODE = {
     'fojji': ('Gear/DungeonBar.lua', 'local OTHER_DUNGEON_ADDONS = {'),
     'foreverdungeonjournal': ('Gear/DungeonBar.lua', 'local OTHER_DUNGEON_ADDONS = {'),
 }
+# D-218: the GPL addon two files are adapted from, only in the comment at the head of these (its licence asks for it)
+NAMED_IN_HEAD = {'foreverdungeonroutes': {'Gear/PosSolve.lua', 'Gear/PosTrack.lua'}}
 # D-209: the prefix and folder of the other roll addon and of the loot council addon, one line of code each
 NAMED_IN_CODE_TOO = {
     'gargul': ('Raid/ForeignRoll.lua', 'local PREFIX, ADDON_NAME = "GargulComm2", "Gargul"'),
@@ -734,6 +736,8 @@ def _comment_start(line):
 
 
 def _named_where_allowed(rel, line, name):
+    if name in NAMED_IN_HEAD:
+        return rel in NAMED_IN_HEAD[name] and line.startswith('--')
     if name in NAMED_IN_CODE_TOO:
         where, start = NAMED_IN_CODE_TOO[name]
         if rel == where and line.startswith(start):
@@ -765,6 +769,15 @@ def test_other_addons_are_not_named_in_the_addon():
 def test_the_named_exception_stays_narrow():
     assert set(NAMED_HERE) == {'gargul', 'rclootcouncil'}
     assert set(NAMED_IN_CODE) == {'fojji', 'foreverdungeonjournal'}
+    # D-218: once in each head, beside the licence; nowhere else in the addon, and in no document
+    assert NAMED_IN_HEAD == {'foreverdungeonroutes': {'Gear/PosSolve.lua', 'Gear/PosTrack.lua'}}
+    for rel, text in addon_files(exts=('.lua',), skip=('Data/',)):
+        if rel in NAMED_IN_HEAD['foreverdungeonroutes']:
+            head = text.split('local ADDON, ns = ...')[0]
+            assert text.lower().count('foreverdungeonroutes') == 1 == head.lower().count('foreverdungeonroutes'), rel
+            assert 'Copyright (c) 2026 Checkov23' in head and 'GPL-3.0-or-later' in head and 'THIRD-PARTY.md' in head, rel
+    assert not _named_where_allowed('Gear/PosSolve.lua', 'local x = "ForeverDungeonRoutes"', 'foreverdungeonroutes')
+    assert not _named_where_allowed('Gear/PosDiag.lua', '-- ForeverDungeonRoutes', 'foreverdungeonroutes')
     assert set(NAMED_IN_CODE_TOO) == {'gargul', 'rclootcouncil'}
     assert not _named_where_allowed('Raid/ForeignRoll.lua', 'local x = "Gargul"', 'gargul')
     assert _named_where_allowed('Raid/ForeignRoll.lua', 'local PREFIX, ADDON_NAME = "GargulComm2", "Gargul"', 'gargul')
@@ -776,6 +789,7 @@ def test_the_named_exception_stays_narrow():
     for doc in (DECISIONS, os.path.join(ROOT, 'docs', 'ARCHITECTURE.md'), os.path.join(ROOT, 'docs', 'FEATURES.md'),
                 os.path.join(ROOT, 'CHANGELOG.md')):
         assert 'layerswap' not in read(doc).lower(), f'{doc} names the other layer addon'
+        assert not re.search(r'forever ?dungeon ?routes', read(doc), re.I), f'{doc} names the GPL addon of D-218'
     assert _named_where_allowed('Gear/DungeonBar.lua', 'local OTHER_DUNGEON_ADDONS = { "fojjicore" }', 'fojji')
     assert not _named_where_allowed('Gear/DungeonBar.lua', '-- fojjicore', 'fojji')
     assert not _named_where_allowed('Gear/RunTimer.lua', 'local OTHER_DUNGEON_ADDONS = { "fojjicore" }', 'fojji')
@@ -816,7 +830,7 @@ def test_every_decision_says_how_it_is_kept():
 
 def test_every_test_the_decisions_name_exists():
     text = read(DECISIONS)
-    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia-Website)/[\w./-]+?)(?:::(\w+))?`', text)
+    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia_Characters|Amisia-Website)/[\w./-]+?)(?:::(\w+))?`', text)
     assert named
     for path, func in named:
         full = os.path.join(ROOT, path)
@@ -858,3 +872,22 @@ def test_the_documents_point_to_features_and_specs(arch):
     for doc in ('docs/FEATURES.md', 'docs/specs'):
         assert doc in claude, f'CLAUDE.md does not name {doc}'
         assert doc in arch, f'ARCHITECTURE.md does not name {doc}'
+
+
+def test_the_key_bindings_are_read_by_the_client_itself():
+    # a folder's Bindings.xml loads without the TOC (listed there it would load as a frame file); each binding has its
+    # name and its function in the folder's code (F-291)
+    for module in modules.MODULES:
+        folder = modules.folder(module)
+        path = os.path.join(folder, 'Bindings.xml')
+        assert 'Bindings.xml' not in read(os.path.join(folder, modules.toc_name(module)))
+        if not os.path.exists(path):
+            continue
+        xml = read(path)
+        code = '\n'.join(text for _, text in addon_files(exts=('.lua',)))
+        names = re.findall(r'<Binding name="(\w+)" header="(\w+)"', xml)
+        assert names
+        for name, header in names:
+            assert f'BINDING_NAME_{name} =' in code and f'BINDING_HEADER_{header} =' in code, name
+        for fn in re.findall(r'\bif (\w+) then \1\(\) end', xml):
+            assert f'_G.{fn} =' in code, fn

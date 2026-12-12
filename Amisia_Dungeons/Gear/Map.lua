@@ -1232,11 +1232,15 @@ end
 ns.RegisterSlash("ziel", { en = "target", desc = L["Zielfenster mit Kompass zeigen oder ausblenden"],
     run = function() windowOpen() end })
 
-ns.RegisterSlash("karte", { en = "map", args = L["[<Link> | aus | pins | pfeil]"],
-    desc = L["Karte: Ziel zur Quelle eines Items, Pins und Pfeil"],
+ns.RegisterSlash("karte", { en = "map", args = L["[<Link> | klein | aus | pins | pfeil]"],
+    desc = L["Karte: Ziel zur Quelle eines Items, kleine Dungeonkarte, Pins und Pfeil"],
     run = function(rest)
         rest = (rest or ""):match("^%s*(.-)%s*$")
         local word = rest:lower()
+        if word == "klein" or word == "small" then   -- l10n-ok: command word (F-291)
+            if ns.DungeonMapWindow then ns.DungeonMapWindow.Toggle() end
+            return
+        end
         if not ns.HasData("MAP") then
             ns.msg(NO_DATA)
             return
@@ -1263,7 +1267,7 @@ ns.RegisterSlash("karte", { en = "map", args = L["[<Link> | aus | pins | pfeil]"
         else
             local id = itemOf(rest)
             if not id then
-                ns.msg(L["Aufruf: /amisia karte [<Item-Link> | aus | pins | pfeil]"])
+                ns.msg(L["Aufruf: /amisia karte [<Item-Link> | klein | aus | pins | pfeil]"])
                 return
             end
             local ok, why = ns.MapSetTarget(id)

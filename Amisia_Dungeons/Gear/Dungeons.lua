@@ -1063,7 +1063,8 @@ end
 -- drop counts know of its NPC (ns.DropItems: also materials, recipes), without grey items and the quest
 -- starters of the other faction (F-288), each { id, gain,
 -- slotKey, mine, p, rate, n, K, src, owned, wished, upgrade, fit, rec } as a boss's plan items (gain only
--- where the item is gear for the character; fit where the chosen spec can use it, F-271); by drop chance,
+-- where the item is gear for the character; fit where the chosen spec can use it, F-271; a set token as the own
+-- set piece it stands for, pieces = ns.TierTokens.Pieces, F-295); by drop chance,
 -- then upgrades, wishes, quality and id. Kept per boss until the state changes.
 local lootKey, lootRes = nil, {}
 function D.BossLoot(dkey, name, npc)
@@ -1128,15 +1129,20 @@ function D.BossLoot(dkey, name, npc)
     for _, a in ipairs(all) do
         local id, rec = a[1], a[2]
         local gain, slotKey, mine, score
-        if o.class then gain, slotKey, mine, score = D.Gain(id, o) end
+        -- a set token counts as the set piece of the own class and spec (F-295)
+        local pieces = ns.TierTokens.Pieces(id)
+        local piece = pieces and o.class and ns.TierTokens.Piece(id, o.class, o.spec) or nil
+        local worn = piece and piece.id or id
+        if o.class then gain, slotKey, mine, score = D.Gain(worn, o) end
         -- fit: gear the spec can wear and whose stats it values, or a weapon for the other hand (F-271);
         -- stats still loading leave it open (nil) and the list uncached
         local fit = type(gain) == "number" and (score or 0) > 0
         if mine == "switch" then fit = true elseif mine == "loading" then fit, loading = nil, true end
+        if pieces then fit = piece ~= nil end
         if type(gain) ~= "number" then gain, slotKey, mine = nil, nil, nil end
-        local owned = ownedOf(id)
-        local wished = c and c.wish and c.wish[id] ~= nil or false
-        local up = gain ~= nil and (isUp(gain, mine) or ownSet[id] == true) and not owned or false
+        local owned = ownedOf(worn)
+        local wished = c and c.wish and (c.wish[id] ~= nil or c.wish[worn] ~= nil) or false
+        local up = gain ~= nil and (isUp(gain, mine) or ownSet[worn] == true) and not owned or false
         local p0, est = chanceOf(rec), false
         if not p0 then
             local q = quality(id) or 0
@@ -1145,7 +1151,7 @@ function D.BossLoot(dkey, name, npc)
         end
         local p, rate, n, K, src = D.Rate(ob, id, p0, raid, est)
         out[#out + 1] = { id = id, gain = gain, slotKey = slotKey, mine = mine, p = p, rate = rate, n = n, K = K,
-            src = src, owned = owned, wished = wished, upgrade = up, fit = fit, rec = rec, q = quality(id) or 0 }
+            src = src, owned = owned, wished = wished, upgrade = up, fit = fit, rec = rec, q = quality(id) or 0, pieces = pieces }
     end
     -- by drop chance (F-271), the unknown ones last; at the same chance upgrades, wishes, quality
     table.sort(out, function(p, q)
@@ -1157,6 +1163,39 @@ function D.BossLoot(dkey, name, npc)
     end)
     if not loading then lootRes[ck] = out end
     return out
+end
+
+-- The loot list of D.BossLoot by quality (F-295): the best first, the same quality as before (drop chance and so on).
+function D.LootByQuality(list)
+    local out, at = {}, {}
+    for i, it in ipairs(list) do out[i], at[it] = it, i end
+    table.sort(out, function(p, q)
+        if p.q ~= q.q then return p.q > q.q end
+        return at[p] < at[q]
+    end)
+    return out
+end
+
+-- A set token's pieces as loot rows (F-295): { { id, class, piece, own = for the own class and spec, gain, slotKey, owned,
+-- wished, upgrade } }, the own class first, in it the own spec; mineOnly: only what is for the own class and spec.
+function D.TokenLoot(pieces, mineOnly)
+    local o = D.Opts() or {}
+    local c = ns.BisChar and ns.BisChar()
+    local rows = {}
+    for i, p in ipairs(pieces) do
+        local own = o.class ~= nil and ns.TierTokens.For(p, o.class, o.spec)
+        if own or not mineOnly then
+            local gain, slotKey, mine
+            if own then gain, slotKey, mine = D.Gain(p.id, o) end
+            if type(gain) ~= "number" then gain, slotKey, mine = nil, nil, nil end
+            local owned = p.class == o.class and ownedOf(p.id) or nil
+            rows[#rows + 1] = { id = p.id, class = p.class, piece = p, own = own, gain = gain, slotKey = slotKey, mine = mine, owned = owned,
+                wished = c and c.wish and c.wish[p.id] ~= nil or false, upgrade = gain ~= nil and isUp(gain, mine) and not owned or false,
+                rank = (own and 0 or p.class == o.class and 100 or 200) + i }
+        end
+    end
+    table.sort(rows, function(a, b) return a.rank < b.rank end)
+    return rows
 end
 
 -- Whether a fact key is a raid.

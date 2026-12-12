@@ -9,7 +9,7 @@
 -- each with where it is taken and handed in ("Karte"), what it needs and its objective, the next step
 -- highlighted ("Nächsten Schritt auf der Karte"). The values come from Gear/Dungeons.lua; item texts,
 -- marks, tooltips, clicks, menus and the cache are the gear page's (ns.GearPageKit). The state stays
--- in settings.bis (dungeon, dsort, dpart); the view and the open quest path only in memory (the first
+-- in settings.bis (dungeon, dsort, dpart, lootSort); the view and the open quest path only in memory (the first
 -- open of a session shows the table, a /reload starts there again).
 -- F-265: the start shows the dungeons as picture cards by default (settings.bis.dview "table": the table):
 -- the picture, a wing's whole instance over its name, the level, the keys at the top right (their tooltip:
@@ -345,6 +345,16 @@ local function showBosses(B, e)
         for i, row in ipairs(loot) do
             if row.id == focus.id then V.loot.offset = math.max(0, i - math.max(1, V.loot.rowCount or 1)) end
         end
+    end
+    -- a set token just opened: the list moves as far as its pieces need, the token stays in view (F-295)
+    if V.opened then
+        local rows, first, last = math.max(1, V.loot.rowCount or 1), nil, nil
+        for i, row in ipairs(loot) do
+            if row.id == V.opened and row.it and row.it.pieces then first, last = i, i
+            elseif first and row.piece and last == i - 1 then last = i end
+        end
+        if first and last > (V.loot.offset or 0) + rows then V.loot.offset = math.min(first - 1, last - rows) end
+        V.opened = nil
     end
     V.list:SetItems(heads)
     V.loot:SetItems(loot)
@@ -719,6 +729,10 @@ local BTEXT = {
     -- where a chance comes from (F-268): other players' counts in Forever, or Classic data
     community = L["Von anderen Spielern in Forever gezählt, nicht von der Gilde."],
     classic = L["Classic-Daten: in Forever kann die Chance anders sein."],
+    -- the order of the loot and the set tokens (F-295)
+    byChance = L["Dropchance"], byChanceTip = L["Die höchste Dropchance oben, unbekannte Chancen am Ende."],
+    byQuality = L["Qualität"], byQualityTip = L["Die beste Qualität oben, bei gleicher Qualität die höchste Dropchance."],
+    token = L["Set-Marke: %s"], tokenTip = L["Klick: zeigt oder verbirgt die Set-Teile, für die diese Marke ist."],
 }
 -- the separators of the boss's line ("Stufe 21 | Humanoid | Elite") and of the place line (both grey)
 local BAR, DOT = " | ", " · "
@@ -796,6 +810,10 @@ fillBossView = function(B, h, n)
     local V = B.bossView
     local head = V.head
     head.boss = h
+    for _, key in ipairs({ "quality", "chance" }) do
+        head.sorts[key]:SetShown(h ~= nil and (V.lootItems or 0) > 1)
+        head.sorts[key]:SetOn((state().lootSort == "quality") == (key == "quality"))
+    end
     -- the image at the head's right: the chosen boss, else the instance's own (F-271)
     if B.art and B.art.SetModelNpc then
         B.art:SetModelNpc(ns.Dungeons.ModelNpc(V.entry or B.entry, h and { npc = h.b.npc or h.npc }))
@@ -907,9 +925,17 @@ lootRows = function(B, h)
         -- spec can use and the wishes (F-271). A recipe stands in its group below, not twice.
         local inGroup = {}
         for _, rec in ipairs(recipes or {}) do inGroup[rec.id] = true end
-        for _, it in ipairs(ns.Dungeons.BossLoot(e.key, h.text, h.b.npc or h.npc)) do
+        local D = ns.Dungeons
+        local loot = D.BossLoot(e.key, h.text, h.b.npc or h.npc)
+        if state().lootSort == "quality" then loot = D.LootByQuality(loot) end
+        for _, it in ipairs(loot) do
             if not inGroup[it.id] and (not B.lootSpec or it.fit ~= false or it.wished) then
-                out[#out + 1] = { kind = "item", id = it.id, it = it, rec = it.rec, wished = it.wished, owned = it.owned }
+                local open = it.pieces and B.tokenOpen and B.tokenOpen[it.id] or false
+                out[#out + 1] = { kind = "item", id = it.id, it = it, rec = it.rec, wished = it.wished, owned = it.owned, open = open }
+                -- a set token's pieces under it while it is open (F-295)
+                for _, x in ipairs(open and D.TokenLoot(it.pieces, B.lootSpec ~= nil) or {}) do
+                    out[#out + 1] = { kind = "item", id = x.id, it = x, wished = x.wished, owned = x.owned, piece = x.piece }
+                end
             end
         end
     end
@@ -925,6 +951,25 @@ lootRows = function(B, h)
     return out, items
 end
 
+-- "Priester, Schatten" in the class's colour: whom a set piece is for (F-295).
+local function pieceLine(p)
+    local names = ns.Gear.CLASS_NAMES or {}
+    local spec = ns.TierTokens.SpecText(p)
+    return ns.ClassColored(names[p.class] or p.class, p.class) .. (spec ~= "" and (GREY .. " · " .. spec .. "|r") or "")
+end
+
+-- "Set-Marke: Paladin, Schurke, Priester" (F-295)
+local function tokenLine(pieces)
+    local names, seen, out = ns.Gear.CLASS_NAMES or {}, {}, {}
+    for _, p in ipairs(pieces) do
+        if not seen[p.class] then
+            seen[p.class] = true
+            out[#out + 1] = names[p.class] or p.class
+        end
+    end
+    return BTEXT.token:format(table.concat(out, ", "))
+end
+
 local function fillLootRow(r, e)
     local item = e.kind == "item" or e.kind == nil
     local group = e.kind == "recipes"
@@ -936,6 +981,17 @@ local function fillLootRow(r, e)
     r.sel:SetShown(item and focus ~= nil and focus.id ~= nil and focus.id == e.id)
     r.rate:SetText("")
     r.gain:SetText("")
+    -- a set token's sign; its pieces stand in from it (F-295)
+    local token = item and e.it and e.it.pieces
+    r.fold:SetShown(token and true or false)
+    if token then r.fold:SetTexture(e.open and BV.MINUS or BV.PLUS) end
+    local x = e.piece and BV.PIECE_X or 0
+    if r.indent ~= x then
+        r.indent = x
+        r.frame:SetPoint("LEFT", BV.ICON_X + x, 0)
+        r.name:SetPoint("TOPLEFT", BV.LOOT_TEXT_X + x, BV.LOOT_NAME_Y)
+        r.sub:SetPoint("TOPLEFT", BV.LOOT_TEXT_X + x, BV.LOOT_SUB_Y)
+    end
     if group then
         r.sign:SetTexture(e.open and BV.MINUS or BV.PLUS)
         r.groupName:SetText(BTEXT.recipes:format(e.n))
@@ -959,8 +1015,16 @@ local function fillLootRow(r, e)
     local it = e.it
     -- the owned mark only: the star at the row's end shows the wish
     r.name:SetText(marks({ owned = it.owned }) .. itemText(it.id))
-    local place = placeLine(it.id, it.slotKey)
-    r.sub:SetText(place ~= "" and (GREY .. place .. "|r") or "")
+    local place
+    if e.piece then
+        place = pieceLine(e.piece)
+    elseif token then
+        place = GREY .. tokenLine(token) .. "|r"
+    else
+        place = placeLine(it.id, it.slotKey)
+        place = place ~= "" and (GREY .. place .. "|r") or ""
+    end
+    r.sub:SetText(place)
     r.rate:SetText(chanceText(it))
     -- an upgrade's gain beside the chance, green (F-250)
     r.gain:SetText(it.upgrade and gainText(it) or "")
@@ -1049,7 +1113,22 @@ local function buildBossView(B, top)
     head.sub:SetPoint("TOPRIGHT", -BV.END, BV.HEAD_SUB_Y)
     head.place = W.Text(head, T.FONT.text)
     head.place:SetPoint("TOPLEFT", BV.HEAD_TEXT_X, BV.HEAD_PLACE_Y)
-    head.place:SetPoint("TOPRIGHT", -BV.END, BV.HEAD_PLACE_Y)
+    -- the order of the loot: by drop chance or by quality (F-295), kept in settings.bis.lootSort
+    head.sorts = {}
+    for _, d in ipairs({ { "quality", BTEXT.byQuality, BTEXT.byQualityTip }, { "chance", BTEXT.byChance, BTEXT.byChanceTip } }) do
+        local chip = W.Tab(head, d[2], function()
+            state().lootSort = d[1] == "quality" and "quality" or nil
+            V.loot.offset = 0
+            if V.entry then showBosses(B, V.entry) end
+        end)
+        W.FitChip(chip)
+        W.Tooltip(chip, d[2], d[3])
+        if head.sorts[1] then chip:SetPoint("RIGHT", head.sorts[1], "LEFT", -BV.END, 0) else chip:SetPoint("BOTTOMRIGHT", -BV.END, BV.END) end
+        head.sorts[#head.sorts + 1] = chip
+        head.sorts[d[1]] = chip
+    end
+    -- the place line ends before them (its own height: both points at its top)
+    head.place:SetPoint("TOPRIGHT", head.sorts.chance, "TOPLEFT", -BV.END, BV.HEAD_PLACE_Y + BV.HEAD_H - BV.END - T.CHIP_H)
     local line = head:CreateTexture(nil, "ARTWORK")
     line:SetHeight(1)
     line:SetColorTexture(1, 1, 1, 1)
@@ -1082,6 +1161,14 @@ local function buildBossView(B, top)
         r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
         -- the thin rounded ring of the planner's slots (D-81 Nachtrag)
         if ns.GoalsKit then ns.GoalsKit.roundIcon(r.frame, T.PLANNER.DOLL, r.icon) end
+        -- a set token's plus or minus on the icon's lower right corner (F-295)
+        local over = CreateFrame("Frame", nil, r)
+        over:SetAllPoints(r.frame)
+        if over.SetFrameLevel and r.frame.GetFrameLevel then over:SetFrameLevel(r.frame:GetFrameLevel() + 3) end
+        r.fold = over:CreateTexture(nil, "OVERLAY")
+        r.fold:SetSize(BV.SIGN, BV.SIGN)
+        r.fold:SetPoint("BOTTOMRIGHT", BV.FOLD_OUT, -BV.FOLD_OUT)
+        r.fold:Hide()
         local starX = BV.END
         local rateX = starX + BV.STAR + BV.END
         local gainX = rateX + BV.RATE_W + BV.END
@@ -1137,6 +1224,14 @@ local function buildBossView(B, top)
                 return
             end
             if e.kind == "gap" then return end
+            -- a plain click on a set token shows or hides its pieces (F-295); Shift, Ctrl and the right button as on any item
+            if e.it and e.it.pieces and button ~= "RightButton" and not (IsShiftKeyDown() or IsControlKeyDown()) then
+                B.tokenOpen = B.tokenOpen or {}
+                B.tokenOpen[e.id] = not e.open or nil
+                V.opened = not e.open and e.id or nil
+                if V.entry then showBosses(B, V.entry) end
+                return
+            end
             itemClick(self, e, button)
         end)
         r:SetScript("OnEnter", function(self)
@@ -1164,6 +1259,7 @@ local function buildBossView(B, top)
                     end
                 end
             end
+            if it and it.pieces then GameTooltip:AddLine(BTEXT.tokenTip, 0.31, 0.82, 0.42, true) end
             GameTooltip:AddLine(DTEXT.itemHint, 0.6, 0.6, 0.6)
             GameTooltip:Show()
         end)

@@ -76,11 +76,12 @@ end
 
 -- The loaded parts (F-202, D-130; F-228, D-158): "r" the raid part (the core's since F-228, always there;
 -- older versions without it ran Amisia without raid), then a letter per loaded module: "g" Ausrüstung,
--- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187; "rgdtq" all). Before F-228 "g" stood for all
--- three; before F-253 the quests were part of "d".
+-- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187), "c" Charaktere (F-292; "rgdtqc" all). Before
+-- F-228 "g" stood for all three; before F-253 the quests were part of "d".
 local function ownModules()
     return "r" .. (ns.HasModule("gear") and "g" or "") .. (ns.HasModule("dungeons") and "d" or "")
         .. (ns.HasModule("talents") and "t" or "") .. (ns.HasModule("quests") and "q" or "")
+        .. (ns.HasModule("characters") and "c" or "")
 end
 ns.VersionModules = ownModules
 
@@ -451,16 +452,17 @@ function ns.VersionRows()
     return rows
 end
 
--- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests" in the order of the
--- tabs. No field (before F-202) is every module; before F-228 (2.104.0) "g" stood for all three.
-local MODULE_KEYS = { { "g", "gear" }, { "d", "dungeons" }, { "t", "talents" }, { "q", "quests" } }
+-- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests", "characters" in load
+-- order. No field (before F-202) is every module of that time; before F-228 (2.104.0) "g" stood for all three.
+local MODULE_KEYS = { { "g", "gear" }, { "d", "dungeons" }, { "t", "talents" }, { "q", "quests" }, { "c", "characters", new = true } }
 function ns.VersionModuleKeys(r)
     local out = {}
     if type(r) ~= "table" or not r.v then return out end
     local m = r.m
     local all = m == nil or (m:find("g", 1, true) and ns.CompareVersion(r.v, "2.104.0") < 0)
     for _, k in ipairs(MODULE_KEYS) do
-        if all or m:find(k[1], 1, true) then out[#out + 1] = k[2] end
+        -- new: no Amisia of that time had it
+        if (all and not k.new) or (m and m:find(k[1], 1, true)) then out[#out + 1] = k[2] end
     end
     return out
 end

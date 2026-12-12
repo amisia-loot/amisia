@@ -406,14 +406,15 @@ local function lineSort(a, b)
 end
 
 -- The own characters of this realm and faction with their lines: { { name, current, lines = { { group, spell,
--- label, at } } } }, the current character first, then by name; characters without a line left out.
-function PC.Own()
+-- label, at } } } }, the current character first, then by name; characters without a line left out. all: those of
+-- other realms and the other faction too (the page "IDs & Abklingzeiten", F-292).
+function PC.Own(all)
     local store = ownStore(false)
     local out = {}
     if not store then return out end
     local me = myName()
     for name, e in pairs(store) do
-        if type(e) == "table" and sameRealm(e) then
+        if type(e) == "table" and (all or sameRealm(e)) then
             local lines = {}
             for g, spell in pairs(entryGroups(e)) do
                 lines[#lines + 1] = { group = g, spell = spell, label = PC.Label(spell), at = e[spell] }

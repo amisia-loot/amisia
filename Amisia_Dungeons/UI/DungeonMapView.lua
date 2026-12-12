@@ -1,0 +1,910 @@
+-- The instance map (F-146, F-270, F-291): a view any frame can hold, in as many places at once as wanted (the
+-- part Karte of the pages Dungeons and Raids, the small dungeon map). It shows the client's own map art of the
+-- instance's floors, else the tile map of Data/DungeonMaps.lua with the bosses' spots and the entrance (D-202), else
+-- a text; the wheel zooms at the cursor, a drag moves it, the arrows change the floor. A boss stands there with its
+-- round portrait (W.Portrait, D-193; the setting dungeonmap.portraits off: the client's skull), grey once killed in
+-- the run, the next open one of the order in a gold glow; a click opens it on its page (ns.ShowDungeonBoss), a right
+-- click marks it as one to kill (Gear/BossMarks.lua, F-294: the game's skull at its corner). Sizes:
+-- T.DMAP, the floor row's T.DPART.MAP.
+--
+--   V.New(parent, opts) -> view   a frame the caller anchors and shows. opts.bar: the floor row above the map;
+--                                 opts.small: smaller marks, the floor row as wide as the view, the status line under
+--                                 the map; opts.chips: the status line under the map too, so the row has room for chips
+--   V.Show(view, dkey, floor)     fills it (floor nil: the one it stands on, a new key's first one)
+--   V.Layout(view)                places everything anew at view.zoom, view.ox, view.oy
+--
+-- For the own position (F-290), all in pixels of the floor shown (view.tileMap.floors[view.floor], which carries
+-- the place in the world of Gear/PosFloor.lua: s, fx, fy, z0, z1, a); nothing here measures or asks for a position:
+--   V.SetPlayer(view, p)          the point: p = { x, y, r (the circle's radius), live (false: pale), color, turn (the
+--                                 wedge's way, radians against the clock from the map's top; nil: no wedge) }, or nil
+--                                 for none. Cheap enough for every frame. The caller clears it on another floor.
+--                                 view.me is its frame (nil before the first point), for a tooltip; clicks go through
+--   V.Center(view, px, py)        brings that place to the middle, as far as the map's edges allow; the zoom stays
+--                                 (nothing is placed anew for less than half a pixel)
+--   V.SetStatus(view, text)       the status line in place of the hint (nil: the hint again)
+--   V.SetFollow(view, on)         view.follow; a drag or a floor arrow turns it off. view.OnFollow(view, on) hears
+--                                 of every change (the chip "Folgen"). While on, V.Show to another floor keeps the zoom
+--   view.OnShowFloor(view)        called after every fill (another key or floor)
+--   view.tools                    where the chips go: the free right end of the floor row (opts.small: of the
+--                                 status line), anchored at its right edge, for the owner to size
+--
+-- V.Has(key): whether there is a map to show · V.HasPlace(view): whether the one shown lies in the world ·
+-- V.StandsIn(key): whether the character stands in its instance · V.NextBoss(key): the next one as the dungeon bar says
+local ADDON, ns = ...
+ns.Load(function()
+local L = ns.L
+local W, T = ns.W, ns.Theme
+local D, S = T.DPART, T.DMAP
+local GREY, GOLD = T.GREY, T.GOLD
+
+local V = {}
+ns.DungeonMapView = V
+-- the views made, for what changes outside the pages' refresh
+local views = {}
+
+local MTEXT = {
+    none = L["Für diese Instanz hat das Spiel keine Karte."],
+    unknown = L["Amisia kennt die Karte dieser Instanz noch nicht."],
+    floor = L["Ebene %d von %d"],
+    hint = L["Mausrad: zoomen · Ziehen: verschieben"],
+    hidden = L["Das Spiel zeigt deine Position hier nicht."],
+    prev = L["Ebene darüber"], next = L["Ebene darunter"],
+    entrance = L["Eingang"],
+    entranceTip = L["Ungefährer Ort des Eingangs"],
+    spot = L["Ort nach Classic-Daten, in Forever kann er abweichen."],
+    seen = L["Hier begann der Kampf bei anderen Spielern in Forever."],
+    killed = L["In diesem Lauf getötet"],
+    nextBoss = L["Nächster Boss"],
+    boss = L["Boss"],
+    marked = L["Markiert: diesen Boss willst du töten"],
+    markTip = L["Rechtsklick: als Ziel markieren"],
+    unmarkTip = L["Rechtsklick: Markierung entfernen"],
+    goal = L["Markierte Bosse: %d/%d · als Nächstes %s"],
+    goalDone = L["Alle markierten Bosse besiegt (%d)"],
+}
+-- the own point's direction: an arrowhead at the top of a square the point sits in the middle of (tools/make_ui_icons.py)
+local WEDGE = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\map_wedge"
+local MAP_ARROW = "Interface\\Minimap\\MinimapArrow"
+-- a boss's spot without portraits: the client's skull; the entrance: the map legend's dungeon mark
+local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
+local ENTRANCE_ATLAS = "Dungeon"
+local ENTRANCE_FILE = D.ACCESS.MAP
+
+---------------------------------------------------------------------------
+-- The maps: the client's art, the tile map
+---------------------------------------------------------------------------
+-- The art of a floor (uiMapID): { w, h, tileW, tileH, files }, or nil when the client has none.
+local function floorArt(uiMap)
+    local M = C_Map
+    if not (M and M.GetMapArtLayers and M.GetMapArtLayerTextures) then return nil end
+    local ok, layers = pcall(M.GetMapArtLayers, uiMap)
+    local info = ok and type(layers) == "table" and layers[1] or nil
+    if type(info) ~= "table" then return nil end
+    local ok2, files = pcall(M.GetMapArtLayerTextures, uiMap, 1)
+    if not ok2 or type(files) ~= "table" or #files == 0 then return nil end
+    local w, h = tonumber(info.layerWidth), tonumber(info.layerHeight)
+    local tw, th = tonumber(info.tileWidth), tonumber(info.tileHeight)
+    if not (w and h and tw and th) or w <= 0 or h <= 0 or tw <= 0 or th <= 0 then return nil end
+    return { w = w, h = h, tileW = tw, tileH = th, files = files }
+end
+
+-- The tile map (F-270, D-202). ForeverDB's legend gives each tile q "quarter turns": where the texture's top edge
+-- points on the map, 0 right (as stored), 1 down, 2 left, 3 up, that is q quarter turns clockwise. The corners of the
+-- tile on screen show the texture's point turned back: one turn takes the screen corner (sx, sy) to the texture's
+-- (sy, 1 - sx), so with q = 1 the texture's top-left corner lands top right and its top edge runs down the right side.
+-- Always a turn, never a mirror (tests/test_dungeon_tile_map.lua checks it). As SetTexCoord's eight numbers: ULx,
+-- ULy, LLx, LLy, URx, URy, LRx, LRy, for the part (u0..u1, v0..v1 of the tile on screen) that is drawn.
+local function turnCoords(q, u0, u1, v0, v1)
+    local c = {}
+    for i, s in ipairs({ { u0, v0 }, { u0, v1 }, { u1, v0 }, { u1, v1 } }) do
+        local u, v = s[1], s[2]
+        for _ = 1, q % 4 do u, v = v, 1 - u end
+        c[2 * i - 1], c[2 * i] = u, v
+    end
+    return c
+end
+local TURN = { [0] = turnCoords(0, 0, 1, 0, 1), turnCoords(1, 0, 1, 0, 1), turnCoords(2, 0, 1, 0, 1), turnCoords(3, 0, 1, 0, 1) }
+V.TURN = TURN
+
+-- A tile cut to its floor (fw x fh pixels): { fdid, x, y, w, h, coords } of the part inside, nil when none is. Some
+-- tiles reach far past the floor (the Deadmines' land above); cut here, they never draw outside the map.
+local function cutTile(fd, x, y, w, h, q, fw, fh)
+    local x0, y0 = math.max(x, 0), math.max(y, 0)
+    local x1, y1 = math.min(x + w, fw), math.min(y + h, fh)
+    if x1 <= x0 or y1 <= y0 then return nil end
+    return { fd, x0, y0, x1 - x0, y1 - y0, turnCoords(q, (x0 - x) / w, (x1 - x) / w, (y0 - y) / h, (y1 - y) / h) }
+end
+V.CutTile = cutTile
+
+-- The tile map of a dungeon or raid key from Data/DungeonMaps.lua (lazy, ns.Data): { inst, floors = { { name, w, h,
+-- tiles = { { fdid, x, y, w, h, texture coords } }, s, fx, fy, z0, z1, a } } (cut to the floor), spots = { { floor, x, y, key, n, seen (a place seen in Forever) } }, ent = { floor, x, y } }, or nil.
+-- One instance may hold several keys (the wings of the Scarlet Monastery): they share it.
+local tileCache = {}
+function V.TileMap(dkey)
+    local f = dkey and ns.Runs.Fact(dkey)
+    local inst = f and tonumber(f.inst)
+    if not inst or not ns.HasData("DUNGEON_MAPS") then return nil end
+    local all = ns.Data("DUNGEON_MAPS")
+    if tileCache.src ~= all then tileCache = { src = all } end
+    local m = tileCache[inst]
+    if m ~= nil then return m or nil end
+    local r = type(all) == "table" and all[inst] or nil
+    if type(r) ~= "table" or type(r.f) ~= "table" or #r.f == 0 then
+        tileCache[inst] = false
+        return nil
+    end
+    m = { inst = inst, floors = {}, spots = {} }
+    for i, fl in ipairs(r.f) do
+        local fw, fh = math.max(1, tonumber(fl[2]) or 1), math.max(1, tonumber(fl[3]) or 1)
+        local tiles = {}
+        for fd, x, y, w, h, q in tostring(fl[4] or ""):gmatch("(%d+):(%-?%d+):(%-?%d+):(%d+):(%d+):(%d)") do
+            w, h = tonumber(w), tonumber(h)
+            if w > 0 and h > 0 then
+                tiles[#tiles + 1] = cutTile(tonumber(fd), tonumber(x), tonumber(y), w, h, tonumber(q), fw, fh)
+            end
+        end
+        local name = ns.GERMAN and fl.de or fl[1]
+        m.floors[i] = { name = type(name) == "string" and name or "", w = fw, h = fh, tiles = tiles }
+        -- its place in the world, where the data has it (F-290): s, fx, fy, z0, z1, a
+        if ns.PosFloor then ns.PosFloor.Frame(m.floors[i], fl) end
+    end
+    for _, b in ipairs(type(r.b) == "table" and r.b or {}) do
+        if m.floors[b[1]] then m.spots[#m.spots + 1] = { floor = b[1], x = b[2], y = b[3], key = b[4], n = b[5], seen = b[6] == "f" } end
+    end
+    if type(r.e) == "table" and m.floors[r.e[1]] then m.ent = { floor = r.e[1], x = r.e[2], y = r.e[3] } end
+    tileCache[inst] = m
+    return m
+end
+
+-- The floor a key's map opens on: the one of its first boss (a wing of a shared instance), else the first.
+local function startFloor(tm, dkey)
+    local best
+    for _, s in ipairs(tm.spots) do
+        if s.key == dkey and (not best or s.n < best.n) then best = s end
+    end
+    return best and best.floor or 1
+end
+
+-- The room the map has (its clip's size; before the first layout the page's).
+local function roomOf(v)
+    local w, h = v.clip:GetWidth() or 0, v.clip:GetHeight() or 0
+    if w <= 0 then w = T.PAGE_W_NOW or T.PAGE_W end
+    if h <= 0 then h = 300 end
+    return w, h
+end
+
+---------------------------------------------------------------------------
+-- Placing: the map at its zoom, the marks over it
+---------------------------------------------------------------------------
+-- The map's tiles at scale s.
+local function placeTiles(v, art, s)
+    if art.list then
+        -- the tile map: each tile at its place and size in floor pixels (cut to the floor)
+        for i, t in ipairs(v.tiles) do
+            local d = art.list[i]
+            if d then
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", v.canvas, "TOPLEFT", d[2] * s, -d[3] * s)
+                t:SetSize(math.max(1, d[4] * s), math.max(1, d[5] * s))
+            end
+        end
+        return
+    end
+    local cols = math.ceil(art.w / art.tileW)
+    for i, t in ipairs(v.tiles) do
+        if i <= #art.files then
+            local c, r = (i - 1) % cols, math.floor((i - 1) / cols)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", v.canvas, "TOPLEFT", c * art.tileW * s, -r * art.tileH * s)
+            t:SetSize(art.tileW * s, art.tileH * s)
+        end
+    end
+end
+
+-- The marks' places (p.mx, p.my, from the map's upper left corner) on a map mw x mh: their own, marks too near to
+-- each other pushed apart so none hides another; never further than S.SHIFT of its size from its own place.
+local function spreadMarks(v, mw, mh)
+    local list = {}
+    for _, p in ipairs(v.spots) do
+        if p.x then
+            p.mx, p.my = p.x / 100 * mw, p.y / 100 * mh
+            list[#list + 1] = p
+        end
+    end
+    for _ = 1, S.ROUNDS do
+        local moved = false
+        for i = 1, #list - 1 do
+            local a = list[i]
+            for j = i + 1, #list do
+                local b = list[j]
+                local dx, dy = b.mx - a.mx, b.my - a.my
+                local dist, want = math.sqrt(dx * dx + dy * dy), (a.size + b.size) / 2 * S.SPREAD
+                if dist < want - 0.5 then
+                    local push = (want - dist) / 2
+                    if dist < 0.01 then
+                        dx, dy = push, 0   -- at one place: side by side
+                    else
+                        dx, dy = dx / dist * push, dy / dist * push
+                    end
+                    a.mx, a.my, b.mx, b.my = a.mx - dx, a.my - dy, b.mx + dx, b.my + dy
+                    moved = true
+                end
+            end
+        end
+        for _, p in ipairs(list) do
+            local x, y = p.x / 100 * mw, p.y / 100 * mh
+            local dx, dy = p.mx - x, p.my - y
+            local far, most = math.sqrt(dx * dx + dy * dy), p.size * S.SHIFT
+            if far > most then p.mx, p.my = x + dx / far * most, y + dy / far * most end
+        end
+        if not moved then break end
+    end
+end
+
+-- The entrance's word beside its mark p (at x, y in the room rw wide): right of it, left where the room ends or a boss
+-- stands.
+local function placeWord(v, p, x, y, rw)
+    local half, w = p.size / 2, p.word:GetStringWidth() + S.LABEL_GAP + 2 * S.PLATE_PAD
+    local function free(from, to)
+        if from < 0 or to > rw then return false end
+        for _, o in ipairs(v.spots) do
+            if o ~= p and o.x then
+                local ox, oy = o.mx + v.ox, o.my + v.oy
+                if math.abs(oy - y) < o.size / 2 + 6 and ox + o.size / 2 > from and ox - o.size / 2 < to then return false end
+            end
+        end
+        return true
+    end
+    local left = not free(x + half, x + half + w) and free(x - half - w, x - half)
+    p.word:ClearAllPoints()
+    if left then
+        p.word:SetPoint("RIGHT", p, "LEFT", -S.LABEL_GAP, 0)
+    else
+        p.word:SetPoint("LEFT", p, "RIGHT", S.LABEL_GAP, 0)
+    end
+end
+
+local function placeMarks(v, rw, rh)
+    for _, p in ipairs(v.spots) do
+        if p.x then
+            local x, y, half = p.mx + v.ox, p.my + v.oy, p.size / 2
+            -- a mark in sight stands whole in the room, one out of sight leaves with the map
+            if x >= 0 and x <= rw and half * 2 < rw then x = math.max(half, math.min(rw - half, x)) end
+            if y >= 0 and y <= rh and half * 2 < rh then y = math.max(half, math.min(rh - half, y)) end
+            p:ClearAllPoints()
+            p:SetPoint("CENTER", v.marks, "TOPLEFT", x - v.ox, v.oy - y)
+            if p.kind == "entrance" then placeWord(v, p, x, y, rw) end
+        end
+    end
+end
+
+local function placePlayer(v)
+    local me, p = v.me, v.player
+    if not me then return end
+    if not (p and v.art and v.scale) then return me:Hide() end
+    me:ClearAllPoints()
+    me:SetPoint("CENTER", v.marks, "TOPLEFT", p.x * v.scale, -p.y * v.scale)
+    local d = math.max(S.DOT + 2 * S.DOT_RIM, 2 * (p.r or 0) * v.scale)
+    me.circle:SetSize(d, d)
+    me:Show()
+end
+
+-- The offset o of a map size long in a room so long: never past the map's edge, a smaller one centred.
+local function clamp(o, size, room)
+    if size <= room then return (room - size) / 2 end
+    return math.max(room - size, math.min(0, o))
+end
+
+-- Places the map at its zoom and offset (kept inside the map's edges) and the marks over it.
+function V.Layout(v)
+    local art = v.art
+    if not art then return placePlayer(v) end
+    local rw, rh = roomOf(v)
+    local fit = math.min(rw / art.w, rh / art.h)
+    local s = fit * v.zoom
+    local mw, mh = art.w * s, art.h * s
+    v.ox, v.oy = clamp(v.ox, mw, rw), clamp(v.oy, mh, rh)
+    v.canvas:ClearAllPoints()
+    v.canvas:SetPoint("TOPLEFT", v.clip, "TOPLEFT", v.ox, -v.oy)
+    v.canvas:SetSize(mw, mh)
+    -- a drag only moves the canvas; the tiles and the marks' spread change with the scale
+    if v.scale ~= s or v.dirty then
+        placeTiles(v, art, s)
+        spreadMarks(v, mw, mh)
+        v.dirty = nil
+    end
+    v.scale = s
+    if v.pin.x then
+        v.pin:ClearAllPoints()
+        v.pin:SetPoint("CENTER", v.canvas, "TOPLEFT", v.pin.x * mw, -v.pin.y * mh)
+    end
+    placeMarks(v, rw, rh)
+    placePlayer(v)
+end
+
+---------------------------------------------------------------------------
+-- The marks: bosses and the entrance
+---------------------------------------------------------------------------
+local function sizeOf(v, what) return v.opts.small and S.SMALL[what] or S[what] end
+
+-- The cursor from the map room's upper left corner.
+local function cursor(v)
+    local x, y = GetCursorPosition()
+    local sc = v.clip:GetEffectiveScale()
+    sc = sc > 0 and sc or 1
+    local left, top = v.clip:GetLeft() or 0, v.clip:GetTop() or 0
+    return (x or 0) / sc - left, top - (y or 0) / sc
+end
+
+-- A drag moves the map, also one that begins on a mark (v.moved: further than a click).
+local function startDrag(v, button)
+    if button ~= "LeftButton" or not v.art then return end
+    local sx, sy = cursor(v)
+    local ox, oy = v.ox, v.oy
+    v.moved = false
+    v.clip:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate Journal map drag", function()
+        local x, y = cursor(v)
+        if not v.moved and math.abs(x - sx) < S.CLICK and math.abs(y - sy) < S.CLICK then return end
+        if not v.moved then
+            v.moved = true
+            V.SetFollow(v, false)
+        end
+        v.ox, v.oy = ox + (x - sx), oy + (y - sy)
+        V.Layout(v)
+    end))
+end
+local function stopDrag(v) v.clip:SetScript("OnUpdate", nil) end
+
+-- The ring of the boss mark p: gold, bright for the next boss and under the mouse, grey once killed (W.DimPortrait).
+local function paintRing(p, over)
+    if not p.port then return end
+    W.DimPortrait(p.port, p.killed)
+    local c = over and S.OVER or p.isNext and S.NEXT_COLOR or nil
+    if c then p.port.ring:SetVertexColor(c[1], c[2], c[3], 1) end
+end
+
+-- The mark i of view v (a boss or the entrance), made on first use. A frame, not a button: it hands a drag on.
+local function markOf(v, i)
+    local p = v.spots[i]
+    if p then return p end
+    p = CreateFrame("Frame", nil, v.marks)
+    p.back = p:CreateTexture(nil, "BACKGROUND")   -- the dark rim, the next boss's gold glow
+    p.back:SetPoint("CENTER")
+    p.back:SetTexture(W.DISC)
+    p.back:Hide()
+    p.icon = p:CreateTexture(nil, "OVERLAY")
+    p.icon:SetAllPoints()
+    p:EnableMouse(true)
+    p:SetScript("OnMouseDown", function(_, button) startDrag(v, button) end)
+    p:SetScript("OnMouseUp", function(_, button)
+        stopDrag(v)
+        if button == "LeftButton" and not v.moved and p.boss and ns.ShowDungeonBoss then
+            GameTooltip:Hide()
+            ns.ShowDungeonBoss(p.boss[1], p.boss[2])
+        elseif button == "RightButton" and p.boss then
+            GameTooltip:Hide()
+            ns.BossMarks.Toggle(p.boss[1], p.boss[2])
+        end
+    end)
+    p.SetOver = paintRing   -- W.Tooltip tells it
+    v.spots[i] = p
+    return p
+end
+
+-- The mark p over the others: level (its portrait's frames with it).
+local function raise(v, p, level)
+    local l = v.marks:GetFrameLevel() + level
+    p:SetFrameLevel(l)
+    if p.port then
+        p.port:SetFrameLevel(l + 1)
+        p.port.top:SetFrameLevel(l + 3)
+    end
+end
+
+-- The game's skull mark at the upper right corner of the boss mark p, over its portrait; gone without a mark.
+local function markWanted(p, on)
+    p.wanted = on
+    if not (on or p.skull) then return end
+    if not p.skull then
+        p.skull = CreateFrame("Frame", nil, p)
+        p.skull.tex = p.skull:CreateTexture(nil, "OVERLAY")
+        p.skull.tex:SetAllPoints()
+        p.skull.tex:SetTexture(ns.BossMarks.FILE)
+        p.skull:SetPoint("CENTER", p, "TOPRIGHT", -S.WANTED_IN, -S.WANTED_IN)
+    end
+    p.skull:SetShown(on)
+    if not on then return end
+    local size = math.floor(p.size * S.WANTED + 0.5)
+    p.skull:SetSize(size, size)
+    p.skull:SetFrameLevel(p:GetFrameLevel() + 5)
+    p.skull.tex:SetDesaturated(p.killed)
+end
+
+-- The mark p as a boss's portrait (npc nil: the skull in the ring): killed grey, the next one larger in a gold glow.
+local function fillPortrait(v, p, npc)
+    p.size = sizeOf(v, p.isNext and "NEXT" or "BOSS")
+    if not p.port then
+        p.port = W.Portrait(p, p.size)
+        p.port:SetPoint("CENTER")
+    end
+    p.port:SetSize(p.size, p.size)
+    p.port.skull:SetSize(math.floor(p.size / 2), math.floor(p.size / 2))
+    p.port:Show()   -- shown first: a hidden model frame loses its creature (W.Portrait)
+    W.SetPortrait(p.port, npc)
+    paintRing(p)
+    local c, rim = p.isNext and S.NEXT_COLOR or S.RIM_COLOR, p.isNext and S.GLOW or S.RIM
+    p.back:SetVertexColor(c[1], c[2], c[3], p.isNext and S.GLOW_A or c[4])
+    p.back:SetSize(p.size + 2 * rim, p.size + 2 * rim)
+    p.back:Show()
+    p.icon:Hide()
+end
+
+-- The mark p as a plain picture.
+local function fillIcon(p, size)
+    p.size = size
+    if p.port then p.port:Hide() end
+    p.back:Hide()
+    p.icon:Show()
+end
+
+-- The next boss of dkey's order, { i, name }, as the dungeon bar's list says it: the first one alive (with marks the
+-- first marked one), with or without a spot on the map. Nil without a known run order or with all (marked) ones killed.
+function V.NextBoss(dkey)
+    if not (dkey and ns.Runs.Encounters(dkey)) then return nil end
+    for _, b in ipairs((ns.DungeonBar.Bosses(dkey)) or {}) do
+        if b.next then return b end
+    end
+end
+
+-- The marks of floor fi of the tile map tm for key dkey: the bosses (those of a sibling wing say whose they are) and
+-- the entrance.
+local function fillSpots(v, tm, fi, dkey)
+    local n = 0
+    local portraits = ns.Get("dungeonmap.portraits") ~= false
+    local first = tm and V.NextBoss(dkey)
+    for _, s in ipairs(tm and tm.spots or {}) do
+        if s.floor == fi then
+            n = n + 1
+            local p = markOf(v, n)
+            local fact = s.key and ns.Runs.Fact(s.key)
+            local name = fact and type(fact.order) == "table" and fact.order[s.n] or nil
+            local killed = fact and ns.Runs.Killed(s.key, s.n) or false
+            p.x, p.y, p.kind, p.title = s.x, s.y, "boss", name or MTEXT.boss
+            p.killed, p.isNext = killed, first ~= nil and s.key == dkey and s.n == first.i
+            p.boss = name and { s.key, s.n } or nil
+            if portraits then
+                fillPortrait(v, p, name and ns.Dungeons.BossNpc(s.key, name) or nil)
+            else
+                fillIcon(p, D.MAP.SPOT)
+                p.icon:SetTexture(SKULL)
+                p.icon:SetDesaturated(killed)
+                p.icon:SetAlpha(killed and T.DBOSS.DIM_ALPHA or 1)
+            end
+            raise(v, p, killed and 1 or p.isNext and 11 or 6)
+            local wanted = p.boss ~= nil and ns.BossMarks.Has(s.key, s.n)
+            markWanted(p, wanted)
+            local lines = {}
+            if fact and s.key ~= dkey and ns.Dungeons and ns.Dungeons.Name then lines[#lines + 1] = ns.Dungeons.Name(fact) end
+            if killed then lines[#lines + 1] = MTEXT.killed end
+            if p.isNext then lines[#lines + 1] = MTEXT.nextBoss end
+            if wanted then lines[#lines + 1] = MTEXT.marked end
+            lines[#lines + 1] = s.seen and MTEXT.seen or MTEXT.spot
+            if p.boss then lines[#lines + 1] = wanted and MTEXT.unmarkTip or MTEXT.markTip end
+            p.tip = table.concat(lines, "\n")
+            W.Tooltip(p, p.title, p.tip)
+            if p.word then p.word:Hide() p.plate:Hide() end
+            p:SetSize(p.size, p.size)
+            p:Show()
+        end
+    end
+    local e = tm and tm.ent
+    if e and e.floor == fi then
+        n = n + 1
+        local p = markOf(v, n)
+        p.x, p.y, p.kind, p.title, p.tip = e.x, e.y, "entrance", MTEXT.entrance, MTEXT.entranceTip
+        p.killed, p.isNext, p.boss = false, false, nil
+        markWanted(p, false)
+        fillIcon(p, sizeOf(v, "ENTRANCE"))
+        if W.HasAtlas(ENTRANCE_ATLAS) then p.icon:SetAtlas(ENTRANCE_ATLAS) else p.icon:SetTexture(ENTRANCE_FILE) end
+        p.icon:SetDesaturated(false)
+        p.icon:SetAlpha(1)
+        if not p.word then
+            p.word = W.Text(p, T.FONT.title)
+            p.word:SetText(MTEXT.entrance)
+            p.plate = p:CreateTexture(nil, "BACKGROUND")
+            p.plate:SetColorTexture(S.PLATE[1], S.PLATE[2], S.PLATE[3], S.PLATE[4])
+            p.plate:SetPoint("TOPLEFT", p.word, "TOPLEFT", -S.PLATE_PAD, S.PLATE_PAD)
+            p.plate:SetPoint("BOTTOMRIGHT", p.word, "BOTTOMRIGHT", S.PLATE_PAD, -S.PLATE_PAD)
+        end
+        p.word:Show()
+        p.plate:Show()
+        raise(v, p, 5)
+        W.Tooltip(p, p.title, p.tip)
+        p:SetSize(p.size, p.size)
+        p:Show()
+    end
+    for i = n + 1, #v.spots do
+        v.spots[i].x = nil
+        v.spots[i]:Hide()
+    end
+end
+
+---------------------------------------------------------------------------
+-- The view
+---------------------------------------------------------------------------
+-- The ground of a tile map on the room: the client's parchment, shaded; plain dark brown where the client lacks it.
+local function buildGround(v)
+    v.ground = v.clip:CreateTexture(nil, "BACKGROUND")
+    v.ground:SetAllPoints()
+    if GetFileIDFromPath and GetFileIDFromPath(S.GROUND) == nil then
+        v.ground:SetColorTexture(S.GROUND_BG[1], S.GROUND_BG[2], S.GROUND_BG[3], 1)
+    else
+        v.ground:SetTexture(S.GROUND)
+        v.ground:SetVertexColor(S.GROUND_TINT[1], S.GROUND_TINT[2], S.GROUND_TINT[3], 1)
+    end
+    -- the border darkens towards the edge, over the tiles and under the marks
+    v.shade = CreateFrame("Frame", nil, v.clip)
+    v.shade:SetAllPoints()
+    v.shade:SetFrameLevel(v.canvas:GetFrameLevel() + 1)
+    if not CreateColor then return end
+    local dark, clear = CreateColor(0, 0, 0, S.SHADE_A), CreateColor(0, 0, 0, 0)
+    local function edge(a, b, across, from, to)
+        local t = v.shade:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetPoint(a)
+        t:SetPoint(b)
+        if across then t:SetWidth(S.SHADE) else t:SetHeight(S.SHADE) end
+        if not (t.SetGradient and pcall(t.SetGradient, t, across and "HORIZONTAL" or "VERTICAL", from, to)) then t:Hide() end
+    end
+    edge("TOPLEFT", "BOTTOMLEFT", true, dark, clear)
+    edge("TOPRIGHT", "BOTTOMRIGHT", true, clear, dark)
+    edge("TOPLEFT", "TOPRIGHT", false, clear, dark)       -- VERTICAL runs upwards
+    edge("BOTTOMLEFT", "BOTTOMRIGHT", false, dark, clear)
+end
+
+-- The floor row: the arrows and the floor's name after them (opts.small: between them), the hint at its right end
+-- (low: under the map).
+local function buildBar(v, low)
+    local M = D.MAP
+    local function step(by)
+        return function()
+            V.SetFollow(v, false)
+            V.Show(v, v.key, v.floor + by)
+        end
+    end
+    v.prev = W.ArrowButton(v, "left", M.ARROW, step(-1))
+    v.prev:SetPoint("TOPLEFT", 0, -(M.BAR_H - M.ARROW) / 2)
+    W.Tooltip(v.prev, MTEXT.prev)
+    v.label = W.Text(v, T.FONT.title, not v.opts.small and S.LABEL_W or nil)
+    v.next = W.ArrowButton(v, "right", M.ARROW, step(1))
+    W.Tooltip(v.next, MTEXT.next)
+    if v.opts.small then
+        v.next:SetPoint("TOPRIGHT", 0, -(M.BAR_H - M.ARROW) / 2)
+        v.label:SetPoint("LEFT", v.prev, "RIGHT", M.GAP, 0)
+        v.label:SetPoint("RIGHT", v.next, "LEFT", -M.GAP, 0)
+        v.label:SetJustifyH("CENTER")
+    else
+        v.next:SetPoint("LEFT", v.prev, "RIGHT", M.GAP, 0)
+    end
+    v.hint = W.Text(v, T.FONT.hint, not low and M.HINT_W or nil)
+    v.hint:SetText(MTEXT.hint)
+    v.tools = CreateFrame("Frame", nil, v)
+    v.tools:SetSize(1, low and v.opts.small and S.STATUS_H or M.BAR_H)
+    if low then
+        v.hint:SetPoint("BOTTOMLEFT", T.LAYOUT.TEXT_X, 2)
+        v.hint:SetPoint("RIGHT", v, "BOTTOMRIGHT", -T.LAYOUT.TEXT_X, 8)
+    else
+        v.hint:SetPoint("TOPRIGHT", -T.LAYOUT.TEXT_X, -(M.BAR_H - 12) / 2)
+        v.hint:SetJustifyH("RIGHT")
+    end
+    v.tools:SetPoint(v.opts.small and "BOTTOMRIGHT" or "TOPRIGHT", 0, 0)
+    if not v.opts.bar then
+        v.prev:Hide()
+        v.next:Hide()
+        v.label:Hide()
+    end
+end
+
+-- A new map view on parent (the caller anchors and shows it); opts: see the top of the file.
+function V.New(parent, opts)
+    local M = D.MAP
+    local v = CreateFrame("Frame", nil, parent)
+    v.opts = opts or {}
+    local low = v.opts.small or v.opts.chips or not v.opts.bar
+    buildBar(v, low)
+    v.inset = W.Inset(v)
+    v.inset:SetPoint("TOPLEFT", 0, v.opts.bar and -(M.BAR_H + M.GAP) or 0)
+    v.inset:SetPoint("BOTTOMRIGHT", 0, low and S.STATUS_H or 0)
+    v.clip = CreateFrame("Frame", nil, v.inset)
+    v.clip:SetPoint("TOPLEFT", 3, -3)
+    v.clip:SetPoint("BOTTOMRIGHT", -3, 3)
+    if v.clip.SetClipsChildren then v.clip:SetClipsChildren(true) end
+    v.canvas = CreateFrame("Frame", nil, v.clip)
+    -- the last column and row of tiles reach past the map's edge
+    if v.canvas.SetClipsChildren then v.canvas:SetClipsChildren(true) end
+    buildGround(v)
+    -- the marks' layer lies on the canvas but does not cut them at the map's edge
+    v.marks = CreateFrame("Frame", nil, v.clip)
+    v.marks:SetAllPoints(v.canvas)
+    v.marks:SetFrameLevel(v.canvas:GetFrameLevel() + 2)
+    v.tiles = {}
+    v.spots = {}
+    v.pin = v.canvas:CreateTexture(nil, "OVERLAY")
+    v.pin:SetTexture(MAP_ARROW)
+    v.pin:SetSize(M.PIN, M.PIN)
+    v.pin:Hide()
+    v.none = W.Text(v.clip, T.FONT.dim, not v.opts.small and 400 or nil, true)
+    v.none:SetPoint("CENTER")
+    if v.opts.small then
+        v.none:SetPoint("LEFT", T.LAYOUT.TEXT_X, 0)
+        v.none:SetPoint("RIGHT", -T.LAYOUT.TEXT_X, 0)
+    end
+    v.none:SetJustifyH("CENTER")
+    v.none:SetText(MTEXT.none)
+    v.floor, v.zoom, v.ox, v.oy, v.follow = 1, 1, 0, 0, false
+    -- the wheel zooms at the cursor, a drag moves the map
+    v.clip:EnableMouse(true)
+    v.clip:EnableMouseWheel(true)
+    v.clip:SetScript("OnMouseWheel", function(_, delta)
+        if not v.art then return end
+        local old = v.zoom
+        v.zoom = math.max(1, math.min(M.ZOOM_MAX, v.zoom * (delta > 0 and M.WHEEL or 1 / M.WHEEL)))
+        local cx, cy = cursor(v)
+        local k = v.zoom / old
+        v.ox, v.oy = cx - (cx - v.ox) * k, cy - (cy - v.oy) * k
+        V.Layout(v)
+    end)
+    v.clip:SetScript("OnMouseDown", function(_, button) startDrag(v, button) end)
+    v.clip:SetScript("OnMouseUp", function() stopDrag(v) end)
+    v.clip:SetScript("OnHide", function() stopDrag(v) end)
+    v.clip:SetScript("OnSizeChanged", function() V.Layout(v) end)
+    views[#views + 1] = v
+    return v
+end
+
+-- The marked bosses of dkey in a line (F-294): how many are dead and which one is next; nil without marks.
+local function goalText(dkey)
+    if not dkey then return nil end
+    local dead, n = ns.BossMarks.Count(dkey)
+    if n == 0 then return nil end
+    if dead == n then return MTEXT.goalDone:format(n) end
+    for _, b in ipairs((ns.DungeonBar.Bosses(dkey)) or {}) do
+        if b.next then return MTEXT.goal:format(dead, n, b.name) end
+    end
+end
+
+-- The line of v: the position's status, the marked bosses, the hint.
+local function showStatus(v)
+    v.hint:SetText(v.status or goalText(v.key) or v.hintText or MTEXT.hint)
+end
+
+function V.SetStatus(v, text)
+    v.status = text
+    showStatus(v)
+end
+
+function V.SetFollow(v, on)
+    on = on and true or false
+    if v.follow == on then return end
+    v.follow = on
+    if v.OnFollow then v.OnFollow(v, on) end
+end
+
+function V.Center(v, px, py)
+    if not (v.art and v.scale) then return end
+    local rw, rh = roomOf(v)
+    local mw, mh = v.art.w * v.scale, v.art.h * v.scale
+    local ox, oy = clamp(rw / 2 - px * v.scale, mw, rw), clamp(rh / 2 - py * v.scale, mh, rh)
+    if math.abs(ox - v.ox) < 0.5 and math.abs(oy - v.oy) < 0.5 then return end
+    v.ox, v.oy = ox, oy
+    V.Layout(v)
+end
+
+-- The own point of v: a dot with a dark rim in a faint circle, the wedge around it, over the marks.
+local function buildPlayer(v)
+    local me = CreateFrame("Frame", nil, v.marks)
+    me:SetSize(S.DOT, S.DOT)
+    me:SetFrameLevel(v.marks:GetFrameLevel() + 20)
+    local function disc(layer, size)
+        local t = me:CreateTexture(nil, layer)
+        t:SetTexture(W.DISC)
+        t:SetPoint("CENTER")
+        t:SetSize(size, size)
+        return t
+    end
+    me.circle = disc("BACKGROUND", S.DOT)
+    me.rim = disc("ARTWORK", S.DOT + 2 * S.DOT_RIM)
+    me.rim:SetVertexColor(0, 0, 0, 0.8)
+    me.dot = disc("OVERLAY", S.DOT)
+    me.wedge = me:CreateTexture(nil, "ARTWORK")
+    me.wedge:SetTexture(WEDGE)
+    me.wedge:SetPoint("CENTER")
+    me.wedge:SetSize(S.WEDGE, S.WEDGE)
+    me.wedge:Hide()
+    -- the mouse finds it for the tooltip; a click or a drag goes to what lies under it
+    if me.SetMouseClickEnabled then
+        me:EnableMouse(true)
+        me:SetMouseClickEnabled(false)
+    end
+    v.me = me
+    return me
+end
+
+function V.SetPlayer(v, p)
+    v.player = p
+    if p then
+        local me = v.me or buildPlayer(v)
+        local c = p.color or GOLD
+        local r, g, b = c.r or c[1], c.g or c[2], c.b or c[3]
+        me.dot:SetVertexColor(r, g, b, 1)
+        me.circle:SetVertexColor(r, g, b, S.CIRCLE)
+        me:SetAlpha(p.live == false and S.PALE or 1)
+        local turn = me.wedge.SetRotation and p.turn
+        me.wedge:SetShown(turn and true or false)
+        if turn then
+            me.wedge:SetVertexColor(r, g, b, 1)
+            me.wedge:SetRotation(turn)
+        end
+    end
+    placePlayer(v)
+end
+
+-- The floors of a dungeon or raid key: the facts' maps, else the ones learned inside (Runs.lua), or
+-- an empty list.
+function V.Floors(dkey)
+    local f = dkey and ns.Runs.Fact(dkey)
+    if f and type(f.maps) == "table" and #f.maps > 0 then return f.maps end
+    return f and ns.Runs.Floors(f.inst) or {}
+end
+
+-- Whether the client keeps the map from addons now (Enum.AddOnRestrictionType.Map, 4; on in instances since
+-- the game update of 2026-12-05, self-test 2026-12-09; D-210).
+local function mapLocked()
+    local E = _G.Enum and Enum.AddOnRestrictionType
+    return ns.AddOnRestricted(E and E.Map or 4)
+end
+
+-- Whether the character stands in the instance of key (one of the keys of its map, D-106).
+function V.StandsIn(key)
+    if not (key and ns.Runs and ns.Runs.Here) then return false end
+    local k, _, keys = ns.Runs.Here()
+    if k == key then return true end
+    for _, x in ipairs(keys or {}) do
+        if x == key then return true end
+    end
+    return false
+end
+
+-- Whether the client has the art of any of these floors (uiMap ids).
+local function anyArt(floors)
+    for _, id in ipairs(floors) do
+        if floorArt(id) then return true end
+    end
+    return false
+end
+
+function V.Has(key)
+    return V.TileMap(key) ~= nil or anyArt(V.Floors(key))
+end
+
+-- Whether a floor of the map v shows has its place in the world.
+function V.HasPlace(v)
+    for _, fl in ipairs(v.tileMap and v.tileMap.floors or {}) do
+        if fl.s then return true end
+    end
+    return false
+end
+
+-- Fills view v with key's floor (nil: the one it stands on; another instance starts on its first floor, zoomed out; a tile map on
+-- the floor of the key's first boss). The client's own art of the floors wins; without it the tile map of
+-- Data/DungeonMaps.lua (F-270, D-202); without both the texts "no map" or "not known yet".
+function V.Show(v, key, floor)
+    local floors = V.Floors(key)
+    local tm = not anyArt(floors) and V.TileMap(key) or nil
+    if v.key ~= key then v.key, v.floor, v.zoom, v.ox, v.oy = key, tm and startFloor(tm, key) or 1, 1, 0, 0 end
+    if floor then v.floor = floor end
+    local count = tm and #tm.floors or #floors
+    v.floor = math.max(1, math.min(count, v.floor))
+    v.tileMap = tm
+    local uiMap = not tm and floors[v.floor] or nil
+    local place = tm and ("tiles:" .. tm.inst .. ":" .. v.floor) or uiMap
+    -- another floor starts zoomed out; a map that follows the player keeps its zoom on the way
+    if v.place ~= place and not v.follow then v.zoom, v.ox, v.oy = 1, 0, 0 end
+    v.place, v.uiMap = place, uiMap
+    local art
+    local name = ""
+    if tm then
+        local fl = tm.floors[v.floor]
+        art = #fl.tiles > 0 and { w = fl.w, h = fl.h, list = fl.tiles } or nil
+        name = fl.name
+    else
+        art = uiMap and floorArt(uiMap) or nil
+        if uiMap and C_Map and C_Map.GetMapInfo then
+            local ok, info = pcall(C_Map.GetMapInfo, uiMap)
+            name = ok and type(info) == "table" and ns.Plain(info.name) or ""
+        end
+    end
+    v.art = art
+    -- the number first: a long name (all the floor's bosses) is cut at its end
+    v.label:SetText(count > 1 and (GREY .. MTEXT.floor .. "|r  %s"):format(v.floor, count, name or "") or (name or ""))
+    local arrows = count > 1 and v.opts.bar and true or false
+    v.prev:SetShown(arrows)
+    v.next:SetShown(arrows)
+    if v.opts.small then
+        -- one floor without a name: no row for it, the map takes its place
+        local row = v.opts.bar and (arrows or name ~= nil and name ~= "")
+        v.inset:SetPoint("TOPLEFT", 0, row and -(D.MAP.BAR_H + D.MAP.GAP) or 0)
+    else
+        -- one floor: its name from the row's left end
+        v.label:ClearAllPoints()
+        if arrows then
+            v.label:SetPoint("LEFT", v.next, "RIGHT", D.MAP.GAP, 0)
+        else
+            v.label:SetPoint("LEFT", v.prev, "LEFT", T.LAYOUT.TEXT_X, 0)
+        end
+    end
+    v.prev:SetEnabled(v.floor > 1)
+    v.next:SetEnabled(v.floor < count)
+    v.none:SetText(count == 0 and MTEXT.unknown or MTEXT.none)
+    v.none:SetShown(art == nil)
+    v.hint:SetShown(art ~= nil)
+    local files = art and (art.list or art.files) or {}
+    for i = #v.tiles + 1, #files do v.tiles[i] = v.canvas:CreateTexture(nil, "ARTWORK") end
+    for i, t in ipairs(v.tiles) do
+        local f = files[i]
+        if f then
+            local c = art.list and f[6] or TURN[0]
+            t:SetTexture(art.list and f[1] or f)
+            t:SetTexCoord(c[1], c[2], c[3], c[4], c[5], c[6], c[7], c[8])
+            t:Show()
+        else
+            t:Hide()
+        end
+    end
+    v.ground:SetShown(art ~= nil and tm ~= nil)
+    v.shade:SetShown(art ~= nil and tm ~= nil)
+    fillSpots(v, art and tm or nil, v.floor, key)
+    -- the player on this floor (inside the instance; since the game update of 2026-12-05 the client's map
+    -- restriction keeps the place, the map and the facing from addons in instances, D-210). Standing in this
+    -- instance without a place while the restriction is on, or on this floor without a place, the hint says so
+    -- instead of the zoom hint.
+    v.pin.x, v.pin.y = nil, nil
+    local onFloor = mapLocked() and V.StandsIn(key)
+    if art and uiMap and C_Map then
+        if C_Map.GetBestMapForUnit then
+            local ok, m = pcall(C_Map.GetBestMapForUnit, "player")
+            onFloor = onFloor or (ok and tonumber(ns.Plain(m)) == uiMap)
+        end
+        if C_Map.GetPlayerMapPosition then
+            local ok, pos = pcall(C_Map.GetPlayerMapPosition, uiMap, "player")
+            if ok and type(pos) == "table" then
+                local x, y
+                if type(pos.GetXY) == "function" then
+                    local okXY, px, py = pcall(pos.GetXY, pos)
+                    if okXY then x, y = px, py end
+                else
+                    x, y = pos.x, pos.y
+                end
+                x, y = tonumber(ns.Plain(x)), tonumber(ns.Plain(y))
+                if x and y and x > 0 and y > 0 and x < 1 and y < 1 then v.pin.x, v.pin.y = x, y end
+            end
+        end
+    end
+    v.pin:SetShown(v.pin.x ~= nil)
+    v.hintText = onFloor and v.pin.x == nil and art and MTEXT.hidden or MTEXT.hint
+    showStatus(v)
+    v.dirty = true
+    V.Layout(v)
+    if v.OnShowFloor then v.OnShowFloor(v) end
+end
+
+-- Fills the views on screen again; the pages do it themselves on a refresh, all: they too.
+local function refill(all)
+    for _, v in ipairs(views) do
+        if v.key and v:IsVisible() and (all or v.opts.small) then V.Show(v, v.key) end
+    end
+end
+ns.Listen("RUN", function() refill(false) end)
+ns.Listen("BOSS_MARKS", function() refill(true) end)
+ns.Listen("SETTING", function(path) if path == "dungeonmap.portraits" then refill(true) end end)
+end)

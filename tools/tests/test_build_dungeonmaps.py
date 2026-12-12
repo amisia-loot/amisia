@@ -1,7 +1,10 @@
 """tools/build_dungeonmaps.py (F-270, D-202): ForeverDB's dungeon maps (fixture fixtures/open_maps) into the lazy
 Amisia_Dungeons/Data/DungeonMaps.lua: tiles parsed (a token in another shape left out), floors without tiles kept,
 "Part n:" dropped from the names, boss spots named only by an encounter id of a fact of that instance, the entrance, an
-instance without any tiles left out, a missing cache leaving the file alone; the committed file is valid and in the TOC."""
+instance without any tiles left out, a missing cache leaving the file alone; the committed file is valid and in the TOC.
+The floors' place in the world (F-290): taken over, left out with a part missing or a terrain tile off the grid; the
+instances of tools/forever_dungeon_tiles.json with the boss spots seen in Forever."""
+import math
 import os
 import sys
 
@@ -88,5 +91,85 @@ def test_the_committed_file_is_valid_and_loaded():
     maps = ns.DUNGEON_MAPS
     assert maps[36] is not None and maps[189] is not None, 'the Deadmines and the Scarlet Monastery have a map'
     assert len(list(maps[189].f.values())) == 7
+    for inst, m in maps.items():
+        for f in m.f.values():
+            assert f[5] and f[6] and f[7], f'{inst}: a floor without its place in the world'
+    for inst in (33, 47, 209, 2959, 2970, 2974, 2981, 2994, 2998, 3001, 3039, 3052):
+        assert maps[inst] is not None, f'{inst}: the instances ForeverDB has no tiles for'
+    assert maps[33].b[1][6] == 'f' and maps[36].b[1][6] is None, 'the spots seen in Forever are marked'
     assert 'Data/DungeonMaps.lua' in [n for n, _, _ in modules.toc_entries()]
     assert 'DungeonMaps.lua' in open_sources.FOREVERDB_FILES, 'build.py sources keeps fetching it'
+
+
+def frames_of(data, inst):
+    return [f[4] for f in data[inst]['floors']]
+
+
+def test_each_floor_keeps_its_place_in_the_world():
+    maps, dungeons, credit = read()
+    data, _ = bm.build(maps, dungeons, FACTS)
+    assert frames_of(data, 189) == [(2, 0, 0, 1, 2, 0)] * 3
+    maps[189]['floors'][1].pop('z')
+    maps[189]['floors'][2].pop('x')
+    data, _ = bm.build(maps, dungeons, FACTS)
+    assert frames_of(data, 189) == [(2, 0, 0, 1, 2, 0), None, None], 'a part missing: no place at all'
+    f = lua_data.load(bm.render(data, credit), 'DungeonMaps.lua').DUNGEON_MAPS[189].f
+    assert [f[1][i] for i in range(5, 10)] == [2, 0, 0, 1, 2] and f[2][5] is None
+
+
+def test_a_terrain_tile_off_the_grid_takes_the_places_of_the_instance():
+    maps, dungeons, _ = read()
+    fl = maps[189]['floors'][0]
+    fl['t'] = '500:-20:-1087:1067:1067:0'
+    fl['x'], fl['y'] = -10.0, -543.5      # the tile's corner at -10 + 543.5 = 533.5 north, -543.5 + 10 = -533.5 west
+    assert frames_of(bm.build(maps, dungeons, FACTS)[0], 189)[0] is not None
+    fl['x'] = -5.0
+    data, _ = bm.build(maps, dungeons, FACTS)
+    assert frames_of(data, 189) == [None] * 3 and data[189]['floors'][0][3], 'no floor has a place, the map stays'
+
+
+def test_there_and_back_on_a_turned_floor():
+    frame = (2, 100, 50, None, None, 30)
+    x, y = bm.to_world(frame, 40, 10)
+    assert all(abs(a - b) < 1e-9 for a, b in zip(bm.to_floor(frame, x, y), (40, 10)))
+    px, py = bm.to_floor(frame, 110, 50)
+    assert px > 0 > py and abs(math.degrees(math.atan2(px, -py)) - 30) < 1e-9, 'north lies 30 degrees clockwise of up'
+
+
+EXTRA = {'33': {'floors': [
+    {'n': 'Yard', 'de': 'Hof', 'w': 1067, 'h': 1067, 's': 2, 'x': 0, 'y': 0, 't': '900:0:0:1067:1067:0'},
+    {'n': 'Cellar', 'de': 'Keller', 'w': 100, 'h': 100, 's': 2, 'x': -100, 'y': -100, 'a': 10, 't': '901:0:0:100:100:1'},
+    {'n': 'Vault', 'de': 'Gruft', 'w': 100, 'h': 100, 's': 2, 'x': -100, 'y': -100, 't': '902:0:0:100:100:1'},
+], 'level': {'2748': 2}}}
+
+
+def test_an_instance_foreverdb_has_no_tiles_for():
+    maps, dungeons, credit = read()
+    data, why = bm.build(maps, dungeons, FACTS, EXTRA, {(33, 2748): (-120, -115)})
+    assert 33 in data and 33 not in why
+    sfk = data[33]
+    assert [f[0] for f in sfk['floors']] == ['Yard', 'Cellar', 'Vault'] and sfk['floors'][1][4] == (2, -100, -100, None, None, 10)
+    fl, x, y, key, n, src = sfk['boss'][0]
+    assert (fl, key, n, src) == (2, 'sfk', 1, 'f') and 0 < x < 100 and 0 < y < 100, 'several floors hold him: the named one'
+    unnamed = {'33': {'floors': EXTRA['33']['floors']}}
+    assert bm.build(maps, dungeons, FACTS, unnamed, {(33, 2748): (-120, -115)})[0][33]['boss'][0][0] == 1, \
+        'nothing names the floor: the terrain, seen from above'
+    sfk = bm.build(maps, dungeons, FACTS, EXTRA, {})[0][33]
+    # ForeverDB: 81.63 % of 572 and 74.1 % of 538 pixels at 2 per yard from 0, 0
+    assert sfk['boss'][0] == (1, round(81.63 * 572 / 1067, 2), round(74.1 * 538 / 1067, 2), 'sfk', 1), 'else the Classic spot'
+    assert sfk['ent'] == (1, round(85.72 * 572 / 1067, 2), round(65.22 * 538 / 1067, 2))
+    text = bm.render(data, credit)
+    ns = lua_data.load(text, 'DungeonMaps.lua')
+    f = ns.DUNGEON_MAPS[33].f
+    assert f[2].a == 10 and f[2].de == 'Keller' and f[2][7] == -100 and f[2][8] is None and f[1].a is None
+    assert ns.DUNGEON_MAPS[33].b[1][6] == 'f'
+    assert 'Checkov23' in text and 'Data from Efficient Games (https://efficient.games)' in text
+    maps[33]['floors'][0]['t'] = '7:0:0:65:65:0'
+    assert bm.build(maps, dungeons, FACTS, EXTRA, {})[0][33]['floors'][0][3][0][0] == 7, 'ForeverDB\'s tiles once it has them'
+
+
+def test_the_place_players_pulled_a_boss_at():
+    files = [{'encounters': {'5': {'map': 33, 'positions': [{'map': 33, 'x': 0, 'y': 0}, {'map': 33, 'x': 10, 'y': 0}]}}},
+             {'encounters': {'5': {'map': 33, 'positions': [{'map': 33, 'x': 14, 'y': 0}, {'map': 1, 'x': 11, 'y': 0}]},
+                             '6': {'map': 33}}}]
+    assert bm.pulls(files) == {(33, 5): (10, 0)}, 'the place in the middle of the others; none of another map'

@@ -1,10 +1,11 @@
 -- The dungeon bar (F-168, D-98, AmisiaDungeonBar, tokens T.DUNGEONBAR): a small movable bar that shows
 -- itself inside a dungeon the facts know (ns.Runs.Here; in a raid only with dungeonbar.raids) and hides
--- again on leaving. One row: the instance's name (the drag handle) and up to four segments, each only
+-- again on leaving. One row: the instance's name (the drag handle) and the segments, each only
 -- when it has something to show and its setting is on:
 --   "Bosse 2/5"   the bosses of the game's order (Runs.lua: the kills of the own run), a list with a
 --                 tick on the killed ones and the next one in gold; a click opens the page on that boss
---                 (ns.ShowDungeonBoss)
+--                 (ns.ShowDungeonBoss), a right click marks it as one to kill (BossMarks.lua, F-294): its skull, and
+--                 "next" is the next marked one
 --   "Quests 3"    the dungeon's quests the character has or can still get (ns.DungeonQuests,
 --                 D.QuestState), the ready ones counted in green; a click on one opens its quest path
 --                 in the quest journal (ns.ShowDungeonQuest), as the journal's own click does
@@ -14,6 +15,8 @@
 --   "Notiz"       while the dungeon has an own note (DungeonNotes.lua, F-212): the note and the boss
 --                 notes, wrapped over the list's width; a right click opens the part Notiz of the page.
 --                 The boss list shows a boss's note grey under it.
+--   "Karte"       where the instance has a map: shows or hides the small dungeon map (DungeonMapWindow.lua, F-291);
+--                 a right click opens the part Karte of the page
 -- In a map of several dungeons (the Scarlet Monastery's four wings, the halves of Blackrock Spire; F-174,
 -- D-106) the bar names the client's instance and lists the bosses and quests of all of them until the
 -- first kill tells which one the character is in; from then on that one, with its own name.
@@ -38,7 +41,7 @@ ns.DungeonBar = DBar
 
 local GREEN, GREY, GOLD = T.GREEN, T.GREY, T.GOLD_TEXT
 local TICK_ICON = "|TInterface\\RaidFrame\\ReadyCheck-Ready:13:13|t"
-local SEGMENTS = { "bosses", "quests", "time", "route", "note" }
+local SEGMENTS = { "bosses", "quests", "time", "route", "note", "map" }
 DBar.SEGMENTS = SEGMENTS
 
 local bar, list
@@ -74,19 +77,21 @@ local function shownKeys(k)
 end
 DBar.ShownKeys = shownKeys
 
--- The bosses of k in the game's order: { { i, name, killed, next } }, killed count, total; nil
--- without an order. A boss counts as killed only when the facts know its encounter.
+-- The bosses of k in the game's order: { { i, name, killed, marked, next } }, killed count, total; nil
+-- without an order. A boss counts as killed only when the facts know its encounter. The next one is the first alive;
+-- with marks (F-294) the first marked one alive, none once all the marked ones are dead.
 function DBar.Bosses(k)
     local f = R.Fact(k)
     local order = f and type(f.order) == "table" and #f.order > 0 and f.order or nil
     if not order then return nil end
     local out, n, nextSet = {}, 0, false
+    local _, wanted = ns.BossMarks.Count(k)
     for i, name in ipairs(order) do
         local killed = R.Killed(k, i)
-        local b = { i = i, name = name, killed = killed }
+        local b = { i = i, name = name, killed = killed, marked = ns.BossMarks.Has(k, i) }
         if killed then
             n = n + 1
-        elseif not nextSet then
+        elseif not nextSet and (b.marked or wanted == 0) then
             b.next, nextSet = true, true
         end
         out[#out + 1] = b
@@ -258,12 +263,13 @@ function entriesOf.bosses(k)
         end
     end
     local NT = ns.DungeonNotes
-    local full = {}
+    local full, marked = {}, false
     for _, b in ipairs(out) do
         if b.head then
             full[#full + 1] = b
         else
             full[#full + 1] = DBar.BossEntry(b.key, b)
+            marked = marked or b.marked
             -- its own note grey under it (F-212)
             local t = NT and NT.Boss(b.key, NT.BossKey(b.key, b.i, b.name)) or ""
             if t ~= "" then
@@ -273,6 +279,10 @@ function entriesOf.bosses(k)
                 end
             end
         end
+    end
+    if marked then
+        full[#full + 1] = { text = GOLD .. L["Markierungen löschen"] .. "|r", note = "",
+            run = function() for _, sk in ipairs(keys) do ns.BossMarks.Clear(sk) end end }
     end
     return full
 end
@@ -289,8 +299,14 @@ function DBar.BossEntry(k, b)
     else
         text, note = name, ""
     end
-    return { text = text, note = note, boss = i, key = k,
-        run = function() if ns.ShowDungeonBoss then ns.ShowDungeonBoss(k, i) end end }
+    if b.marked then text = ns.BossMarks.ICON .. " " .. text end
+    return { text = text, note = note, boss = i, key = k, run = function(button)
+        if button == "RightButton" then
+            ns.BossMarks.Toggle(k, i)
+        elseif ns.ShowDungeonBoss then
+            ns.ShowDungeonBoss(k, i)
+        end
+    end }
 end
 function entriesOf.quests(k)
     local out, D = {}, ns.Dungeons
@@ -460,12 +476,13 @@ end
 -- The bar
 ---------------------------------------------------------------------------
 local TIPS = {
-    bosses = { L["Bosse##Leiste"], L["Die Bosse dieses Dungeons in der Reihenfolge des Spiels; ein Klick auf einen öffnet ihn auf der Seite."] },
+    bosses = { L["Bosse##Leiste"], L["Die Bosse dieses Dungeons in der Reihenfolge des Spiels; ein Klick auf einen öffnet ihn auf der Seite, ein Rechtsklick markiert ihn als Ziel."] },
     quests = { L["Quests##Leiste"], L["Die Quests dieses Dungeons, die du hast oder noch bekommen kannst; grün: fertig zum Abgeben. Ein Klick auf eine öffnet ihren Weg im Quest-Journal."] ..
         " " .. L["In einer Gruppe: \"2 teilen\" sind Quests aus deinem Log, die anderen mit Amisia fehlen (\"fehlt 2\" in der Liste)."] },
     time = { L["Zeit##Leiste"], L["Die Uhr dieses Laufs; ein Klick zeigt oder verbirgt das Fenster \"Lauf-Zeiten\"."] },
     route = { L["Route##Leiste"], L["Die Route, der du folgst: Stopp und Anzahl. Rechtsklick: weiter zum nächsten Stopp."] },
     note = { L["Notiz##Leiste"], L["Deine Notiz zu diesem Dungeon und seinen Bossen; ein Klick zeigt sie. Rechtsklick: auf der Seite bearbeiten."] },
+    map = { L["Karte"], L["Die kleine Dungeonkarte mit den Bossen; ein zweiter Klick schließt sie. Rechtsklick: die große Karte auf der Seite."] },
 }
 
 local function clicked(which, button)
@@ -478,6 +495,14 @@ local function clicked(which, button)
     end
     if which == "route" and button == "RightButton" then
         say(ns.Routes.Next())
+        return
+    end
+    if which == "map" then
+        if button == "RightButton" then
+            if ns.ShowDungeon then ns.ShowDungeon(key, "map") end
+        elseif ns.DungeonMapWindow then
+            ns.DungeonMapWindow.Toggle()
+        end
         return
     end
     if which == "note" and button == "RightButton" then
@@ -614,6 +639,7 @@ function DBar.Texts(k)
             if ns.DungeonNotes.Has(sk) then out.note = ns.DungeonNotes.ICON .. " " .. L["Notiz##Leiste"] end
         end
     end
+    if on("map") and ns.DungeonMapWindow and ns.DungeonMapWindow.Has(k) then out.map = L["Karte"] end
     return out
 end
 
@@ -726,6 +752,8 @@ ns.Listen("RUNTIMES", function(what)
 end)
 ns.Listen("ROUTES", function(what) if key and what == "follow" then DBar.Refresh() end end)
 ns.Listen("GROUP_QUESTS", function() if key then dirty = true end end)
+-- at once: the list answers the click
+ns.Listen("BOSS_MARKS", function() if key then DBar.Refresh() end end)
 ns.Listen("DUNGEON_NOTES", function() if key then dirty = true end end)
 for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP" }) do
     ns.OnEvent(e, soon)
@@ -750,6 +778,8 @@ ns.RegisterSettings{ key = "dungeonbar", label = L["Dungeon-Leiste"], order = 53
       tip = L["\"Route 3/7\": der Stopp der Route, der du folgst; Rechtsklick geht weiter."] },
     { key = "dungeonbar.note", type = "toggle", label = L["Notiz in der Leiste"], default = true, onChange = apply,
       tip = L["\"Notiz\": deine Notiz zu diesem Dungeon (Seite Dungeons, Reiter Notiz), ein Klick zeigt sie."] },
+    { key = "dungeonbar.map", type = "toggle", label = L["Karte in der Leiste"], default = true, onChange = apply,
+      tip = L["\"Karte\": öffnet und schließt die kleine Dungeonkarte, Rechtsklick öffnet die große auf der Seite."] },
     { key = "dungeonbar.noteChat", type = "toggle", label = L["Notiz beim Betreten im Chat"], default = true,
       tip = L["Betrittst du einen Dungeon oder Raid mit deiner Notiz, schreibt Amisia einmal ihre erste Zeile mit [Notiz] in den Chat (nur für dich)."] },
     { key = "dungeonbar.others", type = "toggle", label = L["Bosse und Zeit anderen Addons überlassen"], default = true, onChange = apply,

@@ -1,6 +1,6 @@
 """The modules of Amisia (F-202, D-130; F-228, D-158): the core (Amisia, with the raid part) never needs a
 module, the modules (Amisia_Gear "Ausrüstung", Amisia_Dungeons "Dungeons & Raids", Amisia_Talents "Talente",
-Amisia_Quests "Quests") need each other only behind a check (Quests may use Dungeons & Raids, which it needs,
+Amisia_Quests "Quests", Amisia_Characters "Charaktere") need each other only behind a check (Quests may use Dungeons & Raids, which it needs,
 F-253, D-187), and nothing that runs while the files load names a part that loads
 later.
 
@@ -8,7 +8,7 @@ tools/modules.py holds the membership (which file belongs to which part) and the
 a use (a call, an index, a field: ns.X(), ns.X.f(), ns.X[k], or the same through a local alias) of a
 symbol of another part than the core must be guarded: inside "if R then", after "R and" or "not R or" in
 the same expression, or after "if not R then ... return end"; R is the symbol itself, an alias of it or
-ns.HasModule("gear"/"dungeons"/"talents"/"quests"). A bare read (if ns.X then, local A = ns.X) uses nothing. The full rule is
+ns.HasModule("gear"/"dungeons"/"talents"/"quests"/"characters"). A bare read (if ns.X then, local A = ns.X) uses nothing. The full rule is
 in modules.check()'s docstring; the tests below show each form.
 """
 import os
@@ -56,7 +56,7 @@ def test_every_file_has_a_part():
     by = modules.files_by_module()
     assert sum(len(v) for v in by.values()) == sum(1 for n, _, _ in modules.toc_entries() if n.endswith('.lua'))
     assert len(by['core']) > 80 and len(by['gear']) > 15 and len(by['dungeons']) > 20 and len(by['talents']) >= 4
-    assert len(by['quests']) >= 7
+    assert len(by['quests']) >= 7 and len(by['characters']) >= 7
     # a path stands in one folder only (module_of and the tests' ADDON_FILE find a file by it)
     seen = {}
     for name, _, module in modules.toc_entries():
@@ -144,8 +144,20 @@ def test_a_module_uses_what_it_needs():
         assert '## Dependencies: Amisia, Amisia_Dungeons' in fh.read()
 
 
+def test_the_characters_are_on_from_the_start():
+    # D-219: Charaktere needs the core only and is the one module without "## DefaultState: disabled" (it is of use
+    # only when it writes along from the first login on); the others are off on a fresh install (D-158)
+    for module in modules.MODULES:
+        with open(modules.toc_path(module), encoding='utf-8') as fh:
+            toc = fh.read()
+        assert ('## DefaultState: disabled' in toc) == (module not in ('core', 'characters')), module
+    with open(modules.toc_path('characters'), encoding='utf-8') as fh:
+        assert '## Dependencies: Amisia\n' in fh.read()
+    assert bad('local function f() return ns.DungeonKey(1) end', 'Characters/Test.lua', 'characters')
+
+
 def test_nothing_of_a_later_part_while_the_files_load():
-    # the bodies run core, gear, dungeons, talents, quests (F-202, F-228, F-253): a body reads no symbol of a later part,
+    # the bodies run core, gear, dungeons, talents, quests, characters (F-202, F-228, F-253, F-292): a body reads no symbol of a later part,
     # even guarded; inside a function it may
     assert bad('local Bis = ns.Bis')
     assert bad('local c = ns.DungeonKey and ns.DungeonKey()', 'Gear/Test.lua', 'gear')

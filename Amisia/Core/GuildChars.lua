@@ -68,6 +68,17 @@ local function plainNum(v)
     return v
 end
 
+-- The professions of an account entry: "skill line:rank:maximum,...", at most 9; nil for anything else.
+local PROFS_MAX = 9
+local function cleanProfs(v)
+    if type(v) ~= "string" or #v > 200 then return nil end
+    local out = {}
+    for skill, rank, max in v:gmatch("(%d+):(%d+):(%d+)") do
+        if #out < PROFS_MAX then out[#out + 1] = ("%d:%d:%d"):format(tonumber(skill), tonumber(rank), tonumber(max)) end
+    end
+    return #out > 0 and table.concat(out, ",") or nil
+end
+
 ---------------------------------------------------------------------------
 -- The own characters of this account
 ---------------------------------------------------------------------------
@@ -93,7 +104,7 @@ local function ownIl()
     return validIl(il) and il or nil
 end
 
--- Reads the own character into AmisiaDB.account (class, level, item level, guild, now).
+-- Reads the own character into AmisiaDB.account (class, level, item level, guild, now; profs: ns.AccountReadProfs).
 function ns.GuildCharsReadOwn()
     local a = account()
     local name = ns.UnitFullName("player")
@@ -143,6 +154,42 @@ function ns.GuildCharsOwn(guild)
         return x.name < y.name
     end)
     return out, main.name
+end
+
+-- The ranks of the own professions into the account entry (F-292: the page Charaktere shows them for every
+-- character). Only what the spell book lists now; a book the client has not loaded leaves the old ones.
+function ns.AccountReadProfs()
+    local a = account()
+    local name = ns.UnitFullName("player")
+    local e = a and name and a.chars[name]
+    local Pr = ns.Prof
+    if type(e) ~= "table" or not (Pr and Pr.Own) then return nil end
+    local parts = {}
+    for _, p in ipairs(Pr.Own()) do
+        if not p.saved then parts[#parts + 1] = ("%d:%d:%d"):format(p.skill, p.rank, p.max) end
+    end
+    local text = cleanProfs(table.concat(parts, ","))
+    if text and text ~= e.profs then
+        e.profs = text
+        changed()
+    end
+    return e.profs
+end
+
+-- Every own character of the account this client knows: { [name] = { class, level, il, guild, at, profs =
+-- { { skill, rank, max } } } } (copies; F-292).
+function ns.AccountChars()
+    local out = {}
+    for name, e in pairs((account() or { chars = {} }).chars) do
+        if type(e) == "table" then
+            local profs = {}
+            for skill, rank, max in tostring(e.profs or ""):gmatch("(%d+):(%d+):(%d+)") do
+                profs[#profs + 1] = { skill = tonumber(skill), rank = tonumber(rank), max = tonumber(max) }
+            end
+            out[name] = { class = e.class, level = e.level, il = e.il, guild = e.guild, at = e.at, profs = profs }
+        end
+    end
+    return out
 end
 
 -- At login and entering the world, after a level up and a guild change; after equipment changes at
@@ -269,6 +316,7 @@ function ns.GuildCharsLoaded(DB)
             if type(e.class) ~= "string" or not e.class:match("^%u+$") or #e.class > 20 then e.class = nil end
             if type(e.level) ~= "number" or e.level < 1 or e.level > 99 or e.level ~= math.floor(e.level) then e.level = nil end
             if not validIl(e.il) then e.il = nil end
+            e.profs = cleanProfs(e.profs)
             if type(e.guild) ~= "string" or e.guild == "" or #e.guild > 64 or e.guild:find("[%c|]") then e.guild = nil end
         end
     end

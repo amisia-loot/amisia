@@ -1,6 +1,7 @@
 -- The tile map of the part Karte (F-270, D-202): a dungeon whose floors the client has no uiMap art for shows the
 -- tiles of Data/DungeonMaps.lua (the client's minimap textures by file id, placed, sized and turned), the floors with
--- their names and arrows, the bosses' spots (the skull, the name on hover, dimmed when killed) and the entrance; the
+-- their names and arrows, the bosses' spots (without portraits here: the skull, the name on hover, dimmed when killed;
+-- the portraits: tests/test_dungeon_map_view.lua) and the entrance; the
 -- client's own art still wins; without both the old texts. The quarter turns are turns, never mirrors.
 local P = NS.JournalParts
 local TURN = P.TURN
@@ -27,6 +28,7 @@ for _, e in ipairs(NS.DUNGEON_FACTS.list) do if e.key == "deadmines" then fact =
 assert(fact and fact.inst == 36 and (fact.maps == nil or #fact.maps == 0), "the Deadmines without uiMaps")
 AmisiaDB.settings.bis = AmisiaDB.settings.bis or {}
 AmisiaDB.settings.bis.dview = "table"
+AmisiaDB.settings.dungeonmap = { portraits = false }
 NS.ShowDungeon("deadmines", "map")
 local B = NS.PageFrame("dungeons")
 local v = B.mapView
@@ -121,4 +123,5 @@ assert(v.none:IsShown() and v.none:GetText():find("noch nicht", 1, true) and sho
 
 thanes.maps = keepMaps
 NS.DUNGEON_MAPS = keepData
+AmisiaDB.settings.dungeonmap = nil
 print("dungeon tile map ok")

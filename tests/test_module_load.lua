@@ -11,14 +11,14 @@ local function same(a, b) return table.concat(a, ",") == table.concat(b, ",") en
 ---------------------------------------------------------------------------
 assert(_G.AmisiaCore == NS, "the core offers its namespace")
 assert(NS.ADDON == "Amisia" and NS.HasModule("gear") and NS.HasModule("dungeons") and NS.HasModule("talents")
-    and NS.HasModule("quests"), "the modules loaded")
+    and NS.HasModule("quests") and NS.HasModule("characters"), "the modules loaded")
 assert(type(NS.AddAward) == "function" and type(NS.Gear) == "table" and type(NS.SessionHash) == "function",
     "what the core's and the modules' files define stands in the core's namespace")
 assert(NS.OwnAddon("Amisia") and NS.OwnAddon("Amisia_Gear") and NS.OwnAddon("Amisia_Dungeons") and NS.OwnAddon("Amisia_Talents")
-    and NS.OwnAddon("Amisia_Quests"), "Amisia's addons")
+    and NS.OwnAddon("Amisia_Quests") and NS.OwnAddon("Amisia_Characters"), "Amisia's addons")
 assert(not NS.OwnAddon("Amisia_Raid"), "the raid part is the core's (F-228)")
 assert(not NS.OwnAddon("Blizzard_Calendar") and not NS.OwnAddon(nil), "not Amisia's")
-assert(same(NS.OwnAddons(), { "Amisia", "Amisia_Gear", "Amisia_Dungeons", "Amisia_Talents", "Amisia_Quests" }), table.concat(NS.OwnAddons(), ","))
+assert(same(NS.OwnAddons(), { "Amisia", "Amisia_Gear", "Amisia_Dungeons", "Amisia_Talents", "Amisia_Quests", "Amisia_Characters" }), table.concat(NS.OwnAddons(), ","))
 assert(NS.HasData("GEAR") and NS.HasData("QUEST_DATA"), "the gear module's Data/* registered in the core")
 
 -- a module's ADDON_LOADED handler added after the core started gets the core's event once (ns.LateLoaded)
@@ -41,8 +41,8 @@ assert(logins == 2, "a later PLAYER_LOGIN comes through: " .. logins)
 -- small worlds: a core of their own (Locales/Locale.lua again) with module files
 ---------------------------------------------------------------------------
 local real = _G.AmisiaCore
--- the small worlds start without the module Quests (case 9 has it)
-STUB.addons.Amisia_Quests = nil
+-- the small worlds start without the modules Quests (case 9 has it) and Charaktere (case 10)
+STUB.addons.Amisia_Quests, STUB.addons.Amisia_Characters = nil, nil
 local function world()
     local C, log = {}, {}
     assert(loadfile(ADDON_FILE("Locales/Locale.lua")))("Amisia", C)
@@ -193,6 +193,18 @@ C.Load(function() log[#log + 1] = "core" end)
 STUB.fire("ADDON_LOADED", "Amisia")
 assert(same(log, { "core", "loaded" }), "Quests is not waited for without Dungeons & Raids: " .. table.concat(log, ","))
 STUB.addons.Amisia_Dungeons, STUB.addons.Amisia_Quests = nil, nil
+
+-- 10. Charaktere needs the core only (F-292, D-219): it is waited for and runs after the core
+_G.AmisiaCore = nil
+STUB.addons.Amisia_Characters = { loadable = true }
+C, log = world()
+C.Load(function() log[#log + 1] = "core" end)
+STUB.fire("ADDON_LOADED", "Amisia")
+assert(#log == 0, "Charaktere still comes")
+module("Characters/Module.lua", "Amisia_Characters").Load(function() log[#log + 1] = "characters" end)
+STUB.fire("ADDON_LOADED", "Amisia_Characters")
+assert(same(log, { "core", "characters", "loaded" }) and C.MODULES.characters, table.concat(log, ","))
+STUB.addons.Amisia_Characters = nil
 
 _G.AmisiaCore = real
 print("module load ok")

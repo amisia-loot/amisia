@@ -17,7 +17,7 @@ assert(NS.ModuleInfo("raid") == nil, "the raid part is the core's (F-228)")
 assert(gear.installed and gear.enabled and gear.loaded and gear.here and gear.version == V and gear.addon == "Amisia_Gear")
 assert(NS.ModuleStateText(gear) == "an")
 assert(#NS.ModuleProblems() == 0, "a full install: nothing to say")
-assert(NS.VersionModules() == "rgdtq")
+assert(NS.VersionModules() == "rgdtqc")
 
 -- the section: in "Allgemein", one row per module, stores nothing
 local found
@@ -40,6 +40,9 @@ assert(rows["modules.talents"] and rows["modules.talents"].label:GetText() == "T
 assert(rows["modules.dungeons"].control:GetChecked() and rows["modules.talents"].control:GetChecked())
 -- F-253 (D-187): Quests, a module that needs Dungeons & Raids
 local qr = rows["modules.quests"]
+-- F-292 (D-219): Charaktere needs nothing but the core
+local cr = rows["modules.characters"]
+assert(cr and cr.label:GetText() == "Charaktere" and cr.control:GetChecked() and cr.hint:GetText() == "", "the characters row")
 assert(qr and qr.label:GetText() == "Quests" and qr.control:GetChecked() and qr.hint:GetText() == "", "the quests row")
 assert(gr.control:GetChecked(), "checked: on")
 assert(gr.hint:GetText() == "", "nothing to add")
@@ -70,6 +73,7 @@ assert(msgsWith("Ausrüstung (Amisia_Gear) · " .. V .. " · aus nach /reload") 
 assert(msgsWith("Dungeons & Raids (Amisia_Dungeons) · " .. V .. " · an") == 1)
 assert(msgsWith("Talente (Amisia_Talents) · " .. V .. " · an") == 1)
 assert(msgsWith("Quests (Amisia_Quests) · " .. V .. " · an") == 1)
+assert(msgsWith("Charaktere (Amisia_Characters) · " .. V .. " · an") == 1)
 SlashCmdList.AMISIA("modules")
 assert(msgsWith("Amisia (Kern)") == 2, "the English word works too")
 -- back on: what runs now, no question

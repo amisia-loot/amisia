@@ -572,6 +572,45 @@ function S.dungeonBar(list)
     return AmisiaDungeonBar
 end
 
+-- The small dungeon map of key: its room as large as its two corners make it (the stub knows no such size).
+function S.dungeonMap(key, floor)
+    local D = NS.Theme.DMAPWIN
+    NS.DungeonMapWindow.Show(key)
+    local f = AmisiaDungeonMap
+    f.map.clip.GetWidth = function() return D.W - 2 * D.PAD - 6 end
+    f.map.clip.GetHeight = function()
+        return D.H - D.TOP + f.map.inset.points.TOPLEFT.y - D.FOOT_Y - NS.Theme.CHIP_H - NS.Theme.DMAP.STATUS_H - 6
+    end
+    NS.DungeonMapView.Show(f.map, key, floor)
+    return f
+end
+
+-- The own position (F-290) as a measured one would be: in Ragefire Chasm, the first boss killed, the point place
+-- ({ x, y, r, live, yaw }, percent of the floor) in state st; while fn() runs. Everything is as before afterwards.
+function S.position(st, place, fn)
+    local P, R, V = NS.PosTrack, NS.Runs, NS.DungeonMapView
+    local keep = { inst = STUB.instance, Supported = P.Supported, Want = P.Want, State = P.State, Fix = P.Fix, Killed = R.Killed,
+        live = AmisiaDB.settings.dungeonmap }
+    STUB.instance = { name = "Der Flammenschlund", type = "party", id = 389 }
+    local fl = V.TileMap("rfc").floors[1]
+    local x, y = NS.PosFloor.ToWorld(fl, place[1] / 100 * fl.w, place[2] / 100 * fl.h)
+    P.Supported, P.Want = function() return true end, function() end
+    P.State = function() return st end
+    P.Fix = function() return { x = x, y = y, z = fl.z0 or 0, inst = 389, r = place[3], live = place[4], yaw = place[5] } end
+    R.Killed = function(k, i) return k == "rfc" and i == 1 end
+    AmisiaDB.settings.dungeonmap = { live = true }
+    local f = fn()
+    NS.Fire("POS_FIX")
+    local page = NS.PageFrame("dungeons")
+    for _, v in ipairs({ f and f.map or page and page.mapView }) do
+        NS.DungeonMapPlayer.Refresh()
+        NS.DungeonMapPlayer.Tick(NS.DungeonMapPlayer.Of(v), 1)
+    end
+    STUB.instance, R.Killed, AmisiaDB.settings.dungeonmap = keep.inst, keep.Killed, keep.live
+    P.Supported, P.Want, P.State, P.Fix = keep.Supported, keep.Want, keep.State, keep.Fix
+    return f
+end
+
 -- The window "Questgegenstände aufräumen" (F-173): two sure items (one in two stacks), a likely one, two
 -- unclear ones and a kept one; their quest marks and the client's quest flags.
 function S.questItems()
@@ -684,9 +723,80 @@ function S.transportWindow()
     return _G.AmisiaTransportTimer
 end
 
+-- The module Charaktere (F-292, F-293): eight own characters, two of level 60, one the module never saw (the core knows
+-- it), three bank characters of level 1 (one of the Horde on another realm), with raid IDs, cooldowns, mail and items.
+local charsDone
+function S.characters()
+    if charsDone or not NS.Chars then return end
+    charsDone = true
+    local t = math.floor(time())
+    local day = 86400
+    for _, x in ipairs({ { 14047, "Runenstoff", 1 }, { 4306, "Seidenstoff", 1 }, { 2589, "Leinenstoff", 1 }, { 12360, "Arkanitbarren", 2 },
+        { 13444, "Erheblicher Manatrank", 1 }, { 13463, "Traumblatt", 1 }, { 13467, "Eiskappe", 1 }, { 8170, "Unverwüstliches Leder", 1 },
+        { 12363, "Arkankristall", 2 }, { 7076, "Essenz der Erde", 2 }, { 16309, "Drachenfeueramulett", 3 }, { 6948, "Ruhestein", 1 },
+        { 18706, "Arenameister", 3 }, { 17182, "Sulfuras, Hand von Ragnaros", 5 }, { 11122, "Karotte am Stiel", 1 },
+        { 12640, "Löwenherzhelm", 4 }, { 13404, "Maske der Unvergebenen", 3 }, { 14551, "Kraftschlaghandschuhe", 4 } }) do
+        STUB.item(x[1], x[2], x[3])
+    end
+    local realm = GetRealmName and GetRealmName() or "Everlook"
+    local worn = "12640:1,13404:1,14551:1,18706:1,11122:1,16309:1"
+    local function char(e, at)
+        e.at, e.realm, e.faction = t - at, e.realm or realm, e.faction or "A"
+        return e
+    end
+    AmisiaDB.chars = { v = 1, list = {
+        ["Vulo Vultrox"] = char({ class = "WARRIOR", level = 60, money = 18734210, zone = "Eisenschmiede", resting = true, dur = 24, durAvg = 61,
+            free = 2, slots = 80, worn = "17182:1," .. worn, bags = "6948:1,14047:3,13444:10,12360:2", bank = "12363:4,7076:12,14047:20",
+            bankAt = t - 2 * day, mail = {}, mailAt = t - day }, 5 * 3600),
+        ["Vulo Frost"] = char({ class = "MAGE", level = 60, money = 4120533, zone = "Feralas", dur = 88, durAvg = 93, free = 31, slots = 72,
+            worn = worn, bags = "6948:1,14047:40,13444:5,13463:8", bank = "13467:30", bankAt = t - 9 * day }, 2 * day),
+        ["Vulo Pala"] = char({ class = "PALADIN", level = 52, money = 812044, xp = 61200, xpMax = 147000, rested = 88000, resting = true, zone = "Gadgetzan",
+            dur = 47, durAvg = 70, free = 11, slots = 64, worn = worn, bags = "6948:1,2589:7,8170:14" }, 6 * day),
+        ["Vulo Lager"] = char({ class = "WARRIOR", level = 1, money = 2450000, xp = 0, xpMax = 400, rested = 600, resting = true, zone = "Sturmwind",
+            dur = 100, durAvg = 100, free = 0, slots = 80, bags = "6948:1,14047:200,12360:11,12363:22", bank = "14047:400,4306:260,2589:180,7076:30",
+            bankAt = t - 3600, mailAt = t - 3600, mailMore = true, mail = { { t + 40 * 3600, 0, "14047:60,13444:20" },
+                { t + 2.6 * day, 150000, "" }, { t + 24 * day, 0, "12360:3" } } }, 3600),
+        ["Vulo Stoffe"] = char({ class = "MAGE", level = 1, money = 90312, xp = 120, xpMax = 400, rested = 420, resting = true, zone = "Sturmwind",
+            dur = 100, durAvg = 100, free = 38, slots = 64, bags = "4306:120,2589:60", bank = "14047:100", bankAt = t - 12 * day }, 12 * day),
+        ["Vulo Kraut"] = char({ class = "DRUID", level = 1, money = 733, xp = 40, xpMax = 400, rested = 100, zone = "Donnerfels", faction = "H",
+            realm = "Zephras", dur = 100, durAvg = 100, free = 9, slots = 16, bags = "13463:60,13467:45" }, 34 * day),
+    } }
+    NS.CharsLoaded(AmisiaDB)
+    local me = AmisiaDB.chars.list["Vuloo"]
+    if not me then
+        AmisiaDB.chars.list["Vuloo"] = char({ class = "PRIEST", level = 24, money = 53211, xp = 8200, xpMax = 26800, rested = 12000, resting = true,
+            zone = "Dunkelhain", dur = 71, durAvg = 84, free = 14, slots = 56, worn = "18706:1,11122:1", bags = "6948:1,2589:34,13444:2",
+            bank = "4306:15", bankAt = t - day, mailAt = t - day, mail = {} }, 0)
+    end
+    for name, a in pairs({ ["Vulo Vultrox"] = { 60, 62, "WARRIOR", "164:300:300,186:290:300,129:225:225,185:150:225" }, ["Vulo Frost"] = { 60, 58, "MAGE", "197:300:300,333:265:300" },
+        ["Vulo Pala"] = { 52, 47, "PALADIN", "186:240:300,171:255:300" }, ["Vulo Klinge"] = { 37, 34, "ROGUE" }, ["Vulo Lager"] = { 1, 1, "WARRIOR" },
+        ["Vulo Stoffe"] = { 1, 1, "MAGE" }, ["Vulo Kraut"] = { 1, 1, "DRUID" }, ["Vuloo"] = { 24, 22, "PRIEST", "197:120:150,333:95:150" } }) do
+        local e = AmisiaDB.account.chars[name] or { at = t - 20 * day }
+        e.level, e.il, e.class, e.profs, e.guild = a[1], a[2], a[3], a[4], "Amisia"
+        if AmisiaDB.chars.list[name] then e.at = AmisiaDB.chars.list[name].at end
+        AmisiaDB.account.chars[name] = e
+    end
+    local rc = AmisiaDB.raidcheck
+    local wed = t + 3 * day
+    rc.names[409], rc.names[249], rc.names[2981], rc.names[3052] = "Geschmolzener Kern", "Onyxias Hort", "Hyjalgipfel", "Grabhügeltiefen"
+    rc.own = { ["Vuloo"] = { at = t, c = "PRIEST", l = 24, ids = {} },
+        ["Vulo Vultrox"] = { at = t - 5 * 3600, c = "WARRIOR", l = 60, ids = { { m = 249, d = 9, r = wed, k = 1, t = 1 }, { m = 2981, d = 9, r = wed, k = 4, t = 10 } } },
+        ["Vulo Frost"] = { at = t - 2 * day, c = "MAGE", l = 60, ids = { { m = 3052, d = 9, r = wed, k = 8, t = 8 } } },
+        ["Vulo Pala"] = { at = t - 6 * day, c = "PALADIN", l = 52, ids = {} } }
+    AmisiaDB.prof = AmisiaDB.prof or { chars = {} }
+    AmisiaDB.prof.cd = AmisiaDB.prof.cd or {}
+    AmisiaDB.prof.cd["Vulo Frost"] = { realm = realm, faction = "A", seen = t, [18560] = t - 3600 }
+    AmisiaDB.prof.cd["Vulo Pala"] = { realm = realm, faction = "A", seen = t, [17187] = t + 14.4 * 3600 }
+    AmisiaDB.settings.window = AmisiaDB.settings.window or {}
+    AmisiaDB.settings.window.chars = { pin = "Vulo Vultrox" }
+    NS.Fire("RAIDIDS")
+    NS.Fire("PROF_COOLDOWNS")
+    NS.GuildCharsLoaded(AmisiaDB)
+end
+
 -- Further states of pages, shot after the pages themselves (in every view the page shows in):
 -- { page, name, open = fn() } opens the page in that state through its public entry point; module =
--- "gear", "dungeons", "talents" or "quests" marks a state of a core page that needs that module
+-- "gear", "dungeons", "talents", "quests" or "characters" marks a state of a core page that needs that module
 -- (tests/module_scene.lua, F-202, F-228).
 S.STATES = {
     { page = "gear", name = "gear-here", open = function() NS.ShowGear("here") end },
@@ -790,8 +900,31 @@ S.STATES = {
     end },
     -- the part Karte of the Deadmines without the client's uiMap (F-270): the tile map, the boss spots, the entrance
     { page = "dungeons", name = "dungeons-map", open = function() NS.ShowDungeon("deadmines", "map") end },
+    -- the same with the own position in Ragefire Chasm (F-290): the point, its circle and wedge, the next boss with the way
+    { page = "dungeons", name = "dungeons-map-position", open = function()
+        S.position("track", { 45, 55, 4, true, 2.2 }, function() NS.ShowDungeon("rfc", "map") end)
+    end },
     -- the detail view of a raid (F-143): the link back, the image, the bosses
     { page = "raidjournal", name = "raidjournal-detail", open = function() NS.ShowRaid("onyxia") end },
+    -- a set token with its pieces open under it, the loot by quality (F-295)
+    { page = "raidjournal", name = "raidjournal-token", open = function()
+        AmisiaDB.settings.bis.lootSort = "quality"
+        STUB.item(279031, "Verderbter Helm des Wächters", 4)
+        STUB.item(279032, "Verderbter Helm der Schildwache", 4)
+        STUB.item(279033, "Verderbter Helm des Vorboten", 4)
+        for id, name in pairs({ [280930] = "Krone der Gerechtigkeit", [280936] = "Kopfstück der Gerechtigkeit", [280937] = "Großhelm der Gerechtigkeit",
+            [280877] = "Grimmstichmaske", [280918] = "Strahlenkranz der Überzeugung", [280924] = "Krone der Überzeugung" }) do STUB.item(id, name, 4) end
+        NS.ShowRaid("onyxia")
+        local V = NS.PageFrame("raidjournal").bossView
+        NS.PageFrame("raidjournal").tokenOpen = nil
+        NS.Refresh()
+        for _ = 1, 30 do
+            for _, r in ipairs(V.loot.rows) do
+                if r:IsShown() and r.item and r.item.id == 279032 and not r.item.open then r:Click() return end
+            end
+            V.loot:GetScript("OnMouseWheel")(V.loot, -1)
+        end
+    end },
     -- the part Zeiten (F-166): the best run, the bosses' best splits and segments, the latest runs
     { page = "dungeons", name = "dungeons-times", open = function()
         S.runTimes()
@@ -1118,6 +1251,36 @@ S.STATES = {
     -- the scene's priest opens the mage scrolls by command (any class may); last, as the page list
     -- keeps its row from then on
     { page = "scrolls", name = "scrolls", always = true, open = function() NS.ShowMageScrolls() end },
+    -- the module Charaktere (F-292, F-293): the list, a character's details, one the module never saw; the items of all,
+    -- a search, a bank character's bank, a bank never opened; the IDs and cooldowns
+    { page = "characters", name = "characters-list", module = "characters", open = function()
+        S.characters()
+        NS.ShowCharacter()
+    end },
+    { page = "characters", name = "characters-detail", module = "characters", open = function() NS.ShowCharacter("Vulo Vultrox") end },
+    { page = "characters", name = "characters-detail-bank", module = "characters", open = function() NS.ShowCharacter("Vulo Lager") end },
+    { page = "characters", name = "characters-detail-unknown", module = "characters", open = function() NS.ShowCharacter("Vulo Klinge") end },
+    { page = "charitems", name = "charitems-all", module = "characters", open = function()
+        S.characters()
+        NS.ShowCharItems()
+    end },
+    { page = "charitems", name = "charitems-search", module = "characters", open = function() NS.ShowCharItems("runen") end },
+    { page = "charitems", name = "charitems-bank", module = "characters", open = function()
+        NS.ShowCharItems("", "Vulo Lager")
+        NS.PageFrame("charitems").places.bank:Click()
+    end },
+    { page = "charitems", name = "charitems-nobank", module = "characters", open = function()
+        NS.ShowCharItems("", "Vulo Pala")
+        NS.PageFrame("charitems").places.bank:Click()
+    end },
+    { page = "charlocks", name = "charlocks-full", module = "characters", open = function()
+        S.characters()
+        NS.ShowPage("charlocks")
+    end },
+    { page = "overview", name = "overview-characters", module = "characters", open = function()
+        S.characters()
+        NS.ShowPage("overview")
+    end },
 }
 
 S.WINDOWS = {
@@ -1406,13 +1569,30 @@ S.WINDOWS = {
     { key = "dungeonbar-bosses", view = "raider", open = function() return S.dungeonBar("bosses") end },
     { key = "dungeonbar-quests", view = "raider", open = function() return S.dungeonBar("quests") end },
     { key = "dungeonbar-wings", view = "raider", open = function() return S.dungeonBarWings() end },
+    -- the small dungeon map (F-291): with the own position and the switches, paused in a fight, and the map of several
+    -- floors without it
+    { key = "dungeonmap", view = "raider", open = function()
+        return S.position("track", { 45, 55, 4, true, 2.2 }, function() return S.dungeonMap("rfc") end)
+    end },
+    { key = "dungeonmap-combat", view = "raider", open = function()
+        return S.position("combat", { 45, 55, 6, false }, function() return S.dungeonMap("rfc") end)
+    end },
+    { key = "dungeonmap-floors", view = "raider", open = function() return S.dungeonMap("sfk", 2) end },
+    -- two bosses marked to kill (F-294); the marks go again for the views after it
+    { key = "dungeonmap-marks", view = "raider", open = function()
+        NS.BossMarks.Toggle("rfc", 2)
+        NS.BossMarks.Toggle("rfc", 4)
+        local f = S.dungeonMap("rfc")
+        AmisiaDB.bossMarks = nil
+        return f
+    end },
 }
 
 -- The module of each side window (F-202, D-130; F-228, D-158): by the start of its key; the others are
 -- the core's. A run without the module (tests/test_without_*.lua) leaves its windows out.
 local WINDOW_MODULE = {
     gearframe = "gear", weightsframe = "gear", weightspaste = "gear", talentframe = "talents", runtimer = "dungeons", routebar = "dungeons",
-    questitems = "quests", queststart = "quests", targetwin = "dungeons", dungeonbar = "dungeons",
+    questitems = "quests", queststart = "quests", targetwin = "dungeons", dungeonbar = "dungeons", dungeonmap = "dungeons",
 }
 for _, w in ipairs(S.WINDOWS) do
     w.module = WINDOW_MODULE[w.key:match("^[^-]+")] or "core"

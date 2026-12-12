@@ -2150,6 +2150,110 @@ function STUB.mapFrame(elapsed)
 end
 STUB.onFrame = STUB.mapFrame
 
+-- The client's super tracking and its navigation marker for the position in instances (F-290): a test calls
+-- STUB.navigation(opts) to put them in place (no other test sees any of it) and gets STUB.track back:
+--   STUB.cam         the simulated camera (tests/pos_sim.lua); nil: no navigation frame
+--   STUB.frame(dt, f)  one frame of the client: the clock moves on, the marker shows what was followed and where
+--                    the camera stood opts.delay frames ago (1), then f's OnUpdate runs while f is shown
+--   STUB.track       pin = { type, id }, quest, content = { type, id }, vignette (the waypoint stays in
+--                    STUB.waypoint.superTracked); order (the kinds followed, the one with priority last);
+--                    calls (every C_SuperTrack call that changes something: { fn, a, b, combat, t }), reads
+--                    (the others, counted), hot (calls of any kind in combat), sets (pins set); refuse[id]: the
+--                    client takes no such flight master; outrank = true: a pin never has priority
+--   STUB.secretNav   the marker's place is secret
+--   STUB.arrow       the client's opacity of its arrow by Enum.NavigationState (SuperTrackedFrame)
+--   STUB.questWatched[id]  a quest of the log that is watched (STUB.questsActive: in the log)
+-- opts: nodes = { [id] = { xw, yw, zw } }, screen = function(cam, node) -> x, y (sim.Screen), delay
+function STUB.navigation(opts)
+    local PIN, TAXI = 6, 2
+    local T = { order = {}, calls = {}, reads = 0, hot = 0, sets = 0, refuse = {} }
+    STUB.track, STUB.questWatched = T, {}
+    Enum.SuperTrackingMapPinType = { AreaPOI = 0, QuestOffer = 1, TaxiNode = TAXI, DigSite = 3 }
+    Enum.SuperTrackingType = { Quest = 0, UserWaypoint = 1, Corpse = 2, Scenario = 3, Content = 4, PartyMember = 5,
+        MapPin = PIN, Vignette = 7 }
+    Enum.NavigationState = { Invalid = 0, Occluded = 1, InRange = 2, Disabled = 3 }
+    local function rank(kind, on)
+        for i = #T.order, 1, -1 do if T.order[i] == kind then table.remove(T.order, i) end end
+        if on then table.insert(T.order, (kind == PIN and T.outrank) and 1 or #T.order + 1, kind) end
+        STUB.fire("SUPER_TRACKING_CHANGED")
+    end
+    local S = _G.C_SuperTrack
+    local function hot() if STUB.combat then T.hot = T.hot + 1 end end
+    local function act(name, fn)
+        S[name] = function(a, b)
+            hot()
+            T.calls[#T.calls + 1] = { fn = name, a = a, b = b, combat = STUB.combat and true or false, t = STUB.clock }
+            fn(a, b)
+        end
+    end
+    local function read(name, fn) S[name] = function() hot() T.reads = T.reads + 1 return fn() end end
+    act("SetSuperTrackedMapPin", function(kind, id)
+        T.sets = T.sets + 1
+        if T.refuse[id] then return end
+        T.pin = { kind, id }
+        rank(PIN, true)
+    end)
+    act("ClearSuperTrackedMapPin", function() T.pin = nil rank(PIN, false) end)
+    act("SetSuperTrackedQuestID", function(id) T.quest = id ~= 0 and id or nil rank(0, T.quest ~= nil) end)
+    act("SetSuperTrackedUserWaypoint", function(on) STUB.waypoint.superTracked = on and true or false rank(1, on) end)
+    act("SetSuperTrackedContent", function(kind, id) T.content = { kind, id } rank(4, true) end)
+    act("SetSuperTrackedVignette", function(guid) T.vignette = guid rank(7, guid ~= nil) end)
+    act("ClearAllSuperTracked", function()
+        T.pin, T.quest, T.content, T.vignette, T.order = nil, nil, nil, nil, {}
+        STUB.waypoint.superTracked = false
+        STUB.fire("SUPER_TRACKING_CHANGED")
+    end)
+    read("GetSuperTrackedMapPin", function() if T.pin then return T.pin[1], T.pin[2] end end)
+    read("GetSuperTrackedQuestID", function() return T.quest or 0 end)
+    read("IsSuperTrackingUserWaypoint", function() return STUB.waypoint.superTracked end)
+    read("GetSuperTrackedContent", function() if T.content then return T.content[1], T.content[2] end end)
+    read("GetSuperTrackedVignette", function() return T.vignette end)
+    read("GetHighestPrioritySuperTrackingType", function() return T.order[#T.order] end)
+    C_QuestLog.GetLogIndexForQuestID = function(id) return STUB.questsActive[id] and 1 or nil end
+    C_QuestLog.GetQuestWatchType = function(id) return STUB.questWatched[id] and 1 or nil end
+
+    -- the world's frame is 768 units high whatever the screen; the marker has a scale of its own
+    local SCALE, queue, shown = 0.8, {}, nil
+    local function unit() return 768 / STUB.cam.h end
+    local world = CreateFrame("Frame", "WorldFrame")
+    world.GetWidth = function() return STUB.cam and STUB.cam.w * unit() or 1365 end
+    world.GetHeight = function() return 768 end
+    world.GetCenter = function() return world.GetWidth() / 2, 384 end
+    world.GetEffectiveScale = function() return 1 end
+    local nav = CreateFrame("Frame")
+    nav.GetSize = function() local s = STUB.cam.mark * unit() / SCALE return s, s end
+    nav.GetEffectiveScale = function() return SCALE end
+    STUB.secret[0.987654321] = true
+    nav.GetCenter = function()
+        if STUB.secretNav then return 0.987654321, 0.987654321 end
+        if shown then return shown.x, shown.y end
+    end
+    C_Navigation.GetFrame = function() if STUB.nav.frame then return STUB.nav.frame end return STUB.cam and shown and nav or nil end
+    C_Navigation.HasValidScreenPosition = function() return STUB.nav.valid end
+    function STUB.frame(dt, f)
+        STUB.tick(dt)
+        if #queue >= (opts.delay or 1) then shown = table.remove(queue, 1) or nil end
+        if f and f.shown and f.scripts.OnUpdate then f.scripts.OnUpdate(f, dt) end
+        -- what this frame draws, seen by a later one
+        local node = T.pin and T.pin[1] == TAXI and T.order[#T.order] == PIN and opts.nodes[T.pin[2]]
+        local place = false
+        if node and STUB.cam then
+            local x, y = opts.screen(STUB.cam, node)
+            place = { x = x * unit() / SCALE, y = y * unit() / SCALE, id = T.pin[2] }
+        end
+        queue[#queue + 1] = place
+    end
+    _G.GetCameraZoom = function() return STUB.cam and STUB.cam.zoom or 0 end
+    _G.GetCVar = function(name) if name == "cameraFov" then return tostring(STUB.cam and STUB.cam.fov or 90) end end
+    _G.IsPlayerMoving = function() return STUB.moving and true or false end
+    _G.GetUnitSpeed = function() return STUB.moving and (STUB.speed or 7) or 0 end
+    _G.UnitIsDeadOrGhost = function() return STUB.dead and true or false end
+    STUB.arrow = { [0] = 0, [1] = 0.6, [2] = 1, [3] = 0 }
+    local arrow = CreateFrame("Frame", "SuperTrackedFrame", UIParent)
+    arrow.SetTargetAlphaForState = function(_, state, alpha) STUB.arrow[state] = alpha end
+    return T
+end
+
 -- A game calendar (C_Calendar) for the raid lineup and sign-up (Raid/Calendar.lua): STUB.calendar(opts)
 -- installs it and returns its state. opts.events: guild events { title, days (from now), hour (or at,
 -- an epoch),

@@ -491,8 +491,9 @@ L["keine Uhr: /amisia leistung kann nicht messen"] = "no clock: /amisia performa
 
 
 L["Annehmen"] = "Accept"
-L["[kurz] [wegpunkt] [kalender [schreiben]] [gruppe] [daten]"] = "[short] [waypoint] [calendar [write]] [group] [data]"
-L["prüft den Client, Bericht zum Kopieren (kurz: nur Probleme im Chat; kalender: die Kalender-Prüfung; kalender schreiben: die Schreibprüfung, schreibt in den Kalender; gruppe: Einladen, Raid-IDs, Buffs, Haltbarkeit, Verzauberungen; daten: NPC-Namen, Quests und Modelle per Nummer)"] = "checks the client, report to copy (short: only problems in chat; calendar: the calendar check; calendar write: the write check, writes into the calendar; group: invites, raid IDs, buffs, durability, enchants; data: NPC names, quests and models by id)"
+L["[kurz] [wegpunkt] [kalender [schreiben]] [gruppe] [daten] [position [kampf]]"] = "[short] [waypoint] [calendar [write]] [group] [data] [position [combat]]"
+L["Der Positionstest gehört zum Modul Dungeons & Raids. Schalte es in den Einstellungen ein."] = "The position test belongs to the module Dungeons & Raids. Switch it on in the settings."
+L["prüft den Client, Bericht zum Kopieren (kurz: nur Probleme im Chat; kalender: die Kalender-Prüfung; kalender schreiben: die Schreibprüfung, schreibt in den Kalender; gruppe: Einladen, Raid-IDs, Buffs, Haltbarkeit, Verzauberungen; daten: NPC-Namen, Quests und Modelle per Nummer; position: wie genau Amisia deinen Ort misst, 20 Sekunden)"] = "checks the client, report to copy (short: only problems in chat; calendar: the calendar check; calendar write: the write check, writes into the calendar; group: invites, raid IDs, buffs, durability, enchants; data: NPC names, quests and models by id; position: how precisely Amisia measures your place, 20 seconds)"
 L["wartet: %s"] = "waiting: %s"
 L["Dein Status zu diesem Termin ist nicht lesbar: die Prüfung schreibt nichts."] = "Your status for this event cannot be read: the check writes nothing."
 
@@ -516,5 +517,6 @@ L["keine Gegenstände in den Taschen"] = "no items in the bags"
 L["Gegenstand %d: keine Zahl vom Client"] = "item %d: no number from the client"
 L["Gegenstand %d: %d, gleich gezählt"] = "item %d: %d, counted the same"
 L["Gegenstand %d: Client %d, Taschen %d (Abweichung)"] = "item %d: client %d, bags %d (mismatch)"
+L["Modul nicht geladen"] = "module not loaded"
 L["vorhanden (nicht aufgerufen)"] = "present (not called)"
 end)

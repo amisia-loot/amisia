@@ -86,6 +86,11 @@ function ns.MinimapMenuEntries(group)
         e[#e + 1] = { L["Dungeon-Leiste zeigen"], function() ns.DungeonBar.Show() end, tipTitle = L["Dungeon-Leiste"],
             tip = L["Holt die geschlossene Leiste mit Bossen, Quests, Zeit und Route dieses Dungeons zurück."] }
     end
+    -- F-291: the small dungeon map while inside an instance with a map and the window closed (module Dungeons & Raids)
+    if ns.DungeonMapWindow and ns.DungeonMapWindow.CanShow() then
+        e[#e + 1] = { L["Dungeonkarte zeigen"], function() ns.DungeonMapWindow.Show() end, tipTitle = L["Dungeonkarte"],
+            tip = L["Die Karte dieses Dungeons mit seinen Bossen in einem kleinen Fenster neben dem Spiel."] }
+    end
     -- F-164: the pull and the break timer while leading or assisting a group (as the main window's status menu)
     if ns.PullTimer and IsInGroup() and ns.PullTimer.Mode() and ns.PullTimerMenu then
         for _, pe in ipairs(ns.PullTimerMenu()) do e[#e + 1] = pe end

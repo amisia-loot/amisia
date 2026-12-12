@@ -1,0 +1,7 @@
+<Bindings>
+	<!-- F-291: the small dungeon map on a key of the player's choice (Tastenbelegung, AddOns, Amisia). The client reads
+	     this file by itself (never in the TOC); the function and the names are set by Gear/DungeonMapWindow.lua. -->
+	<Binding name="AMISIA_DUNGEON_MAP" header="AMISIA" category="ADDONS">
+		if AmisiaDungeonMapKey then AmisiaDungeonMapKey() end
+	</Binding>
+</Bindings>

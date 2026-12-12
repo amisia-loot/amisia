@@ -83,7 +83,8 @@ Data from ForeverDB.net (https://foreverdb.net)
 - Used in: `Amisia/Data/DungeonData.lua` (places of the keys' steps: NPCs `NPCs.lua` saw in Forever; F-268 part B).
 - Used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (the dungeon maps of `DungeonMaps.lua`: the Forever client's own minimap
   tiles by file data id with their place, size and turn, and the boss and entrance spots, which are Classic data
-  ForeverDB derived from CMaNGOS classic-db, GPL-3.0, shown as such; the bosses' order from `Dungeons.lua`; F-270).
+  ForeverDB derived from CMaNGOS classic-db, GPL-3.0, shown as such; the bosses' order from `Dungeons.lua`; F-270;
+  each floor's place in the world and its heights, F-290).
 
 ### Forever Drop Tables (CC BY-SA 4.0)
 
@@ -144,6 +145,8 @@ Data from ForeverDB.net (https://foreverdb.net)
 - Used in: `Amisia/Data/DungeonData.lua` (`npcs`: one place per NPC or object of the keys' steps, where players stood
   at it; F-268 part B). `quest_prerequisites` only checks the pre-quests of `tools/build_quests.py` and
   `tools/build_dungeonquests.py` in their logs; nothing of it goes into a file.
+- Used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (`encounters`: the boss spots marked `"f"`, one of the places where
+  players pulled the boss, in percent of the floor; F-290).
 
 ### Shortest Path Forever (GPL-3.0-or-later)
 
@@ -156,3 +159,26 @@ Data from ForeverDB.net (https://foreverdb.net)
 - Used in: `Amisia_Dungeons/Data/MapData.lua` (`R`, the round of each route marked `"c"`: period, the departure at B
   after the one at A, both dwell times, calculated; F-268, built by `tools/open_travel.py` and `tools/build_map.py`;
   `RT`, the path of each route from its `frames`, to tell the departure from a ride, F-278).
+
+### Forever Dungeon Routes (GPL-3.0-or-later): code and map data
+
+- Source: Forever Dungeon Routes 1.7.0, https://github.com/Checkov23/ForeverDungeonRoutes, Copyright (c) 2026
+  Checkov23, licensed under the GNU General Public License v3.0 or later; `LICENSE` in each addon folder is the text
+  of version 3.
+- Code used, changed for Amisia (2026-12), both files say so at their head (F-290):
+  - `Amisia_Dungeons/Gear/PosSolve.lua`, from its `Projection.lua`: the camera, the rule for markers held at the screen's
+    edge and the least squares fit. New here: the screen's measures come in as numbers, the tables are reused, the search
+    for a first place, the check for a second place that fits as well, the uncertainty and the rules a solution meets.
+  - `Amisia_Dungeons/Gear/PosTrack.lua`, from its `Locator.lua`: the order of a session (noting what the player follows,
+    keeping it up to date, giving it back, the check for somebody else's choice). New here: the states, the rest while
+    standing, no call in combat, the priority order, the filter that follows the player, reading the marker.
+- Data used: which of the Forever client's own minimap textures (file data ids) lie where on the floors of twelve instances,
+  the floors' rectangles and names, and which floor a boss stands on (`Data/Minimaps.lua`, `Data/Floors.lua`,
+  `Data/Pictures.lua`, `Data/DefaultRoutes.lua`).
+- Not used: its folder `maps/` (map pictures by Santiago Reyes, all rights reserved) and its folder `tiles/` (copies of
+  Blizzard's map art); Amisia ships no picture of either.
+- Changes to the data (2026-12-12): `tools/import_dungeontiles.py` takes every tile back to its place in the world, lays each
+  floor out along its tiles in Amisia's own floor pixels and writes `tools/forever_dungeon_tiles.json`.
+- Data used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (the floors and tiles of Shadowfang Keep, Razorfen Kraul, Zul'Farrak,
+  Dalaran, the Drowned City, Blackmaw Hold, Hyjal Summit, Alcaz Prison, the Excavation Site, the Shaper's Terrace,
+  Krol'dok Stronghold and the Barrow Deeps; F-290).

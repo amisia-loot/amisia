@@ -2,7 +2,7 @@
 -- under the name of a registered setting: ns.ApplySettings would check it as that setting and drop
 -- it, or a new setting would read the window's value. The fields the pages and windows keep there:
 local STATE = {
-    bis = { "view", "slot", "place", "sources", "sim", "dungeon", "dsort", "dpart" },   -- UI/Pages/Gear.lua, Gear/Bis.lua, Gear/Dungeons.lua
+    bis = { "view", "slot", "place", "sources", "sim", "dungeon", "dsort", "dpart", "lootSort" },   -- UI/Pages/Gear.lua, Gear/Bis.lua, Gear/Dungeons.lua
     gear = { "class", "view", "sources", "faction", "col", "specs" },                    -- Gear/GearFrame.lua
     map = { "zone" },                                                                    -- UI/Pages/Map.lua
     professions = { "view", "sel", "search", "known" },                                  -- UI/Pages/Professions.lua

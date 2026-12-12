@@ -30,7 +30,7 @@ the addon, ADDON_LOADED). The test text itself runs in a director runtime of its
   BUS.count(filter)    sent messages matching filter (prefix, kind, chan, sender, target, from, to
                        (stub clock), or a function)
 
-Modules (F-202, D-130; F-228, D-158): a test file with a line "--[[without gear]]" (or dungeons, talents, quests) in
+Modules (F-202, D-130; F-228, D-158): a test file with a line "--[[without gear]]" (or dungeons, talents, quests, characters) in
 its first lines runs without the files of that module (tools/modules.py), as a client where it is switched
 off. In a multi-client test "--[[without gear for Kim_Eisherz Lia_Weide]]" takes it away from those clients
 only.
@@ -170,10 +170,10 @@ def file_game(source):
     return m.group(1) if m else None
 
 
-# "--[[without gear]]" (or dungeons, talents, quests) in the first lines: the module is not installed or switched off
+# "--[[without gear]]" (or dungeons, talents, quests, characters) in the first lines: the module is not installed or switched off
 # (F-202, D-130); the runtime loads none of its files (tools/modules.py says which), nor those of the modules
 # that need it (modules.DEPENDS, F-253: the client loads Quests only with Dungeons & Raids)
-WITHOUT_LINE = re.compile(r'^--\[\[without (gear|dungeons|talents|quests)\]\]\s*$', re.M)
+WITHOUT_LINE = re.compile(r'^--\[\[without (gear|dungeons|talents|quests|characters)\]\]\s*$', re.M)
 
 
 def file_without(source):
@@ -182,7 +182,7 @@ def file_without(source):
 
 
 # "--[[without gear for Kim_Eisherz]]": in a multi-client test, those clients only lack the module
-WITHOUT_FOR_LINE = re.compile(r'^--\[\[without (gear|dungeons|talents|quests) for ([^\]\n]+)\]\]\s*$', re.M)
+WITHOUT_FOR_LINE = re.compile(r'^--\[\[without (gear|dungeons|talents|quests|characters) for ([^\]\n]+)\]\]\s*$', re.M)
 
 
 def clients_without(source):

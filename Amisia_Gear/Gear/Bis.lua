@@ -676,18 +676,6 @@ local function scheduleBags()
     C_Timer.After(1, scanBags)
 end
 
--- The bank's containers: the purchased tabs of the character bank (C_Bank; there is no bank -1).
-function ns.BankTabs()
-    local B = _G.C_Bank
-    local kind = Enum and Enum.BankType and Enum.BankType.Character
-    if type(B) ~= "table" or type(B.FetchPurchasedBankTabIDs) ~= "function" or kind == nil then return nil end
-    local ok, tabs = pcall(B.FetchPurchasedBankTabIDs, kind)
-    if not ok or type(tabs) ~= "table" then return nil end
-    local out = {}
-    for _, id in ipairs(tabs) do out[#out + 1] = id end
-    return out
-end
-
 local bankOpen, bankPending = false, false
 local function scanBank()
     bankPending = false

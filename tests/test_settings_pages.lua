@@ -66,7 +66,7 @@ assert(AmisiaDB.settings.window.section == "map", "remembered")
 -- order), the chosen one open (the map's section in Dungeons & Raids since D-73; the data collecting "Drop-Daten"
 -- and "Quellen-Sammler" in Allgemein since D-166; "Dungeon-Quests" since F-253)
 local nav = navShown()
-assert(has(nav, "settings amisia gear prof dungeons -map -quests -dungeonquests -runtimes -dungeonbar -questitems guild raid talents"), nav)
+assert(has(nav, "settings amisia gear prof characters dungeons -map -quests -dungeonquests -dungeonmap -runtimes -dungeonbar -questitems guild raid talents"), nav)
 for _, e in ipairs(F.navOrder) do
     if e.entry.kind == "group" and e.entry.key == "guild" then e.button:Click() break end
 end
@@ -86,7 +86,7 @@ local function navRow(kind, key)
 end
 navRow("group", "guild"):Click()
 assert(NS.SettingsChosen() == "mats", "folding keeps the section")
-assert(has(navShown(), "settings amisia gear prof dungeons guild raid talents") and not has(navShown(), "-mats"), "the tab folded: " .. navShown())
+assert(has(navShown(), "settings amisia gear prof characters dungeons guild raid talents") and not has(navShown(), "-mats"), "the tab folded: " .. navShown())
 navRow("group", "guild"):Click()
 assert(has(navShown(), "guild -signup") and has(navShown(), "-mats"), "unfolded: " .. navShown())
 navRow("group", "guild"):Click()

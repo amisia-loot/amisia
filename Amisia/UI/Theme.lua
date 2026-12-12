@@ -238,6 +238,9 @@ T.NAV_ICONS = {
     settings = own("settings"),
     about = own("about"),
     feedback = own("feedback"),
+    characters = own("characters"),
+    charitems = own("charitems"),
+    charlocks = own("charlocks"),
     ["win:talents"] = own("win_talents"),
     ["win:rolls"] = own("win_rolls"),
     ["win:softres"] = own("win_softres"),
@@ -246,7 +249,7 @@ T.NAV_ICONS = {
 -- The symbol of each tab (D-73, D-81), the same gold line art as the side bar's.
 T.TAB_ICONS = {
     gear = own("tab_gear"), dungeons = own("tab_dungeons"), prof = own("tab_prof"), talents = own("tab_talents"),
-    raid = own("tab_raid"), guild = own("tab_guild"), amisia = own("tab_amisia"),
+    raid = own("tab_raid"), guild = own("tab_guild"), characters = own("tab_characters"), amisia = own("tab_amisia"),
 }
 
 -- A bar of the auction house's category list (AuctionCategoryButtonTemplate as the client's
@@ -370,7 +373,7 @@ T.CALLS = {
 -- links "Raid fragen" and "Gilde fragen"), the summary line and the line of a newer version, the column heads, then
 -- the list down to the footer (at least ROWS rows of ROW_H: 26 + 2 x 20 + 18 + 18 x 20 + 20 = 464 of 478).
 -- The name with the client's online mark before it; the modules as the tabs' symbols (T.TAB_ICONS), Quests,
--- which has no tab, as its page's (F-253): four side by side fill the column (4 x 12 + 3 x 2 = 54).
+-- which has no tab, as its page's (F-253): five side by side fill the column (5 x 12 + 4 x 2 = 68).
 T.VERSIONS = {
     ROWS = 18, ROW_H = 20,
     DOT = 12, DOT_X = 4,                           -- the online mark (the friends list's), from the row's left edge
@@ -378,7 +381,7 @@ T.VERSIONS = {
     MOD_ICON = 12, MOD_GAP = 2,                    -- a module's symbol and the room between two
     MOD_ART = { quests = own("quests") },          -- a module without a tab of its own
     -- the columns: key, x, width on the list (the name's text starts at NAME_X, after the mark)
-    COLS = { { "name", 20, 136 }, { "ver", 160, 60 }, { "mods", 224, 54 }, { "lang", 282, 76 }, { "view", 362, 70 },
+    COLS = { { "name", 20, 136 }, { "ver", 160, 50 }, { "mods", 212, 68 }, { "lang", 284, 74 }, { "view", 362, 70 },
         { "where", 436, 44 }, { "last", 484, 100 } },
     VERSIONS = 3,                                  -- the summary names the most common versions, the rest as a count
 }
@@ -506,7 +509,7 @@ T.DPICK = {
 -- (T.DTABLE's DAY_*), grey OPT for "OPTIONAL"; "Erledigt" in HAVE, "Nächster Schritt" in NEXT)
 T.DPART = {
     RUN = { W = 124, H = 14, TEXT_W = 40, BAR_W = 80, BAR_H = 6 },
-    MAP = { BAR_H = 22, ARROW = 18, LABEL_W = 260, GAP = 4, ZOOM_MAX = 6, WHEEL = 1.25, PIN = 16, HINT_W = 220,
+    MAP = { BAR_H = 22, ARROW = 18, GAP = 4, ZOOM_MAX = 6, WHEEL = 1.25, PIN = 16, HINT_W = 220,
         SPOT = 18 },   -- SPOT: a boss spot or the entrance on a tile map (F-270)
     ACCESS = { ROW_H = 46, ICON = 32, STEP_ICON = 16, TEXT_X = 40, STEP_X = 26, BTN = 20, BTN_GAP = 4, BADGE_H = 15,
         BADGE_PAD = 5, LINE_Y = { -4, -18, -31 }, HAVE = { 0.31, 0.82, 0.42 }, MISS = { 1, 0.4, 0.4 }, NEXT = { 1, 0.82, 0 },
@@ -620,6 +623,86 @@ T.BEACON = { BEAM_H = 220, BEAM_W = 14, GLOW_W = 56, GLOW_ALPHA = 0.4, COLOR = {
     FOV = 60, BEAM_YD = 16, BEAM_MIN = 60, BEAM_MAX = 360, THIN = 0.4, WIDE = 1.5, NEAR = 8, FAR = 100,
     FOOT = 0.25, FOOT_LOW = 0.1 }
 
+-- The own position in instances (F-290, D-218, Gear/PosTrack.lua): no sizes but the limits of the measurement.
+-- Pixels are those of a picture REF_H high (the client's own units times that), so a limit means the same angle on
+-- every screen; times in seconds, distances in yards.
+T.POS = {
+    REF_H = 1080,
+    -- which flight masters: up to ANCHORS at a time, AWAY outside the instance's rectangle, mixed over SECTORS directions
+    ANCHORS = 24, AWAY = 500, SECTORS = 8, MIN_ANCHORS = 6,
+    -- switching: at most one per SWITCH; a marker counts after FRAMES frames (WAIT_FRAMES while it stands where the last one
+    -- stood); TAKE: how long the client may take to follow a flight master, NAV_WAIT to show the marker;
+    -- SILENT switches without a marker close the feature
+    SWITCH = 1 / 30, FRAMES = 2, WAIT_FRAMES = 4, TAKE = 0.5, NAV_WAIT = 0.5, SILENT = 36,
+    SAME_PX = 0.5,        -- a marker this near the last one's place may still be the last one's
+    JUMP_PX = 3,          -- without a place yet, a marker that moves more than this in a frame: the camera turned, all go
+    -- the search (Gear/PosSolve.lua): how long a marker counts, standing and walking; at least EVERY between two
+    -- searches, with a place one every CHECK to check it; the time a frame may take (ms)
+    AGE_STILL = 0.6, AGE_WALK = 0.35, EVERY = 0.1, CHECK = 2, BUDGET = 1.5,
+    MIN_FREE = 4, MIN_EDGE = 8, MAX_RMS = 2, MAX_RMS_EDGE = 1, MAX_R = 8,
+    -- a search that says another place than the one followed (more than AGREE beside the uncertainties) counts once
+    -- DOUBT_HITS agree, JUMP_HITS farther than JUMP_YD away; MIN_R the least uncertainty ever told
+    JUMP_YD = 80, JUMP_HITS = 3, DOUBT_HITS = 2, AGREE = 4, AGREE_Z = 10, MIN_R = 1,
+    -- the filter that follows the player. A marker is off by FREE_SD or EDGE_SD pixels (inside the picture, held at
+    -- the edge); one GATE times its uncertainty off is refused, as one that would move the place by STEP_YD; one more
+    -- than FAR_PX off is taken in TURNS steps. Told is SURE times the uncertainty, up to SHOW_R; at GONE the place goes
+    FREE_SD = 0.5, EDGE_SD = 1, GATE = 3.3, STEP_YD = 3, FAR_PX = 30, TURNS = 3, SURE = 1.5, SHOW_R = 12, GONE = 80,
+    -- the camera (radians, seconds): the first error of its direction and turning rate; what the rate of one that stands
+    -- may change by and how much more that of one that turns; CALM counts as standing, CALM_AFTER forgets the last
+    -- turn; KICK: turned all of a sudden, then no switch for up to SETTLE until the marker tells how fast
+    AIM = 0.006, RATE = 0.02, TURN_CALM = 0.02, TURN_BUSY = 3, CALM = 0.02, CALM_AFTER = 0.5, KICK = 4, SETTLE = 0.15,
+    -- BAD refused in a row: the direction is searched anew from the markers of AIM_AGE, every AIM_EVERY, after a few times
+    -- every AIM_SLOW, with turning rates in steps of AIM_SPIN; its error then AIM_SD and AIM_RATE;
+    -- GOOD that fit in a row: found again
+    BAD = 4, GOOD = 15, AIM_AGE = 0.2, AIM_EVERY = 0.06, AIM_SLOW = 0.2, AIM_SPIN = 0.8, AIM_SD = 0.08, AIM_RATE = 1,
+    TRUST_N = 20,         -- over so many markers those at the edge have to fit, else they count no more
+    -- walking: yards a second, how far off the first guess may be (straight ahead), how fast it changes; SLOPE: up
+    -- and down;    -- STEER: how much of the camera's turn the way takes (1 steered with the mouse, 0 only looked around)
+    SPEED = 7, SPEED_SD = 5, SPEED_NOISE = 4, STEER = 0.5, SLOPE = 1,
+    PREFER = 3,           -- a marker inside the picture comes so many times as often
+    -- states: LOST without a marker that fits (LOST_AIM with the direction lost) the point turns pale; SEARCH without a
+    -- place, then NAP without switching; standing REST_AFTER with the place checked (REST_LATE without) the
+    -- switching rests, a look every REST_LOOK whether the marker moved REST_PX
+    LOST = 3, LOST_AIM = 1, SEARCH = 20, NAP = 10, REST_AFTER = 1, REST_LATE = 8, REST_LOOK = 0.25, REST_PX = 1.5,
+    -- another choice of the tracked target: YIELD, or YIELD_LONG after YIELD_MANY within YIELD_SPAN
+    YIELD = 5, YIELD_LONG = 60, YIELD_MANY = 3, YIELD_SPAN = 60,
+    IDLE = 0.25,                    -- how often a waiting session looks whether it may begin
+    LOGIN_WAIT = 3,                 -- after a login before a target left lent by a /reload goes back
+    -- the client's own opacity of its arrow by Enum.NavigationState, where it does not tell it
+    ARROW = { Occluded = 0.6, InRange = 1 },
+}
+
+-- The instance map (F-291, UI/DungeonMapView.lua): its marks keep their size on screen at every zoom. A boss's
+-- round portrait BOSS px (the next one NEXT, with a gold glow GLOW px wide around it; the others a dark rim RIM
+-- px), the entrance's dungeon mark ENTRANCE px with its word LABEL_GAP beside it on a dark plate (PLATE, PLATE_PAD
+-- around the word). Marks nearer than SPREAD of their sizes are pushed apart (ROUNDS passes), each at most SHIFT of
+-- its size from its place. The own point DOT px with a rim DOT_RIM px (the last known place at PALE), in a circle
+-- as wide as its uncertainty (CIRCLE: its opacity), its direction an arrowhead at the edge of a square WEDGE px; it
+-- glides to a new place in about GLIDE s, one more than SNAP yards away it takes at once; its floor and the way to the
+-- next boss are looked up every LOOK s (UI/DungeonMapPlayer.lua). SMALL: the sizes in the small window. A click moves less than
+-- CLICK px. A boss marked to kill (F-294) carries the game's skull, WANTED of its size, WANTED_IN px in from its
+-- upper right corner. A tile map lies on the client's parchment shaded dark (GROUND, GROUND_TINT; GROUND_BG where the client
+-- lacks it), its border darkened over SHADE px (SHADE_A at the edge).
+T.DMAP = {
+    BOSS = 30, NEXT = 36, RIM = 2, GLOW = 3, ENTRANCE = 24, LABEL_GAP = 4, PLATE = { 0.05, 0.04, 0.03, 0.75 }, PLATE_PAD = 3,
+    SMALL = { BOSS = 24, NEXT = 28, ENTRANCE = 20 },
+    SPREAD = 0.95, SHIFT = 0.9, ROUNDS = 12, CLICK = 4,
+    RIM_COLOR = { 0, 0, 0, 0.65 }, NEXT_COLOR = { 1, 0.82, 0 }, GLOW_A = 0.9, OVER = { 1, 0.96, 0.7 },
+    DOT = 12, DOT_RIM = 2, CIRCLE = 0.22, PALE = 0.45, WEDGE = 36, GLIDE = 0.12, SNAP = 15, LOOK = 0.1,
+    WANTED = 0.6, WANTED_IN = 3,
+    LABEL_W = 320,         -- the floor's name after the arrows
+    STATUS_H = 16,         -- the line under the map (the small window; a view with chips)
+    GROUND = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal", GROUND_TINT = { 0.42, 0.37, 0.30 },
+    GROUND_BG = { 0.13, 0.10, 0.07 }, SHADE = 28, SHADE_A = 0.6,
+}
+
+-- The small dungeon map (F-291, Gear/DungeonMapWindow.lua, AmisiaDungeonMap): W x H at first, EDGE_X from the screen's
+-- right edge, EDGE_Y over its middle; sized by the grip (GRIP square) between MIN_W x MIN_H and MAX_W x MAX_H; the map
+-- TOP under the window's top, PAD from the edges; under it, FOOT_Y over the lower edge, the switches and at the right
+-- end, GRIP_ROOM left of the grip, the link "Einstellungen".
+T.DMAPWIN = { W = 360, H = 330, MIN_W = 290, MIN_H = 220, MAX_W = 1000, MAX_H = 800, EDGE_X = 60, EDGE_Y = 120,
+    PAD = 12, TOP = 28, FOOT_Y = 8, GRIP = 16, GRIP_ROOM = 8 }
+
 -- The window "Raid-Notiz" (F-196, Raid/RaidNoteWindow.lua, AmisiaRaidNote): W x H at first, EDGE_X from the
 -- screen's right edge; sized by the grip (GRIP square) between MIN_W x MIN_H and MAX_W x MAX_H; the line
 -- "von ..." TOP under the window's top, FROM_H high, the note under it, PAD from the edges and BAR room
@@ -677,6 +760,7 @@ T.DBOSS = {
     LOOT_H = 40, ICON = 32, ICON_X = 4, LOOT_TEXT_X = 44, LOOT_NAME_Y = -5, LOOT_SUB_Y = -22,
     RATE_W = 40, GAIN_W = 32, STAR = 16, END = 6,
     SIGN = 14, SIGN_X = 8, GROUP_X = 28, GROUP_BG = { 0.16, 0.1, 0.04, 0.85 },
+    PIECE_X = 22, FOLD_OUT = 3,   -- a set token's pieces stand in by PIECE_X; its sign over the icon's corner (F-295)
     ZOOM = 0.9,                -- the model's portrait zoom (head and shoulders; only a client without pictures)
     FACE_INSET = 2,            -- the round picture inside the ring (D-193)
     ART_PORT_GAP = 3,          -- the boss's portrait on a dungeon's header image: its margin there
@@ -809,6 +893,35 @@ T.DUELS = {
     -- the classes: class icon (BOARD_ICON) with rank and class, games, players, wins-losses, win rate
     CLASS_COLS = { { "class", 6, 200, cx = 26, cw = 180 }, { "games", 214, 60, justify = "RIGHT" }, { "players", 288, 60, justify = "RIGHT" },
                    { "wins", 366, 90, justify = "CENTER" }, { "rate", 470, 70, justify = "RIGHT" } },
+}
+
+-- The module Charaktere (F-292, F-293), on the page's 590 px.
+T.CHARS = {
+    -- the overview: one row per character, ROW_H high: the round class icon (ICON), beside it the name over the place
+    -- (LINE1_Y, LINE2_Y: the two lines' centres from the row's middle), the other columns centred on the row. prof: up
+    -- to two professions, the symbol (PROF) over its rank (PROF_Y, RANK_Y), PROF_W apart; marks: the gold symbols of a
+    -- raid ID, a ready cooldown and mail that expires (MARK square, MARK_W apart)
+    ROWS = 10, ROW_H = 34, ICON = 26, ICON_X = 4, LINE1_Y = 7, LINE2_Y = -7,
+    COLS = { { "name", 34, 130 }, { "level", 168, 60 }, { "rest", 230, 60 }, { "il", 292, 32, justify = "RIGHT" },
+        { "gold", 328, 66, justify = "RIGHT" }, { "free", 398, 30, justify = "RIGHT" }, { "dur", 432, 40, justify = "RIGHT" },
+        { "profs", 480, 44 }, { "marks", 530, 50 } },
+    PROF = 15, PROF_W = 22, PROF_Y = 6, RANK_Y = -9, MARK = 14, MARK_W = 17,
+    LOW = 30,                                      -- durability below this percent is red
+    -- one character: the class icon in the head row, two insets side by side (PANE_GAP apart, PANE_PAD inside) and the
+    -- worn gear as icons (WORN square, WORN_GAP apart) under its heading at the bottom (WORN_H high in all)
+    HEAD_ICON = 20, PANE_GAP = 8, PANE_PAD = 10, LABEL_W = 92, LINE_H = 18, LINES = 14, WORN = 28, WORN_GAP = 3, WORN_H = 52,
+    -- the items: the icon, the name, how many, whose
+    ITEM_ROWS = 14, ITEM_H = 24, ITEM_ICON = 20, SEARCH_W = 150, PICK_W = 128,
+    ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
+    -- raid IDs and cooldowns: the instance INST_W wide, then one column per character, COL_W wide (as many as fit, the
+    -- arrows turn to the next ones); LOCK_ROWS of LOCK_H, the state over the reset
+    INST_W = 140, COL_W = 74, LOCK_ROWS = 5, LOCK_H = 30, CD_ROWS = 6, CD_H = 20,
+    CD_COLS = { { "who", 6, 160 }, { "what", 172, 190 }, { "when", 368, 216 } },
+    COIN = 12,                                     -- the coins after an amount (T.RUNTIMER.COINS)
+    REST = "|cff5f9be8",                           -- the rested experience, as the client's bar
+    CRESTS = { A = "|TInterface\\TargetingFrame\\UI-PVP-Alliance:14:14:0:0:64:64:0:40:0:40|t",
+        H = "|TInterface\\TargetingFrame\\UI-PVP-Horde:14:14:0:0:64:64:0:40:0:40|t" },
+    MARKS = { lock = own("mark_lock"), ready = own("mark_ready"), mail = own("mark_mail") },
 }
 
 -- the soft-reserve import window (F-108): from the top the list's date, the pasted text, the

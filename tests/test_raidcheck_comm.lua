@@ -172,3 +172,19 @@ sendIV(BOB, { BOB, "WARRIOR", "60", id })
 assert(C(HUNT, "NS.RaidIDOf('Bob Eisherz', 409)") == "locked", "a good one")
 sendIV(BOB, { BOB, "WARRIOR", "60", "-" })
 assert(C(HUNT, "NS.RaidIDOf('Bob Eisherz', 409)") == "locked", "a second for the character within 60 s is dropped")
+
+-- many characters (F-292): all 20 stay for the page "IDs & Abklingzeiten", the guild hears the 12 newest
+local kept, queued = C(PALA, [[
+    local now = math.floor(STUB.now)
+    AmisiaDB.raidcheck.own = {}
+    for i = 1, 20 do AmisiaDB.raidcheck.own["Kim " .. string.char(64 + i):rep(3)] = { at = now - 1000 + i, c = "MAGE", l = 60, ids = {} } end
+    NS.RaidIDsLoaded(AmisiaDB)
+    local n = 0
+    for _ in pairs(AmisiaDB.raidcheck.own) do n = n + 1 end
+    return n, NS.RaidIDsSendAll("GUILD", nil, { low = true })]])
+assert(kept == 20 and queued == 12, tostring(kept) .. " " .. tostring(queued))
+BUS.tick(60)
+local function told(name)
+    return BUS.count(function(m) return m.kind == "IV" and m.sender == PALA and m.text:find(name, 1, true) ~= nil end)
+end
+assert(told("Kim TTT") == 1 and told("Kim III") == 1 and told("Kim HHH") == 0 and told("Kim AAA") == 0, "the newest twelve")

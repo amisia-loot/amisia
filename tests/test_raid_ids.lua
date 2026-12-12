@@ -133,7 +133,10 @@ AmisiaDB.raidcheck = {
     names = { [409] = "Geschmolzener Kern", [0] = "x", [249] = "a|cbad" },
     stray = true,
 }
-for i = 1, 14 do AmisiaDB.raidcheck.own["Char " .. letters:sub(i, i) .. "x"] = { at = now - i, ids = {} } end
+for i = 0, 59 do
+    local a, b = math.floor(i / 10) + 1, i % 10 + 1
+    AmisiaDB.raidcheck.own["Char " .. letters:sub(a, a) .. letters:sub(b, b):lower()] = { at = now - i - 1, ids = {} }
+end
 NS.RaidIDsLoaded(AmisiaDB)
 local st = AmisiaDB.raidcheck
 assert(st.stray == nil and st.v == 1)
@@ -141,7 +144,7 @@ assert(st.own["Vulo Pala"] and #st.own["Vulo Pala"].ids == 1 and st.own["Vulo Pa
 assert(not st.own["Alt Weg"] and not st.own["Kaputt9"] and not st.own["Vulo Hunt"], "60 days, a digit, a broken time")
 local n = 0
 for _ in pairs(st.own) do n = n + 1 end
-assert(n == 12, "the 12 newest characters: " .. n)
+assert(n == 50, "the 50 newest characters: " .. n)
 assert(st.heard["Bob Eisherz"] and not st.heard["Lia Eisherz"] and not st.heard["Kai Wind"], "30 days; no sender")
 assert(st.names[409] and not st.names[0] and not st.names[249], "bad names dropped")
 -- twice without change
@@ -165,7 +168,7 @@ NS.Set("ui.view", "raider")
 local ok, why = NS.RaidIDsAsk()
 assert(ok == nil and has(why, "nur für Offiziere"))
 
--- 8. the login's report: every character of the account to the guild, not again within 30 minutes
+-- 8. the login's report: the 12 newest characters of the account to the guild, not again within 30 minutes
 -- (a /reload); a new ID or boss: the logged-in character, at most every 5 minutes; a boss kill asks
 -- the client after the fight
 NS.Set("ui.view", "officer")
@@ -184,11 +187,11 @@ NS.RaidIDsLogin()
 STUB.tick(5)
 local mine = 0
 for _ in pairs(AmisiaDB.raidcheck.own) do mine = mine + 1 end
-assert(ivs() == mine and mine == 12, "every character of the account: " .. ivs())
+assert(mine == 50 and ivs() == 12 and ivs("Vulo Hunt") == 1, "the 12 newest of 50, the played one too: " .. ivs())
 assert(AmisiaDB.raidcheck.sent ~= nil)
 NS.RaidIDsLogin()
 STUB.tick(5)
-assert(ivs() == mine, "not again within 30 minutes")
+assert(ivs() == 12, "not again within 30 minutes")
 local mc = { unpack(MC) }
 SAVED = { mc }
 RequestRaidInfo()

@@ -16,7 +16,7 @@ first. Characters the game font lacks are replaced (tools/tests/test_contracts.p
 
 Where an item is shown: the scope of the note it comes from (its first feat note, else the first note naming the
 feature) mapped by WHERE: "all" (the core on every client: the raid part, the interface), "forever" (the core's
-Forever-only files: professions, layer, duels, collecting, data), or a module ("gear", "dungeons", "talents",
+Forever-only files: professions, layer, duels, collecting, data), or a module ("gear", "dungeons", "talents", "characters",
 Forever only). The window leaves out what the client does not load (UI/WhatsNew.lua). A note without a scope or
 with one WHERE lacks counts as "forever" (shown on Forever only); lint() names such a scope and every feat line of
 the coming or current version the reader cannot parse (build.py check via tools/tests/test_build_whatsnew.py).
@@ -54,6 +54,7 @@ for _where, _scopes in {
     'gear': 'gear goals catalog',
     'dungeons': 'dungeons map quests runs routes world',
     'talents': 'talents',
+    'characters': 'characters',   # F-292
 }.items():
     for _scope in _scopes.split():
         WHERE[_scope] = _where

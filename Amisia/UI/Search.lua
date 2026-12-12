@@ -2,7 +2,8 @@
 -- "Einstellungen" (a section by its name or its tab's, e.g. "Allgemein", then the single settings),
 -- "Berufe" (a profession by its name), "Rezepte" (every recipe of the profession data by the client's spell name),
 -- "Dungeons", "Bosse" (the facts' names and the loot data's, each with its dungeon), "Quests" (the dungeon quests by
--- their title), "Items", "Spieler", "Befehle"; case and umlauts do not matter (norm: "rustung" finds "Rüstung"); pages and settings sections also by their keywords (PAGE_WORDS,
+-- their title), "Items", "Spieler", "Befehle", "Deine Charaktere" (the module Charaktere, F-292: a character by name,
+-- an item one of them has); case and umlauts do not matter (norm: "rustung" finds "Rüstung"); pages and settings sections also by their keywords (PAGE_WORDS,
 -- SECTION_WORDS: "dkp" finds the page Punkte). UI/MainFrame.lua shows the hits in place of the page list and
 -- runs a hit's action on a click; an item hit opens a menu (Search.ItemMenu: roll round for officers, map target,
 -- wish list, link). Kept fast: nothing at all under T.MAIN.SEARCH_MIN characters,
@@ -474,6 +475,9 @@ Search.PAGE_WORDS = {
     calls = "lfg gruppe group suchen looking anmeldung signup aufruf call",   -- l10n-ok: search words
     tools = "werkzeuge tools scan drops",   -- l10n-ok: search words
     versions = "version versionen addon update wer who",   -- l10n-ok: search words
+    characters = "twinks alts gold ruhe rested durability haltbarkeit characters",   -- l10n-ok: search words
+    charitems = "taschen bags bank post mail inventar inventory items wer who",   -- l10n-ok: search words
+    charlocks = "raid-id lockout reset cooldown cd abklingzeit transmutation",   -- l10n-ok: search words
 }
 Search.SECTION_WORDS = {
     points = "dkp epgp punkte points",   -- l10n-ok: search words
@@ -486,6 +490,7 @@ Search.SECTION_WORDS = {
     lineup = "aufstellung lineup einladen invite",   -- l10n-ok: search words
     bis = "bis ausrüstung gear upgrade",   -- l10n-ok: search words
     ui = "minimap größe scale ansicht view",   -- l10n-ok: search words
+    chars = "twinks alts post mail tooltip",   -- l10n-ok: search words
     record = "aufnahme recording",   -- l10n-ok: search words
     questitems = "aufräumen taschen löschen überflüssig questitems clear clean bags delete",   -- l10n-ok: search words
 }
@@ -612,6 +617,12 @@ local function commandHits(q)
     return out
 end
 
+-- The own characters by name and the items they have (module Charaktere, Gear/CharItems.lua).
+local function characterHits(q)
+    if not ns.CharItems then return {} end
+    return ns.CharItems.SearchHits(q, M.RES_MAX)
+end
+
 -- The hits of text: { { key, label, hits = { { text, label, tip, item, run } } } },
 -- the groups without a hit left out; nothing under SEARCH_MIN characters.
 function ns.Search(text)
@@ -627,6 +638,7 @@ function ns.Search(text)
         { key = "quests", label = L["Quests"], find = questHits },
         { key = "items", label = "Items", find = itemHits },
         { key = "players", label = L["Spieler##Suche"], find = playerHits },
+        { key = "characters", label = L["Deine Charaktere"], find = characterHits },
         { key = "commands", label = L["Befehle"], find = commandHits },
     }
     local out = {}

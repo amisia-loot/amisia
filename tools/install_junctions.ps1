@@ -44,9 +44,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # The addon folders, and which client gets which (the modules are WoW Forever's only, D-57, D-130, D-158).
-$Folders = @('Amisia', 'Amisia_Gear', 'Amisia_Dungeons', 'Amisia_Talents', 'Amisia_Quests')
+$Folders = @('Amisia', 'Amisia_Gear', 'Amisia_Dungeons', 'Amisia_Talents', 'Amisia_Quests', 'Amisia_Characters')
 $Clients = [ordered]@{
-    '_forever_'     = @('Amisia', 'Amisia_Gear', 'Amisia_Dungeons', 'Amisia_Talents', 'Amisia_Quests')
+    '_forever_'     = @('Amisia', 'Amisia_Gear', 'Amisia_Dungeons', 'Amisia_Talents', 'Amisia_Quests', 'Amisia_Characters')
     '_anniversary_' = @('Amisia')
     '_classic_era_' = @('Amisia')
 }

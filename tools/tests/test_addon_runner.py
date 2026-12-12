@@ -15,9 +15,9 @@ def test_toc_files_skip_xml():
     assert files, 'the TOCs list files'
     assert not [f for _, f in files if f.lower().endswith('.xml')], files
     assert all(f.endswith('.lua') for _, f in files), files
-    # the core's files first, then each module's in load order (F-202, F-228, F-253)
+    # the core's files first, then each module's in load order (F-202, F-228, F-253, F-292)
     parts = [p for p, _ in files]
-    assert parts == sorted(parts, key=['core', 'gear', 'dungeons', 'talents', 'quests'].index)
+    assert parts == sorted(parts, key=['core', 'gear', 'dungeons', 'talents', 'quests', 'characters'].index)
     # on TBC the core alone, without its Forever lines
     tbc = run.toc_files('tbc')
     assert tbc and {p for p, _ in tbc} == {'core'}

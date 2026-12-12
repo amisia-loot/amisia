@@ -580,7 +580,7 @@ L["Schreibt jede Sync-Nachricht in den Chat. Nur zur Fehlersuche."] = "Writes ev
 L["So viele Raids bleiben gespeichert, die ältesten gehen zuerst. In der Offiziersansicht bleibt ein Raid, den die Website noch nicht hat (bis zu 200 Raids)."] = "This many raids stay saved, the oldest go first. In the officer view a raid the site does not have yet stays (up to 200 raids)."
 -- Core/Registry.lua
 L["Größe des Amisia-Fensters in Prozent."] = "Size of the Amisia window in percent."
-L["Setzt Hauptfenster, Ausrüstungstabelle, Würfel-Fenster, Talentrechner, Raid-Kalender, Lauf-Zeiten, Dungeon-Leiste, Raid-Notiz und die Item-Anzeige an ihren Standardplatz zurück, das Minimap-Symbol an den Rand der Minimap."] = "Resets the main window, the gear table, the roll window, the talent calculator, the raid calendar, the run times, the dungeon bar, the raid note and the item display to their default places, the minimap button back to the minimap's edge."
+L["Setzt Hauptfenster, Ausrüstungstabelle, Würfel-Fenster, Talentrechner, Raid-Kalender, Lauf-Zeiten, Dungeon-Leiste, Dungeonkarte, Raid-Notiz und die Item-Anzeige an ihren Standardplatz zurück, das Minimap-Symbol an den Rand der Minimap."] = "Resets the main window, the gear table, the roll window, the talent calculator, the raid calendar, the run times, the dungeon bar, the dungeon map, the raid note and the item display to their default places, the minimap button back to the minimap's edge."
 -- Core/Version.lua
 L["Ein Hinweis im Chat, wenn jemand in Gilde oder Gruppe eine neuere Amisia-Version hat."] = "A note in the chat when someone in your guild or group has a newer Amisia version."
 
@@ -991,6 +991,7 @@ L["Talente##Modul"] = "Talents"
 L["Quests##Modul"] = "Quests"
 L["braucht %s"] = "needs %s"
 L["Das Modul Amisia: Quests (Ordner Amisia_Quests, nur WoW Forever): die Seite Quests mit allen Quests der Welt, die Questgegenstände zum Aufräumen und der Quest-Start. Braucht Dungeons & Raids; dessen Dungeon-Quests gehen auch ohne. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."] = "The module Amisia: Quests (folder Amisia_Quests, WoW Forever only): the page Quests with every quest of the world, the quest items to clean up and the quest start. Needs Dungeons & Raids; its dungeon quests work without it. Switches the addon on or off for this character; applies after a reload."
+L["Das Modul Amisia: Charaktere (Ordner Amisia_Characters, nur WoW Forever): alle deine Charaktere auf einer Seite, wer welches Item hat, Raid-IDs und Abklingzeiten. Ausgeschaltet merkt sich Amisia nichts Neues mehr; was schon gespeichert ist, bleibt. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."] = "The module Amisia: Characters (folder Amisia_Characters, WoW Forever only): all your characters on one page, who has which item, raid IDs and cooldowns. Switched off, Amisia remembers nothing new; what is saved stays. Switches the addon on or off for this character; applies after a reload."
 L["Der Ordner %s stammt von einer älteren Amisia-Version und wird nicht mehr gebraucht: bitte ihn im AddOns-Ordner löschen."] = "The folder %s is from an older Amisia version and no longer needed: please delete it from the AddOns folder."
 L["Es fehlen Amisia-Module: %s. Bitte alle Amisia-Ordner aus demselben Download installieren (/amisia module)."] = "Amisia modules are missing: %s. Please install all Amisia folders from the same download (/amisia modules)."
 L["Das Modul %s hat Version %s, der Kern %s. Bitte alle Amisia-Ordner aus demselben Download installieren."] = "The module %s has version %s, the core %s. Please install all Amisia folders from the same download."
@@ -1023,6 +1024,10 @@ L["%s steht auf deiner Wunschliste."] = "%s is on your wishlist."
 L["Klick: Menü · Shift-Klick: Link in den Chat"] = "Click: menu · Shift-click: link in chat"
 L["Dungeon-Leiste"] = "Dungeon bar"
 L["Dungeon-Leiste zeigen"] = "Show the dungeon bar"
+-- F-291: the small dungeon map in the minimap menu
+L["Dungeonkarte"] = "Dungeon map"
+L["Dungeonkarte zeigen"] = "Show the dungeon map"
+L["Die Karte dieses Dungeons mit seinen Bossen in einem kleinen Fenster neben dem Spiel."] = "This dungeon's map with its bosses in a small window beside the game."
 
 -- F-234 (D-167): click paths for the officer commands (core files)
 L["Einrichtung starten"] = "Start the setup"

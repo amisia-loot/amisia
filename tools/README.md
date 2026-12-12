@@ -59,7 +59,7 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   settings sections, module map) and `docs/DECISIONS.md` against the code. One line per step; the exit code is 1 when one fails. A missing
   node/luaparse or luacheck is reported as `skip`.
 - `tocs` writes the core's `## Version` into the modules' TOCs (`Amisia_Gear.toc`, `Amisia_Dungeons.toc`,
-  `Amisia_Talents.toc`, `Amisia_Quests.toc`; D-16, D-130, D-158, D-187) and, for each of the five folders, `<folder>_TBC.toc` (20506) and `<folder>_Vanilla.toc` (11509): the
+  `Amisia_Talents.toc`, `Amisia_Quests.toc`, `Amisia_Characters.toc`; D-16, D-130, D-158, D-187, D-219) and, for each of the six folders, `<folder>_TBC.toc` (20506) and `<folder>_Vanilla.toc` (11509): the
   folder's TOC without the lines tagged `[AllowLoadGameType camelot]`, because TBC Anniversary loads those anyway
   (D-57), and without any file when the folder's `## Interface` does not name that client (the modules, Forever
   only). The classic clients
@@ -68,7 +68,7 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
 - `release X.Y.Z` refuses a dirty tree (and untracked addon files), a version that is not newer and,
   unless `--no-push`, a branch other than main. It sets `## Version:` in the TOC (the only place the
   version stands; `Core/Core.lua` reads it with `C_AddOns.GetAddOnMetadata`), runs `check` and puts
-  everything back when it fails, builds `Amisia-Website/Amisia.zip` (tracked files under `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/` and `Amisia_Quests/`, one top folder each, no
+  everything back when it fails, builds `Amisia-Website/Amisia.zip` (tracked files under `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` and `Amisia_Characters/`, one top folder each, no
   dotfiles), turns the English notes under `## Unreleased` in `CHANGELOG.md` into the version's
   section (D-60): heading `## [vX.Y.Z](<repo>/releases/tag/vX.Y.Z) (date)`, a line `[Full Changelog]`
   (compare with the last version) `[Previous Releases]`, then the notes; it stops before anything
@@ -102,7 +102,7 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   `--look-now`, `--sv`, `--force-sv`.
   On the PC `tools/install_junctions.ps1` (once, as administrator, after a release with a new set of folders;
   F-202, F-228, F-253) makes one junction per folder: `Amisia` in `_forever_`, `_anniversary_` and `_classic_era_`, the
-  modules `Amisia_Gear`, `Amisia_Dungeons`, `Amisia_Talents`, `Amisia_Quests` in `_forever_` only, and removes the junctions of
+  modules `Amisia_Gear`, `Amisia_Dungeons`, `Amisia_Talents`, `Amisia_Quests`, `Amisia_Characters` in `_forever_` only, and removes the junctions of
   `Amisia_Raid` (the core's since F-228). It removes junctions only, never a real folder, changes nothing while a subfolder is missing,
   prints each step, and a second run says "ok" (`-DryRun` only prints; `tools/tests/test_install_junctions.py`).
   On the PC `tools/install_export_task.ps1` (once, as administrator) sets up the task that runs
@@ -298,14 +298,17 @@ Five addon folders (F-202, D-130; F-228, D-158; F-253, D-187), each with its TOC
 - `Amisia_Quests/`, the module "Amisia: Quests" (WoW Forever only, needs Dungeons & Raids, off by default, F-253):
   `Quests/Module.lua`, `Gear/` (quests, quest items to clear away and their window, quest start), the quest page,
   `Data/QuestData.lua`, `Data/QuestItemData.lua`, `Locales/enUS_quests.lua`.
+- `Amisia_Characters/`, the module "Amisia: Charaktere" (WoW Forever only, on from the start, F-292, F-293):
+  `Characters/Module.lua`, `Gear/` (the collector of the own characters, who has which item), its three pages,
+  `Locales/enUS_characters.lua`; no generated data.
 
-A path inside its folder is unique over the five ("Raid/Awards.lua" is one file). Each TOC loads its files in
+A path inside its folder is unique over the six ("Raid/Awards.lua" is one file). Each TOC loads its files in
 dependency order; `build.py check` fails when a file is missing from its TOC or stands in two folders. The client
-loads the core, then Ausrüstung, Dungeons & Raids, Talente, Quests; the bodies run in that order once all are there (D-128).
+loads the core, then Ausrüstung, Dungeons & Raids, Talente, Quests, Charaktere; the bodies run in that order once all are there (D-128).
 
 ### Modules (modules.py, F-202, D-130, D-158)
 
-Every addon file belongs to the core or one of the modules (Ausrüstung, Dungeons & Raids, Talente), by the folder
+Every addon file belongs to the core or one of the modules (Ausrüstung, Dungeons & Raids, Talente, Quests, Charaktere), by the folder
 that holds it; `tools/modules.py` reads the TOCs (`files`, `module_of`, `path_of`), names each part's first file
 (`FIRST_FILE`) and where each generated data file stands (`DATA_HOME`, `data_file`, `data_toc`; F-228), and holds
 the check that the core calls no module and the modules call each other only guarded (the rule in
@@ -877,7 +880,41 @@ instances without a map and why. First build 2026-12-06: 19 instances, 43 floors
 sfk, rfk, zf, dalaran, excavation (ForeverDB has no tiles) and drowned, blackmaw, hyjal, alcaz, shaper, kroldok,
 barrow (not in its maps).
 
+Since 2026-12-12 (F-290, D-218) each floor carries its place in the world (pixels per yard, its top left corner, its
+heights), checked by the terrain tiles on the game's 533.33 yard grid, and those twelve instances come from the
+checked-in `tools/forever_dungeon_tiles.json`, their boss spots from EG Link's `encounters.json` (where players pulled
+the boss; marked `"f"`), else ForeverDB's Classic spot. ForeverDB's tiles win once it has them. 31 instances, 67 floors.
+
 Tests: `tools/tests/test_build_dungeonmaps.py` (fixture `tools/tests/fixtures/open_maps`).
+
+### import_dungeontiles.py: the tiles of the twelve instances ForeverDB lacks (F-290, D-218)
+
+`python3 tools/import_dungeontiles.py FOLDER`, by hand only: reads the data files of an unpacked GPL addon (named in
+`Amisia/LICENSES/THIRD-PARTY.md`; only file data ids and placements, never its pictures) and writes
+`tools/forever_dungeon_tiles.json`; its head describes the format. Tests: `tools/tests/test_import_dungeontiles.py`.
+
+### build_tiertokens.py: the raids' set tokens and their set pieces (F-295, D-221)
+
+`python3 tools/build_tiertokens.py [--wago DIR] [--att DIR] [--scan FILE] [--out FILE]` (a step of `build.py data`): token and
+set piece meet by class and place (`ItemSet`, AllTheThings' item table, the item scan) into the lazy `TIER_TOKENS`,
+`Amisia_Dungeons/Data/TierTokens.lua`. Its table `SETS` names each set's class and specs by hand; a new raid's sets go there.
+A gap stops it. Tests: `tools/tests/test_build_tiertokens.py`.
+
+### build_navanchors.py: the flight masters in the world (F-290, D-218)
+
+`python3 tools/build_navanchors.py [--wago DIR] [--out FILE]` (a step of `build.py data`): the client table `TaxiNodes`
+into the lazy `NAV_ANCHORS`, `Amisia_Dungeons/Data/NavAnchors.lua`. Tests: `tools/tests/test_build_navanchors.py`.
+
+### pos_replay.py: the position test of the game, counted again (F-290, D-218)
+
+`python3 tools/pos_replay.py [--sv FILE] [--run N] [--held] [--capture N NAME]`, by hand only: reads `AmisiaDB.posDiag`
+(written by `Amisia_Dungeons/Gear/PosDiag.lua`: `/amisia selbsttest position`, `... position kampf`, live sessions) from
+`~/addons/_SavedVariables/Amisia.lua`, which Syncthing brings after every `/reload` and logout. Per run, the newest
+first: the error against the true place, the rest of free and held markers, the field-of-view factor and eye height that
+fit, marker latency, what the client refused, blocked or kept secret, and the solver run again with and without the
+markers at the edge. `--held` lists every held marker, seen and expected. No build archives posDiag (D-122 joins only the
+scan and collector data) and the file holds the last 12 runs: `--capture` writes one worth keeping as
+`tests/pos_capture_NAME.lua`. Needs the venv (lupa). Tests: `tools/tests/test_pos_replay.py`.
 
 ### open_world.py: vendors, costs, standings, places, quest prerequisites (F-268 part B)
 
@@ -1679,7 +1716,7 @@ Makes the addon's icon `Amisia.tga` (128x128, genuine 32-bit TGA) from the pictu
 it shows: window portraits, addon list and compartment, minimap button. The picture is scaled so every
 visible pixel sits inside the round portrait; the windows and the minimap button lay a black disc under
 it (`W.DISC`). The modules' icons in the addon list (F-202, F-228), `Amisia_Gear.tga`, `Amisia_Dungeons.tga`,
-`Amisia_Talents.tga` and `Amisia_Quests.tga`, are the same picture with a round badge at the bottom right (a dark disc, a gold ring and the
+`Amisia_Talents.tga`, `Amisia_Quests.tga` and `Amisia_Characters.tga`, are the same picture with a round badge at the bottom right (a dark disc, a gold ring and the
 line art of the tab: Lucide `shield`, `swords`, `sparkles`, `scroll` from `tools/art/lucide`, drawn by `make_ui_icons.py`). `--preview DIR` also writes PNGs
 to look at (one on the black disc). A changed texture needs a full client restart before WoW shows it;
 `/reload` is not enough. Requires Pillow (and resvg-py for the badges).

@@ -351,10 +351,16 @@ function B.Holders(item)
 end
 
 -- "Kim 2 (Twink), Anna 3, Bob 1": own characters grey, online green, away orange; at most max, then "+n".
-function B.Text(item, max, color)
+-- named: own characters to leave out ({ [name] = true }).
+function B.Text(item, max, color, named)
     local T = ns.Theme
     local parts = {}
     local holders = B.Holders(item)
+    if named then
+        local rest = {}
+        for _, c in ipairs(holders) do if not (c.own and named[c.name]) then rest[#rest + 1] = c end end
+        holders = rest
+    end
     for i, c in ipairs(holders) do
         if max and i > max then
             parts[#parts + 1] = L["+%d weitere"]:format(#holders - max)
@@ -390,14 +396,16 @@ function B.ForReagents(reagents)
 end
 
 -- The item tooltip's line: "Gebunden in der Gilde: Anna 3, Bob 1", kept 10 s per item.
-local tipCache, tipRev = {}, -1
+local tipCache, tipRev, tipOwn = {}, -1, nil
 function B.TooltipLine(item)
     item = tonumber(item)
     if not item or not B.IsBound(item) then return nil end
-    if tipRev ~= rev then tipCache, tipRev = {}, rev end
+    local own = ns.CharItems ~= nil and ns.Get("chars.tooltip")
+    if tipRev ~= rev or tipOwn ~= own then tipCache, tipRev, tipOwn = {}, rev, own end
     local hit = tipCache[item]
     if hit and GetTime() - hit.at < LIM.tipKeep then return hit.line or nil end
-    local text = B.Text(item, 4, false)
+    -- without the own characters the lines "Deine Charaktere" of the module Charaktere name already (F-293)
+    local text = B.Text(item, 4, false, ns.CharItems and ns.CharItems.TipNames(item) or nil)
     local line = text and L["Gebunden in der Gilde: %s"]:format(text) or false
     tipCache[item] = { at = GetTime(), line = line }
     return line or nil

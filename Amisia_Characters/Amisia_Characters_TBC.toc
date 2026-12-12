@@ -1,0 +1,14 @@
+## Interface: 20506
+## Title: Amisia: Characters
+## Title-deDE: Amisia: Charaktere
+## Notes: Amisia's character module, WoW Forever only: all your characters on one page with level, rest, gold, bags, raid IDs and cooldowns, and which of them has an item. Needs Amisia.
+## Notes-deDE: Charakter-Modul von Amisia, nur WoW Forever: alle deine Charaktere auf einer Seite mit Stufe, Ruhe, Gold, Taschen, Raid-IDs und Abklingzeiten, und welcher von ihnen ein Item hat. Braucht Amisia.
+## Author: mrvulo
+## Version: 2.137.3
+## Category: VuloUI
+## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Characters
+## Dependencies: Amisia
+## OptionalDeps: Amisia_Gear, Amisia_Dungeons, Amisia_Talents, Amisia_Quests
+## X-License: GPL-3.0
+# Written by tools/build.py from Amisia_Characters.toc (D-57, D-130): Amisia_Characters loads on WoW Forever only, this client gets no file. Edit Amisia_Characters.toc.
+

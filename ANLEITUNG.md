@@ -3,7 +3,7 @@
 Schritt für Schritt, fast alles mit der Maus. Wo doch ein Befehl nötig ist, steht er fertig zum Kopieren da.
 
 **Kurz vorweg:** Dieses Repo enthält das ganze Amisia: das Hauptaddon `Amisia/`, die vier Module
-`Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/` und `Amisia_Quests/`, die Website `Amisia-Website/`, Werkzeuge
+`Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` und `Amisia_Characters/`, die Website `Amisia-Website/`, Werkzeuge
 (`tools/`), Tests (`tests/`) und Dokumente (`docs/`). Du arbeitest an deiner eigenen Kopie. Bei
 GitHub landet deine Arbeit erst, wenn mrvulo sie freigegeben hat. Kaputt machen kannst du also nichts.
 
@@ -35,7 +35,7 @@ Damit WoW gleich deine Arbeitskopie lädt und nicht die von CurseForge:
 
 1. In der CurseForge-App **Amisia deinstallieren** (bei jeder WoW-Version, in der du es hast).
 2. Im Ordner `World of Warcraft\_forever_\Interface\AddOns` dürfen danach **keine** Ordner `Amisia`,
-   `Amisia_Gear`, `Amisia_Dungeons`, `Amisia_Talents` und `Amisia_Quests` mehr liegen. Falls doch: löschen.
+   `Amisia_Gear`, `Amisia_Dungeons`, `Amisia_Talents`, `Amisia_Quests` und `Amisia_Characters` mehr liegen. Falls doch: löschen.
    Das Gleiche gilt für den Ordner `Amisia` in `_anniversary_` und `_classic_era_`, falls du die spielst.
 3. Deine Einstellungen gehen dabei **nicht** verloren. Die liegen woanders, im Ordner `WTF`.
 

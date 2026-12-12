@@ -83,12 +83,13 @@ local _, an = row("Anna Bergmann")
 assert(an.lang:GetText() == "Französisch")
 local _, mo = row("Moe")
 assert(not mo.dot:IsShown(), "offline: no mark")
-assert(mo.mods[3]:IsShown(), "before 2.104.0 a g is every module")
+assert(mo.mods[4]:IsShown() and not mo.mods[5]:IsShown(), "before 2.104.0 a g is every module of that time")
 local _, me = row("Vuloo")
 assert(me.ver:GetText() == own and me.dot:IsShown())
 -- the own row: every module, Quests (no tab of its own, F-253) by its page's symbol, fourth
 assert(me.mods[4]:IsShown() and me.mods[4].texture == T.VERSIONS.MOD_ART.quests.file, "Quests fourth")
-assert(T.VERSIONS.COLS[3][1] == "mods" and 4 * T.VERSIONS.MOD_ICON + 3 * T.VERSIONS.MOD_GAP <= T.VERSIONS.COLS[3][3],
+assert(me.mods[5]:IsShown() and me.mods[5].texture == T.TAB_ICONS.characters.file, "Charaktere fifth (F-292)")
+assert(T.VERSIONS.COLS[3][1] == "mods" and 5 * T.VERSIONS.MOD_ICON + 4 * T.VERSIONS.MOD_GAP <= T.VERSIONS.COLS[3][3],
     "four symbols fit the column")
 -- the members without a hello: grey, "nichts gehört" (nobody asked yet)
 local lia, li = row("Lia")

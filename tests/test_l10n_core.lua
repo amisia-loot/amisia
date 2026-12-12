@@ -44,7 +44,7 @@ assert(has(navText(), "Overview") and has(navText(), "Raid log"), navText())
 -- the tabs carry the English names (D-73)
 local tabNames = {}
 for _, b in ipairs(F.tabOrder) do tabNames[#tabNames + 1] = b.label and b.label:GetText() or b.key end
-assert(table.concat(tabNames, ",") == "Gear,Dungeons & Raids,Professions,Talents,Raid,Guild,amisia", table.concat(tabNames, ","))
+assert(table.concat(tabNames, ",") == "Gear,Dungeons & Raids,Professions,Talents,Raid,Guild,Characters,amisia", table.concat(tabNames, ","))
 NS.ShowTab("guild")
 assert(has(navText(), "Guild bank"), navText())
 -- under Settings its tabs and sections: more than fit, the rest of the group is under them (it scrolls)
@@ -132,7 +132,7 @@ assert(vf.summary:GetText():find("^%d+ with Amisia"), vf.summary:GetText())
 NS.ShowPage("about")
 assert(ab.cmdTitle:GetText() == "Commands")
 local help = table.concat(NS.SlashHelpLines(true), "\n")
-for _, w in ipairs({ "/amisia settings [section or search word] - open the settings", "/amisia selftest [short] [waypoint] [calendar [write]] [group] [data] - checks the client",
+for _, w in ipairs({ "/amisia settings [section or search word] - open the settings", "/amisia selftest [short] [waypoint] [calendar [write]] [group] [data] [position [combat]] - checks the client",
                      "/amisia late <HH:MM>|off - raid start", "/amisia names - shows how Amisia reads names",
                      "/amisia help - all commands", "/amisia sync [now|on|off|ranks|debug|selftest] - state of the sync" }) do
     assert(has(help, w), w .. "\n" .. help)

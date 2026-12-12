@@ -306,6 +306,10 @@ def data_steps(sv=None, wago=WAGO, refresh_att=False):
         ('dungeon art', 'build_dungeonart.py', ['--wago', wago], ['Map', 'LoadingScreens'], []),
         # the tile maps of the dungeons without the client's uiMap art (F-270, D-202): ForeverDB's cache, after the facts
         ('dungeon maps', 'build_dungeonmaps.py', [], None, None),
+        # the flight masters the position in instances is measured by (F-290, D-218)
+        ('nav anchors', 'build_navanchors.py', ['--wago', wago], ['TaxiNodes'], 'skip'),
+        # the raids' set tokens and the set pieces they stand for (F-295, D-221); after the scan archive
+        ('tier tokens', 'build_tiertokens.py', ['--wago', wago], ['ItemSet'], 'skip'),
         # the guild's boss kills (F-187, D-119): the SavedVariables into tools/drop_obs.json and the site's
         # data/drops-forever.js (BUILD_ID raised when it changes); before the BiS build, which reads the archive
         ('site drops', 'build_site_drops.py', sv_args, None, None),
@@ -710,7 +714,7 @@ def release_test_list(root, version):
 def build_zip(root, out=None):
     """Amisia-Website/Amisia.zip from the tracked files of the addon folders (the core and its modules, one
     top folder each: Amisia/, Amisia_Gear/, Amisia_Dungeons/, Amisia_Talents/,
-    Amisia_Quests/), without dotfiles."""
+    Amisia_Quests/, Amisia_Characters/), without dotfiles."""
     out = out or os.path.join(root, 'Amisia-Website', 'Amisia.zip')
     n = 0
     os.makedirs(os.path.dirname(out), exist_ok=True)

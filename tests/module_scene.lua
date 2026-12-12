@@ -50,7 +50,8 @@ return function(missing)
     -- the pages of the module that is not there are not registered; the core's and the others' are
     local mine = { core = { "raids", "rolls", "awards", "softres", "lineup", "bank", "professions", "tools", "duels" },
                    gear = { "gear", "planner" }, dungeons = { "dungeons", "raidjournal", "map" },
-                   talents = { "talents" }, quests = { "quests" } }
+                   talents = { "talents" }, quests = { "quests" },
+                   characters = { "characters", "charitems", "charlocks" } }
     for part, keys in pairs(mine) do
         for _, key in ipairs(keys) do
             if gone[part] then
