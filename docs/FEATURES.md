@@ -59,6 +59,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du im Suchfeld des Hauptfensters den Namen eines Twinks oder eines seiner Items tippst, dann steht unter "Deine Charaktere" ein Treffer, und ein Klick öffnet ihn.
 - Notiz: Spec `docs/specs/2026-12-12-charaktere.md`, DECISIONS D-219. Bank und Post kennt Amisia erst, wenn der Charakter sie einmal geöffnet hat; Nachnahme zählt nicht. Die Gildenbank steht daneben, zählt aber nicht zur Summe.
 
+### F-296 Bossbilder für Council of Thorns und erneutes Fragen nach fehlenden Bildern
+- Version: 2.138.0
+- Status: gebaut
+- Prüfung: Wenn du unter Dungeons & Raids > Raids Hyjal Summit öffnest, dann hat Council of Thorns ein rundes Bild (Ältester Sendariel) statt des Totenkopfs.
+- Prüfung: Wenn du dort einige Sekunden wartest oder die Seite neu öffnest, dann hat auch Valdrus Schwarzdorn ein Bild, falls das Spiel eins kennt; sonst steht unter `/amisia selbsttest` > Bossbilder `250079=-/…`.
+- Notiz: 2026-12-11, Nutzer mit Bild der Hyjal-Bossliste: "hier fehlen noch protaits suche sie wo auch immer du willst". Council of Thorns ist im Spiel Basaltus (250080), den der Client nicht kennt; sein Rat hat Ältester Sendariel (250082), den er kennt. Valdrus kennt der Client mit Namen, eine einzige abgelaufene Nachfrage setzte ihn aber für die ganze Sitzung auf "kein Bild". Anzeige-IDs der Hyjal-Bosse hat keine offene Quelle (EG Link, ForeverDB, Drop Tables, AllTheThings). D-222.
+
 ### F-295 Beute nach Dropchance oder Qualität, Set-Marken zeigen ihre Set-Teile
 - Version: 2.138.0
 - Status: gebaut

@@ -57,6 +57,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     too, and `/amisia characters <text>` searches at once. The tooltip lines can be switched off in the settings under
     "Characters".
 
+- fix(raids): Council of Thorns has a portrait, a missing portrait is asked for again (F-296)
+
+    Council of Thorns is Basaltus in the game, a creature the client does not know; its portrait now shows Elder
+    Sendariel of the same council. A boss the client named no picture for (Valdrus Blackthorne) is asked for again
+    a few seconds later instead of keeping the skull for the whole session.
+
 ## [v2.137.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.137.3) (2026-12-12)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.2...v2.137.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

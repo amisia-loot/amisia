@@ -1207,7 +1207,9 @@ end
 -- A probe goes back to PROBES only when ClearModel leaves it without a display id: the client keeps the
 -- last creature's id after ClearModel, and a probe given a creature not loaded yet then named the old one
 -- (2.125.2: Onyxia showed an orc of a dungeon opened before).
-local DISPLAY, WAITING, PROBES, LOG = {}, {}, {}, {}
+-- RETRY per NPC the client named none for: { n = times, at = GetTime() of the last } (asked again, D-222).
+-- LATER per such NPC the portraits that ask again when its time comes.
+local DISPLAY, WAITING, PROBES, LOG, RETRY, LATER = {}, {}, {}, {}, {}, {}
 local setFace
 
 local function hasFaces()
@@ -1220,15 +1222,54 @@ local function displayOf(pr)
     return id and id > 0 and id or nil
 end
 
+-- The NPC whose picture portrait npc shows (D-222): the data's stand-in (DungeonData `faces`: another creature of
+-- the boss's encounter where the client knows no creature of its NPC, Council of Thorns), else npc itself.
+local FACE_OF
+local function faceOf(npc)
+    if not FACE_OF then
+        FACE_OF = {}
+        local facts = ns.DUNGEON_FACTS
+        for _, e in ipairs(type(facts) == "table" and type(facts.list) == "table" and facts.list or {}) do
+            local npcs, faces = e.npcs, e.faces
+            if type(npcs) == "table" and type(faces) == "table" then
+                for i, n in ipairs(npcs) do
+                    local f = tonumber(faces[i])
+                    if n and f and f > 0 then FACE_OF[n] = f end
+                end
+            end
+        end
+    end
+    return npc and FACE_OF[npc] or npc
+end
+
 local function learned(npc, id, pr)
     DISPLAY[npc] = id or false
+    if not id then
+        -- named none: asked again once RETRY_AFTER s have passed, at most RETRY_MAX times a session (D-222)
+        local r = RETRY[npc] or { n = 0 }
+        r.n, r.at = r.n + 1, GetTime and GetTime() or 0
+        RETRY[npc] = r
+    end
     if #LOG < T.DBOSS.LOG_MAX then
         LOG[#LOG + 1] = { npc = npc, id = id or false, tries = pr and pr.tries or 0, again = pr and pr.used or false }
     end
     local list = WAITING[npc]
     WAITING[npc] = nil
     for p in pairs(list or {}) do
-        if p.npc == npc then setFace(p, npc) end
+        if p.npc and faceOf(p.npc) == npc then setFace(p, p.npc) end
+    end
+    -- the portraits still on screen (these and the ones given npc meanwhile, LATER) ask again once they may
+    if not id and RETRY[npc].n < T.DBOSS.RETRY_MAX and C_Timer and C_Timer.After then
+        local later = setmetatable({}, { __mode = "k" })
+        for p in pairs(list or {}) do later[p] = true end
+        LATER[npc] = later
+        C_Timer.After(T.DBOSS.RETRY_AFTER, function()
+            if LATER[npc] ~= later then return end
+            LATER[npc] = nil
+            for p in pairs(later) do
+                if p.npc and faceOf(p.npc) == npc then setFace(p, p.npc) end
+            end
+        end)
     end
 end
 
@@ -1297,10 +1338,22 @@ function W.PortraitLog()
     return LOG
 end
 
--- Portrait p with a picture shows npc's picture, the skull while its id is asked for or without one.
+-- True when the client named no display id for npc, but it may be asked again: RETRY_AFTER s have passed since
+-- and it was asked fewer than RETRY_MAX times (2.137.0: Valdrus Schwarzdorn kept the skull for the whole session
+-- after one probe that ran out, while the client knew his name).
+local function askAgain(npc)
+    local r = RETRY[npc]
+    if DISPLAY[npc] ~= false or not r or r.n >= T.DBOSS.RETRY_MAX then return false end
+    return (GetTime and GetTime() or 0) - r.at >= T.DBOSS.RETRY_AFTER
+end
+
+-- Portrait p with a picture shows npc's picture (or its stand-in's, faceOf), the skull while its id is asked
+-- for or without one.
 function setFace(p, npc)
     p.npc = npc
-    local id = npc and DISPLAY[npc]
+    local who = faceOf(npc)
+    if who and askAgain(who) then DISPLAY[who] = nil end
+    local id = who and DISPLAY[who]
     if id then
         if p.faceId ~= id then
             p.faceId = pcall(SetPortraitTextureFromCreatureDisplayID, p.face, id) and id or nil
@@ -1314,7 +1367,8 @@ function setFace(p, npc)
     p.faceId = nil
     p.face:Hide()
     p.skull:Show()
-    if npc and DISPLAY[npc] == nil then learn(npc, p) end
+    if who and DISPLAY[who] == nil then learn(who, p) end
+    if who and LATER[who] then LATER[who][p] = true end
 end
 
 -- A creature's round portrait size px square on parent (the bosses of the pages Dungeons and Raids,

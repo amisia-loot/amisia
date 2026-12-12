@@ -88,13 +88,14 @@ LATE[5200] = nil
 STUB.tick(BV.PROBE_STEP)
 assert(q.face.display == 8570, "the later choice stays")
 
--- a creature the client names no display id for: asked PROBE_TRIES times, then the skull; never asked again
+-- a creature the client names no display id for: asked PROBE_TRIES times, then the skull; not asked again before
+-- RETRY_AFTER s (D-222, at the end)
 W.SetPortrait(p, 9999)
 STUB.tick(BV.PROBE_STEP * (BV.PROBE_TRIES + 2))
 assert(p.skull:IsShown() and not p.face:IsShown(), "no id: the skull")
 local n = #setCalls
 W.SetPortrait(q, 9999)
-assert(#setCalls == n and q.skull:IsShown(), "not asked again this session")
+assert(#setCalls == n and q.skull:IsShown(), "not asked again at once")
 
 -- a display id the client cannot paint: the skull
 W.SetPortrait(p, 7000)
@@ -136,5 +137,41 @@ local text = NS.SelfTest.Run().text
 assert(type(text) == "string" and text:find("Bossbilder", 1, true), "the line Bossbilder: " .. tostring(text):sub(1, 300))
 assert(text:find("10184=8570/0", 1, true) and text:find("6002=6200/1", 1, true) and text:find("9999=-/", 1, true), text:match("Bossbilder[^\n]*"))
 
+-- named none: the portraits on screen ask again after RETRY_AFTER s by themselves, and the client knows it now
+-- (2.137.0: Valdrus Schwarzdorn kept the skull for the whole session, D-222)
+local r = W.Portrait(parent, 36)
+W.SetPortrait(r, 9800)
+STUB.tick(BV.PROBE_STEP * (BV.PROBE_TRIES + 2))
+assert(r.skull:IsShown(), "no id: the skull")
+KNOWN[9800] = 9898
+local r2 = W.Portrait(parent, 36)
+W.SetPortrait(r2, 9800)
+assert(r2.skull:IsShown(), "given meanwhile: the skull until the time comes")
+STUB.tick(BV.RETRY_AFTER)
+assert(r.face.display == 9898 and r.face:IsShown() and r2.face.display == 9898, "asked again, both painted")
+-- at most RETRY_MAX times a session
+local asks = 0
+for _, id in ipairs(setCalls) do if id == 9700 then asks = asks + 1 end end
+assert(asks == 0)
+W.SetPortrait(r, 9700)
+for _ = 1, BV.RETRY_MAX + 2 do
+    STUB.tick(BV.PROBE_STEP * (BV.PROBE_TRIES + 2))
+    STUB.tick(BV.RETRY_AFTER)
+    W.SetPortrait(r, 9700)
+end
+for _, id in ipairs(setCalls) do if id == 9700 then asks = asks + 1 end end
+assert(asks == BV.RETRY_MAX, "asked RETRY_MAX times: " .. asks)
+
+-- a boss whose NPC the client knows no creature of shows its stand-in of the data (DungeonData faces, D-222):
+-- Council of Thorns is Basaltus (250080) and shows Elder Sendariel (250082); the portrait keeps the boss's NPC
+local council
+for _, e in ipairs(NS.DUNGEON_FACTS.list) do
+    for i, n in ipairs(e.npcs or {}) do if e.faces and (e.faces[i] or 0) > 0 then council = { n, e.faces[i] } end end
+end
+assert(council and council[1] == 250080 and council[2] == 250082, "the data's stand-in")
+KNOWN[250082] = 2828
+W.SetPortrait(r, 250080)
+assert(r.face.display == 2828 and r.npc == 250080 and setCalls[#setCalls] == 250082, "Sendariel's picture for the council")
+
 _G.CreateFrame = create
-print("portrait face: picture from the display id, asked once, late, on load, moved on, none, refused, dimmed")
+print("portrait face: picture from the display id, asked once, late, on load, moved on, none, refused, asked again, stand-in, dimmed")

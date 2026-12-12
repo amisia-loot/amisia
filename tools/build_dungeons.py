@@ -85,15 +85,16 @@ LFG_SKIP_TYPES = ('4', '5')
 # lvl: the level the client tunes the dungeon to (forever_dungeons_client.json).
 # order: the bosses' English names in the game's order (DungeonEncounter, forever_dungeons_client.json);
 # enc: their encounter ids, one per name of order; npcs: their NPC ids, one per name of order (0 unknown;
-# a dungeon of one wing of an instance keeps only the bosses of its wing, att_wing, D-106). maps: the uiMap
-# ids of the instance's floors.
+# a dungeon of one wing of an instance keeps only the bosses of its wing, att_wing, D-106). faces: per name of
+# order the NPC whose portrait stands for the boss, 0 for its own (stand_ins, D-222). maps: the uiMap ids of the
+# instance's floors.
 # keys: the key and attunement items (forever_dungeon_keys.json), each with the fields of KEY_FIELDS.
 # wing: the English name of the wing a dungeon is (the Scarlet Monastery's four, F-174), part_area: the client's
 # area id of the part's name (the addon shows "<part>: <wing>" in the client's language).
 # rares: the dungeon's rare mobs, [NPC id, English name] each (AllTheThings, rares_of; F-180, D-112).
 # coins: the currencies the addon saw the character gain inside, [currency id, the client's name] each (F-265).
 FIELDS = ('key', 'name', 'kind', 'min', 'max', 'lvl', 'size', 'inst', 'area', 'from', 'bosses', 'order', 'enc',
-          'npcs', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
+          'npcs', 'faces', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
 KEY_FIELDS = ('item', 'need', 'why', 'opens', 'one', 'steps', 'stepsA', 'stepsH')
 KEY_NEED = ('required', 'optional')
 KEY_WHY = ('door', 'part', 'summon', 'attune', 'boss')
@@ -309,6 +310,17 @@ def client_facts(facts, dirs=WAGO_DIRS, att=None, scans=None, enc_names=None):
     if scans:
         for key, name, npc in boss_npcs_from_scan(out, scans, enc_names or {}):
             print(f'NPC scan: {key} {name} -> {npc}')
+    # the portrait of a boss whose NPC the client does not know: another creature of its encounter (D-222)
+    if att and scans:
+        for e in facts['dungeons']:
+            rec = out.get(e['key']) or {}
+            iid = att_instance(att, e, e.get('inst') or rec.get('inst'))
+            faces = stand_ins(rec.get('npcs') or [], (index.get(iid) or {}).get('encs') or [], scans, att) \
+                if iid is not None else []
+            if any(faces):
+                rec['faces'] = faces
+                print(f"portrait stand-ins: {e['key']} " + ', '.join(
+                    f'{n} -> {f}' for n, f in zip(rec['npcs'], faces) if f))
     if tables.get('UiMapAssignment'):
         out_maps = uimap_floors(next(d for d in dirs if att_data.wago_csv(d, 'UiMapAssignment')))
         for e in facts['dungeons']:
@@ -479,6 +491,36 @@ def boss_npcs_from_scan(dungeons, scans, enc_names):
                 taken.append((key, name, npc))
                 break
     return taken
+
+
+def stand_ins(npcs, encs, scans, att=None):
+    """Per NPC of npcs the creature whose portrait stands for it, 0 for its own (D-222): an NPC the client knows
+    no creature of (the NPC scan by id asked for it and got nothing, npc_empty in every language, no name in any)
+    shows the first other creature of its encounter (encs: att_data.boss_index()'s (encounter id, key, [npc ids],
+    wing)) that the scan names, helper creatures last (att_data.shown_first): Council of Thorns is Basaltus
+    (250080), whom the client does not know, and shows Elder Sendariel (250082) of the same council."""
+    named, empty, names = set(), None, {}
+    for part in ((scans or {}).get('npcs') or {}).values():
+        for nid, f in part.items():
+            if (f or {}).get('name'):
+                named.add(nid)
+                names.setdefault(nid, f['name'])
+    for ids in ((scans or {}).get('npc_empty') or {}).values():
+        empty = set(ids) if empty is None else empty & set(ids)
+    for nid, n in ((att or {}).get('npcs') or {}).items():
+        if n.get('name'):
+            names[nid] = n['name']
+    names.update((att or {}).get('npc_names') or {})
+    out = []
+    for n in npcs:
+        face = 0
+        if n and n not in named and n in (empty or ()):
+            for _, _, crs, _ in encs:
+                if n in (crs or []):
+                    face = next((c for c in att_data.shown_first(list(crs), names) if c != n and c in named), 0)
+                    break
+        out.append(face)
+    return out
 
 
 def att_instance(att, e, inst):
@@ -988,6 +1030,8 @@ def merge(facts, client, keys=None):
             raise ValueError('%s: %d encounter ids for %d bosses' % (e['key'], len(m['enc']), len(m.get('order') or [])))
         if c.get('npcs') and len(c['npcs']) == len(m.get('order') or []):
             m['npcs'] = c['npcs']
+            if c.get('faces') and len(c['faces']) == len(c['npcs']):
+                m['faces'] = c['faces']
         if c.get('maps'):
             m['maps'] = c['maps']
         if c.get('rares'):
@@ -1057,7 +1101,9 @@ def render(facts, client=None, keys=None):
         "-- to (its LFGDungeons and ContentTuning tables), the low end of its range; dungeons without a fact",
         '-- range take the high end from their items meanwhile. order: the bosses in the game\'s order, enc their',
         '-- encounter ids (DungeonEncounter, else AllTheThings\' encounters; one per name of order), npcs their NPC ids',
-        '-- (AllTheThings; 0 unknown; a wing of an instance has only its own bosses); maps: the uiMap ids of the floors',
+        '-- (AllTheThings; 0 unknown; a wing of an instance has only its own bosses); faces: per boss the NPC whose portrait',
+        '-- stands for it, 0 its own (another creature of its encounter where the client knows no creature of the NPC);',
+        '-- maps: the uiMap ids of the floors',
         '-- (UiMapAssignment, empty in the Forever tables so far); keys: the key and attunement items, checked',
         '-- by hand (item, need required/optional, why door/part/summon/attune/boss, opens the text key of what it opens,',
         '-- one: one of the group will do, steps or stepsA/stepsH leading to it: k q quest / a action, q, alt "one of",',
@@ -1091,7 +1137,8 @@ def write_client(client, path=CLIENT):
                        '(AreaTable), its bosses in the game\'s order with their encounter ids (DungeonEncounter) and '
                        'the uiMaps of its floors (UiMapAssignment); where the client has no encounters of an instance, '
                        'AllTheThings\' encounters (order_src "att"), and per name of the order its boss NPC from '
-                       'AllTheThings (npcs: 0 unknown; a wing of an instance keeps only the bosses of its wing); '
+                       'AllTheThings (npcs: 0 unknown; a wing of an instance keeps only the bosses of its wing; faces: per boss the '
+                       'NPC whose portrait stands for it, 0 its own, D-222); '
                        'the rare mobs AllTheThings files under the instance (rares: [NPC id, name], never a boss). '
                        'access: the places of the keys\' steps (tools/forever_dungeon_keys.json) from QuestieDB\'s '
                        'Forever data (GPL-3.0, its cache, tools/questie_data.py places(); F-266, D-199): per quest its '

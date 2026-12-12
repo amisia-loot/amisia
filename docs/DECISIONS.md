@@ -6669,3 +6669,27 @@ können und wenn man auf tier kopf token klick das richtige items für die specs
 **Grund:** Eine Marke sagt nicht, was man dafür bekommt, und ihr Tooltip nennt nur drei Klassen.
 **Folge:** Neue Dateien `Amisia_Dungeons/Data/TierTokens.lua`, `Gear/TierTokens.lua`.
 **Durchgesetzt durch:** `tests/test_tier_tokens.lua`, `tools/tests/test_build_tiertokens.py`.
+
+## D-222 Bossbild: ein anderes Mitglied der Begegnung, und erneut fragen
+
+**Datum:** 2026-12-11
+**Entscheidung:** (F-296, Nutzer 2026-12-11 mit Bild der Hyjal-Bossliste: "hier fehlen noch protaits suche sie wo auch
+immer du willst")
+- **Stellvertreter:** Kennt der Client keine Kreatur zur NPC-Nummer eines Bosses (der NPC-Scan nach Nummer hat sie in jeder
+  Sprache gefragt und nichts bekommen, `npc_empty`, und kein Scan nennt einen Namen), zeigt sein Porträt die erste andere
+  Kreatur seiner Begegnung bei AllTheThings (`crs`), die der Scan nennt, Hilfsfiguren zuletzt (`att_data.shown_first`).
+  `build_dungeons.stand_ins` schreibt das je Boss als `faces` (0: das eigene) in `forever_dungeons_client.json` und
+  `Data/DungeonData.lua`. Council of Thorns ist Basaltus (250080, dem Client unbekannt) und zeigt Ältester Sendariel
+  (250082) desselben Rates. `npcs` bleibt die Nummer des Bosses (Kills, Beute, Suche), nur das Bild wechselt.
+- **Erneut fragen:** Nennt der Client für eine NPC keine Anzeige-ID (`PROBE_TRIES` Nachfragen), fragt `W.SetPortrait`
+  nach `T.DBOSS.RETRY_AFTER` s wieder, höchstens `RETRY_MAX` Mal je Sitzung; die Porträts, die dann noch diese NPC
+  zeigen (auch die inzwischen dazugekommenen), fragen von selbst. Bisher blieb der Totenkopf die ganze Sitzung.
+- **Gesucht und nicht gefunden:** Anzeige-IDs der Hyjal-Bosse hat keine der offenen Quellen (EG Link
+  `creature_details` hat Barrow Deeps zum Teil, Hyjal nicht; ForeverDB, Drop Tables, AllTheThings keine), der
+  Client keine `Creature`-Zeilen für Bosse. Valdrus Schwarzdorn (250079) kennt der Client mit Namen; ob er beim
+  erneuten Fragen ein Bild bekommt, zeigt das Spiel (`/amisia selbsttest`, Zeile "Bossbilder": `250079=-/…` heißt
+  weiter keins).
+**Grund:** Zwei Totenköpfe in der Hyjal-Liste (2.137.0): Council of Thorns, dessen Kampf-NPC der Client nicht kennt, und
+Valdrus, den eine einzige abgelaufene Nachfrage für die Sitzung auf "keins" setzte. Ändert D-193 ("einmal je Sitzung").
+**Durchgesetzt durch:** `tests/test_portrait_face.lua` (erneut gefragt, von selbst, höchstens `RETRY_MAX` Mal,
+Stellvertreter), `tools/tests/test_build_dungeons.py::test_a_boss_the_client_knows_no_creature_of_shows_another_of_its_encounter`.

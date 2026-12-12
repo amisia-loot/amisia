@@ -307,7 +307,7 @@ def test_the_client_levels_and_instance_ids():
     assert set(c['dungeons']) <= keys
     by = {e['key']: e for e in entries()}
     for k, v in c['dungeons'].items():
-        assert set(v) <= {'lvl', 'inst', 'lfg', 'order', 'enc', 'npcs', 'npcs_scan', 'order_src', 'maps', 'rares',
+        assert set(v) <= {'lvl', 'inst', 'lfg', 'order', 'enc', 'npcs', 'faces', 'npcs_scan', 'order_src', 'maps', 'rares',
                           'coins'}, v
         assert v.get('order_src') in (None, 'att', 'achievement'), (k, v)
         # coins: the currencies a character gained inside (F-265), [currency id, the client's name] each
@@ -636,6 +636,24 @@ def test_every_boss_of_the_committed_facts_has_its_npc():
     missing = [(k, n) for k, rec in client.items() for n, npc in zip(rec.get('order') or [], rec.get('npcs') or [])
                if npc == 0 and (k, n) not in allowed]
     assert missing == [], missing
+
+
+def test_a_boss_the_client_knows_no_creature_of_shows_another_of_its_encounter():
+    # D-222: Council of Thorns is Basaltus (250080), whose NPC the scan asked for and got nothing; the portrait shows
+    # the first other creature of the encounter the scan names (Elder Sendariel), a helper creature never first
+    encs = [(3347, 'council', [250080, 250090, 250082, 250084], None), (3349, 'wild', [250079], None)]
+    scans = {'npcs': {'deDE': {250082: {'name': 'Ältester Sendariel'}, 250079: {'name': 'Valdrus Schwarzdorn'},
+                               250090: {'name': 'Thorn Trigger'}}},
+             'npc_empty': {'deDE': {250080, 250084}}}
+    assert build_dungeons.stand_ins([250080, 250079, 0], encs, scans) == [250082, 0, 0]
+    # an NPC the scan has not asked for yet keeps its own portrait; so does one without other creatures
+    assert build_dungeons.stand_ins([250080], encs, {'npcs': scans['npcs'], 'npc_empty': {}}) == [0]
+    assert build_dungeons.stand_ins([250084], [(1, 'x', [250084], None)], scans) == [0]
+    # the committed data: the council's stand-in, written to DungeonData as faces
+    with open(CLIENT, encoding='utf-8') as fh:
+        hyjal = json.load(fh)['dungeons']['hyjal']
+    face = dict(zip(hyjal['order'], hyjal.get('faces') or []))
+    assert face.get('Council of Thorns') == 250082 and face.get('The Wild King') == 0, face
 
 
 def test_learned_coins_join_the_archive_and_the_dungeons_coins(tmp_path):
