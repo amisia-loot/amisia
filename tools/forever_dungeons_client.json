@@ -1632,7 +1632,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3210:3780"
+    "points": "1454:3200:3780"
    },
    "5066": {
     "name": "A Call to Arms: The Plaguelands!",
@@ -1873,7 +1873,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3210:3780"
+    "points": "1454:3200:3780"
    },
    "6567": {
     "name": "The Champion of the Horde",
@@ -1883,7 +1883,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3210:3780"
+    "points": "1454:3200:3780"
    },
    "6568": {
     "name": "The Testament of Rexxar",
@@ -1893,7 +1893,7 @@
     ],
     "preGroup": [],
     "giver": "Rexxar",
-    "points": "1443:4980:7570"
+    "points": "1443:4980:7850"
    },
    "6569": {
     "name": "Oculus Illusions",
@@ -1975,7 +1975,7 @@
     ],
     "preGroup": [],
     "giver": "Rexxar",
-    "points": "1443:4980:7570"
+    "points": "1443:4980:7850"
    },
    "7044": {
     "name": "Legends of Maraudon",
@@ -2014,7 +2014,7 @@
    "4949": {
     "name": "Thrall",
     "src": "e",
-    "points": "1454:3210:3780"
+    "points": "1454:3200:3780"
    },
    "5411": {
     "name": "Krinkle Goodsteel",
@@ -2060,7 +2060,7 @@
    "10182": {
     "name": "Rexxar",
     "src": "e",
-    "points": "1443:4980:7570"
+    "points": "1443:4980:7850"
    },
    "10296": {
     "name": "Vaelan"
