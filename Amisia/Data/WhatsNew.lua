@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.140.0",
+version="2.141.0",
 versions={
+{"2.141.0",{
+{"F-302","Test: automatisch passen bei Gruppenwürfen","A test of automatic passing on group loot rolls, the first step to a master looter over group loot","all"},
+}},
 {"2.140.0",{
 {"F-298","Soft-Reserves: Plus-Eins je Raider und Link zur Liste","The raider list shows the plus-one, and a button posts the link to your list","all"},
 {"F-299","Klicks an Items: Würfeln aus den Taschen, Entzaubern, Tasten im Tooltip","Start a roll from your bags, and send an item to the disenchanter with one click","all"},
@@ -28,9 +31,6 @@ versions={
 }},
 {"2.137.3",{
 {"F-289","Onyxias ganze Beute und die Set-Marken der Raidbosse","Onyxia shows her whole loot, and raid bosses show their set tokens","forever"},
-}},
-{"2.137.2",{
-{"F-288","Bossbeute ohne die Questgegenstände der anderen Fraktion","A boss's loot no longer lists the other faction's quest items","forever"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.141.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.141.0) (2026-12-13)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.140.0...v2.141.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(loot): a test of automatic passing on group loot rolls, the first step to a master looter over group loot (F-302)
 
     Officers find "Amisia: test automatic passing" in the menu of their own portrait while in a group. After a question Amisia
