@@ -40,6 +40,17 @@ local function ownCopy()
     return ok and ns.Plain(loaded) == true
 end
 
+-- Whether the other addon's own master looter over group loot runs on this client (F-301): its raiders and
+-- its master looter roll by themselves then, so GroupLoot.lua keeps its hands off.
+function ns.ForeignMasterRuns()
+    local g = rawget(_G, ADDON_NAME)
+    local box = type(g) == "table" and rawget(g, ADDON_NAME .. "MasterLoot")
+    local mode = type(box) == "table" and box.Mode
+    if type(mode) ~= "table" or type(mode.isActive) ~= "function" then return false end
+    local ok, on = pcall(mode.isActive, mode)
+    return ok and on == true
+end
+
 local function groupChan()
     if IsInRaid() then return "RAID" end
     if IsInGroup() then return "PARTY" end

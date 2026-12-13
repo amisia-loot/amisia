@@ -6764,3 +6764,16 @@ Loot-Addon mit Handelsansagen, stehen sie doppelt da; dann eine von beiden aussc
 **Grund:** Verweigert das Spiel das Passen im Bosskampf, wäre der ganze Modus wertlos, und der Raid würde es mitten im Abend merken.
 **Folge:** Neuer Schlüssel `groupLoot`, Befehl `/amisia beute`, Eintrag im Menü des eigenen Porträts.
 **Durchgesetzt durch:** `tests/test_group_loot.lua`.
+
+**Nachtrag 2026-12-13 (Stufe 2 ohne den Test):** Der Nutzer zum Testeintrag im Porträt-Menü: "ich will nicht", dazu ein Bild des
+Eintrags "Plündermeister starten" eines anderen Loot-Addons: "sondern das", "schau wie gargul es macht".
+- Der Test (F-302) ist weg, der Plündermeister (F-301) ist gebaut. Das Vorbild passt und würfelt ohne Klick des Spielers, also nimmt
+  das Spiel es an. Lehnt der Client einen Klick doch ab, sagt Amisia es, und das Würfelfenster bleibt stehen.
+- Vom Vorbild übernommen ist nur Verhalten, kein Code (Lizenz): das Würfelfenster nach dem Klick schließen, die Rückfrage bei
+  gebundenen Items für den eigenen Bedarf bestätigen, nicht passen, wenn der Plündermeister offline oder außer Sicht ist.
+- Es bleibt bei der Zustimmung: einmal pro Raid gefragt, jederzeit abschaltbar, bei Raidern nur "Passen". "Zufälliger Spieler" und
+  "zugewiesener Spieler" gibt es weiter nicht, das machen Runde und Vergabe.
+- Rezepte und Begleiter würfelt jeder selbst, weil sie nach dem Aufheben oft nicht handelbar sind.
+- Ohne ein einziges "Ja" würfelt Amisia auch beim Plündermeister nicht: Sonst nähme er allein allen die Items weg.
+- Lootleitung ist, solange der Modus läuft, der Plündermeister, nicht der Raidleiter (Ausnahme von D-27).
+**Folge:** Nachrichten `GL`, `GA`, `GW`, Abschnitt `grouploot`, Fenster `AmisiaGroupLootFrame`.

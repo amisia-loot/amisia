@@ -1690,22 +1690,23 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec docs/specs/2026-10-11-softres-gargul.md, Teil A2; DECISIONS D-44 und die Ausnahme von D-05. Entpackt mit `C_EncodingUtil` des Spiels (im Spiel geprüft: `DeserializeJSON` da, Zlib = 1). Bonus-Würfe werden nicht übernommen ("N Bonus-Würfe nicht übernommen"); das softres +1 ist nur ein Hinweis (D-22). Hard-Reserves stehen als "HR: <für>" im Tooltip und als "HR" im Lootfenster, Lootregeln fassen sie nicht an. `/amisia sr <Code>` geht auch, aber eine Chatzeile fasst nur 255 Zeichen: echte Codes gehören ins Fenster.
 
 ### F-301 Plündermeister über Gruppenbeute
-- Version: -
-- Status: geplant
+- Version: 2.142.0
+- Status: gebaut
 - Braucht: Raid
-- Prüfung: Wenn du im Raid mit Rechtsklick auf dein Porträt "Amisia: Plündermeister starten" wählst, dann sehen Raider mit Amisia die Frage, und deine Liste zeigt ihre Antworten.
-- Prüfung: Wenn danach ein blaues Item fällt, dann passt jeder, der "Ja" gesagt hat, von selbst, und du bekommst es.
-- Notiz: Spec `docs/specs/2026-12-13-pluendermeister-gruppenbeute.md`, DECISIONS D-226. Stufe 1 ist F-302; der Rest folgt nach deren Ergebnis.
+- Prüfung: Wenn du im Raid als Leiter oder Assistent mit Rechtsklick auf dein Porträt "Amisia: Plündermeister starten" wählst, dann sehen Raider mit Amisia die Frage mit "Ja" und "Nein", und im Fenster "Plündermeister" stehen ihre Antworten.
+- Prüfung: Wenn danach ein blaues oder episches Item fällt, dann schließt sich das Würfelfenster bei jedem, der "Ja" gesagt hat, von selbst, und das Item liegt in deinen Taschen; Alt-Klick darauf startet die Runde.
+- Prüfung: Wenn jemand "Nein" gesagt hat oder kein Amisia hat und würfelt, dann nennt dein Chat "nicht gepasst haben ..." mit dem Namen.
+- Prüfung: Wenn ein Raider seinen Knopf "Automatisch passen: an" anklickt, dann würfelt er wieder selbst, und dein Fenster zeigt "ausgeschaltet".
+- Prüfung: Wenn du "Amisia: Plündermeister beenden" wählst, dann passt bei niemandem mehr etwas von selbst.
+- Notiz: Spec `docs/specs/2026-12-13-pluendermeister-gruppenbeute.md`, DECISIONS D-226. Auch `/amisia beute start`, `stopp`, `an`, `aus` und der Link "Plündermeister" auf der Seite Rolls. Legendäre Items, Rezepte, Questitems und Begleiter würfelt immer jeder selbst.
+- Notiz: Alle Raider brauchen diese Version; ältere stehen im Fenster als "keine Antwort (Amisia zu alt?)".
 
 ### F-302 Test: automatisch passen bei Gruppenwürfen
 - Version: 2.141.0
 - Status: gebaut
-- Braucht: Gruppe
-- Prüfung: Wenn du in einer Gruppe mit Rechtsklick auf dein eigenes Porträt gehst, dann steht unten "Amisia: Automatisches Passen testen"; ein Klick fragt nach, und nach "Starten" steht oben der Knopf "Automatisch passen: an".
-- Prüfung: Wenn danach um ein grünes, blaues oder episches Item gewürfelt wird, dann geht dein Würfelfenster von selbst zu, und dein Chat sagt "Automatisch gepasst: [Item].".
-- Prüfung: Wenn das im Bosskampf passiert, dann steht "(im Bosskampf)" dahinter, oder der Chat sagt, dass das Spiel es blockiert hat.
-- Prüfung: Wenn du den Knopf oben anklickst, dann nennt der Chat "Automatisches Passen beendet: ..." mit den Zahlen, und du würfelst wieder selbst.
-- Notiz: DECISIONS D-226. Nur in der Offiziersansicht und nur bei dir; auch `/amisia beute test` und `/amisia beute stopp`. Die Ergebnisse liegen in `AmisiaDB.groupLoot.test`.
+- Braucht: Raid
+- Prüfung: Wenn du im Raid mit Rechtsklick auf dein eigenes Porträt gehst, dann steht dort kein "Automatisches Passen testen" mehr.
+- Notiz: entfernt mit dem nächsten Release: Der Nutzer wollte statt des Tests gleich den Plündermeister (F-301, Nachtrag zu D-226).
 
 ### F-298 Soft-Reserves: Plus-Eins je Raider und Link zur Liste
 - Version: 2.140.0

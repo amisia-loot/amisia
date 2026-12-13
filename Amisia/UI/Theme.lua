@@ -1345,6 +1345,15 @@ T.CONFIRM = {
     BOTTOM = 14,          -- the button row from the window's bottom edge
 }
 
+-- the window "Plündermeister" (Raid/GroupLootWindow.lua, F-301, AmisiaGroupLootFrame)
+T.GROUPLOOT = {
+    W = 380, H = 412, X = -320,   -- the window, its centre from the screen's
+    HEAD_Y = 34, CHECK_Y = 52, CHECK_W = 110,   -- the line over the qualities, their checkboxes
+    STATUS_Y = 84,                -- "12 von 24 passen automatisch"
+    LIST_Y = 106, ROWS = 12, ROW_H = 22, NAME_W = 130,
+    BUTTON_W = 110, BOTTOM = 14,
+}
+
 -- the window "Neu in Amisia" (UI/WhatsNew.lua, F-236, AmisiaWhatsNewFrame): the news as scrolling text under
 -- the title bar, LINES lines of LINE_H high (more scroll), then "Einstellungen" on the left and "Schließen" on
 -- the right, BOTTOM above the window's bottom edge.

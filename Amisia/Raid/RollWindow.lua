@@ -76,7 +76,8 @@ local inPvP = ns.InPvPInstance
 
 -- F-247: whether the general bags (backpack and bags 1 to NUM_BAG_SLOTS; a profession bag holds only its own
 -- kind) have no free slot left: true when full, false with room, nil when the client says nothing.
-local function bagsFull()
+-- ns.FreeBagSlots: their free slots, nil when the client says nothing.
+function ns.FreeBagSlots()
     local api = rawget(_G, "C_Container")
     if type(api) ~= "table" or type(api.GetContainerNumSlots) ~= "function"
         or type(api.GetContainerNumFreeSlots) ~= "function" then return nil end
@@ -92,6 +93,11 @@ local function bagsFull()
         end
     end
     if slots == 0 then return nil end
+    return free
+end
+local function bagsFull()
+    local free = ns.FreeBagSlots()
+    if not free then return nil end
     return free == 0
 end
 

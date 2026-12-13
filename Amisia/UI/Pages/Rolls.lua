@@ -56,9 +56,13 @@ ns.RegisterPanel{ key = "rolls", label = "Rolls", sub = L["Die laufende Würfelr
         -- F-279: a practice round only on this client (RollPractice.lua)
         f.practice = W.Link(f, L["Probe"], function() if ns.StartPracticeRoll then ns.StartPracticeRoll("") end end)
         W.Tooltip(f.practice, L["Probe"], L["Eine Runde nur bei dir, mit sechs erfundenen Raidern: Roll-Fenster, Würfel-Fenster, Ansage, Stechen und Vergeben zum Ausprobieren. Nichts geht in den Chat, nichts wird vergeben oder eingetragen. Jeder Klick zeigt den nächsten von drei Fällen. Auch: /amisia roll probe [Item]"])
+        -- F-301: the master looter over group loot (Forever only)
+        f.master = W.Link(f, L["Plündermeister"], function() ns.GroupLoot.Window.Show() end)
+        W.Tooltip(f.master, L["Plündermeister"], L["Raider mit Amisia passen bei Gruppenbeute automatisch, du bekommst die Items und verteilst sie. Auch: Rechtsklick auf dein Porträt."])
+        f.master:Hide()
         f.addRoll:Hide()
         f.again:Hide()
-        f.headRight = { f.practice, f.addRoll, f.again, f.open }
+        f.headRight = { f.master, f.practice, f.addRoll, f.again, f.open }
         f:Place(1, { { f.current, fill = true } }, f.headRight, { shown = true })
         f:Footer({ { "hint", lines = 2, help = true } })
         f.headFrame, f.heads = f:Columns(COLS)
@@ -71,6 +75,7 @@ ns.RegisterPanel{ key = "rolls", label = "Rolls", sub = L["Die laufende Würfelr
         f.current:SetText(cur and not cur.done and L["Laufende Runde: %s"]:format(roundLine(cur)) or L["Keine laufende Runde."])
         f.addRoll:SetShown(ns.ManualRollRound and ns.ManualRollRound() ~= nil or false)
         f.again:SetShown(ns.LootAnnounceReady and ns.LootAnnounceReady() or false)
+        f.master:SetShown(ns.GroupLoot ~= nil and ns.HomeRaid())
         f:Place(1, { { f.current, fill = true } }, f.headRight, { shown = true })
         f.hint:SetText((ns.Get("rolls.altClick") and L["Alt-Klick auf ein Item im Lootfenster startet eine Runde."]
             or L["Alt-Klick ist ausgeschaltet. Ein Item aus der Suche oben links: \"Roll-Runde starten\"."])

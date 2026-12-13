@@ -198,6 +198,16 @@ local function onComplete(handle)
     if ns.Refresh then ns.Refresh() end
 end
 
+-- The entry of a roll of this moment by the client's roll id, or nil (the log is off, nothing read).
+function GR.EntryOf(rollID)
+    local c = container(false)
+    for i = #(c and c.rolls or {}), 1, -1 do
+        local e = c.rolls[i]
+        if e.roll == rollID and time() - e.t <= MATCH_FOR then return e end
+    end
+    return nil
+end
+
 ---------------------------------------------------------------------------
 -- The roll lines of CHAT_MSG_LOOT
 ---------------------------------------------------------------------------

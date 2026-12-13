@@ -109,3 +109,7 @@ Ein Fremder könnte alle passen lassen und die Beute selbst nehmen. Dagegen:
 - Stufe 1 (F-302, D-226): automatisches Passen nur auf dem eigenen Client, Start im Porträt-Menü. Damit der Test schnell
   Ergebnisse bringt, passt er schon ab Grün und auch in 5er-Gruppen.
 - Stufe 2, der Rest dieser Spec: erst, wenn `AmisiaDB.groupLoot.test` zeigt, dass das Spiel das Passen annimmt.
+- 2026-12-13, nach dem Test-Eintrag im Spiel: "ich will nicht", "sondern das" (Bild: "Plündermeister starten"), "schau wie gargul es
+  macht" -> Stufe 2 ohne Testergebnis gebaut, der Test entfällt (Nachtrag zu D-226). Abweichungen von oben: Die Kennung und die Antworten
+  stehen in `AmisiaDB.groupLoot.run`, die Einstellungen in einem eigenen Abschnitt "Plündermeister über Gruppenbeute"; Rezepte und
+  Begleiter würfelt jeder selbst; ohne ein "Ja" würfelt auch der Plündermeister selbst; bei zwei Starts gilt der ältere.

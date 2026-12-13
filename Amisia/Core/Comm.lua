@@ -37,7 +37,7 @@ local OUTSIDER_FOR = 60     -- seconds the data parts of a sender outside the gu
 -- seconds between two handled messages per sender; a new keeper's gathering (RQ with "G") apart, and a guild
 -- queue state with a battleground that popped, was joined or declined (QW with a P, J or L entry: QWP, F-227) apart,
 -- and a guild bank pull by whisper (BQ L/C/LC: BQL, F-238) apart from the question to the guild (BQ ? / ?C)
-local KIND_GAP = { VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10 }
+local KIND_GAP = { VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10, GW = 5 }
 -- the same per first field: a drop question per week, a drop request per (first) bucket; a source
 -- question per kind, a source request per kind and bucket; a roll window answer and a bags-full note per round; a raid
 -- sign-up per night; the raid IDs of a character; a soft-reserve question per list (its import epoch);
@@ -566,6 +566,14 @@ local VALID = {
             and (f[4] == "-" or isNum(f[4], 0, 9999)) and commaList(f[5], 19, slotEntry, true) and commaList(f[6], 19, slotEntry, true)
             and (f[7] == "-" or isNum(f[7], 0, 99)) and consumables(f[8])
     end,
+    -- the master looter over group loot (Raid/GroupLoot.lua): GL <run id> <R|E> <qualities 2-4|-> <start epoch>;
+    -- GA <run id> <Y|N|X|P>; GW <run id>
+    GL = function(f)
+        return #f >= 4 and isHex(f[1], 4) and (f[2] == "R" or f[2] == "E") and (f[3] == "-" or f[3]:match("^2?3?4?$") ~= nil and f[3] ~= "")
+            and isNum(f[4], 0, 4294967295)
+    end,
+    GA = function(f) return #f >= 2 and isHex(f[1], 4) and #f[2] == 1 and f[2]:match("^[YNXP]$") ~= nil end,
+    GW = function(f) return #f >= 1 and isHex(f[1], 4) end,
     -- raid IDs (Raid/RaidIDs.lua): IV <character> <class|-> <level> <ids|-> (6 at most); IQ - (an officer asks)
     IV = function(f) return #f >= 4 and charName(f[1]) and CLASS_TOKEN[f[2]] == true and isNum(f[3], 1, 99) and commaList(f[4], 6, lockEntry, true) end,
     IQ = function(f) return #f >= 1 and f[1] == "-" end,

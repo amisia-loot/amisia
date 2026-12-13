@@ -1463,6 +1463,24 @@ S.WINDOWS = {
         STUB.fire("TRADE_SHOW")
         return AmisiaTradeHelper
     end },
+    { key = "grouploot", view = "officer", open = function()
+        -- the master looter's window over group loot (F-301) with every state a raider can have
+        local GL, rows, running = NS.GroupLoot, NS.GroupLoot.Rows, NS.GroupLoot.Running
+        GL.Running = function() return true end
+        GL.Rows = function()
+            local out = {}
+            for i, e in ipairs({ { "Kimtaro", "ROGUE", "0", "kein Amisia" }, { "Lea Morgen", "MAGE", "-", "keine Antwort (Amisia zu alt?)" },
+                { "Tim Abend", "DRUID", "N", "abgelehnt" }, { "Chorf", "WARRIOR", "X", "ausgeschaltet" },
+                { "Ute Still", "PRIEST", "P", "gefragt, noch keine Antwort" }, { "Ida Funke", "WARLOCK", "off", "offline" },
+                { "Anna Bergmann", "PRIEST", "Y", "passt automatisch" }, { "Fraktur", "SHAMAN", "Y", "passt automatisch" } }) do
+                out[i] = { name = e[1], class = e[2], s = e[3], text = e[4] }
+            end
+            return out, 2
+        end
+        GL.Window.Show()
+        GL.Rows, GL.Running = rows, running
+        return AmisiaGroupLootFrame
+    end },
     -- the setup assistant (Setup.lua): the offer and each of its six steps
     { key = "setup-offer", view = "officer", open = function()
         return NS._setup.showOffer()

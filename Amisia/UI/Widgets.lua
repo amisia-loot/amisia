@@ -2327,12 +2327,12 @@ end
 
 ---------------------------------------------------------------------------
 -- A question before something that cannot be taken back (the calendar write probe): a small window
--- in the look of the others with the text and two red buttons, "okLabel" and "Abbrechen". onOk runs
+-- in the look of the others with the text and two red buttons, "okLabel" and "Abbrechen" (or cancelLabel). onOk runs
 -- inside the click on the first; Abbrechen, the close button and Escape run onCancel. One at a time:
 -- a new question replaces an open one (its onCancel runs).
 ---------------------------------------------------------------------------
 local confirm
-function W.Confirm(title, text, okLabel, onOk, onCancel)
+function W.Confirm(title, text, okLabel, onOk, onCancel, cancelLabel)
     local C = T.CONFIRM
     if not confirm then
         confirm = W.Window("AmisiaConfirmFrame", C.W, C.H, { strata = "FULLSCREEN_DIALOG" })
@@ -2357,6 +2357,7 @@ function W.Confirm(title, text, okLabel, onOk, onCancel)
     if confirm:IsShown() then confirm:Hide() end
     confirm:SetTitle(title or "")
     confirm.ok:SetText(okLabel or "")
+    confirm.cancel:SetText(cancelLabel or L["Abbrechen"])
     W.FitChip(confirm.ok, C.BUTTON_W)
     W.FitChip(confirm.cancel, C.BUTTON_W)
     W.Row(confirm, { confirm.ok, confirm.cancel }, T.LAYOUT.ITEM_GAP, T.WINDOW_PAD, C.BOTTOM, { point = "BOTTOMRIGHT", right = true })

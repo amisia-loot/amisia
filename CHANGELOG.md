@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(loot): a master looter over group loot (F-301)
+
+    Right-click your own portrait in the raid and choose "Amisia: start master looter" (leader or assistant with an officer
+    rank). Raiders with Amisia are asked once per raid and then pass automatically on blue and epic items; you get the loot
+    and hand it out with Alt-click in the bags. A window lists who passes, your chat names who rolled anyway. Legendary items,
+    recipes and quest items stay free for everyone. This replaces the test of automatic passing (F-302).
+
 ## [v2.141.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.141.1) (2026-12-13)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.141.0...v2.141.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

@@ -28,6 +28,9 @@ end
 function ns.IsLootLead()
     if not IsInRaid() or not ns.IsOfficerView() then return false end
     if ns.Get("loot.lead") == "me" then return true end
+    -- F-301: the master looter over group loot leads, whoever leads the raid
+    local over = ns.GroupLoot and ns.GroupLoot.Master()
+    if over then return ns.SameName(over, ns.UnitFullName("player")) end
     local master, partyID, raidID = lootMethod()
     if master then
         if raidID then return UnitIsUnit("raid" .. raidID, "player") and true or false end

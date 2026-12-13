@@ -93,12 +93,12 @@ local function isLeader(name)
     return false
 end
 
--- Whether name leads the loot: the keeper of the running raid, the master looter (else, without
+-- Whether name leads the loot: the keeper of the running raid, the master looter (also the one over group loot, F-301; else, without
 -- master loot, the raid leader), or a verified officer whose last hello said loot lead ("Immer ich").
 local function isLead(name)
     local keeper = ns.SyncKeeperName and ns.SyncKeeperName()
     if keeper and ns.SameName(keeper, name) then return true end
-    local ml = masterLooter()
+    local ml = ns.GroupLoot and ns.GroupLoot.Master() or masterLooter()
     if ml then
         if ns.SameName(ml, name) then return true end
     elseif isLeader(name) then
