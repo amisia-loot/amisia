@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.140.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.140.0) (2026-12-13)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.139.0...v2.140.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): the raider list shows the plus-one, and a button posts the link to your list (F-298)
 
     The page Soft reserves now shows each raider's plus-one beside the number of reservations. "Post SR link" says the address

@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.139.0",
+version="2.140.0",
 versions={
+{"2.140.0",{
+{"F-298","Soft-Reserves: Plus-Eins je Raider und Link zur Liste","The raider list shows the plus-one, and a button posts the link to your list","all"},
+{"F-299","Klicks an Items: Würfeln aus den Taschen, Entzaubern, Tasten im Tooltip","Start a roll from your bags, and send an item to the disenchanter with one click","all"},
+{"F-300","Handel im Gruppenchat ansagen","Finished trades are announced in the group chat","all"},
+}},
 {"2.139.0",{
 {"F-297","Am Item sehen, wer es reserviert hat","The loot window and the roll frames name who reserved an item","all"},
 }},
@@ -26,10 +31,6 @@ versions={
 }},
 {"2.137.2",{
 {"F-288","Bossbeute ohne die Questgegenstände der anderen Fraktion","A boss's loot no longer lists the other faction's quest items","forever"},
-}},
-{"2.137.1",{
-{"F-286","Raidbosse zeigen wieder ihre ganze Beute","Raid bosses show their whole loot again","forever"},
-{"F-287","Hyjal Summit mit seinem eigenen Ladebild","Hyjal Summit shows its own loading screen","forever"},
 }},
 },
 }
