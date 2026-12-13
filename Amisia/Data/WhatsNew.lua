@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.138.0",
+version="2.139.0",
 versions={
+{"2.139.0",{
+{"F-297","Am Item sehen, wer es reserviert hat","The loot window and the roll frames name who reserved an item","all"},
+}},
 {"2.138.0",{
 {"F-290","Eigene Position auf der Dungeonkarte","Your own position on the dungeon map","dungeons"},
 {"F-291","Kleine Dungeonkarte, Bossbilder auf der Karte, zwölf neue Karten","A small dungeon map beside the game, boss portraits and twelve more maps","dungeons"},
@@ -27,9 +30,6 @@ versions={
 {"2.137.1",{
 {"F-286","Raidbosse zeigen wieder ihre ganze Beute","Raid bosses show their whole loot again","forever"},
 {"F-287","Hyjal Summit mit seinem eigenen Ladebild","Hyjal Summit shows its own loading screen","forever"},
-}},
-{"2.137.0",{
-{"F-285","Raidbosse mit Stufe 63, Bild und der ganzen Beute von Hyjal Summit und Barrow Deeps","Raid bosses show level 63, a portrait and the whole loot of the new raids","forever"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.139.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.139.0) (2026-12-13)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.138.0...v2.139.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): the loot window and the roll frames name who reserved an item (F-297)
 
     When a reserved item drops, the names stand right under it: in the loot window, under the game's roll frames and in
