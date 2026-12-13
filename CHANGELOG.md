@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.141.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.141.1) (2026-12-13)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.141.0...v2.141.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - fix(loot): rounds from the bags count only copies nobody has won yet (F-299)
 
     A copy you won yourself is no longer offered as a second prize. Alt-click and Ctrl+Shift-click on an item that is already

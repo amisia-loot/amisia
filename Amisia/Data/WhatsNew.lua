@@ -7,7 +7,7 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.141.0",
+version="2.141.1",
 versions={
 {"2.141.0",{
 {"F-302","Test: automatisch passen bei Gruppenwürfen","A test of automatic passing on group loot rolls, the first step to a master looter over group loot","all"},
