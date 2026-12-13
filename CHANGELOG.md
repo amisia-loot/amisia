@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.142.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.142.0) (2026-12-13)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.141.1...v2.142.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(loot): a master looter over group loot (F-301)
 
     Right-click your own portrait in the raid and choose "Amisia: start master looter" (leader or assistant with an officer

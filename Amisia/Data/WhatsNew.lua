@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.141.1",
+version="2.142.0",
 versions={
+{"2.142.0",{
+{"F-301","Plündermeister über Gruppenbeute","A master looter over group loot","all"},
+}},
 {"2.141.0",{
 {"F-302","Test: automatisch passen bei Gruppenwürfen","A test of automatic passing on group loot rolls, the first step to a master looter over group loot","all"},
 }},
@@ -28,9 +31,6 @@ versions={
 {"F-292","Modul Charaktere: alle eigenen Charaktere auf einer Seite","All your characters on one page, the new module Characters","characters"},
 {"F-293","Wer von deinen Charakteren hat das Item: Seite Gegenstände und Tooltip","Which of your characters has an item","characters"},
 {"F-296","Bossbilder für Council of Thorns und erneutes Fragen nach fehlenden Bildern","Council of Thorns has a portrait, a missing portrait is asked for again","forever"},
-}},
-{"2.137.3",{
-{"F-289","Onyxias ganze Beute und die Set-Marken der Raidbosse","Onyxia shows her whole loot, and raid bosses show their set tokens","forever"},
 }},
 },
 }
