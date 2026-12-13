@@ -238,10 +238,8 @@ local function give()
 end
 
 -- Bank or disenchant: master loot to the configured character when it is a candidate, else a
--- direct entry with the receiver "-".
-local function giveTo(to)
-    if not st.item then return end
-    takeNote()
+-- direct entry with the receiver "-". true when the award is written or on its way.
+local function special(to)
     local who = ns.Get(to == "bank" and "awards.bankName" or "awards.deName")
     local slot = lootSlot(st.item)
     local done
@@ -256,7 +254,13 @@ local function giveTo(to)
         if slot and type(who) == "string" and who ~= "" then hint = L["%s ist kein Kandidat für dieses Item."]:format(who) end
         done = direct("-", to, hint)
     end
-    if done then D:Hide() end
+    return done
+end
+
+local function giveTo(to)
+    if not st.item then return end
+    takeNote()
+    if special(to) then D:Hide() end
 end
 
 ---------------------------------------------------------------------------
@@ -504,8 +508,8 @@ refresh = function()
 end
 
 -- Opens the dialog for an item link or id (nil: the item is entered in the dialog) in raid s
--- (nil: the running recording, else the newest raid).
-function ns.ShowAwardDialog(item, s)
+-- (nil: the running recording, else the newest raid). winner: the name chosen already.
+function ns.ShowAwardDialog(item, s, winner)
     s = s or ns.NewestRaid()
     if not s then
         ns.msg(L["Noch kein Raid aufgezeichnet: Vergaben brauchen einen Raid."])
@@ -515,9 +519,56 @@ function ns.ShowAwardDialog(item, s)
     if D:IsShown() then D:Hide() end
     st = { s = s, kind = "-" }
     if item ~= nil then setItem(item) end
+    if winner then
+        st.winner = winner
+        st.kind = st.item and ns.RollKind(st.item, winner) or "-"
+        if st.kind == "-" then st.kind = "MS" end
+    end
     D:Show()
     refresh()
     return D
+end
+
+StaticPopupDialogs["AMISIA_DISENCHANT"] = {
+    text = L["%s an %s zum Entzaubern geben?"],
+    button1 = L["Entzaubern"],
+    button2 = L["Abbrechen"],
+    OnAccept = function(_, data)
+        if not data then return end
+        if data.s ~= ns.Active() then
+            ns.msg(L["Keine laufende Aufnahme: zum Entzaubern geben geht nur im Raid."])
+            return
+        end
+        -- the dialog's own way without its window
+        if D and D:IsShown() then D:Hide() end
+        st = { s = data.s }
+        setItem(data.link)
+        st.kind, st.winner = "-", nil
+        local ok, err = pcall(special, "de")
+        st = {}
+        if not ok then ns.ReportError(err) end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+-- Asks, then gives an item of the loot window or the bags to the disenchanter of the settings (F-299),
+-- as "Entzaubern" in the dialog does.
+function ns.DisenchantItem(link)
+    if not ns.ItemID(link) then return end
+    local s = ns.Active()
+    if not s then
+        ns.msg(L["Keine laufende Aufnahme: zum Entzaubern geben geht nur im Raid."])
+        return
+    end
+    local who = ns.FullName(ns.Get("awards.deName"))
+    if not who then
+        ns.msg(L["Kein Entzauberer eingetragen: Einstellungen, Vergaben, \"Entzauberer\"."])
+        return
+    end
+    W.LiftDialog(StaticPopup_Show("AMISIA_DISENCHANT", link, who, { link = link, s = s }))
 end
 
 ns.OnEvent("LOOT_OPENED", function()

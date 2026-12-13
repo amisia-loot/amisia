@@ -62,7 +62,7 @@ for part, text in pairs(tocs) do
     assert(part == "core" or text:find(needs, 1, true), part .. ": needs the core")
 end
 -- the Forever parts (D-57): exactly these load on Forever only, every other file on all three clients
-local FOREVER_FILES = { ["Core/Duels.lua"] = true, ["Raid/Handover.lua"] = true, ["UI/GearDoll.lua"] = true,
+local FOREVER_FILES = { ["Core/Duels.lua"] = true, ["Raid/Handover.lua"] = true, ["Raid/TradeAnnounce.lua"] = true, ["UI/GearDoll.lua"] = true,
                         ["UI/SlotCard.lua"] = true, ["UI/DuelInfo.lua"] = true,
                         ["UI/ItemKit.lua"] = true, ["UI/DungeonMapView.lua"] = true, ["UI/DungeonMapPlayer.lua"] = true }
 for _, page in ipairs({ "Gear", "JournalParts", "Dungeons", "RaidJournal", "Map", "Professions", "Quests", "Talents", "MageScrolls", "Duels",

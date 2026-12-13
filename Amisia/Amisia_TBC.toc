@@ -86,6 +86,7 @@ Raid\RaidNoteWindow.lua
 Raid\RollWatch.lua
 Raid\ForeignRoll.lua
 Raid\ForeignCouncil.lua
+Raid\ItemClicks.lua
 Raid\Calendar.lua
 Raid\CalendarWrite.lua
 Raid\CalendarCreate.lua

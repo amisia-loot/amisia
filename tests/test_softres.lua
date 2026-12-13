@@ -79,6 +79,8 @@ assert(#NS.ReservedBy(32235) == 0)
 -- tooltip in a group: only reservers from the group, the count, "du" for oneself, the rest counted
 NS.SetSoftRes("Fraktur 32235\nVuloo 32235\nVuloo 32235\nAnna 32235\nBob 32235\n")
 STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Fraktur Berg", class = "SHAMAN" } }
+-- the loot lead's key lines (F-299) have a test of their own
+NS.Set("rolls.clickHints", false)
 lines = {}
 GameTooltip.GetItem = function() return "Cursed Vision of Sargeras", link end
 GameTooltip.scripts.OnTooltipCleared(GameTooltip)

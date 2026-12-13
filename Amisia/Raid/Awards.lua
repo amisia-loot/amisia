@@ -717,6 +717,8 @@ ns.RegisterSettings{ key = "awards", label = L["Vergaben"], order = 28, group = 
     { key = "awards.tooltip", type = "toggle", label = L["Vergabe-Verlauf im Item-Tooltip"], default = true,
       tip = L["Zeigt im Tooltip eines Items, wer es in aufgezeichneten Raids bekommen hat (die letzten drei)."] },
     { key = "awards.modClick", type = "toggle", label = L["Alt+Shift-Klick auf ein Item öffnet die Vergabe"], default = true, officer = true, tip = L["Alt+Shift-Klick auf einen Item-Link öffnet den Vergabe-Dialog für dieses Item."] },
+    { key = "awards.deClick", type = "toggle", label = L["Strg+Shift-Klick gibt ein Item zum Entzaubern"], default = true, officer = true,
+      tip = L["Für Items im Lootfenster und in deinen Taschen, nach einer Rückfrage. Der Empfänger ist der Entzauberer hier in den Einstellungen."] },
     { key = "awards.bankName", type = "text", label = L["Bank-Charakter"], default = "", validate = validName, officer = true,
       tip = L["Master Loot an diesen Namen zählt als Bank."], invalid = L["Name ohne Ziffern, höchstens ein Leerzeichen."] },
     { key = "awards.deName", type = "text", label = L["Entzauberer"], default = "", validate = validName, officer = true,

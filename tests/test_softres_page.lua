@@ -58,6 +58,24 @@ for _, r in ipairs(rows) do
 end
 assert(byName.Vuloo and byName.Vuloo.b:GetText() == "2" and has(byName.Vuloo.c:GetText(), "Cursed Vision of Sargeras x2"), "Vuloo reserved twice")
 assert(byName.Fraktur and has(byName.Fraktur.a:GetText(), "ff0070de"), "class colour from the raid")
+-- F-298: the plus-one beside the reservations, for the raiders only; the list's link
+assert(f.plusHead:GetText() == "+1" and has(byName.Vuloo.p:GetText(), "0"), "the plus-one column")
+local realPlus = NS.PlusCount
+NS.PlusCount = function(n) return n == "Vuloo" and 2 or 0 end
+NS.Refresh()
+assert(byName.Vuloo.p:GetText() == "2", "Vuloo's plus-one")
+NS.PlusCount = realPlus
+assert(f.link:IsShown() and not f.link:IsEnabled() and NS.SoftResLink() == nil, "a typed list has no link")
+AmisiaDB.softres.sid = "abc123"
+NS.Refresh()
+assert(f.link:IsEnabled(), "a code's list has one")
+STUB.chat = {}
+f.link:Click(); STUB.tick(1)
+assert(#STUB.chat == 1 and STUB.chat[1].chan == "RAID" and has(STUB.chat[1].text, "https://softres.it/raid/abc123"), "posted in the raid")
+AmisiaDB.softres.sid = "x|y"
+assert(NS.SoftResLink() == nil, "never anything but an id")
+AmisiaDB.softres.sid = nil
+NS.Refresh()
 assert(byName.Chorf and byName.Chorf.b:GetText() == "0" and byName.Chorf.c:GetText() == "keine", "raiders without a reservation stand there too")
 assert(byName.Gustav and has(byName.Gustav.a:GetText(), "(nicht im Raid)"), "a name outside the raid")
 assert(byName.Bobbington and byName.Bobbington.c:GetText() == "keine")
@@ -132,7 +150,7 @@ Lay.column("page", f.state, f.check, f.views.items, f.heads[1], f.list, f.hint)
 Lay.inside("hint", f.hint)
 assert(rows[1].sel.atlas == "Professions_Recipe_Active", "an own row glows like the recipe list's")
 row("check line", f.check)
-row("views", f.views.items, f.views.raider, f.views.check, f.remind, f.post)
+row("views", f.views.items, f.views.raider, f.views.check, f.remind, f.post, f.link)
 -- a check row with the widest suggestions
 AmisiaDB.srAliases = {}
 NS.SetSoftRes("Kara Sehrlangernam 32235\n")

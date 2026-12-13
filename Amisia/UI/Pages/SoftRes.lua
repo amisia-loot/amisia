@@ -1,5 +1,5 @@
 -- Soft-reserves: the loaded list in three views (items, raiders, the check against the raid),
--- name fixes with one click, importing and clearing for officers, and the overview card.
+-- the raiders with their plus-one, name fixes with one click, the list's link, importing and clearing for officers, and the overview card.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -10,7 +10,9 @@ local GREY, ORANGE, RED = T.GREY, T.ORANGE, "|cffff5050"
 local MAX_CHIPS, CHIP_MAX_W = 3, 100
 -- the columns of a row; the list is 590 px wide (602 of the content less 12 for its scroll bar)
 local COL_A, COL_A_W, COL_B, COL_B_W, COL_C, COL_C_W = 6, 228, 238, 30, 272, 312
-local COLS = { { "a", COL_A, COL_A_W }, { "b", COL_B, COL_B_W }, { "c", COL_C, COL_C_W } }
+-- the raider view takes the plus-one out of the end of the name column (F-298)
+local COL_P, COL_P_W, NAME_W = 206, 28, 194
+local COLS = { { "a", COL_A, COL_A_W }, { "p", COL_P, COL_P_W }, { "b", COL_B, COL_B_W }, { "c", COL_C, COL_C_W } }
 
 local page
 local view = "items"   -- the chosen view, kept until logout
@@ -128,12 +130,12 @@ local function raiderRows(ctx, me)
     local limit = tonumber(ns.Get("softres.limit")) or 0
     local out = {}
     for name, e in pairs(byName(ctx.sr)) do
-        out[#out + 1] = { kind = "raider", name = name, n = e.n, over = limit > 0 and e.n > limit,
+        out[#out + 1] = { kind = "raider", name = name, n = e.n, plus = ns.PlusCount(name), over = limit > 0 and e.n > limit,
                           text = itemsText(e.items), mine = me and ns.SameName(name, me) or false,
                           was = ctx.sr and ctx.sr.renamed and ctx.sr.renamed[name] or nil }
     end
     for _, name in ipairs(ctx.check and ctx.check.missing or {}) do
-        out[#out + 1] = { kind = "raider", name = name, n = 0, text = L["keine"], mine = me and ns.SameName(name, me) or false }
+        out[#out + 1] = { kind = "raider", name = name, n = 0, plus = ns.PlusCount(name), text = L["keine"], mine = me and ns.SameName(name, me) or false }
     end
     table.sort(out, function(a, b)
         local la, lb = a.name:lower(), b.name:lower()
@@ -213,6 +215,7 @@ local HEADS = {
 local function buildRow(r)
     r.sel = W.SelectBar(r)
     r.a = col(r, COL_A, COL_A_W)
+    r.p = col(r, COL_P, COL_P_W)
     r.b = col(r, COL_B, COL_B_W)
     r.c = col(r, COL_C, COL_C_W)
     r.chips = {}
@@ -268,6 +271,8 @@ end
 local function fillRow(r, e)
     local ctx = page and page.ctx
     local raiderView = not ns.IsOfficerView()
+    r.a:SetWidth(e.kind == "raider" and NAME_W or COL_A_W)
+    r.p:SetText("")
     r.b:SetText("")
     r.c:SetText("")
     local shownChips = 0
@@ -277,6 +282,7 @@ local function fillRow(r, e)
     elseif e.kind == "raider" then
         local was = e.was
         r.a:SetText((ctx and coloured(ctx, e.name) or e.name) .. (was and (GREY .. L[" (Liste: %s)|r"]:format(was)) or ""))
+        r.p:SetText(e.plus > 0 and tostring(e.plus) or (GREY .. "0|r"))
         r.b:SetText(e.over and (RED .. e.n .. "|r") or tostring(e.n))
         r.c:SetText(e.text)
     else
@@ -332,12 +338,19 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         end)
         f.remind = W.Link(f, L["Erinnern"], function() ns.ConfirmSoftResReminders() end)
         W.FitChip(f.post)
+        f.link = W.Link(f, L["SR-Link posten"], function()
+            local ok, why = ns.PostSoftResLink()
+            if not ok and why then ns.msg(why) end
+        end)
+        W.FitChip(f.link)
+        W.Tooltip(f.link, L["SR-Link posten"], L["Der Link zu eurer Liste auf softres.it, in den Schlachtzugschat. Geht nur nach einem Import mit dem Gargul-Code: nur darin steht, welche Liste es ist."])
         W.Tooltip(f.remind, L["Erinnern"], L["Flüstert jedem im Raid ohne Reservierung einmal pro Liste, nach einer Rückfrage."])
         W.Tooltip(f.post, L["Im Raid posten"], L["Wie viele reserviert haben und wer noch nicht, in den Schlachtzugschat."])
-        f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post })
+        f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post, f.link })
         f:Footer({ "hint" })
         local _, heads = f:Columns(COLS)
         f.heads = { heads.a, heads.b, heads.c }
+        f.plusHead = heads.p
         f.list = f:List(ROWS, ROW_H, buildRow, fillRow)
         f.empty = f:Empty()
         return f
@@ -376,14 +389,15 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
             W.FitChip(f.remind)
             f.remind:SetEnabled(raid and open > 0)
             f.post:SetEnabled(raid)
-            f.remind:Show(); f.post:Show()
+            f.link:SetEnabled(raid and ns.SoftResLink() ~= nil)
+            f.remind:Show(); f.post:Show(); f.link:Show()
         else
             f.import:Hide(); f.clear:Hide()
             f.views.check:Hide()
-            f.remind:Hide(); f.post:Hide()
+            f.remind:Hide(); f.post:Hide(); f.link:Hide()
         end
         f:Place(1, { { f.state, fill = true } }, { f.take, f.import, f.clear }, { shown = true })
-        f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post }, { shown = true })
+        f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post, f.link }, { shown = true })
         if not sr then
             f.empty:Set(L["Keine Soft-Reserves"], officer and L["Importieren nimmt eine softres.it-CSV, ihren Gargul-Code oder Zeilen wie 'Name [Item-Link]'."]
                 or L["Die Lootleitung hat noch keine Liste geladen."])
@@ -393,6 +407,8 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         if shown == "check" and not officer then shown = "items" end
         for key, chip in pairs(f.views) do chip:SetOn(key == shown) end
         for i, text in ipairs(HEADS[shown]) do f.heads[i]:SetText(text) end
+        f.heads[1]:SetWidth(shown == "raider" and NAME_W or COL_A_W)
+        f.plusHead:SetText(shown == "raider" and "+1" or "")
         -- another view starts at its top; a refresh of the same one keeps the place
         if f.shownView ~= shown then f.list.offset = 0 end
         f.shownView = shown

@@ -53,7 +53,7 @@ read_globals = {
     "UnitGUID", "UnitIsDead", "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsUnit", "UnitLevel", "UnitXP", "UnitXPMax",
     "UnitName", "UnitPosition", "UnitRace", "wipe",
     -- the trade helper (Handover.lua)
-    "ClickTradeButton", "ClearCursor", "CursorHasItem", "GetGameMessageInfo", "GetTradePlayerItemLink",
+    "ClickTradeButton", "ClearCursor", "CursorHasItem", "GetMouseButtonClicked", "GetGameMessageInfo", "GetTradePlayerItemLink",
     -- the bottom tabs of the main window and the calendar page's first weekday (2.27.0)
     "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "PanelTemplates_TabResize", "CALENDAR_FIRST_WEEKDAY",
     -- inviting and sorting the lineup (LineupInvite.lua, LineupSort.lua, 2.30.0)

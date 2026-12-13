@@ -174,7 +174,7 @@ Amisias Regeln)".
 
 - Kein Laden von softres.it, kein Link dorthin aus dem Addon, kein Abruf der internen API durch die
   Website (D-02, D-03 sinngemäß). softres.it wird nur als Quelle des eingefügten Textes genannt, wie
-  heute.
+  heute. (Seit D-224, 2026-12-13: Der Knopf "SR-Link posten" sagt den Link zur geladenen Liste im Raidchat.)
 - Kein Code aus Gargul, keine Gargul-Bibliotheken (LibDeflate, LibSerialize, AceComm) im Addon (D-19).
 - Keine Bonus-Würfe, keine Übernahme von Gargul's oder softres.it's Plus-Eins in Amisias Zählung.
 - Amisia antwortet nie auf Gargul-Nachrichten, auch nicht auf Versionsabfragen, Plus-Eins- oder

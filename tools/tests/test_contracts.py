@@ -301,7 +301,7 @@ def test_the_module_map_has_every_toc_file(arch):
 # ---------------------------------------------------------------- decision guards
 # the Forever parts (D-57): exactly these files load on Forever only; tests/test_tbc_raid.lua loads the rest alone
 FOREVER_DIRS = ('Data/', 'Collect/', 'Gear/')
-FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
+FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua', 'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
                  'UI/ItemKit.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua'} | {
     f'UI/Pages/{p}.lua' for p in ('Gear', 'JournalParts', 'Dungeons', 'RaidJournal', 'Map', 'Professions', 'Quests', 'Talents',
                                   'MageScrolls', 'Duels', 'Tools', 'Export', 'Planner', 'Characters', 'CharItems', 'CharLocks')}
@@ -374,6 +374,8 @@ CREDIT_HOSTS = ('foreverdb.net', 'efficient.games', 'creativecommons.org')
 # the author's own channels, shown in the main window's footer as a link to copy (D-108): exactly these
 # two, and only in the theme's T.LINKS
 AUTHOR_LINKS = ('https://www.twitch.tv/mrvulo', 'https://discord.gg/mxhvFBSXSf')
+# D-224, the user's yes of 2026-12-13: the raid chat may get the address of the guild's own reserve list, from here only
+SOFTRES_LINK = '"https://softres.it/raid/"'
 
 
 # where the addon may name a fan site whose item pages tools/web_sources.py reads (D-157 step 2): as a credit in
@@ -397,6 +399,9 @@ def test_no_links_to_fan_sites():
             for url in AUTHOR_LINKS:
                 assert text.count(url) == 1, f'{rel}: the author\'s link {url} stands once in T.LINKS (D-108)'
                 text = text.replace(url, '')
+        if rel.replace('\\', '/').endswith('Raid/SoftRes.lua'):
+            assert text.count(SOFTRES_LINK) == 1, f'{rel}: the list\'s link stands once (D-224)'
+            text = text.replace(SOFTRES_LINK, '')
         for host in re.findall(r'https?://([A-Za-z0-9.-]+)', text):
             assert host.endswith(allowed), f'{rel} links to {host}: only Wowhead and the site\'s own services'
 

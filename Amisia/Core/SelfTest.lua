@@ -954,6 +954,7 @@ local OPTIONAL = {
     -- the trade helper: the bag item's GUID, bound state and trade time, the trade window, the cursor
     "C_Item.GetItemGUID", "C_Item.DoesItemExist", "C_Item.IsBound", "C_TooltipInfo.GetBagItem",
     "C_Container.GetContainerItemInfo", "C_Container.PickupContainerItem", "C_Container.SplitContainerItem", "ClickTradeButton",
+    "GetTradePlayerItemInfo", "GetTradeTargetItemInfo", "GetTradeTargetItemLink", "GetPlayerTradeMoney", "GetTargetTradeMoney",
     "GetTradePlayerItemLink", "CursorHasItem", "ClearCursor", "GetGameMessageInfo",
     -- the places on the world map: the client's own entrances and flight points (then Amisia leaves
     -- that kind out)

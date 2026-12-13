@@ -1689,6 +1689,33 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du nach dem Beispielcode in der Offiziersansicht `/amisia roll item:17204 20` eingibst, dann fragt ein Fenster "Hard-Reserve für Gilde. Trotzdem würfeln?"; erst "Würfeln" startet die Runde (das Roll-Fenster öffnet sich), "Abbrechen" startet keine.
 - Notiz: Spec docs/specs/2026-10-11-softres-gargul.md, Teil A2; DECISIONS D-44 und die Ausnahme von D-05. Entpackt mit `C_EncodingUtil` des Spiels (im Spiel geprüft: `DeserializeJSON` da, Zlib = 1). Bonus-Würfe werden nicht übernommen ("N Bonus-Würfe nicht übernommen"); das softres +1 ist nur ein Hinweis (D-22). Hard-Reserves stehen als "HR: <für>" im Tooltip und als "HR" im Lootfenster, Lootregeln fassen sie nicht an. `/amisia sr <Code>` geht auch, aber eine Chatzeile fasst nur 255 Zeichen: echte Codes gehören ins Fenster.
 
+### F-298 Soft-Reserves: Plus-Eins je Raider und Link zur Liste
+- Version: 2.140.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn du auf der Seite Soft-Reserves den Reiter "Raider" öffnest, dann steht vor der Zahl "SR" je Raider sein "+1".
+- Prüfung: Wenn du die Liste mit dem Gargul-Code importiert hast und im Raid "SR-Link posten" klickst, dann steht im Raidchat der Link zu genau dieser Liste auf softres.it; nach einem CSV-Import ist der Knopf grau.
+- Notiz: DECISIONS D-224.
+
+### F-299 Klicks an Items: Würfeln aus den Taschen, Entzaubern, Tasten im Tooltip
+- Version: 2.140.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn du als Lootleitung mit Alt-Klick ein noch handelbares Item in deinen Taschen anklickst, dann startet die Runde wie im Lootfenster; ein an dich gebundenes Item startet keine.
+- Prüfung: Wenn diese Runde vorbei ist und du "Vergeben" klickst, dann öffnet sich der Vergabe-Dialog mit dem Gewinner, und nach "Eintragen" steht das Item unter "Noch zu übergeben".
+- Prüfung: Wenn du mit Strg+Shift-Klick ein Item im Lootfenster oder in den Taschen anklickst, dann fragt Amisia "... zum Entzaubern geben?"; ohne eingetragenen Entzauberer nennt der Chat die Einstellung.
+- Prüfung: Wenn du als Lootleitung mit der Maus auf so ein Item gehst, dann stehen unten im Tooltip "Alt-Klick: Würfeln", "Alt+Shift-Klick: Beute vergeben" und "Strg+Shift-Klick: Entzaubern".
+- Notiz: DECISIONS D-224. Strg+Klick öffnet im Spiel die Anprobe; ob sie bei Strg+Shift mit aufgeht, zeigt erst der Test.
+
+### F-300 Handel im Gruppenchat ansagen
+- Version: 2.140.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn du als Lootleitung einem Raider ein grünes oder besseres Item gibst und der Handel abgeschlossen ist, dann steht im Raidchat "Handel mit <Name>, gegeben: [Item]".
+- Prüfung: Wenn er dir Gold gibt oder ihr im Handelsfenster verzaubert, dann nennt die Ansage den Betrag und die Verzauberung auf der richtigen Seite.
+- Prüfung: Wenn du den Handel abbrichst oder mit jemandem außerhalb der Gruppe handelst, dann kommt keine Ansage.
+- Notiz: DECISIONS D-225. Einstellungen > Handel-Helfer: "Handel im Gruppenchat ansagen" (nur als Lootleitung, immer, aus), ein Schalter je Art, "Mindestqualität der angesagten Items".
+
 ### F-297 Am Item sehen, wer es reserviert hat
 - Version: 2.139.0
 - Status: gebaut

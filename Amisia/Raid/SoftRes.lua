@@ -1244,6 +1244,26 @@ function ns.PostSoftResSummary()
     return #lines
 end
 
+-- The address of the loaded list on softres.it (F-298), or nil: only its code names the raid, and
+-- the id is letters, digits, "-" and "_" only (a shared list's too).
+function ns.SoftResLink()
+    local sr = AmisiaDB and AmisiaDB.softres
+    local sid = sr and sr.sid
+    if type(sid) ~= "string" or not sid:match("^[%w%-_]+$") then return nil end
+    return "https://softres.it/raid/" .. sid
+end
+
+-- Says that address in the raid chat (officers, in a raid). Returns true, or nil and the reason.
+function ns.PostSoftResLink()
+    if not ns.IsOfficerView() then return nil, L["Ansagen nur in der Offiziersansicht."] end
+    if not (AmisiaDB and AmisiaDB.softres) then return nil, L["Keine Soft-Reserves geladen."] end
+    if not IsInRaid() then return nil, L["Posten geht nur im Raid."] end
+    local link = ns.SoftResLink()
+    if not link then return nil, L["Kein Link bekannt: Importiere die Liste mit dem Gargul-Code von softres.it."] end
+    local state, why = ns.Say(L["Soft-Reserves: %s"]:format(link), "RAID", nil, { ttl = 120, key = "srlink" })
+    return state and true or nil, why
+end
+
 -- The check as lines for one's own chat (/amisia sr pruefen).
 function ns.SoftResCheckLines()
     local sr = AmisiaDB and AmisiaDB.softres

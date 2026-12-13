@@ -5,6 +5,22 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): the raider list shows the plus-one, and a button posts the link to your list (F-298)
+
+    The page Soft reserves now shows each raider's plus-one beside the number of reservations. "Post SR link" says the address
+    of your list on softres.it in raid chat; it needs a list imported with the Gargul code, because only that code names it.
+
+- feat(loot): start a roll from your bags, and send an item to the disenchanter with one click (F-299)
+
+    As loot lead, Alt-click a tradeable item in your bags to start a round for it. "Award" then opens the award dialog with the
+    winner, and the trade helper hands the item over. Ctrl+Shift-click gives an item from the loot window or your bags to the
+    disenchanter, after a question. The item tooltip names the keys. Each part has its own switch in the settings.
+
+- feat(loot): finished trades are announced in the group chat (F-300)
+
+    One line says what you gave and one what you received: items, gold and enchantments. By default only as loot lead and for
+    items from uncommon on, and never for a trade with someone outside the group. Settings, Trade helper.
+
 ## [v2.139.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.139.0) (2026-12-13)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.138.0...v2.139.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

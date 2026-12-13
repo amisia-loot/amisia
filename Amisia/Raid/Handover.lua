@@ -208,6 +208,15 @@ local function bagCopies(want)
     return out
 end
 
+-- Whether the copy in bag, slot can still be traded, as bagCopies says it (ItemClicks.lua).
+function ns.BagTradeable(bag, slot)
+    local id = C_Container and C_Container.GetContainerItemID and tonumber(ns.Plain(C_Container.GetContainerItemID(bag, slot)))
+    if not id then return false end
+    local _, bound = guidAt(bag, slot)
+    local left, line = tradeLeft(bag, slot)
+    return (line and not (left and left <= 0)) or (not line and bound ~= true) or false
+end
+
 ---------------------------------------------------------------------------
 -- The awards: which copies belong to whom
 ---------------------------------------------------------------------------
@@ -533,6 +542,19 @@ function ns.HandoverList()
     return entries
 end
 
+-- How many tradeable single copies of an item lie in the bags and wait for no one (a round from the
+-- bags, ItemClicks.lua).
+function ns.BagFreeCopies(id)
+    local n = 0
+    for _, c in ipairs(bagCopies({ [id] = true })) do
+        if c.tradeable and c.count == 1 then n = n + 1 end
+    end
+    for _, e in ipairs(ns.HandoverList()) do
+        if e.item == id then n = n - 1 end
+    end
+    return math.max(0, n)
+end
+
 -- The open hand-overs of the last scan (the page; the bags and the clock scan again).
 function ns.HandoverEntries() return entries end
 
@@ -575,6 +597,8 @@ local function partnerName()
     if type(n) ~= "string" then return nil end
     return ns.FullName(n, type(second) == "string" and second or nil)
 end
+
+ns.TradePartner = partnerName
 
 local function forPartner(partner)
     local out = {}
@@ -777,10 +801,9 @@ ns.OnEvent("TRADE_ACCEPT_UPDATE", function()
     snapshotSlots()
 end)
 
--- "Handel abgeschlossen" or "Handel abgebrochen": the message type's name where the client gives it,
--- else the text; a secret value tells nothing (the bags decide after the trade).
-ns.OnEvent("UI_INFO_MESSAGE", function(kind, text)
-    if not trade then return end
+-- "Handel abgeschlossen" ("done") or "Handel abgebrochen" ("cancelled"): the message type's name where
+-- the client gives it, else the text; nil for any other message and for a secret value.
+function ns.TradeResult(kind, text)
     local name
     if type(GetGameMessageInfo) == "function" and ns.Plain(kind) ~= nil then
         local ok, n = pcall(GetGameMessageInfo, kind)
@@ -788,10 +811,18 @@ ns.OnEvent("UI_INFO_MESSAGE", function(kind, text)
     end
     text = ns.Plain(text)
     if name == "ERR_TRADE_COMPLETE" or (text and text == ns.Plain(_G.ERR_TRADE_COMPLETE)) then
-        trade.done = true
+        return "done"
     elseif name == "ERR_TRADE_CANCELLED" or (text and text == ns.Plain(_G.ERR_TRADE_CANCELLED)) then
-        trade.cancelled = true
+        return "cancelled"
     end
+    return nil
+end
+
+-- A secret message tells nothing: the bags decide after the trade.
+ns.OnEvent("UI_INFO_MESSAGE", function(kind, text)
+    if not trade then return end
+    local result = ns.TradeResult(kind, text)
+    if result == "done" then trade.done = true elseif result == "cancelled" then trade.cancelled = true end
 end)
 
 -- After the trade: the copies that left the bags (as many of an item as the trade held) went with
@@ -885,6 +916,21 @@ ns.RegisterSettings{ key = "trade", label = L["Handel-Helfer"], order = 29, grou
       values = { { "both", L["bei 30 und 10 Minuten"] }, { "ten", L["nur bei 10 Minuten"] }, { "off", L["aus##Warnungen"] } },
       tip = L["Nur in deinem Chat. Ohne Handelszeit im Tooltip des Items gibt es keine Warnung."] },
     { key = "trade.sound", type = "toggle", label = L["Ton bei einer Warnung"], default = true, tip = L["Spielt einen Ton zu den Warnungen bei 30 und 10 Minuten Restzeit."] },
+    -- F-300: the trades said in the group chat (TradeAnnounce.lua)
+    { key = "trade.announce", type = "choice", label = L["Handel im Gruppenchat ansagen"], default = "lead",
+      values = { { "lead", L["nur als Lootleitung"] }, { "all", L["immer##Handel"] }, { "off", L["aus##Handel"] } },
+      tip = L["Nach einem abgeschlossenen Handel mit jemandem aus der Gruppe sagt eine Zeile, was gegeben und was erhalten wurde. Sagt ein anderes Loot-Addon deine Handel schon an, hier ausschalten."] },
+    { key = "trade.sayEnchant", type = "toggle", label = L["Verzauberungen immer ansagen"], default = false,
+      tip = L["Sagt Verzauberungen im Handelsfenster auch an, wenn der Handel sonst nicht angesagt wird."] },
+    { key = "trade.sayGoldIn", type = "toggle", label = L["Erhaltenes Gold ansagen"], default = true, tip = L["Gold, das du in einem Handel bekommst."] },
+    { key = "trade.sayGoldOut", type = "toggle", label = L["Gegebenes Gold ansagen"], default = true, tip = L["Gold, das du in einem Handel gibst."] },
+    { key = "trade.sayEnchantIn", type = "toggle", label = L["Erhaltene Verzauberung ansagen"], default = true, tip = L["Eine Verzauberung, die du im Handelsfenster bekommst."] },
+    { key = "trade.sayEnchantOut", type = "toggle", label = L["Gegebene Verzauberung ansagen"], default = true, tip = L["Eine Verzauberung, die du im Handelsfenster gibst."] },
+    { key = "trade.sayItemsIn", type = "toggle", label = L["Erhaltene Items ansagen"], default = true, tip = L["Items, die du in einem Handel bekommst, ab der Mindestqualität."] },
+    { key = "trade.sayItemsOut", type = "toggle", label = L["Gegebene Items ansagen"], default = true, tip = L["Items, die du in einem Handel gibst, ab der Mindestqualität."] },
+    { key = "trade.sayQuality", type = "choice", label = L["Mindestqualität der angesagten Items"], default = 2,
+      values = { { 0, L["Alle"] }, { 1, L["Gewöhnlich (weiß)"] }, { 2, L["Selten (grün)"] }, { 3, L["Rar (blau)"] }, { 4, L["Episch (lila)"] } },
+      tip = L["Items unter dieser Qualität werden nicht angesagt, zum Beispiel Wasser und Gesundheitssteine."] },
 }}
 
 local function say(e)

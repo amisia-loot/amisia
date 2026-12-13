@@ -260,6 +260,7 @@ assert(STUB.popup and STUB.popup.which == "AMISIA_GUILDWISH_CLEAR", "asks first"
 STUB.acceptPopup()
 assert(AmisiaDB.bis.guild == nil and NS.GuildWishesInfo() == nil, "cleared")
 assert(#NS.WishersOf(28830) == 0, "no list, no wishers")
+NS.Set("rolls.clickHints", false)   -- the loot lead's key lines (F-299) are not asked here
 hover(link)
 assert(#lines == 0, "no list, no line")
 NS.MarkGuildWishLoot()

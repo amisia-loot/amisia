@@ -6719,3 +6719,34 @@ Raids und am Verhalten von Gargul 8.1.6 (nur gelesen, kein Code übernommen).
 **Grund:** Ein reserviertes Item, dessen Reservierung niemand sieht, geht an den Falschen.
 **Folge:** Neue Einstellung `softres.lootNames`, neues Feld `softres.hidden`.
 **Durchgesetzt durch:** `tests/test_softres_exports.lua`, `tools/tests/test_softres_samples.py`.
+
+## D-224 Klicks der Lootleitung an Items, +1 und Link bei den Soft-Reserves
+
+**Datum:** 2026-12-13
+**Entscheidung:** (F-298, F-299; Nutzer 2026-12-13 mit Bildern eines anderen Loot-Addons: "+1, Link und Klicks")
+- **+1:** Die Ansicht Raider der Seite Soft-Reserves zeigt neben der Zahl der Reservierungen das Plus-Eins aus Amisias eigener
+  Zählung, nicht das von softres.it (D-22).
+- **Link:** "SR-Link posten" sagt `https://softres.it/raid/<Kennung>` in den Schlachtzugschat. Das ist die einzige Ausnahme von "kein
+  Link dorthin" der Spec `2026-10-11-softres-gargul.md`. Nur mit dem Gargul-Code, denn nur er nennt die Kennung, und nur ein Offizier.
+- **Alt-Klick in den Taschen** startet sofort eine Runde wie im Lootfenster, aber enger: nur die Lootleitung, nur ab Grün, nur ein
+  Item, das noch handelbar ist. Ein Link im Chat startet nie etwas. Freie doppelte Stücke ergeben mehrere Gewinner; schon vergebene
+  zählen nicht mit. "Vergeben" öffnet den Vergabe-Dialog mit dem Gewinner, übergeben wird mit dem Handel-Helfer (D-39).
+- **Strg+Shift-Klick** gibt ein Item nach einer Rückfrage an den Entzauberer der Einstellungen, wie "Entzaubern" im Dialog.
+- **Tasten im Tooltip** nur für die Lootleitung und nur, wo die Klicks wirken.
+- **Nicht gemacht:** keine Gebote um Gold.
+**Grund:** Beute wird oft erst eingesammelt und später verteilt.
+**Folge:** `rolls.bagClick`, `rolls.clickHints`, `awards.deClick`, jede abschaltbar.
+**Durchgesetzt durch:** `tests/test_item_clicks.lua`, `tests/test_softres_page.lua`, `tools/tests/test_contracts.py` (der Link steht genau einmal).
+
+## D-225 Handel im Gruppenchat ansagen, ab Werk nur als Lootleitung
+
+**Datum:** 2026-12-13
+**Entscheidung:** (F-300; Nutzer 2026-12-13 mit Bild der Handelsansagen eines anderen Loot-Addons: "das auch noch") Nach einem
+abgeschlossenen Handel nennt je eine Zeile, was gegeben und was erhalten wurde: Items, Gold, Verzauberung. Jede Art hat ihren Schalter.
+- Ab Werk nur als Lootleitung und Items ab Grün, sonst füllten Wasser und Gesundheitssteine den Raidchat. "Verzauberungen immer" ist aus.
+- Nur ein Handel mit jemandem aus der Gruppe: Was du in der Stadt mit Fremden handelst, geht den Raid nichts an.
+- Angesagt wird nur, was der Client als abgeschlossen meldet. Ist die Meldung geheim (Bosskampf), sagt Amisia nichts.
+**Grund:** Der Raid sieht, dass ein vergebenes Item wirklich übergeben wurde.
+**Folge:** Neue Einträge `trade.announce` und `trade.say*` im Abschnitt Handel-Helfer, nur auf Forever. Läuft daneben ein anderes
+Loot-Addon mit Handelsansagen, stehen sie doppelt da; dann eine von beiden ausschalten.
+**Durchgesetzt durch:** `tests/test_trade_announce.lua`.

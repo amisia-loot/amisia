@@ -1910,4 +1910,56 @@ L["%s hat %d Items zur Wahl gestellt; das Würfel-Fenster zeigt die ersten %d, d
 L["Die letzte echte Runde ist noch nicht vergeben: erst vergeben, dann die Probe."] = "The last real round is not handed out yet: hand it out first, then practise."
 L["Für dich kein Upgrade. In der Probe wird niemand gefragt."] = "No upgrade for you. A practice round asks nobody."
 L["In der Probe würfeln nur die Probe-Raider und du."] = "In a practice round only the practice raiders and you roll."
+-- Raid/ItemClicks.lua
+L["%s ist nicht mehr handelbar."] = "%s can no longer be traded."
+L["%s ist nicht mehr handelbar: keine Runde."] = "%s can no longer be traded: no round."
+L["Alt-Klick in den Taschen startet Runden nur für grüne und bessere Items. Sonst: /amisia roll <Item-Link>."] = "Alt-click in the bags starts rounds for green and better items only. For others: /amisia roll <item link>."
+L["Alt-Klick: Würfeln"] = "Alt-click: roll"
+L["Alt+Shift-Klick: Beute vergeben"] = "Alt+Shift-click: award loot"
+L["Strg+Shift-Klick: Entzaubern"] = "Ctrl+Shift-click: disenchant"
+
+-- Raid/AwardDialog.lua (F-299)
+L["%s an %s zum Entzaubern geben?"] = "Give %s to %s to disenchant?"
+L["Keine laufende Aufnahme: zum Entzaubern geben geht nur im Raid."] = "No running recording: giving an item to disenchant works in a raid only."
+L["Kein Entzauberer eingetragen: Einstellungen, Vergaben, \"Entzauberer\"."] = "No disenchanter entered: Settings, Awards, \"Disenchanter\"."
+
+-- Raid/Awards.lua, Raid/Rolls.lua (F-299)
+L["Strg+Shift-Klick gibt ein Item zum Entzaubern"] = "Ctrl+Shift-click gives an item to disenchant"
+L["Für Items im Lootfenster und in deinen Taschen, nach einer Rückfrage. Der Empfänger ist der Entzauberer hier in den Einstellungen."] = "For items in the loot window and in your bags, after a question. The receiver is the disenchanter in these settings."
+L["Alt-Klick in den Taschen startet einen Roll"] = "Alt-click in the bags starts a roll"
+L["Nur als Lootleitung und nur für Items, die noch handelbar sind. \"Vergeben\" trägt den Gewinner ein, übergeben wird im Handel."] = "Only as loot lead and only for items that can still be traded. \"Award\" enters the winner, the item is handed over in a trade."
+L["Klick-Tasten im Item-Tooltip zeigen"] = "Show the click keys in the item tooltip"
+L["Zeigt der Lootleitung an Items im Lootfenster und an handelbaren Items in den Taschen, was Alt-, Alt+Shift- und Strg+Shift-Klick tun."] = "Shows the loot lead what Alt-, Alt+Shift- and Ctrl+Shift-click do, on items in the loot window and on tradeable items in the bags."
+
+-- Raid/SoftRes.lua, UI/Pages/SoftRes.lua (F-298)
+L["SR-Link posten"] = "Post SR link"
+L["Der Link zu eurer Liste auf softres.it, in den Schlachtzugschat. Geht nur nach einem Import mit dem Gargul-Code: nur darin steht, welche Liste es ist."] = "The link to your list on softres.it, into raid chat. Works only after an import with the Gargul code: only that code says which list it is."
+L["Kein Link bekannt: Importiere die Liste mit dem Gargul-Code von softres.it."] = "No link known: import the list with the Gargul code from softres.it."
+L["Soft-Reserves: %s"] = "Soft reserves: %s"
+
+-- Raid/TradeAnnounce.lua, Raid/Handover.lua (F-300)
+L["%s verzaubert mit %s"] = "%s enchanted with %s"
+L["Handel mit %s, gegeben: "] = "Trade with %s, given: "
+L["Handel mit %s, erhalten: "] = "Trade with %s, received: "
+L["Handel im Gruppenchat ansagen"] = "Announce trades in group chat"
+L["nur als Lootleitung"] = "only as loot lead"
+L["immer##Handel"] = "always"
+L["aus##Handel"] = "off"
+L["Nach einem abgeschlossenen Handel mit jemandem aus der Gruppe sagt eine Zeile, was gegeben und was erhalten wurde. Sagt ein anderes Loot-Addon deine Handel schon an, hier ausschalten."] = "After a finished trade with someone in the group, a line says what was given and what was received. If another loot addon already announces your trades, switch it off here."
+L["Verzauberungen immer ansagen"] = "Always announce enchantments"
+L["Sagt Verzauberungen im Handelsfenster auch an, wenn der Handel sonst nicht angesagt wird."] = "Announces enchantments in the trade window even when the trade is not announced otherwise."
+L["Erhaltenes Gold ansagen"] = "Announce gold received"
+L["Gold, das du in einem Handel bekommst."] = "Gold you get in a trade."
+L["Gegebenes Gold ansagen"] = "Announce gold given"
+L["Gold, das du in einem Handel gibst."] = "Gold you give in a trade."
+L["Erhaltene Verzauberung ansagen"] = "Announce enchantments received"
+L["Eine Verzauberung, die du im Handelsfenster bekommst."] = "An enchantment you get in the trade window."
+L["Gegebene Verzauberung ansagen"] = "Announce enchantments given"
+L["Eine Verzauberung, die du im Handelsfenster gibst."] = "An enchantment you give in the trade window."
+L["Erhaltene Items ansagen"] = "Announce items received"
+L["Items, die du in einem Handel bekommst, ab der Mindestqualität."] = "Items you get in a trade, from the minimum quality on."
+L["Gegebene Items ansagen"] = "Announce items given"
+L["Items, die du in einem Handel gibst, ab der Mindestqualität."] = "Items you give in a trade, from the minimum quality on."
+L["Mindestqualität der angesagten Items"] = "Minimum quality of announced items"
+L["Items unter dieser Qualität werden nicht angesagt, zum Beispiel Wasser und Gesundheitssteine."] = "Items below this quality are not announced, for example water and healthstones."
 end)

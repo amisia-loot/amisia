@@ -127,6 +127,11 @@ local function confirmGive(name)
         ns.msg(L["Erst vergeben, wenn die Runde beendet ist (Stopp oder Zeit abgelaufen)."])
         return
     end
+    -- F-299: a round from the bags ends in the award dialog: it writes the award, the trade helper does the rest
+    if not r.practice and ns.Active() and ns.BagFreeCopies and not ns.InLootWindow(r.item) and ns.BagFreeCopies(r.item) > 0 then
+        ns.ShowAwardDialog(r.link or r.item, ns.Active(), name)
+        return
+    end
     -- F-273: the question warns when the winner said at the start that the bags are full
     local full = ns.RollBagsFull and ns.RollBagsFull(r, name)
     -- F-279: a practice round asks the same and hands out nothing
