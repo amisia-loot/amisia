@@ -6,7 +6,8 @@ local L = ns.L
 
 local GetItemInfo = C_Item.GetItemInfo
 
-local marks = {}   -- loot element -> "SR" font string
+local marks = {}       -- loot element -> "SR" font string
+local nameLines = {}   -- element of the scrolling loot window -> the line with the reservers' names
 
 local function shortName(name)
     name = ns.FullName(name)
@@ -14,28 +15,59 @@ local function shortName(name)
     return name:sub(1, 1):upper() .. name:sub(2)
 end
 
--- Splits one CSV line on delim, honouring double quotes.
-local function splitCsv(line, delim)
-    local out, cur, q, i = {}, "", false, 1
-    while i <= #line do
-        local ch = line:sub(i, i)
-        if q then
-            if ch == '"' then
-                if line:sub(i + 1, i + 1) == '"' then cur = cur .. '"'; i = i + 1 else q = false end
-            else
-                cur = cur .. ch
+-- The rows of a CSV text as { fields, raw = the row as written }: double quotes may hold the delimiter,
+-- a doubled quote and line breaks (a raider's note of several lines is one row). A quote closes only before
+-- a delimiter, a line end or the end: a stray one is plain text and takes no other raider's row with it.
+-- Every step is a find of the client and stray quotes are counted, so a crafted text stays linear.
+local MAX_FIELD, MAX_STRAY = 2000, 100
+local function csvRows(text, delim)
+    local rows, row, from, pos, n, stray = {}, {}, 1, 1, #text, 0
+    local stop = "[" .. delim .. "\r\n]"
+    while pos <= n do
+        local field
+        local open = stray < MAX_STRAY and text:match('^ *()"', pos)
+        if open then
+            local parts, p, closed = {}, open + 1, nil
+            while true do
+                local q = text:find('"', p, true)
+                if not q then stray = MAX_STRAY break end
+                parts[#parts + 1] = text:sub(p, q - 1)
+                if text:byte(q + 1) ~= 34 then
+                    local after = text:match("^ *()", q + 1)
+                    if after > n or text:find("^" .. stop, after) then closed = after end
+                    break
+                end
+                parts[#parts + 1] = '"'
+                p = q + 2
             end
-        elseif ch == '"' then
-            q = true
-        elseif ch == delim then
-            out[#out + 1] = cur; cur = ""
-        else
-            cur = cur .. ch
+            if closed then
+                field, pos = table.concat(parts), closed
+            else
+                stray = stray + 1
+            end
         end
-        i = i + 1
+        if not field then
+            local s = text:find(stop, pos) or (n + 1)
+            field = text:sub(pos, s - 1)
+            pos = s
+        end
+        row[#row + 1] = field:sub(1, MAX_FIELD)
+        if pos <= n and text:sub(pos, pos) == delim then
+            pos = pos + 1
+            if pos > n then row[#row + 1] = "" end
+        else
+            row.raw = text:sub(from, math.min(pos - 1, from + MAX_FIELD - 1))
+            if row.raw:find("%S") then rows[#rows + 1] = row end
+            pos = text:find("[^\r\n]", pos) or (n + 1)
+            row, from = {}, pos
+        end
     end
-    out[#out + 1] = cur
-    return out
+    -- the text ended on a delimiter
+    if #row > 0 then
+        row.raw = text:sub(from, from + MAX_FIELD - 1)
+        rows[#rows + 1] = row
+    end
+    return rows
 end
 
 -- The lines of a pasted list, each cut to MAX_LINE bytes and trimmed in linear time ("^%s*(.-)%s*$" is
@@ -53,13 +85,11 @@ local function splitLines(text)
 end
 
 -- A cleaned-up list name after the remembered fixes (AmisiaDB.srAliases, keys in lower case).
--- renamed collects fixed name -> name as written in the list.
-local function aliased(name, renamed)
+local function aliased(name)
     if not name then return nil end
     local aliases = AmisiaDB and AmisiaDB.srAliases
     local to = type(aliases) == "table" and aliases[name:lower()]
     if type(to) == "string" and to ~= "" and to ~= name then
-        if renamed then renamed[to] = renamed[to] or name end
         return to
     end
     return name
@@ -79,6 +109,7 @@ local MAX_DEPTH = 20          -- nesting of the JSON (the code has 5); the clien
 local MAX_RESERVES = 2000
 local MAX_TEXT = 65536        -- bytes of a pasted list (a raid's list is a few KB; the code has its own cap)
 local MAX_NAME, MAX_NOTE = 48, 60
+local MAX_ITEM = 9999999      -- the highest item id a list keeps, as the shared list takes it
 local ZLIB = 1                -- Enum.CompressionMethod.Zlib (in game 2026-10-11)
 
 -- s without the spaces around it, in linear time ("^%s*(.-)%s*$" is quadratic on a long run of
@@ -218,28 +249,38 @@ local CODE_ERRORS = {
     big = L["Code zu groß."],
     broken = L["Der Code ist unvollständig oder verändert. Auf softres.it 'Gargul' öffnen, 'Copy to Clipboard', hier ohne weitere Zeichen einfügen."],
     empty = L["Code gelesen, aber keine Reservierungen darin."],
+    columns = L["In der CSV fehlt die Spalte 'Item ID' oder 'Raider Name'. Auf softres.it beim CSV-Export beide anhaken."],
 }
 function ns.SoftResCodeError(why) return why and CODE_ERRORS[why] or nil end
 
+-- What a list says about a raider besides his items, kept under his name: the first entry of each wins.
+local function keepDetails(extra, key, class, note, plus)
+    extra.classes[key] = extra.classes[key] or listClass(class)
+    extra.notes[key] = extra.notes[key] or cleanText(note, MAX_NOTE)
+    plus = tonumber(plus)
+    if plus and plus >= 1 and plus % 1 == 0 and plus <= 99 then extra.plus[key] = extra.plus[key] or plus end
+end
+
 -- The reservations of a code through add(item, name); fills extra (notes, classes, the softres +1,
 -- hard reserves, bonus rolls counted, the softres id and its last change) or sets extra.err.
-local function readCode(code, add, extra, count)
+local function readCode(code, add, extra, count, bad)
     local data, why = ns.DecodeSoftResCode(code)
     if not data then extra.err = why return end
     local function list(v) return type(v) == "table" and v or {} end
     for _, sr in ipairs(list(data.softreserves)) do
+        local items = type(sr) == "table" and list(sr.items) or {}
         local name = type(sr) == "table" and codeName(sr.name)
-        if name then
-            local key = aliased(name)
-            for _, it in ipairs(list(sr.items)) do
-                if count() >= MAX_RESERVES then break end
-                local id = codeItem(it)
-                if id then add(id, name) end
-            end
-            extra.notes[key] = cleanText(sr.note, MAX_NOTE)
-            extra.classes[key] = listClass(sr.class)
-            local plus = tonumber(sr.plusOnes)
-            extra.plus[key] = (plus and plus >= 1 and plus % 1 == 0 and plus <= 99) and plus or nil
+        local key
+        for _, it in ipairs(items) do
+            if count() >= MAX_RESERVES then break end
+            local id = name and codeItem(it)
+            key = id and add(id, name) or key
+        end
+        if key then
+            keepDetails(extra, key, sr.class, sr.note, sr.plusOnes)
+        elseif #items > 0 then
+            -- nothing of this raider could be taken: said in the preview, never dropped in silence
+            bad[#bad + 1] = cleanText(sr.name, MAX_NAME) or "?"
         end
     end
     for _, h in ipairs(list(data.hardreserves)) do
@@ -253,27 +294,68 @@ local function readCode(code, add, extra, count)
     local meta = list(data.metadata)
     local sid = cleanText(meta.id, 40)
     extra.sid = sid and sid:match("^[%w%-_]+$") or nil
-    local updated = tonumber(meta.updatedAt)
+    -- "updated_at" since the site's rework (seen 2026-12-13), "updatedAt" before
+    local updated = tonumber(meta.updated_at) or tonumber(meta.updatedAt)
     extra.updated = (updated and updated >= 0 and updated < 4e9) and math.floor(updated) or nil
-    if count() == 0 and extra.hardCount == 0 then extra.err = "empty" end
+    -- the raid's "hide reserves": the list is nobody's but the loot lead's
+    extra.hidden = (meta.hidden == true or meta.hidden == 1) or nil
+    if count() == 0 and extra.hardCount == 0 and #bad == 0 then extra.err = "empty" end
+end
+
+-- The columns of a CSV's first row: { item, name, class, note, plus } as indexes, or nil when the text is
+-- no CSV, or "columns" when it is one without the item id or the name. softres.it's exports (2026-12-13):
+-- "Item,ItemId,From,Name,...,Class,Spec,Note,Date,Plus" (its CSV raw), "Item Name,Item ID,From,Raider
+-- Name,Raider Class,..." (its CSV window, columns by choice), "Player,Class,...,Item,From,..." with the id
+-- under "Item" (LootReserve) and "ItemId,Name,Class,Note" (Weakaura).
+local function csvColumns(head)
+    if not head or #head < 2 then return nil end
+    local cols = {}
+    for i, h in ipairs(head) do
+        h = h:lower():gsub("[%s_]", "")
+        cols[h] = cols[h] or i
+    end
+    local name = cols.raidername or cols.name or cols.character or cols.charactername or cols.player or cols.playername
+    local item = cols.itemid or (name and cols.item)
+    if not item and not cols.raidername then return nil end
+    if not item or not name then return "columns" end
+    return { item = item, name = name, class = cols.raiderclass or cols.class, note = cols.raidernote or cols.note,
+             plus = cols.plus, strict = not cols.itemid }
+end
+
+-- The delimiter the first line of text uses most: comma, semicolon or tab.
+local function delimOf(text)
+    local line = text:match("[^\r\n]+") or ""
+    local best, most = ",", 0
+    for _, d in ipairs({ ",", ";", "\t" }) do
+        local n = select(2, line:gsub(d, ""))
+        if n > most then best, most = d, n end
+    end
+    return best
 end
 
 -- Returns byItem { [itemID] = { names } }, the number of distinct reservations (name and item),
--- the unrecognised lines, times { [itemID] = { [name] = n } } for names that reserved an item more
--- than once, the number of all reservations (doubles included), renamed { [fixed] = listName }
--- for names a remembered fix changed and extra { src = "csv"|"lines"|"code" }; a code adds notes,
--- classes, plus (softres +1, a hint only, D-22), hard { [itemID] = { to, note } }, hardCount, bonus,
--- sid, updated, or err ("api", "big", "broken", "empty") and nothing else.
+-- the unrecognised lines (of a code: the names it could not take), times { [itemID] = { [name] = n } }
+-- for names that reserved an item more than once, the number of all reservations (doubles included),
+-- renamed { [fixed] = listName } for names a remembered fix changed and extra { src =
+-- "csv"|"lines"|"code", notes, classes, plus (softres +1, a hint only, D-22) }; a code adds hard {
+-- [itemID] = { to, note } }, hardCount, bonus, sid, updated, hidden (D-223), or err ("api", "big",
+-- "broken", "empty", "columns") and nothing else.
 function ns.ParseSoftRes(text)
     local byItem, sets, bad, count, times, total, renamed = {}, {}, {}, 0, {}, 0, {}
-    local extra = { src = "lines" }
+    local extra = { src = "lines", notes = {}, classes = {}, plus = {} }
+    local spelled = {}   -- lower name -> the first spelling: "firez jr" and "Firez Jr" are one raider
+    -- adds a reservation; the name it is kept under, or false
     local function add(item, name)
         if not item or not name then return false end
         -- what the raid can be sent (F-107): item ids 1-9999999, names without digits or separators
-        if item < 1 or item > 9999999 or item % 1 ~= 0 or #name > MAX_NAME or name:find("[%d,;:|%c]") then return false end
+        if item < 1 or item > MAX_ITEM or item % 1 ~= 0 or #name > MAX_NAME or name:find("[%d,;:|%c]") then return false end
         -- every kind of list keeps to the code's cap: the saved list must stay loadable (D-151)
         if total >= MAX_RESERVES then return false end
-        name = aliased(name, renamed)
+        local fixed = aliased(name)
+        local low = ns.Fold(fixed)
+        spelled[low] = spelled[low] or fixed
+        if fixed ~= name then renamed[spelled[low]] = renamed[spelled[low]] or name end
+        name = spelled[low]
         sets[item] = sets[item] or {}
         total = total + 1
         if not sets[item][name] then
@@ -286,12 +368,19 @@ function ns.ParseSoftRes(text)
             times[item] = times[item] or {}
             times[item][name] = sets[item][name]
         end
-        return true
+        return name
     end
+    -- a name of a CSV or a line: "-Realm" dropped as in a code
+    local function listName(s)
+        s = ns.FullName(s)
+        return s and shortName(dropRealm(s)) or nil
+    end
+    -- the byte order mark a saved CSV starts with
+    if type(text) == "string" then text = text:gsub("^\239\187\191", ""):gsub("^[ \r\n]+", "") end
     local code = ns.SoftResCode(text)
     if code then
-        extra = { src = "code", notes = {}, classes = {}, plus = {}, hard = {}, hardCount = 0, bonus = 0 }
-        readCode(code, add, extra, function() return total end)
+        extra.src, extra.hard, extra.hardCount, extra.bonus = "code", {}, 0, 0
+        readCode(code, add, extra, function() return total end, bad)
         if extra.err and extra.err ~= "empty" then byItem, count, times, total, renamed = {}, 0, {}, 0, {} end
         for _, names in pairs(byItem) do table.sort(names) end
         return byItem, count, bad, times, total, renamed, extra
@@ -300,33 +389,29 @@ function ns.ParseSoftRes(text)
         extra.err = "big"
         return {}, 0, bad, {}, 0, {}, extra
     end
-    local all = splitLines(text)
-    if #all > 0 and all[1]:lower():gsub("%s", ""):find("itemid", 1, true) then
+    text = type(text) == "string" and text or ""
+    local delim = delimOf(text)
+    local cols = csvColumns(csvRows(text:match("[^\r\n]+") or "", delim)[1])
+    if cols == "columns" then
+        extra.src, extra.err = "csv", "columns"
+        return {}, 0, bad, {}, 0, {}, extra
+    elseif cols then
         extra.src = "csv"
-        local head = all[1]
-        local delim = (select(2, head:gsub(";", "")) > select(2, head:gsub(",", ""))) and ";" or ","
-        local cols = {}
-        for i, h in ipairs(splitCsv(head, delim)) do cols[(h:lower():gsub("%s", ""))] = i end
-        local cItem = cols["itemid"]
-        -- softres.it heads its CSV "Item Name,Item ID,From,Raider Name,Raider Class,..." (2026); older
-        -- exports and other tools used "Name" or "Character"
-        local cName = cols["raidername"] or cols["name"] or cols["character"] or cols["charactername"]
-            or cols["player"] or cols["playername"]
-        local cClass = cols["raiderclass"] or cols["class"]
-        extra.classes = {}
-        for i = 2, #all do
-            local f = splitCsv(all[i], delim)
-            local item = cItem and tonumber((f[cItem] or ""):match("(%d+)"))
-            local name = cName and shortName(f[cName])
-            if add(item, name) then
-                local class = cClass and listClass(f[cClass])
-                if class then extra.classes[aliased(name)] = class end
+        local rows = csvRows(text, delim)
+        for i = 2, #rows do
+            local f = rows[i]
+            -- a link's id first: its colour code holds digits too
+            local cell = f[cols.item] or ""
+            local item = ns.ItemID(cell) or tonumber(cell:match(cols.strict and "^%s*(%d+)%s*$" or "(%d+)"))
+            local key = add(item, listName(f[cols.name]))
+            if key then
+                keepDetails(extra, key, cols.class and f[cols.class], cols.note and f[cols.note], cols.plus and f[cols.plus])
             else
-                bad[#bad + 1] = all[i]
+                bad[#bad + 1] = f.raw
             end
         end
     else
-        for _, line in ipairs(all) do
+        for _, line in ipairs(splitLines(text)) do
             -- "Name [Item-Link]" or "Name 32235"; the name may hold a space (Forever surnames)
             local item = ns.ItemID(line)
             local name
@@ -339,7 +424,7 @@ function ns.ParseSoftRes(text)
             name = name and name:gsub("[%s,;:\t]+$", "")
             -- "Amy 32235 32236" or "Bob: 1, 2" is no name with one item: names hold no digits or separators
             if name and name:find("[%d,;:\t]") then name = nil end
-            if not add(item, shortName(name)) then bad[#bad + 1] = line end
+            if not add(item, listName(name)) then bad[#bad + 1] = line end
         end
     end
     for _, names in pairs(byItem) do table.sort(names) end
@@ -347,15 +432,21 @@ function ns.ParseSoftRes(text)
 end
 
 -- Stores a pasted list. Returns the number of reservations (doubles included), the bad lines, and
--- for a code that cannot be read the reason as text (then nothing is stored), and extra
--- (ns.ParseSoftRes).
+-- for a text that cannot be read or holds no reservation the reason as text (then nothing is stored: the
+-- loaded list stays), and extra (ns.ParseSoftRes).
 function ns.SetSoftRes(text)
     local byItem, _, bad, times, total, renamed, extra = ns.ParseSoftRes(text)
     if extra.err then return 0, {}, ns.SoftResCodeError(extra.err), extra end
+    if total == 0 and (extra.hardCount or 0) == 0 then
+        return 0, bad, L["Keine Reservierung erkannt. Die geladene Liste bleibt."], extra
+    end
+    local old = AmisiaDB.softres
     AmisiaDB.softres = { version = 3, date = date("%Y-%m-%d"), byItem = byItem, raw = text or "", count = total,
                          times = times, renamed = renamed, reminded = {}, src = extra.src, sid = extra.sid,
                          updated = extra.updated, notes = extra.notes or {}, classes = extra.classes or {},
-                         plus = extra.plus or {}, hard = extra.hard or {}, at = ns.ServerTime() }
+                         plus = extra.plus or {}, hard = extra.hard or {}, hidden = extra.hidden, at = ns.ServerTime() }
+    -- a hidden list is never announced: the raid's copies of the one it replaces go
+    if extra.hidden and old and ns.SoftResShareCleared then ns.SoftResShareCleared(old) end
     ns.MarkSoftResLoot()
     if ns.Refresh then ns.Refresh() end
     return total, bad, nil, extra
@@ -397,17 +488,34 @@ function ns.MigrateSoftRes(DB)
         end
     end
     sr.hard = hard
+    sr.hidden = sr.hidden == true or nil
     -- since 2.41 (F-107): the import time and, for a list another officer shared, his name
     if type(sr.at) ~= "number" or sr.at < 0 or sr.at ~= math.floor(sr.at) then sr.at = nil end
     if type(sr.from) ~= "string" or sr.from == "" then sr.from = nil end
     if type(sr.hash) ~= "string" or not sr.hash:match("^%x+$") or #sr.hash ~= 16 then sr.hash = nil end
 end
 
+-- The items a drop stands for besides itself (D-223): the other faction's twin of a boss's head (a list
+-- holds both, one of them drops) and, for a raid's set token, its set pieces (who reserved the helm means
+-- the token; known while the module Dungeons & Raids is on).
+local TWINS = { [18422] = 18423, [18423] = 18422, [19002] = 19003, [19003] = 19002 }   -- heads of Onyxia, Nefarian
+local function linkedItems(id)
+    local out = { id }
+    if TWINS[id] then out[2] = TWINS[id] end
+    local TT = ns.TierTokens
+    for _, p in ipairs(TT and TT.Pieces and TT.Pieces(id) or {}) do out[#out + 1] = p.id end
+    return out
+end
+
 -- The hard reserve of an item from the loaded code ({ to, note }), or nil.
 function ns.HardReserveOf(item)
     local sr = AmisiaDB and AmisiaDB.softres
-    local h = sr and type(sr.hard) == "table" and sr.hard[tonumber(item) or 0]
-    return type(h) == "table" and h or nil
+    local hard, id = sr and sr.hard, tonumber(item)
+    if type(hard) ~= "table" or not id or next(hard) == nil then return nil end
+    for _, i in ipairs(linkedItems(id)) do
+        if type(hard[i]) == "table" then return hard[i] end
+    end
+    return nil
 end
 
 -- "HR: Gilde (Bank)" for an item with a hard reserve, else nil.
@@ -729,10 +837,81 @@ function ns.ClearSoftRes()
     if ns.Refresh then ns.Refresh() end
 end
 
+-- Who reserved an item, or one it stands for (linkedItems): the names, sorted, and { [name] = how often }.
 function ns.ReservedBy(item)
     local sr = AmisiaDB and AmisiaDB.softres
-    local names = sr and sr.byItem and sr.byItem[tonumber(item) or 0]
-    return names or {}
+    local id, by = tonumber(item), sr and sr.byItem
+    local out, n = {}, {}
+    if not id or type(by) ~= "table" then return out, n end
+    for _, i in ipairs(linkedItems(id)) do
+        for _, name in ipairs(by[i] or {}) do
+            if not n[name] then out[#out + 1] = name end
+            n[name] = (n[name] or 0) + timesOf(sr, i, name)
+        end
+    end
+    table.sort(out)
+    return out, n
+end
+
+-- The reservers of an item for a display: { { name (the raider's name, the list's when he is not there),
+-- n, me, here (in the group; true for all when alone), class } }, oneself first, then the group, then those
+-- not there, each by name. A bare first name is a raider's only while one in the group carries it.
+function ns.Reservers(item)
+    local sr = AmisiaDB and AmisiaDB.softres
+    local names, n = ns.ReservedBy(item)
+    if #names == 0 then return {} end
+    local idx, me = ns.GroupIndex(), ns.UnitFullName("player")
+    local grouped = IsInGroup() and #idx.list > 0
+    local classes = type(sr.classes) == "table" and sr.classes or {}
+    local out, at = {}, {}   -- at: raider -> his entry ("Firez" and "Firez Jr" on the list may be one)
+    for _, name in ipairs(names) do
+        local e = { name = name, n = n[name], class = ns.SoftResClassToken(classes[name]), here = not grouped,
+                    me = ns.SameNameIn(name, me, idx.list) and true or false }
+        if grouped then
+            for k, raider in ipairs(idx.list) do
+                if ns.SameNameIn(name, raider, idx.list) then
+                    e.name, e.here, e.class = raider, true, idx.class[k] or e.class
+                    break
+                elseif ns.SameName(name, raider) then
+                    e.here = true   -- one of several with this first name: there, but nobody knows which
+                end
+            end
+        end
+        local key = e.me and "" or e.name:lower()
+        if at[key] then
+            at[key].n = at[key].n + e.n
+        else
+            at[key] = e
+            out[#out + 1] = e
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.me ~= b.me then return a.me end
+        if a.here ~= b.here then return a.here end
+        return a.name < b.name
+    end)
+    return out
+end
+
+-- The reservers as one coloured line for the loot window and the roll frames: "HR: Gilde", "du x2, Anna
+-- Stein, Bob" in class colours, those not in the group grey; nil for an item nobody reserved.
+function ns.ReserversLine(item)
+    local parts = {}
+    local hard = ns.HardReserveText(item)
+    if hard then parts[1] = "|cffff5050" .. hard .. "|r" end
+    for _, e in ipairs(ns.Reservers(item)) do
+        local text = e.me and L["du"] or e.name
+        if e.n > 1 then text = ("%s x%d"):format(text, e.n) end
+        if e.me then
+            text = "|cff4fbf7a" .. text .. "|r"
+        elseif e.here then
+            text = ns.ClassColored(text, e.class)
+        else
+            text = "|cff8f86a3" .. text .. "|r"
+        end
+        parts[#parts + 1] = text
+    end
+    return #parts > 0 and table.concat(parts, ", ") or nil
 end
 
 -- "05.10." from the list's "2026-10-05".
@@ -750,17 +929,19 @@ end
 -- The group as plain names (secret ones left out), or nil when alone.
 local function groupNames() return IsInGroup() and ns.GroupRoster() or nil end
 
--- "Reserviert: Fraktur, du x2 (+1 außerhalb)": in a group (softres.tooltipGroup) only reservers
--- from it, the others counted.
+local OUTSIDE_NAMES = 3   -- reservers not in the group the tooltip names
+
+-- "Reserviert: Fraktur, du x2 (+1 außerhalb: Anna)": in a group (softres.tooltipGroup) the reservers
+-- from it, the others counted and the first ones named behind them.
 function ns.SoftResTooltipText(id)
     local sr = AmisiaDB and AmisiaDB.softres
-    local names = ns.ReservedBy(id)
+    local names, count = ns.ReservedBy(id)
     if #names == 0 then return nil end
     local group = ns.Get("softres.tooltipGroup") and groupNames() or nil
     local me = ns.UnitFullName("player")
     -- "du" for a bare first name only while no one else in the group carries it
     local roster = group or groupNames() or {}
-    local shown, outside = {}, 0
+    local shown, outside = {}, {}
     for _, name in ipairs(names) do
         local inGroup = not group
         if group then
@@ -770,7 +951,7 @@ function ns.SoftResTooltipText(id)
         end
         if inGroup then
             local label = ns.SameNameIn(name, me, roster) and L["du"] or name
-            local n = timesOf(sr, id, name)
+            local n = count[name]
             label = n > 1 and ("%s x%d"):format(label, n) or label
             -- a code's note and its softres +1 (a hint only: Amisia's plus-one stays its own, D-22)
             local extra = {}
@@ -780,11 +961,15 @@ function ns.SoftResTooltipText(id)
             if plus and plus > 0 then extra[#extra + 1] = L["softres +1: %d"]:format(plus) end
             shown[#shown + 1] = #extra > 0 and (label .. " (" .. table.concat(extra, ", ") .. ")") or label
         else
-            outside = outside + 1
+            outside[#outside + 1] = name
         end
     end
     local text = L["Reserviert: %s"]:format(#shown > 0 and table.concat(shown, ", ") or L["niemand aus der Gruppe"])
-    if outside > 0 then text = text .. L[" (+%d außerhalb)"]:format(outside) end
+    if #outside > 0 then
+        -- by name: a misspelt one would be a lost reservation nobody sees
+        local more = #outside > OUTSIDE_NAMES and ", ..." or ""
+        text = text .. L[" (+%d außerhalb: %s)"]:format(#outside, table.concat(outside, ", ", 1, math.min(#outside, OUTSIDE_NAMES)) .. more)
+    end
     return text
 end
 
@@ -802,18 +987,46 @@ end)
 ---------------------------------------------------------------------------
 -- Loot window marks
 ---------------------------------------------------------------------------
+-- The reservers' names at the foot of an element of the scrolling loot window (softres.lootNames, F-297):
+-- under the item's name, which starts 12 px down and has two lines at most, so a two-line name leaves room
+-- for the small font of the quality text only. text nil: no line.
+local function nameLine(btn, text)
+    local fs = nameLines[btn]
+    if not text then
+        if fs then fs:Hide() end
+        return
+    end
+    if not fs then
+        fs = btn:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        fs:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", 50, 3)
+        fs:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -5, 3)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(false)
+        nameLines[btn] = fs
+    end
+    local title = btn.Text
+    local high = type(title) == "table" and title.GetStringHeight and tonumber(ns.Plain(title:GetStringHeight())) or 0
+    fs:SetFontObject(high > 18 and _G.GameFontWhiteTiny2 or _G.GameFontNormalSmall)
+    fs:SetText(text)
+    fs:Show()
+end
+
 -- btn: an element of the scrolling loot window; the mark sits on its icon button, btn.Item. The
 -- classic loot window (Era, TBC Anniversary) passes its LootButton itself as icon.
 local function markButton(btn, slot, icon)
+    -- a secret link (the loot window in a boss fight on Forever) is never read: no mark then
+    local link = slot and GetLootSlotLink and ns.Plain(GetLootSlotLink(slot))
+    local id = link and ns.ItemID(link)
+    -- an element without an icon (an emptied slot) and the classic window's buttons get no names
+    if not icon and type(btn.Item) == "table" then
+        nameLine(btn, id and ns.Get("softres.lootNames") and ns.ReserversLine(id) or nil)
+    end
     if not ns.Get("softres.lootMark") then
         if marks[btn] then marks[btn]:Hide() end
         return
     end
     icon = icon or btn.Item
     if type(icon) ~= "table" or type(icon.CreateFontString) ~= "function" then return end
-    -- a secret link (the loot window in a boss fight on Forever) is never read: no mark then
-    local link = slot and GetLootSlotLink and ns.Plain(GetLootSlotLink(slot))
-    local id = link and ns.ItemID(link)
     -- a hard reserve (from a softres.it code) is "HR", before a soft reserve
     local hard = id and ns.HardReserveOf(id) ~= nil
     local reserved = hard or (id and #ns.ReservedBy(id) > 0)
@@ -829,6 +1042,12 @@ local function markButton(btn, slot, icon)
         mark:SetText(hard and "HR" or "SR")
         if reserved then mark:Show() else mark:Hide() end
     end
+end
+
+-- For tests: the names line a loot element shows, or nil.
+function ns.SoftResNamesShown(btn)
+    local fs = nameLines[btn]
+    return fs and fs:IsShown() and fs:GetText() or nil
 end
 
 -- For tests and the window: the SR of a loot element, and whether it is visible.
@@ -1056,12 +1275,12 @@ end
 
 local NOBODY = L["niemand"]
 
-local function reserversText(sr, item)
-    local names = ns.ReservedBy(item)
+local function reserversText(item)
+    local names, count = ns.ReservedBy(item)
     if #names == 0 then return NOBODY end
     local parts = {}
     for _, name in ipairs(names) do
-        local n = timesOf(sr, item, name)
+        local n = count[name]
         parts[#parts + 1] = n > 1 and ("%s x%d"):format(name, n) or name
     end
     return table.concat(parts, ", ")
@@ -1083,10 +1302,12 @@ local function answer(sr, sender, rest)
         end
         return cappedLines(L["Amisia: Deine Reservierungen (Liste vom %s): "]:format(when), parts, REPLY_LINES, ", ", suffix)
     end
+    -- a raid whose reserves are hidden on softres.it: everyone learns his own only
+    if sr.hidden then return { L["Amisia: Die Reservierungen sind verdeckt. '!sr' zeigt dir deine."] } end
     local id = ns.ItemID(rest)
     if id then
         local link = rest:match("(|c%x+|Hitem:.-|h|r)") or chatLink(id)
-        local who = reserversText(sr, id)
+        local who = reserversText(id)
         return { L["Amisia: %s reserviert von %s%s%s"]:format(link, who, who == NOBODY and "." or "", suffix) }
     end
     local q = rest:gsub("|", ""):lower():sub(1, 40)
@@ -1101,7 +1322,7 @@ local function answer(sr, sender, rest)
     table.sort(hits, function(a, b) if a.sort ~= b.sort then return a.sort < b.sort end return a.item < b.item end)
     local parts = {}
     for i = 1, math.min(3, #hits) do
-        parts[i] = L["%s reserviert von %s"]:format(chatLink(hits[i].item), reserversText(sr, hits[i].item))
+        parts[i] = L["%s reserviert von %s"]:format(chatLink(hits[i].item), reserversText(hits[i].item))
     end
     if #hits > 3 then suffix = L[" (%d weitere Treffer)"]:format(#hits - 3) .. suffix end
     return cappedLines("Amisia: ", parts, REPLY_LINES, "; ", suffix)
@@ -1241,6 +1462,7 @@ function ns.SoftResPreviewText(text)
             extra.hardCount, plural(extra.hardCount, L["Hard-Reserve"], L["Hard-Reserves"]))
         local loaded = AmisiaDB and AmisiaDB.softres
         if extra.sid and loaded and loaded.sid == extra.sid then parts[#parts + 1] = L["gleicher Raid wie die geladene Liste"] end
+        if extra.hidden then parts[#parts + 1] = L["auf softres.it verdeckt, wird nicht geteilt"] end
         if extra.bonus > 0 then parts[#parts + 1] = L["%d Bonus-Würfe nicht übernommen"]:format(extra.bonus) end
         if label then
             checkParts(parts, c)
@@ -1254,7 +1476,9 @@ function ns.SoftResPreviewText(text)
         head = L["Vorschau: %s"]:format(head)
         parts[#parts + 1] = L["kein Raid zum Abgleichen"]
     end
-    if #bad > 0 then parts[#parts + 1] = L["%d %s nicht erkannt"]:format(#bad, plural(#bad, L["Zeile"], L["Zeilen"])) end
+    if #bad > 0 and extra.src == "code" then
+        parts[#parts + 1] = L["Name nicht lesbar: %s"]:format(table.concat(bad, ", ", 1, math.min(3, #bad)) .. (#bad > 3 and ", ..." or ""))
+    elseif #bad > 0 then parts[#parts + 1] = L["%d %s nicht erkannt"]:format(#bad, plural(#bad, L["Zeile"], L["Zeilen"])) end
     if #parts == 0 then return head end
     return head .. " · " .. table.concat(parts, " · ")
 end
@@ -1358,6 +1582,9 @@ ns.RegisterSettings{ key = "softres", label = L["Soft-Reserves"], order = 27, gr
     { key = "softres.tooltip", type = "toggle", label = L["Tooltip-Zeile \"Reserviert: ...\""], default = true, tip = L["Der Item-Tooltip nennt, wer das Item reserviert hat."] },
     { key = "softres.lootMark", type = "toggle", label = L["SR-Markierung im Lootfenster und an den Würfelfenstern"], default = true,
       onChange = function() ns.MarkSoftResLoot() end, tip = L["Reservierte Items tragen im Lootfenster und an den Würfelfenstern ein \"SR\"."] },
+    { key = "softres.lootNames", type = "toggle", label = L["Namen der Reservierenden im Lootfenster und an den Würfelfenstern"], default = true,
+      onChange = function() ns.MarkSoftResLoot() end,
+      tip = L["Unter jedem reservierten Item steht, wer es reserviert hat: in Klassenfarbe, grau, wer nicht in der Gruppe ist."] },
     { key = "softres.warnDays", type = "slider", label = L["Warnen, wenn die Liste älter ist als (Tage)"], default = 7, min = 1, max = 30, step = 1, tip = L["Ist die eingefügte Liste älter, steht bei ihrer Anzeige, wie alt sie ist."] },
     { key = "softres.tooltipGroup", type = "toggle", label = L["Im Tooltip nur Reservierungen aus der Gruppe"], default = true, tip = L["In einer Gruppe nennt der Tooltip nur die Reservierungen von Spielern, die dabei sind."] },
     { key = "softres.limit", type = "slider", label = L["Reservierungen pro Raider (0 = keine Prüfung)"], default = 0, min = 0, max = 6, step = 1,
@@ -1423,10 +1650,12 @@ local SR_ARGS = L["[pruefen|erinnern|posten|vergessen [Name]]"]
 -- 255 characters, a longer code goes into the import window).
 local function codeCommand(code)
     if not ns.IsOfficerView() then ns.msg(L["Importieren nur in der Offiziersansicht."]) return end
-    local count, _, err, extra = ns.SetSoftRes(code)
+    local count, bad, err, extra = ns.SetSoftRes(code)
     if err then ns.msg(err) return end
     local shared = ns.SoftResAfterImport()
     ns.msg(L["%d Reservierungen übernommen, Hard-Reserves: %d."]:format(count, extra.hardCount)
+        .. (#bad > 0 and " " .. L["Name nicht lesbar: %s"]:format(table.concat(bad, ", ", 1, math.min(3, #bad))) or "")
+        .. (extra.hidden and " " .. L["Auf softres.it verdeckt: die Liste bleibt bei dir."] or "")
         .. (shared and (" " .. L["Mit der Gruppe geteilt."]) or ""))
 end
 

@@ -6693,3 +6693,29 @@ immer du willst")
 Valdrus, den eine einzige abgelaufene Nachfrage für die Sitzung auf "keins" setzte. Ändert D-193 ("einmal je Sitzung").
 **Durchgesetzt durch:** `tests/test_portrait_face.lua` (erneut gefragt, von selbst, höchstens `RETRY_MAX` Mal,
 Stellvertreter), `tools/tests/test_build_dungeons.py::test_a_boss_the_client_knows_no_creature_of_shows_another_of_its_encounter`.
+
+## D-223 Soft-Reserves: jeder Export ganz, Namen am Item, Set-Marken und verdeckte Listen
+
+**Datum:** 2026-12-13
+**Entscheidung:** (F-297, Nutzer 2026-12-13 mit Bild einer Forever-Liste auf softres.it: "wenn loot dropt das man auch genau auf
+den items sieht wer die reserverd hat ... check des ganz genau") Ergänzt D-44 und D-53. Geprüft an den vier Exporten dieses
+Raids und am Verhalten von Gargul 8.1.6 (nur gelesen, kein Code übernommen).
+- **Alle vier Exporte:** Der LootReserve-Export nennt die Item-ID `Item` und den Namen `Player`; mit einer Namensspalte gilt
+  `Item` als ID, wenn darin nur eine Zahl steht. Der Code schreibt seit dem Umbau der Seite `updated_at` statt `updatedAt`. CSV
+  bringen Notiz und softres +1 mit, Anführungszeichen gehen über Zeilenenden.
+- **Nichts geht still verloren:** Ein Name, den Amisia nicht lesen kann, steht in Vorschau und Ergebnis; eine fehlende Spalte wird
+  genannt; ein Text ohne Reservierung ersetzt die geladene Liste nicht. Der Tooltip nennt auch, wer nicht in der Gruppe ist
+  (höchstens drei), denn ein Tippfehler sähe sonst aus wie "keiner da".
+- **Namen am Item:** im Lootfenster am Fuß des Elements (zweizeiliger Itemname: kleine Schrift), unter dem Würfelfenster des
+  Spiels und im Würfel-Fenster. Ein Vorname, den zwei im Raid tragen, steht so da, wie er auf der Liste steht; geraten wird nicht.
+- **Verwandte Items** (`linkedItems`): Der Kopf der anderen Fraktion (Onyxia, Nefarian) und die Set-Teile einer Set-Marke zählen
+  für das, was fällt, auch beim Würfeln und bei den Lootregeln. Nicht umgekehrt: Die Marke gehört drei Klassen, am Set-Teil
+  stünden sonst Fremde. Die Teile kennt Amisia nur mit dem Modul Dungeons & Raids.
+- **Verdeckte Listen** (`hidden`): nicht geteilt, eine vorher geteilte Liste geht bei den Raidern weg, `!sr <Item>` nennt
+  niemanden, `!sr` nur die eigenen. Fällt das Item, nennen Loot-Ansage und Runde die Namen trotzdem: Dann muss der Raid wissen,
+  wer dran ist. Nur der Gargul-Code sagt, dass eine Liste verdeckt ist; die CSV-Exporte sagen es nicht.
+- **Nicht gemacht:** kein Laden von der Seite (ein Addon kommt nicht ins Netz), keine Bonus-Würfe, keine Übernahme der softres +1 in
+  Amisias Zählung (D-22), kein automatisches Zuordnen von Tippfehlern (Vorschläge zum Anklicken, F-108).
+**Grund:** Ein reserviertes Item, dessen Reservierung niemand sieht, geht an den Falschen.
+**Folge:** Neue Einstellung `softres.lootNames`, neues Feld `softres.hidden`.
+**Durchgesetzt durch:** `tests/test_softres_exports.lua`, `tools/tests/test_softres_samples.py`.

@@ -81,15 +81,15 @@ end
 -- "SR: Fraktur, Vulo Sturmwind x2 (+1 nicht im Raid)" or "frei"; second value: someone in the
 -- raid reserved it.
 local function reserversText(id, raid)
-    local sr = AmisiaDB and AmisiaDB.softres
+    local names, count = ns.ReservedBy(id)
     local shown, outside = {}, 0
-    for _, name in ipairs(ns.ReservedBy(id)) do
+    for _, name in ipairs(names) do
         local here = false
         for _, r in ipairs(raid) do
             if ns.SameName(r, name) then here = true break end
         end
         if here then
-            local n = ns.SoftResTimes and ns.SoftResTimes(sr, id, name) or 1
+            local n = count[name] or 1
             shown[#shown + 1] = n > 1 and ("%s x%d"):format(name, n) or name
         else
             outside = outside + 1
@@ -321,10 +321,10 @@ ns.OnEvent("START_LOOT_ROLL", onStartRoll)
 -- Marks on the group loot roll frames
 -- Both clients have GroupLootFrame1-4 with .rollID and .IconFrame; the mark follows each OnShow,
 -- so a frame used again for another roll shows the mark of that roll. textOf(frame) gives the text
--- or nil (no mark); the mark sits at point of the icon, y pixels in. Returns the function that tells
--- the mark a roll frame shows, or nil (for tests and the window).
+-- or nil (no mark); the mark sits at point of the icon, y pixels in, or is the font string make(frame)
+-- gives. Returns the function that tells the mark a roll frame shows, or nil (for tests and the window).
 ---------------------------------------------------------------------------
-function ns.RollFrameMark(textOf, point, y, color)
+function ns.RollFrameMark(textOf, point, y, color, make)
     local marks = setmetatable({}, { __mode = "k" })    -- roll frame -> font string
     local hooked = setmetatable({}, { __mode = "k" })
 
@@ -335,7 +335,10 @@ function ns.RollFrameMark(textOf, point, y, color)
             if mark then mark:Hide() end
             return
         end
-        if not mark then
+        if not mark and make then
+            mark = make(frame)
+            marks[frame] = mark
+        elseif not mark then
             local parent = type(frame.IconFrame) == "table" and frame.IconFrame or frame
             mark = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             mark:SetPoint(point, parent, point, 1, y)
@@ -369,12 +372,31 @@ function ns.RollFrameMark(textOf, point, y, color)
     end
 end
 
+-- The item a roll frame rolls for, or nil (no link yet, a secret one).
+local function rollItem(frame)
+    local fn = _G.GetLootRollItemLink
+    if type(fn) ~= "function" then return nil end
+    local ok, link = pcall(fn, ns.Plain(frame.rollID))
+    return ok and ns.ItemID(ns.Plain(link)) or nil
+end
+
+-- The reservers' names under the roll frame (softres.lootNames, F-297): the frames stand 33 px apart.
+ns.RollNamesText = ns.RollFrameMark(function(frame)
+    local id = ns.Get("softres.lootNames") and rollItem(frame)
+    local names = id and ns.ReserversLine(id)
+    return names and L["Reserviert: %s"]:format(names) or nil
+end, nil, nil, nil, function(frame)
+    local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 4, -7)
+    fs:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", -4, -7)
+    fs:SetJustifyH("LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end)
+
 -- The SR mark (softres.lootMark, every client).
 ns.RollMarkText = ns.RollFrameMark(function(frame)
-    local fn = _G.GetLootRollItemLink
-    if not (ns.Get("softres.lootMark") and type(fn) == "function") then return nil end
-    local ok, link = pcall(fn, ns.Plain(frame.rollID))
-    local id = ok and ns.ItemID(ns.Plain(link)) or nil
+    local id = ns.Get("softres.lootMark") and rollItem(frame)
     local names = id and ns.ReservedBy(id) or {}
     if #names == 0 then return nil end
     local me, roster = ns.UnitFullName("player"), ns.GroupRoster()

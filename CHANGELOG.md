@@ -5,6 +5,21 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): the loot window and the roll frames name who reserved an item (F-297)
+
+    When a reserved item drops, the names stand right under it: in the loot window, under the game's roll frames and in
+    Amisia's roll window. Names are in class colour, yours is "you", and who is not in the group is grey. The tooltip now also
+    names reservers who are not in the group, so a misspelt name no longer goes unnoticed. A reserved set piece counts for the
+    set token that drops, and a reserved head of Onyxia or Nefarian for the other faction's one. Switch it off under
+    Settings, Soft reserves.
+
+- fix(softres): every export of softres.it is read in full (F-091)
+
+    The LootReserve export gave nothing before. A CSV now also brings the raiders' notes and the softres +1, a note of several
+    lines is no longer torn apart, and a name with a realm behind it finds its raider. A name that cannot be read is now shown instead of being
+    dropped in silence, a missing column is named, and a text without any reservation no longer replaces your loaded list.
+    A raid whose reserves are hidden on softres.it is not shared with the raid any more.
+
 ## [v2.138.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.138.0) (2026-12-12)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.3...v2.138.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

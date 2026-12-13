@@ -36,6 +36,7 @@ local MAX_ROWS = 3                        -- the running round and the results o
 local MAX_OPTIONS = 4                     -- answers of another loot addon's session (ForeignCouncil.lua)
 local MAX_ITEM = 120                      -- characters of the item string in WS
 local MAX_RESERVERS, MAX_TIE = 8, 10
+local HINT_NAMES = 3                      -- reservers a row names
 local MSG_BYTES = 250                     -- one addon message (Comm.lua)
 local WINNER_FOR = 5                      -- seconds the result stays
 local GRACE = 3                           -- the window closes this long after its clock without WE
@@ -175,24 +176,19 @@ local function hintsOf(r)
     if r.fnote then out[#out + 1] = r.fnote end
     if r.tie then out[#out + 1] = ORANGE .. L["Stechen: %s"]:format(table.concat(r.tie, ", ")) .. "|r" end
     -- reservations as the loot lead sent them
-    local others = 0
+    local others = {}
     local own = false
     for _, n in ipairs(r.reservers) do
-        if my and among({ n }, my) then own = true else others = others + 1 end
+        if my and among({ n }, my) then own = true else others[#others + 1] = n end
     end
+    -- the others by name, the first HINT_NAMES of them (two lines hold the other hints too)
+    local who = table.concat(others, ", ", 1, math.min(#others, HINT_NAMES))
+        .. (#others > HINT_NAMES and (" +%d"):format(#others - HINT_NAMES) or "")
     if own then
         mine = true
-        if others == 0 then
-            out[#out + 1] = GREEN .. L["Reserviert von dir"] .. "|r"
-        elseif others == 1 then
-            out[#out + 1] = GREEN .. L["Reserviert von dir und einem anderen"] .. "|r"
-        else
-            out[#out + 1] = GREEN .. L["Reserviert von dir und %d anderen"]:format(others) .. "|r"
-        end
-    elseif others == 1 then
-        out[#out + 1] = L["Reserviert von einem anderen"]
-    elseif others > 1 then
-        out[#out + 1] = L["Reserviert von %d anderen"]:format(others)
+        out[#out + 1] = GREEN .. (#others == 0 and L["Reserviert von dir"] or L["Reserviert von dir, %s"]:format(who)) .. "|r"
+    elseif #others > 0 then
+        out[#out + 1] = L["Reserviert von %s"]:format(who)
     end
     -- the plus-one (a rolling round only)
     if r.art == "R" and my and ns.PlusCount then

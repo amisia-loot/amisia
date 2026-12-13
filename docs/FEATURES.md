@@ -1689,6 +1689,18 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du nach dem Beispielcode in der Offiziersansicht `/amisia roll item:17204 20` eingibst, dann fragt ein Fenster "Hard-Reserve für Gilde. Trotzdem würfeln?"; erst "Würfeln" startet die Runde (das Roll-Fenster öffnet sich), "Abbrechen" startet keine.
 - Notiz: Spec docs/specs/2026-10-11-softres-gargul.md, Teil A2; DECISIONS D-44 und die Ausnahme von D-05. Entpackt mit `C_EncodingUtil` des Spiels (im Spiel geprüft: `DeserializeJSON` da, Zlib = 1). Bonus-Würfe werden nicht übernommen ("N Bonus-Würfe nicht übernommen"); das softres +1 ist nur ein Hinweis (D-22). Hard-Reserves stehen als "HR: <für>" im Tooltip und als "HR" im Lootfenster, Lootregeln fassen sie nicht an. `/amisia sr <Code>` geht auch, aber eine Chatzeile fasst nur 255 Zeichen: echte Codes gehören ins Fenster.
 
+### F-297 Am Item sehen, wer es reserviert hat
+- Version: 2.139.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn du auf softres.it bei deinem Raid "Gargul", "CSV", "LootReserve" oder "Weakaura" kopierst und in Amisia unter Soft-Reserves > "Importieren" einfügst, dann zeigt die Vorschau bei allen vieren dieselben Raider und Items.
+- Prüfung: Wenn der Boss ein reserviertes Item fallen lässt und du das Lootfenster öffnest, dann stehen unter dem Itemnamen die Namen der Reservierenden in Klassenfarbe, deiner als "du", wer nicht im Raid ist grau.
+- Prüfung: Wenn das Spiel das Würfelfenster eines reservierten Items zeigt, dann steht darunter "Reserviert: ..." mit denselben Namen.
+- Prüfung: Wenn die Lootleitung mit Amisia eine Runde auf das Item startet, dann nennt dein Würfel-Fenster die Namen ("Reserviert von dir, Anna").
+- Prüfung: Wenn jemand reserviert hat, der nicht in der Gruppe ist, dann nennt der Tooltip ihn hinter "außerhalb:".
+- Notiz: DECISIONS D-223. Einstellung Soft-Reserves "Namen der Reservierenden im Lootfenster und an den Würfelfenstern" (an). Auf TBC Anniversary und Era zeigt das Lootfenster weiter nur "SR"; die Namen stehen dort im Tooltip und am Würfelfenster.
+- Notiz: Eine auf softres.it verdeckte Liste ("hide reserves") bleibt bei dem, der sie einfügt, und `!sr <Item>` nennt dann niemanden.
+
 ### F-092 Gargul-Runden: Würfel-Fenster und stilles Mitschreiben
 - Version: 2.57.0
 - Status: gebaut

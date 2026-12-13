@@ -259,7 +259,7 @@ local function refresh()
             or L["|cffe0a344Liste vom %s%s:|r %d Reservierungen. Für einen neuen Raid neu einfügen."]:format(ns.SoftResShortDate(sr.date), from, sr.count or 0))
         if editBox:GetText() == "" then editBox:SetText(sr.raw or "") end
     else
-        dateText:SetText(L["|cff8f86a3Keine Soft-Reserves.|r softres.it-CSV, Gargul-Code oder Zeilen wie 'Name [Item-Link]' einfügen."])
+        dateText:SetText(L["|cff8f86a3Keine Soft-Reserves.|r Einen Export von softres.it (Gargul, CSV, LootReserve, Weakaura) oder Zeilen wie 'Name [Item-Link]' einfügen."])
     end
     updatePreview()
 end
@@ -339,9 +339,11 @@ local function build()
         local count, bad, err, extra = ns.SetSoftRes(editBox:GetText())
         local text
         if err then
-            text = err
+            text = err .. (#bad > 0 and L[" Erste: %s"]:format(bad[1]:sub(1, 40)) or "")
         elseif extra and extra.src == "code" then
             text = L["%d Reservierungen übernommen, Hard-Reserves: %d."]:format(count, extra.hardCount)
+                .. (#bad > 0 and " " .. L["Name nicht lesbar: %s"]:format(bad[1]) or "")
+                .. (extra.hidden and " " .. L["Auf softres.it verdeckt: die Liste bleibt bei dir."] or "")
         else
             text = L["%d Reservierungen übernommen, %d Zeilen nicht erkannt."]:format(count, #bad)
                 .. (#bad > 0 and L[" Erste: %s"]:format(bad[1]:sub(1, 40)) or "")

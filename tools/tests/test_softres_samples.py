@@ -62,3 +62,11 @@ def test_the_other_samples():
         pass
     else:
         raise AssertionError('softres_notjson.txt must not be JSON')
+
+
+def test_the_sample_of_the_sites_new_fields():
+    """softres.it's code since its rework (read 2026-12-13): snake_case times, "hidden", a note per item."""
+    data = json.loads(unpack(code_of('softres_2026.txt')))
+    assert data['metadata']['updated_at'] and 'updatedAt' not in data['metadata']
+    assert data['metadata']['hidden'] is True
+    assert set(data['softreserves'][0]['items'][0]) == {'id', 'note', 'order'}

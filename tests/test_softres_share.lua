@@ -79,3 +79,15 @@ C(VULO, ("NS.Set('softres.share', false); NS.SetSoftRes(%q); return NS.SoftResSh
 local sv = BUS.count({ kind = "SV", sender = VULO })
 BUS.tick(30)
 assert(BUS.count({ kind = "SV", sender = VULO }) == sv, "share off")
+
+-- a list hidden on softres.it replaces a shared one (D-223): the raid's copies go, the new one stays home
+C(VULO, "NS.Set('softres.share', true); NS.SetSoftRes('Anna 18814'); NS.SoftResShareNow()")
+BUS.tick(20)
+assert(C(KIM, "NS.ReservedBy(18814)[1]") == "Anna", "shared again")
+local fh = assert(io.open(ADDON_DIR .. "/../tests/fixtures/softres_2026.txt", "rb"))
+local HIDDEN = fh:read("*a"):gsub("%s+$", "")
+fh:close()
+assert(C(VULO, ("NS.SetSoftRes(%q); return NS.SoftResShareNow()"):format(HIDDEN)) == false, "a hidden list is not shared")
+BUS.tick(30)
+assert(C(KIM, "AmisiaDB.softres == nil"), "the old copy is gone")
+assert(C(VULO, "NS.ReservedBy(17966)[1]") == "Vulo Sturmwind", "the officer keeps it")

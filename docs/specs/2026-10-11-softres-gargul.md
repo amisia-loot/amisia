@@ -337,6 +337,9 @@ sich auch ihr Gargul-Fenster.
 
 ## Entscheidungen
 
+- 2026-12-13: Frage 9 beantwortet: der LootReserve-Export beginnt mit `Player,Class,Spec,ExtraReserves,Item,From,Note,Date,Plus`
+  (die ID unter `Item`) und wird gelesen; der Code trägt `updated_at` und `hidden` (D-223, F-297).
+
 - 2026-10-11: Spec als Entwurf angelegt; noch keine Entscheidung des Nutzers.
 - 2026-10-11, Prüfungen im Spiel (Client 70338): `C_EncodingUtil.DeserializeJSON` vorhanden,
   `Enum.CompressionMethod.Zlib` = 1 (Frage 2: ja, keine eigene JSON-Lesung nötig); Gargul ist beim

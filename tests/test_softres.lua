@@ -83,7 +83,7 @@ lines = {}
 GameTooltip.GetItem = function() return "Cursed Vision of Sargeras", link end
 GameTooltip.scripts.OnTooltipCleared(GameTooltip)
 STUB.showTooltip(GameTooltip)
-assert(lines[1] == "Reserviert: Fraktur, du x2 (+2 außerhalb)", tostring(lines[1]))
+assert(lines[1] == "Reserviert: Fraktur, du x2 (+2 außerhalb: Anna, Bob)", tostring(lines[1]))
 -- a second call for the same build adds nothing
 STUB.showTooltip(GameTooltip)
 assert(#lines == 1, "one line per tooltip build: " .. #lines)
@@ -107,7 +107,7 @@ STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Chorf", class = 
 NS.SetSoftRes("Anna 32235\nBob 32235\n")
 GameTooltip.scripts.OnTooltipCleared(GameTooltip)
 STUB.showTooltip(GameTooltip)
-assert(lines[5] and lines[5]:find("+2 außerhalb", 1, true), tostring(lines[5]))
+assert(lines[5] and lines[5]:find("+2 außerhalb: Anna, Bob", 1, true), tostring(lines[5]))
 -- an error in the body goes to the error handler and breaks nothing
 GameTooltip.AddLine = function() error("kaputt") end
 local errh, caught = geterrorhandler, nil

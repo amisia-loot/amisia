@@ -80,7 +80,7 @@ rolls = {}
 recv(ws({ "a1b2", "item:32235::::::::70", "20", "R", "-", "Vuloo,Chorf", "-", "-", "-" }))
 assert(shown(), "the loot lead's round opens the window")
 assert(has(row().name:GetText(), "Cursed Vision"), row().name:GetText())
-assert(has(row().hint:GetText(), "Reserviert von dir und einem anderen"), row().hint:GetText())
+assert(has(row().hint:GetText(), "Reserviert von dir, Chorf"), row().hint:GetText())
 row().ms:Click()
 assert(#rolls == 1 and rolls[1][1] == 1 and rolls[1][2] == 100, "Mainspec rolls 1-100")
 assert(#sent("WA") == 0, "a roll sends no addon message")

@@ -35,10 +35,11 @@ local report = ns.ReportError
 
 local homeRaid = ns.HomeRaid
 
--- The list this client may announce: its own (not one received), in the officer view.
+-- The list this client may announce: its own (not one received, not a hidden one), in the officer view.
 local function ownList()
     local sr = AmisiaDB and AmisiaDB.softres
-    if not sr or sr.from or not ns.IsOfficerView() then return nil end
+    -- a raid with hidden reserves on softres.it stays with who imported it (D-223)
+    if not sr or sr.from or sr.hidden or not ns.IsOfficerView() then return nil end
     if (tonumber(sr.count) or 0) == 0 and not (type(sr.hard) == "table" and next(sr.hard)) then return nil end
     if type(sr.at) ~= "number" then sr.at = ns.ServerTime() end
     return sr
