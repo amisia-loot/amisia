@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): reserver names in class colours in the item tooltip (F-297)
+
+    The tooltip line "Reserved: ..." now shows each raider in their class colour, like the loot window: you in green,
+    reservers who are not in the group in grey.
+
 ## [v2.142.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.142.0) (2026-12-13)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.141.1...v2.142.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

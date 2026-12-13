@@ -105,6 +105,9 @@ STUB.fire("GROUP_ROSTER_UPDATE")
 local line = NS.ReserversLine(17966)
 assert(line == "|cff4fbf7adu x2|r, |cffc79c6eChorf Berg|r, |cff0070deFirez Jr|r, |cff8f86a3Fremder|r", tostring(line))
 assert(NS.ReserversLine(1) == nil)
+-- the tooltip: the same colours, who is not in the group grey behind the others
+local tipText = NS.SoftResTooltipText(17966)
+assert(tipText == "Reserviert: |cffc79c6eChorf|r, |cff0070deFirez Jr|r, |cff4fbf7adu x2|r (+1 außerhalb: |cff8f86a3Fremder|r)", tostring(tipText))
 
 -- the loot window: the names at the foot of the element, gone with the slot and the setting
 STUB.loot = { { link = pack, name = "Onyxia Hide Backpack" }, { link = STUB.item(2, "Plain", 4), name = "Plain" }, { link = pack, name = "x" } }

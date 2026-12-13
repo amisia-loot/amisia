@@ -85,7 +85,7 @@ lines = {}
 GameTooltip.GetItem = function() return "Cursed Vision of Sargeras", link end
 GameTooltip.scripts.OnTooltipCleared(GameTooltip)
 STUB.showTooltip(GameTooltip)
-assert(lines[1] == "Reserviert: Fraktur, du x2 (+2 außerhalb: Anna, Bob)", tostring(lines[1]))
+assert(lines[1] == "Reserviert: |cff0070deFraktur|r, |cff4fbf7adu x2|r (+2 außerhalb: |cff8f86a3Anna|r, |cff8f86a3Bob|r)", tostring(lines[1]))
 -- a second call for the same build adds nothing
 STUB.showTooltip(GameTooltip)
 assert(#lines == 1, "one line per tooltip build: " .. #lines)
@@ -97,19 +97,19 @@ assert(#lines == 2)
 assert(NS.Set("softres.tooltipGroup", false))
 GameTooltip.scripts.OnTooltipCleared(GameTooltip)
 STUB.showTooltip(GameTooltip)
-assert(lines[3] == "Reserviert: Anna, Bob, Fraktur, du x2", tostring(lines[3]))
+assert(lines[3] == "Reserviert: |cff8f86a3Anna|r, |cff8f86a3Bob|r, |cff0070deFraktur|r, |cff4fbf7adu x2|r", tostring(lines[3]))
 NS.Reset("softres.tooltipGroup")
 -- alone: everyone
 STUB.roster = {}
 GameTooltip.scripts.OnTooltipCleared(GameTooltip)
 STUB.showTooltip(GameTooltip)
-assert(lines[4] == "Reserviert: Anna, Bob, Fraktur, du x2", tostring(lines[4]))
+assert(lines[4] == "Reserviert: Anna, Bob, Fraktur, |cff4fbf7adu x2|r", tostring(lines[4]))
 -- in a group without any reserver from it
 STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Chorf", class = "WARRIOR" } }
 NS.SetSoftRes("Anna 32235\nBob 32235\n")
 GameTooltip.scripts.OnTooltipCleared(GameTooltip)
 STUB.showTooltip(GameTooltip)
-assert(lines[5] and lines[5]:find("+2 außerhalb: Anna, Bob", 1, true), tostring(lines[5]))
+assert(lines[5] and lines[5]:find("+2 außerhalb: |cff8f86a3Anna|r, |cff8f86a3Bob|r", 1, true), tostring(lines[5]))
 -- an error in the body goes to the error handler and breaks nothing
 GameTooltip.AddLine = function() error("kaputt") end
 local errh, caught = geterrorhandler, nil

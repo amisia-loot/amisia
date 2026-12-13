@@ -6707,7 +6707,7 @@ Raids und am Verhalten von Gargul 8.1.6 (nur gelesen, kein Code übernommen).
   genannt; ein Text ohne Reservierung ersetzt die geladene Liste nicht. Der Tooltip nennt auch, wer nicht in der Gruppe ist
   (höchstens drei), denn ein Tippfehler sähe sonst aus wie "keiner da".
 - **Namen am Item:** im Lootfenster am Fuß des Elements (zweizeiliger Itemname: kleine Schrift), unter dem Würfelfenster des
-  Spiels und im Würfel-Fenster. Ein Vorname, den zwei im Raid tragen, steht so da, wie er auf der Liste steht; geraten wird nicht.
+  Spiels und im Würfel-Fenster. Der Tooltip nimmt dieselben Farben (Klasse, "du" grün, nicht in der Gruppe grau). Ein Vorname, den zwei im Raid tragen, steht so da, wie er auf der Liste steht; geraten wird nicht.
 - **Verwandte Items** (`linkedItems`): Der Kopf der anderen Fraktion (Onyxia, Nefarian) und die Set-Teile einer Set-Marke zählen
   für das, was fällt, auch beim Würfeln und bei den Lootregeln. Nicht umgekehrt: Die Marke gehört drei Klassen, am Set-Teil
   stünden sonst Fremde. Die Teile kennt Amisia nur mit dem Modul Dungeons & Raids.

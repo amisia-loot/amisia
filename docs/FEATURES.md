@@ -1743,7 +1743,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn der Boss ein reserviertes Item fallen lässt und du das Lootfenster öffnest, dann stehen unter dem Itemnamen die Namen der Reservierenden in Klassenfarbe, deiner als "du", wer nicht im Raid ist grau.
 - Prüfung: Wenn das Spiel das Würfelfenster eines reservierten Items zeigt, dann steht darunter "Reserviert: ..." mit denselben Namen.
 - Prüfung: Wenn die Lootleitung mit Amisia eine Runde auf das Item startet, dann nennt dein Würfel-Fenster die Namen ("Reserviert von dir, Anna").
-- Prüfung: Wenn jemand reserviert hat, der nicht in der Gruppe ist, dann nennt der Tooltip ihn hinter "außerhalb:".
+- Prüfung: Wenn du mit der Maus über ein reserviertes Item fährst, dann stehen die Namen hinter "Reserviert:" in Klassenfarbe, "du" grün, und wer nicht in der Gruppe ist grau hinter "außerhalb:".
 - Notiz: DECISIONS D-223. Einstellung Soft-Reserves "Namen der Reservierenden im Lootfenster und an den Würfelfenstern" (an). Auf TBC Anniversary und Era zeigt das Lootfenster weiter nur "SR"; die Namen stehen dort im Tooltip und am Würfelfenster.
 - Notiz: Eine auf softres.it verdeckte Liste ("hide reserves") bleibt bei dem, der sie einfügt, und `!sr <Item>` nennt dann niemanden.
 

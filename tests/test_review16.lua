@@ -94,7 +94,7 @@ check("2 du, SR (du) and !sr", function()
     assert(#NS.ReservesOf("Vulo Sturmwind") == 0 and #NS.ReservesOf("Vulo Eisherz") == 0, "!sr of a Vulo")
     -- one Vulo in the raid: it is him
     STUB.roster = { LEAD, STURM, FRAK }
-    assert(NS.SoftResTooltipText(32235) == "Reserviert: du", tostring(NS.SoftResTooltipText(32235)))
+    assert(NS.SoftResTooltipText(32235) == "Reserviert: |cff4fbf7adu|r", tostring(NS.SoftResTooltipText(32235)))
     frame:Hide(); frame:Show()
     assert(NS.RollMarkText(frame) == "SR (du)", tostring(NS.RollMarkText(frame)))
     assert(#NS.ReservesOf("Vulo Sturmwind") == 1, "!sr of the only Vulo")

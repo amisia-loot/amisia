@@ -136,7 +136,7 @@ assert(lines[1] == "Gewünscht: niemand aus der Gruppe (+3 außerhalb)", tostrin
 -- with a soft reserve both lines
 NS.SetSoftRes("Chorf 28830")
 hover(link)
-assert(#lines == 2 and has(lines[1], "Reserviert: Chorf") and has(lines[2], "Gewünscht:"), table.concat(lines, " / "))
+assert(#lines == 2 and has(lines[1], "Reserviert: |cffc79c6eChorf|r") and has(lines[2], "Gewünscht:"), table.concat(lines, " / "))
 hover(link2)
 assert(#lines == 1 and lines[1] == "Gewünscht: niemand aus der Gruppe (+1 außerhalb)", "a first name of nobody in the group: " .. table.concat(lines, " / "))
 assert(NS.Set("wishes.tooltip", false))

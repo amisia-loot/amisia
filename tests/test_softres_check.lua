@@ -157,7 +157,7 @@ local got = {}
 tip.AddLine = function(_, s) got[#got + 1] = s end
 tip.shownLink = link
 tdp.fn(tip); tdp.fn(tip)
-assert(#got == 1 and got[1]:find("Reserviert: Fraktur", 1, true), #got)
+assert(#got == 1 and got[1]:find("^Reserviert: .*Fraktur"), tostring(got[1]))
 tip.scripts.OnTooltipCleared(tip)
 tdp.fn(tip)
 assert(#got == 2, "a new build gets the line again")

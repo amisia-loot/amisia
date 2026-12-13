@@ -853,19 +853,15 @@ function ns.ReservedBy(item)
     return out, n
 end
 
--- The reservers of an item for a display: { { name (the raider's name, the list's when he is not there),
--- n, me, here (in the group; true for all when alone), class } }, oneself first, then the group, then those
--- not there, each by name. A bare first name is a raider's only while one in the group carries it.
-function ns.Reservers(item)
+-- Who the list names are, as a function name -> { name (the raider's, the list's when he is not there), me,
+-- here (in the group; true for all when alone), class }: the raider's class, else the list's.
+local function reserverLookup()
     local sr = AmisiaDB and AmisiaDB.softres
-    local names, n = ns.ReservedBy(item)
-    if #names == 0 then return {} end
     local idx, me = ns.GroupIndex(), ns.UnitFullName("player")
     local grouped = IsInGroup() and #idx.list > 0
-    local classes = type(sr.classes) == "table" and sr.classes or {}
-    local out, at = {}, {}   -- at: raider -> his entry ("Firez" and "Firez Jr" on the list may be one)
-    for _, name in ipairs(names) do
-        local e = { name = name, n = n[name], class = ns.SoftResClassToken(classes[name]), here = not grouped,
+    local classes = sr and type(sr.classes) == "table" and sr.classes or {}
+    return function(name)
+        local e = { name = name, class = ns.SoftResClassToken(classes[name]), here = not grouped,
                     me = ns.SameNameIn(name, me, idx.list) and true or false }
         if grouped then
             for k, raider in ipairs(idx.list) do
@@ -877,6 +873,28 @@ function ns.Reservers(item)
                 end
             end
         end
+        return e
+    end
+end
+
+-- text in the colour of the reserver e: oneself green, who is not in the group grey, else the class.
+local function reserverColored(text, e)
+    if e.me then return "|cff4fbf7a" .. text .. "|r" end
+    if not e.here then return "|cff8f86a3" .. text .. "|r" end
+    return ns.ClassColored(text, e.class)
+end
+
+-- The reservers of an item for a display: { { name (the raider's name, the list's when he is not there),
+-- n, me, here (in the group; true for all when alone), class } }, oneself first, then the group, then those
+-- not there, each by name. A bare first name is a raider's only while one in the group carries it.
+function ns.Reservers(item)
+    local names, n = ns.ReservedBy(item)
+    if #names == 0 then return {} end
+    local lookup = reserverLookup()
+    local out, at = {}, {}   -- at: raider -> his entry ("Firez" and "Firez Jr" on the list may be one)
+    for _, name in ipairs(names) do
+        local e = lookup(name)
+        e.n = n[name]
         local key = e.me and "" or e.name:lower()
         if at[key] then
             at[key].n = at[key].n + e.n
@@ -902,14 +920,7 @@ function ns.ReserversLine(item)
     for _, e in ipairs(ns.Reservers(item)) do
         local text = e.me and L["du"] or e.name
         if e.n > 1 then text = ("%s x%d"):format(text, e.n) end
-        if e.me then
-            text = "|cff4fbf7a" .. text .. "|r"
-        elseif e.here then
-            text = ns.ClassColored(text, e.class)
-        else
-            text = "|cff8f86a3" .. text .. "|r"
-        end
-        parts[#parts + 1] = text
+        parts[#parts + 1] = reserverColored(text, e)
     end
     return #parts > 0 and table.concat(parts, ", ") or nil
 end
@@ -932,7 +943,8 @@ local function groupNames() return IsInGroup() and ns.GroupRoster() or nil end
 local OUTSIDE_NAMES = 3   -- reservers not in the group the tooltip names
 
 -- "Reserviert: Fraktur, du x2 (+1 außerhalb: Anna)": in a group (softres.tooltipGroup) the reservers
--- from it, the others counted and the first ones named behind them.
+-- from it, the others counted and the first ones named behind them. The names in the colours of the
+-- loot window (reserverColored), a note and the softres +1 in the colour of the line.
 function ns.SoftResTooltipText(id)
     local sr = AmisiaDB and AmisiaDB.softres
     local names, count = ns.ReservedBy(id)
@@ -941,8 +953,10 @@ function ns.SoftResTooltipText(id)
     local me = ns.UnitFullName("player")
     -- "du" for a bare first name only while no one else in the group carries it
     local roster = group or groupNames() or {}
+    local lookup = reserverLookup()
     local shown, outside = {}, {}
     for _, name in ipairs(names) do
+        local who = lookup(name)
         local inGroup = not group
         if group then
             for _, g in ipairs(group) do
@@ -952,7 +966,7 @@ function ns.SoftResTooltipText(id)
         if inGroup then
             local label = ns.SameNameIn(name, me, roster) and L["du"] or name
             local n = count[name]
-            label = n > 1 and ("%s x%d"):format(label, n) or label
+            label = reserverColored(n > 1 and ("%s x%d"):format(label, n) or label, who)
             -- a code's note and its softres +1 (a hint only: Amisia's plus-one stays its own, D-22)
             local extra = {}
             local note = sr and type(sr.notes) == "table" and sr.notes[name]
@@ -961,7 +975,7 @@ function ns.SoftResTooltipText(id)
             if plus and plus > 0 then extra[#extra + 1] = L["softres +1: %d"]:format(plus) end
             shown[#shown + 1] = #extra > 0 and (label .. " (" .. table.concat(extra, ", ") .. ")") or label
         else
-            outside[#outside + 1] = name
+            outside[#outside + 1] = reserverColored(name, who)
         end
     end
     local text = L["Reserviert: %s"]:format(#shown > 0 and table.concat(shown, ", ") or L["niemand aus der Gruppe"])

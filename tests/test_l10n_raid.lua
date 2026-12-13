@@ -42,7 +42,7 @@ local l2 = STUB.item(32837, "Warglaive of Azzinoth", 5)
 ---------------------------------------------------------------------------
 assert(NS.SoftResShortDate("2026-10-05") == "Oct 5", NS.SoftResShortDate("2026-10-05"))
 NS.SetSoftRes("Fraktur 32235\nGustav 32235\nChorf 32837\nChorf 32837\n")
-assert(NS.SoftResTooltipText(32235) == "Reserved: Fraktur (+1 outside: Gustav)", NS.SoftResTooltipText(32235))
+assert(NS.SoftResTooltipText(32235) == "Reserved: |cff0070deFraktur|r (+1 outside: |cff8f86a3Gustav|r)", NS.SoftResTooltipText(32235))
 
 ---------------------------------------------------------------------------
 -- loot announcement (raid chat in the sender's language)

@@ -66,7 +66,7 @@ local lines = {}
 GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
 GameTooltip.GetItem = function() return "Bonereaver's Edge", STUB.item(17076, "Bonereaver's Edge", 4) end
 STUB.showTooltip(GameTooltip)
-assert(has(table.concat(lines, "\n"), "Reserviert: Bob (Tank, softres +1: 1)"), table.concat(lines, "\n"))
+assert(has(table.concat(lines, "\n"), "Reserviert: |cffc79c6eBob|r (Tank, softres +1: 1)"), table.concat(lines, "\n"))
 lines = {}
 GameTooltip.GetItem = function() return "Eye of Sulfuras", hrLink end
 STUB.showTooltip(GameTooltip)
