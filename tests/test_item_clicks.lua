@@ -68,14 +68,51 @@ local a = s.awards[#s.awards]
 assert(a and a.item == 30000 and a.name == "Anna Bergmann" and a.kind == "MS", "the award is written")
 assert(NS.HandoverList()[1].item == 30000, "and waits for the trade")
 
+-- the copy waits for Anna: no new round and no second award for it
+STUB.messages = {}
+local before = NS.CurrentRoll()
+click(link, loc(1), "a")
+assert(NS.CurrentRoll() == before and said("schon vergeben"), "an awarded copy starts no round")
+NS.Set("awards.deName", "Fraktur"); STUB.messages = {}
+click(link, loc(1), "cs")
+assert(said("schon vergeben") and #s.awards == 1, "nor goes to the disenchanter")
+NS.Reset("awards.deName")
+
+-- a stack: one copy, and its round ends in the dialog too
+local mat = STUB.item(30009, "Urfeuer", 2)
+STUB.bags[0][6] = 30009; STUB.bagInfo[0][6] = { guid = "Item-9", bound = false, count = 5 }
+click(mat, loc(6), "a")
+assert(NS.CurrentRoll().item == 30009 and not NS.CurrentRoll().copies, "a stack is one copy")
+NS.StopRoll(); NS.AddRollText("Fraktur 50", "")
+AmisiaAwardDialog:Hide()
+for _, x in ipairs(F.rows) do if x:IsShown() and x.who == "Fraktur" then x.award:Click() end end
+assert(AmisiaAwardDialog:IsShown(), "the dialog for a stack")
+AmisiaAwardDialog:Hide()
+
 -- two free copies: two winners
 click(two, loc(4), "a")
 assert(NS.CurrentRoll().item == 30003 and NS.CurrentRoll().copies == 2, "two copies")
 NS.StopRoll()
 
+-- one of them is the lead's own win: one copy is left to roll for
+local own = NS.AddAwardTo(s, { name = "Vuloo", item = 30003, kind = "MS", t = time(), manual = true })
+click(two, loc(4), "a")
+assert(not NS.CurrentRoll().copies, "the own copy is no prize")
+NS.StopRoll(); NS.DeleteAward(s, own.id)
+-- the question before a hard reserve keeps the copies
+AmisiaDB.softres = { version = 3, byItem = {}, times = {}, hard = { [30003] = { to = "Gilde", note = "" } }, count = 0, date = "2026-01-01",
+                     notes = {}, classes = {}, plus = {}, renamed = {}, reminded = {} }
+local asked
+local popup = StaticPopup_Show
+_G.StaticPopup_Show = function(which, _, _, data) asked = which == "AMISIA_HR_ROLL" and data or asked end
+click(two, loc(4), "a")
+_G.StaticPopup_Show = popup
+StaticPopupDialogs.AMISIA_HR_ROLL.OnAccept(nil, asked)
+assert(NS.CurrentRoll().item == 30003 and NS.CurrentRoll().copies == 2, "two copies after the question")
+NS.StopRoll(); AmisiaDB.softres = nil
+
 -- disenchant: no name, then the question
 local n = #s.awards
-STUB.popups = STUB.popups or {}
 click(two, loc(4), "cs")
 assert(said("Kein Entzauberer eingetragen"), "the setting is named")
 NS.Set("awards.deName", "Fraktur")

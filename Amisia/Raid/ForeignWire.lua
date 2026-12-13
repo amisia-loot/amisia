@@ -21,8 +21,7 @@ local MAX_INFLATED = 65536
 local MAX_DEPTH = 12
 local MAX_ENTRIES = 500
 
-Wire.MAX_JOINED, Wire.PART_TTL, Wire.MAX_INFLATED, Wire.MAX_DEPTH, Wire.MAX_ENTRIES =
-    MAX_JOINED, PART_TTL, MAX_INFLATED, MAX_DEPTH, MAX_ENTRIES
+Wire.MAX_DEPTH, Wire.MAX_ENTRIES = MAX_DEPTH, MAX_ENTRIES
 
 local POW2 = {}
 for i = 0, 31 do POW2[i] = 2 ^ i end
@@ -112,6 +111,25 @@ function Wire.Join(state, text)
         if #text > MAX_JOINED then return nil end
         return text
     end))
+end
+
+-- The same for the senders of one prefix: joins holds a state per key only while its message is
+-- unfinished, n of them; more than max at once begin anew. Returns the whole message or nil, and n.
+function Wire.JoinFrom(joins, n, max, key, text)
+    local state = joins[key]
+    local had = state ~= nil
+    state = state or {}
+    local whole = Wire.Join(state, text)
+    if state.parts and not had then
+        if n >= max then
+            for k in pairs(joins) do joins[k] = nil end
+            n = 0
+        end
+        joins[key], n = state, n + 1
+    elseif had and not state.parts then
+        joins[key], n = nil, n - 1
+    end
+    return whole, n
 end
 
 -- The parts exactly as the other loot addons send text: one message when it fits, a leading byte

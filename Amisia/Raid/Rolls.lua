@@ -318,7 +318,7 @@ function ns.StartRoll(link, seconds, onlyNames, opts)
     local hard = not onlyNames and not opts.foreign and not practice and not opts.confirmed and ns.HardReserveOf and ns.HardReserveOf(id)
     if hard then
         local to = hard.to ~= "" and hard.to or L["unbekannt"]
-        local d = StaticPopup_Show("AMISIA_HR_ROLL", to, nil, { link = link, seconds = seconds })
+        local d = StaticPopup_Show("AMISIA_HR_ROLL", to, nil, { link = link, seconds = seconds, copies = opts.copies })
         if d and d.SetFrameStrata then d:SetFrameStrata("FULLSCREEN_DIALOG"); if d.Raise then d:Raise() end end
         return nil, L["Hard-Reserve für %s: erst die Rückfrage beantworten."]:format(to)
     end
@@ -407,7 +407,7 @@ StaticPopupDialogs["AMISIA_HR_ROLL"] = {
     button2 = L["Abbrechen"],
     OnAccept = function(_, data)
         if not data then return end
-        local ok, why = ns.StartRoll(data.link, data.seconds, nil, { confirmed = true })
+        local ok, why = ns.StartRoll(data.link, data.seconds, nil, { confirmed = true, copies = data.copies })
         if ok then
             if ns.ShowRollFrame then ns.ShowRollFrame() end
         elseif why then

@@ -816,12 +816,12 @@ local function orderDialog()
         fs:SetText(text)
         return fs
     end
-    d.countLabel = label(1, L["Anzahl"])
+    label(1, L["Anzahl"])
     d.count = W.NumberStepper(d, D.COUNT_W)
     d.count:Configure(1, GO.LIM.nMax, 1)
     d.count:SetValue(1)
     d.count:SetPoint("TOPLEFT", T.WINDOW_PAD + D.LABEL_W, y(1))
-    d.matsLabel = label(2, L["Material"])
+    label(2, L["Material"])
     d.mats = W.Choice(d, D.MATS_W)
     local values = {}
     for _, k in ipairs(GO.MATS) do values[#values + 1] = { k, GO.MAT_NAMES[k] } end

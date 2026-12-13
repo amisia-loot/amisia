@@ -75,7 +75,6 @@ local function shownKeys(k)
     if k == key and cands then return cands end
     return { k }
 end
-DBar.ShownKeys = shownKeys
 
 -- The bosses of k in the game's order: { { i, name, killed, marked, next } }, killed count, total; nil
 -- without an order. A boss counts as killed only when the facts know its encounter. The next one is the first alive;

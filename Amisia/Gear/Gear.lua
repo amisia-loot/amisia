@@ -1212,7 +1212,6 @@ local OWN_RATED = { HASTE = true, EXP = true, DEF = true, DODGE = true, PARRY = 
 
 -- Whether a spec's hit and crit are the spells' (casters and healers) or the weapons'.
 local function spellSide(model) return model == "caster" or model == "heal" end
-Gear.OwnSpellSide = spellSide
 
 -- An own set (per point) as Gear.Score's weights at a level: the ratings per percent at that level (hit and
 -- crit on the spec's side), everything else as it is. Haste and expertise always stand (0 when empty), so an

@@ -5,6 +5,26 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(loot): rounds from the bags count only copies nobody has won yet (F-299)
+
+    A copy you won yourself is no longer offered as a second prize. Alt-click and Ctrl+Shift-click on an item that is already
+    awarded and waits for the trade say so instead of starting a round, and a round for a stack can be handed out.
+
+- fix(loot): Gargul and RCLootCouncil raiders see the right state (F-280, F-281)
+
+    An award taken back with "Undo" disappears in Gargul too. A reroll of RCLootCouncil can be answered, an old session no longer
+    marks you as timed out in the next one, a long item list arrives in larger raids, and the answers of RCLootCouncil raiders
+    still count after the loot lead's /reload.
+
+- fix(dungeons): opening the world map while standing still no longer stops your position on the dungeon map (F-290)
+
+    A second position test outdoors works after riding on, and the wish star of a set token can be switched off.
+
+- fix(characters): a renamed character is no longer counted twice (F-292)
+
+    A new character under the name of a deleted one starts without its professions, logging out right after entering an inn
+    keeps the rest, and the card on the overview follows your gold.
+
 ## [v2.141.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.141.0) (2026-12-13)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.140.0...v2.141.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

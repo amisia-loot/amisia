@@ -542,17 +542,36 @@ function ns.HandoverList()
     return entries
 end
 
--- How many tradeable single copies of an item lie in the bags and wait for no one (a round from the
--- bags, ItemClicks.lua).
-function ns.BagFreeCopies(id)
-    local n = 0
+-- How many copies a round from the bags has (ItemClicks.lua): the tradeable ones less those awarded to
+-- someone, at least 1 (an award of the own may mean a copy worn long ago); 0 when every copy waits for
+-- someone else's trade. A stack is one copy.
+function ns.BagRollCopies(id)
+    local n, stack = 0, false
     for _, c in ipairs(bagCopies({ [id] = true })) do
-        if c.tradeable and c.count == 1 then n = n + 1 end
+        if c.tradeable then
+            n = n + 1
+            stack = stack or c.count > 1
+        end
     end
-    for _, e in ipairs(ns.HandoverList()) do
-        if e.item == id then n = n - 1 end
+    -- only while the trade helper runs are handed over items known
+    local waits = 0
+    for _, e in ipairs(enabled() and ns.HandoverList() or {}) do
+        if e.item == id then waits = waits + 1 end
     end
-    return math.max(0, n)
+    if n > 0 and waits >= n then return 0 end
+    if stack then return 1 end
+    local open, mine = openAwards(time())
+    local taken = mine[id] or 0
+    for _, o in ipairs(open) do if o.item == id then taken = taken + 1 end end
+    return math.max(1, n - taken)
+end
+
+-- Whether a tradeable copy of an item lies in the bags (the hand-out after a round, RollFrame.lua).
+function ns.BagHolds(id)
+    for _, c in ipairs(bagCopies({ [id] = true })) do
+        if c.tradeable then return true end
+    end
+    return false
 end
 
 -- The open hand-overs of the last scan (the page; the bags and the clock scan again).

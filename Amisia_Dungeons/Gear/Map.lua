@@ -805,7 +805,6 @@ end
 local function xyText(x, y)
     return ("%s · %s"):format(ns.Num(x * 100, 1), ns.Num(y * 100, 1))
 end
-Map.XYText = xyText
 
 -- "438 m", from 1000 on "1,2k m" (in English yards)
 local function distText(d)
@@ -819,7 +818,6 @@ local function etaText(sec)
     if sec < 60 then return (L["%d s"]):format(math.max(1, math.floor(sec + 0.5))) end
     return (L["%d min"]):format(math.floor(sec / 60 + 0.5))
 end
-Map.EtaText = etaText
 
 local function compact() return ns.Get("map.compact") and true or false end
 

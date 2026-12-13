@@ -1195,7 +1195,13 @@ local function buildBossView(B, top)
             if not (e and e.id) then return end
             -- the wishlist is the module Ausrüstung's (F-228)
             if not ns.WishAdd or not ns.WishRemove then return end
-            if self.on then ns.WishRemove(e.id) else say(ns.WishAdd(e.id)) end
+            if self.on then
+                ns.WishRemove(e.id)
+                -- a set token shines for the wish on its own set piece (D-221): that one goes too
+                if e.it and e.it.worn then ns.WishRemove(e.it.worn) end
+            else
+                say(ns.WishAdd(e.id))
+            end
         end)
         r.star:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

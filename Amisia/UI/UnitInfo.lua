@@ -390,7 +390,6 @@ local function onUnitTooltip(tip)
         if text then tip:AddLine(text, w[1], w[2], w[3]) end
     end
 end
-UI.OnUnitTooltip = onUnitTooltip
 
 local function safe(tip)
     local ok, err = pcall(onUnitTooltip, tip)

@@ -113,6 +113,15 @@ function ns.GuildCharsReadOwn()
     class = ns.Plain(class)
     local level = plainNum(UnitLevel("player"))
     local e = a.chars[name] or {}
+    -- another character under a deleted one's name begins afresh; a renamed one leaves its old name
+    local guid = ns.Plain(UnitGUID and UnitGUID("player"))
+    if type(guid) == "string" and guid:find("^Player%-") and #guid <= 64 then
+        if e.guid and e.guid ~= guid then e = {} end
+        e.guid = guid
+        for other, x in pairs(a.chars) do
+            if other ~= name and type(x) == "table" and x.guid == guid then a.chars[other] = nil end
+        end
+    end
     e.class = type(class) == "string" and class:match("^%u+$") and class or e.class
     e.level = (level and level >= 1 and level <= 99) and math.floor(level) or e.level
     e.il = ownIl() or e.il
@@ -317,6 +326,7 @@ function ns.GuildCharsLoaded(DB)
             if type(e.level) ~= "number" or e.level < 1 or e.level > 99 or e.level ~= math.floor(e.level) then e.level = nil end
             if not validIl(e.il) then e.il = nil end
             e.profs = cleanProfs(e.profs)
+            if type(e.guid) ~= "string" or not e.guid:find("^Player%-") or #e.guid > 64 then e.guid = nil end
             if type(e.guild) ~= "string" or e.guild == "" or #e.guild > 64 or e.guild:find("[%c|]") then e.guild = nil end
         end
     end
@@ -442,7 +452,6 @@ function ns.GuildCharsView(roster)
             if site then
                 v.main, v.src = spelled(site), "site"
             elseif ns.AltsOf and #ns.AltsOf(m.name) > 0 then
-                v.isMain = true
             elseif ownSet[low] and ownMain then
                 v.main, v.src = ownMain, "amisia"
             else

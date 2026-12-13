@@ -23,7 +23,6 @@ local BREAK_TTL = 30
 
 local PT = {}
 ns.PullTimer = PT
-PT.PULL_MIN, PT.PULL_MAX, PT.BREAK_MIN, PT.BREAK_MAX = PULL_MIN, PULL_MAX, BREAK_MIN, BREAK_MAX
 
 local cur          -- the running timer: { kind = "pull"/"break", ends (GetTime), total, group, client, said = {} }
 local ticker

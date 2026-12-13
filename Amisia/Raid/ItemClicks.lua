@@ -37,6 +37,13 @@ local function tradeable(bag, slot)
     return ns.BagTradeable(bag, slot)
 end
 
+-- Whether every copy of an item in the bags waits for the player it was awarded to (said then).
+local function given(link, id)
+    if not ns.BagRollCopies or ns.BagRollCopies(id) > 0 then return false end
+    ns.msg(L["%s ist schon vergeben und wartet auf die Übergabe. Erst die Vergabe zurücknehmen."]:format(link))
+    return true
+end
+
 local function inLoot(id) return ns.LootWindowCount and (ns.LootWindowCount(id) or 0) > 0 or false end
 
 local function rollFromBag(link, id, bag, slot)
@@ -50,8 +57,9 @@ local function rollFromBag(link, id, bag, slot)
         ns.msg(L["%s ist nicht mehr handelbar: keine Runde."]:format(link))
         return
     end
+    if given(link, id) then return end
     -- two free copies make a round with two winners, as in the loot window; never with points
-    local copies = not (ns.PointsRoundMode and ns.PointsRoundMode()) and ns.BagFreeCopies and ns.BagFreeCopies(id) or nil
+    local copies = not (ns.PointsRoundMode and ns.PointsRoundMode()) and ns.BagRollCopies and ns.BagRollCopies(id) or nil
     local ok, why = ns.StartRoll(link, nil, nil, copies and copies > 1 and { copies = copies } or nil)
     if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
 end
@@ -78,6 +86,7 @@ if type(HandleModifiedItemClick) == "function" then
                 ns.msg(L["%s ist nicht mehr handelbar."]:format(link))
                 return
             end
+            if bag and not inLoot(id) and given(link, id) then return end
             ns.DisenchantItem(link)
         end
     end))

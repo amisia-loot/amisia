@@ -128,7 +128,7 @@ local function confirmGive(name)
         return
     end
     -- F-299: a round from the bags ends in the award dialog: it writes the award, the trade helper does the rest
-    if not r.practice and ns.Active() and ns.BagFreeCopies and not ns.InLootWindow(r.item) and ns.BagFreeCopies(r.item) > 0 then
+    if not r.practice and ns.Active() and ns.BagHolds and not ns.InLootWindow(r.item) and ns.BagHolds(r.item) then
         ns.ShowAwardDialog(r.link or r.item, ns.Active(), name)
         return
     end

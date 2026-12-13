@@ -52,7 +52,6 @@ local MAX_TEXT = 250   -- bytes of one message (Comm.lua)
 local STATE_CHAR = { open = ".", locked = "<", active = "+", ready = "!", done = "*", na = "/" }
 local CHAR_STATE = {}
 for k, v in pairs(STATE_CHAR) do CHAR_STATE[v] = k end
-GQ.STATE_CHAR, GQ.CHAR_STATE = STATE_CHAR, CHAR_STATE
 
 local function now() return GetTime() end
 local function plain(v) return ns.Plain(v) end
@@ -97,7 +96,6 @@ local function knownKey(dkey)
     local D = ns.Dungeons
     return not (D and D.IsRaid and D.IsRaid(dkey))
 end
-GQ.KnownKey = knownKey
 
 -- entries: { { qid, state }, ... } ascending -> the list text ("-" when empty) and whether it was cut
 -- to fit room bytes.
@@ -163,7 +161,6 @@ end
 -- The party
 ---------------------------------------------------------------------------
 local function inParty() return ns.HomeGroup() and not ns.HomeRaid() end
-GQ.InParty = inParty
 
 local function selfName() return ns.UnitFullName("player") end
 
@@ -224,10 +221,8 @@ local function mayTalk()
     if inCombat() or ns.CommHeld() or ns.ChatLocked() or ns.InPvPInstance() then return false end
     return logReady
 end
-GQ.MayTalk = mayTalk
 
 local function sharing() return ns.Get("quests.groupShare") ~= false end
-GQ.Sharing = sharing
 
 local flush
 local function wake(delay)
@@ -365,7 +360,6 @@ local function interest()
     end
     return out
 end
-GQ.Interest = interest
 
 local function watch(k)
     watched[k] = now()
@@ -585,7 +579,6 @@ local GREY = ns.Theme and ns.Theme.GREY or "|cff808080"
 local function initial(name)
     return (name or "?"):match("^[%z\1-\127\194-\244][\128-\191]*") or "?"
 end
-GQ.Initial = initial
 
 function GQ.Mark(m, state)
     local ini = initial(m.name)

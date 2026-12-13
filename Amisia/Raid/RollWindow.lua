@@ -905,6 +905,13 @@ function ns.RollWindowForeign(s, lead, leadRaw, arrived)
             if s.options then r.options, r.art = s.options, "C" end
             if s.answerFn then r.answerFn = s.answerFn end
             if s.onRolled then r.onRolled = s.onRolled end
+            -- the lead asks anew: the old answer and its clock are gone
+            if s.reroll then
+                r.choice, r.amount, r.note, r.rolled, r.awaitRoll, r.councilAnswered, r.closeAt = nil, nil, nil, nil, nil, nil, nil
+                r.secs = math.max(5, math.min(120, math.floor(tonumber(s.secs) or r.secs)))
+                r.startAt = arrived or t
+                r.endsAt = r.startAt + r.secs
+            end
             r.rev = (r.rev or 0) + 1
             refresh()
             return r

@@ -1126,7 +1126,6 @@ T.PLANNER = {
     -- second row, the filters right of it
     PROG_W = 78, BAR_H = 3, BAR_PART_GAP = 1,
     -- the line "Deine Wahl" over the suggestions: the red X (T.RESET) and "Übernehmen" at its right end
-    TAKE_W = 76,
     ENCH = 14, ENCH_GAP = 2,
     ENCH_ROWS = 8,        -- the enchantments in a square's menu
     RESET_W = 110,

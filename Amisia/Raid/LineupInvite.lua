@@ -47,7 +47,7 @@ local AGAIN = { D = true, N = true, G = true }
 
 local IV = {}
 ns.LineupInv = IV
-IV.MAX_TRIES, IV.NO_ANSWER, IV.GAP = MAX_TRIES, NO_ANSWER, GAP
+IV.MAX_TRIES, IV.GAP = MAX_TRIES, GAP
 
 local nights = {}          -- [night] = { [lower name] = { n, st, at, tries, whispered, back, by } }
 local started = {}         -- [night] = true: this client clicked "Alle einladen" (auto sort follows it)

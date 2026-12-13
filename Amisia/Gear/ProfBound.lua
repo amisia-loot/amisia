@@ -291,7 +291,6 @@ local function trySend()
     if pr then pr.bopSent = #fields >= 2 or nil end
     return true
 end
-B._trySend = trySend
 
 ns.CommOn("PB", function(sender, f, chan)
     if chan ~= "GUILD" then return end

@@ -1151,7 +1151,8 @@ function D.BossLoot(dkey, name, npc)
         end
         local p, rate, n, K, src = D.Rate(ob, id, p0, raid, est)
         out[#out + 1] = { id = id, gain = gain, slotKey = slotKey, mine = mine, p = p, rate = rate, n = n, K = K,
-            src = src, owned = owned, wished = wished, upgrade = up, fit = fit, rec = rec, q = quality(id) or 0, pieces = pieces }
+            src = src, owned = owned, wished = wished, upgrade = up, fit = fit, rec = rec, q = quality(id) or 0, pieces = pieces,
+            worn = worn ~= id and worn or nil }
     end
     -- by drop chance (F-271), the unknown ones last; at the same chance upgrades, wishes, quality
     table.sort(out, function(p, q)

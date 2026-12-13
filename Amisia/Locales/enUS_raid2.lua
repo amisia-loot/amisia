@@ -1912,6 +1912,7 @@ L["Für dich kein Upgrade. In der Probe wird niemand gefragt."] = "No upgrade fo
 L["In der Probe würfeln nur die Probe-Raider und du."] = "In a practice round only the practice raiders and you roll."
 -- Raid/ItemClicks.lua
 L["%s ist nicht mehr handelbar."] = "%s can no longer be traded."
+L["%s ist schon vergeben und wartet auf die Übergabe. Erst die Vergabe zurücknehmen."] = "%s is already awarded and waits for the trade. Take the award back first."
 L["%s ist nicht mehr handelbar: keine Runde."] = "%s can no longer be traded: no round."
 L["Alt-Klick in den Taschen startet Runden nur für grüne und bessere Items. Sonst: /amisia roll <Item-Link>."] = "Alt-click in the bags starts rounds for green and better items only. For others: /amisia roll <item link>."
 L["Alt-Klick: Würfeln"] = "Alt-click: roll"

@@ -876,7 +876,7 @@ local function build(parent)
         y = y + (h or T.FIELD_H) + C.FORM_GAP
         return w
     end
-    f.kindLabel = label(L["Art"])
+    label(L["Art"])
     f.formBot = W.Link(F, L["Aus Discord ..."], openBot)
     W.FitChip(f.formBot)
     f.formBot:SetPoint("TOPRIGHT", F, "TOPRIGHT", -C.INNER, 4)
@@ -885,7 +885,7 @@ local function build(parent)
         form.kind = v or "signup"
         ns.Refresh()
     end))
-    f.typeLabel = label(L["Typ"])
+    label(L["Typ"])
     f.typePick = field(W.Picker(F, FW, function(v)
         local before = form.texTitle
         form.type = v or 4

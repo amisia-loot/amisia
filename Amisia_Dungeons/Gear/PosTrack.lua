@@ -424,7 +424,8 @@ local function look()
         local ok, x, y, z = pcall(UnitPosition, "player")
         x, y, z = ok and num(ns.Plain(x)) or nil, ok and num(ns.Plain(y)) or nil, ok and num(ns.Plain(z)) or 0
         if x and y then
-            if place.inst ~= 0 then
+            -- a new test begins around where the player stands now, not where the last one stood
+            if place.inst ~= 0 or not S then
                 place.inst = 0
                 place.hint = { minX = x - 200, maxX = x + 200, minY = y - 200, maxY = y + 200, x = x, y = y, z = z }
             end
@@ -1258,7 +1259,8 @@ function P.Tick(now)
     end
     if mapOpen() then
         if not S.paused then
-            S.paused, S.job = true, nil
+            -- the rest ends too: it needs the filter, and that is gone when the map closes
+            S.paused, S.job, S.rest = true, nil, nil
             setState("paused", "map")
         end
         if moving and fix then fix.live = false end

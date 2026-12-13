@@ -30,7 +30,7 @@ local joins, nJoins = {}, 0
 local mldbOf = {}              -- lower lead -> { labels = { texts }, timeout = n }
 local answeredAt = {}          -- request kind -> GetTime()
 local warned = false           -- "only the leader or the master looter" said once per session
-local own                      -- the own round sent out: { r, item }
+local sessionOf = {}           -- lower lead -> number of its running session: an older one's clocks and items fall
 local pendingOf = {}           -- lower lead -> { sender, items } the window could not show yet
 
 local inPvP = ns.InPvPInstance
@@ -147,7 +147,7 @@ showItem = function(name, sender, e, arrived)
     local secs = lead.timeout or 60
     local key = sessionKey(name, e.ses)
     local ses = e.ses
-    local s = { link = e.link, secs = secs, addon = "rclc", key = key, keep = true }
+    local s = { link = e.link, secs = secs, addon = "rclc", key = key, keep = true, reroll = e.reroll }
     if e.isRoll then
         s.ranges = { MS = { label = L["Würfeln"], min = ROLL_RANGE.MS.min, max = ROLL_RANGE.MS.max } }
         s.onRolled = function(r, value)
@@ -170,12 +170,15 @@ showItem = function(name, sender, e, arrived)
         return ok, why
     end
     local r = ns.RollWindowForeign and ns.RollWindowForeign(s, name, sender, arrived)
-    if r and not r.timeoutSet then
+    if r and not r.councilAnswered then
         -- no answer before the time ends: the lead sees "TIMEOUT", as from its own window; never for a row
-        -- the window had to let go (it could not be answered)
-        r.timeoutSet = true
-        C_Timer.After(secs, function()
-            if not r.councilAnswered and r.choice == nil and not r.done and not r.dropped then
+        -- the window had to let go (it could not be answered), for an older session or an older clock
+        local low, clock = name:lower(), {}
+        local session = sessionOf[low]
+        r.councilClock = clock
+        C_Timer.After(math.max(0, r.endsAt - GetTime()), function()
+            if r.councilClock == clock and sessionOf[low] == session
+                and not r.councilAnswered and r.choice == nil and not r.done and not r.dropped then
                 r.councilAnswered = true
                 send("response", { ses, { response = "TIMEOUT" } })
             end
@@ -184,7 +187,7 @@ showItem = function(name, sender, e, arrived)
 end
 
 -- The lead's items: { { ses, link, isRoll } }; items the client does not have yet wait up to ITEM_WAIT.
-local function onTable(list, name, sender, sessionOf)
+local function onTable(list, name, sender, reroll)
     if type(list) ~= "table" then return end
     local lead = mldbOf[name:lower()]
     if lead and lead.amisia then return end
@@ -193,15 +196,22 @@ local function onTable(list, name, sender, sessionOf)
         local e = list[i]
         if type(e) == "table" then
             local str = e.string
-            local ses = sessionOf and tonumber(e.session) or i
+            local ses = reroll and tonumber(e.session) or i
             local id = type(str) == "string" and tonumber(str:match("^(%d+)"))
             if e.amisia then return end
-            if id and ses then items[#items + 1] = { ses = math.floor(ses), item = "item:" .. str, isRoll = e.isRoll == true } end
+            if id and ses then items[#items + 1] = { ses = math.floor(ses), item = "item:" .. str, isRoll = e.isRoll == true, reroll = reroll or nil } end
         end
     end
     if #items == 0 then return end
     local arrived = GetTime()
+    local low = name:lower()
+    if not reroll then
+        sessionOf[low] = (sessionOf[low] or 0) + 1
+        pendingOf[low] = nil
+    end
+    local session = sessionOf[low]
     local function go()
+        if sessionOf[low] ~= session then return true end
         for _, e in ipairs(items) do
             if not e.link then
                 local _, link = ns.ItemInfo(e.item)
@@ -277,7 +287,6 @@ function ns.CouncilRoundStarted(r)
     if not send("mldb", { mldbOfRound(r) }) then return end
     if send("lootTable", { { entry } }) then
         r.councilSent = true
-        own = { r = r, item = r.item }
     end
 end
 
@@ -308,9 +317,8 @@ end
 
 -- A raider's answer to the own round: a pass, need or greed (a need/greed round), a roll (a roll round).
 local function onAnswer(command, data, name, sender)
-    local r = own and own.r
-    local cur = ns.CurrentRoll and ns.CurrentRoll()
-    if not r or r ~= cur or r.done or not r.councilSent then return end
+    local r = ns.CurrentRoll and ns.CurrentRoll()
+    if not r or r.done or not r.councilSent then return end
     if command == "response" then
         local res = type(data[2]) == "table" and data[2].response
         if tonumber(data[1]) ~= 1 then return end
@@ -338,7 +346,7 @@ end
 
 -- A raider's request for the own lead data: answered again, at most every REQUEST_GAP seconds.
 local function onRequest(command)
-    local r = own and own.r
+    local r = ns.CurrentRoll and ns.CurrentRoll()
     if not r or r.done or not r.councilSent then return end
     local t = GetTime()
     if answeredAt[command] and t - answeredAt[command] < REQUEST_GAP then return end
@@ -360,15 +368,8 @@ local function handler(text, chan, sender)
     -- only the own group is read: nothing is joined or unpacked for anyone else
     local from = ns.TrustName and ns.TrustName(sender) or ns.FullName(sender)
     if not from or not ns.InMyGroup(from) then return end
-    local key = sender:lower()
-    local state = joins[key]
-    if not state then
-        if nJoins >= MAX_JOIN then joins, nJoins = {}, 0 end
-        state = {}
-        joins[key] = state
-        nJoins = nJoins + 1
-    end
-    local whole = ns.Wire.Join(state, text)
+    local whole
+    whole, nJoins = ns.Wire.JoinFrom(joins, nJoins, MAX_JOIN, tostring(chan) .. ":" .. sender:lower(), text)
     if not whole then return end
     local command, data = ns.Wire.UnpackAce(whole)
     if type(command) ~= "string" or type(data) ~= "table" then return end
@@ -386,7 +387,8 @@ local function handler(text, chan, sender)
             local ses, winner = tonumber(data[1]), ns.FullName(data[2])
             if ses and winner and ns.RollWindowForeignWinner then ns.RollWindowForeignWinner(name, nil, winner, sessionKey(name, ses)) end
         elseif command == "session_end" then
-            pendingOf[name:lower()] = nil
+            local low = name:lower()
+            pendingOf[low], sessionOf[low] = nil, (sessionOf[low] or 0) + 1
             if ns.RollWindowForeignSessionEnd then ns.RollWindowForeignSessionEnd(name) end
         end
         return

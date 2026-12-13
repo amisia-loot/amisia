@@ -267,5 +267,4 @@ ns.RegisterPanel{ key = "charlocks", label = L["IDs & Abklingzeiten"], sub = L["
 ns.Listen("CHARS_CHANGED", W.RefreshWhileShown(function()
     return page ~= nil and page:IsVisible() and ns.CurrentPage and ns.CurrentPage() == "charlocks"
 end, 1))
-function C.TurnLocks(by) turn(by) end
 end)

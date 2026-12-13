@@ -62,7 +62,6 @@ local function restText(r)
     if guess then s = L["etwa %s"]:format(s) end
     return part > 0 and (S.REST .. s .. "|r") or (GREY .. s .. "|r")
 end
-C.RestText = restText
 local function durText(v)
     if not v then return NONE end
     local s = v .. " %"
@@ -95,7 +94,6 @@ local function marksOf(r)
     end
     return out
 end
-C.Marks = marksOf
 
 -- The two professions of a row (the primary ones first) and all of them, with key, name and symbol.
 local PRIMARY = { [171] = 1, [164] = 1, [333] = 1, [202] = 1, [165] = 1, [197] = 1, [182] = 1, [186] = 1, [393] = 1 }
@@ -200,7 +198,6 @@ local function sorted()
     end)
     return rows, left
 end
-C.Sorted = sorted
 
 local function rowTooltip(self)
     local r = self.item
@@ -590,6 +587,9 @@ ns.RegisterPanel{ key = "characters", label = L["Übersicht"], sub = L["Alle dei
 
 local function onPage(key) return page ~= nil and page:IsVisible() and ns.CurrentPage and ns.CurrentPage() == key end
 ns.Listen("CHARS_CHANGED", W.RefreshWhileShown(function() return onPage("characters") end, 1))
+-- the card on the overview
+ns.Listen("CHARS_CHANGED", W.RefreshWhileShown(function()
+    return ns.CurrentPage and ns.CurrentPage() == "overview" end, 1))
 W.RefreshOnItemNames(function() return missing end, function() return chosen ~= nil and onPage("characters") end)
 -- a click on the page in the side bar (or the tab) goes back to the list
 ns.Listen("PAGE_CHOSEN", function(key) if key == "characters" then chosen = nil end end)

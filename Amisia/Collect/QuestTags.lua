@@ -17,7 +17,6 @@ local MAX_ID, MAX_TAGS = 9999999, 3000
 local CODES = { G = true, D = true, R = true, P = true }
 -- the game's quest tag ids: 1 group, 41 PvP, 62 raid, 81 dungeon, 88/89 raid (10/25)
 local TAG_CODE = { [1] = "G", [41] = "P", [62] = "R", [81] = "D", [88] = "R", [89] = "R" }
-QT.TAG_CODE = TAG_CODE
 
 local int = ns.Int
 local report = ns.ReportError

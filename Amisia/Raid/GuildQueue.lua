@@ -43,7 +43,6 @@ local REBUILD_GAP = 30        -- seconds between two reads of the battleground l
 local SOUND_GAP = 10
 local TICK = 1
 
-GQ.LIFE, GQ.MAX_MATES, GQ.RESEND = LIFE, MAX_MATES, RESEND
 
 local function now() return GetTime() end
 local function share() return ns.Get("bgqueue.share") ~= false end

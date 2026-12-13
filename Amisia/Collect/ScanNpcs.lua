@@ -171,7 +171,6 @@ end
 local function estimate(n, r, phase)
     return n * (phase == "B" and 2 or 1.2) / math.max(r, 0.1)
 end
-NS_.Estimate = estimate
 
 local function tick()
     if not running then return end

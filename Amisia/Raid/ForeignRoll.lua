@@ -24,7 +24,7 @@ local NOTE_MAX = 60
 local MAX_RANGE = 1000000
 local MAX_AWARDS = 25          -- award entries read from one message
 
-local joins, nJoins = {}, 0    -- lower sender -> ForeignWire join state
+local joins, nJoins = {}, 0    -- channel and lower sender -> the join state of an unfinished message
 local lastStart = {}           -- lower sender -> GetTime()
 local startSeq = {}            -- lower sender -> number of its newest start (an older one still loading falls)
 local sentChecksum = {}        -- own award id -> checksum sent
@@ -149,15 +149,8 @@ end
 
 local function handler(text, chan, sender)
     if not enabled() or chan == "WHISPER" then return end
-    local key = sender:lower()
-    local state = joins[key]
-    if not state then
-        if nJoins >= MAX_JOIN then joins, nJoins = {}, 0 end
-        state = {}
-        joins[key] = state
-        nJoins = nJoins + 1
-    end
-    local whole = ns.Wire.Join(state, text)
+    local whole
+    whole, nJoins = ns.Wire.JoinFrom(joins, nJoins, MAX_JOIN, chan .. ":" .. sender:lower(), text)
     if not whole then return end
     -- only three actions matter, and only from the loot lead: everything else is left unread
     local name = lootBoss(sender)
@@ -168,6 +161,9 @@ local function handler(text, chan, sender)
     if a == START then
         onStart(msg.b, sender, name)
     elseif a == STOP then
+        -- a start whose item still loads is over as well
+        local key = sender:lower()
+        startSeq[key] = (startSeq[key] or 0) + 1
         if ns.ForeignRollStopped then ns.ForeignRollStopped(name) end
     elseif a == AWARD then
         onAward(msg.b, name)

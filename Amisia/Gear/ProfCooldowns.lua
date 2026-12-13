@@ -208,7 +208,6 @@ local function entryGroups(e)
     end
     return out
 end
-PC._entryGroups = entryGroups
 
 ---------------------------------------------------------------------------
 -- Reading the own cooldowns
@@ -589,7 +588,6 @@ local function sound()
     local kit = SOUNDKIT.ALARM_CLOCK_WARNING_3 or SOUNDKIT.RAID_WARNING
     if kit then pcall(PlaySound, kit) end
 end
-PC._sound = sound
 
 local function banner(text)
     local add, frame = _G.RaidNotice_AddMessage, _G.RaidWarningFrame
@@ -858,7 +856,6 @@ local function trySend()
     if not fields then return false end
     return ns.CommSend("PC", fields, "GUILD", nil, { low = true, when = canTalk, key = "PC:GUILD" }) and true or false
 end
-PC._trySend = trySend
 
 -- A name as the guild roster spells it, nil when it is not in the roster.
 local function rosterName(n)

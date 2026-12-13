@@ -403,7 +403,14 @@ function ns.UndoAward()
             end
             if e.op == "add" or e.op == "restore" then
                 done = remove(e.s, e.id)
-                if done then reports[1] = { "delete", { id = e.id } } end
+                if done then
+                    reports[1] = { "delete", { id = e.id } }
+                    -- the raiders of the other roll addon lose it too, as on a deletion
+                    if ns.RollAddonAwardGone then
+                        local ok, err = pcall(ns.RollAddonAwardGone, e.id)
+                        if not ok then ns.ReportError(err) end
+                    end
+                end
             elseif e.op == "delete" then
                 done = revive(e.s, e.id)
                 if done then reports[1] = { "restore", { id = e.id } } end

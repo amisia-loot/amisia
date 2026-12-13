@@ -255,8 +255,7 @@ local function questSamples(P)
         P.questById[q.id] = q
         q.have = pcallPlain(questApi("HaveQuestData"), q.id)
         q.asked = P.clock()
-        local _, why = pcallPlain(questApi("RequestLoadQuestByID"), q.id)
-        q.askWhy = why
+        pcallPlain(questApi("RequestLoadQuestByID"), q.id)
     end
 end
 

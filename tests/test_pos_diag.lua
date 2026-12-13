@@ -273,6 +273,13 @@ for _, section in pairs(NS.schema) do
     end
 end
 assert(found == 2 and not T.pin)
+-- a second test outdoors far from the first, without a loading screen between (2026-12-13)
+fresh({})
+D.Start(); play()
+STUB.messages = {}
+cam.x, cam.y = cam.x - 2000, cam.y + 900
+D.Start(); play()
+assert(said("genau (") and not said("nicht gefunden"), all())
 -- without the dungeon module the core's command says so
 local keep = NS.PosDiag
 NS.PosDiag, STUB.messages = nil, {}

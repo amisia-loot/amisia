@@ -316,6 +316,7 @@ end
 -- gear was read since the last loading screen: from then on "nothing worn" is true and not an answer too early
 local wornSeen = false
 
+-- true: changed, false: the same, nil: not readable yet (readDurability too).
 local function readWorn(e, leaving)
     local entries = {}
     for slot = 1, 19 do
@@ -323,12 +324,12 @@ local function readWorn(e, leaving)
         item = okI and tonumber(item) or nil
         if not item then
             local ok, link = ask(_G.GetInventoryItemLink, "player", slot)
-            if not ok and not okI then return false end
+            if not ok and not okI then return nil end
             item = ok and ns.ItemID(link) or nil
         end
         if item then entries[#entries + 1] = { item, 1 } end
     end
-    if #entries == 0 and (leaving or not wornSeen) then return false end
+    if #entries == 0 and (leaving or not wornSeen) then return nil end
     wornSeen = true
     return setOwn(e, "worn", pack(entries))
 end
@@ -337,7 +338,7 @@ local function readDurability(e, leaving)
     local low, cur, max
     for slot = 1, 19 do
         local ok, a, b = ask(_G.GetInventoryItemDurability, slot)
-        if type(_G.GetInventoryItemDurability) == "function" and not ok then return false end
+        if type(_G.GetInventoryItemDurability) == "function" and not ok then return nil end
         a, b = tonumber(a), tonumber(b)
         if a and b and b > 0 then
             local pct = math.floor(a / b * 100 + 0.5)
@@ -347,7 +348,8 @@ local function readDurability(e, leaving)
     end
     if not low then
         -- nothing worn that wears out
-        if leaving or not wornSeen or not e.dur then return false end
+        if leaving or not wornSeen then return nil end
+        if not e.dur then return false end
         e.dur, e.durAvg = nil, nil
         return true
     end
@@ -386,6 +388,18 @@ local function ownEntry()
     local e = d.list[me]
     if type(e) ~= "table" or (guid and e.guid and e.guid ~= guid) then
         e = {}
+        -- a renamed character: its entry moves to the new name, the core forgets the old one
+        for old, x in pairs(d.list) do
+            if guid and old ~= me and type(x) == "table" and x.guid == guid then
+                e = x
+                d.list[old] = nil
+                d.gone = d.gone or {}
+                d.gone[old] = now()
+                local page = C.PageState and C.PageState()
+                if page and page.pin == old then page.pin = me end
+                break
+            end
+        end
         d.list[me] = e
         rev = rev + 1
     end
@@ -416,13 +430,16 @@ function C.Collect(leaving)
     local any = readMoney(e)
     if readXp(e) then any = true end
     if not leaving and readPlace(e) then any = true end
-    if dirty.dur then
-        dirty.dur = false
-        if readDurability(e, leaving) then any = true end
-    end
+    -- the gear before its durability: that is "nothing wears out" only once gear was read
     if dirty.worn then
-        dirty.worn = false
-        if readWorn(e, leaving) then any = true end
+        local got = readWorn(e, leaving)
+        dirty.worn = got == nil
+        if got then any = true end
+    end
+    if dirty.dur then
+        local got = readDurability(e, leaving)
+        dirty.dur = got == nil
+        if got then any = true end
     end
     if dirty.bags then
         local got = readOwnBags(e)
@@ -446,16 +463,16 @@ local function soon(...)
     C_Timer.After(LIM.delay, function()
         due = false
         if not C.Collect() then return end
-        -- bags the client had not loaded: again, a few times
-        if dirty.bags and tries < LIM.tries then
+        -- bags or gear the client had not loaded: again, a few times
+        local open = dirty.bags or dirty.worn or dirty.dur
+        if open and tries < LIM.tries then
             tries = tries + 1
             soon()
-        elseif not dirty.bags then
+        elseif not open then
             tries = 0
         end
     end)
 end
-C.Soon = soon
 
 ---------------------------------------------------------------------------
 -- The bank and the mailbox
@@ -601,9 +618,17 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, isReload)
     end)
 end)
 for event, part in pairs({ PLAYER_MONEY = false, PLAYER_XP_UPDATE = false, UPDATE_EXHAUSTION = false, PLAYER_LEVEL_UP = false,
-        PLAYER_UPDATE_RESTING = false, ZONE_CHANGED_NEW_AREA = false, UPDATE_INVENTORY_DURABILITY = "dur",
+        UPDATE_INVENTORY_DURABILITY = "dur",
         SKILL_LINES_CHANGED = "profs" }) do
     ns.OnEvent(event, function() if part then soon(part) else soon() end end)
+end
+-- the place at once: at the logout, seconds later in an inn, the client no longer tells it
+for _, event in ipairs({ "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA" }) do
+    ns.OnEvent(event, function()
+        local e = not combat() and ownEntry()
+        if e and readPlace(e) then changed(true) end
+        soon()
+    end)
 end
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", function() soon("worn", "dur") end)
 ns.OnEvent("BAG_UPDATE_DELAYED", function()
@@ -810,8 +835,8 @@ function C.InText(at)
 end
 
 -- A character's name in its class colour, with its crest and realm where they are not the played character's.
-function C.NameText(r, plain)
-    local s = plain and r.name or ns.ClassColored(r.name, r.class)
+function C.NameText(r)
+    local s = ns.ClassColored(r.name, r.class)
     local realm, side = C.MyRealm(), C.MyFaction()
     if r.faction and side and r.faction ~= side then s = ns.Theme.CHARS.CRESTS[r.faction] .. s end
     if r.realm and realm and r.realm ~= realm then s = s .. " " .. ns.Theme.GREY .. "(" .. r.realm .. ")|r" end

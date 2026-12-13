@@ -192,7 +192,6 @@ local function member(name)
     if why == "unknown" then return { name = name, online = true } end
     return nil
 end
-GO.Member = member
 
 ---------------------------------------------------------------------------
 -- When anything may go: the feature on, messages, a guild, no lockdown; never in a battleground or inside an
@@ -348,7 +347,6 @@ local function pruneClosed()
     end)
     for i = LIM.closedMax + 1, #closed do o.own[closed[i]] = nil end
 end
-GO.PruneClosed = pruneClosed
 
 local function closeOwn(id)
     local e = ownList()[id]

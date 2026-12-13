@@ -578,3 +578,18 @@ end
 assert(not pinned() and not P.frame:IsShown() and T.hot == 0 and AmisiaDB.posState == nil)
 P.OnEvent = nil
 print("pos track ok")
+
+---------------------------------------------------------------------------
+-- The world map opened while the tracking rests (2026-12-13): no error afterwards, and it goes on
+---------------------------------------------------------------------------
+fresh()
+P.Want("journal", true)
+untilState("track", 2); frames(2)
+assert(P.Session().rest, "standing still it rests")
+WorldMapFrame:Show(); frames(1)
+assert(P.State() == "paused" and not P.Session().rest, "the map ends the rest")
+WorldMapFrame:Hide()
+frames(10)
+assert(P.State() == "track", "back on its way: " .. tostring(P.State()))
+STUB.moving = true; frames(1); STUB.moving = nil
+assert(P.State() == "track", "and the first step too: " .. tostring(P.State()))

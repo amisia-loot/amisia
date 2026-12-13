@@ -229,7 +229,6 @@ local function partyLeader(name)
     end
     return false
 end
-RN.PartyLeader = partyLeader
 
 local function selfLeads()
     return not ns.HomeRaid() and ns.HomeGroup() and ns.Plain(UnitIsGroupLeader("player")) and true or false

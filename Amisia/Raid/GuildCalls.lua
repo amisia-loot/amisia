@@ -37,7 +37,7 @@ local CONVERT_WAIT = 10
 local RUN_IDLE = 120          -- an invite run that waits this long without a step ends
 local PARTY, RAID_MAX = 5, 40
 
-GC.LIFE, GC.LOST, GC.MAX_CALLS, GC.MAX_SIGNUPS = LIFE, LOST, MAX_CALLS, MAX_SIGNUPS
+GC.LOST = LOST
 GC.TITLE_CHARS, GC.NOTE_CHARS = TITLE_CHARS, NOTE_CHARS
 
 GC.ARTS = { "D", "Q", "H", "S" }

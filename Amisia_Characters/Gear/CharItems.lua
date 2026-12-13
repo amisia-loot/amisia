@@ -20,7 +20,6 @@ local LIM = {
 I.LIM = LIM
 -- where an item can be, in the order it is named
 local PLACES = { "bags", "bank", "mail", "worn" }
-I.PLACES = PLACES
 I.PLACE_TEXT = { bags = L["Taschen##Charaktere"], bank = L["Bank##Charaktere"], mail = L["Post##Charaktere"], worn = L["angelegt##Charaktere"] }
 
 ---------------------------------------------------------------------------
@@ -209,7 +208,6 @@ local function nameOf(item, ask)
 end
 I.NameOf = nameOf
 function I.NewLook() asked = 0 end
-function I._reset() names, PARSED, parsedN, index, mine = {}, {}, 0, nil, nil end
 
 function I.Icon(item)
     local api = C_Item and C_Item.GetItemIconByID

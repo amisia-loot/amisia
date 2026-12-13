@@ -38,7 +38,6 @@ local REFUSED = {
     assist = L["Assistenten: Das Spiel lässt Addons das nicht setzen. Befördere sie im Raidfenster von Hand."],
     ml = L["Plündermeister: Das Spiel lässt Addons das nicht setzen. Stelle die Plündermethode von Hand ein."],
 }
-RO.REFUSED = REFUSED
 -- the client functions of each block, as a refusal event names them
 local FN_BLOCK = { SetPartyAssignment = "tanks", PromoteToAssistant = "assist", SetLootMethod = "ml", SetLootThreshold = "ml" }
 

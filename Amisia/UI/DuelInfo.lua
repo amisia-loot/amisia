@@ -197,7 +197,6 @@ local function onUnitTooltip(tip)
     local text = I.TooltipText(ns.FullName(ns.Plain(n), ns.Plain(s)))
     if text then tip:AddLine(text, 0.85, 0.85, 0.85) end
 end
-I.OnUnitTooltip = onUnitTooltip
 
 if type(TooltipDataProcessor) == "table" and type(TooltipDataProcessor.AddTooltipPostCall) == "function"
     and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then
