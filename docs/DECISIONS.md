@@ -6750,3 +6750,17 @@ abgeschlossenen Handel nennt je eine Zeile, was gegeben und was erhalten wurde: 
 **Folge:** Neue Einträge `trade.announce` und `trade.say*` im Abschnitt Handel-Helfer, nur auf Forever. Läuft daneben ein anderes
 Loot-Addon mit Handelsansagen, stehen sie doppelt da; dann eine von beiden ausschalten.
 **Durchgesetzt durch:** `tests/test_trade_announce.lua`.
+
+## D-226 Plündermeister über Gruppenbeute: erst ein Test auf dem eigenen Client, gepasst wird nur mit Zustimmung
+
+**Datum:** 2026-12-13
+**Entscheidung:** (F-301, F-302; Spec `docs/specs/2026-12-13-pluendermeister-gruppenbeute.md`, Nutzer "passt, bauen")
+- **Ziel:** Alle mit Amisia passen automatisch, der Plündermeister bekommt die Beute und verteilt sie mit Runde und Vergabe.
+- **Amisia drückt bei anderen nur "Passen"**, nie "Bedarf" oder "Gier", und nur nach einem "Ja" des Raiders, einmal pro Raid.
+  Legendäre Items sind immer ausgenommen.
+- **Stufe 1:** ein Test nur auf dem eigenen Client, für Offiziere, nach einer Rückfrage. Er zeigt, ob das Spiel ein Passen ohne
+  Klick annimmt, auch im Bosskampf, und hält jedes Ergebnis fest. Ein Item, das Amisia nicht lesen kann, bleibt dem Spieler.
+- **Stufe 2** mit den Nachrichten an den Raid erst nach einem guten Ergebnis.
+**Grund:** Verweigert das Spiel das Passen im Bosskampf, wäre der ganze Modus wertlos, und der Raid würde es mitten im Abend merken.
+**Folge:** Neuer Schlüssel `groupLoot`, Befehl `/amisia beute`, Eintrag im Menü des eigenen Porträts.
+**Durchgesetzt durch:** `tests/test_group_loot.lua`.

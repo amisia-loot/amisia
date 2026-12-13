@@ -945,7 +945,7 @@ local OPTIONAL = {
     -- the guild crafters: a whisper with a prefilled question (else the chat line opened by hand)
     "ChatFrameUtil.SendTellWithMessage", "ChatFrame_OpenChat",
     -- the group loot roll log: the client's own roll list (Forever's loot history), the item of a roll
-    "C_LootHistory.GetSortedInfoForDrop", "C_LootHistory.GetAllEncounterInfos", "GetLootRollItemInfo",
+    "C_LootHistory.GetSortedInfoForDrop", "C_LootHistory.GetAllEncounterInfos", "GetLootRollItemInfo", "RollOnLoot", "Menu.ModifyMenu",
     -- the scrolls page: which spells (charm, Study, Research) the mage knows
     "IsPlayerSpell", "C_SpellBook.IsSpellKnown", "IsSpellKnown",
     -- the guild bank log (BankLog.lua reads nothing without them)

@@ -88,6 +88,7 @@ Raid\ForeignCouncil.lua
 Raid\Handover.lua [AllowLoadGameType camelot]
 Raid\TradeAnnounce.lua [AllowLoadGameType camelot]
 Raid\ItemClicks.lua
+Raid\GroupLoot.lua [AllowLoadGameType camelot]
 Raid\Calendar.lua
 Raid\CalendarWrite.lua
 Raid\CalendarCreate.lua

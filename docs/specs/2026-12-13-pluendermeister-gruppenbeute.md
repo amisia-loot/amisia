@@ -1,6 +1,6 @@
 # Spec: Plündermeister über Gruppenbeute
 
-Stand: 2026-12-13 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-13 · Status: freigegeben (2026-12-13) ·
 Feature: F-301
 
 Nutzer 2026-12-13, mit Bild des Rechtsklick-Menüs am eigenen Porträt ("... Plündermeister starten"):
@@ -103,4 +103,9 @@ Ein Fremder könnte alle passen lassen und die Beute selbst nehmen. Dagegen:
 
 ## Entscheidungen
 
-Noch keine.
+- 2026-12-13: "passt, bauen" -> Fragen 1 bis 5 wie vorgeschlagen: jeder Raider wird einmal pro Raid gefragt; Blau und
+  Episch an den Plündermeister, Grün normal, Legendäres immer normal; alles an den Plündermeister, kein zufälliger oder
+  fester Spieler; nur im Schlachtzug; zuerst die Testversion.
+- Stufe 1 (F-302, D-226): automatisches Passen nur auf dem eigenen Client, Start im Porträt-Menü. Damit der Test schnell
+  Ergebnisse bringt, passt er schon ab Grün und auch in 5er-Gruppen.
+- Stufe 2, der Rest dieser Spec: erst, wenn `AmisiaDB.groupLoot.test` zeigt, dass das Spiel das Passen annimmt.
