@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.143.1",
+version="2.144.0",
 versions={
+{"2.144.0",{
+{"F-305","Charaktere mehrerer Accounts in einer Übersicht","The characters of all your accounts in one overview","characters"},
+{"F-306","Barrow Deeps mit seinem eigenen Bild","Barrow Deeps shows its own picture","dungeons"},
+}},
 {"2.143.1",{
 {"F-304","Vergaben zeigen immer die richtige Quelle","Every award shows where the item came from","all"},
 }},
@@ -21,11 +25,6 @@ versions={
 }},
 {"2.141.0",{
 {"F-302","Test: automatisch passen bei Gruppenwürfen","A test of automatic passing on group loot rolls, the first step to a master looter over group loot","all"},
-}},
-{"2.140.0",{
-{"F-298","Soft-Reserves: Plus-Eins je Raider und Link zur Liste","The raider list shows the plus-one, and a button posts the link to your list","all"},
-{"F-299","Klicks an Items: Würfeln aus den Taschen, Entzaubern, Tasten im Tooltip","Start a roll from your bags, and send an item to the disenchanter with one click","all"},
-{"F-300","Handel im Gruppenchat ansagen","Finished trades are announced in the group chat","all"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.144.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.144.0) (2026-12-14)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.143.1...v2.144.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(characters): the characters of all your accounts in one overview (F-305)
 
     The new page Accounts in the tab Characters brings in the characters of your other WoW accounts. Pair two accounts while
