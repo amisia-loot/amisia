@@ -21,7 +21,7 @@ for q = 0, 3 do
     assert(ax * by - ay * bx == 1, "a turn, not a mirror: q = " .. q)
 end
 
--- the shipped data: the Deadmines have no uiMap in the client; one floor with its 29 tiles, seven boss spots and
+-- the shipped data: the Deadmines have no uiMap in the client; one floor with its 29 tiles, eight boss spots and
 -- the entrance
 local fact
 for _, e in ipairs(NS.DUNGEON_FACTS.list) do if e.key == "deadmines" then fact = e end end
@@ -42,7 +42,7 @@ for _, p in ipairs(v.spots) do
         if p.kind == "boss" then bosses = bosses + 1 else entrance = entrance + 1 end
     end
 end
-assert(bosses == 7 and entrance == 1, bosses .. " bosses, " .. entrance .. " entrances")
+assert(bosses == 8 and entrance == 1, bosses .. " bosses, " .. entrance .. " entrances")
 assert(v.hint:IsShown() and not v.pin:IsShown(), "zoom hint, no player arrow")
 
 -- a fixture: the thanes on two floors, the second without tiles; the first boss on floor 2 (where the map opens)
@@ -63,7 +63,17 @@ local keepMaps = thanes.maps
 thanes.maps = nil
 NS.ShowDungeon("thanes", "map")
 assert(v.tileMap and v.tileMap.inst == 3065 and v.floor == 2, "opens on the floor of the first boss: " .. tostring(v.floor))
-assert(v.none:IsShown() and v.none:GetText() == "Für diese Instanz hat das Spiel keine Karte.", "a floor without tiles")
+assert(not v.none:IsShown() and shown(v.tiles) == 0 and shown(v.spots) == 1 and v.hint:GetText():find("kein Bild", 1, true),
+    "a floor without tiles but with a boss: the ground, the boss and a word about it (F-308)")
+local without = {}
+for k, x in pairs(NS.DUNGEON_MAPS[3065]) do without[k] = x end
+without.b = { { 1, 25, 50, "thanes", 2 } }
+NS.DUNGEON_MAPS = { [3065] = without }
+NS.DungeonMapView.Show(v, "thanes", 2)
+assert(v.none:IsShown() and v.none:GetText() == "Für diese Instanz hat das Spiel keine Karte.", "nothing to show there: the old text")
+without.b = { { 1, 25, 50, "thanes", 2 }, { 2, 50, 50, "thanes", 1 }, { 1, 90, 10 } }
+NS.DUNGEON_MAPS = { [3065] = without }
+NS.DungeonMapView.Show(v, "thanes", 2)
 assert(v.label:GetText():find("Ebene 2 von 2", 1, true), v.label:GetText())
 assert(v.prev:IsShown() and v.prev:IsEnabled() and not v.next:IsEnabled())
 -- up a floor: three tiles, turned, placed by the scale

@@ -685,12 +685,16 @@ T.POS = {
 -- upper right corner. A tile map lies on the client's parchment shaded dark (GROUND, GROUND_TINT; GROUND_BG where the client
 -- lacks it), its border darkened over SHADE px (SHADE_A at the edge).
 T.DMAP = {
-    BOSS = 30, NEXT = 36, RIM = 2, GLOW = 3, ENTRANCE = 24, LABEL_GAP = 4, PLATE = { 0.05, 0.04, 0.03, 0.75 }, PLATE_PAD = 3,
-    SMALL = { BOSS = 24, NEXT = 28, ENTRANCE = 20 },
+    BOSS = 30, NEXT = 36, RIM = 2, GLOW = 3, ENTRANCE = 24, PASSAGE = 22, LABEL_GAP = 4, PLATE = { 0.05, 0.04, 0.03, 0.75 }, PLATE_PAD = 3,
+    SMALL = { BOSS = 24, NEXT = 28, ENTRANCE = 20, PASSAGE = 18 },
     SPREAD = 0.95, SHIFT = 0.9, ROUNDS = 12, CLICK = 4,
     RIM_COLOR = { 0, 0, 0, 0.65 }, NEXT_COLOR = { 1, 0.82, 0 }, GLOW_A = 0.9, OVER = { 1, 0.96, 0.7 },
     DOT = 12, DOT_RIM = 2, CIRCLE = 0.22, PALE = 0.45, WEDGE = 36, GLIDE = 0.12, SNAP = 15, LOOK = 0.1,
     WANTED = 0.6, WANTED_IN = 3,
+    -- the way (F-308): the whole of it WAY thick, to the next boss WAY_NEXT in gold with a dark rim and arrows
+    WAY = 2, WAY_COLOR = { 0.95, 0.90, 0.75, 0.38 }, WAY_NEXT = 3, WAY_NEXT_COLOR = { 1, 0.82, 0, 0.95 }, WAY_RIM = 1,
+    WAY_RIM_COLOR = { 0, 0, 0, 0.6 }, WAY_ARROW = 18, WAY_ARROW_EVERY = 110, WAY_ARROWS = 12,
+    WAY_GAP = 60,          -- yards between two pieces that still belong together
     LABEL_W = 320,         -- the floor's name after the arrows
     STATUS_H = 16,         -- the line under the map (the small window; a view with chips)
     GROUND = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal", GROUND_TINT = { 0.42, 0.37, 0.30 },

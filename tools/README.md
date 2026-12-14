@@ -883,7 +883,8 @@ barrow (not in its maps).
 Since 2026-12-12 (F-290, D-218) each floor carries its place in the world (pixels per yard, its top left corner, its
 heights), checked by the terrain tiles on the game's 533.33 yard grid, and those twelve instances come from the
 checked-in `tools/forever_dungeon_tiles.json`, their boss spots from EG Link's `encounters.json` (where players pulled
-the boss; marked `"f"`), else ForeverDB's Classic spot. ForeverDB's tiles win once it has them. 31 instances, 67 floors.
+the boss; marked `"f"`), else ForeverDB's Classic spot. ForeverDB's tiles win once it has them. Since F-308 31 instances, 71
+floors (four without tiles, shown all the same), 239 boss spots, 316 ways and 28 passages.
 
 Tests: `tools/tests/test_build_dungeonmaps.py` (fixture `tools/tests/fixtures/open_maps`).
 
@@ -892,6 +893,14 @@ Tests: `tools/tests/test_build_dungeonmaps.py` (fixture `tools/tests/fixtures/op
 `python3 tools/import_dungeontiles.py FOLDER`, by hand only: reads the data files of an unpacked GPL addon (named in
 `Amisia/LICENSES/THIRD-PARTY.md`; only file data ids and placements, never its pictures) and writes
 `tools/forever_dungeon_tiles.json`; its head describes the format. Tests: `tools/tests/test_import_dungeontiles.py`.
+
+### import_dungeonways.py: the ways, boss places and passages of the instance maps (F-308, D-232)
+
+`python3 tools/import_dungeonways.py ROUTES GUIDE [--out FILE]`, by hand only: reads the data files of two unpacked GPL addons
+as text (named in `Amisia/LICENSES/THIRD-PARTY.md`) and writes `tools/forever_dungeon_ways.json` in world yards; its head
+describes the format. Another licence in their TOC stops it. The log names the pages left out for want of a checked place.
+`build_dungeonmaps.py` lays the ways on our floors (cut at a floor's edge, a page off our tiles left out and named). Tests:
+`tools/tests/test_import_dungeonways.py`, `tools/tests/test_build_dungeonmaps.py`.
 
 ### build_tiertokens.py: the raids' set tokens and their set pieces (F-295, D-221)
 

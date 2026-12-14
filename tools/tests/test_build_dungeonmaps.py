@@ -173,3 +173,34 @@ def test_the_place_players_pulled_a_boss_at():
              {'encounters': {'5': {'map': 33, 'positions': [{'map': 33, 'x': 14, 'y': 0}, {'map': 1, 'x': 11, 'y': 0}]},
                              '6': {'map': 33}}}]
     assert bm.pulls(files) == {(33, 5): (10, 0)}, 'the place in the middle of the others; none of another map'
+
+
+def test_the_encounters_forever_added_have_no_place_in_the_spots_order():
+    assert bm.boss_orders({'boss': '1:227:A|2:3758:Theldren|3:231:B|4:232:C'}) == {1: (227, 'A'), 2: (231, 'B'), 3: (232, 'C')}
+
+
+def test_a_line_ends_at_the_floors_edge():
+    floor = ('', 100, 50, [], None, None)
+    assert bm.inside(floor, [(10, 10), (50, 10), (150, 10)]) == [[(10, 10), (50, 10), (100, 10)]]
+    assert bm.inside(floor, [(-10, 10), (10, 10), (10, 60), (20, 60), (20, 40)]) == [[(0, 10), (10, 10), (10, 50)], [(20, 50), (20, 40)]]
+    assert bm.inside(floor, [(-10, -10), (-10, 60)]) == []
+
+
+def test_ways_spots_and_passages():
+    maps, dungeons, credit = read()
+    ways = {'33': {'ent': [-5, -5, 1], 'links': [[-110, -110, 2, 1]], 'spots': {'2748': [-120, -115, 2, '?']}, 'legs': [
+        {'key': 'sfk', 'enc': 0, 'src': 'R', 'floor': 1, 'pts': [-5, -5, -100, -100]},
+        {'key': 'sfk', 'enc': 2748, 'src': 'R', 'floor': 2, 'pts': [-110, -110, -120, -115]},
+        {'key': 'sfk', 'enc': 2748, 'src': 'R', 'page': 'sfk/9', 'pts': [900, 900, 950, 950]},
+        {'key': 'sfk', 'enc': 9, 'src': 'R', 'page': 'sfk/8', 'pts': [-5, -5, -20, -20]}]}}
+    src = {k: v for k, v in maps.items()}
+    src[33] = {**maps[33], 'ent': None, 'boss': None}
+    d = bm.build(src, dungeons, FACTS, EXTRA, {}, ways)[0][33]
+    assert d['boss'][0][0] == 2 and d['boss'][0][3:] == ('sfk', 1, '?')
+    assert d['ent'][0] == 1
+    assert [w[:3] for w in d['ways']] == [('sfk', 0, 1), ('sfk', 1, 2), ('sfk', 0, 1)], 'the page beside every floor is left out'
+    # told from floor 2; the way goes on from 1 to 2, the way back is the told one
+    assert sorted((k[0], k[3]) for k in d['links']) == [(1, 2), (2, 1)]
+    ns = lua_data.load(bm.render({33: d}, credit), 'DungeonMaps.lua').DUNGEON_MAPS[33]
+    assert ns.w[2][1] == 'sfk' and ns.w[2][2] == 1 and ns.w[2][3] == 2 and len(ns.w[2][4].split()) == 4
+    assert ns.b[1][6] == '?' and ns.l[1][4] in (1, 2)

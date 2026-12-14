@@ -107,6 +107,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Nach dem Update WoW einmal ganz schließen und neu starten; `/reload` reicht nicht (neue Dateien, neue Tastenbelegung).
 - Notiz: Bitte auch einmal `/amisia selbsttest position kampf` vor einem Kampf im Dungeon eingeben: Amisia liest dann 15 Sekunden mit und schaltet nichts um. Danach den Spielstand wie gewohnt (`/reload` oder Ausloggen); auf dem N100 liest `tools/pos_replay.py` die Messungen, `build.py errors` zeigt blockierte Aktionen.
 
+### F-308 Weg, Bosse und Durchgänge auf den Dungeon- und Raidkarten
+- Version: 2.145.0
+- Status: gebaut
+- Prüfung: Wenn du auf der Seite Raids die Karte der Tiefengrabhügel öffnest, dann stehen dort der Eingang, acht Bosse und eine Linie, deren goldenes Stück mit Pfeilen zum ersten Boss führt.
+- Prüfung: Wenn in einem Dungeon der nächste Boss stirbt, dann rückt das goldene Stück auf der Karte zum übernächsten weiter.
+- Prüfung: Wenn du auf der Karte des Hyjalgipfels auf eine Tür klickst, dann öffnet sich die andere Ebene mit Bossen und Weg auf dunklem Grund, und die Zeile darunter sagt, dass das Spiel kein Bild davon hat.
+- Prüfung: Wenn du in den Einstellungen unter Dungeonkarte "Weg auf der Karte" auf "aus" stellst, dann verschwindet die Linie sofort.
+- Prüfung: Wenn du die Karte der Schwarzfelstiefen öffnest, dann steht Lord Incendius am Schwarzen Amboss und nicht mehr am Platz seines Nachbarn.
+- Notiz: Spec `docs/specs/2026-12-14-dungeonwege.md`, DECISIONS D-232. Ohne Weg: Burg Schattenfang und Teile von Gnomeregan, Scholomance, Stratholme, Schwarzfelsspitze und dem Tempel von Atal'Hakkar.
+
 ### F-291 Kleine Dungeonkarte, Bossbilder auf der Karte, zwölf neue Karten
 - Version: 2.138.0
 - Status: gebaut

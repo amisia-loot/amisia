@@ -29,8 +29,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'forever_dungeon_tiles.json')
 # instance map id -> its floors there (uiMap ids, or 1000000 + instance * 10 + level for its own), the order of ours
 FLOORS = {
-    33: (310, 311, 312, 313, 314, 315), 47: (301,), 209: (219,), 2959: (1029591,), 2970: (1029701, 1029702),
-    2974: (1029741, 1029742, 1029743, 1029744, 1029745, 1029746), 2981: (1029811,), 2994: (1029941, 1029942),
+    33: (310, 311, 312, 313, 314, 315), 47: (301,), 209: (219,), 2959: (1029591, 1029592), 2970: (1029701, 1029702),
+    2974: (1029741, 1029742, 1029743, 1029744, 1029745, 1029746), 2981: (1029811, 1029812, 1029813, 1029814), 2994: (1029941, 1029942),
     2998: (1029981,), 3001: (1030011,), 3039: (1030391,), 3052: (1030521,),
 }
 MAP_W, MAP_H = 1002, 668
@@ -172,6 +172,13 @@ def lay_out(tiles, clip=None):
     return floor
 
 
+def bare(world):
+    """The floor of a rectangle of the world without tiles."""
+    north, west = world[2] - world[0], world[3] - world[1]
+    s = round(min(SCALE, MAX_PIXELS / north, MAX_PIXELS / west), 5)
+    return {'w': math.ceil(west * s), 'h': math.ceil(north * s), 's': s, 'x': round(world[2], 2), 'y': round(world[3], 2), 't': ''}
+
+
 def boss_levels(folder):
     """{encounter id: floor} of the boss stops of the default routes."""
     out = {}
@@ -188,12 +195,16 @@ def extract(folder):
         floors = []
         for fid in ids:
             place = places[fid]
-            if fid in north:     # already north up, so without the rounding of the turned texture coordinates
+            if north.get(fid, (0, 0))[1]:     # already north up, so without the rounding of the turned texture coordinates
                 world, parts = north[fid]
                 tiles = [whole_tile(p, world) for p in parts]
-            else:
+            elif drawn.get(fid):
                 world = place['world']
                 tiles = [whole_tile(p, world, place['frame']) for p in drawn[fid]]
+            else:
+                # a floor the client has no minimap picture of: its place alone, for the bosses and the way (F-308)
+                floors.append({'n': place['n'], 'de': place['de'], **bare(place['world'])})
+                continue
             floors.append({'n': place['n'], 'de': place['de'], **lay_out(tiles, world)})
         r = {'floors': floors}
         level = {str(e): ids.index(f) + 1 for e, f in sorted(levels.items()) if f in ids}

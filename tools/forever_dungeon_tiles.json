@@ -1,5 +1,5 @@
 {
- "_source": "Forever Dungeon Routes 1.7.0, Copyright (c) 2026 Checkov23, https://github.com/Checkov23/ForeverDungeonRoutes: Data/Minimaps.lua, Data/Floors.lua, Data/Pictures.lua, Data/DefaultRoutes.lua (only the floor of a boss)",
+ "_source": "Forever Dungeon Routes 1.7.1, Copyright (c) 2026 Checkov23, https://github.com/Checkov23/ForeverDungeonRoutes: Data/Minimaps.lua, Data/Floors.lua, Data/Pictures.lua, Data/DefaultRoutes.lua (only the floor of a boss)",
  "_licence": "GPL-3.0-or-later (data only; its folders maps/ and tiles/ are not under the GPL and not used)",
  "_changes": "written by tools/import_dungeontiles.py: whole tiles at their place in the world, laid out in floor pixels; the format is described there",
  "instances": {
@@ -122,8 +122,27 @@
      "x": 609.29,
      "y": 914.89,
      "t": "6982326:-264:-795:927:927:0 6982322:662:-795:927:927:0 6982391:1588:-795:927:927:0 6982332:-264:131:927:928:0 6982328:662:131:927:928:0 6982395:1588:131:927:928:0 6982439:-264:1058:927:927:0 6982441:662:1058:927:927:0 6982489:1588:1058:927:927:0"
+    },
+    {
+     "n": "The Underbelly",
+     "de": "Die Schattenseite",
+     "w": 1402,
+     "h": 1331,
+     "s": 2,
+     "x": 604.35,
+     "y": 695.07,
+     "t": ""
     }
-   ]
+   ],
+   "level": {
+    "3298": 1,
+    "3299": 1,
+    "3300": 1,
+    "3301": 1,
+    "3302": 1,
+    "3303": 1,
+    "3311": 2
+   }
   },
   "2970": {
    "floors": [
@@ -241,8 +260,53 @@
      "x": -4266.67,
      "y": 5866.67,
      "t": "7268890:0:0:420:420:0 7268892:419:0:421:420:0 7268950:839:0:420:420:0 7268952:1258:0:421:420:0 7268954:1678:0:421:420:0 7268898:0:419:420:421:0 7268900:419:419:421:421:0 7268956:839:419:420:421:0 7268958:1258:419:421:421:0 7268960:1678:419:421:421:0 7268906:0:839:420:420:0 7268908:419:839:421:420:0 7268962:839:839:420:420:0 7268964:1258:839:421:420:0 7268966:1678:839:421:420:0 7268914:0:1258:420:421:0 7268916:419:1258:421:421:0 7268968:839:1258:420:421:0 7268970:1258:1258:421:421:0 7268972:1678:1258:421:421:0"
+    },
+    {
+     "n": "The Undergrove",
+     "de": "Das Unterholz",
+     "w": 2048,
+     "h": 1367,
+     "s": 1.08895,
+     "x": -4438.08,
+     "y": 5105.86,
+     "t": ""
+    },
+    {
+     "n": "The Rootspire",
+     "de": "Die Wurzelspitze",
+     "w": 639,
+     "h": 426,
+     "s": 2,
+     "x": -4933.53,
+     "y": 5145.05,
+     "t": ""
+    },
+    {
+     "n": "Dreambound Pinnacle",
+     "de": "Die Traumgebundene Spitze",
+     "w": 406,
+     "h": 271,
+     "s": 2,
+     "x": -4714.21,
+     "y": 14374.85,
+     "t": ""
     }
-   ]
+   ],
+   "level": {
+    "3337": 1,
+    "3338": 1,
+    "3339": 1,
+    "3340": 1,
+    "3341": 1,
+    "3342": 1,
+    "3343": 1,
+    "3344": 1,
+    "3345": 2,
+    "3346": 2,
+    "3347": 3,
+    "3348": 3,
+    "3349": 4
+   }
   },
   "2994": {
    "floors": [

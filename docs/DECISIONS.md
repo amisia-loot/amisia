@@ -6873,3 +6873,25 @@ speichern wer was bekommen hat ohne plündermeister", zum Vorschlag "Ja, eintrag
 **Grund:** Im 10er-Raid ohne Plündermeister blieb die Seite Vergaben leer, und die Website erfuhr nicht, wer was bekam.
 **Folge:** Einstellung `raidlog.groupAwards`. Übergabe-Liste und Würfelrunden lassen diese Vergaben außen vor. Gibt ein Gewinner sein Item weiter, ändert ein Offizier die Vergabe.
 **Durchgesetzt durch:** `tests/test_group_awards.lua`, `tests/test_group_awards_sync.lua`.
+
+## D-232 Wege, Bossorte und Durchgänge der Karten aus zwei GPL-Addons, über Weltkoordinaten geprüft
+
+**Datum:** 2026-12-14
+**Entscheidung:** (F-308, Spec `docs/specs/2026-12-14-dungeonwege.md`; Nutzer 2026-12-14: "such man addon die ini und raid maps am besten machen
+lad die runter und schau wie man das am besten für uns verbessern kann", zu den sieben Schritten "Bosse und Weg (1+2)") Ergänzt D-202 und D-218.
+- **Zwei Quellen, je eine Hälfte:** die neuen Dungeons und die Raids aus dem Addon, das schon die Kacheln gibt (D-218), die alten Dungeons aus einem
+  zweiten GPL-3.0-Addon. Die alten Wege des ersten sind von den Karten einer fremden Seite abgezeichnet und werden nicht gelesen.
+- **Nur Text, kein Bild, nichts ausgeführt:** `tools/import_dungeonways.py` liest die Dateien als Text und schreibt `tools/forever_dungeon_ways.json`.
+- **Alles geht über die Welt:** Eine Seite der zweiten Quelle ohne eigene Weltmatrix wird nur übernommen, wenn mindestens vier gemeinsame Punkte
+  (Questziele, unsere Bossorte) auf 8 Pixel passen, ohne Drehung, und der Weg auf unseren Kacheln liegt. Sonst fehlt der Weg lieber.
+- **Reihenfolge der Bossorte:** in Forever gesehen ("f"), dann Wege ("g", unsicher "?"), dann Classic-Daten. Der Tooltip sagt es.
+- **Gold bis zum nächsten Boss der Liste** (derselbe wie in Dungeon-Leiste und Goldring), am Stück vom letzten toten Boss davor oder vom Anfang des
+  Flügels; der übliche Weg hat oft eine andere Reihenfolge als die Bossliste und darf an lebenden Bossen vorbeiführen.
+- **Durchgänge als Tür** ohne "hinauf" oder "hinunter": Die Höhen der neuen Ebenen kennt keine Quelle.
+- **Nummern der Bossorte:** ForeverDBs Bossliste zählt die von Forever ergänzten Begegnungen 3758 bis 3761 mit, seine Bossorte nicht.
+  `boss_orders` lässt sie aus; vorher standen in den Schwarzfelstiefen und in Düsterbruch Bosse am Platz des Nachbarn.
+**Grund:** Den Karten der neuen Raids fehlten Bosse und Eingang, und die Frage im Dungeon ist "wo lang?", nicht nur "wo bin ich?".
+**Folge:** Einstellung `dungeonmap.way`; vier Ebenen ohne Kacheln werden gezeigt; der Hyjalgipfel bekommt seine Begegnungen in fester Reihenfolge.
+Offen: Der Textteil CREDITS der zweiten Quelle nennt noch GPL v2, ihre TOC und die beiliegende Lizenz GPL-3.0; Amisia hält sich an die Lizenzdatei.
+**Durchgesetzt durch:** `tests/test_dungeon_ways.lua`, `tools/tests/test_import_dungeonways.py`,
+`tools/tests/test_build_dungeonmaps.py` (Nummern, Wege, Kartenrand).

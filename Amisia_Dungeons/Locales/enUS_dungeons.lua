@@ -921,6 +921,16 @@ L["Classic-Daten: in Forever kann die Chance anders sein."] = "Classic data: the
 -- UI/DungeonMapView.lua (F-291)
 L["Nächster Boss"] = "Next boss"
 L["Hier begann der Kampf bei anderen Spielern in Forever."] = "Where the fight began for other players in Forever."
+L["Ort nach Berichten anderer Spieler in Forever."] = "Place as other players in Forever report it."
+L["Nur ungefähr: Der genaue Ort ist noch nicht bekannt."] = "Only roughly: the exact place is not known yet."
+L["Durchgang: %s"] = "Passage: %s"
+L["Klick: zu dieser Ebene"] = "Click: go to this level"
+L["Von dieser Ebene hat das Spiel kein Bild. Bosse und Weg stehen trotzdem da."] = "The game has no picture of this level. Bosses and the way are shown all the same."
+L["Weg auf der Karte"] = "Way on the map"
+L["ganzer Weg"] = "whole way"
+L["nur zum nächsten Boss"] = "only to the next boss"
+L["aus##Weg"] = "off"
+L["Eine Linie zeigt den üblichen Weg durch den Dungeon oder Raid, das Stück zum nächsten Boss in Gold. Wo es mehrere Ebenen gibt, führt ein Klick auf eine Tür zur anderen Ebene."] = "A line shows the usual way through the dungeon or raid, the part to the next boss in gold. Where there are several levels, a click on a door goes to the other one."
 L["Ungefährer Ort des Eingangs"] = "Approximate place of the entrance"
 -- the bosses marked to kill (F-294): UI/DungeonMapView.lua, Gear/DungeonBar.lua
 L["Markiert: diesen Boss willst du töten"] = "Marked: you want to kill this boss"

@@ -182,6 +182,22 @@ Data from ForeverDB.net (https://foreverdb.net)
 - Data used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (the floors and tiles of Shadowfang Keep, Razorfen Kraul, Zul'Farrak,
   Dalaran, the Drowned City, Blackmaw Hold, Hyjal Summit, Alcaz Prison, the Excavation Site, the Shaper's Terrace,
   Krol'dok Stronghold and the Barrow Deeps; F-290).
+- Since 2026-12-14 from its version 1.7.1 also the ways through the raids and the new dungeons, the places of their bosses,
+  their entrances and the passages between floors, and the floors without a picture (`Data/DefaultRoutes.lua`; F-308).
+  Changed: turned into places in the world, cut at the bosses and thinned (`tools/import_dungeonways.py`,
+  `tools/forever_dungeon_ways.json`). Not used: its routes of the old dungeons, which are drawn after another site's maps.
+
+### EzWoW - Dungeon Route Guide (GPL-3.0): ways of the old dungeons
+
+- Source: EzWoW - Dungeon Route Guide 2.0.44 by ezwow-addons, https://www.curseforge.com/wow/addons/dungeonrouteguide,
+  licensed under the GNU General Public License v3.0 (its TOC and its `LICENSE.txt`; its `CREDITS.txt` still names version 2
+  while pointing to that file). Many of its places come from CMaNGOS classic-db (GPL-3.0,
+  https://github.com/cmangos/classic-db, Copyright (C) the CMaNGOS project and its contributors).
+- Data used: the ways from boss to boss and the places of some bosses in the old dungeons (`Data/RoutePaths.lua`,
+  `Data/MinimapData.lua`, `Data/DungeonData.lua`). None of its code and none of its pictures.
+- Changes to the data (2026-12-14): `tools/import_dungeonways.py` turns them into places in the world, leaves out the pages
+  whose place cannot be checked, thins the lines and writes `tools/forever_dungeon_ways.json`.
+- Data used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (`w`, and the boss places ForeverDB has none of; F-308).
 
 ## Picture of Barrow Deeps
 

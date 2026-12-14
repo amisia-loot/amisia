@@ -23,7 +23,7 @@ for inst in pairs(NS.Data("DUNGEON_MAPS")) do
         assert(near(dist(x, y, floor.fx, floor.fy) * floor.s, math.sqrt(123 ^ 2 + 45 ^ 2)), "true to scale")
     end
 end
-assert(maps == 31 and floors == 67 and turned == 9, maps .. " maps, " .. floors .. " floors, " .. turned .. " turned")
+assert(maps == 31 and floors == 71 and turned == 9, maps .. " maps, " .. floors .. " floors, " .. turned .. " turned")
 assert(F.Map(1) == nil and F.Map(nil) == nil, "no instance, no map")
 
 -- north is up, west is left: yards times s

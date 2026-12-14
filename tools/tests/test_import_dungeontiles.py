@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.dirname(HERE))
 import build_dungeonmaps as bm  # noqa: E402
 import import_dungeontiles as it  # noqa: E402
 
+# floors the client has no minimap picture of (F-308)
+BARE = ('The Underbelly', 'The Undergrove', 'The Rootspire', 'Dreambound Pinnacle')
 WORLD = (0, 0, 668, 1002)     # a map of one pixel per yard: north 668 at the top, west 1002 at the left
 
 
@@ -70,4 +72,5 @@ def test_the_checked_in_file():
         assert len(r['floors']) == len(it.FLOORS[int(inst)])
         assert bm.off_grid(bm.extra_floors(r, None)) is None
         for f in r['floors']:
-            assert len(bm.tiles(f['t'])) == len(f['t'].split()) > 0 and max(f['w'], f['h']) <= 2048 and abs(f.get('a', 0)) <= 45
+            assert len(bm.tiles(f['t'])) == len(f['t'].split()) and bool(f['t']) == (f['n'] not in BARE), f['n']
+            assert max(f['w'], f['h']) <= 2048 and abs(f.get('a', 0)) <= 45

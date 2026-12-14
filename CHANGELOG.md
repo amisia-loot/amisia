@@ -12,6 +12,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     text, the statistics and the export show it too. Raids of the last two weeks that were recorded without awards get
     theirs after the login.
 
+- feat(dungeons): the maps show the way, every boss and the doors between the levels (F-308)
+
+    A line runs through the dungeon or raid in the usual order, the part to the next boss in gold with arrows; it moves on when
+    a boss dies. The Barrow Deeps, Hyjal Summit, the Ruins of Lordaeron and the Shaper's Terrace now have their bosses and
+    entrances. A door marks the passage to another level, and a click on it goes there. Levels the game has no picture of are
+    shown too. The line can be shortened or turned off in the settings, Dungeon map. WoW needs a full restart once for the new
+    symbol.
+
+- fix(dungeons): the bosses of Blackrock Depths and Dire Maul stand in the right places on the map (F-308)
+
+    Most of them stood one boss further, at the place of their neighbour.
+
 ## [v2.144.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.144.0) (2026-12-14)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.143.1...v2.144.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

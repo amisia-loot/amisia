@@ -48,6 +48,7 @@ import open_sources  # noqa: E402  (the cache and its sandboxed Lua reader, D-20
 OUT = modules.data_file('DungeonMaps.lua')
 FACTS = modules.data_file('DungeonData.lua')
 EXTRA = os.path.join(HERE, 'forever_dungeon_tiles.json')
+WAYS = os.path.join(HERE, 'forever_dungeon_ways.json')
 CACHE = open_sources.CACHE
 # the legends this builder knows; another one leaves the file out (a changed format never breaks the build)
 MAPS_LEGEND = '-- [map] = { floors = { { n, w, h, s, x, y, t = "fdid:x:y:w:h:q ..."'
@@ -58,6 +59,10 @@ ENTRANCE = re.compile(r'^(\d+):(-?[\d.]+):(-?[\d.]+)$')
 HEIGHTS = re.compile(r'^(-?[\d.]+):(-?[\d.]+)$')
 GRID = 1600 / 3         # a terrain tile of the game, yards: every one lies on this grid
 GRID_SLACK = 1          # yards a terrain tile may be off it (the tiles' places are whole pixels)
+HALF = 0.5              # share of a page's ways that has to run over a floor of ours
+MOST = 0.75             # and the share of what lies inside of that floor: less, and the page is laid wrong (Shadowfang Keep)
+ADDED = (3758, 3759, 3760, 3761)     # Theldren, Isalien, Jarien and Sothos, Mor Grayhoof
+PASSAGE = 25            # yards two ways may lie apart where one floor leads to the other, and two passages to count as one
 BESIDE = 20             # yards a boss may stand beside the tiles of a floor when none lies under him
 PART = re.compile(r'^Part \d+(?::\s*(.*))?$')
 
@@ -161,6 +166,11 @@ def floor_at(floors, x, y, level=None):
         px, py = to_floor(frame, x, y)
         if not (0 <= px <= w and 0 <= py <= h):
             continue
+        if not ts:
+            # no picture to stand on: only when the data name this floor
+            if i == level:
+                under.append(i)
+            continue
         dist = min(math.hypot(max(t[1] - px, 0, px - t[1] - t[3]), max(t[2] - py, 0, py - t[2] - t[4])) for t in ts)
         if dist == 0:
             under.append(i)
@@ -205,9 +215,10 @@ def extra_floors(r, src):
     return out
 
 
-def extra_spots(inst, floors, level, src, orders, facts, seen):
-    """The boss spots and the entrance of such an instance: where players pulled the boss in Forever ("f"), else
-    ForeverDB's Classic spot, both through the world onto the floor with a tile there."""
+def extra_spots(inst, floors, level, src, orders, facts, seen, way=None):
+    """The boss spots and the entrance of such an instance: where players pulled the boss in Forever ("f"), else the place
+    of the ways ("g", "?" a guess; F-308), else ForeverDB's Classic spot, all through the world onto the floor with a tile
+    there."""
     classic = {}
     frames = [frame_of(fl) for fl in (src or {}).get('floors') or []]
 
@@ -223,16 +234,146 @@ def extra_spots(inst, floors, level, src, orders, facts, seen):
     spots = []
     for f in facts:
         for i, enc in enumerate(f.get('enc') or [], 1):
-            at = seen.get((inst, enc)) or classic.get(enc)
+            told = ((way or {}).get('spots') or {}).get(str(enc))
+            at = seen.get((inst, enc)) or told or classic.get(enc)
             fl = floor_at(floors, at[0], at[1], level.get(str(enc))) if at else None
             if not fl:
                 log(f'build_dungeonmaps: {f["key"]}: no spot for encounter {enc}' + (' (its floor is open)' if at else ''))
                 continue
-            spots.append((fl, *percent(floors[fl - 1], *at), f['key'], i) + (('f',) if (inst, enc) in seen else ()))
+            src_mark = 'f' if (inst, enc) in seen else told and (told[3] if told[3:] else 'g')
+            spots.append((fl, *percent(floors[fl - 1], *at[:2]), f['key'], i) + ((src_mark,) if src_mark else ()))
     m = ENTRANCE.match(((src or {}).get('ent') or '').strip())
     at = place(int(m.group(1)), m.group(2), m.group(3)) if m else None
     fl = floor_at(floors, *at) if at else None
-    return spots, (fl, *percent(floors[fl - 1], *at)) if fl else None
+    return spots, (fl, *percent(floors[fl - 1], *at)) if fl else told_entrance(floors, way)
+
+
+def told_entrance(floors, way):
+    """The entrance of the ways (F-308) on its floor, or None."""
+    at = (way or {}).get('ent')
+    fl = at and (at[2] if at[2:] and at[2] else floor_at(floors, at[0], at[1]))
+    return (fl, *percent(floors[fl - 1], *at[:2])) if fl and floors[fl - 1][4] else None
+
+
+def told_spots(inst, floors, spots, facts, seen, way):
+    """The bosses a ForeverDB instance has no spot for: where players pulled them ("f"), else the place of the ways."""
+    have = {(b[3], b[4]) for b in spots}
+    out = []
+    for f in facts:
+        for i, enc in enumerate(f.get('enc') or [], 1):
+            told = ((way or {}).get('spots') or {}).get(str(enc))
+            at = seen.get((inst, enc)) or told
+            if (f['key'], i) in have or not told or not all(fl[4] for fl in floors):
+                continue
+            mark = 'f' if (inst, enc) in seen else told[3] if told[3:] else 'g'
+            # "c": Classic data as ours, its floor not told
+            fl = floor_at(floors, at[0], at[1], None if told[3:] == ['c'] else 1)
+            if fl:
+                out.append((fl, *percent(floors[fl - 1], *at[:2]), f['key'], i) + (() if mark == 'c' else (mark,)))
+    return out
+
+
+def on_tiles(floor, x, y):
+    _, w, h, ts, frame, _ = floor
+    px, py = to_floor(frame, x, y)
+    return any(t[1] <= px <= t[1] + t[3] and t[2] <= py <= t[2] + t[4] for t in ts if 0 <= px <= w and 0 <= py <= h)
+
+
+def inside(floor, pts):
+    """The pieces of a line of floor pixels [(x, y)] inside of the floor, cut at its edge."""
+    _, w, h = floor[:3]
+    out = []
+    for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+        dx, dy, t0, t1 = bx - ax, by - ay, 0.0, 1.0
+        for d, low, high in ((dx, -ax, w - ax), (dy, -ay, h - ay)):
+            if d:
+                t0, t1 = max(t0, min(low / d, high / d)), min(t1, max(low / d, high / d))
+            elif low > 0 or high < 0:
+                t1 = -1
+        if t0 >= t1:
+            continue
+        a, b = (ax + dx * t0, ay + dy * t0), (ax + dx * t1, ay + dy * t1)
+        if out and t0 == 0 and math.dist(out[-1][-1], a) < 1e-6:
+            out[-1].append(b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def walked(pts, step=5):
+    """Points every step yards along a leg's [north, west, ...]."""
+    ps = list(zip(pts[0::2], pts[1::2]))
+    out = [ps[0]]
+    for a, b in zip(ps, ps[1:]):
+        n = max(1, int(math.dist(a, b) // step))
+        out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
+    return out
+
+
+def floors_of_pages(floors, spots, facts, legs, name=''):
+    """{page: our floor} for the legs without one: the floor most of the page's ways run over, a boss at the end of one
+    of them counting like a long way. A page that runs over no floor for at least HALF of its length, and for MOST of
+    what lies inside of that floor, has none."""
+    place = {(f['key'], f['enc'][b[4] - 1]): b[0] for f in facts for b in spots if b[3] == f['key'] and f.get('enc')}
+    out, pages = {}, {}
+    for leg in legs:
+        if not leg.get('floor'):
+            pages.setdefault(leg['page'], []).append(leg)
+    for page, ls in pages.items():
+        pts = [p for leg in ls for p in walked(leg['pts'])]
+        best = []
+        for i, fl in enumerate(floors, 1):
+            if fl[4] and fl[3]:
+                over = sum(on_tiles(fl, *p) for p in pts) / len(pts)
+                within = sum(0 <= x <= fl[1] and 0 <= y <= fl[2] for x, y in (to_floor(fl[4], *p) for p in pts))
+                if over * len(pts) < MOST * within:
+                    over = 0
+                last = {leg['enc']: leg for leg in ls if leg['enc']}
+                met = sum(1 for e, leg in last.items() if place.get((leg['key'], e)) == i)
+                best.append((over >= HALF, met, over, -i))
+        best.sort(reverse=True)
+        if best and best[0][0]:
+            out[page] = -best[0][3]
+        log(f'build_dungeonmaps: {name}{page}: ' + (f'floor {out[page]} ({best[0][2]:.0%}, {best[0][1]} bosses)' if page in out
+                                                    else 'on no floor of ours, its ways left out'))
+    return out
+
+
+def ways_of(inst, d, facts, way):
+    """(ways, passages) of an instance (F-308): the ways [(key, place in the order or 0, floor, [pixels])] in their order,
+    the passages [(floor, x, y, to floor)], in percent: the told ones, and where a way goes on on another floor."""
+    floors = d['floors']
+    legs = (way or {}).get('legs') or []
+    if not legs or not all(fl[4] for fl in floors):
+        return [], []
+    pages = floors_of_pages(floors, d['boss'], facts, legs, f'{inst} ')
+    nth = {(f['key'], enc): i for f in facts for i, enc in enumerate(f.get('enc') or [], 1)}
+    out, run = [], []
+    for leg in legs:
+        fl = leg.get('floor') or pages.get(leg.get('page'))
+        # a floor of the ways ours does not have
+        if not fl or fl > len(floors):
+            run.append(None)
+            continue
+        for piece in inside(floors[fl - 1], [to_floor(floors[fl - 1][4], *p) for p in zip(leg['pts'][0::2], leg['pts'][1::2])]):
+            px = [round(v) for p in piece for v in p]
+            if math.dist(px[:2], px[-2:]) or len(px) > 4:
+                out.append((leg['key'], nth.get((leg['key'], leg['enc']), 0), fl, px))
+        run.append((fl, leg))
+    links = []
+
+    def link(fl, to, x, y):
+        near = [k for k in links if k[0] == fl and k[1] == to and math.dist(k[2:], (x, y)) < PASSAGE]
+        if not near:
+            links.append((fl, to, x, y))
+    for x, y, fl, to in (way or {}).get('links') or []:
+        link(fl, to, x, y)
+    for a, b in zip(run, run[1:]):
+        if a and b and a[0] != b[0] and a[1]['key'] == b[1]['key'] and math.dist(a[1]['pts'][-2:], b[1]['pts'][:2]) < PASSAGE:
+            link(a[0], b[0], *a[1]['pts'][-2:])
+            link(b[0], a[0], *b[1]['pts'][:2])
+    # a door at the edge of the tiles stays on the floor
+    return out, [(fl, *(min(100, max(0, v)) for v in percent(floors[fl - 1], x, y)), to) for fl, to, x, y in links]
 
 
 def floor_name(n):
@@ -246,12 +387,17 @@ def floor_name(n):
 
 
 def boss_orders(dungeon):
-    """ForeverDB's bosses of one instance: {order: (encounter id, name)}."""
-    out = {}
+    """ForeverDB's bosses of one instance as its map spots number them: {order: (encounter id, name)}. Dungeons.lua counts
+    the encounters Forever added to the old dungeons (ADDED), the spots of DungeonMaps.lua do not: every boss after one
+    moves up by it (found 2026-12-14 against a second source: Blackrock Depths and Dire Maul stood one boss off)."""
+    out, less = {}, 0
     for part in ((dungeon or {}).get('boss') or '').split('|'):
         bits = part.split(':', 2)
         if len(bits) == 3 and bits[0].isdigit() and bits[1].isdigit():
-            out[int(bits[0])] = (int(bits[1]), bits[2])
+            if int(bits[1]) in ADDED:
+                less += 1
+                continue
+            out[int(bits[0]) - less] = (int(bits[1]), bits[2])
     return out
 
 
@@ -273,7 +419,7 @@ def boss_of(enc, name, facts):
     return None
 
 
-def build(maps, dungeons, facts, extra=None, seen=None):
+def build(maps, dungeons, facts, extra=None, seen=None, ways=None):
     """{instance: {'floors': [(name, w, h, [tiles], frame|None, German name)], 'boss': [(floor, x, y, key|None, n|None)
     or with a sixth "f"], 'ent': (f, x, y)}} for the instances of the facts with at least one tiled floor; and the notes
     (instance -> why it has no map). extra: the instances of forever_dungeon_tiles.json, taken where ForeverDB has no
@@ -294,8 +440,9 @@ def build(maps, dungeons, facts, extra=None, seen=None):
                 why[inst] = f'{keys}: a terrain tile off the grid ({off})'
                 continue
             spots, ent = extra_spots(inst, floors, x.get('level') or {}, r, boss_orders(dungeons.get(inst)), by_inst[inst],
-                                     seen or {})
+                                     seen or {}, (ways or {}).get(str(inst)))
             out[inst] = {'floors': floors, 'boss': spots, 'ent': ent, 'extra': True}
+            out[inst]['ways'], out[inst]['links'] = ways_of(inst, out[inst], by_inst[inst], (ways or {}).get(str(inst)))
             continue
         if not isinstance(r, dict) or not r.get('floors'):
             reason = r.get('why') if isinstance(r, dict) else None
@@ -326,7 +473,10 @@ def build(maps, dungeons, facts, extra=None, seen=None):
         m = ENTRANCE.match((r.get('ent') or '').strip())
         if m and 1 <= int(m.group(1)) <= len(floors):
             ent = (int(m.group(1)), _num(m.group(2)), _num(m.group(3)))
-        out[inst] = {'floors': floors, 'boss': spots, 'ent': ent}
+        way = (ways or {}).get(str(inst))
+        spots += told_spots(inst, floors, spots, by_inst[inst], seen or {}, way)
+        out[inst] = {'floors': floors, 'boss': spots, 'ent': ent or told_entrance(floors, way)}
+        out[inst]['ways'], out[inst]['links'] = ways_of(inst, out[inst], by_inst[inst], way)
     return out, why
 
 
@@ -367,9 +517,15 @@ def render(data, credit):
             '-- data of Forever Dungeon Routes (Copyright (c) 2026 Checkov23, GPL-3.0-or-later), changed for Amisia',
             '-- (tools/forever_dungeon_tiles.json).',
         ]
-    if any(b[5:] for d in data.values() for b in d['boss']):
+    if any(b[5:] == ('f',) for d in data.values() for b in d['boss']):
         L.append('-- EG Link, the spots marked "f": ' + open_sources.SOURCES['eglink']['credit'] + ';')
         L.append('-- of the places where players pulled a boss one is kept, turned into percent of the floor (changed).')
+    if any(d.get('ways') for d in data.values()):
+        L += [
+            '-- The ways (w), the passages (l) and the places "g" and "?" (F-308, tools/forever_dungeon_ways.json): the raids and',
+            '-- Forever\'s new dungeons from Forever Dungeon Routes (Copyright (c) 2026 Checkov23, GPL-3.0-or-later), the old',
+            '-- dungeons from EzWoW - Dungeon Route Guide (GPL-3.0); both changed for Amisia.',
+        ]
     L += [
         '-- [instance map id] = { f = floors { { name (the bosses ForeverDB names on it, or the place, ""), w, h (floor pixels),',
         '--   "fdid:x:y:w:h:q ..." (the client\'s tiles in floor pixels, q quarter turns clockwise; "" none),',
@@ -377,8 +533,10 @@ def render(data, credit):
         '--   z0..z1 its heights; all missing: unknown, z0 and z1 alone missing: only the heights are),',
         '--   a = degrees the whole floor is turned clockwise against north up (missing: 0), de = the name in German } },',
         '--   b = boss spots { { floor, x, y (percent of the floor), dungeon key, place in its order (both nil: unnamed),',
-        '--   "f" (where players pulled it in Forever; missing: Classic data) } },',
-        '--   e = the entrance { floor, x, y } }',
+        '--   "f" (where players pulled it in Forever), "g" (from the ways below), "?" (there too, but only guessed); missing:',
+        '--   Classic data } }, e = the entrance { floor, x, y },',
+        '--   w = the ways, in their order { { dungeon key, the boss it leads to (its place in the order, 0: none), floor,',
+        '--   "x y x y ..." (floor pixels) } }, l = passages { { floor, x, y (percent), to floor } } }',
         'local _, ns = ...',
         '',
         'ns.DUNGEON_MAPS = {',
@@ -393,16 +551,30 @@ def render(data, credit):
             parts = []
             for fl, x, y, key, n, *src in d['boss']:
                 parts.append('{ %d, %s, %s%s%s }' % (fl, x, y, (', %s, %d' % (_s(key), n)) if key else '',
-                                                     ', "f"' if src else ''))
+                                                     ', ' + _s(src[0]) if src else ''))
             L.append('        b = { %s },' % ', '.join(parts))
         if d['ent']:
             L.append('        e = { %d, %s, %s },' % d['ent'])
+        if d.get('ways'):
+            L.append('        w = {')
+            L += ['            { %s, %d, %d, "%s" },' % (_s(k), n, fl, ' '.join(map(str, px))) for k, n, fl, px in d['ways']]
+            L.append('        },')
+        if d.get('links'):
+            L.append('        l = { %s },' % ', '.join('{ %d, %s, %s, %d }' % k for k in d['links']))
         L.append('    },')
     L += ['}', '']
     return lua_data.lazy('\n'.join(L), 'DUNGEON_MAPS', len(data))
 
 
 def load_extra(path=EXTRA):
+    if not os.path.exists(path):
+        log(f'build_dungeonmaps: no {os.path.basename(path)}')
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)['instances']
+
+
+def load_ways(path=WAYS):
     if not os.path.exists(path):
         log(f'build_dungeonmaps: no {os.path.basename(path)}')
         return {}
@@ -427,6 +599,15 @@ def load_facts(path=FACTS):
     return [open_sources.to_py(e) for e in ns.DUNGEON_FACTS.list.values()]
 
 
+def built(cache=CACHE):
+    """build()'s instances from the cache as it is (tools/import_dungeonways.py)."""
+    sources, _ = _read('DungeonMaps.lua', MAPS_LEGEND, cache)
+    dungeons, _ = _read('Dungeons.lua', DUNGEONS_LEGEND, cache)
+    if sources is None or dungeons is None:
+        raise SystemExit('no ForeverDB data in the cache (python3 tools/build.py sources)')
+    return build(sources.get('dungeonMaps') or {}, dungeons.get('dungeons') or {}, load_facts(), load_extra(), load_pulls(cache))[0]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--cache', default=CACHE, help=f'the cache folder (default {CACHE})')
@@ -438,7 +619,7 @@ def main(argv=None):
         log('build_dungeonmaps: without the ForeverDB files the written file stays as it is')
         return 0
     data, why = build(maps.get('dungeonMaps') or {}, dungeons.get('dungeons') or {}, load_facts(),
-                      load_extra(), load_pulls(args.cache))
+                      load_extra(), load_pulls(args.cache), load_ways())
     text = render(data, credit)
     old = None
     if os.path.exists(args.out):
@@ -451,8 +632,10 @@ def main(argv=None):
     print(f'build_dungeonmaps: {len(data)} instances, {floors} floors ({tiled} with tiles), {spots} boss spots '
           f'({named} named)')
     framed = sum(1 for d in data.values() for f in d['floors'] if f[4])
-    seen = sum(1 for d in data.values() for b in d['boss'] if b[5:])
+    seen = sum(1 for d in data.values() for b in d['boss'] if b[5:] == ('f',))
     print(f'  {framed} floors with their place in the world, {seen} boss spots seen in Forever')
+    print('  %d ways in %d instances, %d passages' % (sum(len(d['ways']) for d in data.values()),
+                                                      sum(1 for d in data.values() if d['ways']), sum(len(d['links']) for d in data.values())))
     for inst in sorted(why):
         print(f'  no map for {inst}: {why[inst]}')
     if old == text:
