@@ -47,6 +47,9 @@ for _, token in ipairs({ HELM, 279031 }) do
     end
 end
 local chances = NS.DROP_CHANCES
+-- without the guild's own kills in the data: a real Onyxia kill would count beside the chances here
+local bis = NS.BIS
+NS.BIS = nil
 NS.DROP_CHANCES = { OC = { [10184] = { k = 20, s = "d", it = { [902] = 10 } } }, OX = {} }
 NS.Gear._reset()
 STUB.fire("PLAYER_LEVEL_UP")
@@ -134,5 +137,5 @@ assert(to(HELM).star.on, "the token's star shines for its piece")
 to(HELM).star:Click()
 NS.Refresh()
 assert(not to(HELM).star.on and NS.BisChar().wish[280924] == nil, "the click takes the wish back")
-NS.DROP_CHANCES = chances
+NS.DROP_CHANCES, NS.BIS = chances, bis
 print("tier tokens ok")
