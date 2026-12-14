@@ -163,9 +163,9 @@ function ns.AddAwardTo(s, f)
         src = (type(f.src) == "string" and f.src ~= "") and f.src or "?",
         to = to, note = cleanNote(f.note), manual = f.manual and true or nil,
     }
-    -- a new award of this client without a known source: the boss that drops the item (F-283); an award
-    -- of the sync (it carries its id) keeps the source the keeper sent
-    if a.src == "?" and f.id == nil and ns.ItemBoss then a.src = ns.ItemBoss(item, s.instanceID) or "?" end
+    -- a new award of this client without a known source: the corpse or boss it came from (F-283, F-304); an
+    -- award of the sync (it carries its id) keeps the source the keeper sent
+    if a.src == "?" and f.id == nil then a.src = ns.AwardBoss(s, a) or "?" end
     s.gone = s.gone or {}
     s.awards[#s.awards + 1] = a
     if to == "player" and not noteWinner(s, name, t) and s == ns.Active() and quiet == 0 then
@@ -608,12 +608,67 @@ local function plusTally(scope)
     return c
 end
 
--- The source an award shows (F-283): its own, else for "?" the boss that drops the item (only shown,
--- the award keeps "?" so the sync stays the keeper's).
+local function known(src) return type(src) == "string" and src ~= "" and src ~= "?" end
+
+-- The name of what a loot window of raid s belonged to (F-304), or nil: the one it was recorded with, else the
+-- NPC in its GUID (the client often keeps the target's name secret in a raid, the corpse's GUID not), else, for
+-- a chest or an NPC without a scanned name, the boss killed before it. d: the entry of s.drops ({ src, t }).
+function ns.DropSource(s, guid, d)
+    if d and known(d.src) then return d.src end
+    if type(guid) ~= "string" then return nil end
+    local named = guid:match("^%?(.+)$")   -- a window without a GUID is kept under "?<target's name>"
+    if named then return named end
+    local kind, npc = guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    local name = (kind == "Creature" or kind == "Vehicle") and ns.ScannedNpcName and ns.ScannedNpcName(tonumber(npc))
+    if name then return name end
+    local k = ns.KillBefore(s, d and d.t or time())
+    return k and k.name or nil
+end
+
+-- A source guessed from the item data for a boss of another instance (2.136.0 to 2.143.0 stored it): the raid
+-- neither killed nor looted it.
+local function foreignGuess(s, a)
+    if not ns.ItemBoss or not tonumber(s.instanceID) or a.src ~= ns.ItemBoss(a.item)
+        or a.src == ns.ItemBoss(a.item, s.instanceID, true) then return false end
+    for _, k in ipairs(s.kills or {}) do
+        if k.name == a.src then return false end
+    end
+    for _, d in pairs(s.drops or {}) do
+        if d.src == a.src then return false end
+    end
+    return true
+end
+
+-- The boss or NPC an award's item came from, or nil (F-283, F-304): its own source; else the loot window the
+-- item lay in, the last one before the hand-out; else the boss of this raid that drops it; else the boss killed
+-- right before (the recorder keeps no green items of a loot window).
+function ns.AwardBoss(s, a)
+    if type(a) ~= "table" then return nil end
+    if type(s) ~= "table" then
+        return known(a.src) and a.src or (ns.ItemBoss and ns.ItemBoss(a.item)) or nil
+    end
+    if known(a.src) and not foreignGuess(s, a) then return a.src end
+    local t = tonumber(a.t) or time()
+    local guid, drop
+    for g, d in pairs(s.drops or {}) do
+        if type(d) == "table" and d.items and d.items[a.item] and (d.t or 0) <= t and (not drop or (d.t or 0) > (drop.t or 0)) then
+            guid, drop = g, d
+        end
+    end
+    local name = drop and ns.DropSource(s, guid, drop)
+    if name then return name end
+    -- only a raid without an instance id asks every instance
+    local inst = tonumber(s.instanceID)
+    name = ns.ItemBoss and ns.ItemBoss(a.item, inst, inst ~= nil)
+    if name then return name end
+    local k = ns.KillBefore(s, t)
+    return k and k.name or nil
+end
+
+-- The source an award shows: the boss or NPC, else the raid's name (only shown, the award keeps "?" so the sync
+-- stays the keeper's).
 function ns.AwardSource(s, a)
-    if type(a) ~= "table" then return "?" end
-    if type(a.src) == "string" and a.src ~= "" and a.src ~= "?" then return a.src end
-    return ns.ItemBoss and ns.ItemBoss(a.item, type(s) == "table" and s.instanceID or nil) or "?"
+    return ns.AwardBoss(s, a) or (type(s) == "table" and known(s.zone) and s.zone) or "?"
 end
 
 -- The plus-one of a player: the counted wins (plusAward) of the character and of every character linked
@@ -758,17 +813,22 @@ end
 
 -- Name of what a loot slot came from: the drop recorded for its source, else the current target.
 -- On Forever the slot's GUID, the target's GUID and its name may be secret in an instance: such a
--- value is never a table key, compared or returned (the source is "?" then).
+-- value is never a table key, compared or returned (the source is "?" then). A readable slot GUID names its NPC
+-- without the target (F-304); a targeted player is no source.
 function ns.LootSourceName(slot)
     local s = ns.Active()
     local raw = (slot and slot > 0 and GetLootSourceInfo) and GetLootSourceInfo(slot) or nil
     local guid = ns.Plain(raw)
     if guid == nil and type(raw) ~= "nil" then return "?" end
-    if s and guid and s.drops[guid] and s.drops[guid].src ~= "?" then return s.drops[guid].src end
+    local d = s and guid and s.drops[guid] or nil
+    if d and known(d.src) then return d.src end
     local target = ns.Plain(UnitName("target"))
-    if type(target) ~= "string" or target == "" then return "?" end
-    if not guid or guid == (UnitGUID and ns.Plain(UnitGUID("target"))) then return target end
-    return "?"
+    local targetGUID = UnitGUID and ns.Plain(UnitGUID("target"))
+    if type(target) == "string" and target ~= "" then
+        if guid and guid == targetGUID then return target end
+        if not guid and not (type(targetGUID) == "string" and targetGUID:find("^Player%-")) then return target end
+    end
+    return s and guid and ns.DropSource(s, guid, d) or "?"
 end
 
 local TO_TEXT = { bank = L["an die Bank (%s)"], de = L["zum Entzaubern (%s)"] }

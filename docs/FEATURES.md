@@ -1689,6 +1689,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du nach dem Beispielcode in der Offiziersansicht `/amisia roll item:17204 20` eingibst, dann fragt ein Fenster "Hard-Reserve für Gilde. Trotzdem würfeln?"; erst "Würfeln" startet die Runde (das Roll-Fenster öffnet sich), "Abbrechen" startet keine.
 - Notiz: Spec docs/specs/2026-10-11-softres-gargul.md, Teil A2; DECISIONS D-44 und die Ausnahme von D-05. Entpackt mit `C_EncodingUtil` des Spiels (im Spiel geprüft: `DeserializeJSON` da, Zlib = 1). Bonus-Würfe werden nicht übernommen ("N Bonus-Würfe nicht übernommen"); das softres +1 ist nur ein Hinweis (D-22). Hard-Reserves stehen als "HR: <für>" im Tooltip und als "HR" im Lootfenster, Lootregeln fassen sie nicht an. `/amisia sr <Code>` geht auch, aber eine Chatzeile fasst nur 255 Zeichen: echte Codes gehören ins Fenster.
 
+### F-304 Vergaben zeigen immer die richtige Quelle
+- Version: 2.143.1
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn du auf der Seite Vergaben "Onyxias Hort, 13.12." wählst, dann steht in jeder Zeile "Onyxia" als Quelle, auch bei den grünen Items und statt "General Drakkisath" bei den Meisterarmschienen.
+- Prüfung: Wenn du dort den Hyjalgipfel vom 10.12. wählst, dann steht in jeder Zeile der Boss mit deutschem Namen und nirgends "?".
+- Prüfung: Wenn du im nächsten Raid eine Leiche öffnest, ohne sie im Ziel zu haben, und ein Item vergibst, dann steht der Boss als Quelle in der Vergabe.
+- Prüfung: Wenn zu einem Item weder Leiche noch Boss bekannt ist, dann steht als Quelle der Raid (z. B. "Hyjalgipfel") statt "?".
+- Notiz: 2026-12-14, Nutzer mit Bild der Vergaben: "immer die richtige quelle anzeigen und kein ? hier ist alles von ony"; DECISIONS D-228. Erweitert F-283.
+
 ### F-303 Würfel-Fenster: wer vorn liegt, Tasten gleich groß
 - Version: 2.143.0
 - Status: gebaut

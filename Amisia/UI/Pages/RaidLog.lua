@@ -336,7 +336,7 @@ local function detailLines(s, k)
     if #bench > 0 then lines[#lines + 1] = LABEL .. L["Ersatzbank:|r %s"]:format(table.concat(bench, ", ")) end
     local loot = {}
     for _, a in ipairs(s.awards or {}) do
-        if ns.KillFor(s, a.src, a.t) == k then
+        if ns.KillFor(s, ns.AwardBoss(s, a), a.t) == k then
             if a.to == "bank" or a.to == "de" then
                 loot[#loot + 1] = ("%s: %s"):format(ns.ItemName(a.item), a.to == "bank" and "Bank" or L["entzaubert"])
             else

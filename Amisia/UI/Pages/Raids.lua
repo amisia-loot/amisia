@@ -30,9 +30,9 @@ local function detailText(s)
         loot[#loot + 1] = ("%s: %s%s"):format(tostring(l.name or "?"), ns.ItemName(l.item), (l.count or 1) > 1 and (" x" .. l.count) or "")
     end
     local drops = {}
-    for _, d in pairs(s.drops or {}) do
+    for guid, d in pairs(s.drops or {}) do
         for id, c in pairs(d.items or {}) do
-            drops[#drops + 1] = ("%s (%s)%s"):format(ns.ItemName(id), d.src or "?", c > 1 and (" x" .. c) or "")
+            drops[#drops + 1] = ("%s (%s)%s"):format(ns.ItemName(id), ns.DropSource(s, guid, d) or s.zone or "?", c > 1 and (" x" .. c) or "")
         end
     end
     table.sort(drops)

@@ -176,14 +176,15 @@ local function lootSection(s)
         elseif a.to == "de" then
             de[#de + 1] = esc(itemName(a.item))
         else
-            local k = ns.KillFor(s, a.src, a.t)
+            local src = ns.AwardBoss(s, a)
+            local k = ns.KillFor(s, src, a.t)
             local key, g
             if k then
                 key = k
                 g = byKey[key] or { rank = 1, t = k.t, title = ("__%s__ %s%s"):format(esc(k.name or "?"), k.src == "loot" and L["ca. "] or "", hm(k.t)) }
-            elseif type(a.src) == "string" and a.src ~= "" and a.src ~= "?" then
-                key = "src:" .. a.src
-                g = byKey[key] or { rank = 2, t = 0, name = a.src:lower(), title = ("__%s__"):format(esc(a.src)) }
+            elseif src then
+                key = "src:" .. src
+                g = byKey[key] or { rank = 2, t = 0, name = src:lower(), title = ("__%s__"):format(esc(src)) }
             else
                 key = "?"
                 g = byKey[key] or { rank = 3, t = 0, title = L["__Ohne Boss__"] }

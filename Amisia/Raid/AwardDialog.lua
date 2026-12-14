@@ -97,14 +97,11 @@ local function names(s, slot, item)
     return values
 end
 
--- The source of an item in raid s: the loot window it was seen in, in the running recording else
--- the current target (as /amisia award does), else unknown.
+-- The source of an item in raid s: what the raid itself knows (ns.AwardBoss: the loot window it was seen in, the
+-- boss that drops it, the last kill), in the running recording else the current target (as /amisia award does),
+-- else unknown.
 local function sourceOf(s, item)
-    for _, d in pairs(s.drops or {}) do
-        if d.items and d.items[item] and d.src and d.src ~= "?" then return d.src end
-    end
-    if s == ns.Active() then return ns.LootSourceName(0) end
-    return "?"
+    return ns.AwardBoss(s, { item = item, t = time() }) or (s == ns.Active() and ns.LootSourceName(0)) or "?"
 end
 
 -- The newest finished round for the item with a winner, no older than PREFILL (ns.RoundsOf: also

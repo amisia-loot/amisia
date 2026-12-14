@@ -1,5 +1,6 @@
 -- F-283: an award without a known source takes the boss that drops the item (the gear data's raid and
--- dungeon sources); an award of the sync keeps its own; the page shows the boss for an old "?".
+-- dungeon sources); an award of the sync keeps its own; the page shows the boss for an old "?",
+-- the raid where none is known (F-304).
 STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Fraktur", class = "SHAMAN" } }
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 local s = NS.Active()
@@ -26,5 +27,5 @@ assert(d.src == "?", "no boss known: ?")
 -- shown: the own source, else the boss for "?"
 assert(NS.AwardSource(s, b) == "Ein Boss")
 assert(NS.AwardSource(s, c) == "Old Gloomlurker", NS.AwardSource(s, c))
-assert(NS.AwardSource(s, d) == "?" and NS.AwardSource(s, nil) == "?")
+assert(NS.AwardSource(s, d) == s.zone and NS.AwardSource(s, nil) == s.zone, "no boss known: the raid (F-304)")
 print("award boss source ok")

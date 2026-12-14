@@ -403,7 +403,9 @@ local function onLootOpened()
             d = { src = "?", t = t, items = {} }
             active.drops[source] = d
         end
-        if d.src == "?" and targetName and source == targetGUID then d.src = targetName end
+        if d.src == "?" then
+            d.src = targetName and source == targetGUID and targetName or ns.DropSource(active, source, d) or "?"
+        end
         for id, n in pairs(items) do
             d.items[id] = math.max(d.items[id] or 0, n)
         end

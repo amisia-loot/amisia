@@ -2042,12 +2042,13 @@ end
 
 -- The boss that drops an item (F-283): the one raid or dungeon boss its sources name, in the player's
 -- language where the NPC scan read it, else nil (no boss source, trash, or several bosses). With inst (an
--- instance id, the raid's instanceID) the sources of that instance come first. Remembered per item.
+-- instance id, the raid's instanceID) the sources of that instance come first; with only as well no other
+-- instance is asked (F-304: an item of Onyxia is never General Drakkisath's). Remembered per item.
 local bossMemo = {}
-function ns.ItemBoss(item, inst)
+function ns.ItemBoss(item, inst, only)
     item = tonumber(item)
     if not item then return nil end
-    local key = item .. ":" .. tostring(inst or 0)
+    local key = item .. ":" .. tostring(inst or 0) .. (only and "!" or "")
     local hit = bossMemo[key]
     if hit ~= nil then return hit or nil end
     local row = Gear.Item(item)
@@ -2066,7 +2067,7 @@ function ns.ItemBoss(item, inst)
         end
         return found and npcName(found, npc) or nil
     end
-    local name = (tonumber(inst) and tonumber(inst) > 0 and pick(tonumber(inst))) or pick(nil)
+    local name = (tonumber(inst) and tonumber(inst) > 0 and pick(tonumber(inst))) or (not only and pick(nil)) or nil
     bossMemo[key] = name or false
     return name
 end

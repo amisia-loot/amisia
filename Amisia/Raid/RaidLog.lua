@@ -415,6 +415,16 @@ function ns.DeleteKill(s, k)
     return nil
 end
 
+-- The kill whose loot is handed out at t (F-304): the last one at most 10 minutes before, unless the raid
+-- pulled a boss again since.
+function ns.KillBefore(s, t)
+    local found
+    for _, k in ipairs(ns.Kills(s)) do
+        if (k.start or k.t) <= t then found = (k.ok and k.t <= t and t - k.t <= LOOT_WINDOW) and k or nil end
+    end
+    return found
+end
+
 -- The kill a loot source belongs to: a kill of that name, else the last kill at most 10 minutes
 -- before the first loot window of that source. t (optional): the time of the hand-out.
 function ns.KillFor(s, srcName, t)

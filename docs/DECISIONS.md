@@ -6502,6 +6502,8 @@ bei quelle den boss adden?")
   bleiben.
 - **Alte Vergaben mit "?":** werden nicht umgeschrieben; die Seite Vergaben zeigt (und sucht) den Boss über
   `ns.AwardSource`. Export und Raid-Log lesen weiter die gespeicherte Quelle.
+**Nachtrag 2026-12-14:** Leiche und Bosskill gehen den Beutedaten vor, eine andere Instanz zählt nicht mehr, und Raid-Log und
+Discord-Text lesen die gezeigte Quelle (D-228).
 **Durchgesetzt durch:** `tests/test_award_boss_source.lua`.
 
 ## D-216 Raidboss mit Stufe 63; die Hilfsfigur eines Kampfes ist nie sein Bild
@@ -6794,3 +6796,22 @@ anzeigen in klassen farbe immer den höchsten") Ergänzt D-38.
   Der Preis einer EPGP-Runde steht kurz da ("Bedarf: 150 GP").
 **Grund:** Die Raider sahen nur ihre eigene Zahl und mussten die anderen im Chat suchen.
 **Durchgesetzt durch:** `tests/test_roll_window_leader.lua`.
+
+## D-228 Quelle einer Vergabe aus der Leiche und dem Bosskill, nie aus einer anderen Instanz, nie "?"
+
+**Datum:** 2026-12-14
+**Entscheidung:** (F-304; Nutzer 2026-12-14 mit einem Bild der Vergaben von Onyxias Hort: "immer die richtige quelle anzeigen und
+kein ? hier ist alles von ony") Ergänzt und ändert D-215.
+- **Reihenfolge** (`ns.AwardBoss`): die eigene Quelle; das Lootfenster, in dem das Item lag; der eine Boss dieses Raids, der es
+  laut Beutedaten fallen lässt; der Boss, der höchstens 10 Minuten vorher starb, solange kein neuer Versuch begann
+  (`ns.KillBefore`; für grüne Items, die die Aufnahme im Lootfenster nicht festhält).
+- **Name der Leiche** (`ns.DropSource`): Der Client hält den Namen des Ziels im Raid oft geheim, die GUID der Leiche nicht. Die
+  NPC-Id darin gibt den Namen aus dem NPC-Scan; eine Truhe oder ein NPC ohne gescannten Namen gehört zum letzten Kill. Die Aufnahme
+  schreibt ihn gleich ins Lootfenster, also auch in den Export.
+- **Keine andere Instanz:** `ns.ItemBoss(item, inst, true)` fragt nur den Raid selbst. Ein schon gespeicherter Boss einer anderen
+  Instanz ("General Drakkisath" in Onyxias Hort) zählt nicht, wenn der Raid ihn weder getötet noch gelootet hat.
+- **Nichts bekannt:** Die Seite zeigt den Namen des Raids. Gespeichert bleibt "?", der Discord-Text sagt weiter "Ohne Boss".
+- **Alte Vergaben** werden weiter nicht umgeschrieben (Prüfsummen des Syncs); der Export liest die gespeicherte Quelle.
+- Ein Spieler im Ziel ist keine Quelle.
+**Grund:** Im ersten Onyxia-Kill stand die Leiche mit "?" im Spielstand, obwohl GUID und Kill den Boss nannten.
+**Durchgesetzt durch:** `tests/test_award_corpse_source.lua`, `tests/test_award_boss_source.lua`.
