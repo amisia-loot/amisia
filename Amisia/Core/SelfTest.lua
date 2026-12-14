@@ -721,6 +721,8 @@ local function sectionArt(R)
     take(A.party)
     take(A.raid)
     table.sort(ids)
+    -- the pictures of the addon's own folder (D-230)
+    for _, path in pairs(type(A.P) == "table" and A.P or {}) do ids[#ids + 1] = path end
     if not artTexture then
         local f = CreateFrame("Frame", nil, UIParent)
         f:Hide()
@@ -747,7 +749,7 @@ local function sectionArt(R)
     -- which picture each raid shows (D-192): a journal picture by its file name, else where it came from
     local Dn = ns.Dungeons
     if Dn and Dn.Art and Dn.Facts then
-        local SRC = { own = L["eigenes Ladebild"], stand = L["Ersatzbild"], general = L["allgemeines Bild"] }
+        local SRC = { own = L["eigenes Ladebild"], picture = L["Bild aus Amisia"], stand = L["Ersatzbild"], general = L["allgemeines Bild"] }
         local parts = {}
         for _, e in ipairs(Dn.Facts() or {}) do
             if type(e) == "table" and e.kind == "raid" then

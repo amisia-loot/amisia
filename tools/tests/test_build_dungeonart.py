@@ -166,3 +166,17 @@ def test_the_toc_loads_the_art_on_forever_before_the_planner():
     names = [n for n, _, _ in modules.toc_entries()]
     assert modules.module_of('Data/DungeonArt.lua') == 'dungeons'
     assert names.index('Data/DungeonData.lua') < names.index('Data/DungeonArt.lua') < names.index('Gear/Dungeons.lua')
+
+
+def test_the_pictures_of_the_addon_are_there_and_whole():
+    """D-230: every picture named in PICTURES lies in the module's folder as BLP2 with DXT1, 1024 x 512 and all mips."""
+    import struct
+    for key, path in build_dungeonart.PICTURES.items():
+        folder, name = path.split('\\')[2], path.split('\\')[-1]
+        assert folder == 'Amisia_Dungeons' and name == key
+        with open(os.path.join(modules.ROOT, folder, 'Media', name + '.blp'), 'rb') as fh:
+            data = fh.read()
+        assert data[:4] == b'BLP2' and struct.unpack('<I4B2I', data[4:20]) == (1, 2, 0, 0, 1, 1024, 512)
+        offsets, sizes = struct.unpack('<16I', data[20:84]), struct.unpack('<16I', data[84:148])
+        assert sizes[0] == 1024 * 512 // 2 and sum(1 for n in sizes if n) == 11
+        assert max(o + n for o, n in zip(offsets, sizes)) == len(data)

@@ -6524,6 +6524,7 @@ Discord-Text lesen die gezeigte Quelle (D-228).
 ## D-217 Hyjal Summit mit seinem Ladebild, im Spiel geprüft
 
 **Datum:** 2026-12-11
+**Ergänzt durch D-230 (2026-12-14):** Barrow Deeps zeigt ein Bild aus dem Addon-Ordner, bis seine Datei bekannt ist.
 **Entscheidung:** (F-287, Nutzer 2026-12-11 mit einem Bild der Raidliste: "mach hier die richtigen bilder für die raids")
 Die Client-Tabelle Map nennt für Hyjal Summit den Ladebildschirm 649 und für Barrow Deeps 646, LoadingScreens hat beide
 Zeilen nicht (verschlüsselt vor dem Release). Eine noch keinem Ort zugeordnete Datei aus Forevers Reihe der Ladebilder
@@ -6841,3 +6842,18 @@ Offen und nur im Spiel mit zwei Clients zu klären: wie schnell die Gildenliste 
 `tests/test_char_sync_review.lua` (doppelte und gekreuzte Anfragen, vergebener Name, anderer Charakter, zu groß),
 `tests/test_char_links.lua` (Code, Prüfung der Felder, älterer Stand, Grenzen), `tests/test_chars_accounts_page.lua`,
 `tools/tests/test_contracts.py::test_every_message_kind_has_its_row_and_no_row_is_left_over`.
+
+## D-230 Barrow Deeps mit dem Bild des Nutzers aus dem Addon-Ordner, bis die Datei des Clients bekannt ist
+
+**Datum:** 2026-12-14
+**Entscheidung:** (F-306; Nutzer 2026-12-14 mit dem Ladebild: "nimm das bild für den raid barrow deeps", nach der Rückfrage zur Suche
+der Datei im Spiel noch einmal "mein bild") Ergänzt D-192 und D-217.
+- **Ausnahme von "der Client zeichnet seine eigene Datei":** Für Barrow Deeps liegt das Bild als `Amisia_Dungeons/Media/barrow.blp` im
+  Addon (342 KB), ohne Rand und ohne den Mauszeiger des Screenshots. Es ist eine Grafik des Spiels und gehört Blizzard, sie steht nicht unter der GPL.
+- **Reihenfolge:** das eigene Ladebild des Clients, dann dieses Bild, dann Kompendiumbild, Ersatzbild und allgemeines Bild. Sobald
+  LoadingScreens die Zeile 646 zeigt, gewinnt die Datei des Clients von selbst; dann fällt das Bild weg (`PICTURES` in `build_dungeonart.py` und die Datei).
+- Weitere solche Bilder nur, wenn der Nutzer sie gibt und die Datei des Clients nicht bekannt ist.
+**Grund:** Map nennt für Barrow Deeps den Ladebildschirm 646, aber LoadingScreens hat die Zeile nicht, und der Nutzer will das richtige Bild jetzt.
+**Folge:** Neuer Ordner `Media` im Modul Dungeons & Raids; ein neues Bild braucht einen ganzen Neustart von WoW, der Hinweis nach dem Release zählt
+jetzt die Bilder aller Addon-Ordner.
+**Durchgesetzt durch:** `tools/tests/test_build_dungeonart.py::test_the_pictures_of_the_addon_are_there_and_whole`, `tests/test_dungeon_journal.lua`.

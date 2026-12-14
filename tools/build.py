@@ -825,7 +825,8 @@ def restart_note(root, since):
         if toc_lines(old) != toc_lines(new):
             why.append('neue Dateien in der TOC')
             break
-    media = git(root, 'diff', '--name-only', '--diff-filter=AR', since, 'HEAD', '--', ADDON_REL + '/Media').strip()
+    media = git(root, 'diff', '--name-only', '--diff-filter=AR', since, 'HEAD', '--',
+                *[d + '/Media' for d in addon_folders(root)]).strip()
     if media:
         why.append('neue Bilder')
     if why:

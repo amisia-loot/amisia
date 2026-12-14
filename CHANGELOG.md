@@ -12,6 +12,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Their gold, items, raid IDs and cooldowns count everywhere in the tab and in the item tooltip. Only accounts you paired
     yourself get this data, never the guild.
 
+- feat(dungeons): Barrow Deeps shows its own picture (F-306)
+
+    The raid list and the raid's page show the temple of Barrow Deeps instead of the stand-in picture of Kalimdor. Restart WoW
+    once so the client finds the new picture.
+
 ## [v2.143.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.143.1) (2026-12-14)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.143.0...v2.143.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

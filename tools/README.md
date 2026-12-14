@@ -1734,6 +1734,13 @@ rim, scaled to 64 px and written as a genuine TGA to `Amisia/Media/Icons/ui/<key
 contact sheet `ui_icons.png`. Needs Pillow and `resvg-py` (`pip install resvg-py`, no system libraries). A new
 texture needs a full client restart.
 
+## make_raid_art.py
+
+`~/.venvs/amisia/bin/python tools/make_raid_art.py PICTURE KEY [--crop L T R B]` packs a picture the user gave for a dungeon
+or raid into `Amisia_Dungeons/Media/<key>.blp` (BLP2, DXT1, 1024 x 512, all mip levels; F-306, D-230). Only where the
+client's own file is not known; `PICTURES` in `build_dungeonart.py` names it. Crop away borders and a mouse pointer
+first; the picture should be about 2.58 times as wide as high (`ART_SHAPE.p` in `Gear/Dungeons.lua`).
+
 ## make_place_icons.py
 
 Draws the map pins of F-105 as genuine 32-bit TGAs, Amisia's own art: `place_flight.tga` (winged

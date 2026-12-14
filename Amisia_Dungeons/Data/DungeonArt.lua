@@ -4,7 +4,8 @@
 -- 4:3 picture stored as a square texture, "w" a wide one with empty bands above and below. party
 -- and raid: the general screens for a dungeon without its own; S: the screen of a related map that
 -- stands in until the tables show the dungeon's own; J: the client's journal pictures to try first
--- (kind "b" the thumbnail, "l" the lore picture), the first file the client has wins (D-192).
+-- (kind "b" the thumbnail, "l" the lore picture), the first file the client has wins (D-192). P: a picture
+-- of the addon's own folder, used until the tables show the dungeon's own screen (D-230).
 local _, ns = ...
 
 ns.DUNGEON_ART = {
@@ -49,6 +50,9 @@ ns.DUNGEON_ART = {
     },
     S = {
         barrow = { 7963779, "w" },
+    },
+    P = {
+        barrow = "Interface\\AddOns\\Amisia_Dungeons\\Media\\barrow",
     },
     J = {
         barrow = {

@@ -76,7 +76,14 @@ do
     GetFileIDFromPath = keepFind
     NS.DUNGEON_ART = saved
     f, k, src = Dn.Art("barrow")
-    assert(src == "stand" or src == "journal", "the generated data: Barrow Deeps has a stand-in")
+    assert(has(f, "Amisia_Dungeons\\Media\\barrow") and k == "p" and src == "picture", "the generated data: Barrow Deeps has the addon's picture (D-230)")
+    local l, r, t, b = Dn.ArtCoords("p", 600, 48)
+    assert(l == 0 and r == 1 and t > 0 and b < 1 and math.abs((b - t) / (r - l) - 2000 / 774 * 48 / 600) < 1e-6, "its proportions are kept")
+    -- the client's own screen goes first once the tables name it
+    saved.D.barrow = { 7000000, "w" }
+    f, k, src = Dn.Art("barrow")
+    assert(f == 7000000 and k == "w" and src == "own")
+    saved.D.barrow = nil
 end
 
 -- the crop: the middle of the picture at the banner's proportions (a 4:3 picture shown from a square

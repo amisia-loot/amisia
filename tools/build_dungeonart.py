@@ -1,6 +1,6 @@
 """Builds Amisia_Gear/Data/DungeonArt.lua: the client's own loading screen per dungeon, for the header
 image of the dungeon planner. Game data only (file data ids of the client's art), no image is
-copied into the addon: the client draws its own file.
+copied into the addon: the client draws its own file. The one exception is PICTURES (D-230).
 
 The client table Map gives every instance its LoadingScreenID, the table LoadingScreens the file:
 NarrowScreenFileDataID for the old dungeons (a 4:3 picture stored as a square texture, kind "n"),
@@ -50,6 +50,10 @@ STAND_IN = {'barrow': 2817, 'hyjal': 1}
 # before release): the file checked in game (D-217). Hyjal Summit: Map names screen 649, the file is 7963778 (the
 # user saw the World Tree, 2026-12-11). The tables' own row wins once they show it.
 KNOWN_SCREENS = {'hyjal': [7963778, 'w']}
+
+# A picture the user gave for a dungeon whose own file is not known (F-306, D-230), packed by tools/make_raid_art.py
+# into Amisia_Dungeons/Media: used before the journal's picture and the stand-in, after the dungeon's own screen.
+PICTURES = {'barrow': 'Interface\\AddOns\\Amisia_Dungeons\\Media\\barrow'}
 
 EJ = 'Interface\\EncounterJournal\\'
 # The client's journal pictures per dungeon, tried in this order: kind "b" the instance's thumbnail
@@ -147,7 +151,8 @@ def render(art):
         '-- 4:3 picture stored as a square texture, "w" a wide one with empty bands above and below. party',
         '-- and raid: the general screens for a dungeon without its own; S: the screen of a related map that',
         "-- stands in until the tables show the dungeon's own; J: the client's journal pictures to try first",
-        '-- (kind "b" the thumbnail, "l" the lore picture), the first file the client has wins (D-192).',
+        '-- (kind "b" the thumbnail, "l" the lore picture), the first file the client has wins (D-192). P: a picture',
+        "-- of the addon's own folder, used until the tables show the dungeon's own screen (D-230).",
         'local _, ns = ...',
         '',
         'ns.DUNGEON_ART = {',
@@ -166,6 +171,10 @@ def render(art):
     for key in sorted(art.get('stand_in') or {}):
         fid, kind = art['stand_in'][key]
         lines.append('        %s = { %d, "%s" },' % (key, fid, kind))
+    lines.append('    },')
+    lines.append('    P = {')
+    for key in sorted(PICTURES):
+        lines.append('        %s = "%s",' % (key, PICTURES[key].replace('\\', '\\\\')))
     lines.append('    },')
     lines.append('    J = {')
     for key in sorted(JOURNAL):

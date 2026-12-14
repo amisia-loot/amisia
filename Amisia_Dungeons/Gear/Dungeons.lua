@@ -2271,8 +2271,9 @@ local function journalArt(A, key)
 end
 
 -- The picture of a dungeon (DungeonArt.lua, D-192): file (data id or path), kind ("n" a 4:3 loading
--- screen in a square texture, "w" a wide one, "b" a journal thumbnail, "l" a journal lore picture) and
--- where it came from: "own" its own loading screen, "journal" the client's journal picture (tried first
+-- screen in a square texture, "w" a wide one, "p" a picture of the addon's folder, "b" a journal thumbnail, "l" a
+-- journal lore picture) and where it came from: "own" its own loading screen, "picture" the addon's (D-230),
+-- "journal" the client's journal picture (tried first
 -- where the own screen is missing or only the general one), "stand" the screen of a related map,
 -- "general" the general screen of its kind. nil without the art data.
 function D.Art(key)
@@ -2284,6 +2285,8 @@ function D.Art(key)
     if type(own) ~= "table" or type(own[1]) ~= "number" then own = nil end
     local isGeneral = own and type(general) == "table" and own[1] == general[1]
     if own and not isGeneral then return own[1], own[2] == "w" and "w" or "n", "own" end
+    local p = type(A.P) == "table" and A.P[key] or nil
+    if type(p) == "string" then return p, "p", "picture" end
     local j = journalArt(A, key)
     if j then return j[1], (j[2] == "l") and "l" or "b", "journal" end
     if own then return own[1], own[2] == "w" and "w" or "n", "own" end
@@ -2299,6 +2302,7 @@ end
 local ART_SHAPE = {
     n = { aspect = 4 / 3, cy = 0.5, top = 0.2, bottom = 0.8 },
     w = { aspect = 2992 / 1684, cy = 0.5, top = 0.16, bottom = 0.84 },
+    p = { aspect = 2000 / 774, cy = 0.5, top = 0, bottom = 1 },
     b = { aspect = 2, cy = 0.37, top = 0, bottom = 0.7421875, left = 0, right = 0.68359375 },
     l = { aspect = 1, cy = 0.35, top = 0, bottom = 0.849609375, left = 0, right = 0.76171875 },
 }

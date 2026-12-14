@@ -182,3 +182,9 @@ Data from ForeverDB.net (https://foreverdb.net)
 - Data used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (the floors and tiles of Shadowfang Keep, Razorfen Kraul, Zul'Farrak,
   Dalaran, the Drowned City, Blackmaw Hold, Hyjal Summit, Alcaz Prison, the Excavation Site, the Shaper's Terrace,
   Krol'dok Stronghold and the Barrow Deeps; F-290).
+
+## Picture of Barrow Deeps
+
+- File: `Amisia_Dungeons/Media/barrow.blp`, the game's loading screen of the raid (D-230).
+- Artwork of World of Warcraft, property of Blizzard Entertainment; not covered by Amisia's GPL-3.0 licence. It is shown only
+  inside the game and goes once the client's own file is known.
