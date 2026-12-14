@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.143.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.143.0) (2026-12-14)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.142.0...v2.143.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(rolls): the roll window shows who leads, with even buttons (F-303)
 
     Above the buttons stands the best roll so far with the raider's name in class colour ("In front: Anna 18 (Main spec)"); a

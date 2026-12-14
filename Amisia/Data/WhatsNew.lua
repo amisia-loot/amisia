@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.142.0",
+version="2.143.0",
 versions={
+{"2.143.0",{
+{"F-303","Würfel-Fenster: wer vorn liegt, Tasten gleich groß","The roll window shows who leads, with even buttons","all"},
+{"F-297","Am Item sehen, wer es reserviert hat","Reserver names in class colours in the item tooltip","all"},
+}},
 {"2.142.0",{
 {"F-301","Plündermeister über Gruppenbeute","A master looter over group loot","all"},
 }},
@@ -22,15 +26,6 @@ versions={
 }},
 {"2.139.0",{
 {"F-297","Am Item sehen, wer es reserviert hat","The loot window and the roll frames name who reserved an item","all"},
-}},
-{"2.138.0",{
-{"F-290","Eigene Position auf der Dungeonkarte","Your own position on the dungeon map","dungeons"},
-{"F-291","Kleine Dungeonkarte, Bossbilder auf der Karte, zwölf neue Karten","A small dungeon map beside the game, boss portraits and twelve more maps","dungeons"},
-{"F-294","Bosse auf der Dungeonkarte markieren, die du töten willst","Mark the bosses you want to kill","dungeons"},
-{"F-295","Beute nach Dropchance oder Qualität, Set-Marken zeigen ihre Set-Teile","Set tokens show their set pieces, and a boss's loot sorts by quality or drop chance","dungeons"},
-{"F-292","Modul Charaktere: alle eigenen Charaktere auf einer Seite","All your characters on one page, the new module Characters","characters"},
-{"F-293","Wer von deinen Charakteren hat das Item: Seite Gegenstände und Tooltip","Which of your characters has an item","characters"},
-{"F-296","Bossbilder für Council of Thorns und erneutes Fragen nach fehlenden Bildern","Council of Thorns has a portrait, a missing portrait is asked for again","forever"},
 }},
 },
 }
