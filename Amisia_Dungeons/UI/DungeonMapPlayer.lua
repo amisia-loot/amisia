@@ -72,9 +72,11 @@ local function nextText(a, f)
     if not b then return nil end
     for _, s in ipairs(v.tileMap.spots) do
         if s.key == v.key and s.n == b.i then
-            if s.floor ~= a.floor then return TEXT.nextFloor:format(b.name) end
             local fl = v.tileMap.floors[s.floor]
             local px, py = ns.PosFloor.ToFloor(fl, f.x, f.y)
+            -- over a floor without a picture nobody can tell the two apart: the way all the same
+            local over = fl.bare and px and px >= 0 and py >= 0 and px <= fl.w and py <= fl.h
+            if s.floor ~= a.floor and not over then return TEXT.nextFloor:format(b.name) end
             local dx, dy = s.x / 100 * fl.w - px, s.y / 100 * fl.h - py
             return TEXT.nextWay:format(b.name, math.floor(sqrt(dx * dx + dy * dy) / fl.s + 0.5))
         end

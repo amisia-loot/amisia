@@ -69,6 +69,33 @@ def thin(pts, eps=THIN):
     return thin(pts[:at + 1], eps)[:-1] + thin(pts[at:], eps)
 
 
+def cut_at(pts, stops):
+    """A line cut where it passes the stops [((north, west), encounter)]: [(encounter or None, points)], the last piece with
+    None. A stop more than NEAR beside it, or one at the very start of a piece, cuts nothing."""
+    hits = []
+    for at, enc in stops:
+        best = None
+        for i, (a, b) in enumerate(zip(pts, pts[1:])):
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            length = dx * dx + dy * dy
+            t = max(0, min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / length)) if length else 0
+            p = (a[0] + dx * t, a[1] + dy * t)
+            if best is None or math.dist(p, at) < best[0]:
+                best = (math.dist(p, at), i + t, p)
+        if best and best[0] <= NEAR:
+            hits.append((best[1], best[2], enc))
+    out, gone, start = [], 0, pts[0]
+    for pos, p, enc in sorted(hits):
+        piece = [start] + [pts[k] for k in range(len(pts)) if gone < k < pos] + [p]
+        if sum(map(math.dist, piece, piece[1:])) > THIN:
+            out.append((enc, piece))
+            gone, start = pos, p
+    rest = [start] + [pts[k] for k in range(len(pts)) if k > gone]
+    if sum(map(math.dist, rest, rest[1:])) > THIN:
+        out.append((None, rest))
+    return out
+
+
 def flat(pts):
     out = []
     for p in pts:
@@ -125,20 +152,8 @@ def read_routes(folder):
                 legs.append((fid, wing.group(1) if wing else '', [world(fid, *q) for q in pairs(p.group(4))]))
         cut = []
         for fid, wing, pts in legs:
-            # the stops of this floor the way passes, each at its nearest point after the one before
-            hits = []
-            for f, at, enc in stops:
-                if f == fid:
-                    d, i = min((math.dist(q, at), i) for i, q in enumerate(pts))
-                    if d <= NEAR:
-                        hits.append((i, enc))
-            last = 0
-            for i, enc in sorted(hits):
-                if i > last:
-                    cut.append([fid, wing, enc, pts[last:i + 1]])
-                    last = i
-            if last < len(pts) - 1:
-                cut.append([fid, wing, None, pts[last:]])
+            # the stops of this floor the way passes, each at its nearest point
+            cut += [[fid, wing, enc, piece] for enc, piece in cut_at(pts, [(at, enc) for f, at, enc in stops if f == fid])]
         # the rest of a floor's way leads to the next boss of the next floor (of the same wing)
         for i, c in enumerate(cut):
             if c[2] is None:

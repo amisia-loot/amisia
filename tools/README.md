@@ -884,7 +884,7 @@ Since 2026-12-12 (F-290, D-218) each floor carries its place in the world (pixel
 heights), checked by the terrain tiles on the game's 533.33 yard grid, and those twelve instances come from the
 checked-in `tools/forever_dungeon_tiles.json`, their boss spots from EG Link's `encounters.json` (where players pulled
 the boss; marked `"f"`), else ForeverDB's Classic spot. ForeverDB's tiles win once it has them. Since F-308 31 instances, 71
-floors (four without tiles, shown all the same), 239 boss spots, 316 ways and 28 passages.
+floors (four without tiles, shown all the same), 239 boss spots, 320 ways and 38 passages.
 
 Tests: `tools/tests/test_build_dungeonmaps.py` (fixture `tools/tests/fixtures/open_maps`).
 

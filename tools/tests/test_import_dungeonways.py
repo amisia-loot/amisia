@@ -38,6 +38,13 @@ def test_a_line_keeps_its_bends_only():
     assert iw.flat([(0.2, 0), (0.4, 0.1), (3, 4)]) == [0, 0, 3, 4], 'no point twice'
 
 
+def test_a_line_is_cut_where_it_passes_a_boss():
+    line = [(0, 0), (100, 0), (100, 100)]
+    assert iw.cut_at(line, [((50, 10), 7), ((100, 60), 8), ((300, 300), 9)]) == [
+        (7, [(0, 0), (50, 0)]), (8, [(50, 0), (100, 0), (100, 60)]), (None, [(100, 60), (100, 100)])], 'also between two points'
+    assert iw.cut_at(line, [((0, 0), 7)]) == [(None, line)], 'one at its start cuts nothing'
+
+
 def test_another_licence_stops_the_import(tmp_path):
     (tmp_path / 'X.toc').write_text('## Version: 1\n## X-License: GPL-2.0\n', encoding='utf-8')
     with pytest.raises(SystemExit):

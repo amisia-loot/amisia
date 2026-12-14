@@ -62,6 +62,7 @@ GRID_SLACK = 1          # yards a terrain tile may be off it (the tiles' places 
 HALF = 0.5              # share of a page's ways that has to run over a floor of ours
 MOST = 0.75             # and the share of what lies inside of that floor: less, and the page is laid wrong (Shadowfang Keep)
 ADDED = (3758, 3759, 3760, 3761)     # Theldren, Isalien, Jarien and Sothos, Mor Grayhoof
+NEARBY = 60             # yards between the end of a way and the boss it leads to on the map of another floor
 PASSAGE = 25            # yards two ways may lie apart where one floor leads to the other, and two passages to count as one
 BESIDE = 20             # yards a boss may stand beside the tiles of a floor when none lies under him
 PART = re.compile(r'^Part \d+(?::\s*(.*))?$')
@@ -236,7 +237,8 @@ def extra_spots(inst, floors, level, src, orders, facts, seen, way=None):
         for i, enc in enumerate(f.get('enc') or [], 1):
             told = ((way or {}).get('spots') or {}).get(str(enc))
             at = seen.get((inst, enc)) or told or classic.get(enc)
-            fl = floor_at(floors, at[0], at[1], level.get(str(enc))) if at else None
+            named = level.get(str(enc)) or (told[2] if told else None)
+            fl = floor_at(floors, at[0], at[1], named) if at else None
             if not fl:
                 log(f'build_dungeonmaps: {f["key"]}: no spot for encounter {enc}' + (' (its floor is open)' if at else ''))
                 continue
@@ -251,7 +253,8 @@ def extra_spots(inst, floors, level, src, orders, facts, seen, way=None):
 def told_entrance(floors, way):
     """The entrance of the ways (F-308) on its floor, or None."""
     at = (way or {}).get('ent')
-    fl = at and (at[2] if at[2:] and at[2] else floor_at(floors, at[0], at[1]))
+    # several floors over each other and none named: the first, as told_spots
+    fl = at and (at[2] if at[2:] and at[2] else floor_at(floors, at[0], at[1], 1))
     return (fl, *percent(floors[fl - 1], *at[:2])) if fl and floors[fl - 1][4] else None
 
 
@@ -341,14 +344,16 @@ def floors_of_pages(floors, spots, facts, legs, name=''):
 
 def ways_of(inst, d, facts, way):
     """(ways, passages) of an instance (F-308): the ways [(key, place in the order or 0, floor, [pixels])] in their order,
-    the passages [(floor, x, y, to floor)], in percent: the told ones, and where a way goes on on another floor."""
+    the passages [(floor, x, y, to floor)], in percent: the told ones, where a way goes on on another floor, and where it
+    ends at a boss who stands on the map of another one."""
     floors = d['floors']
     legs = (way or {}).get('legs') or []
     if not legs or not all(fl[4] for fl in floors):
         return [], []
     pages = floors_of_pages(floors, d['boss'], facts, legs, f'{inst} ')
     nth = {(f['key'], enc): i for f in facts for i, enc in enumerate(f.get('enc') or [], 1)}
-    out, run = [], []
+    home = {(b[3], b[4]): b for b in d['boss'] if b[3]}
+    out, run, ends = [], [], []
     for leg in legs:
         fl = leg.get('floor') or pages.get(leg.get('page'))
         # a floor of the ways ours does not have
@@ -360,6 +365,13 @@ def ways_of(inst, d, facts, way):
             if math.dist(px[:2], px[-2:]) or len(px) > 4:
                 out.append((leg['key'], nth.get((leg['key'], leg['enc']), 0), fl, px))
         run.append((fl, leg))
+        # the boss stands there, but on the map of another floor
+        b = home.get((leg['key'], nth.get((leg['key'], leg['enc']))))
+        if b and b[0] != fl and out and out[-1][2] == fl:
+            end = to_world(floors[fl - 1][4], *out[-1][3][-2:])
+            at = to_world(floors[b[0] - 1][4], b[1] / 100 * floors[b[0] - 1][1], b[2] / 100 * floors[b[0] - 1][2])
+            if math.dist(leg['pts'][-2:], at) < NEARBY:
+                ends.append((*end, fl, b[0]))
     links = []
 
     def link(fl, to, x, y):
@@ -372,6 +384,8 @@ def ways_of(inst, d, facts, way):
         if a and b and a[0] != b[0] and a[1]['key'] == b[1]['key'] and math.dist(a[1]['pts'][-2:], b[1]['pts'][:2]) < PASSAGE:
             link(a[0], b[0], *a[1]['pts'][-2:])
             link(b[0], a[0], *b[1]['pts'][:2])
+    for x, y, fl, to in ends:
+        link(fl, to, x, y)
     # a door at the edge of the tiles stays on the floor
     return out, [(fl, *(min(100, max(0, v)) for v in percent(floors[fl - 1], x, y)), to) for fl, to, x, y in links]
 

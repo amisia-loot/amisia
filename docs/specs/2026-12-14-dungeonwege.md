@@ -16,6 +16,7 @@ jede Karte ihre Bosse zeigt und eine Linie vom Eingang zum nächsten Boss führt
   rückt das Gold weiter. Es beginnt beim letzten toten Boss davor oder am Eingang und führt am Stück bis zum nächsten der Bossliste, auch
   wenn der übliche Weg an einem noch lebenden Boss vorbeikommt.
 - **Durchgänge:** eine Tür, wo es auf eine andere Ebene geht. Ein Klick öffnet die Ebene an der Stelle, an der man herauskommt.
+  Steht der nächste Boss auf einer anderen Ebene, leuchtet die Tür dorthin golden.
 - **Ebenen ohne Bild:** Schattenseite von Dalaran, Unterholz, Wurzelspitze und Traumgebundene Spitze am Hyjal zeigen Bosse und Weg auf dunklem Grund.
 - **Einstellung** `dungeonmap.way` "Weg auf der Karte": ganzer Weg (Vorgabe), nur zum nächsten Boss, aus.
 - **Fehler behoben:** In den Schwarzfelstiefen und in Düsterbruch standen die Bosse am Platz ihres Nachbarn.
@@ -56,6 +57,7 @@ Nur feste Daten im Addon, nichts von anderen Spielern.
 
 ## Offene Fragen
 
+- Ohne Weg sind außerdem Varrox Bleakhoof, der Lordaeron Captain und King Op: Die Quelle führt an ihnen vorbei.
 - Wie man zum Wild King und zu den drei Bossen hinter dem Gefängnistor der Tiefengrabhügel kommt, ist noch nicht bekannt; sie stehen dort als "nur ungefähr".
 
 ## Entscheidungen

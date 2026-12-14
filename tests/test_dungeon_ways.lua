@@ -101,7 +101,7 @@ assert(mark(v, 1).tip:find("Classic", 1, true) and mark(v, 2).tip:find("Berichte
 
 -- the doors: a click opens the other floor with its own door in the middle, at the same zoom; a drag does not
 local door = mark(v, "door2")
-assert(door and door.title == "Durchgang: Vault" and mark(v, "door3").title:find("Ebene 3 von 3", 1, true), tostring(door and door.title))
+assert(door and door.title == "Andere Ebene: Vault" and mark(v, "door3").title:find("Ebene 3 von 3", 1, true), tostring(door and door.title))
 v.zoom = 2
 V.Layout(v)
 V.SetFollow(v, true)
@@ -109,12 +109,18 @@ door.scripts.OnMouseDown(door, "LeftButton")
 door.scripts.OnMouseUp(door, "LeftButton")
 assert(v.floor == 2 and not v.follow and v.zoom == 2, "through the door")
 assert(near(v.oy, 0) and near(v.ox, 0), "its door near the corner: as far as the map goes")
+assert(mark(v, "door1").lead, "the next boss is back there")
 -- a floor without a picture: the ground, the boss (a guess), the way and a word about it
 assert(not v.none:IsShown() and v.ground:IsShown() and v.hint:GetText():find("kein Bild", 1, true), v.hint:GetText())
 assert(mark(v, 3).tip:find("Nur ungefähr", 1, true) and lines(v)[S.WAY] == 1 and mark(v, "door1"))
 KILLED = { true, true }
 NS.Fire("BOSS_MARKS")
 assert(lines(v)[S.WAY_NEXT] == 1, "the last boss is there")
+V.Show(v, "thanes", 1)
+door = mark(v, "door2")
+assert(door.lead and door.tip:find("nächsten Boss", 1, true) and door.back.vertexColor[1] == S.NEXT_COLOR[1]
+    and not mark(v, "door3").lead, "the door to the next boss glows")
+V.Show(v, "thanes", 2)
 -- a mark used for a door is a boss again elsewhere
 V.Show(v, "thanes", 3)
 assert(lines(v).n == 0 and not mark(v, "door1") and not mark(v, 1), "nothing on the third floor")
@@ -143,6 +149,33 @@ end
 assert(gold() == 4, "from the beginning of this wing: " .. gold())
 assert(gold(2) == 3 and gold(3) == 1 and gold(2, 4) == 3, "from the last dead one on")
 assert(gold(1) == 1 and gold(1, 2) == 2 and gold(1, 2, 3) == 1, "the others as before")
+-- a boss whose way comes by twice: only the last time counts once the others are dead
+NS.DUNGEON_MAPS = { [3065] = {
+    f = { { "", 1000, 500, "500:0:0:1000:500:0", 2, 0, 0 } },
+    b = { { 1, 25, 50, "thanes", 1 } },
+    w = { { "thanes", 3, 1, "0 400 100 400" }, { "thanes", 1, 1, "100 400 200 400" }, { "thanes", 2, 1, "200 400 300 400" },
+        { "thanes", 3, 1, "300 400 400 400" }, { "thanes", 3, 1, "400 400 500 400" } },
+} }
+assert(gold(1, 2) == 2, "his last pieces only: " .. gold(1, 2))
+-- two doors between the same floors: each leads to its own other side; an atlas's cut does not stay on a door
+NS.DUNGEON_MAPS = { [3065] = {
+    f = { { "", 1000, 1000, "500:0:0:1000:1000:0", 2, 0, 0 }, { "", 1000, 1000, "501:0:0:1000:1000:0", 2, 0, 0 } },
+    b = {}, e = { 1, 50, 50 },
+    l = { { 1, 20, 20, 2 }, { 1, 80, 80, 2 }, { 2, 79, 79, 1 }, { 2, 21, 21, 1 } },
+} }
+KILLED = {}
+V.Show(v, "thanes", 1)
+for i, want in ipairs({ 210, 790 }) do
+    V.Show(v, "thanes", 1)
+    v.zoom = 5
+    V.Layout(v)
+    local doors = {}
+    for _, p in ipairs(v.spots) do if p:IsShown() and p.to == 2 then doors[#doors + 1] = p end end
+    assert(#doors == 2 and doors[i].icon.texCoord and doors[i].icon.texCoord[1] == 0 and doors[i].icon.texCoord[2] == 1)
+    doors[i].scripts.OnMouseDown(doors[i], "LeftButton")
+    doors[i].scripts.OnMouseUp(doors[i], "LeftButton")
+    assert(v.floor == 2 and v.zoom == 5 and math.abs((300 - v.ox) / v.scale - want) < 1, "the near side of door " .. i)
+end
 -- no map: no line stays
 NS.DUNGEON_MAPS = {}
 V.Show(v, "thanes")
@@ -176,4 +209,17 @@ for _, k in ipairs({ "hyjal", "barrow", "lordaeron", "shaper" }) do
     for _, x in ipairs(V.TileMap(k).spots) do if x.key == k then n = n + 1 end end
     assert(n == #orders[k] and n > 0, k .. ": every boss has his place: " .. n .. " of " .. #orders[k])
 end
+for _, k in ipairs({ "hyjal", "barrow", "lordaeron", "shaper", "thanes" }) do
+    assert(V.TileMap(k).ent, k .. ": an entrance")
+end
+
+-- the position on a floor without a picture (PosFloor): only where nothing else is, or where the player says so
+local F = NS.PosFloor
+local two = { floors = { { s = 1, fx = 100, fy = 100, w = 100, h = 100, tiles = { { 1, 0, 0, 50, 100 } } },
+    { s = 1, fx = 100, fy = 100, w = 100, h = 100, tiles = {} } } }
+local best, cands, unsure = F.Pick(two, 50, 80, nil, nil, {})
+assert(best == 1 and #cands == 2 and not unsure, "the floor with the picture first")
+assert(F.Pick(two, 50, 10, nil, nil, {}) == 2, "nothing else there")
+assert(F.Pick(two, 50, 80, nil, 2, {}) == 2, "the one chosen stays")
+assert(F.Pick(two, 50, 80, nil, 1, {}) == 1 and F.Pick(two, 500, 80, nil, nil, {}) == nil)
 print("dungeon ways ok")

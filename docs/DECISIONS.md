@@ -6887,11 +6887,14 @@ lad die runter und schau wie man das am besten für uns verbessern kann", zu den
 - **Reihenfolge der Bossorte:** in Forever gesehen ("f"), dann Wege ("g", unsicher "?"), dann Classic-Daten. Der Tooltip sagt es.
 - **Gold bis zum nächsten Boss der Liste** (derselbe wie in Dungeon-Leiste und Goldring), am Stück vom letzten toten Boss davor oder vom Anfang des
   Flügels; der übliche Weg hat oft eine andere Reihenfolge als die Bossliste und darf an lebenden Bossen vorbeiführen.
+- **Boss auf einer anderen Ebene als sein Weg:** Am Ende des Weges steht eine Tür zu seiner Ebene. Die Tür zur Ebene des nächsten Bosses leuchtet golden.
+- **Eigene Position auf Ebenen ohne Bild:** Sie gelten nur, wo sonst keine Ebene ist oder der Spieler sie mit den Pfeilen wählt.
 - **Durchgänge als Tür** ohne "hinauf" oder "hinunter": Die Höhen der neuen Ebenen kennt keine Quelle.
 - **Nummern der Bossorte:** ForeverDBs Bossliste zählt die von Forever ergänzten Begegnungen 3758 bis 3761 mit, seine Bossorte nicht.
   `boss_orders` lässt sie aus; vorher standen in den Schwarzfelstiefen und in Düsterbruch Bosse am Platz des Nachbarn.
 **Grund:** Den Karten der neuen Raids fehlten Bosse und Eingang, und die Frage im Dungeon ist "wo lang?", nicht nur "wo bin ich?".
 **Folge:** Einstellung `dungeonmap.way`; vier Ebenen ohne Kacheln werden gezeigt; der Hyjalgipfel bekommt seine Begegnungen in fester Reihenfolge.
+Bekannt: In einigen alten Dungeons endet der Weg ein Stück neben dem Bossbild, weil die zwei Quellen den Boss an verschiedenen Orten führen.
 Offen: Der Textteil CREDITS der zweiten Quelle nennt noch GPL v2, ihre TOC und die beiliegende Lizenz GPL-3.0; Amisia hält sich an die Lizenzdatei.
 **Durchgesetzt durch:** `tests/test_dungeon_ways.lua`, `tools/tests/test_import_dungeonways.py`,
 `tools/tests/test_build_dungeonmaps.py` (Nummern, Wege, Kartenrand).

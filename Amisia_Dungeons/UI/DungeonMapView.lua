@@ -58,7 +58,7 @@ local MTEXT = {
     seen = L["Hier begann der Kampf bei anderen Spielern in Forever."],
     told = L["Ort nach Berichten anderer Spieler in Forever."],
     guess = L["Nur ungefähr: Der genaue Ort ist noch nicht bekannt."],
-    to = L["Durchgang: %s"],
+    to = L["Andere Ebene: %s"], lead = L["Hier geht es zum nächsten Boss."],
     passage = L["Klick: zu dieser Ebene"],
     bare = L["Von dieser Ebene hat das Spiel kein Bild. Bosse und Weg stehen trotzdem da."],
     killed = L["In diesem Lauf getötet"],
@@ -475,7 +475,7 @@ local function markOf(v, i)
         stopDrag(v)
         if button == "LeftButton" and not v.moved and p.to then
             GameTooltip:Hide()
-            V.Pass(v, p.to)
+            V.Pass(v, p)
         elseif button == "LeftButton" and not v.moved and p.boss and ns.ShowDungeonBoss then
             GameTooltip:Hide()
             ns.ShowDungeonBoss(p.boss[1], p.boss[2])
@@ -558,11 +558,11 @@ end
 -- where the way begins (a gap of more than S.WAY_GAP yards: another wing); { [piece] = true }. The way's order need not be
 -- the boss list's, so a piece may pass a boss who is still alive.
 local function wayTo(tm, dkey, n)
-    local list, first, last = {}, nil, nil
+    local list, last = {}, nil
     for _, w in ipairs(tm.ways) do
         if w.key == dkey then
             list[#list + 1] = w
-            if w.n == n then first, last = first or #list, #list end
+            if w.n == n then last = #list end
         end
     end
     local function apart(a, b)
@@ -573,8 +573,9 @@ local function wayTo(tm, dkey, n)
     local out = {}
     for i = last or 0, 1, -1 do
         local w = list[i]
-        -- its own pieces always, those before only as far as they hang together
-        if i < first and (apart(w, list[i + 1]) or w.n > 0 and ns.Runs.Killed(dkey, w.n)) then break end
+        local after = i < last and list[i + 1] or nil
+        -- only as far as the pieces hang together; its own in a row always
+        if after and not (w.n == n and after.n == n) and (apart(w, after) or w.n ~= n and w.n > 0 and ns.Runs.Killed(dkey, w.n)) then break end
         out[w] = true
     end
     return out
@@ -621,6 +622,7 @@ local function fillSpots(v, tm, fi, dkey)
             else
                 fillIcon(p, D.MAP.SPOT)
                 p.icon:SetTexture(SKULL)
+                p.icon:SetTexCoord(0, 1, 0, 1)   -- the mark may have been the entrance, an atlas
                 p.icon:SetDesaturated(killed)
                 p.icon:SetAlpha(killed and T.DBOSS.DIM_ALPHA or 1)
             end
@@ -649,7 +651,12 @@ local function fillSpots(v, tm, fi, dkey)
         p.killed, p.isNext, p.boss, p.to = false, false, nil, nil
         markWanted(p, false)
         fillIcon(p, sizeOf(v, "ENTRANCE"))
-        if W.HasAtlas(ENTRANCE_ATLAS) then p.icon:SetAtlas(ENTRANCE_ATLAS) else p.icon:SetTexture(ENTRANCE_FILE) end
+        if W.HasAtlas(ENTRANCE_ATLAS) then
+            p.icon:SetAtlas(ENTRANCE_ATLAS)
+        else
+            p.icon:SetTexture(ENTRANCE_FILE)
+            p.icon:SetTexCoord(0, 1, 0, 1)
+        end
         p.icon:SetDesaturated(false)
         p.icon:SetAlpha(1)
         if not p.word then
@@ -667,6 +674,11 @@ local function fillSpots(v, tm, fi, dkey)
         p:SetSize(p.size, p.size)
         p:Show()
     end
+    -- the floor the next boss is on, when it is another one: its door glows
+    local goal
+    for _, x in ipairs(tm and first and tm.spots or {}) do
+        if x.key == dkey and x.n == first.i and x.floor ~= fi then goal = x.floor end
+    end
     for _, k in ipairs(tm and tm.links or {}) do
         if k.floor == fi then
             n = n + 1
@@ -674,15 +686,18 @@ local function fillSpots(v, tm, fi, dkey)
             local name = tm.floors[k.to].name
             if name == "" then name = MTEXT.floor:format(k.to, #tm.floors) end
             p.x, p.y, p.kind, p.to, p.title = k.x, k.y, "passage", k.to, MTEXT.to:format(name)
-            p.tip = MTEXT.passage
+            p.lead = goal == k.to
+            p.tip = (p.lead and MTEXT.lead .. "\n" or "") .. MTEXT.passage
             p.killed, p.isNext, p.boss = false, false, nil
             markWanted(p, false)
             fillIcon(p, sizeOf(v, "PASSAGE"))
             p.icon:SetTexture(DOOR)
+            p.icon:SetTexCoord(0, 1, 0, 1)
             p.icon:SetDesaturated(false)
             p.icon:SetAlpha(1)
-            p.back:SetVertexColor(S.PLATE[1], S.PLATE[2], S.PLATE[3], S.PLATE[4])
-            p.back:SetSize(p.size + 2 * S.RIM, p.size + 2 * S.RIM)
+            local c, rim = p.lead and S.NEXT_COLOR or S.PLATE, p.lead and S.GLOW or S.RIM
+            p.back:SetVertexColor(c[1], c[2], c[3], p.lead and S.GLOW_A or c[4])
+            p.back:SetSize(p.size + 2 * rim, p.size + 2 * rim)
             p.back:Show()
             if p.word then p.word:Hide() p.plate:Hide() end
             raise(v, p, 4)
@@ -869,21 +884,29 @@ function V.Center(v, px, py)
     V.Layout(v)
 end
 
--- Through a passage to floor to: the map opens there, zoomed as it was, with the place one comes out in its middle.
-function V.Pass(v, to)
-    local tm, from, zoom = v.tileMap, v.floor, v.zoom
+-- Through the door p (a mark): the map opens at its floor, zoomed as it was, with the place one comes out in its middle:
+-- the door back that lies nearest to p in the world, else p's own place.
+function V.Pass(v, p)
+    local tm, from, to, zoom = v.tileMap, v.floor, p.to, v.zoom
     if not tm or not tm.floors[to] then return end
+    local F, a, b = ns.PosFloor, tm.floors[from], tm.floors[to]
+    local wx, wy = F.ToWorld(a, p.x / 100 * a.w, p.y / 100 * a.h)
     V.SetFollow(v, false)
     V.Show(v, v.key, to)
     if v.floor ~= to or not v.art then return end
     v.zoom = zoom
     V.Layout(v)
+    local px, py, near
     for _, k in ipairs(tm.links) do
         if k.floor == to and k.to == from then
-            V.Center(v, k.x / 100 * v.art.w, k.y / 100 * v.art.h)
-            break
+            local x, y = k.x / 100 * b.w, k.y / 100 * b.h
+            local kx, ky = F.ToWorld(b, x, y)
+            local d = wx and kx and (kx - wx) ^ 2 + (ky - wy) ^ 2 or 0
+            if not near or d < near then px, py, near = x, y, d end
         end
     end
+    if not px and wx then px, py = F.ToFloor(b, wx, wy) end
+    if px then V.Center(v, px, py) end
 end
 
 -- The own point of v: a dot with a dark rim in a faint circle, the wedge around it, over the marks.

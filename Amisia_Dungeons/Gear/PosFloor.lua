@@ -74,10 +74,12 @@ function F.Turn(floor, yaw)
 end
 
 -- 2 the floor's heights hold z, 1 nobody knows them, 0 they do not; nil when the point is not on the floor: outside of
--- it or with no tile under it.
+-- it or with no tile under it. BARE: inside of a floor the client has no picture of, so nobody knows (F-308).
+local BARE = 0.5
 local function fit(floor, x, y, z)
     local px, py = F.ToFloor(floor, x, y)
     if not px or px < 0 or py < 0 or px > floor.w or py > floor.h then return nil end
+    if not floor.tiles[1] then return BARE end
     for _, t in ipairs(floor.tiles) do
         if px >= t[2] - SLACK_PX and px <= t[2] + t[4] + SLACK_PX and py >= t[3] - SLACK_PX and py <= t[3] + t[5] + SLACK_PX then
             if not (z and floor.z0 and floor.z1) then return 1 end
@@ -96,6 +98,8 @@ function F.Pick(tm, x, y, z, shown, memo)
     local best, rank, cands, fits = nil, -1, {}, {}
     for i, floor in ipairs(tm.floors) do
         local r = fit(floor, x, y, z)
+        -- a floor without a picture counts last, but it stays the one the player chose with the arrows
+        if r == BARE and i == shown then r = 2 end
         if r then
             cands[#cands + 1] = i
             fits[r] = (fits[r] or 0) + 1
