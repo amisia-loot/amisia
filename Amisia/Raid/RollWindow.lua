@@ -12,6 +12,8 @@
 -- the running one (never two windows, never two running rounds). In the chat lockdown the buttons
 -- wait (the lead could not read a roll). Nothing is saved but the settings (section rollwin) and
 -- the window's place (settings.rollWindow).
+-- Over the buttons stands who leads a rolling round (D-227): the best roll so far, its raider in class
+-- colour, read from the server's lines like the own number (the lead's own round: from its ranking).
 -- A round the loot lead started with Gargul (RollWatch.lua, spec 2026-10-11-softres-gargul, B1) opens
 -- the window too (rollwin.foreign), marked "Runde von X (Gargul)": the same buttons (MS 1-100, OS 1-99,
 -- Gargul's defaults); "Passen" only closes it (nothing is sent, as in Gargul); the starter's
@@ -21,16 +23,21 @@ ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 
-local WIDTH = 340
+local WIDTH = 376                       -- three buttons of 108 with room for "Bedarf: 1500 GP"
 local PAD = T.WINDOW_PAD                -- 8 lay under the frame's left border in the game, 12 touched it (2026-10-09)
 local ICON = 36
 local TEXT_X = PAD + ICON + 8            -- the item's name and the hints right of the icon
 local TEXT_W = WIDTH - TEXT_X - PAD
 local BAR_Y, BAR_H = -48, 12              -- the timer bar under icon and hints
-local BUTTON_Y = -66                      -- the buttons under the bar
-local STATUS_Y = -92                      -- what was done, the lockdown, the winner
+local UNDER_BAR = -66                     -- under the bar: the leader of a rolling round, then the buttons
+local LEAD_H = 20                         -- the leader's line
+local PER_LINE, BUTTON_GAP = 3, 8         -- every button as wide as a third of the row; more than three: two lines
+local BUTTON_W = math.floor((WIDTH - 2 * PAD - (PER_LINE - 1) * BUTTON_GAP) / PER_LINE)
+local STATUS_GAP, STATUS_H = 4, 16        -- what was done, the lockdown: under the buttons
 local DONE_Y = -50                        -- a finished round: the result where the bar was
-local ROW_H, DONE_H = 108, 68             -- a running round, a finished one
+local ROW_H, DONE_H = 108, 68             -- a running round (its least height), a finished one
+local LEAD_NAMES = 2                      -- raiders with the same best roll named before "+n"
+local RANK_EVERY = 0.5                    -- seconds between two looks at the ranking of the lead's own round
 local TOP = T.TITLE_H + 6                 -- the first round under the title bar
 local MAX_ROWS = 3                        -- the running round and the results of the ones before
 local MAX_OPTIONS = 4                     -- answers of another loot addon's session (ForeignCouncil.lua)
@@ -54,7 +61,8 @@ local GREEN, ORANGE, GREY, GOLD = T.GREEN, T.ORANGE, T.GREY, T.GOLD_TEXT
 -- Shown rounds, newest first: { rid, item, link, secs, art "R"|"B"|"N", sealed, tie = { names }|nil,
 -- reservers = { names }, min, cost, costOS, lead, leadRaw, own, test, startAt, endsAt, choice
 -- ("MS"/"OS"/"P"/"N"/"G"/"B"), amount, rolled, done, result, closeAt, hints = { text, mine },
--- foreign (a round of another loot addon), fnote (its note) }
+-- foreign (a round of another loot addon), fnote (its note), rolls = { { name, class, value, kind,
+-- rank } } (the rolls read here, the best on top: noteRoll) }
 local rounds = {}
 local F
 local rows = {}
@@ -381,8 +389,14 @@ local function rowTooltip(btn)
 end
 
 local function button(row, label, onClick)
-    local b = W.Button(row, label, 80, function() if row.r then onClick(row.r) end end, { height = T.BUTTON_H })
-    W.FitChip(b, 60)
+    local b = W.Button(row, label, BUTTON_W, function() if row.r then onClick(row.r) end end, { height = T.BUTTON_H })
+    -- a long label of another loot addon ends in "..." inside the button
+    local fs = b.Text or (b.GetFontString and b:GetFontString())
+    if fs then
+        fs:SetWidth(BUTTON_W - T.CHIP_PAD)
+        fs:SetJustifyH("CENTER")
+        fs:SetWordWrap(false)
+    end
     return b
 end
 
@@ -427,7 +441,7 @@ local function buildRow(i)
     row.os = button(row, L["Offspec"], function(r) roll(r, "OS") end)
     row.need = button(row, L["Bedarf"], function(r) answer(r, "N") end)
     row.greed = button(row, L["Gier"], function(r) answer(r, "G") end)
-    row.bidEdit = W.LineEdit(row, 60)
+    row.bidEdit = W.LineEdit(row, BUTTON_W)
     row.bidEdit:SetNumeric(true)
     row.bidEdit:SetMaxLetters(6)   -- a bid is at most 999999 (Points.lua MAX_AMOUNT)
     row.bidEdit:SetScript("OnEnterPressed", function() bid(row) end)
@@ -437,7 +451,10 @@ local function buildRow(i)
     for k = 1, MAX_OPTIONS do row.opts[k] = button(row, "", function(r) answer(r, k) end) end
     row.pass = button(row, L["Passen"], function(r) answer(r, "P") end)
     row.status = W.Text(row, T.FONT.text, WIDTH - 2 * PAD)
-    row.status:SetPoint("TOPLEFT", PAD, STATUS_Y)
+    row.status:SetJustifyH("CENTER")
+    row.leader = W.Text(row, T.FONT.body, WIDTH - 2 * PAD)
+    row.leader:SetPoint("TOPLEFT", PAD, UNDER_BAR)
+    row.leader:SetJustifyH("CENTER")
     row:Hide()
     return row
 end
@@ -498,8 +515,69 @@ local function statusOf(r)
 end
 
 local function priceText(word, n)
-    if n then return L["%s (Preis %d)"]:format(word, n) end
+    if n then return L["%s: %d GP"]:format(word, n) end
     return word
+end
+
+-- Who leads round r: the entries of the best roll (several at the same standing) from what was read
+-- here, in the lead's own round from its ranking (hand rolls and practice rolls count there too).
+local function leadersOf(r)
+    if not r.own then
+        local best = r.rolls and r.rolls[1]
+        local out = {}
+        for _, e in ipairs(best and r.rolls or {}) do
+            if e.rank == best.rank and e.value == best.value then out[#out + 1] = e end
+        end
+        return out
+    end
+    local cur = ownRound(r)
+    if not cur then return {} end
+    if not r.ranked or r.rankedSeq ~= cur.seq or now() - r.rankedAt >= RANK_EVERY then
+        local out = {}
+        local list = ns.RollRanking(cur)
+        for _, e in ipairs(list) do
+            if e.rank ~= list[1].rank or e.value ~= list[1].value
+                or ns.PlusLabel(cur, e.name) ~= ns.PlusLabel(cur, list[1].name) then break end
+            out[#out + 1] = e
+        end
+        r.ranked, r.rankedSeq, r.rankedAt = out, cur.seq, now()
+    end
+    return r.ranked
+end
+
+-- "Vorn: Anna Stein 18 (Mainspec)", the name in its class colour.
+local function leaderText(r)
+    local list = leadersOf(r)
+    local best = list[1]
+    if not best then return GREY .. L["Noch kein Wurf."] .. "|r" end
+    local names = {}
+    for i = 1, math.min(#list, LEAD_NAMES) do names[i] = ns.ClassColored(list[i].name, list[i].class) end
+    local who = table.concat(names, ", ") .. (#list > LEAD_NAMES and (" +%d"):format(#list - LEAD_NAMES) or "")
+    local g = r.ranges and r.ranges[best.kind]
+    local kind = best.rank == "SR" and L["Reserviert"] or (g and g.label) or (best.kind == "MS" and L["Mainspec"] or L["Offspec"])
+    return L["Vorn: %s %d (%s)"]:format(who, best.value, kind)
+end
+
+-- The shown ones of items under each other from y: PER_LINE in a line, all of one width, every line in the
+-- middle; four stand two by two. Returns the offset under the last line.
+local function placeButtons(row, items, y)
+    local shown = {}
+    for _, b in ipairs(items) do if b:IsShown() then shown[#shown + 1] = b end end
+    local lines = math.max(1, math.ceil(#shown / PER_LINE))
+    local each = math.ceil(#shown / lines)
+    for i = 1, lines do
+        local line = {}
+        for k = (i - 1) * each + 1, math.min(i * each, #shown) do line[#line + 1] = shown[k] end
+        local w = #line * BUTTON_W + math.max(0, #line - 1) * BUTTON_GAP
+        -- the bid's edit box is a little lower than a button: in the middle of the line
+        for k, b in ipairs(line) do
+            local low = math.floor((T.BUTTON_H - (b:GetHeight() or T.BUTTON_H)) / 2)
+            if low > 0 then line[k] = { b, y = y - low } end
+        end
+        W.Row(row, line, BUTTON_GAP, math.floor((WIDTH - w) / 2), y)
+        y = y - T.BUTTON_H - (i < lines and BUTTON_GAP or 0)
+    end
+    return y
 end
 
 local function fillRow(row, r)
@@ -537,17 +615,9 @@ local function fillRow(row, r)
         row.ranged, row.rangedRev = r, r.rev
         row.ms:SetText(ranges and ranges.MS and ranges.MS.label or L["Mainspec"])
         row.os:SetText(ranges and ranges.OS and ranges.OS.label or L["Offspec"])
-        W.FitChip(row.ms, 60, 140)
-        W.FitChip(row.os, 60, 140)
-        -- the answers and Passen share the row's width
-        local n = r.options and #r.options or 0
-        local each = n > 0 and math.floor((WIDTH - 2 * PAD - 6 * n) / (n + 1)) or 140
         for i, b in ipairs(row.opts) do
             local text = r.options and r.options[i]
-            if text then
-                b:SetText(text)
-                W.FitChip(b, math.min(50, each), each)
-            end
+            if text then b:SetText(text) end
         end
     end
     for i, b in ipairs(row.opts) do
@@ -563,8 +633,6 @@ local function fillRow(row, r)
         row.priced = r
         row.need:SetText(priceText(L["Bedarf"], r.cost))
         row.greed:SetText(priceText(L["Gier"], r.costOS))
-        W.FitChip(row.need, 60)
-        W.FitChip(row.greed, 60)
     end
     -- a roll is final (a second one would not count); a pass can still be followed by a roll; a bid
     -- stands (a pass would not take it back at the loot lead, as !pass in a bid round)
@@ -574,14 +642,17 @@ local function fillRow(row, r)
     row.need:SetEnabled(act)
     row.greed:SetEnabled(act)
     row.bidBtn:SetEnabled(act)
-    W.Row(row, { row.ms, row.os, row.need, row.greed, row.bidEdit, row.bidBtn, row.opts[1], row.opts[2], row.opts[3], row.opts[4],
-                 row.pass }, 6, PAD, BUTTON_Y, { shown = true })
+    row.leader:SetShown(rolling and not r.done)
+    if rolling and not r.done then row.leader:SetText(leaderText(r)) end
+    local under = placeButtons(row, { row.ms, row.os, row.need, row.greed, row.bidEdit, row.bidBtn,
+        row.opts[1], row.opts[2], row.opts[3], row.opts[4], row.pass }, UNDER_BAR - (rolling and LEAD_H or 0))
     -- a finished round: the result in the bar's place, the row shorter
+    local statusY = r.done and DONE_Y or under - STATUS_GAP
     row.bar:SetShown(not r.done)
     row.status:ClearAllPoints()
-    row.status:SetPoint("TOPLEFT", PAD, r.done and DONE_Y or STATUS_Y)
+    row.status:SetPoint("TOPLEFT", PAD, statusY)
     row.status:SetText(statusOf(r))
-    row:SetHeight(r.done and DONE_H or ROW_H)
+    row:SetHeight(r.done and DONE_H or STATUS_H - statusY)
     row:Show()
 end
 
@@ -914,6 +985,7 @@ function ns.RollWindowForeign(s, lead, leadRaw, arrived)
             -- the lead asks anew: the old answer and its clock are gone
             if s.reroll then
                 r.choice, r.amount, r.note, r.rolled, r.awaitRoll, r.councilAnswered, r.closeAt = nil, nil, nil, nil, nil, nil, nil
+                r.rolls = nil
                 r.secs = math.max(5, math.min(120, math.floor(tonumber(s.secs) or r.secs)))
                 r.startAt = arrived or t
                 r.endsAt = r.startAt + r.secs
@@ -1111,6 +1183,53 @@ ns.CommOn("WF", function(sender, f, chan)
     end)
 end)
 
+-- The kind of a roll low-high in round r: by the round's own ranges (another loot addon, D-209), else
+-- 1-100 and 1-99; nil for any other range.
+local function kindIn(r, low, high)
+    if not r.ranges then return (low == 1 and high == 100 and "MS") or (low == 1 and high == 99 and "OS") or nil end
+    for _, k in ipairs({ "MS", "OS" }) do
+        local g = r.ranges[k]
+        if g and low == g.min and high == g.max then return k end
+    end
+    return nil
+end
+
+local RANK = { SR = 3, MS = 2, OS = 1 }
+
+-- A roll read in round r, as the loot lead counts it (Rolls.lua): the first one of a raider, in a tie-break
+-- only of those tied, before the clock is over; reserved first, then mainspec, then the number.
+local function noteRoll(r, name, class, value, kind)
+    if r.own or now() >= r.endsAt or (r.tie and not among(r.tie, name)) then return end
+    r.rolls = r.rolls or {}
+    for _, e in ipairs(r.rolls) do
+        if ns.SameNameInGroup(e.name, name) then return end
+    end
+    local e = { name = name, class = class, value = value, kind = kind, rank = among(r.reservers, name) and "SR" or kind }
+    local at = #r.rolls + 1
+    for i, o in ipairs(r.rolls) do
+        if RANK[e.rank] > RANK[o.rank] or (e.rank == o.rank and value > o.value) then at = i break end
+    end
+    table.insert(r.rolls, at, e)
+end
+
+-- Another raider's roll: of the one running round it fits. With several (a session of another loot addon)
+-- nobody can tell which item it was for, so none takes it.
+local function othersRoll(name, value, low, high)
+    local ok, class = ns.InGroup(name)
+    if not ok then return end
+    local hit, kind
+    for _, r in ipairs(rounds) do
+        local k = not r.done and (r.art == "R" or r.tie) and now() < r.endsAt and kindIn(r, low, high)
+        if k then
+            if hit then return end
+            hit, kind = r, k
+        end
+    end
+    if not hit then return end
+    noteRoll(hit, ns.FullName(name), class, value, kind)
+    refresh()
+end
+
 -- The own roll from the server's system line: the number for the status line; a /roll typed in
 -- the chat counts as the click (a second roll would not count at the loot lead either).
 ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
@@ -1119,11 +1238,12 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
     if type(text) ~= "string" then return end
     if not matcher then matcher = ns.BuildMatcher(RANDOM_ROLL_RESULT) end
     local a = matcher(text)
-    -- the own line only: a first name alone counts while only one raider carries it (another
-    -- raider's number never shows as the own, nor closes the own buttons)
-    if not a or not ns.SameNameInGroup(a[1], me()) then return end
+    if not a then return end
     local value, low, high = tonumber(a[2]), tonumber(a[3]), tonumber(a[4])
     if not value then return end
+    -- the own line: a first name alone counts while only one raider carries it (another raider's
+    -- number never shows as the own, nor closes the own buttons)
+    if not ns.SameNameInGroup(a[1], me()) then return othersRoll(a[1], value, low, high) end
     -- the rows that may take it: the one that asked first (its button), else the newest as before
     local cands = {}
     for i, r in ipairs(rounds) do
@@ -1137,17 +1257,9 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
     for _, c in ipairs(cands) do
         local r = c.r
         do
-            -- the round's own ranges (another loot addon, D-209), else 1-100 and 1-99
-            local kind
-            if r.ranges then
-                for _, k in ipairs({ "MS", "OS" }) do
-                    local g = r.ranges[k]
-                    if g and low == g.min and high == g.max then kind = k break end
-                end
-            else
-                kind = (low == 1 and high == 100 and "MS") or (low == 1 and high == 99 and "OS") or nil
-            end
+            local kind = kindIn(r, low, high)
             if kind then
+                noteRoll(r, me(), select(2, UnitClass("player")), value, kind)
                 if r.choice ~= "MS" and r.choice ~= "OS" then r.choice = kind end
                 if r.choice == kind then
                     r.rolled = value

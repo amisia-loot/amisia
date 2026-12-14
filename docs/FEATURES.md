@@ -1689,6 +1689,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du nach dem Beispielcode in der Offiziersansicht `/amisia roll item:17204 20` eingibst, dann fragt ein Fenster "Hard-Reserve für Gilde. Trotzdem würfeln?"; erst "Würfeln" startet die Runde (das Roll-Fenster öffnet sich), "Abbrechen" startet keine.
 - Notiz: Spec docs/specs/2026-10-11-softres-gargul.md, Teil A2; DECISIONS D-44 und die Ausnahme von D-05. Entpackt mit `C_EncodingUtil` des Spiels (im Spiel geprüft: `DeserializeJSON` da, Zlib = 1). Bonus-Würfe werden nicht übernommen ("N Bonus-Würfe nicht übernommen"); das softres +1 ist nur ein Hinweis (D-22). Hard-Reserves stehen als "HR: <für>" im Tooltip und als "HR" im Lootfenster, Lootregeln fassen sie nicht an. `/amisia sr <Code>` geht auch, aber eine Chatzeile fasst nur 255 Zeichen: echte Codes gehören ins Fenster.
 
+### F-303 Würfel-Fenster: wer vorn liegt, Tasten gleich groß
+- Version: 2.143.0
+- Status: gebaut
+- Braucht: Gruppe
+- Prüfung: Wenn du in einer Runde eine 10 würfelst, dann steht über den Tasten "Vorn: <dein Name> 10 (Mainspec)" mit deinem Namen in Klassenfarbe; würfelt danach jemand eine 18, dann steht sein Name mit der 18 da, und unten bleibt "Gewürfelt: Mainspec 10".
+- Prüfung: Wenn jemand das Item reserviert hat und würfelt, dann steht er vorn mit "(Reserviert)", auch mit einer kleineren Zahl; Offspec steht nie vor Mainspec.
+- Prüfung: Wenn du allein auf der Seite Rolls "Probe" klickst, dann wechselt die Zeile "Vorn: ..." im Würfel-Fenster mit den Würfen der Probe-Raider.
+- Prüfung: Wenn das Würfel-Fenster offen ist, dann sind Mainspec, Offspec und Passen gleich breit, gleich weit auseinander und stehen in der Mitte.
+- Notiz: DECISIONS D-227. Bei mehreren Items einer RCLootCouncil-Sitzung nebeneinander zählt nur dein eigener Wurf, weil der Chat nicht sagt, für welches Item die anderen würfeln.
+
 ### F-301 Plündermeister über Gruppenbeute
 - Version: 2.142.0
 - Status: gebaut

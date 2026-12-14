@@ -1391,6 +1391,8 @@ S.WINDOWS = {
         rw.start({ "a1b2", "item:32837", "20", "R", "-", "-", "-", "-", "-" }, "Fraktur", "Fraktur")
         rw.finish("a1b2", "Fraktur", "Anna Bergmann", "95:MS", false, "D")
         rw.start({ "c3d4", "item:32235::::::::70", "20", "R", "-", "Vuloo,Chorf", "-", "-", "-" }, "Fraktur", "Fraktur")
+        -- another raider's roll leads
+        STUB.fire("CHAT_MSG_SYSTEM", RANDOM_ROLL_RESULT:format("Fraktur", 18, 1, 100))
         return AmisiaRollWindow
     end },
     { key = "rollwindow-gargul", view = "raider", open = function()

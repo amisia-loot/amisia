@@ -6777,3 +6777,20 @@ Eintrags "Plündermeister starten" eines anderen Loot-Addons: "sondern das", "sc
 - Ohne ein einziges "Ja" würfelt Amisia auch beim Plündermeister nicht: Sonst nähme er allein allen die Items weg.
 - Lootleitung ist, solange der Modus läuft, der Plündermeister, nicht der Raidleiter (Ausnahme von D-27).
 **Folge:** Nachrichten `GL`, `GA`, `GW`, Abschnitt `grouploot`, Fenster `AmisiaGroupLootFrame`.
+
+## D-227 Würfel-Fenster: der beste Wurf steht da, in der Reihenfolge der Lootleitung
+
+**Datum:** 2026-12-14
+**Entscheidung:** (F-303; Nutzer 2026-12-14: "alle tasten gleich groß ... gleich abstand und zentriert", "den roll der personen
+anzeigen in klassen farbe immer den höchsten") Ergänzt D-38.
+- **Vorn** ist, wer die Runde gerade gewinnen würde: Reserviert vor Mainspec vor Offspec, dann die Zahl, mit dem Grund in Klammern.
+  Eine Offspec-95 über einer Mainspec-10 wäre der höhere Wurf, aber nicht der Gewinner. Bei gleichem Stand stehen beide Namen da.
+- **Gelesen** wird jeder Wurf aus den Systemzeilen des Servers, wie der eigene; es gibt keine neue Nachricht. Es zählt wie bei der
+  Lootleitung der erste Wurf, nur in der Gruppe, im Stechen nur die Beteiligten, nur bis die Uhr abläuft. Die eigene Runde der
+  Lootleitung nimmt deren Rangliste (Handeinträge, Probe).
+- **Nicht gewusst:** Ob die Lootleitung das Plus-Eins einrechnet (`rolls.plusOrder`), weiß das Fenster der Raider nicht; den
+  Gewinner sagt weiter nur das Ende der Runde. Laufen mehrere Würfel-Items nebeneinander, zählt fremdes Würfeln für keines.
+- **Tasten:** jede ein Drittel der Breite, 8 px auseinander, jede Zeile in der Mitte; vier stehen zwei und zwei, fünf drei und zwei.
+  Der Preis einer EPGP-Runde steht kurz da ("Bedarf: 150 GP").
+**Grund:** Die Raider sahen nur ihre eigene Zahl und mussten die anderen im Chat suchen.
+**Durchgesetzt durch:** `tests/test_roll_window_leader.lua`.

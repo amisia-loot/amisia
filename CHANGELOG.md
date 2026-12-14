@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(rolls): the roll window shows who leads, with even buttons (F-303)
+
+    Above the buttons stands the best roll so far with the raider's name in class colour ("In front: Anna 18 (Main spec)"); a
+    better roll takes its place at once. It ranks as the loot lead does: reserved first, then main spec, then the number. All
+    buttons have the same size and gap and stand in the middle; more than three share two lines.
+
 - feat(softres): reserver names in class colours in the item tooltip (F-297)
 
     The tooltip line "Reserved: ..." now shows each raider in their class colour, like the loot window: you in green,

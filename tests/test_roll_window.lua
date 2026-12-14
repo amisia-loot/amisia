@@ -195,7 +195,7 @@ NS.Set("rollwin.onlyMine", false)
 -- need/greed buttons with prices; a malformed end changes nothing
 STUB.tick(1.1)
 recv(ws({ "0808", "item:30000", "20", "N", "-", "-", "50", "25", "-" }))
-assert(row().need:IsShown() and row().need:GetText() == "Bedarf (Preis 50)" and row().greed:GetText() == "Gier (Preis 25)", row().need:GetText())
+assert(row().need:IsShown() and row().need:GetText() == "Bedarf: 50 GP" and row().greed:GetText() == "Gier: 25 GP", row().need:GetText())
 recv("1WE\t0808\tD\tAnna|r\t1:MS")
 assert(not row().r.done, "a malformed end is dropped")
 recv("1WE\t0808\tD\tAnna\t:NEED", "RAID", "Chorf")
