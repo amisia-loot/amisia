@@ -5,6 +5,8 @@
 local A, B, X = "Vulo Anker", "Vulo Boje", "Kim Eisherz"
 for i, name in ipairs(CLIENTS) do
     C(name, "math.randomseed(" .. i * 7919 .. ")")
+    -- the GUID the stub's guild roster gives the i-th member
+    C(name, "UnitGUID = function() return 'Player-1-" .. 1000 + i .. "' end")
     C(name, [[STUB.instance = { name = "Durotar", type = "none", id = 0 }]])
     C(name, [[MSG = {}
         local old = DEFAULT_CHAT_FRAME.AddMessage
@@ -105,7 +107,7 @@ assert(C(A, "#NS.CharLinks.Accounts()") == 1 and not names(A):find("Kim", 1, tru
 
 -- a /reload: the key is saved, the exchange goes on
 BUS.reload(B)
-C(B, "STUB.instance = { name = 'Durotar', type = 'none', id = 0 } STUB.fire('PLAYER_ENTERING_WORLD', false, true)")
+C(B, "STUB.instance = { name = 'Durotar', type = 'none', id = 0 } UnitGUID = function() return 'Player-1-1002' end STUB.fire('PLAYER_ENTERING_WORLD', false, true)")
 C(A, "STUB.level = 44 STUB.fire('PLAYER_LEVEL_UP', 44) STUB.fire('PLAYER_MONEY')")
 BUS.tick(200)
 assert(C(B, "NS.Chars.Find('Vulo Anker').e.level") == 44, tostring(C(B, "NS.Chars.Find('Vulo Anker').e.level")))

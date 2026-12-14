@@ -97,10 +97,14 @@ function K.Id()
     if not isHex(d.id, 8) then d.id = K.Hex(8) end
     return d.id
 end
+-- The pairings of the old one go: the folder was copied with their keys, which are the other account's.
 function K.NewId()
     local d = root(true)
-    if d then d.id = K.Hex(8) end
-    return d and d.id
+    if not d then return nil end
+    d.id = K.Hex(8)
+    for _, a in pairs(d.list) do a.key, a.since = nil, nil end
+    changed()
+    return d.id
 end
 
 ---------------------------------------------------------------------------
@@ -110,6 +114,7 @@ local function ownRec(r)
     local e = r.e or {}
     local rec = { at = math.max(r.at or 0, e.at or 0) }
     for _, k in ipairs(FIELDS) do rec[k] = e[k] end
+    rec.guid = rec.guid or r.guid
     rec.class, rec.level, rec.il, rec.guild = r.class, r.level, r.il, r.guild
     if type(e.mail) == "table" then rec.mail = C.Mail(e) end
     local parts = {}
@@ -140,14 +145,19 @@ local function hashOf(rec)
 end
 
 -- What this account gives: { { name, c = rec, h } } by name, the hidden characters left out.
+-- Kept until the rows of ns.Chars are built again.
+local own, ownOf
 function K.Own()
+    local rows, stamp = C.Own()
+    if own and ownOf == stamp then return own end
     local out = {}
-    for _, r in ipairs(C.Own()) do
+    for _, r in ipairs(rows) do
         if #out < LIM.chars then
             local rec = ownRec(r)
             out[#out + 1] = { name = r.name, c = rec, h = hashOf(rec) }
         end
     end
+    own, ownOf = out, stamp
     return out
 end
 
@@ -187,16 +197,17 @@ end
 function K.Get(id) return list()[id] end
 function K.Label(id) local a = list()[id] return a and a.label or nil end
 
--- { { id, label, at, via, paired, n, money } }, by name.
+-- { { id, label, at, via, paired, n, money } }, by name; money: what ns.Chars.Money counts of it (a character known from
+-- two accounts stands in one of them, a hidden one nowhere).
 function K.Accounts()
-    local out = {}
+    local out, money = {}, {}
+    for _, r in ipairs(C.All()) do
+        if r.account then money[r.account] = (money[r.account] or 0) + (r.e.money or 0) end
+    end
     for id, a in pairs(list()) do
-        local n, money = 0, 0
-        for name, rec in pairs(a.list) do
-            n = n + 1
-            if not (a.hidden and a.hidden[name]) then money = money + (rec.money or 0) end
-        end
-        out[#out + 1] = { id = id, label = a.label, at = a.at, via = a.via, paired = a.key ~= nil, n = n, money = money }
+        local n = 0
+        for _ in pairs(a.list) do n = n + 1 end
+        out[#out + 1] = { id = id, label = a.label, at = a.at, via = a.via, paired = a.key ~= nil, n = n, money = money[id] or 0 }
     end
     table.sort(out, function(x, y)
         if x.label ~= y.label then return x.label < y.label end
@@ -392,7 +403,8 @@ function K.Export()
     return table.concat(parts, ";"), #own
 end
 
--- A pasted code read and checked: { id, t, n, list = { [name] = rec } }; nil and the reason.
+-- A pasted code read and checked: { id, t, n, list = { [name] = rec } }; nil and the reason, and true when the code bears
+-- this account's own mark (it is its own, or the SavedVariables folder was copied: K.NewId, then read it again).
 function K.Read(text)
     if type(text) ~= "string" or #text > LIM.code then return nil, L["Das ist kein Charakter-Code von Amisia."] end
     text = text:gsub("%s+", "")
@@ -410,7 +422,7 @@ function K.Read(text)
     local head = ns.CommUnpack(parts[1] or "")
     local n = head and whole(head.n, 1, LIM.chars)
     if not head or head.v ~= 1 or not isHex(head.id, 8) or not whole(head.t, 1, 1e11) or not n then return nil, broken end
-    if head.id == K.Id() then return nil, L["Dieser Code ist von diesem Account. Füge ihn auf deinem anderen Account ein."] end
+    if head.id == K.Id() then return nil, L["Dieser Code ist von diesem Account. Füge ihn auf deinem anderen Account ein."], true end
     if #parts ~= n + 1 then return nil, broken end
     local t = now()
     local out = { id = head.id, t = math.min(head.t, t), n = n, list = {} }
@@ -435,7 +447,8 @@ function K.Apply(info)
     for name in pairs(info.list) do keep[name] = true end
     if not older then K.Complete(info.id, keep, info.t, a.key and "sync" or "code") end
     for name, rec in pairs(info.list) do
-        if K.Put(info.id, name, rec, true) then n = n + 1 end
+        -- an older code knows characters that are gone since
+        if (not older or a.list[name]) and K.Put(info.id, name, rec, true) then n = n + 1 end
     end
     changed()
     return a.label, n, older

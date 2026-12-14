@@ -88,6 +88,7 @@ label, got, old = K.Apply(assert(K.Read(newer)))
 assert(label == "Account 2" and not old and C.Find("Vulo Lager").level == 13 and C.Find("Vulo Kraut") == nil)
 label, got, old = K.Apply(assert(K.Read(older)))
 assert(old and C.Find("Vulo Lager").e.money == 9999, "an older code overwrites nothing")
+assert(C.Find("Vulo Kraut") == nil, "and brings nobody back")
 assert(K.Accounts()[1].n >= 1 and K.Accounts()[1].via == "code" and not K.Accounts()[1].paired)
 
 -- one character on both sides (an account on two computers): once, the newer state; the played one is always the own

@@ -54,9 +54,11 @@ derselben Übersicht stehen, überall mitzählen und von selbst aktuell bleiben,
 
 - **Bosskampf, Kampf, Instanz:** Amisia beginnt dort keinen Abgleich; die Sendeschlange hält die Kampfsperre ein.
 - **Derselbe Charakter in zwei Beständen** (Account auf zwei PCs, kopierter WTF-Ordner, gelöschte SavedVariables): es zählt der
-  neuere Stand, der gespielte Charakter ist immer der eigene. Haben beide Bestände dieselbe Kennung, gibt sich der
-  annehmende Account beim Koppeln eine neue; der eigene Code wird beim Einfügen abgelehnt.
-- **Älterer Code:** überschreibt nichts Neueres und löscht nichts.
+  neuere Stand, der gespielte Charakter ist immer der eigene. Haben beide Bestände dieselbe Kennung (kopierter Ordner), gibt sich der
+  annehmende Account beim Koppeln eine neue; beim Einfügen bietet das Fenster "Neue Kennung" an. Mitkopierte Schlüssel fallen dabei weg.
+- **Beide fragen einander gleichzeitig:** eine Annahme erledigt beide Anfragen; nehmen beide zugleich an, gilt der Schlüssel der
+  Anfrage mit dem kleineren Token. Eine zweite Anfrage an denselben Namen behält ihre Zahl und geht frühestens nach 31 s wieder.
+- **Älterer Code:** überschreibt nichts Neueres, löscht nichts und bringt keinen gelöschten Charakter zurück.
 - **Gelöschte oder ausgeblendete Charaktere** des anderen Accounts verschwinden mit dem nächsten Abgleich. Auf der
   Empfängerseite lässt sich ein Charakter ausblenden, aber nicht "vergessen": er käme zurück.
 - **Beide loggen einen ganz neuen Charakter ein:** keiner kennt den anderen; der Abgleich beginnt, sobald einer mit einem
@@ -67,9 +69,10 @@ derselben Übersicht stehen, überall mitzählen und von selbst aktuell bleiben,
 ## Missbrauch/Vertrauen
 
 - Gold und Taschen gehen nur an einen Absender mit dem Schlüssel der Kopplung (64 Bit, nur per Flüstern verschickt), der in der
-  Gilde ist. Den Schlüssel bekommt nur, wer gekoppelt ist; vor dem ersten Gruß prüft Amisia die GUID des Charakters in der Gildenliste.
+  Gilde ist. Den Schlüssel bekommt nur, wer gekoppelt ist; vor dem ersten Gruß muss
+  die GUID des Charakters in der Gildenliste die bekannte sein; ohne GUID auf einer Seite geht nichts hinaus.
 - **Fremde Kopplungsanfrage** (ein Gildenmitglied will mitlesen): nie ein Fenster von selbst, nur eine Chatzeile und die Zeile auf der
-  Seite; die Rückfrage sagt, was der andere dann sieht, und dass es nur der eigene Account sein darf. Höchstens drei offene
+  Seite mit "Annehmen ..." und "Ablehnen" (die Rückfrage zu schließen ist keine Antwort); die Rückfrage sagt, was der andere dann sieht, und dass es nur der eigene Account sein darf. Höchstens drei offene
   Anfragen, 5 Minuten gültig, eine je Absender in 30 s.
 - **Gefälschte Inhalte:** nur angefragte Blobs, jedes Feld geprüft wie beim Laden, höchstens 50 Charaktere je Account, 10 Accounts.
 - **Fluten:** ein Charakter nach dem anderen, höchstens 120 Antworten in 10 Minuten je Account.

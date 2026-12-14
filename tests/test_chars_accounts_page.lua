@@ -96,13 +96,19 @@ ask("0badcafe")
 assert(#Y.Requests() == 1 and f.list.items[1].req, "the request stands first")
 assert(plain(f.list.rows[1].ask:GetText()):find("Vulo Boje möchte koppeln, Zahl " .. Y.Requests()[1].code, 1, true))
 f.list.rows[1]:Click()
+local function req(text) return entry(C.RequestMenu(Y.Requests()[1]), text)[2] end
+req("Annehmen ...")()
 local Q = AmisiaConfirmFrame
 assert(Q:IsShown() and Q.text:GetText():find("Gold, Taschen, Bank und Post", 1, true))
+-- asked twice, closed: no answer yet, the request stays
+req("Annehmen ...")()
 Q.cancel:Click()
+assert(#Y.Requests() == 1 and #K.Accounts() == 1, "closing the question declines nothing")
+req("Ablehnen")()
 assert(#Y.Requests() == 0 and #K.Accounts() == 1)
 STUB.tick(40)
 ask("0badcaff")
-f.list.rows[1]:Click()
+req("Annehmen ...")()
 Q.ok:Click()
 assert(#K.Accounts() == 2 and entry(C.AccountMenu(K.Accounts()[1].paired and K.Accounts()[1] or K.Accounts()[2]), "Kopplung beenden"))
 
@@ -114,6 +120,21 @@ assert(F:IsShown() and plain(F.note:GetText()):find("nicht in deiner Gilde", 1, 
 F.line:SetText("Vulo Boje")
 F.ok:Click()
 assert(not F:IsShown() and Y.Asking() and plain(f.state:GetText()):find("Warte auf Vulo Boje", 1, true) and f.state:GetText():find(Y.Asking().code, 1, true))
+
+STUB.tick(305)
+assert(not plain(f.state:GetText()):find("Warte auf", 1, true), "the waiting line goes when the request is over")
+
+-- a code with this account's own mark (a copied folder): a new mark, then it can be taken
+local mark = K.Id()
+NS.ShowCharLink("copy")
+local same = F.area.box:GetText()
+NS.ShowCharLink("paste")
+paste(same)
+assert(F.ok:IsEnabled() and F.ok:GetText() == "Neue Kennung" and plain(F.note:GetText()):find("von diesem Account", 1, true))
+F.ok:Click()
+assert(F:IsShown() and K.Id() ~= mark and F.ok:GetText() == "Übernehmen" and F.ok:IsEnabled() and plain(F.note:GetText()):find("Ein neuer Account", 1, true))
+for _, a in ipairs(K.Accounts()) do assert(not a.paired, "the copied keys are gone") end
+F:Hide()
 
 -- removed after the question, its characters with it
 for _, a in ipairs(K.Accounts()) do

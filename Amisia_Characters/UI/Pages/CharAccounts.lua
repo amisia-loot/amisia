@@ -1,6 +1,6 @@
 -- Accounts (tab Charaktere, key "characcounts", F-305, D-229): the player's other accounts whose characters stand in the
 -- lists too. One row per account (name, characters, gold, how it is kept up to date, since when) and, above them, the
--- requests for a pairing; a click opens an account's menu or the question of a request. The head: pair an account, copy
+-- requests for a pairing; a click opens the menu of either. The head: pair an account, copy
 -- and paste a code. The window AmisiaCharLinkFrame serves all four (a code to copy, one to paste, the name to pair with,
 -- a new name). The store is Gear/CharLinks.lua, the exchange Gear/CharSync.lua.
 local ADDON, ns = ...
@@ -23,6 +23,7 @@ end
 -- The window
 ---------------------------------------------------------------------------
 local F
+local ownMark = false   -- the pasted code bears this account's own mark
 local last   -- the pasted text the preview was made from
 
 local function stamp(at) return C.SeenText(at) .. ", " .. date("%H:%M", at) end
@@ -32,12 +33,12 @@ local function preview()
     if not F or F.mode ~= "paste" then return end
     local text = F.area.box:GetText() or ""
     if text == last then return end
-    last, F.info = text, nil
+    last, F.info, ownMark = text, nil, false
     if text:match("^%s*$") then
         F.note:SetText("")
     else
-        local info, why = K.Read(text)
-        F.info = info
+        local info, why, same = K.Read(text)
+        F.info, ownMark = info, same == true
         if info then
             local a = K.Get(info.id)
             local s = info.n == 1 and L["1 Charakter, Stand %s."]:format(stamp(info.t)) or L["%d Charaktere, Stand %s."]:format(info.n, stamp(info.t))
@@ -50,15 +51,21 @@ local function preview()
             end
             F.note:SetText(s)
         else
-            F.note:SetText(RED .. why .. "|r")
+            F.note:SetText(RED .. why .. "|r" .. (same and " " .. L["Kommt er sicher vom anderen, hast du den WTF-Ordner kopiert: gib diesem Account eine neue Kennung."] or ""))
         end
     end
-    F.ok:SetEnabled(F.info ~= nil)
+    F.ok:SetText(ownMark and L["Neue Kennung"] or L["Übernehmen"])
+    F.ok:SetEnabled(F.info ~= nil or ownMark)
 end
 
 local function accept()
     if F.mode == "paste" then
         last = nil
+        if ownMark then
+            -- a copied folder: another mark for this account, then the code is another account's
+            K.NewId()
+            return preview()
+        end
         preview()
         if not F.info then return end
         local label, n, older = K.Apply(F.info)
@@ -129,7 +136,7 @@ end
 local function open(mode, id)
     if not F then buildWindow() end
     if F:IsShown() then F:Hide() end
-    F.mode, F.id, F.info, last = mode, id, nil, nil
+    F.mode, F.id, F.info, last, ownMark = mode, id, nil, nil, false
     local code = mode == "copy" or mode == "paste"
     F:SetHeight(code and S.LINK_H or S.LINK_LINE_H)
     F.area:SetShown(code)
@@ -178,16 +185,22 @@ function ns.ShowCharLink(mode, id) return open(mode, id) end
 ---------------------------------------------------------------------------
 -- The rows
 ---------------------------------------------------------------------------
-local function answer(req)
-    W.Confirm(L["Account koppeln"], L["%s möchte koppeln (Zahl %s). Danach sehen beide Accounts Gold, Taschen, Bank und Post aller Charaktere voneinander. Nimm nur an, wenn das dein eigener Account ist und dort dieselbe Zahl steht."]:format(req.name, req.code),
-        L["Koppeln"], function()
-            local ok, why = Y.Accept(req)
-            say(ok and GREEN .. L["Mit %s gekoppelt. Die Charaktere kommen gleich."]:format(req.name) .. "|r" or RED .. tostring(why) .. "|r")
-        end, function()
+-- A request's menu: accepted only after the question, declined only by its own entry (closing the question is no answer).
+local function requestMenu(req)
+    return { { req.name, head = true },
+        { L["Annehmen ..."], function()
+            W.Confirm(L["Account koppeln"], L["%s möchte koppeln (Zahl %s). Danach sehen beide Accounts Gold, Taschen, Bank und Post aller Charaktere voneinander. Nimm nur an, wenn das dein eigener Account ist und dort dieselbe Zahl steht."]:format(req.name, req.code),
+                L["Koppeln"], function()
+                    local ok, why = Y.Accept(req)
+                    say(ok and GREEN .. L["Mit %s gekoppelt. Die Charaktere kommen gleich."]:format(req.name) .. "|r" or RED .. tostring(why) .. "|r")
+                end)
+        end },
+        { L["Ablehnen"], function()
             Y.Decline(req)
-            ns.Refresh()
-        end, L["Ablehnen"])
+            say(nil)
+        end } }
 end
+C.RequestMenu = requestMenu
 
 local function menuOf(a)
     local out = { { a.label, head = true }, { L["Umbenennen ..."], function() open("rename", a.id) end } }
@@ -220,7 +233,7 @@ local function viaText(a)
     if a.paired then
         return Y.Partner(a.id) and (GREEN .. L["automatisch, online"] .. "|r") or L["automatisch"]
     end
-    return a.via and L["per Code"] or (GREY .. "-|r")
+    return a.via == "code" and L["per Code"] or (GREY .. L["nicht gekoppelt"] .. "|r")
 end
 
 local function buildRow(row)
@@ -259,7 +272,7 @@ local function buildRow(row)
         local x = self.item
         if not x then return end
         GameTooltip:Hide()
-        if x.req then answer(x.req) else W.Menu(self, menuOf(x)) end
+        W.Menu(self, x.req and requestMenu(x.req) or menuOf(x))
     end)
 end
 

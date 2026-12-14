@@ -6828,7 +6828,7 @@ anderen Accounts und wählte "Automatisch und Code") Ändert D-219.
   zeigen dieselbe Zahl, die Rückfrage sagt, was der andere dann sieht. So kommt ein Gildenmitglied nicht an fremdes Gold, indem es hofft,
   dass jemand schnell "Ja" klickt.
 - **Schlüssel statt Namen:** 64 Bit, je zur Hälfte von beiden Seiten, nur an den gekoppelten Account geflüstert. Ein Name allein genügt nicht, denn
-  ein gelöschter Name kann neu vergeben werden; vor dem ersten Gruß zählt die GUID aus der Gildenliste.
+  ein gelöschter Name kann neu vergeben werden; vor dem ersten Gruß muss die GUID aus der Gildenliste die bekannte sein, sonst geht nichts hinaus.
 - **Eigene und fremde Bestände getrennt:** Die Charaktere anderer Accounts stehen nur in `AmisiaDB.charLinks`, nie in `account`,
   `raidcheck` oder `prof.cd`. Darum melden `AC`, `IV`, `PC` und `PB` der Gilde weiter nur den eigenen Account, und niemand gibt weiter, was er von
   einem dritten Account hat.
@@ -6838,5 +6838,6 @@ anderen Accounts und wählte "Automatisch und Code") Ändert D-219.
 **Folge:** Nachrichten `JA`, `JO`, `JL`, `JW`, `JX`, Blob `JC`, Schlüssel `AmisiaDB.charLinks`, Einstellung `chars.sync`, Seite "Accounts".
 Offen und nur im Spiel mit zwei Clients zu klären: wie schnell die Gildenliste den anderen als online meldet.
 **Durchgesetzt durch:** `tests/test_char_sync.lua` (Kopplung, Abgleich, Fremde, Kampf, verlorener Schlüssel, gleiche Kennung, nur Flüstern),
+`tests/test_char_sync_review.lua` (doppelte und gekreuzte Anfragen, vergebener Name, anderer Charakter, zu groß),
 `tests/test_char_links.lua` (Code, Prüfung der Felder, älterer Stand, Grenzen), `tests/test_chars_accounts_page.lua`,
 `tools/tests/test_contracts.py::test_every_message_kind_has_its_row_and_no_row_is_left_over`.

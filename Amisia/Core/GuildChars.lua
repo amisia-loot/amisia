@@ -185,7 +185,7 @@ function ns.AccountReadProfs()
     return e.profs
 end
 
--- Every own character of the account this client knows: { [name] = { class, level, il, guild, at, profs =
+-- Every own character of the account this client knows: { [name] = { class, level, il, guild, at, guid, profs =
 -- { { skill, rank, max } } } } (copies; F-292).
 function ns.AccountChars()
     local out = {}
@@ -195,7 +195,7 @@ function ns.AccountChars()
             for skill, rank, max in tostring(e.profs or ""):gmatch("(%d+):(%d+):(%d+)") do
                 profs[#profs + 1] = { skill = tonumber(skill), rank = tonumber(rank), max = tonumber(max) }
             end
-            out[name] = { class = e.class, level = e.level, il = e.il, guild = e.guild, at = e.at, profs = profs }
+            out[name] = { class = e.class, level = e.level, il = e.il, guild = e.guild, at = e.at, guid = e.guid, profs = profs }
         end
     end
     return out

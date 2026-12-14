@@ -116,7 +116,7 @@ local function rosterMembers()
     local officerNotes = canViewOfficerNote()
     local lastOf = _G.GetGuildRosterLastOnline
     for i = 1, n do
-        local okRow, name, rankName, rankIndex, level, className, zone, note, officerNote, online, status, class = pcall(GetGuildRosterInfo, i)
+        local okRow, name, rankName, rankIndex, level, className, zone, note, officerNote, online, status, class, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, i)
         if okRow then
             -- the classic roster writes "Name-Realm": the own realm's ending away (ns.StripOwnRealm)
             name = ns.Plain(name)
@@ -124,7 +124,7 @@ local function rosterMembers()
             rankIndex, online, class = tonumber(ns.Plain(rankIndex)), ns.Plain(online), ns.Plain(class)
             if name and rankIndex then
                 local e = { name = name, rank = rankIndex + 1, online = online and true or false,
-                            class = type(class) == "string" and class or "", level = tonumber(ns.Plain(level)),
+                            class = type(class) == "string" and class or "", level = tonumber(ns.Plain(level)), guid = text(guid),
                             className = text(className), rankName = text(rankName), zone = text(zone), note = text(note),
                             officerNote = officerNotes and text(officerNote) or nil }
                 -- away or busy (F-244): the client says 1 (AFK) or 2 (DND), an older one "<AFK>"/"<DND>"

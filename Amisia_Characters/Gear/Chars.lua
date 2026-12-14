@@ -729,7 +729,7 @@ function C.All(hidden)
         for name, a in pairs(ns.AccountChars()) do
             local r = row(name)
             if r then
-                r.class, r.il, r.guild, r.profs = r.class or a.class, a.il, a.guild, a.profs
+                r.class, r.il, r.guild, r.profs, r.guid = r.class or a.class, a.il, a.guild, a.profs, a.guid
                 r.level = math.max(r.level or 0, a.level or 0)
                 if r.level == 0 then r.level = nil end
                 r.at = math.max(r.at or 0, a.at or 0)
@@ -769,7 +769,8 @@ function C.All(hidden)
     end
     return out, #built.rows - #out
 end
--- The characters of this account alone, the hidden ones left out: what another own account gets (F-305).
+-- The characters of this account alone, the hidden ones left out: what another own account gets (F-305). Second: a table
+-- that is another one once the rows were built again.
 function C.Own()
     C.All()
     local out = {}
@@ -777,7 +778,7 @@ function C.Own()
         if not r.hidden then out[#out + 1] = r end
     end
     table.sort(out, function(a, b) return a.name < b.name end)
-    return out
+    return out, built
 end
 -- the core's raid IDs and cooldowns tell their changes
 for event, key in pairs({ RAIDIDS = "_idsRev", PROF_COOLDOWNS = "_cdsRev" }) do
