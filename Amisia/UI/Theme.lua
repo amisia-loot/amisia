@@ -241,6 +241,7 @@ T.NAV_ICONS = {
     characters = own("characters"),
     charitems = own("charitems"),
     charlocks = own("charlocks"),
+    characcounts = own("characcounts"),
     ["win:talents"] = own("win_talents"),
     ["win:rolls"] = own("win_rolls"),
     ["win:softres"] = own("win_softres"),
@@ -910,7 +911,7 @@ T.CHARS = {
     LOW = 30,                                      -- durability below this percent is red
     -- one character: the class icon in the head row, two insets side by side (PANE_GAP apart, PANE_PAD inside) and the
     -- worn gear as icons (WORN square, WORN_GAP apart) under its heading at the bottom (WORN_H high in all)
-    HEAD_ICON = 20, PANE_GAP = 8, PANE_PAD = 10, LABEL_W = 92, LINE_H = 18, LINES = 14, WORN = 28, WORN_GAP = 3, WORN_H = 52,
+    HEAD_ICON = 20, PANE_GAP = 8, PANE_PAD = 10, LABEL_W = 92, LINE_H = 18, LINES = 15, WORN = 28, WORN_GAP = 3, WORN_H = 52,
     -- the items: the icon, the name, how many, whose
     ITEM_ROWS = 14, ITEM_H = 24, ITEM_ICON = 20, SEARCH_W = 150, PICK_W = 128,
     ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
@@ -918,6 +919,13 @@ T.CHARS = {
     -- arrows turn to the next ones); LOCK_ROWS of LOCK_H, the state over the reset
     INST_W = 140, COL_W = 74, LOCK_ROWS = 5, LOCK_H = 30, CD_ROWS = 6, CD_H = 20,
     CD_COLS = { { "who", 6, 160 }, { "what", 172, 190 }, { "when", 368, 216 } },
+    -- the accounts (F-305): one row per account or request; the window for a code, a name or a pairing: the text, the
+    -- box (a code) or the line (a name), the preview, the buttons
+    ACC_ROWS = 12, ACC_H = 24,
+    ACC_COLS = { { "name", 6, 170 }, { "n", 182, 70, justify = "RIGHT" }, { "gold", 258, 80, justify = "RIGHT" },
+        { "via", 354, 120 }, { "at", 480, 104 } },
+    LINK_W = 460, LINK_H = 340, LINK_TEXT_Y = -32, LINK_TEXT_H = 58, LINK_BOX_Y = -96, LINK_BOX_H = 150,
+    LINK_NOTE_Y = 44, LINK_NOTE_H = 40, LINK_LINE_H = 196, LINK_BUTTON_Y = 12, LINK_BUTTON_W = 110,
     COIN = 12,                                     -- the coins after an amount (T.RUNTIMER.COINS)
     REST = "|cff5f9be8",                           -- the rested experience, as the client's bar
     CRESTS = { A = "|TInterface\\TargetingFrame\\UI-PVP-Alliance:14:14:0:0:64:64:0:40:0:40|t",

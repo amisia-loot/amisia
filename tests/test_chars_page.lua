@@ -23,7 +23,7 @@ NS.ShowTab("characters")
 assert(NS.CurrentPage() == "characters", "the tab opens its first page")
 local keys = {}
 for _, e in ipairs(AmisiaFrame.navOrder) do if e.entry.kind == "page" then keys[#keys + 1] = e.entry.label end end
-assert(table.concat(keys, ",") == "Übersicht,Gegenstände,IDs & Abklingzeiten", table.concat(keys, ","))
+assert(table.concat(keys, ",") == "Übersicht,Gegenstände,IDs & Abklingzeiten,Accounts", table.concat(keys, ","))
 
 local f = assert(NS.PageFrame("characters"))
 local v = f.main

@@ -4,7 +4,9 @@
 -- Read is only what the client says about the played character: gold, experience, rest, bags, worn gear and its
 -- durability, the place; the bank while the banker's window is open, the mail while the mailbox is open. Changes are
 -- gathered (LIM.delay seconds), never in combat, every value through ns.Plain and protected: what cannot be read
--- (secret, not loaded yet) leaves the old value. Everything stays on this computer: no message, no export line.
+-- (secret, not loaded yet) leaves the old value. Nothing goes to the guild, the export or the site; only an account of
+-- the player's own, paired or given a code by hand, gets it (F-305, D-229, Gear/CharLinks.lua, Gear/CharSync.lua). The
+-- characters of those accounts stand in C.All too, with row.account (their account's id) and row.label (its name).
 --
 -- Level, item level, guild and professions (ns.AccountChars), raid IDs (ns.RaidIDsOwn) and profession cooldowns
 -- (ns.ProfCooldowns.Own) are the core's and are read from there, never kept a second time; a character only the
@@ -82,6 +84,9 @@ local function changed(own)
     ns.FireSoon("CHARS_CHANGED")
 end
 
+-- The characters of other accounts changed (Gear/CharLinks.lua).
+function C.Touch() changed() end
+
 function C.Me()
     local n = ns.UnitFullName("player")
     return validName(n) and n or nil
@@ -150,6 +155,35 @@ local function cleanItems(v)
     return pack(entries)
 end
 
+-- The fields of an entry in their bounds, in place; what is not goes, expired mail too. (Gear/CharLinks.lua checks the
+-- characters of another account with it.)
+function C.CleanEntry(e, t)
+    e.at = math.min(e.at, t)
+    e.guid = validGuid(e.guid)
+    e.realm, e.zone = text(e.realm, 64), text(e.zone, 64)
+    e.race = type(e.race) == "string" and #e.race <= 20 and e.race:match("^%a+$") or nil
+    if e.faction ~= "A" and e.faction ~= "H" then e.faction = nil end
+    if not CLASSES[e.class or ""] then e.class = nil end
+    if not (whole(e.level, 99) and e.level > 0) then e.level = nil end
+    for _, k in ipairs({ "money", "xp", "xpMax", "rested", "bankAt", "mailAt" }) do
+        if not whole(e[k]) then e[k] = nil end
+    end
+    if not (e.xp and e.xpMax) then e.xp, e.xpMax, e.rested = nil, nil, nil end
+    for _, k in ipairs({ "dur", "durAvg" }) do if not whole(e[k], 100) then e[k] = nil end end
+    for _, k in ipairs({ "free", "slots" }) do if not whole(e[k], 999) then e[k] = nil end end
+    for _, k in ipairs({ "bags", "bank", "worn" }) do e[k] = cleanItems(e[k]) end
+    for _, k in ipairs({ "resting", "mailMore", "hidden" }) do e[k] = e[k] == true or nil end
+    local mail
+    for _, m in ipairs(type(e.mail) == "table" and e.mail or {}) do
+        mail = mail or {}
+        if type(m) == "table" and whole(m[1]) and m[1] > t and whole(m[2] or 0) and #mail < LIM.mails then
+            mail[#mail + 1] = { m[1], m[2] or 0, cleanItems(m[3]) or "" }
+        end
+    end
+    e.mail = type(e.mail) == "table" and (mail or {}) or nil
+    return e
+end
+
 -- AmisiaDB.chars checked when Amisia loads: names, texts and numbers in their bounds, expired mail out.
 function ns.CharsLoaded(db)
     local d = type(db) == "table" and db.chars
@@ -162,29 +196,7 @@ function ns.CharsLoaded(db)
         if not validName(name) or type(e) ~= "table" or not whole(e.at) then
             d.list[name] = nil
         else
-            e.at = math.min(e.at, t)
-            e.guid = validGuid(e.guid)
-            e.realm, e.zone = text(e.realm, 64), text(e.zone, 64)
-            e.race = type(e.race) == "string" and #e.race <= 20 and e.race:match("^%a+$") or nil
-            if e.faction ~= "A" and e.faction ~= "H" then e.faction = nil end
-            if not CLASSES[e.class or ""] then e.class = nil end
-            if not (whole(e.level, 99) and e.level > 0) then e.level = nil end
-            for _, k in ipairs({ "money", "xp", "xpMax", "rested", "bankAt", "mailAt" }) do
-                if not whole(e[k]) then e[k] = nil end
-            end
-            if not (e.xp and e.xpMax) then e.xp, e.xpMax, e.rested = nil, nil, nil end
-            for _, k in ipairs({ "dur", "durAvg" }) do if not whole(e[k], 100) then e[k] = nil end end
-            for _, k in ipairs({ "free", "slots" }) do if not whole(e[k], 999) then e[k] = nil end end
-            for _, k in ipairs({ "bags", "bank", "worn" }) do e[k] = cleanItems(e[k]) end
-            for _, k in ipairs({ "resting", "mailMore", "hidden" }) do e[k] = e[k] == true or nil end
-            local mail
-            for _, m in ipairs(type(e.mail) == "table" and e.mail or {}) do
-                mail = mail or {}
-                if type(m) == "table" and whole(m[1]) and m[1] > t and whole(m[2] or 0) and #mail < LIM.mails then
-                    mail[#mail + 1] = { m[1], m[2] or 0, cleanItems(m[3]) or "" }
-                end
-            end
-            e.mail = type(e.mail) == "table" and (mail or {}) or nil
+            C.CleanEntry(e, t)
         end
     end
     trim(d.list, LIM.max, function(e) return e.at end)
@@ -687,8 +699,9 @@ end
 
 -- Every own character, the collected ones and those only the core knows: { { name, me = the played one, e = its entry
 -- (nil: never collected), class, level, il, guild, at = last seen, realm, faction, hidden, profs = { { skill, rank, max } },
--- ids = its raid IDs (nil: unknown), cds = its cooldown lines } }, by name. hidden: the hidden ones too. Kept until
--- something changes (the saved data, the core's, the day's minute).
+-- ids = its raid IDs (nil: unknown), cds = its cooldown lines, account, label = another own account's (F-305) } }, by
+-- name. hidden: the hidden ones too. Kept until something changes (the saved data, the core's, the day's minute).
+-- A character known from both sides (one account on two computers) counts once: the played one and the newer state win.
 local built
 function C.All(hidden)
     local t, me = now(), C.Me()
@@ -732,14 +745,39 @@ function C.All(hidden)
             local r = row(x.name)
             if r then r.cds = x.lines end
         end
+        local own = {}
+        for i, r in ipairs(rows) do own[i] = r end
+        for _, x in ipairs(ns.CharLinks and ns.CharLinks.Rows(t) or {}) do
+            local r = by[x.name]
+            if x.name == me then
+                -- the played character is always the own one
+            elseif not r then
+                by[x.name] = x
+                rows[#rows + 1] = x
+            elseif x.at > (r.at or 0) then
+                x.hidden = x.hidden or r.hidden
+                by[x.name] = x
+                for i, y in ipairs(rows) do if y == r then rows[i] = x end end
+            end
+        end
         table.sort(rows, function(a, b) return a.name:lower() < b.name:lower() end)
-        built = { key = key, db = AmisiaDB, rows = rows, ids = C._idsRev, cds = C._cdsRev }
+        built = { key = key, db = AmisiaDB, rows = rows, own = own, ids = C._idsRev, cds = C._cdsRev }
     end
     local out = {}
     for _, r in ipairs(built.rows) do
         if hidden or not r.hidden then out[#out + 1] = r end
     end
     return out, #built.rows - #out
+end
+-- The characters of this account alone, the hidden ones left out: what another own account gets (F-305).
+function C.Own()
+    C.All()
+    local out = {}
+    for _, r in ipairs(built.own) do
+        if not r.hidden then out[#out + 1] = r end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
 end
 -- the core's raid IDs and cooldowns tell their changes
 for event, key in pairs({ RAIDIDS = "_idsRev", PROF_COOLDOWNS = "_cdsRev" }) do
@@ -834,12 +872,14 @@ function C.InText(at)
     return L["in %d Std."]:format(math.max(1, math.floor(left / 3600)))
 end
 
--- A character's name in its class colour, with its crest and realm where they are not the played character's.
-function C.NameText(r)
+-- A character's name in its class colour, with its crest and realm where they are not the played character's, and the
+-- name of its account when it is another one's (bare: without that).
+function C.NameText(r, bare)
     local s = ns.ClassColored(r.name, r.class)
     local realm, side = C.MyRealm(), C.MyFaction()
     if r.faction and side and r.faction ~= side then s = ns.Theme.CHARS.CRESTS[r.faction] .. s end
     if r.realm and realm and r.realm ~= realm then s = s .. " " .. ns.Theme.GREY .. "(" .. r.realm .. ")|r" end
+    if r.label and not bare then s = s .. " " .. ns.Theme.GREY .. r.label .. "|r" end
     return s
 end
 
@@ -849,8 +889,9 @@ function C.MailLine()
     for _, r in ipairs(C.All()) do
         local n, first = C.MailSoon(r.e)
         if n > 0 then
-            parts[#parts + 1] = (n == 1 and L["%s (1 Brief, %s)"]:format(r.name, C.InText(first)))
-                or L["%s (%d Briefe, der erste %s)"]:format(r.name, n, C.InText(first))
+            local who = r.label and (r.name .. ", " .. r.label) or r.name
+            parts[#parts + 1] = (n == 1 and L["%s (1 Brief, %s)"]:format(who, C.InText(first)))
+                or L["%s (%d Briefe, der erste %s)"]:format(who, n, C.InText(first))
         end
     end
     if #parts == 0 then return nil end
@@ -864,10 +905,15 @@ function C.SetHidden(name, on)
     local d = root(true)
     if not d or not validName(name) then return false end
     local e = d.list[name]
+    local r = C.Find(name)
+    if r and r.account then
+        -- another account's: its own mark, and that of an older state of it here
+        ns.CharLinks.SetHidden(name, on)
+        if not e then return true end
+    end
     if not e then
         -- a character only the core knows: an entry that holds nothing but this
         if not on then return false end
-        local r = C.Find(name)
         e = { at = r and r.at or 0 }
         d.list[name] = e
     end
@@ -876,10 +922,13 @@ function C.SetHidden(name, on)
     return true
 end
 
--- Forgets a character until it is played again; not the played one (its next reading would bring it back at once).
+-- Forgets a character until it is played again; not the played one (its next reading would bring it back at once) and not
+-- another account's (its next exchange would: the page Accounts removes the whole account).
 function C.Forget(name)
     local d = root(true)
     if not d or not validName(name) or name == C.Me() then return false end
+    local r = C.Find(name)
+    if r and r.account then return false end
     d.list[name] = nil
     d.gone = d.gone or {}
     d.gone[name] = now()
@@ -910,11 +959,13 @@ end
 -- Settings
 ---------------------------------------------------------------------------
 ns.RegisterSettings{ key = "chars", label = L["Charaktere"], order = 70, group = "characters",
-    pages = { "characters", "charitems", "charlocks" }, items = {
+    pages = { "characters", "charitems", "charlocks", "characcounts" }, items = {
     { key = "chars.tooltip", type = "toggle", label = L["Deine Charaktere im Item-Tooltip"], default = true,
       tip = L["Zeigt im Tooltip eines Items, welcher deiner Charaktere es hat und wo: Taschen, Bank, Post oder angelegt. Nur, wenn ein anderer Charakter es hat oder es bei dir auf der Bank oder in der Post liegt."] },
     { key = "chars.mailHint", type = "toggle", label = L["Hinweis auf Post, die bald abläuft"], default = true,
       tip = L["Eine Chatzeile nach dem Login, wenn bei einem deiner Charaktere Post mit Gold oder Items in höchstens 3 Tagen abläuft."] },
+    { key = "chars.sync", type = "toggle", label = L["Gekoppelte Accounts automatisch abgleichen"], default = true,
+      tip = L["Schickt deine Charaktere an deine anderen Accounts und holt deren Stand, sobald beide online und in derselben Gilde sind. Nur an Accounts, die du auf der Seite Accounts selbst gekoppelt hast."] },
     { key = "chars.card", type = "toggle", label = L["Karte auf der Übersicht"], default = true,
       tip = L["Die Karte \"Charaktere\" auf der Seite Übersicht im Reiter Raid: Gold gesamt, bereite Abklingzeiten, ausgeruhte Charaktere und Post, die bald abläuft."] },
 }}

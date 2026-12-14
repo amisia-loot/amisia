@@ -478,6 +478,7 @@ Search.PAGE_WORDS = {
     characters = "twinks alts gold ruhe rested durability haltbarkeit characters",   -- l10n-ok: search words
     charitems = "taschen bags bank post mail inventar inventory items wer who",   -- l10n-ok: search words
     charlocks = "raid-id lockout reset cooldown cd abklingzeit transmutation",   -- l10n-ok: search words
+    characcounts = "account accounts koppeln pair sync code link multiboxing zweitaccount",   -- l10n-ok: search words
 }
 Search.SECTION_WORDS = {
     points = "dkp epgp punkte points",   -- l10n-ok: search words

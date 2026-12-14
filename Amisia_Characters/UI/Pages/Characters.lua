@@ -70,6 +70,8 @@ end
 -- "heute, Sturmwind"
 local function placeText(r)
     local s = r.me and L["jetzt"] or C.SeenText(r.at)
+    -- another account's: its name, the place stands in the tooltip and the details
+    if r.label then return s .. ", " .. r.label end
     if r.e and r.e.zone then s = s .. ", " .. r.e.zone end
     return s
 end
@@ -154,7 +156,10 @@ local function menuOf(r)
             ns.Refresh()
         end, tip = L["Der Charakter verschwindet aus Liste, Summen und Tooltips. \"Ausgeblendete zeigen\" über der Liste holt ihn zurück."] }
     end
-    if not r.me then
+    if r.account then
+        out[#out + 1] = { L["Accounts ..."], function() ns.ShowPage("characcounts") end,
+            tip = L["Der Charakter gehört zu %s. Auf der Seite Accounts kannst du ihn abgleichen oder den ganzen Account entfernen."]:format(r.label) }
+    elseif not r.me then
         out[#out + 1] = { L["Vergessen ..."], function() forget(r.name) end,
             tip = L["Löscht, was Amisia sich von diesem Charakter gemerkt hat, zum Beispiel nach dem Löschen des Charakters."] }
     end
@@ -210,6 +215,10 @@ local function rowTooltip(self)
     if r.class then about[#about + 1] = className(r.class) end
     if r.guild then about[#about + 1] = "<" .. r.guild .. ">" end
     if #about > 0 then GameTooltip:AddLine(table.concat(about, " "), 0.85, 0.85, 0.85) end
+    if r.label then
+        GameTooltip:AddDoubleLine("Account", r.label, 1, 0.82, 0, 1, 1, 1)
+        if e and e.zone then GameTooltip:AddDoubleLine(L["Ort##Charaktere"], e.zone, 1, 0.82, 0, 1, 1, 1) end
+    end
     if not e or not e.bags then
         GameTooltip:AddLine(L["Einmal einloggen, dann kennt Amisia es."], 0.88, 0.64, 0.27, true)
     end
@@ -289,7 +298,7 @@ local PIN = "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:8:8:0:0|t"
 local function fillRow(row, r)
     local e = r.e
     W.SetClassIcon(row.icon, r.class)
-    row.name:SetText((state().pin == r.name and (PIN .. " ") or "") .. C.NameText(r))
+    row.name:SetText((state().pin == r.name and (PIN .. " ") or "") .. C.NameText(r, true))
     row.sub:SetText(placeText(r))
     row.level:SetText(levelText(r))
     row.rest:SetText(restText(r))
@@ -344,6 +353,7 @@ local function facts(r)
     add("Realm", r.realm and (r.realm .. (r.faction and " " .. S.CRESTS[r.faction] or "")))
     add(L["Bank"], e.bankAt and L["%s gelesen"]:format(C.SeenText(e.bankAt)) or (GREY .. L["noch nie geöffnet"] .. "|r"))
     add(L["Post"], e.mailAt and L["%s gelesen"]:format(C.SeenText(e.mailAt)) or (GREY .. L["noch nie geöffnet"] .. "|r"))
+    if r.label then add("Account", r.label) end
     add(L["Zuletzt gesehen"], r.me and L["jetzt"] or (r.at and r.at > 0 and C.SeenText(r.at) .. ", " .. date("%H:%M", r.at)) or nil)
     return out
 end
@@ -519,6 +529,9 @@ local function build(parent)
         local _, realms = C.Money()
         local out = {}
         for _, x in ipairs(realms) do out[#out + 1] = x.realm .. ": " .. C.MoneyText(x.copper) end
+        for _, x in ipairs(ns.CharLinks.Accounts()) do
+            out[#out + 1] = L["davon %s: %s"]:format(x.label, C.MoneyText(x.money))
+        end
         out[#out + 1] = GREY .. L["Die Summe aller gezeigten Charaktere, wie Amisia sie zuletzt gesehen hat."] .. "|r"
         return table.concat(out, "\n")
     end)

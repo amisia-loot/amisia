@@ -794,6 +794,22 @@ function S.characters()
     NS.GuildCharsLoaded(AmisiaDB)
 end
 
+-- Two other accounts (F-305): one paired, one by code.
+function S.accounts()
+    if not NS.CharLinks then return end
+    local t = math.floor(time())
+    AmisiaDB.charLinks = { v = 1, id = "0a0a0a0a", list = {
+        ["1b1b1b1b"] = { label = "Account 2", at = t - 600, via = "sync", key = "0123456789abcdef", since = t - 86400, list = {
+            ["Vulo Zweitbank"] = { at = t - 7200, class = "ROGUE", level = 21, money = 1234567, xp = 4000, xpMax = 22000, rested = 9000, resting = true, zone = "Donnerfels",
+                dur = 80, durAvg = 90, free = 12, slots = 48, bags = "14047:9,2589:60", bank = "4306:80", bankAt = t - 7200, worn = "18706:1", il = 19, guild = "Amisia",
+                profs = "197:140:150,333:99:150", ids = "", cds = "", realm = GetRealmName and GetRealmName() or nil, faction = "A", mail = {}, mailAt = t - 7200 } } },
+        ["2c2c2c2c"] = { label = "Alter Account mit Lager", at = t - 3 * 86400, via = "code", list = {
+            ["Vulo Reserve"] = { at = t - 3 * 86400, class = "WARLOCK", level = 60, money = 88123456, il = 55, ids = "409:9:" .. (t + 86400) .. ":7:10", zone = "Orgrimmar" },
+            ["Vulo Drittbank"] = { at = t - 4 * 86400, class = "HUNTER", level = 3, money = 12 } } },
+    } }
+    NS.CharLinksLoaded(AmisiaDB)
+end
+
 -- Further states of pages, shot after the pages themselves (in every view the page shows in):
 -- { page, name, open = fn() } opens the page in that state through its public entry point; module =
 -- "gear", "dungeons", "talents", "quests" or "characters" marks a state of a core page that needs that module
@@ -1277,6 +1293,13 @@ S.STATES = {
         S.characters()
         NS.ShowPage("charlocks")
     end },
+    { page = "characcounts", name = "characcounts-full", module = "characters", open = function()
+        S.characters()
+        S.accounts()
+        NS.ShowPage("characcounts")
+    end },
+    { page = "characters", name = "characters-accounts", module = "characters", open = function() NS.ShowCharacter() end },
+    { page = "characters", name = "characters-account-detail", module = "characters", open = function() NS.ShowCharacter("Vulo Zweitbank") end },
     { page = "overview", name = "overview-characters", module = "characters", open = function()
         S.characters()
         NS.ShowPage("overview")
@@ -1565,6 +1588,16 @@ S.WINDOWS = {
     -- the window at a dock with its departure times (F-267)
     { key = "transportwin", view = "raider", open = function() return S.transportWindow() end },
     -- the link to copy (F-176): the author's Discord
+    -- the window of the page Accounts (F-305): a code to copy, the name to pair with
+    { key = "charlink-copy", view = "raider", module = "characters", open = function()
+        S.characters()
+        return NS.ShowCharLink("copy")
+    end },
+    { key = "charlink-pair", view = "raider", module = "characters", open = function()
+        local f = NS.ShowCharLink("pair")
+        f.ok:Click()
+        return f
+    end },
     { key = "linkwindow", view = "raider", open = function()
         return NS.W.ShowLink(NS.Theme.LINKS[2].name, NS.Theme.LINKS[2].url)
     end },

@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(characters): the characters of all your accounts in one overview (F-305)
+
+    The new page Accounts in the tab Characters brings in the characters of your other WoW accounts. Pair two accounts while
+    both are online in the same guild and they keep each other up to date, or copy a code on one and paste it on the other.
+    Their gold, items, raid IDs and cooldowns count everywhere in the tab and in the item tooltip. Only accounts you paired
+    yourself get this data, never the guild.
+
 ## [v2.143.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.143.1) (2026-12-14)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.143.0...v2.143.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

@@ -6598,6 +6598,7 @@ unberührt), `tests/test_pos_track.lua`, `tests/test_pos_solve.lua`, `tests/test
 ## D-219 Modul Charaktere: die eigenen Charaktere, rein lokal, an ab Werk
 
 **Datum:** 2026-12-12
+**Geändert durch D-229 (2026-12-14):** "Rein lokal" gilt weiter gegenüber Gilde, Raid, Website und Export; an einen selbst gekoppelten eigenen Account gehen die Daten.
 **Entscheidung:** (F-292, F-293, Spec `docs/specs/2026-12-12-charaktere.md`; der Nutzer wählte aus fünf Vorschlägen für neue
 Module "mach 2") Amisia hat sechs Teile; der sechste ist **Charaktere** `Amisia_Characters/` (nur Forever, eigener Reiter nach
 Gilde, Symbol aus derselben Linienkunst wie die anderen).
@@ -6815,3 +6816,27 @@ kein ? hier ist alles von ony") Ergänzt und ändert D-215.
 - Ein Spieler im Ziel ist keine Quelle.
 **Grund:** Im ersten Onyxia-Kill stand die Leiche mit "?" im Spielstand, obwohl GUID und Kill den Boss nannten.
 **Durchgesetzt durch:** `tests/test_award_corpse_source.lua`, `tests/test_award_boss_source.lua`.
+
+## D-229 Charaktere mehrerer Accounts: nur an den selbst gekoppelten Account, oder per Code
+
+**Datum:** 2026-12-14
+**Entscheidung:** (F-305, Spec `docs/specs/2026-12-14-charaktere-mehrere-accounts.md`; der Nutzer fragte nach den Charakteren seiner
+anderen Accounts und wählte "Automatisch und Code") Ändert D-219.
+- **Zwei Wege:** Gekoppelte Accounts gleichen sich per Flüstern ab, wenn beide online und in derselben Gilde sind; sonst trägt ein
+  Code zum Kopieren denselben Stand. Ein Addon kann die SavedVariables eines anderen Accounts nicht lesen, einen dritten Weg gibt es nicht.
+- **Kopplung nur von Hand auf beiden Seiten:** Die Anfrage öffnet nie ein Fenster, sie steht im Chat und auf der Seite Accounts. Beide
+  zeigen dieselbe Zahl, die Rückfrage sagt, was der andere dann sieht. So kommt ein Gildenmitglied nicht an fremdes Gold, indem es hofft,
+  dass jemand schnell "Ja" klickt.
+- **Schlüssel statt Namen:** 64 Bit, je zur Hälfte von beiden Seiten, nur an den gekoppelten Account geflüstert. Ein Name allein genügt nicht, denn
+  ein gelöschter Name kann neu vergeben werden; vor dem ersten Gruß zählt die GUID aus der Gildenliste.
+- **Eigene und fremde Bestände getrennt:** Die Charaktere anderer Accounts stehen nur in `AmisiaDB.charLinks`, nie in `account`,
+  `raidcheck` oder `prof.cd`. Darum melden `AC`, `IV`, `PC` und `PB` der Gilde weiter nur den eigenen Account, und niemand gibt weiter, was er von
+  einem dritten Account hat.
+- **Derselbe Charakter in zwei Beständen** zählt einmal: der neuere Stand, der gespielte Charakter ist immer der eigene.
+- **Der Code ist nicht verschlüsselt** und sagt das; er enthält keinen Schlüssel, wer ihn liest, bekommt also keine späteren Daten.
+**Grund:** Wer mehrere Accounts spielt, sah im Reiter Charaktere nur einen Teil seiner Charaktere, seines Goldes und seiner Items.
+**Folge:** Nachrichten `JA`, `JO`, `JL`, `JW`, `JX`, Blob `JC`, Schlüssel `AmisiaDB.charLinks`, Einstellung `chars.sync`, Seite "Accounts".
+Offen und nur im Spiel mit zwei Clients zu klären: wie schnell die Gildenliste den anderen als online meldet.
+**Durchgesetzt durch:** `tests/test_char_sync.lua` (Kopplung, Abgleich, Fremde, Kampf, verlorener Schlüssel, gleiche Kennung, nur Flüstern),
+`tests/test_char_links.lua` (Code, Prüfung der Felder, älterer Stand, Grenzen), `tests/test_chars_accounts_page.lua`,
+`tools/tests/test_contracts.py::test_every_message_kind_has_its_row_and_no_row_is_left_over`.

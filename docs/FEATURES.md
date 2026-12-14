@@ -38,6 +38,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Andere Zeilen innerhalb eines Eintrags sind ein Fehler (der Test nennt die Zeile).
 
 ## Addon: Grundlagen
+### F-305 Charaktere mehrerer Accounts in einer Übersicht
+- Version: 2.144.0
+- Status: gebaut
+- Prüfung: Wenn du auf Account 1 unter Charaktere > Accounts "Code kopieren" drückst und den Text auf Account 2 dort unter "Code einfügen" übernimmst, dann stehen die Charaktere von Account 1 in der Übersicht, mit "Account 2" in der zweiten Zeile, und zählen bei "Gold gesamt" mit.
+- Prüfung: Wenn danach ein Charakter von Account 1 ein Item auf der Bank hat, dann nennt ihn auf Account 2 der Tooltip dieses Items mit Anzahl und Account.
+- Prüfung: Wenn beide Accounts online und in derselben Gilde sind und du auf einem "Account koppeln" drückst und den Namen des anderen eingibst, dann stehen dort eine Chatzeile und auf der Seite Accounts die Anfrage mit derselben Zahl (zwei Clients).
+- Prüfung: Wenn du die Anfrage anklickst und "Koppeln" drückst, dann stehen nach spätestens einer Minute auf beiden Accounts die Charaktere des anderen.
+- Prüfung: Wenn sich danach auf einem Account das Gold ändert, dann steht der neue Betrag nach höchstens drei Minuten auch auf dem anderen, solange beide außerhalb von Kampf und Instanzen sind.
+- Notiz: Spec `docs/specs/2026-12-14-charaktere-mehrere-accounts.md`, DECISIONS D-229. Nur an selbst gekoppelte Accounts, nie an die Gilde; ohne gemeinsame Gilde bleibt der Code. Neue Dateien: WoW einmal ganz neu starten.
+
 ### F-292 Modul Charaktere: alle eigenen Charaktere auf einer Seite
 - Version: 2.138.0
 - Status: gebaut

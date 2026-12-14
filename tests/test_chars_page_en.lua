@@ -31,6 +31,21 @@ for _, r in ipairs(q.locks.rows) do
     end
 end
 assert(free, "free")
+-- the page Accounts (F-305): its rows, menus and every mode of its window
+S.accounts()
+NS.ShowPage("characcounts")
+local ap = NS.PageFrame("characcounts")
+assert(#ap.list.items == 2 and ap.list.rows[1].via:GetText() == "automatic")
+for i = 1, 2 do
+    ap.list.rows[i]:GetScript("OnEnter")(ap.list.rows[i])
+    C.AccountMenu(ap.list.items[i])
+end
+for _, mode in ipairs({ "copy", "paste", "pair" }) do NS.ShowCharLink(mode) end
+NS.ShowCharLink("rename", ap.list.items[1].id)
+for _, t in ipairs({ "", "x", "AmisiaChars2;x", "AmisiaChars1;x" }) do NS.CharLinks.Read(t) end
+for _, n in ipairs({ "", "Nobody Here" }) do NS.CharSync.Ask(n) end
+NS.ShowCharacter("Vulo Zweitbank")
+C.Menu(C.Find("Vulo Zweitbank"))
 NS.ShowSettingsSection("chars")
 NS.Dispatch("characters rune")
 assert(NS.CurrentPage() == "charitems")
