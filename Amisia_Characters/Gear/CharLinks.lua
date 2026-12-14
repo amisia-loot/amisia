@@ -390,17 +390,17 @@ end
 -- The text with every own character that is not hidden, and how many; nil and the reason.
 function K.Export()
     C.Collect()
-    local own = K.Own()
-    if #own == 0 then return nil, L["Noch keine Charaktere"] end
-    local head, why = ns.CommPack({ v = 1, id = K.Id(), t = now(), n = #own })
+    local chars = K.Own()
+    if #chars == 0 then return nil, L["Noch keine Charaktere"] end
+    local head, why = ns.CommPack({ v = 1, id = K.Id(), t = now(), n = #chars })
     if not head then return nil, why end
     local parts = { PREFIX, head }
-    for _, x in ipairs(own) do
+    for _, x in ipairs(chars) do
         local p, err = ns.CommPack({ n = x.name, c = x.c, h = x.h })
         if not p then return nil, err end
         parts[#parts + 1] = p
     end
-    return table.concat(parts, ";"), #own
+    return table.concat(parts, ";"), #chars
 end
 
 -- A pasted code read and checked: { id, t, n, list = { [name] = rec } }; nil and the reason, and true when the code bears

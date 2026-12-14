@@ -492,7 +492,7 @@ local ticking = false
 local function start()
     if ticking then return end
     ticking = true
-    C_Timer.After(LIM.first[1] + math.random() * (LIM.first[2] - LIM.first[1]), function()
+    C_Timer.After(math.random(LIM.first[1], LIM.first[2]), function()
         C_Timer.NewTicker(LIM.step, ns.Perf.Wrap("Ticker Charaktere", function()
             if anyPaired() then Y.Step() end
         end))

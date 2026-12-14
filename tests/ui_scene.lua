@@ -1589,11 +1589,11 @@ S.WINDOWS = {
     { key = "transportwin", view = "raider", open = function() return S.transportWindow() end },
     -- the link to copy (F-176): the author's Discord
     -- the window of the page Accounts (F-305): a code to copy, the name to pair with
-    { key = "charlink-copy", view = "raider", module = "characters", open = function()
+    { key = "charlink-copy", view = "raider", open = function()
         S.characters()
         return NS.ShowCharLink("copy")
     end },
-    { key = "charlink-pair", view = "raider", module = "characters", open = function()
+    { key = "charlink-pair", view = "raider", open = function()
         local f = NS.ShowCharLink("pair")
         f.ok:Click()
         return f
@@ -1646,6 +1646,7 @@ S.WINDOWS = {
 local WINDOW_MODULE = {
     gearframe = "gear", weightsframe = "gear", weightspaste = "gear", talentframe = "talents", runtimer = "dungeons", routebar = "dungeons",
     questitems = "quests", queststart = "quests", targetwin = "dungeons", dungeonbar = "dungeons", dungeonmap = "dungeons",
+    charlink = "characters",
 }
 for _, w in ipairs(S.WINDOWS) do
     w.module = WINDOW_MODULE[w.key:match("^[^-]+")] or "core"
