@@ -717,6 +717,7 @@ _G.C_Timer = {
 -- Advances the fake clock, firing timers in order. time() moves along with it.
 function STUB.tick(seconds)
     local target = STUB.clock + seconds
+    local due = STUB.now + seconds
     while true do
         local nextT
         for _, t in ipairs(STUB.timers) do
@@ -729,6 +730,8 @@ function STUB.tick(seconds)
         nextT.fn()
     end
     STUB.now = STUB.now + (target - STUB.clock)
+    -- timers at odd moments leave rounding dust on the epoch, which the client's time() never has
+    if math.abs(STUB.now - due) < 1e-3 then STUB.now = due end
     STUB.clock = target
     -- one frame at the end (the world map's OnUpdate scripts)
     if STUB.onFrame then STUB.onFrame(seconds) end
