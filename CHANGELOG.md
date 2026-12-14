@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.143.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.143.1) (2026-12-14)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.143.0...v2.143.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - fix(awards): every award shows where the item came from (F-304)
 
     The source is read from the corpse itself and the boss kill, so "?" is gone, for past raids too, and a boss of another

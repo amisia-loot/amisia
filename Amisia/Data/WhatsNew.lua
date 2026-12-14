@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.143.0",
+version="2.143.1",
 versions={
+{"2.143.1",{
+{"F-304","Vergaben zeigen immer die richtige Quelle","Every award shows where the item came from","all"},
+}},
 {"2.143.0",{
 {"F-303","Würfel-Fenster: wer vorn liegt, Tasten gleich groß","The roll window shows who leads, with even buttons","all"},
 {"F-297","Am Item sehen, wer es reserviert hat","Reserver names in class colours in the item tooltip","all"},
@@ -23,9 +26,6 @@ versions={
 {"F-298","Soft-Reserves: Plus-Eins je Raider und Link zur Liste","The raider list shows the plus-one, and a button posts the link to your list","all"},
 {"F-299","Klicks an Items: Würfeln aus den Taschen, Entzaubern, Tasten im Tooltip","Start a roll from your bags, and send an item to the disenchanter with one click","all"},
 {"F-300","Handel im Gruppenchat ansagen","Finished trades are announced in the group chat","all"},
-}},
-{"2.139.0",{
-{"F-297","Am Item sehen, wer es reserviert hat","The loot window and the roll frames name who reserved an item","all"},
 }},
 },
 }
