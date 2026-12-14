@@ -1480,7 +1480,7 @@
     "pre": [],
     "preGroup": [],
     "giver": "Helendis Riverhorn",
-    "points": "1428:8560:6900"
+    "points": "1428:8570:6890"
    },
    "4183": {
     "name": "The True Masters",
@@ -1490,7 +1490,7 @@
     ],
     "preGroup": [],
     "giver": "Helendis Riverhorn",
-    "points": "1428:8560:6900"
+    "points": "1428:8570:6890"
    },
    "4184": {
     "name": "The True Masters",
@@ -1540,7 +1540,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8480:6890"
+    "points": "1428:8470:6890"
    },
    "4241": {
     "name": "Marshal Windsor",
@@ -1550,7 +1550,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8480:6890"
+    "points": "1428:8470:6890"
    },
    "4242": {
     "name": "Abandoned Hope",
@@ -1632,7 +1632,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3200:3780"
+    "points": "1454:3200:3790"
    },
    "5066": {
     "name": "A Call to Arms: The Plaguelands!",
@@ -1668,7 +1668,7 @@
     ],
     "preGroup": [],
     "giver": "Commander Ashlam Valorfist",
-    "points": "1422:4270:8403"
+    "points": "1422:4280:8400"
    },
    "5093": {
     "name": "A Call to Arms: The Plaguelands!",
@@ -1714,7 +1714,7 @@
     ],
     "preGroup": [],
     "giver": "Commander Ashlam Valorfist",
-    "points": "1422:4270:8403"
+    "points": "1422:4280:8400"
    },
    "5098": {
     "name": "All Along the Watchtowers",
@@ -1734,7 +1734,7 @@
     ],
     "preGroup": [],
     "giver": "Alchemist Arbington",
-    "points": "1422:4270:8380"
+    "points": "1422:4270:8390"
    },
    "5511": {
     "name": "The Key to Scholomance",
@@ -1764,7 +1764,7 @@
     ],
     "preGroup": [],
     "giver": "Commander Ashlam Valorfist",
-    "points": "1422:4270:8403"
+    "points": "1422:4280:8400"
    },
    "5537": {
     "name": "Skeletal Fragments",
@@ -1774,7 +1774,7 @@
     ],
     "preGroup": [],
     "giver": "Alchemist Arbington",
-    "points": "1422:4270:8380"
+    "points": "1422:4270:8390"
    },
    "5538": {
     "name": "Mold Rhymes With...",
@@ -1784,7 +1784,7 @@
     ],
     "preGroup": [],
     "giver": "Alchemist Arbington",
-    "points": "1422:4270:8380"
+    "points": "1422:4270:8390"
    },
    "5801": {
     "name": "Fire Plume Forged",
@@ -1814,7 +1814,7 @@
     ],
     "preGroup": [],
     "giver": "Alchemist Arbington",
-    "points": "1422:4270:8380"
+    "points": "1422:4270:8390"
    },
    "5804": {
     "name": "Araj's Scarab",
@@ -1834,7 +1834,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8480:6890"
+    "points": "1428:8470:6890"
    },
    "6403": {
     "name": "The Great Masquerade",
@@ -1873,7 +1873,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3200:3780"
+    "points": "1454:3200:3790"
    },
    "6567": {
     "name": "The Champion of the Horde",
@@ -1883,7 +1883,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3200:3780"
+    "points": "1454:3200:3790"
    },
    "6568": {
     "name": "The Testament of Rexxar",
@@ -2014,7 +2014,7 @@
    "4949": {
     "name": "Thrall",
     "src": "e",
-    "points": "1454:3200:3780"
+    "points": "1454:3200:3790"
    },
    "5411": {
     "name": "Krinkle Goodsteel",
@@ -2050,12 +2050,12 @@
    "9560": {
     "name": "Marshal Maxwell",
     "src": "e",
-    "points": "1428:8480:6890"
+    "points": "1428:8470:6890"
    },
    "9562": {
     "name": "Helendis Riverhorn",
     "src": "e",
-    "points": "1428:8560:6900"
+    "points": "1428:8570:6890"
    },
    "10182": {
     "name": "Rexxar",
@@ -2081,7 +2081,8 @@
    },
    "10838": {
     "name": "Commander Ashlam Valorfist",
-    "points": "1422:4270:8403"
+    "src": "e",
+    "points": "1422:4280:8400"
    },
    "10877": {
     "name": "Courier Hammerfall",
@@ -2114,8 +2115,8 @@
    },
    "11056": {
     "name": "Alchemist Arbington",
-    "src": "f",
-    "points": "1422:4270:8380"
+    "src": "e",
+    "points": "1422:4270:8390"
    },
    "11057": {
     "name": "Apothecary Dithers",

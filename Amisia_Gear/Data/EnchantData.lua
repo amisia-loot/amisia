@@ -12,7 +12,7 @@ local _, ns = ...
 
 ns.LazyData("ENCHANT", [=[
 return {
-build="1.60.1.71346",built="2026-12-12",
+build="1.60.1.71346",built="2026-12-14",
 E={
 [15]="RESISTANCE0_NAME=8;STAMINA=1|0|0|Stamina +$k2 and Armor +$k1",
 [24]="INTELLECT=2|0|0|Intellect +2",
