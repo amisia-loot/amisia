@@ -67,6 +67,7 @@ Raid\RaidLog.lua
 Raid\Bench.lua
 Raid\GroupRolls.lua
 Raid\LootLog.lua
+Raid\GroupAwards.lua
 Raid\Sync.lua
 Raid\LootPrio.lua
 Raid\Points.lua

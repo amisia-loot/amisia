@@ -38,7 +38,7 @@ local function build()
             local item = type(a) == "table" and tonumber(a.item)
             if item then
                 n = n + 1
-                local e = { item = item, name = a.name, kind = a.kind, to = a.to or "player", t = tonumber(a.t) or s.start or 0, n = n }
+                local e = { item = item, name = a.name, kind = ns.AwardKind(s, a), to = a.to or "player", t = tonumber(a.t) or s.start or 0, n = n }
                 local list = idx.items[item]
                 if not list then
                     list = {}

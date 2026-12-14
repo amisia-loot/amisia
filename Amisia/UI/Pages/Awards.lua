@@ -86,6 +86,12 @@ local function matches(s, a, q)
     return false
 end
 
+-- The kind of an award in its column, grey where it counts for nothing (group loot, F-307).
+local function kindText(s, a)
+    local kind, group = ns.AwardKind(s, a)
+    return group and (GREY .. kind .. "|r") or kind
+end
+
 -- The rows of the list: { s, a } for every living award of the chosen raid, or of all raids
 -- newest first, that the search leaves.
 local function entries()
@@ -277,7 +283,7 @@ local function buildOfficer(parent)
         local waiting = ns.SyncWaiting and ns.SyncWaiting(e.s, a.id)
         r.name:SetText(winnerText(e.s, a) .. (waiting and (GREY .. L[" · wartet|r"]) or "")
             .. ((ns.HandedOver and ns.HandedOver(e.s, a)) and (GREY .. L[" · übergeben|r"]) or ""))
-        r.kind:SetText(a.kind or "-")
+        r.kind:SetText(kindText(e.s, a))
         local pts = ns.PointsSession and ns.PointsSession(e.s)
         if pts then
             local c = ns.AwardPoints(e.s, a.id)
@@ -597,6 +603,7 @@ local function fillEdit(E)
     local by = type(s.sync) == "table" and type(s.sync.by) == "table" and s.sync.by[a.id]
     if type(by) == "string" then parts[#parts + 1] = L["geändert von %s"]:format(by) end
     if a.manual then parts[#parts + 1] = L["von Hand eingetragen"] end
+    if ns.GroupAward(a) and a.kind == "-" then parts[#parts + 1] = L["zählt nicht als Plus-Eins"] end
     if a.note then parts[#parts + 1] = L["Notiz %d/60"]:format(#a.note) end
     E.status:SetText(table.concat(parts, " · "))
     -- the name hint: a player's name outside the members, with the members it may mean
@@ -821,7 +828,7 @@ local function buildAll(R)
         r.time:SetText(date("%H:%M", a.t or 0))
         r.itemText:SetText(itemText(a.item))
         r.name:SetText(raiderWinner(e.s, a) .. ((ns.HandedOver and ns.HandedOver(e.s, a)) and (GREY .. L[" · übergeben|r"]) or ""))
-        r.kind:SetText((a.kind and a.kind ~= "-") and a.kind or "")
+        r.kind:SetText(ns.AwardKind(e.s, a) ~= "-" and kindText(e.s, a) or "")
         -- the keeper's number on a player's MS and OS rows (which kinds it counts is the keeper's setting)
         local plus = ((a.kind == "MS" or a.kind == "OS") and (a.to == nil or a.to == "player")) and keeperPlus(e.s, a.name) or nil
         r.plus:SetText(plus and tostring(plus) or "")

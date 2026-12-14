@@ -217,7 +217,8 @@ function ns.StatsBuild(opts)
                     if inRange then
                         p.active = true
                         p.items = p.items + 1
-                        if a.kind == "MS" then p.ms = p.ms + 1 elseif a.kind == "OS" then p.os = p.os + 1 elseif a.kind == "SR" then p.sr = p.sr + 1 end
+                        local kind = ns.AwardKind(s, a)
+                        if kind == "MS" then p.ms = p.ms + 1 elseif kind == "OS" then p.os = p.os + 1 elseif kind == "SR" then p.sr = p.sr + 1 end
                         local c = charOf(p, full)
                         c.items = c.items + 1
                         if not p.last or t > p.last then p.last = t end

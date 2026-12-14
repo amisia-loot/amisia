@@ -729,7 +729,7 @@ local function sessionLines(s, lines, used, legacy)
     for _, a in ipairs(s.awards or {}) do
         local to = legacy and "player" or a.to or "player"
         if to == "player" then
-            lines[#lines + 1] = ("A %s %d %d %s %s"):format(ns.ExportName(a.name), a.item, a.t or 0, a.kind or "-", a.src or "?")
+            lines[#lines + 1] = ("A %s %d %d %s %s"):format(ns.ExportName(a.name), a.item, a.t or 0, legacy and (a.kind or "-") or ns.AwardKind(s, a), a.src or "?")
         else
             lines[#lines + 1] = ("AS %s %d %d %s %s %s"):format(a.id or "?", a.item, a.t or 0, to == "bank" and "BANK" or "DE",
                 a.name ~= "-" and ns.ExportName(a.name) or "-", a.src or "?")

@@ -6857,3 +6857,19 @@ der Datei im Spiel noch einmal "mein bild") Ergänzt D-192 und D-217.
 **Folge:** Neuer Ordner `Media` im Modul Dungeons & Raids; ein neues Bild braucht einen ganzen Neustart von WoW, der Hinweis nach dem Release zählt
 jetzt die Bilder aller Addon-Ordner.
 **Durchgesetzt durch:** `tools/tests/test_build_dungeonart.py::test_the_pictures_of_the_addon_are_there_and_whole`, `tests/test_dungeon_journal.lua`.
+
+## D-231 Gewinner der Gruppenbeute werden Vergaben, zählen aber nirgends
+
+**Datum:** 2026-12-14
+**Entscheidung:** (F-307, Spec `docs/specs/2026-12-14-gruppenbeute-vergaben.md`; Nutzer 2026-12-14: "können wir die items im barrow deeps loot
+speichern wer was bekommen hat ohne plündermeister", zum Vorschlag "Ja, eintragen")
+- **Von selbst:** Wer im aufgenommenen Raid einen Wurf um ein blaues oder besseres Item gewinnt, bekommt eine Vergabe mit Boss und Notiz
+  ("Gruppenbeute: Bedarf 87"). Grüne Items, Dungeons und der Gewinn des Plündermeisters über Gruppenbeute (D-226) bleiben außen vor.
+- **Zählt nicht:** Gespeichert ist die Art "-", darum kein Plus-Eins und keine Punkte, auch nicht auf einem Client mit älterer Amisia: niemand hat
+  das Item vergeben. Gezeigt und exportiert wird Bedarf als MS, alles andere als OS. Ein Offizier kann die Art ändern, dann zählt sie wie jede andere.
+- **Dieselbe Kennung bei allen** (`f007` + Prüfsumme aus Raid, Item, Gewinner, laufender Nummer): Jeder Raider mit Amisia schreibt sie selbst, der Abgleich führt sie
+  zusammen, und eine gelöschte kommt nicht wieder. Keine neue Nachricht, kein neues Feld im Abgleich.
+- **Nachtrag:** Nach dem Login für Würfe, die ein `/reload` abschnitt, und für Raids bis 14 Tage zurück, die eine ältere Version ohne jede Vergabe aufnahm.
+**Grund:** Im 10er-Raid ohne Plündermeister blieb die Seite Vergaben leer, und die Website erfuhr nicht, wer was bekam.
+**Folge:** Einstellung `raidlog.groupAwards`. Übergabe-Liste und Würfelrunden lassen diese Vergaben außen vor. Gibt ein Gewinner sein Item weiter, ändert ein Offizier die Vergabe.
+**Durchgesetzt durch:** `tests/test_group_awards.lua`, `tests/test_group_awards_sync.lua`.

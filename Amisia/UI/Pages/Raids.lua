@@ -44,7 +44,7 @@ local function detailText(s)
             local who = (a.name and a.name ~= "-") and (" (" .. a.name .. ")") or ""
             text = ("%s: %s%s"):format(ns.ItemName(a.item), a.to == "bank" and "Bank" or L["entzaubert"], who)
         else
-            text = L["%s an %s%s"]:format(ns.ItemName(a.item), tostring(a.name or "?"), (a.kind and a.kind ~= "-") and (" (" .. a.kind .. ")") or "")
+            text = L["%s an %s%s"]:format(ns.ItemName(a.item), tostring(a.name or "?"), ns.AwardKindText(s, a))
         end
         awards[#awards + 1] = text .. (a.note and (" (" .. a.note .. ")") or "")
     end

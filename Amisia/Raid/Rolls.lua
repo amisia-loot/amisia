@@ -588,7 +588,7 @@ local function awardedAfter(r)
     local s = ns.Active and ns.Active()
     if not (r.done and s and type(s.awards) == "table") then return false end
     for _, a in ipairs(s.awards) do
-        if a.item == r.item and (a.t or 0) >= (r.ended or r.started or 0) then return true end
+        if a.item == r.item and (a.t or 0) >= (r.ended or r.started or 0) and not ns.GroupAward(a) then return true end
     end
     return false
 end
@@ -601,7 +601,7 @@ function ns.RollNextWinner(r)
     local s = ns.Active and ns.Active()
     local got = {}
     for _, a in ipairs(s and type(s.awards) == "table" and s.awards or {}) do
-        if a.item == r.item and (a.t or 0) >= (r.ended or r.started or 0) and a.name then got[#got + 1] = a.name end
+        if a.item == r.item and (a.t or 0) >= (r.ended or r.started or 0) and a.name and not ns.GroupAward(a) then got[#got + 1] = a.name end
     end
     for _, n in ipairs(list) do
         local has = false

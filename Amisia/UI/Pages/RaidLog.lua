@@ -340,7 +340,7 @@ local function detailLines(s, k)
             if a.to == "bank" or a.to == "de" then
                 loot[#loot + 1] = ("%s: %s"):format(ns.ItemName(a.item), a.to == "bank" and "Bank" or L["entzaubert"])
             else
-                loot[#loot + 1] = L["%s an %s%s"]:format(ns.ItemName(a.item), a.name or "?", (a.kind and a.kind ~= "-") and (" (" .. a.kind .. ")") or "")
+                loot[#loot + 1] = L["%s an %s%s"]:format(ns.ItemName(a.item), a.name or "?", ns.AwardKindText(s, a))
             end
         end
     end

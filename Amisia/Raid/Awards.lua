@@ -177,7 +177,7 @@ function ns.AddAwardTo(s, f)
     end
     -- only the running recording moves on; an old raid must not become resumable
     if s == ns.Active() then
-        s.last = t
+        s.last = math.max(tonumber(s.last) or 0, t)
         -- a trade good handed out in the raid joins the material list
         if ns.LearnMat then
             local _, ilink, q = GetItemInfo(item)

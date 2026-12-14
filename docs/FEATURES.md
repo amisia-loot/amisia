@@ -1233,6 +1233,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: D-189 (2026-12-02): wieder von A bis Z nach dem Namen; von D-166 bis 2.123.0 in der Reihenfolge des Hauptfensters.
 
 ## Addon: Raid und Loot
+### F-307 Gewinner der Gruppenbeute stehen bei den Vergaben
+- Version: 2.145.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn in einem Raid ohne Plündermeister ein blaues oder episches Item ausgewürfelt ist, dann steht es wenige Sekunden später auf der Seite Vergaben beim Gewinner, mit dem Boss als Quelle.
+- Prüfung: Wenn der Gewinner Bedarf gewürfelt hat, dann steht in der Spalte Art ein graues "MS", bei Gier ein graues "OS", und sein Plus-Eins bleibt, wie es war.
+- Prüfung: Wenn du so eine Vergabe löschst und `/reload` machst, dann bleibt sie weg.
+- Prüfung: Wenn du nach einem Raid mit Gruppenbeute, den 2.144.0 aufgenommen hat, mit der neuen Version einloggst, dann stehen seine Gewinner nach etwa 20 Sekunden unter Vergaben.
+- Notiz: Spec `docs/specs/2026-12-14-gruppenbeute-vergaben.md`, DECISIONS D-231. Die Würfe selbst stehen wie bisher unter Raid-Log > Würfe (F-031).
+
 ### F-279 Probe-Verteilung: eine Runde zum Ausprobieren für die Lootleitung
 - Version: 2.133.1
 - Status: gebaut

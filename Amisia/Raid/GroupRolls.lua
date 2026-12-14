@@ -10,7 +10,9 @@
 -- (AmisiaDB.groupRolls.runs; outside an instance: of the zone). Caps: MAX_ITEMS per raid or run,
 -- MAX_PLAYERS per item, MAX_RUNS runs.
 --
--- entry = { item, t, roll = rollID, handle = lootHandle, hk = "encounter:lootListKey", done, win = name,
+-- Every result fires GROUP_ROLL (container, entry): Raid/GroupAwards.lua makes the winner of a raid an award.
+--
+-- entry = { item, q = quality, t, roll = rollID, handle = lootHandle, hk = "encounter:lootListKey", done, win = name,
 --           all = everyone passed, wait = a secret value waits, by = { [name] = { c = N|O|T|G|D|P, r = number, cls } } }
 -- run   = { id, zone, instanceID, start, last, rolls = { entry ... } }
 local ADDON, ns = ...
@@ -96,8 +98,9 @@ local function add(c, e)
     return e
 end
 
-local function newEntry(c, item)
-    return add(c, { item = item, t = time(), by = {} })
+local function newEntry(c, item, link)
+    link = plainText(link)
+    return add(c, { item = item, q = link and ns.LinkQuality(link) or nil, t = time(), by = {} })
 end
 
 -- The entries of a raid or run, newest first.
@@ -159,9 +162,10 @@ local function note(c, e, name, choice, roll, cls)
     p.cls = cls or p.cls or classOf(c, name)
 end
 
-local function finish(e, winner)
+local function finish(c, e, winner)
     if winner then e.win = keyIn(e.by, winner) or winner end
     e.done = true
+    ns.Fire("GROUP_ROLL", c, e)
 end
 
 ---------------------------------------------------------------------------
@@ -183,7 +187,7 @@ local function onStart(rollID, _, handle)
     for _, e in ipairs(c.rolls) do
         if e.roll == rollID and not e.done and time() - e.t <= MATCH_FOR then return end
     end
-    local e = newEntry(c, item)
+    local e = newEntry(c, item, link)
     e.roll, e.handle = rollID, plainNumber(handle)
     if ns.Refresh then ns.Refresh() end
 end
@@ -193,7 +197,7 @@ local function onComplete(handle)
     local c = handle and container(false)
     if not c then return end
     for _, e in ipairs(c.rolls) do
-        if e.handle == handle then e.done = true end
+        if e.handle == handle then finish(c, e) end
     end
     if ns.Refresh then ns.Refresh() end
 end
@@ -310,13 +314,13 @@ local function onChat(text)
     if not c then return end
     local e = entryFor(c, r.item, r.kind, r.name)
     if e == false then return end
-    e = e or newEntry(c, r.item)
+    e = e or newEntry(c, r.item, r.link)
     if r.kind == "all" then
         e.all = true
-        finish(e)
+        finish(c, e)
     elseif r.kind == "won" then
         if r.choice or r.roll then note(c, e, r.name, r.choice, r.roll) end
-        finish(e, r.name)
+        finish(c, e, r.name)
     else
         note(c, e, r.name, r.choice, r.roll)
     end
@@ -352,8 +356,9 @@ local function readDrop(enc, key)
             if x.item == item and not x.hk and not x.done and time() - x.t <= MATCH_FOR then e = x break end
         end
     end
-    e = e or newEntry(c, item)
+    e = e or newEntry(c, item, info.itemHyperlink)
     e.hk = hk
+    e.q = e.q or ns.LinkQuality(plainText(info.itemHyperlink))
     local complete = true
     for _, r in ipairs(type(info.rollInfos) == "table" and info.rollInfos or {}) do
         local name = plainText(r.playerName)
@@ -376,6 +381,7 @@ local function readDrop(enc, key)
     if all == true then e.all = true elseif winner then e.win = keyIn(e.by, ns.FullName(winner)) or ns.FullName(winner) end
     if complete and (e.all or e.win) then e.done = true end
     e.wait = (not complete) or nil
+    if e.done and complete then ns.Fire("GROUP_ROLL", c, e) end
     if ns.Refresh then ns.Refresh() end
     return complete
 end
@@ -423,7 +429,7 @@ local function onWon(link, _, rollType, roll)
     if not e then return end
     local choice = ({ [1] = "N", [2] = "G", [3] = "D" })[plainNumber(rollType) or -1]
     note(c, e, me, choice, plainNumber(roll))
-    finish(e, me)
+    finish(c, e, me)
 end
 
 ns.OnEvent("START_LOOT_ROLL", function(...) if ns.Get("raidlog.groupRolls") then onStart(...) end end)

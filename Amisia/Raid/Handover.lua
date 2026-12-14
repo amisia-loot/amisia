@@ -327,7 +327,8 @@ local function openAwards(t)
     for _, c in ipairs(recentAwards(t)) do
         if c.to and my and ns.SameName(c.to, my) then
             mine[c.item] = (mine[c.item] or 0) + 1
-        elseif c.to and not handed(c.key) and not expired[c.key] then
+        -- group loot lies in its winner's bags already (F-307)
+        elseif c.to and not handed(c.key) and not expired[c.key] and not ns.GroupAward(c.a) then
             local g = c.s.id .. "\t" .. c.item .. "\t" .. c.to:lower()
             groups[g] = groups[g] or {}
             table.insert(groups[g], c)

@@ -195,7 +195,7 @@ local function lootSection(s)
                 groups[#groups + 1] = g
             end
             g.lines[#g.lines + 1] = ("- %s: %s%s%s"):format(esc(itemName(a.item)), esc(a.name or "?"),
-                (a.kind and a.kind ~= "-") and (" (" .. a.kind .. ")") or "", a.note and (" · " .. esc(a.note)) or "")
+                ns.AwardKindText(s, a), a.note and (" · " .. esc(a.note)) or "")
         end
     end
     table.sort(groups, function(a, b)
