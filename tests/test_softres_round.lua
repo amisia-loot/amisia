@@ -1,0 +1,219 @@
+--[[clients Vulo_Sturmwind Kim_Eisherz Pug]]
+-- The SR round (F-309, spec 2026-12-15-sr-fenster, D-233): Vulo Sturmwind (officer, raid leader) starts a round for
+-- Barrow Deeps; Kim Eisherz (guild raider) and Pug (outside the guild) reserve in the window's logic, Pug also by
+-- whisper; limits, doubles, taking back, closing, a hidden round, the lockdown, a /reload and a raider who tries to
+-- run a round of his own.
+local VULO, KIM, PUG = "Vulo Sturmwind", "Kim Eisherz", "Pug"
+local A, B, C3, D4 = 900001, 900002, 900003, 900004
+
+BUS.setRaid({ VULO, KIM, PUG })
+BUS.setGuild({ { name = VULO, rank = 1 }, { name = KIM, rank = 4 } })
+for _, name in ipairs(CLIENTS) do
+    C(name, [[STUB.rankFlags = { [1] = { [22] = true } }
+        STUB.officer = STUB.player == "Vulo Sturmwind"
+        if not STUB.officer then NS.Set("ui.view", "raider") end
+        if STUB.player == "Pug" then STUB.inGuild = false end
+        STUB.leader = STUB.player == "Vulo Sturmwind"
+        for _, m in ipairs(STUB.roster) do if m.name == "Vulo Sturmwind" then m.rank = 2 end end
+        STUB.item(900001, "Kette des Frostes", 4)
+        STUB.item(900002, "Ring der Tiefe", 4)
+        STUB.item(900003, "Umhang der Gruft", 4)
+        STUB.item(900004, "Stab des Grabes", 4)
+        STUB.fire("GUILD_ROSTER_UPDATE")
+        STUB.fire("PLAYER_LOGIN")
+        STUB.fire("GROUP_ROSTER_UPDATE")]])
+end
+BUS.tick(5)
+
+-- the raid's loot from the core data: the nine bosses of Barrow Deeps in the game's order, some with items
+assert(C(VULO, "#NS.SRRound.Loot('barrow').bosses") == 9, "nine bosses")
+assert(C(VULO, "NS.SRRound.Loot('barrow').bosses[1].name") == "Chillhowl")
+assert(C(VULO, "#NS.SRRound.Loot('barrow').bosses[1].items") > 0, "Chillhowl has loot")
+assert(C(VULO, "NS.SRRound.Raids()[1] ~= nil"), "raids to choose")
+
+-- only the officer or the raid's lead may start; a raider is refused
+assert(C(KIM, "NS.SRRound.CanHost()") == false)
+assert(C(KIM, "NS.SRRound.Start({ key = 'barrow', max = 2 })") == nil, "a raider starts nothing")
+
+-- Vulo starts: the raid line, the state; Kim and Pug hear it, ask, and their windows open
+assert(C(VULO, "NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(5)
+assert(C(VULO, [[for _, c in ipairs(STUB.chat) do
+    if c.chan == "RAID" and c.text:find("SR-Runde für Barrow Deeps offen: 2 SRs je Raider", 1, true) then return true end end]]), "announced")
+assert(BUS.count({ kind = "SS", sender = VULO, chan = "RAID" }) >= 1)
+for _, who in ipairs({ KIM, PUG }) do
+    assert(C(who, "NS.SRRound.View() and NS.SRRound.View().hostName") == VULO, who .. " heard the round")
+    assert(C(who, "NS.SRRound.View().open") == true and C(who, "NS.SRRound.View().left") == 2, who .. " has 2 free")
+    assert(C(who, "NS.SRRound.Window.Shown()") == true, who .. "'s window opened")
+end
+assert(C(VULO, "AmisiaDB.softres.src") == "round" and C(VULO, "AmisiaDB.softres.round.key") == "barrow")
+
+-- Kim reserves A: his window, the host's list, Pug's view
+assert(C(KIM, ("return NS.SRRound.Request('+', %d)"):format(A)) == true)
+assert(C(KIM, ("return NS.SRRound.View().pending[%d] ~= nil"):format(A)), "waiting for the answer")
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View().left") == 1 and C(KIM, "NS.SRRound.View().mine[1]") == A, "Kim: reserved, 1 free")
+assert(C(KIM, ("return NS.SRRound.View().pending[%d] == nil"):format(A)))
+assert(C(VULO, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "on the host's list: rolls see it")
+assert(C(PUG, ("return NS.SRRound.View().items[%d][1]"):format(A)) == KIM, "Pug sees Kim's SR")
+
+-- a second one, then a third is refused (2 of 2)
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(B))
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View().left") == 0)
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(C3))
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View().result.res") == C(KIM, "NS.SRRound.RESULT.FULL"), "full")
+assert(C(VULO, "AmisiaDB.softres.count") == 2, "nothing more taken")
+-- back with B, then A again is a double (not allowed in this round)
+C(KIM, ("NS.SRRound.Request('-', %d)"):format(B))
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View().left") == 1 and C(VULO, "AmisiaDB.softres.count") == 1, "taken back")
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(A))
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View().result.res") == C(KIM, "NS.SRRound.RESULT.DUP"), "no doubles")
+
+-- Pug without the window: a whisper reserves and takes back
+C(VULO, [[STUB.chat = {}
+    STUB.fire("CHAT_MSG_WHISPER", "!sr |cffa335ee|Hitem:900003::::::::60:::::|h[Umhang der Gruft]|h|r", "Pug")]])
+BUS.tick(2)
+assert(C(VULO, [[for _, c in ipairs(STUB.chat) do
+    if c.chan == "WHISPER" and c.target == "Pug" and c.text:find("Reserviert:", 1, true) and c.text:find("(1 von 2)", 1, true) then return true end end]]),
+    "the whispered answer")
+assert(C(VULO, ("return NS.ReservedBy(%d)[1]"):format(C3)) == PUG, "Pug on the list")
+assert(C(KIM, ("return NS.SRRound.View().items[%d][1]"):format(C3)) == PUG, "Kim sees Pug's")
+C(VULO, [[STUB.fire("CHAT_MSG_WHISPER", "!sr weg |cffa335ee|Hitem:900003::::::::60:::::|h[Umhang der Gruft]|h|r", "Pug")]])
+BUS.tick(2)
+assert(C(VULO, ("return #NS.ReservedBy(%d)"):format(C3)) == 0, "taken back by whisper")
+assert(C(KIM, ("return NS.SRRound.View().items[%d] == nil"):format(C3)), "and gone for Kim")
+
+-- the raid's views and the host's list are the same
+C(PUG, ("NS.SRRound.Request('+', %d)"):format(D4))
+BUS.tick(3)
+assert(C(PUG, "NS.SRRound.View().items[900004][1]") == PUG and C(KIM, "NS.SRRound.View().items[900004][1]") == PUG)
+
+-- "nothing wanted": Pug takes his back and says so; he is no longer missing on the host's check
+C(PUG, ("NS.SRRound.Request('-', %d)"):format(D4))
+BUS.tick(3)
+C(PUG, "NS.SRRound.Request('n', 0)")
+BUS.tick(3)
+assert(C(VULO, "AmisiaDB.softres.round.none['Pug']") == true)
+assert(C(PUG, "NS.SRRound.View().none") == true)
+assert(C(VULO, [[local c = NS.SoftResCheck(AmisiaDB.softres, { "Vulo Sturmwind", "Kim Eisherz", "Pug" })
+    for _, m in ipairs(c.missing) do if m == "Pug" then return false end end return true]]), "Pug is not missing")
+
+-- a long list of one item goes over several SI messages; the raiders end with the host's whole list
+C(VULO, [[local sr = AmisiaDB.softres
+    for i = 1, 30 do
+        local n = "Raider " .. string.char(64 + i) .. "bcdefghijklmnop"
+        sr.byItem[900001][#sr.byItem[900001] + 1] = n
+        sr.count = sr.count + 1
+    end
+    table.sort(sr.byItem[900001])]])
+BUS.tick(75)
+assert(C(PUG, "#NS.SRRound.View().items[900001]") == 31, "all 31 names arrived")
+assert(BUS.count(function(m) return m.kind == "SI" and m.text:find("\ta\t", 1, true) ~= nil end) > 0, "in parts")
+assert(#C(PUG, "return NS.SRRound.View().items[900001][31]") > 0)
+C(VULO, [[local sr = AmisiaDB.softres
+    local keep = {}
+    for _, n in ipairs(sr.byItem[900001]) do if not n:find("^Raider ") then keep[#keep + 1] = n end end
+    sr.byItem[900001], sr.count = keep, sr.count - 30]])
+BUS.tick(75)
+assert(C(PUG, "#NS.SRRound.View().items[900001]") == 1, "back to one")
+
+-- a raider (no lead, no officer) announcing a round of his own is not taken
+C(KIM, [[NS.CommSend("SS", { tostring(NS.ServerTime() + 5), "barrow", "3", "-", "-", "o", "-", "0" }, "RAID")]])
+BUS.tick(3)
+assert(C(PUG, "NS.SRRound.View().hostName") == VULO, "still Vulo's round")
+
+-- the lockdown: no request goes, the window says why
+BUS.lock(true)
+assert(select(2, C(KIM, ("return NS.SRRound.Request('+', %d)"):format(C3))) == "Im Bosskampf nicht möglich.")
+BUS.lock(false)
+
+-- closing: the raid line, the windows show it, requests are refused
+C(VULO, "STUB.chat = {}; NS.SRRound.Close()")
+BUS.tick(3)
+assert(C(VULO, [[for _, c in ipairs(STUB.chat) do if c.chan == "RAID" and c.text:find("SR-Runde geschlossen: 1 Reservierungen von 1 Raidern.", 1, true) then return true end end]]),
+    "closed line")
+assert(C(KIM, "NS.SRRound.View().open") == false)
+assert(select(2, C(KIM, ("return NS.SRRound.Request('+', %d)"):format(C3))) == "Die SR-Runde ist geschlossen.")
+-- the whisper of a closed round falls through to the normal "!sr" answer
+C(VULO, [[STUB.chat = {}; STUB.fire("CHAT_MSG_WHISPER", "!sr |cffa335ee|Hitem:900001::::::::60:::::|h[Kette des Frostes]|h|r", "Pug")]])
+BUS.tick(2)
+assert(C(VULO, [[for _, c in ipairs(STUB.chat) do if c.target == "Pug" and c.text:find("reserviert von Kim Eisherz", 1, true) then return true end end]]),
+    "the question is answered as before")
+
+-- opened again; a /reload of Kim finds the round again within a minute
+C(VULO, "NS.SRRound.Reopen()")
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View().open") == true)
+BUS.reload(KIM)
+C(KIM, [[STUB.fire("PLAYER_LOGIN"); STUB.fire("GROUP_ROSTER_UPDATE")]])
+BUS.tick(65)
+assert(C(KIM, "NS.SRRound.View() and NS.SRRound.View().mine[1]") == A, "after a /reload")
+
+-- the end of its time closes it by itself
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View() == nil") and C(PUG, "NS.SRRound.View() == nil"), "ended: no round any more")
+assert(C(VULO, "AmisiaDB.softres.round == nil and NS.ReservedBy(900001)[1] == 'Kim Eisherz'"), "the list stays")
+assert(C(VULO, "NS.SRRound.Start({ key = 'barrow', max = 1, minutes = 1 })") == true)
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View().ends ~= nil and NS.SRRound.View().open") == true)
+BUS.tick(62)
+assert(C(VULO, "AmisiaDB.softres.round.open") == nil, "closed when its time ran out")
+assert(C(KIM, "NS.SRRound.View().open") == false)
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(3)
+
+-- a hidden round with doubles: Pug sees nothing of Kim's, Kim sees his own; nothing is shared
+local siRaid = BUS.count({ kind = "SI", chan = "RAID" })
+assert(C(VULO, "NS.SRRound.Start({ key = 'barrow', max = 3, dup = true, hidden = true })") == true)
+BUS.tick(5)
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(B))
+BUS.tick(3)
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(B))
+BUS.tick(3)
+assert(C(KIM, "#NS.SRRound.View().mine") == 2 and C(KIM, "NS.SRRound.MineCount(NS.SRRound.View(), 900002)") == 2, "twice")
+assert(C(VULO, "NS.SoftResTimes(AmisiaDB.softres, 900002, 'Kim Eisherz')") == 2)
+assert(C(PUG, "next(NS.SRRound.View().items) == nil"), "hidden from Pug")
+assert(BUS.count({ kind = "SI", chan = "RAID" }) == siRaid, "no entries into the raid")
+assert(C(VULO, "AmisiaDB.softres.hidden") == true, "a hidden list is never shared")
+-- the host takes one back by hand
+assert(C(VULO, "NS.SRRound.Remove(900002, 'Kim Eisherz')") == true)
+BUS.tick(3)
+assert(C(VULO, "NS.SoftResTimes(AmisiaDB.softres, 900002, 'Kim Eisherz')") == 1)
+
+-- the saved round survives the migration; a damaged one goes, the list stays
+assert(C(VULO, "NS.MigrateSoftRes(AmisiaDB); return AmisiaDB.softres.round.max") == 3)
+assert(C(VULO, "AmisiaDB.softres.round.max = 99; NS.MigrateSoftRes(AmisiaDB); return AmisiaDB.softres.round == nil and AmisiaDB.softres.count == 1"))
+
+-- a round of an earlier day ends by itself
+assert(C(VULO, "NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(5)
+C(VULO, "AmisiaDB.softres.round.id = AmisiaDB.softres.round.id - 13 * 3600")
+BUS.tick(3)
+assert(C(VULO, "AmisiaDB.softres.round == nil") and C(KIM, "NS.SRRound.View() == nil"), "an old round ended")
+
+-- a list hidden on softres.it stays hidden in a round that keeps it
+C(VULO, "AmisiaDB.softres.hidden = true")
+assert(C(VULO, "NS.SRRound.Start({ key = 'barrow', max = 2, keep = true })") == true)
+assert(C(VULO, "AmisiaDB.softres.round.hidden") == true, "kept hidden")
+
+-- a new import ends the round: the raid's windows close
+BUS.tick(5)
+assert(C(KIM, "NS.SRRound.View() ~= nil"))
+C(VULO, "NS.SetSoftRes('Anna 18814')")
+BUS.tick(3)
+assert(C(KIM, "NS.SRRound.View() == nil"), "the import ended the round")
+
+-- the host unheard: first "nicht erreichbar", later the round is gone
+assert(C(VULO, "NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(5)
+BUS.drop(function(m) return m.sender == VULO end)
+BUS.tick(160)
+assert(C(KIM, "NS.SRRound.View().stale") == true, "unreachable")
+BUS.tick(330)
+assert(C(KIM, "NS.SRRound.View() == nil"), "gone")
+BUS.drop(nil)

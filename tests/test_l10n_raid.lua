@@ -68,7 +68,7 @@ assert(la.label == "Announce loot in raid chat" and la.section.label == "Loot an
 ---------------------------------------------------------------------------
 local help = table.concat(NS.SlashHelpLines(true), "\n")
 for _, w in ipairs({ "/amisia announce - announce the open loot window again", "/amisia awards - open the Awards page",
-                     "/amisia sr [check|remind|post|forget [name]] - show soft reserves",
+                     "/amisia sr [window|check|remind|post|forget [name]] - show soft reserves",
                      "/amisia mats [add|remove <link>] - show raid materials",
                      "/amisia bench [name] [note] | remove <name>", "/amisia addroll <name> <number> [os]",
                      "/amisia rolltime <5-120>", "/amisia log [events|rolls] - the raid's raid log",

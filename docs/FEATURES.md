@@ -1835,6 +1835,17 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-309 SR-Fenster: Raider reservieren selbst im Spiel
+- Version: 2.146.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn die Lootleitung im Raid auf der Seite Soft-Reserves "SR-Runde starten" klickt und Barrow Deeps mit 2 SRs startet, dann steht die Ansage im Raidchat und bei jedem Raider mit Amisia öffnet sich das SR-Fenster mit den Bossen links.
+- Prüfung: Wenn ein Raider im SR-Fenster ein Item reserviert, dann steht es bei ihm nach höchstens 3 s als "Reserviert", oben "Noch 1 von 2 frei", und bei der Lootleitung auf der Seite Soft-Reserves.
+- Prüfung: Wenn ein Raider ein drittes Item reservieren will, dann sagt das Fenster "Du hast schon 2 von 2" und nichts ändert sich.
+- Prüfung: Wenn ein Raider ohne Amisia `!sr [Item]` flüstert, während die Runde offen ist, dann bekommt er die Antwort "Reserviert: [Item] (1 von 2)" und steht in der Liste.
+- Prüfung: Wenn die Runde geschlossen ist und das Item droppt, dann steht der Raider im Roll-Fenster als SR vorn.
+- Notiz: Spec docs/specs/2026-12-15-sr-fenster.md. Lootleitung startet eine SR-Runde, Raider reservieren im Fenster oder mit `!sr [Item]`; die Liste ist danach die normale Soft-Reserve-Liste.
+
 ### F-109 Soft-Reserves: Klassen-Abgleich
 - Version: 2.41.0
 - Status: gebaut

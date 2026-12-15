@@ -60,6 +60,7 @@ Raid\RollFrame.lua
 Raid\AwardDialog.lua
 Raid\SoftRes.lua
 Raid\SoftResShare.lua
+Raid\SoftResRound.lua [AllowLoadGameType camelot]
 Raid\RaidNote.lua
 Raid\LootAnnounce.lua
 Raid\RaidLog.lua
@@ -124,6 +125,7 @@ UI\Pages\LootLog.lua
 UI\Pages\Points.lua
 UI\Pages\SoftRes.lua
 UI\SoftResImport.lua
+UI\SoftResWindow.lua [AllowLoadGameType camelot]
 UI\Pages\Export.lua [AllowLoadGameType camelot]
 UI\Pages\Bank.lua
 UI\Pages\Members.lua

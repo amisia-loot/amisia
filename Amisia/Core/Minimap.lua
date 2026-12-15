@@ -73,6 +73,11 @@ function ns.MinimapMenuEntries(group)
         e[#e + 1] = { L["Raid-Notiz"], function() ns.RaidNote.Window.Toggle() end, tipTitle = L["Raid-Notiz"],
             tip = L["Das Fenster mit den Cooldowns und Einteilungen der Raidleitung."] }
     end
+    -- F-309: the SR window while a round runs (Forever, Raid/SoftResRound.lua)
+    if ns.SRRound and ns.SRRound.Window and ns.SRRound.View() then
+        e[#e + 1] = { L["SR-Fenster"], function() ns.SRRound.Window.Toggle() end, tipTitle = L["SR-Fenster"],
+            tip = L["Das Fenster der SR-Runde: Items reservieren und sehen, wer was will."] }
+    end
     -- F-227: the window "Gilden-Warteschlange" in a guild, also without an own queue; the tooltip counts
     -- the members in a queue now
     if ns.GuildQueue and IsInGuild() then

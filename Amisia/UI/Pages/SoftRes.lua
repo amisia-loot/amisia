@@ -322,10 +322,17 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         f.import = W.Button(f, L["Importieren"], 110, function() ns.ToggleSoftResFrame() end)
         f.take = W.Button(f, L["Liste übernehmen"], 130, function() ns.TakeSoftResOffer() end)
         W.Tooltip(f.take, L["Liste übernehmen"], L["Ersetzt deine Liste durch die neuere, die ein anderer Offizier mit dem Raid geteilt hat."])
+        -- F-309: the SR round (Forever): start it (officers, the raid's lead) and its window (everyone in a round)
+        -- quiet links: the page keeps one red button ("Importieren")
+        f.round = W.Link(f, L["SR-Runde starten"], function() ns.SRRound.Window.ShowStart() end)
+        f.window = W.Link(f, L["SR-Fenster"], function() ns.SRRound.Window.Toggle() end)
+        W.Tooltip(f.round, L["SR-Runde starten"], L["Die Raider reservieren selbst im Spiel: im SR-Fenster oder mit '!sr [Item]' an dich. Danach verrollst du wie nach einem Import."])
+        W.FitChip(f.round)
+        W.FitChip(f.window)
         W.FitChip(f.clear)
         W.FitChip(f.import, 110)
         W.FitChip(f.take, 130)
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.import, f.clear }, { shown = true })
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
         f.check = f:Line(2)
         f.views = {}
         f.views.items = W.Tab(f, "Items", function() chooseView("items") end)
@@ -378,6 +385,9 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         end
         f.check:SetText(line)
         f.take:SetShown(offer and true or false)
+        local R = ns.SRRound
+        f.window:SetShown(R and R.Window and R.View() ~= nil or false)
+        f.round:SetShown(R and R.Window and not R.Hosted() and R.CanHost() or false)
         f.views.items:Show(); f.views.raider:Show()
         if officer then
             f.import:Show(); f.clear:Show()
@@ -396,7 +406,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
             f.views.check:Hide()
             f.remind:Hide(); f.post:Hide(); f.link:Hide()
         end
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.import, f.clear }, { shown = true })
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
         f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post, f.link }, { shown = true })
         if not sr then
             f.empty:Set(L["Keine Soft-Reserves"], officer and L["Importieren nimmt eine softres.it-CSV, ihren Gargul-Code oder Zeilen wie 'Name [Item-Link]'."]

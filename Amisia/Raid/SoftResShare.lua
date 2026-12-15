@@ -40,6 +40,8 @@ local function ownList()
     local sr = AmisiaDB and AmisiaDB.softres
     -- a raid with hidden reserves on softres.it stays with who imported it (D-223)
     if not sr or sr.from or sr.hidden or not ns.IsOfficerView() then return nil end
+    -- an open SR round (F-309) goes out by its own messages; the list is shared once it is closed
+    if type(sr.round) == "table" and sr.round.open then return nil end
     if (tonumber(sr.count) or 0) == 0 and not (type(sr.hard) == "table" and next(sr.hard)) then return nil end
     if type(sr.at) ~= "number" then sr.at = ns.ServerTime() end
     return sr
@@ -361,7 +363,9 @@ ns.CommOnBlob("SR", function(sender, tbl, chan, key)
         end
         wanted[name] = nil
         sr.from, sr.hash = name, want.h
-        if offerOnly() then
+        -- a client running its own SR round (F-309) gets an offer only: taking it would end the round unasked
+        local own = AmisiaDB.softres
+        if offerOnly() or (own and not own.from and type(own.round) == "table") then
             offer = { from = name, at = sr.at, h = want.h, sr = sr }
             stats.offered = stats.offered + 1
             ns.msg(L["Soft-Reserves: %s hat eine neuere Liste geteilt (%d Reservierungen). Auf der Seite Soft-Reserves \"Liste übernehmen\"."]:format(name, sr.count))
@@ -384,6 +388,7 @@ end
 -- Takes the offered list in place of the own one (the page's "Liste übernehmen").
 function ns.TakeSoftResOffer()
     if not liveOffer() then return false end
+    if ns.SRRound then ns.SRRound.Finish() end
     AmisiaDB.softres = offer.sr
     offer = nil
     lastSV = nil

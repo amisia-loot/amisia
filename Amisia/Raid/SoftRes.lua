@@ -348,7 +348,7 @@ function ns.ParseSoftRes(text)
     local function add(item, name)
         if not item or not name then return false end
         -- what the raid can be sent (F-107): item ids 1-9999999, names without digits or separators
-        if item < 1 or item > MAX_ITEM or item % 1 ~= 0 or #name > MAX_NAME or name:find("[%d,;:|%c]") then return false end
+        if item < 1 or item > MAX_ITEM or item % 1 ~= 0 or #name > MAX_NAME or name:find("[%d,;:=|%c]") then return false end
         -- every kind of list keeps to the code's cap: the saved list must stay loadable (D-151)
         if total >= MAX_RESERVES then return false end
         local fixed = aliased(name)
@@ -440,6 +440,8 @@ function ns.SetSoftRes(text)
     if total == 0 and (extra.hardCount or 0) == 0 then
         return 0, bad, L["Keine Reservierung erkannt. Die geladene Liste bleibt."], extra
     end
+    -- F-309: an own SR round ends first (the raid's windows close), then the new list takes its place
+    if ns.SRRound then ns.SRRound.Finish() end
     local old = AmisiaDB.softres
     AmisiaDB.softres = { version = 3, date = date("%Y-%m-%d"), byItem = byItem, raw = text or "", count = total,
                          times = times, renamed = renamed, reminded = {}, src = extra.src, sid = extra.sid,
@@ -493,6 +495,22 @@ function ns.MigrateSoftRes(DB)
     if type(sr.at) ~= "number" or sr.at < 0 or sr.at ~= math.floor(sr.at) then sr.at = nil end
     if type(sr.from) ~= "string" or sr.from == "" then sr.from = nil end
     if type(sr.hash) ~= "string" or not sr.hash:match("^%x+$") or #sr.hash ~= 16 then sr.hash = nil end
+    -- since F-309: the SR round this list belongs to (SoftResRound.lua); a damaged one goes, the list stays
+    local r = sr.round
+    if r ~= nil then
+        local function num(v) return type(v) == "number" and v >= 1 and v == math.floor(v) end
+        if type(r) ~= "table" or not num(r.id) or type(r.key) ~= "string" or not num(r.max) or r.max > 5 then
+            sr.round = nil
+        else
+            r.dup, r.hidden, r.open, r.over = r.dup == true or nil, r.hidden == true or nil, r.open == true or nil, nil
+            if not num(r.ends) then r.ends = nil end
+            local none = {}
+            for name, on in pairs(type(r.none) == "table" and r.none or {}) do
+                if type(name) == "string" and on == true then none[name] = true end
+            end
+            r.none = none
+        end
+    end
 end
 
 -- The items a drop stands for besides itself (D-223): the other faction's twin of a boss's head (a list
@@ -651,8 +669,14 @@ function ns.SoftResCheck(sr, roster, classes)
             end
         end
     end
+    -- F-309: who said "nothing" in the SR round counts as done
+    local none = type(sr.round) == "table" and type(sr.round.none) == "table" and sr.round.none or {}
+    local function wantsNone(r)
+        for n in pairs(none) do if ns.SameNameIn(n, r, roster) then return true end end
+        return false
+    end
     for _, r in ipairs(roster) do
-        if found[r] then out.ok[#out.ok + 1] = r else out.missing[#out.missing + 1] = r end
+        if found[r] or (next(none) and wantsNone(r)) then out.ok[#out.ok + 1] = r else out.missing[#out.missing + 1] = r end
     end
     table.sort(out.ok); table.sort(out.missing)
     -- a matched name whose class on the list is another than the raider's
@@ -830,6 +854,7 @@ function ns.SoftResAfterImport()
 end
 
 function ns.ClearSoftRes()
+    if ns.SRRound then ns.SRRound.Finish() end
     local sr = AmisiaDB.softres
     AmisiaDB.softres = nil
     if sr and ns.SoftResShareCleared then ns.SoftResShareCleared(sr) end
@@ -1451,7 +1476,9 @@ local inGroup = ns.InGroup
 
 -- sender is the raw text the client gave (already plain); the answer goes back to it by whisper.
 -- who is its name in the group (Chat.lua), the name matched against the soft-reserves.
-local function onSoftResCommand(sender, rest, _, who)
+local function onSoftResCommand(sender, rest, chan, who)
+    -- F-309: "!sr [Item]" and "!sr weg [Item]" reserve while the own SR round is open (whispers only)
+    if chan == "WHISPER" and ns.SRRound and ns.SRRound.Chat(sender, rest, who) then return end
     local sr = AmisiaDB and AmisiaDB.softres
     if not sr or not ns.Get("softres.chat") or not ns.IsLootLead() then return end
     local name = ns.FullName(who or sender)
@@ -1625,6 +1652,10 @@ ns.RegisterSettings{ key = "softres", label = L["Soft-Reserves"], order = 27, gr
       officer = true, tip = L["Die Prüfung der Liste nennt Raider, die mehr Items reserviert haben. 0 schaltet das aus."] },
     { key = "softres.chat", type = "toggle", label = L["Auf !sr antworten"], default = true, officer = true,
       tip = L["Nur als Lootleitung, per Flüsterung."] },
+    { key = "softres.roundOpen", type = "toggle", label = L["SR-Fenster beim Start einer Runde öffnen"], default = true, forever = true,
+      tip = L["Startet die Lootleitung eine SR-Runde, geht das Fenster zum Reservieren auf (im Kampf erst danach)."] },
+    { key = "softres.roundChat", type = "toggle", label = L["Mit !sr [Item] reservieren lassen"], default = true, officer = true, forever = true,
+      tip = L["Solange deine SR-Runde offen ist, reserviert '!sr [Item]' per Flüstern, '!sr weg [Item]' nimmt zurück."] },
     { key = "softres.share", type = "toggle", label = L["Liste mit dem Raid teilen"], default = true, officer = true,
       tip = L["Deine übernommene Liste geht an alle Amisia-Nutzer im Raid, auch an später Kommende. Angenommen wird sie nur von Offizieren der eigenen Gilde."] },
     { key = "softres.announce", type = "toggle", label = L["Beim Übernehmen im Raid ansagen"], default = true, officer = true,
@@ -1678,8 +1709,8 @@ local function forgetCommand(name)
 end
 
 local SUBWORDS = { pruefen = "check", ["prüfen"] = "check", check = "check", erinnern = "remind", remind = "remind",   -- l10n-ok: typed sub-words, both languages work
-                   posten = "post", post = "post", vergessen = "forget", forget = "forget" }
-local SR_ARGS = L["[pruefen|erinnern|posten|vergessen [Name]]"]
+                   posten = "post", post = "post", vergessen = "forget", forget = "forget", fenster = "window", window = "window" }
+local SR_ARGS = ns.FOREVER and L["[fenster|pruefen|erinnern|posten|vergessen [Name]]"] or L["[pruefen|erinnern|posten|vergessen [Name]]"]
 -- "/amisia sr <code>": a softres.it code straight from the chat line (officers; the chat line takes
 -- 255 characters, a longer code goes into the import window).
 local function codeCommand(code)
@@ -1702,7 +1733,10 @@ ns.RegisterSlash("sr", { args = SR_ARGS, desc = L["Soft-Reserves anzeigen"], run
         ns.msg(L["Aufruf: /amisia sr %s"]:format(SR_ARGS))
         return
     end
-    if sub == "forget" then
+    if sub == "window" then
+        -- F-309: the SR window (Forever)
+        if ns.SRRound and ns.SRRound.Window then ns.SRRound.Window.Toggle() else ns.msg(L["Das SR-Fenster gibt es nur auf WoW Forever."]) end
+    elseif sub == "forget" then
         forgetCommand(tail)
     elseif sub == "check" then
         for _, line in ipairs(ns.SoftResCheckLines()) do ns.msg(line) end

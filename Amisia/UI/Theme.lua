@@ -953,6 +953,18 @@ T.SRIMPORT = {
     HARD = { 0.8, 0.22, 0.18, 0.9 },             -- the frame of the hard-reserve row
 }
 
+-- the SR window (F-309, UI/SoftResWindow.lua): the state line under the title, on the left the search box and the
+-- views and bosses (CAT_ROWS rows of CAT_ROW_H, LEFT_W wide), on the right the items (ITEM_ROWS rows of ITEM_ROW_H: the icon,
+-- the name and under it the reservers, the action ACT_W wide at the right), at the bottom the result line and the buttons.
+-- START_*: the window "SR-Runde starten" (label LABEL_W wide, its field at FIELD_X, ROW_H per row from ROWS_Y).
+T.SRROUND = {
+    W = 660, H = 480, STATE_Y = -30, TEXT_H = 26,
+    LEFT_W = 180, SEARCH_Y = -58, CAT_Y = -86, CAT_ROWS = 14, CAT_ROW_H = 22, CAT_PAD = 8,
+    ITEM_X = 200, ITEM_Y = -58, ITEM_ROWS = 10, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
+    ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10,
+    START_W = 360, START_H = 290, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 140,
+}
+
 -- the window "Gewichte" (F-230, Amisia_Gear/Gear/WeightsFrame.lua): from the top the line of the spec, the set row
 -- (the set's menu, Neu, Umbenennen, Löschen; the name box in its place while renaming, NAME_W), the actions
 -- (Vorlage, Einfügen, Kopieren, Amisias Zahlen übernehmen), the weighting; the list of the weights (ROWS rows of

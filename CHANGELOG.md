@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): raiders make their soft-reserves in the game, in an SR window (F-309)
+
+    The loot lead starts an SR round on the page Soft-Reserves: the raid, how many SRs each raider has, whether an item may be
+    taken more than once, hidden or not, and an end time. Every raider with Amisia gets a window with the raid's bosses and
+    their loot and reserves with one click; raiders without Amisia whisper '!sr [item]' to the loot lead. The list is then the
+    normal soft-reserve list, so rolling works as before. WoW needs a full restart once for the new files.
+
 ## [v2.145.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.145.0) (2026-12-15)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.144.0...v2.145.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

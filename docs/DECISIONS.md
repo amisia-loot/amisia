@@ -6901,3 +6901,30 @@ Bekannt: In einigen alten Dungeons endet der Weg ein Stück neben dem Bossbild, 
 Offen: Der Textteil CREDITS der zweiten Quelle nennt noch GPL v2, ihre TOC und die beiliegende Lizenz GPL-3.0; Amisia hält sich an die Lizenzdatei.
 **Durchgesetzt durch:** `tests/test_dungeon_ways.lua`, `tools/tests/test_import_dungeonways.py`,
 `tools/tests/test_build_dungeonmaps.py` (Nummern, Wege, Kartenrand).
+
+## D-233 SR-Runde im Spiel: die Liste der Lootleitung, Einträge als Steuer-Nachrichten
+
+**Datum:** 2026-12-15
+**Entscheidung:** (F-309, Spec `docs/specs/2026-12-15-sr-fenster.md`; Nutzer 2026-12-15: "können wir die sr so wie bei [dem Reserve-Addon]
+machen das wir ein fenster haben und alle raider können darüber ihr srs machen und dann alles wie sonst mit dem verrollen")
+- **Eine Liste:** Die Runde schreibt in `AmisiaDB.softres` der Lootleitung (neu mit `src = "round"` oder in die geladene Liste, wenn sie
+  behalten wird). Rolls, Markierungen, Tooltip, `!sr`, Erinnern und Teilen (F-107) lesen sie wie nach einem Import; beim Verrollen ändert sich nichts.
+- **Wer startet:** Offiziere in der Offiziersansicht oder Raidleiter/Assistent, in einem eigenen Raid, nur auf Forever (die Raiddaten fehlen auf
+  TBC und Era). Ein Raider nimmt eine Runde nur von Leiter/Assistent seines Raids oder einem geprüften Offizier der eigenen Gilde.
+- **Nur die Lootleitung schreibt:** Raider fragen per `SW`, die Lootleitung prüft (offen, im Raid, frei, Doppel erlaubt) und antwortet per `SA`.
+  Eine Anfrage gilt immer für den Absender, den der Server nennt; 30 je Minute und Raider.
+- **Keine Blobs:** Die Einträge gehen als `SI` (Steuer-Nachrichten, `<item>=<namen>`), weil Blobs nur von Gildenmitgliedern genommen werden
+  und Randoms im Raid sonst nichts sähen. Ein Hash in `SS` zeigt, ob ein Raider alles hat; sonst fragt er (`SW ?`, höchstens alle 10 s).
+- **Verdeckt:** keine `SI`, die Liste ist `hidden` (wie D-223) und wird nicht geteilt; jeder erfährt nur seine eigenen per `SA`.
+- **`!sr [Item]` reserviert** per Flüstern, solange die eigene Runde offen ist (`!sr weg [Item]` nimmt zurück); ohne offene Runde bleibt es die Frage.
+- **Erlaubt** ist jedes Item, das der Client kennt (auch per Link, wenn die Daten es keinem Boss zuordnen); die Bossliste kommt aus den Kerndaten.
+- **"Ich will nichts reservieren"** (`round.none`) zählt im Abgleich als reserviert.
+- **Eine Liste, eine Runde:** Ein Import, "Leeren" oder eine übernommene Liste beendet die eigene Runde zuerst; solange sie offen ist, wird die
+  Liste nicht mit der Gilde geteilt (erst nach dem Schließen), und eine neuere Liste eines Offiziers kommt nur als Angebot. Eine Runde, die
+  älter als 12 Stunden ist, endet von selbst. Eine verdeckte softres.it-Liste bleibt in der Runde verdeckt.
+- **Last:** Raider lesen ihre eigenen SRs aus den Einträgen und fragen nur, was fehlt, versetzt um 2 bis 12 s; `?` höchstens alle 10 s je Raider;
+  eine lange Namensliste geht in Teilen (`a`).
+**Grund:** Ein Raidabend ohne softres.it-Link und Einfügen; Raider aus anderen Gilden sollen mitmachen können.
+**Folge:** Nachrichten `SS`, `SW`, `SA`, `SI`; `softres.round`; Einstellungen `softres.roundOpen`, `softres.roundChat`; neue Dateien
+`Raid/SoftResRound.lua`, `UI/SoftResWindow.lua` (Forever): nach dem Release WoW ganz neu starten.
+**Durchgesetzt durch:** `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.
