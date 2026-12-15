@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.144.0",
+version="2.145.0",
 versions={
+{"2.145.0",{
+{"F-307","Gewinner der Gruppenbeute stehen bei den Vergaben","The winners of group loot stand on the page Awards","all"},
+{"F-308","Weg, Bosse und Durchgänge auf den Dungeon- und Raidkarten","The maps show the way, every boss and the doors between the levels","dungeons"},
+}},
 {"2.144.0",{
 {"F-305","Charaktere mehrerer Accounts in einer Übersicht","The characters of all your accounts in one overview","characters"},
 {"F-306","Barrow Deeps mit seinem eigenen Bild","Barrow Deeps shows its own picture","dungeons"},
@@ -22,9 +26,6 @@ versions={
 }},
 {"2.142.0",{
 {"F-301","Plündermeister über Gruppenbeute","A master looter over group loot","all"},
-}},
-{"2.141.0",{
-{"F-302","Test: automatisch passen bei Gruppenwürfen","A test of automatic passing on group loot rolls, the first step to a master looter over group loot","all"},
 }},
 },
 }
