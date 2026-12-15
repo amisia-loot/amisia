@@ -523,7 +523,8 @@ local function build()
             go()
         end
     end)
-    F.finish = W.Link(F, L["Beenden##SR"], function()
+    -- red as "SRs schließen" (user 2026-12-15): ending is a step of its own, not a side link
+    F.finish = W.Button(F, L["Beenden##SR"], 110, function()
         W.Confirm(L["SR-Runde beenden"], L["Die Runde beenden? Die Liste bleibt als Soft-Reserve-Liste, die Raider können nichts mehr ändern."],
             L["Beenden##SR"], function() R.Finish() end)
     end)
@@ -531,7 +532,8 @@ local function build()
         local ok, why = R.Request("n", 0)
         if ok == nil then showResult(RED .. (why or "") .. "|r") end
     end)
-    for _, b in ipairs({ F.start, F.cancel, F.close, F.reopen, F.finish, F.none }) do W.FitChip(b) end
+    for _, b in ipairs({ F.start, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b) end
+    W.FitChip(F.finish, 110)
     W.Tooltip(F.cancel, L["Abbrechen##SR"], L["Falscher Raid? Bricht die Runde ab, die Liste davor kommt zurück, und das Startfenster geht wieder auf."])
     W.Tooltip(F.close, L["SRs schließen"], L["Keine Änderungen mehr. Die Raider sehen \"Geschlossen\"; im Raidchat steht, wie viele reserviert haben."])
     W.Tooltip(F.finish, L["Beenden##SR"], L["Beendet die Runde: die Fenster der Raider gehen zu, die Liste bleibt die Soft-Reserve-Liste."])

@@ -5,6 +5,17 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(rolls): the roll window lists what is still to roll for, and takes items dragged onto it (F-310)
+
+    While no round runs, the roll window shows the items in the open loot window and the raid drops in your bags that
+    can still be traded and are not awarded yet; a click starts the round. After a round, "Still to roll" brings the list
+    back. Dragging an item from your bags onto the window starts its round too.
+
+- feat(rolls): a hint when Gargul uses the same keys as Amisia (F-280)
+
+    If Gargul is loaded and also reacts to Alt-click, Alt+Shift-click or Ctrl+Shift-click, Amisia says so once per session
+    in the officer view and where to turn the keys off in Gargul. "End" in the SR window is a red button now.
+
 ## [v2.147.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.147.0) (2026-12-15)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.146.0...v2.147.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

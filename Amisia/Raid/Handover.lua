@@ -208,6 +208,26 @@ local function bagCopies(want)
     return out
 end
 
+-- The items in the bags that still show a trade time (looted bound, tradeable for a while: the raid's drops), green and
+-- better, each { bag, slot, id, link, left = seconds or nil } (the roll window's list "Noch zu verrollen", F-310).
+-- An item without the trade line (bound on equip) is not among them: in the bags it looks like any own item.
+function ns.BagTradeTimed()
+    local out = {}
+    if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then return out end
+    for bag, slot, id in eachSlot() do
+        if id then
+            local link = C_Container.GetContainerItemLink and ns.Plain(C_Container.GetContainerItemLink(bag, slot))
+            if type(link) == "string" and (ns.LinkQuality(link) or 0) >= 2 then
+                local left, line = tradeLeft(bag, slot)
+                if line and not (left and left <= 0) then
+                    out[#out + 1] = { bag = bag, slot = slot, id = id, link = link, left = left }
+                end
+            end
+        end
+    end
+    return out
+end
+
 -- Whether the copy in bag, slot can still be traded, as bagCopies says it (ItemClicks.lua).
 function ns.BagTradeable(bag, slot)
     local id = C_Container and C_Container.GetContainerItemID and tonumber(ns.Plain(C_Container.GetContainerItemID(bag, slot)))

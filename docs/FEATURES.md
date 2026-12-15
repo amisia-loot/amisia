@@ -1268,7 +1268,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn eine Gargul-Leitung (Plündermeister oder Leiter) eine Runde startet, auch im Bosskampf, dann öffnet sich dein Würfel-Fenster mit "Runde von X (Gargul)" und ihren Knöpfen, und ein Klick auf "MS" würfelt 1-100. (braucht: Gruppe mit Gargul-Leitung)
 - Prüfung: Wenn du mit Amisia eine Runde startest, dann öffnet sich bei einem Raider, der nur Gargul hat, Gargul's Würfel-Fenster; sein Wurf steht in deinem Roll-Fenster, und nach dem Vergeben steht das Item in seiner Gargul-Vergabeliste. (braucht: Gruppe)
 - Prüfung: Wenn die Gargul-Leitung das Item vergibt, dann zeigt dein Würfel-Fenster "Gewinner: X". (braucht: Gruppe mit Gargul-Leitung)
-- Notiz: Spec Teil B und C; DECISIONS D-209. Schalter: Roll-Runden, "Runden mit Gargul-Raidern teilen" (an). Das Format ist aus Gargul 8.1.5 abgelesen und im Spiel noch nicht gegen Gargul geprüft.
+- Notiz: Spec Teil B und C; DECISIONS D-209. Schalter: Roll-Runden, "Runden mit Gargul-Raidern teilen" (an). Nachtrag 2026-12-15: Hinweis im Chat, wenn Gargul dieselben Tasten wie Amisia belegt (Alt-Klick, Alt+Shift-Klick, Strg+Shift-Klick), mit dem Weg zum Abschalten dort. Das Format ist aus Gargul 8.1.5 abgelesen und im Spiel noch nicht gegen Gargul geprüft.
 
 ### F-281 RCLootCouncil: als Raider antworten, als Leitung deren Raider erreichen
 - Version: 2.133.0
@@ -1834,6 +1834,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du das Textfeld leerst und "Übernehmen" klickst, dann steht unten "Nichts eingefügt. Die geladene Liste bleibt; "Leeren" löscht sie.", und die geladene Liste bleibt.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
+
+### F-310 Roll-Fenster: Noch zu verrollen und Items hineinziehen
+- Version: -
+- Status: geplant
+- Braucht: Raid
+- Prüfung: Wenn als Lootleitung das Lootfenster offen ist und keine Runde läuft, dann steht im Roll-Fenster "Noch zu verrollen (N)" mit den Items, gleiche mit "x2", und ein Klick auf eins startet seine Runde.
+- Prüfung: Wenn eine Runde beendet ist und noch Items übrig sind, dann bringt der Link "Noch zu verrollen (N)" oben rechts die Liste zurück, "Zur Runde" wieder die Würfe.
+- Prüfung: Wenn du ein Raid-Item aus deinen Taschen (noch handelbar) auf das Roll-Fenster ziehst, dann startet seine Runde, und das Item hängt nicht mehr am Mauszeiger.
+- Prüfung: Wenn das Lootfenster zu ist und ein Raid-Drop mit Handelszeit in deinen Taschen liegt, der noch niemandem vergeben ist, dann steht er in der Liste mit "Taschen · noch 1:12 h".
+- Notiz: DECISIONS D-234. Items, die beim Anlegen binden, zeigen keine Handelszeit und fehlen in der Liste.
 
 ### F-309 SR-Fenster: Raider reservieren selbst im Spiel
 - Version: 2.147.0

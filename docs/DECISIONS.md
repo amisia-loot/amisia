@@ -6358,6 +6358,10 @@ sind im Bosskampf nicht geheim, die Chatzeilen schon.
 der Addons sein Format, bricht nur dieser Teil; die Chat-Erkennung von D-44 bleibt als Rückfall. Gesendetes ist ohne
 Prüfung im Spiel nur aus dem Lesen der Quellen abgeleitet (byte-genau geprüft gegen die eigenen Leser, nicht gegen die
 Originale).
+**Nachtrag 2026-12-15 (Nutzer: "alt + klick auf item über alle anderen addons"):** Ein Klick lässt sich anderen Addons nicht wegnehmen
+(nur durch Ersetzen der Klickfunktion des Spiels, was Taint und blockierte Aktionen im Raid brächte). Stattdessen liest Amisia die Tastenkürzel
+des Roll-Addons (Würfeln, Vergeben, Entzaubern) und sagt einmal je Sitzung in der Offiziersansicht, welche Tasten beide nutzen und wo man sie
+dort abschaltet; es setzt nichts. Durchgesetzt durch `tests/test_foreign_keys.lua`.
 **Durchgesetzt durch:** `tests/test_roll_practice.lua`, `tests/test_foreign_wire.lua`, `tests/test_foreign_roll.lua`,
 `tests/test_foreign_council.lua`, `tools/tests/test_contracts.py::test_two_prefixes_and_one_sender`,
 `tools/tests/test_contracts.py::test_the_named_exception_stays_narrow`.
@@ -6938,7 +6942,23 @@ Start, in der Runde nicht änderbar); Amisia merkt sie sich je Raid (`settings.s
 Der Knopf "SR-Runde starten" ist grün wie "Importieren", nur grün (Nutzer: "so machen wie der Importieren button nur in grün"):
 `W.Button` mit `opts.green` (`W.GreenButton`: die roten Teile grau, dann `T.GREEN_BUTTON`); ein grüner Knopf zählt nicht zu den roten
 Knöpfen von D-67 (`tools/ui_layout.py` red, `tests/uidump.lua` `green`).
+"Beenden" ist ein roter Knopf wie "SRs schließen" (Nutzer 2026-12-15); das SR-Fenster gehört nicht zu den Aufnahmen der Layout-Regel.
 **Grund:** Ein Raidabend ohne softres.it-Link und Einfügen; Raider aus anderen Gilden sollen mitmachen können.
 **Folge:** Nachrichten `SS`, `SW`, `SA`, `SI`; `softres.round`; Einstellungen `softres.roundOpen`, `softres.roundChat`; neue Dateien
 `Raid/SoftResRound.lua`, `UI/SoftResWindow.lua` (Forever): nach dem Release WoW ganz neu starten.
 **Durchgesetzt durch:** `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.
+
+## D-234 Roll-Fenster: was noch zu verrollen ist, und Items hineinziehen
+
+**Datum:** 2026-12-15
+**Entscheidung:** (F-310; Nutzer 2026-12-15: "können wir auch items in das rollfenster reinziehen zum verrollen oder dort auflisten was noch
+verrollt werden kann und wenn man drauf klickt kann man einen roll starten") Läuft keine Runde, steht im Roll-Fenster an Stelle der Würfe die
+Liste "Noch zu verrollen": die Items des offenen Lootfensters ab der Plündergrenze (Kopien gezählt), dann die Items in den Taschen, die noch eine
+Handelszeit zeigen und eine Kopie ohne Vergabe haben. Ein Klick startet die Runde mit denselben Prüfungen wie der Alt-Klick; über einer beendeten
+Runde holt der Link "Noch zu verrollen (N)" die Liste. Ein auf das Fenster gezogenes Item startet seine Runde.
+- **Nur mit Handelszeit:** Ein beim Anlegen gebundenes Item zeigt in den Taschen keine Handelszeit und ist von eigenen Items nicht zu
+  unterscheiden; es fehlt in der Liste, Alt-Klick und Hineinziehen gehen weiter.
+- **Billig genug:** Die Handelszeit liest ein Tooltip je Taschenplatz; die Liste wird höchstens alle 3 s und nach `BAG_UPDATE_DELAYED` neu gelesen.
+**Grund:** Nach einem Bosskill ist auf einen Blick zu sehen, was noch verteilt werden muss, auch nach dem Schließen des Lootfensters.
+**Folge:** Keine neuen Daten oder Nachrichten.
+**Durchgesetzt durch:** `tests/test_rollframe_pending.lua`.

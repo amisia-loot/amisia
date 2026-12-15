@@ -317,7 +317,8 @@ function ns.StartRoll(link, seconds, onlyNames, opts)
     local practice = opts.practice and true or nil
     local hard = not onlyNames and not opts.foreign and not practice and not opts.confirmed and ns.HardReserveOf and ns.HardReserveOf(id)
     if hard then
-        local to = hard.to ~= "" and hard.to or L["unbekannt"]
+        -- a hard reserve of an SR round names nobody (F-309): the loot lead keeps it
+        local to = hard.to ~= "" and hard.to or L["die Lootleitung"]
         local d = StaticPopup_Show("AMISIA_HR_ROLL", to, nil, { link = link, seconds = seconds, copies = opts.copies })
         if d and d.SetFrameStrata then d:SetFrameStrata("FULLSCREEN_DIALOG"); if d.Raise then d:Raise() end end
         return nil, L["Hard-Reserve für %s: erst die Rückfrage beantworten."]:format(to)

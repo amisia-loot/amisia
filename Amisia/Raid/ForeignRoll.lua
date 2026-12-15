@@ -13,6 +13,7 @@
 -- version, a sender name or any other action; nothing when the lead runs that addon itself (it sends).
 local ADDON, ns = ...
 ns.Load(function()
+local L = ns.L
 
 -- its prefix and its folder (C_AddOns.IsAddOnLoaded: the lead's own copy sends itself); D-05 exception, D-209
 local PREFIX, ADDON_NAME = "GargulComm2", "Gargul"
@@ -50,6 +51,62 @@ function ns.ForeignMasterRuns()
     local ok, on = pcall(mode.isActive, mode)
     return ok and on == true
 end
+
+---------------------------------------------------------------------------
+-- The same keys (D-209 Nachtrag, user 2026-12-15): the other addon starts its own round, award or disenchant on the
+-- clicks Amisia uses too, so one click starts both. Once a session, in the officer view, a chat line names the keys
+-- it shares with Amisia's switched-on clicks and where they are turned off there. Read from its settings, never set.
+---------------------------------------------------------------------------
+local SHARED_KEYS = {
+    { path = "ShortcutKeys.rollOffOrAuction", value = "ALT_CLICK", own = { "rolls.altClick", "rolls.bagClick" }, label = L["Alt-Klick (Würfeln)"] },
+    { path = "ShortcutKeys.rollOff", value = "ALT_CLICK", own = { "rolls.altClick", "rolls.bagClick" }, label = L["Alt-Klick (Würfeln)"] },
+    { path = "ShortcutKeys.award", value = "ALT_SHIFT_CLICK", own = { "awards.modClick" }, label = L["Alt+Shift-Klick (Vergeben)"] },
+    { path = "ShortcutKeys.disenchant", value = "CTRL_SHIFT_CLICK", own = { "awards.deClick" }, label = L["Strg+Shift-Klick (Entzaubern)"] },
+}
+
+-- The keys both use now: { label, ... } (each once), {} when none or the other addon is not there.
+function ns.ForeignKeyClashes()
+    local out, seen = {}, {}
+    if not ownCopy() then return out end
+    local g = rawget(_G, ADDON_NAME)
+    local st = type(g) == "table" and rawget(g, "Settings")
+    if type(st) ~= "table" or type(st.get) ~= "function" then return out end
+    for _, k in ipairs(SHARED_KEYS) do
+        local ok, v = pcall(st.get, st, k.path)
+        local mine = false
+        for _, key in ipairs(k.own) do mine = mine or ns.Get(key) ~= false end
+        if ok and v == k.value and mine and not seen[k.label] then
+            seen[k.label] = true
+            out[#out + 1] = k.label
+        end
+    end
+    return out
+end
+
+local keysSaid = false
+local function sayKeys()
+    if keysSaid or not ns.IsOfficerView() then return end
+    local clash = ns.ForeignKeyClashes()
+    if #clash == 0 then return end
+    keysSaid = true
+    ns.msg(L["%s nutzt dieselben Tasten wie Amisia: %s. Ein Klick startet dann beide. Abschalten dort: /gl, Settings, Shortcut Keys, auf \"Disabled\" stellen (oder in Amisia: Einstellungen, Roll-Runden und Vergaben)."]
+        :format(ADDON_NAME, table.concat(clash, ", ")))
+end
+ns.ForeignKeysSay = sayKeys
+
+local keysDue = false
+local function sayKeysSoon(wait)
+    if keysSaid or keysDue then return end
+    keysDue = true
+    C_Timer.After(wait, function()
+        keysDue = false
+        local ok, err = pcall(sayKeys)
+        if not ok then ns.ReportError(err) end
+    end)
+end
+ns.OnEvent("PLAYER_LOGIN", function() sayKeysSoon(15) end)
+-- in a raid again (the officer view may have come with it)
+ns.OnEvent("GROUP_ROSTER_UPDATE", function() if IsInRaid() then sayKeysSoon(5) end end)
 
 local function groupChan()
     if IsInRaid() then return "RAID" end

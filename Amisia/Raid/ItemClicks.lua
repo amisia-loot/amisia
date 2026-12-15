@@ -64,6 +64,19 @@ local function rollFromBag(link, id, bag, slot)
     if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
 end
 
+-- A round for the item in bag, slot (the roll window's list and an item dropped on it, F-310): the loot lead only,
+-- the same checks as the Alt-click in the bags. Returns true when it started.
+function ns.RollFromBag(link, id, bag, slot)
+    if not leads() then
+        ns.msg(L["Runden startet die Lootleitung (Offiziersansicht)."])
+        return false
+    end
+    rollFromBag(link, id, bag, slot)
+    local r = ns.CurrentRoll and ns.CurrentRoll()
+    return r ~= nil and not r.done and r.item == id
+end
+ns.RollBagOf = bagOf
+
 local function leftButton()
     if type(GetMouseButtonClicked) ~= "function" then return true end
     local b = ns.Plain(GetMouseButtonClicked())

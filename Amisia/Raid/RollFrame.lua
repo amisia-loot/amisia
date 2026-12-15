@@ -41,6 +41,10 @@ local LOOK_TEXT = L["Aussehen: bekommen laut Blizzard alle Berechtigten schon be
 local F, header, timer, stopBtn, againBtn, hint
 local fitTimer   -- the top right text, sized to its room (below)
 local rows = {}
+local pendRows = {}   -- F-310: the rows of "Noch zu verrollen"
+local listMode = false  -- the list shown over a finished round (the link "Noch zu verrollen")
+local PEND_KEEP = 3   -- the list is read again after this (the bags' trade lines cost a tooltip each)
+local pendCache, pendAt
 local lootOpen = false
 local entryKind = "MS"
 
@@ -252,6 +256,140 @@ end
 local refresh
 
 ---------------------------------------------------------------------------
+-- F-310: what can still be rolled for, and items dropped on the window
+---------------------------------------------------------------------------
+-- The open loot window's items at the loot threshold (each id once, with its copies), then the items in the bags that
+-- still show a trade time and have a copy no award waits for (ns.BagTradeTimed, Forever); each { id, link, count,
+-- src = "loot"/"bag", bag, slot, left }. Read again after PEND_KEEP seconds or on demand (fresh).
+local function pendingItems(fresh)
+    local t = GetTime()
+    if not fresh and pendCache and t - pendAt < PEND_KEEP then return pendCache end
+    local out, at = {}, {}
+    local threshold = 2
+    if type(_G.GetLootThreshold) == "function" then
+        local ok, v = pcall(_G.GetLootThreshold)
+        v = ok and ns.Plain(v) or nil
+        if type(v) == "number" then threshold = v end
+    end
+    for i = 1, (GetNumLootItems and tonumber(GetNumLootItems()) or 0) do
+        local link = ns.Plain(GetLootSlotLink(i))
+        local id = type(link) == "string" and ns.ItemID(link)
+        if id then
+            local q = GetLootSlotInfo and ns.Plain((select(5, GetLootSlotInfo(i))))
+            if type(q) ~= "number" then q = ns.LinkQuality(link) end
+            if (tonumber(q) or 0) >= threshold then
+                if at[id] then
+                    at[id].count = at[id].count + 1
+                else
+                    at[id] = { id = id, link = link, count = 1, src = "loot" }
+                    out[#out + 1] = at[id]
+                end
+            end
+        end
+    end
+    for _, c in ipairs(ns.BagTradeTimed and ns.BagTradeTimed() or {}) do
+        if not at[c.id] then
+            local free = ns.BagRollCopies and ns.BagRollCopies(c.id) or 1
+            if free > 0 then
+                at[c.id] = { id = c.id, link = c.link, count = free, src = "bag", bag = c.bag, slot = c.slot, left = c.left }
+                out[#out + 1] = at[c.id]
+            end
+        elseif at[c.id].src == "bag" and c.left and (not at[c.id].left or c.left < at[c.id].left) then
+            -- the copy whose trade time ends first goes first
+            at[c.id].bag, at[c.id].slot, at[c.id].left = c.bag, c.slot, c.left
+        end
+    end
+    pendCache, pendAt = out, t
+    return out
+end
+ns.RollPending = pendingItems
+
+local function startPending(e)
+    if not e then return end
+    if e.src == "bag" then
+        if ns.RollFromBag then ns.RollFromBag(e.link, e.id, e.bag, e.slot) end
+    else
+        local ok, why = ns.StartRoll(e.link)
+        if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
+    end
+    listMode = false
+    pendCache = nil
+    refresh()
+end
+
+-- An item dropped on the window: a round for it (from the bags with the bags' checks), the cursor emptied.
+local function onDrop()
+    local kind, id, link = GetCursorInfo()
+    if kind ~= "item" then return end
+    id, link = tonumber(ns.Plain(id)), ns.Plain(link)
+    local loc = C_Cursor and C_Cursor.GetCursorItem and ns.Plain(C_Cursor.GetCursorItem()) or nil
+    ClearCursor()
+    if not id or type(link) ~= "string" then return end
+    local bag, slot
+    if ns.RollBagOf then bag, slot = ns.RollBagOf(loc) end
+    if bag then
+        if ns.RollFromBag then ns.RollFromBag(link, id, bag, slot) end
+    elseif not ns.IsOfficerView() then
+        ns.msg(L["Runden startet die Lootleitung (Offiziersansicht)."])
+    else
+        local ok, why = ns.StartRoll(link)
+        if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
+    end
+    listMode = false
+    pendCache = nil
+    refresh()
+end
+local function takesDrops(f)
+    f:SetScript("OnReceiveDrag", onDrop)
+    if f.HookScript then
+        f:HookScript("OnMouseUp", function() if GetCursorInfo() == "item" then onDrop() end end)
+    end
+end
+
+-- "Lootfenster", "Taschen · noch 1:12 h" for an entry of the list.
+local function pendSource(e)
+    if e.src == "loot" then return L["Lootfenster"] end
+    local out = L["Taschen"]
+    if e.left then
+        local m = math.floor(math.max(0, e.left) / 60)
+        out = out .. " · " .. (m >= 60 and L["noch %d:%02d h"]:format(math.floor(m / 60), m % 60) or L["noch %d min"]:format(m))
+    end
+    return out
+end
+
+-- Shows the list (rows hidden) when no round runs or listMode; returns whether it did.
+local function showPending(r)
+    local list = pendingItems()
+    local show = (not r) or (r.done and listMode)
+    F.pendLink:SetShown(r ~= nil and r.done and (listMode or #list > 0) and not r.practice and true or false)
+    F.pendLink.label:SetText(listMode and L["Zur Runde"] or L["Noch zu verrollen (%d)"]:format(#list))
+    W.FitChip(F.pendLink)
+    for i, row in ipairs(pendRows) do
+        local e = show and list[i] or nil
+        row.e = e
+        if e then
+            local icon = C_Item and C_Item.GetItemIconByID and ns.Plain(C_Item.GetItemIconByID(e.id)) or nil
+            row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            row.name:SetText(e.link .. (e.count > 1 and (" x" .. e.count) or ""))
+            row.src:SetText(GREY .. pendSource(e) .. "|r")
+            row:Show()
+        else
+            row:Hide()
+        end
+    end
+    if not show then return false end
+    for i = 1, ROWS do rows[i]:Hide() end
+    if #list > 0 then
+        header:SetText(L["Noch zu verrollen (%d)"]:format(#list))
+        F.pendEmpty:SetText("")
+    else
+        header:SetText(L["Keine Roll-Runde. Alt-Klick auf ein Item im Lootfenster startet eine."])
+        F.pendEmpty:SetText(GREY .. L["Nichts mehr zu verrollen. Ein Item aus den Taschen hierher ziehen startet eine Runde."] .. "|r")
+    end
+    return true
+end
+
+---------------------------------------------------------------------------
 -- Upgrades and the appearance hint
 ---------------------------------------------------------------------------
 
@@ -459,8 +597,12 @@ refresh = function()
     F.valueEdit:SetMaxLetters(mode == "bid" and 6 or 3)
     F.msChip:SetShown(mode ~= "bid")
     F.osChip:SetShown(mode ~= "bid")
+    if r and not r.done then listMode = false end
+    if showPending(r) and r then
+        -- the list over a finished round: its buttons stay as they were, its rows wait
+        return
+    end
     if not r then
-        header:SetText(L["Keine Roll-Runde. Alt-Klick auf ein Item im Lootfenster startet eine."])
         timer:SetText("")
         for i = 1, ROWS do rows[i]:Hide() end
         stopBtn:Disable()
@@ -668,6 +810,52 @@ local function build()
     F.announceBtn:SetPoint("RIGHT", F.resultBtn, "LEFT", -T.LAYOUT.ITEM_GAP, 0)
     W.Tooltip(F.announceBtn, L["Erneut ansagen"], L["Sagt die Items des offenen Lootfensters noch einmal im Schlachtzugschat an."])
     F.announceBtn:Hide()
+    -- F-310: the list "Noch zu verrollen" in the rows' place (a click starts the round), the link to it over a finished
+    -- round, and every part of the window takes an item dropped on it
+    for i = 1, ROWS do
+        local row = CreateFrame("Button", nil, F)
+        row:SetSize(ROW_W, ROW_H)
+        row:SetPoint("TOPLEFT", 12, -LIST_TOP - (i - 1) * ROW_H)
+        local rb = row:CreateTexture(nil, "BACKGROUND")
+        rb:SetAllPoints()
+        rb:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0.06)
+        local hl = row:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.08)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(ROW_H - 2, ROW_H - 2)
+        row.icon:SetPoint("LEFT", 2, 0)
+        row.name = text(row, T.FONT.text, 250)
+        row.name:SetPoint("LEFT", ROW_H + 4, 0)
+        row.src = text(row, T.FONT.hint, 140)
+        row.src:SetPoint("RIGHT", -4, 0)
+        row.src:SetJustifyH("RIGHT")
+        row:SetScript("OnClick", function(self) startPending(self.e) end)
+        row:SetScript("OnEnter", function(self)
+            if not self.e then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(self.e.link)
+            GameTooltip:AddLine(L["Klick: Runde starten"], 0.85, 0.85, 0.85)
+            GameTooltip:Show()
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        takesDrops(row)
+        row:Hide()
+        pendRows[i] = row
+    end
+    F.pendEmpty = text(F, T.FONT.text, ROW_W, true)
+    F.pendEmpty:SetPoint("TOPLEFT", 12, -LIST_TOP)
+    F.pendLink = W.Link(F, L["Noch zu verrollen (%d)"]:format(0), function()
+        listMode = not listMode
+        pendCache = nil
+        refresh()
+    end)
+    F.pendLink:SetPoint("TOPRIGHT", -12, PRIO_Y + 4)
+    F.pendLink:Hide()
+    W.Tooltip(F.pendLink, L["Noch zu verrollen"], L["Die Items im Lootfenster und die noch handelbaren Raid-Drops in deinen Taschen, die noch niemandem vergeben sind. Ein Klick startet die Runde; ein Item aus den Taschen hierher ziehen geht auch."])
+    takesDrops(F)
+    for _, row in ipairs(rows) do takesDrops(row) end
+    F.pendRows = pendRows
     F.rows = rows
     -- the parts the layout tests read
     F.header, F.timer, F.stopBtn, F.againBtn = header, timer, stopBtn, againBtn
@@ -693,7 +881,18 @@ ns.OnRollChanged = function(r)
 end
 ns.Listen("NEED", function() refresh() end)
 ns.Listen("LOOT_PRIO", function() refresh() end)
-ns.Listen("LOOT_WINDOW", function() refresh() end)
+ns.Listen("LOOT_WINDOW", function() pendCache = nil; refresh() end)
+-- F-310: the list follows the bags (a traded or looted item) while the window shows it
+local bagDue = false
+ns.OnEvent("BAG_UPDATE_DELAYED", function()
+    if bagDue or not (F and F:IsShown()) then return end
+    bagDue = true
+    C_Timer.After(0.5, function()
+        bagDue = false
+        pendCache = nil
+        refresh()
+    end)
+end)
 ns.Listen("SETTING", function(path)
     if path == "bis.compare" or path == "rolls.lookHint" or path == "bis.minTotal" then refresh() end  -- l10n-ok: setting keys
 end)
