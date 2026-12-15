@@ -96,6 +96,18 @@ def test_gathered_items_with_their_zones(db):
     assert all(item not in g for item, _ in db['crafted']), 'gathered items are not crafted'
 
 
+def test_gathered_items_of_the_profession_files():
+    """AllTheThings' commit 212110ee83 (2026-12-15) moved the gathering objects into professions/<profession>.lua:
+    profession(MINING, {...}) with the veins' items as sym = gather(...). Their items are gathered in the zones of
+    every object that gives them; an item of another profession's file counts as nothing (no crafted item)."""
+    db = att_data.load(os.path.join(HERE, 'fixtures', 'att_gather'))
+    assert db['errors'] == {}
+    g = db['gathered']
+    assert g[64001] == {'skill': 'mining', 'maps': [1460, 1461]}
+    assert g[64002] == {'skill': 'mining', 'maps': [1460, 1461]}
+    assert 64003 not in g and all(item != 64003 for item, _ in db['crafted'])
+
+
 def test_instances_and_their_map_ids(db):
     i = db['instances']
     assert i[9001]['name'] == 'Test Halls' and i[9001]['area'] == 99001 and i[9001]['mapID'] == 4001

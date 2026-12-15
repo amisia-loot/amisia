@@ -223,6 +223,8 @@ _ITEM = re.compile(r'\bi\((\d+)')
 _COST = re.compile(r'MERCHANTS_FAVOR\s*,\s*(\d+)')
 _STANDING = re.compile(r'\{\s*--\s*([A-Z][a-z]+)\s*$')
 _PROFDB = re.compile(r'\bi\((\d+),\s*(\d+)\)')
+_NPC_OPEN = re.compile(r'\bn\((\d+),\s*\{')
+_RACES = re.compile(r'\braces\s*=\s*(ALLIANCE|HORDE)_ONLY')
 _FAVOR_VENDOR = re.compile(r'\bn\((\d+),\s*\{[^\n]*\n(?:(?!\bn\(\d)[^\n]*\n){0,8}?[^\n]*?\b([A-Z_]+)_RECIPES\.MERCHANTS_FAVOR_RECIPES_(HORDE|ALLIANCE)')
 
 
@@ -309,6 +311,21 @@ def read_favor_vendors(base):
             continue
         for npc, _, fac in _FAVOR_VENDOR.findall(src):
             out['A' if fac == 'ALLIANCE' else 'H'].add(int(npc))
+    # since AllTheThings' commit 212110ee83 (2026-12-15): the vendors in expansion features/trade logistics.lua, each
+    # with its own goods priced in Merchant's Favor and its side by races
+    folder = os.path.join(base, 'expansion features')
+    for name in (sorted(os.listdir(folder)) if os.path.isdir(folder) else []):
+        if not name.endswith('.lua'):
+            continue
+        src = _read(os.path.join(folder, name))
+        if 'MERCHANTS_FAVOR' not in src:
+            continue
+        starts = [m for m in _NPC_OPEN.finditer(src)]
+        for i, m in enumerate(starts):
+            chunk = src[m.end():starts[i + 1].start() if i + 1 < len(starts) else len(src)]
+            side = _RACES.search(chunk)
+            if side and _COST.search(chunk):
+                out['A' if side.group(1) == 'ALLIANCE' else 'H'].add(int(m.group(1)))
     return {k: sorted(v) for k, v in out.items()}
 
 

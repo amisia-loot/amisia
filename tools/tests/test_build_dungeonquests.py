@@ -193,7 +193,8 @@ def test_the_shipped_monastery_quests_by_wing():
     """The real data: the Scarlet Monastery's quests in its four wings (F-174)."""
     dq = lua_load(open(bdq.OUT, encoding='utf-8').read())
     D = {k: sorted(v.values()) for k, v in dq.D.items()}
-    assert D['smgy'] == [1051, 1113] and D['smlib'] == [1048, 1049, 1050, 1053, 1160, 1951]
+    # the Forever chain A Brother In Need (79946, 79963, 79970) came with AllTheThings' commit 212110ee83 (2026-12-15)
+    assert D['smgy'] == [1051, 1113, 79946, 79963, 79970] and D['smlib'] == [1048, 1049, 1050, 1053, 1160, 1951]
     assert D['smarm'] == [1048, 1053] and D['smcath'] == [1048, 1053] and 'sm' not in D
     assert dq.Q[1048][11] == 'smlib' and dq.Q[1051][11] == 'smgy'
 

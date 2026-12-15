@@ -607,6 +607,12 @@ the licence text ships in `Amisia/LICENSES/AllTheThings-MIT.txt`, approved by th
   `.config/exports/ItemDB.lua`, the client tables `UiMapAssignment`, `AreaTable`, `ContentTuning` and
   `SkillLineAbility` ATT ships, and for `build_professions.py` the recipe lists
   `.config/structures/` and `profession db/` (that build reads them itself, `load()` does not).
+  Since ATT's commit 212110ee83 (2026-12-15) the gathering objects stand in `professions/<profession>.lua`
+  (`profession(MINING, {...})`, the items of a vein as `sym = gather(...)`): `load()` reads that folder last, only for
+  the gathered items and their zones; the Merchant's Favor vendors stand in `expansion features/trade logistics.lua`
+  (`read_favor_vendors`). The commit no longer has `.config/structures/`; `refresh()` never removes a file under a
+  folder whose name starts with a dot, so the copy of the earlier commit stays in the cache and still gives the
+  trainer tiers.
 - `ATT_CACHE` (every builder's default download) is `$AMISIA_ATT_CACHE` when set, else `~/addons/_cache/att`;
   `build.py data --att DIR` sets the variable for all its steps.
 - Two forms of the files are read (tests on both): the older one (`root(ROOTS.Instances, inst(63, {...}))`,

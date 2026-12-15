@@ -54,12 +54,12 @@ USER_AGENT = 'AmisiaGuildTool/1.0 (+https://amisia-loot.github.io)'
 # What refresh() keeps of the folder (paths relative to it).
 KEEP_DIRS = ('dungeons & raids/', 'zones/', 'world drops/', 'pvp/', 'crafted items/',
              'zzOLD/01 - Dungeons Raids/', 'zzOLD/02 - Outdoor Zones/', '.config/constants/',
-             'profession db/', '.config/structures/', 'expansion features/')
+             'profession db/', '.config/structures/', 'expansion features/', 'professions/')
 KEEP_FILES = ('.config/exports/ItemDB.lua',)
 KEEP_WAGO = ('UiMapAssignment', 'AreaTable', 'ContentTuning', 'SkillLineAbility')
 # The data folders load() reads, in this order; a later folder never overwrites an earlier record.
 DATA_DIRS = ('dungeons & raids', 'zones', 'world drops', 'pvp', 'crafted items',
-             os.path.join('zzOLD', '01 - Dungeons Raids'), os.path.join('zzOLD', '02 - Outdoor Zones'))
+             os.path.join('zzOLD', '01 - Dungeons Raids'), os.path.join('zzOLD', '02 - Outdoor Zones'), 'professions')
 
 
 def log(*a):
@@ -221,6 +221,18 @@ env.root = function(r, t) rec[#rec + 1] = { root = NAMED[r] or "?", t = t } end
 env.maproot = function(parent, map, t)
     if t == nil and plain(map) then map, t = parent, map end
     rec[#rec + 1] = { root = "Zones", t = node("m", map, t) }
+end
+-- the profession files since AllTheThings' commit 212110ee83 (2026-12-15): profession(MINING, {...}); only their
+-- gathering objects count (the herbs, veins and fish schools with the items they give, read as Craftables)
+env.profession = function(id, t) rec[#rec + 1] = { root = "Professions", t = node("prof", id, t) } end
+-- gather(2770, 2835, ...): the items a gathering object gives, as its sym; walked as its children
+env.gather = function(...)
+    local out = { _gather = true }
+    for i = 1, select("#", ...) do
+        local x = select(i, ...)
+        if type(x) == "number" then out[#out + 1] = node("i", x, {}) end
+    end
+    return out
 end
 -- the dungeon files since November 2026: instanceroot(63, {...}) for root(ROOTS.Instances, inst(63, {...}))
 env.instanceroot = function(id, t) rec[#rec + 1] = { root = "Instances", t = node("inst", id, t) } end
@@ -588,7 +600,11 @@ local function walk(v, ctx, depth)
                         provObjs = provObjs, rep = repOf(t.minReputation) })
     end
     if type(t.symselector) == "string" and SELECTORS[t.symselector] == nil then SELECTORS[t.symselector] = v end
-    if plain(t.sym) then PENDING[#PENDING + 1] = { sym = t.sym, ctx = c } end
+    if plain(t.sym) and t.sym._gather then
+        walk(t.sym, c, depth + 1)
+    elseif plain(t.sym) then
+        PENDING[#PENDING + 1] = { sym = t.sym, ctx = c }
+    end
     walk(t.groups, c, depth + 1)
     for _, x in ipairs(t) do walk(x, c, depth + 1) end
 end
@@ -1176,7 +1192,7 @@ def load(base=ATT_CACHE, items=True, wago=None, dirs=DATA_DIRS):
             if q is not None and q['old'] == o and item not in q['rewards']:
                 q['rewards'].append(item)
             continue
-        if root == 'Craftables' and (r.get('prof') or '') in GATHERING:
+        if root in ('Craftables', 'Professions') and (r.get('prof') or '') in GATHERING:
             g = gathered.setdefault(item, {'skill': GATHERING[r['prof']], 'maps': []})
             ms = [int(x) for x in r.get('maps') or []] + [p[0] for p in pts(r.get('pts'))]
             for ob in [int(x) for x in r.get('provObjs') or []] + ([_int(r.get('obj'))] if r.get('obj') else []):
@@ -1184,6 +1200,8 @@ def load(base=ATT_CACHE, items=True, wago=None, dirs=DATA_DIRS):
             for m in ms:
                 if m not in g['maps']:
                     g['maps'].append(m)
+            continue
+        if root == 'Professions':
             continue
         if root == 'Craftables':
             prof = PROFESSIONS.get(r.get('prof') or '')

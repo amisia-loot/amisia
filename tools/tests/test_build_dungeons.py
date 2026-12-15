@@ -204,7 +204,8 @@ def test_no_boss_of_the_old_scarlet_monastery_is_lost():
     listed = set()
     for k in keys:
         listed |= {int(x) for x in re.search(r'\b' + k + r' = \{ ([\d, ]+) \}', dq).group(1).split(', ')}
-    assert listed == set(old['quests'])
+    # plus the Forever chain A Brother In Need of the Graveyard (AllTheThings' commit 212110ee83, 2026-12-15)
+    assert listed == set(old['quests']) | {79946, 79963, 79970}
 
 
 def test_the_raids_open_on_the_ninth_of_december():
@@ -436,7 +437,8 @@ def test_every_boss_of_the_order_has_its_npc():
     assert drowned['order'] == ["Zul'Alai", "Var'Taka", 'Captain Dreadrise', 'Deathless Guardians', 'Primeval Elemental',
                                 "Min'loth the Serpent"]
     assert drowned['enc'] == [3474, 3475, 3476, 3478, 3511, 3479]
-    assert drowned['npcs'] == [258905, 258924, 260042, 260213, 273738, 260243]
+    # Primeval Elemental: the first creature of encounter 3511 in AllTheThings (263886 since its commit 212110ee83, before 273738)
+    assert drowned['npcs'] == [258905, 258924, 260042, 260213, 263886, 260243]
     for k, inst in (('kroldok', 3039), ('alcaz', 2994), ('blackmaw', 2974), ('shaper', 3001)):
         assert 'order_src' not in c[k] and c[k]['inst'] == inst and c[k]['lvl'], k
         assert all(npc > 0 for name, npc in zip(c[k]['order'], c[k]['npcs']) if name not in ('Overseer Wrex', 'King Op')), k
@@ -654,11 +656,12 @@ def test_a_boss_the_client_knows_no_creature_of_shows_another_of_its_encounter()
     # an NPC the scan has not asked for yet keeps its own portrait; so does one without other creatures
     assert build_dungeons.stand_ins([250080], encs, {'npcs': scans['npcs'], 'npc_empty': {}}) == [0]
     assert build_dungeons.stand_ins([250084], [(1, 'x', [250084], None)], scans) == [0]
-    # the committed data: the council's stand-in, written to DungeonData as faces
+    # the committed data: since the scan of 2026-12-15 (build 1.60.1.71427) the client names Basaltus (250080), so the
+    # council shows its own portrait and needs no stand-in any more
     with open(CLIENT, encoding='utf-8') as fh:
         hyjal = json.load(fh)['dungeons']['hyjal']
     face = dict(zip(hyjal['order'], hyjal.get('faces') or []))
-    assert face.get('Council of Thorns') == 250082 and face.get('The Wild King') == 0, face
+    assert not face.get('Council of Thorns') and not face.get('The Wild King'), face
 
 
 def test_learned_coins_join_the_archive_and_the_dungeons_coins(tmp_path):

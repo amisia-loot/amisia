@@ -24,12 +24,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Most of them stood one boss further, at the place of their neighbour.
 
-- data(raids): client build 1.60.1.71427 and the save file of 2026-12-14 (F-249)
+- data(raids): client build 1.60.1.71427 and the save file of 2026-12-15 (F-249)
 
     The game now names the bosses of Hyjal Summit and the Barrow Deeps itself: the raids show them in the game's order and
     under the game's names, for example Sylvestris and Stormwraith or Priestess of the Eclipse. The Barrow Deeps have a ninth
     boss, Umbrinoth (no place on the map yet), and Ravus and Darlissa are now called Torment of the Sayaad. The Barrow Deeps
-    show the game's own loading screen again. The item stats of the raid loot did not change.
+    show the game's own loading screen again.
+
+- data(raids): the new item levels and stats of the raid loot (F-249)
+
+    The patch raised most items of Onyxia's Lair, Hyjal Summit and the Barrow Deeps from item level 65 to 68 or 70, with
+    more stats and damage; 182 of their 222 items changed. The planner, the tooltips and the loot lists show the new values.
+    The data sources of 2026-12-15 add three Scarlet Monastery quests and more vendors and trainers with their places.
 
 ## [v2.144.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.144.0) (2026-12-14)
 
