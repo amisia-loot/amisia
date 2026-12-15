@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.147.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.147.0) (2026-12-15)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.146.0...v2.147.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): SR rounds in a group, trash and recipes per raid, and a cancel button (F-309)
 
     The loot lead can start an SR round while the group is still filling up; it moves on to the raid when the group becomes
