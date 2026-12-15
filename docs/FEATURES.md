@@ -1836,8 +1836,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
 ### F-310 Roll-Fenster: Noch zu verrollen und Items hineinziehen
-- Version: -
-- Status: geplant
+- Version: 2.148.0
+- Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn als Lootleitung das Lootfenster offen ist und keine Runde läuft, dann steht im Roll-Fenster "Noch zu verrollen (N)" mit den Items, gleiche mit "x2", und ein Klick auf eins startet seine Runde.
 - Prüfung: Wenn eine Runde beendet ist und noch Items übrig sind, dann bringt der Link "Noch zu verrollen (N)" oben rechts die Liste zurück, "Zur Runde" wieder die Würfe.
