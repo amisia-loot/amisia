@@ -53,7 +53,8 @@ KNOWN_SCREENS = {'hyjal': [7963778, 'w']}
 
 # A picture the user gave for a dungeon whose own file is not known (F-306, D-230), packed by tools/make_raid_art.py
 # into Amisia_Dungeons/Media: used before the journal's picture and the stand-in, after the dungeon's own screen.
-PICTURES = {'barrow': 'Interface\\AddOns\\Amisia_Dungeons\\Media\\barrow'}
+# Empty since build 1.60.1.71427: its LoadingScreens row 646 names Barrow Deeps' own file, so the user's picture went.
+PICTURES = {}
 
 EJ = 'Interface\\EncounterJournal\\'
 # The client's journal pictures per dungeon, tried in this order: kind "b" the instance's thumbnail

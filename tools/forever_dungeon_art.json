@@ -1,8 +1,12 @@
 {
- "build": "1.60.1.71346",
+ "build": "1.60.1.71427",
  "dungeons": {
   "alcaz": [
    7963734,
+   "w"
+  ],
+  "barrow": [
+   7963774,
    "w"
   ],
   "bfd": [
@@ -146,14 +150,9 @@
   131863,
   "n"
  ],
- "stand_in": {
-  "barrow": [
-   7963779,
-   "w"
-  ]
- },
+ "stand_in": {},
  "tables": {
-  "LoadingScreens": "LoadingScreens.1.60.1.71346.csv",
-  "Map": "Map.1.60.1.71346.csv"
+  "LoadingScreens": "LoadingScreens.1.60.1.71427.csv",
+  "Map": "Map.1.60.1.71427.csv"
  }
 }

@@ -204,10 +204,12 @@ for _, e in ipairs(NS.DUNGEON_FACTS.list) do
     pieces = pieces + mine
 end
 assert(with == 34 and pieces > 250, with .. " dungeons with a way, " .. pieces .. " pieces")
+-- Umbrinoth (Barrow Deeps, encounter 3488, new in build 1.60.1.71427): no source knows his place yet
+local placeless = { barrow = 1 }
 for _, k in ipairs({ "hyjal", "barrow", "lordaeron", "shaper" }) do
     local n = 0
     for _, x in ipairs(V.TileMap(k).spots) do if x.key == k then n = n + 1 end end
-    assert(n == #orders[k] and n > 0, k .. ": every boss has his place: " .. n .. " of " .. #orders[k])
+    assert(n == #orders[k] - (placeless[k] or 0) and n > 0, k .. ": every boss has his place: " .. n .. " of " .. #orders[k])
 end
 for _, k in ipairs({ "hyjal", "barrow", "lordaeron", "shaper", "thanes" }) do
     assert(V.TileMap(k).ent, k .. ": an entrance")

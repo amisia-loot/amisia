@@ -198,9 +198,3 @@ Data from ForeverDB.net (https://foreverdb.net)
 - Changes to the data (2026-12-14): `tools/import_dungeonways.py` turns them into places in the world, leaves out the pages
   whose place cannot be checked, thins the lines and writes `tools/forever_dungeon_ways.json`.
 - Data used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (`w`, and the boss places ForeverDB has none of; F-308).
-
-## Picture of Barrow Deeps
-
-- File: `Amisia_Dungeons/Media/barrow.blp`, the game's loading screen of the raid (D-230).
-- Artwork of World of Warcraft, property of Blizzard Entertainment; not covered by Amisia's GPL-3.0 licence. It is shown only
-  inside the game and goes once the client's own file is known.

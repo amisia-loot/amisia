@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-14",
+ "updated": "2026-12-15",
  "entrances": {
   "33": {
    "map": 1421,
@@ -60,10 +60,10 @@
   "209": {
    "map": 1446,
    "x": 3872,
-   "y": 1992,
+   "y": 1985,
    "name": "Zul'Farrak",
    "kind": "party",
-   "seen": 1797184294
+   "seen": 1797263394
   },
   "229": {
    "map": 1415,
@@ -99,11 +99,11 @@
   },
   "329": {
    "map": 1423,
-   "x": 2656,
-   "y": 1053,
+   "x": 4183,
+   "y": 1593,
    "name": "Stratholme",
    "kind": "party",
-   "seen": 1797072684
+   "seen": 1797270394
   },
   "349": {
    "map": 1414,
@@ -168,6 +168,14 @@
    "name": "Die Terrasse des Formers",
    "kind": "party",
    "seen": 1796414753
+  },
+  "3052": {
+   "map": 1452,
+   "x": 5037,
+   "y": 5412,
+   "name": "Die Tiefengrabhügel",
+   "kind": "raid",
+   "seen": 1797279524
   }
  }
 }

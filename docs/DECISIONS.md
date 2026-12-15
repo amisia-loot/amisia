@@ -6845,10 +6845,13 @@ Offen und nur im Spiel mit zwei Clients zu klären: wie schnell die Gildenliste 
 
 ## D-230 Barrow Deeps mit dem Bild des Nutzers aus dem Addon-Ordner, bis die Datei des Clients bekannt ist
 
+**Erledigt 2026-12-15:** Build 1.60.1.71427 zeigt die Zeile 646 von LoadingScreens (Datei 7963774). Die Datei des Clients gilt,
+`PICTURES` ist leer, die Bilddatei `barrow.blp` (Ordner `Media` des Moduls) und ihr Eintrag in THIRD-PARTY.md sind entfernt. Der Weg für solche Bilder bleibt.
+
 **Datum:** 2026-12-14
 **Entscheidung:** (F-306; Nutzer 2026-12-14 mit dem Ladebild: "nimm das bild für den raid barrow deeps", nach der Rückfrage zur Suche
 der Datei im Spiel noch einmal "mein bild") Ergänzt D-192 und D-217.
-- **Ausnahme von "der Client zeichnet seine eigene Datei":** Für Barrow Deeps liegt das Bild als `Amisia_Dungeons/Media/barrow.blp` im
+- **Ausnahme von "der Client zeichnet seine eigene Datei":** Für Barrow Deeps lag das Bild als `barrow.blp` im Ordner `Media` des Moduls im
   Addon (342 KB), ohne Rand und ohne den Mauszeiger des Screenshots. Es ist eine Grafik des Spiels und gehört Blizzard, sie steht nicht unter der GPL.
 - **Reihenfolge:** das eigene Ladebild des Clients, dann dieses Bild, dann Kompendiumbild, Ersatzbild und allgemeines Bild. Sobald
   LoadingScreens die Zeile 646 zeigt, gewinnt die Datei des Clients von selbst; dann fällt das Bild weg (`PICTURES` in `build_dungeonart.py` und die Datei).

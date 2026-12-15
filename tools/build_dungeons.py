@@ -302,9 +302,15 @@ def client_facts(facts, dirs=WAGO_DIRS, att=None, scans=None, enc_names=None):
         if not a or not order:
             continue
         by_name = dict(zip(a['order'], a['npcs']))
+        # a boss the client names otherwise than the achievement (Barrow Deeps, build 1.60.1.71427: encounter
+        # 3485 "Torment of the Sayaad", the achievement's "Ravus and Darlissa") by its encounter id
+        by_enc = {x: n for x, n in zip(a['enc'], a['npcs']) if x and n}
+        enc = list(e.get('enc') or rec.get('enc') or [])
+        enc += [0] * (len(order) - len(enc))
         npcs = list(rec.get('npcs') or [0] * len(order))
         if len(npcs) == len(order):
-            npcs = [n if n is False or n else by_name.get(name, 0) for name, n in zip(order, npcs)]
+            npcs = [n if n is False or n else by_name.get(name) or by_enc.get(x, 0)
+                    for name, n, x in zip(order, npcs, enc)]
             if any(npcs):
                 out.setdefault(e['key'], rec)['npcs'] = npcs
     if scans:

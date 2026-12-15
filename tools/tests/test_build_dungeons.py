@@ -423,8 +423,9 @@ def test_every_boss_of_the_order_has_its_npc():
     # build 1.60.1.70888 (D-101); AllTheThings has their encounters only as comments, without a creature. The NPC
     # scan (D-104) can fill them (npcs_scan names those it filled), so only these may stay without one
     # Time-Lost Battalion (Hyjal Summit, F-249): its achievement names only an encounter, no creature
+    # Umbrinoth (Barrow Deeps, encounter 3488): new in build 1.60.1.71427, in no achievement and no source yet
     assert set(missing) <= {'alcaz: Overseer Wrex', 'scholo: Lady Illucia Barov', 'shaper: King Op',
-                            'hyjal: Time-Lost Battalion'}, missing
+                            'hyjal: Time-Lost Battalion', 'barrow: Umbrinoth'}, missing
     for k, v in c.items():
         assert set(v.get('npcs_scan') or []) <= {'Overseer Wrex', 'Lady Illucia Barov', 'King Op', 'Time-Lost Battalion'}, \
             (k, v.get('npcs_scan'))
@@ -477,15 +478,18 @@ def test_a_raid_takes_its_bosses_from_its_achievement():
 
 
 def test_the_raids_have_their_bosses_from_the_client():
-    """F-249: Hyjal Summit and the Barrow Deeps from their achievements of build 1.60.1.71139."""
+    """F-249: Hyjal Summit and the Barrow Deeps, from their achievements up to build 1.60.1.71346, since 1.60.1.71427 from
+    the client's DungeonEncounter rows in the game's order; an NPC the achievement names under another boss name comes by
+    the encounter id (Torment of the Sayaad, the achievement's Ravus and Darlissa)."""
     c = client()['dungeons']
-    assert c['hyjal']['order_src'] == c['barrow']['order_src'] == 'achievement'
+    assert 'order_src' not in c['hyjal'] and 'order_src' not in c['barrow']
     assert c['hyjal']['inst'] == 2981 and c['barrow']['inst'] == 3052
-    assert len(c['hyjal']['order']) == 13 and c['hyjal']['order'][-1] == 'The Wild King' and 'enc' not in c['hyjal']
-    assert c['barrow']['order'] == ['Chillhowl', 'Elder Tangleclaw', 'Khalith the Dreadspinner', 'Well of Sorrow', 'Amethrax',
-                                    "Del'lynar Songwood", 'Ravus and Darlissa', 'Sonya Darkhallow']
-    assert c['barrow']['enc'] == [3491, 3486, 3489, 3483, 3484, 3487, 3485, 3490]
-    assert all(c['barrow']['npcs'])
+    assert len(c['hyjal']['order']) == 13 and c['hyjal']['order'][-1] == 'The Wild King'
+    assert c['hyjal']['enc'] == list(range(3337, 3350))
+    assert c['barrow']['order'] == ['Chillhowl', 'Well of Sorrow', 'Amethrax', 'Khalith the Dreadspinner', 'Elder Tangleclaw',
+                                    'Torment of the Sayaad', "Del'lynar Songwood", 'Sonya Darkhallow', 'Umbrinoth']
+    assert c['barrow']['enc'] == [3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488]
+    assert c['barrow']['npcs'][5] == 259905 and all(c['barrow']['npcs'][:8]) and c['barrow']['npcs'][8] == 0
 
 
 def test_the_sunken_temple_is_a_dungeon():
@@ -632,7 +636,8 @@ def test_every_boss_of_the_committed_facts_has_its_npc():
     # raids before their release (encrypted in the client) and group encounters may lack it
     with open(os.path.join(TOOLS, 'forever_dungeons_client.json'), encoding='utf-8') as fh:
         client = json.load(fh)['dungeons']
-    allowed = {('hyjal', 'Time-Lost Battalion')}
+    # Umbrinoth (Barrow Deeps, encounter 3488): new in build 1.60.1.71427, in no achievement and no source yet
+    allowed = {('hyjal', 'Time-Lost Battalion'), ('barrow', 'Umbrinoth')}
     missing = [(k, n) for k, rec in client.items() for n, npc in zip(rec.get('order') or [], rec.get('npcs') or [])
                if npc == 0 and (k, n) not in allowed]
     assert missing == [], missing

@@ -1176,7 +1176,7 @@ def test_the_forever_raids_are_raid_sources_in_the_shipped_data():
     rows = [ln for ln in text.splitlines() if ln.startswith('{"X","') or ln.startswith('{"D","')]
     hyjal = {ln.split('"')[5] for ln in rows if ln.startswith('{"X","Hyjal Summit"')}
     barrow = {ln.split('"')[5] for ln in rows if ln.startswith('{"X","Barrow Deeps"')}
-    assert {'Bandalar', 'Old Gloomlurker', 'Gharalis the Abyssal'} <= hyjal, hyjal
+    assert {'Bandalar, Summit Guardian', 'Old Gloomlurker', 'Gharalis the Abyssal'} <= hyjal, hyjal
     assert {'Chillhowl', 'Amethrax'} <= barrow, barrow
     assert not [ln for ln in rows if ln.startswith('{"D","Hyjal Summit"') or ln.startswith('{"D","Barrow Deeps"')]
     facts = json.load(open(os.path.join(os.path.dirname(HERE), 'forever_dungeons_client.json'), encoding='utf-8'))
