@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.147.0",
+version="2.148.0",
 versions={
+{"2.148.0",{
+{"F-310","Roll-Fenster: Noch zu verrollen und Items hineinziehen","The roll window lists what is still to roll for, and takes items dragged onto it","all"},
+{"F-280","Gargul-Runden über Gargul's Addon-Nachrichten, in beide Richtungen","A hint when Gargul uses the same keys as Amisia","all"},
+}},
 {"2.147.0",{
 {"F-309","SR-Fenster: Raider reservieren selbst im Spiel","SR rounds in a group, trash and recipes per raid, and a cancel button","all"},
 }},
@@ -22,9 +26,6 @@ versions={
 {"2.144.0",{
 {"F-305","Charaktere mehrerer Accounts in einer Übersicht","The characters of all your accounts in one overview","characters"},
 {"F-306","Barrow Deeps mit seinem eigenen Bild","Barrow Deeps shows its own picture","dungeons"},
-}},
-{"2.143.1",{
-{"F-304","Vergaben zeigen immer die richtige Quelle","Every award shows where the item came from","all"},
 }},
 },
 }

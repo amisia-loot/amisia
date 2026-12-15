@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.148.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.148.0) (2026-12-15)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.147.0...v2.148.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(rolls): the roll window lists what is still to roll for, and takes items dragged onto it (F-310)
 
     While no round runs, the roll window shows the items in the open loot window and the raid drops in your bags that
