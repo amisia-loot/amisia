@@ -172,7 +172,8 @@ end
 local function codeName(s)
     s = cleanText(s, MAX_NAME)
     s = s and dropRealm(s)
-    if not s or s == "" or s:find("[%d,;:]") then return nil end
+    -- "=" too: it separates an item from its names in the SR round's messages (F-309)
+    if not s or s == "" or s:find("[%d,;:=]") then return nil end
     return shortName(s)
 end
 

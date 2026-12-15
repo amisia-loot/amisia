@@ -105,8 +105,8 @@ local function sayKeysSoon(wait)
     end)
 end
 ns.OnEvent("PLAYER_LOGIN", function() sayKeysSoon(15) end)
--- in a raid again (the officer view may have come with it)
-ns.OnEvent("GROUP_ROSTER_UPDATE", function() if IsInRaid() then sayKeysSoon(5) end end)
+-- in a group again (the officer view may have come with it)
+ns.OnEvent("GROUP_ROSTER_UPDATE", function() if IsInGroup() then sayKeysSoon(5) end end)
 
 local function groupChan()
     if IsInRaid() then return "RAID" end

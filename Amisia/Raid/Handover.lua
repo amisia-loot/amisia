@@ -587,6 +587,28 @@ function ns.BagRollCopies(id)
     return math.max(1, n - taken)
 end
 
+-- The copies of an item in the bags that no award or hand-over waits for (the roll window's list, F-310): unlike
+-- ns.BagRollCopies never at least 1, so an item given away from the bags drops out of the list. A stack counts once.
+function ns.BagFreeCopies(id)
+    local n, stack = 0, false
+    for _, c in ipairs(bagCopies({ [id] = true })) do
+        if c.tradeable then
+            n = n + 1
+            stack = stack or c.count > 1
+        end
+    end
+    if n == 0 then return 0 end
+    local waits = 0
+    for _, e in ipairs(enabled() and ns.HandoverList() or {}) do
+        if e.item == id then waits = waits + 1 end
+    end
+    local open, mine = openAwards(time())
+    local taken = mine[id] or 0
+    for _, o in ipairs(open) do if o.item == id then taken = taken + 1 end end
+    if stack then return taken + waits > 0 and 0 or 1 end
+    return math.max(0, n - math.max(taken, waits))
+end
+
 -- Whether a tradeable copy of an item lies in the bags (the hand-out after a round, RollFrame.lua).
 function ns.BagHolds(id)
     for _, c in ipairs(bagCopies({ [id] = true })) do

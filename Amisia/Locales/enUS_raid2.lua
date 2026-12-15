@@ -2163,4 +2163,5 @@ L["Runden startet die Lootleitung (Offiziersansicht)."] = "Rounds are started by
 L["Taschen"] = "Bags"
 L["Zur Runde"] = "Back to the round"
 L["die Lootleitung"] = "the loot lead"
+L["Ins Roll-Fenster ziehen: Items aus deinen Taschen."] = "Drag onto the roll window: items from your bags."
 end)

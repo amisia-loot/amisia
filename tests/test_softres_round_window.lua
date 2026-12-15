@@ -168,3 +168,15 @@ for i, e in ipairs(F.items.items) do
         assert(row and row.act.label:GetText() == "Hard-Reserve" and not row.act:IsEnabled(), "shown as HR")
     end
 end
+
+-- cancelled over a kept list: the hard reserves the round added go again, the list stays with its reservations
+R.Finish()
+AmisiaDB.softres.hard = {}
+R.Window.ShowStart()
+s.raid:SetValue("barrow")
+s.keep:SetChecked(true)
+s.go:Click()
+assert(AmisiaDB.softres.hard[hrItem] ~= nil, "added by the round")
+assert(R.CanCancel() and F.cancel:IsShown())
+R.Cancel()
+assert(AmisiaDB.softres and AmisiaDB.softres.hard[hrItem] == nil and AmisiaDB.softres.round == nil, "the added HR went with the round")

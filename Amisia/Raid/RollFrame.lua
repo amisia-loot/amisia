@@ -289,7 +289,7 @@ local function pendingItems(fresh)
     end
     for _, c in ipairs(ns.BagTradeTimed and ns.BagTradeTimed() or {}) do
         if not at[c.id] then
-            local free = ns.BagRollCopies and ns.BagRollCopies(c.id) or 1
+            local free = ns.BagFreeCopies and ns.BagFreeCopies(c.id) or 1
             if free > 0 then
                 at[c.id] = { id = c.id, link = c.link, count = free, src = "bag", bag = c.bag, slot = c.slot, left = c.left }
                 out[#out + 1] = at[c.id]
@@ -308,6 +308,9 @@ local function startPending(e)
     if not e then return end
     if e.src == "bag" then
         if ns.RollFromBag then ns.RollFromBag(e.link, e.id, e.bag, e.slot) end
+    elseif not ns.IsOfficerView() then
+        ns.msg(L["Runden startet die Lootleitung (Offiziersansicht)."])
+        return
     else
         local ok, why = ns.StartRoll(e.link)
         if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
@@ -327,13 +330,17 @@ local function onDrop()
     if not id or type(link) ~= "string" then return end
     local bag, slot
     if ns.RollBagOf then bag, slot = ns.RollBagOf(loc) end
-    if bag then
-        if ns.RollFromBag then ns.RollFromBag(link, id, bag, slot) end
-    elseif not ns.IsOfficerView() then
+    if not ns.IsOfficerView() then
         ns.msg(L["Runden startet die Lootleitung (Offiziersansicht)."])
-    else
+    elseif ns.InLootWindow(id) then
+        -- the same item lies in the open loot window: its round (with the loot window's copies)
         local ok, why = ns.StartRoll(link)
         if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
+    elseif bag then
+        if ns.RollFromBag then ns.RollFromBag(link, id, bag, slot) end
+    else
+        -- worn, in the bank or from elsewhere: no item of the raid's loot
+        ns.msg(L["Ins Roll-Fenster ziehen: Items aus deinen Taschen."])
     end
     listMode = false
     pendCache = nil
@@ -359,6 +366,13 @@ end
 
 -- Shows the list (rows hidden) when no round runs or listMode; returns whether it did.
 local function showPending(r)
+    -- a running round: nothing of the list (its bag reading costs a tooltip per slot)
+    if r and not r.done then
+        F.pendLink:Hide()
+        F.pendEmpty:SetText("")
+        for _, row in ipairs(pendRows) do row.e = nil; row:Hide() end
+        return false
+    end
     local list = pendingItems()
     local show = (not r) or (r.done and listMode)
     F.pendLink:SetShown(r ~= nil and r.done and (listMode or #list > 0) and not r.practice and true or false)
@@ -377,7 +391,10 @@ local function showPending(r)
             row:Hide()
         end
     end
-    if not show then return false end
+    if not show then
+        F.pendEmpty:SetText("")
+        return false
+    end
     for i = 1, ROWS do rows[i]:Hide() end
     if #list > 0 then
         header:SetText(L["Noch zu verrollen (%d)"]:format(#list))

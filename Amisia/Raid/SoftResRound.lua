@@ -584,7 +584,8 @@ function R.Start(o)
     local sr
     local keep = o.keep and old and not old.from
     -- the list before, for "Abbrechen" (a wrong raid chosen): memory only, until the next start or /reload
-    prevList = { list = (not keep) and old or nil, kept = keep and true or false }
+    prevList = { list = (not keep) and old or nil, kept = keep and true or false, added = {},
+                 hidden = keep and old.hidden or nil, date = keep and old.date or nil, at = keep and old.at or nil }
     -- a list hidden on softres.it stays hidden in the round that continues it (D-223)
     local hidden = (o.hidden or (keep and old.hidden)) and true or nil
     if keep then
@@ -601,7 +602,10 @@ function R.Start(o)
     sr.hard = type(sr.hard) == "table" and sr.hard or {}
     for _, id in ipairs(type(o.hard) == "table" and o.hard or {}) do
         id = tonumber(id)
-        if id and id >= 1 and id <= MAX_ITEM and id % 1 == 0 and not sr.hard[id] then sr.hard[id] = { to = "", note = "" } end
+        if id and id >= 1 and id <= MAX_ITEM and id % 1 == 0 and not sr.hard[id] then
+            sr.hard[id] = { to = "", note = "" }
+            prevList.added[#prevList.added + 1] = id
+        end
     end
     sr.round = { id = t, key = o.key, max = max, dup = o.dup and true or nil, hidden = hidden,
                  ends = minutes and (t + math.floor(minutes * 60)) or nil, open = true, none = {} }
@@ -677,6 +681,12 @@ function R.Finish()
     return true
 end
 
+-- Whether the own round can be cancelled with the list before it coming back: only in the session that started it
+-- (the list before is kept in memory).
+function R.CanCancel()
+    return hosted() ~= nil and prevList ~= nil
+end
+
 -- Cancels the own round (a wrong raid chosen): it ends as R.Finish does, the raid hears it, and a list the round
 -- replaced comes back (a kept list stays, with what was reserved meanwhile). Returns true.
 function R.Cancel()
@@ -689,8 +699,12 @@ function R.Cancel()
     lastSS = nil
     if prevList and not prevList.kept then
         AmisiaDB.softres = prevList.list
-        ns.MarkSoftResLoot()
+    elseif prevList then
+        -- a kept list loses what the round put into it besides the reservations: its hard reserves, hidden, its day
+        for _, id in ipairs(prevList.added) do sr.hard[id] = nil end
+        sr.hidden, sr.date, sr.at = prevList.hidden, prevList.date or sr.date, prevList.at or sr.at
     end
+    ns.MarkSoftResLoot()
     prevList = nil
     sayRaid(L["SR-Runde abgebrochen."], "SR round cancelled.")
     ns.Fire("SRROUND", "state")
