@@ -415,7 +415,7 @@ LP.row("raid tabs", P.parts.bosses, P.parts.map, P.parts.wish, P.way)
 NS.ShowDungeon("thanes")
 assert(chosen(D).text == "Magmatus")
 NS.ShowRaid("barrow")
-assert(#P.bossView.list.items == 8 and P.bossView.list.items[1].text == "Chillhowl", "its bosses from the achievement (F-249)")
+assert(#P.bossView.list.items == 9 and P.bossView.list.items[1].text == "Chillhowl", "its bosses from the client (F-249, build 1.60.1.71427)")
 P.back:Click()
 assert(not P.bossView:IsShown(), "no boss view on the raids' table")
 

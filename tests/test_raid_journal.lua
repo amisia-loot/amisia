@@ -122,9 +122,9 @@ assert(AV.items[2].kind == "head" and AV.items[2].total == 16 and AV.items[3].qi
 assert(AV.rows[3].lines[2]:GetText():find("Helendis Riverhorn", 1, true), AV.rows[3].lines[2]:GetText())
 P.parts.bosses:Click()
 pick(P, "barrow")
--- its bosses from the client's achievement (F-249), without loot: the hint stays
-assert(#P.bossView.list.items == 8 and P.bossView.list.items[1].text == "Chillhowl"
-    and P.bossView.list.items[8].text == "Sonya Darkhallow", tostring(#P.bossView.list.items))
+-- its bosses from the client (F-249; DungeonEncounter since build 1.60.1.71427), without loot: the hint stays
+assert(#P.bossView.list.items == 9 and P.bossView.list.items[1].text == "Chillhowl"
+    and P.bossView.list.items[9].text == "Umbrinoth", tostring(#P.bossView.list.items))
 for _, h in ipairs(P.bossView.list.items) do assert(#(h.items or {}) == 0, h.text) end
 assert(has(P.hint:GetText(), "Für diesen Raid kennt Amisia noch keine Beute."), P.hint:GetText())
 assert(not P.way:IsEnabled(), "no entrance known for the Barrow Deeps")
