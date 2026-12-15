@@ -670,9 +670,10 @@ def red_count(tree):
         page = tree.marks.get('window')
     if page is None:
         return None
+    # a green button (W.Button opts.green, the start of an SR round) is no red one
     return sum(1 for i, n in tree.nodes.items()
                if n.get('role') in ('button', 'chip') and tree.visible(i) and tree.under(i, page)
-               and not tree.faded(i) and not tree.tpl_part(i))
+               and not tree.faded(i) and not tree.tpl_part(i) and not n.get('green'))
 
 
 def red_budget():

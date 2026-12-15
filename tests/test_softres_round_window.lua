@@ -5,6 +5,10 @@ STUB.roster = { { name = "Vuloo", class = "PRIEST", rank = 2 }, { name = "Fraktu
 STUB.leader = true
 STUB.fire("GROUP_ROSTER_UPDATE")
 STUB.item(900001, "Kette des Frostes", 4)
+-- a pattern and a trash drop the guild saw in Hyjal Summit (instance 2981) from an NPC that is no boss
+STUB.item(900010, "Muster: Robe des Gipfels", 3)
+STUB.items[900010].classID, STUB.items[900010].subclassID = 9, 2
+STUB.item(900011, "Gürtel des Hains", 3)
 
 local function has(s, part) return type(s) == "string" and s:find(part, 1, true) ~= nil end
 local R = NS.SRRound
@@ -50,6 +54,7 @@ assert(F.items.rows[1].act.label:GetText() == "Zurücknehmen")
 -- the own SRs
 F.cats.rows[1]:Click()
 assert(#F.items.items == 1 and F.items.items[1].id == first, "Meine SRs")
+assert(F.cats.items[2].count == 1, "Alle SRs counts the reservations")
 
 -- a linked item in the search
 F.search:SetText("|cffa335ee|Hitem:900001::::::::60:::::|h[Kette des Frostes]|h|r")
@@ -74,3 +79,92 @@ assert(s.keep:IsShown() and s.keep:GetChecked() == true and has(s.keepLabel:GetT
 s.go:Click()
 assert(NS.ReservedBy(first)[1] == "Vuloo", "kept")
 assert(has(F.state:GetText(), "Noch 1 von 2 frei"), "the kept SR counts: " .. F.state:GetText())
+
+-- cancel (a wrong raid): with the kept list it stays, with the reservations; the start window opens again
+F.cancel:Click()
+local confirm = _G.AmisiaConfirmFrame
+assert(confirm and confirm:IsShown(), "asked first: there are reservations")
+confirm.ok:Click()
+assert(R.Hosted() == nil and NS.ReservedBy(first)[1] == "Vuloo", "kept list stays")
+assert(s:IsShown(), "the start window again")
+-- a new list instead: cancelled without a reservation, the list before comes back at once
+s.keep:SetChecked(false)
+s.raid:SetValue("hyjal")
+s.go:Click()
+assert(#NS.ReservedBy(first) == 0, "a new list")
+F.cancel:Click()
+assert(not (confirm:IsShown()) and R.Hosted() == nil, "no question without reservations")
+assert(NS.ReservedBy(first)[1] == "Vuloo", "the list before is back")
+s:Hide()
+
+-- Hyjal Summit: trash from the guild's drops and the recipes by profession
+local dd = NS.DropsDB()
+dd.k["0badf00d"] = { npc = 123456, inst = 2981, diff = 0, day = NS.DropsToday(), o = "00000001", it = { [900010] = 1, [900011] = 1 } }
+NS.Fire("DROPS_CHANGED")
+s.keep:SetChecked(true)
+s.raid:SetValue("hyjal")
+s.go:Click()
+local kinds = {}
+for _, e in ipairs(F.cats.items) do kinds[#kinds + 1] = e.kind .. ":" .. tostring(e.label) end
+local list = table.concat(kinds, " | ")
+assert(has(list, "trash:Trash") and has(list, "head:Rezepte") and has(list, "recipe:- Schneiderei"), list)
+local trash, recipe
+for i, e in ipairs(F.cats.items) do
+    if e.kind == "trash" then trash = i elseif e.kind == "recipe" then recipe = i end
+end
+F.cats.offset = math.max(0, recipe - F.cats.rowCount)
+F.cats:Redraw()
+F.cats.rows[recipe - F.cats.offset]:Click()
+assert(#F.items.items == 1 and F.items.items[1].id == 900010, "the pattern under Schneiderei")
+F.cats.offset = math.max(0, trash - F.cats.rowCount)
+F.cats:Redraw()
+F.cats.rows[trash - F.cats.offset]:Click()
+local ids = {}
+for _, e in ipairs(F.items.items) do ids[e.id] = true end
+assert(ids[900011] and ids[900010], "both in the trash")
+
+-- the view "Raider": everyone in the group, the open ones first
+assert(F.raiders:IsShown() and has(F.raiders.label:GetText(), "Raider ("), F.raiders.label:GetText())
+F.raiders:Click()
+local rr = F.items.items
+assert(rr[1] and rr[1].raider and #rr == 2, "two raiders")
+assert(rr[1].name == "Fraktur" and rr[1].state == "open", "the open one first: " .. tostring(rr[1].name))
+assert(has(F.items.rows[1].who:GetText(), "noch nichts reserviert"), F.items.rows[1].who:GetText())
+assert(not F.items.rows[1].act:IsShown(), "no action on a raider")
+F.raiders:Click()
+assert(not F.items.items[1] or not F.items.items[1].raider, "back to the items")
+
+-- the window grows with the grip's size: more rows fit
+local before = F.items.rowCount
+F:SetSize(820, 760)
+R.Window.Fit()
+assert(F.items.rowCount > before and F.cats.rowCount > 18, "more rows in a bigger window")
+
+-- hard reserves: chosen per raid in the start window, kept for next time, nobody reserves them
+R.Finish()
+R.Window.ShowStart()
+s.raid:SetValue("barrow")
+R.Window.StartHardText()
+assert(has(s.hard.label:GetText(), "keine"), s.hard.label:GetText())
+s.hard:Click()
+local P = _G.AmisiaSRHardPicker
+assert(P and P:IsShown(), "the picker")
+assert(P.cats.items[1].label == "Chillhowl", "the raid's bosses")
+local hrItem = P.items.items[1].id
+P.items.rows[1].hr:Click()
+assert(has(P.state:GetText(), "1 Hard-Reserves gewählt"), P.state:GetText())
+P.done:Click()
+assert(not P:IsShown() and AmisiaDB.settings.srHard.barrow[1] == hrItem, "kept for the raid")
+assert(has(s.hard.label:GetText(), "1 Items"), s.hard.label:GetText())
+s.keep:SetChecked(false)
+s.go:Click()
+assert(AmisiaDB.softres.hard[hrItem] ~= nil and NS.HardReserveText(hrItem) == "HR", "a hard reserve of the round")
+local ok, why = R.Request("+", hrItem)
+assert(ok == false and why == R.RESULT.HARD, "nobody reserves it, not even the host")
+F.cats.rows[4]:Click()
+for i, e in ipairs(F.items.items) do
+    if e.id == hrItem then
+        local row = F.items.rows[i]
+        assert(row and row.act.label:GetText() == "Hard-Reserve" and not row.act:IsEnabled(), "shown as HR")
+    end
+end

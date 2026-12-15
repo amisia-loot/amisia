@@ -116,6 +116,8 @@ return function(root, marks)
         add("lrole", type(f.layoutRole) == "string" and esc(f.layoutRole) or nil)
         add("lband", f.layoutBand and ids[f.layoutBand] and tostring(ids[f.layoutBand]) or nil)
         add("emptyState", f.isEmptyState and "true" or nil)
+        -- a green button (W.Button opts.green): a start, not one of the red ones (D-67)
+        add("green", f.isGreen and "true" or nil)
         local text = f.text
         if type(text) == "number" then text = tostring(text) end
         if type(text) == "string" and text ~= "" then add("text", esc(text)) end

@@ -222,6 +222,30 @@ function W.Button(parent, label, width, onClick, opts)
     b:SetSize(width or T.BUTTON_W, (opts and opts.height) or T.BUTTON_H)
     b:SetText(label or "")
     if onClick then b:SetScript("OnClick", onClick) end
+    if opts and opts.green then W.GreenButton(b) end
+    return b
+end
+
+-- The client's red button turned green (the start of something, as "SR-Runde starten"): its slices grey, then tinted
+-- T.GREEN_BUTTON; the template sets them again on a press and on enable, so the tint follows. Not one of the red
+-- buttons of D-67 (b.isGreen).
+function W.GreenButton(b)
+    b.isGreen = true
+    local c = T.GREEN_BUTTON
+    local function tint()
+        for _, k in ipairs({ "Left", "Right", "Center", "Middle" }) do
+            local t = b[k]
+            if t and t.SetVertexColor then
+                if t.SetDesaturated then t:SetDesaturated(true) end
+                local v = (b.IsEnabled and not b:IsEnabled()) and 0.55 or 1
+                t:SetVertexColor(c[1] * v, c[2] * v, c[3] * v)
+            end
+        end
+    end
+    tint()
+    for _, script in ipairs({ "OnMouseDown", "OnMouseUp", "OnEnable", "OnDisable", "OnShow" }) do
+        if b.HookScript then b:HookScript(script, tint) end
+    end
     return b
 end
 
@@ -2190,6 +2214,23 @@ function W.Window(name, width, height, opts)
             if F.SetBorder then pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortrait") end
             if F.SetPortraitShown then F:SetPortraitShown(false) end
             if F.SetTitleOffsets then F:SetTitleOffsets(0, 0) end
+            -- the layout without portrait sets its left metal T.METAL_REACH px inside the frame, and the rock ground
+            -- showed left of it (user 2026-12-15, "der hintergrund schaut etwas raus über den rahmen"): the metal moves
+            -- out to the frame's edge, the ground runs on under its inner side so no gap opens
+            if F.NineSlice and F.NineSlice.ClearAllPoints then
+                F.NineSlice:ClearAllPoints()
+                F.NineSlice:SetPoint("TOPLEFT", F, "TOPLEFT", -T.METAL_REACH, 0)
+                F.NineSlice:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
+            end
+            if F.Bg and F.Bg.GetNumPoints then
+                for i = 1, F.Bg:GetNumPoints() do
+                    local point, rel, relPoint, x, y = F.Bg:GetPoint(i)
+                    if point == "TOPLEFT" then
+                        F.Bg:SetPoint("TOPLEFT", rel, relPoint, (x or 0) - T.METAL_REACH + 3, y or 0)
+                        break
+                    end
+                end
+            end
         end
         if opts.background and F.Bg and hasAtlas(opts.background) then
             if F.Bg.SetHorizTile then F.Bg:SetHorizTile(false) end

@@ -6924,6 +6924,20 @@ machen das wir ein fenster haben und alle raider können darüber ihr srs machen
   älter als 12 Stunden ist, endet von selbst. Eine verdeckte softres.it-Liste bleibt in der Runde verdeckt.
 - **Last:** Raider lesen ihre eigenen SRs aus den Einträgen und fragen nur, was fehlt, versetzt um 2 bis 12 s; `?` höchstens alle 10 s je Raider;
   eine lange Namensliste geht in Teilen (`a`).
+**Nachtrag 2026-12-15 (Nutzer: "können wir die sr runde auch schon in der grp starten", "trash und recipes pro raid", "sr abbrechen
+button ... falls man den falschen raid ausgewählt hat"):** Die Runde geht auch in einer eigenen Gruppe, Nachrichten und Ansagen dann in den
+Gruppenkanal; wird sie zum Raid, läuft die Runde dort weiter (wie beim verbreiteten Reserve-Addon). Starten dürfen dort der Gruppenleiter und
+Offiziere. Das Fenster zeigt je Raid "Trash" und "Rezepte" nach Beruf, aus Amisias eigenen Daten (Trash-Quelle, Drops der Gilde in der Instanz,
+Berufsdaten), nie aus den Daten eines fremden Addons. "Abbrechen" beendet die Runde und holt die Liste davor zurück (nur im Speicher bis zum
+nächsten Start); eine behaltene Liste bleibt mit dem, was reserviert wurde.
+**Nachtrag 2026-12-15 (Nutzer: "items ... Hard Reserven und die kann dann keiner mehr auswählen", "button wo wir alle raider sehen",
+"fenster kleiner und größer ziehen"):** Hard-Reserves wählt die Lootleitung im Startfenster aus der Beute des Raids (wie das andere Addon: vor dem
+Start, in der Runde nicht änderbar); Amisia merkt sie sich je Raid (`settings.srHard`). Sie stehen in der `hard`-Liste wie die vom softres.it-Code
+(ohne Empfänger: "HR"), niemand reserviert sie, alle erfahren sie per `SH`. Der Knopf "Raider" zeigt alle in Gruppe oder Raid mit ihrem Stand
+(nicht für Raider einer verdeckten Runde); das SR-Fenster lässt sich am Griff unten rechts in der Größe ziehen.
+Der Knopf "SR-Runde starten" ist grün wie "Importieren", nur grün (Nutzer: "so machen wie der Importieren button nur in grün"):
+`W.Button` mit `opts.green` (`W.GreenButton`: die roten Teile grau, dann `T.GREEN_BUTTON`); ein grüner Knopf zählt nicht zu den roten
+Knöpfen von D-67 (`tools/ui_layout.py` red, `tests/uidump.lua` `green`).
 **Grund:** Ein Raidabend ohne softres.it-Link und Einfügen; Raider aus anderen Gilden sollen mitmachen können.
 **Folge:** Nachrichten `SS`, `SW`, `SA`, `SI`; `softres.round`; Einstellungen `softres.roundOpen`, `softres.roundChat`; neue Dateien
 `Raid/SoftResRound.lua`, `UI/SoftResWindow.lua` (Forever): nach dem Release WoW ganz neu starten.

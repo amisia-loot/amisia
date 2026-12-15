@@ -76,6 +76,10 @@ T.HEADER_H = 25       -- the section header (ListHeaderVisualTemplate)
 T.HEADER_TEXT_X = 8   -- its text from the left edge (and the collapse mark's room on the right: 24)
 T.SECTION_GAP = 12    -- after a section of rows (settings)
 T.WINDOW_PAD = 18     -- content of a side window from its left and right edge (12 still touched the border in the game)
+-- how far the client's frame without portrait sets its left metal inside the window (W.Window moves it out)
+T.METAL_REACH = 11
+-- the tint of a green button (W.GreenButton) over the client's red one made grey
+T.GREEN_BUTTON = { 0.45, 0.95, 0.35 }
 T.SCROLLBAR_GAP = 4   -- between a list and its bar
 T.SCROLL_ROOM = 12    -- what a list leaves free at its right for the bar (gap + the client's minimal scroll bar, 8)
 T.HOVER_ALPHA = 0.5   -- the recipe list's hover glow on rows
@@ -958,11 +962,13 @@ T.SRIMPORT = {
 -- the name and under it the reservers, the action ACT_W wide at the right), at the bottom the result line and the buttons.
 -- START_*: the window "SR-Runde starten" (label LABEL_W wide, its field at FIELD_X, ROW_H per row from ROWS_Y).
 T.SRROUND = {
-    W = 660, H = 480, STATE_Y = -30, TEXT_H = 26,
-    LEFT_W = 180, SEARCH_Y = -58, CAT_Y = -86, CAT_ROWS = 14, CAT_ROW_H = 22, CAT_PAD = 8,
-    ITEM_X = 200, ITEM_Y = -58, ITEM_ROWS = 10, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
+    W = 680, H = 560, STATE_Y = -30, TEXT_H = 26,
+    LEFT_W = 200, SEARCH_Y = -58, CAT_Y = -86, CAT_ROWS = 18, CAT_ROW_H = 22, CAT_PAD = 8,
+    ITEM_X = 220, ITEM_Y = -58, ITEM_ROWS = 13, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
     ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10,
-    START_W = 360, START_H = 290, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 140,
+    LIST_BOTTOM = 72, GRIP = 16, MIN_W = 560, MIN_H = 360, MAX_W = 1400, MAX_H = 1100,   -- the grip sizes it within these
+    START_W = 380, START_H = 330, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 150,
+    PICK_W = 640, PICK_H = 520, PICK_ROWS = 17, PICK_ITEM_ROWS = 12, HR_W = 80,   -- the window "Hard-Reserves wählen"
 }
 
 -- the window "Gewichte" (F-230, Amisia_Gear/Gear/WeightsFrame.lua): from the top the line of the spec, the set row

@@ -20,7 +20,7 @@ wenn ein Raidabend ohne softres.it-Link und ohne Einfügen auskommt.
   kleines Fenster fragt: Raid (die Raids aus den Daten, der aktuelle vorgewählt), SRs je Raider (1 bis 5,
   Vorschlag 2), "Ein Item mehrfach" (aus), "Verdeckt" (aus: jeder sieht nur seine eigenen), Ende nach
   Minuten (leer = bis "Schließen"). "Starten" sagt die Runde im Raidchat an und öffnet bei allen mit
-  Amisia das SR-Fenster. Während der Runde: "Schließen" / "Wieder öffnen", im Fenster je Reservierung
+  Amisia das SR-Fenster. Während der Runde: "SRs schließen" / "SRs wieder öffnen", im Fenster je Reservierung
   per Rechtsklick "Entfernen" (mit Flüstern an den Raider).
 - **SR-Fenster (alle):** Aufbau wie im Bild, im Amisia-Stil (`W.Window`, Theme): oben Raid, Lootleitung,
   "Noch 1 von 2 frei" und die Restzeit; links "Meine SRs", "Alle SRs" (nicht bei verdeckt), "Suche"
@@ -143,4 +143,7 @@ wenn ein Raidabend ohne softres.it-Link und ohne Einfügen auskommt.
 - 2026-12-15: Frage 4: "Nur Forever" -> Runde und Fenster nur auf Forever.
 - 2026-12-15: Frage 5: "Automatisch, abschaltbar" -> das Fenster öffnet sich beim Start (im Kampf danach),
   Einstellung `softres.roundOpen`.
+- 2026-12-15 (nach 2.146.0): "können wir die sr runde auch schon in der grp starten", "wie macht es [das andere Addon]" (auch in der
+  Gruppe) -> Runde auch in einer eigenen Gruppe, Gruppenkanal, beim Umwandeln weiter im Raid; "trash und recipes pro raid" -> links "Trash"
+  und "Rezepte" nach Beruf; "sr abbrechen button ... falscher raid" -> "Abbrechen" holt die Liste davor zurück und öffnet das Startfenster.
 - 2026-12-15: Frage 3 und die ganze Spec: "Passt, bauen" -> Vorbelegung 2 SRs, mehrfach aus, verdeckt aus, kein Ende.

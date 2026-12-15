@@ -540,7 +540,8 @@ end
 function ns.HardReserveText(item)
     local h = ns.HardReserveOf(item)
     if not h then return nil end
-    local text = L["HR: %s"]:format(h.to ~= "" and h.to or L["unbekannt"])
+    -- a hard reserve of an SR round names nobody (F-309): "HR" alone
+    local text = h.to ~= "" and L["HR: %s"]:format(h.to) or L["HR##Markierung"]
     if h.note ~= "" then text = text .. " (" .. h.note .. ")" end
     return text
 end

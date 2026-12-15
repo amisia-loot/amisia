@@ -20,6 +20,7 @@ local GetItemInfo = C_Item.GetItemInfo
 local RW = {}
 R.Window = RW
 local F, startF
+local place, buildGrip
 local chosen = { kind = "mine" }   -- the shown view: { kind = mine/all/search/boss/trash, i = boss index }
 local search = ""
 
@@ -32,6 +33,7 @@ local RESULT_TEXT = {
     [RES.RAID] = L["Du bist nicht im Raid der Lootleitung."],
     [RES.NOTRES] = L["Das Item hattest du nicht reserviert."],
     [RES.BUSY] = L["Zu viele Anfragen, kurz warten."],
+    [RES.HARD] = L["Das Item ist eine Hard-Reserve: niemand kann es reservieren."],
 }
 
 local function itemIcon(id)
@@ -68,8 +70,9 @@ end
 local function categories(v)
     local out = { { kind = "mine", label = L["Meine SRs"], count = #v.mine } }
     if not v.hidden or v.host then
+        -- the reservations, as "Meine SRs" counts them (an item two raiders want counts twice)
         local n = 0
-        for _ in pairs(v.items or {}) do n = n + 1 end
+        for _, names in pairs(v.items or {}) do n = n + #names end
         out[#out + 1] = { kind = "all", label = L["Alle SRs"], count = n }
     end
     if search ~= "" then out[#out + 1] = { kind = "search", label = L["Suche"] } end
@@ -77,6 +80,13 @@ local function categories(v)
     local loot = R.Loot(v.key)
     for i, b in ipairs(loot.bosses) do out[#out + 1] = { kind = "boss", i = i, label = b.name, count = #b.items } end
     if #loot.trash > 0 then out[#out + 1] = { kind = "trash", label = L["Trash##SR"], count = #loot.trash } end
+    -- the recipes by profession, under a grey head as the raid's other groups
+    if #loot.recipes > 0 then
+        out[#out + 1] = { kind = "head", grey = true, label = L["Rezepte"] }
+        for i, g in ipairs(loot.recipes) do
+            out[#out + 1] = { kind = "recipe", i = i, label = "- " .. g.name, count = #g.items }
+        end
+    end
     return out
 end
 
@@ -104,6 +114,9 @@ local function itemIds(v)
         return b and b.items or {}
     elseif chosen.kind == "trash" then
         return loot.trash
+    elseif chosen.kind == "recipe" then
+        local g = loot.recipes[chosen.i]
+        return g and g.items or {}
     elseif chosen.kind == "search" then
         local linked = ns.ItemID(search)
         if linked then return { linked } end
@@ -139,7 +152,7 @@ end
 
 local function fillCat(r, e)
     local head = e.kind == "head"
-    r.label:SetText(head and (T.GOLD_TEXT .. e.label .. "|r") or e.label)
+    r.label:SetText(head and ((e.grey and GREY or T.GOLD_TEXT) .. e.label .. "|r") or e.label)
     r.count:SetText(e.count and e.count > 0 and (GREY .. e.count .. "|r") or "")
     r.sel:SetShown(not head and e.kind == chosen.kind and e.i == chosen.i)
     r.bg:SetShown(not head)
@@ -194,7 +207,7 @@ local function buildItem(r)
     r.back:SetPoint("RIGHT", r.act, "LEFT", -T.CHIP_GAP, 0)
     local function enter(self)
         local e = (self.item or self:GetParent().item)
-        if not e then return end
+        if not e or e.raider then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(W.ItemLink(e.id))
         GameTooltip:Show()
@@ -206,7 +219,7 @@ local function buildItem(r)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(self, button)
         local e = self.item
-        if not e then return end
+        if not e or e.raider then return end
         if IsShiftKeyDown and IsShiftKeyDown() then
             local _, link = GetItemInfo(e.id)
             if link then W.InsertLink(link) end
@@ -226,11 +239,39 @@ local function buildItem(r)
     end)
 end
 
+local RAIDER_STATE = {
+    full = { GREEN, L["%d von %d · fertig"] }, part = { ORANGE, L["%d von %d##SR"] },
+    none = { GREY, L["will nichts reservieren"] }, open = { RED, L["noch nichts reserviert"] },
+}
+
+-- a row of the view "Raider": the class icon, the name in class colour, how far the raider is
+local function fillRaider(r, e)
+    W.SetClassIcon(r.icon.tex, e.class)
+    r.icon.tex:Show()
+    W.SetBorderColor(r.icon.edges, 0.3, 0.3, 0.3, 1)
+    r.name:SetText(ns.ClassColored(e.name, e.class))
+    local st = RAIDER_STATE[e.state] or RAIDER_STATE.open
+    r.who:SetText(st[1] .. st[2]:format(e.n, e.max or 0) .. "|r")
+    r.act:Hide()
+    r.back:Hide()
+end
+
 local function fillItem(r, e)
+    if e.raider then return fillRaider(r, e) end
+    r.icon.tex:SetTexCoord(0, 1, 0, 1)
+    r.act:Show()
     r.icon.tex:SetTexture(itemIcon(e.id))
     local c = T.QUALITY_RGB[R.Quality(e.id) or 1] or T.QUALITY_RGB[1]
     W.SetBorderColor(r.icon.edges, c[1], c[2], c[3], 1)
     r.name:SetText(W.ItemText(e.id))
+    if e.hard then
+        r.who:SetText(RED .. L["Hard-Reserve: nicht reservierbar"] .. "|r")
+        r.act.label:SetText(L["Hard-Reserve"])
+        r.act:SetOn(false)
+        r.act:SetEnabled(false)
+        r.back:Hide()
+        return
+    end
     if e.hidden and not e.host then
         r.who:SetText(e.mineN > 0 and (GREEN .. L["von dir reserviert"] .. "|r") or "")
     else
@@ -258,7 +299,7 @@ end
 ---------------------------------------------------------------------------
 local function stateText(v)
     if not v then
-        return GREY .. L["Keine SR-Runde. Die Lootleitung startet sie auf der Seite Soft-Reserves."] .. "|r"
+        return GREY .. L["Keine SR-Runde. Die Lootleitung startet sie auf der Seite Soft-Reserves, in der Gruppe oder im Raid."] .. "|r"
     end
     local parts = { T.GOLD_TEXT .. R.RaidName(v.key) .. "|r", L["Lootleitung: %s"]:format(v.hostName or "?") }
     if v.stale then
@@ -285,12 +326,23 @@ local function refresh()
     local v = R.View()
     F.state:SetText(stateText(v))
     local host = v and v.host
+    F.cancel:SetShown(host and true or false)
     F.close:SetShown(host and v.open and true or false)
     F.reopen:SetShown(host and not v.open and true or false)
     F.finish:SetShown(host and true or false)
     F.none:SetShown(v and not host and v.open and #v.mine == 0 and not v.none and true or false)
     F.start:SetShown(not v and R.CanHost())
-    W.Row(F, { F.start, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
+    -- who has reserved and who not (not for a raider of a hidden round)
+    local raiders, done = R.Raiders(v)
+    F.raiders:SetShown(raiders ~= nil)
+    if raiders then
+        F.raiders.label:SetText(L["Raider (%d/%d)"]:format(done, #raiders))
+        W.FitChip(F.raiders)
+        F.raiders:SetOn(chosen.kind == "raiders")
+    elseif chosen.kind == "raiders" then
+        chosen = { kind = "mine" }
+    end
+    W.Row(F, { F.start, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
         { point = "BOTTOMRIGHT", right = true, shown = true })
     if not v then
         F.cats:SetItems({})
@@ -306,15 +358,24 @@ local function refresh()
     end
     local cats = categories(v)
     -- a view that went (a hidden round, an empty search) falls back to the own SRs
-    local found = false
+    local found = chosen.kind == "raiders"
     for _, e in ipairs(cats) do if e.kind == chosen.kind and e.i == chosen.i then found = true end end
     if not found then chosen = { kind = "mine" } end
     F.cats:SetItems(cats)
     local rows = {}
+    if chosen.kind == "raiders" then
+        for _, e in ipairs(raiders or {}) do
+            rows[#rows + 1] = { raider = true, name = e.name, class = e.class, n = e.n, max = v.max, state = e.state }
+        end
+        F.items:SetItems(rows)
+        F.empty:SetText("")
+        return
+    end
     for _, id in ipairs(itemIds(v)) do
         local mineN = R.MineCount(v, id)
         rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, pending = v.pending and v.pending[id] ~= nil,
-            open = v.open, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host }
+            open = v.open, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
+            hard = v.hard and v.hard[id] and true or nil }
     end
     F.items:SetItems(rows)
     local emptyText = ""
@@ -333,12 +394,93 @@ local function refresh()
 end
 RW.Refresh = refresh
 
+-- Size and place of the window: settings.srWindow = { point, x, y, w, h }.
+place = function()
+    AmisiaDB.settings = AmisiaDB.settings or {}
+    local st = AmisiaDB.settings.srWindow
+    if type(st) ~= "table" then
+        st = {}
+        AmisiaDB.settings.srWindow = st
+    end
+    local w, h = tonumber(st.w), tonumber(st.h)
+    st.w = (w and w >= S.MIN_W and w <= S.MAX_W) and math.floor(w) or nil
+    st.h = (h and h >= S.MIN_H and h <= S.MAX_H) and math.floor(h) or nil
+    return st
+end
+
+-- The lists' rows for the window's height.
+function RW.Fit()
+    if not F then return end
+    local h = F:GetHeight() or S.H
+    F.cats:Fit(math.floor((h + S.CAT_Y - S.LIST_BOTTOM) / S.CAT_ROW_H))
+    F.items:Fit(math.floor((h + S.ITEM_Y - S.LIST_BOTTOM) / S.ITEM_ROW_H))
+end
+
+buildGrip = function()
+    local g = CreateFrame("Button", nil, F)
+    g:SetSize(S.GRIP, S.GRIP)
+    g:SetPoint("BOTTOMRIGHT", -2, 2)
+    g:SetFrameLevel(F:GetFrameLevel() + 10)
+    g:SetNormalTexture(T.RUNTIMER.GRIP_TEX .. "Up")
+    g:SetPushedTexture(T.RUNTIMER.GRIP_TEX .. "Down")
+    g:SetHighlightTexture(T.RUNTIMER.GRIP_TEX .. "Highlight")
+    local sx, sy, sw, sh
+    local function cursor()
+        local x, y = GetCursorPosition()
+        local scale = F:GetEffectiveScale()
+        scale = scale > 0 and scale or 1
+        return (x or 0) / scale, (y or 0) / scale
+    end
+    g:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" then return end
+        local left, top = F:GetLeft(), F:GetTop()
+        if left and top then
+            F:ClearAllPoints()
+            F:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+        end
+        sx, sy = cursor()
+        sw, sh = F:GetWidth(), F:GetHeight()
+        self:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate SR window resize", function()
+            local x, y = cursor()
+            F:SetSize(math.max(S.MIN_W, math.min(S.MAX_W, sw + (x - sx))), math.max(S.MIN_H, math.min(S.MAX_H, sh + (sy - y))))
+        end))
+    end)
+    local function stop(self)
+        if not sx then return end
+        self:SetScript("OnUpdate", nil)
+        sx, sy = nil, nil
+        local st = place()
+        st.w, st.h = math.floor(F:GetWidth() + 0.5), math.floor(F:GetHeight() + 0.5)
+        local left, top = F:GetLeft(), F:GetTop()
+        if left and top then
+            F:ClearAllPoints()
+            F:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left, top - (UIParent:GetHeight() or 0))
+        end
+        W.SaveWindowPlace(F, st)
+        refresh()
+    end
+    g:SetScript("OnMouseUp", stop)
+    g:SetScript("OnHide", stop)
+    W.Tooltip(g, L["Größe ändern"], L["Ziehen ändert die Größe des Fensters."])
+    F.grip = g
+end
+
 local function build()
-    F = W.Window("AmisiaSRRoundFrame", S.W, S.H, { title = L["SR-Fenster"], strata = "HIGH", onShow = refresh })
-    F:SetPoint("CENTER", 0, 40)
+    F = W.Window("AmisiaSRRoundFrame", S.W, S.H, { title = L["SR-Fenster"], strata = "HIGH", onShow = refresh,
+        onDragStop = function(f) W.SaveWindowPlace(f, place()) end })
+    local st = place()
+    F:SetSize(st.w or S.W, st.h or S.H)
+    W.PlaceWindow(F, st, "CENTER", UIParent, "CENTER", 0, 40)
     local pad = T.WINDOW_PAD
-    F.state = W.Text(F, T.FONT.text, S.W - 2 * pad)
+    F.raiders = W.Link(F, L["Raider"], function()
+        chosen = chosen.kind == "raiders" and { kind = "mine" } or { kind = "raiders" }
+        refresh()
+    end)
+    F.raiders:SetPoint("TOPRIGHT", -pad, S.STATE_Y + 5)
+    W.Tooltip(F.raiders, L["Raider"], L["Alle in der Gruppe oder im Raid: wer seine SRs schon gemacht hat, wer erst einen Teil und wer noch nichts."])
+    F.state = W.Text(F, T.FONT.text)
     F.state:SetPoint("TOPLEFT", pad, S.STATE_Y)
+    F.state:SetPoint("RIGHT", F.raiders, "LEFT", -T.CHIP_GAP, 0)
 
     F.search = W.SearchBox(F, S.LEFT_W, function(text)
         search = (text or ""):match("^%s*(.-)%s*$")
@@ -347,24 +489,40 @@ local function build()
     end)
     F.search:SetPoint("TOPLEFT", pad, S.SEARCH_Y)
 
-    F.cats = W.List(F, S.CAT_ROWS, S.CAT_ROW_H, buildCat, fillCat, { bar = false })
+    F.cats = W.List(F, S.CAT_ROWS, S.CAT_ROW_H, buildCat, fillCat)
     F.cats:SetPoint("TOPLEFT", pad, S.CAT_Y)
-    F.cats:SetWidth(S.LEFT_W)
+    F.cats:SetWidth(S.LEFT_W - T.SCROLL_ROOM)
 
     F.items = W.List(F, S.ITEM_ROWS, S.ITEM_ROW_H, buildItem, fillItem)
     F.items:SetPoint("TOPLEFT", S.ITEM_X, S.ITEM_Y)
-    F.items:SetWidth(S.W - S.ITEM_X - pad - T.SCROLL_ROOM)
-    F.empty = W.Text(F, T.FONT.text, S.W - S.ITEM_X - pad - T.SCROLL_ROOM, true)
+    F.items:SetPoint("TOPRIGHT", -(pad + T.SCROLL_ROOM), S.ITEM_Y)
+    F.empty = W.Text(F, T.FONT.text, nil, true)
     F.empty:SetPoint("TOPLEFT", S.ITEM_X + 8, S.ITEM_Y - 12)
+    F.empty:SetPoint("RIGHT", -(pad + T.SCROLL_ROOM), 0)
 
-    F.result = W.Text(F, T.FONT.text, S.W - 2 * pad, true)
+    F.result = W.Text(F, T.FONT.text, nil, true)
     F.result:SetPoint("BOTTOMLEFT", pad, S.RESULT_Y)
+    F.result:SetPoint("RIGHT", -pad, 0)
     F.result:SetHeight(S.TEXT_H)
     F.result:SetJustifyV("TOP")
 
     F.start = W.Button(F, L["SR-Runde starten"], 130, function() RW.ShowStart() end)
-    F.close = W.Button(F, L["Schließen##SR"], 110, function() R.Close() end)
-    F.reopen = W.Button(F, L["Wieder öffnen"], 110, function() R.Reopen() end)
+    F.close = W.Button(F, L["SRs schließen"], 110, function() R.Close() end)
+    F.reopen = W.Button(F, L["SRs wieder öffnen"], 110, function() R.Reopen() end)
+    -- a wrong raid chosen: the round goes, the list before comes back, the start window opens again
+    F.cancel = W.Link(F, L["Abbrechen##SR"], function()
+        local v = R.View()
+        local function go()
+            R.Cancel()
+            RW.ShowStart()
+        end
+        if v and (v.count or 0) > 0 then
+            W.Confirm(L["SR-Runde abbrechen"], L["Die Runde abbrechen? Die %d Reservierungen dieser Runde gehen verloren (eine behaltene Liste bleibt mit ihnen)."]:format(v.count),
+                L["Abbrechen##SR"], go, nil, L["Weiter##SR"])
+        else
+            go()
+        end
+    end)
     F.finish = W.Link(F, L["Beenden##SR"], function()
         W.Confirm(L["SR-Runde beenden"], L["Die Runde beenden? Die Liste bleibt als Soft-Reserve-Liste, die Raider können nichts mehr ändern."],
             L["Beenden##SR"], function() R.Finish() end)
@@ -373,10 +531,15 @@ local function build()
         local ok, why = R.Request("n", 0)
         if ok == nil then showResult(RED .. (why or "") .. "|r") end
     end)
-    for _, b in ipairs({ F.start, F.close, F.reopen, F.finish, F.none }) do W.FitChip(b) end
-    W.Tooltip(F.close, L["Schließen##SR"], L["Keine Änderungen mehr. Die Raider sehen \"Geschlossen\"; im Raidchat steht, wie viele reserviert haben."])
+    for _, b in ipairs({ F.start, F.cancel, F.close, F.reopen, F.finish, F.none }) do W.FitChip(b) end
+    W.Tooltip(F.cancel, L["Abbrechen##SR"], L["Falscher Raid? Bricht die Runde ab, die Liste davor kommt zurück, und das Startfenster geht wieder auf."])
+    W.Tooltip(F.close, L["SRs schließen"], L["Keine Änderungen mehr. Die Raider sehen \"Geschlossen\"; im Raidchat steht, wie viele reserviert haben."])
     W.Tooltip(F.finish, L["Beenden##SR"], L["Beendet die Runde: die Fenster der Raider gehen zu, die Liste bleibt die Soft-Reserve-Liste."])
     W.Tooltip(F.none, L["Ich will nichts reservieren"], L["Sagt der Lootleitung, dass du nichts willst: du stehst dann nicht unter \"Im Raid ohne Reserve\"."])
+    -- the grip at the bottom right sizes the window; the lists take the rows that fit
+    F:SetScript("OnSizeChanged", function() RW.Fit() end)
+    buildGrip()
+    RW.Fit()
     -- the time left ticks while the window is open
     local since = 0
     F:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate SR window", function(_, elapsed)
@@ -427,6 +590,133 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
 end)
 
 ---------------------------------------------------------------------------
+-- The window "Hard-Reserves wählen" (AmisiaSRHardPicker): the chosen raid's bosses, trash and recipes on the left, their
+-- items with a chip "HR" on the right; "Fertig" keeps the choice for the start window and for this raid next time
+-- (settings.srHard[raid key] = { item ids }).
+---------------------------------------------------------------------------
+local pickF
+local pick = { key = nil, sel = {}, chosen = 1, onDone = nil }
+
+local function savedHard(key)
+    AmisiaDB.settings = AmisiaDB.settings or {}
+    local all = AmisiaDB.settings.srHard
+    if type(all) ~= "table" then all = {}; AmisiaDB.settings.srHard = all end
+    local set = {}
+    for _, id in ipairs(type(all[key]) == "table" and all[key] or {}) do
+        id = tonumber(id)
+        if id and id >= 1 and id <= 9999999 then set[id] = true end
+    end
+    return set
+end
+RW.SavedHard = savedHard
+
+local function pickGroups()
+    local loot = R.Loot(pick.key)
+    local out = {}
+    for _, b in ipairs(loot.bosses) do out[#out + 1] = { label = b.name, items = b.items } end
+    if #loot.trash > 0 then out[#out + 1] = { label = L["Trash##SR"], items = loot.trash } end
+    for _, g in ipairs(loot.recipes) do out[#out + 1] = { label = L["Rezepte"] .. ": " .. g.name, items = g.items } end
+    return out
+end
+
+local function pickRefresh()
+    if not pickF or not pickF:IsShown() then return end
+    local groups = pickGroups()
+    if not groups[pick.chosen] then pick.chosen = 1 end
+    local cats = {}
+    for i, g in ipairs(groups) do
+        local n = 0
+        for _, id in ipairs(g.items) do if pick.sel[id] then n = n + 1 end end
+        cats[i] = { i = i, label = g.label, count = n, total = #g.items }
+    end
+    pickF.cats:SetItems(cats)
+    local rows = {}
+    for _, id in ipairs(groups[pick.chosen] and groups[pick.chosen].items or {}) do rows[#rows + 1] = { id = id } end
+    pickF.items:SetItems(rows)
+    pickF.state:SetText(T.GOLD_TEXT .. R.RaidName(pick.key) .. "|r · " .. L["%d Hard-Reserves gewählt"]:format(ns.Count(pick.sel)))
+end
+
+local function buildPick()
+    pickF = W.Window("AmisiaSRHardPicker", S.PICK_W, S.PICK_H, { title = L["Hard-Reserves wählen"], strata = "DIALOG", onShow = pickRefresh })
+    pickF:SetPoint("CENTER", 0, 40)
+    local pad = T.WINDOW_PAD
+    pickF.state = W.Text(pickF, T.FONT.text)
+    pickF.state:SetPoint("TOPLEFT", pad, S.STATE_Y)
+    pickF.state:SetPoint("RIGHT", -pad, 0)
+    pickF.cats = W.List(pickF, S.PICK_ROWS, S.CAT_ROW_H, function(r)
+        r.sel = W.SelectBar(r)
+        r.label = W.Text(r, T.FONT.body, S.LEFT_W - 2 * S.CAT_PAD - 40)
+        r.label:SetPoint("LEFT", S.CAT_PAD, 0)
+        r.count = W.Text(r, T.FONT.text, 40)
+        r.count:SetPoint("RIGHT", -S.CAT_PAD, 0)
+        r.count:SetJustifyH("RIGHT")
+        r:SetScript("OnClick", function(self)
+            if self.item then pick.chosen = self.item.i; pickRefresh() end
+        end)
+    end, function(r, e)
+        r.label:SetText(e.label)
+        r.count:SetText(e.count > 0 and (RED .. e.count .. "|r") or (GREY .. e.total .. "|r"))
+        r.sel:SetShown(e.i == pick.chosen)
+    end)
+    pickF.cats:SetPoint("TOPLEFT", pad, S.SEARCH_Y)
+    pickF.cats:SetWidth(S.LEFT_W - T.SCROLL_ROOM)
+    pickF.items = W.List(pickF, S.PICK_ITEM_ROWS, S.ITEM_ROW_H, function(r)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(S.ICON, S.ICON)
+        r.icon:SetPoint("LEFT", S.ICON_X, 0)
+        r.name = W.Text(r, T.FONT.body)
+        r.name:SetPoint("LEFT", S.NAME_X, 0)
+        r.name:SetPoint("RIGHT", -(S.HR_W + 8), 0)
+        r.hr = W.Chip(r, L["HR##Markierung"], S.HR_W, function(self)
+            local e = self:GetParent().item
+            if not e then return end
+            pick.sel[e.id] = (not pick.sel[e.id]) or nil
+            pickRefresh()
+        end)
+        r.hr:SetPoint("RIGHT", -4, 0)
+        r:SetScript("OnEnter", function(self)
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(W.ItemLink(self.item.id))
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end, function(r, e)
+        r.icon:SetTexture(itemIcon(e.id))
+        r.name:SetText(W.ItemText(e.id))
+        r.hr:SetOn(pick.sel[e.id] == true)
+        r.hr.label:SetText(pick.sel[e.id] and L["HR##Markierung"] or L["HR setzen"])
+    end)
+    pickF.items:SetPoint("TOPLEFT", S.ITEM_X, S.SEARCH_Y)
+    pickF.items:SetPoint("TOPRIGHT", -(pad + T.SCROLL_ROOM), S.SEARCH_Y)
+    local done = W.Button(pickF, L["Fertig"], 110, function()
+        AmisiaDB.settings.srHard[pick.key] = ns.SortedKeys(pick.sel)
+        pickF:Hide()
+        if pick.onDone then pick.onDone() end
+    end)
+    done:SetPoint("BOTTOMRIGHT", -pad, S.BUTTON_Y)
+    pickF.done = done
+    local none = W.Link(pickF, L["Keine##HR"], function()
+        pick.sel = {}
+        pickRefresh()
+    end)
+    W.FitChip(none)
+    none:SetPoint("RIGHT", done, "LEFT", -T.CHIP_GAP, 0)
+    pickF.none = none
+    ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
+        if pickF:IsShown() then C_Timer.After(0.5, pickRefresh) end
+    end)
+end
+
+-- Opens the choice of hard reserves for the raid key; onDone after "Fertig".
+function RW.PickHard(key, onDone)
+    if not pickF then buildPick() end
+    pick.key, pick.sel, pick.chosen, pick.onDone = key, savedHard(key), 1, onDone
+    pickF:Show()
+    pickRefresh()
+end
+
+---------------------------------------------------------------------------
 -- The window "SR-Runde starten"
 ---------------------------------------------------------------------------
 local function startRow(i, label, field)
@@ -441,7 +731,7 @@ end
 local function buildStart()
     startF = W.Window("AmisiaSRRoundStart", S.START_W, S.START_H, { title = L["SR-Runde starten"], strata = "DIALOG" })
     startF:SetPoint("CENTER", 0, 80)
-    startF.raid = W.Choice(startF, S.FIELD_W)
+    startF.raid = W.Choice(startF, S.FIELD_W, function() RW.StartHardText() end)
     startRow(1, L["Raid"], startF.raid)
     startF.max = W.Stepper(startF, S.FIELD_W)
     startF.max:Configure(1, 5, 1)
@@ -454,15 +744,23 @@ local function buildStart()
     startF.minutes = W.NumberStepper(startF, S.FIELD_W)
     startF.minutes:Configure(0, 600, 5, function(m) return m == 0 and L["kein Ende"] or L["%d Minuten##SR"]:format(m) end)
     startRow(5, L["Ende nach"], startF.minutes)
+    -- the hard reserves of the chosen raid (kept per raid): nobody reserves them
+    startF.hard = W.Link(startF, "", function()
+        if not startF.raid.current then return end
+        RW.PickHard(startF.raid.current, function() RW.StartHardText() end)
+    end)
+    startRow(6, L["Hard-Reserves"], startF.hard)
+    W.Tooltip(startF.hard, L["Hard-Reserves"], L["Items dieses Raids, die niemand reservieren kann (z. B. für die Gilde). Amisia merkt sie sich je Raid."])
     startF.keep = W.Toggle(startF)
-    startF.keepLabel = startRow(6, L["Geladene Liste behalten"], startF.keep)
+    startF.keepLabel = startRow(7, L["Geladene Liste behalten"], startF.keep)
     W.Tooltip(startF.keep, L["Geladene Liste behalten"], L["An: die Runde schreibt in die geladene Liste (z. B. einen softres.it-Import). Aus: die Runde beginnt mit einer leeren Liste."])
     startF.result = W.Text(startF, T.FONT.text, S.START_W - 2 * T.WINDOW_PAD, true)
     startF.result:SetPoint("BOTTOMLEFT", T.WINDOW_PAD, S.RESULT_Y)
     local go = W.Button(startF, L["Starten"], 110, function()
         local ok, why = R.Start({ key = startF.raid.current, max = startF.max.current, dup = startF.dup:GetChecked(),
             hidden = startF.hidden:GetChecked(), minutes = (startF.minutes.current or 0) > 0 and startF.minutes.current or nil,
-            keep = startF.keep:IsShown() and startF.keep:GetChecked() })
+            keep = startF.keep:IsShown() and startF.keep:GetChecked(),
+            hard = ns.SortedKeys(savedHard(startF.raid.current or "")) })
         if not ok then startF.result:SetText(RED .. (why or "") .. "|r") return end
         startF:Hide()
         RW.Show()
@@ -471,9 +769,17 @@ local function buildStart()
     startF.go = go
 end
 
+-- The start window's line of hard reserves: "keine" or "3 Items" for the chosen raid.
+function RW.StartHardText()
+    if not startF then return end
+    local n = startF.raid.current and ns.Count(savedHard(startF.raid.current)) or 0
+    startF.hard.label:SetText(n > 0 and L["%d Items · ändern"]:format(n) or L["keine · auswählen"])
+    W.FitChip(startF.hard)
+end
+
 function RW.ShowStart()
     if not R.CanHost() then
-        ns.msg(L["Eine SR-Runde starten Offiziere oder die Raidleitung, in einem eigenen Raid."])
+        ns.msg(L["Eine SR-Runde starten Offiziere oder die Leitung, in einer eigenen Gruppe oder einem Raid."])
         return
     end
     if not startF then buildStart() end
@@ -494,6 +800,7 @@ function RW.ShowStart()
     end
     -- a list hidden on softres.it stays hidden when the round keeps it
     startF.hidden:SetChecked(own and sr.hidden and true or false)
+    RW.StartHardText()
     startF.result:SetText("")
     startF:Show()
 end

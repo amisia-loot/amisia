@@ -466,8 +466,11 @@ local VALID = {
         and (f[6] == "o" or f[6] == "c" or f[6] == "x") and (f[7] == "-" or isHex(f[7], 16)) and isNum(f[8], 0, 9999) end,
     SW = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "+" or f[2] == "-" or f[2] == "n" or f[2] == "?")
         and isNum(f[3], 0, 9999999) end,
-    SA = function(f) return #f >= 6 and isNum(f[1], 1, 4e9) and isNum(f[2], 0, 9999999) and isNum(f[3], 0, 7) and isNum(f[4], 0, 5)
+    SA = function(f) return #f >= 6 and isNum(f[1], 1, 4e9) and isNum(f[2], 0, 9999999) and isNum(f[3], 0, 8) and isNum(f[4], 0, 5)
         and (f[5] == "-" or (#f[5] <= 200 and f[5]:match("^%d+[%d,]*$") ~= nil)) and (f[6] == "0" or f[6] == "1") end,
+    -- SH <round id> <r|a> <the hard reserves' item ids, comma, or ->
+    SH = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "r" or f[2] == "a")
+        and (f[3] == "-" or (#f[3] <= 240 and f[3]:match("^%d+[%d,]*$") ~= nil)) end,
     SI = function(f)
         if #f < 2 or #f > 42 or not isNum(f[1], 1, 4e9) or (f[2] ~= "r" and f[2] ~= "u" and f[2] ~= "a") then return false end
         for i = 3, #f do

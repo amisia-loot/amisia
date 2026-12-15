@@ -8,6 +8,8 @@
 --                       after a change, every 60 s while open (240 s closed), soon after someone joins.
 --   SW raider -> host   id, "+" reserve / "-" take back / "n" nothing wanted / "?" send me the state, item id or 0.
 --   SA host -> raider   id, item, result (R.RESULT), free SRs, the raider's item ids ("-": none), "1" nothing wanted.
+--   SH host -> RAID     id, "r" (the first: the receiver starts empty) / "a", the hard reserves' item ids ("-": none); with
+--   or WHISPER          a round's start and the whole state. A hard reserve is reserved by nobody (D-233).
 --   SI host -> RAID     id, "u" (update) or "r" (the first of a full state: the receiver starts empty), then entries
 --   or WHISPER          "<item>=<name>,<name>" (a name repeated as often as reserved; "<item>=" none any more).
 -- A round is taken only from a sender in the own raid who leads or assists it or is an officer of the own guild;
@@ -22,6 +24,13 @@ ns.SRRound = R
 
 local GetItemInfo = C_Item.GetItemInfo
 
+-- An item's link for the chat (its name in brackets while the client does not know it).
+local function chatLink(id)
+    local _, link = GetItemInfo(id)
+    if type(link) == "string" and link:find("|Hitem:", 1, true) then return link end
+    return "[" .. ns.ItemName(id) .. "]"
+end
+
 local MAX_SR = 5
 local MAX_ITEM = 9999999
 local SS_OPEN_EVERY, SS_CLOSED_EVERY, SS_GAP = 60, 240, 2
@@ -31,7 +40,7 @@ local REQ_PER_MIN = 30            -- requests the host takes per raider and minu
 local SI_BYTES = 230              -- an SI message's entries stop before this
 local MAX_NAME = 48
 
-R.RESULT = { OK = 0, FULL = 1, DUP = 2, CLOSED = 3, ITEM = 4, RAID = 5, NOTRES = 6, BUSY = 7 }
+R.RESULT = { OK = 0, FULL = 1, DUP = 2, CLOSED = 3, ITEM = 4, RAID = 5, NOTRES = 6, BUSY = 7, HARD = 8 }
 local RES = R.RESULT
 
 local function now() return GetTime() end
@@ -50,9 +59,9 @@ local function listName(raw)
 end
 R.ListName = listName
 
--- The raid rank of name in the own raid: 2 leader, 1 assistant, 0 member, nil not in it.
+-- The rank of name in the own group or raid: 2 leader, 1 assistant, 0 member, nil not in it.
 local function raidRank(name)
-    if not ns.HomeRaid() then return nil end
+    if not ns.HomeGroup() then return nil end
     for i = 1, GetNumGroupMembers() or 0 do
         local raw, rank = GetRaidRosterInfo(i)
         local n = ns.FullName(ns.Plain(raw))
@@ -61,9 +70,17 @@ local function raidRank(name)
     return nil
 end
 
--- Whether this client may start a round: Forever, an own raid, the officer view or the raid's lead or assist.
+-- The channel of the round: the own raid, else the own group (a round may start while the group still fills).
+local function chan()
+    if ns.HomeRaid() then return "RAID" end
+    if ns.HomeGroup() then return "PARTY" end
+    return nil
+end
+R.Channel = chan
+
+-- Whether this client may start a round: Forever, an own group or raid, the officer view or its lead or assist.
 function R.CanHost()
-    if not ns.FOREVER or not ns.HomeRaid() then return false end
+    if not ns.FOREVER or not ns.HomeGroup() then return false end
     if ns.IsOfficerView() then return true end
     return ns.Plain(UnitIsGroupLeader("player")) == true or ns.Plain(UnitIsGroupAssistant("player")) == true
 end
@@ -120,15 +137,38 @@ end
 R.Quality = quality
 
 local lootCache, lootGear = {}, nil
+local LOOT_KEEP = 60               -- the loot lists are built again after this (new drop records)
+
+-- The recipe item's profession: its subclass (Enum.ItemClass.Recipe 9) and the client's name for it, or nil.
+local PROF_NAMES = { [1] = L["Lederverarbeitung"], [2] = L["Schneiderei"], [3] = L["Ingenieurskunst"], [4] = L["Schmiedekunst"],
+    [5] = L["Kochkunst"], [6] = L["Alchemie"], [7] = L["Erste Hilfe"], [8] = L["Verzauberkunst"], [9] = L["Angeln"] }
+local function recipeProf(id)
+    local f = C_Item and C_Item.GetItemInfoInstant
+    if not f then return nil end
+    local ok, _, _, _, _, _, class, sub = pcall(f, id)
+    if not ok or ns.Plain(class) ~= 9 then return nil end
+    sub = tonumber(ns.Plain(sub)) or 0
+    local name
+    local info = (C_Item and C_Item.GetItemSubClassInfo) or _G.GetItemSubClassInfo
+    if info then
+        local okName, n = pcall(info, 9, sub)
+        if okName and type(ns.Plain(n)) == "string" and n ~= "" then name = n end
+    end
+    return sub, PROF_NAMES[sub] or name or L["Rezepte"]
+end
+R.RecipeProf = recipeProf
+-- new drop records (own or the guild's): the raids' loot lists are built again
+ns.Listen("DROPS_CHANGED", function() lootCache = {} end)
 -- The loot of a raid as the round window shows it: { bosses = { { name, npc, items = { ids } } }, trash = { ids },
 -- all = { [id] = true } }. Bosses in the game's order; an item whose source names no boss of the order goes to
 -- trash. Grey items never show. Kept until the item data changes; without item data only the drop records.
 function R.Loot(key)
     local d = ns.HasData and ns.HasData("GEAR") and ns.Data("GEAR") or nil
     if lootGear ~= d then lootCache, lootGear = {}, d end
-    if lootCache[key] then return lootCache[key] end
+    local c = lootCache[key]
+    if c and now() - c.t < LOOT_KEEP then return c.res end
     local e = factOf(key)
-    local res = { bosses = {}, trash = {}, all = {} }
+    local res = { bosses = {}, trash = {}, recipes = {}, all = {} }
     if not e then return res end
     local byName, seen = {}, {}
     for i, name in ipairs(type(e.order) == "table" and e.order or {}) do
@@ -147,11 +187,15 @@ function R.Loot(key)
     end
     if d and type(d.S) == "table" and type(d.I) == "table" then
         local raidName = e.name:lower()
+        local trashName = "trash (" .. raidName .. ")"
         local srcTo = {}
         for n, rec in ipairs(d.S) do
             if type(rec) == "table" and (rec[1] == "X" or rec[1] == "D") and type(rec[2]) == "string"
                 and rec[2]:lower() == raidName then
                 srcTo[n] = type(rec[3]) == "string" and byName[rec[3]:lower()] or false
+            elseif type(rec) == "table" and rec[1] == "W" and type(rec[2]) == "string" and rec[2]:lower() == trashName then
+                -- the raid's trash drops (a world source "Trash (<raid>)")
+                srcTo[n] = false
             end
         end
         local first = ns.Gear and ns.Gear.FIRST_SOURCE or 11
@@ -171,13 +215,60 @@ function R.Loot(key)
             for _, id in ipairs(b.npc and type(bl[b.npc]) == "table" and bl[b.npc] or {}) do add(b.items, id) end
         end
     end
+    local bossOf = {}
     for _, b in ipairs(res.bosses) do
+        if b.npc then bossOf[b.npc] = b end
         local more = {}
         for id in pairs(b.npc and ns.DropItems and ns.DropItems(b.npc) or {}) do more[#more + 1] = id end
         table.sort(more)
         for _, id in ipairs(more) do add(b.items, id) end
     end
-    lootCache[key] = res
+    -- what the guild saw drop inside this raid from any other NPC: its trash
+    local dd = ns.DropsDB and ns.DropsDB()
+    if dd and type(dd.k) == "table" and type(e.inst) == "number" then
+        local more = {}
+        for _, r in pairs(dd.k) do
+            if type(r) == "table" and r.inst == e.inst and not bossOf[r.npc] and type(r.it) == "table" then
+                for id in pairs(r.it) do more[#more + 1] = id end
+            end
+        end
+        table.sort(more)
+        for _, id in ipairs(more) do add(res.trash, id) end
+    end
+    -- the recipes among them, and the recipe items the profession data has drop from a boss, by profession
+    local recipeIds = {}
+    for id in pairs(res.all) do recipeIds[#recipeIds + 1] = id end
+    local P = ns.HasData and ns.HasData("PROFESSIONS") and ns.Data("PROFESSIONS") or nil
+    if P and type(P.I) == "table" and next(bossOf) then
+        for id, text in pairs(P.I) do
+            if type(text) == "string" then
+                for npc in text:gmatch("D(%d+)") do
+                    if bossOf[tonumber(npc)] then
+                        if not res.all[id] then add(bossOf[tonumber(npc)].items, id) end
+                        recipeIds[#recipeIds + 1] = id
+                        break
+                    end
+                end
+            end
+        end
+    end
+    table.sort(recipeIds)
+    local byProf, done = {}, {}
+    for _, id in ipairs(recipeIds) do
+        local sub, name = recipeProf(id)
+        if sub and not done[id] then
+            done[id] = true
+            local g = byProf[sub]
+            if not g then
+                g = { sub = sub, name = name, items = {} }
+                byProf[sub] = g
+                res.recipes[#res.recipes + 1] = g
+            end
+            g.items[#g.items + 1] = id
+        end
+    end
+    table.sort(res.recipes, function(a, b) return a.name < b.name end)
+    lootCache[key] = { res = res, t = now() }
     return res
 end
 
@@ -295,13 +386,15 @@ local function expanded(sr, item)
     return out
 end
 
--- The hash both sides compute: "<item>=<names>" of every reserved item, by id, joined.
-local function hashOf(items)
+-- The hash both sides compute: "<item>=<names>" of every reserved item, by id, joined; then the hard reserves.
+local function hashOf(items, hard)
     local ids = {}
     for id, names in pairs(items) do if #names > 0 then ids[#ids + 1] = id end end
     table.sort(ids)
     local parts = {}
     for i, id in ipairs(ids) do parts[i] = id .. "=" .. table.concat(items[id], ",") end
+    local h = ns.SortedKeys(hard or {})
+    if #h > 0 then parts[#parts + 1] = "H=" .. table.concat(h, ",") end
     return ns.Checksum(table.concat(parts, ";"))
 end
 
@@ -342,6 +435,7 @@ R.IsOpen = isOpen
 local lastSS                       -- { t, sig }: the last own announcement
 local ssSoon = false
 local gen = 0                      -- goes up with every change of the own round's list
+local prevList                     -- { list, kept }: what R.Start replaced, for R.Cancel
 local hashCache                    -- { gen, sr, h, t }
 local askedBy = {}                 -- raider (lower) -> GetTime() of his last "?"
 local ASKED_GAP = 10
@@ -357,14 +451,15 @@ end
 
 local function sendSS(force)
     local round, sr = hosted()
-    if not round or not ns.HomeRaid() then return end
+    local channel = chan()
+    if not round or not channel then return end
     local state = round.over and "x" or (isOpen(round) and "o" or "c")
     local h = "-"
     if not round.hidden then
         -- the hash again after a change, else at most every 30 s (a rename elsewhere changes the list too)
         local c = hashCache
         if not c or c.gen ~= gen or c.sr ~= sr or now() - c.t > 30 then
-            c = { gen = gen, sr = sr, h = hashOf(hostItems(sr)), t = now() }
+            c = { gen = gen, sr = sr, h = hashOf(hostItems(sr), sr.hard), t = now() }
             hashCache = c
         end
         h = c.h
@@ -377,7 +472,7 @@ local function sendSS(force)
     if not force and lastSS and lastSS.sig == sig and t - lastSS.t < every then return end
     -- the ticker sends it once the gap is over
     if lastSS and t - lastSS.t < SS_GAP and not force then return end
-    if ns.CommSend("SS", fields, "RAID", nil, { ttl = 30, key = "SS" }) then
+    if ns.CommSend("SS", fields, channel, nil, { ttl = 30, key = "SS" }) then
         lastSS = { t = t, sig = sig }
         stats.ss = stats.ss + 1
     end
@@ -394,13 +489,13 @@ end
 
 -- One or more SI messages with the entries of items (ids) on chan; full: the first starts the receiver empty. An item
 -- whose names do not fit one message goes over several: its first part replaces ("u"/"r"), the others add ("a").
-local function sendSI(sr, round, ids, chan, target, full)
+local function sendSI(sr, round, ids, channel, target, full)
     local batch, bytes = {}, 0
     local first = full
     local function send(marker, entries)
         local fields = { tostring(round.id), marker }
         for _, e in ipairs(entries) do fields[#fields + 1] = e end
-        if ns.CommSend("SI", fields, chan, target, { ttl = 120 }) then stats.si = stats.si + 1 end
+        if ns.CommSend("SI", fields, channel, target, { ttl = 120 }) then stats.si = stats.si + 1 end
     end
     local function flush(force)
         if #batch == 0 and not force then return end
@@ -436,16 +531,38 @@ local function sendSI(sr, round, ids, chan, target, full)
     flush(full)
 end
 
+-- The hard reserves as SH messages on channel (to target): the first "r", the rest "a"; "-" when there are none.
+local function sendSH(sr, round, channel, target)
+    local ids = ns.SortedKeys(type(sr.hard) == "table" and sr.hard or {})
+    local parts, cur = {}, {}
+    local len = 0
+    for _, id in ipairs(ids) do
+        local s1 = tostring(id)
+        if #cur > 0 and len + #s1 + 1 > SI_BYTES then
+            parts[#parts + 1] = table.concat(cur, ",")
+            cur, len = {}, 0
+        end
+        cur[#cur + 1] = s1
+        len = len + #s1 + 1
+    end
+    if #cur > 0 then parts[#parts + 1] = table.concat(cur, ",") end
+    if #parts == 0 then parts[1] = "-" end
+    for i, text in ipairs(parts) do
+        ns.CommSend("SH", { tostring(round.id), i == 1 and "r" or "a", text }, channel, target, { ttl = 120 })
+    end
+end
+
 local function changed(sr, item)
     local round = sr.round
     gen = gen + 1
     ns.MarkSoftResLoot()
-    if not round.hidden and item then sendSI(sr, round, { item }, "RAID") end
+    if not round.hidden and item and chan() then sendSI(sr, round, { item }, chan()) end
     soon()
     ns.Fire("SRROUND", "list")
     if ns.Refresh then ns.Refresh() end
 end
 
+-- A line into the raid chat (the group chat while the round runs in a group: ns.Say takes PARTY there).
 local function sayRaid(text, english)
     ns.Say(text, "RAID", nil, { ttl = 120 })
     if english and ns.GERMAN and ns.Get("rolls.announceEnglish") then ns.Say(english, "RAID", nil, { ttl = 120 }) end
@@ -456,7 +573,7 @@ local function clock(epoch) return date("%H:%M", epoch) end
 -- Starts a round. o = { key, max (1-5), dup, hidden, minutes (nil: no end), keep (continue the loaded list) }.
 -- Returns true, or nil and the reason.
 function R.Start(o)
-    if not R.CanHost() then return nil, L["Eine SR-Runde starten Offiziere oder die Raidleitung, in einem eigenen Raid."] end
+    if not R.CanHost() then return nil, L["Eine SR-Runde starten Offiziere oder die Leitung, in einer eigenen Gruppe oder einem Raid."] end
     if type(o) ~= "table" or not factOf(o.key) then return nil, L["Kein Raid gewählt."] end
     local max = math.floor(tonumber(o.max) or 0)
     if max < 1 or max > MAX_SR then return nil, L["1 bis 5 SRs je Raider."] end
@@ -466,6 +583,8 @@ function R.Start(o)
     local old = AmisiaDB.softres
     local sr
     local keep = o.keep and old and not old.from
+    -- the list before, for "Abbrechen" (a wrong raid chosen): memory only, until the next start or /reload
+    prevList = { list = (not keep) and old or nil, kept = keep and true or false }
     -- a list hidden on softres.it stays hidden in the round that continues it (D-223)
     local hidden = (o.hidden or (keep and old.hidden)) and true or nil
     if keep then
@@ -478,19 +597,34 @@ function R.Start(o)
         AmisiaDB.softres = sr
         if old and ns.SoftResShareCleared and hidden then ns.SoftResShareCleared(old) end
     end
+    -- the hard reserves chosen for the round: nobody reserves them (kept ones of an imported list stay)
+    sr.hard = type(sr.hard) == "table" and sr.hard or {}
+    for _, id in ipairs(type(o.hard) == "table" and o.hard or {}) do
+        id = tonumber(id)
+        if id and id >= 1 and id <= MAX_ITEM and id % 1 == 0 and not sr.hard[id] then sr.hard[id] = { to = "", note = "" } end
+    end
     sr.round = { id = t, key = o.key, max = max, dup = o.dup and true or nil, hidden = hidden,
                  ends = minutes and (t + math.floor(minutes * 60)) or nil, open = true, none = {} }
     sr.hidden = hidden
     sr.date, sr.at = date("%Y-%m-%d"), t
     lastSS, gen = nil, gen + 1
     sendSS(true)
-    if not hidden then sendSI(sr, sr.round, ns.SortedKeys(sr.byItem), "RAID", nil, true) end
+    if chan() then sendSH(sr, sr.round, chan()) end
+    if not hidden and chan() then sendSI(sr, sr.round, ns.SortedKeys(sr.byItem), chan(), nil, true) end
     local until_ = sr.round.ends and L[", bis %s"]:format(clock(sr.round.ends)) or ""
     local raid, host = R.RaidName(o.key), me() or "?"
     sayRaid(L["Amisia SR-Runde für %s offen: %d SRs je Raider%s. Fenster: /amisia sr fenster. Ohne Amisia: '!sr [Item]' an %s flüstern."]
             :format(raid, max, until_, host),
         ("Amisia SR round for %s open: %d SRs per raider%s. Window: /amisia sr window. Without Amisia: whisper '!sr [item]' to %s.")
             :format(raid, max, sr.round.ends and (", until " .. clock(sr.round.ends)) or "", host))
+    -- the hard reserves with their links, as after an import
+    local links = {}
+    for _, id in ipairs(ns.SortedKeys(sr.hard)) do links[#links + 1] = chatLink(id) end
+    if #links > 0 then
+        for _, line in ipairs(ns.ChatLines(L["Hard-Reserves (nicht reservierbar): "], links)) do
+            ns.Say(line, "RAID", nil, { ttl = 120 })
+        end
+    end
     ns.MarkSoftResLoot()
     ns.Fire("SRROUND", "start")
     if ns.Refresh then ns.Refresh() end
@@ -543,6 +677,27 @@ function R.Finish()
     return true
 end
 
+-- Cancels the own round (a wrong raid chosen): it ends as R.Finish does, the raid hears it, and a list the round
+-- replaced comes back (a kept list stays, with what was reserved meanwhile). Returns true.
+function R.Cancel()
+    local round, sr = hosted()
+    if not round then return false end
+    round.open, round.over = nil, true
+    sendSS(true)
+    sr.round = nil
+    gen = gen + 1
+    lastSS = nil
+    if prevList and not prevList.kept then
+        AmisiaDB.softres = prevList.list
+        ns.MarkSoftResLoot()
+    end
+    prevList = nil
+    sayRaid(L["SR-Runde abgebrochen."], "SR round cancelled.")
+    ns.Fire("SRROUND", "state")
+    if ns.Refresh then ns.Refresh() end
+    return true
+end
+
 -- The answer to one request of raider name: result code and whether the list changed. op "+", "-", "n".
 local function apply(sr, round, name, op, item)
     if not isOpen(round) then return RES.CLOSED end
@@ -555,6 +710,7 @@ local function apply(sr, round, name, op, item)
     local total, here = holds(sr, name, item)
     if op == "+" then
         if not R.Allowed(round.key, item) then return RES.ITEM end
+        if ns.HardReserveOf(item) then return RES.HARD end
         if total >= round.max then return RES.FULL end
         if here > 0 and not round.dup then return RES.DUP end
         addOne(sr, item, spellingIn(sr, name))
@@ -608,7 +764,7 @@ ns.CommOn("SW", function(sender, f)
     local id, op, item = tonumber(f[1]), f[2], tonumber(f[3])
     if id ~= round.id then return end
     local name = listName(sender)
-    if not name or not ns.InMyGroup(name) or not ns.HomeRaid() then return end
+    if not name or not ns.InMyGroup(name) or not ns.HomeGroup() then return end
     if op == "?" then
         -- the whole state at most every 10 s per raider
         local k, t = name:lower(), now()
@@ -616,6 +772,7 @@ ns.CommOn("SW", function(sender, f)
         askedBy[k] = t
         local mine = itemsOf(sr, name)
         sendSA(sender, round, sr, name, 0, RES.OK, math.max(0, round.max - #mine), mine)
+        sendSH(sr, round, "WHISPER", sender)
         if not round.hidden then sendSI(sr, round, ns.SortedKeys(sr.byItem), "WHISPER", sender, true) end
         return
     end
@@ -626,11 +783,6 @@ end)
 ---------------------------------------------------------------------------
 -- "!sr [Item]" and "!sr weg [Item]" while the own round is open (raiders without Amisia)
 ---------------------------------------------------------------------------
-local function chatLink(id)
-    local _, link = GetItemInfo(id)
-    if type(link) == "string" and link:find("|Hitem:", 1, true) then return link end
-    return "[" .. ns.ItemName(id) .. "]"
-end
 
 local CHAT_TEXT = {
     [RES.FULL] = L["Amisia: Du hast schon %d von %d. '!sr weg [Item]' gibt eins frei."],
@@ -639,6 +791,7 @@ local CHAT_TEXT = {
     [RES.ITEM] = L["Amisia: Dieses Item ist nicht reservierbar."],
     [RES.NOTRES] = L["Amisia: %s hattest du nicht reserviert."],
     [RES.BUSY] = L["Amisia: Zu viele Anfragen, kurz warten."],
+    [RES.HARD] = L["Amisia: %s ist eine Hard-Reserve und nicht reservierbar."],
 }
 
 -- Called by SoftRes.lua's "!sr" first: true when the line was a request of the own open round.
@@ -661,7 +814,7 @@ function R.Chat(sender, rest, who)
             :format(chatLink(item), #mine, round.max)
     elseif res == RES.FULL then
         text = CHAT_TEXT[res]:format(#mine, round.max)
-    elseif res == RES.DUP or res == RES.NOTRES then
+    elseif res == RES.DUP or res == RES.NOTRES or res == RES.HARD then
         text = CHAT_TEXT[res]:format(chatLink(item))
     else
         text = CHAT_TEXT[res] or CHAT_TEXT[RES.CLOSED]
@@ -681,7 +834,7 @@ local warnedOf                      -- the newer round of another host the own h
 function R.HeardView() return view end
 
 local function viewHash()
-    return hashOf(view and view.items or {})
+    return hashOf(view and view.items or {}, view and view.hard)
 end
 
 local function ask()
@@ -729,7 +882,7 @@ end
 -- Whether name may run a round for this client: in the own raid, its leader or an assistant, or an officer of
 -- the own guild. fn(true|false).
 local function mayHost(name, fn)
-    if not ns.InMyGroup(name) or not ns.HomeRaid() then return fn(false) end
+    if not ns.InMyGroup(name) or not ns.HomeGroup() then return fn(false) end
     if (raidRank(name) or 0) >= 1 then return fn(true) end
     ns.TrustWait(name, "officer", function(ok) fn(ok and ns.InMyGroup(name) and true or false) end)
 end
@@ -759,7 +912,7 @@ ns.CommOn("SS", function(sender, f)
         end
         local fresh = not view or view.id ~= id or view.host ~= sender
         if fresh then
-            view = { host = sender, hostName = host, id = id, items = {}, mine = {}, left = nil, pending = {} }
+            view = { host = sender, hostName = host, id = id, items = {}, mine = {}, left = nil, pending = {}, hard = {} }
         end
         local fl = f[4]
         view.key, view.max = f[2], tonumber(f[3])
@@ -806,6 +959,15 @@ ns.CommOn("SA", function(sender, f)
     ns.Fire("SRROUND", "view")
 end)
 
+ns.CommOn("SH", function(sender, f)
+    if not view or view.host ~= sender or tonumber(f[1]) ~= view.id then return end
+    if f[2] == "r" then view.hard = {} end
+    if f[3] ~= "-" then
+        for id in f[3]:gmatch("%d+") do view.hard[tonumber(id)] = true end
+    end
+    ns.Fire("SRROUND", "view")
+end)
+
 ns.CommOn("SI", function(sender, f)
     if not view or view.host ~= sender or tonumber(f[1]) ~= view.id or view.hidden then return end
     if f[2] == "r" then view.items = {} end
@@ -835,6 +997,7 @@ function R.Request(op, item)
     end
     if not view then return nil, L["Keine SR-Runde."] end
     if not view.open then return nil, L["Die SR-Runde ist geschlossen."] end
+    if op == "+" and item and view.hard and view.hard[item] then return false, RES.HARD end
     if ns.CommHeld() then return nil, L["Im Bosskampf nicht möglich."] end
     local ok, why = ns.CommSend("SW", { tostring(view.id), op, tostring(item or 0) }, "WHISPER", view.host, { ttl = 20 })
     if not ok then return nil, why end
@@ -864,7 +1027,8 @@ function R.View()
         return { host = true, hostName = me(), key = round.key, max = round.max, dup = round.dup, hidden = round.hidden,
                  ends = round.ends, open = isOpen(round), items = hostItems(sr), mine = mine,
                  left = math.max(0, round.max - #mine), none = round.none and round.none[me() or ""] or false, pending = {},
-                 count = tonumber(sr.count) or 0, reservers = reservers(sr), noneCount = ns.Count(round.none or {}) }
+                 count = tonumber(sr.count) or 0, reservers = reservers(sr), noneCount = ns.Count(round.none or {}),
+                 hard = type(sr.hard) == "table" and sr.hard or {} }
     end
     if not view then return nil end
     local t = now()
@@ -876,7 +1040,45 @@ function R.View()
     local stale = open and view.heard and t - view.heard > SS_OPEN_EVERY * 2.5 or false
     return { host = false, stale = stale, hostName = view.hostName, key = view.key, max = view.max, dup = view.dup, hidden = view.hidden,
              ends = view.ends, open = open, items = view.items, mine = view.mine, left = view.left, none = view.none,
-             pending = view.pending, result = view.result, count = view.count }
+             pending = view.pending, result = view.result, count = view.count, hard = view.hard or {} }
+end
+
+-- The group's or raid's members and how far each is with the shown round (the host: everyone; a raider: from the
+-- entries, not in a hidden round): { { name, class, n = SRs, none = wants nothing, state = full/none/part/open } },
+-- the ones still open first, then by name; and how many are done (full or nothing wanted). nil when it cannot be told.
+local STATE_ORDER = { open = 1, part = 2, none = 3, full = 4 }
+function R.Raiders(v)
+    v = v or R.View()
+    if not v or (v.hidden and not v.host) then return nil end
+    local idx = ns.GroupIndex()
+    local list = #idx.list > 0 and idx.list or { me() }
+    local round = hosted()
+    local self = me()
+    local out, done = {}, 0
+    for k, name in ipairs(list) do
+        local n = 0
+        for _, names in pairs(v.items or {}) do
+            for _, x in ipairs(names) do
+                if ns.SameNameIn(x, name, list) then n = n + 1 end
+            end
+        end
+        local none = false
+        if round then
+            for x in pairs(round.none or {}) do
+                if ns.SameNameIn(x, name, list) then none = true end
+            end
+        elseif self and ns.SameName(name, self) then
+            none = v.none and true or false
+        end
+        local state = (v.max and n >= v.max and "full") or (none and n == 0 and "none") or (n > 0 and "part") or "open"
+        if state == "full" or state == "none" then done = done + 1 end
+        out[#out + 1] = { name = name, class = idx.class[k], n = n, none = none, state = state }
+    end
+    table.sort(out, function(a, b)
+        if a.state ~= b.state then return STATE_ORDER[a.state] < STATE_ORDER[b.state] end
+        return a.name < b.name
+    end)
+    return out, done
 end
 
 -- How many SRs of the raid name holds in the shown round (the own reservations: from the host's answer).
@@ -922,7 +1124,7 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     -- someone joined: the next tick announces again
     if n > members and lastSS then lastSS.sig = nil; lastSS.t = 0 end
     members = n
-    if view and (not ns.HomeRaid() or not ns.InMyGroup(view.hostName)) then
+    if view and (not ns.HomeGroup() or not ns.InMyGroup(view.hostName)) then
         view = nil
         ns.Fire("SRROUND", "view")
     end
