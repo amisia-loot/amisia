@@ -13,6 +13,17 @@ end
 local W, T = NS.W, NS.Theme
 local BV = T.DBOSS
 
+-- the data's stand-ins (D-222): none needed since the scan of build 1.60.1.71427 named Basaltus (250080); the
+-- council's stand-in of before (Elder Sendariel, 250082) is set here, before the first portrait reads the data
+local hyjal
+for _, e in ipairs(NS.DUNGEON_FACTS.list) do
+    if e.key == "hyjal" then hyjal = e end
+    for i in ipairs(e.npcs or {}) do assert(not (e.faces and (e.faces[i] or 0) > 0), "no stand-in needed in the data any more") end
+end
+local faces = {}
+for i, n in ipairs(hyjal.npcs) do faces[i] = n == 250080 and 250082 or 0 end
+hyjal.faces = faces
+
 -- the display ids the probes' client knows: by NPC; "late" ones only once loaded
 local KNOWN, LATE = { [10184] = 8570, [4711] = 1111, [5000] = 5555, [7000] = 666 }, {}
 local probes, setCalls, models = 0, {}, {}
@@ -163,12 +174,9 @@ for _, id in ipairs(setCalls) do if id == 9700 then asks = asks + 1 end end
 assert(asks == BV.RETRY_MAX, "asked RETRY_MAX times: " .. asks)
 
 -- a boss whose NPC the client knows no creature of shows its stand-in of the data (DungeonData faces, D-222):
--- Council of Thorns is Basaltus (250080) and shows Elder Sendariel (250082); the portrait keeps the boss's NPC
-local council
-for _, e in ipairs(NS.DUNGEON_FACTS.list) do
-    for i, n in ipairs(e.npcs or {}) do if e.faces and (e.faces[i] or 0) > 0 then council = { n, e.faces[i] } end end
-end
-assert(council and council[1] == 250080 and council[2] == 250082, "the data's stand-in")
+-- Council of Thorns is Basaltus (250080) and showed Elder Sendariel (250082) until the scan of build 1.60.1.71427
+-- named him; the stand-in is set here as the data wrote it then. The portrait keeps the boss's NPC
+-- (set at the top of this file, before the first portrait reads the data)
 KNOWN[250082] = 2828
 W.SetPortrait(r, 250080)
 assert(r.face.display == 2828 and r.npc == 250080 and setCalls[#setCalls] == 250082, "Sendariel's picture for the council")
