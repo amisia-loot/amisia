@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.145.0",
+version="2.146.0",
 versions={
+{"2.146.0",{
+{"F-309","SR-Fenster: Raider reservieren selbst im Spiel","Raiders make their soft-reserves in the game, in an SR window","all"},
+}},
 {"2.145.0",{
 {"F-307","Gewinner der Gruppenbeute stehen bei den Vergaben","The winners of group loot stand on the page Awards","all"},
 {"F-308","Weg, Bosse und Durchgänge auf den Dungeon- und Raidkarten","The maps show the way, every boss and the doors between the levels","dungeons"},
@@ -23,9 +26,6 @@ versions={
 {"2.143.0",{
 {"F-303","Würfel-Fenster: wer vorn liegt, Tasten gleich groß","The roll window shows who leads, with even buttons","all"},
 {"F-297","Am Item sehen, wer es reserviert hat","Reserver names in class colours in the item tooltip","all"},
-}},
-{"2.142.0",{
-{"F-301","Plündermeister über Gruppenbeute","A master looter over group loot","all"},
 }},
 },
 }

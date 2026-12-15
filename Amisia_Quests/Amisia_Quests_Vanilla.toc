@@ -4,7 +4,7 @@
 ## Notes: Amisia's quest module, WoW Forever only: every quest of the world with its state, chain, rewards and waypoint (the page Quests), the quest items to clean up and the quest start. Needs Amisia and Amisia: Dungeons & Raids.
 ## Notes-deDE: Quest-Modul von Amisia, nur WoW Forever: alle Quests der Welt mit Status, Reihe, Belohnungen und Wegpunkt (die Seite Quests), die Questgegenstände zum Aufräumen und der Quest-Start. Braucht Amisia und Amisia: Dungeons & Raids.
 ## Author: mrvulo
-## Version: 2.145.0
+## Version: 2.146.0
 ## Category: VuloUI
 ## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Quests
 ## Dependencies: Amisia, Amisia_Dungeons

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.146.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.146.0) (2026-12-15)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.145.0...v2.146.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): raiders make their soft-reserves in the game, in an SR window (F-309)
 
     The loot lead starts an SR round on the page Soft-Reserves: the raid, how many SRs each raider has, whether an item may be
