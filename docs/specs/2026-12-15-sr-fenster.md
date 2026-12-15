@@ -86,8 +86,8 @@ wenn ein Raidabend ohne softres.it-Link und ohne Einfügen auskommt.
   bekommt eine Zeile wie bei F-107.
 - **Raider verlässt den Raid:** seine SRs bleiben (die Lootleitung kann sie entfernen), wie bei Importen.
 - **Nachnamen (Forever), verbundene Realms:** Namen wie überall in Amisia (`ns.FullName`, Realm ab).
-- **TBC Anniversary / Era:** Dort fehlen die Bossdaten; das Fenster hat dann nur "Meine SRs", "Alle SRs"
-  und "Suche" mit Umschalt-Klick-Links (siehe Frage 4).
+- **TBC Anniversary / Era:** Dort fehlen die Bossdaten; Runde und Fenster gibt es nur auf Forever
+  (Entscheidung 2026-12-15). Ein Client auf TBC/Era ignoriert `SS`; `!sr` bleibt dort, wie es ist.
 - **Englischer Client:** Ansagen deutsch, mit "Rundenansage auch auf Englisch" zusätzlich englisch.
 
 ## Missbrauch/Vertrauen
@@ -135,4 +135,11 @@ wenn ein Raidabend ohne softres.it-Link und ohne Einfügen auskommt.
 
 ## Entscheidungen
 
-Nichts.
+- 2026-12-15: Frage 1: "Offiziere + Raidleitung" -> Gildenoffiziere (Offiziersansicht) und Raidleiter/
+  Assistent im eigenen Raid starten Runden.
+- 2026-12-15: Frage 2: "Ja, mit !sr weg" -> `!sr [Item]` reserviert und `!sr weg [Item]` nimmt zurück,
+  solange eine Runde offen ist; sonst bleibt `!sr [Item]` die Frage.
+- 2026-12-15: Frage 4: "Nur Forever" -> Runde und Fenster nur auf Forever.
+- 2026-12-15: Frage 5: "Automatisch, abschaltbar" -> das Fenster öffnet sich beim Start (im Kampf danach),
+  Einstellung `softres.roundOpen`.
+- Frage 3 (Vorbelegung 2 SRs, mehrfach aus, verdeckt aus, kein Ende) wartet auf "passt".
