@@ -528,20 +528,49 @@ def fail_lines(out, limit=25):
     return (keep or lines)[-limit:]
 
 
+def run_long(quick, long_, timed, report, out=None):
+    """The check's order: every quick step one after the other; when none failed, the long steps side by side
+    (CHECK_JOBS at once), each reported as it ends; after a failed quick step the long ones are reported as skipped."""
+    out = out or say
+    failed = False
+    for name, fn in quick:
+        status, detail, took = timed(fn)
+        report(name, status, detail, took)
+        failed = failed or status == 'FAIL'
+    if failed:
+        for name, _ in long_:
+            report(name, 'skip', ['not run: a quick step failed first'], 0.0)
+        return
+    out(f'... {len(long_)} long steps side by side')
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    with ThreadPoolExecutor(max_workers=CHECK_JOBS) as pool:
+        jobs = {pool.submit(timed, fn): name for name, fn in long_}
+        for job in as_completed(jobs):
+            status, detail, took = job.result()
+            report(jobs[job], status, detail, took)
+
+
+# The check's long steps (the addon tests twice, the layout rules) run side by side; the quick ones go first, and a
+# quick step that fails stops the check before the long ones (user 2026-12-16: a failed release check cost 26 min).
+CHECK_JOBS = 3
+
+
 def cmd_check(args=None):
     py = sys.executable
     node, env = node_env()
     results = []
 
-    def step(name, fn):
-        t0 = time.time()
-        status, detail = fn()
-        took = f'{time.time() - t0:.1f}s'
+    def report(name, status, detail, took):
         results.append(status)
-        say(f'{status:<5} {name} ({took})' + (f': {detail[0]}' if status == 'skip' and detail else ''))
+        say(f'{status:<5} {name} ({took:.1f}s)' + (f': {detail[0]}' if status == 'skip' and detail else ''))
         if status == 'FAIL':
             for ln in detail:
                 say('      ' + ln)
+
+    def timed(fn):
+        t0 = time.time()
+        status, detail = fn()
+        return status, detail, time.time() - t0
 
     def syntax():
         if not node:
@@ -593,15 +622,16 @@ def cmd_check(args=None):
         rc, out = run([exe, '--no-color', '--formatter', 'plain', *addon_folders()], capture=True)
         return ('ok', []) if rc == 0 else ('FAIL', fail_lines(out, 40))
 
-    step('syntax (luaparse, Lua 5.1)', syntax)
-    step('addon tests (tests/run.py)', addon_tests)
-    step('addon tests in English (run.py --locale enUS: no Lua error, no missing text)', addon_tests_en)
-    step('translations (tools/l10n.py check: no German outside L, enUS complete)', translations)
-    step('layout rules (tools/ui_layout.py rules, every page and window)', layout_rules)
-    step('tool tests (pytest tools/tests, incl. generated files current)', tool_tests)
-    step('UTF-8 of the addon files', utf8)
-    step('TOC against the addon folder', toc)
-    step('luacheck', luacheck)
+    quick = [('syntax (luaparse, Lua 5.1)', syntax),
+             ('translations (tools/l10n.py check: no German outside L, enUS complete)', translations),
+             ('UTF-8 of the addon files', utf8),
+             ('TOC against the addon folder', toc),
+             ('luacheck', luacheck),
+             ('tool tests (pytest tools/tests, incl. generated files current)', tool_tests)]
+    long_ = [('addon tests (tests/run.py)', addon_tests),
+             ('addon tests in English (run.py --locale enUS: no Lua error, no missing text)', addon_tests_en),
+             ('layout rules (tools/ui_layout.py rules, every page and window)', layout_rules)]
+    run_long(quick, long_, timed, report, say)
     note = game_errors_note()
     if note:
         say(note[0])

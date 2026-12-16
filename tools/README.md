@@ -57,7 +57,10 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   luacheck with `.luacheckrc`. The tool tests include `tools/tests/test_contracts.py`, which holds
   `docs/ARCHITECTURE.md` (message kinds, blob arts, export lines, paste-in blocks, saved keys,
   settings sections, module map) and `docs/DECISIONS.md` against the code. One line per step; the exit code is 1 when one fails. A missing
-  node/luaparse or luacheck is reported as `skip`.
+  node/luaparse or luacheck is reported as `skip`. The quick steps (syntax, translations, UTF-8, TOC, luacheck, tool
+  tests; about 1.5 min) run first, one after the other; when one fails, the long ones are reported as `skip` and not
+  run. Otherwise the long steps (the addon tests in German and in English, the layout rules; 6 to 10 min each) run side
+  by side (`CHECK_JOBS`, 3), each line printed as it ends: the check takes about as long as the layout rules.
 - `tocs` writes the core's `## Version` into the modules' TOCs (`Amisia_Gear.toc`, `Amisia_Dungeons.toc`,
   `Amisia_Talents.toc`, `Amisia_Quests.toc`, `Amisia_Characters.toc`; D-16, D-130, D-158, D-187, D-219) and, for each of the six folders, `<folder>_TBC.toc` (20506) and `<folder>_Vanilla.toc` (11509): the
   folder's TOC without the lines tagged `[AllowLoadGameType camelot]`, because TBC Anniversary loads those anyway

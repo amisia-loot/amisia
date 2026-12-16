@@ -383,3 +383,32 @@ def test_release_refuses(repo):
     with pytest.raises(SystemExit, match='from main'):
         build.release(root, '1.1.0', push=True, copy=False, check=lambda: 0)
     assert build.toc_version(root) == '1.0.0'
+
+
+# ---------------------------------------------------------------- the check's order (quick first, long side by side)
+def _timed(fn):
+    status, detail = fn()
+    return status, detail, 0.0
+
+
+def test_check_long_steps_run_side_by_side():
+    import threading
+    barrier = threading.Barrier(3, timeout=5)
+
+    def long_step():
+        barrier.wait()          # only passes when all three run at the same time
+        return 'ok', []
+    seen = []
+    build.run_long([('q', lambda: ('ok', []))], [('a', long_step), ('b', long_step), ('c', long_step)], _timed,
+                   lambda name, status, detail, took: seen.append((name, status)), out=lambda msg: None)
+    assert seen[0] == ('q', 'ok') and sorted(seen[1:]) == [('a', 'ok'), ('b', 'ok'), ('c', 'ok')]
+
+
+def test_check_stops_before_the_long_steps_after_a_quick_failure():
+    ran = []
+    seen = []
+    build.run_long([('q1', lambda: ('FAIL', ['bad'])), ('q2', lambda: ('ok', []))],
+                   [('a', lambda: ran.append('a') or ('ok', []))], _timed,
+                   lambda name, status, detail, took: seen.append((name, status)), out=lambda msg: None)
+    assert ran == [], 'the long step never ran'
+    assert seen == [('q1', 'FAIL'), ('q2', 'ok'), ('a', 'skip')], 'every quick step still reports, the long one as skipped'
