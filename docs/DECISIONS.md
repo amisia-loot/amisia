@@ -6997,3 +6997,23 @@ Runde holt der Link "Noch zu verrollen (N)" die Liste. Ein auf das Fenster gezog
 **Grund:** Was der Lootleitung fehlt, soll sie im Spiel ergänzen können, ohne auf Daten zu warten; die goldenen Wörter wurden nicht als Knopf erkannt.
 **Folge:** Nachricht `SX`, Schlüssel `settings.srExtra`, Feld `softres.round.extra`.
 **Durchgesetzt durch:** `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.
+
+## D-236 Soft-Reserves: eine frische Liste je Raidtag, nur der Raid, live bei allen
+
+**Datum:** 2026-12-16
+**Entscheidung:** (Nutzer: "dass die SR-Liste dann an dem Tag immer frisch ist ... nur die Leute, die im Raid sind"; und: wer den
+Plündermeister übernimmt, soll alles sehen)
+- **Frisch:** Eine Liste gilt 14 Stunden ab Import oder Rundenstart (`sr.at`; ohne `at` ihr Tag). Danach kommt sie beiseite
+  (`softresOld`, eine Woche), und nichts liest sie mehr: Tooltip, Lootfenster, Würfeln, `!sr`, Teilen. Eine geteilte Liste, die älter ist,
+  wird nicht genommen. Die Seite Soft-Reserves sagt "Die Liste vom ... ist abgelaufen" und kann sie mit "Wieder laden" zurückholen (sie
+  zählt dann ab jetzt). 14 statt "bis Mitternacht": ein Raid über Mitternacht behält seine Liste. Eine eigene laufende SR-Runde wird nie
+  beiseitegelegt (sie endet nach 12 Stunden von selbst).
+- **Nur der Raid:** Reservieren konnten schon bisher nur Mitglieder der Gruppe (Fenster und `!sr`). Wer den Raid verlassen hat, steht im
+  SR-Fenster grau mit "(nicht im Raid)"; "SRs schließen" fragt, ob seine Reservierungen entfernt werden.
+- **Live bei allen:** Solange die Runde eines anderen Leiters offen und nicht verdeckt ist, hält jeder Client ihre Einträge als seine
+  Soft-Reserve-Liste (`live`, `from` = der Leiter; eine eigene Liste bleibt), so dass ein neuer Plündermeister sofort mit SRs würfelt. Mit
+  dem Ende der Runde geht die Kopie; die geteilte Liste des Leiters (SoftResShare) folgt nach dem Schließen wie bisher. Die Runde selbst
+  übergeben (ein anderer verwaltet sie weiter) ist ein eigener Schritt.
+**Grund:** Alte oder fremde Reservierungen sollen in keinem Raid auftauchen; ein Wechsel des Plündermeisters soll nichts verlieren.
+**Folge:** Schlüssel `softresOld`, Feld `softres.live`.
+**Durchgesetzt durch:** `tests/test_softres_expiry.lua`, `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.

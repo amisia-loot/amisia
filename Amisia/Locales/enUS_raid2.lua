@@ -2175,4 +2175,12 @@ L["Kein Item: einen Item-Link, eine Item-ID oder ein Item aus den Taschen."] = "
 L["Noch keine eigenen Items. Ein Item hierher ziehen, verlinken (Shift-Klick bei aktivem Feld) oder seine ID eingeben."] = "No custom items yet. Drag an item here, link it (shift-click while the box is active) or type its ID."
 L["keine · hinzufügen"] = "none · add"
 L["Die SR-Runde von %s läuft noch. Eine neue startet erst, wenn sie beendet ist."] = "%s's SR round is still running. A new one starts only once it has ended."
+-- a fresh list per raid, players who left, the live list (2026-12-16)
+L["%d Reservierungen von Spielern, die nicht mehr im Raid sind (%s). Entfernen?"] = "%d reservations of players no longer in the raid (%s). Remove them?"
+L["(nicht im Raid)"] = "(not in the raid)"
+L["Behalten und schließen"] = "Keep and close"
+L["Entfernen und schließen"] = "Remove and close"
+L["Die Liste vom %s ist abgelaufen (sie gilt %d Stunden ab Import oder Rundenstart)."] = "The list of %s has expired (it counts %d hours from its import or its round's start)."
+L["Lädt die abgelaufene Liste noch einmal; sie gilt dann wieder einen Raidtag lang."] = "Loads the expired list once more; it then counts for another raid day."
+L["Wieder laden##SR"] = "Load again"
 end)

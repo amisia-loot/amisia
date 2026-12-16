@@ -1835,6 +1835,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-316 Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen
+- Version: -
+- Status: geplant
+- Braucht: Raid
+- Prüfung: Wenn deine Soft-Reserve-Liste älter als 14 Stunden ist, dann steht auf der Seite Soft-Reserves "Die Liste vom ... ist abgelaufen", im Tooltip der Items steht kein SR mehr, und "Wieder laden" holt sie zurück.
+- Prüfung: Wenn ein Raider mit SRs den Raid verlässt, dann steht er im SR-Fenster grau mit "(nicht im Raid)", und "SRs schließen" fragt, ob seine Reservierungen entfernt werden.
+- Prüfung: Wenn ein anderer Offizier eine SR-Runde laufen hat und du Plündermeister wirst, dann zeigt dein Roll-Fenster die SRs dieser Runde schon, bevor sie geschlossen ist.
+- Notiz: DECISIONS D-236. Die Übergabe der Runde selbst an einen anderen Leiter folgt als eigener Schritt.
+
 ### F-315 SR-Runde unter Last
 - Version: 2.152.1
 - Status: gebaut

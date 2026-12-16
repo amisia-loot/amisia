@@ -469,6 +469,12 @@ end
 function ns.MigrateSoftRes(DB)
     if type(DB) ~= "table" then return end
     DB.srAliases = type(DB.srAliases) == "table" and DB.srAliases or {}
+    -- the list set aside when it expired: a table with its list, a week at most (checked whole once loaded again)
+    local old = DB.softresOld
+    if type(old) ~= "table" or type(old.list) ~= "table" or type(old.list.byItem) ~= "table"
+        or ns.ServerTime() - (tonumber(old.list.at) or 0) > 7 * 86400 then
+        DB.softresOld = nil
+    end
     local sr = DB.softres
     if type(sr) ~= "table" then return end
     sr.byItem = type(sr.byItem) == "table" and sr.byItem or {}
@@ -496,6 +502,8 @@ function ns.MigrateSoftRes(DB)
     if type(sr.at) ~= "number" or sr.at < 0 or sr.at ~= math.floor(sr.at) then sr.at = nil end
     if type(sr.from) ~= "string" or sr.from == "" then sr.from = nil end
     if type(sr.hash) ~= "string" or not sr.hash:match("^%x+$") or #sr.hash ~= 16 then sr.hash = nil end
+    -- the live copy of another loot lead's running round (SoftResRound.lua): true or nothing
+    if sr.live ~= true then sr.live = nil end
     -- since F-309: the SR round this list belongs to (SoftResRound.lua); a damaged one goes, the list stays
     local r = sr.round
     if r ~= nil then
@@ -1761,4 +1769,49 @@ ns.RegisterSlash("sr", { args = SR_ARGS, desc = L["Soft-Reserves anzeigen"], run
         ns.ToggleSoftResFrame()
     end
 end })
+
+---------------------------------------------------------------------------
+-- A fresh list for every raid (user 2026-12-16: "dass die SR-Liste dann an dem Tag immer frisch ist"): a list counts
+-- LIST_HOURS after its import or its round's start (a raid over midnight keeps it, the next day starts empty); then it
+-- goes aside as softresOld (the page can load it again) and nothing reads it any more: tooltips, loot window, rolls.
+-- An own running SR round ends by itself after 12 h and is never set aside.
+---------------------------------------------------------------------------
+local LIST_HOURS = 14
+ns.SOFTRES_LIST_HOURS = LIST_HOURS
+
+function ns.SoftResExpired(sr, now)
+    if type(sr) ~= "table" or type(sr.round) == "table" then return false end
+    local at = tonumber(sr.at)
+    if at then return (now or ns.ServerTime()) - at > LIST_HOURS * 3600 end
+    return sr.date ~= date("%Y-%m-%d")
+end
+
+-- Sets an expired list aside; true when it did.
+function ns.SoftResExpireCheck()
+    local sr = AmisiaDB and AmisiaDB.softres
+    if not ns.SoftResExpired(sr) then return false end
+    AmisiaDB.softresOld = { date = sr.date, count = tonumber(sr.count) or 0, from = sr.from, list = sr }
+    AmisiaDB.softres = nil
+    ns.MarkSoftResLoot()
+    if ns.SoftResImportChanged then ns.SoftResImportChanged() end
+    if ns.Refresh then ns.Refresh() end
+    return true
+end
+
+-- Loads the list set aside again, as of now (it counts LIST_HOURS from here). Returns true.
+function ns.SoftResRestoreOld()
+    local old = AmisiaDB and AmisiaDB.softresOld
+    if type(old) ~= "table" or type(old.list) ~= "table" then return false end
+    local sr = old.list
+    sr.at, sr.date, sr.live = ns.ServerTime(), date("%Y-%m-%d"), nil
+    AmisiaDB.softres, AmisiaDB.softresOld = sr, nil
+    ns.MigrateSoftRes(AmisiaDB)
+    ns.MarkSoftResLoot()
+    if ns.SoftResImportChanged then ns.SoftResImportChanged() end
+    if ns.Refresh then ns.Refresh() end
+    return true
+end
+
+ns.OnEvent("PLAYER_ENTERING_WORLD", function() ns.SoftResExpireCheck() end)
+C_Timer.NewTicker(60, ns.Perf.Wrap("Ticker SoftRes expiry", function() ns.SoftResExpireCheck() end))
 end)

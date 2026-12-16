@@ -1131,6 +1131,43 @@ function R.Request(op, item)
     return true
 end
 
+-- The players with reservations in the own round who are no longer in the group (sorted), and how many reservations
+-- they hold. Outside a group: none (user 2026-12-16: only the raid's people on the list).
+function R.Absent()
+    local round, sr = hosted()
+    if not round or not ns.HomeGroup() then return {}, 0 end
+    local names, seen, n = {}, {}, 0
+    for item, list in pairs(sr.byItem or {}) do
+        for _, name in ipairs(list) do
+            if not ns.InMyGroup(name) then
+                n = n + srTimes(sr, item, name)
+                if not seen[name] then
+                    seen[name] = true
+                    names[#names + 1] = name
+                end
+            end
+        end
+    end
+    table.sort(names)
+    return names, n
+end
+
+-- Takes every reservation of the players R.Absent names out of the own round; returns how many went.
+function R.RemoveAbsent()
+    local round, sr = hosted()
+    if not round then return 0 end
+    local n = 0
+    for _, name in ipairs((R.Absent())) do
+        for _, item in ipairs(itemsOf(sr, name)) do
+            if removeOne(sr, item, name) then
+                n = n + 1
+                changed(sr, item)
+            end
+        end
+    end
+    return n
+end
+
 -- Removes one reservation of raider name on item (host); the raider hears it by whisper.
 function R.Remove(item, name)
     local round, sr = hosted()
@@ -1263,7 +1300,57 @@ ns.OnEvent("PLAYER_REGEN_ENABLED", function()
     end
 end)
 
+---------------------------------------------------------------------------
+-- The live list (user 2026-12-16: whoever takes over the loot sees everything): while another loot lead's round is open
+-- and not hidden, this client keeps its entries as the soft-reserve list (src "shared", from the host, live), so the
+-- tooltips, the loot window and the rolls know them before the round is closed; an own list (imported here) stays.
+-- When the round goes, the live copy goes; the host's shared list (SoftResShare) follows once it is closed.
+---------------------------------------------------------------------------
+local liveSoon = false
+local function syncLive()
+    liveSoon = false
+    local sr = AmisiaDB and AmisiaDB.softres
+    if not view or view.hidden or hosted() then
+        if sr and sr.live and not view then
+            AmisiaDB.softres = nil
+            ns.MarkSoftResLoot()
+            if ns.Refresh then ns.Refresh() end
+        end
+        return
+    end
+    if not view.open then return end
+    -- an own list stays; the host's own shared copy of this very round too
+    if sr and not sr.from and not sr.live then return end
+    local list = { version = 3, date = date("%Y-%m-%d"), raw = "", byItem = {}, times = {}, renamed = {}, reminded = {},
+                   src = "shared", from = view.hostName, at = view.id, notes = {}, classes = {}, plus = {}, hard = {},
+                   count = 0, live = true }
+    for id, names in pairs(view.items or {}) do
+        local uniq, seen = {}, {}
+        for _, n in ipairs(names) do
+            if seen[n] then
+                list.times[id] = list.times[id] or {}
+                list.times[id][n] = (list.times[id][n] or 1) + 1
+            else
+                seen[n] = true
+                uniq[#uniq + 1] = n
+            end
+            list.count = list.count + 1
+        end
+        if #uniq > 0 then list.byItem[id] = uniq end
+    end
+    for id in pairs(view.hard or {}) do list.hard[id] = { to = "", note = "" } end
+    AmisiaDB.softres = list
+    ns.MarkSoftResLoot()
+    if ns.SoftResImportChanged then ns.SoftResImportChanged() end
+    if ns.Refresh then ns.Refresh() end
+end
+R.SyncLive = syncLive
+
 ns.Listen("SRROUND", function(what)
+    if what == "view" and not liveSoon then
+        liveSoon = true
+        C_Timer.After(1, syncLive)
+    end
     if R.Window and R.Window.Refresh then R.Window.Refresh() end
     -- the page Soft-Reserves shows the window's button once a round is heard
     if what == "view" and ns.Refresh then ns.Refresh() end

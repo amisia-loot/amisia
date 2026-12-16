@@ -338,7 +338,11 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         W.FitChip(f.clear)
         W.FitChip(f.import, 110)
         W.FitChip(f.take, 130)
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
+        -- an expired list (it counts ns.SOFTRES_LIST_HOURS) loaded again on purpose
+        f.restore = W.Link(f, L["Wieder laden##SR"], function() ns.SoftResRestoreOld() end)
+        W.FitChip(f.restore)
+        W.Tooltip(f.restore, L["Wieder laden##SR"], L["Lädt die abgelaufene Liste noch einmal; sie gilt dann wieder einen Raidtag lang."])
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.restore, f.round, f.window, f.import, f.clear }, { shown = true })
         f.check = f:Line(2)
         f.views = {}
         f.views.items = W.Tab(f, "Items", function() chooseView("items") end)
@@ -381,8 +385,15 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
                 ns.SoftResShortDate(sr.date), sr.from and L[" von %s"]:format(sr.from) or "", sr.count or 0, reservers,
                 plural(reservers, L["Raider##von"], L["Raidern##von"]), warn and L[", %d Tage alt"]:format(old) or ""))
         else
-            f.state:SetText(GREY .. L["Keine Soft-Reserves geladen."] .. "|r")
+            local old = AmisiaDB and AmisiaDB.softresOld
+            if old then
+                f.state:SetText(GREY .. L["Die Liste vom %s ist abgelaufen (sie gilt %d Stunden ab Import oder Rundenstart)."]
+                    :format(ns.SoftResShortDate(old.date), ns.SOFTRES_LIST_HOURS) .. "|r")
+            else
+                f.state:SetText(GREY .. L["Keine Soft-Reserves geladen."] .. "|r")
+            end
         end
+        f.restore:SetShown(not sr and AmisiaDB and AmisiaDB.softresOld ~= nil or false)
         local offer = officer and ns.SoftResOffer and ns.SoftResOffer()
         local line = checkLine(ctx)
         if offer then
@@ -413,7 +424,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
             f.views.check:Hide()
             f.remind:Hide(); f.post:Hide(); f.link:Hide()
         end
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.restore, f.round, f.window, f.import, f.clear }, { shown = true })
         f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post, f.link }, { shown = true })
         if not sr then
             f.empty:Set(L["Keine Soft-Reserves"], officer and L["Importieren nimmt eine softres.it-CSV, ihren Gargul-Code oder Zeilen wie 'Name [Item-Link]'."]

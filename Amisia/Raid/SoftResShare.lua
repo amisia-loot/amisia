@@ -42,6 +42,8 @@ local function ownList()
     if not sr or sr.from or sr.hidden or not ns.IsOfficerView() then return nil end
     -- an open SR round (F-309) goes out by its own messages; the list is shared once it is closed
     if type(sr.round) == "table" and sr.round.open then return nil end
+    -- an expired list is shared no more (it goes aside at the next check)
+    if ns.SoftResExpired and ns.SoftResExpired(sr) then return nil end
     if (tonumber(sr.count) or 0) == 0 and not (type(sr.hard) == "table" and next(sr.hard)) then return nil end
     if type(sr.at) ~= "number" then sr.at = ns.ServerTime() end
     return sr
@@ -307,6 +309,8 @@ ns.CommOn("SV", function(sender, f, chan)
     local name = ns.TrustName(sender)
     if not name then return end
     local at, h = tonumber(f[1]), f[2]
+    -- a list older than a raid's day is not taken (user 2026-12-16: no old lists sneaking in)
+    if h ~= "-" and at and ns.SoftResExpired and ns.SoftResExpired({ at = at }) then return end
     ns.TrustWait(name, "officer", function(ok)
         if not ok or not ns.InMyGroup(name) then return end
         local sr = AmisiaDB and AmisiaDB.softres

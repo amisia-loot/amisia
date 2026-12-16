@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): a fresh soft-reserve list for every raid, only the raid's people, and the list live for everyone (F-316)
+
+    A list counts 14 hours after its import or its SR round's start; then it is set aside (the page can load it again)
+    and no old reservation shows in tooltips, the loot window or rolls. Players who left the raid are greyed out in
+    the SR window, and closing the round asks to remove their reservations. While another officer's SR round is open,
+    every client already knows its reservations, so a new master looter rolls with them at once.
+
 ## [v2.152.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.152.1) (2026-12-16)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.152.0...v2.152.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

@@ -60,7 +60,12 @@ local function whoText(names)
         local isMe = self and ns.SameName(n, self)
         local text = isMe and L["du"] or n
         if count[n] > 1 then text = ("%s x%d"):format(text, count[n]) end
-        parts[#parts + 1] = isMe and (GREEN .. text .. "|r") or ns.ClassColored(text, classOf(n))
+        -- one who is no longer in the group: grey, marked (user 2026-12-16: only the raid's people on the list)
+        if not isMe and ns.HomeGroup() and not ns.InMyGroup(n) then
+            parts[#parts + 1] = GREY .. text .. " " .. L["(nicht im Raid)"] .. "|r"
+        else
+            parts[#parts + 1] = isMe and (GREEN .. text .. "|r") or ns.ClassColored(text, classOf(n))
+        end
     end
     return table.concat(parts, ", ")
 end
@@ -517,7 +522,19 @@ local function build()
     F.result:SetJustifyV("TOP")
 
     F.start = W.Button(F, L["SR-Runde starten"], 130, function() RW.ShowStart() end)
-    F.close = W.Button(F, L["SRs schließen"], 110, function() R.Close() end)
+    F.close = W.Button(F, L["SRs schließen"], 110, function()
+        -- reservations of players no longer in the raid: asked to go first (user 2026-12-16)
+        local gone, n = R.Absent()
+        if n > 0 then
+            W.Confirm(L["SRs schließen"], L["%d Reservierungen von Spielern, die nicht mehr im Raid sind (%s). Entfernen?"]
+                :format(n, table.concat(gone, ", ")), L["Entfernen und schließen"], function()
+                    R.RemoveAbsent()
+                    R.Close()
+                end, function() R.Close() end, L["Behalten und schließen"])
+        else
+            R.Close()
+        end
+    end)
     F.reopen = W.Button(F, L["SRs wieder öffnen"], 110, function() R.Reopen() end)
     -- a wrong raid chosen: the round goes, the list before comes back, the start window opens again
     F.cancel = W.FramedLink(F, L["Abbrechen##SR"], function()

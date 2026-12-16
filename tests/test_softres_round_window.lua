@@ -243,3 +243,24 @@ for _, b in ipairs({ F.raiders, F.cancel, F.none, F.extra, s.hard, s.extra, X.ad
     assert(b.framed and b.edges and b:GetHeight() == NS.Theme.BUTTON_H, "a framed link")
 end
 assert(F.raiders.lit == nil, "not filled while the items show")
+
+-- one who is no longer in the raid: grey "(nicht im Raid)" in the window; "SRs schließen" asks to take his SRs out
+R.Window.ShowStart()
+s.raid:SetValue("barrow")
+s.keep:SetChecked(false)
+s.go:Click()
+assert(R.Hosted(), "a round")
+R.Handle("Fremder", "+", 900001)
+F.cats.rows[2]:Click()
+R.Window.Refresh()
+local greyed = false
+for i, e in ipairs(F.items.items) do
+    if e.id == 900001 and has(F.items.rows[i].who:GetText(), "(nicht im Raid)") then greyed = true end
+end
+assert(greyed, "marked as not in the raid")
+F.close:Click()
+local CF = _G.AmisiaConfirmFrame
+assert(CF and CF:IsShown() and has(CF.text:GetText(), "Fremder"), "asked before closing")
+CF.ok:Click()
+assert(#NS.ReservedBy(900001) == 0 and not R.Hosted().open, "taken out, then closed")
+R.Finish()

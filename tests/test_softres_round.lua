@@ -337,3 +337,34 @@ assert(BUS.count({ kind = "SA", sender = VULO }) - saBefore == 1, "the refusal (
 assert(C(KIM, "NS.SRRound.View().result.res") == C(KIM, "NS.SRRound.RESULT.FULL"))
 C(VULO, "NS.SRRound.Finish()")
 BUS.tick(3)
+
+-- the live list (user 2026-12-16: whoever takes over the loot sees everything): while Vulo's round is open, Kim and Pug
+-- keep its entries as their soft-reserve list, so tooltips and rolls know them; it goes with the round
+assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(15)
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(A))
+C(PUG, ("NS.SRRound.Request('+', %d)"):format(B))
+BUS.tick(4)
+assert(C(PUG, "AmisiaDB.softres and AmisiaDB.softres.live") == true, "Pug holds the live list")
+assert(C(PUG, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "Pug's rolls would know Kim's SR")
+assert(C(KIM, "AmisiaDB.softres.from") == VULO, "from the round's host")
+
+-- one who left the raid: grey in the window, and the host may take his SRs out when closing
+BUS.setRaid({ VULO, KIM })
+C(VULO, [[STUB.fire("GROUP_ROSTER_UPDATE")]])
+local gone, n = C(VULO, "return NS.SRRound.Absent()")
+assert(n == 1, "Pug's one SR")
+assert(C(VULO, "return (NS.SRRound.Absent())[1]") == PUG)
+assert(C(VULO, "NS.SRRound.RemoveAbsent()") == 1 and C(VULO, ("return #NS.ReservedBy(%d)"):format(B)) == 0, "taken out")
+BUS.setRaid({ VULO, KIM, PUG })
+for _, name in ipairs(CLIENTS) do
+    C(name, [[for _, m in ipairs(STUB.roster) do if m.name == "Vulo Sturmwind" then m.rank = 2 end end
+        STUB.fire("GROUP_ROSTER_UPDATE")]])
+end
+BUS.tick(3)
+
+-- the round ends: the live copies go
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(5)
+assert(C(PUG, "AmisiaDB.softres == nil or not AmisiaDB.softres.live"), "Pug's live copy went with the round")
+assert(C(KIM, "AmisiaDB.softres == nil or not AmisiaDB.softres.live"), "Kim's too")
