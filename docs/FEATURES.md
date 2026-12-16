@@ -1836,8 +1836,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
 ### F-313 Würfel-Fenster auch in der 5er-Gruppe
-- Version: -
-- Status: geplant
+- Version: 2.151.0
+- Status: gebaut
 - Braucht: Gruppe
 - Prüfung: Wenn du als Gruppenleiter (Offizier, Offiziersansicht) in einer 5er-Gruppe eine Runde startest (Alt-Klick oder ins Roll-Fenster ziehen), dann geht bei allen Mitgliedern mit Amisia das Würfel-Fenster mit Mainspec/Offspec/Passen auf, und bei dir auch.
 - Prüfung: Wenn ein Mitglied im Würfel-Fenster "Mainspec" klickt, dann steht sein Wurf in deinem Roll-Fenster.
