@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.152.1",
+version="2.153.0",
 versions={
+{"2.153.0",{
+{"F-316","Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen","A fresh soft-reserve list for every raid, only the raid's people, and the list live for everyone","all"},
+}},
 {"2.152.1",{
 {"F-315","SR-Runde unter Last","Many raiders reserving at once see the whole list in seconds","all"},
 }},
@@ -20,9 +23,6 @@ versions={
 }},
 {"2.150.0",{
 {"F-312","Soft-Reserves: SR-Fenster als grüner Knopf","\"SR-Fenster\" on the Soft-Reserves page is a green button like \"SR-Runde starten\"","all"},
-}},
-{"2.149.0",{
-{"F-311","SR-Runde: eigene Items und gerahmte Knöpfe","Own items in the SR round for what Amisia does not know of a raid","all"},
 }},
 },
 }
