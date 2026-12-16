@@ -1835,6 +1835,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-312 Soft-Reserves: SR-Fenster als grüner Knopf
+- Version: 2.150.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn eine SR-Runde läuft, dann steht auf der Seite Soft-Reserves "SR-Fenster" als grüner Knopf wie "SR-Runde starten", und ein Klick öffnet und schließt das SR-Fenster.
+- Notiz: Nachtrag zu F-309 (Nutzer 2026-12-16).
+
 ### F-311 SR-Runde: eigene Items und gerahmte Knöpfe
 - Version: 2.149.0
 - Status: gebaut
