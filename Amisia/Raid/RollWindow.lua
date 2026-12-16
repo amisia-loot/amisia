@@ -923,18 +923,34 @@ function ns.RollBagsFull(r, name)
     return r ~= nil and fullOne(r, name) ~= nil
 end
 
--- Rolls.lua: a round started. The verified loot lead in its raid (the checks of "Wer braucht das?")
--- sends it to the raid; the lead's own small window shows it too (rollwin.self).
+-- The channel a round of this client goes out on, or nil: in a raid the verified loot lead (the checks of "Wer
+-- braucht das?") sends to RAID; in a group of five (user 2026-12-16) the one the raiders take as lead there (the
+-- leader, the master looter, or "Immer ich"; ns.IsLootLeadName) sends to PARTY. Both in the officer view with an
+-- officer's rank, as the raiders trust only an officer.
+local function roundChannel()
+    if not (ns.CommReady and ns.CommReady()) or not ns.IsOfficerView() then return nil end
+    if ns.HomeRaid() then
+        return ns.NeedCanAsk and ns.NeedCanAsk() and "RAID" or nil
+    end
+    if not ns.HomeGroup() or not (ns.SelfIsOfficer and ns.SelfIsOfficer()) then return nil end
+    local my = me()
+    return my and ns.IsLootLeadName and ns.IsLootLeadName(my) and "PARTY" or nil
+end
+ns.RollRoundChannel = roundChannel
+
+-- Rolls.lua: a round started. It goes to the raid or the group (roundChannel); the lead's own small window shows it
+-- too (rollwin.self).
 function ns.RollWindowStarted(r)
     if not r or r.done then return end
     r.wid = ("%04x"):format(math.random(0, 65535))
     r.passed = {}
-    if not (ns.NeedCanAsk and ns.NeedCanAsk()) then return end
+    local channel = roundChannel()
+    if not channel then return end
     local fields = wsFields(r)
     -- held by the lockdown (or the throttle), it falls after a few seconds: the raiders' clocks start
     -- when it arrives, so a late round would show more time than the lead's round has left
-    if not ns.CommSend("WS", fields, "RAID", nil, { ttl = math.min(r.seconds, START_TTL), key = "WS" }) then return end
-    r.wsSent = true
+    if not ns.CommSend("WS", fields, channel, nil, { ttl = math.min(r.seconds, START_TTL), key = "WS" }) then return end
+    r.wsSent, r.wsChan = true, channel
     if ns.Get("rollwin.enabled") and ns.Get("rollwin.self") then startRound(fields, me(), nil, { own = true }) end
 end
 
@@ -1068,7 +1084,7 @@ function ns.RollWindowEnded(r)
     if more == "-" then more = nil end
     local fields = { r.wid, "D", winner, res }
     if more then fields[5] = more end
-    if not r.practice then ns.CommSend("WE", fields, "RAID", nil, { ttl = END_TTL, key = "WE:" .. r.wid }) end
+    if not r.practice then ns.CommSend("WE", fields, r.wsChan or "RAID", nil, { ttl = END_TTL, key = "WE:" .. r.wid }) end
     endRound(r.wid, nil, winner, res, true, "D", more)
     for _, w in ipairs(r.winners or (winner ~= "-" and { winner }) or {}) do
         if fullOne(r, w) then
@@ -1136,8 +1152,13 @@ end
 ---------------------------------------------------------------------------
 -- Messages
 ---------------------------------------------------------------------------
+-- a round comes from the raid, or in a group of five from the group (user 2026-12-16)
+local function groupChan(chan)
+    return chan == "RAID" or (chan == "PARTY" and not ns.HomeRaid())
+end
+
 ns.CommOn("WS", function(sender, f, chan)
-    if chan ~= "RAID" or not ns.Get("rollwin.enabled") or inPvP() then return end
+    if not groupChan(chan) or not ns.Get("rollwin.enabled") or inPvP() then return end
     local name = ns.TrustName(sender)
     if not name then return end
     local arrived = now()
@@ -1149,7 +1170,7 @@ ns.CommOn("WS", function(sender, f, chan)
 end)
 
 ns.CommOn("WE", function(sender, f, chan)
-    if chan ~= "RAID" then return end
+    if not groupChan(chan) then return end
     local name = ns.TrustName(sender)
     if name then endRound(f[1], name, f[3], f[4], false, f[2], f[5]) end
 end)

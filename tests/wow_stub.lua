@@ -27,7 +27,23 @@ _G.debugstack = function(start, count1)
     end
     return table.concat(out, "\n") .. "\n"
 end
+-- "party1" to "party4": the roster's members but the player, in order (their leader by roster[i].leader)
+local function partyMember(u)
+    local i = type(u) == "string" and tonumber(u:match("^party(%d)$"))
+    if not i then return nil, false end
+    local k = 0
+    for _, m in ipairs(STUB.roster) do
+        if m.name ~= STUB.player then
+            k = k + 1
+            if k == i then return m, true end
+        end
+    end
+    return nil, true
+end
+STUB.partyMember = partyMember
 _G.UnitName = function(u)
+    local m, isParty = partyMember(u)
+    if isParty then return m and m.name or nil end
     if u == "target" then return STUB.target end
     if u == "npc" or u == "NPC" then return STUB.npc end
     if u == "mouseover" then return STUB.mouseover end
@@ -73,6 +89,8 @@ end
 -- "player" is the leader with STUB.leader; a raid unit "raid<i>" with STUB.roster[i].leader (the
 -- player's own raid unit, STUB.playerRaidIndex, follows STUB.leader when that is not set).
 _G.UnitIsGroupLeader = function(u)
+    local pm, isParty = STUB.partyMember(u)
+    if isParty then return pm and pm.leader and true or false end
     local i = type(u) == "string" and tonumber(u:match("^raid(%d+)$"))
     if i then
         local m = STUB.roster[i]

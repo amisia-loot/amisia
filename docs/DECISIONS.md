@@ -678,6 +678,11 @@ Ansage im Raidchat bleibt. Gespeichert wird nur die Position (`settings.rollWind
 `tests/test_roll_window_names.lua`, `tests/test_roll_window_review.lua`,
 `tools/tests/test_contracts.py::test_every_message_kind_has_its_row_and_no_row_is_left_over`.
 
+
+**Nachtrag 2026-12-16 (F-313):** Auch in einer 5er-Gruppe (Nutzer: "Ja, auch in Gruppe"). Dort schickt die Leitung der Gruppe
+(Gruppenleiter, Plündermeister oder "Immer ich", `ns.IsLootLeadName` wie bei den Empfängern) mit Offiziersrang in der Offiziersansicht
+`WS`/`WE` an PARTY (`ns.RollRoundChannel`); die Empfänger nehmen PARTY nur außerhalb eines Raids an, sonst dieselben Prüfungen. Die
+Lootleitung sieht ihr eigenes Fenster wie im Raid (`rollwin.self`).
 ## D-39 Handel-Helfer: nur Ausnahmen, Einlegen nur per Klick, der Vermerk bleibt beim Spieler
 
 **Datum:** 2026-10-09

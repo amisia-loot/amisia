@@ -10,7 +10,7 @@ return {
 version="2.150.0",
 versions={
 {"2.150.0",{
-{"F-309","SR-Fenster: Raider reservieren selbst im Spiel","\"SR-Fenster\" on the Soft-Reserves page is a green button like \"SR-Runde starten\"","all"},
+{"F-312","Soft-Reserves: SR-Fenster als grüner Knopf","\"SR-Fenster\" on the Soft-Reserves page is a green button like \"SR-Runde starten\"","all"},
 }},
 {"2.149.0",{
 {"F-311","SR-Runde: eigene Items und gerahmte Knöpfe","Own items in the SR round for what Amisia does not know of a raid","all"},

@@ -1835,6 +1835,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-313 Würfel-Fenster auch in der 5er-Gruppe
+- Version: -
+- Status: geplant
+- Braucht: Gruppe
+- Prüfung: Wenn du als Gruppenleiter (Offizier, Offiziersansicht) in einer 5er-Gruppe eine Runde startest (Alt-Klick oder ins Roll-Fenster ziehen), dann geht bei allen Mitgliedern mit Amisia das Würfel-Fenster mit Mainspec/Offspec/Passen auf, und bei dir auch.
+- Prüfung: Wenn ein Mitglied im Würfel-Fenster "Mainspec" klickt, dann steht sein Wurf in deinem Roll-Fenster.
+- Notiz: DECISIONS D-38 Nachtrag 2026-12-16. Vorher ging das Fenster nur im Raid auf.
+
 ### F-312 Soft-Reserves: SR-Fenster als grüner Knopf
 - Version: 2.150.0
 - Status: gebaut

@@ -5,11 +5,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(rolls): the roll window opens in a group of five too (F-313)
+
+    When the group's leader starts a round, every member with Amisia gets the roll window with Mainspec, Offspec and
+    Passen, the leader too, as in a raid. Before, the window opened only in a raid.
+
 ## [v2.150.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.150.0) (2026-12-16)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.149.0...v2.150.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
 
-- feat(softres): "SR-Fenster" on the Soft-Reserves page is a green button like "SR-Runde starten" (F-309)
+- feat(softres): "SR-Fenster" on the Soft-Reserves page is a green button like "SR-Runde starten" (F-312)
 
     The link that opens the SR window is now a green button, so it is found at once while a round runs.
 
