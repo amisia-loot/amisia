@@ -1836,8 +1836,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
 ### F-311 SR-Runde: eigene Items und gerahmte Knöpfe
-- Version: -
-- Status: geplant
+- Version: 2.149.0
+- Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn du im Startfenster der SR-Runde bei Hyjal Summit "Eigene Items" klickst und ein Rezept aus den Taschen hineinziehst, dann steht es in der Liste, und nach "Fertig" steht dort "1 Items · ändern".
 - Prüfung: Wenn die Runde läuft, dann sehen alle Raider mit Amisia links "Eigene Items" mit dem Rezept und können es reservieren.
