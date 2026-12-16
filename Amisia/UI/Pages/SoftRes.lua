@@ -325,10 +325,11 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         -- F-309: the SR round (Forever): start it (officers, the raid's lead) and its window (everyone in a round)
         -- the start of a round green, as "Importieren" but not red (user 2026-12-15); the window a quiet link
         f.round = W.Button(f, L["SR-Runde starten"], 130, function() ns.SRRound.Window.ShowStart() end, { green = true })
-        f.window = W.Link(f, L["SR-Fenster"], function() ns.SRRound.Window.Toggle() end)
+        -- green as "SR-Runde starten" (user 2026-12-16): the round's window is a step of its own, not a side link
+        f.window = W.Button(f, L["SR-Fenster"], 110, function() ns.SRRound.Window.Toggle() end, { green = true })
         W.Tooltip(f.round, L["SR-Runde starten"], L["Die Raider reservieren selbst im Spiel: im SR-Fenster oder mit '!sr [Item]' an dich. Danach verrollst du wie nach einem Import."])
         W.FitChip(f.round, 130)
-        W.FitChip(f.window)
+        W.FitChip(f.window, 110)
         W.FitChip(f.clear)
         W.FitChip(f.import, 110)
         W.FitChip(f.take, 130)

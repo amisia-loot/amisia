@@ -65,6 +65,7 @@ assert(F.items.items[1] and F.items.items[1].id == 900001, "the linked item")
 -- the page shows the window's button now, not the start
 NS.ShowPage("softres")
 assert(f.window:IsShown() and not f.round:IsShown(), "window, no second start")
+assert(f.window.isGreen and f.round.isGreen, "both green buttons, none of the red ones")
 
 -- closing and ending from the window
 F.close:Click()
