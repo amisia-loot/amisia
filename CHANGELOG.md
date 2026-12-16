@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.151.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.151.0) (2026-12-16)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.150.0...v2.151.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - fix(rolls): Alt-click on an item in the bags starts its round again (F-299)
 
     The client handed the click no bag slot, so Alt-click in the bags did nothing; Amisia now reads the slot off the
