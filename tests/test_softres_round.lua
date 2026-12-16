@@ -366,5 +366,28 @@ BUS.tick(3)
 -- the round ends: the live copies go
 C(VULO, "NS.SRRound.Finish()")
 BUS.tick(5)
-assert(C(PUG, "AmisiaDB.softres == nil or not AmisiaDB.softres.live"), "Pug's live copy went with the round")
-assert(C(KIM, "AmisiaDB.softres == nil or not AmisiaDB.softres.live"), "Kim's too")
+assert(C(PUG, "AmisiaDB.softres ~= nil and not AmisiaDB.softres.live"), "Pug keeps the round's list as Vulo's plain list")
+assert(C(PUG, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "the rolls after the round still know Kim's SR")
+assert(C(KIM, "AmisiaDB.softres == nil or not AmisiaDB.softres.live"), "Kim's copy is live no more")
+
+-- review 2026-12-16: the live list keeps its entries over a /reload until the whole state is back, holds off other
+-- shared lists while the round is open, and a hidden round drops the copy of the round before
+assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(15)
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(A))
+BUS.tick(5)
+assert(C(PUG, "NS.SRRound.LiveHeld()") == true, "Pug holds the live list")
+BUS.reload(PUG)
+C(PUG, [[STUB.fire("PLAYER_LOGIN"); STUB.fire("GROUP_ROSTER_UPDATE")]])
+for _ = 1, 80 do
+    BUS.tick(1)
+    assert(C(PUG, "AmisiaDB.softres and AmisiaDB.softres.count") >= 1, "never empty while the state comes")
+end
+assert(C(PUG, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM)
+C(VULO, "NS.SRRound.Cancel()")
+BUS.tick(3)
+assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2, hidden = true })") == true)
+BUS.tick(15)
+assert(C(PUG, "AmisiaDB.softres == nil or not AmisiaDB.softres.live"), "a hidden round: no live copy")
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(3)

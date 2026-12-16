@@ -5,6 +5,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(softres): findings of the code review of the SR round and the roll window (F-316)
+
+    The live list no longer swaps places with another officer's shared list every few minutes, stays filled over a
+    /reload until the whole state is back, and stays as the loot lead's list after the round (a group round sends no
+    other). A roster update in a fight no longer drops the round; a raider is taken as the host only by a name the
+    group knows once; a client that asks for the same state again waits two minutes. A roll that started in a group
+    which became a raid ends in the raid. Framed links keep their least width, and a drag with two locked copies of an
+    item no longer guesses its slot.
+
 - feat(softres): a fresh soft-reserve list for every raid, only the raid's people, and the list live for everyone (F-316)
 
     A list counts 14 hours after its import or its SR round's start; then it is set aside (the page can load it again)

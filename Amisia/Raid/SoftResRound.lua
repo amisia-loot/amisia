@@ -442,8 +442,9 @@ local ssSoon = false
 local gen = 0                      -- goes up with every change of the own round's list
 local prevList                     -- { list, kept }: what R.Start replaced, for R.Cancel
 local hashCache                    -- { gen, sr, h, t }
-local askedBy = {}                 -- raider (lower) -> GetTime() of his last "?"
+local askedBy = {}                 -- raider (lower) -> { t = GetTime() of his last "?", h = the list's hash then }
 local ASKED_GAP = 10
+local ASKED_SAME_GAP = 120
 local ROUND_TTL = 12 * 3600        -- a round older than this ends by itself
 local reqTimes = {}                -- raider (lower) -> { times }
 local stats = { ss = 0, si = 0, sa = 0, taken = 0, refused = 0 }
@@ -848,10 +849,13 @@ ns.CommOn("SW", function(sender, f)
     local name = listName(sender)
     if not name or not ns.InMyGroup(name) or not ns.HomeGroup() then return end
     if op == "?" then
-        -- the whole state at most every 10 s per raider
+        -- the whole state at most every 10 s per raider; the same unchanged state at most every 2 minutes (a client older
+        -- than the own items' hash would ask every minute)
         local k, t = name:lower(), now()
-        if askedBy[k] and t - askedBy[k] < ASKED_GAP then return end
-        askedBy[k] = t
+        local h = hashOf(hostItems(sr), sr.hard, round.extra)
+        local prev = askedBy[k]
+        if prev and t - prev.t < ((prev.h == h) and ASKED_SAME_GAP or ASKED_GAP) then return end
+        askedBy[k] = { t = t, h = h }
         local mine = itemsOf(sr, name)
         sendSA(sender, round, sr, name, 0, RES.OK, math.max(0, round.max - #mine), mine)
         sendSH(sr, round, "WHISPER", sender)
@@ -918,8 +922,6 @@ local askedAt                       -- GetTime() of the last ask, nil: none yet
 local pendingOpen = false
 local warnedOf                      -- the newer round of another host the own host was told of
 
-function R.HeardView() return view end
-
 -- The name of another loot lead whose round this client holds (heard and not ended), or nil: a new round of this
 -- client waits until that one is over (user 2026-12-16: "nur er das schließen kann, nicht jeder").
 function R.OtherHost()
@@ -933,7 +935,7 @@ local function fromHost(sender)
     if not view then return false end
     if view.host == sender then return true end
     local n = listName(sender)
-    return n ~= nil and view.hostName ~= nil and ns.SameName(n, view.hostName)
+    return n ~= nil and view.hostName ~= nil and ns.SameNameIn(n, view.hostName, ns.GroupRoster())
 end
 
 local function viewHash()
@@ -1286,7 +1288,8 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     -- someone joined: the next tick announces again
     if n > members and lastSS then lastSS.sig = nil; lastSS.t = 0 end
     members = n
-    if view and (not ns.HomeGroup() or not ns.InMyGroup(view.hostName)) then
+    -- in a fight the roster's names may be secret: the host would look gone
+    if view and not InCombatLockdown() and (not ns.HomeGroup() or not ns.InMyGroup(view.hostName)) then
         view = nil
         ns.Fire("SRROUND", "view")
     end
@@ -1307,20 +1310,38 @@ end)
 -- When the round goes, the live copy goes; the host's shared list (SoftResShare) follows once it is closed.
 ---------------------------------------------------------------------------
 local liveSoon = false
+local function liveChanged()
+    ns.MarkSoftResLoot()
+    if ns.SoftResImportChanged then ns.SoftResImportChanged() end
+    if ns.Refresh then ns.Refresh() end
+end
+
 local function syncLive()
     liveSoon = false
     local sr = AmisiaDB and AmisiaDB.softres
-    if not view or view.hidden or hosted() then
-        if sr and sr.live and not view then
+    if hosted() then return end
+    if not view then
+        -- the round went: the live copy stays as the host's plain list (his shared list replaces it once it comes; a group
+        -- round or a host who does not share sends none); an empty one goes
+        if sr and sr.live then
+            if (tonumber(sr.count) or 0) > 0 then sr.live = nil else AmisiaDB.softres = nil end
+            liveChanged()
+        end
+        return
+    end
+    if view.hidden then
+        -- a hidden round shares nothing: a live copy of an earlier round goes
+        if sr and sr.live then
             AmisiaDB.softres = nil
-            ns.MarkSoftResLoot()
-            if ns.Refresh then ns.Refresh() end
+            liveChanged()
         end
         return
     end
     if not view.open then return end
-    -- an own list stays; the host's own shared copy of this very round too
+    -- an own list stays
     if sr and not sr.from and not sr.live then return end
+    -- only a whole state: the entries agree with the host's hash (after a /reload or a new view they come a moment later)
+    if not view.hash or view.hash ~= viewHash() then return end
     local list = { version = 3, date = date("%Y-%m-%d"), raw = "", byItem = {}, times = {}, renamed = {}, reminded = {},
                    src = "shared", from = view.hostName, at = view.id, notes = {}, classes = {}, plus = {}, hard = {},
                    count = 0, live = true }
@@ -1340,11 +1361,15 @@ local function syncLive()
     end
     for id in pairs(view.hard or {}) do list.hard[id] = { to = "", note = "" } end
     AmisiaDB.softres = list
-    ns.MarkSoftResLoot()
-    if ns.SoftResImportChanged then ns.SoftResImportChanged() end
-    if ns.Refresh then ns.Refresh() end
+    liveChanged()
 end
-R.SyncLive = syncLive
+
+-- Whether this client keeps a live list of an open round now: SoftResShare takes no other shared list meanwhile (the two
+-- would replace each other every few minutes).
+function R.LiveHeld()
+    local sr = AmisiaDB and AmisiaDB.softres
+    return sr ~= nil and sr.live == true and view ~= nil and view.open and not view.hidden or false
+end
 
 ns.Listen("SRROUND", function(what)
     if what == "view" and not liveSoon then

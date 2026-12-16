@@ -314,6 +314,8 @@ ns.CommOn("SV", function(sender, f, chan)
     ns.TrustWait(name, "officer", function(ok)
         if not ok or not ns.InMyGroup(name) then return end
         local sr = AmisiaDB and AmisiaDB.softres
+        -- while the live list of an open SR round is kept, that round's entries count (D-236): no other list meanwhile
+        if h ~= "-" and ns.SRRound and ns.SRRound.LiveHeld and ns.SRRound.LiveHeld() then return end
         if h == "-" then
             if offer and offer.from == name and offer.at == at then offer = nil; ns.Refresh() end
             if sr and sr.from == name and sr.at == at then

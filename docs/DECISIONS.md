@@ -6955,8 +6955,8 @@ Knöpfen von D-67 (`tools/ui_layout.py` red, `tests/uidump.lua` `green`).
 
 
 **Nachtrag 2026-12-16:** (Nutzer: "wenn ein Offi das gestartet hat, dass er das auch nur er das schließen kann, nicht jeder") Solange
-ein Client die Runde eines anderen hält, startet er keine eigene (`R.OtherHost`; "SR-Runde starten" ausgegraut, das Startfenster sagt
-warum); erst ihr Ende (`SS ... x`) oder 480 s ohne Nachricht geben den Start frei. Schließen, Öffnen, Beenden und Abbrechen kann ohnehin nur
+ein Client die Runde eines anderen hält, startet er keine eigene (`R.OtherHost`; "SR-Runde starten" ausgegraut, sein Tooltip und der
+Versuch zu starten sagen warum); erst ihr Ende (`SS ... x`) oder 480 s ohne Nachricht geben den Start frei. Schließen, Öffnen, Beenden und Abbrechen kann ohnehin nur
 der Client, der sie gestartet hat. Ein Raider, der später kommt, nimmt die geflüsterte Antwort des Leiters auch an, wenn das Spiel den
 Absender dort anders schreibt (mit Realm); vorher sah er nur seine eigenen SRs.
 
@@ -7011,8 +7011,12 @@ Plündermeister übernimmt, soll alles sehen)
 - **Nur der Raid:** Reservieren konnten schon bisher nur Mitglieder der Gruppe (Fenster und `!sr`). Wer den Raid verlassen hat, steht im
   SR-Fenster grau mit "(nicht im Raid)"; "SRs schließen" fragt, ob seine Reservierungen entfernt werden.
 - **Live bei allen:** Solange die Runde eines anderen Leiters offen und nicht verdeckt ist, hält jeder Client ihre Einträge als seine
-  Soft-Reserve-Liste (`live`, `from` = der Leiter; eine eigene Liste bleibt), so dass ein neuer Plündermeister sofort mit SRs würfelt. Mit
-  dem Ende der Runde geht die Kopie; die geteilte Liste des Leiters (SoftResShare) folgt nach dem Schließen wie bisher. Die Runde selbst
+  Soft-Reserve-Liste (`live`, `from` = der Leiter; eine eigene Liste bleibt), so dass ein neuer Plündermeister sofort mit SRs würfelt. Nur ein
+  ganzer Stand wird übernommen (die Einträge stimmen mit dem Hash des Leiters überein; nach einem /reload bleibt bis dahin die alte Kopie).
+  Solange sie gilt, nimmt der Client keine andere geteilte Liste (sonst ersetzten sich beide alle paar Minuten, `R.LiveHeld`). Mit dem
+  Ende der Runde bleibt die Kopie als normale Liste des Leiters, bis seine geteilte Liste sie ersetzt (in einer Gruppe oder ohne Teilen
+  kommt keine); eine leere geht, eine verdeckte Runde löscht eine Kopie der Runde davor. Nach "Abbrechen" bleibt die Kopie der
+  abgebrochenen Runde bis zur nächsten Liste oder ihrem Ablauf. Die Runde selbst
   übergeben (ein anderer verwaltet sie weiter) ist ein eigener Schritt.
 **Grund:** Alte oder fremde Reservierungen sollen in keinem Raid auftauchen; ein Wechsel des Plündermeisters soll nichts verlieren.
 **Folge:** Schlüssel `softresOld`, Feld `softres.live`.

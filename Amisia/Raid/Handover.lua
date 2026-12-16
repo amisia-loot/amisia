@@ -191,10 +191,15 @@ end
 -- roll window's drop (F-310) when the client gives no place for the cursor's item (user 2026-12-16).
 function ns.LockedBagSlotOf(id)
     if not (id and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then return nil end
+    -- only one locked copy says which: two (one in an open trade, say) leave it open
+    local fb, fs
     for bag, slot, at in eachSlot() do
-        if at == id and lockedAt(bag, slot) then return bag, slot end
+        if at == id and lockedAt(bag, slot) then
+            if fb then return nil end
+            fb, fs = bag, slot
+        end
     end
-    return nil
+    return fb, fs
 end
 
 -- Every copy in the bags (0 to NUM_BAG_SLOTS) of the item ids in want: { bag, slot, id, link, guid,

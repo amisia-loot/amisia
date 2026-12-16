@@ -59,3 +59,13 @@ local before = BUS.count({ kind = "WS", sender = KIM })
 C(KIM, ("NS.StartRoll(%q, 20)"):format(LINK))
 BUS.tick(2)
 assert(BUS.count({ kind = "WS", sender = KIM }) == before, "no round to the group from one who does not lead it")
+
+-- the group becomes a raid while a round runs: its end reaches the members in the raid
+assert(C(VULO, ("return NS.StartRoll(%q, 20) == true"):format(LINK)))
+BUS.tick(3)
+for _, name in ipairs(CLIENTS) do C(name, [[STUB.party = false; STUB.fire("GROUP_ROSTER_UPDATE")]]) end
+C(VULO, "NS.StopRoll()")
+BUS.tick(2)
+local we2 = last("WE", VULO)
+assert(we2 and we2.chan == "RAID", "the end goes to the raid now")
+

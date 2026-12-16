@@ -934,7 +934,6 @@ function RW.PickExtra(key, ids, onDone)
     xF:Show()
     xRefresh()
 end
-RW.ExtraFrame = function() return xF end
 
 ---------------------------------------------------------------------------
 -- The window "SR-Runde starten"

@@ -973,7 +973,7 @@ T.SRROUND = {
     LIST_BOTTOM = 72, GRIP = 16, MIN_W = 560, MIN_H = 360, MAX_W = 1400, MAX_H = 1100,   -- the grip sizes it within these
     START_W = 380, START_H = 360, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 150,
     PICK_W = 640, PICK_H = 520, PICK_ROWS = 17, PICK_ITEM_ROWS = 12, HR_W = 80,   -- the window "Hard-Reserves wählen"
-    -- the buttons (user 2026-12-16: real buttons, no links) at least BUTTON_MIN wide; "Raider" RAIDERS_DY over the state line
+    -- the buttons and framed links (user 2026-12-16) at least BUTTON_MIN wide; "Raider" RAIDERS_DY over the state line
     BUTTON_MIN = 90, RAIDERS_DY = 5,
     -- the window "Eigene Items" (F-311): the box for a link or an id (ADD_BOX wide) with "Hinzufügen" ADD_Y under the
     -- title, the hint line HINT_Y, the list of XPICK_ROWS rows from LIST_Y, "Entfernen" REMOVE_W wide

@@ -143,6 +143,8 @@ function W.FitChip(b, minW, maxW, pad)
     -- a text tab is as wide as its word (D-67): no minimum, its own cap unless one is given
     if b.isTab then
         if maxW then b.maxW = maxW end
+        -- a framed link (W.FramedLink) keeps a least width, as a button
+        if b.framed then b.minW = minW end
         return b:Fit()
     end
     local fs = b.label or b.Text or (b.GetFontString and b:GetFontString())
@@ -397,15 +399,15 @@ function W.FramedLink(parent, label, onClick)
     local b = W.Tab(parent, label, onClick)
     b.isLink, b.framed = true, true
     b:SetHeight(T.BUTTON_H)
-    b.textX = F.PAD
     b.label:ClearAllPoints()
-    b.label:SetPoint("LEFT", F.PAD, 0)
+    b.label:SetPoint("CENTER", 0, 0)
     b.ground = b:CreateTexture(nil, "BACKGROUND")
     b.ground:SetAllPoints()
     b.edges = W.Border(b, GOLD[1], GOLD[2], GOLD[3], F.EDGE)
     b.line:Hide()
     function b:Fit()
         local w = 2 * F.PAD + (self.label:GetStringWidth() or 0)
+        if self.minW and w < self.minW then w = self.minW end
         if self.maxW and w > self.maxW then w = self.maxW end
         local before = self:GetWidth()
         self:SetWidth(w)
@@ -429,9 +431,9 @@ function W.FramedLink(parent, label, onClick)
         self:UpdateChip()
     end
     b:HookScript("OnMouseDown", function(self)
-        if self:IsEnabled() then self.label:SetPoint("LEFT", F.PAD + 1, -1) end
+        if self:IsEnabled() then self.label:SetPoint("CENTER", 1, -1) end
     end)
-    b:HookScript("OnMouseUp", function(self) self.label:SetPoint("LEFT", F.PAD, 0) end)
+    b:HookScript("OnMouseUp", function(self) self.label:SetPoint("CENTER", 0, 0) end)
     b:SetOn(false)
     b:Fit()
     return b

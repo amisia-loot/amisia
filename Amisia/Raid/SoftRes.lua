@@ -472,7 +472,7 @@ function ns.MigrateSoftRes(DB)
     -- the list set aside when it expired: a table with its list, a week at most (checked whole once loaded again)
     local old = DB.softresOld
     if type(old) ~= "table" or type(old.list) ~= "table" or type(old.list.byItem) ~= "table"
-        or ns.ServerTime() - (tonumber(old.list.at) or 0) > 7 * 86400 then
+        or ns.ServerTime() - (tonumber(old.aside) or tonumber(old.list.at) or 0) > 7 * 86400 then
         DB.softresOld = nil
     end
     local sr = DB.softres
@@ -1790,7 +1790,7 @@ end
 function ns.SoftResExpireCheck()
     local sr = AmisiaDB and AmisiaDB.softres
     if not ns.SoftResExpired(sr) then return false end
-    AmisiaDB.softresOld = { date = sr.date, count = tonumber(sr.count) or 0, from = sr.from, list = sr }
+    AmisiaDB.softresOld = { date = sr.date, count = tonumber(sr.count) or 0, from = sr.from, list = sr, aside = ns.ServerTime() }
     AmisiaDB.softres = nil
     ns.MarkSoftResLoot()
     if ns.SoftResImportChanged then ns.SoftResImportChanged() end

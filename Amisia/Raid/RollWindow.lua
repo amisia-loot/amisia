@@ -1084,7 +1084,9 @@ function ns.RollWindowEnded(r)
     if more == "-" then more = nil end
     local fields = { r.wid, "D", winner, res }
     if more then fields[5] = more end
-    if not r.practice then ns.CommSend("WE", fields, r.wsChan or "RAID", nil, { ttl = END_TTL, key = "WE:" .. r.wid }) end
+    -- a group that became a raid meanwhile hears the end in the raid (its members take PARTY no more there)
+    local channel = ns.HomeRaid() and "RAID" or r.wsChan or "RAID"
+    if not r.practice then ns.CommSend("WE", fields, channel, nil, { ttl = END_TTL, key = "WE:" .. r.wid }) end
     endRound(r.wid, nil, winner, res, true, "D", more)
     for _, w in ipairs(r.winners or (winner ~= "-" and { winner }) or {}) do
         if fullOne(r, w) then
