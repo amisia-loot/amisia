@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.148.0",
+version="2.149.0",
 versions={
+{"2.149.0",{
+{"F-311","SR-Runde: eigene Items und gerahmte Knöpfe","Own items in the SR round for what Amisia does not know of a raid","all"},
+}},
 {"2.148.0",{
 {"F-310","Roll-Fenster: Noch zu verrollen und Items hineinziehen","The roll window lists what is still to roll for, and takes items dragged onto it","all"},
 {"F-280","Gargul-Runden über Gargul's Addon-Nachrichten, in beide Richtungen","A hint when Gargul uses the same keys as Amisia","all"},
@@ -22,10 +25,6 @@ versions={
 {"2.145.0",{
 {"F-307","Gewinner der Gruppenbeute stehen bei den Vergaben","The winners of group loot stand on the page Awards","all"},
 {"F-308","Weg, Bosse und Durchgänge auf den Dungeon- und Raidkarten","The maps show the way, every boss and the doors between the levels","dungeons"},
-}},
-{"2.144.0",{
-{"F-305","Charaktere mehrerer Accounts in einer Übersicht","The characters of all your accounts in one overview","characters"},
-{"F-306","Barrow Deeps mit seinem eigenen Bild","Barrow Deeps shows its own picture","dungeons"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.149.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.149.0) (2026-12-16)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.148.0...v2.149.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): own items in the SR round for what Amisia does not know of a raid (F-311)
 
     The loot lead adds items to a raid's SR round by hand: in the start window or while the round runs, drag an item
