@@ -5,7 +5,7 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
-- perf(softres): many raiders reserving at once see the whole list in seconds (F-309)
+- perf(softres): many raiders reserving at once see the whole list in seconds (F-315)
 
     The game lets an addon send about one message a second; the loot lead sent one per change and an answer per
     reservation, so 15 raiders with two SRs each waited 55 seconds. Changes of one second now go out together, and a
