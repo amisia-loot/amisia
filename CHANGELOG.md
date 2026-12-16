@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.152.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.152.0) (2026-12-16)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.151.0...v2.152.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): "SR-Fenster" is a yellow button, and a second SR round waits for the running one (F-314)
 
     On the Soft-Reserves page "SR-Fenster" is yellow now, apart from the green "SR-Runde starten". While another
