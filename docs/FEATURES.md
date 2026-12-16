@@ -1835,6 +1835,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-314 SR-Runde: gelber SR-Fenster-Knopf, keine zweite Runde
+- Version: 2.152.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn eine SR-Runde läuft, dann steht auf der Seite Soft-Reserves "SR-Fenster" als gelber Knopf neben dem grünen "SR-Runde starten".
+- Prüfung: Wenn ein anderer Offizier eine SR-Runde gestartet hat, dann ist bei dir "SR-Runde starten" ausgegraut und der Tooltip sagt "Die SR-Runde von <Name> läuft noch"; nach ihrem "Beenden" geht er wieder.
+- Prüfung: Wenn du in einen Raid mit laufender SR-Runde kommst, dann siehst du nach spätestens einer Minute im SR-Fenster unter "Alle SRs" die Reservierungen der anderen.
+- Notiz: DECISIONS D-233 Nachtrag 2026-12-16.
+
 ### F-313 Würfel-Fenster auch in der 5er-Gruppe
 - Version: 2.151.0
 - Status: gebaut
