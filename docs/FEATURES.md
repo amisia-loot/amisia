@@ -1836,8 +1836,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
 ### F-317 SR-Runde übergeben
-- Version: -
-- Status: geplant
+- Version: 2.154.0
+- Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn der Leiter einer offenen SR-Runde den Plündermeister an einen Offizier mit Amisia gibt, dann fragt Amisia ihn "SR-Runde an <Name> übergeben?".
 - Prüfung: Wenn der Neue "Übernehmen" klickt, dann hat er im SR-Fenster "SRs schließen" und "Beenden", "Alle SRs" zeigt dieselben Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <Neu>".
