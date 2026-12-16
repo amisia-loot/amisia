@@ -5,6 +5,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(rolls): items dragged from the bags onto the roll window start their round (F-310)
+
+    Dropping a bag item on the roll window only said "drag items from your bags": the client gave no bag slot for
+    the item on the cursor, so Amisia now finds it by its locked slot.
+
+- fix(ui): the main window's dark background reaches the frame on the left (F-309)
+
+    Since the window frame moved out to the edge in 2.147.0, a narrow strip of the rock background showed between
+    the frame and the main window's own background; it now runs up to the frame, the head and its logo stay put.
+
 ## [v2.148.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.148.0) (2026-12-15)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.147.0...v2.148.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

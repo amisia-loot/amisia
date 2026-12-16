@@ -2221,6 +2221,8 @@ function W.Window(name, width, height, opts)
                 F.NineSlice:ClearAllPoints()
                 F.NineSlice:SetPoint("TOPLEFT", F, "TOPLEFT", -T.METAL_REACH, 0)
                 F.NineSlice:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
+                -- how far the metal now reaches out on the left, for a window with its own ground (the main window)
+                F.metalReach = T.METAL_REACH
             end
             if F.Bg and F.Bg.GetNumPoints then
                 for i = 1, F.Bg:GetNumPoints() do

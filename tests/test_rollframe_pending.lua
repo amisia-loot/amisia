@@ -48,3 +48,18 @@ STUB.loot = {}
 STUB.fire("LOOT_CLOSED")
 NS.RollFrame.pendLink:Click()
 assert(has(F.pendEmpty:GetText(), "Nichts mehr zu verrollen") or not F.pendRows[1]:IsShown(), F.pendEmpty:GetText())
+
+-- the client gives no place for the cursor's item (Forever, user 2026-12-16: "Ins Roll-Fenster ziehen: Items aus
+-- deinen Taschen."): the locked bag slot of that item is its place
+local savedCursorApi, savedFromBag = _G.C_Cursor, NS.RollFromBag
+_G.C_Cursor = nil
+local got
+NS.RollFromBag = function(link, id, bag, slot) got = { id = id, bag = bag, slot = slot } end
+STUB.bags[0] = { 40001, 32235 }
+STUB.cursor = { bag = 0, slot = 2 }
+_G.GetCursorInfo = function() return "item", 32235, a end
+F:GetScript("OnReceiveDrag")(F)
+assert(got and got.id == 32235 and got.bag == 0 and got.slot == 2, "the dragged bag item found by its locked slot")
+assert(STUB.cursor == nil, "cursor cleared after the drop")
+_G.GetCursorInfo = function() return nil end
+_G.C_Cursor, NS.RollFromBag, STUB.bags[0] = savedCursorApi, savedFromBag, nil

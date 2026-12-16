@@ -326,10 +326,13 @@ local function onDrop()
     if kind ~= "item" then return end
     id, link = tonumber(ns.Plain(id)), ns.Plain(link)
     local loc = C_Cursor and C_Cursor.GetCursorItem and ns.Plain(C_Cursor.GetCursorItem()) or nil
-    ClearCursor()
-    if not id or type(link) ~= "string" then return end
     local bag, slot
     if ns.RollBagOf then bag, slot = ns.RollBagOf(loc) end
+    -- the client gives no place (Forever, user 2026-12-16): the locked bag slot of that item, read before the
+    -- cursor lets go of it
+    if not bag and id and ns.LockedBagSlotOf then bag, slot = ns.LockedBagSlotOf(id) end
+    ClearCursor()
+    if not id or type(link) ~= "string" then return end
     if not ns.IsOfficerView() then
         ns.msg(L["Runden startet die Lootleitung (Offiziersansicht)."])
     elseif ns.InLootWindow(id) then

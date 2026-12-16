@@ -187,6 +187,16 @@ local function eachSlot()
     end
 end
 
+-- The bag and slot of item id that the cursor holds (its slot is locked while it hangs there), nil when none: the
+-- roll window's drop (F-310) when the client gives no place for the cursor's item (user 2026-12-16).
+function ns.LockedBagSlotOf(id)
+    if not (id and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then return nil end
+    for bag, slot, at in eachSlot() do
+        if at == id and lockedAt(bag, slot) then return bag, slot end
+    end
+    return nil
+end
+
 -- Every copy in the bags (0 to NUM_BAG_SLOTS) of the item ids in want: { bag, slot, id, link, guid,
 -- left, line, tradeable, readAt }. A copy is tradeable with the trade time line (and time left), or
 -- without it unless the client says it is bound (then the time is unknown); a bound copy without the
