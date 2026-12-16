@@ -292,3 +292,14 @@ BUS.reload(VULO)
 C(VULO, [[STUB.fire("PLAYER_LOGIN"); STUB.fire("GROUP_ROSTER_UPDATE")]])
 BUS.tick(5)
 assert(C(VULO, "AmisiaDB.softres.round and AmisiaDB.softres.round.extra[1]") == 900005, "kept over the host's /reload")
+
+-- a raider who joins late gets everyone's SRs, also when the client writes a whisper's sender another way than the
+-- raid's (the realm on it; user 2026-12-16: "ich bin frisch im Raid gejoint und ich sehe nur meins")
+BUS.whisperRealm = "-Realm"
+BUS.reload(PUG)
+C(PUG, [[STUB.fire("PLAYER_LOGIN"); STUB.fire("GROUP_ROSTER_UPDATE")]])
+BUS.tick(75)
+assert(C(PUG, "local v = NS.SRRound.View(); return v and v.items[900005] and v.items[900005][1]") == KIM,
+    "the late raider sees Kim's SR")
+assert(C(PUG, "NS.SRRound.View().extra[1]") == 900005, "and the own items, from the whispered state")
+BUS.whisperRealm = nil

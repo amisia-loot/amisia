@@ -17,6 +17,7 @@ the addon, ADDON_LOADED). The test text itself runs in a director runtime of its
                        too, as the client echoes it), GUILD to everyone in BUS.guild, WHISPER to the runtime of
                        that player (a "-Realm" ending is dropped)
   BUS.realm            text appended to the sender of every delivered message (default "")
+  BUS.whisperRealm     text appended only to a whisper's sender (another spelling than the group's; default "")
   BUS.setRaid(names)   BUS.raid and STUB.roster of every client (those not listed get none)
   BUS.setGuild(list)   BUS.guild and STUB.guild of every client; list of { name, rank, online }
   BUS.deliver()        hands every sent message to its receivers (CHAT_MSG_ADDON)
@@ -424,7 +425,10 @@ class Bus:
                 to = [t] if t else []
             else:
                 to = []
-            shown = (sender + str(self.director.globals().BUS.realm or '')).encode('utf-8').hex()
+            g = self.director.globals().BUS
+            # BUS.whisperRealm: a whisper's sender written another way than a group message's (the realm on it)
+            extra = str(g.whisperRealm or '') if kind == 'WHISPER' else ''
+            shown = (sender + str(g.realm or '') + extra).encode('utf-8').hex()
             for name in to:
                 self.clients[name].globals().BUS_RECV(prefix, text, chan, shown, target)
 

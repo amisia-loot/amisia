@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(softres): a raider who joins a running SR round late sees everyone's reservations (F-309)
+
+    The loot lead answers a late raider with the whole list by whisper; when the game wrote the whisper's sender with
+    the realm and the raid's without, the answer was dropped and the raider saw only his own reservations. The sender
+    is now compared by name.
+
 ## [v2.151.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.151.0) (2026-12-16)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.150.0...v2.151.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

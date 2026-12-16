@@ -894,6 +894,15 @@ local warnedOf                      -- the newer round of another host the own h
 
 function R.HeardView() return view end
 
+-- Whether sender is the held round's host: the same sender, or the same player written another way (a whisper's sender
+-- may carry the realm where the group's does not; user 2026-12-16: a raider who joined late saw only his own SRs).
+local function fromHost(sender)
+    if not view then return false end
+    if view.host == sender then return true end
+    local n = listName(sender)
+    return n ~= nil and view.hostName ~= nil and ns.SameName(n, view.hostName)
+end
+
 local function viewHash()
     return hashOf(view and view.items or {}, view and view.hard, view and view.extra)
 end
@@ -962,16 +971,16 @@ ns.CommOn("SS", function(sender, f)
             ns.msg(L["SR-Runde: %s hat eine neuere Runde gestartet. Deine läuft weiter, bis du sie beendest."]:format(host))
         end
         -- an older round of another host is not taken; a newer one replaces the held one
-        if view and view.host ~= sender and id < view.id then return end
+        if view and not fromHost(sender) and id < view.id then return end
         if f[6] == "x" then
             -- the end of the held round (or of an older one of its host, which ends that one too)
-            if view and view.host == sender and id <= view.id then
+            if view and fromHost(sender) and id <= view.id then
                 view = nil
                 ns.Fire("SRROUND", "view")
             end
             return
         end
-        local fresh = not view or view.id ~= id or view.host ~= sender
+        local fresh = not view or view.id ~= id or not fromHost(sender)
         if fresh then
             view = { host = sender, hostName = host, id = id, items = {}, mine = {}, left = nil, pending = {}, hard = {}, extra = {} }
         end
@@ -995,7 +1004,7 @@ ns.CommOn("SS", function(sender, f)
 end)
 
 ns.CommOn("SA", function(sender, f)
-    if not view or view.host ~= sender or tonumber(f[1]) ~= view.id then return end
+    if not view or not fromHost(sender) or tonumber(f[1]) ~= view.id then return end
     local item, res = tonumber(f[2]), tonumber(f[3])
     view.left = tonumber(f[4])
     local mine = {}
@@ -1021,7 +1030,7 @@ ns.CommOn("SA", function(sender, f)
 end)
 
 ns.CommOn("SH", function(sender, f)
-    if not view or view.host ~= sender or tonumber(f[1]) ~= view.id then return end
+    if not view or not fromHost(sender) or tonumber(f[1]) ~= view.id then return end
     if f[2] == "r" then view.hard = {} end
     if f[3] ~= "-" then
         for id in f[3]:gmatch("%d+") do view.hard[tonumber(id)] = true end
@@ -1030,7 +1039,7 @@ ns.CommOn("SH", function(sender, f)
 end)
 
 ns.CommOn("SX", function(sender, f)
-    if not view or view.host ~= sender or tonumber(f[1]) ~= view.id then return end
+    if not view or not fromHost(sender) or tonumber(f[1]) ~= view.id then return end
     if f[2] == "r" then view.extra = {} end
     if f[3] ~= "-" then
         local seen = {}
@@ -1044,7 +1053,7 @@ ns.CommOn("SX", function(sender, f)
 end)
 
 ns.CommOn("SI", function(sender, f)
-    if not view or view.host ~= sender or tonumber(f[1]) ~= view.id or view.hidden then return end
+    if not view or not fromHost(sender) or tonumber(f[1]) ~= view.id or view.hidden then return end
     if f[2] == "r" then view.items = {} end
     for i = 3, #f do
         local id, names = f[i]:match("^(%d+)=(.*)$")
