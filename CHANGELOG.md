@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.154.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.0) (2026-12-16)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.153.0...v2.154.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): hand a running SR round over to the new loot lead (F-317)
 
     When another officer, raid leader or assistant with Amisia takes over the loot, Amisia asks whether the SR round

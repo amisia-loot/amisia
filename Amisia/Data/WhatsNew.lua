@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.153.0",
+version="2.154.0",
 versions={
+{"2.154.0",{
+{"F-317","SR-Runde übergeben","Hand a running SR round over to the new loot lead","all"},
+}},
 {"2.153.0",{
 {"F-316","Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen","A fresh soft-reserve list for every raid, only the raid's people, and the list live for everyone","all"},
 }},
@@ -20,9 +23,6 @@ versions={
 }},
 {"2.151.0",{
 {"F-313","Würfel-Fenster auch in der 5er-Gruppe","The roll window opens in a group of five too","all"},
-}},
-{"2.150.0",{
-{"F-312","Soft-Reserves: SR-Fenster als grüner Knopf","\"SR-Fenster\" on the Soft-Reserves page is a green button like \"SR-Runde starten\"","all"},
 }},
 },
 }
