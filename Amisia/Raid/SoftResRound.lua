@@ -40,6 +40,7 @@ local ASK_GAP = 10                -- a raider asks for the whole state this ofte
 local PENDING_FOR = 30            -- a request without answer falls back after this
 local REQ_PER_MIN = 30            -- requests the host takes per raider and minute
 local SI_BYTES = 230              -- an SI message's entries stop before this
+local SI_DELAY = 1                -- changes within this many seconds go out in one SI (many raiders at once: user 2026-12-16)
 local MAX_NAME = 48
 
 R.RESULT = { OK = 0, FULL = 1, DUP = 2, CLOSED = 3, ITEM = 4, RAID = 5, NOTRES = 6, BUSY = 7, HARD = 8 }
@@ -578,11 +579,29 @@ local function cleanIds(list)
     return out
 end
 
+-- The items changed since the last SI; they go out together SI_DELAY after the first change. The game lets an addon send
+-- about one message a second: one SI per change and an answer per request kept a full raid waiting for minutes.
+local siDue, siSoon = {}, false
+local function flushSI()
+    siSoon = false
+    local round, sr = hosted()
+    local ids = ns.SortedKeys(siDue)
+    siDue = {}
+    if not round or round.hidden or not chan() or #ids == 0 then return end
+    sendSI(sr, round, ids, chan())
+end
+
 local function changed(sr, item)
     local round = sr.round
     gen = gen + 1
     ns.MarkSoftResLoot()
-    if not round.hidden and item and chan() then sendSI(sr, round, { item }, chan()) end
+    if not round.hidden and item then
+        siDue[item] = true
+        if not siSoon then
+            siSoon = true
+            C_Timer.After(SI_DELAY, flushSI)
+        end
+    end
     soon()
     ns.Fire("SRROUND", "list")
     if ns.Refresh then ns.Refresh() end
@@ -841,7 +860,11 @@ ns.CommOn("SW", function(sender, f)
         return
     end
     local res, left, mine = R.Handle(name, op, item)
-    sendSA(sender, round, sr, name, item or 0, res, left, mine)
+    -- a reservation that worked reaches the raider with the raid's next SI (his name on the item); only a refusal, a
+    -- hidden round (no SI) and "nothing wanted" get their own answer
+    if res ~= RES.OK or round.hidden or op == "n" then
+        sendSA(sender, round, sr, name, item or 0, res, left, mine)
+    end
 end)
 
 ---------------------------------------------------------------------------
@@ -1078,6 +1101,14 @@ ns.CommOn("SI", function(sender, f)
         end
     end
     deriveMine()
+    -- an own request the entries show done (the host answers a reservation that worked by them alone)
+    for id, p in pairs(view.pending) do
+        local n = R.MineCount(view, id)
+        if (p.op == "+" and n > (p.before or 0)) or (p.op == "-" and n < (p.before or 1)) then
+            view.pending[id] = nil
+            view.result = { item = id, res = RES.OK, t = now() }
+        end
+    end
     ns.Fire("SRROUND", "view")
 end)
 
@@ -1095,7 +1126,7 @@ function R.Request(op, item)
     if ns.CommHeld() then return nil, L["Im Bosskampf nicht möglich."] end
     local ok, why = ns.CommSend("SW", { tostring(view.id), op, tostring(item or 0) }, "WHISPER", view.host, { ttl = 20 })
     if not ok then return nil, why end
-    if item and item > 0 then view.pending[item] = { op = op, t = now() } end
+    if item and item > 0 then view.pending[item] = { op = op, t = now(), before = R.MineCount(view, item) } end
     ns.Fire("SRROUND", "view")
     return true
 end

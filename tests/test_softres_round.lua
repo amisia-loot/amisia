@@ -316,3 +316,24 @@ assert(C(KIM, "NS.SRRound.OtherHost()") == nil, "ended: free to start")
 assert(C(KIM, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true, "Kim starts now")
 C(KIM, "NS.SRRound.Finish()")
 BUS.tick(3)
+
+-- many raiders at once (user 2026-12-16: "ob das Add-on überlastet ist, wenn mehrere gleichzeitig"): the changes of a
+-- moment go out in one SI, a reservation that worked gets no answer of its own, and the raiders' "wartet" clears by
+-- the entries
+assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(15)
+local siBefore, saBefore = BUS.count({ kind = "SI", sender = VULO }), BUS.count({ kind = "SA", sender = VULO })
+C(KIM, ("NS.SRRound.Request('+', %d); NS.SRRound.Request('+', %d)"):format(A, B))
+C(PUG, ("NS.SRRound.Request('+', %d)"):format(C3))
+BUS.tick(3)
+assert(BUS.count({ kind = "SI", sender = VULO }) - siBefore == 1, "one SI for the three changes")
+assert(BUS.count({ kind = "SA", sender = VULO }) - saBefore == 0, "no answer for reservations that worked")
+assert(C(KIM, "next(NS.SRRound.View().pending) == nil and NS.SRRound.View().left == 0"), "Kim: done, nothing waits")
+assert(C(PUG, ("return NS.SRRound.View().items[%d][1]"):format(B)) == KIM, "Pug sees Kim's second")
+-- a refusal still gets its answer
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(D4))
+BUS.tick(3)
+assert(BUS.count({ kind = "SA", sender = VULO }) - saBefore == 1, "the refusal (2 of 2) answered")
+assert(C(KIM, "NS.SRRound.View().result.res") == C(KIM, "NS.SRRound.RESULT.FULL"))
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(3)

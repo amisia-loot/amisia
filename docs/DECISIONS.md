@@ -6959,6 +6959,12 @@ ein Client die Runde eines anderen hält, startet er keine eigene (`R.OtherHost`
 warum); erst ihr Ende (`SS ... x`) oder 480 s ohne Nachricht geben den Start frei. Schließen, Öffnen, Beenden und Abbrechen kann ohnehin nur
 der Client, der sie gestartet hat. Ein Raider, der später kommt, nimmt die geflüsterte Antwort des Leiters auch an, wenn das Spiel den
 Absender dort anders schreibt (mit Realm); vorher sah er nur seine eigenen SRs.
+
+**Nachtrag 2026-12-16 (Last):** (Nutzer: "checken, ob das Add-on überlastet ist, wenn mehrere gleichzeitig") Das Spiel lässt etwa eine
+Addon-Nachricht je Sekunde zu; mit einem `SI` je Änderung und einem `SA` je Anfrage hatten 15 Raider mit je 2 SRs erst nach 55 s alles.
+Jetzt gehen die Änderungen einer Sekunde in einem `SI`, und eine Reservierung, die geklappt hat, bekommt kein `SA`: der Raider sieht sie am
+eigenen Namen im nächsten `SI` (das löscht sein "wartet"). `SA` nur bei Ablehnung, verdeckter Runde, "nichts" und `?`. Ergebnis: 2 s. Ein
+Raider mit älterer Version sieht bei Erfolg bis zu 30 s "wartet", die Liste stimmt trotzdem.
 ## D-234 Roll-Fenster: was noch zu verrollen ist, und Items hineinziehen
 
 **Datum:** 2026-12-15
