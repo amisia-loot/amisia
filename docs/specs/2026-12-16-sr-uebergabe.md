@@ -102,4 +102,7 @@ verliert und `!sr` und das SR-Fenster beim Neuen landen.
 
 ## Entscheidungen
 
-Nichts.
+- 2026-12-16: Frage 1: "Frage + Knopf" -> beim Wechsel der Lootleitung die Frage (abschaltbar) und immer der Knopf "Übergeben …".
+- 2026-12-16: Frage 2: "Ja, ein Klick" -> der Neue bestätigt mit "Übernehmen".
+- 2026-12-16: Frage 3: "Wie beim Starten" -> übernehmen darf, wer eine Runde starten darf (`R.CanHost`).
+- 2026-12-16: Frage 4: "Nein" -> nach einer Übergabe kein "Abbrechen", nur Schließen, Wieder öffnen, Beenden.
