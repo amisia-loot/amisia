@@ -401,11 +401,12 @@ local head = MF.head
 assert(head.ring and head.ring.texture == NS.Theme.DBOSS.RING, "a hollow ring, no filled disc behind the logo")
 assert(head._h == M.HEAD_H - 1 and head.logo._w == M.LOGO and head.logo.texture == "Interface\\AddOns\\Amisia\\Media\\Icons\\Amisia")
 assert(head.name:GetText() == "Amisia" and head.name.font == M.NAME_FONT and head.sub:GetText() == "LOOT · RAID · GEAR")
-assert(head.banner and head.banner.texture == HB.BANNER.file and head.banner.points.TOPLEFT.x == M.BANNER_X, "the client's picture")
+assert(head.banner and head.banner.texture == HB.BANNER.file and head.banner.points.TOPLEFT.x == M.BANNER_X + M.FRAME_X - MF.groundLeft, "the client's picture (where it was before the head reached the metal)")
+assert(MF.groundLeft == M.FRAME_X - NS.Theme.METAL_REACH and MF.ground.points.TOPLEFT.x == MF.groundLeft, "the ground up to the metal on the left")
 assert(MF.homeBtn and MF.homeBtn.parent == head, "the logo is the home button")
 -- the head under the frame's title bar; at its right end the search box and the feedback button; close
 -- and minimize are the client's in the title bar
-assert(head.points.TOPLEFT.y == -M.FRAME_TOP and head.points.TOPLEFT.x == M.FRAME_X)
+assert(head.points.TOPLEFT.y == -M.FRAME_TOP and head.points.TOPLEFT.x == MF.groundLeft, "the head up to the metal as the ground")
 assert(head.close == MF.CloseButton and head.min.inherits.UIPanelHideButtonNoScripts and head.min.points.TOPRIGHT.rel == MF.CloseButton)
 assert(head.feedback.points.TOPRIGHT.x == -M.HBTN_R and head.feedback._w == M.HBTN)
 ML.row("head buttons", MF.search, head.feedback)
