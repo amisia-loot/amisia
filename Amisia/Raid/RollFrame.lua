@@ -379,7 +379,7 @@ local function showPending(r)
     local list = pendingItems()
     local show = (not r) or (r.done and listMode)
     F.pendLink:SetShown(r ~= nil and r.done and (listMode or #list > 0) and not r.practice and true or false)
-    F.pendLink.label:SetText(listMode and L["Zur Runde"] or L["Noch zu verrollen (%d)"]:format(#list))
+    F.pendLink:SetText(listMode and L["Zur Runde"] or L["Noch zu verrollen (%d)"]:format(#list))
     W.FitChip(F.pendLink)
     for i, row in ipairs(pendRows) do
         local e = show and list[i] or nil
@@ -820,13 +820,14 @@ local function build()
     stopBtn = W.Button(F, L["Stopp"], 80, function() ns.StopRoll() end)
     stopBtn:SetPoint("BOTTOMLEFT", 12, 10)
 
-    againBtn = W.Link(F, L["Nochmal"], function() ns.RerollTie() end)
+    -- framed links, plainly buttons (user 2026-12-16)
+    againBtn = W.FramedLink(F, L["Nochmal"], function() ns.RerollTie() end)
     againBtn:SetPoint("LEFT", stopBtn, "RIGHT", 6, 0)
 
-    F.resultBtn = W.Link(F, L["Ergebnis ansagen"], function() ns.AnnounceRollResult(ns.CurrentRoll() or ns.LastRoll()) end)
+    F.resultBtn = W.FramedLink(F, L["Ergebnis ansagen"], function() ns.AnnounceRollResult(ns.CurrentRoll() or ns.LastRoll()) end)
     F.resultBtn:SetPoint("BOTTOMRIGHT", -12, 10)
     -- the open loot window once more in the raid chat (as /amisia ansage), while it has something to say
-    F.announceBtn = W.Link(F, L["Erneut ansagen"], function() if ns.LootAnnounceAgain then ns.LootAnnounceAgain() end end)
+    F.announceBtn = W.FramedLink(F, L["Erneut ansagen"], function() if ns.LootAnnounceAgain then ns.LootAnnounceAgain() end end)
     F.announceBtn:SetPoint("RIGHT", F.resultBtn, "LEFT", -T.LAYOUT.ITEM_GAP, 0)
     W.Tooltip(F.announceBtn, L["Erneut ansagen"], L["Sagt die Items des offenen Lootfensters noch einmal im Schlachtzugschat an."])
     F.announceBtn:Hide()
@@ -865,7 +866,7 @@ local function build()
     end
     F.pendEmpty = text(F, T.FONT.text, ROW_W, true)
     F.pendEmpty:SetPoint("TOPLEFT", 12, -LIST_TOP)
-    F.pendLink = W.Link(F, L["Noch zu verrollen (%d)"]:format(0), function()
+    F.pendLink = W.FramedLink(F, L["Noch zu verrollen (%d)"]:format(0), function()
         listMode = not listMode
         pendCache = nil
         refresh()

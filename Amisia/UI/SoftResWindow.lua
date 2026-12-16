@@ -21,7 +21,8 @@ local RW = {}
 R.Window = RW
 local F, startF
 local place, buildGrip
-local chosen = { kind = "mine" }   -- the shown view: { kind = mine/all/search/boss/trash, i = boss index }
+local xF, xAdd                     -- the window "Eigene Items" and its add (further down)
+local chosen = { kind = "mine" }   -- the shown view: { kind = mine/all/search/boss/trash/extra/recipe, i = index }
 local search = ""
 
 local RESULT_TEXT = {
@@ -80,6 +81,8 @@ local function categories(v)
     local loot = R.Loot(v.key)
     for i, b in ipairs(loot.bosses) do out[#out + 1] = { kind = "boss", i = i, label = b.name, count = #b.items } end
     if #loot.trash > 0 then out[#out + 1] = { kind = "trash", label = L["Trash##SR"], count = #loot.trash } end
+    -- the loot lead's own items of the round (F-311, as "Custom Items" elsewhere)
+    if v.extra and #v.extra > 0 then out[#out + 1] = { kind = "extra", label = L["Eigene Items"], count = #v.extra } end
     -- the recipes by profession, under a grey head as the raid's other groups
     if #loot.recipes > 0 then
         out[#out + 1] = { kind = "head", grey = true, label = L["Rezepte"] }
@@ -114,6 +117,8 @@ local function itemIds(v)
         return b and b.items or {}
     elseif chosen.kind == "trash" then
         return loot.trash
+    elseif chosen.kind == "extra" then
+        return v.extra or {}
     elseif chosen.kind == "recipe" then
         local g = loot.recipes[chosen.i]
         return g and g.items or {}
@@ -127,6 +132,7 @@ local function itemIds(v)
         end
         for id in pairs(loot.all) do look(id) end
         for id in pairs(v.items or {}) do look(id) end
+        for _, id in ipairs(v.extra or {}) do look(id) end
         return sortedIds(set)
     end
     return {}
@@ -328,6 +334,7 @@ local function refresh()
     local host = v and v.host
     -- only while the list before is known (the session that started the round)
     F.cancel:SetShown(host and R.CanCancel() or false)
+    F.extra:SetShown(host and true or false)
     F.close:SetShown(host and v.open and true or false)
     F.reopen:SetShown(host and not v.open and true or false)
     F.finish:SetShown(host and true or false)
@@ -337,13 +344,14 @@ local function refresh()
     local raiders, done = R.Raiders(v)
     F.raiders:SetShown(raiders ~= nil)
     if raiders then
-        F.raiders.label:SetText(L["Raider (%d/%d)"]:format(done, #raiders))
-        W.FitChip(F.raiders)
+        F.raiders:SetText(L["Raider (%d/%d)"]:format(done, #raiders))
+        W.FitChip(F.raiders, S.BUTTON_MIN)
+        -- filled while the list of raiders shows
         F.raiders:SetOn(chosen.kind == "raiders")
     elseif chosen.kind == "raiders" then
         chosen = { kind = "mine" }
     end
-    W.Row(F, { F.start, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
+    W.Row(F, { F.start, F.extra, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
         { point = "BOTTOMRIGHT", right = true, shown = true })
     if not v then
         F.cats:SetItems({})
@@ -473,11 +481,12 @@ local function build()
     F:SetSize(st.w or S.W, st.h or S.H)
     W.PlaceWindow(F, st, "CENTER", UIParent, "CENTER", 0, 40)
     local pad = T.WINDOW_PAD
-    F.raiders = W.Link(F, L["Raider"], function()
+    -- the actions as framed links, plainly buttons (user 2026-12-16); "Raider" filled while its list shows
+    F.raiders = W.FramedLink(F, L["Raider"], function()
         chosen = chosen.kind == "raiders" and { kind = "mine" } or { kind = "raiders" }
         refresh()
     end)
-    F.raiders:SetPoint("TOPRIGHT", -pad, S.STATE_Y + 5)
+    F.raiders:SetPoint("TOPRIGHT", -pad, S.STATE_Y + S.RAIDERS_DY)
     W.Tooltip(F.raiders, L["Raider"], L["Alle in der Gruppe oder im Raid: wer seine SRs schon gemacht hat, wer erst einen Teil und wer noch nichts."])
     F.state = W.Text(F, T.FONT.text)
     F.state:SetPoint("TOPLEFT", pad, S.STATE_Y)
@@ -511,7 +520,7 @@ local function build()
     F.close = W.Button(F, L["SRs schließen"], 110, function() R.Close() end)
     F.reopen = W.Button(F, L["SRs wieder öffnen"], 110, function() R.Reopen() end)
     -- a wrong raid chosen: the round goes, the list before comes back, the start window opens again
-    F.cancel = W.Link(F, L["Abbrechen##SR"], function()
+    F.cancel = W.FramedLink(F, L["Abbrechen##SR"], function()
         local v = R.View()
         local function go()
             R.Cancel()
@@ -529,11 +538,21 @@ local function build()
         W.Confirm(L["SR-Runde beenden"], L["Die Runde beenden? Die Liste bleibt als Soft-Reserve-Liste, die Raider können nichts mehr ändern."],
             L["Beenden##SR"], function() R.Finish() end)
     end)
-    F.none = W.Link(F, L["Ich will nichts reservieren"], function()
+    F.none = W.FramedLink(F, L["Ich will nichts reservieren"], function()
         local ok, why = R.Request("n", 0)
         if ok == nil then showResult(RED .. (why or "") .. "|r") end
     end)
-    for _, b in ipairs({ F.start, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b) end
+    -- the loot lead's own items of the round (F-311): a window to add and remove them, the raid sees them at once
+    F.extra = W.FramedLink(F, L["Eigene Items"], function()
+        local v = R.View()
+        if not (v and v.host) then return end
+        RW.PickExtra(v.key, v.extra, function(ids)
+            R.SetExtra(ids)
+            RW.SaveExtra(v.key, ids)
+        end)
+    end)
+    W.Tooltip(F.extra, L["Eigene Items"], L["Items, die Amisia für diesen Raid nicht kennt (z. B. neue Rezepte): hineinziehen oder verlinken. Alle Raider sehen sie unter \"Eigene Items\"."])
+    for _, b in ipairs({ F.start, F.extra, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b, S.BUTTON_MIN) end
     W.FitChip(F.finish, 110)
     W.Tooltip(F.cancel, L["Abbrechen##SR"], L["Falscher Raid? Bricht die Runde ab, die Liste davor kommt zurück, und das Startfenster geht wieder auf."])
     W.Tooltip(F.close, L["SRs schließen"], L["Keine Änderungen mehr. Die Raider sehen \"Geschlossen\"; im Raidchat steht, wie viele reserviert haben."])
@@ -567,6 +586,12 @@ function RW.Shown() return F ~= nil and F:IsShown() end
 
 -- A link shift-clicked into the chat lands in the search while it has the focus.
 local function onInsertLink(link)
+    -- the box of "Eigene Items" (F-311): the link goes into the list at once
+    if xF and xF:IsShown() and xF.box:HasFocus() and ns.ItemID(link) then
+        xF.box:SetText("")
+        xAdd(ns.ItemID(link))
+        return
+    end
     if F and F.search and F.search:HasFocus() and ns.ItemID(link) then
         F.search:SetText(link)
         search = link
@@ -699,11 +724,11 @@ local function buildPick()
     end)
     done:SetPoint("BOTTOMRIGHT", -pad, S.BUTTON_Y)
     pickF.done = done
-    local none = W.Link(pickF, L["Keine##HR"], function()
+    local none = W.FramedLink(pickF, L["Keine##HR"], function()
         pick.sel = {}
         pickRefresh()
     end)
-    W.FitChip(none)
+    W.FitChip(none, S.BUTTON_MIN)
     none:SetPoint("RIGHT", done, "LEFT", -T.CHIP_GAP, 0)
     pickF.none = none
     ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
@@ -718,6 +743,181 @@ function RW.PickHard(key, onDone)
     pickF:Show()
     pickRefresh()
 end
+
+---------------------------------------------------------------------------
+-- The window "Eigene Items" (AmisiaSRExtraPicker, F-311): the loot lead's own items of a raid, for what Amisia's data
+-- lacks (new recipes, say). An item comes in dragged onto the window, as a link (shift-click while the box has the
+-- focus) or as an id typed into the box; "Entfernen" takes one out. "Fertig" hands the list to onDone; the raid's list
+-- is kept in settings.srExtra[raid key] = { item ids } for the next round.
+---------------------------------------------------------------------------
+local xpick = { key = nil, ids = {}, onDone = nil }
+local EXTRA_MAX = 60
+
+function RW.SavedExtra(key)
+    AmisiaDB.settings = AmisiaDB.settings or {}
+    local all = AmisiaDB.settings.srExtra
+    if type(all) ~= "table" then all = {}; AmisiaDB.settings.srExtra = all end
+    local out, seen = {}, {}
+    for _, id in ipairs(type(all[key]) == "table" and all[key] or {}) do
+        id = tonumber(id)
+        if id and id >= 1 and id <= 9999999 and id % 1 == 0 and not seen[id] and #out < EXTRA_MAX then
+            seen[id] = true
+            out[#out + 1] = id
+        end
+    end
+    return out
+end
+
+function RW.SaveExtra(key, ids)
+    if not key then return end
+    RW.SavedExtra(key)
+    local out = {}
+    for _, id in ipairs(ids or {}) do out[#out + 1] = id end
+    AmisiaDB.settings.srExtra[key] = #out > 0 and out or nil
+end
+
+local function xRefresh()
+    if not xF or not xF:IsShown() then return end
+    local rows = {}
+    for _, id in ipairs(xpick.ids) do rows[#rows + 1] = { id = id } end
+    xF.items:SetItems(rows)
+    xF.state:SetText(T.GOLD_TEXT .. R.RaidName(xpick.key) .. "|r · " .. L["%d Items##SR"]:format(#xpick.ids))
+    xF.empty:SetShown(#rows == 0)
+end
+
+-- The item id of what the box holds: a link, an id, or the name of an item the client knows. nil when none.
+local function readItem(text)
+    text = (text or ""):match("^%s*(.-)%s*$")
+    if text == "" then return nil end
+    local id = ns.ItemID(text) or tonumber(text)
+    if not id and C_Item and C_Item.GetItemInfoInstant then
+        local ok, got = pcall(C_Item.GetItemInfoInstant, text)
+        id = ok and tonumber(ns.Plain(got)) or nil
+    end
+    return id
+end
+
+-- Adds item id to the list; a line under the box says what happened.
+xAdd = function(id)
+    if not id or id < 1 or id > 9999999 or id % 1 ~= 0 or not R.Allowed(xpick.key, id) then
+        xF.note:SetText(RED .. L["Kein Item: einen Item-Link, eine Item-ID oder ein Item aus den Taschen."] .. "|r")
+        return
+    end
+    for _, x in ipairs(xpick.ids) do
+        if x == id then
+            xF.note:SetText(ORANGE .. L["%s steht schon in der Liste."]:format(W.ItemText(id)) .. "|r")
+            return
+        end
+    end
+    if #xpick.ids >= EXTRA_MAX then
+        xF.note:SetText(RED .. L["Höchstens %d eigene Items."]:format(EXTRA_MAX) .. "|r")
+        return
+    end
+    xpick.ids[#xpick.ids + 1] = id
+    xF.note:SetText(GREEN .. L["%s hinzugefügt."]:format(W.ItemText(id)) .. "|r")
+    xRefresh()
+end
+
+-- An item dropped on the window (from the bags, a link's icon, the loot window): it goes into the list.
+local function xDrop()
+    local kind, id = GetCursorInfo()
+    if kind ~= "item" then return end
+    id = tonumber(ns.Plain(id))
+    ClearCursor()
+    xAdd(id)
+end
+local function xTakesDrops(f)
+    f:SetScript("OnReceiveDrag", xDrop)
+    if f.HookScript then
+        f:HookScript("OnMouseUp", function() if GetCursorInfo() == "item" then xDrop() end end)
+    end
+end
+
+local function buildExtra()
+    xF = W.Window("AmisiaSRExtraPicker", S.XPICK_W, S.XPICK_H, { title = L["Eigene Items"], strata = "DIALOG", onShow = xRefresh })
+    xF:SetPoint("CENTER", 0, 40)
+    local pad = T.WINDOW_PAD
+    xF.box = W.LineEdit(xF, S.ADD_BOX, function(self)
+        local text = self:GetText()
+        if (text or ""):match("^%s*$") then return end
+        xAdd(readItem(text))
+        self:SetText("")
+    end)
+    xF.box:SetPoint("TOPLEFT", pad, S.ADD_Y)
+    xF.add = W.FramedLink(xF, L["Hinzufügen"], function()
+        local text = xF.box:GetText()
+        xAdd(readItem(text))
+        xF.box:SetText("")
+        xF.box:ClearFocus()
+    end)
+    W.FitChip(xF.add, S.BUTTON_MIN)
+    xF.add:SetPoint("LEFT", xF.box, "RIGHT", T.CHIP_GAP, 0)
+    xF.note = W.Text(xF, T.FONT.text)
+    xF.note:SetPoint("TOPLEFT", pad, S.HINT_Y)
+    xF.note:SetPoint("RIGHT", -pad, 0)
+    xF.state = W.Text(xF, T.FONT.text)
+    xF.state:SetPoint("BOTTOMLEFT", pad, S.BUTTON_Y + 6)
+    xF.items = W.List(xF, S.XPICK_ROWS, S.ITEM_ROW_H, function(r)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(S.ICON, S.ICON)
+        r.icon:SetPoint("LEFT", S.ICON_X, 0)
+        r.name = W.Text(r, T.FONT.body)
+        r.name:SetPoint("LEFT", S.NAME_X, 0)
+        r.name:SetPoint("RIGHT", -(S.REMOVE_W + 8), 0)
+        r.remove = W.FramedLink(r, L["Entfernen"], function(self)
+            local e = self:GetParent().item
+            if not e then return end
+            for i, id in ipairs(xpick.ids) do
+                if id == e.id then table.remove(xpick.ids, i) break end
+            end
+            xF.note:SetText("")
+            xRefresh()
+        end)
+        r.remove:SetPoint("RIGHT", -4, 0)
+        r:SetScript("OnEnter", function(self)
+            if not self.item then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetHyperlink(W.ItemLink(self.item.id))
+            GameTooltip:Show()
+        end)
+        r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        xTakesDrops(r)
+    end, function(r, e)
+        r.icon:SetTexture(itemIcon(e.id))
+        r.name:SetText(W.ItemText(e.id))
+    end)
+    xF.items:SetPoint("TOPLEFT", pad, S.XLIST_Y)
+    xF.items:SetPoint("TOPRIGHT", -(pad + T.SCROLL_ROOM), S.XLIST_Y)
+    xF.empty = W.Text(xF, T.FONT.text, nil, true)
+    xF.empty:SetPoint("TOPLEFT", pad + 8, S.XLIST_Y - 12)
+    xF.empty:SetPoint("RIGHT", -pad, 0)
+    xF.empty:SetText(GREY .. L["Noch keine eigenen Items. Ein Item hierher ziehen, verlinken (Shift-Klick bei aktivem Feld) oder seine ID eingeben."] .. "|r")
+    local done = W.Button(xF, L["Fertig"], 110, function()
+        local ids = {}
+        for _, id in ipairs(xpick.ids) do ids[#ids + 1] = id end
+        xF:Hide()
+        if xpick.onDone then xpick.onDone(ids) end
+    end)
+    done:SetPoint("BOTTOMRIGHT", -pad, S.BUTTON_Y)
+    xF.done = done
+    xTakesDrops(xF)
+    ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
+        if xF:IsShown() then C_Timer.After(0.5, xRefresh) end
+    end)
+end
+
+-- Opens the own items of the raid key (ids: the list to start from); onDone(ids) after "Fertig".
+function RW.PickExtra(key, ids, onDone)
+    if not xF then buildExtra() end
+    xpick.key, xpick.onDone = key, onDone
+    xpick.ids = {}
+    for _, id in ipairs(ids or {}) do xpick.ids[#xpick.ids + 1] = id end
+    xF.note:SetText("")
+    xF.box:SetText("")
+    xF:Show()
+    xRefresh()
+end
+RW.ExtraFrame = function() return xF end
 
 ---------------------------------------------------------------------------
 -- The window "SR-Runde starten"
@@ -748,14 +948,25 @@ local function buildStart()
     startF.minutes:Configure(0, 600, 5, function(m) return m == 0 and L["kein Ende"] or L["%d Minuten##SR"]:format(m) end)
     startRow(5, L["Ende nach"], startF.minutes)
     -- the hard reserves of the chosen raid (kept per raid): nobody reserves them
-    startF.hard = W.Link(startF, "", function()
+    startF.hard = W.FramedLink(startF, "", function()
         if not startF.raid.current then return end
         RW.PickHard(startF.raid.current, function() RW.StartHardText() end)
     end)
     startRow(6, L["Hard-Reserves"], startF.hard)
     W.Tooltip(startF.hard, L["Hard-Reserves"], L["Items dieses Raids, die niemand reservieren kann (z. B. für die Gilde). Amisia merkt sie sich je Raid."])
+    -- the loot lead's own items of the chosen raid (F-311, kept per raid): everyone sees them under "Eigene Items"
+    startF.extra = W.FramedLink(startF, "", function()
+        local key = startF.raid.current
+        if not key then return end
+        RW.PickExtra(key, RW.SavedExtra(key), function(ids)
+            RW.SaveExtra(key, ids)
+            RW.StartHardText()
+        end)
+    end)
+    startRow(7, L["Eigene Items"], startF.extra)
+    W.Tooltip(startF.extra, L["Eigene Items"], L["Items, die Amisia für diesen Raid nicht kennt (z. B. neue Rezepte): hineinziehen oder verlinken. Amisia merkt sie sich je Raid."])
     startF.keep = W.Toggle(startF)
-    startF.keepLabel = startRow(7, L["Geladene Liste behalten"], startF.keep)
+    startF.keepLabel = startRow(8, L["Geladene Liste behalten"], startF.keep)
     W.Tooltip(startF.keep, L["Geladene Liste behalten"], L["An: die Runde schreibt in die geladene Liste (z. B. einen softres.it-Import). Aus: die Runde beginnt mit einer leeren Liste."])
     startF.result = W.Text(startF, T.FONT.text, S.START_W - 2 * T.WINDOW_PAD, true)
     startF.result:SetPoint("BOTTOMLEFT", T.WINDOW_PAD, S.RESULT_Y)
@@ -763,7 +974,7 @@ local function buildStart()
         local ok, why = R.Start({ key = startF.raid.current, max = startF.max.current, dup = startF.dup:GetChecked(),
             hidden = startF.hidden:GetChecked(), minutes = (startF.minutes.current or 0) > 0 and startF.minutes.current or nil,
             keep = startF.keep:IsShown() and startF.keep:GetChecked(),
-            hard = ns.SortedKeys(savedHard(startF.raid.current or "")) })
+            hard = ns.SortedKeys(savedHard(startF.raid.current or "")), extra = RW.SavedExtra(startF.raid.current or "") })
         if not ok then startF.result:SetText(RED .. (why or "") .. "|r") return end
         startF:Hide()
         RW.Show()
@@ -776,8 +987,11 @@ end
 function RW.StartHardText()
     if not startF then return end
     local n = startF.raid.current and ns.Count(savedHard(startF.raid.current)) or 0
-    startF.hard.label:SetText(n > 0 and L["%d Items · ändern"]:format(n) or L["keine · auswählen"])
-    W.FitChip(startF.hard)
+    startF.hard:SetText(n > 0 and L["%d Items · ändern"]:format(n) or L["keine · auswählen"])
+    W.FitChip(startF.hard, S.BUTTON_MIN)
+    local x = startF.raid.current and #RW.SavedExtra(startF.raid.current) or 0
+    startF.extra:SetText(x > 0 and L["%d Items · ändern"]:format(x) or L["keine · hinzufügen"])
+    W.FitChip(startF.extra, S.BUTTON_MIN)
 end
 
 function RW.ShowStart()

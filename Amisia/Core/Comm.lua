@@ -471,6 +471,9 @@ local VALID = {
     -- SH <round id> <r|a> <the hard reserves' item ids, comma, or ->
     SH = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "r" or f[2] == "a")
         and (f[3] == "-" or (#f[3] <= 240 and f[3]:match("^%d+[%d,]*$") ~= nil)) end,
+    -- SX <round id> <r|a> <the host's own items' ids, comma, or -> (F-311)
+    SX = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "r" or f[2] == "a")
+        and (f[3] == "-" or (#f[3] <= 240 and f[3]:match("^%d+[%d,]*$") ~= nil)) end,
     SI = function(f)
         if #f < 2 or #f > 42 or not isNum(f[1], 1, 4e9) or (f[2] ~= "r" and f[2] ~= "u" and f[2] ~= "a") then return false end
         for i = 3, #f do

@@ -505,6 +505,12 @@ function ns.MigrateSoftRes(DB)
         else
             r.dup, r.hidden, r.open, r.over = r.dup == true or nil, r.hidden == true or nil, r.open == true or nil, nil
             if not num(r.ends) then r.ends = nil end
+            -- the host's own items of the round (F-311): item ids, each once
+            local extra, seen = {}, {}
+            for _, id in ipairs(type(r.extra) == "table" and r.extra or {}) do
+                if num(id) and id <= 9999999 and not seen[id] then seen[id] = true; extra[#extra + 1] = id end
+            end
+            r.extra = #extra > 0 and extra or nil
             local none = {}
             for name, on in pairs(type(r.none) == "table" and r.none or {}) do
                 if type(name) == "string" and on == true then none[name] = true end

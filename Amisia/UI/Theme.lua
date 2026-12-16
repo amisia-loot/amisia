@@ -57,6 +57,9 @@ T.CHIP_GAP = 4        -- between chips of a row
 -- the quiet text tab (W.Tab, D-67): views and filters as gold words, the chosen one white over a thin gold
 -- line; a filter (opts.check) with the client's small check box before its word
 T.TAB_PAD = 4         -- room left and right of a tab's word
+-- the framed link (W.FramedLink, user 2026-12-16 "besser sichtbar ... dass es ein Button ist"): the gold word in a dark field
+-- with a gold frame, PAD left and right of the word, BUTTON_H high; the frame EDGE bright, EDGE_OVER under the mouse
+T.FRAMED = { PAD = 10, BG = { 0, 0, 0, 0.45 }, BG_ON = { 0.35, 0.27, 0.08, 0.55 }, EDGE = 0.55, EDGE_OVER = 1, EDGE_OFF = 0.25 }
 T.TAB_GAP = 12        -- between two tabs of a row
 T.TAB_LINE = 2        -- the chosen tab's line under its word
 T.TAB_CHECK = 14      -- a filter tab's check box
@@ -967,8 +970,13 @@ T.SRROUND = {
     ITEM_X = 220, ITEM_Y = -58, ITEM_ROWS = 13, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
     ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10,
     LIST_BOTTOM = 72, GRIP = 16, MIN_W = 560, MIN_H = 360, MAX_W = 1400, MAX_H = 1100,   -- the grip sizes it within these
-    START_W = 380, START_H = 330, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 150,
+    START_W = 380, START_H = 360, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 150,
     PICK_W = 640, PICK_H = 520, PICK_ROWS = 17, PICK_ITEM_ROWS = 12, HR_W = 80,   -- the window "Hard-Reserves wählen"
+    -- the buttons (user 2026-12-16: real buttons, no links) at least BUTTON_MIN wide; "Raider" RAIDERS_DY over the state line
+    BUTTON_MIN = 90, RAIDERS_DY = 5,
+    -- the window "Eigene Items" (F-311): the box for a link or an id (ADD_BOX wide) with "Hinzufügen" ADD_Y under the
+    -- title, the hint line HINT_Y, the list of XPICK_ROWS rows from LIST_Y, "Entfernen" REMOVE_W wide
+    XPICK_W = 440, XPICK_H = 470, ADD_Y = -34, ADD_BOX = 260, HINT_Y = -62, XLIST_Y = -86, XPICK_ROWS = 9, REMOVE_W = 80,
 }
 
 -- the window "Gewichte" (F-230, Amisia_Gear/Gear/WeightsFrame.lua): from the top the line of the spec, the set row

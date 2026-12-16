@@ -385,6 +385,54 @@ function W.Link(parent, label, onClick)
     return b
 end
 
+-- A link that shows it is a button (user 2026-12-16, the SR and roll windows): W.Link's gold word in a dark field with a
+-- thin gold frame (T.FRAMED), the frame bright under the mouse, the word a pixel lower while pressed; SetOn(true)
+-- fills it (a view that is shown, as "Raider"). Not a red button of D-67.
+function W.FramedLink(parent, label, onClick)
+    local F = T.FRAMED
+    local b = W.Tab(parent, label, onClick)
+    b.isLink, b.framed = true, true
+    b:SetHeight(T.BUTTON_H)
+    b.textX = F.PAD
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", F.PAD, 0)
+    b.ground = b:CreateTexture(nil, "BACKGROUND")
+    b.ground:SetAllPoints()
+    b.edges = W.Border(b, GOLD[1], GOLD[2], GOLD[3], F.EDGE)
+    b.line:Hide()
+    function b:Fit()
+        local w = 2 * F.PAD + (self.label:GetStringWidth() or 0)
+        if self.maxW and w > self.maxW then w = self.maxW end
+        local before = self:GetWidth()
+        self:SetWidth(w)
+        if self.replace and before and math.abs(before - w) > 0.5 then self.replace() end
+        return w
+    end
+    local tabUpdate = b.UpdateChip
+    function b:UpdateChip()
+        tabUpdate(self)
+        self.line:Hide()
+        local off = (self.IsEnabled and not self:IsEnabled()) or self.dim
+        local g = self.lit and F.BG_ON or F.BG
+        self.ground:SetColorTexture(g[1], g[2], g[3], g[4])
+        local a = off and F.EDGE_OFF or ((self.chipOver or self.lit) and F.EDGE_OVER or F.EDGE)
+        W.SetBorderColor(self.edges, GOLD[1], GOLD[2], GOLD[3], a)
+    end
+    -- "on" here is the filled look of a shown view; the word stays gold either way
+    b.SetOn = function(self, on)
+        self.lit = on and true or nil
+        self.on = false
+        self:UpdateChip()
+    end
+    b:HookScript("OnMouseDown", function(self)
+        if self:IsEnabled() then self.label:SetPoint("LEFT", F.PAD + 1, -1) end
+    end)
+    b:HookScript("OnMouseUp", function(self) self.label:SetPoint("LEFT", F.PAD, 0) end)
+    b:SetOn(false)
+    b:Fit()
+    return b
+end
+
 -- The quiet link "Einstellungen" of a floating window (D-123, D-166): opens the settings at its section
 -- (ns.ShowSettingsSection); the tooltip names the section, read when shown (the language may change).
 function W.SettingsLink(parent, section)

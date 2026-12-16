@@ -10,6 +10,8 @@
 --   SA host -> raider   id, item, result (R.RESULT), free SRs, the raider's item ids ("-": none), "1" nothing wanted.
 --   SH host -> RAID     id, "r" (the first: the receiver starts empty) / "a", the hard reserves' item ids ("-": none); with
 --   or WHISPER          a round's start and the whole state. A hard reserve is reserved by nobody (D-233).
+--   SX host -> RAID     id, "r" / "a", the host's own items of the round ("-": none, F-311): shown to everyone as
+--   or WHISPER          "Eigene Items"; with a round's start, a change and the whole state.
 --   SI host -> RAID     id, "u" (update) or "r" (the first of a full state: the receiver starts empty), then entries
 --   or WHISPER          "<item>=<name>,<name>" (a name repeated as often as reserved; "<item>=" none any more).
 -- A round is taken only from a sender in the own raid who leads or assists it or is an officer of the own guild;
@@ -387,7 +389,7 @@ local function expanded(sr, item)
 end
 
 -- The hash both sides compute: "<item>=<names>" of every reserved item, by id, joined; then the hard reserves.
-local function hashOf(items, hard)
+local function hashOf(items, hard, extra)
     local ids = {}
     for id, names in pairs(items) do if #names > 0 then ids[#ids + 1] = id end end
     table.sort(ids)
@@ -395,6 +397,8 @@ local function hashOf(items, hard)
     for i, id in ipairs(ids) do parts[i] = id .. "=" .. table.concat(items[id], ",") end
     local h = ns.SortedKeys(hard or {})
     if #h > 0 then parts[#parts + 1] = "H=" .. table.concat(h, ",") end
+    -- the own items only when there are some: a round without them hashes as before
+    if type(extra) == "table" and #extra > 0 then parts[#parts + 1] = "X=" .. table.concat(extra, ",") end
     return ns.Checksum(table.concat(parts, ";"))
 end
 
@@ -459,7 +463,7 @@ local function sendSS(force)
         -- the hash again after a change, else at most every 30 s (a rename elsewhere changes the list too)
         local c = hashCache
         if not c or c.gen ~= gen or c.sr ~= sr or now() - c.t > 30 then
-            c = { gen = gen, sr = sr, h = hashOf(hostItems(sr), sr.hard), t = now() }
+            c = { gen = gen, sr = sr, h = hashOf(hostItems(sr), sr.hard, round.extra), t = now() }
             hashCache = c
         end
         h = c.h
@@ -531,9 +535,8 @@ local function sendSI(sr, round, ids, channel, target, full)
     flush(full)
 end
 
--- The hard reserves as SH messages on channel (to target): the first "r", the rest "a"; "-" when there are none.
-local function sendSH(sr, round, channel, target)
-    local ids = ns.SortedKeys(type(sr.hard) == "table" and sr.hard or {})
+-- Item ids as messages of kind (SH, SX) on channel (to target): the first "r", the rest "a"; "-" when there are none.
+local function sendIds(kind, round, ids, channel, target)
     local parts, cur = {}, {}
     local len = 0
     for _, id in ipairs(ids) do
@@ -548,8 +551,31 @@ local function sendSH(sr, round, channel, target)
     if #cur > 0 then parts[#parts + 1] = table.concat(cur, ",") end
     if #parts == 0 then parts[1] = "-" end
     for i, text in ipairs(parts) do
-        ns.CommSend("SH", { tostring(round.id), i == 1 and "r" or "a", text }, channel, target, { ttl = 120 })
+        ns.CommSend(kind, { tostring(round.id), i == 1 and "r" or "a", text }, channel, target, { ttl = 120 })
     end
+end
+
+-- The hard reserves as SH messages.
+local function sendSH(sr, round, channel, target)
+    sendIds("SH", round, ns.SortedKeys(type(sr.hard) == "table" and sr.hard or {}), channel, target)
+end
+
+-- The host's own items as SX messages (F-311).
+local function sendSX(round, channel, target)
+    sendIds("SX", round, type(round.extra) == "table" and round.extra or {}, channel, target)
+end
+
+-- A list of item ids as the round keeps it: valid ids, each once, in the given order.
+local function cleanIds(list)
+    local out, seen = {}, {}
+    for _, id in ipairs(type(list) == "table" and list or {}) do
+        id = tonumber(id)
+        if id and id >= 1 and id <= MAX_ITEM and id % 1 == 0 and not seen[id] then
+            seen[id] = true
+            out[#out + 1] = id
+        end
+    end
+    return out
 end
 
 local function changed(sr, item)
@@ -570,7 +596,8 @@ end
 
 local function clock(epoch) return date("%H:%M", epoch) end
 
--- Starts a round. o = { key, max (1-5), dup, hidden, minutes (nil: no end), keep (continue the loaded list) }.
+-- Starts a round. o = { key, max (1-5), dup, hidden, minutes (nil: no end), keep (continue the loaded list), hard (item
+-- ids nobody reserves), extra (the host's own items, F-311) }.
 -- Returns true, or nil and the reason.
 function R.Start(o)
     if not R.CanHost() then return nil, L["Eine SR-Runde starten Offiziere oder die Leitung, in einer eigenen Gruppe oder einem Raid."] end
@@ -607,13 +634,18 @@ function R.Start(o)
             prevList.added[#prevList.added + 1] = id
         end
     end
+    local extra = cleanIds(o.extra)
     sr.round = { id = t, key = o.key, max = max, dup = o.dup and true or nil, hidden = hidden,
-                 ends = minutes and (t + math.floor(minutes * 60)) or nil, open = true, none = {} }
+                 ends = minutes and (t + math.floor(minutes * 60)) or nil, open = true, none = {},
+                 extra = #extra > 0 and extra or nil }
     sr.hidden = hidden
     sr.date, sr.at = date("%Y-%m-%d"), t
     lastSS, gen = nil, gen + 1
     sendSS(true)
-    if chan() then sendSH(sr, sr.round, chan()) end
+    if chan() then
+        sendSH(sr, sr.round, chan())
+        sendSX(sr.round, chan())
+    end
     if not hidden and chan() then sendSI(sr, sr.round, ns.SortedKeys(sr.byItem), chan(), nil, true) end
     local until_ = sr.round.ends and L[", bis %s"]:format(clock(sr.round.ends)) or ""
     local raid, host = R.RaidName(o.key), me() or "?"
@@ -664,6 +696,20 @@ function R.Reopen()
     sendSS(true)
     ns.Fire("SRROUND", "state")
     if ns.Refresh then ns.Refresh() end
+    return true
+end
+
+-- The own items of the running own round (F-311, the host's "Eigene Items"): ids in their order; the raid hears them.
+-- Returns true.
+function R.SetExtra(ids)
+    local round = hosted()
+    if not round then return false end
+    local extra = cleanIds(ids)
+    round.extra = #extra > 0 and extra or nil
+    gen = gen + 1
+    if chan() then sendSX(round, chan()) end
+    sendSS(true)
+    ns.Fire("SRROUND", "list")
     return true
 end
 
@@ -787,6 +833,7 @@ ns.CommOn("SW", function(sender, f)
         local mine = itemsOf(sr, name)
         sendSA(sender, round, sr, name, 0, RES.OK, math.max(0, round.max - #mine), mine)
         sendSH(sr, round, "WHISPER", sender)
+        sendSX(round, "WHISPER", sender)
         if not round.hidden then sendSI(sr, round, ns.SortedKeys(sr.byItem), "WHISPER", sender, true) end
         return
     end
@@ -848,7 +895,7 @@ local warnedOf                      -- the newer round of another host the own h
 function R.HeardView() return view end
 
 local function viewHash()
-    return hashOf(view and view.items or {}, view and view.hard)
+    return hashOf(view and view.items or {}, view and view.hard, view and view.extra)
 end
 
 local function ask()
@@ -926,7 +973,7 @@ ns.CommOn("SS", function(sender, f)
         end
         local fresh = not view or view.id ~= id or view.host ~= sender
         if fresh then
-            view = { host = sender, hostName = host, id = id, items = {}, mine = {}, left = nil, pending = {}, hard = {} }
+            view = { host = sender, hostName = host, id = id, items = {}, mine = {}, left = nil, pending = {}, hard = {}, extra = {} }
         end
         local fl = f[4]
         view.key, view.max = f[2], tonumber(f[3])
@@ -978,6 +1025,20 @@ ns.CommOn("SH", function(sender, f)
     if f[2] == "r" then view.hard = {} end
     if f[3] ~= "-" then
         for id in f[3]:gmatch("%d+") do view.hard[tonumber(id)] = true end
+    end
+    ns.Fire("SRROUND", "view")
+end)
+
+ns.CommOn("SX", function(sender, f)
+    if not view or view.host ~= sender or tonumber(f[1]) ~= view.id then return end
+    if f[2] == "r" then view.extra = {} end
+    if f[3] ~= "-" then
+        local seen = {}
+        for _, id in ipairs(view.extra) do seen[id] = true end
+        for id in f[3]:gmatch("%d+") do
+            id = tonumber(id)
+            if not seen[id] then seen[id] = true; view.extra[#view.extra + 1] = id end
+        end
     end
     ns.Fire("SRROUND", "view")
 end)
@@ -1042,7 +1103,7 @@ function R.View()
                  ends = round.ends, open = isOpen(round), items = hostItems(sr), mine = mine,
                  left = math.max(0, round.max - #mine), none = round.none and round.none[me() or ""] or false, pending = {},
                  count = tonumber(sr.count) or 0, reservers = reservers(sr), noneCount = ns.Count(round.none or {}),
-                 hard = type(sr.hard) == "table" and sr.hard or {} }
+                 hard = type(sr.hard) == "table" and sr.hard or {}, extra = round.extra or {} }
     end
     if not view then return nil end
     local t = now()
@@ -1054,7 +1115,7 @@ function R.View()
     local stale = open and view.heard and t - view.heard > SS_OPEN_EVERY * 2.5 or false
     return { host = false, stale = stale, hostName = view.hostName, key = view.key, max = view.max, dup = view.dup, hidden = view.hidden,
              ends = view.ends, open = open, items = view.items, mine = view.mine, left = view.left, none = view.none,
-             pending = view.pending, result = view.result, count = view.count, hard = view.hard or {} }
+             pending = view.pending, result = view.result, count = view.count, hard = view.hard or {}, extra = view.extra or {} }
 end
 
 -- The group's or raid's members and how far each is with the shown round (the host: everyone; a raider: from the

@@ -5,6 +5,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): own items in the SR round for what Amisia does not know of a raid (F-311)
+
+    The loot lead adds items to a raid's SR round by hand: in the start window or while the round runs, drag an item
+    in, link it or type its ID. Every raider sees them under "Eigene Items" and reserves them like any other item; the
+    list is kept per raid. Meant for the new raid recipes no data source places yet.
+
+- feat(softres): the SR window's and roll window's actions look like buttons (F-311)
+
+    "Raider", "Abbrechen", "Ich will nichts reservieren", the hard reserves and own items, "Nochmal", "Ergebnis
+    ansagen", "Erneut ansagen" and "Noch zu verrollen" keep their gold words but sit in a dark field with a gold frame
+    that lights up under the mouse.
+
 - fix(rolls): items dragged from the bags onto the roll window start their round (F-310)
 
     Dropping a bag item on the roll window only said "drag items from your bags": the client gave no bag slot for

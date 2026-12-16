@@ -1835,6 +1835,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-311 SR-Runde: eigene Items und gerahmte Knöpfe
+- Version: -
+- Status: geplant
+- Braucht: Raid
+- Prüfung: Wenn du im Startfenster der SR-Runde bei Hyjal Summit "Eigene Items" klickst und ein Rezept aus den Taschen hineinziehst, dann steht es in der Liste, und nach "Fertig" steht dort "1 Items · ändern".
+- Prüfung: Wenn die Runde läuft, dann sehen alle Raider mit Amisia links "Eigene Items" mit dem Rezept und können es reservieren.
+- Prüfung: Wenn du während der Runde unten "Eigene Items" klickst und ein Item entfernst, dann fehlt es nach "Fertig" auch bei den Raidern.
+- Prüfung: Wenn du das SR-Fenster und das Roll-Fenster öffnest, dann stehen "Raider", "Abbrechen", "Nochmal", "Ergebnis ansagen" und "Noch zu verrollen" in einem dunklen Feld mit goldenem Rahmen, der unter der Maus hell wird.
+- Notiz: DECISIONS D-235. Für Items, die Amisia beim Raid nicht kennt (die neuen Rezepte von Hyjal Summit und Barrow Deeps); je Raid gemerkt.
+
 ### F-310 Roll-Fenster: Noch zu verrollen und Items hineinziehen
 - Version: 2.148.0
 - Status: gebaut

@@ -6962,3 +6962,21 @@ Runde holt der Link "Noch zu verrollen (N)" die Liste. Ein auf das Fenster gezog
 **Grund:** Nach einem Bosskill ist auf einen Blick zu sehen, was noch verteilt werden muss, auch nach dem Schließen des Lootfensters.
 **Folge:** Keine neuen Daten oder Nachrichten.
 **Durchgesetzt durch:** `tests/test_rollframe_pending.lua`.
+
+## D-235 SR-Runde: eigene Items der Lootleitung; gerahmte Links im SR- und Roll-Fenster
+
+**Datum:** 2026-12-16
+**Entscheidung:** (F-311; Nutzer 2026-12-16: "von hand hinzufügen und beide fenster richtige buttons, schau wie LootReserve es macht")
+- **Eigene Items:** Die neuen Rezepte der Forever-Raids stehen in keiner erlaubten Quelle bei ihrem Raid (ATT nur "new raid", ForeverDB "a
+  creature in Forever", foreverchanges teils "Barrow Deeps, Any enemy"); die Liste eines anderen Addons wird nicht übernommen (D-03, D-04). Die
+  Lootleitung trägt solche Items selbst ein, wie die "Custom Items" anderer Reservierungs-Addons: im Startfenster oder während der Runde im
+  Fenster "Eigene Items" (Item hineinziehen, Link, ID oder bekannter Name; "Entfernen"), je Raid gemerkt (`settings.srExtra`, höchstens 60).
+  Die Runde hält sie in `round.extra` und schickt sie als `SX` (wie `SH`), alle sehen sie in der Kategorie "Eigene Items" und reservieren sie
+  wie jedes andere Item. Im Hash von `SS` stehen sie nur, wenn es welche gibt: eine Runde ohne eigene Items rechnet wie vorher.
+- **Knöpfe:** (Nutzer: "buttons so lassen wie jetzt und besser sichtbar machen damit man gut erkennen kann das es ein button ist")
+  Im SR-Fenster, seinem Start- und Auswahlfenster und im Roll-Fenster bleiben die leisen Aktionen goldene Wörter (D-67: ein roter Knopf je
+  Ansicht), stehen aber in einem dunklen Feld mit goldenem Rahmen (`W.FramedLink`, `T.FRAMED`): der Rahmen hell unter der Maus, das Wort beim
+  Drücken einen Pixel tiefer, gefüllt bei einer gezeigten Ansicht ("Raider"). So sind sie als Knopf zu erkennen, ohne das Rot-Budget zu ändern.
+**Grund:** Was der Lootleitung fehlt, soll sie im Spiel ergänzen können, ohne auf Daten zu warten; die goldenen Wörter wurden nicht als Knopf erkannt.
+**Folge:** Nachricht `SX`, Schlüssel `settings.srExtra`, Feld `softres.round.extra`.
+**Durchgesetzt durch:** `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.

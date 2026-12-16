@@ -124,7 +124,7 @@ for _, e in ipairs(F.items.items) do ids[e.id] = true end
 assert(ids[900011] and ids[900010], "both in the trash")
 
 -- the view "Raider": everyone in the group, the open ones first
-assert(F.raiders:IsShown() and has(F.raiders.label:GetText(), "Raider ("), F.raiders.label:GetText())
+assert(F.raiders:IsShown() and has(F.raiders:GetText(), "Raider ("), F.raiders:GetText())
 F.raiders:Click()
 local rr = F.items.items
 assert(rr[1] and rr[1].raider and #rr == 2, "two raiders")
@@ -145,7 +145,7 @@ R.Finish()
 R.Window.ShowStart()
 s.raid:SetValue("barrow")
 R.Window.StartHardText()
-assert(has(s.hard.label:GetText(), "keine"), s.hard.label:GetText())
+assert(has(s.hard:GetText(), "keine"), s.hard:GetText())
 s.hard:Click()
 local P = _G.AmisiaSRHardPicker
 assert(P and P:IsShown(), "the picker")
@@ -155,7 +155,7 @@ P.items.rows[1].hr:Click()
 assert(has(P.state:GetText(), "1 Hard-Reserves gewählt"), P.state:GetText())
 P.done:Click()
 assert(not P:IsShown() and AmisiaDB.settings.srHard.barrow[1] == hrItem, "kept for the raid")
-assert(has(s.hard.label:GetText(), "1 Items"), s.hard.label:GetText())
+assert(has(s.hard:GetText(), "1 Items"), s.hard:GetText())
 s.keep:SetChecked(false)
 s.go:Click()
 assert(AmisiaDB.softres.hard[hrItem] ~= nil and NS.HardReserveText(hrItem) == "HR", "a hard reserve of the round")
@@ -180,3 +180,64 @@ assert(AmisiaDB.softres.hard[hrItem] ~= nil, "added by the round")
 assert(R.CanCancel() and F.cancel:IsShown())
 R.Cancel()
 assert(AmisiaDB.softres and AmisiaDB.softres.hard[hrItem] == nil and AmisiaDB.softres.round == nil, "the added HR went with the round")
+
+-- F-311: own items, kept per raid. In the start window: added by id, as a link, dropped from the bags; a double and a
+-- non-item are refused; "Entfernen" takes one out; "Fertig" keeps the list. The round shows them under "Eigene Items",
+-- and the host changes them while it runs.
+STUB.item(900020, "Muster: Teufelsding", 4)
+STUB.item(900021, "Pläne: Eisending", 4)
+STUB.item(900022, "Formel: Götzending", 4)
+AmisiaDB.settings.srHard.barrow = nil
+R.Window.ShowStart()
+s.raid:SetValue("barrow")
+R.Window.StartHardText()
+assert(has(s.extra:GetText(), "keine"), s.extra:GetText())
+s.extra:Click()
+local X = _G.AmisiaSRExtraPicker
+assert(X and X:IsShown() and X.empty:IsShown(), "the window, empty")
+X.box:SetText("900020")
+X.add:Click()
+assert(X.items.items[1] and X.items.items[1].id == 900020, "added by its id")
+X.box:SetText("|cffa335ee|Hitem:900021::::::::60:::::|h[Pläne: Eisending]|h|r")
+X.add:Click()
+assert(#X.items.items == 2, "added as a link")
+X.box:SetText("900020")
+X.add:Click()
+assert(#X.items.items == 2 and has(X.note:GetText(), "schon in der Liste"), X.note:GetText())
+X.box:SetText("kein item")
+X.add:Click()
+assert(#X.items.items == 2 and has(X.note:GetText(), "Kein Item"), X.note:GetText())
+_G.GetCursorInfo = function() return "item", 900022 end
+STUB.cursor = { item = 900022 }
+X:GetScript("OnReceiveDrag")(X)
+_G.GetCursorInfo = function() return nil end
+assert(#X.items.items == 3 and STUB.cursor == nil, "dropped on the window")
+X.items.rows[2].remove:Click()
+assert(#X.items.items == 2 and X.items.items[2].id == 900022, "Entfernen")
+X.done:Click()
+assert(not X:IsShown() and AmisiaDB.settings.srExtra.barrow[1] == 900020 and AmisiaDB.settings.srExtra.barrow[2] == 900022,
+    "kept for the raid")
+assert(has(s.extra:GetText(), "2 Items"), s.extra:GetText())
+s.keep:SetChecked(false)
+s.go:Click()
+assert(R.Hosted().extra[2] == 900022, "the round has them")
+local catAt
+for i, e in ipairs(F.cats.items) do if e.kind == "extra" then catAt = i end end
+assert(catAt and F.cats.items[catAt].label == "Eigene Items" and F.cats.items[catAt].count == 2, "the category")
+F.cats.rows[catAt]:Click()
+assert(F.items.items[1].id == 900020 and F.items.items[2].id == 900022, "its items")
+assert(R.Request("+", 900022) == true and NS.ReservedBy(900022)[1] ~= nil, "reservable")
+-- the host's button "Eigene Items" while the round runs: a change goes into the round and is kept for the raid
+assert(F.extra:IsShown(), "the host's button")
+F.extra:Click()
+assert(X:IsShown() and #X.items.items == 2, "the round's list")
+X.items.rows[1].remove:Click()
+X.done:Click()
+assert(#R.Hosted().extra == 1 and R.Hosted().extra[1] == 900022 and AmisiaDB.settings.srExtra.barrow[2] == nil, "changed and kept")
+R.Finish()
+
+-- framed links, plainly buttons (user 2026-12-16); "Raider" filled while its list shows
+for _, b in ipairs({ F.raiders, F.cancel, F.none, F.extra, s.hard, s.extra, X.add }) do
+    assert(b.framed and b.edges and b:GetHeight() == NS.Theme.BUTTON_H, "a framed link")
+end
+assert(F.raiders.lit == nil, "not filled while the items show")
