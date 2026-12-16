@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.152.0",
+version="2.152.1",
 versions={
+{"2.152.1",{
+{"F-315","SR-Runde unter Last","Many raiders reserving at once see the whole list in seconds","all"},
+}},
 {"2.152.0",{
 {"F-314","SR-Runde: gelber SR-Fenster-Knopf, keine zweite Runde","\"SR-Fenster\" is a yellow button, and a second SR round waits for the running one","all"},
 }},
@@ -20,10 +23,6 @@ versions={
 }},
 {"2.149.0",{
 {"F-311","SR-Runde: eigene Items und gerahmte Knöpfe","Own items in the SR round for what Amisia does not know of a raid","all"},
-}},
-{"2.148.0",{
-{"F-310","Roll-Fenster: Noch zu verrollen und Items hineinziehen","The roll window lists what is still to roll for, and takes items dragged onto it","all"},
-{"F-280","Gargul-Runden über Gargul's Addon-Nachrichten, in beide Richtungen","A hint when Gargul uses the same keys as Amisia","all"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.152.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.152.1) (2026-12-16)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.152.0...v2.152.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - perf(softres): many raiders reserving at once see the whole list in seconds (F-315)
 
     The game lets an addon send about one message a second; the loot lead sent one per change and an answer per
