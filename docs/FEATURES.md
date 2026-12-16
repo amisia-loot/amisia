@@ -1836,8 +1836,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
 ### F-316 Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen
-- Version: -
-- Status: geplant
+- Version: 2.153.0
+- Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn deine Soft-Reserve-Liste älter als 14 Stunden ist, dann steht auf der Seite Soft-Reserves "Die Liste vom ... ist abgelaufen", im Tooltip der Items steht kein SR mehr, und "Wieder laden" holt sie zurück.
 - Prüfung: Wenn ein Raider mit SRs den Raid verlässt, dann steht er im SR-Fenster grau mit "(nicht im Raid)", und "SRs schließen" fragt, ob seine Reservierungen entfernt werden.
