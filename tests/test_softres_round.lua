@@ -303,3 +303,16 @@ assert(C(PUG, "local v = NS.SRRound.View(); return v and v.items[900005] and v.i
     "the late raider sees Kim's SR")
 assert(C(PUG, "NS.SRRound.View().extra[1]") == 900005, "and the own items, from the whispered state")
 BUS.whisperRealm = nil
+
+-- only who started a round ends it: an assistant (Kim) cannot start a second one while Vulo's runs, and can once it ended
+C(KIM, [[_G.UnitIsGroupAssistant = function(u) return u == "player" end]])
+assert(C(KIM, "NS.SRRound.CanHost()") == true, "Kim may host")
+assert(C(KIM, "NS.SRRound.OtherHost()") == VULO, "Vulo's round is held")
+local ok, why = C(KIM, "return NS.SRRound.Start({ key = 'barrow', max = 2 })")
+assert(ok == nil and type(why) == "string" and why:find("läuft noch", 1, true), tostring(why))
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(5)
+assert(C(KIM, "NS.SRRound.OtherHost()") == nil, "ended: free to start")
+assert(C(KIM, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true, "Kim starts now")
+C(KIM, "NS.SRRound.Finish()")
+BUS.tick(3)

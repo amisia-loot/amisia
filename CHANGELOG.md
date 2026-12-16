@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): "SR-Fenster" is a yellow button, and a second SR round waits for the running one (F-309)
+
+    On the Soft-Reserves page "SR-Fenster" is yellow now, apart from the green "SR-Runde starten". While another
+    officer's SR round runs, "SR-Runde starten" is greyed out and says whose round it is: only who started a round ends
+    it, and a new one starts once it is over.
+
 - fix(softres): a raider who joins a running SR round late sees everyone's reservations (F-309)
 
     The loot lead answers a late raider with the whole list by whisper; when the game wrote the whisper's sender with

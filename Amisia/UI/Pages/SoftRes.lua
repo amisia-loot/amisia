@@ -325,9 +325,14 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         -- F-309: the SR round (Forever): start it (officers, the raid's lead) and its window (everyone in a round)
         -- the start of a round green, as "Importieren" but not red (user 2026-12-15); the window a quiet link
         f.round = W.Button(f, L["SR-Runde starten"], 130, function() ns.SRRound.Window.ShowStart() end, { green = true })
-        -- green as "SR-Runde starten" (user 2026-12-16): the round's window is a step of its own, not a side link
-        f.window = W.Button(f, L["SR-Fenster"], 110, function() ns.SRRound.Window.Toggle() end, { green = true })
-        W.Tooltip(f.round, L["SR-Runde starten"], L["Die Raider reservieren selbst im Spiel: im SR-Fenster oder mit '!sr [Item]' an dich. Danach verrollst du wie nach einem Import."])
+        -- yellow (user 2026-12-16): the round's window a step of its own, apart from the green start
+        f.window = W.Button(f, L["SR-Fenster"], 110, function() ns.SRRound.Window.Toggle() end, { yellow = true })
+        -- while another officer's round runs, the start waits (user 2026-12-16: only who started it ends it)
+        W.Tooltip(f.round, L["SR-Runde starten"], function()
+            local other = ns.SRRound and ns.SRRound.OtherHost()
+            if other then return L["Die SR-Runde von %s läuft noch. Eine neue startet erst, wenn sie beendet ist."]:format(other) end
+            return L["Die Raider reservieren selbst im Spiel: im SR-Fenster oder mit '!sr [Item]' an dich. Danach verrollst du wie nach einem Import."]
+        end)
         W.FitChip(f.round, 130)
         W.FitChip(f.window, 110)
         W.FitChip(f.clear)
@@ -389,6 +394,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         local R = ns.SRRound
         f.window:SetShown(R and R.Window and R.View() ~= nil or false)
         f.round:SetShown(R and R.Window and not R.Hosted() and R.CanHost() or false)
+        f.round:SetEnabled(not (R and R.OtherHost and R.OtherHost()))
         f.views.items:Show(); f.views.raider:Show()
         if officer then
             f.import:Show(); f.clear:Show()

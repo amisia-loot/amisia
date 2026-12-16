@@ -223,15 +223,14 @@ function W.Button(parent, label, width, onClick, opts)
     b:SetText(label or "")
     if onClick then b:SetScript("OnClick", onClick) end
     if opts and opts.green then W.GreenButton(b) end
+    if opts and opts.yellow then W.TintButton(b, T.YELLOW_BUTTON) end
     return b
 end
 
--- The client's red button turned green (the start of something, as "SR-Runde starten"): its slices grey, then tinted
--- T.GREEN_BUTTON; the template sets them again on a press and on enable, so the tint follows. Not one of the red
--- buttons of D-67 (b.isGreen).
-function W.GreenButton(b)
-    b.isGreen = true
-    local c = T.GREEN_BUTTON
+-- The client's red button in another colour c ({ r, g, b }): its slices grey, then tinted c; the template sets them again on a
+-- press and on enable, so the tint follows. Not one of the red buttons of D-67 (b.isGreen, b.tint).
+function W.TintButton(b, c)
+    b.isGreen, b.tint = true, c
     local function tint()
         for _, k in ipairs({ "Left", "Right", "Center", "Middle" }) do
             local t = b[k]
@@ -247,6 +246,11 @@ function W.GreenButton(b)
         if b.HookScript then b:HookScript(script, tint) end
     end
     return b
+end
+
+-- The client's red button turned green (the start of something, as "SR-Runde starten").
+function W.GreenButton(b)
+    return W.TintButton(b, T.GREEN_BUTTON)
 end
 
 -- The client's small reset button (UIResetButtonTemplate: the red circle with the gold x), for

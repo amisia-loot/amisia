@@ -999,6 +999,10 @@ function RW.ShowStart()
         ns.msg(L["Eine SR-Runde starten Offiziere oder die Leitung, in einer eigenen Gruppe oder einem Raid."])
         return
     end
+    if R.OtherHost() then
+        ns.msg(L["Die SR-Runde von %s läuft noch. Eine neue startet erst, wenn sie beendet ist."]:format(R.OtherHost()))
+        return
+    end
     if not startF then buildStart() end
     local values = {}
     for _, r in ipairs(R.Raids()) do values[#values + 1] = { r.key, r.name } end

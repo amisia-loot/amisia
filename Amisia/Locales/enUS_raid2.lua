@@ -2174,4 +2174,5 @@ L["Items, die Amisia für diesen Raid nicht kennt (z. B. neue Rezepte): hineinzi
 L["Kein Item: einen Item-Link, eine Item-ID oder ein Item aus den Taschen."] = "Not an item: an item link, an item ID or an item from your bags."
 L["Noch keine eigenen Items. Ein Item hierher ziehen, verlinken (Shift-Klick bei aktivem Feld) oder seine ID eingeben."] = "No custom items yet. Drag an item here, link it (shift-click while the box is active) or type its ID."
 L["keine · hinzufügen"] = "none · add"
+L["Die SR-Runde von %s läuft noch. Eine neue startet erst, wenn sie beendet ist."] = "%s's SR round is still running. A new one starts only once it has ended."
 end)

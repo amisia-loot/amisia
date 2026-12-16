@@ -601,6 +601,9 @@ local function clock(epoch) return date("%H:%M", epoch) end
 -- Returns true, or nil and the reason.
 function R.Start(o)
     if not R.CanHost() then return nil, L["Eine SR-Runde starten Offiziere oder die Leitung, in einer eigenen Gruppe oder einem Raid."] end
+    if R.OtherHost() then
+        return nil, L["Die SR-Runde von %s läuft noch. Eine neue startet erst, wenn sie beendet ist."]:format(R.OtherHost())
+    end
     if type(o) ~= "table" or not factOf(o.key) then return nil, L["Kein Raid gewählt."] end
     local max = math.floor(tonumber(o.max) or 0)
     if max < 1 or max > MAX_SR then return nil, L["1 bis 5 SRs je Raider."] end
@@ -893,6 +896,13 @@ local pendingOpen = false
 local warnedOf                      -- the newer round of another host the own host was told of
 
 function R.HeardView() return view end
+
+-- The name of another loot lead whose round this client holds (heard and not ended), or nil: a new round of this
+-- client waits until that one is over (user 2026-12-16: "nur er das schließen kann, nicht jeder").
+function R.OtherHost()
+    if not view or hosted() then return nil end
+    return view.hostName
+end
 
 -- Whether sender is the held round's host: the same sender, or the same player written another way (a whisper's sender
 -- may carry the realm where the group's does not; user 2026-12-16: a raider who joined late saw only his own SRs).

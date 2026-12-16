@@ -6953,6 +6953,12 @@ Knöpfen von D-67 (`tools/ui_layout.py` red, `tests/uidump.lua` `green`).
 `Raid/SoftResRound.lua`, `UI/SoftResWindow.lua` (Forever): nach dem Release WoW ganz neu starten.
 **Durchgesetzt durch:** `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.
 
+
+**Nachtrag 2026-12-16:** (Nutzer: "wenn ein Offi das gestartet hat, dass er das auch nur er das schließen kann, nicht jeder") Solange
+ein Client die Runde eines anderen hält, startet er keine eigene (`R.OtherHost`; "SR-Runde starten" ausgegraut, das Startfenster sagt
+warum); erst ihr Ende (`SS ... x`) oder 480 s ohne Nachricht geben den Start frei. Schließen, Öffnen, Beenden und Abbrechen kann ohnehin nur
+der Client, der sie gestartet hat. Ein Raider, der später kommt, nimmt die geflüsterte Antwort des Leiters auch an, wenn das Spiel den
+Absender dort anders schreibt (mit Realm); vorher sah er nur seine eigenen SRs.
 ## D-234 Roll-Fenster: was noch zu verrollen ist, und Items hineinziehen
 
 **Datum:** 2026-12-15

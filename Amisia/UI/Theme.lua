@@ -83,6 +83,7 @@ T.WINDOW_PAD = 18     -- content of a side window from its left and right edge (
 T.METAL_REACH = 11
 -- the tint of a green button (W.GreenButton) over the client's red one made grey
 T.GREEN_BUTTON = { 0.45, 0.95, 0.35 }
+T.YELLOW_BUTTON = { 1, 0.85, 0.25 }   -- the SR window's button (user 2026-12-16): gold-yellow, apart from the green start
 T.SCROLLBAR_GAP = 4   -- between a list and its bar
 T.SCROLL_ROOM = 12    -- what a list leaves free at its right for the bar (gap + the client's minimal scroll bar, 8)
 T.HOVER_ALPHA = 0.5   -- the recipe list's hover glow on rows
