@@ -438,6 +438,10 @@ def rule_bounds(tree, shot):
             continue
         inside_page = content is not None and tree.under(i, content) and i != content
         box, what = (cr, 'page') if inside_page else (wr, 'window')
+        # the window's frame metal reaches out on the left (W.Window, T.METAL_REACH): its ground may follow it there
+        reach = float(tree.nodes[window].get('reach') or 0) if not inside_page else 0
+        if box is not None and reach:
+            box = (box[0] - reach, box[1], box[2], box[3])
         if box is None:
             continue
         if r[0] < box[0] - TOL or r[2] > box[2] + TOL or r[1] < box[1] - TOL or r[3] > box[3] + TOL:

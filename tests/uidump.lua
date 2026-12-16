@@ -118,6 +118,8 @@ return function(root, marks)
         add("emptyState", f.isEmptyState and "true" or nil)
         -- a green button (W.Button opts.green): a start, not one of the red ones (D-67)
         add("green", f.isGreen and "true" or nil)
+        -- a window whose frame metal reaches out on the left (W.Window, T.METAL_REACH): its own parts may reach as far
+        add("reach", type(f.metalReach) == "number" and num(f.metalReach) or nil)
         local text = f.text
         if type(text) == "number" then text = tostring(text) end
         if type(text) == "string" and text ~= "" then add("text", esc(text)) end
