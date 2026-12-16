@@ -1672,6 +1672,8 @@ ns.RegisterSettings{ key = "softres", label = L["Soft-Reserves"], order = 27, gr
       tip = L["Startet die Lootleitung eine SR-Runde, geht das Fenster zum Reservieren auf (im Kampf erst danach)."] },
     { key = "softres.roundChat", type = "toggle", label = L["Mit !sr [Item] reservieren lassen"], default = true, officer = true, forever = true,
       tip = L["Solange deine SR-Runde offen ist, reserviert '!sr [Item]' per Flüstern, '!sr weg [Item]' nimmt zurück."] },
+    { key = "softres.roundHandover", type = "toggle", label = L["Beim Wechsel der Lootleitung die SR-Runde anbieten"], default = true, officer = true, forever = true,
+      tip = L["Wird ein anderer Lootleitung, der eine Runde führen darf, fragt Amisia, ob deine SR-Runde an ihn geht."] },
     { key = "softres.share", type = "toggle", label = L["Liste mit dem Raid teilen"], default = true, officer = true,
       tip = L["Deine übernommene Liste geht an alle Amisia-Nutzer im Raid, auch an später Kommende. Angenommen wird sie nur von Offizieren der eigenen Gilde."] },
     { key = "softres.announce", type = "toggle", label = L["Beim Übernehmen im Raid ansagen"], default = true, officer = true,

@@ -340,6 +340,7 @@ local function refresh()
     -- only while the list before is known (the session that started the round)
     F.cancel:SetShown(host and R.CanCancel() or false)
     F.extra:SetShown(host and true or false)
+    F.give:SetShown(host and not R.Giving() and true or false)
     F.close:SetShown(host and v.open and true or false)
     F.reopen:SetShown(host and not v.open and true or false)
     F.finish:SetShown(host and true or false)
@@ -356,7 +357,7 @@ local function refresh()
     elseif chosen.kind == "raiders" then
         chosen = { kind = "mine" }
     end
-    W.Row(F, { F.start, F.extra, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
+    W.Row(F, { F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
         { point = "BOTTOMRIGHT", right = true, shown = true })
     if not v then
         F.cats:SetItems({})
@@ -569,7 +570,23 @@ local function build()
         end)
     end)
     W.Tooltip(F.extra, L["Eigene Items"], L["Items, die Amisia für diesen Raid nicht kennt (z. B. neue Rezepte): hineinziehen oder verlinken. Alle Raider sehen sie unter \"Eigene Items\"."])
-    for _, b in ipairs({ F.start, F.extra, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b, S.BUTTON_MIN) end
+    -- F-317: the round to another who may run one (the menu of those with Amisia in the group)
+    F.give = W.FramedLink(F, L["Übergeben..."], function(self)
+        local entries = {}
+        for _, name in ipairs(R.HandoverCandidates()) do
+            entries[#entries + 1] = { text = name, fn = function()
+                local ok, why = R.Handover(name)
+                if not ok and why then showResult(RED .. why .. "|r") end
+                RW.Refresh()
+            end }
+        end
+        if #entries == 0 then
+            entries[1] = { text = L["Niemand in der Gruppe kann sie übernehmen (Amisia und Leitung, Assistent oder Offizier)."] }
+        end
+        W.Menu(self, entries, { width = 260 })
+    end)
+    W.Tooltip(F.give, L["Übergeben..."], L["Gibt die Runde an einen anderen, der sie weiterführt (er bestätigt). Danach nimmt er die SRs an, schließt und beendet sie."])
+    for _, b in ipairs({ F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b, S.BUTTON_MIN) end
     W.FitChip(F.finish, 110)
     W.Tooltip(F.cancel, L["Abbrechen##SR"], L["Falscher Raid? Bricht die Runde ab, die Liste davor kommt zurück, und das Startfenster geht wieder auf."])
     W.Tooltip(F.close, L["SRs schließen"], L["Keine Änderungen mehr. Die Raider sehen \"Geschlossen\"; im Raidchat steht, wie viele reserviert haben."])
@@ -586,6 +603,23 @@ local function build()
         if since >= 5 then since = 0; refresh() end
     end))
     RW.F = F
+end
+
+-- F-317: the question when another takes over the loot, and the one to the new host.
+function RW.AskHandover(name)
+    W.Confirm(L["SR-Runde übergeben"], L["%s leitet jetzt den Loot. Die SR-Runde an %s übergeben?"]:format(name, name),
+        L["Übergeben"], function()
+            local ok, why = R.Handover(name)
+            if not ok and why then ns.msg(why) end
+        end, nil, L["Behalten"])
+end
+
+function RW.AskTakeover(t)
+    W.Confirm(L["SR-Runde übernehmen"], L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]
+        :format(t.fromName or "?", R.RaidName(t.key), t.count or 0), L["Übernehmen"], function()
+            local ok, why = R.AcceptHandover()
+            if ok then RW.Show() elseif why then ns.msg(why) end
+        end, function() if R.Taking() == t then R.DeclineHandover() end end, L["Ablehnen"])
 end
 
 function RW.Show()

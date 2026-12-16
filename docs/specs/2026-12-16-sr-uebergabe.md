@@ -1,6 +1,6 @@
 # Spec: SR-Runde übergeben
 
-Stand: 2026-12-16 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-16 · Status: freigegeben (2026-12-16) ·
 Feature: F-317
 
 Nutzer 2026-12-16: "wenn zum Beispiel ein Offi oder Raid Lead das erstellt hat und dann den Plündermeister abgibt, dass er auch
@@ -106,3 +106,5 @@ verliert und `!sr` und das SR-Fenster beim Neuen landen.
 - 2026-12-16: Frage 2: "Ja, ein Klick" -> der Neue bestätigt mit "Übernehmen".
 - 2026-12-16: Frage 3: "Wie beim Starten" -> übernehmen darf, wer eine Runde starten darf (`R.CanHost`).
 - 2026-12-16: Frage 4: "Nein" -> nach einer Übergabe kein "Abbrechen", nur Schließen, Wieder öffnen, Beenden.
+- 2026-12-16: "Passt, bauen". Beim Bauen dazu: ein Raider außerhalb der Gilde kann einen Offizier nicht prüfen; der alte Leiter sagt
+  dem Raid darum nach der Übergabe, wer die Runde jetzt führt (`SG t`), und die Raider nehmen ihn für diese Runde an.

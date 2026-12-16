@@ -442,6 +442,8 @@ local ssSoon = false
 local gen = 0                      -- goes up with every change of the own round's list
 local prevList                     -- { list, kept }: what R.Start replaced, for R.Cancel
 local hashCache                    -- { gen, sr, h, t }
+local giveChanged                  -- F-317: a change while the round is offered goes to the new host too (set below)
+local handedTo                     -- F-317: { name, id, at } the round this client handed over (the "!sr" hint)
 local askedBy = {}                 -- raider (lower) -> { t = GetTime() of his last "?", h = the list's hash then }
 local ASKED_GAP = 10
 local ASKED_SAME_GAP = 120
@@ -495,13 +497,18 @@ end
 
 -- One or more SI messages with the entries of items (ids) on chan; full: the first starts the receiver empty. An item
 -- whose names do not fit one message goes over several: its first part replaces ("u"/"r"), the others add ("a").
-local function sendSI(sr, round, ids, channel, target, full)
+local function sendSI(sr, round, ids, channel, target, full, head)
     local batch, bytes = {}, 0
     local first = full
+    -- head (F-317): the handover's SG fields after the round id; the entries then go as SG
+    local kind = head and "SG" or "SI"
+    local limit = head and SI_BYTES - 14 or SI_BYTES       -- the head's fields take room of a message
     local function send(marker, entries)
-        local fields = { tostring(round.id), marker }
+        local fields = { tostring(round.id) }
+        for _, h in ipairs(head or {}) do fields[#fields + 1] = h end
+        fields[#fields + 1] = marker
         for _, e in ipairs(entries) do fields[#fields + 1] = e end
-        if ns.CommSend("SI", fields, channel, target, { ttl = 120 }) then stats.si = stats.si + 1 end
+        if ns.CommSend(kind, fields, channel, target, { ttl = 120 }) and not head then stats.si = stats.si + 1 end
     end
     local function flush(force)
         if #batch == 0 and not force then return end
@@ -511,18 +518,18 @@ local function sendSI(sr, round, ids, channel, target, full)
     for _, item in ipairs(ids) do
         local names = expanded(sr, item)
         local entry = item .. "=" .. table.concat(names, ",")
-        if #entry <= SI_BYTES then
-            if bytes + #entry + 1 > SI_BYTES then flush(false) end
+        if #entry <= limit then
+            if bytes + #entry + 1 > limit then flush(false) end
             batch[#batch + 1] = entry
             bytes = bytes + #entry + 1
         else
             flush(false)
-            local head = #tostring(item) + 1
-            local chunks, chunk, len = {}, {}, head
+            local idLen = #tostring(item) + 1
+            local chunks, chunk, len = {}, {}, idLen
             for _, n in ipairs(names) do
-                if #chunk > 0 and len + #n + 1 > SI_BYTES then
+                if #chunk > 0 and len + #n + 1 > limit then
                     chunks[#chunks + 1] = chunk
-                    chunk, len = {}, head
+                    chunk, len = {}, idLen
                 end
                 chunk[#chunk + 1] = n
                 len = len + #n + 1
@@ -538,12 +545,13 @@ local function sendSI(sr, round, ids, channel, target, full)
 end
 
 -- Item ids as messages of kind (SH, SX) on channel (to target): the first "r", the rest "a"; "-" when there are none.
-local function sendIds(kind, round, ids, channel, target)
+local function sendIds(kind, round, ids, channel, target, head)
     local parts, cur = {}, {}
+    local limit = head and SI_BYTES - 14 or SI_BYTES
     local len = 0
     for _, id in ipairs(ids) do
         local s1 = tostring(id)
-        if #cur > 0 and len + #s1 + 1 > SI_BYTES then
+        if #cur > 0 and len + #s1 + 1 > limit then
             parts[#parts + 1] = table.concat(cur, ",")
             cur, len = {}, 0
         end
@@ -553,7 +561,11 @@ local function sendIds(kind, round, ids, channel, target)
     if #cur > 0 then parts[#parts + 1] = table.concat(cur, ",") end
     if #parts == 0 then parts[1] = "-" end
     for i, text in ipairs(parts) do
-        ns.CommSend(kind, { tostring(round.id), i == 1 and "r" or "a", text }, channel, target, { ttl = 120 })
+        local fields = { tostring(round.id) }
+        for _, h in ipairs(head or {}) do fields[#fields + 1] = h end
+        fields[#fields + 1] = i == 1 and "r" or "a"
+        fields[#fields + 1] = text
+        ns.CommSend(kind, fields, channel, target, { ttl = 120 })
     end
 end
 
@@ -604,6 +616,7 @@ local function changed(sr, item)
         end
     end
     soon()
+    if giveChanged then giveChanged(sr, item) end
     ns.Fire("SRROUND", "list")
     if ns.Refresh then ns.Refresh() end
 end
@@ -658,6 +671,7 @@ function R.Start(o)
         end
     end
     local extra = cleanIds(o.extra)
+    handedTo = nil
     sr.round = { id = t, key = o.key, max = max, dup = o.dup and true or nil, hidden = hidden,
                  ends = minutes and (t + math.floor(minutes * 60)) or nil, open = true, none = {},
                  extra = #extra > 0 and extra or nil }
@@ -888,8 +902,14 @@ local CHAT_TEXT = {
 -- Called by SoftRes.lua's "!sr" first: true when the line was a request of the own open round.
 function R.Chat(sender, rest, who)
     local round = hosted()
-    if not round or not isOpen(round) or not ns.Get("softres.roundChat") then return false end
     rest = type(rest) == "string" and rest or ""
+    -- F-317: a round this client handed over: who whispers here learns where to whisper now
+    if not round and handedTo and now() - handedTo.at < ROUND_TTL and ns.ItemID(rest) and ns.Get("softres.roundChat") then
+        ns.Say(L["Amisia: Die SR-Runde führt jetzt %s: '!sr [Item]' an %s flüstern."]:format(handedTo.name, handedTo.name),
+            "WHISPER", sender, { ttl = 120 })
+        return true
+    end
+    if not round or not isOpen(round) or not ns.Get("softres.roundChat") then return false end
     local item = ns.ItemID(rest)
     if not item then return false end
     local name = listName(who or sender)
@@ -996,7 +1016,10 @@ ns.CommOn("SS", function(sender, f)
     if not ns.FOREVER then return end
     local host = listName(sender)
     if not host then return end
-    mayHost(host, function(ok)
+    -- F-317: the one the held round's host handed it to counts for that round (a raider outside the guild can't check him)
+    local nextOk = view and view.next and view.id == tonumber(f[1]) and ns.SameNameIn(host, view.next, ns.GroupRoster())
+    local check = nextOk and function(_, fn) fn(true) end or mayHost
+    check(host, function(ok)
         if not ok then return end
         local id = tonumber(f[1])
         -- the own round meets a newer one of another host: one line, the own round stays until it is ended
@@ -1302,6 +1325,264 @@ ns.OnEvent("PLAYER_REGEN_ENABLED", function()
         if v and v.open and R.Window then R.Window.Show() end
     end
 end)
+
+---------------------------------------------------------------------------
+-- Handing the round over (F-317, spec docs/specs/2026-12-16-sr-uebergabe.md, D-237): the host offers it to another who may
+-- run a round (SG o), whispers him the whole state (SG e/h/x/n, then z) and every change meanwhile; he checks it against the
+-- hash, says yes (SK ok) and announces it himself with the same round id, which the raiders take as the round's new host.
+---------------------------------------------------------------------------
+local OFFER_FOR, OFFER_GAP = 60, 30
+local giving               -- the old host: { to, name, n, id, at }
+local taking               -- the new host: { from, fromName, id, n, key, max, flags, ends, open, hash, count, items, hard, extra, none, at }
+local offerNo, offerAt = 0, nil
+
+local function noneNames(round)
+    local out = {}
+    for name in pairs(round.none or {}) do out[#out + 1] = name end
+    table.sort(out)
+    return out
+end
+
+-- The whole state to the new host: entries, hard reserves, own items, who wants nothing, then the end mark.
+local function sendGive(round, sr)
+    local g = giving
+    local no = tostring(g.n)
+    sendSI(sr, round, ns.SortedKeys(sr.byItem), "WHISPER", g.to, true, { no, "e" })
+    sendIds("SG", round, ns.SortedKeys(type(sr.hard) == "table" and sr.hard or {}), "WHISPER", g.to, { no, "h" })
+    sendIds("SG", round, type(round.extra) == "table" and round.extra or {}, "WHISPER", g.to, { no, "x" })
+    sendIds("SG", round, noneNames(round), "WHISPER", g.to, { no, "n" })
+    ns.CommSend("SG", { tostring(round.id), no, "z" }, "WHISPER", g.to, { ttl = 120 })
+end
+
+giveChanged = function(sr, item)
+    local round = sr.round
+    if not giving or not round or giving.id ~= round.id then return end
+    local no = tostring(giving.n)
+    if item then sendSI(sr, round, { item }, "WHISPER", giving.to, false, { no, "e" }) end
+    sendIds("SG", round, noneNames(round), "WHISPER", giving.to, { no, "n" })
+end
+
+-- Who in the group could take the round over: with Amisia (heard in the raid) and allowed to run one (lead or assistant,
+-- or an officer of the own guild); sorted.
+function R.HandoverCandidates()
+    local out, self = {}, me()
+    for _, e in ipairs(ns.VersionSeen and ns.VersionSeen() or {}) do
+        local n = e.name
+        if e.where == "raid" and n and not (self and ns.SameName(n, self)) and ns.InMyGroup(n)
+            and ((raidRank(n) or 0) >= 1 or ns.IsVerifiedOfficer(n) == true) then
+            out[#out + 1] = n
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+-- Offers the own round to name. Returns true, or nil and the reason.
+function R.Handover(name)
+    local round, sr = hosted()
+    if not round or round.over then return nil, L["Keine eigene SR-Runde."] end
+    if type(name) ~= "string" or (me() and ns.SameName(name, me())) or not ns.InMyGroup(name) then
+        return nil, L["%s ist nicht in der Gruppe."]:format(tostring(name))
+    end
+    if offerAt and now() - offerAt < OFFER_GAP then return nil, L["Gerade erst angeboten: kurz warten."] end
+    offerNo = offerNo % 999999 + 1
+    offerAt = now()
+    giving = { to = name, name = name, n = offerNo, id = round.id, at = now() }
+    ns.CommSend("SG", { tostring(round.id), tostring(offerNo), "o", round.key, tostring(round.max), flags(round),
+        round.ends and tostring(round.ends) or "-", isOpen(round) and "o" or "c", hashOf(hostItems(sr), sr.hard, round.extra),
+        tostring(math.min(tonumber(sr.count) or 0, 9999)) }, "WHISPER", name, { ttl = OFFER_FOR })
+    sendGive(round, sr)
+    ns.msg(L["SR-Runde an %s angeboten, warte auf die Antwort."]:format(name))
+    ns.Fire("SRROUND", "state")
+    return true
+end
+
+function R.Giving() return giving end
+
+ns.CommOn("SK", function(sender, f)
+    local round, sr = hosted()
+    if not giving or not round or tonumber(f[1]) ~= round.id or tonumber(f[2]) ~= giving.n then return end
+    local name = listName(sender)
+    if not name or not ns.SameNameIn(name, giving.name, ns.GroupRoster()) then return end
+    local to = giving.name
+    giving = nil
+    if f[3] ~= "ok" then
+        ns.msg(L["%s hat die SR-Runde nicht übernommen; du führst sie weiter."]:format(to))
+        ns.Fire("SRROUND", "state")
+        return
+    end
+    -- the round is the new host's now: nothing more goes out from here; the list stays as his live copy
+    ns.CommCancel("SS")
+    siDue = {}
+    handedTo = { name = to, id = round.id, at = now() }
+    sr.round = nil
+    sr.from, sr.live, sr.src = to, true, "shared"
+    prevList, lastSS, hashCache = nil, nil, nil
+    gen = gen + 1
+    -- the raid hears from the old host who leads it now
+    if chan() then ns.CommSend("SG", { tostring(handedTo.id), f[2], "t", to }, chan(), nil, { ttl = 30 }) end
+    ns.MarkSoftResLoot()
+    ns.msg(L["SR-Runde an %s übergeben."]:format(to))
+    ns.Fire("SRROUND", "state")
+    if ns.Refresh then ns.Refresh() end
+end)
+
+-- The new host's side: an offer only from the held round's host, and only while this client may run a round itself.
+ns.CommOn("SG", function(sender, f)
+    local id, n, k = tonumber(f[1]), tonumber(f[2]), f[3]
+    if k == "t" then
+        if view and fromHost(sender) and view.id == id then view.next = f[4] end
+        return
+    end
+    if k == "?" then
+        local round, sr = hosted()
+        local name = listName(sender)
+        if giving and round and id == round.id and n == giving.n and name and ns.SameNameIn(name, giving.name, ns.GroupRoster()) then
+            sendGive(round, sr)
+        end
+        return
+    end
+    if k == "o" then
+        if not view or not fromHost(sender) or view.id ~= id or hosted() or not R.CanHost() then
+            ns.CommSend("SK", { f[1], f[2], "no" }, "WHISPER", sender, { ttl = 30 })
+            return
+        end
+        taking = { from = sender, fromName = view.hostName, id = id, n = n, key = f[4], max = tonumber(f[5]), flags = f[6],
+                   ends = tonumber(f[7]), open = f[8] == "o", hash = f[9], count = tonumber(f[10]) or 0,
+                   items = {}, hard = {}, extra = {}, none = {}, at = now() }
+        return
+    end
+    local t = taking
+    if not t or t.id ~= id or t.n ~= n or t.from ~= sender then return end
+    if k == "e" then
+        if f[4] == "r" then t.items = {} end
+        for i = 5, #f do
+            local item, names = f[i]:match("^(%d+)=(.*)$")
+            item = tonumber(item)
+            if item then
+                local list = {}
+                if f[4] == "a" then for _, x in ipairs(t.items[item] or {}) do list[#list + 1] = x end end
+                for x in names:gmatch("[^,]+") do list[#list + 1] = x end
+                table.sort(list)
+                t.items[item] = #list > 0 and list or nil
+            end
+        end
+    elseif k == "h" then
+        if f[4] == "r" then t.hard = {} end
+        if f[5] ~= "-" then for x in f[5]:gmatch("%d+") do t.hard[tonumber(x)] = true end end
+    elseif k == "x" then
+        if f[4] == "r" then t.extra = {} end
+        if f[5] ~= "-" then for x in f[5]:gmatch("%d+") do t.extra[#t.extra + 1] = tonumber(x) end end
+    elseif k == "n" then
+        if f[4] == "r" then t.none = {} end
+        if f[5] ~= "-" then for x in f[5]:gmatch("[^,]+") do t.none[x] = true end end
+    elseif k == "z" then
+        if t.shown then return end
+        if hashOf(t.items, t.hard, t.extra) ~= t.hash then
+            if not t.asked then
+                t.asked = true
+                ns.CommSend("SG", { f[1], f[2], "?" }, "WHISPER", sender, { ttl = 30 })
+            else
+                taking = nil
+                ns.CommSend("SK", { f[1], f[2], "no" }, "WHISPER", sender, { ttl = 30 })
+                ns.msg(L["Die SR-Runde kam nicht vollständig an; sie bleibt bei %s."]:format(t.fromName or "?"))
+            end
+            return
+        end
+        t.shown = true
+        if R.Window and R.Window.AskTakeover then R.Window.AskTakeover(t) else R.AcceptHandover() end
+    end
+end)
+
+function R.Taking() return taking end
+
+-- The new host says yes: the round is his, with the same id; the raid hears it from him.
+function R.AcceptHandover()
+    local t = taking
+    if not t or hosted() or now() - t.at > OFFER_FOR * 2 then
+        taking = nil
+        return nil, L["Das Angebot ist abgelaufen."]
+    end
+    taking = nil
+    local sr = { version = 3, date = date("%Y-%m-%d"), raw = "", byItem = {}, times = {}, renamed = {}, reminded = {}, src = "round",
+                 notes = {}, classes = {}, plus = {}, hard = {}, at = t.id, count = 0 }
+    for item, names in pairs(t.items) do
+        local uniq, seen = {}, {}
+        for _, x in ipairs(names) do
+            if seen[x] then
+                sr.times[item] = sr.times[item] or {}
+                sr.times[item][x] = (sr.times[item][x] or 1) + 1
+            else
+                seen[x] = true
+                uniq[#uniq + 1] = x
+            end
+            sr.count = sr.count + 1
+        end
+        if #uniq > 0 then sr.byItem[item] = uniq end
+    end
+    for item in pairs(t.hard) do sr.hard[item] = { to = "", note = "" } end
+    local fl = t.flags or "-"
+    sr.round = { id = t.id, key = t.key, max = t.max, dup = fl:find("d", 1, true) and true or nil,
+                 hidden = fl:find("h", 1, true) and true or nil, ends = t.ends, open = t.open or nil, none = t.none,
+                 extra = #t.extra > 0 and t.extra or nil }
+    sr.hidden = sr.round.hidden
+    AmisiaDB.softres = sr
+    -- no "Abbrechen": the list before the round stays with the old host
+    prevList, lastSS, hashCache, handedTo = nil, nil, nil, nil
+    view = nil
+    gen = gen + 1
+    ns.CommSend("SK", { tostring(t.id), tostring(t.n), "ok" }, "WHISPER", t.from, { ttl = 30 })
+    sendSS(true)
+    local channel = chan()
+    if channel then
+        sendSH(sr, sr.round, channel)
+        sendSX(sr.round, channel)
+        if not sr.round.hidden then sendSI(sr, sr.round, ns.SortedKeys(sr.byItem), channel, nil, true) end
+    end
+    -- once more after the old host told the raid (a raider outside the guild takes the new host only then)
+    C_Timer.After(4, function() if hosted() then sendSS(true) end end)
+    local host = me() or "?"
+    sayRaid(L["SR-Runde jetzt bei %s: '!sr [Item]' an %s flüstern."]:format(host, host),
+        ("SR round now with %s: whisper '!sr [item]' to %s."):format(host, host))
+    ns.MarkSoftResLoot()
+    ns.Fire("SRROUND", "start")
+    if ns.Refresh then ns.Refresh() end
+    return true
+end
+
+function R.DeclineHandover()
+    local t = taking
+    taking = nil
+    if t then ns.CommSend("SK", { tostring(t.id), tostring(t.n), "no" }, "WHISPER", t.from, { ttl = 30 }) end
+end
+
+-- An offer without answer falls; the question when another takes over the loot (softres.roundHandover).
+local askedLead
+local function leadChanged()
+    local round = hosted()
+    if not round or round.over or giving or not ns.Get("softres.roundHandover") then return end
+    local lead = ns.LootLeadNow and ns.LootLeadNow()
+    if not lead or (me() and ns.SameName(lead, me())) then askedLead = nil return end
+    if askedLead and ns.SameName(askedLead, lead) then return end
+    for _, n in ipairs(R.HandoverCandidates()) do
+        if ns.SameNameIn(n, lead, ns.GroupRoster()) then
+            askedLead = lead
+            if R.Window and R.Window.AskHandover then R.Window.AskHandover(n) end
+            return
+        end
+    end
+end
+for _, ev in ipairs({ "GROUP_ROSTER_UPDATE", "PARTY_LOOT_METHOD_CHANGED", "PARTY_LEADER_CHANGED" }) do
+    ns.OnEvent(ev, function() C_Timer.After(1, leadChanged) end)
+end
+C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker SR handover", function()
+    if giving and now() - giving.at > OFFER_FOR then
+        ns.msg(L["Keine Antwort von %s; du führst die SR-Runde weiter."]:format(giving.name))
+        giving = nil
+        ns.Fire("SRROUND", "state")
+    end
+    if taking and now() - taking.at > OFFER_FOR * 2 then taking = nil end
+end))
 
 ---------------------------------------------------------------------------
 -- The live list (user 2026-12-16: whoever takes over the loot sees everything): while another loot lead's round is open

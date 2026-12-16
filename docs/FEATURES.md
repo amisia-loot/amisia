@@ -1835,6 +1835,17 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-317 SR-Runde übergeben
+- Version: -
+- Status: geplant
+- Braucht: Raid
+- Prüfung: Wenn der Leiter einer offenen SR-Runde den Plündermeister an einen Offizier mit Amisia gibt, dann fragt Amisia ihn "SR-Runde an <Name> übergeben?".
+- Prüfung: Wenn der Neue "Übernehmen" klickt, dann hat er im SR-Fenster "SRs schließen" und "Beenden", "Alle SRs" zeigt dieselben Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <Neu>".
+- Prüfung: Wenn ein Raider danach im SR-Fenster reserviert, dann landet es beim Neuen, und der Alte hat keine Leiter-Knöpfe mehr.
+- Prüfung: Wenn ein Raider ohne Amisia danach dem Alten `!sr [Item]` flüstert, dann antwortet der Alte mit dem Hinweis auf den Neuen.
+- Prüfung: Wenn der Neue "Ablehnen" klickt, dann führt der Alte die Runde weiter und sieht "<Name> hat die SR-Runde nicht übernommen".
+- Notiz: Spec docs/specs/2026-12-16-sr-uebergabe.md, DECISIONS D-237. Auch über "Übergeben..." im SR-Fenster.
+
 ### F-316 Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen
 - Version: 2.153.0
 - Status: gebaut

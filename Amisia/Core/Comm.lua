@@ -482,6 +482,33 @@ local VALID = {
         end
         return true
     end,
+    -- F-317, the SR round handed over: SG <round id> <offer no> o <raid key> <SRs> <flags> <end|-> <o|c> <hash> <count> /
+    -- e <r|a|u> <item=names>... / h|x <r|a> <ids|-> / n <r|a> <names|-> / z (all sent) / ? (send all again);
+    -- SK <round id> <offer no> ok|no
+    SG = function(f)
+        if #f < 3 or #f > 44 or not isNum(f[1], 1, 4e9) or not isNum(f[2], 1, 999999) then return false end
+        local k = f[3]
+        if k == "o" then
+            return #f >= 10 and type(f[4]) == "string" and #f[4] <= 24 and f[4]:match("^[%w_]+$") ~= nil and isNum(f[5], 1, 5)
+                and isFlags(f[6], "dh") and (f[7] == "-" or isNum(f[7], 1, 4e9)) and (f[8] == "o" or f[8] == "c")
+                and isHex(f[9], 16) and isNum(f[10], 0, 9999)
+        elseif k == "e" then
+            if f[4] ~= "r" and f[4] ~= "a" and f[4] ~= "u" then return false end
+            for i = 5, #f do
+                local id, names = f[i]:match("^(%d+)=(.*)$")
+                if not id or not isNum(id, 1, 9999999) or names:find("[%d;:=]") then return false end
+            end
+            return true
+        elseif k == "h" or k == "x" then
+            return (f[4] == "r" or f[4] == "a") and (f[5] == "-" or (type(f[5]) == "string" and #f[5] <= 240 and f[5]:match("^%d+[%d,]*$") ~= nil))
+        elseif k == "n" then
+            return (f[4] == "r" or f[4] == "a") and type(f[5]) == "string" and #f[5] <= 240 and (f[5] == "-" or not f[5]:find("[%d;:=|%c]"))
+        end
+        -- t: the old host tells the raid who leads the round now (its raiders take him for that round)
+        if k == "t" then return type(f[4]) == "string" and #f[4] <= 48 and not f[4]:find("[%d,;:=|%c]") end
+        return k == "z" or k == "?"
+    end,
+    SK = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and isNum(f[2], 1, 999999) and (f[3] == "ok" or f[3] == "no") end,
     -- the raid note (F-196): NV <note id> <hash> <lines>; NQ <note id> <own hash>|-
     NV = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and isHex(f[2], 16) and isNum(f[3], 1, 120) end,
     NQ = function(f) return #f >= 2 and isNum(f[1], 1, 4e9) and (f[2] == "-" or isHex(f[2], 16)) end,

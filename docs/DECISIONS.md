@@ -7021,3 +7021,17 @@ Plündermeister übernimmt, soll alles sehen)
 **Grund:** Alte oder fremde Reservierungen sollen in keinem Raid auftauchen; ein Wechsel des Plündermeisters soll nichts verlieren.
 **Folge:** Schlüssel `softresOld`, Feld `softres.live`.
 **Durchgesetzt durch:** `tests/test_softres_expiry.lua`, `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.
+
+## D-237 SR-Runde übergeben
+
+**Datum:** 2026-12-16
+**Entscheidung:** (F-317, Spec `docs/specs/2026-12-16-sr-uebergabe.md`; Nutzer: "dass er auch alles sieht und alles machen kann, dass es
+einfach reibungslos weitergeht") Der Leiter einer SR-Runde kann sie einem anderen geben, der eine Runde führen darf und Amisia hat: von
+selbst gefragt, wenn ein solcher Lootleitung wird (`softres.roundHandover`), sonst über "Übergeben..." im SR-Fenster. Der Neue bekommt
+den ganzen Stand geflüstert (`SG`, auch bei verdeckter Runde), prüft ihn am Hash, bestätigt mit einem Klick (`SK ok`) und führt die
+Runde mit derselben Nummer weiter; der Alte behält die Liste als live Kopie, sagt dem Raid, wer sie führt (`SG t`: Raider außerhalb
+der Gilde nehmen ihn dann für diese Runde an), und antwortet auf `!sr` mit dem Hinweis auf den Neuen. Kein "Abbrechen" danach.
+Ohne Antwort in 60 s oder mit "Ablehnen" bleibt die Runde, wo sie ist.
+**Grund:** Ein Wechsel der Lootleitung mitten in der Reservierung soll nichts verlieren und niemanden neu reservieren lassen.
+**Folge:** Nachrichten `SG`, `SK`, Einstellung `softres.roundHandover`.
+**Durchgesetzt durch:** `tests/test_softres_handover.lua`.
