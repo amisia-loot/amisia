@@ -30,6 +30,26 @@ local function bagOf(loc)
     return bag, slot
 end
 
+-- The bag and slot of the bag button under the mouse when it holds item id, else nil: a click whose place the client
+-- did not hand over (Forever, user 2026-12-16: "ich wollte so alt draufdrücken, ging nicht"), read off the button as
+-- the tooltip's hint does. A link in the chat is no bag button, so a click there still starts nothing.
+local function focusBag(id)
+    local f
+    if type(_G.GetMouseFoci) == "function" then
+        local t = _G.GetMouseFoci()
+        f = type(t) == "table" and t[1] or nil
+    end
+    if not f and type(_G.GetMouseFocus) == "function" then f = _G.GetMouseFocus() end
+    if type(f) ~= "table" or type(f.GetBagID) ~= "function" or type(f.GetID) ~= "function" then return nil end
+    local okB, bag = pcall(f.GetBagID, f)
+    local okS, slot = pcall(f.GetID, f)
+    bag, slot = okB and tonumber(ns.Plain(bag)) or nil, okS and tonumber(ns.Plain(slot)) or nil
+    if not bag or not slot or bag < 0 or bag > (tonumber(_G.NUM_BAG_SLOTS) or 4) then return nil end
+    local at = C_Container and C_Container.GetContainerItemID and tonumber(ns.Plain(C_Container.GetContainerItemID(bag, slot)))
+    if at ~= id then return nil end
+    return bag, slot
+end
+
 -- Whether the copy in bag, slot can still go to someone else (Handover.lua, Forever; elsewhere the
 -- client does not say it, so the click decides).
 local function tradeable(bag, slot)
@@ -92,6 +112,7 @@ if type(HandleModifiedItemClick) == "function" then
         local id = ns.ItemID(link)
         if not id then return end
         local bag, slot = bagOf(loc)
+        if not bag then bag, slot = focusBag(id) end
         if roll then
             if bag and ns.Get("rolls.bagClick") then rollFromBag(link, id, bag, slot) end
         elseif ns.Get("awards.deClick") and (bag or inLoot(id)) then

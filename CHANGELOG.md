@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(rolls): Alt-click on an item in the bags starts its round again (F-299)
+
+    The client handed the click no bag slot, so Alt-click in the bags did nothing; Amisia now reads the slot off the
+    bag button under the mouse, as the tooltip's key hint does. Any tradeable item counts, also disenchanted shards
+    and crystals; a link in the chat still starts nothing.
+
 - feat(rolls): the roll window opens in a group of five too (F-313)
 
     When the group's leader starts a round, every member with Amisia gets the roll window with Mainspec, Offspec and

@@ -149,3 +149,27 @@ t = tip(link, 1)
 assert(not has(t, "Alt-Klick: Würfeln") and has(t, "Entzaubern"), "only the keys that are on: " .. t)
 NS.Set("rolls.clickHints", false)
 assert(not has(tip(two, 4), "Strg+Shift-Klick"), "switched off")
+
+-- the client hands no place over (Forever, user 2026-12-16: "ich wollte so alt draufdrücken, ging nicht"): the bag
+-- button under the mouse is the place; a chat link under the mouse is none
+NS.StopRoll()
+NS.Set("rolls.bagClick", true)
+local cape = STUB.item(30010, "Umhang der Probe", 4)
+STUB.bags[0][7] = 30010
+STUB.bagInfo[0][7] = { guid = "Item-7", trade = TWO_HOURS, bound = true }
+local bagButton = { GetBagID = function() return 0 end, GetID = function() return 7 end }
+_G.GetMouseFoci = function() return { bagButton } end
+click(cape, nil, "a")
+local r2 = NS.CurrentRoll()
+assert(r2 and r2.item == 30010 and not r2.done, "a round from the bag button under the mouse")
+NS.StopRoll()
+NS.CurrentRoll().done = true
+_G.GetMouseFoci = function() return { { GetName = function() return "ChatFrame1" end } } end
+local before = NS.CurrentRoll()
+click(cape, nil, "a")
+assert(NS.CurrentRoll() == before, "a chat link still starts nothing")
+-- another item in the button's slot: not this click's place
+_G.GetMouseFoci = function() return { { GetBagID = function() return 0 end, GetID = function() return 3 end } } end
+click(cape, nil, "a")
+assert(NS.CurrentRoll() == before, "the slot under the mouse holds another item")
+_G.GetMouseFoci = nil
