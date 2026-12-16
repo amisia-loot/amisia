@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.149.0",
+version="2.150.0",
 versions={
+{"2.150.0",{
+{"F-309","SR-Fenster: Raider reservieren selbst im Spiel","\"SR-Fenster\" on the Soft-Reserves page is a green button like \"SR-Runde starten\"","all"},
+}},
 {"2.149.0",{
 {"F-311","SR-Runde: eigene Items und gerahmte Knöpfe","Own items in the SR round for what Amisia does not know of a raid","all"},
 }},
@@ -21,10 +24,6 @@ versions={
 }},
 {"2.146.0",{
 {"F-309","SR-Fenster: Raider reservieren selbst im Spiel","Raiders make their soft-reserves in the game, in an SR window","all"},
-}},
-{"2.145.0",{
-{"F-307","Gewinner der Gruppenbeute stehen bei den Vergaben","The winners of group loot stand on the page Awards","all"},
-{"F-308","Weg, Bosse und Durchgänge auf den Dungeon- und Raidkarten","The maps show the way, every boss and the doors between the levels","dungeons"},
 }},
 },
 }
