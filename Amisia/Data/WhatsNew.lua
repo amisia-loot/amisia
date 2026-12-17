@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.154.1",
+version="2.154.2",
 versions={
+{"2.154.2",{
+{"F-317","SR-Runde übergeben","Ask about the SR round's handover again, but only when the group's leader changes","all"},
+}},
 {"2.154.0",{
 {"F-317","SR-Runde übergeben","Hand a running SR round over to the new loot lead","all"},
 }},
@@ -20,9 +23,6 @@ versions={
 }},
 {"2.152.0",{
 {"F-314","SR-Runde: gelber SR-Fenster-Knopf, keine zweite Runde","\"SR-Fenster\" is a yellow button, and a second SR round waits for the running one","all"},
-}},
-{"2.151.0",{
-{"F-313","Würfel-Fenster auch in der 5er-Gruppe","The roll window opens in a group of five too","all"},
 }},
 },
 }
