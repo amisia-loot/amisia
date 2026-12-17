@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.155.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.155.0) (2026-12-17)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.154.2...v2.155.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): old raids on the Soft-Reserves page (F-318)
 
     Once a raid's SR round is over and you have left the group for two minutes, its list leaves "Items" and "Raider" and

@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.154.2",
+version="2.155.0",
 versions={
+{"2.155.0",{
+{"F-318","Soft-Reserves: Alte Raids","Old raids on the Soft-Reserves page","all"},
+}},
 {"2.154.2",{
 {"F-317","SR-Runde übergeben","Ask about the SR round's handover again, but only when the group's leader changes","all"},
 }},
@@ -20,9 +23,6 @@ versions={
 }},
 {"2.152.1",{
 {"F-315","SR-Runde unter Last","Many raiders reserving at once see the whole list in seconds","all"},
-}},
-{"2.152.0",{
-{"F-314","SR-Runde: gelber SR-Fenster-Knopf, keine zweite Runde","\"SR-Fenster\" is a yellow button, and a second SR round waits for the running one","all"},
 }},
 },
 }
