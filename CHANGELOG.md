@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- data(scan): the save file of 2026-12-17 with a fresh tool scan (F-249)
+
+    Eleven more items and 290 updated ones from the scan, new quest and NPC names, five more boss kills for the drop
+    records, and the gear weights computed again from them.
+
 - fix(softres): ask about the SR round's handover again, but only when the group's leader changes (F-317)
 
     When the group's or raid's leader changes and the new one also leads the loot (he is the master looter, or there

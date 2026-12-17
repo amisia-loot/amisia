@@ -1789,7 +1789,7 @@ def blend(a, b, step=0.5):
             for k in set(a) | set(b)}
 
 
-def derive_spec(items, cls, model, p, conv, passes=16, tol=0.01):
+def derive_spec(items, cls, model, p, conv, passes=24, tol=0.01):
     """Per bracket: weights at the reference character who wears the best gear of the bracket's
     entry level under these very weights (fixpoint, at most `passes` rounds, each moving the weights
     by a shrinking step towards the new ones; converged when no weight moves 1 % or more). Returns
