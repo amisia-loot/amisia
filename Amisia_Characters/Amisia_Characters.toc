@@ -4,7 +4,7 @@
 ## Notes: Amisia's character module, WoW Forever only: all your characters on one page with level, rest, gold, bags, raid IDs and cooldowns, and which of them has an item. Needs Amisia.
 ## Notes-deDE: Charakter-Modul von Amisia, nur WoW Forever: alle deine Charaktere auf einer Seite mit Stufe, Ruhe, Gold, Taschen, Raid-IDs und Abklingzeiten, und welcher von ihnen ein Item hat. Braucht Amisia.
 ## Author: mrvulo
-## Version: 2.154.0
+## Version: 2.154.1
 ## Category: VuloUI
 ## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Characters
 ## Dependencies: Amisia
