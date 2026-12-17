@@ -1862,6 +1862,28 @@ function ns.SoftResRestoreOld(i)
     return true
 end
 
+-- Removes one old raid (i, 1 the newest). Returns true.
+function ns.SoftResHistoryRemove(i)
+    local h = ns.SoftResHistory()
+    if not h[tonumber(i) or 0] then return false end
+    table.remove(h, tonumber(i))
+    if ns.Refresh then ns.Refresh() end
+    return true
+end
+
+-- Who got an item of an old raid: the living awards of the item between the list's start (an hour before) and the
+-- time it was set aside; the names, newest first (F-318: "Bekommen").
+function ns.SoftResHistoryGot(e, item)
+    local out = {}
+    if type(e) ~= "table" or not ns.AwardsOfItem then return out end
+    local from = (tonumber(e.list and e.list.at) or (tonumber(e.aside) or 0) - LIST_HOURS * 3600) - 3600
+    local to = (tonumber(e.aside) or ns.ServerTime()) + 600
+    for _, a in ipairs(ns.AwardsOfItem(item)) do
+        if a.t >= from and a.t <= to then out[#out + 1] = a.to == "player" and a.name or (a.to == "de" and L["Entzaubern"] or "Bank") end
+    end
+    return out
+end
+
 -- In a raid (or with a round's list in a group) the list is "used"; outside any group for OUT_GRACE, with no own round
 -- running, a used list goes to the old raids.
 local outSince

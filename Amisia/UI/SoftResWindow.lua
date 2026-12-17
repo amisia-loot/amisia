@@ -614,6 +614,16 @@ function RW.AskHandover(name)
         end, nil, L["Behalten"])
 end
 
+-- F-318: the own round still runs after a login outside a group.
+function RW.AskFinishOld(round)
+    W.Confirm(L["SR-Runde läuft noch"], L["Deine SR-Runde (%s, gestartet %s) läuft noch. Beenden? Ihre Liste kommt dann zu den alten Raids."]
+        :format(R.RaidName(round.key), date("%d.%m. %H:%M", round.id)), L["Beenden##SR"], function()
+            R.Finish()
+            local sr = AmisiaDB and AmisiaDB.softres
+            if sr and sr.used and not ns.HomeGroup() and ns.SoftResArchive then ns.SoftResArchive() end
+        end, nil, L["Weiterlaufen lassen"])
+end
+
 function RW.AskTakeover(t)
     W.Confirm(L["SR-Runde übernehmen"], L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]
         :format(t.fromName or "?", R.RaidName(t.key), t.count or 0), L["Übernehmen"], function()

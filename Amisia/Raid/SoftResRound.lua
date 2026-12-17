@@ -1607,6 +1607,17 @@ for _, ev in ipairs({ "PARTY_LEADER_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ENT
     ns.OnEvent(ev, function() C_Timer.After(1, leaderChanged) end)
 end
 
+-- F-318: at a login (not a /reload) outside any group, the own round still running from before: asked whether it ends
+-- (it would end by itself only after 12 h, and until then no list moves to the old raids).
+ns.OnEvent("PLAYER_ENTERING_WORLD", function(login)
+    if not login then return end
+    C_Timer.After(8, function()
+        local round = hosted()
+        if not round or round.over or ns.HomeGroup() or not (R.Window and R.Window.AskFinishOld) then return end
+        R.Window.AskFinishOld(round)
+    end)
+end)
+
 -- An offer without answer falls.
 C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker SR handover", function()
     if giving and now() - giving.at > OFFER_FOR then

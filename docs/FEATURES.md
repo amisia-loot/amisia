@@ -1843,7 +1843,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du danach auf der Seite Soft-Reserves "Alte Raids" öffnest, dann steht dort der Raid mit Datum, Anzahl und Leiter, darunter wer welches Item reserviert hatte; ein Klick klappt ihn zu.
 - Prüfung: Wenn ein Offizier bei einem alten Raid "Laden" klickt, dann ist er wieder die aktuelle Liste.
 - Prüfung: Wenn ein Offizier allein eine Liste importiert, dann bleibt sie unter "Items", bis sie im Raid war.
-- Notiz: Spec docs/specs/2026-12-17-alte-raids.md, DECISIONS D-238. Die letzten 10 Raids.
+- Prüfung: Wenn unter "Alte Raids" ein reserviertes Item vergeben wurde, dann steht daneben "bekam: <Name>"; "Entfernen" löscht einen alten Raid nach einer Rückfrage; wer sich mit einer noch laufenden eigenen Runde ausserhalb einer Gruppe einloggt, wird gefragt, ob sie endet.
+- Notiz: Spec docs/specs/2026-12-17-alte-raids.md, DECISIONS D-238 (mit Nachtrag: bekam, Entfernen, Link, Login-Frage). Die letzten 10 Raids.
 
 ### F-317 SR-Runde übergeben
 - Version: 2.154.2

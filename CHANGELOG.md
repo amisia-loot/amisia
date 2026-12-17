@@ -11,6 +11,8 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     no tooltip, loot window or roll shows its SRs any more. The new tab "Alte Raids" keeps the last ten raids with date,
     raid, count and loot lead, and who reserved which item; officers load one again with "Laden". A list imported before
     the raid stays until it was in a raid, and any list still moves there after 14 hours.
+    Each old raid shows who got the reserved items, can be removed after a question, and the page links to the old
+    raids when no list is loaded. Logging in outside a group with your own SR round still running asks whether it ends.
 
 ## [v2.154.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.2) (2026-12-17)
 

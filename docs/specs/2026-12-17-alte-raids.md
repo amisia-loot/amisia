@@ -26,6 +26,9 @@ Tooltips, Lootfenster und Rolls hat, sie aber unter "Alte Raids" nachsehen kann.
 - **Laden** (Antwort "Ja, Offiziere"): Offiziere haben in jeder Kopfzeile "Laden": der alte Raid wird wieder die aktuelle Liste
   (wie das bisherige "Wieder laden", gilt wieder einen Raidtag); eine aktuelle Liste geht dafür nach "Alte Raids".
 - Das bisherige `softresOld` (ein Platz) geht in der neuen Liste auf.
+- **Nachtrag (Vergleich mit anderen Loot-Addons, Nutzer "Baue alle 4"):** bei jedem Item "bekam: <Name>" aus den Vergaben jener
+  Zeit und "N vergeben" in der Kopfzeile; "Entfernen" je alter Raid mit Rückfrage; ohne aktuelle Liste ein Link "Zu den alten
+  Raids"; beim Einloggen ausserhalb einer Gruppe mit noch laufender eigener Runde die Frage, ob sie endet.
 
 ## Was es ausdrücklich nicht tut
 

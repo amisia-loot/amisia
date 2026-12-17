@@ -47,6 +47,18 @@ assert(C(PUG, [[local r = NS.PageFrame("softres").list.rows[1]; return r.item.ki
     "the head row, no Laden for a raider")
 assert(has(C(PUG, [[return NS.PageFrame("softres").list.rows[2].item.text]]), PUG), "who reserved it")
 
+-- who got the item (the awards of that time) stands beside the names, the count in the head row
+C(PUG, [[NS.AwardsOfItem = function(id) return id == 900001 and { { t = NS.ServerTime() - 300, to = "player", name = "Pug" } } or {} end
+    NS.Refresh()]])
+assert(has(C(PUG, [[return NS.PageFrame("softres").list.rows[2].item.text]]), "bekam: Pug"), "who got it")
+assert(has(C(PUG, [[return NS.PageFrame("softres").list.rows[1].item.text]]), "1 vergeben"), "how many were given")
+
+-- no current list: one click to the old raids
+C(PUG, [[NS.ShowSoftRes("items"); NS.Refresh()]])
+assert(C(PUG, [[return NS.PageFrame("softres").toOld:IsShown()]]) == true, "the link to the old raids")
+C(PUG, [[NS.PageFrame("softres").toOld:Click()]])
+assert(C(PUG, [[return NS.PageFrame("softres").list.rows[1].item.kind]]) == "oldhead", "it opens them")
+
 -- the same round kept again (joined once more) stands once
 C(PUG, [[local e = NS.SoftResHistory()[1]; AmisiaDB.softres = e.list; NS.SoftResArchive()]])
 assert(C(PUG, "#NS.SoftResHistory()") == 1, "the same round once")
@@ -69,3 +81,23 @@ C(PUG, [[for i = 1, 12 do
     NS.SoftResArchive()
 end]])
 assert(C(PUG, "#NS.SoftResHistory()") == 10 and C(PUG, "NS.SoftResHistory()[1].count") == 12, "the newest ten")
+
+-- removing one old raid asks first
+C(PUG, [[NS.ShowSoftRes("old"); NS.Refresh(); NS.PageFrame("softres").list.rows[1].drop:Click()]])
+assert(C(PUG, "AmisiaConfirmFrame:IsShown()") == true and has(C(PUG, "return AmisiaConfirmFrame.text:GetText()"), "entfernen"), "asked")
+C(PUG, "AmisiaConfirmFrame.ok:Click()")
+assert(C(PUG, "#NS.SoftResHistory()") == 9, "one gone")
+
+-- a login outside a group with the own round still running: asked to end it; then its list is an old raid
+BUS.setRaid({ VULO, PUG })
+C(VULO, [[NS.ClearSoftRes(); STUB.fire("GROUP_ROSTER_UPDATE")]])
+BUS.tick(5)
+assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(35)
+BUS.setRaid({})
+C(VULO, [[STUB.fire("GROUP_ROSTER_UPDATE"); STUB.fire("PLAYER_ENTERING_WORLD", true, false)]])
+BUS.tick(10)
+assert(has(C(VULO, "return AmisiaConfirmFrame:IsShown() and AmisiaConfirmFrame.text:GetText()"), "läuft noch"), "asked at the login")
+C(VULO, "AmisiaConfirmFrame.ok:Click()")
+assert(C(VULO, "NS.SRRound.Hosted()") == nil and C(VULO, "AmisiaDB.softres") == nil, "the round ended")
+assert(C(VULO, "NS.SoftResHistory()[1].raid ~= nil"), "its list is an old raid")

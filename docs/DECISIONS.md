@@ -7065,3 +7065,10 @@ löschen; nachsehen, wer was hatte, soll trotzdem gehen.
 **Folge:** Schlüssel `softresHistory` statt `softresOld` (beim Laden übernommen), Felder `softres.used`, `softres.raid`; der Link
 "Wieder laden" fällt weg.
 **Durchgesetzt durch:** `tests/test_softres_history.lua`, `tests/test_softres_expiry.lua`.
+**Nachtrag 2026-12-17 (nach dem Vergleich mit anderen Loot-Addons, Nutzer: "Baue alle 4"):** Unter "Alte Raids" steht bei jedem
+Item, wer es bekam (die lebenden Vergaben des Items zwischen Listenstart minus 1 Stunde und dem Beiseitelegen plus 10 Minuten,
+`ns.SoftResHistoryGot`), in der Kopfzeile wie viele vergeben wurden; nur was bekannt ist, kein "nicht vergeben" (ein Raider ohne
+Abgleich kennt nicht jede Vergabe). Jeder alte Raid lässt sich nach einer Rückfrage einzeln entfernen (`ns.SoftResHistoryRemove`,
+für Tests und Fehl-Importe). Ohne aktuelle Liste führt "Zu den alten Raids" oben auf der Seite direkt dorthin. Wer sich ausserhalb
+einer Gruppe einloggt (kein /reload) und noch eine eigene laufende Runde hat, wird gefragt, ob sie endet; dann geht ihre Liste
+sofort zu den alten Raids.

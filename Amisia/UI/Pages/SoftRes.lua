@@ -12,6 +12,8 @@ local MAX_CHIPS, CHIP_MAX_W = 3, 100
 local COL_A, COL_A_W, COL_B, COL_B_W, COL_C, COL_C_W = 6, 228, 238, 30, 272, 312
 -- the raider view takes the plus-one out of the end of the name column (F-298)
 local COL_P, COL_P_W, NAME_W = 206, 28, 194
+-- F-318: the room of "Entfernen" and "Laden" at the end of an old raid's head row
+local OLD_LINKS_W = 130
 local COLS = { { "a", COL_A, COL_A_W }, { "p", COL_P, COL_P_W }, { "b", COL_B, COL_B_W }, { "c", COL_C, COL_C_W } }
 
 local page
@@ -152,11 +154,22 @@ local function oldRows(me)
     for i, e in ipairs(ns.SoftResHistory()) do
         local open = oldOpen[e.aside]
         if open == nil then open = i == 1 end
-        out[#out + 1] = { kind = "oldhead", index = i, aside = e.aside, open = open,
-                          label = T.GOLD_TEXT .. ns.SoftResShortDate(e.date) .. " · " .. (e.raid or L["Raid##unbekannt"]) .. "|r",
-                          text = L["%d Reservierungen"]:format(e.count or 0) .. (e.from and L[" von %s"]:format(e.from) or "") }
+        -- who got the reserved items (the awards of that time): beside the names, and how many in the head row
+        local rows, given = itemRows({ sr = e.list, absent = {} }, me), 0
+        for _, row in ipairs(rows) do
+            local got = ns.SoftResHistoryGot(e, row.item)
+            if #got > 0 then
+                given = given + 1
+                row.text = row.text .. GREY .. " · |r" .. T.GREEN .. L["bekam: %s"]:format(table.concat(got, ", ")) .. "|r"
+            end
+        end
+        local head = { kind = "oldhead", index = i, aside = e.aside, open = open,
+                       label = T.GOLD_TEXT .. ns.SoftResShortDate(e.date) .. " · " .. (e.raid or L["Raid##unbekannt"]) .. "|r",
+                       text = L["%d Reservierungen"]:format(e.count or 0) .. (e.from and L[" von %s"]:format(e.from) or "")
+                           .. (given > 0 and L[" · %d vergeben"]:format(given) or "") }
+        out[#out + 1] = head
         if open then
-            for _, row in ipairs(itemRows({ sr = e.list, absent = {} }, me)) do out[#out + 1] = row end
+            for _, row in ipairs(rows) do out[#out + 1] = row end
         end
     end
     return out
@@ -244,6 +257,15 @@ local function buildRow(r)
     W.FitChip(r.load)
     W.Tooltip(r.load, L["Laden##SR"], L["Lädt diesen Raid wieder als aktuelle Liste; sie gilt dann wieder einen Raidtag lang. Eine aktuelle Liste kommt dafür zu den alten Raids."])
     r.load:Hide()
+    -- F-318: an old raid goes for good (a test, a wrong import), after a question
+    r.drop = W.Link(r, L["Entfernen##SR"], function(self)
+        local i, label = self.index, self.label
+        if not i then return end
+        W.Confirm(L["Alten Raid entfernen"], L["%s aus den alten Raids entfernen? Das lässt sich nicht zurücknehmen."]:format(label or "?"),
+            L["Entfernen##SR"], function() ns.SoftResHistoryRemove(i) end)
+    end)
+    W.FitChip(r.drop)
+    r.drop:Hide()
     r.chips = {}
     for i = 1, MAX_CHIPS do
         local chip = W.Chip(r, "", 60, function(self)
@@ -307,9 +329,16 @@ local function fillRow(r, e)
     r.b:SetText("")
     r.c:SetText("")
     local shownChips = 0
-    r.load.index = e.kind == "oldhead" and e.index or nil
-    r.load:SetShown(e.kind == "oldhead" and ns.IsOfficerView() or false)
-    if e.kind == "oldhead" then
+    local head = e.kind == "oldhead"
+    r.load.index = head and e.index or nil
+    r.load:SetShown(head and ns.IsOfficerView() or false)
+    r.drop.index, r.drop.label = head and e.index or nil, head and e.label or nil
+    r.drop:SetShown(head)
+    r.drop:ClearAllPoints()
+    if r.load:IsShown() then r.drop:SetPoint("RIGHT", r.load, "LEFT", -4, 0) else r.drop:SetPoint("RIGHT", -4, 0) end
+    -- the links take the end of the last column in a head row
+    r.c:SetWidth(head and (COL_C_W - OLD_LINKS_W) or COL_C_W)
+    if head then
         r.a:SetText((e.open and "- " or "+ ") .. e.label)
         r.c:SetText(GREY .. e.text .. "|r")
     elseif e.kind == "item" then
@@ -374,7 +403,10 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         W.FitChip(f.clear)
         W.FitChip(f.import, 110)
         W.FitChip(f.take, 130)
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
+        -- F-318: no current list but old raids: one click to the newest
+        f.toOld = W.Link(f, L["Zu den alten Raids"], function() oldOpen = {}; chooseView("old") end)
+        W.FitChip(f.toOld)
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.toOld, f.round, f.window, f.import, f.clear }, { shown = true })
         f.check = f:Line(2)
         f.views = {}
         f.views.items = W.Tab(f, "Items", function() chooseView("items") end)
@@ -426,6 +458,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
                 f.state:SetText(GREY .. L["Keine Soft-Reserves geladen."] .. "|r")
             end
         end
+        f.toOld:SetShown(not sr and view ~= "old" and ns.SoftResHistory()[1] ~= nil or false)
         local offer = officer and ns.SoftResOffer and ns.SoftResOffer()
         local line = checkLine(ctx)
         if offer then
@@ -456,7 +489,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
             f.views.check:Hide()
             f.remind:Hide(); f.post:Hide(); f.link:Hide()
         end
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.toOld, f.round, f.window, f.import, f.clear }, { shown = true })
         f:Place(3, { f.views.items, f.views.raider, f.views.check, f.views.old }, { f.remind, f.post, f.link }, { shown = true })
         local history = ns.SoftResHistory()
         if view == "old" then

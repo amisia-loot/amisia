@@ -2211,4 +2211,13 @@ L["Lädt diesen Raid wieder als aktuelle Liste; sie gilt dann wieder einen Raidt
 L["Noch keine alten Raids"] = "No old raids yet"
 L["Raid##Spalte"] = "Raid"
 L["Raid##unbekannt"] = "unknown raid"
+L["Alten Raid entfernen"] = "Remove old raid"
+L["Deine SR-Runde (%s, gestartet %s) läuft noch. Beenden? Ihre Liste kommt dann zu den alten Raids."] = "Your SR round (%s, started %s) is still running. End it? Its list then goes to the old raids."
+L["Entfernen##SR"] = "Remove"
+L["SR-Runde läuft noch"] = "SR round still running"
+L["Weiterlaufen lassen"] = "Keep it running"
+L["Zu den alten Raids"] = "To the old raids"
+L["bekam: %s"] = "got: %s"
+L["%s aus den alten Raids entfernen? Das lässt sich nicht zurücknehmen."] = "Remove %s from the old raids? This cannot be undone."
+L[" · %d vergeben"] = " · %d given"
 end)
