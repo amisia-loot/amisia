@@ -2200,4 +2200,8 @@ L["SR-Runde übernehmen"] = "Take the SR round over"
 L["Übergeben..."] = "Hand over..."
 L["Niemand in der Gruppe kann sie übernehmen (Offizier, Raidleiter oder Plündermeister mit aktuellem Amisia)."] = "No one in the group can take it over (an officer, the raid leader or the master looter with a current Amisia)."
 L["%s kann die SR-Runde nicht übernehmen (Offizier, Raidleiter oder Plündermeister mit aktuellem Amisia)."] = "%s cannot take the SR round over (an officer, the raid leader or the master looter with a current Amisia)."
+L["SR-Runde übergeben"] = "Hand the SR round over"
+L["%s führt jetzt die Gruppe und den Loot. Die SR-Runde an %s übergeben?"] = "%s leads the group and the loot now. Hand the SR round over to %s?"
+L["Übergeben"] = "Hand over"
+L["Behalten"] = "Keep"
 end)

@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(softres): ask about the SR round's handover again, but only when the group's leader changes (F-317)
+
+    When the group's or raid's leader changes and the new one also leads the loot (he is the master looter, or there
+    is none) and may take the round, Amisia asks whether it goes to him. Someone joining or any other change of the
+    group no longer brings the question.
+
 ## [v2.154.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.1) (2026-12-17)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.154.0...v2.154.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

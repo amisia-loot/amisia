@@ -93,6 +93,14 @@ local function isLeader(name)
     return false
 end
 
+-- The group's leader now, nil when it cannot be told (F-317: the SR round's question when he changes).
+function ns.GroupLeaderNow()
+    for _, n in ipairs(ns.GroupRoster()) do
+        if isLeader(n) then return n end
+    end
+    return nil
+end
+
 -- The master looter now (also the one over group loot, F-301), nil without one (F-317: the SR round may go to him).
 function ns.MasterLooterNow()
     return ns.GroupLoot and ns.GroupLoot.Master() or masterLooter()

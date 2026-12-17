@@ -110,3 +110,34 @@ C(VULO, [[NS.MasterLooterNow = function() return "Pug" end]])
 BUS.tick(75)   -- the next state of the open round (every 60 s), then the ask
 assert(C(VULO, "NS.SRRound.View() and NS.SRRound.View().hostName") == PUG, "the late one sees Pug's round")
 assert(C(VULO, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "with every reservation")
+
+-- the question comes only when the leader changes and the new one also leads the loot (D-237 addendum 2026-12-17)
+local function setLeader(name)
+    for _, who in ipairs(CLIENTS) do
+        C(who, ([[for _, m in ipairs(STUB.roster) do m.leader = m.name == %q; m.rank = m.name == %q and 2 or 0 end
+            STUB.leader = STUB.player == %q]]):format(name, name, name))
+    end
+end
+C(PUG, [[AmisiaDB.sync.seen["Vulo Sturmwind"] = { v = NS.VERSION, at = time() }
+    AmisiaDB.sync.seen["Kim Eisherz"] = { v = NS.VERSION, at = time() }]])
+local function asked() return C(PUG, "AmisiaConfirmFrame and AmisiaConfirmFrame:IsShown() and AmisiaConfirmFrame.text:GetText()") end
+-- someone joins, the leader stays: no question
+C(PUG, [[STUB.fire("GROUP_ROSTER_UPDATE")]])
+BUS.tick(6)
+assert(not asked(), "no question at a roster change")
+-- Kim leads the group, Pug stays master looter: no question
+setLeader(KIM)
+C(PUG, [[STUB.fire("PARTY_LEADER_CHANGED")]])
+BUS.tick(6)
+assert(not asked(), "no question while another stays master looter")
+-- Vulo leads the group and, without a master looter, the loot: the question
+C(PUG, [[NS.MasterLooterNow = function() return nil end]])
+setLeader(VULO)
+C(PUG, [[STUB.fire("PARTY_LEADER_CHANGED")]])
+BUS.tick(6)
+assert(has(asked(), "Vulo Sturmwind führt jetzt die Gruppe und den Loot"), "the question for the new leader")
+C(PUG, "AmisiaConfirmFrame.cancel:Click()")
+C(PUG, [[STUB.fire("GROUP_ROSTER_UPDATE")]])
+BUS.tick(6)
+assert(not asked(), "once per new leader")
+assert(C(PUG, "NS.SRRound.Hosted() ~= nil and NS.SRRound.Giving() == nil"), "Behalten keeps the round")

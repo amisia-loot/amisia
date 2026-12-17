@@ -1839,7 +1839,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.154.1
 - Status: gebaut
 - Braucht: Raid
-- Prüfung: Wenn der Leiter einer offenen SR-Runde im SR-Fenster "Übergeben..." klickt, dann stehen im Menü nur Offiziere, der Raidleiter und der Plündermeister mit aktuellem Amisia, kein Anführer einer Fünfergruppe, der nur Raider ist; beim Wechsel der Lootleitung kommt keine Frage von selbst.
+- Prüfung: Wenn der Leiter einer offenen SR-Runde im SR-Fenster "Übergeben..." klickt, dann stehen im Menü nur Offiziere, der Raidleiter und der Plündermeister mit aktuellem Amisia, kein Anführer einer Fünfergruppe, der nur Raider ist; von selbst fragt Amisia nur, wenn der Gruppen- oder Raidanführer wechselt und der Neue auch Plündermeister ist (oder es keinen gibt), nicht wenn jemand beitritt.
 - Prüfung: Wenn der Neue "Übernehmen" klickt, dann hat er im SR-Fenster "SRs schließen" und "Beenden", "Alle SRs" zeigt dieselben Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <Neu>".
 - Prüfung: Wenn ein Raider danach im SR-Fenster reserviert, dann landet es beim Neuen, der Alte hat keine Leiter-Knöpfe mehr, und wer danach in den Raid kommt, sieht die Runde mit allen SRs (auch wenn der Neue nur Plündermeister ist).
 - Prüfung: Wenn ein Raider ohne Amisia danach dem Alten `!sr [Item]` flüstert, dann antwortet der Alte mit dem Hinweis auf den Neuen.

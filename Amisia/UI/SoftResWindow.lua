@@ -605,7 +605,15 @@ local function build()
     RW.F = F
 end
 
--- F-317: the question to the new host.
+-- F-317: the question when a new leader also leads the loot, and the one to the new host.
+function RW.AskHandover(name)
+    W.Confirm(L["SR-Runde übergeben"], L["%s führt jetzt die Gruppe und den Loot. Die SR-Runde an %s übergeben?"]:format(name, name),
+        L["Übergeben"], function()
+            local ok, why = R.Handover(name)
+            if not ok and why then ns.msg(why) end
+        end, nil, L["Behalten"])
+end
+
 function RW.AskTakeover(t)
     W.Confirm(L["SR-Runde übernehmen"], L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]
         :format(t.fromName or "?", R.RaidName(t.key), t.count or 0), L["Übernehmen"], function()

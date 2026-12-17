@@ -1573,6 +1573,40 @@ function R.DeclineHandover()
     if t then ns.CommSend("SK", { tostring(t.id), tostring(t.n), "no" }, "WHISPER", t.from, { ttl = 30 }) end
 end
 
+-- The question (D-237 addendum 2026-12-17): only when the group's or raid's leader changes and the new one also leads the
+-- loot (the master looter, or no master looter at all), and he may take it; never at a join or another roster change.
+local lastLeader, askedLead
+local function askNewLeader(lead)
+    local round = hosted()
+    if not round or round.over or giving then return end
+    local now_ = ns.GroupLeaderNow and ns.GroupLeaderNow()
+    if not now_ or not ns.SameName(now_, lead) then return end
+    local ml = ns.MasterLooterNow and ns.MasterLooterNow()
+    if ml and not ns.SameNameIn(ml, lead, ns.GroupRoster()) then return end
+    if askedLead and ns.SameName(askedLead, lead) then return end
+    for _, n in ipairs(R.HandoverCandidates()) do
+        if ns.SameNameIn(n, lead, ns.GroupRoster()) then
+            askedLead = lead
+            if R.Window and R.Window.AskHandover then R.Window.AskHandover(n) end
+            return
+        end
+    end
+end
+local function leaderChanged()
+    -- in a fight the roster's names may be secret: the leader would look changed
+    if InCombatLockdown() or not ns.HomeGroup() then return end
+    local lead = ns.GroupLeaderNow and ns.GroupLeaderNow()
+    if not lead then return end
+    local before = lastLeader
+    lastLeader = lead
+    if not before or ns.SameName(before, lead) or (me() and ns.SameName(lead, me())) then return end
+    -- the loot method follows the new leader a moment later
+    C_Timer.After(3, function() askNewLeader(lead) end)
+end
+for _, ev in ipairs({ "PARTY_LEADER_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+    ns.OnEvent(ev, function() C_Timer.After(1, leaderChanged) end)
+end
+
 -- An offer without answer falls.
 C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker SR handover", function()
     if giving and now() - giving.at > OFFER_FOR then

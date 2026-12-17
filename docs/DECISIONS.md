@@ -7041,5 +7041,10 @@ Frage mehr von selbst: übergeben wird nur über "Übergeben..." im SR-Fenster; 
 `ns.LootLeadNow` fallen weg. Übernehmen kann nur, wer ein Amisia ab 2.154.0 hat und Offizier der eigenen Gilde, Raidleiter (im Raid,
 nicht der Anführer einer Fünfergruppe) oder Plündermeister ist (`ns.MasterLooterNow`); `R.Handover` lehnt jeden anderen gleich ab,
 und der Plündermeister nimmt ein Angebot auch ohne Leitung oder Assistent an; die Raider nehmen ihn als Leiter der Runde an
-(`mayHost`), auch wer erst später in den Raid kommt. Grund: In einer Fünfergruppe ist der Anführer oft ein
+(`mayHost`), auch wer erst später in den Raid kommt.
+Zweiter Nachtrag am selben Tag (Nutzer: "nur wenn der Gruppenanführer oder Raid-Anführer switcht und damit auch automatisch der
+Plündermeister, dann soll automatisch gefragt werden. Nicht vorher"): Die Frage kommt wieder, aber nur, wenn der Anführer der Gruppe
+oder des Raids wechselt (`ns.GroupLeaderNow`, verglichen mit dem zuletzt gesehenen) und der Neue auch den Loot führt (er ist der
+Plündermeister, oder es gibt keinen) und übernehmen darf; nie bei einem Beitritt oder einer anderen Änderung der Gruppe, einmal je
+neuem Anführer, ohne Einstellung. Grund: In einer Fünfergruppe ist der Anführer oft ein
 Raider; ihm wurde die Runde angeboten, obwohl er sie nicht führen soll, und ein Amisia ohne Übergabe zeigte gar keine Frage.
