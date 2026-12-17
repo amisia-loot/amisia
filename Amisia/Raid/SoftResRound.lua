@@ -1658,7 +1658,7 @@ local function syncLive()
     if not view.hash or view.hash ~= viewHash() then return end
     local list = { version = 3, date = date("%Y-%m-%d"), raw = "", byItem = {}, times = {}, renamed = {}, reminded = {},
                    src = "shared", from = view.hostName, at = view.id, notes = {}, classes = {}, plus = {}, hard = {},
-                   count = 0, live = true }
+                   count = 0, live = true, used = true, raid = R.RaidName(view.key) }   -- used, raid: F-318
     for id, names in pairs(view.items or {}) do
         local uniq, seen = {}, {}
         for _, n in ipairs(names) do

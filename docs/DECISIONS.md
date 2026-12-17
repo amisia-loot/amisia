@@ -7048,3 +7048,20 @@ oder des Raids wechselt (`ns.GroupLeaderNow`, verglichen mit dem zuletzt gesehen
 Plündermeister, oder es gibt keinen) und übernehmen darf; nie bei einem Beitritt oder einer anderen Änderung der Gruppe, einmal je
 neuem Anführer, ohne Einstellung. Grund: In einer Fünfergruppe ist der Anführer oft ein
 Raider; ihm wurde die Runde angeboten, obwohl er sie nicht führen soll, und ein Amisia ohne Übergabe zeigte gar keine Frage.
+
+## D-238 Alte Raids statt einer abgelaufenen Liste
+
+**Datum:** 2026-12-17
+**Entscheidung:** (F-318, Spec `docs/specs/2026-12-17-alte-raids.md`; Nutzer: "wenn ich nicht im Raid bin und der Raid zu Ende ist,
+dann will ich nicht mehr, dass diese Liste im Soft-List sind. Dann sollen die irgendwie auf alte Raids stehen") Eine Liste, die im
+Raid war (`used`: man war mit ihr in einem Schlachtzug, oder sie gehört zu einer SR-Runde), geht nach "Alte Raids"
+(`softresHistory`), sobald keine eigene Runde mehr läuft und man seit 2 Minuten in keiner Gruppe ist; eine vor dem Raid importierte,
+die nie im Raid war, bleibt. Nach 14 Stunden geht jede Liste dorthin (D-236). Dort liest sie nichts mehr (Tooltips, Lootfenster,
+Rolls); der Reiter "Alte Raids" zeigt die letzten 10 mit Datum, Raid, Anzahl und Leiter, darunter wer welches Item reserviert hatte.
+Offiziere laden einen alten Raid mit "Laden" wieder als aktuelle Liste (die aktuelle geht dafür nach "Alte Raids"). Dieselbe Runde
+steht nur einmal (nach erneutem Beitritt). "Löschen" bleibt Löschen.
+**Grund:** Ein Raider-Char sah nach einem Test-Raid die SRs noch bis zu 14 Stunden unter "Items" und "Raider" und kann sie nicht
+löschen; nachsehen, wer was hatte, soll trotzdem gehen.
+**Folge:** Schlüssel `softresHistory` statt `softresOld` (beim Laden übernommen), Felder `softres.used`, `softres.raid`; der Link
+"Wieder laden" fällt weg.
+**Durchgesetzt durch:** `tests/test_softres_history.lua`, `tests/test_softres_expiry.lua`.

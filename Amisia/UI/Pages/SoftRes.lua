@@ -1,4 +1,4 @@
--- Soft-reserves: the loaded list in three views (items, raiders, the check against the raid),
+-- Soft-reserves: the loaded list in three views (items, raiders, the check against the raid) and the old raids (F-318),
 -- the raiders with their plus-one, name fixes with one click, the list's link, importing and clearing for officers, and the overview card.
 local ADDON, ns = ...
 ns.Load(function()
@@ -16,6 +16,7 @@ local COLS = { { "a", COL_A, COL_A_W }, { "p", COL_P, COL_P_W }, { "b", COL_B, C
 
 local page
 local view = "items"   -- the chosen view, kept until logout
+local oldOpen = {}     -- F-318: the old raids opened or closed by a click (aside -> true|false; the newest starts open)
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -145,6 +146,22 @@ local function raiderRows(ctx, me)
     return out
 end
 
+-- F-318: the old raids, newest first: a head row each, under an open one its items with who reserved them.
+local function oldRows(me)
+    local out = {}
+    for i, e in ipairs(ns.SoftResHistory()) do
+        local open = oldOpen[e.aside]
+        if open == nil then open = i == 1 end
+        out[#out + 1] = { kind = "oldhead", index = i, aside = e.aside, open = open,
+                          label = T.GOLD_TEXT .. ns.SoftResShortDate(e.date) .. " · " .. (e.raid or L["Raid##unbekannt"]) .. "|r",
+                          text = L["%d Reservierungen"]:format(e.count or 0) .. (e.from and L[" von %s"]:format(e.from) or "") }
+        if open then
+            for _, row in ipairs(itemRows({ sr = e.list, absent = {} }, me)) do out[#out + 1] = row end
+        end
+    end
+    return out
+end
+
 -- One row per finding: unclear, too many, without a reservation, not in the raid, doubles.
 local function checkRows(ctx)
     local c, sr = ctx.check, ctx.sr
@@ -189,9 +206,9 @@ end
 -- The page
 ---------------------------------------------------------------------------
 
--- Opens the page on one view ("items", "raider", "check").
+-- Opens the page on one view ("items", "raider", "check", "old").
 function ns.ShowSoftRes(v)
-    if v == "items" or v == "raider" or v == "check" then view = v end
+    if v == "items" or v == "raider" or v == "check" or v == "old" then view = v end
     ns.ShowPage("softres")
 end
 
@@ -210,6 +227,7 @@ local HEADS = {
     items = { "Item", "", L["Reserviert von"] },
     raider = { L["Raider##Spalte"], "SR", "Items" },
     check = { L["Befund"], "", L["Vorschläge und Details"] },
+    old = { L["Raid##Spalte"], "", L["Reserviert von"] },
 }
 
 local function buildRow(r)
@@ -218,6 +236,14 @@ local function buildRow(r)
     r.p = col(r, COL_P, COL_P_W)
     r.b = col(r, COL_B, COL_B_W)
     r.c = col(r, COL_C, COL_C_W)
+    -- F-318: an officer loads an old raid again
+    r.load = W.Link(r, L["Laden##SR"], function(self)
+        if self.index and ns.SoftResRestoreOld(self.index) then oldOpen = {} end
+    end)
+    r.load:SetPoint("RIGHT", -4, 0)
+    W.FitChip(r.load)
+    W.Tooltip(r.load, L["Laden##SR"], L["Lädt diesen Raid wieder als aktuelle Liste; sie gilt dann wieder einen Raidtag lang. Eine aktuelle Liste kommt dafür zu den alten Raids."])
+    r.load:Hide()
     r.chips = {}
     for i = 1, MAX_CHIPS do
         local chip = W.Chip(r, "", 60, function(self)
@@ -238,6 +264,11 @@ local function buildRow(r)
     end
     r:SetScript("OnClick", function(self)
         local e = self.item
+        if e and e.kind == "oldhead" then
+            oldOpen[e.aside] = not e.open
+            ns.Refresh()
+            return
+        end
         if e and e.kind == "item" and IsShiftKeyDown and IsShiftKeyDown() then insertLink(itemLink(e.item)) end
     end)
     r:SetScript("OnEnter", function(self)
@@ -276,7 +307,12 @@ local function fillRow(r, e)
     r.b:SetText("")
     r.c:SetText("")
     local shownChips = 0
-    if e.kind == "item" then
+    r.load.index = e.kind == "oldhead" and e.index or nil
+    r.load:SetShown(e.kind == "oldhead" and ns.IsOfficerView() or false)
+    if e.kind == "oldhead" then
+        r.a:SetText((e.open and "- " or "+ ") .. e.label)
+        r.c:SetText(GREY .. e.text .. "|r")
+    elseif e.kind == "item" then
         r.a:SetText(itemText(e.item))
         r.c:SetText(e.text)
     elseif e.kind == "raider" then
@@ -338,16 +374,13 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         W.FitChip(f.clear)
         W.FitChip(f.import, 110)
         W.FitChip(f.take, 130)
-        -- an expired list (it counts ns.SOFTRES_LIST_HOURS) loaded again on purpose
-        f.restore = W.Link(f, L["Wieder laden##SR"], function() ns.SoftResRestoreOld() end)
-        W.FitChip(f.restore)
-        W.Tooltip(f.restore, L["Wieder laden##SR"], L["Lädt die abgelaufene Liste noch einmal; sie gilt dann wieder einen Raidtag lang."])
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.restore, f.round, f.window, f.import, f.clear }, { shown = true })
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
         f.check = f:Line(2)
         f.views = {}
         f.views.items = W.Tab(f, "Items", function() chooseView("items") end)
         f.views.raider = W.Tab(f, L["Raider##Spalte"], function() chooseView("raider") end)
         f.views.check = W.Tab(f, L["Abgleich"], function() chooseView("check") end)
+        f.views.old = W.Tab(f, L["Alte Raids"], function() chooseView("old") end)
         for _, c in pairs(f.views) do W.FitChip(c) end
         f.post = W.Link(f, L["Im Raid posten"], function()
             local n, why = ns.PostSoftResSummary()
@@ -363,7 +396,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         W.Tooltip(f.link, L["SR-Link posten"], L["Der Link zu eurer Liste auf softres.it, in den Schlachtzugschat. Geht nur nach einem Import mit dem Gargul-Code: nur darin steht, welche Liste es ist."])
         W.Tooltip(f.remind, L["Erinnern"], L["Flüstert jedem im Raid ohne Reservierung einmal pro Liste, nach einer Rückfrage."])
         W.Tooltip(f.post, L["Im Raid posten"], L["Wie viele reserviert haben und wer noch nicht, in den Schlachtzugschat."])
-        f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post, f.link })
+        f:Place(3, { f.views.items, f.views.raider, f.views.check, f.views.old }, { f.remind, f.post, f.link })
         f:Footer({ "hint" })
         local _, heads = f:Columns(COLS)
         f.heads = { heads.a, heads.b, heads.c }
@@ -385,15 +418,14 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
                 ns.SoftResShortDate(sr.date), sr.from and L[" von %s"]:format(sr.from) or "", sr.count or 0, reservers,
                 plural(reservers, L["Raider##von"], L["Raidern##von"]), warn and L[", %d Tage alt"]:format(old) or ""))
         else
-            local old = AmisiaDB and AmisiaDB.softresOld
+            local old = ns.SoftResHistory()[1]
             if old then
-                f.state:SetText(GREY .. L["Die Liste vom %s ist abgelaufen (sie gilt %d Stunden ab Import oder Rundenstart)."]
-                    :format(ns.SoftResShortDate(old.date), ns.SOFTRES_LIST_HOURS) .. "|r")
+                f.state:SetText(GREY .. L["Keine aktuelle Liste. Die vom %s steht unter \"Alte Raids\"."]
+                    :format(ns.SoftResShortDate(old.date)) .. "|r")
             else
                 f.state:SetText(GREY .. L["Keine Soft-Reserves geladen."] .. "|r")
             end
         end
-        f.restore:SetShown(not sr and AmisiaDB and AmisiaDB.softresOld ~= nil or false)
         local offer = officer and ns.SoftResOffer and ns.SoftResOffer()
         local line = checkLine(ctx)
         if offer then
@@ -406,7 +438,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         f.window:SetShown(R and R.Window and R.View() ~= nil or false)
         f.round:SetShown(R and R.Window and not R.Hosted() and R.CanHost() or false)
         f.round:SetEnabled(not (R and R.OtherHost and R.OtherHost()))
-        f.views.items:Show(); f.views.raider:Show()
+        f.views.items:Show(); f.views.raider:Show(); f.views.old:Show()
         if officer then
             f.import:Show(); f.clear:Show()
             f.clear:SetEnabled(sr ~= nil)
@@ -424,13 +456,16 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
             f.views.check:Hide()
             f.remind:Hide(); f.post:Hide(); f.link:Hide()
         end
-        f:Place(1, { { f.state, fill = true } }, { f.take, f.restore, f.round, f.window, f.import, f.clear }, { shown = true })
-        f:Place(3, { f.views.items, f.views.raider, f.views.check }, { f.remind, f.post, f.link }, { shown = true })
-        if not sr then
+        f:Place(1, { { f.state, fill = true } }, { f.take, f.round, f.window, f.import, f.clear }, { shown = true })
+        f:Place(3, { f.views.items, f.views.raider, f.views.check, f.views.old }, { f.remind, f.post, f.link }, { shown = true })
+        local history = ns.SoftResHistory()
+        if view == "old" then
+            f.empty:Set(L["Noch keine alten Raids"], L["Ist ein Raid vorbei und du nicht mehr in der Gruppe, steht seine Liste hier."])
+        elseif not sr then
             f.empty:Set(L["Keine Soft-Reserves"], officer and L["Importieren nimmt eine softres.it-CSV, ihren Gargul-Code oder Zeilen wie 'Name [Item-Link]'."]
                 or L["Die Lootleitung hat noch keine Liste geladen."])
         end
-        f.empty:SetShown(not sr)
+        f.empty:SetShown(view == "old" and #history == 0 or view ~= "old" and not sr)
         local shown = view
         if shown == "check" and not officer then shown = "items" end
         for key, chip in pairs(f.views) do chip:SetOn(key == shown) end
@@ -446,11 +481,15 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
             list = raiderRows(ctx, me)
         elseif shown == "check" then
             list = checkRows(ctx)
+        elseif shown == "old" then
+            list = oldRows(me)
         else
             list = itemRows(ctx, me)
         end
         f.list:SetItems(list)
-        if not sr then
+        if shown == "old" then
+            f.hint:SetText(#history > 0 and L["Ein Klick auf einen Raid klappt ihn auf oder zu. Bis zu %d Raids."]:format(10) or "")
+        elseif not sr then
             -- the empty state over the list says how to import
             f.hint:SetText("")
         elseif shown == "check" then

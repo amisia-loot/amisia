@@ -1,5 +1,5 @@
 -- A fresh list for every raid (user 2026-12-16): a soft-reserve list counts 14 hours after its import or its round's
--- start; then it goes aside (softresOld), nothing reads it, the page says so and can load it again.
+-- start; then it goes to the old raids (F-318), nothing reads it, the page says so and an officer loads it again.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 STUB.item(900001, "Kette des Frostes", 4)
 local now = NS.ServerTime()
@@ -17,18 +17,26 @@ assert(NS.ReservedBy(900001)[1] == "Kim Eisherz")
 -- 15 hours old: aside, nothing reads it
 list(now - 15 * 3600)
 assert(NS.SoftResExpireCheck() == true, "expired")
-assert(AmisiaDB.softres == nil and AmisiaDB.softresOld and AmisiaDB.softresOld.count == 1, "set aside")
+assert(AmisiaDB.softres == nil and NS.SoftResHistory()[1] and NS.SoftResHistory()[1].count == 1, "set aside")
 assert(#NS.ReservedBy(900001) == 0, "no SR from an old list")
 
--- the page says it and loads it again on purpose; then it counts from now
+-- the page says it; "Alte Raids" shows it and loads it again on purpose; then it counts from now
 NS.ShowPage("softres")
 local f = NS.PageFrame("softres")
 NS.Refresh()
-assert(has(f.state:GetText(), "ist abgelaufen") and f.restore:IsShown(), f.state:GetText())
-f.restore:Click()
-assert(AmisiaDB.softres and AmisiaDB.softresOld == nil and NS.ReservedBy(900001)[1] == "Kim Eisherz", "loaded again")
+assert(has(f.state:GetText(), "Alte Raids"), f.state:GetText())
+NS.ShowSoftRes("old")
+NS.Refresh()
+local head = f.list.rows[1]
+assert(head:IsShown() and head.item.kind == "oldhead" and head.load:IsShown(), "the old raid with its Laden")
+assert(f.list.rows[2].item.kind == "item" and has(f.list.rows[2].item.text, "Kim Eisherz"), "who reserved what")
+head:Click()
+NS.Refresh()
+assert(not f.list.rows[2]:IsShown() or f.list.rows[2].item.kind ~= "item", "a click closes it")
+head.load:Click()
+assert(AmisiaDB.softres and #NS.SoftResHistory() == 0 and NS.ReservedBy(900001)[1] == "Kim Eisherz", "loaded again")
 assert(NS.SoftResExpireCheck() == false, "it counts from now")
-assert(not f.restore:IsShown(), "no link while a list is loaded")
+NS.ShowSoftRes("items")
 
 -- a list without an import time: by its day
 list(nil)
@@ -40,8 +48,8 @@ list(now - 20 * 3600)
 AmisiaDB.softres.round = { id = now - 20 * 3600, key = "barrow", max = 2, open = true, none = {} }
 assert(NS.SoftResExpired(AmisiaDB.softres) == false, "the own round stays")
 
--- a set-aside list older than a week goes for good at the next load
+-- the one place of before (softresOld) goes into the old raids at the next load
 AmisiaDB.softres = nil
 AmisiaDB.softresOld = { date = "2026-12-01", count = 1, list = { byItem = {}, at = now - 8 * 86400 } }
 NS.MigrateSoftRes(AmisiaDB)
-assert(AmisiaDB.softresOld == nil, "a week old: gone")
+assert(AmisiaDB.softresOld == nil and NS.SoftResHistory()[1].date == "2026-12-01", "softresOld became an old raid")

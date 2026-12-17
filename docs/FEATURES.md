@@ -1835,6 +1835,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
+### F-318 Soft-Reserves: Alte Raids
+- Version: 2.155.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn eine SR-Runde beendet ist und ein Raider die Gruppe verlässt, dann sind nach 2 Minuten unter "Items" und "Raider" keine SRs mehr, und im Tooltip steht kein SR.
+- Prüfung: Wenn du danach auf der Seite Soft-Reserves "Alte Raids" öffnest, dann steht dort der Raid mit Datum, Anzahl und Leiter, darunter wer welches Item reserviert hatte; ein Klick klappt ihn zu.
+- Prüfung: Wenn ein Offizier bei einem alten Raid "Laden" klickt, dann ist er wieder die aktuelle Liste.
+- Prüfung: Wenn ein Offizier allein eine Liste importiert, dann bleibt sie unter "Items", bis sie im Raid war.
+- Notiz: Spec docs/specs/2026-12-17-alte-raids.md, DECISIONS D-238. Die letzten 10 Raids.
+
 ### F-317 SR-Runde übergeben
 - Version: 2.154.2
 - Status: gebaut

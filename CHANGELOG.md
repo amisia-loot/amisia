@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): old raids on the Soft-Reserves page (F-318)
+
+    Once a raid's SR round is over and you have left the group for two minutes, its list leaves "Items" and "Raider" and
+    no tooltip, loot window or roll shows its SRs any more. The new tab "Alte Raids" keeps the last ten raids with date,
+    raid, count and loot lead, and who reserved which item; officers load one again with "Laden". A list imported before
+    the raid stays until it was in a raid, and any list still moves there after 14 hours.
+
 ## [v2.154.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.2) (2026-12-17)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.154.1...v2.154.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
