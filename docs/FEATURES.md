@@ -1836,15 +1836,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 
 ### F-317 SR-Runde übergeben
-- Version: 2.154.0
+- Version: 2.154.1
 - Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn der Leiter einer offenen SR-Runde im SR-Fenster "Übergeben..." klickt, dann stehen im Menü nur Offiziere, der Raidleiter und der Plündermeister mit aktuellem Amisia, kein Anführer einer Fünfergruppe, der nur Raider ist; beim Wechsel der Lootleitung kommt keine Frage von selbst.
 - Prüfung: Wenn der Neue "Übernehmen" klickt, dann hat er im SR-Fenster "SRs schließen" und "Beenden", "Alle SRs" zeigt dieselben Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <Neu>".
-- Prüfung: Wenn ein Raider danach im SR-Fenster reserviert, dann landet es beim Neuen, und der Alte hat keine Leiter-Knöpfe mehr.
+- Prüfung: Wenn ein Raider danach im SR-Fenster reserviert, dann landet es beim Neuen, der Alte hat keine Leiter-Knöpfe mehr, und wer danach in den Raid kommt, sieht die Runde mit allen SRs (auch wenn der Neue nur Plündermeister ist).
 - Prüfung: Wenn ein Raider ohne Amisia danach dem Alten `!sr [Item]` flüstert, dann antwortet der Alte mit dem Hinweis auf den Neuen.
 - Prüfung: Wenn der Neue "Ablehnen" klickt, dann führt der Alte die Runde weiter und sieht "<Name> hat die SR-Runde nicht übernommen".
-- Notiz: Spec docs/specs/2026-12-16-sr-uebergabe.md, DECISIONS D-237 (Nachtrag 2026-12-17: nur noch über den Knopf, nur an Offizier, Raidleiter oder Plündermeister).
+- Notiz: Spec docs/specs/2026-12-16-sr-uebergabe.md, DECISIONS D-237 (Nachtrag 2026-12-17: nur noch über den Knopf, nur an Offizier, Raidleiter oder Plündermeister). Gebaut in 2.154.0, so geändert in 2.154.1.
 
 ### F-316 Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen
 - Version: 2.153.0
