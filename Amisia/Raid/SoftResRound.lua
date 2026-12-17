@@ -1362,14 +1362,26 @@ giveChanged = function(sr, item)
     sendIds("SG", round, noneNames(round), "WHISPER", giving.to, { no, "n" })
 end
 
--- Who in the group could take the round over: with Amisia (heard in the raid) and allowed to run one (lead or assistant,
--- or an officer of the own guild); sorted.
+-- Who in the group could take the round over (F-317): with an Amisia that knows the handover, and an officer of the own
+-- guild, the raid leader or the master looter (a five-man group's leader alone is not enough); sorted.
+local HANDOVER_SINCE = "2.154.0"
+local function mayTake(n)
+    if ns.IsVerifiedOfficer(n) == true then return true end
+    local ml = ns.MasterLooterNow and ns.MasterLooterNow()
+    if ml and ns.SameNameIn(n, ml, ns.GroupRoster()) then return true end
+    return ns.HomeRaid() and (raidRank(n) or 0) >= 2 or false
+end
+-- Whether this client is the master looter (he may take a round handed to him, also without lead or assistant).
+local function isMasterLooter()
+    local ml, self = ns.MasterLooterNow and ns.MasterLooterNow(), me()
+    return ml ~= nil and self ~= nil and ns.SameName(ml, self)
+end
 function R.HandoverCandidates()
     local out, self = {}, me()
     for _, e in ipairs(ns.VersionSeen and ns.VersionSeen() or {}) do
         local n = e.name
         if e.where == "raid" and n and not (self and ns.SameName(n, self)) and ns.InMyGroup(n)
-            and ((raidRank(n) or 0) >= 1 or ns.IsVerifiedOfficer(n) == true) then
+            and ns.CompareVersion(e.v, HANDOVER_SINCE) >= 0 and mayTake(n) then
             out[#out + 1] = n
         end
     end
@@ -1384,6 +1396,9 @@ function R.Handover(name)
     if type(name) ~= "string" or (me() and ns.SameName(name, me())) or not ns.InMyGroup(name) then
         return nil, L["%s ist nicht in der Gruppe."]:format(tostring(name))
     end
+    local ok
+    for _, n in ipairs(R.HandoverCandidates()) do if ns.SameName(n, name) then ok = true end end
+    if not ok then return nil, L["%s kann die SR-Runde nicht übernehmen (Offizier, Raidleiter oder Plündermeister mit aktuellem Amisia)."]:format(name) end
     if offerAt and now() - offerAt < OFFER_GAP then return nil, L["Gerade erst angeboten: kurz warten."] end
     offerNo = offerNo % 999999 + 1
     offerAt = now()
@@ -1443,7 +1458,7 @@ ns.CommOn("SG", function(sender, f)
         return
     end
     if k == "o" then
-        if not view or not fromHost(sender) or view.id ~= id or hosted() or not R.CanHost() then
+        if not view or not fromHost(sender) or view.id ~= id or hosted() or not (R.CanHost() or isMasterLooter()) then
             ns.CommSend("SK", { f[1], f[2], "no" }, "WHISPER", sender, { ttl = 30 })
             return
         end
@@ -1556,25 +1571,7 @@ function R.DeclineHandover()
     if t then ns.CommSend("SK", { tostring(t.id), tostring(t.n), "no" }, "WHISPER", t.from, { ttl = 30 }) end
 end
 
--- An offer without answer falls; the question when another takes over the loot (softres.roundHandover).
-local askedLead
-local function leadChanged()
-    local round = hosted()
-    if not round or round.over or giving or not ns.Get("softres.roundHandover") then return end
-    local lead = ns.LootLeadNow and ns.LootLeadNow()
-    if not lead or (me() and ns.SameName(lead, me())) then askedLead = nil return end
-    if askedLead and ns.SameName(askedLead, lead) then return end
-    for _, n in ipairs(R.HandoverCandidates()) do
-        if ns.SameNameIn(n, lead, ns.GroupRoster()) then
-            askedLead = lead
-            if R.Window and R.Window.AskHandover then R.Window.AskHandover(n) end
-            return
-        end
-    end
-end
-for _, ev in ipairs({ "GROUP_ROSTER_UPDATE", "PARTY_LOOT_METHOD_CHANGED", "PARTY_LEADER_CHANGED" }) do
-    ns.OnEvent(ev, function() C_Timer.After(1, leadChanged) end)
-end
+-- An offer without answer falls.
 C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker SR handover", function()
     if giving and now() - giving.at > OFFER_FOR then
         ns.msg(L["Keine Antwort von %s; du führst die SR-Runde weiter."]:format(giving.name))

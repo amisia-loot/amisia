@@ -88,7 +88,7 @@ verliert und `!sr` und das SR-Fenster beim Neuen landen.
     `n` Namen mit "nichts", `?` (neu → alt: noch einmal alles).
   - `SK` neuer Leiter → alter, WHISPER: Runden-Nummer, Angebots-Nummer, `ok` / `no`.
 - Kein neuer gespeicherter Schlüssel: der Neue speichert die Runde in `softres.round` wie eine eigene; das Angebot lebt nur im Speicher.
-- Eine Einstellung `softres.roundHandover` (an): die Frage beim Wechsel der Lootleitung; der Knopf "Übergeben …" bleibt immer.
+- ~~Eine Einstellung `softres.roundHandover` (an): die Frage beim Wechsel der Lootleitung~~ (gestrichen 2026-12-17, D-237 Nachtrag: nur der Knopf "Übergeben …", nur an Offizier, Raidleiter oder Plündermeister).
 - ARCHITECTURE: die Zeilen `SG`, `SK`, die Einstellung; DECISIONS: Nachtrag zu D-233/D-236.
 
 ## Offene Fragen

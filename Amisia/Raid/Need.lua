@@ -93,15 +93,9 @@ local function isLeader(name)
     return false
 end
 
--- The one who leads the loot now by the group's settings: the master looter (also the one over group loot), else the
--- group's leader; nil when it cannot be told (F-317: the SR round's handover asks when it changes).
-function ns.LootLeadNow()
-    local ml = ns.GroupLoot and ns.GroupLoot.Master() or masterLooter()
-    if ml then return ml end
-    for _, n in ipairs(ns.GroupRoster()) do
-        if isLeader(n) then return n end
-    end
-    return nil
+-- The master looter now (also the one over group loot, F-301), nil without one (F-317: the SR round may go to him).
+function ns.MasterLooterNow()
+    return ns.GroupLoot and ns.GroupLoot.Master() or masterLooter()
 end
 
 -- Whether name leads the loot: the keeper of the running raid, the master looter (also the one over group loot, F-301; else, without

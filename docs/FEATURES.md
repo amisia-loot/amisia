@@ -1839,12 +1839,12 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.154.0
 - Status: gebaut
 - Braucht: Raid
-- Prüfung: Wenn der Leiter einer offenen SR-Runde den Plündermeister an einen Offizier mit Amisia gibt, dann fragt Amisia ihn "SR-Runde an <Name> übergeben?".
+- Prüfung: Wenn der Leiter einer offenen SR-Runde im SR-Fenster "Übergeben..." klickt, dann stehen im Menü nur Offiziere, der Raidleiter und der Plündermeister mit aktuellem Amisia, kein Anführer einer Fünfergruppe, der nur Raider ist; beim Wechsel der Lootleitung kommt keine Frage von selbst.
 - Prüfung: Wenn der Neue "Übernehmen" klickt, dann hat er im SR-Fenster "SRs schließen" und "Beenden", "Alle SRs" zeigt dieselben Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <Neu>".
 - Prüfung: Wenn ein Raider danach im SR-Fenster reserviert, dann landet es beim Neuen, und der Alte hat keine Leiter-Knöpfe mehr.
 - Prüfung: Wenn ein Raider ohne Amisia danach dem Alten `!sr [Item]` flüstert, dann antwortet der Alte mit dem Hinweis auf den Neuen.
 - Prüfung: Wenn der Neue "Ablehnen" klickt, dann führt der Alte die Runde weiter und sieht "<Name> hat die SR-Runde nicht übernommen".
-- Notiz: Spec docs/specs/2026-12-16-sr-uebergabe.md, DECISIONS D-237. Auch über "Übergeben..." im SR-Fenster.
+- Notiz: Spec docs/specs/2026-12-16-sr-uebergabe.md, DECISIONS D-237 (Nachtrag 2026-12-17: nur noch über den Knopf, nur an Offizier, Raidleiter oder Plündermeister).
 
 ### F-316 Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen
 - Version: 2.153.0

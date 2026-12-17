@@ -581,7 +581,7 @@ local function build()
             end }
         end
         if #entries == 0 then
-            entries[1] = { text = L["Niemand in der Gruppe kann sie übernehmen (Amisia und Leitung, Assistent oder Offizier)."] }
+            entries[1] = { text = L["Niemand in der Gruppe kann sie übernehmen (Offizier, Raidleiter oder Plündermeister mit aktuellem Amisia)."] }
         end
         W.Menu(self, entries, { width = 260 })
     end)
@@ -605,15 +605,7 @@ local function build()
     RW.F = F
 end
 
--- F-317: the question when another takes over the loot, and the one to the new host.
-function RW.AskHandover(name)
-    W.Confirm(L["SR-Runde übergeben"], L["%s leitet jetzt den Loot. Die SR-Runde an %s übergeben?"]:format(name, name),
-        L["Übergeben"], function()
-            local ok, why = R.Handover(name)
-            if not ok and why then ns.msg(why) end
-        end, nil, L["Behalten"])
-end
-
+-- F-317: the question to the new host.
 function RW.AskTakeover(t)
     W.Confirm(L["SR-Runde übernehmen"], L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]
         :format(t.fromName or "?", R.RaidName(t.key), t.count or 0), L["Übernehmen"], function()

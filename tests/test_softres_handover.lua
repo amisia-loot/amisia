@@ -1,8 +1,8 @@
 --[[clients Vulo_Sturmwind Kim_Eisherz Pug]]
 -- Handing the SR round over (F-317, spec 2026-12-16-sr-uebergabe, D-237): Vulo Sturmwind (officer, raid leader) offers
 -- his round to Kim Eisherz (officer); a change while the offer waits reaches Kim; Kim says yes and leads it with the same
--- round id; the raiders follow him; "!sr" to Vulo points to Kim; a "no" keeps the round where it is; the question
--- comes when another takes over the loot.
+-- round id; the raiders follow him; "!sr" to Vulo points to Kim; a "no" keeps the round where it is; no question comes
+-- by itself when another leads the loot, and a group's leader who is no officer is no candidate.
 local VULO, KIM, PUG = "Vulo Sturmwind", "Kim Eisherz", "Pug"
 local A, B, C3, D4 = 900001, 900002, 900003, 900004
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
@@ -72,20 +72,34 @@ BUS.tick(5)
 assert(C(KIM, "NS.SRRound.Hosted() ~= nil and NS.SRRound.Giving() == nil"), "Kim leads on")
 assert(C(VULO, "NS.SRRound.Hosted()") == nil)
 
--- one who may not run a round says no by himself: Pug
-assert(C(KIM, "NS.SRRound.CanHost()") == true)
+-- only an officer, the raid leader or the master looter: Pug (no officer, the group's leader in a party) is none
+BUS.tick(31)
+local ok, why = C(KIM, ("return NS.SRRound.Handover(%q)"):format(PUG))
+assert(ok == nil and has(why, "nicht übernehmen"), "Pug is refused before any offer")
+assert(C(KIM, "NS.SRRound.Giving() == nil and NS.SRRound.Hosted() ~= nil"))
+-- as master looter he is one, and then may take it
+C(KIM, [[NS.MasterLooterNow = function() return "Pug" end
+    AmisiaDB.sync.seen["Pug"] = AmisiaDB.sync.seen["Pug"] or { v = "2.154.0", at = time() }]])
+C(PUG, [[NS.MasterLooterNow = function() return "Pug" end]])
+assert(C(KIM, "local c = NS.SRRound.HandoverCandidates(); for _, n in ipairs(c) do if n == 'Pug' then return true end end") == true,
+    "the master looter is a candidate")
+-- an old Amisia without the handover is none
+C(KIM, [[AmisiaDB.sync.seen["Pug"].v = "2.153.0"]])
+assert(C(KIM, "local c = NS.SRRound.HandoverCandidates(); for _, n in ipairs(c) do if n == 'Pug' then return true end end") == nil,
+    "an older Amisia is no candidate")
+
+-- no question by itself when the loot lead changes
+C(KIM, [[STUB.fire("PARTY_LOOT_METHOD_CHANGED"); STUB.fire("PARTY_LEADER_CHANGED")]])
+BUS.tick(3)
+assert(not C(KIM, "AmisiaConfirmFrame and AmisiaConfirmFrame:IsShown()"), "no question")
+
+-- the master looter takes it, also without lead, assistant or officer
+C(KIM, [[AmisiaDB.sync.seen["Pug"].v = "2.154.0"]])
 BUS.tick(31)
 assert(C(KIM, ("return NS.SRRound.Handover(%q)"):format(PUG)) == true)
 BUS.tick(5)
-assert(C(KIM, "NS.SRRound.Giving() == nil and NS.SRRound.Hosted() ~= nil"), "Pug refused at once")
-
--- the question when another takes over the loot
-C(KIM, [[NS.LootLeadNow = function() return "Vulo Sturmwind" end; STUB.fire("PARTY_LOOT_METHOD_CHANGED")]])
-BUS.tick(3)
-assert(C(KIM, "AmisiaConfirmFrame:IsShown()") == true and has(C(KIM, "return AmisiaConfirmFrame.text:GetText()"), "leitet jetzt den Loot"),
-    "asked when Vulo leads the loot")
-C(KIM, "AmisiaConfirmFrame.cancel:Click()")
-BUS.tick(3)
-C(KIM, [[STUB.fire("PARTY_LOOT_METHOD_CHANGED")]])
-BUS.tick(3)
-assert(C(KIM, "AmisiaConfirmFrame:IsShown()") == false, "asked once per new lead")
+assert(C(PUG, "AmisiaConfirmFrame and AmisiaConfirmFrame:IsShown()") == true, "Pug is asked")
+C(PUG, "AmisiaConfirmFrame.ok:Click()")
+BUS.tick(10)
+assert(C(PUG, "NS.SRRound.Hosted() and NS.SRRound.Hosted().id") == id, "Pug leads it")
+assert(C(KIM, "NS.SRRound.Hosted()") == nil)

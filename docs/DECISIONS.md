@@ -7035,3 +7035,10 @@ Ohne Antwort in 60 s oder mit "Ablehnen" bleibt die Runde, wo sie ist.
 **Grund:** Ein Wechsel der Lootleitung mitten in der Reservierung soll nichts verlieren und niemanden neu reservieren lassen.
 **Folge:** Nachrichten `SG`, `SK`, Einstellung `softres.roundHandover`.
 **Durchgesetzt durch:** `tests/test_softres_handover.lua`.
+**Nachtrag 2026-12-17:** (Nutzer, nach dem ersten Test in einer Fünfergruppe: "dass diese Fenster nicht automatisch kommt, sondern nur,
+wenn derjenige, der das gestartet hat, das übergeben will, aber es halt auch nur an Offi, Raidleiter oder Plündermeister") Keine
+Frage mehr von selbst: übergeben wird nur über "Übergeben..." im SR-Fenster; die Einstellung `softres.roundHandover` und
+`ns.LootLeadNow` fallen weg. Übernehmen kann nur, wer ein Amisia ab 2.154.0 hat und Offizier der eigenen Gilde, Raidleiter (im Raid,
+nicht der Anführer einer Fünfergruppe) oder Plündermeister ist (`ns.MasterLooterNow`); `R.Handover` lehnt jeden anderen gleich ab,
+und der Plündermeister nimmt ein Angebot auch ohne Leitung oder Assistent an. Grund: In einer Fünfergruppe ist der Anführer oft ein
+Raider; ihm wurde die Runde angeboten, obwohl er sie nicht führen soll, und ein Amisia ohne Übergabe zeigte gar keine Frage.

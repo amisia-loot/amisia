@@ -69,6 +69,7 @@ L["Amisia bietet diesen Gegenstand nicht mehr zum Löschen an (für alle Charakt
 L["Amisia wartet noch auf die Tasche."] = "Amisia is still waiting for the bags."
 L["Aufräumen"] = "Clear away"
 L["Aufräumen (%d)"] = "Clear away (%d)"
+L["Behalten"] = "Keep"
 L["Behalten##Questgegenstände"] = "Kept"
 L["Das Spiel hat %s nicht gelöscht."] = "The game did not delete %s."
 L["Das Spiel hat die abgeschlossenen Quests noch nicht gemeldet."] = "The game has not reported the completed quests yet."
