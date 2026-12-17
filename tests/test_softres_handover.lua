@@ -103,3 +103,10 @@ C(PUG, "AmisiaConfirmFrame.ok:Click()")
 BUS.tick(10)
 assert(C(PUG, "NS.SRRound.Hosted() and NS.SRRound.Hosted().id") == id, "Pug leads it")
 assert(C(KIM, "NS.SRRound.Hosted()") == nil)
+
+-- one who comes later (here: Vulo after a /reload, without the handover's note) takes Pug, the master looter, as host
+BUS.reload(VULO)
+C(VULO, [[NS.MasterLooterNow = function() return "Pug" end]])
+BUS.tick(75)   -- the next state of the open round (every 60 s), then the ask
+assert(C(VULO, "NS.SRRound.View() and NS.SRRound.View().hostName") == PUG, "the late one sees Pug's round")
+assert(C(VULO, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "with every reservation")

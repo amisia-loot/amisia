@@ -1004,11 +1004,13 @@ local function openWindow()
     R.Window.Show()
 end
 
--- Whether name may run a round for this client: in the own raid, its leader or an assistant, or an officer of
--- the own guild. fn(true|false).
+-- Whether name may run a round for this client: in the own raid, its leader or an assistant, the master looter (a
+-- round handed to him, F-317), or an officer of the own guild. fn(true|false).
 local function mayHost(name, fn)
     if not ns.InMyGroup(name) or not ns.HomeGroup() then return fn(false) end
     if (raidRank(name) or 0) >= 1 then return fn(true) end
+    local ml = ns.MasterLooterNow and ns.MasterLooterNow()
+    if ml and ns.SameNameIn(name, ml, ns.GroupRoster()) then return fn(true) end
     ns.TrustWait(name, "officer", function(ok) fn(ok and ns.InMyGroup(name) and true or false) end)
 end
 

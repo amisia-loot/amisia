@@ -10,6 +10,7 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Amisia no longer asks by itself when the loot lead changes; "Übergeben..." in the SR window is the only way. The
     menu lists only officers, the raid leader and the master looter with an Amisia that knows the handover, so a
     five-man group's leader who is a raider is no longer offered the round.
+    Raiders who join later also see a round the master looter took over.
 
 ## [v2.154.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.0) (2026-12-16)
 

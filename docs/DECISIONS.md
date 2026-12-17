@@ -7040,5 +7040,6 @@ wenn derjenige, der das gestartet hat, das übergeben will, aber es halt auch nu
 Frage mehr von selbst: übergeben wird nur über "Übergeben..." im SR-Fenster; die Einstellung `softres.roundHandover` und
 `ns.LootLeadNow` fallen weg. Übernehmen kann nur, wer ein Amisia ab 2.154.0 hat und Offizier der eigenen Gilde, Raidleiter (im Raid,
 nicht der Anführer einer Fünfergruppe) oder Plündermeister ist (`ns.MasterLooterNow`); `R.Handover` lehnt jeden anderen gleich ab,
-und der Plündermeister nimmt ein Angebot auch ohne Leitung oder Assistent an. Grund: In einer Fünfergruppe ist der Anführer oft ein
+und der Plündermeister nimmt ein Angebot auch ohne Leitung oder Assistent an; die Raider nehmen ihn als Leiter der Runde an
+(`mayHost`), auch wer erst später in den Raid kommt. Grund: In einer Fünfergruppe ist der Anführer oft ein
 Raider; ihm wurde die Runde angeboten, obwohl er sie nicht führen soll, und ein Amisia ohne Übergabe zeigte gar keine Frage.
