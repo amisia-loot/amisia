@@ -683,6 +683,14 @@ Ansage im Raidchat bleibt. Gespeichert wird nur die Position (`settings.rollWind
 (Gruppenleiter, Plündermeister oder "Immer ich", `ns.IsLootLeadName` wie bei den Empfängern) mit Offiziersrang in der Offiziersansicht
 `WS`/`WE` an PARTY (`ns.RollRoundChannel`); die Empfänger nehmen PARTY nur außerhalb eines Raids an, sonst dieselben Prüfungen. Die
 Lootleitung sieht ihr eigenes Fenster wie im Raid (`rollwin.self`).
+
+**Nachtrag 2026-12-18 (F-326):** (Nutzer: "wenn ich ein item verrollen will als er der den loot verteilt ... bekomm ich kein roll fenster in
+nur einer gruppe und die anderen auch nicht") Starten konnte dort jeder in der Offiziersansicht, das Fenster ging aber nur vom Gruppenleiter
+mit Offiziersrang hinaus, und der Plündermeister einer 5er-Gruppe wurde nicht erkannt. Jetzt reicht in der 5er-Gruppe eines davon:
+Gruppenleiter, Plündermeister (`ns.IsPartyLootName`, beide ohne Offiziersrang und auch außerhalb der Gilde) oder Offiziersrang. Die
+Empfänger prüfen dasselbe an ihrer eigenen Gruppe; Antworten zählen dort von jedem Mitglied der Gruppe. Es geht nur ein Fenster auf, wie bei
+den Runden anderer Loot-Addons (D-209); die Zahl kommt weiter nur vom Server. Wer nichts davon ist, sieht sein eigenes Fenster und einmal je
+Sitzung, warum die anderen keins bekommen. Im Raid bleibt alles, wie es war.
 ## D-39 Handel-Helfer: nur Ausnahmen, Einlegen nur per Klick, der Vermerk bleibt beim Spieler
 
 **Datum:** 2026-10-09

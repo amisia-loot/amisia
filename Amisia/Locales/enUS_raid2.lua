@@ -173,6 +173,7 @@ L["%s eingetragen: %s (%s, %s)."] = "%s entered: %s (%s, %s)."
 -- Raid/SoftRes.lua
 L["letzter Raid, %s"] = "last raid, %s"
 L["Gruppe (%d)"] = "group (%d)"
+L["Würfel-Fenster: Bei den anderen geht es nur auf, wenn du die Gruppe leitest, Plündermeister bist oder einen Offiziersrang hast. /roll zählt trotzdem."] = "Roll window: it opens for the others only when you lead the group, are the master looter or have an officer rank. /roll counts anyway."
 L["%d von %d in der Gruppe reserviert"] = "%d of %d in the group reserved"
 L["Reserviert: %s"] = "Reserved: %s"
 L["niemand aus der Gruppe"] = "nobody from the group"

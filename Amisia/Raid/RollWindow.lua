@@ -925,34 +925,48 @@ function ns.RollBagsFull(r, name)
 end
 
 -- The channel a round of this client goes out on, or nil: in a raid the verified loot lead (the checks of "Wer
--- braucht das?") sends to RAID; in a group of five (user 2026-12-16) the one the raiders take as lead there (the
--- leader, the master looter, or "Immer ich"; ns.IsLootLeadName) sends to PARTY. Both in the officer view with an
--- officer's rank, as the raiders trust only an officer.
+-- braucht das?") sends to RAID, with an officer's rank, as the raiders trust only an officer; in a group of five (user
+-- 2026-12-16, 2026-12-18) its leader, its master looter (ns.IsPartyLootName) or an officer sends to PARTY: whoever may
+-- start a round there opens the window for the others too.
 local function roundChannel()
     if not (ns.CommReady and ns.CommReady()) or not ns.IsOfficerView() then return nil end
     if ns.HomeRaid() then
         return ns.NeedCanAsk and ns.NeedCanAsk() and "RAID" or nil
     end
-    if not ns.HomeGroup() or not (ns.SelfIsOfficer and ns.SelfIsOfficer()) then return nil end
-    local my = me()
-    return my and ns.IsLootLeadName and ns.IsLootLeadName(my) and "PARTY" or nil
+    if not ns.HomeGroup() then return nil end
+    if ns.IsPartyLootName and ns.IsPartyLootName(me()) then return "PARTY" end
+    return ns.SelfIsOfficer and ns.SelfIsOfficer() and "PARTY" or nil
 end
 ns.RollRoundChannel = roundChannel
 
 -- Rolls.lua: a round started. It goes to the raid or the group (roundChannel); the lead's own small window shows it
--- too (rollwin.self).
+-- too (rollwin.self). In a group of five his own window opens also when the round cannot go out (r.alone), and a line
+-- says why the others get none.
+local saidAlone = false
 function ns.RollWindowStarted(r)
     if not r or r.done then return end
     r.wid = ("%04x"):format(math.random(0, 65535))
     r.passed = {}
     local channel = roundChannel()
-    if not channel then return end
     local fields = wsFields(r)
+    local function own()
+        if ns.Get("rollwin.enabled") and ns.Get("rollwin.self") then startRound(fields, me(), nil, { own = true }) end
+    end
+    if not channel then
+        if ns.HomeRaid() or not ns.HomeGroup() or inPvP() then return end
+        r.alone = true
+        if not saidAlone then
+            saidAlone = true
+            ns.msg(L["Würfel-Fenster: Bei den anderen geht es nur auf, wenn du die Gruppe leitest, Plündermeister bist oder einen Offiziersrang hast. /roll zählt trotzdem."])
+        end
+        own()
+        return
+    end
     -- held by the lockdown (or the throttle), it falls after a few seconds: the raiders' clocks start
     -- when it arrives, so a late round would show more time than the lead's round has left
     if not ns.CommSend("WS", fields, channel, nil, { ttl = math.min(r.seconds, START_TTL), key = "WS" }) then return end
     r.wsSent, r.wsChan = true, channel
-    if ns.Get("rollwin.enabled") and ns.Get("rollwin.self") then startRound(fields, me(), nil, { own = true }) end
+    own()
 end
 
 -- F-279: a practice round (Rolls.lua) opens only the lead's own window; nothing is sent.
@@ -1074,7 +1088,7 @@ end
 
 -- Rolls.lua: round r ended (time or Stopp); the raiders' windows show the winner.
 function ns.RollWindowEnded(r)
-    if not r or r.weSent or not (r.wsSent or r.practice) then return end
+    if not r or r.weSent or not (r.wsSent or r.practice or r.alone) then return end
     r.weSent = true
     local winner = okName(r.winner) and r.winner or "-"
     local res = resultField(r)
@@ -1087,7 +1101,7 @@ function ns.RollWindowEnded(r)
     if more then fields[5] = more end
     -- a group that became a raid meanwhile hears the end in the raid (its members take PARTY no more there)
     local channel = ns.HomeRaid() and "RAID" or r.wsChan or "RAID"
-    if not r.practice then ns.CommSend("WE", fields, channel, nil, { ttl = END_TTL, key = "WE:" .. r.wid }) end
+    if r.wsSent then ns.CommSend("WE", fields, channel, nil, { ttl = END_TTL, key = "WE:" .. r.wid }) end
     endRound(r.wid, nil, winner, res, true, "D", more)
     for _, w in ipairs(r.winners or (winner ~= "-" and { winner }) or {}) do
         if fullOne(r, w) then
@@ -1160,11 +1174,29 @@ local function groupChan(chan)
     return chan == "RAID" or (chan == "PARTY" and not ns.HomeRaid())
 end
 
+-- An answer to round r from name: a guild member's; in a group of five anyone's of the group (the round went to all).
+local function fromMember(r, name, fn)
+    if r.wsChan == "PARTY" then return fn(true) end
+    ns.TrustWait(name, "member", fn)
+end
+
 ns.CommOn("WS", function(sender, f, chan)
     if not groupChan(chan) or not ns.Get("rollwin.enabled") or inPvP() then return end
     local name = ns.TrustName(sender)
     if not name then return end
     local arrived = now()
+    -- a group of five: from its leader or master looter without a look at the guild (only a window opens, as for another
+    -- loot addon's round, D-209), from anybody else only with an officer's rank
+    if chan == "PARTY" then
+        if not ns.InMyGroup(name) then return end
+        if ns.IsPartyLootName(name) then return startRound(f, name, sender, nil, arrived) end
+        ns.TrustWait(name, "officer", function(ok)
+            if ok and ns.Get("rollwin.enabled") and ns.InMyGroup(name) and not ns.HomeRaid() then
+                startRound(f, name, sender, nil, arrived)
+            end
+        end)
+        return
+    end
     ns.TrustWait(name, "officer", function(ok)
         if not ok or not ns.Get("rollwin.enabled") or not ns.InMyGroup(name) then return end
         if not (ns.IsLootLeadName and ns.IsLootLeadName(name)) then return end
@@ -1184,7 +1216,7 @@ ns.CommOn("WA", function(sender, f, chan)
     if not r or r.done or not r.wsSent or r.wid ~= f[1] then return end
     local name = ns.TrustName(sender)
     if not name then return end
-    ns.TrustWait(name, "member", function(ok)
+    fromMember(r, name, function(ok)
         if not ok or not ns.InMyGroup(name) then return end
         local cur = ns.CurrentRoll and ns.CurrentRoll()
         if cur ~= r or r.done then return end
@@ -1199,7 +1231,7 @@ ns.CommOn("WF", function(sender, f, chan)
     if not r or r.done or not r.wsSent or r.wid ~= f[1] then return end
     local name = ns.TrustName(sender)
     if not name then return end
-    ns.TrustWait(name, "member", function(ok)
+    fromMember(r, name, function(ok)
         if not ok or not ns.InMyGroup(name) then return end
         local cur = ns.CurrentRoll and ns.CurrentRoll()
         if cur ~= r or r.done then return end

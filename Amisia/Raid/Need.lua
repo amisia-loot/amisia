@@ -63,10 +63,17 @@ end
 -- Who leads the loot, as this client sees it
 ---------------------------------------------------------------------------
 local function masterLooter()
-    local _, method, _, raidID = ns.LootMethod()
-    if method ~= MASTER or not raidID then return nil end
-    local name = ns.Plain((GetRaidRosterInfo(raidID)))
-    return type(name) == "string" and ns.FullName(name) or nil
+    local _, method, partyID, raidID = ns.LootMethod()
+    if method ~= MASTER then return nil end
+    if raidID then
+        local name = ns.Plain((GetRaidRosterInfo(raidID)))
+        return type(name) == "string" and ns.FullName(name) or nil
+    end
+    -- a group of five: 0 is the player, 1 to 4 the party units
+    if type(partyID) ~= "number" or IsInRaid() then return nil end
+    if partyID == 0 then return ns.UnitFullName("player") end
+    local raw, second = UnitName("party" .. partyID)
+    return ns.FullName(ns.Plain(raw), ns.Plain(second))
 end
 
 -- Whether name leads the group: the raid units in a raid, else the party units ("raidN" does not
@@ -104,6 +111,13 @@ end
 -- The master looter now (also the one over group loot, F-301), nil without one (F-317: the SR round may go to him).
 function ns.MasterLooterNow()
     return ns.GroupLoot and ns.GroupLoot.Master() or masterLooter()
+end
+
+-- Whether name hands out the loot of a group of five: its leader or its master looter (D-38 addendum 2026-12-18).
+function ns.IsPartyLootName(name)
+    if type(name) ~= "string" or IsInRaid() or not ns.HomeGroup() then return false end
+    local ml = masterLooter()
+    return isLeader(name) or (ml ~= nil and ns.SameNameIn(ml, name, ns.GroupRoster()))
 end
 
 -- Whether name leads the loot: the keeper of the running raid, the master looter (also the one over group loot, F-301; else, without

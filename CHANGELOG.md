@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(rolls): in a group of five the roll window opens for whoever hands out the loot (F-326)
+
+    A round started in a group opened no window, for nobody, unless its starter led the group and was a guild officer;
+    the group's master looter was not recognised. Now the group's leader, its master looter or a guild officer is
+    enough, and the members need not be in the guild. Everyone in the group needs this version.
+
 ## [v2.158.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.1) (2026-12-18)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.0...v2.158.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

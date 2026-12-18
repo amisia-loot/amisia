@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-326 Würfel-Fenster in der Gruppe für jeden, der den Loot verteilt
+- Version: 2.158.2
+- Status: gebaut
+- Braucht: Gruppe
+- Prüfung: Wenn du in einer Gruppe (kein Raid) als Gruppenleiter oder Plündermeister ein Item verrollst, dann geht das Würfel-Fenster bei dir und bei jedem in der Gruppe mit dieser Version auf.
+- Prüfung: Wenn ein Mitspieler darin "Mainspec" klickt, dann steht sein Wurf in deinem Fenster "Amisia Rolls".
+- Notiz: DECISIONS D-38, Nachtrag 2026-12-18.
+
 ### F-325 SR-Liste löschen und abbrechen bei allen, "(nicht im Raid)" nur mit Raid oder Gruppe
 - Version: 2.158.1
 - Status: gebaut

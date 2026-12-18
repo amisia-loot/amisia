@@ -20,7 +20,7 @@ local matcher
 --          rolls = { [name] = { name, value, low, high, kind, t, class, manual } }, order = { names },
 --          ignored = { { name, value, low, high, why } }, reserved = { names }, reservedSet = {},
 --          onlyList = { names } (the tie-break's names in their order),
---          wid, wsSent, passed = { [name] = true }   -- the raiders' roll window (RollWindow.lua)
+--          wid, wsSent, alone (only the own window), passed = { [name] = true }   -- the raiders' roll window (RollWindow.lua)
 --          roster = { names }   -- the group when the round starts (who a bare first name means)
 --          plus = { [name] = n }   -- plus-one of every roller, frozen when the round starts
 --          done, ended, winner, tie = { names }|nil,
