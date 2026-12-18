@@ -792,7 +792,7 @@ python3 tools/build.py sources [--only foreverdb|droptables|eglink|spf]
 python3 tools/open_sources.py [--only NAME ...] [--cache DIR] [--files Supplies.lua ...]
 ```
 
-- The only script that downloads these four sources (spec `docs/specs/2026-12-05-offene-datenquellen.md`), into
+- The only script that downloads these five sources (spec `docs/specs/2026-12-05-offene-datenquellen.md`), into
   `~/addons/_cache/<source>/` (`$AMISIA_SOURCES_CACHE/<source>`), outside the repo, never committed:
 
   | Source | What | Licence | Route |
@@ -801,9 +801,10 @@ python3 tools/open_sources.py [--only NAME ...] [--cache DIR] [--files Supplies.
   | `droptables` | Forever Drop Tables: `data/shared.json`, `data/README.md`, `README.md`, `LICENSE`, `LICENSE-DATA` (never its code: all rights reserved) | data CC BY-SA 4.0 | GitHub API of `valcheffnet/DropTables` |
   | `eglink` | EG Link output: `data/wowf/<build>/<dataset>.json` of every Forever build for `EGLINK_DATASETS` (loot, vendors, npcs, creatures, encounters, flights, turn_ins, objectives, quest_prerequisites), `data/index.json`, `DATASETS.md` (the field descriptions), `README.md`, `LICENSE` | CC BY 4.0 | GitHub API of `JIVESCORP/eg-link-output-wowf` |
   | `spf` | Shortest Path Forever: `Data/Routes.lua` (boats, zeppelins: period and stops in ms), `Data/Transports.lua` (lifts, tram), `Transport/Timetable.lua`, `LICENSE`, `THIRD_PARTY.md` | GPL-3.0-or-later | GitHub API of `cjber/shortest-path-forever` |
+  | `lootreserve` | LootReserve's loot table `Data.lua` (the Forever raids' bosses and items, F-319, D-239) and `LICENCE`; never its code | MIT | GitHub API of `Anonomit/LootReserve` |
 
 - `check_url` refuses every other URL: on foreverdb.net only the four paths (query only `v=<hex>`) and none its
-  robots.txt disallows; on api.github.com only the commit, the tree (`?recursive=1`) and the blobs of the three
+  robots.txt disallows; on api.github.com only the commit, the tree (`?recursive=1`) and the blobs of the four
   repositories. GET only, one request at a time, `PAUSE` = 2 s apart, a timeout, the User-Agent
   `Amisia-build-tool/1.0 (tools/open_sources.py; GPL-3.0 WoW addon data build)`, the token of `gh` for GitHub.
 - Never twice: a ForeverDB file whose SHA-256 equals the manifest's, a GitHub file whose git blob hash equals the
@@ -822,9 +823,26 @@ python3 tools/open_sources.py [--only NAME ...] [--cache DIR] [--files Supplies.
 - First run 2026-12-05: ForeverDB data `2026-12-05.e9167c3f` (addon 0.86.0, client 1.60.1.71309), 18 files, 10.2 MB
   (zip 8.6 MB); Drop Tables `b3ea6f02c1`, 5 files, 3.6 MB; EG Link `0b2a341c4e`, 146 files (18 builds), 48 MB; Shortest
   Path Forever `828e9d6d0e`, 5 files, 0.12 MB; 180 requests.
+- LootReserve (`lootreserve`, F-319, D-239) since 2026-12-18: `Data.lua` and `LICENCE` of
+  github.com/Anonomit/LootReserve at `da245e8081`, 2 files, 0.9 MB; 4 requests.
 
 Tests: `tools/tests/test_open_sources.py` (the URL check, robots.txt, the hash check, no second download, the zip
 filter, the sandbox; no network).
+
+### open_raidloot.py: the Forever raids' loot tables (F-319, D-239)
+
+- Reads the loot table `Data.lua` of the addon LootReserve (MIT) from the cache `~/addons/_cache/lootreserve`
+  (`python3 tools/build.py sources --only lootreserve`; never the network), as text, never run: only its entries
+  `[<id>] = Ternary(IS_FOREVER, {...})`. Per raid its bosses with their items, the trash, the recipes (the sections
+  under the header "Recipes") and the items it marks "unconfirmed"; set pieces and quest rewards are not read.
+- `raid_loot(facts)` matches its raid and boss names to the facts' (`RAID_NAMES`, `BOSS_NAMES`: Bandalar, Sylvestris
+  Dusksong, Elder Minderel, Anara Chillwind, Ravus and Darlissa); a boss no name matches stays out and the gear
+  build logs it.
+- `build_gear.py` adds an item at its boss (`X`) or as the raid's trash (`W "Trash (<raid>)"`) only where no other
+  source has it in that raid (after QuestieDB and ForeverDB, before the fan-site pages); what no item table describes
+  yet goes to `RB` by raid and boss.
+
+Tests: `tools/tests/test_open_raidloot.py`.
 
 ### open_travel.py: calculated timetables (F-268 part C)
 

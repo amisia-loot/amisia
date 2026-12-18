@@ -68,3 +68,13 @@ STUB.level = 59   -- another state: the kept lists are made again
 NS.Gear._reset()
 assert(ids(D.BossLoot("hyjal", "Sylvestris Dusksong", 257638)) == "904,905", "the token, nothing twice: " .. ids(D.BossLoot("hyjal", "Sylvestris Dusksong", 257638)))
 assert(ids(D.BossLoot("hyjal", "Council of Thorns", 250080)) == council, "no other boss's token")
+
+-- what the Forever raids' loot tables name that no item table describes yet comes by boss name (GEAR.RB, F-319)
+STUB.item(906, "Dornenring", 4)
+STUB.item(907, "Dämmersangumhang", 4)
+NS.GEAR.RB = { hyjal = { ["Council of Thorns"] = { 906, 901 }, [""] = { 907 } } }
+STUB.level = 58
+NS.Gear._reset()
+assert(ids(D.BossLoot("hyjal", "Council of Thorns", 250080)) == "901,902,903,906", "its boss, nothing twice: "
+    .. ids(D.BossLoot("hyjal", "Council of Thorns", 250080)))
+assert(ids(D.BossLoot("hyjal", "Sylvestris Dusksong", 257638)) == "904,905", "the trash is no boss's loot")

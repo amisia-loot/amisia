@@ -29,6 +29,7 @@ BUS.tick(5)
 assert(C(VULO, "#NS.SRRound.Loot('barrow').bosses") == 9, "nine bosses")
 assert(C(VULO, "NS.SRRound.Loot('barrow').bosses[1].name") == "Chillhowl")
 assert(C(VULO, "#NS.SRRound.Loot('barrow').bosses[1].items") > 0, "Chillhowl has loot")
+assert(C(VULO, "#NS.SRRound.Loot('barrow').bosses[9].items") > 0, "Umbrinoth (no NPC id) has loot from the raid tables (F-319)")
 assert(C(VULO, "NS.SRRound.Raids()[1] ~= nil"), "raids to choose")
 
 -- only the officer or the raid's lead may start; a raider is refused

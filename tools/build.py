@@ -1035,8 +1035,8 @@ def main(argv=None):
     wb.add_argument('--limit', type=int, default=None, help='at most N new pages per site')
     wb.add_argument('--parse', action='store_true', help='only parse the cached pages again (no request)')
     so = sub.add_parser('sources', help='download the open community sources (ForeverDB, Drop Tables, EG Link, Shortest '
-                                        'Path Forever) into ~/addons/_cache (tools/open_sources.py, D-201)')
-    so.add_argument('--only', action='append', default=None, choices=('foreverdb', 'droptables', 'eglink', 'spf'),
+                                        'Path Forever, LootReserve) into ~/addons/_cache (tools/open_sources.py, D-201)')
+    so.add_argument('--only', action='append', default=None, choices=('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve'),
                     help='only this source (repeatable)')
     df = sub.add_parser('diff', help='what a new client build brings: the tables of two builds compared (tools/build_diff.py)')
     df.add_argument('builds', nargs='*', help='OLD NEW (default: the build of the data on main, the newest on disk)')

@@ -7072,3 +7072,22 @@ Abgleich kennt nicht jede Vergabe). Jeder alte Raid lässt sich nach einer Rück
 für Tests und Fehl-Importe). Ohne aktuelle Liste führt "Zu den alten Raids" oben auf der Seite direkt dorthin. Wer sich ausserhalb
 einer Gruppe einloggt (kein /reload) und noch eine eigene laufende Runde hat, wird gefragt, ob sie endet; dann geht ihre Liste
 sofort zu den alten Raids.
+
+## D-239 Raid-Beute der Forever-Raids aus den Loot-Tabellen von LootReserve
+
+**Datum:** 2026-12-18
+**Entscheidung:** (F-319; Nutzer: "dass alle Sachen geaddet sind, alle Items? Dass der Loot bei allen Bossen korrekt ist") Die
+Loot-Tabelle `Data.lua` des Addons LootReserve (MIT, github.com/Anonomit/LootReserve) ist eine fünfte offene Quelle (D-201): `build.py
+sources` lädt nur sie und die Lizenz über die GitHub-API, `tools/open_raidloot.py` liest ihre Forever-Blöcke als Text (nie ausgeführt),
+`build_gear.py` setzt ein Item an den Boss, den sie nennt, nur wo keine andere Quelle es in diesem Raid schon führt (nach QuestieDB und
+ForeverDB, vor den Fan-Seiten); Trash und Raid-Rezepte als Trash des Raids. Was noch keine Item-Tabelle beschreibt (bis der Gear-Scan es
+tut) und nicht in `BL` steht, kommt nach `GEAR.RB` (Raid, Bossname; `""` Trash), das die SR-Runde und die Boss-Ansicht lesen. Ihre
+Bossnamen werden auf die des Spiels abgebildet (`BOSS_NAMES`); als "unconfirmed" markierte Items werden mitgenommen. Set-Teile und
+Questbelohnungen nicht (Amisia hat sie über die Marken und Quests).
+**Grund:** Bei Barrow Deeps fehlte Amisia die Beute der letzten vier Bosse ganz, bei Hyjal je Boss einiges; die Tabelle des anderen
+Addons wird laufend gepflegt und steht unter einer mit GPL-3.0 verträglichen Lizenz.
+**Folge:** Ausnahme von D-05 wie bei jeder Datenquelle, deren Lizenz die Nennung verlangt: LootReserve steht in
+`Amisia/LICENSES/THIRD-PARTY.md`, `LICENSES/LootReserve-MIT.txt` und im Kopf von `Data/GearData.lua`, sonst nirgends im Addon. Wo eine
+andere Quelle ein Item einem anderen Boss desselben Raids gibt, bleibt es dort (am 2026-12-18 drei Items von Hyjal).
+**Durchgesetzt durch:** `tools/tests/test_open_raidloot.py`, `tools/tests/test_contracts.py` (Quelle, Leser, Kopfzeile),
+`tests/test_raid_boss_loot.lua`, `tests/test_softres_round.lua`.

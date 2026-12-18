@@ -160,6 +160,20 @@ Data from ForeverDB.net (https://foreverdb.net)
   after the one at A, both dwell times, calculated; F-268, built by `tools/open_travel.py` and `tools/build_map.py`;
   `RT`, the path of each route from its `frames`, to tell the departure from a ride, F-278).
 
+### LootReserve (MIT): the Forever raids' loot tables
+
+LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 Anonomit
+
+- Source: the loot table `Data.lua` of the addon LootReserve, only its blocks for the WoW Forever raids (Barrow Deeps,
+  Hyjal Summit, Onyxia): which items each boss drops, the raid's trash and recipes. The licence text is in
+  `LootReserve-MIT.txt` next to this file.
+- Used as: a source of where a raid item drops, only where none of Amisia's other sources places the item in that raid
+  (F-319, D-239). Read as text by `tools/open_raidloot.py`; its code is not used, its set pieces and quest rewards are
+  not taken (Amisia has them from the set tokens and the quests). Its boss names are matched to the game's encounter
+  names.
+- Used in: `Amisia/Data/GearData.lua` (raid sources `X` of the items, the trash records, and `RB`, the items of a boss
+  that no item table describes yet).
+
 ### Forever Dungeon Routes (GPL-3.0-or-later): code and map data
 
 - Source: Forever Dungeon Routes 1.7.0, https://github.com/Checkov23/ForeverDungeonRoutes, Copyright (c) 2026

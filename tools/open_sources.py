@@ -1,4 +1,4 @@
-"""Downloads the four open community data sources of WoW Forever into the cache (D-201, spec
+"""Downloads the five open community data sources of WoW Forever into the cache (D-201, spec
 docs/specs/2026-12-05-offene-datenquellen.md).
 
     python3 tools/build.py sources [--only NAME]
@@ -19,6 +19,8 @@ The only script that talks to these sources, and only to the URLs check_url allo
   spf         Shortest Path Forever (github.com/cjber/shortest-path-forever), GPL-3.0-or-later: the transport
               timetables Data/Routes.lua (boats, zeppelins), Data/Transports.lua (lifts, tram) and
               Transport/Timetable.lua, LICENSE, THIRD_PARTY.md.
+  lootreserve LootReserve (github.com/Anonomit/LootReserve), MIT: its loot table Data.lua (the Forever raids' bosses
+              and their items, F-319, D-239) and LICENCE. Read as text by tools/open_raidloot.py, never run.
 
 The GitHub sources come through the GitHub API (the token of `gh`, through att_data._token): the branch's
 commit, its tree, then only the blobs whose git hash differs from the file in the cache.
@@ -124,8 +126,22 @@ SOURCES = {
         # the tram; Transport/Timetable.lua: how the addon turns a sighting into a phase (read, never run)
         'keep': ('Data/Routes.lua', 'Data/Transports.lua', 'Transport/Timetable.lua', 'LICENSE', 'THIRD_PARTY.md'),
     },
+    'lootreserve': {
+        'kind': 'github',
+        'repo': 'Anonomit/LootReserve',
+        'ref': 'main',
+        'title': 'LootReserve loot tables',
+        'author': 'Anonomit',
+        'home': 'https://github.com/Anonomit/LootReserve',
+        'licence': 'MIT (LICENCE), Copyright (c) 2022 Anonomit',
+        'licence_files': ('LICENCE',),
+        'credit': 'LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 Anonomit',
+        # Data.lua: the loot of every raid the addon knows, the Forever raids in blocks of their own (F-319, D-239);
+        # only that file and the licence, none of its code
+        'keep': ('Data.lua', 'LICENCE'),
+    },
 }
-ORDER = ('foreverdb', 'droptables', 'eglink', 'spf')
+ORDER = ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve')
 REPOS = tuple(cfg['repo'] for cfg in SOURCES.values() if cfg['kind'] == 'github')
 
 FOREVERDB_PATHS = (re.compile(r'^/robots\.txt$'), re.compile(r'^/downloads/addon-manifest\.json$'),
@@ -153,7 +169,7 @@ def log(*a):
 def check_url(url, robots=None):
     """url unchanged when it is one this script may ask for: on foreverdb.net only robots.txt, the addon manifest,
     the addon zip and the addon data files (query only v=<hex>), and none the site's robots.txt (when given)
-    disallows; on api.github.com only the commit, tree and blobs of the three repositories of SOURCES (query only
+    disallows; on api.github.com only the commit, tree and blobs of the four repositories of SOURCES (query only
     recursive=1 for a tree). Raises Refused otherwise."""
     u = urllib.parse.urlsplit(url)
     if u.scheme != 'https' or u.fragment or u.username or u.password or u.port:

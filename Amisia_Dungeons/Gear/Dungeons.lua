@@ -1105,6 +1105,17 @@ function D.BossLoot(dkey, name, npc)
     for _, id in ipairs(type(bl) == "table" and bl[boss.npc or npc or 0] or {}) do
         if not listed[id] then listed[id] = true; more[#more + 1] = id end
     end
+    -- what the Forever raids' loot tables name at this boss that no item table describes yet (GEAR.RB, F-319)
+    local rb = ns.Data("GEAR").RB
+    rb = type(rb) == "table" and type(rb[dkey]) == "table" and rb[dkey] or {}
+    for bname, ids in pairs(rb) do
+        if type(bname) == "string" and bname ~= "" and type(ids) == "table"
+            and (bname:lower() == lower(boss.name) or (k and nameKey(bname) == k)) then
+            for _, id in ipairs(ids) do
+                if not listed[id] then listed[id] = true; more[#more + 1] = id end
+            end
+        end
+    end
     table.sort(more)
     for _, id in ipairs(more) do all[#all + 1] = { id } end
     -- grey items (poor quality) never show: vendor trash every boss drops (user 2026-12-06); an item

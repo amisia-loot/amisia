@@ -501,7 +501,7 @@ def test_no_tool_fetches_from_the_forbidden_sites():
     text = read(os.path.join(TOOLS, OPEN_FETCHER))
     for url in re.findall(r'https?://[^\s\'"\)\]]+', text):
         assert re.match(r'^https://(foreverdb\.net(/|$|\))|github\.com/(valcheffnet/DropTables|JIVESCORP/eg-link-output-wowf|'
-                        r'cjber/shortest-path-forever)\b|\{|efficient\.games|creativecommons\.org/licenses/)', url), \
+                        r'cjber/shortest-path-forever|Anonomit/LootReserve)\b|\{|efficient\.games|creativecommons\.org/licenses/)', url), \
             f'tools/{OPEN_FETCHER} names {url}'
     assert 'wowhead' not in text.lower() and 'raw.githubusercontent' not in text
     assert text.count('urlopen(') == 1, f'tools/{OPEN_FETCHER}: one place that asks the network'
@@ -510,15 +510,18 @@ def test_no_tool_fetches_from_the_forbidden_sites():
     assert body.index('check_url(') < body.index('urlopen('), 'http_get checks the URL before it asks'
     assert not re.search(r'method=[\'"](?!GET)', text), 'GET only'
     import open_sources
-    assert open_sources.ORDER == ('foreverdb', 'droptables', 'eglink', 'spf')
-    assert open_sources.REPOS == ('valcheffnet/DropTables', 'JIVESCORP/eg-link-output-wowf', 'cjber/shortest-path-forever')
+    assert open_sources.ORDER == ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve')
+    assert open_sources.REPOS == ('valcheffnet/DropTables', 'JIVESCORP/eg-link-output-wowf', 'cjber/shortest-path-forever',
+                                  'Anonomit/LootReserve')
+    # of the other addon only its loot table and licence, never its code (D-239)
+    assert open_sources.SOURCES['lootreserve']['keep'] == ('Data.lua', 'LICENCE')
     # the code of Drop Tables is all rights reserved: only its data and licences are kept
     assert not any(p.startswith('DropTables') for p in open_sources.SOURCES['droptables']['keep'])
 
 
 # the tools that may read the open sources' cache through tools/open_sources.py (D-201): the fetcher, build.py (runs
-# it), the three readers of phase 2 and the builders the spec docs/specs/2026-12-05-offene-datenquellen.md names
-OPEN_SOURCE_READERS = {'open_sources.py', 'build.py', 'open_drops.py', 'open_world.py', 'open_travel.py',
+# it), the readers of phase 2 (open_raidloot.py: the Forever raids' loot tables, F-319, D-239) and the builders the spec docs/specs/2026-12-05-offene-datenquellen.md names
+OPEN_SOURCE_READERS = {'open_sources.py', 'build.py', 'open_drops.py', 'open_world.py', 'open_travel.py', 'open_raidloot.py',
                        'build_bis.py', 'build_gear.py', 'build_dungeons.py', 'build_quests.py', 'build_dungeonquests.py',
                        'build_map.py', 'build_dungeonmaps.py'}
 # what a generated file's header must carry when it names an open source (D-201): the credit its licence asks for
@@ -527,6 +530,7 @@ OPEN_SOURCE_CREDITS = {
     'Drop Tables': ('Forever Drop Tables contributors', 'CC BY-SA 4.0'),
     'Efficient Games': ('Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0', 'CC BY 4.0'),
     'Shortest Path Forever': ('Shortest Path Forever', 'GPL-3.0-or-later'),
+    'LootReserve': ('LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 Anonomit', 'MIT'),
 }
 
 
@@ -599,9 +603,10 @@ def test_every_generated_file_names_its_generator_and_sources():
         assert not re.search(r'OneForAll|AtlasLoot', head), f'{rel}: data of another addon nobody decided on (D-04)'
     for rel in re.findall(r'Data/\w+\.lua', licence):
         assert os.path.exists(modules.path_of(rel)), f'LICENSES names {rel}, which does not exist'
-    # WoWSims-MIT.txt: decided with the spec F-230 (D-161); ForeverDB-LICENSE.txt with the open sources (D-201)
+    # WoWSims-MIT.txt: decided with the spec F-230 (D-161); ForeverDB-LICENSE.txt with the open sources (D-201);
+    # LootReserve-MIT.txt with the raids' loot tables (D-239, user 2026-12-18)
     assert sorted(os.listdir(os.path.join(ADDON, 'LICENSES'))) == ['AllTheThings-MIT.txt', 'ForeverDB-LICENSE.txt',
-                                                                   'THIRD-PARTY.md', 'WoWSims-MIT.txt'], \
+                                                                   'LootReserve-MIT.txt', 'THIRD-PARTY.md', 'WoWSims-MIT.txt'], \
         'a new licence file: decide it with the user first (D-04, D-157, D-161, D-201)'
     fdb = read(os.path.join(ADDON, 'LICENSES', 'ForeverDB-LICENSE.txt'))
     assert 'section 7(b)' in fdb and 'Data from ForeverDB.net (https://foreverdb.net)' in fdb

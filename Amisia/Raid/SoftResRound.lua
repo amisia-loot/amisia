@@ -217,6 +217,14 @@ function R.Loot(key)
         for _, b in ipairs(res.bosses) do
             for _, id in ipairs(b.npc and type(bl[b.npc]) == "table" and bl[b.npc] or {}) do add(b.items, id) end
         end
+        -- what the Forever raids' loot tables name that no item table describes yet, by boss name ("" the trash, F-319)
+        local rb = type(d.RB) == "table" and type(d.RB[key]) == "table" and d.RB[key] or {}
+        for boss, list in pairs(rb) do
+            local b = type(boss) == "string" and byName[boss:lower()]
+            if type(list) == "table" then
+                for _, id in ipairs(list) do add(b and b.items or res.trash, id) end
+            end
+        end
     end
     local bossOf = {}
     for _, b in ipairs(res.bosses) do

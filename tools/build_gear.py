@@ -80,6 +80,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import att_data  # noqa: E402  (the AllTheThings reader)
 import questie_data  # noqa: E402  (the QuestieDB reader, D-157)
+import open_raidloot  # noqa: E402  (the Forever raids' loot tables, F-319, D-239)
 import web_sources  # noqa: E402  (the fan sites' parsed item pages, D-157 step 2; never fetches here)
 import open_world  # noqa: E402  (vendors, prices and standings of the open community sources, D-201; the cache only)
 import lua_data  # noqa: E402  (the lazy form of the data file)
@@ -483,6 +484,7 @@ class Sources:
         self.rows, self.index = [], {}
         self.prices = {}   # what vendors ask for an item: {item: {npc: (copper, standing, costs)}} (D-201)
         self.loot = {}     # what a raid boss drops that is no gear: {npc: [item]} (F-289)
+        self.raid_list = {}  # what the Forever raids' loot tables name: {raid key: {boss or '': [item]}} (F-319)
 
     def add(self, *rec):
         rec = tuple(rec)
@@ -1842,6 +1844,47 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
         for kind, num in recs:
             note(iid, num, 'foreverdb ' + kind)
 
+    # --- the Forever raids' loot tables of LootReserve (tools/open_raidloot.py, MIT, F-319, D-239): an item at the
+    # boss they name where no source above has it in that raid yet (after QuestieDB and ForeverDB, whose NPC drops
+    # are more exact; one another source places at another boss of the raid stays there); their trash and recipes
+    # as the raid's trash. src.raid_list keeps every item they name, by raid (the facts' key) and boss ("" the
+    # trash), for those no item table describes yet and no boss list (BL) shows (GEAR RB)
+    def in_raid(iid, rk, trash):
+        for n in found.get(iid, ()):
+            row = src.rows[n - 1]
+            if row[0] in ('X', 'D') and dungeon_key(row[1]) == rk:
+                return True
+            if row[0] == 'W' and row[1] == trash:
+                return True
+        return False
+
+    for r in (world or {}).get('raidloot') or ():
+        f = fact_by_key.get(r.get('key'))
+        if not f:
+            continue
+        place = places.of_name(f['name'])
+        if not place[0]:
+            place = (f['name'], f.get('inst'), f.get('area'))
+        rk, trash = dungeon_key(f['name']), f'Trash ({f["name"]})'
+        npc_of = dict(zip(f.get('order') or [], f.get('npcs') or []))
+        added = src.raid_list.setdefault(f['key'], {})
+        for boss in f.get('order') or ():
+            dname, inst, area = places.split(place, boss, npc_of.get(boss) or None)
+            for iid in r['bosses'].get(boss) or ():
+                added.setdefault(boss, []).append(iid)
+                if in_raid(iid, rk, trash):
+                    stats['lootreserve, known already'] = stats.get('lootreserve, known already', 0) + 1
+                    continue
+                note(iid, src.add('X', dname, boss, inst or 0, area or 0, 1, 0), 'lootreserve raid')
+                if npc_of.get(boss):
+                    raid_loot.setdefault(npc_of[boss], set()).add(iid)
+        for iid in list(r.get('trash') or ()) + list(r.get('recipes') or ()):
+            added.setdefault('', []).append(iid)
+            if in_raid(iid, rk, trash):
+                stats['lootreserve, known already'] = stats.get('lootreserve, known already', 0) + 1
+                continue
+            note(iid, src.add('W', trash, 0, 0), 'lootreserve trash')
+
     # --- fan-site item pages (D-157, step 2): after QuestieDB, site by site, each only for the items that still
     # have no source; a holiday item of the hand file stays out
     zone_ids = {}
@@ -1937,6 +1980,19 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
                       and i not in TEST_ITEMS and not is_junk(items[i]['name']))
         if rest:
             src.loot[nid] = rest
+    # of what the Forever raids' loot tables added, the items neither kept as gear nor in a boss's other loot: those no
+    # item table describes yet (until the gear scan does) and those of a boss without an NPC id (F-319)
+    in_bl = {i for ids in src.loot.values() for i in ids}
+    for rkey in list(src.raid_list):
+        bosses = {}
+        for boss, ids in src.raid_list[rkey].items():
+            rest = [i for i in ids if i not in keep and i not in in_bl and i not in TEST_ITEMS]
+            if rest:
+                bosses[boss] = rest
+        if bosses:
+            src.raid_list[rkey] = bosses
+        else:
+            del src.raid_list[rkey]
     return src, keep, zone_rows, stats, dropped, unmatched, sorted(missing)
 
 
@@ -2180,6 +2236,9 @@ def write_lua(out, src, keep, zone_rows, info, missing=(), old_stats=None):
         '-- N, IC: [itemID] = the name (as the German client showed it) and the icon file id the scan saw, only for',
         '-- the items the client\'s own item table lacks: the server alone describes those and may no longer do so.',
         '-- BL: [npc id] = what a Forever raid boss drops that is no gear (set tokens, quest items, bags; F-289).',
+        '-- RB: [raid key][boss name] = what the Forever raids\' loot tables (LootReserve, MIT) name at a boss that is',
+        '-- neither gear here yet (no item table describes it until the gear scan does) nor in BL; [""] the raid\'s trash and',
+        '-- recipes (F-319).',
         'ns.GEAR = {',
         f'    game = "forever", cap = 60, built = {lua_str(info["built"])},',
         '    S = {',
@@ -2254,6 +2313,14 @@ def write_lua(out, src, keep, zone_rows, info, missing=(), old_stats=None):
     lines.append('    BL = {')
     for nid in sorted(src.loot):
         lines.append(f'        [{nid}] = {{' + ', '.join(str(i) for i in src.loot[nid]) + '},')
+    lines.append('    },')
+    # what the Forever raids' loot tables add that is neither gear nor a boss's other loot yet, by raid and boss (F-319)
+    lines.append('    RB = {')
+    for rkey in sorted(src.raid_list):
+        lines.append(f'        [{lua_str(rkey)}] = {{')
+        for boss in sorted(src.raid_list[rkey]):
+            lines.append(f'            [{lua_str(boss)}] = {{' + ', '.join(str(i) for i in src.raid_list[rkey][boss]) + '},')
+        lines.append('        },')
     lines.append('    },')
     lines.append('    M = {')
     for i in range(0, len(missing), 20):
@@ -2402,6 +2469,10 @@ def main(argv=None):
         standings = open_world.item_standings(args.open_sources)
         if not world['vendors']:
             log(f'open sources: no vendors in {args.open_sources} (python3 tools/build.py sources); none from them')
+        world['raidloot'] = open_raidloot.raid_loot(facts, args.open_sources)
+        for r in world['raidloot']:
+            if r['unmatched']:
+                log(f'raid loot tables: {r["name"]}: no boss of the facts for {", ".join(r["unmatched"])}')
     client_rep = client_reputation(args.wago)
     rep = item_reputation(client_rep, att.get('item_rep'), standings)
     world['rep'] = rep
@@ -2416,6 +2487,10 @@ def main(argv=None):
     took = {k[len('foreverdb '):]: v for k, v in stats.items() if k.startswith('foreverdb ')}
     if took:
         log(f'ForeverDB item sources: {sum(took.values())} sources for items no other source names: {took}')
+    took = {k[len('lootreserve '):]: v for k, v in stats.items() if k.startswith('lootreserve ')}
+    if took:
+        log(f'raid loot tables (LootReserve): {took}; not yet described, by raid: '
+            f'{ {k: sum(len(v) for v in b.values()) for k, b in src.raid_list.items()} }')
     if questie:
         took = {k[len('questie '):]: v for k, v in stats.items() if k.startswith('questie ')}
         log(f'QuestieDB: {sum(took.values())} sources for items no other source names: {took}')
@@ -2437,6 +2512,9 @@ def main(argv=None):
         sources.append('wowsrc.com')
     if hand:
         sources.append('item sources kept by hand (tools/forever_gear_sources.json)')
+    if any(k.startswith('lootreserve ') for k in stats):
+        rev = open_raidloot.revision(args.open_sources)
+        sources.append(open_raidloot.CREDIT + (f' at {rev[:10]}' if rev else '') + ' (the Forever raids\' boss loot, F-319)')
     if questie and any(k.startswith('questie ') for k in stats):
         sources.append(questie_data.QUESTIE_SOURCE + (f' at {questie["commit"][:10]}' if questie.get('commit') else ''))
     for site, took in web_took.items():
