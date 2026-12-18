@@ -142,8 +142,44 @@ F:SetSize(820, 760)
 R.Window.Fit()
 assert(F.items.rowCount > before and F.cats.rowCount > 18, "more rows in a bigger window")
 
+-- F-323: the minimize button folds it to a bar with the round's state at its corner; a click opens it there again
+local bar = F.mini
+assert(F.minBtn.inherits.UIPanelHideButtonNoScripts and F.minBtn.points.TOPRIGHT.rel == F.CloseButton, "the red minus")
+F._right, F._top = 1200, 900
+F.minBtn:Click()
+assert(not F:IsShown() and bar:IsShown() and bar.points.TOPRIGHT.x == 1200 and bar.points.TOPRIGHT.y == 900, "folded at its corner")
+assert(bar.name:GetText() == "SR-Fenster" and has(bar.page:GetText(), "Hyjal Summit · Raider (0/2)"), bar.page:GetText())
+R.Close()
+assert(has(bar.page:GetText(), "Geschlossen"), "the bar follows the round: " .. bar.page:GetText())
+R.Reopen()
+bar._right, bar._top = 1100, 800
+bar:Click()
+assert(F:IsShown() and not bar:IsShown() and F.points.TOPLEFT.x == 1100 - F:GetWidth(), "the window again, where the bar was")
+assert(AmisiaDB.settings.srWindow.point == "TOPLEFT" and AmisiaDB.settings.srWindow.x == 1100 - F:GetWidth(), "the place is kept")
+-- fights, a boss and a roster change within one leave the window and the bar as they are
+for _, folded in ipairs({ false, true }) do
+    if folded then F.minBtn:Click() end
+    for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "ENCOUNTER_START", "GROUP_ROSTER_UPDATE", "ENCOUNTER_END", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE" }) do
+        if e == "PLAYER_REGEN_DISABLED" then STUB.combat = true elseif e == "PLAYER_REGEN_ENABLED" then STUB.combat = false end
+        STUB.fire(e, 1, "Boss", 1, 40, 1)
+        assert(F:IsShown() == not folded and bar:IsShown() == folded, e .. (folded and " folded" or " open"))
+    end
+end
+R.Window.Toggle()   -- the page's button and the minimap menu
+assert(F:IsShown() and not bar:IsShown(), "opened from the page")
+F.minBtn:Click()
+R.Window.Show()     -- a new round opens it
+assert(F:IsShown() and not bar:IsShown(), "opened by a round")
+F.minBtn:Click()
+bar.close:Click()
+assert(not F:IsShown() and not bar:IsShown(), "the bar's x closes both")
+R.Window.Toggle()
+assert(F:IsShown())
+F.minBtn:Click()
+
 -- hard reserves: chosen per raid in the start window, kept for next time, nobody reserves them
 R.Finish()
+assert(not bar:IsShown(), "the round is over: the bar goes")
 R.Window.ShowStart()
 s.raid:SetValue("barrow")
 R.Window.StartHardText()

@@ -7049,6 +7049,9 @@ oder des Raids wechselt (`ns.GroupLeaderNow`, verglichen mit dem zuletzt gesehen
 Plündermeister, oder es gibt keinen) und übernehmen darf; nie bei einem Beitritt oder einer anderen Änderung der Gruppe, einmal je
 neuem Anführer, ohne Einstellung. Grund: In einer Fünfergruppe ist der Anführer oft ein
 Raider; ihm wurde die Runde angeboten, obwohl er sie nicht führen soll, und ein Amisia ohne Übergabe zeigte gar keine Frage.
+**Nachtrag 2026-12-18:** (Nutzer: "können wir bei Übergabe zeigen, wem ich es übergeben kann? In der Gruppe oder im Raid?") Das Menü
+nennt zu jedem, der kann, warum (Raidleiter, Plündermeister, Offizier), und grau, wer dürfte, aber kein oder ein zu altes Amisia hat
+(`R.HandoverList`, `RW.HandoverMenu`). Bis 2.157.0 warf es beim Öffnen einen Lua-Fehler; der Test drückt jetzt den Knopf.
 
 ## D-238 Alte Raids statt einer abgelaufenen Liste
 

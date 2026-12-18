@@ -5,6 +5,28 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): the SR window folds to a small bar (F-323)
+
+    The minimize button beside its close button folds it as it does the main window. The bar shows the raid and how many
+    raiders have reserved, or how many reservations you have left; a click opens the window again.
+
+- feat(dungeons): the run times window folds to a small bar (F-324)
+
+    The minimize button beside its close button leaves a bar with the dungeon, the running clock and the bosses killed.
+    It stays folded for the next run until you click the bar.
+
+- fix(dungeons): the run times window no longer closes in a fight after a reset (F-324)
+
+    When another member had reset the dungeon and Amisia noticed it only in the first fight, the window closed and the
+    clock stood still until the next fight. The window now stays and the clock counts from that first fight. A window
+    you closed with its x also stays closed for the run; a loading screen opened it again.
+
+- fix(softres): "Hand over..." in the SR window works (F-317)
+
+    The button raised a Lua error instead of opening its menu, whether somebody could take the round over or not. It now
+    lists who of the group or raid can take it and why (raid leader, master looter, officer), and in grey who could but
+    has no Amisia or an old one.
+
 ## [v2.157.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.157.0) (2026-12-18)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.156.0...v2.157.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

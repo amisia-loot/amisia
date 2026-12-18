@@ -653,7 +653,17 @@ end)
 -- after Runs.lua (loaded before) has seen the new world
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() RT.Check() end)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", function() RT.Check() end)
-ns.Listen("RUN", function() RT.Check() end)
+-- Another copy of the dungeon noticed only within or after the entry's first fight (no target and no name plate
+-- before it): the old clock ends, and the new run's starts at that fight, not at the next one (F-324).
+local copies = 0
+ns.Listen("RUN", function()
+    RT.Check()
+    local _, _, seen = ns.Runs.CopyInfo()
+    if seen == copies then return end
+    copies = seen
+    local t, c = store(), me()
+    if t and c and not t.live[c] and entryFight and entryFight.entry == ns.Runs.entry then begin(t, c, entryFight.at) end
+end)
 ns.OnEvent("PLAYER_REGEN_DISABLED", function() RT.Fight() end)
 -- a fight that began with a critter: a real foe while it goes on starts the clock (F-235); the handlers
 -- return at once unless such a fight waits

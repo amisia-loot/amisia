@@ -1375,11 +1375,12 @@ end
 -- Who in the group could take the round over (F-317): with an Amisia that knows the handover, and an officer of the own
 -- guild, the raid leader or the master looter (a five-man group's leader alone is not enough); sorted.
 local HANDOVER_SINCE = "2.154.0"
+-- Why n may take it: "leader" (of the raid), "master" (the master looter), "officer", or nil.
 local function mayTake(n)
-    if ns.IsVerifiedOfficer(n) == true then return true end
+    if ns.HomeRaid() and (raidRank(n) or 0) >= 2 then return "leader" end
     local ml = ns.MasterLooterNow and ns.MasterLooterNow()
-    if ml and ns.SameNameIn(n, ml, ns.GroupRoster()) then return true end
-    return ns.HomeRaid() and (raidRank(n) or 0) >= 2 or false
+    if ml and ns.SameNameIn(n, ml, ns.GroupRoster()) then return "master" end
+    return ns.IsVerifiedOfficer(n) == true and "officer" or nil
 end
 -- Whether this client is the master looter (he may take a round handed to him, also without lead or assistant).
 local function isMasterLooter()
@@ -1396,6 +1397,32 @@ function R.HandoverCandidates()
         end
     end
     table.sort(out)
+    return out
+end
+
+-- For the menu "Übergeben...": everyone of the group who may take the round: { name, class, role (mayTake), v (the
+-- version seen, nil without Amisia), ok (he can take it now) }, those who can first, then by name.
+function R.HandoverList()
+    local out, self, group = {}, me(), ns.GroupRoster()
+    local seen = {}
+    for _, e in ipairs(ns.VersionSeen and ns.VersionSeen() or {}) do
+        if e.where == "raid" then seen[#seen + 1] = e end
+    end
+    local can = R.HandoverCandidates()
+    for _, n in ipairs(group) do
+        local role = not (self and ns.SameName(n, self)) and mayTake(n)
+        if role then
+            local _, class = ns.InGroup(n)
+            local x = { name = n, class = class, role = role, ok = false }
+            for _, e in ipairs(seen) do if ns.SameNameIn(e.name, n, group) then x.v = e.v end end
+            for _, c in ipairs(can) do if ns.SameNameIn(c, n, group) then x.ok = true end end
+            out[#out + 1] = x
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.ok ~= b.ok then return a.ok end
+        return a.name:lower() < b.name:lower()
+    end)
     return out
 end
 

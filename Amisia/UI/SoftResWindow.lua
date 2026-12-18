@@ -332,7 +332,28 @@ local function stateText(v)
     return table.concat(parts, " · ")
 end
 
+-- The second line of the bar the window folds to (F-323): the raid and what is open, for the host who has reserved.
+local function barText(v)
+    local text
+    if v.stale then
+        text = ORANGE .. L["nicht erreichbar"] .. "|r"
+    elseif not v.open then
+        text = ORANGE .. L["Geschlossen"] .. "|r"
+    elseif v.host then
+        local raiders, done = R.Raiders(v)
+        text = raiders and L["Raider (%d/%d)"]:format(done, #raiders)
+    elseif v.left then
+        text = (v.left > 0 and GREEN or ORANGE) .. L["Noch %d von %d frei"]:format(v.left, v.max) .. "|r"
+    end
+    return R.RaidName(v.key) .. (text and " · " .. text or "")
+end
+
 local function refresh()
+    if F and F.mini:IsShown() then
+        -- folded: the bar follows the round and goes with it
+        local v = R.View()
+        if v then F.mini.page:SetText(barText(v)) else F.mini:Hide() end
+    end
     if not F or not F:IsShown() then return end
     local v = R.View()
     F.state:SetText(stateText(v))
@@ -480,6 +501,21 @@ local function build()
     local st = place()
     F:SetSize(st.w or S.W, st.h or S.H)
     W.PlaceWindow(F, st, "CENTER", UIParent, "CENTER", 0, 40)
+    -- F-323: folds to a small bar as the main window
+    F.mini = W.MiniBar(F, "AmisiaSRMiniBar", { title = L["SR-Fenster"], width = S.MINI_W, closeTip = L["Schließt die Leiste; die Seite Soft-Reserves öffnet das Fenster wieder."],
+        back = function(right, top)
+            if right and top then
+                F:ClearAllPoints()
+                F:SetPoint("TOPLEFT", UIParent, "TOPLEFT", right - F:GetWidth(), top - (UIParent:GetHeight() or 0))
+                W.SaveWindowPlace(F, place())
+            end
+            RW.Show()
+        end })
+    F.minBtn = W.MinButton(F, function()
+        F.mini:Fold()
+        refresh()
+    end)
+    F:HookScript("OnShow", function() F.mini:Hide() end)
     local pad = T.WINDOW_PAD
     -- the actions as framed links, plainly buttons (user 2026-12-16); "Raider" filled while its list shows
     F.raiders = W.FramedLink(F, L["Raider"], function()
@@ -564,20 +600,9 @@ local function build()
         end)
     end)
     W.Tooltip(F.extra, L["Eigene Items"], L["Items, die Amisia für diesen Raid nicht kennt (z. B. neue Rezepte): hineinziehen oder verlinken. Alle Raider sehen sie unter \"Eigene Items\"."])
-    -- F-317: the round to another who may run one (the menu of those with Amisia in the group)
+    -- F-317: the round to another who may run one (the menu of those in the group or raid, RW.HandoverMenu)
     F.give = W.FramedLink(F, L["Übergeben..."], function(self)
-        local entries = {}
-        for _, name in ipairs(R.HandoverCandidates()) do
-            entries[#entries + 1] = { text = name, fn = function()
-                local ok, why = R.Handover(name)
-                if not ok and why then showResult(RED .. why .. "|r") end
-                RW.Refresh()
-            end }
-        end
-        if #entries == 0 then
-            entries[1] = { text = L["Niemand in der Gruppe kann sie übernehmen (Offizier, Raidleiter oder Plündermeister mit aktuellem Amisia)."] }
-        end
-        W.Menu(self, entries, { width = 260 })
+        W.Menu(self, RW.HandoverMenu(), { width = S.GIVE_W })
     end)
     W.Tooltip(F.give, L["Übergeben..."], L["Gibt die Runde an einen anderen, der sie weiterführt (er bestätigt). Danach nimmt er die SRs an, schließt und beendet sie."])
     for _, b in ipairs({ F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b, S.BUTTON_MIN) end
@@ -597,6 +622,33 @@ local function build()
         if since >= 5 then since = 0; refresh() end
     end))
     RW.F = F
+end
+
+-- The menu "Übergeben...": who of the group or raid can take the round (the name in class colour, why he may: raid
+-- leader, master looter, officer), then in grey who might but has no Amisia or an old one; with nobody what is needed.
+local ROLE = { leader = L["Raidleiter"], master = L["Plündermeister"], officer = L["Offizier"] }
+function RW.HandoverMenu()
+    local entries = { { ns.HomeRaid() and L["Aus dem Raid kann übernehmen:"] or L["Aus der Gruppe kann übernehmen:"], head = true } }
+    local others, n = {}, 0
+    for _, e in ipairs(R.HandoverList()) do
+        if e.ok then
+            n = n + 1
+            entries[#entries + 1] = { ns.ClassColored(e.name, e.class) .. GREY .. " · " .. ROLE[e.role] .. "|r", function()
+                local ok, why = R.Handover(e.name)
+                if not ok and why then showResult(RED .. why .. "|r") end
+                RW.Refresh()
+            end }
+        elseif #others < S.GIVE_OTHERS then
+            others[#others + 1] = { e.name .. " · " .. ROLE[e.role] .. " · "
+                .. (e.v and L["Amisia zu alt (%s)"]:format(e.v) or L["kein Amisia"]) }
+        end
+    end
+    if n == 0 then
+        entries[#entries + 1] = { L["gerade niemand"] }
+        if #others == 0 then entries[#entries + 1] = { L["Nötig: Offizier, Raidleiter oder Plündermeister mit aktuellem Amisia."] } end
+    end
+    for _, x in ipairs(others) do entries[#entries + 1] = x end
+    return entries
 end
 
 -- F-317: the question when a new leader also leads the loot, and the one to the new host.
@@ -634,7 +686,7 @@ end
 
 function RW.Toggle()
     if not F then build() end
-    if F:IsShown() then F:Hide() else RW.Show() end
+    if F.mini:IsShown() then F.mini:Open() elseif F:IsShown() then F:Hide() else RW.Show() end
 end
 
 function RW.Shown() return F ~= nil and F:IsShown() end

@@ -2537,6 +2537,121 @@ function W.Window(name, width, height, opts)
     return F
 end
 
+-- The minimize button of window F (D-71, D-84): the client's (UIPanelHideButtonNoScripts, the red "-"), left of the
+-- close button, the frame's corner art for two buttons as the client's own minimizable windows; without the template
+-- the old client's smaller-window button. In the flat window of the old clients centred on the close button.
+function W.MinButton(F, onClick)
+    local M = T.MAIN
+    local modern = F.NineSlice ~= nil
+    local ok, b = pcall(CreateFrame, "Button", nil, F, "UIPanelHideButtonNoScripts")
+    if not ok or not b then
+        b = CreateFrame("Button", nil, F)
+        b:SetNormalTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Up")
+        b:SetPushedTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Down")
+        b:SetHighlightTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Highlight", "ADD")
+    end
+    local size = modern and M.MIN_SIZE or M.MIN_SIZE_OLD
+    b:SetSize(size, size)
+    if F.CloseButton and modern then
+        -- its top at the window's top (the close button's template hangs 1 px over it)
+        b:SetPoint("TOPRIGHT", F.CloseButton, "TOPLEFT", 0, -1)
+        W.TwoButtonBorder(F)
+    elseif F.CloseButton then
+        b:SetPoint("RIGHT", F.CloseButton, "LEFT", 0, 0)
+    else
+        b:SetPoint("TOPRIGHT", -M.MIN_SIZE, 0)
+    end
+    b:SetScript("OnClick", function() onClick() end)
+    W.Tooltip(b, L["Minimieren"], L["Klappt das Fenster zu einer kleinen Leiste zusammen; ein Klick darauf öffnet es wieder."])
+    return b
+end
+
+-- The bar window F folds to (D-71, F-323): in the tooltip's frame at the window's top right corner, the logo, o.title
+-- and the line bar.page. bar:Fold() hides the window and shows it; a click (bar:Open()) runs o.back(right, top), the
+-- bar's corner on the screen, which places and shows the window; a drag moves it, its x closes it (o.closeTip).
+-- o.width: wider than T.MAIN.MINI.W; o.moved(right, top) after a drag.
+function W.MiniBar(F, name, o)
+    local B = T.MAIN.MINI
+    local ok, bar = pcall(CreateFrame, "Button", name, UIParent, "TooltipBackdropTemplate")
+    if not ok or not bar then
+        bar = CreateFrame("Button", name, UIParent)
+        W.Flat(bar, 0.05, 0.05, 0.06, 0.95)
+    end
+    local wider = (o.width or B.W) - B.W
+    bar:SetSize(B.W + wider, B.H)
+    bar:SetFrameStrata("FULLSCREEN")
+    bar:SetClampedToScreen(true)
+    bar:SetMovable(true)
+    bar:EnableMouse(true)
+    bar:RegisterForDrag("LeftButton")
+    -- a drag is no click: the client sends none after a drag, an old one may (moved, cleared at every press)
+    bar:SetScript("OnMouseDown", function(self) self.moved = nil end)
+    bar:SetScript("OnDragStart", function(self) self.moved = true self:StartMoving() end)
+    bar:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        if o.moved then o.moved(self:GetRight(), self:GetTop()) end
+    end)
+    bar:SetScript("OnClick", function(self)
+        if self.moved then self.moved = nil return end
+        self:Open()
+    end)
+    bar.logo = bar:CreateTexture(nil, "ARTWORK")
+    bar.logo:SetSize(B.LOGO, B.LOGO)
+    bar.logo:SetPoint("LEFT", B.LOGO_X, 0)
+    bar.logo:SetTexture("Interface\\AddOns\\Amisia\\Media\\Icons\\Amisia")
+    if bar.CreateMaskTexture and bar.logo.AddMaskTexture then
+        local mask = bar:CreateMaskTexture()
+        mask:SetAllPoints(bar.logo)
+        mask:SetTexture(W.DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        bar.logo:AddMaskTexture(mask)
+    end
+    bar.name = W.Text(bar, T.FONT.title, B.TEXT_W + wider)
+    bar.name:SetPoint("LEFT", B.TEXT_X, B.NAME_Y)
+    bar.name:SetText(o.title)
+    bar.page = W.Text(bar, T.FONT.hint, B.TEXT_W + wider)
+    bar.page:SetPoint("LEFT", B.TEXT_X, B.PAGE_Y)
+    local x = inherit("Button", nil, bar, "UIPanelCloseButtonNoScripts")
+    if not x then
+        x = CreateFrame("Button", nil, bar)
+        local t = W.Text(x, T.FONT.title)
+        t:SetPoint("CENTER")
+        t:SetText("x")
+    end
+    x:SetSize(B.X, B.X)
+    x:SetPoint("RIGHT", -B.X_R, 0)
+    x:SetScript("OnClick", function() bar:Hide() end)
+    W.Tooltip(x, L["Schließen"], o.closeTip)
+    bar:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:AddLine(o.title, 1, 0.82, 0)
+        GameTooltip:AddLine(L["Klick: das Fenster wieder öffnen. Ziehen: die Leiste verschieben."], 0.85, 0.85, 0.85, true)
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    bar.close = x
+    function bar:Fold()
+        self:SetScale(F:GetScale())
+        self:SetFrameStrata(F:GetFrameStrata())
+        self:ClearAllPoints()
+        local right, top = F:GetRight(), F:GetTop()
+        if right and top then
+            self:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
+        else
+            self:SetPoint("CENTER")
+        end
+        F:Hide()
+        self:Show()
+    end
+    function bar:Open()
+        if not self:IsShown() then return end
+        local right, top = self:GetRight(), self:GetTop()
+        self:Hide()
+        o.back(right, top)
+    end
+    bar:Hide()
+    return bar
+end
+
 -- F-208 (D-133): a window that opens while the main window is on the screen stands over it, so it is
 -- seen at once: one below or level with the main window's strata takes that strata and comes to its
 -- top (Raise); one above stays where it is. When the main window hides, the windows it lifted go back

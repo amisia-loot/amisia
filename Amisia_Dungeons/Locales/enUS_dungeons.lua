@@ -255,6 +255,7 @@ L["Noch keine Zeiten. Die Uhr läuft ab dem ersten Kampf in einem Dungeon oder R
 L["[stop]"] = "[stop]"
 L["Lauf-Zeiten: Zwischenzeiten und Bestzeit des Dungeons oder Raids"] = "Run times: splits and best time of the dungeon or raid"
 L["Lauf-Zeiten"] = "Run times"
+L["Schließt die Leiste; beim nächsten Lauf kommt sie wieder, /amisia zeiten öffnet das Fenster."] = "Closes the bar; it comes back with the next run, /amisia times opens the window."
 L["Ziehen: das Fenster kleiner oder größer."] = "Drag: makes the window smaller or larger."
 L["Zeitfenster in Dungeons"] = "Timer window in dungeons"
 -- the loot value, the reputation and the learned rares of the run window (F-235)

@@ -1591,6 +1591,10 @@ S.WINDOWS = {
         NS.SRRound.Window.StartHardText()
         return AmisiaSRRoundStart
     end },
+    { key = "srwindow", view = "officer", open = function()
+        NS.SRRound.Window.Show()
+        return AmisiaSRRoundFrame
+    end },
     { key = "srhard", view = "officer", open = function()
         NS.SRRound.Window.ShowStart()
         AmisiaSRRoundStart.raid:SetValue("barrow")

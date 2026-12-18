@@ -211,6 +211,70 @@ local function buildGrip()
     return g
 end
 
+-- The bar the window folds to (F-324): the instance, the clock and the bosses killed.
+local function fillBar()
+    if not shownKey then return end
+    local l, secs = RT.Live()
+    local rec, d = nil, RT.lastDone
+    if l and l.k == shownKey then
+        rec = l
+    elseif d and d.k == shownKey then
+        rec, secs = d.run, d.run.t
+    end
+    local n, lines = 0, RT.Lines(shownKey, rec)
+    for _, x in ipairs(lines) do if x.split then n = n + 1 end end
+    F.mini.name:SetText((rec and rec.nm) or (not (l and l.k == shownKey) and d and d.k == shownKey and d.nm) or RT.Name(shownKey))
+    F.mini.page:SetText(RT.Fmt(rec and secs or 0) .. " · " .. L["%d/%d Bosse"]:format(n, #lines))
+end
+
+-- The window's place from the bar's upper right corner (both in the window's scale), kept.
+local function seat(right, top)
+    if not (right and top) then return end
+    F:ClearAllPoints()
+    F:SetPoint("TOPLEFT", UIParent, "TOPLEFT", right - F:GetWidth(), top - (UIParent:GetHeight() or 0) / F:GetScale())
+    W.SaveWindowPlace(F, windowState())
+end
+
+local function setFolded(on)
+    local st = windowState()
+    if st then st.folded = on and true or nil end
+end
+
+-- The run whose window or bar was closed by its x (its start): no loading screen or new area opens it again.
+local closedRun
+local function closedByHand()
+    local l = RT.Live()
+    closedRun = l and l.at or nil
+end
+
+-- The minimize button and its bar (F-324). "Folded" is kept: the window opens by itself with every run, and one who
+-- folded it gets the bar at the next run too.
+local function buildMini()
+    F.mini = W.MiniBar(F, "AmisiaRunMiniBar", { title = L["Lauf-Zeiten"], moved = seat,
+        closeTip = L["Schließt die Leiste; beim nächsten Lauf kommt sie wieder, /amisia zeiten öffnet das Fenster."],
+        back = function(right, top)
+            setFolded(false)
+            seat(right, top)
+            TW.Refresh()
+            F:Show()
+        end })
+    F.minBtn = W.MinButton(F, function()
+        setFolded(true)
+        fillBar()
+        F.mini:Fold()
+    end)
+    F:HookScript("OnShow", function() F.mini:Hide() end)
+    F.mini.close:HookScript("OnClick", closedByHand)
+    if F.CloseButton then F.CloseButton:HookScript("OnClick", closedByHand) end
+    local acc = 0
+    F.mini:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate RunTimer", function(_, elapsed)
+        acc = acc + (elapsed or 0)
+        if acc < 1 then return end
+        acc = 0
+        if RT.Live() then fillBar() end
+    end))
+end
+
 local function build()
     if F then return F end
     F = W.Window("AmisiaRunTimer", S.W, S.TOP + S.BOTTOM_H, { title = L["Lauf-Zeiten"], strata = "MEDIUM",
@@ -252,6 +316,7 @@ local function build()
         if l and l.k == shownKey then F.total:SetText(RT.Fmt(secs)) end
     end))
     F.grip = buildGrip()
+    buildMini()
     local st = windowState()
     applyScale(st and st.scale or 1)
     place()
@@ -424,17 +489,27 @@ local function refresh()
 end
 TW.Refresh = function() refresh() end
 
--- Shows the window for key (the instance's dungeon or raid key).
-function TW.Show(key)
+-- Shows the window for key (the instance's dungeon or raid key); byItself: at a run's start, a folded window as its bar.
+function TW.Show(key, byItself)
     if not key then return end
     build()
     shownKey = key
     refresh()
+    closedRun = nil
+    local st = windowState()
+    if byItself and st and st.folded then
+        fillBar()
+        if not F.mini:IsShown() then F.mini:Fold() end
+        return
+    end
+    setFolded(false)
     F:Show()
 end
 
 function TW.Hide()
-    if F then F:Hide() end
+    if not F then return end
+    F:Hide()
+    F.mini:Hide()
 end
 
 function TW.Shown() return F ~= nil and F:IsShown() and shownKey or nil end
@@ -446,16 +521,17 @@ function TW.Started(kind)
     if ns.DungeonBar and ns.DungeonBar.Yield() then return end
     if kind == "raid" and not ns.Get("runtimes.raids") then return end
     local l = RT.Live()
-    if l then TW.Show(l.k) end
+    if l then TW.Show(l.k, true) end
 end
 
 ns.Listen("RUNTIMES", function(what)
-    if not F or not F:IsShown() then return end
+    if not F or not (F:IsShown() or F.mini:IsShown()) then return end
     -- a clock that ended unfinished closes the window; a finished one shows its result
     if what == "end" and TW.mode == "live" then
-        F:Hide()
+        TW.Hide()
         return
     end
+    if F.mini:IsShown() then fillBar() end
     -- a gain (XP, gold, loot: several per kill) changes only the values: not the bosses' and rares' portraits
     if what == "gain" and shownKey then
         local _, rec, secs = stateOf(shownKey)
@@ -471,10 +547,11 @@ local function world()
     local inst = RT.InstanceNow()
     local l = RT.Live()
     if inst then build() end
-    if l and not (F and F:IsShown()) and inst == l.i then
+    local open = F and (F:IsShown() or F.mini:IsShown())
+    if l and not open and inst == l.i and closedRun ~= l.at then
         TW.Started(select(2, RT.InstanceNow()))
-    elseif F and F:IsShown() and not l and inst ~= (shownKey and ns.Runs.Fact(shownKey) or {}).inst then
-        F:Hide()
+    elseif open and not l and inst ~= (shownKey and ns.Runs.Fact(shownKey) or {}).inst then
+        TW.Hide()
     end
 end
 ns.OnEvent("PLAYER_ENTERING_WORLD", world)

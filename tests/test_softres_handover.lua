@@ -32,7 +32,13 @@ local id = C(VULO, "NS.SRRound.Hosted().id")
 assert(C(VULO, "local c = NS.SRRound.HandoverCandidates(); return #c == 1 and c[1]") == KIM, "Kim is the one")
 
 -- the offer, a change while it waits, then Kim's yes
-assert(C(VULO, ("return NS.SRRound.Handover(%q)"):format(KIM)) == true)
+-- by the button "Übergeben..." and its menu, as a player does (2.154.0 to 2.157.0 the menu raised a Lua error)
+assert(C(VULO, "NS.SRRound.Window.Show(); AmisiaSRRoundFrame.give:Click()") == nil)
+assert(C(VULO, "return AmisiaMenu:IsShown() and AmisiaMenu.buttons[1].label:GetText()"):find("Aus dem Raid kann übernehmen:", 1, true), "the head")
+local line = C(VULO, "return AmisiaMenu.buttons[2].label:GetText()")
+assert(has(line, KIM) and has(line, "Offizier"), "Kim and why: " .. tostring(line))
+C(VULO, "AmisiaMenu.buttons[2]:Click()")
+assert(C(VULO, "return NS.SRRound.Giving() ~= nil") == true, "the click offers the round")
 C(PUG, ("NS.SRRound.Request('+', %d)"):format(C3))   -- a hard reserve: refused, nothing changes
 C(KIM, ("NS.SRRound.Request('+', %d)"):format(B))
 BUS.tick(5)
@@ -103,6 +109,23 @@ C(PUG, "AmisiaConfirmFrame.ok:Click()")
 BUS.tick(10)
 assert(C(PUG, "NS.SRRound.Hosted() and NS.SRRound.Hosted().id") == id, "Pug leads it")
 assert(C(KIM, "NS.SRRound.Hosted()") == nil)
+
+-- nobody can take it: the menu says who might and why not, its lines do nothing
+C(PUG, [[AmisiaDB.sync.seen["Vulo Sturmwind"] = { v = "2.153.0", at = NS.ServerTime() }
+    for _, e in pairs(AmisiaDB.sync.seen) do e.v = "2.153.0" end
+    NS.SRRound.Window.Show(); AmisiaSRRoundFrame.give:Click()]])
+assert(C(PUG, "return #NS.SRRound.HandoverCandidates()") == 0)
+local function row(i) return C(PUG, ("local b = AmisiaMenu.buttons[%d]; return b and b:IsShown() and b.label:GetText() or ''"):format(i)) end
+assert(has(row(2), "gerade niemand"), row(2))
+assert(has(row(3), VULO .. " · Raidleiter · Amisia zu alt (2.153.0)"), "the raid leader, why not: " .. row(3))
+assert(C(PUG, "AmisiaMenu.buttons[3].scripts.OnClick == nil") == true)
+C(PUG, [[AmisiaDB.sync.seen = {}; AmisiaMenu:Hide(); AmisiaSRRoundFrame.give:Click()]])
+assert(has(row(3), "kein Amisia"), row(3))
+-- nobody who may at all: what it takes
+C(PUG, [[local list = NS.SRRound.HandoverList; NS.SRRound.HandoverList = function() return {} end
+    AmisiaMenu:Hide(); AmisiaSRRoundFrame.give:Click(); NS.SRRound.HandoverList = list]])
+assert(has(row(3), "Nötig: Offizier"), row(3))
+C(PUG, "AmisiaMenu:Hide()")
 
 -- one who comes later (here: Vulo after a /reload, without the handover's note) takes Pug, the master looter, as host
 BUS.reload(VULO)

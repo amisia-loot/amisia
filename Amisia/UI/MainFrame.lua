@@ -561,119 +561,21 @@ local function minimize()
     if not F or not mini then return end
     local p = ns.Panel(current)
     mini.page:SetText(p and p.label or "")
-    mini:SetScale(F:GetScale())
-    mini:ClearAllPoints()
-    local right, top = F:GetRight(), F:GetTop()
-    if right and top then
-        mini:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
-    else
-        mini:SetPoint("CENTER")
-    end
-    F:Hide()
-    mini:Show()
-end
-
--- The bar's click: the window again, its top right corner where the bar's is.
-local function restore()
-    if not mini or not mini:IsShown() then return end
-    local right, top = mini:GetRight(), mini:GetTop()
-    mini:Hide()
-    if right and top then
-        F:ClearAllPoints()
-        F:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
-        savePosition()
-    end
-    ns.ShowPage(current or "overview")
+    mini:Fold()
 end
 
 local function buildMini()
-    local B = M.MINI
-    local ok, bar = pcall(CreateFrame, "Button", "AmisiaMiniBar", UIParent, "TooltipBackdropTemplate")
-    if not ok or not bar then
-        bar = CreateFrame("Button", "AmisiaMiniBar", UIParent)
-        W.Flat(bar, 0.05, 0.05, 0.06, 0.95)
-    end
-    bar:SetSize(B.W, B.H)
-    bar:SetFrameStrata("FULLSCREEN")
-    bar:SetClampedToScreen(true)
-    bar:SetMovable(true)
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    -- a drag is no click: the client sends none after a drag, an old one may (moved, cleared at
-    -- every press)
-    bar:SetScript("OnMouseDown", function(self) self.moved = nil end)
-    bar:SetScript("OnDragStart", function(self) self.moved = true self:StartMoving() end)
-    bar:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-    bar:SetScript("OnClick", function(self)
-        if self.moved then self.moved = nil return end
-        restore()
-    end)
-    bar.logo = bar:CreateTexture(nil, "ARTWORK")
-    bar.logo:SetSize(B.LOGO, B.LOGO)
-    bar.logo:SetPoint("LEFT", B.LOGO_X, 0)
-    bar.logo:SetTexture(PORTRAIT)
-    if bar.CreateMaskTexture and bar.logo.AddMaskTexture then
-        local mask = bar:CreateMaskTexture()
-        mask:SetAllPoints(bar.logo)
-        mask:SetTexture(W.DISC, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        bar.logo:AddMaskTexture(mask)
-    end
-    bar.name = W.Text(bar, T.FONT.title, B.TEXT_W)
-    bar.name:SetPoint("LEFT", B.TEXT_X, B.NAME_Y)
-    bar.name:SetText("Amisia")
-    bar.page = W.Text(bar, T.FONT.hint, B.TEXT_W)
-    bar.page:SetPoint("LEFT", B.TEXT_X, B.PAGE_Y)
-    local okX, x = pcall(CreateFrame, "Button", nil, bar, "UIPanelCloseButtonNoScripts")
-    if not okX or not x then
-        x = CreateFrame("Button", nil, bar)
-        local t = W.Text(x, T.FONT.title)
-        t:SetPoint("CENTER")
-        t:SetText("x")
-    end
-    x:SetSize(B.X, B.X)
-    x:SetPoint("RIGHT", -B.X_R, 0)
-    x:SetScript("OnClick", function() bar:Hide() end)
-    W.Tooltip(x, L["Schließen"], L["Schließt die Leiste; /amisia öffnet das Fenster wieder."])
-    bar:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:AddLine("Amisia", 1, 0.82, 0)
-        GameTooltip:AddLine(L["Klick: das Fenster wieder öffnen. Ziehen: die Leiste verschieben."], 0.85, 0.85, 0.85, true)
-        GameTooltip:Show()
-    end)
-    bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    bar.close = x
-    bar:Hide()
-    return bar
+    return W.MiniBar(F, "AmisiaMiniBar", { title = "Amisia", closeTip = L["Schließt die Leiste; /amisia öffnet das Fenster wieder."],
+        back = function(right, top)
+            if right and top then
+                F:ClearAllPoints()
+                F:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", right, top)
+                savePosition()
+            end
+            ns.ShowPage(current or "overview")
+        end })
 end
-
--- The minimize button (D-71, D-84): the client's (UIPanelHideButtonNoScripts, the red "-"), left of
--- the close button, the frame's corner art for two buttons as the client's own minimizable windows;
--- without the template the old client's smaller-window button. In the flat window of the old
--- clients MIN_SIZE_OLD, centred on the close button.
-local function buildMinButton()
-    local modern = F.NineSlice ~= nil
-    local ok, b = pcall(CreateFrame, "Button", nil, F, "UIPanelHideButtonNoScripts")
-    if not ok or not b then
-        b = CreateFrame("Button", nil, F)
-        b:SetNormalTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Up")
-        b:SetPushedTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Down")
-        b:SetHighlightTexture("Interface\\Buttons\\UI-Panel-SmallerButton-Highlight", "ADD")
-    end
-    local size = modern and M.MIN_SIZE or M.MIN_SIZE_OLD
-    b:SetSize(size, size)
-    if F.CloseButton and modern then
-        -- its top at the window's top (the close button's template hangs 1 px over it)
-        b:SetPoint("TOPRIGHT", F.CloseButton, "TOPLEFT", 0, -1)
-        W.TwoButtonBorder(F)
-    elseif F.CloseButton then
-        b:SetPoint("RIGHT", F.CloseButton, "LEFT", 0, 0)
-    else
-        b:SetPoint("TOPRIGHT", -M.MIN_SIZE, 0)
-    end
-    b:SetScript("OnClick", function() minimize() end)
-    W.Tooltip(b, L["Minimieren"], L["Klappt das Fenster zu einer kleinen Leiste zusammen; ein Klick darauf öffnet es wieder."])
-    return b
-end
+local function restore() if mini then mini:Open() end end
 
 -- A square button of the head (D-73): dark with the gold edge, a gold sign (a symbol from art, else
 -- the glyph) and a soft gold light under the mouse.
@@ -1227,7 +1129,7 @@ local function build()
     head.logo, head.name, head.sub = logo, name, sub
     -- the feedback button at the head's right end; close and minimize are the client's (D-84)
     local closeBtn = F.CloseButton
-    minBtn = buildMinButton()
+    minBtn = W.MinButton(F, minimize)
     F.opacity = buildAlphaSlider(minBtn)
     local feedBtn = headButton(head, T.NAV_ICONS.feedback, "?", L["Feedback"], L["Einen Fehler melden oder einen Wunsch schicken."],
         function()

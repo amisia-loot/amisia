@@ -994,6 +994,8 @@ T.SRROUND = {
     PICK_W = 640, PICK_H = 520, PICK_ROWS = 17, PICK_ITEM_ROWS = 12, HR_W = 80,   -- the window "Hard-Reserves wählen"
     -- the buttons and framed links (user 2026-12-16) at least BUTTON_MIN wide; "Raider" RAIDERS_DY over the state line
     BUTTON_MIN = 90, RAIDERS_DY = 5,
+    MINI_W = 250,   -- the bar it folds to (F-323)
+    GIVE_W = 400, GIVE_OTHERS = 8,   -- the menu "Übergeben...": at most so many who may but cannot
     -- the window "Eigene Items" (F-311): the box for a link or an id (ADD_BOX wide) with "Hinzufügen" ADD_Y under the
     -- title, the hint line HINT_Y, the list of XPICK_ROWS rows from LIST_Y, "Entfernen" REMOVE_W wide
     XPICK_W = 440, XPICK_H = 470, ADD_Y = -34, ADD_BOX = 260, HINT_Y = -62, XLIST_Y = -86, XPICK_ROWS = 9, REMOVE_W = 80,

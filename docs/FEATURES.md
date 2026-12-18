@@ -116,6 +116,24 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-324 Lauf-Zeiten minimieren
+- Version: 2.158.0
+- Status: gebaut
+- Prüfung: Wenn du im Fenster "Lauf-Zeiten" auf das rote Minus neben dem X klickst, dann bleibt eine kleine Leiste mit Dungeon, laufender Zeit und "3/8 Bosse"; ein Klick darauf öffnet das Fenster dort wieder.
+- Prüfung: Wenn du den Dungeon zurücksetzt und neu anfängst, während es minimiert ist, dann kommt beim ersten Kampf nur die Leiste, nicht das große Fenster.
+- Prüfung: Wenn der Lauf ohne Ende aufhört (zurückgesetzt, "Lauf abbrechen"), dann verschwindet die Leiste; `/amisia zeiten` öffnet das ganze Fenster.
+- Prüfung: Wenn ein Kampf oder Bosskampf beginnt oder endet, du stirbst oder ein anderer den Dungeon zurückgesetzt hat, dann bleibt das Fenster oder die Leiste offen und die Uhr läuft.
+- Prüfung: Wenn du Fenster oder Leiste mit dem X schließt, dann bleibt es für diesen Lauf zu, auch nach einem Ladebildschirm.
+- Notiz: Nutzer 2026-12-18 mit einem Bild des Fensters: "Können wir hier auch 'n Minimierbutton reinmachen?" `W.MinButton`, `W.MiniBar` wie F-323; "minimiert" steht in `settings.runTimerWindow.folded`.
+
+### F-323 SR-Fenster minimieren
+- Version: 2.158.0
+- Status: gebaut
+- Prüfung: Wenn du im SR-Fenster auf das rote Minus links neben dem X klickst, dann klappt es zu einer kleinen Leiste zusammen; ein Klick auf die Leiste öffnet es dort wieder, Ziehen verschiebt sie.
+- Prüfung: Wenn die Leiste zu sehen ist und jemand reserviert oder die Runde geschlossen wird, dann ändert sich ihre zweite Zeile ("Raider (3/25)", "Geschlossen", bei Raidern "Noch 1 von 2 frei").
+- Prüfung: Wenn die Runde beendet wird, dann verschwindet die Leiste.
+- Notiz: Nutzer 2026-12-18: "beim SR-Fenster auch so 'n Minimier-Button machen wie im Hauptfenster". Gemeinsame Teile `W.MinButton`, `W.MiniBar` (D-71).
+
 ### F-322 Alle Fenster ziehbar, Rahmen wie im Spiel
 - Version: 2.157.0
 - Status: gebaut
@@ -1887,7 +1905,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.154.2
 - Status: gebaut
 - Braucht: Raid
-- Prüfung: Wenn der Leiter einer offenen SR-Runde im SR-Fenster "Übergeben..." klickt, dann stehen im Menü nur Offiziere, der Raidleiter und der Plündermeister mit aktuellem Amisia, kein Anführer einer Fünfergruppe, der nur Raider ist; von selbst fragt Amisia nur, wenn der Gruppen- oder Raidanführer wechselt und der Neue auch Plündermeister ist (oder es keinen gibt), nicht wenn jemand beitritt.
+- Prüfung: Wenn der Leiter einer offenen SR-Runde im SR-Fenster "Übergeben..." klickt, dann stehen im Menü in Klassenfarbe nur Offiziere, der Raidleiter und der Plündermeister mit aktuellem Amisia (mit dieser Rolle dahinter), kein Anführer einer Fünfergruppe, der nur Raider ist; darunter grau, wer dürfte, aber kein oder ein zu altes Amisia hat, und wenn es niemand kann, "gerade niemand"; von selbst fragt Amisia nur, wenn der Gruppen- oder Raidanführer wechselt und der Neue auch Plündermeister ist (oder es keinen gibt), nicht wenn jemand beitritt.
 - Prüfung: Wenn der Neue "Übernehmen" klickt, dann hat er im SR-Fenster "SRs schließen" und "Beenden", "Alle SRs" zeigt dieselben Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <Neu>".
 - Prüfung: Wenn ein Raider danach im SR-Fenster reserviert, dann landet es beim Neuen, der Alte hat keine Leiter-Knöpfe mehr, und wer danach in den Raid kommt, sieht die Runde mit allen SRs (auch wenn der Neue nur Plündermeister ist).
 - Prüfung: Wenn ein Raider ohne Amisia danach dem Alten `!sr [Item]` flüstert, dann antwortet der Alte mit dem Hinweis auf den Neuen.
