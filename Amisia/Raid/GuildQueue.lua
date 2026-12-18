@@ -660,6 +660,7 @@ end
 -- own (the tooltip's, as the layer window's bar), the frame comes back when it opens.
 local function foldLook(on)
     foldParts(on)
+    if F.grip then F.grip:SetShown(not on) end
     if not F.NineSlice then return end
     if not F.foldBack then
         local ok, b = pcall(CreateFrame, "Frame", nil, F, "TooltipBackdropTemplate")
@@ -754,9 +755,7 @@ local function buildMinButton()
     b:SetSize(size, size)
     if F.CloseButton and modern then
         b:SetPoint("TOPRIGHT", F.CloseButton, "TOPLEFT", 0, -1)
-        if F.SetBorder and not pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortraitMinimizable") then
-            pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortrait")
-        end
+        W.TwoButtonBorder(F)
     elseif F.CloseButton then
         b:SetPoint("RIGHT", F.CloseButton, "LEFT", 0, 0)
     else

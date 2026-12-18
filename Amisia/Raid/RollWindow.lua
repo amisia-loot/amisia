@@ -24,6 +24,7 @@ local L = ns.L
 local W, T = ns.W, ns.Theme
 
 local WIDTH = 376                       -- three buttons of 108 with room for "Bedarf: 1500 GP"
+local FOOT_Y = 8                       -- the link "Einstellungen" over the lower edge
 local PAD = T.WINDOW_PAD                -- 8 lay under the frame's left border in the game, 12 touched it (2026-10-09)
 local ICON = 36
 local TEXT_X = PAD + ICON + 8            -- the item's name and the hints right of the icon
@@ -461,7 +462,7 @@ end
 
 local function build()
     F = W.Window("AmisiaRollWindow", WIDTH, TOP + ROW_H + 4, { title = L["Würfeln"], strata = "DIALOG", escape = false,
-        onDragStop = savePlace })
+        onDragStop = savePlace, resize = W.ScaleSetting("rollwin.scale") })
     F:SetScript("OnHide", function()
         -- the X closes it at any time: the rounds go, a new round opens it again
         rounds = {}
@@ -471,7 +472,7 @@ local function build()
     F.rows = rows
     -- the way to its switches (D-166): the section "Würfel-Fenster", under the rounds
     F.settings = W.SettingsLink(F, "rollwin")
-    F.settings:SetPoint("BOTTOMRIGHT", -PAD, 4)
+    F.settings:SetPoint("BOTTOMRIGHT", -PAD, FOOT_Y)
     place()
     applyScale()
 end
@@ -683,7 +684,7 @@ refresh = function()
             row:Hide()
         end
     end
-    F:SetHeight(y + T.CHIP_H + 4)
+    F:SetHeight(y + T.CHIP_H + FOOT_Y)
 end
 
 local function show()

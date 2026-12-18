@@ -319,7 +319,14 @@ local function schedulePreview()
 end
 
 local function buildPaste()
-    P = W.Window("AmisiaTemplatePaste", TT.PASTE_W, TT.PASTE_H, { title = L["Liste einfügen"], strata = "FULLSCREEN_DIALOG" })
+    P = W.Window("AmisiaTemplatePaste", TT.PASTE_W, TT.PASTE_H, { title = L["Liste einfügen"], strata = "FULLSCREEN_DIALOG",
+        resize = { minW = TT.PASTE_W, minH = TT.PASTE_H, maxW = TT.MAX_W, maxH = TT.MAX_H, fit = function(f, w, h)
+            local inner, more = w - 2 * T.WINDOW_PAD, h - TT.PASTE_H   -- the preview takes the room
+            f.hint:SetWidth(inner)
+            f.area:SetWidth(inner)
+            f.preview:SetSize(inner, TT.PREVIEW_H + more)
+            f.preview:SetMaxLines(TT.PREVIEW_LINES + math.floor(more / TT.PREVIEW_LINE_H))
+        end } })
     P:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     local pad, inner = T.WINDOW_PAD, TT.PASTE_W - 2 * T.WINDOW_PAD
     P.hint = W.Text(P, T.FONT.text, inner, true)

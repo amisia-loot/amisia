@@ -79,8 +79,14 @@ T.HEADER_H = 25       -- the section header (ListHeaderVisualTemplate)
 T.HEADER_TEXT_X = 8   -- its text from the left edge (and the collapse mark's room on the right: 24)
 T.SECTION_GAP = 12    -- after a section of rows (settings)
 T.WINDOW_PAD = 18     -- content of a side window from its left and right edge (12 still touched the border in the game)
--- how far the client's frame without portrait sets its left metal inside the window (W.Window moves it out)
-T.METAL_REACH = 11
+-- the client's window frame (D-242): the x of its left metal in its own portrait window, for which the window's
+-- ground is made (W.SeatMetal puts every border there), and where that ground starts (the template's Bg)
+T.METAL_LEFT = -13
+T.GROUND_LEFT = 2
+T.INSET_GROUND = 3    -- the ground of an inset ends under its gold line, not at the art's outer edge
+-- the grip in a window's lower right corner (F-322), inside the metal, SIZE square; a window without a layout of its
+-- own for other sizes is scaled between SCALE_MIN and SCALE_MAX
+T.GRIP = { SIZE = 12, X = -6, Y = 3, SCALE_MIN = 0.6, SCALE_MAX = 1.6, TEX = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-" }
 -- the tint of a green button (W.GreenButton) over the client's red one made grey
 T.GREEN_BUTTON = { 0.45, 0.95, 0.35 }
 T.YELLOW_BUTTON = { 1, 0.85, 0.25 }   -- the SR window's button (user 2026-12-16): gold-yellow, apart from the green start
@@ -131,9 +137,9 @@ T.MAIN = {
     -- GAP to the slider W x H (a thin track, TRACK its grey, the thumb THUMB_W x THUMB_H), GAP_R to the button
     ALPHA = { LABEL_W = 64, GAP = 6, W = 90, H = 16, TRACK = 0.45, THUMB_W = 6, THUMB_H = 12, GAP_R = 6 },
     -- the size the player can drag (the grip at the bottom right, the chat window's size grabber,
-    -- GRIP square in the frame's corner, GRIP_OUT past it): H_MIN to H_MAX and W_MIN to W_MAX, never
+    -- T.GRIP; GRIP the room the footer leaves it): H_MIN to H_MAX and W_MIN to W_MAX, never
     -- more than the screen; T.PAGE_H, T.PAGE_W_NOW and the side bar follow (D-68, D-71)
-    H_MIN = 667, H_MAX = 967, GRIP = 12, GRIP_OUT = -2,
+    H_MIN = 667, H_MAX = 967, GRIP = 16,
     W_MIN = 806, W_MAX = 1440,
     -- the bar the minimize button leaves (D-71; MINI: in the tooltip's frame, the logo LOGO square from
     -- LOGO_X, the name and under it the open page from TEXT_X, the close button X square X_R from the right)
@@ -576,13 +582,13 @@ T.RUNTIMER = { W = 300, PAD = 14, TOP = 30, COL_W = { 84, 80, 108 }, LABEL_H = 1
     RULE_GAP = 8, PORT = 32, PORT_GAP = 6, COLS = 7, SECTION_GAP = 8, HEAD_H = 16, RESULT_W = 170, RESULT_Y = 4,
     BOTTOM_H = 32, TICK = 0.2,
     -- the red cross CROSS square over the portrait of a boss killed or a rare seen dead; the coins of
-    -- "Gold" COIN square after their numbers (the client's money icons); the grip GRIP square in the
-    -- lower right corner scales the window between SCALE_MIN and SCALE_MAX (saved; 1 is its own size),
+    -- "Gold" COIN square after their numbers (the client's money icons); the grip in the
+    -- lower right corner (T.GRIP) scales the window between SCALE_MIN and SCALE_MAX (saved; 1 is its own size),
     -- the link "Alle Zeiten" ends GRIP_ROOM further left so the two do not touch
     CROSS = 22, CROSS_TEX = "Interface\\RaidFrame\\ReadyCheck-NotReady", COIN = 14,
     COINS = { { 10000, "Interface\\MoneyFrame\\UI-GoldIcon" }, { 100, "Interface\\MoneyFrame\\UI-SilverIcon" },
         { 1, "Interface\\MoneyFrame\\UI-CopperIcon" } },
-    GRIP = 16, GRIP_ROOM = 8, GRIP_TEX = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-", SCALE_MIN = 0.6, SCALE_MAX = 1.2 }
+    GRIP_ROOM = 8, SCALE_MIN = 0.6, SCALE_MAX = 1.2 }
 
 -- The dungeon bar (F-168, Gear/DungeonBar.lua, AmisiaDungeonBar): one row H high on a dark ground
 -- (SHADE) with a gold edge; the instance's name (at most NAME_W, the drag handle) PAD from the left,
@@ -596,8 +602,9 @@ T.RUNTIMER = { W = 300, PAD = 14, TOP = 30, COL_W = { 84, 80, 108 }, LABEL_H = 1
 -- ICON_X, its name and count over the reason from TEXT_X, the link "Löschen" at the right end, LINK_W);
 -- SCROLL room for the list's bar; the hint line in BOTTOM_H at the bottom, SET_W left free at its right end
 -- for the link "Einstellungen".
-T.QUESTITEMS = { W = 460, PAD = 12, TOP = 30, HEAD_H = 24, LIST_GAP = 6, ROWS = 10, ROW_H = 34, ICON = 24, ICON_X = 4,
-    TEXT_X = 34, LINK_W = 70, SCROLL = 16, BOTTOM_H = 30, SET_W = 100 }
+T.QUESTITEMS = { W = 472, PAD = 18, TOP = 30, HEAD_H = 24, LIST_GAP = 6, ROWS = 10, ROW_H = 34, ICON = 24, ICON_X = 4,
+    TEXT_X = 34, LINK_W = 70, SCROLL = 16, BOTTOM_H = 30, SET_W = 100,
+    MIN_W = 472, MIN_H = 200, MAX_W = 800, MAX_H = 1000 }   -- the grip
 
 -- The target window (F-203, Gear/Map.lua, AmisiaArrow): W x H (compact COMPACT_W wide) on a dark ground
 -- (SHADE) with a gold edge; the compass ring RING square PAD from the left, centred, the arrow ARROW
@@ -718,11 +725,11 @@ T.DMAP = {
 }
 
 -- The small dungeon map (F-291, Gear/DungeonMapWindow.lua, AmisiaDungeonMap): W x H at first, EDGE_X from the screen's
--- right edge, EDGE_Y over its middle; sized by the grip (GRIP square) between MIN_W x MIN_H and MAX_W x MAX_H; the map
+-- right edge, EDGE_Y over its middle; sized by the grip (T.GRIP) between MIN_W x MIN_H and MAX_W x MAX_H; the map
 -- TOP under the window's top, PAD from the edges; under it, FOOT_Y over the lower edge, the switches and at the right
 -- end, GRIP_ROOM left of the grip, the link "Einstellungen".
 T.DMAPWIN = { W = 360, H = 330, MIN_W = 290, MIN_H = 220, MAX_W = 1000, MAX_H = 800, EDGE_X = 60, EDGE_Y = 120,
-    PAD = 12, TOP = 28, FOOT_Y = 8, GRIP = 16, GRIP_ROOM = 8 }
+    PAD = 12, TOP = 28, FOOT_Y = 8, GRIP_ROOM = 8 }
 
 -- The window "Raid-Notiz" (F-196, Raid/RaidNoteWindow.lua, AmisiaRaidNote): W x H at first, EDGE_X from the
 -- screen's right edge; sized by the grip (GRIP square) between MIN_W x MIN_H and MAX_W x MAX_H; the line
@@ -746,7 +753,7 @@ T.RAIDNOTE = { W = 300, H = 220, EDGE_X = 220, MIN_W = 180, MIN_H = 90, MAX_W = 
 -- the title bar, GEAR_GAP left of the "-". Folded, the title FOLD_TEXT_X from the left, the "-" and the x FOLD_PAD
 -- from the right edge, both centred in the bar's height. Open, never lower than the client frame's corners together
 -- (else its side edges turn over above the title bar and the corner of the two buttons is gone), at least MIN_H.
-T.BGQUEUE = { W = 232, MIN_H = 90, EDGE_X = -360, TOP = 30, PAD = 8, BOTTOM = 8, BAR_H = 20, BAR_SHADE = 0.08, ROW_H = 16,
+T.BGQUEUE = { W = 240, MIN_H = 90, EDGE_X = -360, TOP = 30, PAD = 12, BOTTOM = 14, BAR_H = 20, BAR_SHADE = 0.08, ROW_H = 16,
     INDENT = 25, FOOT_H = 18, RIGHT_W = 82, ROWS = 40, FOLD_H = 30, MIN = 24, MIN_OLD = 32, ICON = 16, ICON_X = 3,
     ICON_GAP = 6, MINE_W = 2, GEAR = 16, GEAR_GAP = 2, FOLD_TEXT_X = 10, FOLD_PAD = 4 }
 
@@ -960,6 +967,10 @@ T.CHARS = {
 T.SRIMPORT = {
     W = 560, H = 614,
     DATE_Y = -32, BOX_Y = -50, BOX_H = 84, PREVIEW_Y = -140, TEXT_H = 26,
+    -- nothing to preview: two lines of help, the box over the empty room, the preview line (an error) under it
+    EMPTY_BOX_Y = -64, EMPTY_BOX_H = 448, EMPTY_PREVIEW_Y = -518,
+    -- the grip: the smallest and largest size, LIST_BOTTOM free under the list
+    MIN_W = 560, MIN_H = 454, MAX_W = 1000, MAX_H = 1100, LIST_BOTTOM = 70,
     MISS_Y = -172, MISS_H = 64, MISS_PAD = 8, MISS_TITLE_Y = -8, MISS_NAMES_Y = -32, MISS_BUTTON_Y = -5,
     HEAD_Y = -244, LIST_Y = -262, ROWS = 7, ROW_H = 40,
     NAME_X = 8, NAME_Y = -5, STATUS_Y = -21, STATUS_W = 232, SUGGEST_MAX_W = 120, SUGGEST_Y = -19,
@@ -978,7 +989,7 @@ T.SRROUND = {
     LEFT_W = 200, SEARCH_Y = -58, CAT_Y = -86, CAT_ROWS = 18, CAT_ROW_H = 22, CAT_PAD = 8,
     ITEM_X = 220, ITEM_Y = -58, ITEM_ROWS = 13, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
     ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10,
-    LIST_BOTTOM = 72, GRIP = 16, MIN_W = 560, MIN_H = 360, MAX_W = 1400, MAX_H = 1100,   -- the grip sizes it within these
+    LIST_BOTTOM = 72, PICK_BOTTOM = 50, XPICK_BOTTOM = 60, MIN_W = 560, MIN_H = 360, MAX_W = 1400, MAX_H = 1100,   -- the grip sizes it within these
     START_W = 380, START_H = 360, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 150,
     PICK_W = 640, PICK_H = 520, PICK_ROWS = 17, PICK_ITEM_ROWS = 12, HR_W = 80,   -- the window "Hard-Reserves wählen"
     -- the buttons and framed links (user 2026-12-16) at least BUTTON_MIN wide; "Raider" RAIDERS_DY over the state line
@@ -998,6 +1009,7 @@ T.SRROUND = {
 T.TEMPLATES = {
     PASTE_W = 480, PASTE_H = 560, HINT_Y = -30, HINT_H = 30, BOX_Y = -64, BOX_H = 130,
     PREVIEW_Y = -204, PREVIEW_H = 310, PREVIEW_LINES = 24, BUTTON_Y = 12, BUTTON_W = 110,
+    PREVIEW_LINE_H = 13, MAX_W = 900, MAX_H = 1000,   -- the grip
 }
 
 -- PASTE_*: the window "Gewichte einfügen" / "kopieren": the hint, the text, the preview, the buttons.
@@ -1006,6 +1018,7 @@ T.WEIGHTS = {
     INFO_Y = -32, SET_Y = -54, ACT_Y = -80, KIND_Y = -106, LIST_Y = -132, ROWS = 15, ROW_H = 22,
     LABEL_X = 8, LABEL_W = 260, BOX_W = 70, BOX_X = 6, NAME_W = 200, SET_MAX_W = 200,
     HELP_Y = 40, RESULT_Y = 12, TEXT_H = 26,
+    MIN_W = 440, MIN_H = 360, MAX_W = 800, MAX_H = 1000, LIST_BOTTOM = 72,   -- the grip; under the list
     PASTE_W = 460, PASTE_H = 350, HINT_Y = -30, HINT_H = 28, BOX_Y = -62, BOX_H = 120, PREVIEW_Y = -190, PREVIEW_H = 92,
     BUTTON_Y = 12, BUTTON_W = 110,
 }
@@ -1399,6 +1412,7 @@ T.GROUPLOOT = {
     STATUS_Y = 84,                -- "12 von 24 passen automatisch"
     LIST_Y = 106, ROWS = 12, ROW_H = 22, NAME_W = 130,
     BUTTON_W = 110, BOTTOM = 14,
+    MIN_W = 380, MIN_H = 236, MAX_W = 800, MAX_H = 900, LIST_BOTTOM = 42,   -- the grip; under the list
 }
 
 -- the window "Neu in Amisia" (UI/WhatsNew.lua, F-236, AmisiaWhatsNewFrame): the news as scrolling text under
@@ -1411,6 +1425,7 @@ T.NEWS = {
     GAP = 10,             -- between the text and the button row
     BUTTON_W = 100,       -- "Schließen" (at least; FitChip)
     BOTTOM = 14,
+    MIN_W = 300, MAX_W = 900, MAX_H = 900,   -- the grip; not lower than at first
 }
 
 ---------------------------------------------------------------------------

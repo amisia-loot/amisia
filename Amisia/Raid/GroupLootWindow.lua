@@ -26,7 +26,10 @@ end
 
 local function build()
     local inner = S.W - 2 * T.WINDOW_PAD
-    F = W.Window("AmisiaGroupLootFrame", S.W, S.H, { title = L["Plündermeister"], strata = "HIGH", onShow = refresh })
+    F = W.Window("AmisiaGroupLootFrame", S.W, S.H, { title = L["Plündermeister"], strata = "HIGH", onShow = refresh,
+        resize = { minW = S.MIN_W, minH = S.MIN_H, maxW = S.MAX_W, maxH = S.MAX_H, fit = function(f, _, h)
+            f.list:Fit(math.floor((h - S.LIST_Y - S.LIST_BOTTOM) / S.ROW_H))
+        end } })
     F:SetPoint("CENTER", UIParent, "CENTER", S.X, 0)
     F.head = W.Text(F, T.FONT.hint, inner)
     F.head:SetPoint("TOPLEFT", T.WINDOW_PAD, -S.HEAD_Y)
@@ -50,8 +53,9 @@ local function build()
     F.list = W.List(F, S.ROWS, S.ROW_H, function(r)
         r.name = W.Text(r, T.FONT.body, S.NAME_W)
         r.name:SetPoint("LEFT", 6, 0)
-        r.state = W.Text(r, T.FONT.body, inner - T.SCROLLBAR_GAP - 8 - S.NAME_W - 18)
+        r.state = W.Text(r, T.FONT.body)
         r.state:SetPoint("LEFT", r.name, "RIGHT", 6, 0)
+        r.state:SetPoint("RIGHT", -6, 0)
     end, function(r, e)
         r.name:SetText(ns.ClassColored(e.name, e.class))
         r.state:SetText((e.s == "Y" and T.GREEN or e.s == "P" and T.GREY or e.s == "off" and T.GREY or T.RED) .. e.text .. "|r")

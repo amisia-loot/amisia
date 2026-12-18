@@ -44,9 +44,23 @@ assert(m.err and #m.rows == 0, "broken code")
 NS.ToggleSoftResFrame()
 local F = AmisiaSoftResFrame
 assert(F and F:IsShown())
+-- without a list: the whole help on two lines, the text box over the empty room
+local S = NS.Theme.SRIMPORT
+local function boxAt(y, h, py)
+    return F.box.points.TOPLEFT.y == y and F.box._h == h and F.previewText.points.TOPLEFT.y == py
+end
+assert(AmisiaDB.softres == nil and has(F.dateText:GetText(), "Keine Soft-Reserves."), F.dateText:GetText())
+assert(F.dateText.wordWrap and F.dateText.maxLines == 2, "the help wraps")
+assert(boxAt(S.EMPTY_BOX_Y, S.EMPTY_BOX_H, S.EMPTY_PREVIEW_Y) and not F.miss:IsShown() and not F.list:IsShown(), "the box fills the window")
+assert(S.EMPTY_PREVIEW_Y <= S.EMPTY_BOX_Y - S.EMPTY_BOX_H and S.H + S.EMPTY_PREVIEW_Y - S.TEXT_H >= S.RESULT_Y + S.TEXT_H, "box, preview line, result")
+-- a broken code: its reason under the big box
+F.editBox:SetText("eNpljzFPxDAMhf+L5wxNVdoj27EwggSIAXVwa1dEpMnJSVmq")
+NS.SoftResImportPreview()
+assert(F.previewText:GetText() ~= "" and boxAt(S.EMPTY_BOX_Y, S.EMPTY_BOX_H, S.EMPTY_PREVIEW_Y), "an error keeps the big box")
 F.editBox:SetText(CSV)
 NS.SoftResImportPreview()   -- the stub fires no OnTextChanged on SetText
 assert(has(F.previewText:GetText(), "Vorschau gegen Raid (5)") and has(F.previewText:GetText(), "1 Klasse falsch"), F.previewText:GetText())
+assert(boxAt(S.BOX_Y, S.BOX_H, S.PREVIEW_Y) and not F.dateText.wordWrap and F.list:IsShown(), "with a preview the box is small")
 assert(F.miss:IsShown() and has(F.miss.title:GetText(), "Im Raid ohne Reserve · 3"), F.miss.title:GetText())
 assert(has(F.miss.names:GetText(), "Bobbington") and has(F.miss.names:GetText(), "Anna Bergmann"))
 assert(not F.miss.remind:IsEnabled() and not F.miss.post:IsEnabled(), "not taken yet: no reminders, no post")

@@ -20,7 +20,6 @@ local PAGE_W0 = T.PAGE_W   -- and at its own width (WIDTH)
 local DOT = "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:10:10:0:0|t "
 local PORTRAIT = "Interface\\AddOns\\Amisia\\Media\\Icons\\Amisia"
 local WINDOW_SIGN = "Interface\\ChatFrame\\UI-ChatIcon-Maximize-Up"
-local GRABBER = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
 
 local H = T.HUB
 local F, mini, minBtn, navHead, viewText, nav, content, statusBar, statusText, menuBtn, helpBtn, settingsBtn, search, results, noHits, searchHint, homeBtn, grip
@@ -517,13 +516,7 @@ end
 -- The grip at the bottom right corner: the chat window's size grabber. Dragging it sets the size
 -- under the cursor; the window's top left stays where it is (anchored there for the drag).
 local function buildGrip()
-    local g = CreateFrame("Button", nil, F)
-    g:SetSize(M.GRIP, M.GRIP)
-    g:SetPoint("BOTTOMRIGHT", M.GRIP_OUT, -M.GRIP_OUT)
-    g:SetFrameLevel(F:GetFrameLevel() + 20)
-    g:SetNormalTexture(GRABBER .. "Up")
-    g:SetPushedTexture(GRABBER .. "Down")
-    g:SetHighlightTexture(GRABBER .. "Highlight")
+    local g = W.GripButton(F)
     local startX, startY, startW, startH
     local function cursor()
         local x, y = GetCursorPosition()
@@ -671,11 +664,7 @@ local function buildMinButton()
     if F.CloseButton and modern then
         -- its top at the window's top (the close button's template hangs 1 px over it)
         b:SetPoint("TOPRIGHT", F.CloseButton, "TOPLEFT", 0, -1)
-        if F.SetBorder then
-            if not pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortraitMinimizable") then
-                pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortrait")
-            end
-        end
+        W.TwoButtonBorder(F)
     elseif F.CloseButton then
         b:SetPoint("RIGHT", F.CloseButton, "LEFT", 0, 0)
     else
@@ -1135,7 +1124,7 @@ end
 
 local function build()
     -- the client's own window frame (D-84): its border, title bar with "Amisia" and its red X
-    F = W.Window("AmisiaFrame", WIDTH, HEIGHT, { strata = "FULLSCREEN", title = "Amisia",
+    F = W.Window("AmisiaFrame", WIDTH, HEIGHT, { strata = "FULLSCREEN", title = "Amisia", resize = false,
         onShow = function(self)
             if self.Raise then self:Raise() end
             -- another screen or scale since the last open: the size stays on it
@@ -1156,9 +1145,9 @@ local function build()
     ns.ApplyAlpha()
     -- the windows it lifted over itself go back to their own strata (F-208)
     F:HookScript("OnHide", function() W.BackFromMain() end)
-    -- the hub's dark ground inside the frame; on the left up to the metal, which W.Window moved out by
-    -- F.metalReach (user 2026-12-16: "der hintergrund ... muss bis zum blizzardrahmen")
-    local left = M.FRAME_X - (F.metalReach or 0)
+    -- the hub's dark ground inside the frame, on the left from where the client's ground starts, under the metal
+    -- (user 2026-12-16: "der hintergrund ... muss bis zum blizzardrahmen")
+    local left = F.NineSlice and T.GROUND_LEFT or M.FRAME_X
     F.groundLeft = left
     F.ground = F:CreateTexture(nil, "BACKGROUND", nil, 1)
     F.ground:SetPoint("TOPLEFT", left, -M.FRAME_TOP)

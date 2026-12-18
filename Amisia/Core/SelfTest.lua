@@ -1754,15 +1754,16 @@ ST.Kit.finish = finish
 local D, reportText, rerun
 
 local function build()
-    local W = ns.W
-    D = W.Window("AmisiaSelfTestFrame", 640, 500, { title = L["Amisia-Selbsttest"], strata = "FULLSCREEN_DIALOG" })
+    local W, PAD = ns.W, ns.Theme.WINDOW_PAD
+    D = W.Window("AmisiaSelfTestFrame", 640, 500, { title = L["Amisia-Selbsttest"], strata = "FULLSCREEN_DIALOG",
+        resize = { minW = 640, minH = 240, maxW = 1200, maxH = 1000, fit = function(f, w) f.intro:SetWidth(w - 2 * PAD) end } })
     D:SetPoint("CENTER", 0, 20)
-    D.intro = W.Text(D, "GameFontHighlightSmall", 612, true)
-    D.intro:SetPoint("TOPLEFT", 14, -32)
+    D.intro = W.Text(D, "GameFontHighlightSmall", 640 - 2 * PAD, true)
+    D.intro:SetPoint("TOPLEFT", PAD, -32)
     D.intro:SetText(L["Prüft im Client alles, was die Pläne offen lassen. Nichts wird gesendet."])
     D.area = W.EditArea(D)
-    D.area:SetPoint("TOPLEFT", 12, -52)
-    D.area:SetPoint("BOTTOMRIGHT", -12, 44)
+    D.area:SetPoint("TOPLEFT", PAD, -52)
+    D.area:SetPoint("BOTTOMRIGHT", -PAD, 44)
     -- read-only like the export box: typing puts the text back and marks it
     D.area.box:SetScript("OnTextChanged", function(self, userInput)
         if userInput then
@@ -1771,13 +1772,13 @@ local function build()
         end
     end)
     D.hint = W.Text(D, "GameFontDisableSmall", 330)
-    D.hint:SetPoint("BOTTOMLEFT", 14, 18)
+    D.hint:SetPoint("BOTTOMLEFT", PAD, 18)
     D.hint:SetText(L["Strg+A, Strg+C und im Chat an uns einfügen."])
     D.mark = W.Link(D, L["Alles markieren"], function()
         D.area.box:SetFocus()
         D.area.box:HighlightText()
     end)
-    D.mark:SetPoint("BOTTOMRIGHT", -12, 12)
+    D.mark:SetPoint("BOTTOMRIGHT", -PAD, 12)
     D.again = W.Button(D, L["Erneut prüfen"], 120, function() if rerun then rerun() end end)
     D.again:SetPoint("RIGHT", D.mark, "LEFT", -6, 0)
 end

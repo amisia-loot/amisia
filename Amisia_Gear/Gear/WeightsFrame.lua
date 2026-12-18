@@ -343,7 +343,14 @@ local function applyPaste()
 end
 
 local function buildPaste()
-    P = W.Window("AmisiaWeightsPaste", WT.PASTE_W, WT.PASTE_H, { title = L["Gewichte einfügen"], strata = "FULLSCREEN_DIALOG" })
+    P = W.Window("AmisiaWeightsPaste", WT.PASTE_W, WT.PASTE_H, { title = L["Gewichte einfügen"], strata = "FULLSCREEN_DIALOG",
+        resize = { minW = WT.PASTE_W, minH = WT.PASTE_H, maxW = WT.MAX_W, maxH = WT.MAX_H, fit = function(f, w, h)
+            local inner, more = w - 2 * T.WINDOW_PAD, h - WT.PASTE_H   -- the text box takes the room
+            f.hint:SetWidth(inner)
+            f.area:SetSize(inner, WT.BOX_H + more)
+            f.preview:SetWidth(inner)
+            f.preview:SetPoint("TOPLEFT", T.WINDOW_PAD, WT.PREVIEW_Y - more)
+        end } })
     P:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
     local pad, inner = T.WINDOW_PAD, WT.PASTE_W - 2 * T.WINDOW_PAD
     P.hint = W.Text(P, T.FONT.text, inner, true)
@@ -456,7 +463,13 @@ ns.WeightsRefresh = function() refresh() end
 
 local function build()
     F = W.Window("AmisiaWeightsFrame", WT.W, WT.H, { title = L["Gewichte"],
-        onShow = function() refresh() end })
+        onShow = function() refresh() end,
+        resize = { minW = WT.MIN_W, minH = WT.MIN_H, maxW = WT.MAX_W, maxH = WT.MAX_H, fit = function(f, w, h)
+            local inner = w - 2 * T.WINDOW_PAD
+            for _, fs in ipairs({ f.info, f.empty, f.help, f.result }) do fs:SetWidth(inner) end
+            f.list:SetWidth(inner - T.SCROLL_ROOM)
+            f.list:Fit(math.floor((h + WT.LIST_Y - WT.LIST_BOTTOM) / WT.ROW_H))
+        end } })
     F:SetPoint("CENTER", UIParent, "CENTER", 380, 20)
     local pad, inner = T.WINDOW_PAD, WT.W - 2 * T.WINDOW_PAD
 

@@ -7134,3 +7134,22 @@ Karten zeigen die Karten, die das Spiel selbst gezeichnet hat.
 **Folge:** Clients auf Russisch, Italienisch und Spanisch (Mexiko) haben diese Zeichnungen nicht und behalten die Kacheln. Die Schrift auf ihnen ist englisch, sie gehört zum Bild.
 **Durchgesetzt durch:** `tests/test_dungeon_drawn_map.lua`, `tests/test_dungeon_map_view.lua` (beide Stile), `tests/test_dungeon_map_live.lua`,
 `tools/tests/test_build_dungeonmaps.py`.
+
+## D-242 Jedes Fenster hat einen Griff; Rahmen und Grund nach den Maßen des Clients
+
+**Datum:** 2026-12-18
+**Entscheidung:** (F-322; Nutzer: "alle Fenster, die wir öffnen, so unten rechts kleiner größer ziehen wie im Hauptfenster", "der linke Rand ...
+irgendwie eingefügt", "soll alles original sein, aussehen wie Standardfenster aus WoW Forever")
+- **Griff:** `W.Window` gibt jedem Fenster den Griff unten rechts (`T.GRIP`, das Bild von `PanelResizeButtonTemplate`, innerhalb des Metalls).
+  Mit `opts.resize = { minW, minH, maxW, maxH, fit }` ändert er die Größe, und `fit` ordnet den Inhalt neu (Listen: `list:Fit`); ohne Angabe
+  skaliert er das ganze Fenster (0,6 bis 1,6), weil ein fester Aufbau nur so ganz bleibt. `resize = false`: das Fenster hat einen eigenen Griff
+  (Hauptfenster, SR-Fenster, Raid-Notiz, Dungeonkarte, Lauf-Zeiten), auch er über `W.GripButton`. Ein Rechtsklick stellt die eigene Größe wieder her.
+- **Ein Wert, nicht zwei:** Würfel-Fenster und Talentrechner hatten schon einen Regler; ihr Griff setzt dieselbe Einstellung (`W.ScaleSetting`).
+- **Rahmen:** Das linke Metall sitzt, wo das Porträtfenster des Clients es hat (`W.SeatMetal`, `T.METAL_LEFT`), gelesen aus der Ecke des Rahmens,
+  denn jede Vorlage ohne Porträt rückt sie anders ein. Grund und Schattierung unter der Titelleiste beginnen beide bei `T.GROUND_LEFT`. Nach
+  jedem `SetBorder` noch einmal (`W.TwoButtonBorder`). Der Grund eines Kastens endet unter seiner Goldlinie (`T.INSET_GROUND`).
+**Grund:** Bis 2.156.0 war nur das Metall um feste 11 px verschoben: links saß es 6 px weiter außen als rechts, und die Schattierung begann 7 px
+zu spät (heller Streifen, gemessen am Bild des Nutzers).
+**Folge:** `T.METAL_REACH` und `F.metalReach` entfallen. Inhalt hält `T.WINDOW_PAD` vom Rand, sonst liegt er rechts unten unter dem Griff.
+**Durchgesetzt durch:** `tests/test_window_grip.lua`, `tests/test_style.lua` (Metall, Grund, Schattierung), `tools/ui_layout.py rules` (Griff und
+Knöpfe überlappen nicht; neue Aufnahmen des leeren Import-Fensters und der SR-Fenster).

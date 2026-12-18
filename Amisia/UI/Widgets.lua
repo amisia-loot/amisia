@@ -1170,7 +1170,9 @@ function W.Inset(parent, kind)
     f.fill = function(a, g, b, alpha)
         if not f.ground then
             f.ground = f:CreateTexture(nil, "BACKGROUND")
-            f.ground:SetAllPoints()
+            local g = f.border and T.INSET_GROUND or 0
+            f.ground:SetPoint("TOPLEFT", g, -g)
+            f.ground:SetPoint("BOTTOMRIGHT", -g, g)
         end
         if type(a) == "string" then
             if hasAtlas(a) then f.ground:SetAtlas(a) else f.ground:Hide() end
@@ -2238,11 +2240,189 @@ function W.Picker(parent, width, onPick)
     return p
 end
 
+-- The left metal of window F where the client's portrait window has it (T.METAL_LEFT). The layouts without a
+-- portrait set it further in, each by its own amount, and the ground showed left of it (users 2026-12-15 and
+-- 2026-12-18). Run again after every SetBorder.
+function W.SeatMetal(F)
+    local nine = F.NineSlice
+    if not (nine and nine.ClearAllPoints) then return end
+    local corner, x = nine.TopLeftCorner, nil
+    if corner and corner.GetPoint then x = select(4, corner:GetPoint(1)) end
+    local out = math.max(0, (tonumber(x) or -8) - T.METAL_LEFT)
+    nine:ClearAllPoints()
+    nine:SetPoint("TOPLEFT", F, "TOPLEFT", -out, 0)
+    nine:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
+end
+
+-- The border of a window with a button beside the close button (the client's corner art for two).
+function W.TwoButtonBorder(F)
+    if not F.SetBorder then return end
+    if not pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortraitMinimizable") then
+        pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortrait")
+    end
+    W.SeatMetal(F)
+end
+
+---------------------------------------------------------------------------
+-- The grip (F-322, D-242): every window is sized at its lower right corner
+---------------------------------------------------------------------------
+-- The saved size of the window `name`: settings.windowSize[name] = { s = scale } or { w, h }.
+local function savedSize(name, make)
+    local st = name and AmisiaDB and AmisiaDB.settings
+    if not st then return nil end
+    if type(st.windowSize) ~= "table" then
+        if not make then return nil end
+        st.windowSize = {}
+    end
+    if make and type(st.windowSize[name]) ~= "table" then st.windowSize[name] = {} end
+    local e = st.windowSize[name]
+    return type(e) == "table" and e or nil
+end
+
+local function within(v, low, high) return math.max(low, math.min(high, v)) end
+
+-- The grabber art of the client's PanelResizeButtonTemplate in F's lower right corner, inside and over the metal.
+function W.GripButton(F)
+    local G = T.GRIP
+    local g = CreateFrame("Button", nil, F)
+    g:SetSize(G.SIZE, G.SIZE)
+    if F.NineSlice then g:SetPoint("BOTTOMRIGHT", G.X, G.Y) else g:SetPoint("BOTTOMRIGHT", -1, 1) end
+    g:SetFrameLevel((F.NineSlice and F.NineSlice:GetFrameLevel() or F:GetFrameLevel() + 20) + 1)
+    g:SetNormalTexture(G.TEX .. "Up")
+    g:SetPushedTexture(G.TEX .. "Down")
+    g:SetHighlightTexture(G.TEX .. "Highlight")
+    return g
+end
+
+-- opts.resize of a window whose scale is a setting in percent (its slider and the grip are the same value).
+function W.ScaleSetting(path)
+    local it = ns.SettingItem(path) or {}
+    return { min = (it.min or 60) / 100, max = (it.max or 160) / 100,
+        get = function() return (tonumber(ns.Get(path)) or 100) / 100 end,
+        set = function(s) ns.Set(path, math.floor(s * 100 + 0.5)) end }
+end
+
+-- Gives window F its grip. R, the window's opts.resize:
+--   nil                                   the whole window is scaled (a fixed layout: questions, small tools)
+--   { min =, max =, get =, set = }        scaled, the scale kept by the window (a setting of its own)
+--   { minW, minH, maxW, maxH, fit = fn }  sized; fn(F, w, h) lays its content out for the size
+-- The top left corner stays; a right click gives the window its own size back. done(F) saves the window's place.
+local function addGrip(F, name, R, done)
+    local G = T.GRIP
+    R = R or {}
+    local w0, h0 = F:GetWidth(), F:GetHeight()
+    local g = W.GripButton(F)
+    local sized = R.fit ~= nil
+    local drag
+
+    local function parentScale()
+        local e = UIParent:GetEffectiveScale()
+        return e and e > 0 and e or 1
+    end
+    -- the top left corner back to its place on the screen (left, top in screen px)
+    local function anchor(left, top)
+        local e = F:GetEffectiveScale()
+        F:ClearAllPoints()
+        F:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left / e, (top - (UIParent:GetTop() or 0) * parentScale()) / e)
+    end
+    local function setSize(w, h)
+        w = within(w, R.minW, math.max(R.minW, math.min(R.maxW, UIParent:GetWidth() or R.maxW)))
+        h = within(h, R.minH, math.max(R.minH, math.min(R.maxH, UIParent:GetHeight() or R.maxH)))
+        F:SetSize(w, h)
+        R.fit(F, w, h)
+    end
+    local function setScale(s)
+        s = within(s, R.min or G.SCALE_MIN, R.max or G.SCALE_MAX)
+        F:SetScale(s)
+        return s
+    end
+    local function save()
+        if not sized and R.set then return R.set(F:GetScale()) end
+        local st = savedSize(name, true)
+        if not st then return end
+        if sized then
+            st.w, st.h = math.floor(F:GetWidth() + 0.5), math.floor(F:GetHeight() + 0.5)
+        else
+            st.s = math.floor(F:GetScale() * 100 + 0.5) / 100
+        end
+    end
+    local function corner()
+        local left, top, e = F:GetLeft(), F:GetTop(), F:GetEffectiveScale()
+        if not (left and top and e and e > 0) then return nil end
+        return left * e, top * e, e
+    end
+
+    local function follow()
+        if W.CombatLocked(F) then return end
+        local x, y = GetCursorPosition()
+        local dx, dy = (x or 0) - drag.x, drag.y - (y or 0)
+        if sized then
+            setSize(drag.w + dx / drag.e, drag.h + dy / drag.e)
+        else
+            -- along the window's diagonal, so pulling right and pulling down both count
+            local w, h = drag.w * drag.e, drag.h * drag.e
+            setScale(drag.s * (1 + (dx * w + dy * h) / (w * w + h * h)))
+        end
+        anchor(drag.left, drag.top)
+    end
+    follow = ns.Perf.Wrap("OnUpdate window resize", follow)
+    g:SetScript("OnMouseDown", function(self, button)
+        if button ~= "LeftButton" or W.CombatLocked(F) then return end
+        local left, top, e = corner()
+        if not left then return end
+        local x, y = GetCursorPosition()
+        drag = { left = left, top = top, e = e, x = x or 0, y = y or 0, w = F:GetWidth(), h = F:GetHeight(), s = F:GetScale() }
+        self:SetScript("OnUpdate", follow)
+    end)
+    local function stop(self)
+        if not drag then return end
+        self:SetScript("OnUpdate", nil)
+        local left, top = drag.left, drag.top
+        drag = nil
+        save()
+        -- a setting with steps rounds the scale: the corner stays with it too
+        if not W.CombatLocked(F) then anchor(left, top) end
+        if done then done(F) end
+    end
+    g:SetScript("OnMouseUp", function(self, button)
+        if button == "LeftButton" then return stop(self) end
+        if button ~= "RightButton" or drag or W.CombatLocked(F) then return end
+        local left, top = corner()
+        if sized then setSize(w0, h0) else setScale(1) end
+        if left then anchor(left, top) end
+        if not sized and R.set then
+            R.set(1)
+        elseif AmisiaDB and AmisiaDB.settings and type(AmisiaDB.settings.windowSize) == "table" then
+            AmisiaDB.settings.windowSize[name] = nil
+        end
+        if done then done(F) end
+    end)
+    g:SetScript("OnHide", stop)   -- the window closed mid-drag: no mouse up comes
+    W.Tooltip(g, L["Größe ändern"], sized and L["Ziehen: das Fenster breiter oder schmaler, höher oder niedriger. Rechtsklick: ursprüngliche Größe."]
+        or L["Ziehen: das ganze Fenster kleiner oder größer. Rechtsklick: ursprüngliche Größe."])
+
+    -- the saved size; a sized window lays its content out when it opens (its parts are built after this)
+    local st = savedSize(name)
+    if sized then
+        if st and tonumber(st.w) and tonumber(st.h) then
+            F:SetSize(within(st.w, R.minW, R.maxW), within(st.h, R.minH, R.maxH))
+        end
+        F:HookScript("OnShow", function(self) if not drag then setSize(self:GetWidth(), self:GetHeight()) end end)
+    elseif R.get then
+        setScale(tonumber(R.get()) or 1)
+    elseif st and tonumber(st.s) then
+        setScale(st.s)
+    end
+    if sized then g.limits, g.SizeTo = R, setSize end   -- for the layout rules and tests
+    F.grip = g
+    return g
+end
+
 -- A window in the look of Forever's own (PortraitFrameTemplate: the metal frame, the title bar
 -- with the gold title in the middle and the red close button, the portrait at the top left).
 -- opts: portrait (a texture; none makes a dialog without one, title over the whole bar), title,
 -- strata, background (an atlas stretched over the ground, or the template's rock), onShow,
--- onVisibility (runs on show and hide), onDragStop, escape (false: Escape does not close it). The
+-- onVisibility (runs on show and hide), onDragStop, resize (its grip, addGrip above; false: none or its own), escape (false: Escape does not close it). The
 -- close button hides the window directly: the
 -- template's goes through HideUIPanel, which is blocked in combat for an addon's button. Without
 -- the template the flat window of before, with the same fields and methods.
@@ -2268,25 +2448,12 @@ function W.Window(name, width, height, opts)
             if F.SetBorder then pcall(F.SetBorder, F, "ButtonFrameTemplateNoPortrait") end
             if F.SetPortraitShown then F:SetPortraitShown(false) end
             if F.SetTitleOffsets then F:SetTitleOffsets(0, 0) end
-            -- the layout without portrait sets its left metal T.METAL_REACH px inside the frame, and the rock ground
-            -- showed left of it (user 2026-12-15, "der hintergrund schaut etwas raus über den rahmen"): the metal moves
-            -- out to the frame's edge, the ground runs on under its inner side so no gap opens
-            if F.NineSlice and F.NineSlice.ClearAllPoints then
-                F.NineSlice:ClearAllPoints()
-                F.NineSlice:SetPoint("TOPLEFT", F, "TOPLEFT", -T.METAL_REACH, 0)
-                F.NineSlice:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
-                -- how far the metal now reaches out on the left, for a window with its own ground (the main window)
-                F.metalReach = T.METAL_REACH
-            end
-            if F.Bg and F.Bg.GetNumPoints then
-                for i = 1, F.Bg:GetNumPoints() do
-                    local point, rel, relPoint, x, y = F.Bg:GetPoint(i)
-                    if point == "TOPLEFT" then
-                        F.Bg:SetPoint("TOPLEFT", rel, relPoint, (x or 0) - T.METAL_REACH + 3, y or 0)
-                        break
-                    end
-                end
-            end
+            W.SeatMetal(F)
+        end
+        -- the shade under the title bar starts where the ground does; the template's starts 4 px later and leaves a
+        -- lighter strip at the left edge (user 2026-12-18)
+        if F.TopTileStreaks and F.TopTileStreaks.SetPoint then
+            F.TopTileStreaks:SetPoint("TOPLEFT", F, "TOPLEFT", T.GROUND_LEFT, -21)
         end
         if opts.background and F.Bg and hasAtlas(opts.background) then
             if F.Bg.SetHorizTile then F.Bg:SetHorizTile(false) end
@@ -2366,6 +2533,7 @@ function W.Window(name, width, height, opts)
         if self.Raise and not W.CombatLocked(self) then self:Raise() end
     end)
     if name ~= "AmisiaFrame" then F:HookScript("OnShow", W.AboveMain) end
+    if opts.resize ~= false then addGrip(F, name, opts.resize, opts.onDragStop) end
     return F
 end
 

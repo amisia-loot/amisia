@@ -4,7 +4,8 @@
 -- "Ansagen"), then one row per raider with the name in class colour, the finding under it (name
 -- unclear with the suggestions, wrong class, too many, fixed name, not in the raid) and the items as
 -- icons in their quality colour. Nothing is stored before "Übernehmen". With an empty text the
--- loaded list is shown (a list shared by another officer has no text).
+-- loaded list is shown (a list shared by another officer has no text); without one the text box
+-- fills the window.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -179,10 +180,38 @@ local function missingText(m)
     return table.concat(parts, ", ")
 end
 
+-- Without a preview the text box takes the room of the boxes below it, and the line above it may wrap
+-- (the help without a list); with one the box is small and the preview stands under it.
+local function layout(empty)
+    F.emptyLayout = empty
+    local pad, more = T.WINDOW_PAD, F:GetHeight() - S.H   -- what the grip added to the window's height
+    dateText:SetWordWrap(empty)
+    dateText:SetMaxLines(empty and 2 or 1)
+    F.box:ClearAllPoints()
+    F.box:SetPoint("TOPLEFT", pad, empty and S.EMPTY_BOX_Y or S.BOX_Y)
+    F.box:SetHeight(empty and S.EMPTY_BOX_H + more or S.BOX_H)
+    previewText:ClearAllPoints()
+    previewText:SetPoint("TOPLEFT", pad, empty and S.EMPTY_PREVIEW_Y - more or S.PREVIEW_Y)
+    F.list:SetShown(not empty)   -- it would lie over the large box and take its clicks and wheel
+end
+
+-- The window's parts for its size (the grip): the texts and boxes as wide as it, the list's rows that fit.
+local function fit(_, w, h)
+    local inner = w - 2 * T.WINDOW_PAD
+    for _, fs in ipairs({ dateText, previewText, resultText }) do fs:SetWidth(inner) end
+    F.box:SetWidth(inner)
+    F.miss:SetWidth(inner)
+    F.miss.names:SetWidth(inner - 2 * S.MISS_PAD)
+    F.list:SetWidth(inner - T.SCROLL_ROOM)
+    F.list:Fit(math.floor((h + S.LIST_Y - S.LIST_BOTTOM) / S.ROW_H))
+    layout(F.emptyLayout == true)
+end
+
 -- Fills everything below the text box from model (nil: nothing to show).
 local function showModel()
     if not F then return end
     local m = model
+    layout(not m or m.err ~= nil)
     previewText:SetText(m and m.head or "")
     local miss = F.miss
     local officer = ns.IsOfficerView()
@@ -269,7 +298,7 @@ local function build()
     -- a dialog in the client's frame without a portrait, the title in its bar; the side tab of the
     -- main window follows it
     F = W.Window("AmisiaSoftResFrame", S.W, S.H, { title = L["Soft-Reserves"], strata = "FULLSCREEN_DIALOG",
-        onShow = refresh,
+        onShow = refresh, resize = { minW = S.MIN_W, minH = S.MIN_H, maxW = S.MAX_W, maxH = S.MAX_H, fit = fit },
         onVisibility = function() if ns.UpdateSideTabs then ns.UpdateSideTabs() end end })
     F:SetPoint("CENTER", 0, 20)
     local pad, inner = T.WINDOW_PAD, S.W - 2 * T.WINDOW_PAD

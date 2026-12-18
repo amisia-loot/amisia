@@ -1385,6 +1385,16 @@ S.WINDOWS = {
         NS.SoftResImportPreview()
         return F
     end },
+    { key = "softresframe-empty", view = "officer", open = function()
+        -- no list loaded and nothing pasted: the help and the text box over the whole window
+        NS.ToggleSoftResFrame()
+        local F, list = AmisiaSoftResFrame, AmisiaDB.softres
+        AmisiaDB.softres = nil
+        F.editBox:SetText("")
+        NS.SoftResImportRefresh()
+        AmisiaDB.softres = list
+        return F
+    end },
     { key = "gearframe", view = "raider", open = function()
         NS.ToggleGearFrame()
         return AmisiaGearFrame
@@ -1573,6 +1583,28 @@ S.WINDOWS = {
         return AmisiaSelfTestFrame
     end },
     -- the quest items to clear away (F-173)
+    -- the windows of the SR round (F-309, F-311)
+    { key = "srstart", view = "officer", open = function()
+        STUB.leader = true
+        NS.SRRound.Window.ShowStart()
+        AmisiaSRRoundStart.raid:SetValue("barrow")
+        NS.SRRound.Window.StartHardText()
+        return AmisiaSRRoundStart
+    end },
+    { key = "srhard", view = "officer", open = function()
+        NS.SRRound.Window.ShowStart()
+        AmisiaSRRoundStart.raid:SetValue("barrow")
+        AmisiaSRRoundStart.hard:Click()
+        AmisiaSRRoundStart:Hide()
+        return AmisiaSRHardPicker
+    end },
+    { key = "srextra", view = "officer", open = function()
+        NS.SRRound.Window.ShowStart()
+        AmisiaSRRoundStart.raid:SetValue("barrow")
+        AmisiaSRRoundStart.extra:Click()
+        AmisiaSRRoundStart:Hide()
+        return AmisiaSRExtraPicker
+    end },
     { key = "questitems", view = "raider", open = function() return S.questItems() end },
     -- the window of an item that starts a quest (F-181)
     { key = "queststart", view = "raider", open = function() return S.questStart() end },

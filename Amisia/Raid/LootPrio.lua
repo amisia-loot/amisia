@@ -515,7 +515,7 @@ end, "BOTTOMLEFT", 1, { GOLD[1], 0.7, 0.28 })
 -- The edit dialog
 ---------------------------------------------------------------------------
 local D
-local DW, DH = 380, 196
+local DW, DH = 392, 196
 
 local function dialogSave()
     local e, why = ns.EditLootPrio(D.item, D.order:GetText(), D.note:GetText())
@@ -544,29 +544,30 @@ local function dialogClear()
 end
 
 local function buildDialog()
+    local PAD = T.WINDOW_PAD
     D = W.Window("AmisiaPrioDialog", DW, DH, { title = L["Loot-Prio"], strata = "FULLSCREEN_DIALOG" })
     D:SetPoint("CENTER", 0, 160)
-    D.itemText = W.Text(D, T.FONT.body, DW - 24)
-    D.itemText:SetPoint("TOPLEFT", 12, -32)
+    D.itemText = W.Text(D, T.FONT.body, DW - 2 * PAD)
+    D.itemText:SetPoint("TOPLEFT", PAD, -32)
     local lab = W.Text(D, T.FONT.text, 80)
-    lab:SetPoint("TOPLEFT", 12, -60)
+    lab:SetPoint("TOPLEFT", PAD, -60)
     lab:SetText(L["Reihenfolge"])
-    D.order = W.LineEdit(D, DW - 24 - 84, function() end)
+    D.order = W.LineEdit(D, DW - 2 * PAD - 84, function() end)
     D.order:SetPoint("LEFT", lab, "RIGHT", 4, 0)
     D.order:SetMaxLetters(MAX_LINE)   -- ten full names with roles reach about 700 characters
     local noteLab = W.Text(D, T.FONT.text, 80)
-    noteLab:SetPoint("TOPLEFT", 12, -88)
+    noteLab:SetPoint("TOPLEFT", PAD, -88)
     noteLab:SetText(L["Notiz"])
-    D.note = W.LineEdit(D, DW - 24 - 84, function() end)
+    D.note = W.LineEdit(D, DW - 2 * PAD - 84, function() end)
     D.note:SetPoint("LEFT", noteLab, "RIGHT", 4, 0)
     D.note:SetMaxLetters(NOTE_MAX)
-    D.hint = W.Text(D, T.FONT.hint, DW - 24, true)
-    D.hint:SetPoint("TOPLEFT", 12, -112)
+    D.hint = W.Text(D, T.FONT.hint, DW - 2 * PAD, true)
+    D.hint:SetPoint("TOPLEFT", PAD, -112)
     D.hint:SetHeight(36)
     D.hint:SetJustifyV("TOP")
     D.save = W.Button(D, L["Speichern"], 90, dialogSave)
     W.FitChip(D.save, 90)
-    D.save:SetPoint("BOTTOMLEFT", 12, 12)
+    D.save:SetPoint("BOTTOMLEFT", PAD, 12)
     -- one click: the item's prio goes at once (the same empty edit "Leeren" and "Speichern" made)
     D.clear = W.Link(D, L["Leeren"], function() dialogClear() end)
     W.Tooltip(D.clear, L["Leeren"], L["Löscht die Prio dieses Items sofort (auch die der Website und des Raids)."])
@@ -574,7 +575,7 @@ local function buildDialog()
     D.clear:SetPoint("LEFT", D.save, "RIGHT", 6, 0)
     D.cancel = W.Button(D, L["Abbrechen"], 86, function() D:Hide() end)
     W.FitChip(D.cancel, 86)
-    D.cancel:SetPoint("BOTTOMRIGHT", -12, 12)
+    D.cancel:SetPoint("BOTTOMRIGHT", -PAD, 12)
     ns.PrioDialog = D
 end
 

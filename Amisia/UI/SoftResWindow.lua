@@ -432,13 +432,7 @@ function RW.Fit()
 end
 
 buildGrip = function()
-    local g = CreateFrame("Button", nil, F)
-    g:SetSize(S.GRIP, S.GRIP)
-    g:SetPoint("BOTTOMRIGHT", -2, 2)
-    g:SetFrameLevel(F:GetFrameLevel() + 10)
-    g:SetNormalTexture(T.RUNTIMER.GRIP_TEX .. "Up")
-    g:SetPushedTexture(T.RUNTIMER.GRIP_TEX .. "Down")
-    g:SetHighlightTexture(T.RUNTIMER.GRIP_TEX .. "Highlight")
+    local g = W.GripButton(F)
     local sx, sy, sw, sh
     local function cursor()
         local x, y = GetCursorPosition()
@@ -481,7 +475,7 @@ buildGrip = function()
 end
 
 local function build()
-    F = W.Window("AmisiaSRRoundFrame", S.W, S.H, { title = L["SR-Fenster"], strata = "HIGH", onShow = refresh,
+    F = W.Window("AmisiaSRRoundFrame", S.W, S.H, { title = L["SR-Fenster"], strata = "HIGH", onShow = refresh, resize = false,
         onDragStop = function(f) W.SaveWindowPlace(f, place()) end })
     local st = place()
     F:SetSize(st.w or S.W, st.h or S.H)
@@ -726,7 +720,11 @@ local function pickRefresh()
 end
 
 local function buildPick()
-    pickF = W.Window("AmisiaSRHardPicker", S.PICK_W, S.PICK_H, { title = L["Hard-Reserves wählen"], strata = "DIALOG", onShow = pickRefresh })
+    pickF = W.Window("AmisiaSRHardPicker", S.PICK_W, S.PICK_H, { title = L["Hard-Reserves wählen"], strata = "DIALOG", onShow = pickRefresh,
+        resize = { minW = S.MIN_W, minH = S.MIN_H, maxW = S.MAX_W, maxH = S.MAX_H, fit = function(f, _, h)
+            f.cats:Fit(math.floor((h + S.SEARCH_Y - S.PICK_BOTTOM) / S.CAT_ROW_H))
+            f.items:Fit(math.floor((h + S.SEARCH_Y - S.PICK_BOTTOM) / S.ITEM_ROW_H))
+        end } })
     pickF:SetPoint("CENTER", 0, 40)
     local pad = T.WINDOW_PAD
     pickF.state = W.Text(pickF, T.FONT.text)
@@ -895,7 +893,10 @@ local function xTakesDrops(f)
 end
 
 local function buildExtra()
-    xF = W.Window("AmisiaSRExtraPicker", S.XPICK_W, S.XPICK_H, { title = L["Eigene Items"], strata = "DIALOG", onShow = xRefresh })
+    xF = W.Window("AmisiaSRExtraPicker", S.XPICK_W, S.XPICK_H, { title = L["Eigene Items"], strata = "DIALOG", onShow = xRefresh,
+        resize = { minW = S.XPICK_W, minH = S.MIN_H, maxW = S.MAX_W, maxH = S.MAX_H, fit = function(f, _, h)
+            f.items:Fit(math.floor((h + S.XLIST_Y - S.XPICK_BOTTOM) / S.ITEM_ROW_H))
+        end } })
     xF:SetPoint("CENTER", 0, 40)
     local pad = T.WINDOW_PAD
     xF.box = W.LineEdit(xF, S.ADD_BOX, function(self)

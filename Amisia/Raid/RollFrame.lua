@@ -22,8 +22,9 @@ local W, T = ns.W, ns.Theme
 
 local ROWS = 12
 local ROW_H = 18
-local WIDTH = 440
-local ROW_W = WIDTH - 24
+local WIDTH = 452
+local PAD = T.WINDOW_PAD
+local ROW_W = WIDTH - 2 * PAD
 local PRIO_Y = -48                               -- the officers' prio under the item
 local UP_Y = -62                                 -- the upgrade line under it
 local LOOK_Y = -76                               -- the appearance hint under that, two lines
@@ -590,7 +591,7 @@ end
 
 -- The text in the top right corner (the time left, the winner, the tie): large while it fits the room
 -- right of the prio button, else smaller, else only short (the winner's name without "Gewinner:").
-local TIMER_W = WIDTH - 12 - 284           -- from the prio button's right edge to the frame's margin
+local TIMER_W = WIDTH - PAD - 290           -- from the prio button's right edge to the frame's margin
 local TIMER_FONTS = { T.FONT.big, "GameFontNormal", "GameFontNormalSmall" }
 fitTimer = function(full, short)
     timer:SetWidth(TIMER_W)
@@ -716,9 +717,9 @@ local function build()
 
     -- the item on the left, the time (it sat under the close button) on the right of the same line
     header = text(F, T.FONT.body, 220)
-    header:SetPoint("TOPLEFT", 12, -30)
+    header:SetPoint("TOPLEFT", PAD, -30)
     timer = text(F, T.FONT.big, TIMER_W)
-    timer:SetPoint("TOPRIGHT", -12, -28)
+    timer:SetPoint("TOPRIGHT", -PAD, -28)
     timer:SetJustifyH("RIGHT")
     -- officers: the item's loot prio in a small dialog
     F.prioBtn = W.Button(F, "Prio", 44, function()
@@ -726,14 +727,14 @@ local function build()
         if r and ns.ShowPrioDialog then ns.ShowPrioDialog(r.link or r.item) end
     end, { height = 20 })
     W.FitChip(F.prioBtn, 44)
-    F.prioBtn:SetPoint("TOPLEFT", 240, -28)
+    F.prioBtn:SetPoint("TOPLEFT", 246, -28)
     F.prioBtn:Hide()
     -- the officers' prio, cut to the width; the tooltip holds all of it
     F.prioLine = text(F, T.FONT.text, ROW_W)
-    F.prioLine:SetPoint("TOPLEFT", 12, PRIO_Y)
+    F.prioLine:SetPoint("TOPLEFT", PAD, PRIO_Y)
     F.prioHit = CreateFrame("Frame", nil, F)
     F.prioHit:SetSize(ROW_W, 14)
-    F.prioHit:SetPoint("TOPLEFT", 12, PRIO_Y + 1)
+    F.prioHit:SetPoint("TOPLEFT", PAD, PRIO_Y + 1)
     F.prioHit:EnableMouse(true)
     F.prioHit:SetScript("OnEnter", function(self)
         local r = ns.CurrentRoll() or ns.LastRoll()
@@ -748,16 +749,16 @@ local function build()
     F.prioHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- who it is an upgrade for, then the appearance hint (two lines)
     F.upLine = text(F, T.FONT.text, ROW_W)
-    F.upLine:SetPoint("TOPLEFT", 12, UP_Y)
+    F.upLine:SetPoint("TOPLEFT", PAD, UP_Y)
     F.lookLine = text(F, T.FONT.hint, ROW_W)
-    F.lookLine:SetPoint("TOPLEFT", 12, LOOK_Y)
+    F.lookLine:SetPoint("TOPLEFT", PAD, LOOK_Y)
     F.lookLine:SetWordWrap(true)
     F.lookLine:SetMaxLines(2)
 
     for i = 1, ROWS do
         local row = CreateFrame("Frame", nil, F)
         row:SetSize(ROW_W, ROW_H)
-        row:SetPoint("TOPLEFT", 12, -LIST_TOP - (i - 1) * ROW_H)
+        row:SetPoint("TOPLEFT", PAD, -LIST_TOP - (i - 1) * ROW_H)
         local rb = row:CreateTexture(nil, "BACKGROUND")
         rb:SetAllPoints()
         rb:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0.06)
@@ -795,9 +796,9 @@ local function build()
 
     -- entry row: [Name v] [87] [MS] [OS] [Eintragen]; Enter in the number box enters too
     F.namePick = W.Picker(F, 120, function() F.valueEdit:SetFocus() end)
-    F.namePick:SetPoint("TOPLEFT", 12, ENTRY_Y)
+    F.namePick:SetPoint("TOPLEFT", PAD, ENTRY_Y)
     F.valueEdit = W.LineEdit(F, 40)
-    F.valueEdit:SetPoint("TOPLEFT", 136, ENTRY_Y)
+    F.valueEdit:SetPoint("TOPLEFT", 142, ENTRY_Y)
     F.valueEdit:SetNumeric(true)
     F.valueEdit:SetMaxLetters(3)
     F.valueEdit:SetScript("OnEnterPressed", function(self)
@@ -809,23 +810,23 @@ local function build()
     W.FitChip(F.msChip, 30)
     W.FitChip(F.osChip, 30)
     F.addBtn = W.Button(F, L["Eintragen"], 76, addEntry, { height = 20 })
-    W.Row(F, { F.msChip, F.osChip, { F.addBtn, gap = 6 } }, 2, 180, ENTRY_Y)
+    W.Row(F, { F.msChip, F.osChip, { F.addBtn, gap = 6 } }, 2, 186, ENTRY_Y)
     setKind("MS")
 
-    hint = text(F, T.FONT.hint, WIDTH - 24)
-    hint:SetPoint("TOPLEFT", 12, HINT_Y)
+    hint = text(F, T.FONT.hint, ROW_W)
+    hint:SetPoint("TOPLEFT", PAD, HINT_Y)
     hint:SetWordWrap(true)
     F.lockHint = hint
 
     stopBtn = W.Button(F, L["Stopp"], 80, function() ns.StopRoll() end)
-    stopBtn:SetPoint("BOTTOMLEFT", 12, 10)
+    stopBtn:SetPoint("BOTTOMLEFT", PAD, 10)
 
     -- framed links, plainly buttons (user 2026-12-16)
     againBtn = W.FramedLink(F, L["Nochmal"], function() ns.RerollTie() end)
     againBtn:SetPoint("LEFT", stopBtn, "RIGHT", 6, 0)
 
     F.resultBtn = W.FramedLink(F, L["Ergebnis ansagen"], function() ns.AnnounceRollResult(ns.CurrentRoll() or ns.LastRoll()) end)
-    F.resultBtn:SetPoint("BOTTOMRIGHT", -12, 10)
+    F.resultBtn:SetPoint("BOTTOMRIGHT", -PAD, 10)
     -- the open loot window once more in the raid chat (as /amisia ansage), while it has something to say
     F.announceBtn = W.FramedLink(F, L["Erneut ansagen"], function() if ns.LootAnnounceAgain then ns.LootAnnounceAgain() end end)
     F.announceBtn:SetPoint("RIGHT", F.resultBtn, "LEFT", -T.LAYOUT.ITEM_GAP, 0)
@@ -836,7 +837,7 @@ local function build()
     for i = 1, ROWS do
         local row = CreateFrame("Button", nil, F)
         row:SetSize(ROW_W, ROW_H)
-        row:SetPoint("TOPLEFT", 12, -LIST_TOP - (i - 1) * ROW_H)
+        row:SetPoint("TOPLEFT", PAD, -LIST_TOP - (i - 1) * ROW_H)
         local rb = row:CreateTexture(nil, "BACKGROUND")
         rb:SetAllPoints()
         rb:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0.06)
@@ -865,13 +866,13 @@ local function build()
         pendRows[i] = row
     end
     F.pendEmpty = text(F, T.FONT.text, ROW_W, true)
-    F.pendEmpty:SetPoint("TOPLEFT", 12, -LIST_TOP)
+    F.pendEmpty:SetPoint("TOPLEFT", PAD, -LIST_TOP)
     F.pendLink = W.FramedLink(F, L["Noch zu verrollen (%d)"]:format(0), function()
         listMode = not listMode
         pendCache = nil
         refresh()
     end)
-    F.pendLink:SetPoint("TOPRIGHT", -12, PRIO_Y + 4)
+    F.pendLink:SetPoint("TOPRIGHT", -PAD, PRIO_Y + 4)
     F.pendLink:Hide()
     W.Tooltip(F.pendLink, L["Noch zu verrollen"], L["Die Items im Lootfenster und die noch handelbaren Raid-Drops in deinen Taschen, die noch niemandem vergeben sind. Ein Klick startet die Runde; ein Item aus den Taschen hierher ziehen geht auch."])
     takesDrops(F)

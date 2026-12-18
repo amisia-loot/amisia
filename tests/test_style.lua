@@ -345,6 +345,11 @@ local dlg = W.Window("AmisiaStyleDialog", 380, 248, { title = "Vergabe", strata 
 assert(dlg.border == "ButtonFrameTemplateNoPortrait" and not dlg.PortraitContainer.portrait:IsShown())
 assert(dlg.TitleContainer.points.TOPLEFT.x == 0 and dlg.TitleContainer.points.TOPRIGHT.x == 0, "the title over the whole bar")
 assert(dlg.Bg.atlas == nil and dlg.TopTileStreaks:IsShown(), "the template's rock ground stays")
+-- D-242: the left metal where the client's portrait window has it, the ground and the shade under the bar from one line
+local TH = NS.Theme
+assert(dlg.NineSlice.points.TOPLEFT.x == -5 and dlg.NineSlice.points.BOTTOMRIGHT.x == 0, "the metal seated: " .. dlg.NineSlice.points.TOPLEFT.x)
+assert(dlg.Bg.points.TOPLEFT.x == TH.GROUND_LEFT and dlg.TopTileStreaks.points.TOPLEFT.x == TH.GROUND_LEFT, "no lighter strip at the left edge")
+assert(win2.TopTileStreaks.points.TOPLEFT.x == TH.GROUND_LEFT)
 -- a missing atlas keeps the rock
 STUB.missingAtlases["Profession-Background-Overview"] = true
 local rock = W.Window("AmisiaStyleRock", 300, 200, { background = "Profession-Background-Overview" })
@@ -402,7 +407,7 @@ assert(head.ring and head.ring.texture == NS.Theme.DBOSS.RING, "a hollow ring, n
 assert(head._h == M.HEAD_H - 1 and head.logo._w == M.LOGO and head.logo.texture == "Interface\\AddOns\\Amisia\\Media\\Icons\\Amisia")
 assert(head.name:GetText() == "Amisia" and head.name.font == M.NAME_FONT and head.sub:GetText() == "LOOT · RAID · GEAR")
 assert(head.banner and head.banner.texture == HB.BANNER.file and head.banner.points.TOPLEFT.x == M.BANNER_X + M.FRAME_X - MF.groundLeft, "the client's picture (where it was before the head reached the metal)")
-assert(MF.groundLeft == M.FRAME_X - NS.Theme.METAL_REACH and MF.ground.points.TOPLEFT.x == MF.groundLeft, "the ground up to the metal on the left")
+assert(MF.groundLeft == NS.Theme.GROUND_LEFT and MF.ground.points.TOPLEFT.x == MF.groundLeft, "the ground up to the metal on the left")
 assert(MF.homeBtn and MF.homeBtn.parent == head, "the logo is the home button")
 -- the head under the frame's title bar; at its right end the search box and the feedback button; close
 -- and minimize are the client's in the title bar
@@ -776,10 +781,10 @@ NS.ToggleRollFrame()
 local RF = AmisiaRollFrame
 assert(RF:IsShown())
 dialogFrame("roll window", RF, "Amisia Rolls")
-assert(RF._w == 440 and not special("AmisiaRollFrame"), "Escape leaves the roll window open, as before")
-local RL = headClear("roll window", RF, 440, RF._h)
-assert(RF.header._w == 220 and RF.header.points.TOPLEFT.x == 12 and RF.header.points.TOPLEFT.y == -30)
-assert(RF.timer.points.TOPRIGHT.x == -12 and RF.timer.points.TOPRIGHT.y == -28 and RF.timer._w == 144, "the corner: right of the prio button (440 - 12 - 284)")
+assert(RF._w == 452 and not special("AmisiaRollFrame"), "Escape leaves the roll window open, as before")
+local RL = headClear("roll window", RF, 452, RF._h)
+assert(RF.header._w == 220 and RF.header.points.TOPLEFT.x == 18 and RF.header.points.TOPLEFT.y == -30)
+assert(RF.timer.points.TOPRIGHT.x == -18 and RF.timer.points.TOPRIGHT.y == -28 and RF.timer._w == 144, "the corner: right of the prio button (452 - 18 - 290)")
 RL.row("roll head", RF.header, RF.timer)
 local rr1 = RF.rows[1]
 assert(rr1.award.inherits.SharedButtonSmallTemplate and rr1.award._w >= 64 and rr1.award._h == 18 and rr1.award:GetText() == "Vergeben")
@@ -799,8 +804,8 @@ STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 local AD = NS.ShowAwardDialog(STUB.item(32235, "Cursed Vision of Sargeras", 4), NS.Active() or NS.Sessions()[#NS.Sessions()])
 assert(AD and AD == AmisiaAwardDialog and AD:IsShown(), "the award dialog opens")
 dialogFrame("award dialog", AD, "Vergabe")
-assert(AD._w == 380 and AD._h == 268 and special("AmisiaAwardDialog"))
-headClear("award dialog", AD, 380, 268)
+assert(AD._w == 392 and AD._h == 268 and special("AmisiaAwardDialog"))
+headClear("award dialog", AD, 392, 268)
 -- its winner picker opens above the dialog's frame and title
 AD.winner:SetValues({ { value = "Fraktur", text = "Fraktur" } })
 AD.winner:Click()
@@ -821,7 +826,7 @@ assert(SF.editBox == SF.box.box and SF.box.scroll.inherits == nil, "the edit are
 assert(SF.box.bar and SF.box.bar.inherits.MinimalScrollBar, "the thin bar")
 assert(_G.AmisiaSoftResScroll == nil, "the global scroll name is gone")
 local bl, bt = SF.box.points.TOPLEFT.x, SF.box.points.TOPLEFT.y
-assert(bl == NS.Theme.WINDOW_PAD and bt == SR.BOX_Y and SF.box._w == SR.W - 2 * NS.Theme.WINDOW_PAD, "under the date line, the window's pad")
+assert(bl == NS.Theme.WINDOW_PAD and bt == SR.EMPTY_BOX_Y and SF.box._h == SR.EMPTY_BOX_H and SF.box._w == SR.W - 2 * NS.Theme.WINDOW_PAD, "under the date line, the window's pad")
 SL.inside("soft-reserve box", SF.box)
 SL.inside("soft-reserve bar", SF.box.bar)
 assert(SF.applyBtn.inherits.SharedButtonSmallTemplate and SF.applyBtn._h == 22 and SF.clearBtn.isLink, "apply red, clear a quiet link (D-67)")
@@ -832,6 +837,8 @@ SF.editBox:SetText("Vuloo 32235")
 SF.editBox.scripts.OnTextChanged(SF.editBox, true)
 STUB.tick(1)
 assert(SF.previewText:GetText():find("Vorschau", 1, true), "the preview follows the text: " .. tostring(SF.previewText:GetText()))
+assert(SF.box.points.TOPLEFT.y == SR.BOX_Y and SF.box._h == SR.BOX_H, "with a preview the box is small")
+SL.column("soft-reserve import with a preview", SF.dateText, SF.box, SF.previewText, SF.miss, SF.list, SF.resultText, SF.applyBtn)
 SF.editBox:SetText("")
 assert(winRowOn("softres") == true, "the soft-reserve import's row is on while the import shows")
 closesInCombat("the soft-reserve import", SF)

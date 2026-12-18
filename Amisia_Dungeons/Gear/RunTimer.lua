@@ -170,13 +170,7 @@ end
 -- The grip in the lower right corner (the chat window's size grabber): dragging scales the whole
 -- window between SCALE_MIN and SCALE_MAX; its top left corner stays where it is.
 local function buildGrip()
-    local g = CreateFrame("Button", nil, F)
-    g:SetSize(S.GRIP, S.GRIP)
-    g:SetPoint("BOTTOMRIGHT", -2, 2)
-    g:SetFrameLevel(F:GetFrameLevel() + 20)
-    g:SetNormalTexture(S.GRIP_TEX .. "Up")
-    g:SetPushedTexture(S.GRIP_TEX .. "Down")
-    g:SetHighlightTexture(S.GRIP_TEX .. "Highlight")
+    local g = W.GripButton(F)
     local drag
     local function parentScale()
         local e = UIParent:GetEffectiveScale()
@@ -220,7 +214,7 @@ end
 local function build()
     if F then return F end
     F = W.Window("AmisiaRunTimer", S.W, S.TOP + S.BOTTOM_H, { title = L["Lauf-Zeiten"], strata = "MEDIUM",
-        escape = false, onDragStop = function(f) W.SaveWindowPlace(f, windowState()) end })
+        escape = false, resize = false, onDragStop = function(f) W.SaveWindowPlace(f, windowState()) end })
     F.values = { buildValue(TEXT.time, S.COL_W[1]), buildValue(TEXT.xp, S.COL_W[2]), buildValue(TEXT.loot, S.COL_W[3]) }
     W.Row(F, F.values, 0, S.PAD, -S.TOP)
     F.total, F.xp, F.gold = F.values[1].value, F.values[2].value, F.values[3].value

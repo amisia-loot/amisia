@@ -58,13 +58,7 @@ end
 ---------------------------------------------------------------------------
 -- The grip in the lower right corner: a drag sizes the window from its upper left corner.
 local function buildGrip()
-    local g = CreateFrame("Button", nil, F)
-    g:SetSize(S.GRIP, S.GRIP)
-    g:SetPoint("BOTTOMRIGHT", -3, 3)
-    g:SetFrameLevel(F:GetFrameLevel() + 10)
-    g:SetNormalTexture(T.RUNTIMER.GRIP_TEX .. "Up")
-    g:SetPushedTexture(T.RUNTIMER.GRIP_TEX .. "Down")
-    g:SetHighlightTexture(T.RUNTIMER.GRIP_TEX .. "Highlight")
+    local g = W.GripButton(F)
     local sx, sy, sw, sh
     local function cursor()
         local x, y = GetCursorPosition()
@@ -104,7 +98,7 @@ end
 
 local function build()
     if F then return F end
-    F = W.Window("AmisiaDungeonMap", S.W, S.H, { title = L["Dungeonkarte"], strata = "MEDIUM", escape = false,
+    F = W.Window("AmisiaDungeonMap", S.W, S.H, { title = L["Dungeonkarte"], strata = "MEDIUM", escape = false, resize = false,
         onDragStop = function(f) W.SaveWindowPlace(f, MW.State()) end })
     F.map = V.New(F, { bar = true, small = true })
     F.map:SetPoint("TOPLEFT", S.PAD, -S.TOP)

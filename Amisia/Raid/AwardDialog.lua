@@ -17,7 +17,7 @@ local W, T = ns.W, ns.Theme
 
 local KINDS = { "MS", "OS", "SR", "-" }
 local PREFILL = 10 * 60      -- a finished round this recent fills the winner in
-local WIDTH, HEIGHT = 380, 268
+local WIDTH, HEIGHT = 392, 268   -- 356 between the margins (T.WINDOW_PAD)
 local ASK_W = 60
 local PTS_Y, PTS_DY = -120, 26          -- the cost row and how far it moves the rows under it
 
@@ -286,6 +286,7 @@ local function setItem(x)
     return true
 end
 
+local PAD = T.WINDOW_PAD
 local function build()
     -- a dialog in the client's frame without a portrait, the title in its bar; everything below
     -- starts at y -32, under the bar
@@ -295,7 +296,7 @@ local function build()
 
     D.icon = D:CreateTexture(nil, "ARTWORK")
     D.icon:SetSize(22, 22)
-    D.icon:SetPoint("TOPLEFT", 12, -32)
+    D.icon:SetPoint("TOPLEFT", PAD, -32)
     D.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     D.itemText = W.Text(D, T.FONT.body, 180)
     D.itemText:SetPoint("LEFT", D.icon, "RIGHT", 6, 0)
@@ -309,11 +310,11 @@ local function build()
     end)
     D.itemEdit:SetPoint("LEFT", D.icon, "RIGHT", 6, 0)
     D.raidText = W.Text(D, T.FONT.text, 140)
-    D.raidText:SetPoint("TOPRIGHT", -12, -36)
+    D.raidText:SetPoint("TOPRIGHT", -PAD, -36)
     D.raidText:SetJustifyH("RIGHT")
 
     local lab = W.Text(D, T.FONT.text, 56)
-    lab:SetPoint("TOPLEFT", 12, -66)
+    lab:SetPoint("TOPLEFT", PAD, -66)
     lab:SetText(L["Gewinner"])
     D.winner = W.Picker(D, 136, function(v)
         -- a typed name is cleaned like an edit on the page does it
@@ -338,7 +339,7 @@ local function build()
     end
 
     local noteLab = W.Text(D, T.FONT.text, 56)
-    noteLab:SetPoint("TOPLEFT", 12, -92)
+    noteLab:SetPoint("TOPLEFT", PAD, -92)
     noteLab:SetText(L["Notiz"])
     D.note = W.LineEdit(D, 296, function(text)
         st.note = ns.CleanNote(text)
@@ -348,7 +349,7 @@ local function build()
 
     -- DKP or EPGP: the cost of the award
     D.ptsLabel = W.Text(D, T.FONT.text, 56)
-    D.ptsLabel:SetPoint("TOPLEFT", 12, PTS_Y - 4)
+    D.ptsLabel:SetPoint("TOPLEFT", PAD, PTS_Y - 4)
     D.pts = W.LineEdit(D, 80, function(text)
         local n = tonumber(text)
         st.pts = n and n >= 0 and n == math.floor(n) and n or nil
@@ -362,16 +363,16 @@ local function build()
     D.ptsHint:SetPoint("LEFT", D.pts, "RIGHT", 8, 0)
 
     D.roll = W.Text(D, T.FONT.text, 356)
-    D.roll:SetPoint("TOPLEFT", 12, -120)
+    D.roll:SetPoint("TOPLEFT", PAD, -120)
     -- the officers' prio and note (LootPrio.lua), cut to the width
     D.prio = W.Text(D, T.FONT.text, 356)
-    D.prio:SetPoint("TOPLEFT", 12, -140)
+    D.prio:SetPoint("TOPLEFT", PAD, -140)
     -- "Upgrade für:" from the raiders' answers (Need.lua), cut to the width, every answer as tooltip
     D.need = W.Text(D, T.FONT.text, 356)
-    D.need:SetPoint("TOPLEFT", 12, -160)
+    D.need:SetPoint("TOPLEFT", PAD, -160)
     D.needHit = CreateFrame("Frame", nil, D)
     D.needHit:SetSize(356, 16)
-    D.needHit:SetPoint("TOPLEFT", 12, -159)
+    D.needHit:SetPoint("TOPLEFT", PAD, -159)
     D.needHit:EnableMouse(true)
     D.needHit:SetScript("OnEnter", function(self)
         local lines = st.item and ns.NeedLines and ns.NeedLines(st.item)
@@ -388,21 +389,21 @@ local function build()
         if not qid and why then ns.msg(why) end
         refresh()
     end)
-    D.ask:SetPoint("TOPRIGHT", -12, -156)
+    D.ask:SetPoint("TOPRIGHT", -PAD, -156)
     D.hint = W.Text(D, T.FONT.hint, 356, true)
-    D.hint:SetPoint("TOPLEFT", 12, -180)
+    D.hint:SetPoint("TOPLEFT", PAD, -180)
     D.hint:SetHeight(40)
     D.hint:SetJustifyV("TOP")
 
     -- 90 + 60 + 90 + 86 and the gaps fit the 356 px between the margins
     D.give = W.Button(D, L["Vergeben"], 90, give)
-    D.give:SetPoint("BOTTOMLEFT", 12, 12)
+    D.give:SetPoint("BOTTOMLEFT", PAD, 12)
     D.bank = W.Link(D, "Bank", function() giveTo("bank") end)
     D.bank:SetPoint("LEFT", D.give, "RIGHT", T.TAB_GAP, 0)
     D.de = W.Link(D, L["Entzaubern"], function() giveTo("de") end)
     D.de:SetPoint("LEFT", D.bank, "RIGHT", T.TAB_GAP, 0)
     D.cancel = W.Link(D, L["Abbrechen"], function() D:Hide() end)
-    D.cancel:SetPoint("BOTTOMRIGHT", -12, 12)
+    D.cancel:SetPoint("BOTTOMRIGHT", -PAD, 12)
 end
 
 -- Moves the rows under the note down by dy (the cost row) and the window with them.
@@ -414,12 +415,12 @@ local function place(dy)
         f:ClearAllPoints()
         f:SetPoint(point, x, y - dy)
     end
-    at(D.roll, "TOPLEFT", 12, -120)
-    at(D.prio, "TOPLEFT", 12, -140)
-    at(D.need, "TOPLEFT", 12, -160)
-    at(D.needHit, "TOPLEFT", 12, -159)
-    at(D.ask, "TOPRIGHT", -12, -156)
-    at(D.hint, "TOPLEFT", 12, -180)
+    at(D.roll, "TOPLEFT", PAD, -120)
+    at(D.prio, "TOPLEFT", PAD, -140)
+    at(D.need, "TOPLEFT", PAD, -160)
+    at(D.needHit, "TOPLEFT", PAD, -159)
+    at(D.ask, "TOPRIGHT", -PAD, -156)
+    at(D.hint, "TOPLEFT", PAD, -180)
 end
 
 -- The cost row: shown for DKP and EPGP, filled with the default until an officer types a number.

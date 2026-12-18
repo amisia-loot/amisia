@@ -203,7 +203,7 @@ assert(lr == 590 and el == 0 and er == 602, ("list to 590, edit panel 0..602: %d
 Lay.inside("conflict bar", O.conflict)
 assert(O.list.rows[1].sel.atlas == "Professions_Recipe_Active", "the chosen award glows like the recipe list's")
 
-root, rootW = D, 380
+root, rootW = D, D._w
 row("dialog item", D.icon, D.itemText, D.raidText)
 row("dialog item box", D.icon, D.itemEdit, D.raidText)
 row("dialog winner", D.winner, D.kinds.MS, D.kinds.OS, D.kinds.SR, D.kinds["-"])

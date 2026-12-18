@@ -128,13 +128,7 @@ local function place()
 end
 
 local function buildGrip()
-    local g = CreateFrame("Button", nil, F)
-    g:SetSize(S.GRIP, S.GRIP)
-    g:SetPoint("BOTTOMRIGHT", -2, 2)
-    g:SetFrameLevel(F:GetFrameLevel() + 10)
-    g:SetNormalTexture(T.RUNTIMER.GRIP_TEX .. "Up")
-    g:SetPushedTexture(T.RUNTIMER.GRIP_TEX .. "Down")
-    g:SetHighlightTexture(T.RUNTIMER.GRIP_TEX .. "Highlight")
+    local g = W.GripButton(F)
     local sx, sy, sw, sh
     local function cursor()
         local x, y = GetCursorPosition()
@@ -182,7 +176,7 @@ end
 
 local function build()
     if F then return F end
-    F = W.Window("AmisiaRaidNote", S.W, S.H, { flat = true, title = L["Raid-Notiz"], strata = "MEDIUM", escape = false,
+    F = W.Window("AmisiaRaidNote", S.W, S.H, { flat = true, resize = false, title = L["Raid-Notiz"], strata = "MEDIUM", escape = false,
         bg = { 0, 0, 0, 0.7 }, onShow = refresh,
         onDragStop = function(f) W.SaveWindowPlace(f, state()) end })
     F:SetResizable(true)

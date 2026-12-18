@@ -74,7 +74,11 @@ local function build()
     local pad = T.WINDOW_PAD
     local textH = C.LINES * C.LINE_H
     F = W.Window("AmisiaWhatsNewFrame", C.W, C.TEXT_Y + textH + C.GAP + T.BUTTON_H + C.BOTTOM,
-        { strata = "DIALOG" })
+        { strata = "DIALOG", resize = { minW = C.MIN_W, minH = C.TEXT_Y + textH + C.GAP + T.BUTTON_H + C.BOTTOM, maxW = C.MAX_W, maxH = C.MAX_H,
+            fit = function(f, w, h)
+                f.text:SetSize(w - 2 * pad - T.SCROLL_ROOM, h - C.TEXT_Y - C.GAP - T.BUTTON_H - C.BOTTOM)
+                f.text:SetText(f.news)
+            end } })
     F:SetPoint("CENTER", UIParent, "CENTER", 0, 140)
     F.text = W.ScrollText(F)
     F.text:SetPoint("TOPLEFT", pad, -C.TEXT_Y)
@@ -91,7 +95,8 @@ end
 function ns.ShowWhatsNew(after)
     if not F then build() end
     F:SetTitle(L["Neu in Amisia %s"]:format(ns.VERSION or ""))
-    F.text:SetText(textOf(ns.WhatsNewItems(after)))
+    F.news = textOf(ns.WhatsNewItems(after))
+    F.text:SetText(F.news)
     if F.text.SetVerticalScroll then F.text:SetVerticalScroll(0) end
     F:Show()
     if F.Raise then F:Raise() end

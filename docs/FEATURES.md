@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-322 Alle Fenster ziehbar, Rahmen wie im Spiel
+- Version: 2.157.0
+- Status: gebaut
+- Prüfung: Wenn du in einem Fenster von Amisia (z. B. Soft-Reserves, Gewichte, Plündermeister) unten rechts am Griff ziehst, dann wird es größer oder kleiner, Listen und Textfelder nutzen den Platz, und die Ecke oben links bleibt stehen.
+- Prüfung: Wenn du den Griff eines kleinen Fensters (z. B. Vergabe oder eine Frage) ziehst, dann wird das ganze Fenster größer oder kleiner.
+- Prüfung: Wenn du danach `/reload` machst und das Fenster wieder öffnest, dann hat es noch deine Größe; ein Rechtsklick auf den Griff gibt ihm die ursprüngliche zurück.
+- Prüfung: Wenn du ein Fenster ansiehst, dann ist am linken Rand unter der Titelleiste kein heller Streifen mehr, der Abstand zum Rahmen ist links und rechts gleich, und nichts vom Hintergrund steht über den Rahmen hinaus.
+- Notiz: Spec docs/specs/2026-12-18-fenster-groesse-rahmen.md; DECISIONS D-242.
+
 ### F-320 Gezeichnete Karten der drei Raids
 - Version: 2.157.0
 - Status: gebaut
@@ -1851,6 +1860,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du in der Offiziersansicht auf der Seite Soft-Reserves "Importieren" klickst und den Beispielcode `eNpljzFPxDAMhf+L5wxNVdoj27EwggSIAXVwa1dEpMnJSVmq/ncSDkErMsXv6X1+XmHmhIQJwaxgCQzgoOuRQMEojInpnMDo7la3N1V+CpYLHWX9LQtaekooKf46bd0U590SsQczoYusgGwcg9CLuLwMNgUxTEk4snxyBPO2gseZs3f2HksNhzHr8CiWY8qCD6nY+XdxS3zwJZXX2MTzNV/O0KeTbja1H/oy/rDvwrBDv6KIDfLHfkb/ceDrf/yu6tqM7PN9KHTof/XrqlEwZaqBe+uId81Lagh+iRKcK5l++wJJR3km` einfügst, dann steht nach einem Moment unter dem Textfeld "Gargul-Code erkannt: 3 Reservierungen, 1 Hard-Reserve …", darunter der Kasten "Im Raid ohne Reserve" (ohne Raid und ohne aufgezeichneten Raid: "Kein Raid zum Abgleichen.") und die Liste "Vorschau" mit "2 Raider": oben rot umrandet "Hard-Reserves" mit einem Item-Symbol und "für Gilde", darunter Anna mit einem Symbol mit "2x" und Bob mit einem Symbol.
 - Prüfung: Wenn du mit der Maus auf ein Item-Symbol gehst, dann zeigt der Tooltip das Item (beim Hard-Reserve dazu "Hard-Reserve für Gilde"), und Shift-Klick setzt den Link in die Chatzeile.
 - Prüfung: Wenn du das Textfeld leerst und "Übernehmen" klickst, dann steht unten "Nichts eingefügt. Die geladene Liste bleibt; "Leeren" löscht sie.", und die geladene Liste bleibt.
+- Prüfung: Wenn keine Liste geladen ist und du "Importieren" klickst, dann steht der Hilfetext ganz da (zwei Zeilen) und das Textfeld füllt das Fenster; nach dem Einfügen einer Liste wird es klein und die Vorschau steht darunter.
 - Notiz: Braucht: Raid (ab 2026-11-04, D-32): Wenn du im Raid eine Liste einfügst, dann stehen im Kasten "Im Raid ohne Reserve · N" die Raidmitglieder ohne Reserve in Klassenfarbe, und "Erinnern (N)"/"Im Raid posten" gehen erst nach "Übernehmen". Wenn du im Raid übernimmst, dann stehen im Raidchat "Soft-Reserves geladen: N Reservierungen von M Raidern. '!sr' an … flüstern zeigt deine." und, mit Hard-Reserves, "Hard-Reserves: [Item] für …"; der Chip "Ansagen" in der Hard-Reserve-Zeile sagt es noch einmal.
 - Notiz: Spec docs/specs/2026-10-17-softres-teilen-vorschau.md, Teil B; DECISIONS D-53. Fenster jetzt UI/SoftResImport.lua (560 × 614). Einstellung Soft-Reserves "Beim Übernehmen im Raid ansagen" (an); Englisch dazu mit "Rundenansage auch auf Englisch".
 

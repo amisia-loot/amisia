@@ -726,14 +726,14 @@ local function countText(todo)
 end
 
 local function makeBar()
-    local f = W.Window("AmisiaLootRulesBar", 300, 78, { title = L["Lootregeln"], escape = false, strata = "HIGH" })
+    local f = W.Window("AmisiaLootRulesBar", 312, 82, { title = L["Lootregeln"], escape = false, strata = "HIGH" })
     f.text = W.Text(f, T.FONT.text, 276)
-    f.text:SetPoint("TOPLEFT", 12, -32)
+    f.text:SetPoint("TOPLEFT", T.WINDOW_PAD, -32)
     f.give = W.Button(f, L["Verteilen"], nil, function() run(true) end, { height = T.ROW_BUTTON_H })
     W.FitChip(f.give, 90)
-    f.give:SetPoint("BOTTOMRIGHT", -10, 8)
+    f.give:SetPoint("BOTTOMRIGHT", -T.WINDOW_PAD, 10)
     f.mode = W.Text(f, T.FONT.hint, 170)
-    f.mode:SetPoint("BOTTOMLEFT", 12, 12)
+    f.mode:SetPoint("BOTTOMLEFT", T.WINDOW_PAD, 14)
     -- the tooltip names every item and its rule
     f.hit = CreateFrame("Frame", nil, f)
     f.hit:SetPoint("TOPLEFT", f.text, "TOPLEFT")

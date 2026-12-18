@@ -5,6 +5,22 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(ui): every window can be sized at its lower right corner (F-322)
+
+    Drag the grip in the corner: windows with a list or text get more room for it, small dialogs and tools grow or
+    shrink as a whole. The size is kept for each window, a right-click on the grip gives its original size back.
+
+- fix(ui): window frames and grounds as in the game's own windows (F-322)
+
+    The shade under the title bar reaches the left edge (a lighter strip was left there), the left frame sits where the
+    game's windows have it, with the same gap on both sides, and the dark boxes no longer stand out over their gold
+    line. The roll, award, loot prio, loot rules, quest item and guild queue windows keep their content clear of it.
+
+- fix(softres): the import window without a list shows its whole help and a large text box (F-108)
+
+    The line that says what can be pasted was cut off at the window's edge and now wraps. While there is nothing to
+    preview, the text box fills the window instead of leaving it empty; with a preview everything stands as before.
+
 - feat(dungeons): drawn maps of the three raids (F-320)
 
     Barrow Deeps and all four floors of Hyjal Summit now show a parchment map with coloured rooms, water, a compass rose,

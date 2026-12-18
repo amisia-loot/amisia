@@ -860,7 +860,7 @@ local function buildWindow()
             refreshView(big)
         end,
         onVisibility = function() if ns.UpdateSideTabs then ns.UpdateSideTabs() end end,
-        onDragStop = savePlace })
+        onDragStop = savePlace, resize = W.ScaleSetting("ui.talentScale") })
     local body = CreateFrame("Frame", nil, win)
     body:SetPoint("TOPLEFT", Theme.WINDOW_PAD, -WT.TOP)
     body:SetSize(VW, VH)
