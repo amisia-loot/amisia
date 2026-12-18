@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.156.0",
+version="2.157.0",
 versions={
+{"2.157.0",{
+{"F-322","Alle Fenster ziehbar, Rahmen wie im Spiel","Every window can be sized at its lower right corner","all"},
+{"F-320","Gezeichnete Karten der drei Raids","Drawn maps of the three raids","dungeons"},
+{"F-321","Gezeichnete Karten der alten Dungeons","The game's drawn maps for the old dungeons","dungeons"},
+}},
 {"2.156.0",{
 {"F-319","Raid-Beute: alle Items der Forever-Raids","Every boss of the Forever raids with its loot","forever"},
 }},
@@ -20,9 +25,6 @@ versions={
 }},
 {"2.154.0",{
 {"F-317","SR-Runde übergeben","Hand a running SR round over to the new loot lead","all"},
-}},
-{"2.153.0",{
-{"F-316","Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen","A fresh soft-reserve list for every raid, only the raid's people, and the list live for everyone","all"},
 }},
 },
 }

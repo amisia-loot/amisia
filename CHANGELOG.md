@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.157.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.157.0) (2026-12-18)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.156.0...v2.157.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(ui): every window can be sized at its lower right corner (F-322)
 
     Drag the grip in the corner: windows with a list or text get more room for it, small dialogs and tools grow or
