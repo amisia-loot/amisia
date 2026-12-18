@@ -703,6 +703,7 @@ T.DMAP = {
     WAY = 2, WAY_COLOR = { 0.95, 0.90, 0.75, 0.38 }, WAY_NEXT = 3, WAY_NEXT_COLOR = { 1, 0.82, 0, 0.95 }, WAY_RIM = 1,
     WAY_RIM_COLOR = { 0, 0, 0, 0.6 }, WAY_ARROW = 18, WAY_ARROW_EVERY = 110, WAY_ARROWS = 12,
     WAY_GAP = 60,          -- yards between two pieces that still belong together
+    TRAIL_STEP = 20,       -- floor pixels between the points of a way that tell its floor (PosFloor)
     LABEL_W = 320,         -- the floor's name after the arrows
     STATUS_H = 16,         -- the line under the map (the small window; a view with chips)
     GROUND = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal", GROUND_TINT = { 0.42, 0.37, 0.30 },

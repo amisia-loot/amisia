@@ -107,13 +107,22 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Nach dem Update WoW einmal ganz schließen und neu starten; `/reload` reicht nicht (neue Dateien, neue Tastenbelegung).
 - Notiz: Bitte auch einmal `/amisia selbsttest position kampf` vor einem Kampf im Dungeon eingeben: Amisia liest dann 15 Sekunden mit und schaltet nichts um. Danach den Spielstand wie gewohnt (`/reload` oder Ausloggen); auf dem N100 liest `tools/pos_replay.py` die Messungen, `build.py errors` zeigt blockierte Aktionen.
 
+### F-321 Gezeichnete Karten der alten Dungeons
+- Version: 2.157.0
+- Status: gebaut
+- Prüfung: Wenn du die Karte der Todesminen öffnest, dann siehst du die gezeichnete Karte des Spiels mit Bossbildern, Eingang und Weg; ein Klick auf die Tür in der Gießerei öffnet die Eiserne Bucht.
+- Prüfung: Wenn du Schwarzfelstiefen, Düsterbruch oder die Schwarzfelsspitze öffnest und mit den Pfeilen durch die Ebenen blätterst, dann stehen die Bosse in ihren Räumen und der Weg läuft in den Gängen.
+- Prüfung: Wenn du unter "Stil der Karten" auf "Spielgrafik" stellst, dann kommen die alten Karten mit ihren Ebenen sofort zurück.
+- Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
+- Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
+
 ### F-320 Gezeichnete Karten der drei Raids
 - Version: 2.157.0
 - Status: gebaut
 - Prüfung: Wenn du auf der Seite Raids die Karte der Tiefengrabhügel öffnest, dann siehst du eine Pergamentkarte mit farbigen Räumen, dem Titel im Spruchband und den deutschen Raumnamen; Bosse und Weg liegen in den Räumen und Gängen.
 - Prüfung: Wenn du auf der Karte des Hyjalgipfels durch die vier Ebenen blätterst, dann hat jede ihre eigene gezeichnete Karte, auch Unterholz, Wurzelspitze und Traumgebundene Spitze.
 - Prüfung: Wenn du die Karte von Onyxias Hort öffnest, dann zeigt sie die gezeichnete Karte des Spiels, und Onyxia steht in ihrer Höhle.
-- Prüfung: Wenn du in den Einstellungen unter Dungeonkarte "Karten der Raids" auf "Spielgrafik" stellst, dann kommen die alten Bilder zurück.
+- Prüfung: Wenn du in den Einstellungen unter Dungeonkarte "Stil der Karten" auf "Spielgrafik" stellst, dann kommen die alten Bilder zurück.
 - Prüfung: Wenn du mit "Position" durch einen der Raids läufst, dann läuft dein Punkt in den Gängen der Karte mit.
 - Notiz: DECISIONS D-240. Nach dem Update WoW einmal ganz schließen und neu starten (neue Bilder).
 

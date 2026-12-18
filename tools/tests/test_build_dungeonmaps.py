@@ -244,3 +244,44 @@ def test_the_raids_drawn_maps_are_there():
     for n in used:
         with open(os.path.join(folder, n), 'rb') as fh:
             assert fh.read(4) == b'BLP2'
+
+
+def test_the_games_drawn_maps_become_a_second_set_of_floors():
+    # F-321, D-241: bosses and entrance come over through the world, each boss to the map the file names
+    old = (2, 100, 100, -10, 20, 0)
+    d = {7: {'floors': [('', 200, 200, [(5, 0, 0, 200, 200, 0)], old, '')], 'boss': [(1, 50, 50, 'x', 1, 'f'), (1, 10, 10, 'x', 2)],
+             'ent': (1, 0, 10), 'ways': [], 'links': []}}
+    side = {'client': list(range(1, 13)), 'world': [0, 0, 100, 100], 'n': 'Hall', 'de': 'Halle', 'bosses': {'x': [1]},
+            'ways': [{'leg': 2, 'key': 'x', 'enc': 91, 'pts': [100, 100, 0, 0]}]}
+    other = dict(side, bosses={'x': [2]}, n='Cellar', de='Keller', ways=[{'leg': 1, 'key': 'x', 'enc': 0, 'pts': [100, 100, 50, 50]}])
+    facts = [{'key': 'x', 'inst': 7, 'enc': [91, 92]}]
+    bm.redrawn(d, {'7': {'maps': [side, other], 'links': [[50, 50, 1, 2]], 'ent': True}, '8': {}}, facts)
+    c = d[7]['client']
+    assert [f[0] for f in c['floors']] == ['Hall', 'Cellar'] and c['floors'][0][1:3] == (1002, 668) and c['floors'][0][4][0] == 10.02
+    assert [b[:1] + b[3:] for b in c['boss']] == [(1, 'x', 1, 'f'), (2, 'x', 2)] and c['boss'][0][1] == 50
+    assert c['ent'][0] == 1 and c['ent'][1] == 0
+    assert [(w[1], w[2], w[4]) for w in c['ways']] == [(0, 2, 1), (1, 1, 2)], 'in the order they are walked'
+    assert c['links'][0][0] == 1 and c['links'][0][3] == 2
+    text = '\n'.join(bm._instance(c, ''))
+    assert 'p = "1 2 3 4 5 6 7 8 9 10 11 12"' in text and '{ "x", 1, 1, "0 0 ' in text and ', 2 },' in text
+
+
+def test_the_drawn_maps_fit_the_ways_they_were_cut_from():
+    """tools/import_dungeondrawn.py names legs by number: the committed files belong together."""
+    import import_dungeondrawn as drawn
+    ways = bm.load_ways()
+    for inst, n in drawn.LEGS.items():
+        assert len(ways[str(inst)]['legs']) == n, f'{inst}: look at MAPS again, its ways changed'
+    client = bm.load_client()
+    assert set(client) == {str(i) for i in drawn.MAPS} == {str(i) for i in drawn.LEGS}
+    for c in client.values():
+        assert all(len(m['client']) == 12 for m in c['maps'])
+
+
+def test_a_way_is_cut_to_the_parts_of_a_map():
+    import import_dungeondrawn as drawn
+    leg = {'pts': [100, 100, 0, 100]}         # from the top left corner straight down
+    world = [0, 0, 100, 100]
+    assert drawn.pieces(leg, world, [(0, 0, 100, 50)]) == [[(100, 100), (50.0, 100.0)]]
+    assert len(drawn.pieces(leg, world, [(0, 0, 100, 20), (0, 60, 100, 100)])) == 2
+    assert drawn.pieces(leg, world, [(50, 0, 100, 100)]) == []

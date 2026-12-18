@@ -233,6 +233,8 @@ NS.DUNGEON_MAPS = keep.data
 -- none on top of another; Shadowfang Keep, Ragefire Chasm and Blackmaw Hold have theirs
 local seen, floors = {}, 0
 V.SetFollow(v, false)
+for _, style in ipairs({ "drawn", "game" }) do
+NS.Set("dungeonmap.style", style)
 for _, e in ipairs(NS.DUNGEON_FACTS.list) do
     local tm = V.TileMap(e.key)
     for i = 1, tm and #tm.floors or 0 do
@@ -246,12 +248,13 @@ for _, e in ipairs(NS.DUNGEON_FACTS.list) do
             assert(ax + v.ox >= 0 and ax + v.ox <= 600 and ay + v.oy >= 0 and ay + v.oy <= 300, e.key .. ": a mark outside")
             for b = a + 1, #list do
                 local bx, by = at(list[b])
-                assert(dist(ax, ay, bx, by) > 0.35 * math.min(p.size, list[b].size), e.key .. " floor " .. i .. ": a mark hidden")
+                assert(dist(ax, ay, bx, by) > 0.35 * math.min(p.size, list[b].size), e.key .. " floor " .. i .. ": a mark hidden (" .. style .. ")")
             end
         end
     end
 end
-assert(seen.sfk and seen.rfc and seen.blackmaw and floors > 60, "the shipped maps: " .. floors)
+end
+assert(seen.sfk and seen.rfc and seen.blackmaw and floors > 120, "the shipped maps: " .. floors)
 V.Show(v, "sfk", 2)
 assert(v.label:GetText():find("Speisesaal", 1, true) and v.tileMap.floors[2].a and not mark(v, "entrance"), "a slanted floor with its German name")
 NS.DUNGEON_MAPS, NS.Runs.Killed, NS.ShowDungeonBoss = keep.data, keep.killed, keep.show

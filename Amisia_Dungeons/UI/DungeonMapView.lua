@@ -9,7 +9,8 @@
 -- the next boss; a passage to another floor is a door, a click on it opens that floor where one comes out.
 -- A floor the client has no picture of shows its bosses and the way on the plain ground. The raids' floors have a drawn
 -- map (F-320, D-240): a picture of Media/Maps with the title and the rooms' names written over it in the player's
--- language, or the game's own drawn map; the setting dungeonmap.style "game" shows the tiles there instead. Sizes: T.DMAP,
+-- language, or the game's own drawn map; the old dungeons have the game's drawn maps as a second set of floors (F-321,
+-- D-241). The setting dungeonmap.style "game" shows the tiles instead. Sizes: T.DMAP,
 -- the floor row's T.DPART.MAP.
 --
 --   V.New(parent, opts) -> view   a frame the caller anchors and shows. opts.bar: the floor row above the map;
@@ -135,10 +136,13 @@ V.CutTile = cutTile
 
 -- The tile map of a dungeon or raid key from Data/DungeonMaps.lua (lazy, ns.Data): { inst, floors = { { name, w, h,
 -- tiles = { { fdid, x, y, w, h, texture coords } }, drawn (drawnMap), s, fx, fy, z0, z1, a } } (cut to the floor; bare: no tile, but something to show), spots = { { floor, x, y, key, n, src (SPOT_TIP) } },
--- ent = { floor, x, y }, ways = { { key, n (the boss's place in the order, 0 none), floor, pts = { x, y, ... } floor pixels } } in
+-- ent = { floor, x, y }, ways = { { key, n (the boss's place in the order, 0 none), floor, pts = { x, y, ... } floor pixels, leg (the same for the pieces of one stretch, nil: one piece) } } in
 -- their order, links = { { floor, x, y, to } } }, or nil.
 -- One instance may hold several keys (the wings of the Scarlet Monastery): they share it.
 local tileCache = {}
+
+-- Whether this client has the game's own drawn maps of the old instances.
+function V.ClientMaps() return not NO_CLIENT_MAPS[GetLocale and GetLocale() or ""] end
 
 -- The drawn map of a floor's record fl (p, r; F-320) as an art for V.Show, or nil: its picture as the one tile of a list,
 -- or the client's own pieces (files); names = { { text, x, y (floor pixels) } } of its rooms, in the player's language (the
@@ -147,7 +151,7 @@ local function drawnMap(fl, w, h)
     if type(fl.p) ~= "string" then return nil end
     local art = { w = w, h = h, drawn = true, names = {} }
     if fl.p:find("^%d") then
-        if NO_CLIENT_MAPS[GetLocale and GetLocale() or ""] then return nil end
+        if not V.ClientMaps() then return nil end
         art.files, art.tileW, art.tileH = {}, 256, 256
         for id in fl.p:gmatch("%d+") do art.files[#art.files + 1] = tonumber(id) end
     else
@@ -171,13 +175,12 @@ function V.TileMap(dkey)
     if not inst or not ns.HasData("DUNGEON_MAPS") then return nil end
     local all = ns.Data("DUNGEON_MAPS")
     if tileCache.src ~= all then tileCache = { src = all } end
-    local m = tileCache[inst]
-    if m ~= nil then return m or nil end
     local r = type(all) == "table" and all[inst] or nil
-    if type(r) ~= "table" or type(r.f) ~= "table" or #r.f == 0 then
-        tileCache[inst] = false
-        return nil
-    end
+    -- the second set of floors: the game's drawn maps
+    if type(r) == "table" and type(r.d) == "table" and ns.Get("dungeonmap.style") ~= "game" and V.ClientMaps() then r = r.d end
+    if type(r) ~= "table" or type(r.f) ~= "table" or #r.f == 0 then return nil end
+    local m = tileCache[r]
+    if m then return m end
     m = { inst = inst, floors = {}, spots = {} }
     for i, fl in ipairs(r.f) do
         local fw, fh = math.max(1, tonumber(fl[2]) or 1), math.max(1, tonumber(fl[3]) or 1)
@@ -201,7 +204,7 @@ function V.TileMap(dkey)
         if m.floors[w[3]] then
             local pts = {}
             for n in tostring(w[4]):gmatch("%-?%d+") do pts[#pts + 1] = tonumber(n) end
-            if #pts >= 4 then m.ways[#m.ways + 1] = { key = w[1], n = w[2], floor = w[3], pts = pts } end
+            if #pts >= 4 then m.ways[#m.ways + 1] = { key = w[1], n = w[2], floor = w[3], pts = pts, leg = w[5] } end
         end
     end
     for _, k in ipairs(type(r.l) == "table" and r.l or {}) do
@@ -213,8 +216,24 @@ function V.TileMap(dkey)
             if #fl.tiles == 0 then fl.bare = true end
         end
     end
+    -- the game's drawn maps have no tiles that tell where their halls are: their ways (a point every few yards) and bosses do
+    if r.f[1].p and not m.floors[1].tiles[1] then
+        for _, fl in ipairs(m.floors) do fl.trail = {} end
+        for _, s in ipairs(m.spots) do
+            local fl = m.floors[s.floor]
+            fl.trail[#fl.trail + 1], fl.trail[#fl.trail + 2] = s.x / 100 * fl.w, s.y / 100 * fl.h
+        end
+        for _, w in ipairs(m.ways) do
+            local t, p = m.floors[w.floor].trail, w.pts
+            for i = 1, #p - 3, 2 do
+                local dx, dy = p[i + 2] - p[i], p[i + 3] - p[i + 1]
+                local n = math.max(1, math.ceil(math.sqrt(dx * dx + dy * dy) / S.TRAIL_STEP))
+                for k = 0, n do t[#t + 1], t[#t + 2] = p[i] + dx * k / n, p[i + 1] + dy * k / n end
+            end
+        end
+    end
     if type(r.e) == "table" and m.floors[r.e[1]] then m.ent = { floor = r.e[1], x = r.e[2], y = r.e[3] } end
-    tileCache[inst] = m
+    tileCache[r] = m
     return m
 end
 
@@ -636,13 +655,26 @@ local function wayTo(tm, dkey, n)
         local bx, by = ns.PosFloor.ToWorld(tm.floors[b.floor], b.pts[1], b.pts[2])
         return ax and bx and (ax - bx) ^ 2 + (ay - by) ^ 2 > S.WAY_GAP ^ 2
     end
-    local out = {}
-    for i = last or 0, 1, -1 do
-        local w = list[i]
-        local after = i < last and list[i + 1] or nil
-        -- only as far as the pieces hang together; its own in a row always
-        if after and not (w.n == n and after.n == n) and (apart(w, after) or w.n ~= n and w.n > 0 and ns.Runs.Killed(dkey, w.n)) then break end
-        out[w] = true
+    -- by stretches: one may lie in pieces on several maps (w.leg), in a row in the list
+    local out, after = {}, nil
+    local i = last or 0
+    while i >= 1 do
+        local leg = { list[i] }
+        while list[i].leg and list[i - 1] and list[i - 1].leg == list[i].leg do
+            i = i - 1
+            leg[#leg + 1] = list[i]
+        end
+        local w = leg[1]
+        -- only as far as the stretches hang together; its own in a row always
+        if after and not (w.n == n and after[1].n == n) then
+            local joined = false
+            for _, a in ipairs(leg) do
+                for _, b in ipairs(after) do joined = joined or not apart(a, b) end
+            end
+            if not joined or w.n ~= n and w.n > 0 and ns.Runs.Killed(dkey, w.n) then break end
+        end
+        for _, p in ipairs(leg) do out[p] = true end
+        after, i = leg, i - 1
     end
     return out
 end
@@ -1083,6 +1115,8 @@ function V.Show(v, key, floor)
     local tm = not anyArt(floors) and V.TileMap(key) or nil
     if v.key ~= key then v.key, v.floor, v.zoom, v.ox, v.oy = key, tm and startFloor(tm, key) or 1, 1, 0, 0 end
     if floor then v.floor = floor end
+    -- the other set of floors (dungeonmap.style): it opens anew
+    if tm and v.tileMap and v.tileMap ~= tm and v.tileMap.inst == tm.inst and not floor then v.floor = startFloor(tm, key) end
     local count = tm and #tm.floors or #floors
     v.floor = math.max(1, math.min(count, v.floor))
     v.tileMap = tm

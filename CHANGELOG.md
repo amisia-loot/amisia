@@ -10,7 +10,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Barrow Deeps and all four floors of Hyjal Summit now show a parchment map with coloured rooms, water, a compass rose,
     the title and the rooms' names in your language; three of Hyjal's floors had no picture at all before. Onyxia's
     Lair shows the game's own drawn map. Bosses, the way, the doors and your own position lie on them as before. The
-    setting "Raid maps" brings the game's minimap art back. Restart the game once after the update (new pictures).
+    setting "Map style" brings the game's minimap art back. Restart the game once after the update (new pictures).
+
+- feat(dungeons): the game's drawn maps for the old dungeons (F-321)
+
+    Eighteen old dungeons, from Ragefire Chasm to Stratholme, now show the maps the game itself has drawn, 51 in all, with
+    the bosses, the entrance, the way and doors between the parts on them. The Wailing Caverns and the new dungeons of
+    Forever keep the minimap art; "Map style" brings it back everywhere.
 
 ## [v2.156.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.156.0) (2026-12-18)
 

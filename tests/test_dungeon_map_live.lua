@@ -182,8 +182,23 @@ P.Want("journal", true)
 untilTrack()
 at(page, 2, 5, "Gnomeregan's other floor")
 
--- two floors over each other whose heights nobody knows (Shadowfang Keep): the map asks until one is chosen
+-- the game's drawn maps tell a floor by its bosses and ways (F-321): where one floor has some near and the other not, it is
+-- that one, also against the floor shown, but not for a moment only
+do
+    local drawn = V.TileMap("gnomer")
+    local s = drawn.spots[#drawn.spots]
+    local fl = drawn.floors[s.floor]
+    local wx, wy = PF.ToWorld(fl, s.x / 100 * fl.w, s.y / 100 * fl.h)
+    local memo, i = {}, nil
+    for n = 1, 3 do
+        i = PF.Pick(drawn, wx, wy, nil, 1, memo)
+        assert((i == s.floor) == (n == 3), "the third time in a row")
+    end
+end
+
+-- two floors over each other whose heights nobody knows (the tiles of Shadowfang Keep): the map asks until one is chosen
 enter(33)
+NS.Set("dungeonmap.style", "game")
 local keep, where = V.TileMap("sfk"), nil
 for _, s in ipairs(keep.spots) do
     local fl = keep.floors[s.floor]
@@ -204,6 +219,7 @@ frames(1)
 assert(not asks(), page.hint:GetText())
 at(page, where.other, 5, "the floor the player chose")
 
+NS.Set("dungeonmap.style", "drawn")
 -- the Scarlet Monastery's wings share a map: the next boss only of the one stood in
 enter(189)
 STUB.cam = sim.Camera({ x = 1688.99, y = 1053.48, z = 18.7, yaw = 3, pitch = 0.5, zoom = 10, noise = 0.2, seed = 4 })

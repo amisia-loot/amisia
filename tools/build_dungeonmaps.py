@@ -21,6 +21,8 @@ Read besides (F-290, D-218):
                    Forever Dungeon Routes (GPL-3.0-or-later; tools/import_dungeontiles.py wrote it and describes it).
   tools/forever_dungeon_drawn.json   the drawn maps of the raids (F-320, D-240): the picture of a floor, its place in the
                    world and the rooms' names on it. Such a floor is laid out anew as its picture is (dress()).
+  tools/forever_dungeon_client.json  the maps the game has drawn of the old dungeons (F-321, D-241; tools/import_dungeondrawn.py): they become
+                   a second set of floors of their instance (redrawn()), shown unless the player wants the tiles.
   EG Link encounters.json (CC BY 4.0)   for those instances: where the bosses stood when players pulled them in Forever,
                    in world yards; of several places the one in their middle. Without one ForeverDB's Classic spot.
 
@@ -52,6 +54,8 @@ FACTS = modules.data_file('DungeonData.lua')
 EXTRA = os.path.join(HERE, 'forever_dungeon_tiles.json')
 WAYS = os.path.join(HERE, 'forever_dungeon_ways.json')
 DRAWN = os.path.join(HERE, 'forever_dungeon_drawn.json')
+CLIENT = os.path.join(HERE, 'forever_dungeon_client.json')
+CLIENT_W, CLIENT_H = 1002, 668     # what shows of the twelve pieces of a map the game has drawn
 CACHE = open_sources.CACHE
 # the legends this builder knows; another one leaves the file out (a changed format never breaks the build)
 MAPS_LEGEND = '-- [map] = { floors = { { n, w, h, s, x, y, t = "fdid:x:y:w:h:q ..."'
@@ -532,6 +536,56 @@ def dress(data, drawn):
             d.setdefault('drawn', {})[no] = pic
 
 
+def redrawn(data, client, facts):
+    """The second set of floors of the instances in forever_dungeon_client.json: data[inst]['client'] = the same fields as
+    data[inst], its floors the game's drawn maps. Bosses and entrance come over from the floors with tiles through the world,
+    each boss to the map the file names; one with a spot but no map is logged (and fails the tests)."""
+    nth = {(f['key'], enc): i for f in facts for i, enc in enumerate(f.get('enc') or [], 1)}
+    for inst, c in client.items():
+        d = data.get(int(inst))
+        if not d or not all(fl[4] for fl in d['floors']):
+            log(f'build_dungeonmaps: {inst}: no floors with their place for its drawn maps')
+            continue
+
+        def world(fl, x, y):
+            _, w, h, _, frame, _ = d['floors'][fl - 1]
+            return to_world(frame, x / 100 * w, y / 100 * h)
+        floors, ways = [], []
+        home = {}
+        for no, m in enumerate(c['maps'], 1):
+            n0, w0, n1, w1 = m['world']
+            frame = (CLIENT_W / (w1 - w0), n1, w1, None, None, 0)
+            floors.append((m['n'], CLIENT_W, CLIENT_H, [], frame, m['de']))
+            home.update({(k, n): no for k, ns in m['bosses'].items() for n in ns})
+            for w in m['ways']:
+                px = [round(v) for p in zip(w['pts'][0::2], w['pts'][1::2]) for v in to_floor(frame, *p)]
+                ways.append((w['key'], nth.get((w['key'], w['enc']), 0), no, px, w['leg']))
+        ways.sort(key=lambda w: w[4])      # as they are walked, not map by map
+        boss = []
+        for b in d['boss']:
+            no = b[3] and home.get((b[3], b[4]))
+            if not no:
+                if b[3]:
+                    log(f'build_dungeonmaps: {inst}: boss {b[4]} of {b[3]} is on no drawn map')
+                continue
+            x, y = percent(floors[no - 1], *world(*b[:3]))
+            if not (0 < x < 100 and 0 < y < 100):
+                log(f'build_dungeonmaps: {inst}: boss {b[4]} of {b[3]} lies off its drawn map {no}')
+                continue
+            boss.append((no, x, y) + tuple(b[3:]))
+        ent = None
+        if d['ent'] and c['ent']:
+            at = world(*d['ent'])
+            for no, fl in enumerate(floors, 1):
+                x, y = percent(fl, *at)
+                if 0 <= x <= 100 and 0 <= y <= 100:
+                    ent = (no, x, y)
+                    break
+        links = [(a, *percent(floors[a - 1], n, w), b) for n, w, a, b in c['links']]
+        d['client'] = {'floors': floors, 'boss': boss, 'ent': ent, 'ways': ways, 'links': links,
+                       'drawn': {no: m for no, m in enumerate(c['maps'], 1)}}
+
+
 def _s(v):
     return '"' + str(v).replace('\\', '\\\\').replace('"', '\\"') + '"'
 
@@ -559,6 +613,29 @@ def _frame_num(v):
     return int(f) if f == int(f) else f
 
 
+def _instance(d, pad):
+    """The lines of one set of floors: f, b, e, w, l."""
+    L = [pad + 'f = {']
+    L += [pad + '    %s,' % _floor(*fl, (d.get('drawn') or {}).get(i)) for i, fl in enumerate(d['floors'], 1)]
+    L.append(pad + '},')
+    if d['boss']:
+        parts = []
+        for fl, x, y, key, n, *src in d['boss']:
+            parts.append('{ %d, %s, %s%s%s }' % (fl, x, y, (', %s, %d' % (_s(key), n)) if key else '',
+                                                 ', ' + _s(src[0]) if src else ''))
+        L.append(pad + 'b = { %s },' % ', '.join(parts))
+    if d['ent']:
+        L.append(pad + 'e = { %d, %s, %s },' % d['ent'])
+    if d.get('ways'):
+        L.append(pad + 'w = {')
+        L += [pad + '    { %s, %d, %d, "%s"%s },' % (_s(k), n, fl, ' '.join(map(str, px)), ''.join(', %d' % v for v in leg))
+              for k, n, fl, px, *leg in d['ways']]
+        L.append(pad + '},')
+    if d.get('links'):
+        L.append(pad + 'l = { %s },' % ', '.join('{ %d, %s, %s, %d }' % k for k in d['links']))
+    return L
+
+
 def render(data, credit):
     L = [
         '-- GENERATED by tools/build_dungeonmaps.py from the ForeverDB addon data Data/DungeonMaps.lua and Data/Dungeons.lua',
@@ -584,6 +661,11 @@ def render(data, credit):
             '-- Forever\'s new dungeons from Forever Dungeon Routes (Copyright (c) 2026 Checkov23, GPL-3.0-or-later), the old',
             '-- dungeons from EzWoW - Dungeon Route Guide (GPL-3.0); both changed for Amisia.',
         ]
+    if any(d.get('client') for d in data.values()):
+        L += [
+            '-- The game\'s drawn maps of the old dungeons (d; F-321, D-241, tools/forever_dungeon_client.json): file data ids, places and',
+            '-- names from Forever Dungeon Routes (Copyright (c) 2026 Checkov23, GPL-3.0-or-later); no picture is copied.',
+        ]
     if any(d.get('drawn') for d in data.values()):
         L += [
             '-- The drawn maps (p) and the rooms\' names (r; F-320, D-240, tools/forever_dungeon_drawn.json): the places and names from',
@@ -602,7 +684,8 @@ def render(data, credit):
         '--   "f" (where players pulled it in Forever), "g" (from the ways below), "?" (there too, but only guessed); missing:',
         '--   Classic data } }, e = the entrance { floor, x, y },',
         '--   w = the ways, in their order { { dungeon key, the boss it leads to (its place in the order, 0: none), floor,',
-        '--   "x y x y ..." (floor pixels) } }, l = passages { { floor, x, y (percent), to floor } } }',
+        '--   "x y x y ..." (floor pixels), the same number: pieces of one stretch (d only) } }, l = passages { { floor, x, y',
+        '--   (percent), to floor } }, d = a second set of f, b, e, w, l: the maps the game has drawn of it (F-321), shown first } }',
         'local _, ns = ...',
         '',
         'ns.DUNGEON_MAPS = {',
@@ -610,23 +693,11 @@ def render(data, credit):
     for inst in sorted(data):
         d = data[inst]
         L.append('    [%d] = {' % inst)
-        L.append('        f = {')
-        L += ['            %s,' % _floor(*fl, (d.get('drawn') or {}).get(i)) for i, fl in enumerate(d['floors'], 1)]
-        L.append('        },')
-        if d['boss']:
-            parts = []
-            for fl, x, y, key, n, *src in d['boss']:
-                parts.append('{ %d, %s, %s%s%s }' % (fl, x, y, (', %s, %d' % (_s(key), n)) if key else '',
-                                                     ', ' + _s(src[0]) if src else ''))
-            L.append('        b = { %s },' % ', '.join(parts))
-        if d['ent']:
-            L.append('        e = { %d, %s, %s },' % d['ent'])
-        if d.get('ways'):
-            L.append('        w = {')
-            L += ['            { %s, %d, %d, "%s" },' % (_s(k), n, fl, ' '.join(map(str, px))) for k, n, fl, px in d['ways']]
+        L += _instance(d, '        ')
+        if d.get('client'):
+            L.append('        d = {')
+            L += _instance(d['client'], '            ')
             L.append('        },')
-        if d.get('links'):
-            L.append('        l = { %s },' % ', '.join('{ %d, %s, %s, %d }' % k for k in d['links']))
         L.append('    },')
     L += ['}', '']
     return lua_data.lazy('\n'.join(L), 'DUNGEON_MAPS', len(data))
@@ -649,6 +720,14 @@ def load_ways(path=WAYS):
 
 
 def load_drawn(path=DRAWN):
+    if not os.path.exists(path):
+        log(f'build_dungeonmaps: no {os.path.basename(path)}')
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)['instances']
+
+
+def load_client(path=CLIENT):
     if not os.path.exists(path):
         log(f'build_dungeonmaps: no {os.path.basename(path)}')
         return {}
@@ -694,6 +773,7 @@ def main(argv=None):
         return 0
     data, why = build(maps.get('dungeonMaps') or {}, dungeons.get('dungeons') or {}, load_facts(),
                       load_extra(), load_pulls(args.cache), load_ways())
+    redrawn(data, load_client(), load_facts())
     dress(data, load_drawn())
     text = render(data, credit)
     old = None
@@ -711,7 +791,8 @@ def main(argv=None):
     print(f'  {framed} floors with their place in the world, {seen} boss spots seen in Forever')
     print('  %d ways in %d instances, %d passages' % (sum(len(d['ways']) for d in data.values()),
                                                       sum(1 for d in data.values() if d['ways']), sum(len(d['links']) for d in data.values())))
-    print('  %d drawn maps' % sum(len(d.get('drawn') or {}) for d in data.values()))
+    print('  %d drawn maps of ours, %d of the game' % (sum(len(d.get('drawn') or {}) for d in data.values()),
+                                                     sum(len(d['client']['floors']) for d in data.values() if d.get('client'))))
     for inst in sorted(why):
         print(f'  no map for {inst}: {why[inst]}')
     if old == text:

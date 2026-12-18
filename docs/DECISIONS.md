@@ -7110,6 +7110,27 @@ oder besser vor allem für die 3 raids") Die Ebenen der drei Raids zeigen eine g
   Eingang, Wege und Türen über die Weltkoordinaten um; die eigene Position gilt unverändert.
 - **Einstellung** `dungeonmap.style`: "gezeichnet" (Standard) oder "Spielgrafik" (die Kacheln, wo es sie gibt).
 **Grund:** Die Kacheln sind dunkel und ohne Namen, und drei der vier Ebenen des Hyjalgipfels hatten gar kein Bild.
-**Folge:** Fünf neue Dateien (zusammen knapp 5 MB, gepackt rund 2 MB): nach dem Update WoW ganz neu starten. Die alten Dungeons könnten ebenso
-die gezeichneten Karten des Clients zeigen; dafür müsste jede Ebene zugeordnet werden.
+**Folge:** Fünf neue Dateien (zusammen knapp 5 MB, gepackt rund 2 MB): nach dem Update WoW ganz neu starten. Die alten Dungeons folgten
+mit D-241.
 **Durchgesetzt durch:** `tests/test_dungeon_drawn_map.lua`, `tools/tests/test_build_dungeonmaps.py` (Umrechnung, Dateien da).
+
+## D-241 Die alten Dungeons mit den gezeichneten Karten des Clients
+
+**Datum:** 2026-12-18
+**Entscheidung:** (F-321; Nutzer zu "Soll ich die alten Dungeons auch auf gezeichnete Karten umstellen?": "Ja, auch Dungeons") 18 Instanzen mit 51
+Karten zeigen die Karten, die das Spiel selbst gezeichnet hat.
+- **Nur Datei-IDs:** Je Karte zwölf Datei-IDs, ihr Rechteck in der Welt und ihr Name aus den Daten des GPL-Addons der Kacheln (D-218, `Data/Floors.lua`).
+  Kein Bild wird kopiert oder mitgeliefert.
+- **Ein zweiter Satz Ebenen** (`d` in `Data/DungeonMaps.lua`): Die Karten des Spiels teilen die Dungeons anders auf als die Kacheln. Bosse, Eingang und
+  Wege kommen über die Weltkoordinaten; `dungeonmap.style` "game" zeigt weiter die Kacheln mit ihren Ebenen.
+- **Von Hand zugeordnet, gemessen geprüft:** Welcher Boss und welches Wegstück auf welche Karte gehört, steht in `MAPS` von
+  `tools/import_dungeondrawn.py`. Geprüft am 2026-12-18, indem unsere Orte über jede der 51 Karten gelegt wurden. Ändert sich die Zahl der Wegstücke, bricht
+  das Werkzeug ab. Türen entstehen, wo der Weg die Karte wechselt.
+- **Nicht dabei:** die Höhlen des Wehklagens (die Zeichnung des Spiels stammt aus einer späteren Fassung, der Ostteil fehlt) und Forevers neue Dungeons (das Spiel hat
+  keine, die vorhandenen Bilder sind geschützt, D-240). Burg Schattenfang ohne Weg (unserer läuft durch Wände), vom Versunkenen Tempel nur das Hauptgeschoss.
+- **Eigene Position:** Die Zeichnungen haben weder Kacheln noch Höhen. Auf welcher Karte der Spieler steht, sagen ihre Bosse und Wege im Umkreis von 25 m; sonst
+  bleibt die gezeigte (`PosFloor`, `trail`).
+**Grund:** Die Kacheln sind dunkel und zeigen keine Namen; die Zeichnungen des Spiels sind das, was der Nutzer als Vorbild gezeigt hat.
+**Folge:** Clients auf Russisch, Italienisch und Spanisch (Mexiko) haben diese Zeichnungen nicht und behalten die Kacheln. Die Schrift auf ihnen ist englisch, sie gehört zum Bild.
+**Durchgesetzt durch:** `tests/test_dungeon_drawn_map.lua`, `tests/test_dungeon_map_view.lua` (beide Stile), `tests/test_dungeon_map_live.lua`,
+`tools/tests/test_build_dungeonmaps.py`.

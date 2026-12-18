@@ -4,6 +4,7 @@
 --   floor  { w, h, tiles = { { fdid, x, y, w, h, ... } }, s, fx, fy, z0, z1, a }: the size and the tiles in floor pixels;
 --          s pixels per yard, fx the north and fy the west of the top left corner, z0..z1 the heights (nil: no source
 --          knows them), a degrees the floor is turned clockwise against north up (nil: 0). Without s no place.
+--          trail { x, y, ... }: places known to lie on it (the bosses and ways of a map the game has drawn, F-321)
 --   tm     { floors = { floor, ... } }: F.Map(instance map id), or the map view's table with F.Frame's fields
 local ADDON, ns = ...
 ns.Load(function()
@@ -14,6 +15,7 @@ local rad, cos, sin, min, max, huge = math.rad, math.cos, math.sin, math.min, ma
 
 local SLACK_PX = 8      -- floor pixels a point may lie beside a tile
 local SLACK_Z = 3       -- yards a point may lie over or under a floor's heights
+local TRAIL = 25        -- yards from a drawn floor's ways and bosses a point surely lies on it
 local STREAK = 3        -- solutions in a row another floor must win before the shown one goes
 
 -- Copies the place in the world of a floor of the data (raw = { name, w, h, tiles, s, fx, fy, z0, z1, a = , de = }) into
@@ -74,12 +76,19 @@ function F.Turn(floor, yaw)
 end
 
 -- 2 the floor's heights hold z, 1 nobody knows them, 0 they do not; nil when the point is not on the floor: outside of
--- it or with no tile under it. BARE: inside of a floor the client has no picture of, so nobody knows (F-308).
+-- it or with no tile under it. BARE: inside of a floor the client has no picture of, so nobody knows (F-308); a floor with a
+-- trail (F-321) counts as known near it.
 local BARE = 0.5
 local function fit(floor, x, y, z)
     local px, py = F.ToFloor(floor, x, y)
     if not px or px < 0 or py < 0 or px > floor.w or py > floor.h then return nil end
-    if not floor.tiles[1] then return BARE end
+    if not floor.tiles[1] then
+        local near = floor.trail and (TRAIL * floor.s) ^ 2
+        for i = 1, floor.trail and #floor.trail or 0, 2 do
+            if (floor.trail[i] - px) ^ 2 + (floor.trail[i + 1] - py) ^ 2 <= near then return 1 end
+        end
+        return BARE
+    end
     for _, t in ipairs(floor.tiles) do
         if px >= t[2] - SLACK_PX and px <= t[2] + t[4] + SLACK_PX and py >= t[3] - SLACK_PX and py <= t[3] + t[5] + SLACK_PX then
             if not (z and floor.z0 and floor.z1) then return 1 end
@@ -99,7 +108,7 @@ function F.Pick(tm, x, y, z, shown, memo)
     for i, floor in ipairs(tm.floors) do
         local r = fit(floor, x, y, z)
         -- a floor without a picture counts last, but it stays the one the player chose with the arrows
-        if r == BARE and i == shown then r = 2 end
+        if r == BARE and i == shown and not floor.trail then r = 2 end
         if r then
             cands[#cands + 1] = i
             fits[r] = (fits[r] or 0) + 1

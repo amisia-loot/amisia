@@ -28,7 +28,7 @@ for _, e in ipairs(NS.DUNGEON_FACTS.list) do if e.key == "deadmines" then fact =
 assert(fact and fact.inst == 36 and (fact.maps == nil or #fact.maps == 0), "the Deadmines without uiMaps")
 AmisiaDB.settings.bis = AmisiaDB.settings.bis or {}
 AmisiaDB.settings.bis.dview = "table"
-AmisiaDB.settings.dungeonmap = { portraits = false }
+AmisiaDB.settings.dungeonmap = { portraits = false, style = "game" }
 NS.ShowDungeon("deadmines", "map")
 local B = NS.PageFrame("dungeons")
 local v = B.mapView

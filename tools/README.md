@@ -918,6 +918,13 @@ Tests: `tools/tests/test_build_dungeonmaps.py` (fixture `tools/tests/fixtures/op
 Since F-320 (D-240) `dress()` lays the floors of `tools/forever_dungeon_drawn.json` (the three raids, kept by hand: the picture,
 its place in the world, the rooms' names) out as their drawn map is and moves tiles, spots, ways and passages with them.
 
+### import_dungeondrawn.py: the game's drawn maps of the old dungeons (F-321, D-241)
+
+`python3 tools/import_dungeondrawn.py FOLDER`, by hand only: reads `Data/Floors.lua` of the unpacked GPL addon (file data ids, places,
+names; no picture) and the checked-in ways, and writes `tools/forever_dungeon_client.json`. Its table `MAPS` says which bosses and
+which pieces of the way belong on which map; after a new `forever_dungeon_ways.json` it stops until `MAPS` and `LEGS` are looked at
+again. `redrawn()` of `build_dungeonmaps.py` makes the second set of floors of it.
+
 ### import_dungeontiles.py: the tiles of the twelve instances ForeverDB lacks (F-290, D-218)
 
 `python3 tools/import_dungeontiles.py FOLDER`, by hand only: reads the data files of an unpacked GPL addon (named in
