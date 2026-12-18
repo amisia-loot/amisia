@@ -172,6 +172,8 @@ L["%s eingetragen: %s (%s, %s)."] = "%s entered: %s (%s, %s)."
 
 -- Raid/SoftRes.lua
 L["letzter Raid, %s"] = "last raid, %s"
+L["Gruppe (%d)"] = "group (%d)"
+L["%d von %d in der Gruppe reserviert"] = "%d of %d in the group reserved"
 L["Reserviert: %s"] = "Reserved: %s"
 L["niemand aus der Gruppe"] = "nobody from the group"
 L["Amisia: Du hast für heute noch nichts reserviert."] = "Amisia: You haven't reserved anything for today yet."

@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-325 SR-Liste löschen und abbrechen bei allen, "(nicht im Raid)" nur mit Raid oder Gruppe
+- Version: 2.158.1
+- Status: gebaut
+- Braucht: Gruppe
+- Prüfung: Wenn du als Leiter in einer Gruppe eine SR-Runde beendest und auf der Seite Soft-Reserves "Löschen" klickst, dann ist die Liste nach wenigen Sekunden auch beim Raider weg (beide mit 2.158.1).
+- Prüfung: Wenn du eine laufende SR-Runde mit "Abbrechen" abbrichst, dann sind ihre Reservierungen beim Raider weg.
+- Prüfung: Wenn du eine SR-Runde nur beendest, dann steht die Liste beim Raider weiter da.
+- Prüfung: Wenn du in einer Gruppe (kein Raid) die Seite Soft-Reserves öffnest, dann stehen die Namen der Gruppe ohne "(nicht im Raid)" da, und nur wer fehlt, ist grau markiert.
+- Notiz: DECISIONS D-236, Nachtrag 2026-12-18.
+
 ### F-324 Lauf-Zeiten minimieren
 - Version: 2.158.0
 - Status: gebaut

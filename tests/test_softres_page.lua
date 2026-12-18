@@ -219,6 +219,34 @@ NS.Refresh()
 assert(f.check:GetText() == "Kein Raid zum Abgleichen.", f.check:GetText())
 card.fill(fake)
 assert(fake.line2:GetText() == "", "no raid, no check line: " .. fake.line2:GetText())
+-- no raid to compare with: nobody is marked as missing (user 2026-12-18), in the items and the raiders
+local function marked()
+    for _, r in ipairs(f.list.rows) do
+        if r:IsShown() and (has(r.a:GetText(), "(nicht im Raid)") or has(r.c:GetText(), "(nicht im Raid)")) then return true end
+    end
+    return false
+end
+for _, v in ipairs({ "items", "raider" }) do
+    NS.ShowSoftRes(v)
+    assert(f.list.rows[1]:IsShown() and not marked(), v .. ": nobody marked without a raid")
+end
+-- in a group that is no raid: compared with the group, only who is not in it is marked
+local before = AmisiaDB.softres
+STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Fraktur", class = "SHAMAN" } }
+STUB.party = true
+STUB.fire("GROUP_ROSTER_UPDATE")
+NS.SetSoftRes("Vuloo 32235\nFraktur 32235\nGustav 32837\n")
+NS.ShowSoftRes("items")
+assert(has(f.check:GetText(), "Abgleich mit Gruppe (2): 2 reserviert") and has(f.check:GetText(), "1 nicht im Raid"), f.check:GetText())
+assert(not has(f.list.rows[1].c:GetText(), "nicht im Raid"), "both are in the group: " .. f.list.rows[1].c:GetText())
+assert(has(f.list.rows[2].c:GetText(), "Gustav (nicht im Raid)"), f.list.rows[2].c:GetText())
+card.fill(fake)
+assert(has(fake.line2:GetText(), "2 von 2 in der Gruppe reserviert"), fake.line2:GetText())
+assert(select(2, NS.SoftResRoster()) == nil, "the import compares with a raid only")
+STUB.party, STUB.roster = false, {}
+STUB.fire("GROUP_ROSTER_UPDATE")
+AmisiaDB.softres = before
+NS.Refresh()
 AmisiaDB.sessions[#AmisiaDB.sessions + 1] = { id = "b", start = STUB.now - 3 * 86400, members = { Fraktur = {}, Chorf = {}, Anna = {} },
     loot = {}, items = {}, drops = {}, awards = {}, gone = {} }
 card.fill(fake)

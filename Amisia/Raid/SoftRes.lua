@@ -592,8 +592,9 @@ end
 
 -- Who to check against: the raid, else the running recording or the newest raid. Returns the
 -- names, a label ("Raid (25)", "letzter Raid, 02.10.") and their classes ({ [lower name] = token },
--- as far as known), or {}, nil and {}.
-function ns.SoftResRoster()
+-- as far as known), or {}, nil and {}. group: a group that is no raid counts before the recordings ("Gruppe (3)", an SR
+-- round runs there too); the import and "/amisia sr pruefen" leave it out, their lists are for a raid to come.
+function ns.SoftResRoster(group)
     if IsInRaid() then
         local set, classes, n = {}, {}, GetNumGroupMembers() or 0
         for i = 1, n do
@@ -606,6 +607,16 @@ function ns.SoftResRoster()
             end
         end
         return sortedKeys(set), ("Raid (%d)"):format(n), classes
+    end
+    if group and ns.HomeGroup() then
+        local idx, set, classes = ns.GroupIndex(), {}, {}
+        for k, name in ipairs(idx.list) do
+            set[name] = true
+            if type(idx.class[k]) == "string" and idx.class[k] ~= "" then classes[name:lower()] = idx.class[k] end
+        end
+        -- no name readable (a boss fight hides them): nobody can be missing
+        if #idx.list == 0 then return {}, nil, {} end
+        return sortedKeys(set), L["Gruppe (%d)"]:format(#idx.list), classes
     end
     local s = ns.Active and ns.Active()
     if not s then
@@ -886,6 +897,7 @@ function ns.ClearSoftRes()
     local sr = AmisiaDB.softres
     AmisiaDB.softres = nil
     if sr and ns.SoftResShareCleared then ns.SoftResShareCleared(sr) end
+    if sr and ns.SRRound then ns.SRRound.Deleted(sr) end
     ns.MarkSoftResLoot()
     if ns.Refresh then ns.Refresh() end
 end

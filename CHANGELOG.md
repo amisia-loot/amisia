@@ -5,6 +5,19 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(softres): deleting the list after an SR round, or cancelling the round, removes it for everyone (F-325)
+
+    The raiders kept the round's reservations when the host ended the round and deleted the list: in a party always, in
+    a raid when the host was no officer or deleted it right after the round. Their copies now go at once. Host and
+    raiders both need this version. "Cancel" left the cancelled round's reservations with the raiders too; it now
+    removes them and shares the list from before the round again. Ending a round alone still keeps the list, as the
+    loot is rolled with it.
+
+- fix(softres): the Soft-Reserves page marks nobody as "(not in the raid)" without a raid (F-325)
+
+    Without a raid to compare with, every name stood grey with that mark. The names are now plain outside a raid and a
+    group. In a group that is no raid, the page compares with the group and marks only who is not in it.
+
 ## [v2.158.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.0) (2026-12-18)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.157.0...v2.158.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

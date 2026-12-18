@@ -371,6 +371,87 @@ assert(C(PUG, "AmisiaDB.softres ~= nil and not AmisiaDB.softres.live"), "Pug kee
 assert(C(PUG, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "the rolls after the round still know Kim's SR")
 assert(C(KIM, "AmisiaDB.softres == nil or not AmisiaDB.softres.live"), "Kim's copy is live no more")
 
+-- the host deletes his list (user 2026-12-18: ended, deleted, and the raider still had the items): the copies go at once,
+-- right after the end, later, with the round still open, and from a host who is no officer and leads no more
+local function holdRound()
+    assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+    BUS.tick(15)
+    C(KIM, ("NS.SRRound.Request('+', %d)"):format(A))
+    BUS.tick(4)
+    assert(C(PUG, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "Pug holds a copy")
+end
+local function goneAll(why)
+    for _, who in ipairs({ VULO, KIM, PUG }) do
+        assert(C(who, "AmisiaDB.softres == nil"), why .. ": " .. who .. "'s list is gone")
+        assert(C(who, "NS.SRRound.View() == nil"), why .. ": no round left for " .. who)
+    end
+end
+holdRound()
+C(VULO, "NS.SRRound.Finish(); NS.ClearSoftRes()")
+BUS.tick(3)
+goneAll("ended and deleted")
+BUS.tick(30)
+goneAll("and it stays gone")
+holdRound()
+C(VULO, "NS.ClearSoftRes()")
+BUS.tick(3)
+goneAll("deleted while open")
+holdRound()
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(20)
+assert(C(PUG, "AmisiaDB.softres ~= nil"), "ending alone keeps the copy")
+-- somebody else cannot delete Vulo's list
+C(KIM, ("NS.CommSend('SS', { '%d', 'deleted', '1', '-', '-', 'x', '-', '0', 'd' }, 'RAID')"):format(C(VULO, "AmisiaDB.softres.at")))
+BUS.tick(3)
+assert(C(PUG, "AmisiaDB.softres ~= nil"), "only its host deletes a list")
+C(PUG, "for _, m in ipairs(STUB.roster) do m.rank = 0 end; STUB.fire('GROUP_ROSTER_UPDATE')")
+C(VULO, "NS.ClearSoftRes()")
+BUS.tick(3)
+goneAll("deleted later by a host who leads no more")
+C(PUG, [[for _, m in ipairs(STUB.roster) do if m.name == "Vulo Sturmwind" then m.rank = 2 end end
+    STUB.fire("GROUP_ROSTER_UPDATE")]])
+-- the same in a group that is no raid, where no shared list (SV) ever goes
+for _, name in ipairs(CLIENTS) do C(name, [[STUB.party = true; STUB.fire("GROUP_ROSTER_UPDATE")]]) end
+holdRound()
+C(VULO, "NS.SRRound.Finish()")
+BUS.tick(5)
+assert(C(PUG, "AmisiaDB.softres ~= nil"), "the copy stays after the end in a group")
+C(VULO, "NS.ClearSoftRes()")
+BUS.tick(3)
+goneAll("deleted in a group")
+-- "Abbrechen" takes the round's copies away too (user 2026-12-18)
+holdRound()
+C(VULO, "NS.SRRound.Cancel()")
+BUS.tick(3)
+goneAll("cancelled in a group")
+for _, name in ipairs(CLIENTS) do C(name, [[STUB.party = false; STUB.fire("GROUP_ROSTER_UPDATE")]]) end
+
+-- cancelled in a raid: the list from before the round comes back, for the host and soon for the guild's raiders
+C(VULO, ("NS.SetSoftRes('Anna %d'); NS.SoftResShareNow()"):format(D4))
+BUS.tick(20)
+assert(C(KIM, ("return NS.ReservedBy(%d)[1]"):format(D4)) == "Anna", "Kim has the imported list")
+holdRound()
+C(VULO, "NS.SRRound.Cancel()")
+BUS.tick(3)
+assert(C(PUG, "AmisiaDB.softres == nil"), "the cancelled round's copy is gone")
+BUS.tick(25)
+for _, who in ipairs({ VULO, KIM }) do
+    assert(C(who, ("return NS.ReservedBy(%d)[1]"):format(D4)) == "Anna", who .. " has the list from before again")
+    assert(C(who, ("return #NS.ReservedBy(%d)"):format(A)) == 0, who .. ": nothing of the cancelled round")
+end
+-- the same for a round that went on with that list: what the raiders get is the host's list, not the round's copy
+assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2, keep = true })") == true)
+BUS.tick(15)
+assert(C(PUG, ("return NS.ReservedBy(%d)[1]"):format(D4)) == "Anna", "Pug holds the round's copy")
+C(VULO, "NS.SRRound.Cancel()")
+BUS.tick(3)
+assert(C(PUG, "AmisiaDB.softres == nil"), "gone for Pug")
+BUS.tick(25)
+assert(C(VULO, "AmisiaDB.softres.at") == C(KIM, "AmisiaDB.softres.at"), "Kim has the kept list as it was")
+C(VULO, "NS.ClearSoftRes()")
+BUS.tick(15)
+goneAll("cleared")
+
 -- review 2026-12-16: the live list keeps its entries over a /reload until the whole state is back, holds off other
 -- shared lists while the round is open, and a hidden round drops the copy of the round before
 assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)

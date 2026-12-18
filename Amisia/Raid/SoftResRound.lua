@@ -5,7 +5,8 @@
 -- Messages (all control messages, no blob: a raider outside the guild takes no blob, D-233):
 --   SS host -> RAID     the round's state: id (start epoch), raid key, SRs per raider, flags (d: an item more than
 --                       once, h: hidden), end epoch or "-", o open / c closed / x over, hash of the list or "-", count;
---                       after a change, every 60 s while open (240 s closed), soon after someone joins.
+--                       after a change, every 60 s while open (240 s closed), soon after someone joins. With "x" a ninth
+--                       field "d": the host deleted the list of that epoch or cancelled its round, its copies go too (R.Deleted).
 --   SW raider -> host   id, "+" reserve / "-" take back / "n" nothing wanted / "?" send me the state, item id or 0.
 --   SA host -> raider   id, item, result (R.RESULT), free SRs, the raider's item ids ("-": none), "1" nothing wanted.
 --   SH host -> RAID     id, "r" (the first: the receiver starts empty) / "a", the hard reserves' item ids ("-": none); with
@@ -772,19 +773,30 @@ function R.Finish()
     return true
 end
 
+-- The own list sr was deleted, or its round cancelled: the group hears it, so the copies it kept of the round's list go at once. SoftResShare's
+-- "SV -" reaches only a raid, from an officer who had announced the list since its last change.
+function R.Deleted(sr)
+    local channel = chan()
+    if not ns.FOREVER or not channel or type(sr) ~= "table" or sr.from or sr.hidden or not tonumber(sr.at) then return false end
+    return ns.CommSend("SS", { tostring(sr.at), "deleted", "1", "-", "-", "x", "-", "0", "d" }, channel, nil,
+        { ttl = 30, key = "SS" }) and true or false
+end
+
 -- Whether the own round can be cancelled with the list before it coming back: only in the session that started it
 -- (the list before is kept in memory).
 function R.CanCancel()
     return hosted() ~= nil and prevList ~= nil
 end
 
--- Cancels the own round (a wrong raid chosen): it ends as R.Finish does, the raid hears it, and a list the round
--- replaced comes back (a kept list stays, with what was reserved meanwhile). Returns true.
+-- Cancels the own round (a wrong raid chosen): it ends as R.Finish does, the raid hears it and drops its copies of the
+-- round's list, and a list the round replaced comes back (a kept list stays, with what was reserved meanwhile).
+-- Returns true.
 function R.Cancel()
     local round, sr = hosted()
     if not round then return false end
     round.open, round.over = nil, true
     sendSS(true)
+    R.Deleted({ at = round.id, hidden = round.hidden })
     sr.round = nil
     gen = gen + 1
     lastSS = nil
@@ -797,6 +809,8 @@ function R.Cancel()
     end
     ns.MarkSoftResLoot()
     prevList = nil
+    -- the list from before the round goes out again at once, not only with the next repeat
+    if ns.SoftResShareNow then ns.SoftResShareNow() end
     sayRaid(L["SR-Runde abgebrochen."], "SR round cancelled.")
     ns.Fire("SRROUND", "state")
     if ns.Refresh then ns.Refresh() end
@@ -1026,6 +1040,17 @@ ns.CommOn("SS", function(sender, f)
     if not ns.FOREVER then return end
     local host = listName(sender)
     if not host then return end
+    -- the host deleted his list: whoever holds a copy of it from him drops it, whether he still leads or not (it is his)
+    if f[6] == "x" and f[9] == "d" then
+        local at = tonumber(f[1])
+        if not ns.InMyGroup(host) then return end
+        if view and fromHost(sender) and view.id == at then
+            view = nil
+            ns.Fire("SRROUND", "view")
+        end
+        ns.SoftResWithdrawn(host, at)
+        return
+    end
     -- F-317: the one the held round's host handed it to counts for that round (a raider outside the guild can't check him)
     local nextOk = view and view.next and view.id == tonumber(f[1]) and ns.SameNameIn(host, view.next, ns.GroupRoster())
     local check = nextOk and function(_, fn) fn(true) end or mayHost

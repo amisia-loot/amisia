@@ -304,6 +304,24 @@ local function liveOffer()
     return offer
 end
 
+-- The officer or round host name deleted his list of the epoch at: its offer, its request and its copy here go.
+function ns.SoftResWithdrawn(name, at)
+    local roster = ns.GroupRoster()
+    local function his(from, t) return from ~= nil and t == at and ns.SameNameIn(from, name, roster) end
+    if offer and his(offer.from, offer.at) then offer = nil; ns.Refresh() end
+    -- a list still on its way is taken no more
+    for from, w in pairs(wanted) do
+        if his(from, w.at) then wanted[from] = nil end
+    end
+    local sr = AmisiaDB and AmisiaDB.softres
+    if not sr or not his(sr.from, sr.at) then return end
+    AmisiaDB.softres = nil
+    stats.cleared = stats.cleared + 1
+    ns.MarkSoftResLoot()
+    if ns.SoftResImportChanged then ns.SoftResImportChanged() end
+    if ns.Refresh then ns.Refresh() end
+end
+
 ns.CommOn("SV", function(sender, f, chan)
     if chan ~= "RAID" then return end
     local name = ns.TrustName(sender)
@@ -317,14 +335,7 @@ ns.CommOn("SV", function(sender, f, chan)
         -- while the live list of an open SR round is kept, that round's entries count (D-236): no other list meanwhile
         if h ~= "-" and ns.SRRound and ns.SRRound.LiveHeld and ns.SRRound.LiveHeld() then return end
         if h == "-" then
-            if offer and offer.from == name and offer.at == at then offer = nil; ns.Refresh() end
-            if sr and sr.from == name and sr.at == at then
-                AmisiaDB.softres = nil
-                stats.cleared = stats.cleared + 1
-                ns.MarkSoftResLoot()
-                if ns.SoftResImportChanged then ns.SoftResImportChanged() end
-                if ns.Refresh then ns.Refresh() end
-            end
+            ns.SoftResWithdrawn(name, at)
             return
         end
         if sr and sr.from == name and sr.at == at and sr.hash == h then return end

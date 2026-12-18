@@ -459,11 +459,12 @@ local VALID = {
     SV = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "-" or isHex(f[2], 16)) and isNum(f[3], 0, 9999) end,
     SQ = function(f) return #f >= 2 and isNum(f[1], 1, 4e9) and (f[2] == "-" or isHex(f[2], 16)) end,
     -- the SR round (F-309, D-233, SoftResRound.lua): SS <round id> <raid key> <SRs per raider> <flags d/h|-> <end epoch|->
-    -- <o|c|x> <hash|-> <reservations>; SW <round id> <+|-|n|?> <item id|0>; SA <round id> <item|0> <result> <free>
+    -- <o|c|x> <hash|-> <reservations> ["d": with x, the host deleted the list]; SW <round id> <+|-|n|?> <item id|0>; SA <round id> <item|0> <result> <free>
     -- <item ids|-> <0|1>; SI <round id> <r|u|a> then entries "<item>=<names>" (names without digits or separators)
     SS = function(f) return #f >= 8 and isNum(f[1], 1, 4e9) and type(f[2]) == "string" and #f[2] <= 24 and f[2]:match("^[%w_]+$") ~= nil
         and isNum(f[3], 1, 5) and isFlags(f[4], "dh") and (f[5] == "-" or isNum(f[5], 1, 4e9))
-        and (f[6] == "o" or f[6] == "c" or f[6] == "x") and (f[7] == "-" or isHex(f[7], 16)) and isNum(f[8], 0, 9999) end,
+        and (f[6] == "o" or f[6] == "c" or f[6] == "x") and (f[7] == "-" or isHex(f[7], 16)) and isNum(f[8], 0, 9999)
+        and (f[9] == nil or (f[6] == "x" and f[9] == "d")) end,
     SW = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "+" or f[2] == "-" or f[2] == "n" or f[2] == "?")
         and isNum(f[3], 0, 9999999) end,
     SA = function(f) return #f >= 6 and isNum(f[1], 1, 4e9) and isNum(f[2], 0, 9999999) and isNum(f[3], 0, 8) and isNum(f[4], 0, 5)

@@ -37,20 +37,16 @@ local function set(list)
     return out
 end
 
--- What a refresh works with: the list, the roster, the check, the class of every raid member and
--- the list names outside the raid.
+-- What a refresh works with: the list, the roster, the check, the class of every member of the raid or group and
+-- the list names outside it (none while in neither: nobody can be missing then).
 local function context()
     local sr = AmisiaDB and AmisiaDB.softres
-    local roster, label, rosterClasses = ns.SoftResRoster()
+    local roster, label, rosterClasses = ns.SoftResRoster(true)
     local ctx = { sr = sr, roster = roster, label = label, classes = {}, absent = {} }
     ctx.check = sr and ns.SoftResCheck(sr, roster, rosterClasses) or nil
-    if ctx.check then ctx.absent = set(ctx.check.absent) end
-    if IsInRaid() then
-        for i = 1, GetNumGroupMembers() or 0 do
-            local name, _, _, _, _, class = GetRaidRosterInfo(i)
-            name = ns.FullName(ns.Plain(name))
-            if name then ctx.classes[name:lower()] = ns.Plain(class) end
-        end
+    if label and (IsInRaid() or ns.HomeGroup()) then
+        ctx.classes = rosterClasses
+        if ctx.check then ctx.absent = set(ctx.check.absent) end
     end
     return ctx
 end
@@ -556,7 +552,7 @@ ns.RegisterCard{ key = "softres", order = 20, fill = function(c)
         return
     end
     c.line1:SetText(L["%d Reservierungen, vom %s"]:format(sr.count or 0, ns.SoftResShortDate(sr.date)))
-    local roster, label, classes = ns.SoftResRoster()
+    local roster, label, classes = ns.SoftResRoster(true)
     local chk = ns.SoftResCheck(sr, roster, classes)
     local unclear = chk and #chk.unclear or 0
     local tail = unclear > 0 and L[" · %d %s unklar"]:format(unclear, plural(unclear, L["Name##Anzahl"], L["Namen##Anzahl"])) or ""
@@ -564,6 +560,8 @@ ns.RegisterCard{ key = "softres", order = 20, fill = function(c)
         c.line2:SetText("")
     elseif IsInRaid() then
         c.line2:SetText(L["%d von %d im Raid reserviert"]:format(#chk.ok, chk.roster) .. tail)
+    elseif ns.HomeGroup() then
+        c.line2:SetText(L["%d von %d in der Gruppe reserviert"]:format(#chk.ok, chk.roster) .. tail)
     else
         c.line2:SetText(L["Abgleich mit letztem Raid: %s"]:format(#chk.missing > 0 and L["%d ohne Reserve"]:format(#chk.missing)
             or L["alle reserviert"]) .. tail)

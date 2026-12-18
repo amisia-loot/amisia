@@ -7022,6 +7022,14 @@ Plündermeister übernimmt, soll alles sehen)
 **Grund:** Alte oder fremde Reservierungen sollen in keinem Raid auftauchen; ein Wechsel des Plündermeisters soll nichts verlieren.
 **Folge:** Schlüssel `softresOld`, Feld `softres.live`.
 **Durchgesetzt durch:** `tests/test_softres_expiry.lua`, `tests/test_softres_round.lua`, `tests/test_softres_round_window.lua`.
+**Nachtrag 2026-12-18:** (Nutzer: "Ich habe SR-Runde beendet, und Löschen gedrückt, aber die Items stehen hier bei ihm noch drin") Löscht der
+Leiter seine Liste, gehen die Kopien bei allen sofort mit: `SS` mit `x` und `d`, auch in einer Gruppe, ohne Offiziersrang und gleich
+nach dem Beenden. Bisher sagte es nur `SV -`, also nur im Raid und nur nach einer Ankündigung als Offizier. Beenden allein lässt die
+Kopien weiter stehen (damit wird danach gewürfelt). Auch "Abbrechen" nimmt die Kopien jetzt bei allen weg (Nutzer am selben Tag: "fix das
+auch"; ersetzt den Satz oben), und die Liste von vor der Runde wird gleich wieder geteilt.
+Die Seite Soft-Reserves markiert Namen nur noch im Raid oder in der Gruppe mit "(nicht im Raid)"; in einer Gruppe gleicht sie mit der
+Gruppe ab (F-325, `ns.SoftResRoster(true)`). Der Import und `/amisia sr pruefen` vergleichen weiter nur mit einem Raid.
+**Durchgesetzt durch:** `tests/test_softres_round.lua`, `tests/test_softres_page.lua`.
 
 ## D-237 SR-Runde übergeben
 
