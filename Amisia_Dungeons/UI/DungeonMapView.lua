@@ -80,6 +80,7 @@ local MAP_ARROW = "Interface\\Minimap\\MinimapArrow"
 local DOOR = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\map_door"
 -- the drawn maps (tools/make_raid_maps.py); the clients that lack the game's own drawn maps of the old instances
 local MAPS = "Interface\\AddOns\\Amisia_Dungeons\\Media\\Maps\\"
+local PIECE = 256     -- pixels of a piece of them
 local NO_CLIENT_MAPS = { ruRU = true, esMX = true, itIT = true }
 -- where a boss's spot comes from (Data/DungeonMaps.lua), else Classic data
 local SPOT_TIP = { f = MTEXT.seen, g = MTEXT.told, ["?"] = MTEXT.guess }
@@ -145,15 +146,20 @@ local tileCache = {}
 function V.ClientMaps() return not NO_CLIENT_MAPS[GetLocale and GetLocale() or ""] end
 
 -- The drawn map of a floor's record fl (p, r; F-320) as an art for V.Show, or nil: its picture as the one tile of a list,
--- or the client's own pieces (files); names = { { text, x, y (floor pixels) } } of its rooms, in the player's language (the
+-- or the client's own pieces; names = { { text, x, y (floor pixels) } } of its rooms, in the player's language (the
 -- client's name of an area first). titled: the picture has an empty banner for the title.
 local function drawnMap(fl, w, h)
     if type(fl.p) ~= "string" then return nil end
     local art = { w = w, h = h, drawn = true, names = {} }
     if fl.p:find("^%d") then
         if not V.ClientMaps() then return nil end
-        art.files, art.tileW, art.tileH = {}, 256, 256
-        for id in fl.p:gmatch("%d+") do art.files[#art.files + 1] = tonumber(id) end
+        -- four across and three down, the last column and row cut to what shows of them
+        art.list = {}
+        local n = 0
+        for id in fl.p:gmatch("%d+") do
+            art.list[#art.list + 1] = cutTile(tonumber(id), n % 4 * PIECE, math.floor(n / 4) * PIECE, PIECE, PIECE, 0, w, h)
+            n = n + 1
+        end
     else
         art.list, art.titled = { { MAPS .. fl.p, 0, 0, w, h, TURN[0] } }, true
     end
