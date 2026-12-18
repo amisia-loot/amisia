@@ -23,6 +23,8 @@ jobs:
       - name: Post the changelog
         env:
           NAME: Amisia
+          # the addon's icon on CurseForge
+          ICON: https://media.forgecdn.net/avatars/thumbnails/2174/46/256/256/639294028154379215.png
           TAG: ${{ github.event.release.tag_name }}
           WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
           ROLE_ID: ${{ secrets.DISCORD_UPDATES_ROLE_ID }}

@@ -4,8 +4,9 @@
 //   node .github/scripts/discord-changelog.cjs --dry-run  print the messages
 //
 // Environment: WEBHOOK (required to post), ROLE_ID (optional ping), NAME (the
-// addon), TAG (v1.2.3; empty = the newest version), CHANGELOG (default
-// CHANGELOG.md), GITHUB_REPOSITORY (set by Actions).
+// addon), ICON (optional, picture shown beside the post), TAG (v1.2.3; empty =
+// the newest version), CHANGELOG (default CHANGELOG.md), GITHUB_REPOSITORY
+// (set by Actions).
 //
 // Reads two styles: categories with "- **Module** - text" bullets, and
 // "- feat(scope): summary (F-123)" with an indented paragraph. Of the second
@@ -16,6 +17,10 @@ const fs = require('fs');
 
 const LIMIT = 1990;                     // Discord refuses more than 2000
 const KINDS = { feat: 'New', fix: 'Fixed' };
+
+// A note starts with a capital letter; commands (/x), `code` and names such as
+// iLvl stay as written.
+const capital = (t) => t.replace(/^([*_"'“„(]*)(\p{Ll})(?!\p{Lu})/u, (_, lead, c) => lead + c.toUpperCase());
 
 // The lines under the heading of `version`, or of the newest version.
 function section(text, version) {
@@ -65,7 +70,7 @@ function groups(lines) {
     }
   }
   for (const g of out) {
-    g.items = g.items.map((t) => t.replace(/\s*\((?:[FD]-\d+(?:,\s*)?)+\)$/, ''));
+    g.items = g.items.map((t) => capital(t.replace(/\s*\((?:[FD]-\d+(?:,\s*)?)+\)$/, '')));
   }
   const order = ['New', 'Changed', 'Fixed'];
   if (conventional) out.sort((a, b) => order.indexOf(a.title) - order.indexOf(b.title));
@@ -108,8 +113,12 @@ function build(text, { name, tag, repo, role }) {
   return parts.map((p, i) => (i === 0 ? head : '') + p + (i === parts.length - 1 ? tail : ''));
 }
 
-async function post(webhook, content, role) {
-  const body = JSON.stringify({ content, allowed_mentions: role ? { roles: [role] } : { parse: [] } });
+async function post(webhook, content, role, icon) {
+  const body = JSON.stringify({
+    content,
+    avatar_url: icon || undefined,
+    allowed_mentions: role ? { roles: [role] } : { parse: [] },
+  });
   for (let attempt = 1; ; attempt++) {
     const r = await fetch(webhook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
     if (r.ok) return;
@@ -132,7 +141,7 @@ async function main() {
   for (const [i, m] of msgs.entries()) {
     if (dry) { console.log(`--- message ${i + 1}/${msgs.length}, ${m.length} characters\n${m}`); continue; }
     if (i) await new Promise((done) => setTimeout(done, 1000));
-    await post(e.WEBHOOK, m, e.ROLE_ID);
+    await post(e.WEBHOOK, m, e.ROLE_ID, e.ICON);
   }
   if (!dry) console.log(`Posted ${msgs.length} message(s).`);
 }
