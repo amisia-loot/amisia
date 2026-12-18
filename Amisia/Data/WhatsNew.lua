@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.158.1",
+version="2.158.2",
 versions={
+{"2.158.2",{
+{"F-326","Würfel-Fenster in der Gruppe für jeden, der den Loot verteilt","In a group of five the roll window opens for whoever hands out the loot","all"},
+}},
 {"2.158.1",{
 {"F-325","SR-Liste löschen und abbrechen bei allen, \"(nicht im Raid)\" nur mit Raid oder Gruppe","Deleting the list after an SR round, or cancelling the round, removes it for everyone","all"},
 }},
@@ -23,9 +26,6 @@ versions={
 }},
 {"2.156.0",{
 {"F-319","Raid-Beute: alle Items der Forever-Raids","Every boss of the Forever raids with its loot","forever"},
-}},
-{"2.155.0",{
-{"F-318","Soft-Reserves: Alte Raids","Old raids on the Soft-Reserves page","all"},
 }},
 },
 }
