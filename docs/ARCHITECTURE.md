@@ -974,7 +974,9 @@ The loot toast's settings (F-152) were `ui.lootToast*` until 2.71.0; since then 
 
 The version stands only in `## Version:` of `Amisia.toc` (`ns.VERSION` reads it at load); the modules' TOCs
 carry a copy that `build.py tocs`/`release` write and `check` compares (D-16, D-130). GitHub
-Actions (`.github/workflows/check.yml`) runs the checks on push.
+Actions (`.github/workflows/check.yml`) runs the checks on push. When `release` publishes the GitHub release,
+`.github/workflows/discord.yml` posts the version's summaries from `CHANGELOG.md` to Discord
+(`.github/scripts/discord-changelog.cjs`, secret `DISCORD_CHANGELOG_WEBHOOK`; without it nothing is posted).
 
 ## Machines: PC, N100, Syncthing
 

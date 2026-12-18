@@ -1,0 +1,29 @@
+# Posts the version's notes from CHANGELOG.md to Discord when `build.py release` publishes the
+# GitHub release.
+#
+# Repository secrets:
+#   DISCORD_CHANGELOG_WEBHOOK   the channel's webhook URL (without it: skipped)
+#   DISCORD_UPDATES_ROLE_ID     id of a role to ping (optional)
+name: Discord Changelog
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch: {}    # posts the newest version of CHANGELOG.md
+
+permissions:
+  contents: read
+
+jobs:
+  discord:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Post the changelog
+        env:
+          NAME: Amisia
+          TAG: ${{ github.event.release.tag_name }}
+          WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
+          ROLE_ID: ${{ secrets.DISCORD_UPDATES_ROLE_ID }}
+        run: node .github/scripts/discord-changelog.cjs
