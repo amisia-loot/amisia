@@ -19,6 +19,8 @@ Read besides (F-290, D-218):
 
   tools/forever_dungeon_tiles.json   floors and tiles of the instances ForeverDB has none for, from the data of the addon
                    Forever Dungeon Routes (GPL-3.0-or-later; tools/import_dungeontiles.py wrote it and describes it).
+  tools/forever_dungeon_drawn.json   the drawn maps of the raids (F-320, D-240): the picture of a floor, its place in the
+                   world and the rooms' names on it. Such a floor is laid out anew as its picture is (dress()).
   EG Link encounters.json (CC BY 4.0)   for those instances: where the bosses stood when players pulled them in Forever,
                    in world yards; of several places the one in their middle. Without one ForeverDB's Classic spot.
 
@@ -49,6 +51,7 @@ OUT = modules.data_file('DungeonMaps.lua')
 FACTS = modules.data_file('DungeonData.lua')
 EXTRA = os.path.join(HERE, 'forever_dungeon_tiles.json')
 WAYS = os.path.join(HERE, 'forever_dungeon_ways.json')
+DRAWN = os.path.join(HERE, 'forever_dungeon_drawn.json')
 CACHE = open_sources.CACHE
 # the legends this builder knows; another one leaves the file out (a changed format never breaks the build)
 MAPS_LEGEND = '-- [map] = { floors = { { n, w, h, s, x, y, t = "fdid:x:y:w:h:q ..."'
@@ -494,11 +497,46 @@ def build(maps, dungeons, facts, extra=None, seen=None, ways=None):
     return out, why
 
 
+def dress(data, drawn):
+    """Lays every floor of data (build()) that has a drawn map anew, in place: the picture becomes the floor (its size,
+    north up, its scale and corner), and what stood on the floor (tiles, bosses, entrance, ways, passages) keeps its
+    place in the world. Its picture goes to data[inst]['drawn'] = {floor number: the entry of forever_dungeon_drawn.json}.
+    A floor without a place in the world, or one turned against north, stays as it is, with a note."""
+    for inst, d in data.items():
+        for no, pic in sorted((drawn.get(str(inst)) or {}).items()):
+            no = int(no)
+            if no > len(d['floors']) or not d['floors'][no - 1][4] or d['floors'][no - 1][4][5]:
+                log(f'build_dungeonmaps: {inst}: no floor {no} with its place, north up, for its drawn map')
+                continue
+            name, w, h, ts, old, de = d['floors'][no - 1]
+            (_, _, north, west), (nw, nh) = pic['world'], pic['size']
+            frame = (nw / (west - pic['world'][1]), north, west) + old[3:]
+
+            def moved(px, py):
+                return to_floor(frame, *to_world(old, px, py))
+
+            def spot(x, y):
+                px, py = moved(x / 100 * w, y / 100 * h)
+                return _num(min(100, max(0, px / nw * 100))), _num(min(100, max(0, py / nh * 100)))
+            laid = []
+            for fd, x, y, tw, th, q in ts:
+                (x0, y0), (x1, y1) = (map(round, moved(*p)) for p in ((x, y), (x + tw, y + th)))
+                laid.append((fd, x0, y0, x1 - x0, y1 - y0, q))
+            d['floors'][no - 1] = (name, nw, nh, laid, frame, de)
+            d['boss'] = [(b[0],) + spot(b[1], b[2]) + tuple(b[3:]) if b[0] == no else b for b in d['boss']]
+            if d['ent'] and d['ent'][0] == no:
+                d['ent'] = (no,) + spot(d['ent'][1], d['ent'][2])
+            d['ways'] = [(k, n, fl, [round(v) for i in range(0, len(px), 2) for v in moved(px[i], px[i + 1])]) if fl == no
+                         else (k, n, fl, px) for k, n, fl, px in d.get('ways') or []]
+            d['links'] = [(fl,) + spot(x, y) + (to,) if fl == no else (fl, x, y, to) for fl, x, y, to in d.get('links') or []]
+            d.setdefault('drawn', {})[no] = pic
+
+
 def _s(v):
     return '"' + str(v).replace('\\', '\\\\').replace('"', '\\"') + '"'
 
 
-def _floor(name, w, h, ts, frame, de):
+def _floor(name, w, h, ts, frame, de, pic=None):
     parts = [_s(name), str(w), str(h), _s(' '.join('%d:%d:%d:%d:%d:%d' % t for t in ts))]
     if frame:
         s, x, y, z0, z1, turn = frame
@@ -507,6 +545,12 @@ def _floor(name, w, h, ts, frame, de):
             parts.append('a = %s' % _frame_num(turn))
     if de and de != name:
         parts.append('de = ' + _s(de))
+    if pic:
+        parts.append('p = ' + _s(pic['file'] if pic.get('file') else ' '.join(map(str, pic['client']))))
+        rooms = ['{ %s, %s, %s%s%s }' % (r['x'], r['y'], _s(r['n']), ', de = ' + _s(r['de']) if r.get('de') else '',
+                                         ', a = %d' % r['area'] if r.get('area') else '') for r in pic.get('rooms') or []]
+        if rooms:
+            parts.append('r = { ' + ', '.join(rooms) + ' }')
     return '{ ' + ', '.join(parts) + ' }'
 
 
@@ -540,12 +584,20 @@ def render(data, credit):
             '-- Forever\'s new dungeons from Forever Dungeon Routes (Copyright (c) 2026 Checkov23, GPL-3.0-or-later), the old',
             '-- dungeons from EzWoW - Dungeon Route Guide (GPL-3.0); both changed for Amisia.',
         ]
+    if any(d.get('drawn') for d in data.values()):
+        L += [
+            '-- The drawn maps (p) and the rooms\' names (r; F-320, D-240, tools/forever_dungeon_drawn.json): the places and names from',
+            '-- Forever Dungeon Routes (Copyright (c) 2026 Checkov23, GPL-3.0-or-later), the pictures in Media/Maps drawn for Amisia',
+            '-- over that addon\'s own raid maps (tools/make_raid_maps.py).',
+        ]
     L += [
         '-- [instance map id] = { f = floors { { name (the bosses ForeverDB names on it, or the place, ""), w, h (floor pixels),',
         '--   "fdid:x:y:w:h:q ..." (the client\'s tiles in floor pixels, q quarter turns clockwise; "" none),',
         '--   s, fx, fy, z0, z1 (its place in the world: s pixels per yard, fx the north and fy the west of its top left corner,',
         '--   z0..z1 its heights; all missing: unknown, z0 and z1 alone missing: only the heights are),',
-        '--   a = degrees the whole floor is turned clockwise against north up (missing: 0), de = the name in German } },',
+        '--   a = degrees the whole floor is turned clockwise against north up (missing: 0), de = the name in German,',
+        '--   p = its drawn map: a file of Media/Maps or the client\'s twelve pieces (file data ids, 4 across, 3 down),',
+        '--   r = the rooms\' names on it { { x, y (percent), name, de = in German, a = AreaTable id } } } },',
         '--   b = boss spots { { floor, x, y (percent of the floor), dungeon key, place in its order (both nil: unnamed),',
         '--   "f" (where players pulled it in Forever), "g" (from the ways below), "?" (there too, but only guessed); missing:',
         '--   Classic data } }, e = the entrance { floor, x, y },',
@@ -559,7 +611,7 @@ def render(data, credit):
         d = data[inst]
         L.append('    [%d] = {' % inst)
         L.append('        f = {')
-        L += ['            %s,' % _floor(*fl) for fl in d['floors']]
+        L += ['            %s,' % _floor(*fl, (d.get('drawn') or {}).get(i)) for i, fl in enumerate(d['floors'], 1)]
         L.append('        },')
         if d['boss']:
             parts = []
@@ -589,6 +641,14 @@ def load_extra(path=EXTRA):
 
 
 def load_ways(path=WAYS):
+    if not os.path.exists(path):
+        log(f'build_dungeonmaps: no {os.path.basename(path)}')
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)['instances']
+
+
+def load_drawn(path=DRAWN):
     if not os.path.exists(path):
         log(f'build_dungeonmaps: no {os.path.basename(path)}')
         return {}
@@ -634,6 +694,7 @@ def main(argv=None):
         return 0
     data, why = build(maps.get('dungeonMaps') or {}, dungeons.get('dungeons') or {}, load_facts(),
                       load_extra(), load_pulls(args.cache), load_ways())
+    dress(data, load_drawn())
     text = render(data, credit)
     old = None
     if os.path.exists(args.out):
@@ -650,6 +711,7 @@ def main(argv=None):
     print(f'  {framed} floors with their place in the world, {seen} boss spots seen in Forever')
     print('  %d ways in %d instances, %d passages' % (sum(len(d['ways']) for d in data.values()),
                                                       sum(1 for d in data.values() if d['ways']), sum(len(d['links']) for d in data.values())))
+    print('  %d drawn maps' % sum(len(d.get('drawn') or {}) for d in data.values()))
     for inst in sorted(why):
         print(f'  no map for {inst}: {why[inst]}')
     if old == text:

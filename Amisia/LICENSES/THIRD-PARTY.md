@@ -189,7 +189,12 @@ LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 A
 - Data used: which of the Forever client's own minimap textures (file data ids) lie where on the floors of twelve instances,
   the floors' rectangles and names, and which floor a boss stands on (`Data/Minimaps.lua`, `Data/Floors.lua`,
   `Data/Pictures.lua`, `Data/DefaultRoutes.lua`).
-- Not used: its folder `maps/` (map pictures by Santiago Reyes, all rights reserved) and its folder `tiles/` (copies of
+- Pictures used, changed for Amisia (2026-12-18, F-320): the five raid maps of its folder `maps/` that its `CREDITS.txt` names as
+  the addon's own drawings under its GPL (`barrowdeeps`, `hyjalsummit`, `hyjalsummit_undergrove`, `hyjalsummit_rootspire`,
+  `hyjalsummit_pinnacle`). `tools/make_raid_maps.py` takes the shapes and lines of the halls from them and draws the
+  rest anew: `Amisia_Dungeons/Media/Maps/*.blp`, under the same licence. With them the places of these maps and of
+  the game's drawn map of Onyxia's Lair, and the rooms' names (`Data/Floors.lua`, `Data/Pictures.lua`).
+- Not used: the other pictures of `maps/` (by Santiago Reyes, all rights reserved) and its folder `tiles/` (copies of
   Blizzard's map art); Amisia ships no picture of either.
 - Changes to the data (2026-12-12): `tools/import_dungeontiles.py` takes every tile back to its place in the world, lays each
   floor out along its tiles in Amisia's own floor pixels and writes `tools/forever_dungeon_tiles.json`.

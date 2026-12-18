@@ -707,6 +707,13 @@ T.DMAP = {
     STATUS_H = 16,         -- the line under the map (the small window; a view with chips)
     GROUND = "Interface\\AchievementFrame\\UI-Achievement-Parchment-Horizontal", GROUND_TINT = { 0.42, 0.37, 0.30 },
     GROUND_BG = { 0.13, 0.10, 0.07 }, SHADE = 28, SHADE_A = 0.6,
+    -- a drawn map (F-320): DESK the colour round its parchment (EDGE of tools/make_raid_maps.py), the faint way in WAY_INK;
+    -- in the pixels of the map its title TITLE high and TITLE_W wide at most, its middle TITLE_Y under the top, from
+    -- TITLE_MIN on the screen; the rooms' names NAME high (NAME_MIN..NAME_MAX on the screen), broken at NAME_W, from the
+    -- scale NAMES_FROM
+    DESK = { 0.102, 0.075, 0.047 }, WAY_INK = { 0.27, 0.15, 0.05, 0.6 }, MAP_FONT = "Fonts\\MORPHEUS.TTF",
+    TITLE = 56, TITLE_W = 780, TITLE_Y = 76, TITLE_MIN = 8, TITLE_COLOR = { 0.27, 0.15, 0.05 },
+    NAME = 32, NAME_W = 280, NAME_MIN = 10, NAME_MAX = 20, NAMES_FROM = 0.22, NAME_COLOR = { 1, 0.90, 0.62 },
 }
 
 -- The small dungeon map (F-291, Gear/DungeonMapWindow.lua, AmisiaDungeonMap): W x H at first, EDGE_X from the screen's

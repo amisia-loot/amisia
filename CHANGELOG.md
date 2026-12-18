@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(dungeons): drawn maps of the three raids (F-320)
+
+    Barrow Deeps and all four floors of Hyjal Summit now show a parchment map with coloured rooms, water, a compass rose,
+    the title and the rooms' names in your language; three of Hyjal's floors had no picture at all before. Onyxia's
+    Lair shows the game's own drawn map. Bosses, the way, the doors and your own position lie on them as before. The
+    setting "Raid maps" brings the game's minimap art back. Restart the game once after the update (new pictures).
+
 ## [v2.156.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.156.0) (2026-12-18)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.155.0...v2.156.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

@@ -7091,3 +7091,25 @@ Addons wird laufend gepflegt und steht unter einer mit GPL-3.0 verträglichen Li
 andere Quelle ein Item einem anderen Boss desselben Raids gibt, bleibt es dort (am 2026-12-18 drei Items von Hyjal).
 **Durchgesetzt durch:** `tools/tests/test_open_raidloot.py`, `tools/tests/test_contracts.py` (Quelle, Leser, Kopfzeile),
 `tests/test_raid_boss_loot.lua`, `tests/test_softres_round.lua`.
+
+## D-240 Gezeichnete Karten der Raids: eigene Fassung über GPL-Zeichnungen, Onyxia aus dem Client
+
+**Datum:** 2026-12-18
+**Entscheidung:** (F-320; Nutzer mit den Kartenbildern eines anderen Addons: "kannst du dir die maps anschauen und unsere genauso machen
+oder besser vor allem für die 3 raids") Die Ebenen der drei Raids zeigen eine gezeichnete Karte statt der Minikarten-Kacheln.
+- **Barrow Deeps und Hyjal Summit (vier Ebenen):** `tools/make_raid_maps.py` zeichnet sie nach `Amisia_Dungeons/Media/Maps`: Pergament,
+  Fels, Raumfarben, Wasser, Windrose und ein leeres Spruchband sind eigene Zeichnung, die Form der Räume und ihre Linien kommen aus den
+  fünf eigenen Raidkarten des Addons, das schon die Kacheln gibt (GPL-3.0-or-later; dessen `maps/CREDITS.txt` nennt genau diese fünf "this
+  addon's own drawings").
+- **Nie die anderen Bilder:** Die übrigen Karten dieses Ordners und die Vorlagen des Nutzers für Hyjal und Barrow sind Werke eines Künstlers,
+  alle Rechte vorbehalten: nur angesehen, weder kopiert noch abgezeichnet. Von D-218 ausgenommen sind nur die fünf GPL-Bilder.
+- **Onyxias Hort:** die Karte, die das Spiel selbst gezeichnet hat, über ihre zwölf Datei-IDs; nichts wird mitgeliefert. Clients auf Russisch,
+  Italienisch und Spanisch (Mexiko) haben sie nicht und behalten die Kacheln.
+- **Namen als Text:** Titel und Raumnamen schreibt das Addon in der Sprache des Spielers darüber, sie stehen nicht im Bild.
+- **Alles behält seinen Ort in der Welt:** `build_dungeonmaps.py` (`dress`) legt die Ebene so, wie das Bild liegt, und rechnet Kacheln, Bosse,
+  Eingang, Wege und Türen über die Weltkoordinaten um; die eigene Position gilt unverändert.
+- **Einstellung** `dungeonmap.style`: "gezeichnet" (Standard) oder "Spielgrafik" (die Kacheln, wo es sie gibt).
+**Grund:** Die Kacheln sind dunkel und ohne Namen, und drei der vier Ebenen des Hyjalgipfels hatten gar kein Bild.
+**Folge:** Fünf neue Dateien (zusammen knapp 5 MB, gepackt rund 2 MB): nach dem Update WoW ganz neu starten. Die alten Dungeons könnten ebenso
+die gezeichneten Karten des Clients zeigen; dafür müsste jede Ebene zugeordnet werden.
+**Durchgesetzt durch:** `tests/test_dungeon_drawn_map.lua`, `tools/tests/test_build_dungeonmaps.py` (Umrechnung, Dateien da).

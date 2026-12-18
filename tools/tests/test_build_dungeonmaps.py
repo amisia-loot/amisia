@@ -204,3 +204,43 @@ def test_ways_spots_and_passages():
     ns = lua_data.load(bm.render({33: d}, credit), 'DungeonMaps.lua').DUNGEON_MAPS[33]
     assert ns.w[2][1] == 'sfk' and ns.w[2][2] == 1 and ns.w[2][3] == 2 and len(ns.w[2][4].split()) == 4
     assert ns.b[1][6] == '?' and ns.l[1][4] in (1, 2)
+
+
+def test_a_drawn_map_takes_its_floor_and_everything_keeps_its_place():
+    # F-320, D-240: the floor is laid out as the picture lies; tiles, boss, entrance, way and door stay where they are
+    old = (2, 100, 50, -10, 20, 0)          # 2 pixels a yard, north 100 and west 50 at the top left corner
+    d = {7: {'floors': [('Hall', 200, 100, [(5, 0, 0, 100, 50, 1)], old, ''), ('Cellar', 10, 10, [], None, '')],
+             'boss': [(1, 50, 50, 'x', 1, 'f'), (2, 5, 5, 'x', 2)], 'ent': (1, 0, 100),
+             'ways': [('x', 1, 1, [0, 0, 100, 50]), ('x', 2, 2, [1, 2, 3, 4])], 'links': [(1, 100, 0, 2), (2, 1, 1, 1)]}}
+    pic = {'file': 'hall', 'world': [0, -100, 150, 100], 'size': [800, 600], 'rooms': [{'n': 'Nook', 'x': 1, 'y': 2, 'area': 9}]}
+    bm.dress(d, {'7': {'1': pic, '2': pic}, '8': {'1': pic}})
+    x = d[7]
+    name, w, h, tiles, frame, _ = x['floors'][0]
+    assert (name, w, h, frame) == ('Hall', 800, 600, (4, 150, 100, -10, 20, 0))
+    assert tiles == [(5, 200, 200, 200, 100, 1)], 'twice as large, 50 yards from the new edges'
+    assert bm.to_world(frame, 200, 200) == bm.to_world(old, 0, 0)
+    assert x['boss'][0] == (1, 50, 50, 'x', 1, 'f') and x['boss'][1] == (2, 5, 5, 'x', 2), x['boss']
+    assert x['ent'] == (1, 25, 66.67) and x['ways'][0][3] == [200, 200, 400, 300] and x['ways'][1][3] == [1, 2, 3, 4]
+    assert x['links'] == [(1, 75, 33.33, 2), (2, 1, 1, 1)]
+    assert list(x['drawn']) == [1], 'a floor without its place keeps its old form'
+    line = bm._floor(*x['floors'][0], x['drawn'][1])
+    assert 'p = "hall"' in line and 'r = { { 1, 2, "Nook", a = 9 } }' in line
+    assert 'p = "1 2"' in bm._floor(*x['floors'][0], {'client': [1, 2]})
+
+
+def test_the_raids_drawn_maps_are_there():
+    with open(modules.data_file('DungeonMaps.lua'), encoding='utf-8') as fh:
+        maps = lua_data.load(fh.read(), 'DungeonMaps.lua').DUNGEON_MAPS
+    folder = os.path.join(bm.ROOT, 'Amisia_Dungeons', 'Media', 'Maps')
+    used = set()
+    for inst, floors in ((249, 1), (2981, 4), (3052, 1)):
+        for f in list(maps[inst].f.values())[:floors]:
+            assert f.p, f'{inst}: a floor without its drawn map'
+            if f.p[0].isdigit():
+                assert len(f.p.split()) == 12, 'the game draws its maps in twelve pieces'
+            else:
+                used.add(f.p + '.blp')
+    assert used == set(os.listdir(folder)), 'every picture is used and there'
+    for n in used:
+        with open(os.path.join(folder, n), 'rb') as fh:
+            assert fh.read(4) == b'BLP2'

@@ -1,0 +1,218 @@
+{
+ "_comment": "Drawn maps of the raids (F-320, D-240), read by tools/build_dungeonmaps.py: instance map id -> floor number of Data/DungeonMaps.lua -> the picture and its place. world: the least north, the least west, the most north, the most west of the picture, in yards (north is up); size: the floor's pixels. file: a map tools/make_raid_maps.py drew (Amisia_Dungeons/Media/Maps/<file>.blp, an empty banner for the title); client: the twelve file data ids of the game's own drawn map, 4 across and 3 down, 256 pixels each, of which 1002 x 668 show (its title is in the picture). rooms: the names written on it, x and y in percent of the picture; area: the client's AreaTable id, whose name in the player's language wins. Places, file ids and the rooms' names from the data of the addon Forever Dungeon Routes 1.7.1 (Copyright (c) 2026 Checkov23, GPL-3.0-or-later; Data/Floors.lua, Data/Pictures.lua), the places of the names changed for Amisia.",
+ "instances": {
+  "249": {
+   "1": {
+    "client": [
+     448070,
+     448074,
+     448075,
+     448076,
+     448077,
+     448078,
+     448079,
+     448080,
+     448081,
+     448071,
+     448072,
+     448073
+    ],
+    "world": [
+     -223.83,
+     -371.73,
+     98.25,
+     111.38
+    ],
+    "size": [
+     1002,
+     668
+    ]
+   }
+  },
+  "2981": {
+   "1": {
+    "file": "hyjal",
+    "world": [
+     -5931.37,
+     3263.93,
+     -4139.81,
+     5949.96
+    ],
+    "size": [
+     2048,
+     1366
+    ],
+    "rooms": [
+     {
+      "n": "Southern Peaks",
+      "x": 15.62,
+      "y": 62.96,
+      "area": 16587
+     },
+     {
+      "n": "Verdant Labyrinth",
+      "x": 81.84,
+      "y": 62.37,
+      "area": 16590
+     }
+    ]
+   },
+   "2": {
+    "file": "hyjal_undergrove",
+    "world": [
+     -5692.5,
+     3225.15,
+     -4438.08,
+     5105.86
+    ],
+    "size": [
+     2048,
+     1366
+    ],
+    "rooms": [
+     {
+      "n": "The Sunken Monolith",
+      "x": 12.21,
+      "y": 38.36,
+      "de": "Der Versunkene Monolith"
+     },
+     {
+      "n": "Hyjal Caverns",
+      "x": 50.78,
+      "y": 77.45,
+      "de": "Die Hyjalhöhlen"
+     },
+     {
+      "n": "Burial Chamber",
+      "x": 82.03,
+      "y": 87.85,
+      "de": "Die Grabkammer"
+     }
+    ]
+   },
+   "3": {
+    "file": "hyjal_rootspire",
+    "world": [
+     -5146.44,
+     4825.85,
+     -4933.53,
+     5145.05
+    ],
+    "size": [
+     2048,
+     1366
+    ],
+    "rooms": [
+     {
+      "n": "Emerald Antechamber",
+      "x": 41.02,
+      "y": 31.48,
+      "de": "Die Smaragdgrüne Vorkammer"
+     }
+    ]
+   },
+   "4": {
+    "file": "hyjal_pinnacle",
+    "world": [
+     -4849.35,
+     14172.24,
+     -4714.21,
+     14374.85
+    ],
+    "size": [
+     2048,
+     1366
+    ]
+   }
+  },
+  "3052": {
+   "1": {
+    "file": "barrow",
+    "world": [
+     40.12,
+     -1036.2,
+     1607.41,
+     1313.58
+    ],
+    "size": [
+     2048,
+     1366
+    ],
+    "rooms": [
+     {
+      "n": "Fungi Forest",
+      "x": 29.3,
+      "y": 19.62,
+      "de": "Der Funguswald"
+     },
+     {
+      "n": "Silken Hollow",
+      "x": 54.69,
+      "y": 21.96,
+      "de": "Die Seidenhöhle"
+     },
+     {
+      "n": "Lucent Grotto",
+      "x": 41.41,
+      "y": 42.02,
+      "de": "Die Strahlende Grotte"
+     },
+     {
+      "n": "Shimmering Cavern",
+      "x": 26.17,
+      "y": 53.0,
+      "de": "Die Schimmernde Höhle"
+     },
+     {
+      "n": "Blackmaw Den",
+      "x": 32.23,
+      "y": 81.99,
+      "de": "Die Schwarzschlundhöhle"
+     },
+     {
+      "n": "Lair of the Seer",
+      "x": 66.41,
+      "y": 79.06,
+      "de": "Der Hort des Sehers"
+     },
+     {
+      "n": "Enfeeblement Chamber",
+      "x": 60.35,
+      "y": 32.5,
+      "de": "Die Entkräftungskammer"
+     },
+     {
+      "n": "Prison of Desire",
+      "x": 73.24,
+      "y": 69.99,
+      "de": "Das Gefängnis des Verlangens"
+     },
+     {
+      "n": "Vor'danaar Prison",
+      "x": 79.1,
+      "y": 58.27,
+      "de": "Das Vor'danaargefängnis"
+     },
+     {
+      "n": "The Shadow Expanse",
+      "x": 83.98,
+      "y": 26.35,
+      "de": "Die Schattenweite"
+     },
+     {
+      "n": "Seat of the Raven",
+      "x": 83.98,
+      "y": 36.02,
+      "de": "Der Sitz des Raben"
+     },
+     {
+      "n": "Vault of Chains",
+      "x": 83.98,
+      "y": 16.98,
+      "de": "Das Verlies der Ketten"
+     }
+    ]
+   }
+  }
+ }
+}

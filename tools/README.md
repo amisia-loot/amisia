@@ -915,6 +915,9 @@ floors (four without tiles, shown all the same), 239 boss spots, 320 ways and 38
 
 Tests: `tools/tests/test_build_dungeonmaps.py` (fixture `tools/tests/fixtures/open_maps`).
 
+Since F-320 (D-240) `dress()` lays the floors of `tools/forever_dungeon_drawn.json` (the three raids, kept by hand: the picture,
+its place in the world, the rooms' names) out as their drawn map is and moves tiles, spots, ways and passages with them.
+
 ### import_dungeontiles.py: the tiles of the twelve instances ForeverDB lacks (F-290, D-218)
 
 `python3 tools/import_dungeontiles.py FOLDER`, by hand only: reads the data files of an unpacked GPL addon (named in
@@ -1776,6 +1779,14 @@ texture needs a full client restart.
 or raid into `Amisia_Dungeons/Media/<key>.blp` (BLP2, DXT1, 1024 x 512, all mip levels; F-306, D-230). Only where the
 client's own file is not known; `PICTURES` in `build_dungeonart.py` names it. Crop away borders and a mouse pointer
 first; the picture should be about 2.58 times as wide as high (`ART_SHAPE.p` in `Gear/Dungeons.lua`).
+
+## make_raid_maps.py
+
+`~/.venvs/amisia/bin/python tools/make_raid_maps.py FOLDER [--only NAME] [--png DIR]` draws the maps of Barrow Deeps and Hyjal
+Summit into `Amisia_Dungeons/Media/Maps/<name>.blp` (F-320, D-240), by hand only. FOLDER is the unpacked GPL addon that also
+gives the tiles; only its five own raid drawings are read (`SOURCES`), never the other pictures beside them. The head
+describes the recipe; where a map lies and its names: `tools/forever_dungeon_drawn.json`. Needs Pillow, about 20 s. A
+changed picture needs a full client restart.
 
 ## make_place_icons.py
 

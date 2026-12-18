@@ -7,8 +7,10 @@
 -- click marks it as one to kill (Gear/BossMarks.lua, F-294: the game's skull at its corner). Under the marks runs the
 -- way through the dungeon (F-308, D-232; the setting dungeonmap.way): faint as a whole, gold with arrows where it leads to
 -- the next boss; a passage to another floor is a door, a click on it opens that floor where one comes out.
--- A floor the client has no picture of shows its bosses and the way on the plain ground. Sizes: T.DMAP, the floor
--- row's T.DPART.MAP.
+-- A floor the client has no picture of shows its bosses and the way on the plain ground. The raids' floors have a drawn
+-- map (F-320, D-240): a picture of Media/Maps with the title and the rooms' names written over it in the player's
+-- language, or the game's own drawn map; the setting dungeonmap.style "game" shows the tiles there instead. Sizes: T.DMAP,
+-- the floor row's T.DPART.MAP.
 --
 --   V.New(parent, opts) -> view   a frame the caller anchors and shows. opts.bar: the floor row above the map;
 --                                 opts.small: smaller marks, the floor row as wide as the view, the status line under
@@ -75,6 +77,9 @@ local WEDGE = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\map_wedge"
 local MAP_ARROW = "Interface\\Minimap\\MinimapArrow"
 -- the passages to another floor (tools/make_ui_icons.py)
 local DOOR = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\map_door"
+-- the drawn maps (tools/make_raid_maps.py); the clients that lack the game's own drawn maps of the old instances
+local MAPS = "Interface\\AddOns\\Amisia_Dungeons\\Media\\Maps\\"
+local NO_CLIENT_MAPS = { ruRU = true, esMX = true, itIT = true }
 -- where a boss's spot comes from (Data/DungeonMaps.lua), else Classic data
 local SPOT_TIP = { f = MTEXT.seen, g = MTEXT.told, ["?"] = MTEXT.guess }
 -- a boss's spot without portraits: the client's skull; the entrance: the map legend's dungeon mark
@@ -129,11 +134,37 @@ end
 V.CutTile = cutTile
 
 -- The tile map of a dungeon or raid key from Data/DungeonMaps.lua (lazy, ns.Data): { inst, floors = { { name, w, h,
--- tiles = { { fdid, x, y, w, h, texture coords } }, s, fx, fy, z0, z1, a } } (cut to the floor; bare: no tile, but something to show), spots = { { floor, x, y, key, n, src (SPOT_TIP) } },
+-- tiles = { { fdid, x, y, w, h, texture coords } }, drawn (drawnMap), s, fx, fy, z0, z1, a } } (cut to the floor; bare: no tile, but something to show), spots = { { floor, x, y, key, n, src (SPOT_TIP) } },
 -- ent = { floor, x, y }, ways = { { key, n (the boss's place in the order, 0 none), floor, pts = { x, y, ... } floor pixels } } in
 -- their order, links = { { floor, x, y, to } } }, or nil.
 -- One instance may hold several keys (the wings of the Scarlet Monastery): they share it.
 local tileCache = {}
+
+-- The drawn map of a floor's record fl (p, r; F-320) as an art for V.Show, or nil: its picture as the one tile of a list,
+-- or the client's own pieces (files); names = { { text, x, y (floor pixels) } } of its rooms, in the player's language (the
+-- client's name of an area first). titled: the picture has an empty banner for the title.
+local function drawnMap(fl, w, h)
+    if type(fl.p) ~= "string" then return nil end
+    local art = { w = w, h = h, drawn = true, names = {} }
+    if fl.p:find("^%d") then
+        if NO_CLIENT_MAPS[GetLocale and GetLocale() or ""] then return nil end
+        art.files, art.tileW, art.tileH = {}, 256, 256
+        for id in fl.p:gmatch("%d+") do art.files[#art.files + 1] = tonumber(id) end
+    else
+        art.list, art.titled = { { MAPS .. fl.p, 0, 0, w, h, TURN[0] } }, true
+    end
+    for _, r in ipairs(type(fl.r) == "table" and fl.r or {}) do
+        local text = ns.GERMAN and r.de or r[3]
+        if r.a and C_Map and C_Map.GetAreaInfo then
+            local ok, name = pcall(C_Map.GetAreaInfo, r.a)
+            name = ok and ns.Plain(name) or nil
+            if type(name) == "string" and name ~= "" then text = name end
+        end
+        art.names[#art.names + 1] = { text, r[1] / 100 * w, r[2] / 100 * h }
+    end
+    return art
+end
+
 function V.TileMap(dkey)
     local f = dkey and ns.Runs.Fact(dkey)
     local inst = f and tonumber(f.inst)
@@ -158,7 +189,7 @@ function V.TileMap(dkey)
             end
         end
         local name = ns.GERMAN and fl.de or fl[1]
-        m.floors[i] = { name = type(name) == "string" and name or "", w = fw, h = fh, tiles = tiles }
+        m.floors[i] = { name = type(name) == "string" and name or "", w = fw, h = fh, tiles = tiles, drawn = drawnMap(fl, fw, fh) }
         -- its place in the world, where the data has it (F-290): s, fx, fy, z0, z1, a
         if ns.PosFloor then ns.PosFloor.Frame(m.floors[i], fl) end
     end
@@ -232,6 +263,39 @@ local function placeTiles(v, art, s)
     end
 end
 
+-- The title and the rooms' names of a drawn map at scale s (v.art.names, v.art.title). They grow with the map between
+-- their least and largest size; the rooms' wait until the map is large enough to hold them.
+local function placeNames(v, s)
+    local n, art = 0, v.art
+    local function write(text, x, y, size, width, color, flags)
+        n = n + 1
+        local t = v.names[n]
+        if not t then
+            t = v.canvas:CreateFontString(nil, "OVERLAY", T.FONT.dim)
+            t:SetDrawLayer("OVERLAY", 4)
+            t:SetJustifyH("CENTER")
+            v.names[n] = t
+        end
+        if t.SetFont then t:SetFont(S.MAP_FONT, size, flags) end
+        if t.SetShadowOffset then t:SetShadowOffset(0, 0) end
+        t:SetTextColor(color[1], color[2], color[3])
+        t:SetWidth(width)
+        t:SetText(text)
+        t:ClearAllPoints()
+        t:SetPoint("CENTER", v.canvas, "TOPLEFT", x * s, -y * s)
+        t:Show()
+    end
+    local title = math.floor(S.TITLE * s + 0.5)
+    if art and art.title and title >= S.TITLE_MIN then
+        write(art.title, art.w / 2, S.TITLE_Y, title, S.TITLE_W * s, S.TITLE_COLOR, "")
+    end
+    if art and art.names and s >= S.NAMES_FROM then
+        local size = math.max(S.NAME_MIN, math.min(S.NAME_MAX, math.floor(S.NAME * s + 0.5)))
+        for _, r in ipairs(art.names) do write(r[1], r[2], r[3], size, S.NAME_W / S.NAME * size, S.NAME_COLOR, "OUTLINE") end
+    end
+    for i = n + 1, #v.names do v.names[i]:Hide() end
+end
+
 -- The way of the floor shown at scale s: v.way = { { pts, next } } (fillWay), a line per piece, the next boss's over a dark
 -- one and with an arrow in its middle.
 local function placeWay(v, s)
@@ -258,7 +322,7 @@ local function placeWay(v, s)
                 line(p[i], p[i + 1], p[i + 2], p[i + 3], S.WAY_NEXT, S.WAY_NEXT_COLOR, 2)
                 long = long + math.sqrt((p[i + 2] - p[i]) ^ 2 + (p[i + 3] - p[i + 1]) ^ 2)
             else
-                line(p[i], p[i + 1], p[i + 2], p[i + 3], S.WAY, S.WAY_COLOR, 0)
+                line(p[i], p[i + 1], p[i + 2], p[i + 3], S.WAY, v.art.drawn and S.WAY_INK or S.WAY_COLOR, 0)
             end
         end
         -- which way it goes: an arrow every S.WAY_ARROW_EVERY on the screen, at least one in the middle
@@ -391,6 +455,7 @@ function V.Layout(v)
     local art = v.art
     if not art then
         placeWay(v, 1)   -- none (fillWay): the last map's lines go
+        placeNames(v, 1)
         return placePlayer(v)
     end
     local rw, rh = roomOf(v)
@@ -405,6 +470,7 @@ function V.Layout(v)
     if v.scale ~= s or v.dirty then
         placeTiles(v, art, s)
         placeWay(v, s)
+        placeNames(v, s)
         spreadMarks(v, mw, mh)
         v.dirty = nil
     end
@@ -725,6 +791,10 @@ local function buildGround(v)
         v.ground:SetTexture(S.GROUND)
         v.ground:SetVertexColor(S.GROUND_TINT[1], S.GROUND_TINT[2], S.GROUND_TINT[3], 1)
     end
+    -- behind a drawn map: the dark its torn parchment ends in
+    v.desk = v.clip:CreateTexture(nil, "BACKGROUND", nil, 1)
+    v.desk:SetAllPoints()
+    v.desk:SetColorTexture(S.DESK[1], S.DESK[2], S.DESK[3], 1)
     -- the border darkens towards the edge, over the tiles and under the marks
     v.shade = CreateFrame("Frame", nil, v.clip)
     v.shade:SetAllPoints()
@@ -813,6 +883,7 @@ function V.New(parent, opts)
     v.tiles = {}
     v.spots = {}
     v.lines, v.arrows = {}, {}   -- the way (placeWay)
+    v.names = {}                 -- the words on a drawn map (placeNames)
     v.pin = v.canvas:CreateTexture(nil, "OVERLAY")
     v.pin:SetTexture(MAP_ARROW)
     v.pin:SetSize(M.PIN, M.PIN)
@@ -1024,8 +1095,17 @@ function V.Show(v, key, floor)
     local name = ""
     if tm then
         local fl = tm.floors[v.floor]
-        art = (#fl.tiles > 0 or fl.bare) and { w = fl.w, h = fl.h, list = fl.tiles, bare = fl.bare } or nil
         name = fl.name
+        -- the drawn map; with the setting "game" only where there are no tiles
+        if fl.drawn and (#fl.tiles == 0 or ns.Get("dungeonmap.style") ~= "game") then
+            art = fl.drawn
+            if art.titled then
+                local fact = ns.Runs.Fact(key)
+                art.title = name ~= "" and name or fact and ns.Dungeons and ns.Dungeons.Name and ns.Dungeons.Name(fact) or ""
+            end
+        else
+            art = (#fl.tiles > 0 or fl.bare) and { w = fl.w, h = fl.h, list = fl.tiles, bare = fl.bare } or nil
+        end
     else
         art = uiMap and floorArt(uiMap) or nil
         if uiMap and C_Map and C_Map.GetMapInfo then
@@ -1070,8 +1150,10 @@ function V.Show(v, key, floor)
             t:Hide()
         end
     end
-    v.ground:SetShown(art ~= nil and tm ~= nil)
-    v.shade:SetShown(art ~= nil and tm ~= nil)
+    local drawn = art ~= nil and art.drawn == true
+    v.ground:SetShown(art ~= nil and tm ~= nil and not drawn)
+    v.shade:SetShown(art ~= nil and tm ~= nil and not drawn)
+    v.desk:SetShown(drawn)
     fillSpots(v, art and tm or nil, v.floor, key)
     fillWay(v, art and tm or nil, v.floor, key)
     -- the player on this floor (inside the instance; since the game update of 2026-12-05 the client's map
@@ -1116,5 +1198,5 @@ local function refill(all)
 end
 ns.Listen("RUN", function() refill(false) end)
 ns.Listen("BOSS_MARKS", function() refill(true) end)
-ns.Listen("SETTING", function(path) if path == "dungeonmap.portraits" or path == "dungeonmap.way" then refill(true) end end)
+ns.Listen("SETTING", function(path) if path == "dungeonmap.portraits" or path == "dungeonmap.way" or path == "dungeonmap.style" then refill(true) end end)
 end)
