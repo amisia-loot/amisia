@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.158.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.0) (2026-12-18)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.157.0...v2.158.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(softres): the SR window folds to a small bar (F-323)
 
     The minimize button beside its close button folds it as it does the main window. The bar shows the raid and how many

@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.157.0",
+version="2.158.0",
 versions={
+{"2.158.0",{
+{"F-323","SR-Fenster minimieren","The SR window folds to a small bar","all"},
+{"F-324","Lauf-Zeiten minimieren","The run times window folds to a small bar","dungeons"},
+}},
 {"2.157.0",{
 {"F-322","Alle Fenster ziehbar, Rahmen wie im Spiel","Every window can be sized at its lower right corner","all"},
 {"F-320","Gezeichnete Karten der drei Raids","Drawn maps of the three raids","dungeons"},
@@ -22,9 +26,6 @@ versions={
 }},
 {"2.154.2",{
 {"F-317","SR-Runde übergeben","Ask about the SR round's handover again, but only when the group's leader changes","all"},
-}},
-{"2.154.0",{
-{"F-317","SR-Runde übergeben","Hand a running SR round over to the new loot lead","all"},
 }},
 },
 }
