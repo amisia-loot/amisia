@@ -689,6 +689,26 @@ def test_new_files_build_a_branch_of_their_own(tmp_path):
                                            + '): neue Dateien (foreverdb 1), aber keine Änderung an den Daten.']
 
 
+def test_a_build_that_broke_off_is_tried_again_the_next_day(tmp_path):
+    # 2026-12-17: `build.py data` stopped at the weights; the revision counted as built and would never have come back
+    args = sv_args(tmp_path, sources_now=False)
+    run_d(args, now=1000)
+    day = auto_data.DAILY
+
+    def broke(*a):
+        return 'failed', ['data fehlgeschlagen'], None, None
+
+    def crashed(*a):
+        raise RuntimeError('git worktree add failed')
+    assert run_d(args, now=1000 + day, rev='r9', build=broke)[0] == 1
+    assert run_d(args, now=1001 + day, rev='r9')[2] == [], 'still once a day'
+    assert run_d(args, now=1000 + 2 * day, rev='r9', build=crashed)[0] == 1
+    # a red check left a branch to look at: built, not again
+    rc, out, calls = run_d(args, now=1000 + 3 * day, rev='r9', build=lambda *a: ('failed', ['Prüfung rot'], a[3], 'abc'))
+    assert rc == 1 and len(calls) == 2, 'the same revision once more'
+    assert run_d(args, now=1000 + 4 * day, rev='r9')[2] == ['fetch'], 'that revision is built'
+
+
 def test_a_failed_download_is_a_line_and_counts_for_the_day(tmp_path):
     args = sv_args(tmp_path, sources_now=False)
     rc, out, calls = run_d(args, now=100, rc=1)

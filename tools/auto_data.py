@@ -803,10 +803,12 @@ def sources_trigger(args, now=None, fetch=fetch_sources, build=data_on_branch, o
             lines = [f'{head}: nichts Neues ({", ".join(sorted(got))} unverändert).']
         else:
             news = ', '.join(f'{k} {v}' for k, v in sorted(got.items()) if v) or 'keine, neuer Stand im Cache'
-            rec['revisions'] = revs     # built once per revision, red or green
             branch = SRC_BRANCH + datetime.datetime.fromtimestamp(now).strftime('%Y-%m-%d')
             result, lines, rec['branch'], rec['commit'] = build(
                 args, head, [], branch, f'Offene Quellen vom {stamp(now)[:10]} eingebaut', on_main, SRC_BRANCH)
+            # built once per revision, red or green; a build that broke off left nothing, so the next day tries it again
+            if rec['branch'] or result == 'nothing new':
+                rec['revisions'] = revs
             if result == 'nothing new':
                 lines = [f'{head}: neue Dateien ({news}), aber keine Änderung an den Daten.']
             else:

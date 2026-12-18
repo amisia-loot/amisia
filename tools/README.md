@@ -145,7 +145,8 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   writes only to `~/addons/_cache`). Its summary lines say per source how many files came new and the revision.
   No file new and every revision that of the last build: one line "nichts Neues". Otherwise (a first run and caches
   refreshed by hand build once) `build.py data` in the worktree detached at main, `build.py check`, a commit (red
-  too) and branch `auto/sources-<YYYY-MM-DD>` (the newest 5 stay); no generated file changed: one line. A block
+  too) and branch `auto/sources-<YYYY-MM-DD>` (the newest 5 stay); no generated file changed: one line. When `data` itself
+  broke off (no branch), the next day tries the same revisions again. A block
   `Offene Quellen (täglich, ...)` at the end of `amisia-data.txt`, kept under every later build report, names the
   branch, the check and the new files per source. `--sources-now` runs it now; off: `~/addons/_auto/amisia-sources.off`
   or `AMISIA_AUTO_SOURCES=0`.

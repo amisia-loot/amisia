@@ -6414,7 +6414,8 @@ werden sollen: "Ja, täglich prüfen". Anlass: die ersten Raids (Hyjal Summit, B
   zweiter Weg ins Netz). Kam keine Datei neu und hat jede Quelle die Revision des letzten Baus, eine Zeile "nichts
   Neues". Sonst `build.py data` im Arbeitsbaum auf main, `build.py check`, ein Commit (auch rot) auf
   `auto/sources-<Datum>`, wie C (D-122). Der erste Lauf baut einmal, auch ohne Download (die Caches können von Hand
-  aufgefrischt sein).
+  aufgefrischt sein). Bricht `build.py data` ab (kein Branch), gilt die Revision nicht als gebaut, der nächste Tag versucht
+  sie wieder (Nachtrag 2026-12-18: am 2026-12-17 hielt der Bau bei den Gewichten an, und der Stand wäre nie wiedergekommen).
 - **Nie main, nie Push, nie Release:** wie D-51 und D-122. Der Bericht steht als Block "Offene Quellen (täglich, ...)"
   in `~/addons/_auto/amisia-data.txt`; Claude nennt ihn zu Beginn einer Sitzung (CLAUDE.md).
 - **Abschaltbar:** `~/addons/_auto/amisia-sources.off` oder `AMISIA_AUTO_SOURCES=0`; `--sources-now` sofort.
