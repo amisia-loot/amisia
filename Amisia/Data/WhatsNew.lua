@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.155.0",
+version="2.156.0",
 versions={
+{"2.156.0",{
+{"F-319","Raid-Beute: alle Items der Forever-Raids","Every boss of the Forever raids with its loot","forever"},
+}},
 {"2.155.0",{
 {"F-318","Soft-Reserves: Alte Raids","Old raids on the Soft-Reserves page","all"},
 }},
@@ -20,9 +23,6 @@ versions={
 }},
 {"2.153.0",{
 {"F-316","Soft-Reserves: frische Liste je Raidtag, nur der Raid, live bei allen","A fresh soft-reserve list for every raid, only the raid's people, and the list live for everyone","all"},
-}},
-{"2.152.1",{
-{"F-315","SR-Runde unter Last","Many raiders reserving at once see the whole list in seconds","all"},
 }},
 },
 }

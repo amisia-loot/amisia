@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.156.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.156.0) (2026-12-18)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.155.0...v2.156.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - data(raids): every boss of the Forever raids with its loot (F-319)
 
     The boss view and the SR round now list the loot of every boss of Barrow Deeps and Hyjal Summit: the last four
