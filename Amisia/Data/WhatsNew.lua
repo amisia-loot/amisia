@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.158.0",
+version="2.158.1",
 versions={
+{"2.158.1",{
+{"F-325","SR-Liste löschen und abbrechen bei allen, \"(nicht im Raid)\" nur mit Raid oder Gruppe","Deleting the list after an SR round, or cancelling the round, removes it for everyone","all"},
+}},
 {"2.158.0",{
 {"F-323","SR-Fenster minimieren","The SR window folds to a small bar","all"},
 {"F-324","Lauf-Zeiten minimieren","The run times window folds to a small bar","dungeons"},
@@ -23,9 +26,6 @@ versions={
 }},
 {"2.155.0",{
 {"F-318","Soft-Reserves: Alte Raids","Old raids on the Soft-Reserves page","all"},
-}},
-{"2.154.2",{
-{"F-317","SR-Runde übergeben","Ask about the SR round's handover again, but only when the group's leader changes","all"},
 }},
 },
 }

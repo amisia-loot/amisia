@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.158.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.1) (2026-12-18)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.0...v2.158.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - fix(softres): deleting the list after an SR round, or cancelling the round, removes it for everyone (F-325)
 
     The raiders kept the round's reservations when the host ended the round and deleted the list: in a party always, in
