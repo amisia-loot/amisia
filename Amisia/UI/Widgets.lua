@@ -1170,9 +1170,9 @@ function W.Inset(parent, kind)
     f.fill = function(a, g, b, alpha)
         if not f.ground then
             f.ground = f:CreateTexture(nil, "BACKGROUND")
-            local g = f.border and T.INSET_GROUND or 0
-            f.ground:SetPoint("TOPLEFT", g, -g)
-            f.ground:SetPoint("BOTTOMRIGHT", -g, g)
+            local pad = f.border and T.INSET_GROUND or 0
+            f.ground:SetPoint("TOPLEFT", pad, -pad)
+            f.ground:SetPoint("BOTTOMRIGHT", -pad, pad)
         end
         if type(a) == "string" then
             if hasAtlas(a) then f.ground:SetAtlas(a) else f.ground:Hide() end
