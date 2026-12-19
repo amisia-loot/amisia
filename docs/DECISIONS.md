@@ -7204,5 +7204,10 @@ Die Spannen sind die des Bildes (Quelle `screenshot:dm`); der Client nennt für 
 im Freien vor dem Ladebildschirm (höchstens 20 s alt, derselbe wie bei den gelernten Eingängen) gehört zum nächsten der drei Portale: höchstens 1000 m entfernt und
 mindestens 60 m näher als das zweite (`Map.WingDoor`, `run.door`). Dann gilt der Flügel als sicher, für Uhr, Leiste, Karte und Seite. Ein Kill in einem anderen Flügel
 geht vor. Nach Beschwörung, Teleport oder Gruppensuche bleibt es beim Raten. Im Dungeon nennt der Client keine brauchbare Karte, und die Live-Position (D-218) ist aus
-und ungeprüft, darum der Eingang. Das Scharlachrote Kloster hat in den Daten nur einen Eingang für alle Flügel: dort weiter der erste Kill.
+und ungeprüft, darum der Eingang.
+**Nachtrag 2026-12-19 (F-330):** (Nutzer: "mach das beim Scharlachroten Kloster auch") Keine Quelle nennt die vier Türen im Kloster, und die Tabelle `AreaTrigger` des
+Clients hat nur die Ausgänge innen. Fest bekannt ist die Bibliothek (eigener Eintritt des Nutzers vom 2026-11-11, `seen:smlib`). Die anderen lernt Amisia selbst: Der
+erste Kill nach dem Betreten sagt, zu welchem Flügel der letzte Ort im Freien gehört (`entrances.doors`, `Map.LearnDoor`; nicht nach Beschwörung oder Teleport). Weil die Türen
+nah beieinander liegen, zählt dort nur, wer höchstens 10 m vor einer bekannten Tür stand, und die nächste bekannte muss 8 m weiter weg sein; zwei Türen am selben Ort sagen
+nichts. Friedhof und Kathedrale liegen in den alten Aufzeichnungen 3 m auseinander, deshalb stehen sie nicht fest in den Daten.
 **Durchgesetzt durch:** `tests/test_dire_maul_wings.lua`, `tests/test_wing_door.lua`, `tools/tests/test_build_dungeons.py`, `tools/tests/test_build_gear.py`, `tools/tests/test_build_bis.py`.

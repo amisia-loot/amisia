@@ -526,6 +526,7 @@ local LEARN_MAX = 60       -- instances kept (the newest)
 local LEARN_AGE = 20       -- seconds between the last place outdoors and the loading screen
 local SUMMON_GAP = 120     -- a summon this short before: the last place is not the entrance
 local SAMPLE_EVERY = 2
+local DOORS_MAX = 40       -- learned doors of wings kept
 
 local function int(v, lo, hi)
     return type(v) == "number" and v == math.floor(v) and v >= lo and (not hi or v <= hi)
@@ -540,7 +541,8 @@ end
 
 -- Checks AmisiaDB.entrances on ADDON_LOADED: { v = 1, list = { [instance id] = { m = uiMapID,
 -- x, y (0-10000), t = epoch, n = the client's instance name (60 bytes, no codes), k = party/raid } } },
--- at most 60 (the newest). Running it twice changes nothing.
+-- at most 60 (the newest); doors = { [dungeon key] = { m, x, y, t } }, the doors of wings learned at their first kill
+-- (Map.LearnDoor). Running it twice changes nothing.
 function ns.EntrancesLoaded(root)
     local e = type(root.entrances) == "table" and root.entrances or {}
     root.entrances = e
@@ -559,8 +561,17 @@ function ns.EntrancesLoaded(root)
     local out = {}
     for i = 1, math.min(#keep, LEARN_MAX) do out[keep[i][1]] = keep[i][2] end
     e.list = out
+    -- the learned doors of wings (F-330)
+    local doors, n = {}, 0
+    for k, r in pairs(type(e.doors) == "table" and e.doors or {}) do
+        if type(k) == "string" and #k <= 40 and k:find("^[%w_%-]+$") and type(r) == "table" and int(r.m, 1) and int(r.x, 0, 10000)
+            and int(r.y, 0, 10000) and int(r.t, 1) and n < DOORS_MAX then
+            doors[k], n = { m = r.m, x = r.x, y = r.y, t = r.t }, n + 1
+        end
+    end
+    e.doors = n > 0 and doors or nil
     for k in pairs(e) do
-        if k ~= "v" and k ~= "list" then e[k] = nil end
+        if k ~= "v" and k ~= "list" and k ~= "doors" then e[k] = nil end
     end
     return e
 end
@@ -599,10 +610,21 @@ local function walkedInFrom()
     return last
 end
 
--- Right after entering instance map inst: the key of the wing whose own door (map key "N:<name>", F-328) is the nearest to
--- where the player came from, nil when that is not clear (F-329). Asked by Runs.Update, before Map.LearnEntrance takes
--- the place. DOOR_FAR: yards from any door (a teleport from elsewhere); DOOR_CLEAR: yards the next door lies farther.
-local DOOR_FAR, DOOR_CLEAR = 1000, 60
+-- The doors of a wing (its fact f): the data's (map key "N:<name>", F-328), else the one learned here (F-330); nil for
+-- none, and for any dungeon that is no wing.
+local function doorsOf(f)
+    if not (f and f.wing) then return nil end
+    local points = ns.MapPoints("N:" .. f.name)
+    if #points > 0 then return points, true end
+    local d = AmisiaDB and type(AmisiaDB.entrances) == "table" and type(AmisiaDB.entrances.doors) == "table" and AmisiaDB.entrances.doors[f.key]
+    return d and { { map = d.m, x = d.x / 10000, y = d.y / 10000 } } or nil
+end
+
+-- Right after entering instance map inst: the key of the wing whose own door is the nearest to where the player came from,
+-- nil when that is not clear (F-329). Asked by Runs.Update, before Map.LearnEntrance takes the place. Clear is: right at
+-- the door (DOOR_AT yards), the next known one DOOR_BESIDE farther (the Monastery's doors stand in one hall); or, with
+-- every wing's door known, the nearest within DOOR_FAR (beyond it a teleport from elsewhere), the next DOOR_CLEAR farther.
+local DOOR_AT, DOOR_BESIDE, DOOR_FAR, DOOR_CLEAR = 10, 8, 1000, 60
 function Map.WingDoor(inst)
     local from = walkedInFrom()
     if not from or not ns.HasData("MAP") then return nil end
@@ -610,9 +632,11 @@ function Map.WingDoor(inst)
     if not cont then return nil end
     local me = { cont = cont, wx = wx, wy = wy }
     local best, bestD, nextD
+    local all = true
     for _, key in ipairs(ns.Runs.KeysOf(inst)) do
-        local f, d = ns.Runs.Fact(key), nil
-        for _, p in ipairs(f and f.wing and ns.MapPoints("N:" .. f.name) or {}) do
+        local doors, d = doorsOf(ns.Runs.Fact(key)), nil
+        if not doors then all = false end
+        for _, p in ipairs(doors or {}) do
             local yards = Map.Distance(p, me)
             if yards and (not d or yards < d) then d = yards end
         end
@@ -622,8 +646,25 @@ function Map.WingDoor(inst)
             nextD = d
         end
     end
-    if not best or bestD > DOOR_FAR or not nextD or nextD - bestD < DOOR_CLEAR then return nil end
-    return best
+    if not best then return nil end
+    local gap = (nextD or math.huge) - bestD
+    if bestD <= DOOR_AT and gap >= DOOR_BESIDE then return best end
+    return all and nextD and bestD <= DOOR_FAR and gap >= DOOR_CLEAR and best or nil
+end
+
+-- The first kill since the player walked in told the wing (key): the place he came from is its door, when the data has
+-- none (F-330). Once per entry; the newest sighting stays.
+local cameFrom     -- the place of this entry, until its first kill
+function Map.LearnDoor(key)
+    local from = cameFrom
+    cameFrom = nil
+    local f = from and ns.Runs.Fact(key)
+    if not (f and f.wing and AmisiaDB) or #ns.MapPoints("N:" .. f.name) > 0 then return nil end
+    local e = type(AmisiaDB.entrances) == "table" and type(AmisiaDB.entrances.list) == "table" and AmisiaDB.entrances
+        or ns.EntrancesLoaded(AmisiaDB)
+    e.doors = type(e.doors) == "table" and e.doors or {}
+    e.doors[key] = { m = from.m, x = from.x, y = from.y, t = time() }
+    return e.doors[key]
 end
 
 -- After a loading screen inside a dungeon or raid: the last place outdoors becomes its entrance
@@ -632,6 +673,7 @@ end
 function Map.LearnEntrance()
     local sample = walkedInFrom()
     last = nil
+    cameFrom = inInstance() and sample or nil
     if not inInstance() then return nil end
     local _, itype = IsInInstance()
     itype = ns.Plain(itype)

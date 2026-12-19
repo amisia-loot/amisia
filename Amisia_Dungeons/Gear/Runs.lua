@@ -283,6 +283,8 @@ function R.Kill(enc)
     -- a map of several dungeons: the kill tells which one the character is in (D-106)
     local keys = R.KeysOf(inst)
     local here = #keys > 1 and keyOfEncounter(keys, enc) or nil
+    -- the first kill of this entry also tells whose door the character came in by (F-330)
+    if here and ns.Map and ns.Map.LearnDoor then ns.Map.LearnDoor(here) end
     local n = 0
     for _ in pairs(run.enc) do n = n + 1 end
     if not run.enc[enc] and n < MAX_ENC then

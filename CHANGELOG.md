@@ -16,6 +16,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The portal you came through tells the wing, so the clock, the dungeon bar and the map are right before the first
     kill. After a summon or a teleport the first kill tells it, as before.
 
+- feat(dungeons): the wings of the Scarlet Monastery are known at their doors too (F-330)
+
+    The Library at once; the Graveyard, the Armory and the Cathedral after you walked in and killed a boss there once:
+    Amisia remembers which door belongs to which wing.
+
+- data(scan): the save file of 2026-12-19 (F-249)
+
+    New drops from Zul'Farrak.
+
 - feat(characters): the item tooltip leaves your characters to another addon that names them already (F-327)
 
     When another addon writes in the item tooltip which of your characters has the item, Amisia's "Your characters" no

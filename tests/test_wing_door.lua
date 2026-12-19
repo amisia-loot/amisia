@@ -89,13 +89,66 @@ STUB.tick(30)
 go(DM)
 unclear("a place too old")
 
--- the Scarlet Monastery has no doors of its own in the data: as before
-STUB.instance = OUT
-stand(1420, { 0.85, 0.31 })
+-- the Scarlet Monastery (F-330, user 2026-12-19): its four doors stand in one hall; the data has the Library's, the others
+-- are learned at the first kill of an entry
+local SM = { name = "Scharlachrotes Kloster", type = "party", id = 189 }
+local function monastery(at, map)
+    stand(map or 1420, at)
+    STUB.fire("PLAYER_ENTERING_WORLD", false, false)
+    STUB.tick(3)
+    go(SM)
+    return R.Here()
+end
+local function kill(enc) STUB.fire("ENCOUNTER_END", enc, "Boss", 1, 5, 1) end
+local GY, LIB, CATH = { 0.8484, 0.3035 }, { 0.8536, 0.3232 }, { 0.8510, 0.3090 }
+local doors = function() return AmisiaDB.entrances.doors or {} end
+local k, sure, keys = monastery(LIB)
+assert(k == "smlib" and sure == true, "the Library's door is in the data: " .. tostring(k))
+k, sure = monastery({ LIB[1] + 0.001, LIB[2] - 0.001 })
+assert(k == "smlib" and sure == true, "a few yards beside it")
+kill(446)
+assert(next(doors()) == nil, "a door of the data is not learned again")
+-- an unknown door: no answer; its first boss tells it, from then on it is known
+k, sure, keys = monastery(GY)
+assert(sure == false and #keys == 4, "the Graveyard's door is not known yet")
+kill(444)
+assert(doors().smgy and doors().smgy.m == 1420 and doors().smgy.x == 8484 and doors().smgy.y == 3035, "learned")
+kill(449)
+assert(doors().smcath == nil, "only the first kill of an entry tells a door")
+k, sure = monastery(GY)
+assert(k == "smgy" and sure == true, "known the next time")
+assert(monastery(LIB) == "smlib" and select(2, R.Here()) == true, "and the Library still")
+-- another door of the hall, not learned yet: too far from any known one
+k, sure = monastery(CATH)
+assert(sure == false, "the Cathedral is not taken for the Graveyard")
+kill(449)
+k, sure = monastery(CATH)
+assert(k == "smcath" and sure == true)
+-- two doors seen at the same place: no answer rather than a wrong one
+doors().smarm = { m = 1420, x = 8484, y = 3036, t = 1 }
+assert(select(2, monastery(GY)) == false, "two doors at one place tell nothing")
+doors().smarm = nil
+-- a summon learns nothing
+stand(1420, { 0.8560, 0.3160 })
 STUB.fire("PLAYER_ENTERING_WORLD", false, false)
 STUB.tick(3)
-go({ name = "Scharlachrotes Kloster", type = "party", id = 189 })
-assert(R.Here() == "smgy" and select(2, R.Here()) == false)
--- the entrance is still learned from the same place
+STUB.fire("CONFIRM_SUMMON")
+go(SM)
+kill(448)
+assert(doors().smarm == nil, "a summon is no door")
+STUB.tick(200)
+-- the entrance of the whole is learned as before; the doors survive the check on load, bad ones go
 assert(AmisiaDB.entrances.list[189].m == 1420 and AmisiaDB.entrances.list[429] ~= nil)
+AmisiaDB.entrances.doors.x = { m = 0, x = 1, y = 1, t = 1 }
+AmisiaDB.entrances.doors["a b"] = { m = 1420, x = 1, y = 1, t = 1 }
+NS.EntrancesLoaded(AmisiaDB)
+assert(doors().smgy and doors().smcath and doors().x == nil and doors()["a b"] == nil)
+-- Blackrock Spire's halves share their door and are no wings: nothing learned, nothing told
+STUB.maps[1428] = { name = "Brennende Steppe", parent = 1415, mapType = 3, world = { 0, 20000, 0, 3000, 2000 } }
+stand(1428, { 0.3, 0.3 })
+STUB.fire("PLAYER_ENTERING_WORLD", false, false)
+STUB.tick(3)
+go({ name = "Schwarzfelsspitze", type = "party", id = 229 })
+kill(267)
+assert(doors().lbrs == nil and NS.BisChar().run.door == nil)
 print("wing door ok")

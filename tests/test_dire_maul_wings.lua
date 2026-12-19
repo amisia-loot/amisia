@@ -68,7 +68,7 @@ end
 local nDoors = 0
 for _ in pairs(doors) do nDoors = nDoors + 1 end
 assert(nDoors == 3, "three doors")
-assert(select(2, NS.DungeonEntrance("smlib")) == "I:189")
+assert(select(2, NS.DungeonEntrance("smgy")) == "I:189")
 -- the drawn maps: a wing opens on its own
 local V = NS.DungeonMapView
 local v = V.New(UIParent, { bar = true })

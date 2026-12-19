@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-330 Der Flügel des Scharlachroten Klosters steht schon beim Betreten fest
+- Version: 2.159.0
+- Status: gebaut
+- Prüfung: Wenn du zu Fuß in die Bibliothek gehst, dann nennt die Dungeon-Leiste gleich "Scharlachrotes Kloster: Bibliothek".
+- Prüfung: Wenn du in Friedhof, Waffenkammer oder Kathedrale einmal zu Fuß hineingehst und den ersten Boss besiegst, dann steht der Flügel beim nächsten Betreten sofort fest.
+- Notiz: DECISIONS D-243, Nachtrag F-330. Die Türen merkt sich Amisia accountweit.
+
 ### F-329 Der Teil von Düsterbruch steht schon beim Betreten fest
 - Version: 2.159.0
 - Status: gebaut
