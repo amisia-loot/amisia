@@ -7,8 +7,14 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.158.3",
+version="2.159.0",
 versions={
+{"2.159.0",{
+{"F-328","Düsterbruch in drei Teilen: Ost, West und Nord","Dire Maul is three dungeons: East, West and North","dungeons"},
+{"F-329","Der Teil von Düsterbruch steht schon beim Betreten fest","Amisia knows the wing of Dire Maul as you walk in","dungeons"},
+{"F-330","Der Flügel des Scharlachroten Klosters steht schon beim Betreten fest","The wings of the Scarlet Monastery are known at their doors too","dungeons"},
+{"F-327","Charaktere im Item-Tooltip nur, wenn es kein anderes Addon zeigt","The item tooltip leaves your characters to another addon that names them already","characters"},
+}},
 {"2.158.2",{
 {"F-326","Würfel-Fenster in der Gruppe für jeden, der den Loot verteilt","In a group of five the roll window opens for whoever hands out the loot","all"},
 }},
@@ -23,9 +29,6 @@ versions={
 {"F-322","Alle Fenster ziehbar, Rahmen wie im Spiel","Every window can be sized at its lower right corner","all"},
 {"F-320","Gezeichnete Karten der drei Raids","Drawn maps of the three raids","dungeons"},
 {"F-321","Gezeichnete Karten der alten Dungeons","The game's drawn maps for the old dungeons","dungeons"},
-}},
-{"2.156.0",{
-{"F-319","Raid-Beute: alle Items der Forever-Raids","Every boss of the Forever raids with its loot","forever"},
 }},
 },
 }

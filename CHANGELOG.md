@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.159.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.159.0) (2026-12-19)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.3...v2.159.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(dungeons): Dire Maul is three dungeons: East, West and North (F-328)
 
     Each wing has its own card, level range, bosses, loot, quests, keys, maps and entrance. A run now ends with the wing's last
