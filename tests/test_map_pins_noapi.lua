@@ -13,6 +13,7 @@ local scroll = WorldMapFrame.ScrollContainer
 WorldMapFrame.ScrollContainer = nil
 STUB.fire("PLAYER_LOGIN")
 assert(Map.PinLayer() == nil, "no layer")
+NS.Set("map.pins", true)   -- off by default (D-111, addendum 2026-12-19)
 WorldMapFrame:Show()
 WorldMapFrame:SetMapID(1411)
 NS.Fire("BIS_CHANGED")

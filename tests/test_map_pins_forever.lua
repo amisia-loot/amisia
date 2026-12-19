@@ -3,6 +3,7 @@
 -- Right clicks stay on the pin for its menu, a click sets the client's waypoint and shift puts the
 -- waypoint link into the chat. No GetItemInfo globals.
 local Map = NS.Map
+NS.Set("map.pins", true)   -- off by default (D-111, addendum 2026-12-19)
 assert(NS.MAP and NS.MAP.game == "forever" and GetItemInfo == nil, "the Forever data, no GetItemInfo global")
 
 STUB.class, STUB.level, STUB.faction = "WARRIOR", 60, "Alliance"

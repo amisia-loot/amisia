@@ -682,6 +682,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du eine der Quests annimmst oder eine Stufe aufsteigst, dann ändern sich Zeilen und Pins nach einer halben Sekunde; eine Quest bis zwei Stufen über dir steht mit "ab N" da, ihr "!" grau, solange keine andere Quest des Gebers schon geht.
 - Prüfung: Wenn du die Karte auf den Kontinent stellst, dann stehen dort keine dieser Pins; die Zonenkarte zeigt sie wieder.
 - Prüfung: Wenn du "Dungeonquest-Geber auf der Karte" (Einstellungen, Karte und Wegpunkt) oder im Rechtsklick-Menü "Dungeonquest-Geber ausblenden" wählst, dann sind diese Pins weg und die übrigen bleiben.
+- Notiz: Seit 2026-12-19 von Haus aus aus (DECISIONS D-111, Nachtrag), ebenso "Orte auf der Weltkarte zeigen" (Upgrades, Wünsche, Quest-Schritte). Vor den Prüfungen "Dungeonquest-Geber auf der Karte" einschalten.
 - Notiz: Spec `docs/specs/2026-11-11-dungeonquest-geber-karte.md`; DECISIONS D-111. Ob der Client das Questlog-Abzeichen `questlog-questtypeicon-dungeon` hat, sagt `/amisia selbsttest` (sonst das Dungeon-Zeichen der Karte). Graue Quests, Starts im Dungeon oder durch einen Gegenstand und Geber ohne bekannten Ort bekommen keinen Pin.
 
 ### F-178 Gruppen-Queststatus im Dungeon

@@ -11,7 +11,8 @@ local function near(a, b) return math.abs(a - b) < 1e-6 end
 local function click(p, button) p.scripts.OnClick(p, button, false) end
 local function enter(p) p.scripts.OnEnter(p) end
 assert(G and Map.RedrawSoon, "the module and the layer's redraw")
-assert(NS.Get("map.questGivers") == true, "on by default")
+assert(NS.Get("map.questGivers") == false, "off by default")
+NS.Set("map.questGivers", true)
 
 ---------------------------------------------------------------------------
 -- data: a level 16 Alliance warrior in Westfall

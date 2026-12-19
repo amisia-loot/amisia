@@ -1158,7 +1158,8 @@ end
 ---------------------------------------------------------------------------
 
 ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, group = "dungeons", pages = { "map" }, available = function() return ns.HasData("MAP") end, items = {
-    { key = "map.pins", type = "toggle", label = L["Orte auf der Weltkarte zeigen"], default = true,
+    -- off until the player switches them on (D-111, addendum 2026-12-19), like map.questGivers below
+    { key = "map.pins", type = "toggle", label = L["Orte auf der Weltkarte zeigen"], default = false,
       tip = L["Pins für Upgrades und Wünsche, mit Item-Symbol, und die Pins der Quest-Schritte auf der Weltkarte."] },
     { key = "map.pinsTargets", type = "toggle", label = L["Pins für Upgrades aus Ziele"], default = true, tip = L["Die Weltkarte zeigt Pins, wo deine Upgrades zu holen sind (Seite Ausrüstung, Ziele)."] },
     { key = "map.pinsWishes", type = "toggle", label = L["Pins für Wünsche"], default = true, tip = L["Die Weltkarte zeigt Pins, wo deine Wünsche zu holen sind."] },
@@ -1167,8 +1168,8 @@ ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, g
     { key = "map.entrances", type = "toggle", label = L["Eingänge auf der Karte"], default = true,
       tip = L["Die Weltkarte zeigt die Eingänge der Dungeons und Raids. Klick öffnet den Dungeon in Amisia, Shift-Klick setzt das Ziel."] },
     -- the givers of the dungeon quests you can take now or soon (F-179, Gear/QuestGiverPins.lua)
-    { key = "map.questGivers", type = "toggle", label = L["Dungeonquest-Geber auf der Karte"], default = true,
-      tip = L["Die Weltkarte zeigt auf der Zonenkarte die Questgeber der Dungeon- und Raidquests, die du jetzt oder in bis zu zwei Stufen annehmen kannst und die noch Erfahrung bringen, mit Stufe und Dungeon. Klick öffnet die Quests des Dungeons in Amisia. Zeigt ein anderes Addon die Questgeber schon, kannst du das hier ausschalten."] },
+    { key = "map.questGivers", type = "toggle", label = L["Dungeonquest-Geber auf der Karte"], default = false,
+      tip = L["Die Weltkarte zeigt auf der Zonenkarte die Questgeber der Dungeon- und Raidquests, die du jetzt oder in bis zu zwei Stufen annehmen kannst und die noch Erfahrung bringen, mit Stufe und Dungeon. Klick öffnet die Quests des Dungeons in Amisia."] },
     { key = "map.flights", type = "toggle", label = L["Flugmeister auf der Karte"], default = false,
       tip = L["Die Weltkarte zeigt die Flugmeister deiner Fraktion und die neutralen."] },
     { key = "map.transports", type = "toggle", label = L["Zeppeline und Schiffe auf der Karte"], default = false,

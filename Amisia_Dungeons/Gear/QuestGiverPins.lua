@@ -15,7 +15,7 @@
 -- nothing of the map canvas, no hook, no data provider; the layer redraws on its own frame half a
 -- second after a change (Map.RedrawSoon), never per frame. The pin sits a little up and right of the
 -- giver's point, so a quest mark of the client or of another addon at the same giver stays readable.
--- Setting map.questGivers ("Dungeonquest-Geber auf der Karte", on).
+-- Setting map.questGivers ("Dungeonquest-Geber auf der Karte", off until switched on).
 local ADDON, ns = ...
 ns.Load(function()
 local Map, W, D = ns.Map, ns.W, ns.Dungeons

@@ -911,8 +911,9 @@ were switched off once in the page's and the gear table's source switches for th
 `map.transports` ("Zeppeline und Schiffe auf der Karte"); the entrances on, flight masters and transports off since
 2.67.0 (D-83, step 4 of `Core/Migrate.lua` drops a stored choice once); switched off, the kind's pins go at the next refresh.
 Since 2026-11-06 `map.pinsQuests` ("Pins für Quest-Schritte", on): the next step of each open dungeon quest of the own level
-on the world map and on the page Karte (its chip "Quests"). Since F-179 (D-111) `map.questGivers` ("Dungeonquest-Geber auf der Karte", on): the givers of the
-dungeon and raid quests the own character can take now or within two levels, on zone maps (`Gear/QuestGiverPins.lua`). Since F-206 (D-132)
+on the world map and on the page Karte (its chip "Quests"). Since F-179 (D-111) `map.questGivers` ("Dungeonquest-Geber auf der Karte"): the givers of the
+dungeon and raid quests the own character can take now or within two levels, on zone maps (`Gear/QuestGiverPins.lua`). `map.pins` ("Orte auf der Weltkarte zeigen", the upgrade, wish and quest step pins) and
+`map.questGivers` are off by default since 2026-12-19 (D-111, addendum); a stored choice stays. Since F-206 (D-132)
 `map.beacon` ("Lichtsäule an der Kartenmarkierung", on): the light over a followed map pin (`Gear/MapBeacon.lua`); since 2026-11-15
 `map.beaconDrop` ("Fuß der Lichtsäule tiefer (m)", 0-10 in steps of 0.5, 0): its foot so many yards under the client's point. Beside them the window state `settings.map.zone` (nil every
 zone, "here" the own zone, a uiMapID). Since F-267 (D-200) `map.transportTimes` ("Abfahrtszeiten messen und zeigen", on: the probe,

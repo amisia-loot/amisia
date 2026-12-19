@@ -7,6 +7,7 @@
 -- shift inserts the place, the right-click menu, redraws only on a change while the map shows
 -- (throttled), errors to the error handler.
 local Gear, Map = NS.Gear, NS.Map
+NS.Set("map.pins", true)   -- off by default (D-111, addendum 2026-12-19)
 local function has(text, part) return type(text) == "string" and text:find(part, 1, true) ~= nil end
 local function near(a, b) return math.abs(a - b) < 1e-6 end
 local function readFile(name)

@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(map): Amisia's pins on the world map are off until you switch them on (F-179)
+
+    This covers the dungeon quest givers, the next quest steps (the yellow "!") and the places of your upgrades and
+    wishes. Switch them on in the settings under "Map and waypoint". If you set these switches yourself, your choice stays.
+
 ## [v2.159.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.159.0) (2026-12-19)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.3...v2.159.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

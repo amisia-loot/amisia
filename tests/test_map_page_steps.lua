@@ -8,6 +8,7 @@
 -- click that opens the recipe or the gear page; German names the collector saw itself instead of
 -- the data's English ones, and the footer's "Namen teils englisch" only while a row still shows one.
 local Gear, Map, Dn = NS.Gear, NS.Map, NS.Dungeons
+NS.Set("map.pins", true)   -- off by default (D-111, addendum 2026-12-19)
 local function has(text, part) return type(text) == "string" and text:find(part, 1, true) ~= nil end
 
 local ready = dofile(ADDON_DIR .. "/../tests/map_steps_fixture.lua")

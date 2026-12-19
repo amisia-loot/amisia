@@ -103,7 +103,7 @@ assert(navRow("group", "raid") and navRow("section", "mats"), "another section u
 -- "Zurücksetzen": grey while nothing is changed, then the shown section after asking
 NS.ShowSettingsSection("map")
 assert(not page.reset:IsEnabled(), "nothing to reset")
-NS.Set("map.pins", false)
+NS.Set("map.pins", true)
 NS.Set("map.pinScale", 150)
 NS.Set("rolls.seconds", 30); STUB.tick(0)
 assert(page.reset:IsEnabled())
@@ -114,15 +114,15 @@ page.reset:Click()
 local Q = AmisiaConfirmFrame
 assert(Q and Q:IsShown(), "asks first")
 Q.ok:Click()
-assert(NS.Get("map.pins") == true and NS.Get("map.pinScale") == 100, "the section is on its defaults")
+assert(NS.Get("map.pins") == false and NS.Get("map.pinScale") == 100, "the section is on its defaults")
 assert(NS.Get("rolls.seconds") == 30, "another section stays")
 
 -- "Alle Einstellungen zurücksetzen"
-NS.Set("map.pins", false)
+NS.Set("map.pins", true)
 STUB.messages = {}
 NS.SettingItem("ui.resetAll").run()
 AmisiaConfirmFrame.ok:Click()
-assert(NS.Get("rolls.seconds") == 20 and NS.Get("map.pins") == true and NS.Get("ui.expert") == false, "every section")
+assert(NS.Get("rolls.seconds") == 20 and NS.Get("map.pins") == false and NS.Get("ui.expert") == false, "every section")
 assert(has(STUB.messages[#STUB.messages], "auf den Standard gesetzt"), STUB.messages[#STUB.messages])
 
 -- a hidden setting neither marks nor resets its section: the expert item of "Aufnahme"

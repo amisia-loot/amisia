@@ -203,7 +203,7 @@ STUB.faction = "Alliance"
 ---------------------------------------------------------------------------
 -- settings: the section and its defaults
 ---------------------------------------------------------------------------
-local defaults = { ["map.pins"] = true, ["map.pinsTargets"] = true, ["map.pinsWishes"] = true, ["map.pinsContinent"] = true,
+local defaults = { ["map.pins"] = false, ["map.questGivers"] = false, ["map.pinsTargets"] = true, ["map.pinsWishes"] = true, ["map.pinsContinent"] = true,
     ["map.pinScale"] = 100, ["map.arrow"] = "on", ["map.compact"] = false, ["map.autoClear"] = true, ["map.tooltip"] = true }
 for path, v in pairs(defaults) do
     assert(NS.SettingItem(path), "setting " .. path)

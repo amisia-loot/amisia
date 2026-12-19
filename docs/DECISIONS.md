@@ -3072,6 +3072,11 @@ Pin mit dem Namen des Objekts; Shift und Menü wie bei den Eingängen. Die Pins 
 Forever die Questlog-Abzeichen hat, ist ungeprüft (`/amisia selbsttest` nennt fehlende Atlanten); der Ort der
 Pins auf der echten Karte und das Zusammenspiel mit den Questzeichen des Spiels sind im Spiel zu prüfen.
 
+**Nachtrag 2026-12-19:** (Nutzer zu den gelben "!" auf der Weltkarte: "Immer standardmäßig machen, dass es aus ist, dass man
+das aktiv anmachen muss.") `map.questGivers` und `map.pins` (Upgrades, Wünsche, Quest-Schritte) sind von Haus aus aus. Wer
+einen der Schalter selbst gestellt hat, behält seine Wahl; keine Migration. Das eigene Ziel, die im Planer markierten Geber
+und die Eingänge (`map.entrances`) bleiben, wie sie sind.
+
 **Durchgesetzt durch:** `tests/test_quest_giver_pins.lua` (zwei Quests zweier Dungeons an einem Geber, andere
 Fraktion, erledigt, im Log, grau, zwei und drei Stufen voraus, offene Vorquest, Scan-Quest ohne Geber, Start im
 Dungeon und durch einen Gegenstand, nur Zonenkarte, Versatz, Abzeichen und Rückfall, Tooltipzeilen und Deckel,

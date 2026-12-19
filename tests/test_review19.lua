@@ -4,6 +4,7 @@
 -- starts at the top of the list, the empty text with both switches off, a hint when the arrow is
 -- hidden by its menu, and a degenerate map rectangle projects nothing on the continent.
 local Gear, Map = NS.Gear, NS.Map
+NS.Set("map.pins", true)   -- off by default (D-111, addendum 2026-12-19)
 local function has(text, part) return type(text) == "string" and text:find(part, 1, true) ~= nil end
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
 
