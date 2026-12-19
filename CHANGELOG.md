@@ -19,6 +19,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     An item several mobs drop shows how many and in which zones instead of the first mob's name, and the tooltip lists
     every source: the mobs by zone, quests with level and place, vendors with their price.
 
+- fix(gear): items the game has not loaded yet show a tooltip too (F-334)
+
+    It has the stats and sources Amisia knows; the game's own tooltip takes its place once the item is loaded.
+
 - data(scan): the save file of 2026-12-19, evening (F-249)
 
     New boss kills and drops.

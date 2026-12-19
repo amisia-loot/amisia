@@ -269,6 +269,21 @@ assert(Gear.ScanTooltip(tip, 288841), "an own tooltip")
 local tipText = table.concat(tipLines, "|")
 assert(tipText:find("Reif der Prophezeiung", 1, true) and tipText:find("+13 Intelligenz", 1, true)
     and tipText:find("Gegenstandsstufe 30", 1, true) and tipText:find("Aus Amisias Scan", 1, true), tipText)
+-- F-334: an item the client knows but has not loaded leaves its tooltip empty or without an owner: the scan's stands in
+-- with the owner set again, and the page builds it anew once the item arrived
+STUB.serverOnly = nil
+tipOwner, tipLines = nil, {}
+tip.NumLines = function() return #tipLines end
+tip.SetOwner = function(_, o) tipOwner, tipLines = o, {} end
+local before = again
+assert(Gear.ScanTooltip(tip, 288841, "row", function() again = again + 1 end) and tipOwner == "row", "the owner is back")
+assert(table.concat(tipLines, "|"):find("Reif der Prophezeiung", 1, true), table.concat(tipLines, "|"))
+STUB.fire("GET_ITEM_INFO_RECEIVED", 288841, true)
+STUB.tick(0)
+assert(again == before + 1, "shown anew with the item info")
+tip:SetOwner("row")
+tipLines = { "vom Spiel" }
+assert(not Gear.ScanTooltip(tip, 288841, "row") and tipLines[1] == "vom Spiel", "what the client filled stays")
 STUB.item(6003, "Kriegerbrust", 3)
 assert(not Gear.ScanTooltip(tip, 6003), "an item the client knows keeps the client's tooltip")
 

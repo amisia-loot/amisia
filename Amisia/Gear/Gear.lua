@@ -525,20 +525,31 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(itemID, success)
     end)
 end)
 
--- A tooltip for an item the client cannot describe (not in its item table): the name in its quality's
--- colour, slot, item level, required level, the scanned stats, up to three sources and a grey note.
--- Leaves a tooltip the client filled alone; true when it wrote one. For an item the client knows but
--- has not loaded yet, owner and again (optional) show the tooltip anew once the item info arrives.
+-- Whether the client put nothing into the tooltip: an item it has not loaded leaves it without lines, or hides it and
+-- takes its owner away (lines added then never show, F-334), or says only "Retrieving item information".
+local function tipEmpty(tt, owner)
+    if owner and tt.IsOwned and not tt:IsOwned(owner) then return true end
+    local n = tt.NumLines and ns.Plain(tt:NumLines())
+    if n == 0 then return true end
+    local name = n == 1 and _G.RETRIEVING_ITEM_INFO and tt.GetName and tt:GetName()
+    local line = name and _G[name .. "TextLeft1"]
+    return line ~= nil and line ~= false and ns.Plain(line:GetText()) == _G.RETRIEVING_ITEM_INFO
+end
+
+-- A tooltip for an item the client cannot describe (not in its item table) or has not loaded yet and left empty: the
+-- name in its quality's colour, slot, item level, required level, the scanned stats, its sources and a grey note.
+-- Leaves a tooltip the client filled alone; true when it wrote one. Owner and again (optional) show the tooltip anew
+-- once the item info arrives.
 function Gear.ScanTooltip(tt, id, owner, again)
     if not (tt and id) then return false end
-    if not clientLacks(id) then
-        if again and owner and not (C_Item.GetItemInfo and C_Item.GetItemInfo(id)) then
-            waiting = { tt = tt, id = id, owner = owner, again = again }
-        end
-        return false
-    end
+    local lacks = clientLacks(id)
+    local loaded = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(id) ~= nil
+    if again and owner and not loaded then waiting = { tt = tt, id = id, owner = owner, again = again } end
+    if not lacks and (loaded or not owner or not tipEmpty(tt, owner)) then return false end
     local row = Gear.Item(id)
     if not row then return false end
+    -- the client may have hidden the tooltip and dropped its owner: without one nothing shows
+    if owner and tt.SetOwner then tt:SetOwner(owner, "ANCHOR_RIGHT") end
     tt:ClearLines()
     local c = QUALITY_RGB[row[5] or 1] or QUALITY_RGB[1]
     tt:AddLine(Gear.ScanName(id) or row.name or ("Item " .. id), c[1], c[2], c[3])
@@ -554,15 +565,8 @@ function Gear.ScanTooltip(tt, id, owner, again)
     table.sort(lines)
     for _, line in ipairs(lines) do tt:AddLine(line, 1, 1, 1) end
     if (row[4] or 0) > 1 then tt:AddLine(L["Benötigt Stufe %d"]:format(row[4]), 1, 1, 1) end
-    local n = 0
-    for i = Gear.FIRST_SOURCE, #row do
-        local rec = Gear.Source(row[i])
-        if rec and n < 3 then
-            n = n + 1
-            tt:AddLine(Gear.SourceText(Gear.Priced(rec, id)), 0.85, 0.85, 0.85, true)
-        end
-    end
-    tt:AddLine(L["Aus Amisias Scan: der Server beschreibt dieses Item nicht (mehr)."], 0.6, 0.6, 0.6, true)
+    Gear.AddSources(tt, id)
+    tt:AddLine(L["Aus Amisias Scan: das Spiel hat dieses Item noch nicht geladen."], 0.6, 0.6, 0.6, true)
     tt:Show()
     return true
 end

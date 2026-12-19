@@ -221,7 +221,7 @@ L["Auktionshaus (bindet beim Anlegen)"] = "Auction house (binds when equipped)"
 -- enchant suggestions (F-128)
 L["Gegenstandsstufe %d"] = "Item Level %d"
 L["Benötigt Stufe %d"] = "Requires Level %d"
-L["Aus Amisias Scan: der Server beschreibt dieses Item nicht (mehr)."] = "From Amisia's scan: the server does not describe this item (any more)."
+L["Aus Amisias Scan: das Spiel hat dieses Item noch nicht geladen."] = "From Amisia's scan: the game has not loaded this item yet."
 
 -- UI/Pages/Talents.lua
 L["Rang %d/%d"] = "Rank %d/%d"

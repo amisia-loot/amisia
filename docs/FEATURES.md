@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-334 Tooltip auch für noch nicht geladene Items
+- Version: 2.161.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner mit der Maus auf "Band von Accuria" zeigst, dann erscheint ein Tooltip mit Werten und Quellen, auch wenn das Spiel das Item noch nicht kennt.
+- Prüfung: Wenn das Spiel das Item danach lädt, dann wechselt der Tooltip von selbst zu dem des Spiels, die Zeilen von Amisia bleiben darunter.
+- Notiz: DECISIONS D-245, Nachtrag.
+
 ### F-333 Quellenangabe im Ausrüstungsplaner
 - Version: 2.161.0
 - Status: gebaut

@@ -843,8 +843,8 @@ local function rowTip(self)
         if e.opt then K.itemTooltip(self, e.opt.id) end
         return
     end
-    K.itemTooltip(self, e.id)
-    if Gear.AddSources(GameTooltip, e.id, self:GetParent().opts) == 0 then
+    local scanned = K.itemTooltip(self, e.id)
+    if not scanned and Gear.AddSources(GameTooltip, e.id, self:GetParent().opts) == 0 then
         GameTooltip:AddLine(L["Amisia kennt die Werte aus dem Item-Scan, aber nicht, woher es kommt. Tötet jemand mit Amisia den Boss oder gibt eine Quest es als Belohnung, lernt Amisia die Quelle."], 0.85, 0.85, 0.85, true)
     end
     if e.world then

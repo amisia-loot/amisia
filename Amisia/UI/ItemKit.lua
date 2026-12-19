@@ -112,6 +112,8 @@ function K.modifiedClick(id)
     return true
 end
 
+-- An item's tooltip at owner; true when Amisia wrote it from its scan (with the sources), the client having nothing yet.
+-- Once the item is loaded, the owner's OnEnter builds the whole tooltip again, with the lines the page adds (F-334).
 function K.itemTooltip(owner, id)
     if not id then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
@@ -120,8 +122,11 @@ function K.itemTooltip(owner, id)
         GameTooltip:SetHyperlink(link)
     elseif GameTooltip.SetItemByID then
         GameTooltip:SetItemByID(id)
-        -- an item only the server describes and no longer does: what the scan saw (D-59)
-        if Gear.ScanTooltip(GameTooltip, id, owner, function() K.itemTooltip(owner, id) end) then return end
+        -- an item the client has not loaded: what the scan saw (D-59)
+        if Gear.ScanTooltip(GameTooltip, id, owner, function()
+            local enter = owner.GetScript and owner:GetScript("OnEnter")
+            if enter then enter(owner) else K.itemTooltip(owner, id) end
+        end) then return true end
     end
     GameTooltip:Show()
 end

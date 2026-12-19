@@ -7243,3 +7243,6 @@ Der Tooltip im Planer (`Gear.AddSources`) zeigt alle Quellen, die die Filter las
 **Grund:** Ein Name allein liest sich wie ein Ziel zum Farmen.
 **Folge:** "Gegner" sind die, bei denen es jemand mit Amisia gesehen hat, nicht alle, die es fallen lassen können.
 **Durchgesetzt durch:** `tests/test_gear.lua`.
+**Nachtrag 2026-12-19 (F-334):** (Nutzer zum "Band von Accuria": "wieso wird mir dafür kein tooltipp angezeigt") Für ein nicht geladenes Item füllt der Client den Tooltip
+nicht und nimmt ihm vermutlich den Besitzer; was Amisia danach anfügt, erscheint nie. `Gear.ScanTooltip` setzt den Besitzer dann neu und schreibt die Werte aus dem Scan,
+bisher nur, wenn das Item ganz in der Tabelle des Clients fehlt. Kommt das Item an, baut das `OnEnter` der Zeile den Tooltip neu. Durchgesetzt durch `tests/test_bis_score.lua`.
