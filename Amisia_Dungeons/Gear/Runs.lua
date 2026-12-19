@@ -12,7 +12,7 @@
 -- it (n/m on the cards, ticks on the bosses) and refresh on "RUN". An instance map that hosts several
 -- dungeons (the halves of Blackrock Spire, the Scarlet Monastery's four wings; F-174, D-106) is one run
 -- with each dungeon's own encounters; run.here names the dungeon of the last kill since the character
--- entered (R.Here: sure from the first kill on, a guess before).
+-- entered (R.Here: sure from the first kill on, before it by the door the character came in by, run.door, else a guess).
 -- A reset the client did not tell (F-254, D-182): inside a 5-player dungeon of one dungeon per map, the first
 -- creature seen (target, mouseover, name plate, loot source; Creature- or Vehicle- GUID of this instance map)
 -- gives the run its copy (run.zuid, the zoneUID of the GUID); a creature with another zoneUID means a new copy
@@ -57,6 +57,7 @@ end
 
 -- A new run of instance inst (name) in run table r.
 local function fresh(r, inst, name)
+    if r.inst ~= inst then r.door = nil end
     r.inst, r.name, r.enc, r.npc, r.at, r.left, r.reset, r.here = inst, name, {}, {}, now(), nil, nil, nil
     r.zuid = nil
 end
@@ -171,7 +172,8 @@ R.KeyOfEncounter = function(inst, enc) return keyOfEncounter(R.KeysOf(inst), enc
 
 -- The dungeon or raid key of the instance the character stands in, whether that is sure, and the
 -- keys of its map; nil outside. A map of several dungeons (D-106): the one of the last kill since the
--- character entered (sure); before it a guess, the first of them without a kill in this run (else
+-- character entered (sure); before it the one whose door the character walked in by (run.door, F-329: sure where the
+-- wings have doors of their own, Dire Maul); else a guess, the first of them without a kill in this run (else
 -- the first), with all of them as the candidates. The client names no wing: one map, one area, and
 -- the sub zone's names are no table Amisia has.
 function R.Here()
@@ -181,9 +183,9 @@ function R.Here()
     if #keys <= 1 then return keys[1], keys[1] ~= nil, keys end
     local run = charRun(false)
     local mine = run and run.inst == inst and type(run.enc) == "table"
-    if mine and type(run.here) == "string" then
+    for _, told in ipairs(mine and { run.here or false, run.door or false } or {}) do
         for _, k in ipairs(keys) do
-            if k == run.here then return k, true, keys end
+            if k == told then return k, true, keys end
         end
     end
     for _, k in ipairs(keys) do
@@ -228,7 +230,12 @@ function R.Update(login, reload)
     lastKind = inst and kind or nil
     local run = charRun(inst ~= nil)
     if not run then return end
-    if entered then run.here = nil end
+    if entered then
+        run.here = nil
+        -- by which door (F-329); fresh() below keeps it for the same instance only, so it is set after
+        run.door = nil
+    end
+    local door = entered and lastSeveral and ns.Map and ns.Map.WingDoor and ns.Map.WingDoor(inst) or nil
     if inst then
         local stale
         if kind == "raid" then
@@ -244,6 +251,10 @@ function R.Update(login, reload)
         end
         if run.inst ~= inst or stale then
             fresh(run, inst, name)
+            changed()
+        end
+        if door then
+            run.door = door
             changed()
         end
         run.left = nil

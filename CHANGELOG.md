@@ -11,6 +11,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     boss (Alzzin, Prince Tortheldrin, King Gordok), so it gets a best time; before, the clock waited for a rare boss.
     Your saved run times, notes and marked bosses move to the wing they belong to.
 
+- feat(dungeons): Amisia knows the wing of Dire Maul as you walk in (F-329)
+
+    The portal you came through tells the wing, so the clock, the dungeon bar and the map are right before the first
+    kill. After a summon or a teleport the first kill tells it, as before.
+
 - feat(characters): the item tooltip leaves your characters to another addon that names them already (F-327)
 
     When another addon writes in the item tooltip which of your characters has the item, Amisia's "Your characters" no

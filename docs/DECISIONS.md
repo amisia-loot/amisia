@@ -7199,5 +7199,10 @@ Die Spannen sind die des Bildes (Quelle `screenshot:dm`); der Client nennt für 
   und kann die Bestzeit sein. Der Notiztext geht in jeden Flügel (niemand weiß, welcher gemeint war), Bosszeilen und Markierungen an den Flügel des Bosses, Währungen an Ost.
 - **Eingänge:** Jeder Flügel hat seinen eigenen (AllTheThings, `entrance` der Fakten, in den Kartendaten `N:<Name>`); Wegpunkt und Pins nehmen ihn vor dem der Instanz.
 **Grund:** Im Spiel sind es drei getrennte Läufe mit eigenen Eingängen, Bossen und Beute.
-**Folge:** Alle drei teilen das Ladebild, der Client hat nur eins. Welcher Flügel es ist, weiß Amisia beim ersten Kill (D-106).
-**Durchgesetzt durch:** `tests/test_dire_maul_wings.lua`, `tools/tests/test_build_dungeons.py`, `tools/tests/test_build_gear.py`, `tools/tests/test_build_bis.py`.
+**Folge:** Alle drei teilen das Ladebild, der Client hat nur eins. Welcher Flügel es ist, weiß Amisia beim ersten Kill (D-106), seit F-329 schon am Eingang:
+**Nachtrag 2026-12-19 (F-329):** (Nutzer: "Kann man das nicht schon beim Instanzbeitritt durch die Koordinaten oder Live-Posi irgendwie rausfinden?") Der letzte Ort
+im Freien vor dem Ladebildschirm (höchstens 20 s alt, derselbe wie bei den gelernten Eingängen) gehört zum nächsten der drei Portale: höchstens 1000 m entfernt und
+mindestens 60 m näher als das zweite (`Map.WingDoor`, `run.door`). Dann gilt der Flügel als sicher, für Uhr, Leiste, Karte und Seite. Ein Kill in einem anderen Flügel
+geht vor. Nach Beschwörung, Teleport oder Gruppensuche bleibt es beim Raten. Im Dungeon nennt der Client keine brauchbare Karte, und die Live-Position (D-218) ist aus
+und ungeprüft, darum der Eingang. Das Scharlachrote Kloster hat in den Daten nur einen Eingang für alle Flügel: dort weiter der erste Kill.
+**Durchgesetzt durch:** `tests/test_dire_maul_wings.lua`, `tests/test_wing_door.lua`, `tools/tests/test_build_dungeons.py`, `tools/tests/test_build_gear.py`, `tools/tests/test_build_bis.py`.

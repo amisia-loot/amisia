@@ -590,20 +590,53 @@ function Map.SamplePlace()
     return last
 end
 
+-- The last place outdoors as the place the player walked in from: at most LEARN_AGE old, no summon and no group finder
+-- teleport (that one brings the player in from anywhere); else nil.
+local function walkedInFrom()
+    if not last or GetTime() - last.at > LEARN_AGE then return nil end
+    if summonedAt and GetTime() - summonedAt < SUMMON_GAP then return nil end
+    if IsInLFGDungeon and ns.Plain(IsInLFGDungeon()) then return nil end
+    return last
+end
+
+-- Right after entering instance map inst: the key of the wing whose own door (map key "N:<name>", F-328) is the nearest to
+-- where the player came from, nil when that is not clear (F-329). Asked by Runs.Update, before Map.LearnEntrance takes
+-- the place. DOOR_FAR: yards from any door (a teleport from elsewhere); DOOR_CLEAR: yards the next door lies farther.
+local DOOR_FAR, DOOR_CLEAR = 1000, 60
+function Map.WingDoor(inst)
+    local from = walkedInFrom()
+    if not from or not ns.HasData("MAP") then return nil end
+    local cont, wx, wy = Map.WorldOf(from.m, from.x / 10000, from.y / 10000)
+    if not cont then return nil end
+    local me = { cont = cont, wx = wx, wy = wy }
+    local best, bestD, nextD
+    for _, key in ipairs(ns.Runs.KeysOf(inst)) do
+        local f, d = ns.Runs.Fact(key), nil
+        for _, p in ipairs(f and f.wing and ns.MapPoints("N:" .. f.name) or {}) do
+            local yards = Map.Distance(p, me)
+            if yards and (not d or yards < d) then d = yards end
+        end
+        if d and (not bestD or d < bestD) then
+            best, bestD, nextD = key, d, bestD
+        elseif d and (not nextD or d < nextD) then
+            nextD = d
+        end
+    end
+    if not best or bestD > DOOR_FAR or not nextD or nextD - bestD < DOOR_CLEAR then return nil end
+    return best
+end
+
 -- After a loading screen inside a dungeon or raid: the last place outdoors becomes its entrance
 -- when it is at most 20 s old and no summon or group finder teleport brought the player in.
 -- Returns the record or nil.
 function Map.LearnEntrance()
-    local sample = last
+    local sample = walkedInFrom()
     last = nil
     if not inInstance() then return nil end
     local _, itype = IsInInstance()
     itype = ns.Plain(itype)
     if itype ~= "party" and itype ~= "raid" then return nil end
-    if not sample or GetTime() - sample.at > LEARN_AGE then return nil end
-    if summonedAt and GetTime() - summonedAt < SUMMON_GAP then return nil end
-    -- a group finder teleport brings the player in from anywhere: the last place is not the entrance
-    if IsInLFGDungeon and ns.Plain(IsInLFGDungeon()) then return nil end
+    if not sample then return nil end
     local name, _, _, _, _, _, _, id = GetInstanceInfo()
     id, name = ns.Plain(id), ns.Plain(name)
     if not int(id, 1) or not AmisiaDB then return nil end

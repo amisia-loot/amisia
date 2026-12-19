@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-329 Der Teil von Düsterbruch steht schon beim Betreten fest
+- Version: 2.159.0
+- Status: gebaut
+- Prüfung: Wenn du zu Fuß durch das Portal von West gehst, dann nennt die Dungeon-Leiste gleich "Düsterbruch: West" mit dessen Bossen, vor dem ersten Kill; bei Ost und Nord genauso.
+- Prüfung: Wenn du hineinbeschworen wirst, dann gelten bis zum ersten Kill alle drei als möglich.
+- Notiz: DECISIONS D-243, Nachtrag.
+
 ### F-328 Düsterbruch in drei Teilen: Ost, West und Nord
 - Version: 2.159.0
 - Status: gebaut

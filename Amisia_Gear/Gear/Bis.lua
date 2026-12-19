@@ -97,6 +97,8 @@ local function cleanRun(r)
     if r.name ~= nil and type(r.name) ~= "string" then r.name = nil end
     -- the dungeon of the last kill in a map of several (Runs.lua, D-106): a key, else gone
     if not (type(r.here) == "string" and #r.here <= 40 and r.here:match("^[%w_%-]+$")) then r.here = nil end
+    -- the one whose door the character came in by (F-329)
+    if not (type(r.door) == "string" and #r.door <= 40 and r.door:match("^[%w_%-]+$")) then r.door = nil end
     return r
 end
 
