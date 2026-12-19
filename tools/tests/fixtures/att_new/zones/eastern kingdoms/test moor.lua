@@ -29,6 +29,16 @@ maproot(MAP.TEST_ISLE, {
 				races = { SKYBORNE_HORDE },
 				lvl = 5,
 			}),
+			q(73104, {	-- Isle Tour
+				qg = 83101,	-- Isle Keeper
+				races = SKYBORNE_ALLIANCE,
+				lvl = 7,
+			}),
+			q(73105, {	-- Isle Rivals
+				qg = 83101,	-- Isle Keeper
+				races = exclude(TAUREN, HORDE_ONLY),
+				lvl = 23,
+			}),
 			q(73102, {	-- Isle Supplies
 				qg = 83101,	-- Isle Keeper
 				provider = { "i", 63101 },	-- Isle Writ

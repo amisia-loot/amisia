@@ -45,12 +45,7 @@ local GOLD = W.GOLD
 local GREEN = { 0.3, 0.85, 0.3 }
 
 local itemInfo = ns.ItemInfo
-local function itemIcon(id)
-    local f = C_Item and C_Item.GetItemIconByID
-    if not f then return nil end
-    local ok, icon = pcall(f, id)
-    return ok and ns.Plain(icon) or nil
-end
+local itemIcon = Gear.Icon
 local function itemText(id)
     local name, _, q = itemInfo(id)
     local row = Gear.Item(id)

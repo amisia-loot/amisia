@@ -489,6 +489,17 @@ end
 
 function Gear.ScanIcon(id) return scanField("IC", id) end
 
+-- An item's icon: the client's, else the scan's, else nil. The client gives its question mark (134400) for an item it
+-- has not loaded yet: that is no answer, the scan often knows the icon (F-332).
+local QUESTION_ICON = 134400
+function Gear.Icon(id)
+    if not id then return nil end
+    local f = C_Item and C_Item.GetItemIconByID
+    local icon = type(f) == "function" and ns.Plain(f(id)) or nil
+    if icon and icon ~= QUESTION_ICON then return icon end
+    return Gear.ScanIcon(id) or icon
+end
+
 local QUALITY_RGB = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 },
     { 1, 0.5, 0 } }
 

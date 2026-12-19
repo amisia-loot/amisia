@@ -5,6 +5,19 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): the gear planner suggests quest rewards of your own faction only (F-331)
+
+    The planner already left out the other faction's quests, but for some quests Amisia did not know the faction.
+    Another 30 or so have theirs now. A search by name still finds every item.
+
+- fix(gear): items show their icon instead of a question mark (F-332)
+
+    The game gives a question mark for an item it has not loaded yet; Amisia now shows the icon it knows itself.
+
+- data(scan): the save file of 2026-12-19, evening (F-249)
+
+    New boss kills and drops.
+
 ## [v2.160.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.160.0) (2026-12-19)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.159.0...v2.160.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

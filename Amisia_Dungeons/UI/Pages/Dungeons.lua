@@ -196,9 +196,7 @@ end
 -- The item's icon and quality (the client's, else the scan's or the gear data's).
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local function itemIcon(id)
-    local f = C_Item and C_Item.GetItemIconByID
-    local icon = type(f) == "function" and ns.Plain(f(id)) or nil
-    return icon or (ns.Gear.ScanIcon and ns.Gear.ScanIcon(id)) or QUESTION
+    return ns.Gear.Icon(id) or QUESTION
 end
 local function itemQuality(id)
     local f = C_Item and C_Item.GetItemInfo

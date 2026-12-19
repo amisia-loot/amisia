@@ -35,7 +35,9 @@ local function quality(id)
 end
 
 local function itemIcon(id)
-    local icon = C_Item and C_Item.GetItemIconByID and ns.Plain(C_Item.GetItemIconByID(id)) or nil
+    -- TBC and Era load no item library
+    local icon = ns.Gear and ns.Gear.Icon and ns.Gear.Icon(id)
+        or C_Item and C_Item.GetItemIconByID and ns.Plain(C_Item.GetItemIconByID(id)) or nil
     return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 

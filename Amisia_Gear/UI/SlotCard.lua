@@ -56,8 +56,7 @@ local function fillRow(r, e, o)
         r:Hide()
         return
     end
-    local _, _, _, _, _, _, _, _, _, icon = C_Item.GetItemInfo(e.id)
-    r.icon:SetTexture(icon or QUESTION)
+    r.icon:SetTexture(ns.Gear.Icon(e.id) or QUESTION)
     -- an epic world drop (D-59 Nachtrag): its tag after the name, as in the planner
     r.name:SetText((e.own and (T.GOLD_TEXT .. "* |r") or "") .. K().itemText(e.id)
         .. (e.world and ("  " .. T.ORANGE .. L["Weltdrop"] .. "|r") or ""))

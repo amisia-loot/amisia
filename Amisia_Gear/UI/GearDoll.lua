@@ -36,11 +36,7 @@ local function wornLink(key)
     return type(link) == "string" and link or nil
 end
 
-local function iconOf(id)
-    local f = C_Item and C_Item.GetItemIconByID
-    local icon = id and type(f) == "function" and ns.Plain(f(id)) or nil
-    return icon or (id and Gear.ScanIcon(id))
-end
+local iconOf = Gear.Icon
 
 local function qualityOf(id, link)
     local f = C_Item and C_Item.GetItemInfo

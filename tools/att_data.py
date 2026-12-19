@@ -254,6 +254,15 @@ env.merge = function(...)
     return out
 end
 env.bubbleDownSelf = function(_, t) return t end
+-- exclude(TAUREN, HORDE_ONLY): a list without one of its values; a whole faction as its races (the Skyborne by name)
+env.exclude = function(value, list)
+    if list == "A" then list = { env.HUMAN, env.DWARF, env.NIGHTELF, env.GNOME, env.SKYBORNE_ALLIANCE }
+    elseif list == "H" then list = { env.ORC, env.UNDEAD, env.TAUREN, env.TROLL, env.SKYBORNE_HORDE } end
+    if not plain(list) then return list end
+    local out = {}
+    for _, v in ipairs(list) do if v ~= value then out[#out + 1] = v end end
+    return out
+end
 env.sharedData = function(_, t) return t end
 -- appendAllGroups(a, b, ...): one list of the groups of all (the mining and herb nodes come first)
 env.appendAllGroups = function(...)
@@ -354,6 +363,8 @@ local function mapList(v)
 end
 local function raceCode(v, inherited)
     if v == "A" or v == "H" then return v end
+    -- one race without a list: races = SKYBORNE_ALLIANCE
+    if v ~= nil and (RACE[NAMED[v] or ""] or SIDE[NAMED[v] or ""]) then v = { v } end
     if not plain(v) then return inherited end
     local a, h = false, false
     for _, r in ipairs(v) do
@@ -369,6 +380,7 @@ end
 -- mask where the thing names none.
 local function raceMask(v, inherited)
     if v == "A" or v == "H" then return 0 end
+    if v ~= nil and (RACE[NAMED[v] or ""] or SIDE[NAMED[v] or ""]) then v = { v } end
     if not plain(v) then return inherited or 0 end
     local mask, seen = 0, {}
     for _, r in ipairs(v) do

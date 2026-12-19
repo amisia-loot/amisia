@@ -330,6 +330,50 @@ def quest_levels(base=QUESTIE_CACHE):
     return out
 
 
+def quest_sides(base=QUESTIE_CACHE):
+    """{quest id: 'A' or 'H'} of the quests QuestieDB gives to one faction (F-331): by their requiredRaces
+    (race_faction), else by who starts them, when every starter is an NPC friendly to the same one faction. What
+    starts at an object or an item, at a neutral NPC or at NPCs of both sides is left out; so is a quest whose giver
+    has one of the same name for the other side ("The Treasure of the Shen'dralar" 7462 and 7877, the class quests of
+    "Armaments of War"): the other sources often know only one of the two. {} without a download (a note is
+    printed)."""
+    folder = os.path.join(base, *QUESTIE_PATH.split('/'))
+    dbs = {}
+    for kind in ('quest', 'npc'):
+        path = os.path.join(folder, FILES[kind])
+        if not os.path.exists(path):
+            log(f'QuestieDB: no {kind} file in {base} (python3 tools/build.py questie); no quest factions from it')
+            return {}
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            db, err = run(fh.read(), os.path.basename(path))
+        if db is None:
+            raise SystemExit(f'{path}: {err}')
+        dbs[kind] = _rows(db, kind)
+    (qk, quests), (nk, npcs) = dbs['quest'], dbs['npc']
+    races, started, friendly = qk.get('requiredRaces'), qk.get('startedBy'), nk.get('friendlyToFaction')
+    out, twins = {}, {}
+    for qid, rec in quests.items():
+        if not isinstance(qid, int) or rec is None or not hasattr(rec, 'keys'):
+            continue
+        side = race_faction(rec[races]) if races else None
+        start = rec[started] if started and not side else None
+        if start is not None and hasattr(start, 'keys') and not _ids(start[2]) and not _ids(start[3]):
+            rows = [npcs[n] for n in _ids(start[1])]
+            sides = {_faction(_str(r[friendly])) if r is not None and friendly else None for r in rows}
+            side = sides.pop() if len(sides) == 1 else None
+        if side:
+            out[qid] = side
+            name = _str(rec[qk['name']]) if 'name' in qk else None
+            givers = rec[started] if started else None
+            for n in _ids(givers[1]) if name and givers is not None and hasattr(givers, 'keys') else ():
+                twins.setdefault((name, n), []).append(qid)
+    for ids in twins.values():
+        if len({out.get(q) for q in ids} - {None}) > 1:
+            for q in ids:
+                out.pop(q, None)
+    return out
+
+
 def _spawns(v):
     """A spawns table {[zone] = {{x, y}, ...}} as [(zone, x, y), ...]: the zones with the most spawns first (then by
     id, the Lua table has no order), each zone's spawns in their order; a spawn inside an instance is (zone, -1, -1)."""

@@ -93,8 +93,7 @@ end
 
 local function itemInfo(id)
     local name, link, q, _, _, _, _, _, _, icon = C_Item.GetItemInfo(id)
-    if not icon then icon = select(5, C_Item.GetItemInfoInstant(id)) end
-    return name, link, q, icon or Gear.ScanIcon(id)
+    return name, link, q, icon or Gear.Icon(id)
 end
 
 local function coloredName(id)

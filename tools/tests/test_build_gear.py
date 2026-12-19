@@ -1222,3 +1222,14 @@ def test_the_real_loot_of_dire_maul_stands_in_its_wing():
     bosses = [b - {'Trash'} for b in at.values()]
     assert not bosses[0] & bosses[1] and not bosses[1] & bosses[2] and not bosses[0] & bosses[2], 'each boss in one wing'
     assert not [b for x in at.values() for b in x if b.endswith(('(East)', '(West)', '(North)'))]
+
+
+def test_quests_without_a_faction_get_theirs():
+    """F-331: a quest record without a faction takes it from QUEST_SIDE, else from QuestieDB; one that has it keeps it."""
+    a = att(quests={500: quest('Open', 24, rewards=[10]), 501: quest('Known', 24, 'A', rewards=[11]),
+                    502: quest('Nobody knows', 24, rewards=[12]), 96403: quest('Important Heirlooms', 10, rewards=[13])})
+    scan = {i: scan_item('Helm %d' % i, lvl=20) for i in (10, 11, 12, 13)}
+    src, keep, _, stats, *_ = build_gear.build(scan, {}, a, questie={'sides': {500: 'H', 501: 'H'}})
+    side = {r[6]: r[4] for r in src.rows if r[0] == 'Q'}
+    assert side == {500: 'H', 501: 'A', 502: None, 96403: 'A'} and stats['quest factions filled'] == 2
+    assert [src.rows[n - 1][1] for n in keep[10][1]] == ['Open'], 'the item still names its record'

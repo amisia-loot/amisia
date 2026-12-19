@@ -7216,3 +7216,19 @@ erste Kill nach dem Betreten sagt, zu welchem Flügel der letzte Ort im Freien g
 nah beieinander liegen, zählt dort nur, wer höchstens 10 m vor einer bekannten Tür stand, und die nächste bekannte muss 8 m weiter weg sein; zwei Türen am selben Ort sagen
 nichts. Friedhof und Kathedrale liegen in den alten Aufzeichnungen 3 m auseinander, deshalb stehen sie nicht fest in den Daten.
 **Durchgesetzt durch:** `tests/test_dire_maul_wings.lua`, `tests/test_wing_door.lua`, `tools/tests/test_build_dungeons.py`, `tools/tests/test_build_gear.py`, `tools/tests/test_build_bis.py`.
+
+## D-244 Fraktion der Quests aus mehreren Quellen, Symbol aus dem Scan
+
+**Datum:** 2026-12-19
+**Entscheidung:** (F-331; Nutzer zum Ausrüstungsplaner: "bei den item quest nur die items für die fraktion auf der ich gerade bin") Der Planer ließ
+Quests der anderen Fraktion schon weg (`Gear.SourceOk`), aber nur, wo die Daten die Fraktion nennen. Eine Questquelle ohne Fraktion bekommt sie jetzt beim Bauen:
+- **AllTheThings:** Der Einleser versteht auch `races = SKYBORNE_ALLIANCE` (ein Volk ohne Liste) und `exclude(TAUREN, HORDE_ONLY)`.
+- **QuestieDB** (`questie_data.quest_sides`): die Völker der Quest, sonst ihre Geber, wenn alle nur einer Fraktion freundlich sind. Bei den rund 750 Quests, deren
+  Fraktion AllTheThings nennt, widerspricht sie kein einziges Mal. Ausgenommen ist ein Geber mit einer gleichnamigen Quest je Seite ("The Treasure of the Shen'dralar"
+  7462 und 7877, "Armaments of War"): AllTheThings kennt oft nur eine davon, und in Forever gibt es Paladine und Schamanen auf beiden Seiten.
+- **Von Hand** (`QUEST_SIDE` in `build_gear.py`): drei Quests, deren Geber in der Stadt oder im Startgebiet einer Fraktion steht und die nur diese abgab.
+Nennt keine Quelle eine Seite, sehen beide die Quest. Nur von einer Seite gesehene Abgaben allein zählen nicht: die Sammler spielen fast alle Horde.
+(F-332; Nutzer: "und was sind diese fragezeichen?") `Gear.Icon` ist die eine Stelle für das Symbol eines Items: das des Clients, außer es ist sein Fragezeichen (134400),
+dann das des Scans. Vorher galt das Fragezeichen als Antwort.
+**Folge:** 31 Quests haben jetzt eine Fraktion; 14 Items fallen für die Horde weg, 18 für die Allianz. Quests, die Sammler nur mit Titel meldeten, bleiben ohne Fraktion.
+**Durchgesetzt durch:** `tools/tests/test_att_data.py`, `tools/tests/test_questie_data.py`, `tools/tests/test_build_gear.py`, `tests/test_bis_score.lua`.

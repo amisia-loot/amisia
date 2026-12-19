@@ -116,6 +116,18 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-332 Das richtige Symbol statt eines Fragezeichens
+- Version: 2.161.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner den Ringplatz anklickst, dann zeigt "Band von Accuria" sofort sein Ringsymbol und kein Fragezeichen.
+- Notiz: DECISIONS D-244. Das Spiel gibt für ein noch nicht geladenes Item sein Fragezeichen; Amisia nimmt dann das Symbol aus dem Item-Scan. Kennt auch der Scan keins, bleibt das Fragezeichen.
+
+### F-331 Questbelohnungen nur von der eigenen Fraktion
+- Version: 2.161.0
+- Status: gebaut
+- Prüfung: Wenn du als Hordler im Ausrüstungsplaner einen Platz anklickst, dann steht dort kein Item aus einer Allianzquest (z. B. "Important Heirlooms" aus Eisenschmiede); bei der Allianz umgekehrt.
+- Notiz: DECISIONS D-244. Der Filter gilt schon länger, aber bei 31 Quests kannten die Daten die Fraktion nicht. Suchst du ein Item mit Namen, findest du es weiter, mit [A] oder [H] hinter der Quest.
+
 ### F-330 Der Flügel des Scharlachroten Klosters steht schon beim Betreten fest
 - Version: 2.159.0
 - Status: gebaut

@@ -158,3 +158,29 @@ def test_quest_levels_for_the_quest_builds(tmp_path, capsys):
     assert questie_data.quest_levels(FIXTURE) == {4711: (30, 25)}
     assert questie_data.quest_levels(str(tmp_path)) is None
     assert 'build.py questie' in capsys.readouterr().err
+
+
+def test_quest_sides_by_races_and_givers(tmp_path, capsys):
+    """F-331: the faction of a quest by its races, else by its givers; a giver with one quest of a name per side none."""
+    folder = tmp_path / 'data' / 'Forever'
+    folder.mkdir(parents=True)
+    (folder / 'foreverQuestDB.lua').write_text(
+        "local QuestieDB = QuestieLoader:ImportModule(\"QuestieDB\");\n"
+        "QuestieDB.questKeys = { ['name'] = 1, ['startedBy'] = 2, ['requiredRaces'] = 3 }\n"
+        "QuestieDB.questData = [[return {\n"
+        "[1] = {'Races',{{10}},2},\n"                # neutral giver, orcs only
+        "[2] = {'Giver',{{11}},nil},\n"              # an Alliance NPC
+        "[3] = {'Neutral',{{10}},nil},\n"
+        "[4] = {'Both',{{11,12}},nil},\n"            # one NPC of each side
+        "[5] = {'Object',{{11},{77}},nil},\n"        # an object starts it too
+        "[6] = {'Twin',{{10}},77},\n[7] = {'Twin',{{10}},178},\n"
+        "[8] = {'Twin',{{12}},178},\n"               # the same name at another giver
+        "}]]\n", encoding='utf-8')
+    (folder / 'foreverNpcDB.lua').write_text(
+        "local QuestieDB = QuestieLoader:ImportModule(\"QuestieDB\");\n"
+        "QuestieDB.npcKeys = { ['name'] = 1, ['friendlyToFaction'] = 2 }\n"
+        "QuestieDB.npcData = [[return {\n[10] = {'N','AH'},\n[11] = {'A','A'},\n[12] = {'H','H'},\n}]]\n",
+        encoding='utf-8')
+    assert questie_data.quest_sides(str(tmp_path)) == {1: 'H', 2: 'A', 8: 'H'}
+    assert questie_data.quest_sides(str(tmp_path / 'none')) == {}
+    assert 'build.py questie' in capsys.readouterr().err

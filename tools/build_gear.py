@@ -129,6 +129,13 @@ RAIDS = {"Molten Core", "Onyxia's Lair", "Blackwing Lair", "Zul'Gurub", "Ruins o
 # Protector, Darkmoon decks); Forever's own items (id 200000 and up) are not capped.
 CLASSIC_MAX_ILVL = 65
 FOREVER_IDS = 200000
+# Quests of one faction that no source calls so (F-331): the giver stands in that faction's own city or home zone,
+# and the players who turned the quest in were all of that side (EG Link turn_ins, 2026-12-19).
+QUEST_SIDE = {
+    96395: 'A',   # An Ancient Grudge, inside Hall of Thanes (entrance in Ironforge): Alliance 3, Horde 0
+    96403: 'A',   # Important Heirlooms, Thom Filch in Ironforge: Alliance 3, Horde 0
+    97282: 'H',   # Stormy Potential, Rezlak in Durotar: Horde 7, Alliance 0
+}
 # GM and test items the client knows but no player gets (names come in the client's language, so by id).
 TEST_ITEMS = {8350}   # The 1 Ring
 # The crafting professions by skill line, as the addon names them.
@@ -2019,7 +2026,24 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
             src.raid_list[rkey] = bosses
         else:
             del src.raid_list[rkey]
+    side_quests(src, (questie or {}).get('sides'), stats)
     return src, keep, zone_rows, stats, dropped, unmatched, sorted(missing)
+
+
+def side_quests(src, sides, stats=None):
+    """Gives the quest records (Q) without a faction theirs (F-331), in place: by QUEST_SIDE, else by sides
+    (questie_data.quest_sides). A faction a record has stays; a quest neither names stays for both. The planner
+    offers a quest of one faction to that faction only (Gear.SourceOk)."""
+    n = 0
+    for i, rec in enumerate(src.rows):
+        if rec[0] != 'Q' or len(rec) < 7 or rec[4]:
+            continue
+        side = QUEST_SIDE.get(rec[6]) or (sides or {}).get(rec[6])
+        if side:
+            src.rows[i] = rec[:4] + (side,) + rec[5:]
+            n += 1
+    if stats is not None and n:
+        stats['quest factions filled'] = n
 
 
 # ---------------------------------------------------------------- gear without a known source (D-107)
@@ -2483,6 +2507,7 @@ def main(argv=None):
         questie['zones'] = questie_data.area_zones(args.wago)
         questie['area_inst'] = att_data.read_area_instances(args.wago)[0]
         questie['area_names'] = questie_data.area_names(args.wago)
+        questie['sides'] = questie_data.quest_sides(args.questie)
     # the fan sites' item pages (D-157 step 2): read from the parsed cache only, never fetched here
     web = {} if args.no_web else web_sources.load(args.web)
     if not args.no_web and not web:

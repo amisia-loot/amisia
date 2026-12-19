@@ -258,6 +258,9 @@ def test_race_lists_specializations_start_items_and_objects(new):
     assert q[73002]['skill'] == 164, 'a blacksmith specialization counts as Blacksmithing'
     assert q[73005]['faction'] == 'H' and q[73005]['races'] == 0, 'a race without an id (Skyborne): no mask, the faction'
     assert q[73101]['faction'] == 'H' and q[73101]['zone'] == 2521, 'maproot() naming its map once'
+    # F-331: one race without a list, and a faction without one of its races
+    assert q[73104]['faction'] == 'A' and q[73104]['races'] == 0, 'races = SKYBORNE_ALLIANCE'
+    assert q[73105]['faction'] == 'H' and q[73105]['races'] == 0, 'exclude(TAUREN, HORDE_ONLY): still the Horde'
     assert q[73001]['startItem'] and q[73001]['startItems'] == [63001], 'qs: the item that starts the quest'
     assert not q[73006]['startItem'] and q[73006]['startItems'] == [], 'qi: an item the quest hands out, no start'
     assert q[73004]['objects'] == [93001] and new['object_names'] == {93001: 'Odd Altar'}

@@ -536,7 +536,7 @@ OPEN_SOURCE_CREDITS = {
 
 # the tools that may read QuestieDB (D-157): its reader and the gear build; build.py only runs the reader's download;
 # build_bis.py only its item names (questie_data.item_names) for the WoWSims gear sets' .gear.siml files (F-239);
-# the quest builds only the quest levels (questie_data.quest_levels, D-198)
+# the quest builds only the quest levels (questie_data.quest_levels, D-198); build_gear.py also the quest factions (D-244)
 QUESTIE_READERS = {'questie_data.py', 'build_gear.py', 'build.py', 'build_bis.py', 'build_quests.py',
                    'build_dungeonquests.py', 'build_dungeons.py'}
 # the generated files that name QuestieDB in their header (and only there)

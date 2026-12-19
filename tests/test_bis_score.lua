@@ -235,6 +235,14 @@ NS.GEAR.ST = NS.GEAR.ST or {}
 NS.GEAR.ST[288841] = "INTELLECT=13;STAMINA=8"
 NS.GEAR.N, NS.GEAR.IC = { [288841] = "Reif der Prophezeiung" }, { [288841] = 133136 }
 assert(Gear.ScanName(288841) == "Reif der Prophezeiung" and Gear.ScanIcon(288841) == 133136)
+-- F-332: the client's question mark (an item not loaded yet) is no icon, the scan's counts; the client's own icon first
+do
+    local byId = C_Item.GetItemIconByID
+    C_Item.GetItemIconByID = function(id) return id == 7 and 555 or 134400 end
+    assert(Gear.Icon(288841) == 133136 and Gear.Icon(7) == 555, "the scan's icon for the question mark")
+    assert(Gear.Icon(8) == 134400 and Gear.Icon(nil) == nil, "nobody knows it: the question mark stays")
+    C_Item.GetItemIconByID = byId
+end
 STUB.locale = "enUS"
 assert(Gear.ScanName(288841) == nil, "the German name only on a German client")
 STUB.locale = "deDE"
