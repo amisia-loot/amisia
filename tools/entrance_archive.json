@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-18",
+ "updated": "2026-12-19",
  "entrances": {
   "33": {
    "map": 1421,
@@ -16,6 +16,14 @@
    "name": "Todesminen",
    "kind": "party",
    "seen": 1796227579
+  },
+  "43": {
+   "map": 1414,
+   "x": 5239,
+   "y": 5523,
+   "name": "Höhlen des Wehklagens",
+   "kind": "party",
+   "seen": 1797626182
   },
   "47": {
    "map": 1458,
@@ -60,10 +68,10 @@
   "209": {
    "map": 1446,
    "x": 3872,
-   "y": 1991,
+   "y": 1986,
    "name": "Zul'Farrak",
    "kind": "party",
-   "seen": 1797533046
+   "seen": 1797605461
   },
   "229": {
    "map": 1415,

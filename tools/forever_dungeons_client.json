@@ -1569,7 +1569,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8470:6890"
+    "points": "1428:8460:6890"
    },
    "4241": {
     "name": "Marshal Windsor",
@@ -1579,7 +1579,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8470:6890"
+    "points": "1428:8460:6890"
    },
    "4242": {
     "name": "Abandoned Hope",
@@ -1863,7 +1863,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8470:6890"
+    "points": "1428:8460:6890"
    },
    "6403": {
     "name": "The Great Masquerade",
@@ -1892,7 +1892,7 @@
     ],
     "preGroup": [],
     "giver": "Haleh",
-    "points": "1452:5450:5130"
+    "points": "1452:5450:5120"
    },
    "6566": {
     "name": "What the Wind Carries",
@@ -2079,7 +2079,7 @@
    "9560": {
     "name": "Marshal Maxwell",
     "src": "e",
-    "points": "1428:8470:6890"
+    "points": "1428:8460:6890"
    },
    "9562": {
     "name": "Helendis Riverhorn",
@@ -2140,7 +2140,7 @@
    "10929": {
     "name": "Haleh",
     "src": "e",
-    "points": "1452:5450:5130"
+    "points": "1452:5450:5120"
    },
    "11056": {
     "name": "Alchemist Arbington",

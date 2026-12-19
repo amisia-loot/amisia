@@ -13,7 +13,7 @@ local _, ns = ...
 -- files yet, N<n> only n of pre needed (any one of them for N1).
 ns.LazyData("QUEST_DATA", [=[
 return {
-built="2026-12-18",source="212110ee83",count=4580,
+built="2026-12-19",source="212110ee83",count=4580,
 Z={
 [33]="Blackrock Mountain",
 [213]="Ragefire Chasm",
