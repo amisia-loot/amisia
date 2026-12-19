@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.158.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.3) (2026-12-19)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.2...v2.158.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - data(scan): the save file of 2026-12-18 and the open community sources of the same day (F-249)
 
     27 more items and 7 updated ones, 38 new item sources and 38 changed ones, new quest and NPC names, 23 more boss

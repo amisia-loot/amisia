@@ -7,7 +7,7 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.158.2",
+version="2.158.3",
 versions={
 {"2.158.2",{
 {"F-326","Würfel-Fenster in der Gruppe für jeden, der den Loot verteilt","In a group of five the roll window opens for whoever hands out the loot","all"},
