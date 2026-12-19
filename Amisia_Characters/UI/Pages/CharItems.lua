@@ -35,10 +35,11 @@ local function buildRow(row)
     row:SetScript("OnEnter", function(self)
         if not self.item then return end
         ns.ItemKit.itemTooltip(self, self.item.item)
-        -- the owners where the row cut them, unless the item tooltip names them itself
-        if not I.TipShows(self.item.item) then
+        -- the owners where the row cut them, unless the item tooltip names them itself (or another addon does, F-327)
+        if not I.TipShows(self.item.item) and not I.OtherShows() then
+            local g = ns.Theme.CHARS.TIP
             for _, o in ipairs(self.item.owners) do
-                GameTooltip:AddDoubleLine(C.NameText(o.row), ("%d (%s)"):format(o.n, I.PlacesText(o)), 1, 1, 1, 0.85, 0.85, 0.85)
+                GameTooltip:AddDoubleLine(C.NameText(o.row), ("%d (%s)"):format(o.n, I.PlacesText(o)), 1, 1, 1, g[1], g[2], g[3])
             end
             GameTooltip:Show()
         end

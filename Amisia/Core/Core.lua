@@ -53,6 +53,48 @@ local function tipLink(tip)
     end
 end
 
+local function lineCount(tip)
+    return type(tip.NumLines) == "function" and tonumber(ns.Plain(tip:NumLines())) or 0
+end
+
+-- The lines other addons and the client wrote into tip (its first line, the item's name, aside): fn(left, right) with
+-- their plain texts until it returns true; returns whether it did. Amisia's own lines are those added while its parts
+-- ran (done.own, the last still open while they run).
+function ns.ItemTooltipOthers(tip, fn)
+    local done = tipDone[tip]
+    local name = type(tip.GetName) == "function" and tip:GetName()
+    local n = lineCount(tip)
+    if not done or type(name) ~= "string" then return false end
+    local function text(side, i)
+        local fs = _G[name .. "Text" .. side .. i]
+        local s = type(fs) == "table" and fs.GetText and (side == "Left" or not fs.IsShown or fs:IsShown()) and ns.Plain(fs:GetText())
+        return type(s) == "string" and s or ""
+    end
+    for i = 2, n do
+        local own = false
+        for _, r in ipairs(done.own or {}) do
+            if i >= r[1] and (not r[2] or i <= r[2]) then own = true break end
+        end
+        if not own and fn(text("Left", i), text("Right", i)) then return true end
+    end
+    return false
+end
+
+-- Runs fn() a moment later, when every addon has written its lines, if tip still shows the same item; once per key and
+-- shown item.
+function ns.ItemTooltipSettled(tip, key, fn)
+    local done = tipDone[tip]
+    if not done then return end
+    done.wait = done.wait or {}
+    if done.wait[key] then return end
+    done.wait[key] = true
+    C_Timer.After(0.1, function()
+        if tipDone[tip] ~= done or not tip:IsShown() then return end
+        local ok, err = pcall(fn)
+        if not ok then ns.ReportError(err) end
+    end)
+end
+
 local tipReport = ns.ReportError
 
 -- /amisia leistung times the whole as "Tooltip Item" and each part under its key (F-184)
@@ -73,6 +115,10 @@ local onItemTooltip = ns.Perf.Wrap("Tooltip Item", function(tip)
         tipDone[tip] = done
     end
     local errors
+    local from = lineCount(tip) + 1
+    local range = { from }
+    done.own = done.own or {}
+    done.own[#done.own + 1] = range
     tipBusy = true
     for _, part in ipairs(tipParts) do
         if not done[part.key] then
@@ -87,6 +133,8 @@ local onItemTooltip = ns.Perf.Wrap("Tooltip Item", function(tip)
         end
     end
     tipBusy = false
+    range[2] = lineCount(tip)
+    if range[2] < from then done.own[#done.own] = nil end
     for _, err in ipairs(errors or {}) do tipReport(err) end
 end)
 

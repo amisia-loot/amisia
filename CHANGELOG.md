@@ -5,6 +5,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(characters): the item tooltip leaves your characters to another addon that names them already (F-327)
+
+    When another addon writes in the item tooltip which of your characters has the item, Amisia's "Your characters" no
+    longer stands beside it; only the very first such tooltip may show both. Without that addon Amisia's lines come
+    back by themselves after five items.
+
+- style(characters): "Your characters" in the item tooltip is light blue instead of grey (F-327)
+
+    The heading and the counts stand out now; the names keep their class colours.
+
 ## [v2.158.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.3) (2026-12-19)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.2...v2.158.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

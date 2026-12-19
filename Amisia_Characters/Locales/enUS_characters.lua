@@ -12,7 +12,7 @@ L["Die Karte \"Charaktere\" auf der Seite Übersicht im Reiter Raid: Gold gesamt
 L["Eine Chatzeile nach dem Login, wenn bei einem deiner Charaktere Post mit Gold oder Items in höchstens 3 Tagen abläuft."] = "One chat line after the login when mail with gold or items of one of your characters expires within 3 days."
 L["Hinweis auf Post, die bald abläuft"] = "Note on mail that expires soon"
 L["Post läuft bald ab: %s"] = "Mail expires soon: %s"
-L["Zeigt im Tooltip eines Items, welcher deiner Charaktere es hat und wo: Taschen, Bank, Post oder angelegt. Nur, wenn ein anderer Charakter es hat oder es bei dir auf der Bank oder in der Post liegt."] = "Shows in the tooltip of an item which of your characters has it and where: bags, bank, mail or worn. Only when another character has it or it lies in your own bank or mail."
+L["Zeigt im Tooltip eines Items, welcher deiner Charaktere es hat und wo: Taschen, Bank, Post oder angelegt. Nur, wenn ein anderer Charakter es hat oder es bei dir auf der Bank oder in der Post liegt. Zeigt ein anderes Addon das schon, hält Amisia sich zurück."] = "Shows in the tooltip of an item which of your characters has it and where: bags, bank, mail or worn. Only when another character has it or it lies in your own bank or mail. When another addon shows this already, Amisia holds back."
 L["anderer Realm"] = "another realm"
 L["gestern"] = "yesterday"
 L["heute"] = "today"

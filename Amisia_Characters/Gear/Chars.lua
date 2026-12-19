@@ -190,6 +190,7 @@ function ns.CharsLoaded(db)
     if d == nil then return end
     if type(d) ~= "table" then db.chars = nil return end
     d.v = 1
+    if d.tipOther ~= true then d.tipOther = nil end
     if type(d.list) ~= "table" then d.list = {} end
     local t = now()
     for name, e in pairs(d.list) do
@@ -962,7 +963,7 @@ end
 ns.RegisterSettings{ key = "chars", label = L["Charaktere"], order = 70, group = "characters",
     pages = { "characters", "charitems", "charlocks", "characcounts" }, items = {
     { key = "chars.tooltip", type = "toggle", label = L["Deine Charaktere im Item-Tooltip"], default = true,
-      tip = L["Zeigt im Tooltip eines Items, welcher deiner Charaktere es hat und wo: Taschen, Bank, Post oder angelegt. Nur, wenn ein anderer Charakter es hat oder es bei dir auf der Bank oder in der Post liegt."] },
+      tip = L["Zeigt im Tooltip eines Items, welcher deiner Charaktere es hat und wo: Taschen, Bank, Post oder angelegt. Nur, wenn ein anderer Charakter es hat oder es bei dir auf der Bank oder in der Post liegt. Zeigt ein anderes Addon das schon, hält Amisia sich zurück."] },
     { key = "chars.mailHint", type = "toggle", label = L["Hinweis auf Post, die bald abläuft"], default = true,
       tip = L["Eine Chatzeile nach dem Login, wenn bei einem deiner Charaktere Post mit Gold oder Items in höchstens 3 Tagen abläuft."] },
     { key = "chars.sync", type = "toggle", label = L["Gekoppelte Accounts automatisch abgleichen"], default = true,

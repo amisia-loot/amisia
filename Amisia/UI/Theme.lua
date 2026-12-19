@@ -926,6 +926,8 @@ T.DUELS = {
 
 -- The module Charaktere (F-292, F-293), on the page's 590 px.
 T.CHARS = {
+    -- the item tooltip's lines "Deine Charaktere" and their counts: a light blue that stands out (user 2026-12-19)
+    TIP = { 0.4, 0.7, 1 },
     -- the overview: one row per character, ROW_H high: the round class icon (ICON), beside it the name over the place
     -- (LINE1_Y, LINE2_Y: the two lines' centres from the row's middle), the other columns centred on the row. prof: up
     -- to two professions, the symbol (PROF) over its rank (PROF_Y, RANK_Y), PROF_W apart; marks: the gold symbols of a

@@ -6641,6 +6641,13 @@ Gilde, Symbol aus derselben Linienkunst wie die anderen).
 - **Tooltip:** "Deine Charaktere" nur, wenn ein anderer Charakter das Item hat oder es auf der eigenen Bank oder in der eigenen Post
   liegt. Nennt er die Twinks, lässt die Zeile "Gebunden in der Gilde" (D-176) sie weg. Die gezählte Gildenbank steht nur auf der
   Seite Gegenstände und nie in der Summe.
+- **Ein anderes Addon geht vor (F-327, Nutzer 2026-12-19: "wenn 'n anderes Add-on das schon macht ... das ausschalten? Nur wenn es kein
+  Add-on macht, dann soll's Amisia machen"):** Nennt ein anderes Addon im selben Tooltip einen eigenen Charakter, der das Item hat, mit einer
+  Zahl daneben, dann schweigt Amisia. Erkannt an den Zeilen, nicht am Namen des Addons (D-05, und es gilt für jedes). Die meisten schreiben
+  nach Amisia, deshalb stehen beim allerersten Mal beide da; danach merkt es sich `chars.tipOther`, auch über den Login. Sagt der Tooltip bei
+  fünf verschiedenen Items hintereinander nichts mehr von anderen, kommen Amisias Zeilen zurück. Auf Amisias eigenen Seiten wird nicht
+  geprüft. Seite Gegenstände und Suche bleiben davon unberührt.
+- **Blau statt Grau (Nutzer 2026-12-19):** "Deine Charaktere" und die Zahlen stehen hellblau (`T.CHARS.TIP`), die Namen in ihrer Klassenfarbe.
 **Grund:** Wer mehrere Charaktere spielt, musste umloggen oder mehrere Reiter öffnen, um Gold, Ruhe, freie IDs, bereite
 Abklingzeiten oder ein Item auf einem Twink zu finden.
 **Folge:** Neuer Schlüssel `AmisiaDB.chars`, Abschnitt `chars`, Buchstabe `c` im Versions-Hallo (`rgdtqc` alle; fünf Symbole auf
@@ -6649,7 +6656,7 @@ Auf dem PC einmal die Verknüpfung `Amisia_Characters` in `_forever_` anlegen (`
 `New-Item -ItemType Junction`), dann WoW ganz neu starten. Offen und nur im Spiel zu klären: ob Forever Ruhe wie Classic
 gutschreibt, ob Briefkasten und Banktaschen wie erwartet antworten (`/amisia selbsttest`, Zeile "Charaktere").
 **Durchgesetzt durch:** `tests/test_chars.lua` (Sammler, geheime Werte, Kampf, nicht geladene Taschen, andere GUID, Bank, Post,
-Grenzen, Schätzung, nichts in Nachricht und Export), `tests/test_char_items.lua` (Index, Tooltip, Suche, Gildenbank),
+Grenzen, Schätzung, nichts in Nachricht und Export), `tests/test_char_items.lua` (Index, Tooltip, Suche, Gildenbank), `tests/test_char_tip_other.lua` (anderes Addon),
 `tests/test_chars_page.lua`, `tests/test_chars_page_en.lua`, `tests/test_without_characters.lua` (jede Seite ohne das Modul, die
 Daten bleiben), `tests/test_module_load.lua` (Fall 10), `tests/test_modules.lua`, `tests/test_versions_page.lua`,
 `tools/tests/test_module_deps.py`, `tools/tests/test_install_junctions.py`, `tools/tests/test_contracts.py::test_every_saved_key_has_its_row`.

@@ -16,6 +16,7 @@ local LIM = {
     tipRows = 6,          -- characters named in a tooltip
     parsed = 400,         -- texts kept in their read form
     names = 150,          -- item names asked of the client per look at the page
+    tipMisses = 5,        -- items in a row another addon says nothing about until Amisia's lines come back
 }
 I.LIM = LIM
 -- where an item can be, in the order it is named
@@ -152,8 +153,77 @@ local function tipOwners(item)
     if not first or (#list == 1 and first.row.me and not first.bank and not first.mail) then return nil end
     return list, sum
 end
-function I.TipShows(item) return tipOwners(item) ~= nil end
--- The characters those lines count for the item, { [name] = true }; nil without lines.
+
+-- Another addon that names the owners in the item tooltip goes first (F-327, user 2026-12-19): Amisia then says nothing.
+-- It is told by its lines alone, whichever addon it is: one that names an own character that has the item, with a
+-- number. Most write after Amisia, so the first such tooltip shows both; AmisiaDB.chars.tipOther remembers it, also over a
+-- login. Once the other says nothing for LIM.tipMisses items in a row (it was switched off), Amisia's lines come back.
+local missed, missedN = {}, 0
+local function otherShows()
+    local d = AmisiaDB and AmisiaDB.chars
+    return type(d) == "table" and d.tipOther == true
+end
+I.OtherShows = otherShows
+
+local function plainText(s)
+    s = s:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|H.-|h", ""):gsub("|h", "")
+    return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", ""):lower())
+end
+
+-- Whether a line (its two sides) counts an item for one of the owners in list: the whole name anywhere (a space or "-"
+-- before the surname), or the first name alone at the start, and a number beside it.
+local function countsOwner(list, left, right)
+    local line = plainText(left):match("^%s*(.-)%s*$") .. " " .. plainText(right)
+    if not line:find("%d") then return false end
+    for _, o in ipairs(list) do
+        local name = o.row.name:lower()
+        local first = name:match("^(%S+)")
+        local from, to = line:find(name, 1, true)
+        if not from then from, to = line:find((name:gsub(" ", "-")), 1, true) end
+        if not from and line:sub(1, #first) == first and not line:sub(#first + 1, #first + 1):find("[%a\128-\255]") then
+            from, to = 1, #first
+        end
+        if from and (line:sub(1, from - 1) .. " " .. line:sub(to + 1)):find("%d") then return true end
+    end
+    return false
+end
+
+-- Whether tip belongs to a frame of Amisia: its pages add lines of their own, which are nobody else's.
+local function onOwnFrame(tip)
+    local ok, f = pcall(function() return tip.GetOwner and tip:GetOwner() end)
+    f = ok and f or nil
+    for _ = 1, 15 do
+        if type(f) ~= "table" or type(f.GetParent) ~= "function" then return false end
+        local okN, name = pcall(f.GetName, f)
+        if okN and type(name) == "string" and name:find("^Amisia") then return true end
+        local okP, parent = pcall(f.GetParent, f)
+        f = okP and parent or nil
+    end
+    return false
+end
+
+local function heard(item, other)
+    local d = AmisiaDB and AmisiaDB.chars
+    if type(d) ~= "table" then return end
+    if other then
+        d.tipOther, missed, missedN = true, {}, 0
+    elseif d.tipOther and not missed[item] and not InCombatLockdown() then
+        missed[item], missedN = true, missedN + 1
+        if missedN >= LIM.tipMisses then d.tipOther, missed, missedN = nil, {}, 0 end
+    end
+end
+
+-- Whether Amisia leaves the owners of item (list) to another addon in tip; looks again once every addon has written.
+local function leftToOther(tip, item, list)
+    if onOwnFrame(tip) then return otherShows() end
+    local function look() return ns.ItemTooltipOthers(tip, function(a, b) return countsOwner(list, a, b) end) end
+    if look() then heard(item, true) return true end
+    ns.ItemTooltipSettled(tip, "characters", function() heard(item, look()) end)
+    return otherShows()
+end
+
+function I.TipShows(item) return not otherShows() and tipOwners(item) ~= nil end
+-- The characters those lines (Amisia's or the other addon's) count for the item, { [name] = true }; nil without lines.
 function I.TipNames(item)
     local list = tipOwners(item)
     if not list then return nil end
@@ -164,8 +234,8 @@ end
 
 ns.OnItemTooltip("characters", function(tip, _, id)
     local list, sum = tipOwners(id)
-    if not list then return false end
-    local g = ns.Theme.UNITINFO.WORDS
+    if not list or leftToOther(tip, id, list) then return false end
+    local g = ns.Theme.CHARS.TIP
     tip:AddLine(L["Deine Charaktere: %d"]:format(sum), g[1], g[2], g[3])
     for i, o in ipairs(list) do
         if i > LIM.tipRows then
@@ -173,7 +243,7 @@ ns.OnItemTooltip("characters", function(tip, _, id)
             tip:AddLine("  " .. (n == 1 and L["und 1 weiterer"] or L["und %d weitere"]:format(n)), g[1], g[2], g[3])
             break
         end
-        tip:AddDoubleLine("  " .. C.NameText(o.row), ("%d (%s)"):format(o.n, I.PlacesText(o)), 1, 1, 1, 0.85, 0.85, 0.85)
+        tip:AddDoubleLine("  " .. C.NameText(o.row), ("%d (%s)"):format(o.n, I.PlacesText(o)), 1, 1, 1, g[1], g[2], g[3])
     end
     return true
 end)

@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-327 Charaktere im Item-Tooltip nur, wenn es kein anderes Addon zeigt
+- Version: 2.159.0
+- Status: gebaut
+- Prüfung: Wenn ein anderes Addon im Item-Tooltip zeigt, welcher Charakter ein Item hat, dann steht "Deine Charaktere" von Amisia höchstens beim ersten Item noch dabei und danach nicht mehr, auch nach einem `/reload`.
+- Prüfung: Wenn du dieses Addon ausschaltest, dann kommen Amisias Zeilen nach fünf verschiedenen solchen Items von selbst zurück.
+- Prüfung: Wenn Amisia die Zeilen zeigt, dann stehen "Deine Charaktere" und die Zahlen hellblau da, die Namen in ihrer Klassenfarbe.
+- Notiz: DECISIONS D-219. Erkannt an den Zeilen des Tooltips, nicht am Namen des Addons.
+
 ### F-326 Würfel-Fenster in der Gruppe für jeden, der den Loot verteilt
 - Version: 2.158.2
 - Status: gebaut
