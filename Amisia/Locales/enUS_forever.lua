@@ -207,6 +207,10 @@ L["noch nicht entzifferbar"] = "cannot decipher yet"
 
 -- the window "Ausrüstungsziele" (F-110 to F-113)
 L["Quelle: %s"] = "Source: %s"
+L["Quellen"] = "Sources"
+L["Drop: %d Gegner"] = "Drop: %d mobs"
+L["Drop: %d Gegner (%s)"] = "Drop: %d mobs (%s)"
+L["Drop (%s): %s"] = "Drop (%s): %s"
 
 -- the page Raids (F-122)
 L["ab Stufe %d"] = "from level %d"

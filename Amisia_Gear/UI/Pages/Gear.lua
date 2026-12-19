@@ -58,7 +58,7 @@ local function sourceText(id, o, pick)
     local t = c.src[key]
     if t == nil then
         local rec = firstSource(id, o)
-        t = rec and Gear.SourceText(rec, true) or ""
+        t = rec and Gear.SourceShort(id, rec) or ""
         c.src[key] = t
     end
     if t == "" and type(pick) == "table" and type(pick.src) == "string" then return pick.src end

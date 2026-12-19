@@ -7232,3 +7232,14 @@ Nennt keine Quelle eine Seite, sehen beide die Quest. Nur von einer Seite gesehe
 dann das des Scans. Vorher galt das Fragezeichen als Antwort.
 **Folge:** 31 Quests haben jetzt eine Fraktion; 14 Items fallen für die Horde weg, 18 für die Allianz. Quests, die Sammler nur mit Titel meldeten, bleiben ohne Fraktion.
 **Durchgesetzt durch:** `tools/tests/test_att_data.py`, `tools/tests/test_questie_data.py`, `tools/tests/test_build_gear.py`, `tests/test_bis_score.lua`.
+
+## D-245 Quellenangabe: alle Gegner zusammen, im Tooltip alle Quellen
+
+**Datum:** 2026-12-19
+**Entscheidung:** (F-333; Nutzer zu "Drop: Rasselnder Skorpid" beim "Band von Accuria": "kannst du die quellen angabe verbessern") Die Zeile nannte den ersten von
+fünf Gegnern, als fiele das Item nur dort. `Gear.SourceShort` fasst mehrere Gegner im Freien zusammen: "Drop: 5 Gegner (Durotar, Tirisfal)", höchstens zwei Gebiete, das mit
+den meisten zuerst; ein einzelner Gegner und ein Rarmob stehen mit ihrem Gebiet. Jeder NPC zählt einmal (der Scan nennt ihn je nach Geschlecht "Matrose" und "Matrosin").
+Der Tooltip im Planer (`Gear.AddSources`) zeigt alle Quellen, die die Filter lassen, sonst alle: höchstens fünf, mit Gebiet, Stufe und Preis, danach die Gegner je Gebiet.
+**Grund:** Ein Name allein liest sich wie ein Ziel zum Farmen.
+**Folge:** "Gegner" sind die, bei denen es jemand mit Amisia gesehen hat, nicht alle, die es fallen lassen können.
+**Durchgesetzt durch:** `tests/test_gear.lua`.

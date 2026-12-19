@@ -2610,7 +2610,7 @@ function ns.Wishes()
         local src
         if o then
             local rec = Gear.Sources(id, o)[1] or Gear.Sources(id)[1]
-            src = rec and Gear.SourceText(rec, true) or nil
+            src = rec and Gear.SourceShort(id, rec) or nil
             -- a wish of unknown source (an item of the planner's "ohne bekannte Quelle", D-107)
             if not src and ns.GearNoSource and ns.GearNoSource.Unknown(id) then src = L["Quelle unbekannt"] end
         end

@@ -2124,4 +2124,95 @@ function Gear.SourceText(rec, short)
     end
     return tostring(k)
 end
+
+-- The mobs outside instances the data saw dropping an item (its W sources with a name), each NPC once (the scan names
+-- one by gender: "Matrose", "Matrosin"), grouped by zone: the number of mobs and { { name = zone or nil, mobs = { name } } },
+-- the zone with the most mobs first (F-333).
+function Gear.DropPlaces(id)
+    local zones, byName, seen, n = {}, {}, {}, 0
+    for _, rec in ipairs(Gear.Sources(id)) do
+        local key = rec[1] == "W" and rec[2] and (rec[6] or rec[2])
+        if key and not seen[key] then
+            seen[key] = true
+            n = n + 1
+            local zone = Gear.ZoneName(rec[5])
+            local z = byName[zone or ""]
+            if not z then
+                z = { name = zone, mobs = {} }
+                byName[zone or ""] = z
+                zones[#zones + 1] = z
+            end
+            z.mobs[#z.mobs + 1] = npcName(rec[2], rec[6])
+        end
+    end
+    for _, z in ipairs(zones) do table.sort(z.mobs) end
+    table.sort(zones, function(a, b)
+        if (a.name == nil) ~= (b.name == nil) then return a.name ~= nil end
+        if #a.mobs ~= #b.mobs then return #a.mobs > #b.mobs end
+        return (a.name or "") < (b.name or "")
+    end)
+    return n, zones
+end
+
+-- An item's source in one line, rec its first one (F-333): "Drop: 5 Gegner (Durotar, Tirisfal)" where several mobs
+-- drop it, "Drop: <mob>, <zone>" for one, a rare with its zone; every other kind as SourceText's short form.
+local ZONES_IN_LINE = 2
+function Gear.SourceShort(id, rec)
+    if not rec then return "" end
+    if rec[1] == "R" then return Gear.SourceText(rec) end
+    if rec[1] ~= "W" or not rec[2] then return Gear.SourceText(rec, true) end
+    local n, zones = Gear.DropPlaces(id)
+    if n < 2 then return Gear.SourceText(rec) end
+    local names = {}
+    for _, z in ipairs(zones) do if z.name then names[#names + 1] = z.name end end
+    if #names == 0 then return L["Drop: %d Gegner"]:format(n) end
+    local more = #names - ZONES_IN_LINE
+    return L["Drop: %d Gegner (%s)"]:format(n, table.concat(names, ", ", 1, math.min(#names, ZONES_IN_LINE))
+        .. (more > 0 and (" +%d"):format(more) or ""))
+end
+
+-- The sources of an item for its tooltip (F-333): those that pass opts, else all, one line each with zone, level and
+-- price, SOURCE_LINES at most; the mobs that drop it last, one line per zone with MOBS_IN_LINE names.
+local SOURCE_LINES, MOBS_IN_LINE = 5, 4
+function Gear.SourceLines(id, opts)
+    local list = Gear.Sources(id, opts)
+    if #list == 0 then list = Gear.Sources(id) end
+    local out, drops, more = {}, false, 0
+    for _, rec in ipairs(list) do
+        if rec[1] == "W" and rec[2] then
+            drops = true
+        elseif #out < SOURCE_LINES then
+            out[#out + 1] = Gear.SourceText(rec)
+        else
+            more = more + 1
+        end
+    end
+    if more > 0 then out[#out + 1] = L["... und %d weitere"]:format(more) end
+    if drops then
+        local n, zones = Gear.DropPlaces(id)
+        if n == 1 then
+            local z = zones[1]
+            out[#out + 1] = ("Drop: %s%s"):format(z.mobs[1], z.name and (", " .. z.name) or "")
+        else
+            for _, z in ipairs(zones) do
+                local rest = #z.mobs - MOBS_IN_LINE
+                local names = table.concat(z.mobs, ", ", 1, math.min(#z.mobs, MOBS_IN_LINE)) .. (rest > 0 and (" +%d"):format(rest) or "")
+                out[#out + 1] = z.name and L["Drop (%s): %s"]:format(z.name, names) or ("Drop: " .. names)
+            end
+        end
+    end
+    return out
+end
+
+-- Adds SourceLines to a tooltip: "Quelle: ..." for one, a head "Quellen" over several; returns how many.
+function Gear.AddSources(tt, id, opts)
+    local lines = Gear.SourceLines(id, opts)
+    if #lines == 1 then
+        tt:AddLine(L["Quelle: %s"]:format(lines[1]), 0.85, 0.85, 0.85, true)
+    elseif #lines > 1 then
+        tt:AddLine(L["Quellen"], 1, 0.82, 0)
+        for _, t in ipairs(lines) do tt:AddLine(t, 0.85, 0.85, 0.85, true) end
+    end
+    return #lines
+end
 end)

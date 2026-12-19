@@ -222,6 +222,39 @@ assert(Gear.SourceText(NS.GEAR.S[1]):find("Quest: Helm Quest (20)", 1, true))
 assert(Gear.SourceText(NS.GEAR.S[3]) == "Deadmines: VanCleef 20%")
 assert(Gear.SourceText(NS.GEAR.S[4]) == "Schmiedekunst (150)")
 assert(Gear.SourceText({ "W", nil, 20, 30 }) == "Weltdrop (Gegner 20-30)")
+-- F-333: an item several mobs drop names their number and zones, its tooltip every source; an NPC counts once
+do
+    local G = NS.GEAR
+    local n0 = #G.S
+    local function src(...) G.S[#G.S + 1] = { ... } return #G.S end
+    G.Z[-91], G.Z[-92], G.Z[-93] = "Durotar", "Tirisfal", "Mulgore"
+    local a, b = src("W", "Skorpid", 0, 0, -91, 3125), src("W", "Matrose", 0, 0, -91, 3128)
+    local b2, c = src("W", "Matrosin", 0, 0, -91, 3128), src("W", "Zelot", 0, 0, -92, 1537)
+    local d, q = src("W", "Wolf", 0, 0, -93, 2958), src("Q", "Fund", 20, 18, "A", -92)
+    local function item(id, ...) G.I[id] = { "FINGER", 4, 0, 1, 4, 2, 30, 0, 0, 0, ... } end
+    item(1091, a, b, b2, c)
+    item(1092, a, b, c, d)
+    item(1093, a)
+    item(1094, a, q)
+    local function short(id) return Gear.SourceShort(id, Gear.Sources(id)[1]) end
+    assert(short(1091) == "Drop: 3 Gegner (Durotar, Tirisfal)", short(1091))
+    assert(short(1092) == "Drop: 4 Gegner (Durotar, Mulgore +1)", short(1092))
+    assert(short(1093) == "Drop: Skorpid, Durotar", short(1093))
+    assert(short(1094) == "Quest: Fund (20) |cff4a8fe0[A]|r", short(1094))
+    local function lines(id, o) return table.concat(Gear.SourceLines(id, o), " / ") end
+    assert(lines(1091) == "Drop (Durotar): Matrose, Skorpid / Drop (Tirisfal): Zelot", lines(1091))
+    assert(lines(1094) == "Quest: Fund (20), Tirisfal |cff4a8fe0[A]|r / Drop: Skorpid, Durotar", lines(1094))
+    assert(lines(1094, { sources = { Q = true }, faction = "A" }) == "Quest: Fund (20), Tirisfal |cff4a8fe0[A]|r", "those that pass")
+    assert(lines(1093, { sources = {} }) == "Drop: Skorpid, Durotar", "none passes: all")
+    local shown = {}
+    local tt = { AddLine = function(_, t) shown[#shown + 1] = t end }
+    assert(Gear.AddSources(tt, 1093) == 1 and shown[1] == "Quelle: Drop: Skorpid, Durotar", shown[1])
+    shown = {}
+    assert(Gear.AddSources(tt, 1091) == 2 and shown[1] == "Quellen" and #shown == 3)
+    for i = #G.S, n0 + 1, -1 do G.S[i] = nil end
+    for id = 1091, 1094 do G.I[id] = nil end
+    G.Z[-91], G.Z[-92], G.Z[-93] = nil, nil, nil
+end
 -- a hand-kept boss drop (D-156: 18316 from Pusillin) is a D record like any other, named by the client's area
 STUB.areas[2557] = "Düsterbruch"
 assert(Gear.SourceText({ "D", "Dire Maul", "Pusillin", nil, 429, 2557 }) == "Düsterbruch: Pusillin")

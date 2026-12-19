@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-333 Quellenangabe im Ausrüstungsplaner
+- Version: 2.161.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner den Ringplatz anklickst, dann steht bei "Band von Accuria" "Drop: 5 Gegner (Durotar, Tirisfal)" statt nur eines Gegners.
+- Prüfung: Wenn du mit der Maus darauf zeigst, dann nennt der Tooltip unter "Quellen" die Gegner je Gebiet; bei einem Questitem die Quest mit Stufe und Ort.
+- Notiz: DECISIONS D-245.
+
 ### F-332 Das richtige Symbol statt eines Fragezeichens
 - Version: 2.161.0
 - Status: gebaut
