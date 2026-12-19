@@ -347,12 +347,10 @@
     ]
    ]
   },
-  "dire": {
+  "dmeast": {
    "lvl": 54,
    "lfg": [
-    "Dire Maul - East",
-    "Dire Maul - West",
-    "Dire Maul - North"
+    "Dire Maul - East"
    ],
    "inst": 429,
    "order": [
@@ -361,21 +359,7 @@
     "Lethtendris",
     "Pusillin",
     "Alzzin the Wildshaper",
-    "Isalien",
-    "Tendris Warpwood",
-    "Illyanna Ravenoak",
-    "Magister Kalendris",
-    "Immol'thar",
-    "Prince Tortheldrin",
-    "Guard Mol'dar",
-    "Stomper Kreeg",
-    "Guard Fengus",
-    "Guard Slip'kik",
-    "Captain Kromcrush",
-    "Cho'Rush the Observer",
-    "King Gordok",
-    "Lord Hel'nurath",
-    "Tsu'zee"
+    "Isalien"
    ],
    "enc": [
     343,
@@ -383,21 +367,7 @@
     345,
     2792,
     346,
-    3759,
-    350,
-    347,
-    348,
-    349,
-    361,
-    362,
-    363,
-    364,
-    365,
-    366,
-    367,
-    368,
-    2793,
-    2794
+    3759
    ],
    "npcs": [
     11490,
@@ -405,19 +375,73 @@
     14327,
     14354,
     11492,
-    16097,
-    11489,
-    11488,
-    11487,
-    11496,
-    11486,
+    16097
+   ]
+  },
+  "dmnorth": {
+   "lvl": 54,
+   "lfg": [
+    "Dire Maul - North"
+   ],
+   "inst": 429,
+   "order": [
+    "Guard Mol'dar",
+    "Stomper Kreeg",
+    "Guard Fengus",
+    "Guard Slip'kik",
+    "Captain Kromcrush",
+    "Cho'Rush the Observer",
+    "King Gordok"
+   ],
+   "enc": [
+    362,
+    363,
+    364,
+    365,
+    366,
+    367,
+    368
+   ],
+   "npcs": [
     14326,
     14322,
     14321,
     14323,
     14325,
     14324,
-    11501,
+    11501
+   ]
+  },
+  "dmwest": {
+   "lvl": 54,
+   "lfg": [
+    "Dire Maul - West"
+   ],
+   "inst": 429,
+   "order": [
+    "Tendris Warpwood",
+    "Illyanna Ravenoak",
+    "Magister Kalendris",
+    "Immol'thar",
+    "Prince Tortheldrin",
+    "Lord Hel'nurath",
+    "Tsu'zee"
+   ],
+   "enc": [
+    350,
+    347,
+    348,
+    349,
+    361,
+    2793,
+    2794
+   ],
+   "npcs": [
+    11489,
+    11488,
+    11487,
+    11496,
+    11486,
     14506,
     11467
    ]
@@ -2172,12 +2196,10 @@
     "name": "Celebras the Redeemed"
    },
    "14326": {
-    "name": "Guard Mol'dar",
-    "inside": "dire"
+    "name": "Guard Mol'dar"
    },
    "14354": {
-    "name": "Pusillin",
-    "inside": "dire"
+    "name": "Pusillin"
    }
   },
   "objects": {
@@ -2189,8 +2211,7 @@
     "name": "Doan's Strongbox"
    },
    "179516": {
-    "name": "Fengus's Chest",
-    "inside": "dire"
+    "name": "Fengus's Chest"
    }
   },
   "open": {

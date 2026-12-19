@@ -540,7 +540,8 @@ ARTICLES = {'der', 'die', 'das', 'the', 'den', 'dem', 'des'}
 ENDINGS = ('ses', 'es', 'en', 'er', 'em', 'e', 'n', 's')
 # the German names of the wings of an instance that hosts several dungeons (the addon's own words, the
 # same as Gear/Dungeons.lua shows); a wing's name counts only beside the instance's name
-WING_DE = {'Graveyard': 'Friedhof', 'Library': 'Bibliothek', 'Armory': 'Waffenkammer', 'Cathedral': 'Kathedrale'}
+WING_DE = {'Graveyard': 'Friedhof', 'Library': 'Bibliothek', 'Armory': 'Waffenkammer', 'Cathedral': 'Kathedrale',
+           'East': 'Ost', 'West': 'West', 'North': 'Nord'}
 # Towns and home zones of one faction, in English (own knowledge of the game, D-109); the German names
 # come from the client's AreaTable in deDE by the English name. A quest text naming only towns of one
 # faction (where it is handed in) belongs to that faction. Left out on purpose: places whose German name

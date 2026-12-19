@@ -2915,7 +2915,8 @@ local KTEXT = {
     legend = L["%s: hier schon bekommen"],
 }
 -- the parts of an instance of several dungeons (D-106), by the facts' English name
-local PART_NAME = { ["Scarlet Monastery"] = L["Scharlachrotes Kloster"], ["Blackrock Spire"] = L["Schwarzfelsspitze"] }
+local PART_NAME = { ["Scarlet Monastery"] = L["Scharlachrotes Kloster"], ["Blackrock Spire"] = L["Schwarzfelsspitze"],
+    ["Dire Maul"] = L["Düsterbruch"] }
 
 -- The currencies of a dungeon (data and learned, F-265): { { id, name, icon } }.
 local function coinsOf(key)

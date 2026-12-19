@@ -92,9 +92,11 @@ LFG_SKIP_TYPES = ('4', '5')
 # wing: the English name of the wing a dungeon is (the Scarlet Monastery's four, F-174), part_area: the client's
 # area id of the part's name (the addon shows "<part>: <wing>" in the client's language).
 # rares: the dungeon's rare mobs, [NPC id, English name] each (AllTheThings, rares_of; F-180, D-112).
+# final: the encounter id of the boss that ends a run (the hand facts name the boss) where it is not the last of the
+# order, as a summoned or rare boss stands after it (Isalien, Tsu'zee), or where the other bosses may be left alive (F-328).
 # coins: the currencies the addon saw the character gain inside, [currency id, the client's name] each (F-265).
 FIELDS = ('key', 'name', 'kind', 'min', 'max', 'lvl', 'size', 'inst', 'area', 'from', 'bosses', 'order', 'enc',
-          'npcs', 'faces', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
+          'final', 'npcs', 'faces', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
 KEY_FIELDS = ('item', 'need', 'why', 'opens', 'one', 'steps', 'stepsA', 'stepsH')
 KEY_NEED = ('required', 'optional')
 KEY_WHY = ('door', 'part', 'summon', 'attune', 'boss')
@@ -1034,6 +1036,10 @@ def merge(facts, client, keys=None):
                 m['enc'] = c['enc']
         if m.get('enc') is not None and len(m['enc']) != len(m.get('order') or []):
             raise ValueError('%s: %d encounter ids for %d bosses' % (e['key'], len(m['enc']), len(m.get('order') or [])))
+        if m.get('final') is not None:
+            if m['final'] not in (m.get('order') or []) or not m.get('enc'):
+                raise ValueError('%s: final boss %s is none of its order' % (e['key'], m['final']))
+            m['final'] = m['enc'][m['order'].index(m['final'])]
         if c.get('npcs') and len(c['npcs']) == len(m.get('order') or []):
             m['npcs'] = c['npcs']
             if c.get('faces') and len(c['faces']) == len(c['npcs']):

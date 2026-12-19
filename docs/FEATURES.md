@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-328 Düsterbruch in drei Teilen: Ost, West und Nord
+- Version: 2.159.0
+- Status: gebaut
+- Prüfung: Wenn du Dungeons & Raids > Dungeons öffnest, dann stehen dort Düsterbruch Ost (54-60), West (56-60) und Nord (56-60) statt einem Düsterbruch.
+- Prüfung: Wenn du einen Teil öffnest, dann zeigt er nur seine Bosse, seine Beute, seine Quests und seine Karten.
+- Prüfung: Wenn du in Ost Alzzin besiegst, dann endet die Lauf-Zeit mit einer Bestzeit; deine alten Läufe in Ost stehen dort auch.
+- Prüfung: Wenn du West oder Nord öffnest, dann zeigt der Reiter Zugang den Mondsichelschlüssel und dass er von Pusillin in Ost kommt.
+- Prüfung: Wenn du bei einem Teil den Wegpunkt setzt, dann führt er zu dessen eigenem Portal in Feralas.
+- Notiz: DECISIONS D-243, nach der Regel des Scharlachroten Klosters (D-106).
+
 ### F-327 Charaktere im Item-Tooltip nur, wenn es kein anderes Addon zeigt
 - Version: 2.159.0
 - Status: gebaut

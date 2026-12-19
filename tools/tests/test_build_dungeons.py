@@ -116,7 +116,8 @@ def test_every_label_says_where_its_facts_can_be_checked():
 def test_blackrock_spire_hosts_two_dungeons():
     by = {e['key']: e for e in entries()}
     assert by['lbrs']['part'] == by['ubrs']['part'] == 'Blackrock Spire'
-    assert [e['key'] for e in entries() if e.get('part')] == ['smgy', 'smlib', 'smarm', 'smcath', 'lbrs', 'ubrs']
+    assert [e['key'] for e in entries() if e.get('part')] == ['smgy', 'smlib', 'smarm', 'smcath', 'lbrs', 'ubrs',
+                                                              'dmeast', 'dmwest', 'dmnorth']
     text = build_dungeons.render(facts())
     # the rares of the half (F-180) may follow the part
     assert 'aliases = { "Blackrock Spire" }, part = "Blackrock Spire"' in text
@@ -164,6 +165,36 @@ def test_the_scarlet_monastery_is_four_dungeons():
             'opens = "sm.armory", one = true, steps = { { k = "a", t = "sm.chestT", g = "Doan\'s Strongbox", inside = "smlib", '
             'i = 7146, d = "sm.chest" } } } } },') in text
     assert 'key = "smgy"' in text and 'keys' not in text.split('key = "smgy"')[1].split('\n')[0], 'the Graveyard needs no key'
+
+
+def test_dire_maul_is_three_dungeons():
+    """F-328, D-243: the three wings with the user's level ranges, each its own bosses with their encounters; the boss that
+    ends a run is the wing's real last one; the Crescent Key on the West and the North, from Pusillin in the East."""
+    by = {e['key']: e for e in entries()}
+    assert 'dire' not in by
+    for key, wing, lo in (('dmeast', 'East', 54), ('dmwest', 'West', 56), ('dmnorth', 'North', 56)):
+        e = by[key]
+        assert e['name'] == 'Dire Maul: ' + wing and e['aliases'] == ['Dire Maul - ' + wing] and e['wing'] == wing
+        assert (e['min'], e['max']) == (lo, 60) and e['min_src'] == 'screenshot:dm' and e['part_area'] == 2557
+    c = client()['dungeons']
+    assert c['dmeast']['enc'] == [343, 344, 345, 2792, 346, 3759] and c['dmeast']['order'][-1] == 'Isalien'
+    assert c['dmwest']['enc'] == [350, 347, 348, 349, 361, 2793, 2794] and c['dmwest']['order'][-1] == "Tsu'zee"
+    assert c['dmnorth']['enc'] == [362, 363, 364, 365, 366, 367, 368] and c['dmnorth']['order'][-1] == 'King Gordok'
+    assert c['dmeast']['inst'] == c['dmwest']['inst'] == c['dmnorth']['inst'] == 429
+    text = build_dungeons.render(facts())
+    line = {k: text.split('key = "%s"' % k)[1].split('\n')[0] for k in ('dmeast', 'dmwest', 'dmnorth')}
+    assert 'final = 346,' in line['dmeast'] and 'final = 361,' in line['dmwest'] and 'final = 368,' in line['dmnorth']
+    assert 'keys' not in line['dmeast'] and [line[k].count('item = ') for k in ('dmwest', 'dmnorth')] == [1, 3]
+    assert all('item = 18249, need = "required"' in line[k] and 'inside = "dmeast"' in line[k] for k in ('dmwest', 'dmnorth'))
+
+
+def test_a_final_boss_must_be_one_of_the_order():
+    f = {'dungeons': [{'key': 'a', 'name': 'A', 'kind': 'party', 'final': 'Two'}]}
+    c = {'dungeons': {'a': {'order': ['One', 'Two', 'Three'], 'enc': [1, 2, 3]}}}
+    assert build_dungeons.merge(f, c)[0]['final'] == 2
+    f['dungeons'][0]['final'] = 'Nobody'
+    with pytest.raises(ValueError, match='final boss'):
+        build_dungeons.merge(f, c)
 
 
 def test_no_boss_of_the_old_scarlet_monastery_is_lost():
@@ -246,7 +277,7 @@ def test_no_loot_table_and_no_link():
         assert not set(e) - {'key', 'name', 'kind', 'src', 'min', 'max', 'size', 'inst', 'area', 'from', 'bosses',
                               'aliases', 'part', 'bosses_src', 'aliases_src', 'inst_src', 'order', 'order_src', 'enc',
                               'enc_src', 'boss_alias', 'boss_alias_src', 'att_wing', 'att_wing_src', 'min_src', 'max_src',
-                              'wing', 'part_area', 'part_area_src'}, e
+                              'wing', 'part_area', 'part_area_src', 'wing_maps', 'final', 'entrance', 'entrance_src'}, e
         # a boss alias names another boss name, never an NPC id (the ids come from AllTheThings, D-100)
         assert all(isinstance(a, str) and isinstance(b, str) for a, b in (e.get('boss_alias') or {}).items()), e
     assert 'http' not in text and 'www.' not in text
@@ -321,10 +352,10 @@ def test_the_client_levels_and_instance_ids():
     by = {e['key']: e for e in entries()}
     # the client's level is the low end of the public range wherever both are known; Shaper's Terrace
     # alone is tuned to the top of its range (60 of 58-60, build 1.60.1.70888; the range stays the facts', D-101);
-    # the Scarlet Monastery's wings have the level of the whole instance (30), their ranges are the user's (D-106)
+    # the Scarlet Monastery's wings have the level of the whole instance (30), their ranges are the user's (D-106), and Dire Maul's likewise (54, F-328)
     both = [k for k, v in c['dungeons'].items() if v.get('lvl') and by[k].get('min') is not None and by[k]['kind'] == 'party']
     assert len(both) >= 13, both
-    assert [k for k in both if c['dungeons'][k]['lvl'] != by[k]['min']] == ['shaper', 'smarm', 'smcath', 'smlib'], both
+    assert [k for k in both if c['dungeons'][k]['lvl'] != by[k]['min']] == ['dmnorth', 'dmwest', 'shaper', 'smarm', 'smcath', 'smlib'], both
     assert c['dungeons']['shaper']['lvl'] == by['shaper']['max'] == 60
     # (its rares, F-180, are AllTheThings' and may change with its data: test_the_rares_... checks their form)
     assert {k: v for k, v in c['dungeons']['deadmines'].items() if k != 'rares'} == {'lvl': 16, 'lfg': ['Deadmines'], 'inst': 36, 'order': [
@@ -332,7 +363,7 @@ def test_the_client_levels_and_instance_ids():
         'enc': [2741, 2742, 3676, 2743, 2744, 2745, 2746, 2747],
         'npcs': [644, 643, 3586, 1763, 647, 646, 645, 639]}, \
         "the bosses in the game's order (F-139)"
-    assert c['dungeons']['dire']['lfg'] == ['Dire Maul - East', 'Dire Maul - West', 'Dire Maul - North']
+    assert [c['dungeons'][k]['lfg'] for k in ('dmeast', 'dmwest', 'dmnorth')] == [['Dire Maul - East'], ['Dire Maul - West'], ['Dire Maul - North']]
     assert c['dungeons']['lbrs']['inst'] == c['dungeons']['ubrs']['inst'] == 229, 'one instance, two dungeons'
     assert build_dungeons.conflicts(facts(), c) == ["Shaper's Terrace: level 60 in the client, 58 in the facts"]
 

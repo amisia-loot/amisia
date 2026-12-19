@@ -139,6 +139,9 @@ L["In diesem Dungeon gibt es nichts mehr für dich."] = "Nothing left for you in
 L["Friedhof"] = "Graveyard"
 L["Waffenkammer"] = "Armory"
 L["Kathedrale"] = "Cathedral"
+L["Ost##Flügel"] = "East"
+L["West##Flügel"] = "West"
+L["Nord##Flügel"] = "North"
 
 -- the page Raids (F-122)
 L["%d Upgrades, je Lauf %s, Wert %d"] = "%d upgrades, per run %s, value %d"
@@ -765,6 +768,7 @@ L["Alle Dungeons nach Stufe; deine Stufe ist orange. Klick: dieser Dungeon."] = 
 L["deine Stufe"] = "your level"
 L["%s: hier schon bekommen"] = "%s: gained here before"
 L["Scharlachrotes Kloster"] = "Scarlet Monastery"
+L["Düsterbruch"] = "Dire Maul"
 L["Schwarzfelsspitze"] = "Blackrock Spire"
 L["Klick auf eine Karte: Bild, Bosse, Beute und Quests des Dungeons. Oben rechts die Schlüssel (grau: fehlt; Maus darauf: wie du ihn bekommst), unten rechts die offenen Quests, oben links die Währungen, die es dort schon gab."] = "Click a card: the dungeon's picture, bosses, loot and quests. At the top right the keys (grey: missing; hover: how to get it), at the bottom right the open quests, at the top left the currencies gained there before."
 -- JournalParts.lua, the part Zugang (F-266)
@@ -798,7 +802,8 @@ L["Öffnet das Portal in den inneren Teil von Maraudon."] = "Opens the portal to
 L["Öffnet die Türen der Schattenschmiede."] = "Opens the doors of the Shadowforge."
 L["Öffnet die Gefängniszellen."] = "Opens the prison cells."
 L["Öffnet das Tor der Oberen Schwarzfelsspitze."] = "Opens the gate of Upper Blackrock Spire."
-L["Öffnet die Türen zum West- und zum Nordflügel."] = "Opens the doors to the west and the north wing."
+L["Öffnet die Tür zum Westflügel (und zum Nordflügel)."] = "Opens the door to the west wing (and to the north wing)."
+L["Öffnet die Tür zum Nordflügel (und zum Westflügel)."] = "Opens the door to the north wing (and to the west wing)."
 L["Öffnet die Tür zum Hof im Nordflügel."] = "Opens the courtyard door in the north wing."
 L["Öffnet die innere Tür im Nordflügel."] = "Opens the inner door in the north wing."
 L["Öffnet das Tor der Scholomance."] = "Opens the gate of the Scholomance."

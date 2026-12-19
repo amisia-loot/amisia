@@ -44,7 +44,8 @@ NEW = {'hallofthanes': ('thanes', 3065), 'ruinsoflordaeron': ('lordaeron', 2999)
 OLD = {'rfc': 'rfc', 'wc': 'wc', 'dm': 'deadmines', 'sfk': 'sfk', 'bfd': 'bfd', 'stocks': 'stockade', 'gnomer': 'gnomer',
        'rfk': 'rfk', 'rfd': 'rfd', 'ulda': 'ulda', 'smgy': 'smgy', 'smlib': 'smlib', 'smarm': 'smarm', 'smcath': 'smcath',
        'zf': 'zf', 'stratlive': 'strat', 'stratud': 'strat', 'mara': 'mara', 'brd': 'brd', 'st': 'st', 'lbrs': 'lbrs',
-       'ubrs': 'ubrs', 'scholo': 'scholo', 'dmeast': 'dire', 'dmnorth': 'dire', 'dmwest': 'dire'}
+       'ubrs': 'ubrs', 'scholo': 'scholo', 'dmeast': 'dmeast', 'dmnorth': 'dmnorth',
+       'dmwest': 'dmwest'}
 NEAR = 40           # yards a way may pass beside the boss it leads to
 THIN = 1.5          # yards a left out point may lie beside the line
 FIT = 8             # pixels a common place may be off

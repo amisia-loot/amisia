@@ -749,11 +749,27 @@ class Places:
         if w is None and boss:
             w = self.boss_wing.get((pk, norm_name(boss)))
         f = wings.get(w) or self.first_wing[pk]
-        return (f['name'], place[1] or f.get('inst'), place[2] or f.get('area'))
+        # a wing has no area of its own: with the part's the addon would show the part's name alone (F-328)
+        area = None if f.get('wing') else place[2] or f.get('area')
+        return (f['name'], place[1] or f.get('inst'), area)
+
+    def boss_in(self, place, boss):
+        """(boss, ATT wing header or None) of a boss name that ends in its wing, "Hydrospawn (East)", as a page of a
+        whole instance writes it (Dire Maul, F-328): the name without it and the wing; any other name as it is."""
+        m = re.match(r'^(.+) \(([^()]+)\)$', boss or '')
+        for w, f in (self.wings.get(dungeon_key((place or (None,))[0] or '')) or {}).items():
+            if m and f.get('wing') == m.group(2):
+                return m.group(1), w
+        return boss, None
+
+    def page_name(self, place, wing):
+        """The name of a wing as the pages of one wing write it ("Scarlet Monastery - Armory"), None without a wing."""
+        f = (self.wings.get(dungeon_key((place or (None,))[0] or '')) or {}).get(wing)
+        return f"{f['part']} - {f['wing']}" if f else None
 
     def quest_wings(self, place, q):
         """The wings a quest of a part's instance belongs to (D-106): its own ATT wing header, else the
-        wings of the NPCs its objectives name (every wing it needs, in the facts' order), else the part's
+        wings whose maps it names, else the wings of the NPCs its objectives name (every wing it needs, in the facts' order), else the part's
         first wing. [place] for a place of no such instance."""
         pk = dungeon_key((place or (None,))[0] or '')
         wings = self.wings.get(pk)
@@ -761,6 +777,12 @@ class Places:
             return [place]
         if q.get('wing') in wings:
             return [self.split(place, wing=q['wing'])]
+        # the maps the quest names, where each wing has its own (the facts' wing_maps: Dire Maul, F-328)
+        maps = set(q.get('maps') or [])
+        named = {w for w, f in wings.items() if maps & set(f.get('wing_maps') or [])}
+        if named:
+            return [self.split(place, wing=f['att_wing']) for f in self.facts if f.get('att_wing') in named
+                    and f is wings[f['att_wing']]]
         need = {self.npc_wing.get(t) for t in q.get('targets') or []} & set(wings)
         if not need:
             return [self.split(place)]
@@ -1596,7 +1618,11 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
     missing = set()   # gear the sources name that no item table knows: /amisia scan gear asks for it
     for d in (wowsrc or {}).get('dungeons', []):
         for boss in d['bosses']:
-            bname = 'Trash' if boss['name'].lower() == 'trash' else boss['name']
+            whole = places.of_name(d['name'])
+            bname, bwing = places.boss_in(whole, boss['name'])
+            if bname.lower() == 'trash':
+                bname = 'Trash'
+            page = places.page_name(whole, bwing) or d['name']
             for it in boss['items']:
                 ids = by_name.get(norm_name(it['n']))
                 iid = pick_id(ids, items, it.get('nw'))
@@ -1607,9 +1633,9 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
                     continue
                 if drop_chance(it.get('d')) < 1:
                     # below one percent nobody farms it: a random drop like the world drops
-                    note(iid, src.add('W', f"{d['name']}: {bname} {it.get('d')}", 0, 0), 'world')
+                    note(iid, src.add('W', f"{page}: {bname} {it.get('d')}", 0, 0), 'world')
                 else:
-                    pname, inst, area = places.split(places.of_name(d['name']), bname)
+                    pname, inst, area = places.split(whole, bname, wing=bwing)
                     note(iid, src.add('D', pname or d['name'], bname, it.get('d'), inst, area), 'dungeon')
 
     # --- the collector: what players met in the Forever client

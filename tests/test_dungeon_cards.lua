@@ -116,8 +116,8 @@ assert(gy and gy.label:IsShown() and plain(gy.label:GetText()) == plain(gy.label
     "the wing's instance over it: " .. tostring(gy and gy.label:GetText()))
 assert(not cardOf("wc").label:IsShown(), "no line over a dungeon of its own")
 
--- the keys: Dire Maul's, grey while missing; the tooltip; a click opens the part Zugang
-local dire = cardOf("dire")
+-- the keys: Dire Maul West's, grey while missing; the tooltip; a click opens the part Zugang
+local dire = cardOf("dmwest")
 assert(dire and dire.keys[1]:IsShown() and dire.keys[1].icon.desaturated, "the missing key grey")
 assert(dire.keys[1].k.item == 18249, "the Crescent Key first")
 local lines = {}
@@ -131,7 +131,7 @@ assert(has(tip, "Einer der Gruppe reicht.") and has(tip, "Du hast ihn nicht.") a
 assert(has(tip, "Nächster Schritt: Pusillin jagen"), tip)
 STUB.bags[0] = { 18249 }
 NS.Refresh()
-dire = cardOf("dire")
+dire = cardOf("dmwest")
 assert(not dire.keys[1].icon.desaturated, "the key there: in colour")
 lines = {}
 GameTooltip.AddLine = function(_, t) lines[#lines + 1] = plain(t) end
@@ -140,7 +140,7 @@ GameTooltip.AddLine = keep
 assert(has(table.concat(lines, "\n"), "Du hast ihn."), "have it")
 STUB.bags[0] = nil
 dire.keys[1]:Click()
-assert(B.chosen == "dire" and B.accessView:IsShown() and AmisiaDB.settings.bis.dpart == "access", "the part Zugang")
+assert(B.chosen == "dmwest" and B.accessView:IsShown() and AmisiaDB.settings.bis.dpart == "access", "the part Zugang")
 
 -- the picker of the detail: three columns, the own level orange, the open dungeon marked
 assert(B.pick:IsShown() and B.back:IsShown(), "the picker next to the link back")
@@ -151,7 +151,7 @@ assert(P and P:IsShown(), "the panel opens")
 assert(not P.cols[1].tag:IsShown() and P.cols[2].tag:IsShown() and not P.cols[3].tag:IsShown(), "level 42: the middle column is yours")
 local chosenRow, dmRow
 for _, r in ipairs(P.rows) do
-    if r:IsShown() and r.item.key == "dire" then chosenRow = r end
+    if r:IsShown() and r.item.key == "dmwest" then chosenRow = r end
     if r:IsShown() and r.item.key == "deadmines" then dmRow = r end
 end
 assert(chosenRow and chosenRow.ground:IsShown(), "the open dungeon marked")

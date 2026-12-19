@@ -7180,3 +7180,24 @@ zu spät (heller Streifen, gemessen am Bild des Nutzers).
 **Folge:** `T.METAL_REACH` und `F.metalReach` entfallen. Inhalt hält `T.WINDOW_PAD` vom Rand, sonst liegt er rechts unten unter dem Griff.
 **Durchgesetzt durch:** `tests/test_window_grip.lua`, `tests/test_style.lua` (Metall, Grund, Schattierung), `tools/ui_layout.py rules` (Griff und
 Knöpfe überlappen nicht; neue Aufnahmen des leeren Import-Fensters und der SR-Fenster).
+
+## D-243 Düsterbruch als drei Dungeons
+
+**Datum:** 2026-12-19
+**Entscheidung:** (F-328; Nutzer mit einem Bildschirmfoto der Dungeonliste eines anderen Addons: "Können wir Düsterbruch auch in 3 Teile aufteilen?") Nach der
+Regel von D-106 wird aus `dire`: `dmeast` "Dire Maul: East" (54-60), `dmwest` "... West" (56-60), `dmnorth` "... North" (56-60), Teil "Dire Maul", eine Karte (429).
+Die Spannen sind die des Bildes (Quelle `screenshot:dm`); der Client nennt für alle drei 54.
+- **Flügel:** AllTheThings schreibt sie hier als Karte mit eigener Kopfzeile (Warpwood Quarter, Capital Gardens, Gordok Commons); der Einleser kennt diese Form jetzt.
+  Eine Seite der ganzen Instanz nennt den Flügel hinter dem Boss ("Hydrospawn (East)"): der Zusatz entscheidet und fällt aus dem Namen weg (`Places.boss_in`).
+- **Quests:** zuerst die Kopfzeile, dann die Karten, die AllTheThings der Quest gibt (`wing_maps` der Fakten), dann die Bossziele. Eine Quest mehrerer Flügel steht in
+  jedem. Beute ohne Flügel steht wie beim Kloster im ersten (Ost). Die Herkunft eines Items nennt den Flügel ("Düsterbruch Ost: Pusillin"), auch beim Kloster:
+  bisher stand dort nur der Name der Instanz.
+- **Letzter Boss (`final` in den Fakten):** Alzzin, Prinz Tortheldrin und König Gordok beenden den Lauf. In der Reihenfolge des Spiels stehen hinter ihnen Isalien (wird
+  beschworen) und Tsu'zee (selten), und bei einem Tribut-Lauf leben die Wachen noch. Wo die Fakten keinen nennen, gilt weiter der letzte der Reihenfolge.
+- **Schlüssel:** Mondsichelschlüssel bei West und Nord (aus Ost), Hof- und Innenschlüssel nur bei Nord.
+- **Gespeichert:** Schritt 13 von `Core/Migrate.lua`. Zeiten wie in D-106; weil `dire` nie enden konnte, gilt ein alter Lauf mit dem letzten Boss des Flügels jetzt als beendet
+  und kann die Bestzeit sein. Der Notiztext geht in jeden Flügel (niemand weiß, welcher gemeint war), Bosszeilen und Markierungen an den Flügel des Bosses, Währungen an Ost.
+- **Eingänge:** Jeder Flügel hat seinen eigenen (AllTheThings, `entrance` der Fakten, in den Kartendaten `N:<Name>`); Wegpunkt und Pins nehmen ihn vor dem der Instanz.
+**Grund:** Im Spiel sind es drei getrennte Läufe mit eigenen Eingängen, Bossen und Beute.
+**Folge:** Alle drei teilen das Ladebild, der Client hat nur eins. Welcher Flügel es ist, weiß Amisia beim ersten Kill (D-106).
+**Durchgesetzt durch:** `tests/test_dire_maul_wings.lua`, `tools/tests/test_build_dungeons.py`, `tools/tests/test_build_gear.py`, `tools/tests/test_build_bis.py`.

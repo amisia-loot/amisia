@@ -15,6 +15,7 @@ import att_data  # noqa: E402
 import build_gear  # noqa: E402
 import web_sources  # noqa: E402
 import lua_data  # noqa: E402
+import modules  # noqa: E402
 
 FIXTURE = os.path.join(HERE, 'fixtures', 'att')
 
@@ -864,12 +865,12 @@ def test_the_real_hand_file_gives_18316_its_boss_pusillin():
     with open(build_gear.HAND, encoding='utf-8') as fh:
         raw = json.load(fh)
     assert 'never copied' in raw['_comment'] and all(e['src'].strip() for es in hand.values() for e in es)
-    assert hand[18316] == [{'kind': 'D', 'dungeon': 'dire', 'boss': 'Pusillin', 'npc': 14354,
+    assert hand[18316] == [{'kind': 'D', 'dungeon': 'dmeast', 'boss': 'Pusillin', 'npc': 14354,
                             'src': 'Nutzer 2026-11-20 (im Spiel gesehen)'}]
     scan = {18316: dict(scan_item('Obsidianschmuckstück', loc='INVTYPE_HOLDABLE', q=3, lvl=53), subclassID=0)}
     src, keep, *_ = build_gear.build(scan, {}, att(), facts=facts, hand=hand)
     recs = [src.rows[n - 1] for n in keep[18316][1]]
-    assert recs == [('D', 'Dire Maul', 'Pusillin', None, 429, None, 14354)], 'a boss drop of Dire Maul, instance 429'
+    assert recs == [('D', 'Dire Maul: East', 'Pusillin', None, 429, None, 14354)], 'a boss drop of Dire Maul, instance 429'
 
 
 # ---------------------------------------------------------------- QuestieDB (D-157)
@@ -1183,3 +1184,41 @@ def test_the_forever_raids_are_raid_sources_in_the_shipped_data():
     order = set(facts['dungeons']['hyjal']['order'])
     assert 'Time-Lost Battalion' in hyjal and hyjal <= order, ('every boss under its facts name, never a helper '
                                                                'creature (D-216)', hyjal - order)
+
+
+def test_the_wings_of_dire_maul():
+    """F-328: a page of the whole instance names the wing behind its bosses, a quest the maps of its wings."""
+    facts = [{'key': k, 'name': 'Dire Maul: ' + w, 'kind': 'party', 'inst': 429, 'part': 'Dire Maul', 'wing': w, 'att_wing': h,
+              'wing_maps': m} for k, w, h, m in (('dmeast', 'East', 'Warpwood Quarter', [239, 240]),
+                                                 ('dmwest', 'West', 'Capital Gardens', [236, 237, 238]),
+                                                 ('dmnorth', 'North', 'Gordok Commons', [235]))]
+    p = build_gear.Places({'instances': {230: {'name': 'Dire Maul', 'area': 2557, 'maps': [], 'points': [], 'file': 'x',
+                                               'stem': 'dire maul', 'old': False, 'mapID': 429}},
+                           'npcs': {11501: {'name': 'King Gordok', 'inst': 230, 'wing': 'Gordok Commons'}}}, facts)
+    whole = p.of_name('Dire Maul')
+    assert p.boss_in(whole, 'Hydrospawn (East)') == ('Hydrospawn', 'Warpwood Quarter')
+    assert p.boss_in(whole, 'Trash (West)') == ('Trash', 'Capital Gardens')
+    assert p.boss_in(whole, 'Somebody (Rare)') == ('Somebody (Rare)', None) and p.boss_in(whole, 'King Gordok') == ('King Gordok', None)
+    assert p.page_name(whole, 'Capital Gardens') == 'Dire Maul - West' and p.page_name(whole, None) is None
+    assert p.split(whole, 'Trash', wing='Gordok Commons')[0] == 'Dire Maul: North'
+    assert p.split(whole, 'King Gordok', 11501)[0] == 'Dire Maul: North' and p.split(whole, 'Nobody')[0] == 'Dire Maul: East'
+    wings = lambda q: [x[0] for x in p.quest_wings(whole, q)]   # noqa: E731
+    assert wings({'maps': [236, 1444]}) == ['Dire Maul: West']
+    assert wings({'maps': [239, 235]}) == ['Dire Maul: East', 'Dire Maul: North'], 'every wing it names, in the facts\' order'
+    assert wings({'maps': [1444], 'targets': [11501]}) == ['Dire Maul: North'], 'no wing among the maps: its targets'
+    assert wings({}) == ['Dire Maul: East'], 'nothing known: the first'
+
+
+def test_the_real_loot_of_dire_maul_stands_in_its_wing():
+    with open(modules.data_file('GearData.lua'), encoding='utf-8') as fh:
+        text = fh.read()
+    at = {}
+    for wing, boss in re.findall(r'\{"D","Dire Maul([^"]*)","([^"]*)"', text):
+        at.setdefault(wing, set()).add(boss)
+    assert set(at) == {': East', ': West', ': North'}, 'nothing under the whole instance'
+    assert {'Alzzin the Wildshaper', 'Hydrospawn', 'Lethtendris', 'Pusillin', 'Zevrim Thornhoof', 'Isalien'} <= at[': East']
+    assert {"Immol'thar", 'Prince Tortheldrin', 'Illyanna Ravenoak', 'Tendris Warpwood', 'Magister Kalendris', "Tsu'zee"} <= at[': West']
+    assert {'King Gordok', "Cho'Rush the Observer", 'Captain Kromcrush', 'Stomper Kreeg', 'Mizzle the Crafty'} <= at[': North']
+    bosses = [b - {'Trash'} for b in at.values()]
+    assert not bosses[0] & bosses[1] and not bosses[1] & bosses[2] and not bosses[0] & bosses[2], 'each boss in one wing'
+    assert not [b for x in at.values() for b in x if b.endswith(('(East)', '(West)', '(North)'))]

@@ -68,20 +68,27 @@
     ],
     "src": "classic+questie", "note": "opens the gate of Upper Blackrock Spire (not verified on Forever)"}
   ],
-  "dire": [
-   {"item": 18249, "name": "Crescent Key", "need": "required", "why": "part", "opens": "dire.crescent",
+  "dmwest": [
+   {"item": 18249, "name": "Crescent Key", "need": "required", "why": "door", "opens": "dire.west",
     "steps": [
-     {"kind": "action", "title": "dire.pusillinT", "desc": "dire.pusillin", "npc": 14354, "item": 18249, "inside": "dire"}
+     {"kind": "action", "title": "dire.pusillinT", "desc": "dire.pusillin", "npc": 14354, "item": 18249, "inside": "dmeast"}
+    ],
+    "src": "classic+questie", "note": "opens the doors of the west and north wings"}
+  ],
+  "dmnorth": [
+   {"item": 18249, "name": "Crescent Key", "need": "required", "why": "door", "opens": "dire.north",
+    "steps": [
+     {"kind": "action", "title": "dire.pusillinT", "desc": "dire.pusillin", "npc": 14354, "item": 18249, "inside": "dmeast"}
     ],
     "src": "classic+questie", "note": "opens the doors of the west and north wings"},
    {"item": 18266, "name": "Gordok Courtyard Key", "need": "optional", "why": "part", "opens": "dire.court",
     "steps": [
-     {"kind": "action", "title": "dire.fengusT", "desc": "dire.fengus", "object": 179516, "item": 18266, "inside": "dire"}
+     {"kind": "action", "title": "dire.fengusT", "desc": "dire.fengus", "object": 179516, "item": 18266, "inside": "dmnorth"}
     ],
     "src": "classic+questie", "note": "opens the courtyard door in the north wing"},
    {"item": 18268, "name": "Gordok Inner Door Key", "need": "optional", "why": "part", "opens": "dire.inner",
     "steps": [
-     {"kind": "action", "title": "dire.moldarT", "desc": "dire.moldar", "npc": 14326, "item": 18268, "inside": "dire"}
+     {"kind": "action", "title": "dire.moldarT", "desc": "dire.moldar", "npc": 14326, "item": 18268, "inside": "dmnorth"}
     ],
     "src": "classic+questie", "note": "opens the inner door in the north wing"}
   ],

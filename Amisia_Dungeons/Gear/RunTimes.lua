@@ -498,7 +498,7 @@ function RT.Fight()
     begin(t, c, now())
 end
 
--- A boss killed (an encounter id): its split; the last boss of the game's order ends the run.
+-- A boss killed (an encounter id): its split; the dungeon's final boss (Runs.Final) ends the run.
 function RT.Kill(enc)
     enc = tonumber(ns.Plain(enc))
     local t, c = store(), me()
@@ -534,7 +534,7 @@ function RT.Kill(enc)
     if not known then return end
     l.s[enc] = now() - l.at
     l.n = math.max(l.n or 1, groupSize())
-    if enc == encs[#encs] then
+    if enc == ns.Runs.Final(l.k) then
         local several = ns.Runs.KeysOf and #ns.Runs.KeysOf(l.i) > 1
         finish(t, c, true)
         if several then doneEntry = ns.Runs and ns.Runs.entry end

@@ -1269,7 +1269,9 @@ python tools/build_dungeons.py [--wago [DIR ...]] [--no-att] [--questie DIR | --
 - The same rule in the other builders (`build_gear.Places`): `split()` gives a source of such an instance
   (an ATT drop, a wing page of the drop chances, a drop the collector saw) the wing of its NPC or boss name,
   else the first wing; `quest_wings()` gives a quest its ATT wing header, else every wing whose boss an
-  objective names (`att_data` quests' `targets`), else the first wing. `build_dungeonquests.py` lists a quest
+  objective names (`att_data` quests' `targets`), else the first wing; before the objectives come the maps the quest names
+  (`wing_maps`: Dire Maul's `dmeast`, `dmwest`, `dmnorth`, F-328). `boss_in()` reads a wing off a boss name ("Hydrospawn (East)").
+  `final` (a boss name in the facts) is the one that ends a run. `build_dungeonquests.py` lists a quest
   in each of its wings (field 11 the first); `build_gear.py` names the first in the quest's source. The facts may give `order`/`enc` by hand (the Drowned City, from the user's screenshot
   where ATT confirms the boss); then the client's order does not replace it.
 - A raid the client has no `DungeonEncounter` rows of yet (Hyjal Summit, Barrow Deeps in 1.60.1.71139; F-249, D-181)

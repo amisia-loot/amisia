@@ -1006,6 +1006,9 @@ def test_no_boss_lost_its_npc():
         if key and names:
             dg[key.group(1)] = {int(i): n.replace('\\"', '"')
                                 for i, n in re.findall(r'\[(\d+)\] = "((?:[^"\\]|\\.)*)"', names.group(1))}
+    # Dire Maul is three wings since F-328: together they hold what the one dungeon held
+    dg['dire'] = {i: n for k in ('dmeast', 'dmwest', 'dmnorth') for i, n in dg[k].items()}
+    assert not set(dg['dmwest']) & set(dg['dmnorth']) and not set(dg['dmeast']) & set(dg['dmwest'])
     lost = [(k, int(i), n, dg.get(k, {}).get(int(i))) for k, v in base.items() for i, n in v.items()
             if dg.get(k, {}).get(int(i)) != n]
     assert not lost, lost

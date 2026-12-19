@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(dungeons): Dire Maul is three dungeons: East, West and North (F-328)
+
+    Each wing has its own card, level range, bosses, loot, quests, keys, maps and entrance. A run now ends with the wing's last
+    boss (Alzzin, Prince Tortheldrin, King Gordok), so it gets a best time; before, the clock waited for a rare boss.
+    Your saved run times, notes and marked bosses move to the wing they belong to.
+
 - feat(characters): the item tooltip leaves your characters to another addon that names them already (F-327)
 
     When another addon writes in the item tooltip which of your characters has the item, Amisia's "Your characters" no

@@ -270,7 +270,8 @@ end
 
 -- The wings of an instance whose wings are dungeons of their own (F-174, D-106): the data's English
 -- name -> the shown one.
-local WING = { Graveyard = L["Friedhof"], Library = L["Bibliothek"], Armory = L["Waffenkammer"], Cathedral = L["Kathedrale"] }
+local WING = { Graveyard = L["Friedhof"], Library = L["Bibliothek"], Armory = L["Waffenkammer"], Cathedral = L["Kathedrale"],
+    East = L["Ost##Flügel"], West = L["West##Flügel"], North = L["Nord##Flügel"] }
 
 -- The name a dungeon shows: the client's (by area id) where known; a wing "<part>: <wing>" with the
 -- client's name of the part (its area) and the wing's name in the client's language; else the fact's.
@@ -282,6 +283,21 @@ function D.Name(e)
         if part then return part .. ": " .. (WING[e.wing] or e.wing) end
     end
     return e.name or e.key
+end
+
+-- The shown name of a wing by the facts' English name, as it stands in a line with more behind it: "Scarlet Monastery:
+-- Library" -> "Scharlachrotes Kloster Bibliothek"; nil for any other dungeon.
+local wingFacts
+function D.WingName(name)
+    if not wingFacts then
+        wingFacts = {}
+        local F = ns.DUNGEON_FACTS
+        for _, e in ipairs(type(F) == "table" and type(F.list) == "table" and F.list or {}) do
+            if type(e.wing) == "string" then wingFacts[e.name] = e end
+        end
+    end
+    local e = name and wingFacts[name]
+    return e and (D.Name(e):gsub(": ", " ", 1)) or nil
 end
 
 -- "13-18", "60", "~22" (estimated from the items).
@@ -1444,6 +1460,8 @@ function ns.DungeonEntrance(key)
     local e = factOf(key)
     if not e or not ns.HasData("MAP") or not ns.MapPoints then return nil end
     local keys = {}
+    -- a wing's own door first (Dire Maul has three, F-328), else the instance's
+    if e.wing and e.name then keys[#keys + 1] = "N:" .. e.name end
     if type(e.inst) == "number" then keys[#keys + 1] = "I:" .. e.inst end
     if e.name then keys[#keys + 1] = "N:" .. e.name end
     for _, a in ipairs(type(e.aliases) == "table" and e.aliases or {}) do keys[#keys + 1] = "N:" .. a end

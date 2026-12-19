@@ -677,6 +677,12 @@ def apply_entrances(P, facts, ent):
         if e:
             P[k] = e[0]
             E[k] = SOURCE_CODES[e[1]]
+    # a wing with a door of its own (the facts' entrance: Dire Maul, F-328) under its name; the addon asks it first
+    for f in facts:
+        if f.get('entrance'):
+            m, x, y = f['entrance']
+            P['N:' + f['name']] = [(m, round(x * 100), round(y * 100))]
+            E['N:' + f['name']] = SOURCE_CODES['att']
     return E
 
 

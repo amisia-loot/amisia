@@ -244,6 +244,15 @@ env.applyclassicphase = function(phase, t)
 end
 env.lvlsquish = function(a) return a end
 env.bubbleDown = function(_, t) return t end
+-- merge(A_MAPS, B_MAPS, { MAP.X }): the lists joined (a quest of two wings of Dire Maul)
+env.merge = function(...)
+    local out = {}
+    for i = 1, select("#", ...) do
+        local t = select(i, ...)
+        for _, v in ipairs(plain(t) and t or {}) do out[#out + 1] = v end
+    end
+    return out
+end
 env.bubbleDownSelf = function(_, t) return t end
 env.sharedData = function(_, t) return t end
 -- appendAllGroups(a, b, ...): one list of the groups of all (the mining and herb nodes come first)
@@ -487,6 +496,9 @@ local function walk(v, ctx, depth)
         c.instMaps = set
     elseif kind == "m" then
         c.zone = mapOf(id) or ctx.zone
+        -- a wing written as a map of its own with the instance's header (Dire Maul's three, F-328): only the wing, the
+        -- bosses below stay bosses of the instance
+        if ctx.inst and plain(t.headerID) and t.headerID._kind == nil then c.wing = headerName(t.headerID) end
     elseif kind == "q" and type(id) == "number" then
         -- qs: the item that starts the quest ("QS!"); qi/qis are items the quest hands out ("PQI!"), no start
         local givers, objs, sitems = ids(t.qg), {}, ids(t.qs)

@@ -55,12 +55,49 @@ local function runOf(run, key, byEnc)
     local s, last = {}, nil
     local F = ns.DUNGEON_FACTS
     for _, e in ipairs(type(F) == "table" and type(F.list) == "table" and F.list or {}) do
-        if e.key == key and type(e.enc) == "table" then last = e.enc[#e.enc] end
+        if e.key == key and type(e.enc) == "table" then last = e.final or e.enc[#e.enc] end
     end
     for enc, secs in pairs(run.s) do
         if byEnc[enc] == key then s[enc] = secs end
     end
-    return { at = run.at, t = run.t, s = s, n = run.n, c = run.c, d = (run.d and last ~= nil and s[last] ~= nil) or nil }
+    return { at = run.at, t = run.t, s = s, n = run.n, c = run.c, d = (run.d and last ~= nil and s[last] ~= nil) or nil,
+             x = run.x, g = run.g, v = run.v, f = run.f }, last and s[last]
+end
+
+-- More of what a split dungeon's old key holds (F-328; the Scarlet Monastery was split before these existed): a note's
+-- text goes to every wing (nobody knows which one it means), its boss lines and the marked bosses (keyed by encounter id) to the boss's wing,
+-- the currencies seen there to the first one.
+local function splitMore(db, old, keys, byEnc)
+    local notes = type(db.dungeonNotes) == "table" and type(db.dungeonNotes.list) == "table" and db.dungeonNotes.list or nil
+    local note = notes and notes[old]
+    if type(note) == "table" then
+        notes[old] = nil
+        for _, k in ipairs(keys) do
+            local boss = {}
+            for bk, text in pairs(type(note.boss) == "table" and note.boss or {}) do
+                if (byEnc[tonumber(bk)] or keys[1]) == k then boss[bk] = text end
+            end
+            if not notes[k] and ((type(note.text) == "string" and note.text ~= "") or next(boss)) then
+                notes[k] = { text = note.text, at = note.at, boss = boss }
+            end
+        end
+    end
+    local marks = type(db.bossMarks) == "table" and type(db.bossMarks.list) == "table" and db.bossMarks.list or {}
+    for _, own in pairs(marks) do
+        local set = type(own) == "table" and own[old]
+        if type(set) == "table" then
+            own[old] = nil
+            for bk, on in pairs(set) do
+                local k = (byEnc[tonumber(bk)] or keys[1])
+                own[k] = own[k] or {}
+                own[k][bk] = on
+            end
+        end
+    end
+    local coins = type(db.coins) == "table" and type(db.coins.list) == "table" and db.coins.list or nil
+    if coins and coins[old] then
+        coins[keys[1]], coins[old] = coins[keys[1]] or coins[old], nil
+    end
 end
 
 -- What the file saved under the old key of a dungeon that is now several (D-106: "sm", the Scarlet
@@ -68,8 +105,9 @@ end
 -- kill with only that wing's splits, a best only if that wing's last boss is among them; the best time
 -- per boss to the wing of the boss; a run without a kill goes), a running clock to the wing of its last
 -- kill (else the first), the page's chosen dungeon and the marked quest givers to the first wing. Without
--- the facts nothing changes (an unknown key is dropped by its owner or ignored).
-function ns.MigrateSplitDungeon(db, old, part)
+-- the facts nothing changes (an unknown key is dropped by its owner or ignored). ended: no run of the old dungeon could
+-- end (its last boss is a rare one: Dire Maul), so a run in which the wing's final boss died counts as finished then.
+function ns.MigrateSplitDungeon(db, old, part, ended)
     local keys, byEnc = partKeys(part)
     local first = keys[1]
     if not first then return end
@@ -86,7 +124,14 @@ function ns.MigrateSplitDungeon(db, old, part)
         end
         for _, run in ipairs(type(rec.runs) == "table" and rec.runs or {}) do
             local k = runWing(run, byEnc)
-            if k then table.insert(into(k).runs, runOf(run, k, byEnc)) end
+            if k then
+                local x, r, at = into(k), runOf(run, k, byEnc)
+                if ended and at and not r.d then
+                    r.d, r.t = true, at
+                    if type(x.best) ~= "table" or not tonumber(x.best.t) or at < x.best.t then x.best = r end
+                end
+                table.insert(x.runs, r)
+            end
         end
         local k = runWing(rec.best, byEnc)
         local best = k and runOf(rec.best, k, byEnc)
@@ -106,6 +151,7 @@ function ns.MigrateSplitDungeon(db, old, part)
     local s = type(db.settings) == "table" and db.settings or nil
     if s and type(s.bis) == "table" and s.bis.dungeon == old then s.bis.dungeon = first end
     if type(db.map) == "table" and db.map.quests == old then db.map.quests = first end
+    splitMore(db, old, keys, byEnc)
 end
 
 -- The steps; step n brings the file from schema n - 1 to n. Never reorder, never remove one: a
@@ -213,6 +259,8 @@ ns.MIGRATIONS = {
         local t = db.transports
         if t ~= nil and (type(t) ~= "table" or (t.v ~= nil and t.v ~= 1)) then db.transports = nil end
     end,
+    -- 13 (F-328, D-243): Dire Maul is three dungeons, one per wing: what was saved under its old key "dire" goes to them
+    function(db) ns.MigrateSplitDungeon(db, "dire", "Dire Maul", true) end,
 }
 
 local newer   -- the schema of a file a newer Amisia saved, for the one chat line

@@ -2465,8 +2465,9 @@ def dungeon_keys(facts):
 def boss_npcs(facts, att, gear):
     """{fact key: [(npc, name), ...]}: every boss NPC AllTheThings lists for the dungeon. An
     instance that hosts several dungeons (Blackrock Spire) gives each boss to the dungeon whose
-    item data or facts name it; one neither names stays out."""
+    item data or facts name it, else to the one whose wing it stands in (att_wing, F-328); any other stays out."""
     keys = dungeon_keys(facts)
+    wings = {e['key']: e.get('att_wing') for e in facts['dungeons']}
     named = {}   # fact key -> set of boss names (normalised) from the facts and GearData's D records
     for e in facts['dungeons']:
         named[e['key']] = {norm(b) for b in e.get('bosses') or []}
@@ -2490,7 +2491,8 @@ def boss_npcs(facts, att, gear):
             if len(cands) == 1:
                 key = cands[0]
             else:
-                hit = [k for k in cands if norm(bname) in named.get(k, set())]
+                hit = [k for k in cands if norm(bname) in named.get(k, set())] or \
+                    [k for k in cands if wings.get(k) and wings[k] == att['npcs'][nid].get('wing')]
                 if len(hit) != 1:
                     continue
                 key = hit[0]

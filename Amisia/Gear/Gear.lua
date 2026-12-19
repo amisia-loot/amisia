@@ -1938,8 +1938,11 @@ Gear.PROFESSIONS = {
 }
 
 -- The raid's or dungeon's name as the client gives it (C_Map.GetAreaInfo of its area id, localised),
--- else the source's own name.
+-- else the source's own name. A wing that is a dungeon of its own: its part's name and the wing's, in the client's
+-- language ("Düsterbruch Ost"; the module Dungeons & Raids knows them).
 function Gear.PlaceName(rec)
+    local wing = rec[1] == "D" and ns.Dungeons and ns.Dungeons.WingName and ns.Dungeons.WingName(rec[2])
+    if wing then return wing end
     local area = rec[1] == "X" and rec[5] or rec[1] == "D" and rec[6] or nil
     if type(area) == "number" and area > 0 and C_Map and C_Map.GetAreaInfo then
         local name = C_Map.GetAreaInfo(area)

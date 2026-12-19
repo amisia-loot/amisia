@@ -63,6 +63,8 @@ local function entrancesOf(data, facts)
     for _, f in ipairs(facts or {}) do
         if type(f) == "table" and type(f.key) == "string" then
             local keys = {}
+            -- a wing's own door first, as ns.DungeonEntrance
+            if f.wing and f.name then keys[#keys + 1] = "N:" .. f.name end
             if type(f.inst) == "number" then keys[#keys + 1] = "I:" .. f.inst end
             if f.name then keys[#keys + 1] = "N:" .. f.name end
             for _, a in ipairs(type(f.aliases) == "table" and f.aliases or {}) do keys[#keys + 1] = "N:" .. a end

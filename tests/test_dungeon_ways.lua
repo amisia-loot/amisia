@@ -203,7 +203,7 @@ for _, e in ipairs(NS.DUNGEON_FACTS.list) do
     if mine > 0 then with = with + 1 end
     pieces = pieces + mine
 end
-assert(with == 34 and pieces > 250, with .. " dungeons with a way, " .. pieces .. " pieces")
+assert(with == 36 and pieces > 250, with .. " dungeons with a way, " .. pieces .. " pieces")
 -- Umbrinoth (Barrow Deeps, encounter 3488, new in build 1.60.1.71427): no source knows his place yet
 local placeless = { barrow = 1 }
 for _, k in ipairs({ "hyjal", "barrow", "lordaeron", "shaper" }) do

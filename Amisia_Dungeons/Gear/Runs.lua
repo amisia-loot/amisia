@@ -284,8 +284,14 @@ function R.Kill(enc)
     end
 end
 
--- Whether every boss of dkey's order with an encounter is killed in the run (the dungeon is done).
+-- Whether the dungeon is done in the run: its final boss is dead where the facts name one (the guards of a Dire Maul
+-- tribute run stay alive, F-328), else every boss of its order with an encounter.
 function R.Done(dkey)
+    local f = R.Fact(dkey)
+    if f and f.final then
+        local killed = R.Of(dkey)
+        return killed ~= nil and killed[f.final] == true
+    end
     local _, n, m = R.Of(dkey)
     return n ~= nil and m > 0 and n >= m
 end
@@ -305,6 +311,12 @@ end
 function R.Encounters(dkey)
     local f = R.Fact(dkey)
     return f and type(f.enc) == "table" and #f.enc > 0 and f.enc or nil
+end
+
+-- The encounter that ends a run of dungeon dkey: the facts' final, else the last of the order; nil without encounters.
+function R.Final(dkey)
+    local f, encs = R.Fact(dkey), R.Encounters(dkey)
+    return encs and (f.final or encs[#encs]) or nil
 end
 
 -- The run of dungeon dkey: killed (the set of encounter ids), n killed of m; nil when the
