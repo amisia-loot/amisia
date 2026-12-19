@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.159.0",
+version="2.160.0",
 versions={
+{"2.160.0",{
+{"F-179","Dungeonquest-Geber auf der Weltkarte","Amisia's pins on the world map are off until you switch them on","dungeons"},
+}},
 {"2.159.0",{
 {"F-328","Düsterbruch in drei Teilen: Ost, West und Nord","Dire Maul is three dungeons: East, West and North","dungeons"},
 {"F-329","Der Teil von Düsterbruch steht schon beim Betreten fest","Amisia knows the wing of Dire Maul as you walk in","dungeons"},
@@ -24,11 +27,6 @@ versions={
 {"2.158.0",{
 {"F-323","SR-Fenster minimieren","The SR window folds to a small bar","all"},
 {"F-324","Lauf-Zeiten minimieren","The run times window folds to a small bar","dungeons"},
-}},
-{"2.157.0",{
-{"F-322","Alle Fenster ziehbar, Rahmen wie im Spiel","Every window can be sized at its lower right corner","all"},
-{"F-320","Gezeichnete Karten der drei Raids","Drawn maps of the three raids","dungeons"},
-{"F-321","Gezeichnete Karten der alten Dungeons","The game's drawn maps for the old dungeons","dungeons"},
 }},
 },
 }
