@@ -720,8 +720,8 @@ python3 tools/build.py wowsims      # = tools/wowsims_weights.py [--dest DIR] [-
 - Downloads from `github.com/wowsims/forever` (branch `master`, MIT) through the GitHub API (the token of `gh`), one
   request after the other with a pause of a second, only `ui/specs/<class>/<spec>/presets.ts`, the weights a class
   shares (`ui/specs/<class>/*_ep.ts`, e.g. `druid/feral_ep.ts` for the bear and the cat), the gear sets
-  (`ui/specs/<class>/<spec>/gear_sets/*.gear.json` and `*.gear.siml`), `proto/common.proto` (the slot order) and
-  `LICENSE`, into
+  (`ui/specs/<class>/<spec>/gear_sets/*.gear.json` and `*.gear.siml`), `proto/common.proto` (the slot order), the
+  item database `assets/database/db.json` (item sources, F-346) and `LICENSE`, into
   `~/addons/_cache/wowsims` (`$AMISIA_WOWSIMS_CACHE`) with the commit in `COMMIT`; files an older download had and
   the repository no longer has are removed. Never committed, never fetched by `build.py data`.
 - `parse_presets()` reads the TypeScript as text, never runs it: each `makePresetEpWeights('<name>', ...)` with a
@@ -755,6 +755,18 @@ python3 tools/build.py wowsims      # = tools/wowsims_weights.py [--dest DIR] [-
 Tests: `tools/tests/test_wowsims_weights.py` (a cut of the files under `tools/tests/fixtures/wowsims`, the mapping
 against Amisia's specs and keys, the download without network, the header; the gear sets: a `.gear.json`, a
 `.gear.siml`, options as a const and inline, the slot order against `proto/common.proto`).
+
+- Item sources (F-346, D-252): `load_item_sources()` reads `assets/database/db.json` as JSON: per item of phase 1 its
+  drops (NPC, or WoWSims' other name: "Trash", "World Drop", "Multiple NPCs", a chest), quests and vendors, with the
+  zone as an AreaTable id; crafted, reputation and PvP sources and items of a later phase are left out.
+  `build_gear.py` (`wowsims_records`, `--wowsims DIR`, `--no-wowsims`) gives them only to items no other source names,
+  after LootReserve and before the fan sites: an NPC drop as ForeverDB's mob rows, a mob nobody knows inside a dungeon
+  and "Trash" as the dungeon's trash, a chest as D (X in a Forever raid), a world drop as W, a quest and a vendor (P
+  for a PvP quartermaster) with AllTheThings' record where it has one; an instance Amisia does not know and a Classic
+  raid Forever has not opened are left out. The header of `GearData.lua` credits it with `LICENSES/WoWSims-MIT.txt`.
+  First build 2026-12-21 (3b9c125a9b, the commit of the templates): 143 sources, 71 items out of "ohne bekannte Quelle"
+  (the dungeon set vendors Deliana and Mokvar, one dungeon drop). The newer master (23ec341df7) also places the set
+  pieces of the Forever raids, but renamed presets there first need SPECS/SET_NAMES updated (D-252).
 
 ## web_sources.py: item sources from fan sites (D-157, step 2)
 

@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(gear): the gear planner knows where 71 more items come from, from the WoWSims item database (F-346)
+
+    Items no other source explained now have one, above all the dungeon set pieces Deliana in Ironforge and Mokvar
+    in Orgrimmar sell. The list "without a known source" gets shorter by that much.
+
 ## [v2.161.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.2) (2026-12-21)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.1...v2.161.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

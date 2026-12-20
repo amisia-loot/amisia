@@ -83,6 +83,7 @@ import questie_data  # noqa: E402  (the QuestieDB reader, D-157)
 import open_raidloot  # noqa: E402  (the Forever raids' loot tables, F-319, D-239)
 import web_sources  # noqa: E402  (the fan sites' parsed item pages, D-157 step 2; never fetches here)
 import open_world  # noqa: E402  (vendors, prices and standings of the open community sources, D-201; the cache only)
+import wowsims_weights  # noqa: E402  (WoWSims' item database: item sources, F-346, D-252; the cache only)
 import lua_data  # noqa: E402  (the lazy form of the data file)
 import build_scan  # noqa: E402  (scan dump parsing is shared)
 import build_scan_archive  # noqa: E402  (the scan archive the builds read under the SavedVariables)
@@ -1208,9 +1209,9 @@ def foreverdb_records(items, src, places, facts, quests, npcs, zone_ref, npc_zon
                 # a Forever NPC no source names: "NPC n", which the game names from the NPC scan (ns.NpcName)
                 name = npc_name(nid, r.get('name')) or f'NPC {nid}'
                 if k == 'R' or 'rare' in (npcs.get(nid) or {}).get('kinds', ()):
-                    recs.append(('rare', src.add('R', name, 0, zone_ref(npc_zone(npcs.get(nid))), nid)))
+                    recs.append(('rare', src.add('R', name, 0, zone_ref(npc_zone(npcs.get(nid), r.get('map'))), nid)))
                 else:
-                    mobs.append((nid, name))
+                    mobs.append((nid, name, r.get('map')))
             elif k == 'd':
                 place = places.of_instance(r['inst'])
                 if not place[0]:
@@ -1241,13 +1242,13 @@ def foreverdb_records(items, src, places, facts, quests, npcs, zone_ref, npc_zon
             elif k == 'o':
                 recs.append(('world', src.add('W', r['name'], 0, 0)))
         if len(mobs) > WORLD_DROP_NPCS:
-            zs = {zone_ref(npc_zone(npcs.get(nid))) for nid, _ in mobs}
+            zs = {zone_ref(npc_zone(npcs.get(nid), ui)) for nid, _, ui in mobs}
             recs.append(('world', src.add('W', None, 0, 0, zs.pop() if len(zs) == 1 else None)))
         else:
-            for nid, name in mobs:
+            for nid, name, ui in mobs:
                 an = npcs.get(nid) or {}
                 recs.append(('world', src.add('W', name, an.get('min') or 0, an.get('max') or 0,
-                                              zone_ref(npc_zone(an)), nid)))
+                                              zone_ref(npc_zone(an, ui)), nid)))
         seen, uniq = set(), []
         for kind, num in recs:
             if num not in seen:
@@ -1255,6 +1256,100 @@ def foreverdb_records(items, src, places, facts, quests, npcs, zone_ref, npc_zon
                 uniq.append((kind, num))
         if uniq:
             out[iid] = uniq
+    return out
+
+
+def wowsims_records(found, src, places, facts, quests, npcs, zone_ref, npc_zone, quest_rec, obs, obs_quest,
+                    area_ui=None, closed=(), skip=()):
+    """{item id: [(kind for the counts, source number), ...]} from WoWSims' item database (F-346, D-252;
+    wowsims_weights.load_item_sources) for the items not in skip. An NPC drop goes as ForeverDB's mob rows do
+    (foreverdb_records: the facts' boss, AllTheThings' boss or trash of a dungeon, a rare, a mob of its zone); a mob
+    neither knows inside a dungeon, and WoWSims' "Trash", is that dungeon's trash; a chest or other name of a
+    dungeon ("Gordok Tribute", "Sothos and Jarien's Heirlooms") a D record of that name; "World Drop" and "Multiple
+    NPCs" a world drop (of the zone, outside an instance). A raid of AllTheThings' Classic raids is left out (its
+    loot tables come from elsewhere); a Forever raid's drops go as X through the facts. A quest is AllTheThings'
+    record, else the collector's, else WoWSims' title, side and zone; a vendor (a PvP rank or battleground
+    quartermaster as P) AllTheThings' NPC record where it has one. area_ui: {AreaTable id: uiMapID}."""
+    if not found:
+        return {}
+    area_ui = area_ui or {}
+    zones = found.get('zones') or {}
+    att_known = {nid for nid, n in (npcs or {}).items() if isinstance(n, dict) and n.get('name')}
+    bosses = {n for f in facts or () for n in (f.get('npcs') or ()) if n}
+    raid_keys = {dungeon_key(n) for f in facts or () if f.get('kind') == 'raid'
+                 for n in [f['name']] + list(f.get('aliases') or [])}
+
+    def ui_of(area):
+        return area_ui.get(area) if area else None
+
+    def dungeon(area, boss=None, npc=None):
+        """(name, instance id, area id) of the instance an area is, None outside one; '' for an instance Amisia does
+        not know or a Classic raid Forever has not opened (left out)."""
+        zname, itype = zones.get(area) or (None, 0)
+        if not zname or not itype:
+            return None
+        place = places.of_name(zname)
+        if not place[0]:
+            return ''   # an instance Amisia does not know (a Classic raid Forever has not opened among them)
+        place = places.split(place, boss, npc)
+        if place[0] in closed or (place[0] in RAIDS and dungeon_key(place[0]) not in raid_keys):
+            return ''
+        return place
+
+    mob_rows, direct = {}, {}
+    for iid in sorted(found.get('items') or {}):
+        if iid in skip:
+            continue
+        rows, recs = [], []
+        for r in found['items'][iid]:
+            k, area = r['k'], r.get('area')
+            if k == 'drop':
+                npc, name = r.get('npc'), r.get('name')
+                if npc and (npc in att_known or npc in bosses):
+                    rows.append({'k': 'm', 'npc': npc, 'name': name, 'map': ui_of(area)})
+                    continue
+                place = dungeon(area, None if (name or '').lower() in ('trash', 'multiple npcs') else name, npc)
+                if place == '':
+                    continue
+                if place:
+                    if npc or (name or '').lower() in ('trash', 'multiple npcs'):
+                        recs.append(('world', src.add('W', f'Trash ({place[0]})', 0, 0)))
+                    elif dungeon_key(place[0]) in raid_keys:
+                        # a chest of a Forever raid ("Cache of the Warden"): a raid source, as its bosses' are
+                        recs.append(('raid', src.add('X', place[0], name, place[1] or 0, place[2] or 0, 1, 0)))
+                    else:
+                        recs.append(('dungeon', src.add('D', place[0], name, None, place[1], place[2], None)))
+                elif npc:
+                    rows.append({'k': 'm', 'npc': npc, 'name': name, 'map': ui_of(area)})
+                elif (name or '').lower() in ('world drop', 'multiple npcs', 'trash'):
+                    recs.append(('world', src.add('W', None, 0, 0, zone_ref(ui_of(area)))))
+                elif name:
+                    recs.append(('world', src.add('W', name, 0, 0, zone_ref(ui_of(area)))))
+            elif k == 'quest':
+                rows.append({'k': 'q', 'quest': r['quest'], 'title': r.get('title'), 'side': r.get('side'),
+                             'map': ui_of(area)})
+            elif k == 'vendor':
+                nid = r['npc']
+                n = (npcs or {}).get(nid) or {}
+                title = n.get('title')
+                kind = 'P' if is_pvp_vendor(title, r.get('name')) else 'V'
+                recs.append(('pvp' if kind == 'P' else 'vendor',
+                             src.add(kind, n.get('name') or r.get('name') or f'NPC {nid}', zone_ref(npc_zone(n, ui_of(area))) if n else zone_ref(ui_of(area)),
+                                     n.get('faction') or r.get('side'), title, None, nid)))
+        if rows:
+            mob_rows[iid] = rows
+        if recs:
+            direct[iid] = recs
+    names = found.get('npcs') or {}
+    out = foreverdb_records(mob_rows, src, places, facts, quests, npcs, zone_ref, npc_zone, quest_rec, obs, obs_quest,
+                            name_of=names.get)
+    for iid, recs in direct.items():
+        lst = out.setdefault(iid, [])
+        have = {num for _, num in lst}
+        for kind, num in recs:
+            if num not in have:
+                have.add(num)
+                lst.append((kind, num))
     return out
 
 
@@ -1419,7 +1514,7 @@ def vendor_price(item, npc, observed=None, offers=None, rep=None):
 
 def build(scan_items, collected, att, crafts=None, wowsrc=None,
           itemsparse=None, forever_raids=None, facts=None, prev_items=None, observed=None, scanned=None,
-          hand=None, questie=None, holidays=None, web=None, world=None):
+          hand=None, questie=None, holidays=None, web=None, world=None, wowsims=None):
     """Joins the sources to the items. att is the neutral form of tools/att_data.py (att_data.empty_db()
     for none); crafts client_crafts' form (None for none); observed the source
     collector's records (build_scan.collect_observed); scanned the quest scan's rewards
@@ -1431,7 +1526,9 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
     community sources (D-201: 'vendors' open_world.vendor_offers(), 'rep' item_reputation()): their vendors as V/P
     sources where no record names that vendor for the item yet (after the collector, before the hand file and
     QuestieDB), then for every vendor record of an item its price, standing and costs (vendor_price) in
-    src.prices {item: {npc: (copper, standing, costs)}}.
+    src.prices {item: {npc: (copper, standing, costs)}}. wowsims WoWSims' item sources
+    (wowsims_weights.load_item_sources with 'area_ui', F-346, D-252): after LootReserve, before the fan sites, only for
+    the items no source above names (wowsims_records).
     The ids any source names are kept as src.named (no_source). Returns the source
     records, the kept items {id: (item, source numbers, level, class mask, speed, skill line)}, the
     zone names, link counts, what was left out and why, wowsrc names without an item, and the ids to
@@ -1917,6 +2014,14 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
                 stats['lootreserve, known already'] = stats.get('lootreserve, known already', 0) + 1
                 continue
             note(iid, src.add('W', trash, 0, 0), 'lootreserve trash')
+
+    # --- WoWSims' item database (F-346, D-252): only for an item none of the sources above names; dungeon trash, the
+    # summoned bosses and chests, vendors and quests of items the other sources leave without a place
+    for iid, recs in wowsims_records(wowsims, src, places, facts, quests, npcs, zone_ref, npc_zone, quest_rec, obs,
+                                     obs_quest, area_ui=(wowsims or {}).get('area_ui'), closed=closed,
+                                     skip=set(found)).items():
+        for kind, num in recs:
+            note(iid, num, 'wowsims ' + kind)
 
     # --- fan-site item pages (D-157, step 2): after QuestieDB, site by site, each only for the items that still
     # have no source; a holiday item of the hand file stays out
@@ -2429,6 +2534,10 @@ def main(argv=None):
                     help=f'the open community sources\' cache (default {open_world.CACHE}; python3 tools/build.py sources '
                          'fills it, D-201): vendors, prices, costs and standings')
     ap.add_argument('--no-open-sources', action='store_true', help='leave the open community sources out')
+    ap.add_argument('--wowsims', default=wowsims_weights.WOWSIMS_CACHE,
+                    help=f'the WoWSims download (default {wowsims_weights.WOWSIMS_CACHE}; python3 tools/build.py wowsims '
+                         'fills it, F-346, D-252): item sources of its item database')
+    ap.add_argument('--no-wowsims', action='store_true', help='leave WoWSims\' item sources out')
     ap.add_argument('--show-unmatched', action='store_true')
     ap.add_argument('--itemsparse', help='ItemSparse CSV export of the Forever client (wago.tools, with hotfixes), or a '
                                          'folder holding ItemSparse[.<build>].csv; refreshes tools/gear_itemsparse.json')
@@ -2527,9 +2636,13 @@ def main(argv=None):
     client_rep = client_reputation(args.wago)
     rep = item_reputation(client_rep, att.get('item_rep'), standings)
     world['rep'] = rep
+    # WoWSims' item database (F-346, D-252): read from its cache only, never downloaded here; its zones are AreaTable ids
+    wowsims = None if args.no_wowsims else wowsims_weights.load_item_sources(args.wowsims)
+    if wowsims:
+        wowsims['area_ui'] = (questie or {}).get('zones') or questie_data.area_zones(args.wago)
     src, keep, zone_rows, stats, dropped, unmatched, missing = build(
         scan_items, collected, att, crafts, wowsrc, itemsparse, forever_raids, facts,
-        prev_items, observed, scanned, hand, questie, holidays, web, world)
+        prev_items, observed, scanned, hand, questie, holidays, web, world, wowsims)
     if world.get('vendors'):
         took = {k: v for k, v in stats.items() if k.startswith('open ') or k.startswith('vendor ')}
         rev = open_world.revisions(args.open_sources)
@@ -2545,6 +2658,10 @@ def main(argv=None):
     if questie:
         took = {k[len('questie '):]: v for k, v in stats.items() if k.startswith('questie ')}
         log(f'QuestieDB: {sum(took.values())} sources for items no other source names: {took}')
+    if wowsims:
+        took = {k[len('wowsims '):]: v for k, v in stats.items() if k.startswith('wowsims ')}
+        log(f'WoWSims {(wowsims.get("commit") or "?")[:10]}: {len(wowsims["items"])} items with a source, '
+            f'{sum(took.values())} sources for items no other source names: {took}')
     web_took = {}
     for site in web:
         took = {k[len(f'web {site} '):]: v for k, v in stats.items() if k.startswith(f'web {site} ')}
@@ -2568,6 +2685,11 @@ def main(argv=None):
         sources.append(open_raidloot.CREDIT + (f' at {rev[:10]}' if rev else '') + ' (the Forever raids\' boss loot, F-319)')
     if questie and any(k.startswith('questie ') for k in stats):
         sources.append(questie_data.QUESTIE_SOURCE + (f' at {questie["commit"][:10]}' if questie.get('commit') else ''))
+    if wowsims and any(k.startswith('wowsims ') for k in stats):
+        sources.append(f"WoWSims' item database for WoW Forever (github.com/{wowsims_weights.WOWSIMS_REPO}, "
+                       f'{wowsims_weights.WOWSIMS_LICENSE}; see LICENSES/WoWSims-MIT.txt)'
+                       + (f' at {wowsims["commit"][:10]}' if wowsims.get('commit') else '')
+                       + ' (dungeon trash, summoned bosses and chests, vendors, quests of items no other source names, F-346)')
     for site, took in web_took.items():
         if took:
             sources.append(web_sources.credit(site))

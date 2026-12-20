@@ -32,7 +32,8 @@ questie  downloads QuestieDB's WoW Forever data (data/Forever/*.lua, LICENSE.md,
          (tools/questie_data.py), one request at a time. data reads that cache only and never downloads it;
          without it the gear build has no QuestieDB sources.
 wowsims  downloads the WoWSims presets for WoW Forever (ui/specs/*/*/presets.ts, the classes' *_ep.ts, the gear_sets,
-         proto/common.proto, LICENSE of github.com/wowsims/forever, MIT, F-230, F-239, D-161) through the GitHub API
+         proto/common.proto, the item database assets/database/db.json (F-346), LICENSE of github.com/wowsims/forever,
+         MIT, F-230, F-239, D-161) through the GitHub API
          into ~/addons/_cache/wowsims (tools/wowsims_weights.py), one request at a time; by hand before a release.
          data reads that cache only (the weight templates SIM and the gear sets SETS of GearWeights.lua) and never
          downloads it; without it there are no templates and no sets.

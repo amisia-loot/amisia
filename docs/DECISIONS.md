@@ -4839,6 +4839,9 @@ Umschalter, das Fenster), `tools/tests/test_score_parity.py::test_an_own_set_sco
 **Nachtrag 2026-11-27 (F-239, D-173):** Der WoWSims-Download liefert jetzt auch die Ausrüstungs-Sets (`SETS` in
 `GearWeights.lua`, die "Bekannten Sets" der Planer-Vorlagen), nicht nur die Gewichte-Vorlagen; MIT wie dort.
 
+**Nachtrag 2026-12-21 (F-346, D-252):** Auch die Item-Datenbank `assets/database/db.json` gehört zum Download; ihre
+Item-Quellen füllen in `GearData.lua` die Items, die keine andere Quelle erklärt. Regeln in D-252.
+
 ## D-162 Berufe der Gilde: Zählung wie "Hergestellt von", Rezept-Wunsch privat, Rückwärtsindex erst bei Bedarf
 
 **Datum:** 2026-11-23
@@ -7380,3 +7383,31 @@ Bossen, ohne den Endboss The Wild King. Ohne die Markierung endete ein Lauf ohne
 `tools/tests/test_build_dungeons.py` es an (es erwartet genau einen Bonus-Boss, Umbrinoth). Ältere Läufe in den Barrow Deeps
 ohne Umbrinoth bleiben "Nicht beendet".
 **Durchgesetzt durch:** `tests/test_bonus_boss.lua`, `tools/tests/test_build_dungeons.py`.
+
+## D-252 Item-Quellen aus der WoWSims-Item-Datenbank: nur wo keine andere Quelle etwas sagt
+
+**Datum:** 2026-12-21
+**Entscheidung:** (F-346, Nutzer 2026-12-21 nach dem Vergleich mit einem anderen Forever-Addon, dessen Dungeon-Extras aus derselben
+Datenbank stammen: "WoWSims-Quellen einbauen") Die Item-Datenbank von WoWSims für Forever (`assets/database/db.json` von
+`github.com/wowsims/forever`, MIT wie D-161) ist eine Quelle für `Data/GearData.lua`.
+- **Laden:** nur `tools/wowsims_weights.py` (`build.py wowsims`, von Hand) lädt sie mit den Vorlagen in `~/addons/_cache/wowsims`;
+  `build.py data` liest nur den Cache, ohne ihn keine Quellen von dort.
+- **Nur Lücken:** `build_gear.wowsims_records` gibt nur Items eine Quelle, die keine Quelle davor nennt; Reihenfolge nach
+  LootReserve, vor den Fan-Seiten (D-157 Schritt 2). Nur Items der Phase 1 (eine spätere Phase ist noch nicht im Spiel), nur
+  Drops, Quests und Händler; Herstellung, Ruf und PvP sagen die Client-Tabellen und die anderen Quellen.
+- **Abbildung:** ein NPC wie ForeverDBs Mob-Zeilen (Boss der Fakten, Boss oder Trash bei AllTheThings, Rare, Mob der Zone); ein
+  Mob, den niemand kennt, in einem Dungeon und WoWSims' "Trash" als Trash des Dungeons; eine Truhe als D, in einem Forever-Raid
+  als X; "World Drop" als Weltdrop; Quest und Händler mit dem Eintrag von AllTheThings, wo es einen hat. Eine Instanz, die
+  Amisia nicht kennt, und ein klassischer Raid, den Forever nicht geöffnet hat, bleiben draußen.
+- **Nichts vom anderen Addon:** Dessen Dateien stehen unter "All Rights Reserved" und nennen Wowhead als Quelle für Händler und
+  Weltbosse. Sie dienten nur als Hinweis, welche offene Quelle Lücken füllt; übernommen ist nichts daraus.
+- **Stand des Downloads:** WoWSims-Commit 3b9c125a9b, derselbe wie für Vorlagen und Sets. Der neuere Stand (23ec341df7) hat
+  Vorlagen umbenannt und berechnet manche Gewichte; mit ihm fielen 3 Vorlagen und 7 Sets weg. Er kommt erst mit einer neuen
+  Zuordnung in `SPECS`/`SET_NAMES` (`build.py wowsims --ref` bzw. `tools/wowsims_weights.py --ref`).
+**Grund:** 484 Items standen ohne Quelle im Planer, darunter das ganze Dungeon-Set-Angebot von Deliana und Mokvar.
+**Folge:** Erster Bau: 143 Quellen (142 Händler, ein Dungeon-Drop), 71 Items verlassen "ohne bekannte Quelle". Der neuere
+WoWSims-Stand nennt zusätzlich die Set-Teile der Forever-Raids am Boss ihrer Marke (107 Quellen); D-221 lässt diese Quelle
+offen. Der Kopf von `GearData.lua` nennt WoWSims mit `LICENSES/WoWSims-MIT.txt`.
+**Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_wowsims_item_sources_only_fill_what_no_other_source_names`,
+`tools/tests/test_wowsims_weights.py::test_the_item_sources_are_read_from_the_database`,
+`tools/tests/test_contracts.py::test_every_generated_file_names_its_generator_and_sources`.

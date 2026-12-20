@@ -5,8 +5,8 @@ Amisia/LICENSES/THIRD-PARTY.md and ships its licence text as Amisia/LICENSES/WoW
 
 refresh() (`python3 tools/build.py wowsims`) downloads through the GitHub API, one request after the other, only
 the files ui/specs/<class>/<spec>/presets.ts, the weights a class shares (ui/specs/<class>/*_ep.ts), the gear sets
-(ui/specs/<class>/<spec>/gear_sets/*.gear.json and *.gear.siml), proto/common.proto (the slot order) and
-the repository's LICENSE into ~/addons/_cache/wowsims (or
+(ui/specs/<class>/<spec>/gear_sets/*.gear.json and *.gear.siml), proto/common.proto (the slot order), the item
+database assets/database/db.json (its item sources, F-346, D-252: load_item_sources) and the repository's LICENSE into ~/addons/_cache/wowsims (or
 $AMISIA_WOWSIMS_CACHE), outside the repo. `build.py data` never downloads: load() reads the cache, and a missing
 cache means no templates (a printed note).
 
@@ -37,7 +37,7 @@ WOWSIMS_LICENSE = 'MIT'
 WOWSIMS_SOURCE = f'WoWSims for WoW Forever (github.com/{WOWSIMS_REPO}, {WOWSIMS_LICENSE}; see LICENSES/THIRD-PARTY.md)'
 USER_AGENT = 'Amisia-build-tool/1.0 (tools/wowsims_weights.py; +https://amisia-loot.github.io)'
 # proto/common.proto: the ItemSlot order of a gear set's items (SLOT_ORDER below)
-KEEP_FILES = ('LICENSE', 'proto/common.proto')
+KEEP_FILES = ('LICENSE', 'proto/common.proto', 'assets/database/db.json')
 PAUSE = 1.0   # seconds between two requests
 PRESETS = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/presets\.ts$')
 # a class's shared weights that its specs' presets import (druid/feral_ep.ts: the bear's and the cat's)
@@ -509,6 +509,56 @@ def load_sets(base=WOWSIMS_CACHE, names=None, known=(), levels=None, quiet=False
     return {c: sets[c] for c in CLASS_ORDER if c in sets}
 
 
+# ---------------------------------------------------------------- item sources (F-346, D-252)
+DB_FILE = 'assets/database/db.json'
+SOURCE_SIDE = {1: 'A', 2: 'H'}
+
+
+def load_item_sources(base=WOWSIMS_CACHE, quiet=False):
+    """The item sources of WoWSims' item database (assets/database/db.json) for build_gear.wowsims_records:
+    {'items': {item id: [record, ...]}, 'npcs': {npc id: name}, 'zones': {area id: (name, instance type)},
+    'commit': str or None}; None (with a note) when the download has no database.
+
+    A record is {'k': 'drop', 'npc': id or None, 'name': the NPC's or WoWSims' other name ("Trash", "World Drop",
+    "Multiple NPCs", a chest), 'area': AreaTable id or None}, {'k': 'quest', 'quest': id, 'title', 'side': 'A'/'H'/None,
+    'area'} or {'k': 'vendor', 'npc': id, 'name', 'side', 'area'}. Left out: items WoWSims marks as a later phase than 1
+    (not in the game yet), and its crafted, reputation and PvP sources (the client's tables and the other sources say
+    those with the recipe, standing and rank)."""
+    path = os.path.join(base, *DB_FILE.split('/'))
+    if not os.path.exists(path):
+        if not quiet:
+            log(f'no WoWSims item database in {base} (python3 tools/build.py wowsims): no item sources from it')
+        return None
+    with open(path, encoding='utf-8') as fh:
+        db = json.load(fh)
+    npcs = {n['id']: n.get('name') for n in db.get('npcs') or () if isinstance(n, dict) and n.get('id')}
+    zones = {z['id']: (z.get('name'), z.get('instanceType') or 0) for z in db.get('zones') or ()
+             if isinstance(z, dict) and z.get('id')}
+    items = {}
+    for it in db.get('items') or ():
+        if not isinstance(it, dict) or not isinstance(it.get('id'), int) or (it.get('phase') or 1) > 1:
+            continue
+        recs = []
+        for s in it.get('sources') or ():
+            if not isinstance(s, dict):
+                continue
+            d, q, v = s.get('drop'), s.get('quest'), s.get('soldBy')
+            if isinstance(d, dict):
+                npc = d.get('npcId') if isinstance(d.get('npcId'), int) else None
+                name = d.get('otherName') or (npcs.get(npc) if npc else None)
+                if npc or name:
+                    recs.append({'k': 'drop', 'npc': npc, 'name': name, 'area': d.get('zoneId')})
+            elif isinstance(q, dict) and isinstance(q.get('id'), int):
+                recs.append({'k': 'quest', 'quest': q['id'], 'title': q.get('name'),
+                             'side': SOURCE_SIDE.get(q.get('faction')), 'area': q.get('zoneId')})
+            elif isinstance(v, dict) and isinstance(v.get('npcId'), int):
+                recs.append({'k': 'vendor', 'npc': v['npcId'], 'name': v.get('npcName') or npcs.get(v['npcId']),
+                             'side': SOURCE_SIDE.get(v.get('faction')), 'area': v.get('zoneId')})
+        if recs:
+            items[it['id']] = recs
+    return {'items': items, 'npcs': npcs, 'zones': zones, 'commit': commit_of(base)}
+
+
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description='Download the WoWSims Forever presets into the cache (F-230, D-161).')
@@ -527,6 +577,9 @@ def main(argv=None):
     sets = load_sets(args.dest, names, (), levels, quiet=True)
     for cls in sorted(sets or {}):
         log(f'  sets {cls}: ' + ', '.join(f'{t["name"]} ({len(t["items"])})' for t in sets[cls]))
+    found = load_item_sources(args.dest)
+    if found:
+        log(f'  item sources: {len(found["items"])} items of phase 1 with a drop, quest or vendor')
 
 
 if __name__ == '__main__':

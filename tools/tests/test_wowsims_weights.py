@@ -84,6 +84,8 @@ def test_the_download_keeps_the_presets_the_gear_sets_and_the_licence_only():
     # the gear sets (F-239) and the proto with their slot order
     assert ws.kept('ui/specs/priest/dps/gear_sets/p1.gear.json') and ws.kept('ui/specs/mage/dps/gear_sets/preraidFire.gear.json')
     assert ws.kept('ui/specs/hunter/dps/gear_sets/prebis_weave.gear.siml') and ws.kept('proto/common.proto')
+    # the item database (F-346): its item sources
+    assert ws.kept('assets/database/db.json') and not ws.kept('assets/database/db.bin')
     assert not ws.kept('ui/specs/priest/dps/gear_sets/notes.md') and not ws.kept('ui/specs/priest/dps/builds/x.build.json')
     assert not ws.kept('sim/priest/shadow.go') and not ws.kept('README.md')
     assert not ws.kept('ui/specs/priest/dps/sim.tsx')
@@ -273,3 +275,26 @@ def test_the_real_gear_sets_read():
     sets = ws.load_sets(quiet=True)
     arcane = next(t for t in sets['MAGE'] if t['name'] == 'Arkan Pre-BiS')
     assert arcane['spec'] == 'arcane' and len(arcane['items']) >= 15
+
+
+def test_the_item_sources_are_read_from_the_database(tmp_path, capsys):
+    # F-346, D-252: drops, quests and vendors of phase 1; crafted, reputation and PvP left to the other sources
+    assert ws.load_item_sources(str(tmp_path)) is None and 'no WoWSims item database' in capsys.readouterr().err
+    db = {'items': [
+        {'id': 1, 'phase': 1, 'sources': [{'drop': {'difficulty': 1, 'npcId': 10, 'zoneId': 2017}},
+                                          {'drop': {'difficulty': 1, 'zoneId': 2017, 'otherName': 'Trash'}}]},
+        {'id': 2, 'phase': 1, 'sources': [{'quest': {'id': 53, 'name': 'Sweet Amber', 'faction': 1, 'zoneId': 40}},
+                                          {'soldBy': {'npcId': 7, 'npcName': 'Lina', 'zoneId': 1519, 'faction': 2}}]},
+        {'id': 3, 'phase': 2, 'sources': [{'drop': {'npcId': 10, 'zoneId': 2017}}]},
+        {'id': 4, 'sources': [{'crafted': {'profession': 2, 'spellId': 1}}, {'rep': {'repFactionId': 509}}, {'pvp': {}}]},
+        {'id': 'x', 'sources': [{'drop': {'npcId': 10}}]}],
+        'npcs': [{'id': 10, 'name': 'Baron', 'zoneId': 2017}], 'zones': [{'id': 2017, 'name': 'Stratholme', 'instanceType': 1}]}
+    (tmp_path / 'assets' / 'database').mkdir(parents=True)
+    (tmp_path / 'assets' / 'database' / 'db.json').write_text(json.dumps(db), encoding='utf-8')
+    (tmp_path / 'COMMIT').write_text('abc\n', encoding='utf-8')
+    got = ws.load_item_sources(str(tmp_path))
+    assert got['commit'] == 'abc' and got['zones'] == {2017: ('Stratholme', 1)} and got['npcs'] == {10: 'Baron'}
+    assert got['items'] == {
+        1: [{'k': 'drop', 'npc': 10, 'name': 'Baron', 'area': 2017}, {'k': 'drop', 'npc': None, 'name': 'Trash', 'area': 2017}],
+        2: [{'k': 'quest', 'quest': 53, 'title': 'Sweet Amber', 'side': 'A', 'area': 40},
+            {'k': 'vendor', 'npc': 7, 'name': 'Lina', 'side': 'H', 'area': 1519}]}

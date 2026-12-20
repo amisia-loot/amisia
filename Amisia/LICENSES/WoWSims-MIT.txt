@@ -1,6 +1,7 @@
 Amisia/Data/GearWeights.lua (its table SIM: the weight templates of the own weights, F-230) is generated in part from the
 stat weights of the WoWSims simulation for WoW Forever (https://github.com/wowsims/forever, the files
-ui/specs/*/*/presets.ts), used under this licence:
+ui/specs/*/*/presets.ts), and Amisia/Data/GearData.lua (item sources of items no other source names, F-346) in part
+from its item database (assets/database/db.json), used under this licence:
 
 MIT License
 

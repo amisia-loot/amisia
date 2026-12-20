@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-346 Item-Quellen aus WoWSims
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du im Ausrüstungsplaner ein Teil des Dungeon-Sets 2 (z. B. von "Battlegear of Heroism") ansiehst, dann steht als Quelle der Händler Deliana (Eisenschmiede) bzw. Mokvar (Orgrimmar).
+- Prüfung: Wenn du im Planer "ohne bekannte Quelle" einschaltest, dann sind es 71 Items weniger als vorher.
+- Notiz: DECISIONS D-252. Nur für Items, die keine andere Quelle erklärt, nur Phase 1.
+
 ### F-343 Bonus-Boss: Umbrinoth zählt nicht zum Durchgang
 - Version: 2.161.2
 - Status: gebaut

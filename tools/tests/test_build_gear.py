@@ -979,6 +979,47 @@ def test_foreverdb_item_sources_become_records_after_questie():
     assert stats['foreverdb pvp'] == 1 and stats['foreverdb quest'] == 1
 
 
+def test_wowsims_item_sources_only_fill_what_no_other_source_names():
+    # F-346, D-252: WoWSims' item database after the others, only for items still without a source
+    a = att(instances=DEADMINES, npcs={645: npc('Cookie', {'boss'}, zone=291, inst=63),
+                                       900: npc('Deliana', {'vendor'}, zone=1455, faction='A')})
+    zones = {1581: ('The Deadmines', 1), 2159: ("Onyxia's Lair", 2), 2717: ('Molten Core', 2), 12: ('Elwynn Forest', 0)}
+    found = {'zones': zones, 'npcs': {777: 'Defias Squallshaper'}, 'area_ui': {12: 1429, 1581: 291}, 'items': {
+        1: [{'k': 'drop', 'npc': 645, 'name': 'Cookie', 'area': 1581}],
+        2: [{'k': 'drop', 'npc': 777, 'name': 'Defias Squallshaper', 'area': 1581}],
+        3: [{'k': 'drop', 'npc': None, 'name': 'Trash', 'area': 1581}],
+        4: [{'k': 'drop', 'npc': None, 'name': 'Gordok Tribute', 'area': 1581}],
+        5: [{'k': 'drop', 'npc': None, 'name': 'Cache of the Warden', 'area': 2159}],
+        6: [{'k': 'drop', 'npc': None, 'name': 'World Drop', 'area': None}],
+        7: [{'k': 'drop', 'npc': 778, 'name': None, 'area': 12}],
+        8: [{'k': 'vendor', 'npc': 900, 'name': 'Deliana', 'side': 'A', 'area': 1537}],
+        9: [{'k': 'vendor', 'npc': 901, 'name': 'Mokvar', 'side': 'H', 'area': 12}],
+        10: [{'k': 'quest', 'quest': 4711, 'title': 'Die Fackel', 'side': 'H', 'area': 12}],
+        11: [{'k': 'drop', 'npc': None, 'name': 'Trash', 'area': 2717}],
+        12: [{'k': 'vendor', 'npc': 901, 'name': 'Mokvar', 'side': 'H', 'area': 12}]}}
+    items = {12: [{'k': 'o', 'name': 'Arena Chest'}]}
+    scan = {i: scan_item(f'Item {i}', q=3) for i in found['items']}
+    src, keep, _, stats, *_ = build_gear.build(scan, {}, a, facts=FACTS, world={'items': items}, wowsims=found)
+
+    def recs(i):
+        return [src.rows[n - 1] for n in keep[i][1]] if i in keep else None
+    assert recs(1)[0][:3] == ('D', 'The Deadmines', 'Cookie'), 'an NPC AllTheThings knows goes as ForeverDB\'s mobs'
+    assert recs(2) == [('W', 'Trash (The Deadmines)', 0, 0)], 'a mob nobody knows inside a dungeon: its trash'
+    assert recs(3) == [('W', 'Trash (The Deadmines)', 0, 0)]
+    assert recs(4)[0][:3] == ('D', 'The Deadmines', 'Gordok Tribute'), 'a chest of a dungeon under its name'
+    assert recs(5)[0][:3] == ('X', "Onyxia's Lair", 'Cache of the Warden'), 'a chest of an open raid: a raid source'
+    assert recs(6) == [('W', None, 0, 0)], 'a world drop'
+    assert recs(7) == [('W', 'NPC 778', 0, 0, 1429, 778)], 'a mob outside: its zone from the area'
+    assert recs(8) == [('V', 'Deliana', 1455, 'A', None, None, 900)], "AllTheThings' record of the vendor"
+    assert recs(9) == [('V', 'Mokvar', 1429, 'H', None, None, 901)]
+    assert recs(10) == [('Q', 'Die Fackel', 0, 0, 'H', 1429, 4711, 0)]
+    assert recs(11) is None, 'a Classic raid Forever has not opened'
+    assert recs(12) == [('W', 'Arena Chest', 0, 0)], 'another source first: WoWSims adds nothing'
+    assert stats['wowsims vendor'] == 2 and stats['wowsims quest'] == 1
+    # without the database nothing changes
+    assert build_gear.wowsims_records(None, src, None, (), {}, {}, None, None, None, {}, None) == {}
+
+
 def test_supply_officers_are_pvp_and_holiday_items_stay_out(tmp_path):
     # user 2026-11-20: battleground supply officers count as PvP vendors; holiday items leave the gear data
     assert build_gear.is_pvp_vendor('Silverwing Supply Officer') and build_gear.is_pvp_vendor('Frostwolf Supply Officer')
