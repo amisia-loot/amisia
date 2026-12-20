@@ -1,6 +1,6 @@
 # Spec: Händlergunst mit Kisten und Handwerksaufträgen, Berufs-Spezialisierungen
 
-Stand: 2026-12-21 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-21 · Status: freigegeben (2026-12-21) ·
 Feature: F-345
 
 Nutzer 2026-12-21 mit Datendateien eines anderen Addons: "Helfen uns diese Dateien beim Modul für Berufe?", dann
@@ -119,4 +119,8 @@ schon gibt (F-035, D-19). Keine Nachricht, kein Einfügen.
 
 ## Entscheidungen
 
-Noch keine.
+Nutzer 2026-12-21: "Passt, alle Vorschläge" ->
+- Frage 1: Ruf je Auftrag misst Amisia beim Abgeben selbst (Scan, D-34); bis dahin nur der Rang.
+- Frage 2: eigene Einstellung "Kisten und Aufträge im Item-Tooltip", ab Werk an.
+- Frage 3: Spezialisierungen als Karte auf der Seite des Berufs.
+- Frage 4: der eigene Stand bei der Handelsfraktion im Kopf von "Aufträge".

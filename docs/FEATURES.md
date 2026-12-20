@@ -2223,6 +2223,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du im Raid "Raid fragen" klickst, dann stehen nach 10 Sekunden die Raidmitglieder ohne Amisia grau mit "kein Amisia?".
 - Notiz: DECISIONS D-170, Spec `docs/specs/2026-11-25-amisia-versionen.md` (Nutzer 2026-11-25: "Eigene Seite"). Alle Clients (Reiter Gilde, auch TBC/Era); die Liste auf "Über und Befehle" ist jetzt eine Zeile mit Link.
 
+### F-345 Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du unter Berufe > Händlergunst "Kisten" wählst, dann stehen 30 Kisten nach Stufe, jede mit ihren Bündeln, Mengen und der Gunst, und eine Kiste aus deinen Taschen steht oben.
+- Prüfung: Wenn du von einem Bündel genug in Taschen oder Bank hast, dann ist seine Zeile grün.
+- Prüfung: Wenn du "Aufträge" wählst, dann steht jeder Auftrag mit Item, Rang, Kunde und Zone; ein Klick auf den Kunden setzt den Wegpunkt; Aufträge der anderen Fraktion fehlen.
+- Prüfung: Wenn ein Gildenmitglied das verlangte Item herstellen kann, dann steht sein Name beim Auftrag.
+- Prüfung: Wenn du als Ingenieur ab Stufe 30 die Karte "Spezialisierung" öffnest, dann siehst du Gnomen- und Goblin-Ingenieur mit den Quests deiner Fraktion; hast du eines gelernt, ist es markiert und das andere ausgegraut.
+- Notiz: Spec `docs/specs/2026-12-21-kisten-auftraege-spezialisierungen.md` (freigegeben 2026-12-21).
+
 ### F-233 Berufe der Gilde: Übersicht, Material-Suche, Rezept-Wunsch
 - Version: 2.107.0
 - Status: gebaut
