@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-341 SR-Zeilen ganz lesen
+- Version: 2.161.1
+- Status: gebaut
+- Prüfung: Wenn du auf der SR-Seite (Items oder Alte Raids) eine Zeile anklickst, deren Namen abgeschnitten sind, dann zeigt der Tooltip alle Namen und wer es bekam.
+- Prüfung: Wenn du dieselbe Zeile noch einmal anklickst, dann kommt wieder der Item-Tooltip.
+- Notiz: Wunsch des Nutzers 2026-12-20 mit Bild der alten Raids. Shift-Klick fügt weiter den Link ein.
+
 ### F-340 Gelöschte SR-Liste und „Immer ich“ erreichen alle
 - Version: 2.161.1
 - Status: gebaut

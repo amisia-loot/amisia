@@ -34,6 +34,22 @@ assert(type(head.drop.label) == "table" and head.drop.raidLabel ~= nil, "the lin
 head.drop:GetScript("OnEnter")(head.drop)
 head.drop:GetScript("OnLeave")(head.drop)
 assert(f.list.rows[2].item.kind == "item" and has(f.list.rows[2].item.text, "Kim Eisherz"), "who reserved what")
+-- a click shows the whole row in lines of four names, the "bekam" part in its own colour (user 2026-12-20)
+do
+    local lines, add = {}, GameTooltip.AddLine
+    GameTooltip.AddLine = function(_, t) lines[#lines + 1] = t end
+    local row = f.list.rows[2]
+    row.item.text = "A1, A2, A3, A4, A5, A6" .. "|cff8f86a3 · |r" .. "|cff4fbf7abekam: B1, B2, B3, B4, B5|r"
+    row:Click()
+    GameTooltip.AddLine = add
+    assert(#lines == 5, "title, two lines of names, two of bekam: " .. #lines)
+    assert(lines[2] == "A1, A2, A3, A4," and lines[3] == "A5, A6", tostring(lines[2]) .. " / " .. tostring(lines[3]))
+    assert(lines[4] == "|cff4fbf7abekam: B1, B2, B3, B4,|r" and lines[5] == "|cff4fbf7aB5|r", tostring(lines[4]) .. " / " .. tostring(lines[5]))
+    assert(row.whole == true, "shown whole")
+    row:Click()
+    assert(not row.whole, "a second click: the usual tooltip")
+    row:GetScript("OnLeave")(row)
+end
 head:Click()
 NS.Refresh()
 assert(not f.list.rows[2]:IsShown() or f.list.rows[2].item.kind ~= "item", "a click closes it")

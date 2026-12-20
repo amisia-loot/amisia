@@ -239,6 +239,24 @@ local HEADS = {
     old = { L["Raid##Spalte"], "", L["Reserviert von"] },
 }
 
+-- The whole text of a row's last column in lines for a tooltip (user 2026-12-20: "diese Zeilen ganz lesen"): its parts
+-- (split at " · "), each in lines of at most FULL_PER names; a part in one colour keeps it on every line.
+local FULL_PER = 4
+local function fullLines(text)
+    local out = {}
+    for seg in (tostring(text or "") .. GREY .. " · |r"):gmatch("(.-)" .. GREY:gsub("%p", "%%%0") .. " · |r") do
+        local code, inner = seg:match("^(|c%x%x%x%x%x%x%x%x)(.*)|r$")
+        if not (code and not inner:find("|r", 1, true)) then code, inner = nil, seg end
+        local names = {}
+        for x in (inner .. ", "):gmatch("(.-), ") do names[#names + 1] = x end
+        for i = 1, #names, FULL_PER do
+            local line = table.concat(names, ", ", i, math.min(#names, i + FULL_PER - 1)) .. (i + FULL_PER <= #names and "," or "")
+            out[#out + 1] = code and (code .. line .. "|r") or line
+        end
+    end
+    return out
+end
+
 local function buildRow(r)
     r.sel = W.SelectBar(r)
     r.a = col(r, COL_A, COL_A_W)
@@ -287,12 +305,22 @@ local function buildRow(r)
             ns.Refresh()
             return
         end
-        if e and e.kind == "item" and IsShiftKeyDown and IsShiftKeyDown() then insertLink(itemLink(e.item)) end
+        if e and e.kind == "item" and IsShiftKeyDown and IsShiftKeyDown() then insertLink(itemLink(e.item)) return end
+        -- a click shows the whole row, a second one the usual tooltip again
+        if e and (e.kind == "item" or e.kind == "raider") and e.text and e.text ~= "" then
+            self.whole = not self.whole
+            self:GetScript("OnEnter")(self)
+        end
     end)
     r:SetScript("OnEnter", function(self)
         local e = self.item
         if not e then return end
-        if e.kind == "item" and GameTooltip.SetHyperlink then
+        if self.whole and (e.kind == "item" or e.kind == "raider") then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(e.kind == "item" and itemText(e.item) or (page and page.ctx and coloured(page.ctx, e.name) or e.name), 1, 0.82, 0)
+            for _, line in ipairs(fullLines(e.text)) do GameTooltip:AddLine(line, 1, 1, 1) end
+            GameTooltip:Show()
+        elseif e.kind == "item" and GameTooltip.SetHyperlink then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetHyperlink(itemLink(e.item))
             GameTooltip:Show()
@@ -313,7 +341,7 @@ local function buildRow(r)
             GameTooltip:Show()
         end
     end)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnLeave", function(self) self.whole = nil; GameTooltip:Hide() end)
 end
 
 -- Every field of a pooled row is set here, so nothing of an earlier entry stays.
@@ -518,14 +546,14 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         end
         f.list:SetItems(list)
         if shown == "old" then
-            f.hint:SetText(#history > 0 and L["Ein Klick auf einen Raid klappt ihn auf oder zu. Bis zu %d Raids."]:format(10) or "")
+            f.hint:SetText(#history > 0 and L["Ein Klick auf einen Raid klappt ihn auf oder zu, auf eine Zeile zeigt sie ganz. Bis zu %d Raids."]:format(10) or "")
         elseif not sr then
             -- the empty state over the list says how to import
             f.hint:SetText("")
         elseif shown == "check" then
             f.hint:SetText(#list == 0 and L["Nichts zu prüfen."] or L["Vorschläge korrigieren den Namen und gelten auch für kommende Listen."])
         elseif shown == "items" then
-            f.hint:SetText(L["Shift-Klick auf ein Item fügt den Link in den Chat ein."])
+            f.hint:SetText(L["Ein Klick zeigt die ganze Zeile, Shift-Klick auf ein Item fügt den Link in den Chat ein."])
         else
             f.hint:SetText("")
         end

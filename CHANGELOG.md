@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(raid): a click on a soft-reserve row shows the whole row (F-341)
+
+    Long lists of names and "got" entries were cut off. A click on an item or raider row now shows every name in the
+    tooltip; a second click shows the item tooltip again.
+
 - fix(raid): a deleted SR list also leaves raiders who missed the message, and an "Always me" loot lead's rounds reach late joiners (F-340)
 
     Deleting or cancelling an SR list is repeated a few times, so a raider who was briefly away or in a fight loses
