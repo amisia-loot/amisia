@@ -192,9 +192,13 @@ def test_a_build_after_the_trim_gives_the_same_data(tmp_path):
     import att_data
     import build_bis
     import build_gear
-    with open(REAL_SV, encoding='utf-8', errors='replace') as fh:
+    # one copy for both builds: the game may save anew while this runs (it did during the release of 2026-12-20)
+    sv = str(tmp_path / 'synced' / 'Amisia.lua')
+    os.mkdir(os.path.dirname(sv))
+    shutil.copy2(REAL_SV, sv)
+    with open(sv, encoding='utf-8', errors='replace') as fh:
         text = fh.read()
-    full = build_scan.load_sv(REAL_SV)
+    full = build_scan.load_sv(sv)
     trimmed_path = tmp_path / 'Amisia.lua'
     trimmed_sv(text, trimmed_path)
     trimmed = build_scan.load_sv(str(trimmed_path))
@@ -227,7 +231,7 @@ def test_a_build_after_the_trim_gives_the_same_data(tmp_path):
         outs = []
         shipped = open(build_gear.NOSRC_OUT, 'rb').read() if os.path.exists(build_gear.NOSRC_OUT) else None
         tags_before = open(build_gear.QUEST_TAGS, 'rb').read() if os.path.exists(build_gear.QUEST_TAGS) else None
-        for name, path in (('before', REAL_SV), ('after', str(trimmed_path))):
+        for name, path in (('before', sv), ('after', str(trimmed_path))):
             out = tmp_path / f'GearData.{name}.lua'
             build_gear.main(['--sv', path, '--scan-archive', str(archive), '--out', str(out), '--no-wowsrc'])
             outs.append(out.read_text(encoding='utf-8'))
@@ -244,7 +248,7 @@ def test_a_build_after_the_trim_gives_the_same_data(tmp_path):
 
     # data/forever.js, built by build_scan.py from each (no icons; the drop archive a copy)
     outs = []
-    for name, path in (('before', REAL_SV), ('after', str(trimmed_path))):
+    for name, path in (('before', sv), ('after', str(trimmed_path))):
         drops = tmp_path / f'drop_obs.{name}.json'
         shutil.copy(os.path.join(ROOT, 'tools', 'drop_obs.json'), drops)
         out = tmp_path / f'forever.{name}.js'
