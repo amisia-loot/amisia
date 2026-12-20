@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(raid): an item the loot lead won by group loot only to hand out counts once, for whoever got it (F-342)
+
+    When you win an item under group loot and then award it to someone else yourself, that award replaces your group
+    loot win, so the old raids and the award history no longer name you as well. Undo brings it back.
+
 ## [v2.161.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.1) (2026-12-20)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.0...v2.161.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

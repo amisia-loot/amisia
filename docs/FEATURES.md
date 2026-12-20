@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-342 Weitergegebene Gruppenbeute zählt nur einmal
+- Version: 2.161.2
+- Status: gebaut
+- Prüfung: Wenn die Lootleitung ohne Plündermeister ein Item per Bedarf gewinnt und es danach an einen Raider vergibt, dann steht bei den alten Raids hinter "bekam" nur der Raider.
+- Prüfung: Wenn sie danach "Rückgängig" klickt, dann steht wieder ihr Gruppenbeute-Gewinn da.
+- Notiz: DECISIONS D-231 Nachtrag. Gilt für neue Vergaben; die vom 20.12. bleiben, bis jemand sie löscht.
+
 ### F-341 SR-Zeilen ganz lesen
 - Version: 2.161.1
 - Status: gebaut

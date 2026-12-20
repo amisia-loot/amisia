@@ -6913,6 +6913,13 @@ speichern wer was bekommen hat ohne plündermeister", zum Vorschlag "Ja, eintrag
 **Folge:** Einstellung `raidlog.groupAwards`. Übergabe-Liste und Würfelrunden lassen diese Vergaben außen vor. Gibt ein Gewinner sein Item weiter, ändert ein Offizier die Vergabe.
 **Durchgesetzt durch:** `tests/test_group_awards.lua`, `tests/test_group_awards_sync.lua`.
 
+**Nachtrag 2026-12-20 (F-342):** (Nutzer mit Bild "bekam: Pentum Gremium, Firez Jr") Gewinnt der Spieler ein Item beim
+Plündern als Gruppe nur, um es weiterzugeben, und vergibt er es danach selbst (von Hand, aus der Tasche verrollt, an Bank oder
+Entzaubern), ersetzt diese Vergabe die Gruppenbeute-Vergabe an ihn: Die jüngste Gruppenbeute desselben Items an den Spieler aus den
+letzten 2 Stunden geht zu den Grabsteinen (der Abgleich hört "delete"), "Rückgängig" holt sie mit zurück. Gruppenbeute anderer Spieler
+bleibt, ebenso eine ältere als 2 Stunden. Vergaben des Abgleichs (mit eigener id) fragen nicht. Durchgesetzt durch
+`tests/test_group_awards_carry.lua`.
+
 ## D-232 Wege, Bossorte und Durchgänge der Karten aus zwei GPL-Addons, über Weltkoordinaten geprüft
 
 **Datum:** 2026-12-14

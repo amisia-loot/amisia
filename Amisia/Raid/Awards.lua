@@ -141,6 +141,26 @@ function ns.FindAward(s, id)
     return nil
 end
 
+local remove   -- below: a living award into the tombstones
+
+-- The award of group loot this client's player won for item before time t and now hands on (F-342, user 2026-12-20: the
+-- raid leader won Todesbringer by need to hand it out, gave it to the SR's raider, and the old raids named both): the
+-- newest such award of the last CARRY_FOR seconds, else nil. Only an own new award asks (the sync's carry their id).
+local CARRY_FOR = 2 * 3600       -- an item looted to be handed out stays tradeable this long
+local function carried(s, item, t)
+    local me = ns.UnitFullName("player")
+    if not me or not ns.GroupAward then return nil end
+    local best
+    for _, x in ipairs(s.awards or {}) do
+        if x.item == item and ns.GroupAward(x) and (x.to == nil or x.to == "player") and type(x.name) == "string"
+            and ns.SameName(x.name, me) and (tonumber(x.t) or 0) <= t and t - (tonumber(x.t) or 0) <= CARRY_FOR
+            and (not best or (tonumber(x.t) or 0) > (tonumber(best.t) or 0)) then
+            best = x
+        end
+    end
+    return best
+end
+
 -- A new award in raid s: { name, item, kind, src, t, to, note, manual, id }. A bank or disenchant
 -- award has kind "-" and, without a receiver, the name "-". id (12 hex, only the sync gives one)
 -- is taken when the raid does not have it yet; otherwise a new one is rolled.
@@ -167,6 +187,9 @@ function ns.AddAwardTo(s, f)
     -- award of the sync (it carries its id) keeps the source the keeper sent
     if a.src == "?" and f.id == nil then a.src = ns.AwardBoss(s, a) or "?" end
     s.gone = s.gone or {}
+    -- the group loot this player won only to hand on goes: this award takes its place (taken back with it)
+    local carry = quiet == 0 and f.id == nil and carried(s, item, t) or nil
+    if carry then remove(s, carry.id) end
     s.awards[#s.awards + 1] = a
     if to == "player" and not noteWinner(s, name, t) and s == ns.Active() and quiet == 0 then
         ns.msg(L["Hinweis: %s ist nicht in der Gruppe. Die Vergabe ist gespeichert, aber ohne Anwesenheit."]:format(name))
@@ -184,8 +207,9 @@ function ns.AddAwardTo(s, f)
             ns.LearnMat(item, ilink, q)
         end
     end
-    push({ op = "add", s = s, id = a.id })
+    push({ op = "add", s = s, id = a.id, carried = carry and carry.id or nil })
     changed()
+    if carry then report("delete", s, { id = carry.id }) end
     report("add", s, { a = a })
     -- the raiders of other loot addons learn the award of an own round (D-209)
     if quiet == 0 and s == ns.Active() then
@@ -253,7 +277,7 @@ function ns.EditAward(s, id, f)
 end
 
 -- Takes a living award out of the raid; it stays as a tombstone in s.gone.
-local function remove(s, id)
+remove = function(s, id)
     local a, i, inGone = ns.FindAward(s, id)
     if not a or inGone then return nil end
     table.remove(s.awards, i)
@@ -405,6 +429,8 @@ function ns.UndoAward()
                 done = remove(e.s, e.id)
                 if done then
                     reports[1] = { "delete", { id = e.id } }
+                    -- the group loot it had taken the place of comes back (F-342)
+                    if e.carried and revive(e.s, e.carried) then reports[2] = { "restore", { id = e.carried } } end
                     -- the raiders of the other roll addon lose it too, as on a deletion
                     if ns.RollAddonAwardGone then
                         local ok, err = pcall(ns.RollAddonAwardGone, e.id)
