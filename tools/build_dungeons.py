@@ -94,9 +94,11 @@ LFG_SKIP_TYPES = ('4', '5')
 # rares: the dungeon's rare mobs, [NPC id, English name] each (AllTheThings, rares_of; F-180, D-112).
 # final: the encounter id of the boss that ends a run (the hand facts name the boss) where it is not the last of the
 # order, as a summoned or rare boss stands after it (Isalien, Tsu'zee), or where the other bosses may be left alive (F-328).
+# bonus: the encounter ids of the bonus bosses, a raid's bosses its clear does not need (F-343, D-250): from the
+# client's DungeonEncounter Flags bit BONUS_FLAG, or named by the hand facts; never the run's end (Runs.Final skips them).
 # coins: the currencies the addon saw the character gain inside, [currency id, the client's name] each (F-265).
 FIELDS = ('key', 'name', 'kind', 'min', 'max', 'lvl', 'size', 'inst', 'area', 'from', 'bosses', 'order', 'enc',
-          'final', 'npcs', 'faces', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
+          'final', 'bonus', 'npcs', 'faces', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
 KEY_FIELDS = ('item', 'need', 'why', 'opens', 'one', 'steps', 'stepsA', 'stepsH')
 KEY_NEED = ('required', 'optional')
 KEY_WHY = ('door', 'part', 'summon', 'attune', 'boss')
@@ -105,6 +107,9 @@ KEY_JSON_FIELDS = {'item', 'name', 'need', 'why', 'opens', 'one', 'steps', 'step
 STEP_FIELDS = {'kind', 'quest', 'title', 'desc', 'npc', 'object', 'item', 'inside', 'map', 'x', 'y', 'src'}
 STEP_KINDS = ('quest', 'action')
 TEXT_KEY = re.compile(r'^[a-z]+\.[A-Za-z0-9]+$')
+# DungeonEncounter.Flags bit of a bonus boss (F-343, D-250). Its meaning is not documented; in build 1.60.1.71542 only
+# Umbrinoth (Barrow Deeps, 3488) carries it, the one boss the raid's achievement "Conqueror of the Deeps" leaves out.
+BONUS_FLAG = 0x40
 MAX_POINTS = 4   # the first spawns of a giver or place written as points
 
 
@@ -236,18 +241,22 @@ def client_facts(facts, dirs=WAGO_DIRS, att=None, scans=None, enc_names=None):
                 diff = _int(row.get('DifficultyID')) or 0
                 diff = 0 if diff in (0, 1) else diff
                 groups.setdefault(mid, {}).setdefault(diff, []).append(
-                    (_int(row.get('OrderIndex')) or 0, _int(row.get('ID')) or 0, name))
+                    (_int(row.get('OrderIndex')) or 0, _int(row.get('ID')) or 0, name, _int(row.get('Flags')) or 0))
         by_map = {mid: g[0] if 0 in g else max(g.values(), key=len) for mid, g in groups.items()}
         for e in facts['dungeons']:
             inst = e.get('inst') or (out.get(e['key']) or {}).get('inst')
-            names, enc = [], []
-            for _, eid, name in sorted(by_map.get(inst, [])):
+            names, enc, bonus = [], [], []
+            for _, eid, name, flags in sorted(by_map.get(inst, [])):
                 if name not in names:
                     names.append(name)
                     enc.append(eid)
+                    if flags & BONUS_FLAG:
+                        bonus.append(name)
             if names:
                 out.setdefault(e['key'], {})['order'] = names
                 out[e['key']]['enc'] = enc
+                if bonus:
+                    out[e['key']]['bonus'] = bonus
     # a raid the client has no DungeonEncounter rows of yet: the bosses of its achievement (F-249); the
     # encounter ids only where every boss has one (the run list counts a kill by its encounter id)
     ach_tables, ach = achievement_bosses(dirs)
@@ -1040,6 +1049,16 @@ def merge(facts, client, keys=None):
             if m['final'] not in (m.get('order') or []) or not m.get('enc'):
                 raise ValueError('%s: final boss %s is none of its order' % (e['key'], m['final']))
             m['final'] = m['enc'][m['order'].index(m['final'])]
+        # the bonus bosses: the hand facts' names, else the client's (F-343); written as encounter ids
+        bonus = m.get('bonus') if m.get('bonus') is not None else c.get('bonus')
+        if bonus:
+            if not m.get('enc') or any(b not in (m.get('order') or []) for b in bonus):
+                raise ValueError('%s: bonus boss %s is none of its order' % (e['key'], ', '.join(bonus)))
+            m['bonus'] = [m['enc'][i] for i, name in enumerate(m['order']) if name in bonus]
+            if m.get('final') in m['bonus']:
+                raise ValueError('%s: the final boss is a bonus boss' % e['key'])
+        else:
+            m.pop('bonus', None)
         if c.get('npcs') and len(c['npcs']) == len(m.get('order') or []):
             m['npcs'] = c['npcs']
             if c.get('faces') and len(c['faces']) == len(c['npcs']):
@@ -1122,7 +1141,9 @@ def render(facts, client=None, keys=None):
         '-- t title, g giver or place, p points, inside, i item, d text key; F-266); the chains, givers and places of the',
         '-- steps from QuestieDB\'s Forever data (GPL-3.0; see LICENSES/THIRD-PARTY.md); rares: the rare mobs, { NPC id,',
         '-- English name } each (AllTheThings\' rares, never a boss',
-        '-- of the order); coins: the currencies Amisia saw a character gain inside, { currency id, the client\'s name }.',
+        '-- of the order); final: the encounter that ends a run where it is not the last of the order; bonus: the',
+        '-- encounters of the bonus bosses, which a clear does not need (DungeonEncounter Flags 0x40, F-343);',
+        '-- coins: the currencies Amisia saw a character gain inside, { currency id, the client\'s name }.',
     ] + open_credits(client) + [
         'local _, ns = ...',
         '',

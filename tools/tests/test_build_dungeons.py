@@ -197,6 +197,22 @@ def test_a_final_boss_must_be_one_of_the_order():
         build_dungeons.merge(f, c)
 
 
+def test_a_bonus_boss_must_be_one_of_the_order_and_no_final():
+    """F-343: the hand facts' or the client's bonus names become encounter ids; a name outside the order or a final
+    boss that is a bonus boss stops the build."""
+    f = {'dungeons': [{'key': 'a', 'name': 'A', 'kind': 'raid'}]}
+    c = {'dungeons': {'a': {'order': ['One', 'Two', 'Three'], 'enc': [1, 2, 3], 'bonus': ['Three']}}}
+    assert build_dungeons.merge(f, c)[0]['bonus'] == [3]
+    f['dungeons'][0]['bonus'] = ['Nobody']
+    with pytest.raises(ValueError, match='bonus boss'):
+        build_dungeons.merge(f, c)
+    f['dungeons'][0].update(bonus=['Two'], final='Two')
+    with pytest.raises(ValueError, match='final boss is a bonus boss'):
+        build_dungeons.merge(f, c)
+    assert 'bonus' not in build_dungeons.merge({'dungeons': [{'key': 'a', 'name': 'A', 'kind': 'raid'}]},
+                                               {'dungeons': {'a': {'order': ['One'], 'enc': [1]}}})[0]
+
+
 def test_no_boss_of_the_old_scarlet_monastery_is_lost():
     """Against the one dungeon before F-174 (fixture): every boss of its order in exactly one wing, in the same
     order, with its encounter and NPC; every boss NPC of the build in a wing; every item of a boss with its wing;
@@ -340,7 +356,7 @@ def test_the_client_levels_and_instance_ids():
     by = {e['key']: e for e in entries()}
     for k, v in c['dungeons'].items():
         assert set(v) <= {'lvl', 'inst', 'lfg', 'order', 'enc', 'npcs', 'faces', 'npcs_scan', 'order_src', 'maps', 'rares',
-                          'coins'}, v
+                          'coins', 'bonus'}, v
         assert v.get('order_src') in (None, 'att', 'achievement'), (k, v)
         # coins: the currencies a character gained inside (F-265), [currency id, the client's name] each
         for coin in v.get('coins') or []:
@@ -523,6 +539,11 @@ def test_the_raids_have_their_bosses_from_the_client():
                                     'Torment of the Sayaad', "Del'lynar Songwood", 'Sonya Darkhallow', 'Umbrinoth']
     assert c['barrow']['enc'] == [3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488]
     assert c['barrow']['npcs'][5] == 259905 and all(c['barrow']['npcs'][:8]) and c['barrow']['npcs'][8] == 0
+    # the one bonus boss (F-343, D-250): DungeonEncounter Flags bit 0x40, Umbrinoth alone in the whole client
+    assert c['barrow']['bonus'] == ['Umbrinoth']
+    assert [k for k, e in c.items() if e.get('bonus')] == ['barrow']
+    line = build_dungeons.render(facts()).split('key = "barrow"')[1].split('\n')[0]
+    assert 'bonus = { 3488 },' in line and 'final' not in line
 
 
 def test_the_sunken_temple_is_a_dungeon():

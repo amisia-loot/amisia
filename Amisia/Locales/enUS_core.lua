@@ -1061,4 +1061,6 @@ L["Nach einem Update von Amisia zeigt ein kleines Fenster einmal, was neu ist (n
 L["Ausrüstung ansehen"] = "View gear"
 L["Klick: Menü (Ausrüstung, Flüstern, Einladen)"] = "Click: menu (gear, whisper, invite)"
 L["Rechtsklick: Menü (Ausrüstung, Flüstern, Einladen)"] = "Right-click: menu (gear, whisper, invite)"
+-- a bonus boss in the source lines and the SR window (F-343)
+L["(Bonus-Boss)"] = "(bonus boss)"
 end)

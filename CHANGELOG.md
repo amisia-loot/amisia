@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(dungeons): Umbrinoth is marked as the Barrow Deeps' bonus boss, and a clear no longer needs him (F-343)
+
+    The game files mark Umbrinoth as optional, and the raid's achievement leaves him out. The raid journal, the dungeon
+    bar, the item source lines and the soft-reserve list now say "Bonus boss". The run ends with Sonya Darkhallow, so a
+    clear without him counts as 8/8 and gets its run time. Before, such a run never finished.
+
 - fix(raid): an item someone won by group loot only to hand out counts once, for whoever got it (F-342)
 
     Without a master looter the raid leader often wins everything by need and hands it out. A later award of the same

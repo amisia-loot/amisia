@@ -621,21 +621,23 @@ end
 ---------------------------------------------------------------------------
 -- The bosses of key in the game's order against rec (a live or finished run, or nil): per boss
 -- { enc, name, split (rec's), best (the best run's split), diff (split - best), seg (the best
--- segment), next = true for the first boss not killed yet }.
+-- segment), next = true for the first boss not killed yet that is no bonus boss, bonus = true for a bonus boss
+-- (F-343) }.
 function RT.Lines(key, rec)
     local f = ns.Runs.Fact(key)
     local encs = ns.Runs.Encounters(key)
     if not (f and encs) then return {} end
     local times = RT.Of(key)
     local best = times and times.best
+    local bonus = ns.Runs.Bonus(key)
     local out, nextSet = {}, false
     for i, enc in ipairs(encs) do
         local split = rec and rec.s and rec.s[enc] or nil
         local b = best and best.s[enc] or nil
         local x = { enc = enc, name = type(f.order) == "table" and f.order[i] or ("#" .. i), split = split, best = b,
-            seg = times and times.seg[enc] and times.seg[enc].t or nil }
+            seg = times and times.seg[enc] and times.seg[enc].t or nil, bonus = bonus[enc] or nil }
         if split and b then x.diff = split - b end
-        if not split and not nextSet and rec then
+        if not split and not nextSet and rec and not x.bonus then
             x.next = true
             nextSet = true
         end

@@ -76,26 +76,28 @@ local function shownKeys(k)
     return { k }
 end
 
--- The bosses of k in the game's order: { { i, name, killed, marked, next } }, killed count, total; nil
+-- The bosses of k in the game's order: { { i, name, killed, marked, next, bonus } }, killed count, total; nil
 -- without an order. A boss counts as killed only when the facts know its encounter. The next one is the first alive;
--- with marks (F-294) the first marked one alive, none once all the marked ones are dead.
+-- with marks (F-294) the first marked one alive, none once all the marked ones are dead. A bonus boss (F-343) counts
+-- in neither number and is the next one only when marked.
 function DBar.Bosses(k)
     local f = R.Fact(k)
     local order = f and type(f.order) == "table" and #f.order > 0 and f.order or nil
     if not order then return nil end
-    local out, n, nextSet = {}, 0, false
+    local out, n, m, nextSet = {}, 0, 0, false
     local _, wanted = ns.BossMarks.Count(k)
     for i, name in ipairs(order) do
         local killed = R.Killed(k, i)
-        local b = { i = i, name = name, killed = killed, marked = ns.BossMarks.Has(k, i) }
+        local b = { i = i, name = name, killed = killed, marked = ns.BossMarks.Has(k, i), bonus = R.IsBonus(k, i) or nil }
+        if not b.bonus then m = m + 1 end
         if killed then
-            n = n + 1
-        elseif not nextSet and (b.marked or wanted == 0) then
+            if not b.bonus then n = n + 1 end
+        elseif not nextSet and (b.marked or (wanted == 0 and not b.bonus)) then
             b.next, nextSet = true, true
         end
         out[#out + 1] = b
     end
-    return out, n, #order
+    return out, n, m
 end
 
 -- The quests of dungeon k the character has or can still get (not done, not gone): { { q, state } },
@@ -295,6 +297,9 @@ function DBar.BossEntry(k, b)
         text, note = TICK_ICON .. " " .. GREY .. name .. "|r", L["besiegt"]
     elseif b.next then
         text, note = GOLD .. name .. "|r", L["als Nächstes"]
+    elseif b.bonus then
+        -- a bonus boss (F-343): the clear does not need it
+        text, note = name, GREY .. L["Bonus-Boss"] .. "|r"
     else
         text, note = name, ""
     end

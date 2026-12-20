@@ -221,8 +221,10 @@ local function detailItems(e)
     for _, jb in ipairs(ns.Dungeons.JournalBosses(e.key, e.bosses)) do
         local b = jb.b
         -- shown: the name in the client's language where the NPC scan found it (D-104); text stays the key
+        -- bonus: a bonus boss of the game's order, which the clear does not need (F-343)
         local head = { kind = "boss", text = b.name, shown = ns.NpcName and ns.NpcName(b.name, jb.npc) or nil,
-                       b = b, npc = jb.npc, rank = jb.rank, items = {} }
+                       b = b, npc = jb.npc, rank = jb.rank, items = {},
+                       bonus = jb.rank and ns.Runs.IsBonus(e.key, jb.rank) or nil }
         out[#out + 1] = head
         for _, it in ipairs(b.items) do
             local row = { kind = "item", id = it.id, it = it, rec = it.rec, wished = it.wished, owned = it.owned }
@@ -258,7 +260,7 @@ local function bossHeads(B, e)
     for _, row in ipairs(detailItems(e)) do
         if row.kind == "boss" then
             heads[#heads + 1] = { kind = "boss", text = row.text, shown = row.shown, b = row.b, npc = row.npc, items = row.items, n = #heads + 1,
-                rank = row.rank, killed = JP.BossKilled(e.key, row.text, row.rank, row.npc) }
+                rank = row.rank, bonus = row.bonus, killed = JP.BossKilled(e.key, row.text, row.rank, row.npc) }
         end
     end
     B.bossSel = B.bossSel or {}
@@ -468,7 +470,8 @@ local function fillDetailRow(r, e)
     if e.kind == "boss" then
         -- killed in the run (D-72): the ready check's tick, the name grey
         local shown = e.shown or e.text
-        r.name:SetText(e.killed and (KILLED .. GREY .. shown .. "|r") or (GOLD_TEXT .. shown .. "|r"))
+        local bonus = e.bonus and (" " .. GREY .. L["(Bonus-Boss)"] .. "|r") or ""
+        r.name:SetText((e.killed and (KILLED .. GREY .. shown .. "|r") or (GOLD_TEXT .. shown .. "|r")) .. bonus)
         r.slot:SetText("")
         r.gain:SetText("")
         r.rate:SetText(bossRate(e.b))
@@ -715,6 +718,9 @@ local BTEXT = {
     items = L["%d Items"], oneItem = L["1 Item"], noLoot = L["keine Beute bekannt"],
     ups = L["%d Upgrades"], oneUp = L["1 Upgrade"],
     of = L["Boss %d von %d"], killed = L["getötet"],
+    -- a bonus boss (F-343): the raid counts as cleared without it
+    bonus = L["Bonus-Boss"],
+    bonusTip = L["Bonus-Boss: Der Raid gilt auch ohne ihn als geschafft, die Laufzeit endet beim letzten Boss davor."],
     none = L["Für diesen Boss kennt Amisia keine Beute."],
     noneForYou = L["Von diesem Boss kennt Amisia keine Beute für dich."],
     nothingForYou = L["nichts für dich"],
@@ -799,7 +805,10 @@ local function fillBossRow(r, h)
         r.sub:SetText(bossRate(h.b))
     else
         local level = bossFacts(e, h)
-        r.sub:SetText(level and (GREY .. BTEXT.level:format(level) .. "|r") or "")
+        local parts = {}
+        if level then parts[#parts + 1] = BTEXT.level:format(level) end
+        if h.bonus then parts[#parts + 1] = BTEXT.bonus end
+        r.sub:SetText(#parts > 0 and (GREY .. table.concat(parts, DOT) .. "|r") or "")
     end
 end
 
@@ -833,6 +842,7 @@ fillBossView = function(B, h, n)
     head.plate.text:SetText(level or "")
     head.plate:SetShown(level ~= nil)
     local parts = { BTEXT.of:format(h.n, n) }
+    if h.bonus then parts[#parts + 1] = BTEXT.bonus end
     local rate = bossRate(h.b)
     if rate ~= "" then parts[#parts + 1] = rate end
     if h.killed then parts[#parts + 1] = KILLED .. BTEXT.killed end
@@ -1036,6 +1046,7 @@ local function bossTip(B, self, h)
     local facts = factsLine(B.bossView.entry, h)
     if facts ~= "" then GameTooltip:AddLine(facts, 0.85, 0.85, 0.85) end
     GameTooltip:AddLine(bossLine(h), 0.85, 0.85, 0.85)
+    if h.bonus then GameTooltip:AddLine(BTEXT.bonusTip, 0.85, 0.85, 0.85, true) end
     GameTooltip:AddLine(BTEXT.bossTip, 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
 end

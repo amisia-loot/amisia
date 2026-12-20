@@ -298,7 +298,7 @@ function R.Kill(enc)
 end
 
 -- Whether the dungeon is done in the run: its final boss is dead where the facts name one (the guards of a Dire Maul
--- tribute run stay alive, F-328), else every boss of its order with an encounter.
+-- tribute run stay alive, F-328), else every boss of its order with an encounter but the bonus bosses (F-343).
 function R.Done(dkey)
     local f = R.Fact(dkey)
     if f and f.final then
@@ -326,23 +326,56 @@ function R.Encounters(dkey)
     return f and type(f.enc) == "table" and #f.enc > 0 and f.enc or nil
 end
 
--- The encounter that ends a run of dungeon dkey: the facts' final, else the last of the order; nil without encounters.
-function R.Final(dkey)
-    local f, encs = R.Fact(dkey), R.Encounters(dkey)
-    return encs and (f.final or encs[#encs]) or nil
+-- The bonus bosses of dungeon dkey: the set of their encounter ids (the facts' bonus: a raid's bosses its clear
+-- does not need, F-343, D-250); an empty set without them. Kept per facts entry.
+local NO_BONUS = {}
+local bonusOf = setmetatable({}, { __mode = "k" })
+function R.Bonus(dkey)
+    local f = R.Fact(dkey)
+    if not (f and type(f.bonus) == "table" and #f.bonus > 0) then return NO_BONUS end
+    local set = bonusOf[f]
+    if not set then
+        set = {}
+        for _, id in ipairs(f.bonus) do set[id] = true end
+        bonusOf[f] = set
+    end
+    return set
 end
 
--- The run of dungeon dkey: killed (the set of encounter ids), n killed of m; nil when the
--- character's run is of another instance (or there is none) or the dungeon has no encounters.
+-- Whether the i-th boss of dkey's order is a bonus boss.
+function R.IsBonus(dkey, i)
+    local encs = R.Encounters(dkey)
+    return encs ~= nil and encs[i] ~= nil and R.Bonus(dkey)[encs[i]] == true
+end
+
+-- The encounter that ends a run of dungeon dkey: the facts' final, else the last of the order that is no bonus
+-- boss (Umbrinoth stands after the Barrow Deeps' last boss, F-343); nil without encounters.
+function R.Final(dkey)
+    local f, encs = R.Fact(dkey), R.Encounters(dkey)
+    if not encs then return nil end
+    if f.final then return f.final end
+    local bonus = R.Bonus(dkey)
+    for i = #encs, 1, -1 do
+        if not bonus[encs[i]] then return encs[i] end
+    end
+    return encs[#encs]
+end
+
+-- The run of dungeon dkey: killed (the set of encounter ids), n killed of m, both without the bonus bosses
+-- (F-343); nil when the character's run is of another instance (or there is none) or the dungeon has no encounters.
 function R.Of(dkey)
     local f, encs = R.Fact(dkey), R.Encounters(dkey)
     local run = charRun(false)
     if not f or not encs or not run or run.inst ~= f.inst then return nil end
-    local n = 0
+    local bonus = R.Bonus(dkey)
+    local n, m = 0, 0
     for _, id in ipairs(encs) do
-        if run.enc[id] then n = n + 1 end
+        if not bonus[id] then
+            m = m + 1
+            if run.enc[id] then n = n + 1 end
+        end
     end
-    return run.enc, n, #encs
+    return run.enc, n, m
 end
 
 -- The i-th boss of the game's order (the facts' order) of dungeon dkey killed in the run.

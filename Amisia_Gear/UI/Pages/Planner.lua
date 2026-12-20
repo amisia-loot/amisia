@@ -584,7 +584,8 @@ end
 local function sourceLine(rec, e, o)
     local k = rec and rec[1]
     if k == "D" or k == "X" then
-        return ("%s - %s"):format(Gear.PlaceName(rec) or "?", rec[3] or "?")
+        return ("%s - %s%s"):format(Gear.PlaceName(rec) or "?", rec[3] or "?",
+            Gear.IsBonusBoss(rec[2], rec[3]) and (" " .. L["(Bonus-Boss)"]) or "")
     elseif k == "C" then
         return ("%s %d"):format(Gear.PROFESSIONS[rec[2]] or tostring(rec[2]), rec[3] or 0)
     elseif k == "Q" then

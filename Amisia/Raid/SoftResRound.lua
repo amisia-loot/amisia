@@ -179,7 +179,9 @@ function R.Loot(key)
     local byName, seen = {}, {}
     for i, name in ipairs(type(e.order) == "table" and e.order or {}) do
         local npc = type(e.npcs) == "table" and tonumber(e.npcs[i]) or nil
-        local b = { name = name, npc = npc and npc > 0 and npc or nil, items = {} }
+        -- bonus: a bonus boss the clear does not need (F-343)
+        local b = { name = name, npc = npc and npc > 0 and npc or nil, items = {},
+            bonus = ns.Gear and ns.Gear.IsBonusBoss and ns.Gear.IsBonusBoss(e.name, name) or nil }
         res.bosses[#res.bosses + 1] = b
         byName[name:lower()] = b
     end

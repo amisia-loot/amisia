@@ -75,6 +75,11 @@ end
 ---------------------------------------------------------------------------
 -- What the lists hold
 ---------------------------------------------------------------------------
+-- A boss of the raid's loot (SRRound.Loot) as its list names it: a bonus boss with its grey tag (F-343).
+local function bossLabel(b)
+    return b.bonus and (b.name .. " " .. GREY .. L["(Bonus-Boss)"] .. "|r") or b.name
+end
+
 local function categories(v)
     local out = { { kind = "mine", label = L["Meine SRs"], count = #v.mine } }
     if not v.hidden or v.host then
@@ -86,7 +91,7 @@ local function categories(v)
     if search ~= "" then out[#out + 1] = { kind = "search", label = L["Suche"] } end
     out[#out + 1] = { kind = "head", label = R.RaidName(v.key) }
     local loot = R.Loot(v.key)
-    for i, b in ipairs(loot.bosses) do out[#out + 1] = { kind = "boss", i = i, label = b.name, count = #b.items } end
+    for i, b in ipairs(loot.bosses) do out[#out + 1] = { kind = "boss", i = i, label = bossLabel(b), count = #b.items } end
     if #loot.trash > 0 then out[#out + 1] = { kind = "trash", label = L["Trash##SR"], count = #loot.trash } end
     -- the loot lead's own items of the round (F-311, as "Custom Items" elsewhere)
     if v.extra and #v.extra > 0 then out[#out + 1] = { kind = "extra", label = L["Eigene Items"], count = #v.extra } end
@@ -750,7 +755,7 @@ RW.SavedHard = savedHard
 local function pickGroups()
     local loot = R.Loot(pick.key)
     local out = {}
-    for _, b in ipairs(loot.bosses) do out[#out + 1] = { label = b.name, items = b.items } end
+    for _, b in ipairs(loot.bosses) do out[#out + 1] = { label = bossLabel(b), items = b.items } end
     if #loot.trash > 0 then out[#out + 1] = { label = L["Trash##SR"], items = loot.trash } end
     for _, g in ipairs(loot.recipes) do out[#out + 1] = { label = L["Rezepte"] .. ": " .. g.name, items = g.items } end
     return out

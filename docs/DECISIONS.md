@@ -7358,3 +7358,25 @@ dann der älteste ohne `first`. `opts.lost` wird erst gerufen, wenn die Schlange
 Hüter einer Aufzeichnung) trauen die Raider nur über ihr Hallo mit "L". Wer nach diesem Hallo kam, lehnte ihre Runden still ab.
 Vor jeder Runde geht jetzt ihr Hallo in den Raid, vor dem `WS` und höchstens einmal je Minute (`ns.RaidHelloForRound`); stellt sie im
 Raid auf "Immer ich" um, geht es sofort. Durchgesetzt durch `tests/test_roll_window_lead_me.lua`.
+
+## D-250 Bonus-Bosse aus dem Client-Flag: sichtbar markiert, nie das Ende eines Durchgangs
+
+**Datum:** 2026-12-20
+**Entscheidung:** (F-343, Nutzer 2026-12-20 mit dem Bild eines Tooltips, der Umbrinoth "Bonus Boss" nennt: "Ja, aber informier
+dich ganz genau und mach das ganz präzise. Und sauber.") Ein Boss mit dem Bit 0x40 (`BONUS_FLAG`) in `Flags` der Client-Tabelle
+`DungeonEncounter` ist ein Bonus-Boss. `tools/build_dungeons.py` schreibt seine Encounter-ID in `bonus` des Eintrags in
+`Data/DungeonData.lua`. Die Fakten von Hand können `bonus` mit Bossnamen setzen, das schlägt dann den Client. Ein Name außerhalb der
+Reihenfolge oder ein `final`, der zugleich Bonus-Boss ist, bricht den Bau ab.
+- **Zählen:** `Runs.Of` (n/m), `Runs.Done`, `DungeonBar.Bosses` (n/m) lassen Bonus-Bosse aus. `Runs.Final` ist ohne `final` der
+  letzte Boss der Reihenfolge, der kein Bonus-Boss ist. Er beendet die Laufzeit (`RunTimes.Kill`); ein Bonus-Boss danach ändert
+  nichts mehr. "Als Nächstes" (`RunTimes.Lines`, `DungeonBar.Bosses`) zeigt nie auf einen Bonus-Boss, außer er ist markiert (F-294).
+- **Zeigen:** Das Raid- und Dungeon-Journal (Liste, Kopf, Tooltip), die Bossliste der Dungeon-Leiste, die Quellzeilen
+  (`Gear.IsBonusBoss`: `Gear.SourceText`, die Zeile des Planers) und die Bossliste des SR-Fensters sagen "Bonus-Boss".
+**Grund:** Die Bedeutung von 0x40 ist nirgends beschrieben. Im Build 1.60.1.71542 trägt es aber im ganzen Client nur Umbrinoth
+(Barrow Deeps, 3488, `Flags` 1092 statt 1028 wie die acht anderen), und der Erfolg "Conqueror of the Deeps" (62035 und 64020)
+verlangt genau diese acht. Den Erfolg als Regel zu nehmen taugt nicht: der von Hyjal ("Conqueror of the Wilds") verlangt 6 von 13
+Bossen, ohne den Endboss The Wild King. Ohne die Markierung endete ein Lauf ohne Umbrinoth nie, ohne Bestzeit und mit "8/9".
+**Folge:** Ein neuer Bonus-Boss in einem späteren Build kommt von selbst. Benutzt Blizzard das Bit für etwas anderes, zeigt
+`tools/tests/test_build_dungeons.py` es an (es erwartet genau einen Bonus-Boss, Umbrinoth). Ältere Läufe in den Barrow Deeps
+ohne Umbrinoth bleiben "Nicht beendet".
+**Durchgesetzt durch:** `tests/test_bonus_boss.lua`, `tools/tests/test_build_dungeons.py`.

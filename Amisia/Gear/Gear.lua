@@ -2096,6 +2096,25 @@ local function factsNpc(place, boss)
     return nil
 end
 
+-- Whether boss is a bonus boss of the raid or dungeon place (the dungeon facts' bonus: the encounter ids of the bosses a
+-- clear does not need, F-343, D-250), by the English names the sources give.
+function Gear.IsBonusBoss(place, boss)
+    local F = ns.DUNGEON_FACTS
+    for _, e in ipairs(F and F.list or {}) do
+        if e.name == place and type(e.bonus) == "table" and type(e.order) == "table" and type(e.enc) == "table" then
+            for i, b in ipairs(e.order) do
+                if b == boss then
+                    for _, id in ipairs(e.bonus) do
+                        if id == e.enc[i] then return true end
+                    end
+                    return false
+                end
+            end
+        end
+    end
+    return false
+end
+
 -- The boss that drops an item (F-283): the one raid or dungeon boss its sources name, in the player's
 -- language where the NPC scan read it, else nil (no boss source, trash, or several bosses). With inst (an
 -- instance id, the raid's instanceID) the sources of that instance come first; with only as well no other
@@ -2136,7 +2155,8 @@ function Gear.SourceText(rec, short)
         local lvl = (rec[3] or 0) > 0 and (" (%d)"):format(rec[3]) or ""
         return ("Quest: %s%s%s%s"):format(questTitle(rec), lvl, where and (", " .. where) or "", FACTION_TAG[rec[5]] or "")
     elseif k == "X" then
-        return ("%s: %s%s"):format(Gear.PlaceName(rec) or "?", rec[3] or "?", (rec[7] or 0) > 0 and " (Token)" or "")
+        return ("%s: %s%s%s"):format(Gear.PlaceName(rec) or "?", rec[3] or "?",
+            Gear.IsBonusBoss(rec[2], rec[3]) and (" " .. L["(Bonus-Boss)"]) or "", (rec[7] or 0) > 0 and " (Token)" or "")
     elseif k == "D" then
         local chance = rec[4] and (" " .. rec[4]) or ""
         local name = Gear.PlaceName(rec) or "?"

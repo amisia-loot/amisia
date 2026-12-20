@@ -1025,4 +1025,7 @@ L["Die höchste Dropchance oben, unbekannte Chancen am Ende."] = "The highest dr
 L["Die beste Qualität oben, bei gleicher Qualität die höchste Dropchance."] = "The best quality on top, at the same quality the highest drop chance."
 L["Set-Marke: %s"] = "Set token: %s"
 L["Klick: zeigt oder verbirgt die Set-Teile, für die diese Marke ist."] = "Click: shows or hides the set pieces this token is for."
+-- a bonus boss in the journal and the dungeon bar (F-343)
+L["Bonus-Boss"] = "Bonus boss"
+L["Bonus-Boss: Der Raid gilt auch ohne ihn als geschafft, die Laufzeit endet beim letzten Boss davor."] = "Bonus boss: the raid counts as cleared without it; the run time ends at the last boss before it."
 end)
