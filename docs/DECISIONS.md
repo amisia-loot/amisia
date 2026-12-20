@@ -7291,4 +7291,6 @@ Quest und jedes geladene Item macht alle ungültig, und die nächste Anzeige rec
 die niemand ansieht.
 **Folge:** Im Testlauf mit dem echten Spielstand dauert das längste Stück beim erneuten Öffnen 8 bis 9 ms statt 40 bis 65. Eine Seite kann nach einer Änderung einige Bilder lang
 den alten Stand zeigen. Der Plan einer anderen Klasse rechnet weiter am Stück (`ns.BisWithPlan` ist ein `pcall`). Das Bauen der Rahmen beim ersten Öffnen bleibt am Stück.
+**Nachtrag 2026-12-20, 16:44** (Messung im Spiel nach der Änderung): Dungeons 220 -> 49 ms, Raids 104 -> 32, Planer 124 -> 19, die Stücke höchstens 9 bis 15 ms. Die Karte war nicht
+umgestellt (99 ms, fast alles `ns.DungeonQuestSteps`); sie hat jetzt auch ein `prepare`.
 **Durchgesetzt durch:** `tests/test_slices.lua`; Ergebnisse alt gegen neu am echten Spielstand gleich.

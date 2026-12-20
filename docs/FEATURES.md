@@ -120,9 +120,9 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.161.0
 - Status: gebaut
 - Prüfung: Wenn du lootest, verkaufst oder die Bank öffnest und schließt, dann hakt das Spiel weder dabei noch ein paar Sekunden danach.
-- Prüfung: Wenn du nach einigem Spielen Übersicht, Ausrüstung, Dungeons, Raids, Quests oder Berufe öffnest, dann wechselt die Seite sofort und ohne Standbild; beim allerersten Mal steht kurz "Amisia rechnet ..." da, sonst der letzte Stand, und kurz danach stimmen die Werte.
+- Prüfung: Wenn du nach einigem Spielen Übersicht, Ausrüstung, Dungeons, Raids, Karte, Quests oder Berufe öffnest, dann wechselt die Seite sofort und ohne Standbild; beim allerersten Mal steht kurz "Amisia rechnet ..." da, sonst der letzte Stand, und kurz danach stimmen die Werte.
 - Prüfung: Wenn du die Weltkarte offen hast und ihr Fenster verschiebst, dann folgt die Routen-Leiste wie vorher.
-- Prüfung: Wenn du `/amisia leistung an` tippst, alle Seiten zweimal öffnest, mit `/amisia leistung aus` beendest und dich ausloggst, dann liest `python3 tools/build.py perf` auf dem N100 die neue Messung; bei "Refresh dungeons", "planner", "overview", "raidjournal" und "quests" steht kein Aufruf mehr über etwa 20 ms, neu sind die Zeilen "Slices ...".
+- Prüfung: Wenn du `/amisia leistung an` tippst, alle Seiten zweimal öffnest, mit `/amisia leistung aus` beendest und dich ausloggst, dann liest `python3 tools/build.py perf` auf dem N100 die neue Messung; bei "Refresh dungeons", "planner", "overview", "raidjournal", "map" und "quests" steht beim zweiten Öffnen kein Aufruf mehr über etwa 20 ms (das erste baut die Rahmen), neu sind die Zeilen "Slices ...".
 - Prüfung: Wenn du nach dem Login zum ersten Mal auf einen Questgegenstand zeigst, dann erscheint der Tooltip ohne Haker.
 - Notiz: DECISIONS D-246, D-247. Ohne Spec (nur Leistung, keine Anzeige ändert sich außer "Amisia rechnet ...").
 

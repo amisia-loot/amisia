@@ -203,3 +203,38 @@ for _, name in ipairs({ "UI/Pages/Map.lua", "Gear/Dungeons.lua", "Gear/MapPins.l
     fh:close()
     for c in src:gmatch("[\196-\255][\128-\191]") do error(name .. ": character above Latin-1: " .. c) end
 end
+
+---------------------------------------------------------------------------
+-- the index in slices (Core/Slices.lua, F-335, D-247): every ns.Pause() ends one, the same spots as in one piece
+---------------------------------------------------------------------------
+do
+    local S, frames, after = NS.Slices, {}, C_Timer.After
+    local clock, budget = _G.debugprofilestop, S.BUDGET
+    local function spots()
+        local out = {}
+        for _, p in ipairs(NS.DungeonQuestSteps()) do
+            out[#out + 1] = ("%s %s %d:%.4f:%.4f %d"):format(p.key, p.title, p.point.map, p.point.x, p.point.y, #p.items)
+        end
+        return table.concat(out, "|")
+    end
+    NS.BisBump()
+    local direct = spots()
+    assert(#direct > 10, "steps: " .. direct)
+    _G.debugprofilestop = function() return 0 end
+    S.BUDGET = 0
+    C_Timer.After = function(s, fn) if s == 0 then frames[#frames + 1] = fn else after(s, fn) end end
+    NS.BisBump()
+    local done, n = false, 0
+    assert(not S.Run("t", "map", function() NS.Panel("map").prepare() end, function() done = true end), "not at once")
+    while not done and n < 20000 do
+        local list = frames
+        frames = {}
+        for _, fn in ipairs(list) do fn() end
+        n = n + 1
+    end
+    C_Timer.After, _G.debugprofilestop, S.BUDGET = after, clock, budget
+    local made = Map.PageBuilds()
+    assert(done and n > 5 and spots() == direct, "the same steps in slices: " .. n)
+    NS.ShowMap("alle")
+    assert(Map.PageBuilds() == made, "the page takes what was prepared")
+end

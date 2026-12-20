@@ -2204,6 +2204,7 @@ local function buildSteps()
     for _, e in ipairs(ns.DungeonList()) do
         if FIT_ORDER[e.fit] then
             for _, q in ipairs((ns.DungeonQuests(e.key))) do
+                ns.Pause()
                 if q.qid and not q.done and not q.gone then
                     local path = D.QuestPath(q, e.key)
                     local s = path.next

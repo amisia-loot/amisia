@@ -109,6 +109,7 @@ local function buildIndex()
     builds = builds + 1
     local zones, list, without, why, items, nop = {}, {}, 0, {}, 0, {}
     for _, e in ipairs(Map.WantedItems()) do
+        ns.Pause()
         items = items + 1
         local places = ns.MapItemPlaces(e.id)
         if #places == 0 then
@@ -780,7 +781,8 @@ end
 
 ns.RegisterPanel{ key = "map", label = L["Karte"], sub = L["Deine Ziele, Wünsche und Quests auf der Weltkarte."], icon = ICON, order = 55, group = "dungeons",
     available = function() return Gear.Available() and ns.HasData("MAP") end,
-    create = create, refresh = refresh }
+    create = create, refresh = refresh,
+    prepare = function() currentIndex() end }   -- in slices first (D-247)
 
 -- Opens the page; zone: a uiMapID to show, "hier"/"here" for the own zone, "alle"/"all" for every
 -- zone, nil for the last choice.
