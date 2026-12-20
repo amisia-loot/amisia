@@ -23,6 +23,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     It has the stats and sources Amisia knows; the game's own tooltip takes its place once the item is loaded.
 
+- perf(core): fewer short hitches while you play and while a page is open (F-335)
+
+    After every change of your bags and at the bank, Amisia counted all profession reagents at once; now a few per
+    frame. The dungeon pages and the overview do much less when an item comes in, the open world map costs less, a
+    raid filling up no longer makes Amisia look through everybody at each change, and the guild exchange prepares its
+    data bit by bit.
+
 - data(scan): the save file of 2026-12-19, evening (F-249)
 
     New boss kills and drops.

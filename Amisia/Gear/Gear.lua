@@ -288,18 +288,20 @@ Gear.Num = deNum
 -- Every term of a score: add(key, value, weight, rating kind or nil). The score is their sum, so
 -- Gear.Score and Gear.ScoreParts can never disagree. tools/build_bis.py has the same function
 -- (terms/score); tools/tests/test_score_parity.py holds the two equal.
+local PLAIN_TERMS = { "STR", "AGI", "STA", "INT", "SPI", "HP5", "MP5", "AP", "RAP", "ARMOR", "BLOCKVAL" }
+local SCHOOL_TERMS = { "SP_ARCANE", "SP_FIRE", "SP_NATURE", "SP_FROST", "SP_SHADOW", "SP_HOLY" }
 local function terms(s, w, level, kind, class, add)
     local function W(k) return w[k] or 0 end
-    for _, k in ipairs({ "STR", "AGI", "STA", "INT", "SPI", "HP5", "MP5", "AP", "RAP", "ARMOR", "BLOCKVAL" }) do
-        add(k, s[k], W(k))
+    for _, k in ipairs(PLAIN_TERMS) do
+        if s[k] then add(k, s[k], W(k)) end
     end
     if class == "DRUID" then add("FAP", s.FAP, W("AP")) end
     -- spell power works for damage and healing; the older stats for one of them
     add("SPP", s.SPP, W("SP") + W("HEAL"))
     add("SPD", s.SPD, W("SP"))
     add("HEAL", s.HEAL, W("HEAL"))
-    for _, school in ipairs({ "SP_ARCANE", "SP_FIRE", "SP_NATURE", "SP_FROST", "SP_SHADOW", "SP_HOLY" }) do
-        add(school, s[school], W(school))
+    for _, school in ipairs(SCHOOL_TERMS) do
+        if s[school] then add(school, s[school], W(school)) end
     end
     -- ratings in percent at this level. Forever's hit, crit and haste work for weapons and spells
     -- alike; the melee and spell kinds count for their own side only. Generic hit is two parts:
@@ -859,7 +861,12 @@ local function decode(str)
     return s
 end
 
+-- Every listener throws its results away: while items come in, at most every NOTIFY_EVERY seconds (due = some wait
+-- to be told), and once more when the last one is in.
+local NOTIFY_EVERY = 1
+local notifyDue, notifiedAt = false, nil
 local function notify()
+    notifyDue, notifiedAt = false, now()
     for _, fn in ipairs(listeners) do fn() end
 end
 
@@ -921,10 +928,12 @@ local function tick()
             end
         end
     end
-    if changed then notify() end
+    if changed then notifyDue = true end
     if #queue == 0 and not next(pending) and ticker then
         ticker:Cancel()
         ticker = nil
+        notify()
+    elseif notifyDue and (not notifiedAt or t - notifiedAt >= NOTIFY_EVERY) then
         notify()
     end
 end

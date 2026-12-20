@@ -499,8 +499,8 @@ local function placeBar()
     if type(l) ~= "number" or type(b) ~= "number" or not es or not us or us <= 0 then
         l, b, es, us = nil, nil, nil, nil
     end
-    -- every frame while the map shows: compared as numbers (no string made per frame)
-    if seen.barPlaced and l == seen.barL and b == seen.barB and es == seen.barES then return end
+    -- often while the map shows: compared as numbers (no string made each time)
+    if seen.barPlaced and l == seen.barL and b == seen.barB and es == seen.barES then return false end
     seen.barPlaced, seen.barL, seen.barB, seen.barES = true, l, b, es
     bar:ClearAllPoints()
     if l then
@@ -510,34 +510,44 @@ local function placeBar()
     end
     bar:SetFrameStrata(wm:GetFrameStrata() or "HIGH")
     bar:SetFrameLevel(math.min(9000, (wm:GetFrameLevel() or 1) + 500))
+    return true
 end
 
+-- Returns true when the bar had to move.
 local function syncBar()
     if not bar then return end
     local want = mapShown() and ns.Get("map.routeBar") ~= false
-    if want then placeBar() end
+    local moved = want and placeBar()
     if bar:IsShown() ~= want then
         bar:SetShown(want)
         if want then refreshBar() end
     end
+    return moved
 end
 
 ---------------------------------------------------------------------------
 -- The layer
 ---------------------------------------------------------------------------
 -- Every frame while the map shows: a new map, a change of the route or of the canvas's size or scale
--- draws again; the bar and the click layer follow.
-local function onUpdate()
+-- draws again; the bar and the click layer follow: looked at ten times a second, every frame while the map
+-- window moves (this was Amisia's costliest script in the measurement of 2026-11-13).
+local BAR_EVERY = 0.1
+local barWait = 0
+local function onUpdate(_, elapsed)
     local id = mapNow()
+    barWait = barWait - (elapsed or BAR_EVERY)
     if id ~= seen.map or dirty then
+        barWait = 0
         seen.map, dirty = id, false
         safeDraw()
     elseif canvas:GetWidth() ~= seen.w or canvas:GetHeight() ~= seen.h or canvas:GetScale() ~= seen.scale then
         safeDraw()
     end
-    syncBar()
+    if barWait > 0 then return end
+    barWait = syncBar() and 0 or BAR_EVERY
     syncOverlay()
 end
+ns.Listen("SETTING", function(path) if path == "map.routeBar" then barWait = 0 end end)
 onUpdate = ns.Perf.Wrap("OnUpdate RouteMap", onUpdate)   -- /amisia leistung (F-184)
 
 -- Makes the layer and the bar once the world map and its canvas exist; only frames of Amisia's own.

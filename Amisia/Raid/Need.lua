@@ -102,6 +102,13 @@ end
 
 -- The group's leader now, nil when it cannot be told (F-317: the SR round's question when he changes).
 function ns.GroupLeaderNow()
+    if IsInRaid() then
+        -- by the raid units, one look each (40 names against 40 names at every roster change otherwise)
+        for i = 1, GetNumGroupMembers() or 0 do
+            if ns.Plain(UnitIsGroupLeader("raid" .. i)) == true then return ns.FullName(ns.Plain((GetRaidRosterInfo(i)))) end
+        end
+        return nil
+    end
     for _, n in ipairs(ns.GroupRoster()) do
         if isLeader(n) then return n end
     end

@@ -124,6 +124,8 @@ end
 ---------------------------------------------------------------------------
 -- Whether s is well-formed UTF-8 (every name the client shows is).
 local function utf8Ok(s)
+    -- plain ASCII (nearly every name) needs no look at each byte
+    if not s:find("[\128-\255]") then return true end
     local i, n = 1, #s
     while i <= n do
         local c = s:byte(i)

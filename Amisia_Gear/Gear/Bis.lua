@@ -599,6 +599,31 @@ local function ownedChanged()
     end
 end
 
+-- Whether the client counts more of an item with the bank than without: kept until the bags, the bank or the
+-- worn items change (a loot page asks for hundreds of items at every refresh), at most BANK_KEEP seconds.
+local BANK_KEEP = 10
+local inBank, inBankAt = {}, 0
+local function dropInBank() inBank = {} end
+for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED", "BANKFRAME_OPENED", "BANKFRAME_CLOSED",
+                      "PLAYER_EQUIPMENT_CHANGED", "PLAYER_ENTERING_WORLD" }) do
+    ns.OnEvent(ev, dropInBank)
+end
+local function bankCounted(id)
+    local count = C_Item and C_Item.GetItemCount
+    if type(count) ~= "function" then return false end
+    local t = GetTime()
+    if t - inBankAt > BANK_KEEP or t < inBankAt then inBank, inBankAt = {}, t end
+    local v = inBank[id]
+    if v == nil then
+        local ok, inBags = pcall(count, id)
+        local ok2, all = pcall(count, id, true)
+        inBags, all = ok and ns.Plain(inBags), ok2 and ns.Plain(all)
+        v = type(all) == "number" and type(inBags) == "number" and all > inBags
+        inBank[id] = v
+    end
+    return v
+end
+
 -- "worn", "bag", "bank" or nil.
 function ns.BisOwned(item)
     local id = tonumber(item) or ns.ItemID(item)
@@ -610,14 +635,7 @@ function ns.BisOwned(item)
     if c and c.bag[id] then return "bag" end
     if c and c.bank[id] then return "bank" end
     -- without a bank visit: the client's count with the bank against the one without
-    local count = C_Item and C_Item.GetItemCount
-    if type(count) == "function" then
-        local ok, inBags = pcall(count, id)
-        local ok2, all = pcall(count, id, true)
-        inBags, all = ok and ns.Plain(inBags), ok2 and ns.Plain(all)
-        if type(all) == "number" and type(inBags) == "number" and all > inBags then return "bank" end
-    end
-    return nil
+    return bankCounted(id) and "bank" or nil
 end
 
 -- Kept are items of the data, wishes and anything wearable; no materials, no quest items.

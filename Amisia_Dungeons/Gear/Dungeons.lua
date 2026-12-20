@@ -825,10 +825,11 @@ local function compute(entry, e, x, seen, o, gains, limit)
                 local g = ok and gainOf(id)
                 if g then
                     local gain, slotKey, mine = g[1], g[2], g[3]
-                    local owned = ownedOf(id)
                     local wished = c and c.wish[id] ~= nil or false
-                    -- an owned upgrade is listed (with its mark) but not counted
+                    -- an owned upgrade is listed (with its mark) but not counted; the bags and the bank are asked only
+                    -- for what is listed at all
                     local better = isUp(gain, mine) or ownSet[id] == true
+                    local owned = (better or wished) and ownedOf(id) or nil
                     local up = better and not owned or false
                     if better or wished then
                         local p0, est = chanceOf(rec), false
@@ -868,7 +869,7 @@ local function compute(entry, e, x, seen, o, gains, limit)
             for _, id in ipairs(q.items) do
                 if not exItem[id] and reqLevel(id) <= limit then
                     local g = gainOf(id)
-                    if g and not ownedOf(id) and (isUp(g[1], g[3]) or ownSet[id]) then
+                    if g and (isUp(g[1], g[3]) or ownSet[id]) and not ownedOf(id) then
                         ups[#ups + 1] = { id = id, gain = g[1], slotKey = g[2], mine = g[3] }
                         if not best or g[1] > best.gain then best = { id = id, gain = g[1], slotKey = g[2] } end
                     end

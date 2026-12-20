@@ -7246,3 +7246,21 @@ Der Tooltip im Planer (`Gear.AddSources`) zeigt alle Quellen, die die Filter las
 **Nachtrag 2026-12-19 (F-334):** (Nutzer zum "Band von Accuria": "wieso wird mir dafür kein tooltipp angezeigt") Für ein nicht geladenes Item füllt der Client den Tooltip
 nicht und nimmt ihm vermutlich den Besitzer; was Amisia danach anfügt, erscheint nie. `Gear.ScanTooltip` setzt den Besitzer dann neu und schreibt die Werte aus dem Scan,
 bisher nur, wenn das Item ganz in der Tabelle des Clients fehlt. Kommt das Item an, baut das `OnEnter` der Zeile den Tooltip neu. Durchgesetzt durch `tests/test_bis_score.lua`.
+
+## D-246 Ruckler: große Arbeit auf Bilder verteilen, nichts zweimal rechnen
+
+**Datum:** 2026-12-20
+**Entscheidung:** (F-335; Nutzer: Amisia auf Leistung prüfen, wenig CPU-Last, alles flüssig) Im Leerlauf braucht Amisia fast nichts; gesucht wurden die einzelnen
+langen Aufrufe, mit der Messung aus dem Spiel (2026-11-13, D-116) und einem Testlauf mit dem echten Spielstand, der auch die Einmal-Timer misst.
+- **Reagenzien zählen** (`ProfRoute.lua`, im Spiel 14 ms am Stück): 40 Items je Bild; die Bank je Besuch einmal, beim Schließen nur nach einer Änderung und dann sofort,
+  weil der Client ihren Teil danach vielleicht nicht mehr nennt. Das Ausloggen zählt weiter am Stück.
+- **Items laden** (`Gear.OnData`): die Meldung, die alle Ergebnisse verwirft, kommt höchstens einmal je Sekunde und einmal am Ende.
+- **Dungeon-Seiten:** ein gesehener Quest-Satz wird einmal geprüft, solange er gleich bleibt; Taschen und Bank werden nur für Upgrades und Wünsche gefragt; die
+  Bankzählung des Clients gilt bis zur nächsten Änderung, höchstens 10 s.
+- **Gruppe:** nach einer Welle von Änderungen fragt die SR-Runde einmal nach der Leitung, eine Sekunde nach der letzten.
+- **Weltkarte:** die Routen-Leiste sieht zehnmal je Sekunde nach, jedes Bild nur, solange sich das Fenster bewegt.
+- **Sammler-Abgleich:** die Prüfsummen entstehen ab 10 s nach dem Login, 25 je Bild, statt alle vor der ersten Ansage.
+**Grund:** Einen Ruckler macht der längste einzelne Aufruf, nicht die Summe.
+**Folge:** Anzeigen ändern sich nicht; während Items laden, kann ein Wert bis zu eine Sekunde später kommen. Das erste Öffnen von Übersicht und Dungeons rechnet weiter
+am Stück.
+**Durchgesetzt durch:** `tests/test_perf_hitches.lua`.

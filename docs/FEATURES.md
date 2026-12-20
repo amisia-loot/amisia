@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-335 Weniger kurze Ruckler
+- Version: 2.161.0
+- Status: gebaut
+- Prüfung: Wenn du lootest, verkaufst oder die Bank öffnest und schließt, dann hakt das Spiel weder dabei noch ein paar Sekunden danach.
+- Prüfung: Wenn die Seite Dungeons offen ist und du ein Item bekommst oder anlegst, dann bleibt das Bild flüssig und die Werte stimmen danach.
+- Prüfung: Wenn du die Weltkarte offen hast und ihr Fenster verschiebst, dann folgt die Routen-Leiste wie vorher.
+- Prüfung: Wenn du `/amisia leistung 30` tippst, normal spielst und dich danach ausloggst, dann liest `python3 tools/build.py perf` auf dem N100 die neue Messung; vorher war sie von Version 2.82.0.
+- Notiz: DECISIONS D-246. Ohne Spec (nur Leistung, keine Anzeige ändert sich).
+
 ### F-334 Tooltip auch für noch nicht geladene Items
 - Version: 2.161.0
 - Status: gebaut

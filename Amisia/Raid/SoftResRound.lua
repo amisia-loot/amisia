@@ -1663,8 +1663,14 @@ local function leaderChanged()
     -- the loot method follows the new leader a moment later
     C_Timer.After(3, function() askNewLeader(lead) end)
 end
+-- one look a second after the last of a wave of roster changes
+local leaderGen = 0
 for _, ev in ipairs({ "PARTY_LEADER_CHANGED", "GROUP_ROSTER_UPDATE", "PLAYER_ENTERING_WORLD" }) do
-    ns.OnEvent(ev, function() C_Timer.After(1, leaderChanged) end)
+    ns.OnEvent(ev, function()
+        leaderGen = leaderGen + 1
+        local mine = leaderGen
+        C_Timer.After(1, function() if mine == leaderGen then leaderChanged() end end)
+    end)
 end
 
 -- F-318: at a login (not a /reload) outside any group, the own round still running from before: asked whether it ends

@@ -162,14 +162,13 @@ end
 -- The index: per kind 64 buckets with their checksums
 ---------------------------------------------------------------------------
 -- record string -> 4 hex of the record without its day and own mask, in the exchange's layout
-local digests, nDigests = {}, 0
+local digests, nDigests = { q = {}, s = {}, w = {} }, 0
 local function digest(kind, s)
-    local key = kind .. s
-    local d = digests[key]
+    local d = digests[kind][s]
     if d then return d end
-    if nDigests > 20000 then digests, nDigests = {}, 0 end
+    if nDigests > 20000 then digests, nDigests = { q = {}, s = {}, w = {} }, 0 end
     d = hex4(ns.CollectWireBody(kind, s))
-    digests[key] = d
+    digests[kind][s] = d
     nDigests = nDigests + 1
     return d
 end
@@ -238,8 +237,33 @@ local function sendCV()
     return send("CV", { tostring(ns.COLLECT_PROTO), tostring(ix.total), table.concat(list, ",") }, "GUILD", nil, "CV")
 end
 
+-- The checksums of the records worked out a few per frame long before the first announcement: all at once they were a
+-- hitch in the middle of the play (40 ms in the tests with a grown collection). What is missing then, indexNow adds.
+local WARM_AFTER, WARM_PER_FRAME = 10, 25
+local function warmDigests()
+    local c = ns.CollectDB()
+    local list = {}
+    for _, kind in ipairs(KINDS) do
+        for _, s in pairs(c and c[kind] or {}) do list[#list + 1] = { kind, s } end
+    end
+    local at = 0
+    local step
+    step = function()
+        for _ = 1, WARM_PER_FRAME do
+            at = at + 1
+            local e = list[at]
+            if not e then return end
+            digest(e[1], e[2])
+        end
+        C_Timer.After(0, step)
+    end
+    step = ns.Perf.Wrap("Timer CollectSync checksums", step)   -- /amisia leistung (F-184)
+    step()
+end
+
 local function setFirst()
     if firstAt then return end
+    C_Timer.After(WARM_AFTER, warmDigests)
     local d = ns.DropsDB and ns.DropsDB()
     local spread = d and type(d.me) == "string" and tonumber(d.me:sub(5, 8), 16) or 0
     firstAt = now() + L.firstMin + spread % (L.firstSpread + 1)

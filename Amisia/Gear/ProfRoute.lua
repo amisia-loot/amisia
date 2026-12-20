@@ -1039,14 +1039,18 @@ local function trackedFromOthers(root, me)
 end
 
 local bankOpen = false
+local changes, counted = 1, 0   -- the changes of the bags so far, and how many of them the last full count saw
+local job                   -- the count spread over frames (startCount), a token of its own
+local PER_FRAME = 40        -- items of it per frame: the client's count takes about 10 us an item
 
 -- Counts this character's profession reagents into AmisiaDB.prof.bags: the bags always, the bank
 -- part while the bank is open or the client tells it (else the last one seen stays). The items:
 -- from the data while it is built, else the list saved the last time (never builds the data).
-function R.SaveBags()
-    if not AmisiaDB then return false end
+-- Returns the count as a function that counts the next n items and tells whether it is done (then it is saved), or nil.
+local function newCount()
+    if not AmisiaDB then return nil end
     local f = C_Item and C_Item.GetItemCount
-    if type(f) ~= "function" then return false end
+    if type(f) ~= "function" then return nil end
     local key = charKey()
     local root = bagsRoot(false)
     local old = root and type(root[key]) == "table" and root[key] or {}
@@ -1069,24 +1073,62 @@ function R.SaveBags()
             list = copy
         end
     end
-    if type(list) ~= "table" or #list == 0 then return false end
-    root = bagsRoot(true)
-    local bank = type(old.bank) == "table" and old.bank or {}
-    local counts, n = {}, 0
-    for _, item in ipairs(list) do
-        local bags = tonumber((plainCall(f, item, false))) or 0
-        local all = tonumber((plainCall(f, item, true))) or bags
-        local part = math.max(0, all - bags)
-        if bankOpen or part > 0 then bank[item] = part > 0 and part or nil end
-        local total = bags + (bank[item] or 0)
-        if total > 0 and n < BAGS_ITEMS then
-            counts[item] = total
-            n = n + 1
+    if type(list) ~= "table" or #list == 0 then return nil end
+    local bank = {}
+    for item, k in pairs(type(old.bank) == "table" and old.bank or {}) do bank[item] = k end
+    local counts, n, at, seen = {}, 0, 0, changes
+    return function(many)
+        local last = math.min(#list, at + many)
+        for i = at + 1, last do
+            local item = list[i]
+            local bags = tonumber((plainCall(f, item, false))) or 0
+            local all = tonumber((plainCall(f, item, true))) or bags
+            local part = math.max(0, all - bags)
+            if bankOpen or part > 0 then bank[item] = part > 0 and part or nil end
+            local total = bags + (bank[item] or 0)
+            if total > 0 and n < BAGS_ITEMS then
+                counts[item] = total
+                n = n + 1
+            end
         end
+        at = last
+        if at < #list then return false end
+        bagsRoot(true)[key] = { day = ns.DropsToday and ns.DropsToday() or 0, realm = myRealm(), faction = myFaction(),
+            items = counts, bank = bank, track = list }
+        counted = seen
+        return true
     end
-    root[key] = { day = ns.DropsToday and ns.DropsToday() or 0, realm = myRealm(), faction = myFaction(), items = counts,
-        bank = bank, track = list }
-    return true
+end
+
+-- Counts at once (the logout, the closing bank).
+function R.SaveBags()
+    job = nil
+    local count = newCount()
+    return count ~= nil and count(math.huge)
+end
+
+-- Counts a few items per frame: all at once it was a 14 ms hitch after every change of the bags (measured in game).
+-- A change meanwhile begins it anew; the fight stops it (the next change or the logout counts).
+local function startCount()
+    local count = newCount()
+    if not count then return end
+    if not (C_Timer and C_Timer.After) then
+        count(math.huge)
+        return
+    end
+    local mine = {}
+    job = mine
+    local step
+    step = function()
+        if job ~= mine then return end
+        if InCombatLockdown and ns.Plain(InCombatLockdown()) == true then
+            job = nil
+            return
+        end
+        if count(PER_FRAME) then job = nil else C_Timer.After(0, step) end
+    end
+    step = ns.Perf.Wrap("Timer Reagent count", step)   -- /amisia leistung (F-184)
+    step()
 end
 
 -- How many of an item the other own characters hold (bags and bank, as last seen): only those of
@@ -1157,20 +1199,29 @@ local function saveSoon()
     local run = function()
         saveDue = false
         if InCombatLockdown and ns.Plain(InCombatLockdown()) == true then return end
-        R.SaveBags()
+        startCount()
     end
     if C_Timer and C_Timer.After then C_Timer.After(5, run) else run() end
 end
-ns.OnEvent("BAG_UPDATE_DELAYED", saveSoon)
+ns.OnEvent("BAG_UPDATE_DELAYED", function()
+    changes = changes + 1
+    saveSoon()
+end)
 ns.OnEvent("PLAYER_LOGOUT", function() R.SaveBags() end)
-ns.OnEvent("BANKFRAME_OPENED", function()
-    bankOpen = true
-    R.SaveBags()
-end)
-ns.OnEvent("BANKFRAME_CLOSED", function()
-    R.SaveBags()
+-- The client tells the bank twice (its own event and the interaction manager's): counted once. At its closing only
+-- what changed since the last count is worth one, at once, as the client may not tell the bank's part afterwards.
+local openedAt
+local function bankOpened()
+    if bankOpen and openedAt == GetTime() then return end
+    bankOpen, openedAt, changes = true, GetTime(), changes + 1
+    startCount()
+end
+local function bankClosed()
+    if bankOpen and counted ~= changes then R.SaveBags() end
     bankOpen = false
-end)
+end
+ns.OnEvent("BANKFRAME_OPENED", bankOpened)
+ns.OnEvent("BANKFRAME_CLOSED", bankClosed)
 -- The bank's containers: the purchased tabs of the character bank (C_Bank; there is no bank -1).
 function ns.BankTabs()
     local B = _G.C_Bank
@@ -1190,16 +1241,10 @@ local function banker(kind)
 end
 ns.IsBanker = banker
 ns.OnEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(kind)
-    if banker(kind) then
-        bankOpen = true
-        R.SaveBags()
-    end
+    if banker(kind) then bankOpened() end
 end)
 ns.OnEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind)
-    if banker(kind) then
-        R.SaveBags()
-        bankOpen = false
-    end
+    if banker(kind) then bankClosed() end
 end)
 
 ---------------------------------------------------------------------------

@@ -91,7 +91,8 @@ local function cleanObjective(v)
     v = v:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h(.-)|h", "%1"):gsub("|T.-|t", ""):gsub("|A.-|a", "")
     v = v:gsub("|", ""):gsub("%c", " "):gsub(";", ","):gsub("%s+", " "):match("^%s*(.-)%s*$")
     if not (ns.DropsUtf8Ok and ns.DropsUtf8Ok(v)) then return "" end
-    local chars, i = 0, 1
+    -- counted only when it can be too long at all (never fewer bytes than characters)
+    local chars, i = 0, #v > OBJECTIVE_MAX and 1 or #v + 1
     while i <= #v do
         local c = v:byte(i)
         if c < 0x80 or c > 0xBF then
@@ -1028,24 +1029,43 @@ local function get(kind, id)
 end
 function ns.CollectQuest(id) return get("q", id) end
 
+-- What this client saw itself of a quest, for the three readers below: { s = the record string it was read
+-- from, name, point, ender, enderPoint, objective }. Kept per quest while the string stays the same: the dungeon
+-- pages ask for every quest of every chain, and parsing checks the whole record each time.
+local ownSeen = {}
+local NONE = {}
+local function ownQuest(id)
+    id = tonumber(id)
+    local c = AmisiaDB and type(AmisiaDB.collect) == "table" and AmisiaDB.collect
+    local s = id and c and type(c.q) == "table" and c.q[id]
+    if type(s) ~= "string" then return NONE end
+    local e = ownSeen[id]
+    if e and e.s == s then return e end
+    e = { s = s }
+    local r = ns.CollectParse("q", s)
+    if r then
+        local function own(f) return ns.CollectOwn("q", r, f) and r[f] ~= "" and r[f] or nil end
+        local gpos, epos = own("gpos"), own("epos")
+        e.name, e.ender, e.objective = own("gname"), own("ename"), own("obj")
+        e.point = gpos and gpos:match("^%d+:%d+:%d+$") or nil
+        e.enderPoint = epos and epos:match("^%d+:%d+:%d+$") or nil
+    end
+    ownSeen[id] = e
+    return e
+end
+
 -- Where an observed quest starts, from this client's own observation only (fields only heard
 -- from the guild left out): the giver's name, the point "uiMapID:x:y"; for places a waypoint may go to.
 function ns.CollectQuestOwnStart(id)
-    local r = get("q", id)
-    if not r then return nil, nil end
-    local name = ns.CollectOwn("q", r, "gname") and r.gname ~= "" and r.gname or nil
-    local point = ns.CollectOwn("q", r, "gpos") and r.gpos:match("^%d+:%d+:%d+$") and r.gpos or nil
-    return name, point
+    local e = ownQuest(id)
+    return e.name, e.point
 end
 
 -- Where an observed quest is handed in, from this client's own observation only: the NPC's name, the
 -- point "uiMapID:x:y" (either may be nil).
 function ns.CollectQuestOwnEnd(id)
-    local r = get("q", id)
-    if not r then return nil, nil end
-    local name = ns.CollectOwn("q", r, "ename") and r.ename ~= "" and r.ename or nil
-    local point = ns.CollectOwn("q", r, "epos") and r.epos:match("^%d+:%d+:%d+$") and r.epos or nil
-    return name, point
+    local e = ownQuest(id)
+    return e.ender, e.enderPoint
 end
 
 -- The name of an NPC as this client saw it itself (a vendor's record first, then a looted NPC's; a
@@ -1062,9 +1082,7 @@ end
 
 -- The objective text of a quest as this client saw it in the offer, or nil.
 function ns.CollectQuestObjective(id)
-    local r = get("q", id)
-    if not r or not ns.CollectOwn("q", r, "obj") or r.obj == "" then return nil end
-    return r.obj
+    return ownQuest(id).objective
 end
 
 ---------------------------------------------------------------------------
