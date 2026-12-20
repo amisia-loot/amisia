@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.161.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.2) (2026-12-21)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.1...v2.161.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - data(gear): the Barrow Deeps' last loot, items and drops seen in the game up to 2026-12-20
 
     Two of Umbrinoth's shoulders (items 278946 and 278613) now have their stats and source, so the gear planner and the

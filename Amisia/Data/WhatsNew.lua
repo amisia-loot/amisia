@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.161.1",
+version="2.161.2",
 versions={
+{"2.161.2",{
+{"F-343","Bonus-Boss: Umbrinoth zählt nicht zum Durchgang","Umbrinoth is marked as the Barrow Deeps' bonus boss, and a clear no longer needs him","dungeons"},
+{"F-342","Weitergegebene Gruppenbeute zählt nur einmal","An item someone won by group loot only to hand out counts once, for whoever got it","all"},
+}},
 {"2.161.1",{
 {"F-341","SR-Zeilen ganz lesen","A click on a soft-reserve row shows the whole row","all"},
 {"F-340","Gelöschte SR-Liste und \"Immer ich\" erreichen alle","A deleted SR list also leaves raiders who missed the message, and an \"Always me\" loot lead's rounds reach late joiners","all"},
@@ -32,9 +36,6 @@ versions={
 {"F-329","Der Teil von Düsterbruch steht schon beim Betreten fest","Amisia knows the wing of Dire Maul as you walk in","dungeons"},
 {"F-330","Der Flügel des Scharlachroten Klosters steht schon beim Betreten fest","The wings of the Scarlet Monastery are known at their doors too","dungeons"},
 {"F-327","Charaktere im Item-Tooltip nur, wenn es kein anderes Addon zeigt","The item tooltip leaves your characters to another addon that names them already","characters"},
-}},
-{"2.158.2",{
-{"F-326","Würfel-Fenster in der Gruppe für jeden, der den Loot verteilt","In a group of five the roll window opens for whoever hands out the loot","all"},
 }},
 },
 }
