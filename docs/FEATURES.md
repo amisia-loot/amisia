@@ -117,8 +117,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-343 Bonus-Boss: Umbrinoth zählt nicht zum Durchgang
-- Version: -
-- Status: geplant
+- Version: 2.161.2
+- Status: gebaut
 - Prüfung: Wenn du unter Raids die Barrow Deeps öffnest, dann steht bei Umbrinoth (Boss 9) "Bonus-Boss" unter dem Namen und im Kopf über seiner Beute.
 - Prüfung: Wenn du in den Barrow Deeps die acht anderen Bosse tötest, dann endet die Laufzeit mit Sonya Darkhallow, die Leiste sagt "Bosse 8/8", und Umbrinoth ist nicht "als Nächstes".
 - Prüfung: Wenn du im Ausrüstungsplaner die Quelle eines Umbrinoth-Items ansiehst, dann steht "Umbrinoth (Bonus-Boss)".
