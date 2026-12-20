@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-337 Im SR-Fenster nur der Kopf der eigenen Fraktion
+- Version: 2.161.1
+- Status: gebaut
+- Prüfung: Wenn du im SR-Fenster einer Runde für Onyxias Hort links "Onyxia" anklickst, dann steht "Onyxias Kopf" nur noch einmal da, der deiner Fraktion.
+- Prüfung: Wenn ein Raider den Kopf reserviert hat und Onyxias Kopf fällt, dann zählt die Reservierung wie bisher.
+- Notiz: DECISIONS D-223 Nachtrag. Ebenso Nefarians Kopf (19002 Horde, 19003 Allianz). "Alle SRs" zeigt weiter, was Raider reserviert haben.
+
 ### F-336 Gebundene Handwerks-Items nur mit dem Beruf
 - Version: 2.161.1
 - Status: gebaut

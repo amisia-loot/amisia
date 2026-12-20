@@ -165,12 +165,14 @@ R.RecipeProf = recipeProf
 ns.Listen("DROPS_CHANGED", function() lootCache = {} end)
 -- The loot of a raid as the round window shows it: { bosses = { { name, npc, items = { ids } } }, trash = { ids },
 -- all = { [id] = true } }. Bosses in the game's order; an item whose source names no boss of the order goes to
--- trash. Grey items never show. Kept until the item data changes; without item data only the drop records.
+-- trash. Grey items and the other faction's boss heads never show (F-337). Kept until the item data changes;
+-- without item data only the drop records.
 function R.Loot(key)
     local d = ns.HasData and ns.HasData("GEAR") and ns.Data("GEAR") or nil
     if lootGear ~= d then lootCache, lootGear = {}, d end
+    local fac = ns.OwnFaction and ns.OwnFaction() or ""
     local c = lootCache[key]
-    if c and now() - c.t < LOOT_KEEP then return c.res end
+    if c and c.fac == fac and now() - c.t < LOOT_KEEP then return c.res end
     local e = factOf(key)
     local res = { bosses = {}, trash = {}, recipes = {}, all = {} }
     if not e then return res end
@@ -184,7 +186,7 @@ function R.Loot(key)
     local function add(list, id)
         id = tonumber(id)
         if not id or seen[id] then return end
-        if quality(id) == 0 then return end
+        if quality(id) == 0 or ns.OtherSideHead(id) then return end
         seen[id] = true
         res.all[id] = true
         list[#list + 1] = id
@@ -280,7 +282,7 @@ function R.Loot(key)
         end
     end
     table.sort(res.recipes, function(a, b) return a.name < b.name end)
-    lootCache[key] = { res = res, t = now() }
+    lootCache[key] = { res = res, t = now(), fac = fac }
     return res
 end
 

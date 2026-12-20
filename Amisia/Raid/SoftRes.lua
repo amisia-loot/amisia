@@ -544,6 +544,16 @@ end
 -- holds both, one of them drops) and, for a raid's set token, its set pieces (who reserved the helm means
 -- the token; known while the module Dungeons & Raids is on).
 local TWINS = { [18422] = 18423, [18423] = 18422, [19002] = 19003, [19003] = 19002 }   -- heads of Onyxia, Nefarian
+-- Whose quest each head starts: a list shows a character only its own faction's (F-337).
+local HEAD_SIDE = { [18422] = "H", [18423] = "A", [19002] = "H", [19003] = "A" }
+
+-- Whether item is the other faction's boss head (false while the own faction is unknown).
+function ns.OtherSideHead(item)
+    local side = HEAD_SIDE[tonumber(item) or 0]
+    if not side then return false end
+    local own = ns.OwnFaction and ns.OwnFaction()
+    return own ~= nil and own ~= side
+end
 local function linkedItems(id)
     local out = { id }
     if TWINS[id] then out[2] = TWINS[id] end

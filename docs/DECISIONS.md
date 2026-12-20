@@ -6754,6 +6754,12 @@ Raids und am Verhalten von Gargul 8.1.6 (nur gelesen, kein Code übernommen).
 **Folge:** Neue Einstellung `softres.lootNames`, neues Feld `softres.hidden`.
 **Durchgesetzt durch:** `tests/test_softres_exports.lua`, `tools/tests/test_softres_samples.py`.
 
+**Nachtrag 2026-12-20:** (F-337, Nutzer mit Bild des SR-Fensters: "nur den richtigen Kopf für die Fraktion") Die
+Beute des SR-Fensters (`SRRound.Loot`) lässt den Kopf der anderen Fraktion weg (`ns.OtherSideHead`: 18422/19002 Horde,
+18423/19003 Allianz), wie die ganze Beute eines Bosses (D-203, F-288). Ohne bekannte Fraktion bleiben beide; der Speicher
+der Liste merkt sich die Fraktion. Eine Reservierung des anderen Kopfs (Import, Link) bleibt gültig und zählt über TWINS
+für den gefallenen. Durchgesetzt durch `tests/test_softres_round_faction.lua`.
+
 ## D-224 Klicks der Lootleitung an Items, +1 und Link bei den Soft-Reserves
 
 **Datum:** 2026-12-13

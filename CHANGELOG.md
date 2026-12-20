@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(raid): the SR window lists only your own faction's Head of Onyxia and Head of Nefarian (F-337)
+
+    Both factions' heads share one name, and the game gives a character only its own. A reservation of either still
+    counts for the head that drops.
+
 - fix(gear): the gear planner leaves out crafted items that bind to their maker unless you have the profession (F-336)
 
     Nobody can sell you such an item. Crafted items you can buy are still suggested. "Profs: all" on the gear page
