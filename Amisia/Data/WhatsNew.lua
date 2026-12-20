@@ -7,8 +7,15 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.160.0",
+version="2.161.0",
 versions={
+{"2.161.0",{
+{"F-333","Quellenangabe im Ausrüstungsplaner","The gear planner says better where an item comes from","gear"},
+{"F-335","Weniger kurze Ruckler","Fewer short hitches while you play and while a page is open","all"},
+{"F-334","Tooltip auch für noch nicht geladene Items","Items the game has not loaded yet show a tooltip too","gear"},
+{"F-332","Das richtige Symbol statt eines Fragezeichens","Items show their icon instead of a question mark","gear"},
+{"F-331","Questbelohnungen nur von der eigenen Fraktion","The gear planner suggests quest rewards of your own faction only","gear"},
+}},
 {"2.160.0",{
 {"F-179","Dungeonquest-Geber auf der Weltkarte","Amisia's pins on the world map are off until you switch them on","dungeons"},
 }},
@@ -23,10 +30,6 @@ versions={
 }},
 {"2.158.1",{
 {"F-325","SR-Liste löschen und abbrechen bei allen, \"(nicht im Raid)\" nur mit Raid oder Gruppe","Deleting the list after an SR round, or cancelling the round, removes it for everyone","all"},
-}},
-{"2.158.0",{
-{"F-323","SR-Fenster minimieren","The SR window folds to a small bar","all"},
-{"F-324","Lauf-Zeiten minimieren","The run times window folds to a small bar","dungeons"},
 }},
 },
 }
