@@ -63,6 +63,12 @@ assert(lines[8].next and not lines[9].next and lines[9].bonus, "Sonya is next, U
 local bosses, bn, bm = DBar.Bosses("barrow")
 assert(bn == 7 and bm == 8 and bosses[8].next and bosses[9].bonus and not bosses[9].next, "the dungeon bar: 7/8, Sonya next")
 assert(has(DBar.BossEntry("barrow", bosses[9]).note, "Bonus-Boss"), "the bar's list tags him")
+-- the run window folded to its bar counts as the dungeon bar does
+NS.RunTimer.Show()
+local F = _G.AmisiaRunTimer
+assert(F and F.mini, "the run window")
+F.minBtn:Click()
+assert(has(F.mini.page:GetText(), "7/8 Bosse"), F.mini.page:GetText())
 STUB.tick(60)
 kill(3490)
 _, n, m = R.Of("barrow")

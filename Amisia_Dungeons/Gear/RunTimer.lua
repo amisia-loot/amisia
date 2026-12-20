@@ -221,10 +221,16 @@ local function fillBar()
     elseif d and d.k == shownKey then
         rec, secs = d.run, d.run.t
     end
-    local n, lines = 0, RT.Lines(shownKey, rec)
-    for _, x in ipairs(lines) do if x.split then n = n + 1 end end
+    -- killed of all, both without the bonus bosses (F-343), as the dungeon bar counts
+    local n, m = 0, 0
+    for _, x in ipairs(RT.Lines(shownKey, rec)) do
+        if not x.bonus then
+            m = m + 1
+            if x.split then n = n + 1 end
+        end
+    end
     F.mini.name:SetText((rec and rec.nm) or (not (l and l.k == shownKey) and d and d.k == shownKey and d.nm) or RT.Name(shownKey))
-    F.mini.page:SetText(RT.Fmt(rec and secs or 0) .. " · " .. L["%d/%d Bosse"]:format(n, #lines))
+    F.mini.page:SetText(RT.Fmt(rec and secs or 0) .. " · " .. L["%d/%d Bosse"]:format(n, m))
 end
 
 -- The window's place from the bar's upper right corner (both in the window's scale), kept.

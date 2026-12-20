@@ -299,7 +299,7 @@ local function wishItems(e)
     for _, row in ipairs(detailItems(e)) do
         if row.kind == "boss" then
             head = { kind = "boss", text = row.text, shown = row.shown, b = row.b, items = {}, rank = row.rank, npc = row.npc,
-                     killed = JP.BossKilled(e.key, row.text, row.rank, row.npc) }
+                     bonus = row.bonus, killed = JP.BossKilled(e.key, row.text, row.rank, row.npc) }
         elseif (row.wished or row.rec) and head then
             if #head.items == 0 then out[#out + 1] = head end
             out[#out + 1] = row

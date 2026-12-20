@@ -645,6 +645,7 @@ local function timesRows(dkey)
     if not times then return {} end
     local out = {}
     local encs = ns.Runs.Encounters(dkey) or {}
+    local bonus = ns.Runs.Bonus(dkey)
     local best = times.best
     if best then
         out[#out + 1] = { kind = "head", cells = { TTEXT.best, TTEXT.total, TTEXT.size, TTEXT.who } }
@@ -652,15 +653,22 @@ local function timesRows(dkey)
     end
     out[#out + 1] = { kind = "head", cells = { TTEXT.bosses, TTEXT.split, TTEXT.seg, "" }, tip = TTEXT.segTip }
     for i, x in ipairs(RT.Lines(dkey, nil)) do
-        out[#out + 1] = { kind = "row", cells = { ("%d. %s"):format(i, x.name), x.best and RT.Fmt(x.best) or (GREY .. "-|r"),
+        local name = x.bonus and ("%s %s"):format(x.name, GREY .. L["(Bonus-Boss)"] .. "|r") or x.name
+        out[#out + 1] = { kind = "row", cells = { ("%d. %s"):format(i, name), x.best and RT.Fmt(x.best) or (GREY .. "-|r"),
             x.seg and RT.Fmt(x.seg) or (GREY .. "-|r"), "" } }
     end
     if #times.runs > 0 then
         out[#out + 1] = { kind = "head", cells = { TTEXT.runs, TTEXT.total, TTEXT.size, TTEXT.who } }
         for _, r in ipairs(times.runs) do
-            local kills = 0
-            for _ in pairs(r.s) do kills = kills + 1 end
-            local t = r.d and RT.Fmt(r.t) or (GREY .. TTEXT.open .. " · " .. TTEXT.kills:format(kills, #encs) .. "|r")
+            -- killed of all, both without the bonus bosses (F-343)
+            local kills, total = 0, 0
+            for _, id in ipairs(encs) do
+                if not bonus[id] then
+                    total = total + 1
+                    if r.s[id] then kills = kills + 1 end
+                end
+            end
+            local t = r.d and RT.Fmt(r.t) or (GREY .. TTEXT.open .. " · " .. TTEXT.kills:format(kills, total) .. "|r")
             out[#out + 1] = { kind = "row", cells = { ns.FmtDayTime(r.at), t, TTEXT.players:format(r.n), r.c }, tip = gainsTip(r) }
         end
     end

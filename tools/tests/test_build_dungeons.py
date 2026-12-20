@@ -209,6 +209,9 @@ def test_a_bonus_boss_must_be_one_of_the_order_and_no_final():
     f['dungeons'][0].update(bonus=['Two'], final='Two')
     with pytest.raises(ValueError, match='final boss is a bonus boss'):
         build_dungeons.merge(f, c)
+    # the client's bonus names only where the order holds them (a wing keeps only its own bosses): no stop
+    c2 = {'dungeons': {'a': {'order': ['One', 'Two'], 'enc': [1, 2], 'bonus': ['Three']}}}
+    assert 'bonus' not in build_dungeons.merge({'dungeons': [{'key': 'a', 'name': 'A', 'kind': 'raid'}]}, c2)[0]
     assert 'bonus' not in build_dungeons.merge({'dungeons': [{'key': 'a', 'name': 'A', 'kind': 'raid'}]},
                                                {'dungeons': {'a': {'order': ['One'], 'enc': [1]}}})[0]
 

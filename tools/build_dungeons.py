@@ -1049,8 +1049,12 @@ def merge(facts, client, keys=None):
             if m['final'] not in (m.get('order') or []) or not m.get('enc'):
                 raise ValueError('%s: final boss %s is none of its order' % (e['key'], m['final']))
             m['final'] = m['enc'][m['order'].index(m['final'])]
-        # the bonus bosses: the hand facts' names, else the client's (F-343); written as encounter ids
-        bonus = m.get('bonus') if m.get('bonus') is not None else c.get('bonus')
+        # the bonus bosses: the hand facts' names (a name outside the order stops the build), else the client's, only
+        # those the order holds (a wing keeps only its own bosses, D-106); written as encounter ids (F-343)
+        if m.get('bonus') is not None:
+            bonus = m['bonus']
+        else:
+            bonus = [b for b in (c.get('bonus') or []) if b in (m.get('order') or [])]
         if bonus:
             if not m.get('enc') or any(b not in (m.get('order') or []) for b in bonus):
                 raise ValueError('%s: bonus boss %s is none of its order' % (e['key'], ', '.join(bonus)))
