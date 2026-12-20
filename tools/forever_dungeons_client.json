@@ -63,6 +63,9 @@
     3490,
     3488
    ],
+   "bonus": [
+    "Umbrinoth"
+   ],
    "npcs": [
     259867,
     259866,
@@ -73,9 +76,6 @@
     259911,
     259912,
     0
-   ],
-   "bonus": [
-    "Umbrinoth"
    ]
   },
   "bfd": {
@@ -1596,7 +1596,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8460:6890"
+    "points": "1428:8480:6890"
    },
    "4241": {
     "name": "Marshal Windsor",
@@ -1606,7 +1606,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8460:6890"
+    "points": "1428:8480:6890"
    },
    "4242": {
     "name": "Abandoned Hope",
@@ -1740,7 +1740,7 @@
     "pre": [],
     "preGroup": [],
     "giver": "Harbinger Balthazad",
-    "points": "1458:6730:4190"
+    "points": "1458:6920:5370"
    },
    "5095": {
     "name": "A Call to Arms: The Plaguelands!",
@@ -1890,7 +1890,7 @@
     ],
     "preGroup": [],
     "giver": "Marshal Maxwell",
-    "points": "1428:8460:6890"
+    "points": "1428:8480:6890"
    },
    "6403": {
     "name": "The Great Masquerade",
@@ -2106,7 +2106,7 @@
    "9560": {
     "name": "Marshal Maxwell",
     "src": "e",
-    "points": "1428:8460:6890"
+    "points": "1428:8480:6890"
    },
    "9562": {
     "name": "Helendis Riverhorn",
@@ -2152,7 +2152,7 @@
    "10879": {
     "name": "Harbinger Balthazad",
     "src": "e",
-    "points": "1458:6730:4190"
+    "points": "1458:6920:5370"
    },
    "10880": {
     "name": "Warcaller Gorlach",
@@ -2218,7 +2218,7 @@
    }
   },
   "open": {
-   "foreverdb": "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71427. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
+   "foreverdb": "-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71542. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).",
    "eglink_credit": "Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)"
   }
  }

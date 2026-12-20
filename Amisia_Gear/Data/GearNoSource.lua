@@ -8,7 +8,7 @@ local _, ns = ...
 -- level less five); ST, N, IC as in GearData.lua (N and IC only for the items the client's table lacks).
 ns.LazyData("GEAR_NOSRC", [=[
 return {
-built="2026-12-19",
+built="2026-12-21",
 I={
 [2275]={"HEAD",4,3,15,3,2,20,0,0,0},
 [3068]={"HEAD",4,1,27,2,2,32,0,0,0},

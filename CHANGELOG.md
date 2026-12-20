@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- data(gear): the Barrow Deeps' last loot, items and drops seen in the game up to 2026-12-20
+
+    Two of Umbrinoth's shoulders (items 278946 and 278613) now have their stats and source, so the gear planner and the
+    raid journal list all twelve of his items. Also new: the items, drops and boss kills the game showed since the last
+    release, and the latest open community sources.
+
 - feat(dungeons): Umbrinoth is marked as the Barrow Deeps' bonus boss, and a clear no longer needs him (F-343)
 
     The game files mark Umbrinoth as optional, and the raid's achievement leaves him out. The raid journal, the dungeon
