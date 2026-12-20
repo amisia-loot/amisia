@@ -942,7 +942,20 @@ ns.RollRoundChannel = roundChannel
 -- Rolls.lua: a round started. It goes to the raid or the group (roundChannel); the lead's own small window shows it
 -- too (rollwin.self). In a group of five his own window opens also when the round cannot go out (r.alone), and a line
 -- says why the others get none.
-local saidAlone = false
+local saidAlone, saidRaid = false, {}
+
+-- Why a round in a raid cannot go out (F-338): the reason's code and a sentence for the loot lead.
+local function raidWhy()
+    if not (ns.CommReady and ns.CommReady()) then return "off", L["Addon-Nachrichten sind aus."] end
+    if not ns.IsOfficerView() then return "view", L["Die Offiziersansicht ist aus."] end
+    if not ns.NeedCanAsk then return nil end
+    local can, _, code = ns.NeedCanAsk()
+    if can then return nil end
+    if code == "rank" then return code, L["Ohne Offiziersrang in der Gilde nehmen die Raider sie nicht an."] end
+    if code == "lead" then return code, L["Du bist nicht die Lootleitung (Raidleitung, Plündermeister oder \"Immer ich\")."] end
+    return code or "?", L["Nur in einer eigenen Raidgruppe."]
+end
+
 function ns.RollWindowStarted(r)
     if not r or r.done then return end
     r.wid = ("%04x"):format(math.random(0, 65535))
@@ -953,7 +966,16 @@ function ns.RollWindowStarted(r)
         if ns.Get("rollwin.enabled") and ns.Get("rollwin.self") then startRound(fields, me(), nil, { own = true }) end
     end
     if not channel then
-        if ns.HomeRaid() or not ns.HomeGroup() or inPvP() then return end
+        if ns.HomeRaid() and not inPvP() then
+            -- the lead hears why once per reason (F-338: before, the raiders simply got no window)
+            local code, why = raidWhy()
+            if code and not saidRaid[code] then
+                saidRaid[code] = true
+                ns.msg(L["Würfel-Fenster: Die Raider bekommen keins. %s /roll zählt trotzdem."]:format(why))
+            end
+            return
+        end
+        if not ns.HomeGroup() or inPvP() then return end
         r.alone = true
         if not saidAlone then
             saidAlone = true
@@ -964,7 +986,16 @@ function ns.RollWindowStarted(r)
     end
     -- held by the lockdown (or the throttle), it falls after a few seconds: the raiders' clocks start
     -- when it arrives, so a late round would show more time than the lead's round has left
-    if not ns.CommSend("WS", fields, channel, nil, { ttl = math.min(r.seconds, START_TTL), key = "WS" }) then return end
+    -- it goes before every other waiting message, and a start that falls all the same is said (F-338: after a boss kill
+    -- the queue was full and the start fell after 5 s without a word)
+    local function lost()
+        ns.msg(L["Würfel-Fenster: Die Runde für %s ging nicht rechtzeitig raus, die anderen sehen kein Fenster. /roll zählt trotzdem."]
+            :format(r.link or r.name or "?"))
+    end
+    if not ns.CommSend("WS", fields, channel, nil, { ttl = math.min(r.seconds, START_TTL), key = "WS", first = true, lost = lost }) then
+        lost()
+        return
+    end
     r.wsSent, r.wsChan = true, channel
     own()
 end
@@ -1101,7 +1132,7 @@ function ns.RollWindowEnded(r)
     if more then fields[5] = more end
     -- a group that became a raid meanwhile hears the end in the raid (its members take PARTY no more there)
     local channel = ns.HomeRaid() and "RAID" or r.wsChan or "RAID"
-    if r.wsSent then ns.CommSend("WE", fields, channel, nil, { ttl = END_TTL, key = "WE:" .. r.wid }) end
+    if r.wsSent then ns.CommSend("WE", fields, channel, nil, { ttl = END_TTL, key = "WE:" .. r.wid, first = true }) end
     endRound(r.wid, nil, winner, res, true, "D", more)
     for _, w in ipairs(r.winners or (winner ~= "-" and { winner }) or {}) do
         if fullOne(r, w) then

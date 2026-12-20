@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-338 Würfel-Fenster kommt auch direkt nach dem Boss an
+- Version: 2.161.1
+- Status: gebaut
+- Prüfung: Wenn die Lootleitung direkt nach einem Boss ein Item mit Alt-Klick aus der Tasche verrollt, dann bekommen die Raider mit Amisia das Würfel-Fenster.
+- Prüfung: Wenn die Runde trotzdem nicht rausgeht, dann steht bei der Lootleitung im Chat „Würfel-Fenster: Die Runde für … ging nicht rechtzeitig raus“.
+- Prüfung: Wenn jemand ohne Lootleitung im Raid eine Runde startet, dann steht bei ihm einmal „Würfel-Fenster: Die Raider bekommen keins.“ mit dem Grund.
+- Notiz: DECISIONS D-249. Ursache im Spiel nicht bewiesen; die Simulation des Falls ging erst mit voller Sendeschlange schief.
+
 ### F-337 Im SR-Fenster nur der Kopf der eigenen Fraktion
 - Version: 2.161.1
 - Status: gebaut

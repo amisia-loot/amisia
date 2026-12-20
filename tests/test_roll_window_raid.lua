@@ -227,4 +227,6 @@ BUS.tick(6)
 BUS.lock(false)
 BUS.tick(1)
 assert(not shown(KIM), "the held round fell after its time")
+assert(C(VULO, "for _, m in ipairs(STUB.messages) do if m:find('ging nicht rechtzeitig raus', 1, true) then return true end end return false"),
+    "the lead hears that the round did not go out (F-338)")
 print("roll window raid ok")

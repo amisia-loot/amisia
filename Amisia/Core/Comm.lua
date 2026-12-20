@@ -914,6 +914,15 @@ local function removeAt(i)
     table.remove(queue, i)
 end
 
+-- An entry that falls without going out (expired, dropped, refused): its opts.lost learns it, once.
+local function lose(e)
+    local f = e and e.lost
+    if not f then return end
+    e.lost = nil
+    local ok, err = pcall(f)
+    if not ok then report(err) end
+end
+
 -- One try: true when the queue may go on, false when it has to stop (pause or hold).
 local function attempt(i)
     local e = queue[i]
@@ -923,6 +932,7 @@ local function attempt(i)
     if not ok then
         stats.dropped = stats.dropped + 1
         removeAt(i)
+        lose(e)
         return true
     end
     local okCall, result = pcall(C_ChatInfo.SendAddonMessage, e.prefix, e.text, e.chan, e.chan == "WHISPER" and e.target or nil)
@@ -950,6 +960,7 @@ local function attempt(i)
         if e.tries >= MAX_TRIES then
             stats.dropped = stats.dropped + 1
             removeAt(i)
+            lose(e)
             noteOnce("throttle", L["Nachricht nach %d gedrosselten Versuchen verworfen."]:format(MAX_TRIES))
             pausedUntil = now() + 2
         else
@@ -963,10 +974,12 @@ local function attempt(i)
     elseif result == 5 or result == 10 or result == 12 then
         stats.dropped = stats.dropped + 1
         removeAt(i)
+        lose(e)
         return true
     end
     stats.failed = stats.failed + 1
     removeAt(i)
+    lose(e)
     noteOnce("error", L["Senden fehlgeschlagen (Ergebnis %s)."]:format(tostring(result)))
     return true
 end
@@ -1018,7 +1031,7 @@ pump = function(force)
     local t = now()
     local keep = {}
     for _, e in ipairs(queue) do
-        if e.expires > t then keep[#keep + 1] = e else stats.expired = stats.expired + 1 end
+        if e.expires > t then keep[#keep + 1] = e else stats.expired = stats.expired + 1; lose(e) end
     end
     queue = keep
     if #queue == 0 then
@@ -1052,13 +1065,22 @@ local function enqueue(entries, key)
             end
         end
         queue = keep
-        -- a single message keeps the place of the one it replaces
-        if at and #entries == 1 then
+        -- a single message keeps the place of the one it replaces (one that goes first goes to the front)
+        if at and #entries == 1 and not entries[1].first then
             table.insert(queue, at, entries[1])
             entries = {}
         end
     end
-    for _, e in ipairs(entries) do queue[#queue + 1] = e end
+    for _, e in ipairs(entries) do
+        if e.first then
+            -- before everything that does not go first, after the ones that already wait to go first
+            local at = 1
+            while queue[at] and queue[at].first do at = at + 1 end
+            table.insert(queue, at, e)
+        else
+            queue[#queue + 1] = e
+        end
+    end
     while #queue > MAX_QUEUE do
         -- the oldest entry of lowest priority, else the oldest data part, else the oldest message
         local drop
@@ -1069,7 +1091,7 @@ local function enqueue(entries, key)
             if drop then break end
             if q.prefix == PREFIX_DATA then drop = i break end
         end
-        table.remove(queue, drop or 1)
+        lose(table.remove(queue, drop or 1))
         stats.dropped = stats.dropped + 1
         noteOnce("full", L["Sendeschlange voll, älteste Nachricht verworfen."])
     end
@@ -1084,7 +1106,8 @@ local function entry(kind, text, chan, target, opts, desc)
     return { prefix = prefixOf(kind), text = text, chan = chan, target = target, key = opts.key, kind = kind,
              expires = t + (tonumber(opts.ttl) or (low and LOW_TTL or DEFAULT_TTL)), ready = t + (jitter > 0 and math.random() * jitter or 0),
              tries = 0, desc = desc, low = low, when = type(opts.when) == "function" and opts.when or nil,
-             sent = type(opts.sent) == "function" and opts.sent or nil, anyone = opts.anyone and true or nil }
+             sent = type(opts.sent) == "function" and opts.sent or nil, anyone = opts.anyone and true or nil,
+             first = opts.first and true or nil, lost = type(opts.lost) == "function" and opts.lost or nil }
 end
 
 local function envelope(kind, fields)
@@ -1106,6 +1129,8 @@ end
 -- key is replaced), opts.jitter (random delay of 0 to n seconds before the first try), opts.low
 -- (lowest priority: goes only while nothing else waits, ttl default 120), opts.when (a function; the
 -- entry waits while it does not return true), opts.sent (a function called once the message went),
+-- opts.first (it goes before every waiting message that does not, F-338: the roll window's round), opts.lost (a
+-- function called once when it falls without going out: expired, dropped or refused, F-338),
 -- opts.anyone (a whisper to a name outside group and guild: only Feedback's FB and FA, D-61).
 function ns.CommSend(kind, fields, chan, target, opts)
     if not available then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end

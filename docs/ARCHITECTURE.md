@@ -480,7 +480,7 @@ kinds need no protocol bump). More fields than the check needs are allowed (a la
 | `GargulComm2`, `RCLC` | parts of the other loot addons' messages (D-209), only from `Raid/ForeignRoll.lua` and `Raid/ForeignCouncil.lua` | 10 messages burst per prefix, refill 1/s; the control lane, the shared byte budget |
 
 Send queue: priority = control before data; `opts.low` entries (exchanges) go only while nothing
-else waits (ttl 120 s); default ttl 60 s; `opts.key` replaces a waiting entry (`ns.CommCancel(key)` drops it, F-227); `opts.when` gates it; `opts.sent` is called once it went.
+else waits (ttl 120 s); default ttl 60 s; `opts.key` replaces a waiting entry (`ns.CommCancel(key)` drops it, F-227); `opts.when` gates it; `opts.sent` is called once it went; `opts.first` puts it before every waiting entry without it (the roll window's `WS`/`WE`, D-249); `opts.lost` is called once when it falls unsent (expired, dropped, refused).
 Result 3/8 (throttled): back off 2^tries s, 5 tries; 11 (lockdown): hold until
 `ADDON_RESTRICTION_STATE_CHANGED`; nothing is sent in the chat lockdown, in battlegrounds or arenas,
 on `RAID` without a home raid, on `PARTY` without a home group (PARTY only for the routes, D-97, the group quest state, D-110, and the group note, D-138), on `WHISPER` to a name neither in the group nor in the guild (except with

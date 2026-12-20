@@ -7312,3 +7312,19 @@ eigene Charakter den Beruf und den Skill hat. Was beim Anlegen bindet, bleibt, d
 - **Ausgenommen:** der Plan einer anderen Klasse und "Bestes auf Stufe N" rechnen weiter mit allen Berufen.
 **Grund:** Niemand kann so ein Item verkaufen; der Planer nannte einem Druiden ohne Lederverarbeitung einen Lederhelm als BiS.
 **Durchgesetzt durch:** `tests/test_bis_targets.lua`, `tests/test_bis_page.lua`.
+
+## D-249 Der Start einer Würfelrunde geht vor, und die Lootleitung hört, wenn er nicht ankommt
+
+**Datum:** 2026-12-20
+**Entscheidung:** (F-338, Nutzer nach Onyxia: der Raidleiter startete Runden per Alt-Klick aus der Tasche, niemand bekam das
+Würfel-Fenster) `WS` und `WE` gehen mit `opts.first` vor jeder anderen wartenden Nachricht raus (`Core/Comm.lua`). Fällt ein
+Start trotzdem (5 s gewartet, Sperre, verworfen), sagt `opts.lost` es der Lootleitung im Chat. Kann eine Runde im Raid gar nicht
+raus (keine Addon-Nachrichten, Offiziersansicht aus, nicht die Lootleitung, kein Offiziersrang), nennt eine Zeile den Grund,
+einmal je Grund und Sitzung; in der Fünfergruppe gab es diese Zeile schon (F-326).
+**Grund:** Nachrichten gingen der Reihe nach, eine je Sekunde nach dem Schub von 10. Nach einem Boss (Drops, Abgleich, SR-Runde
+mit vielen Raidern) wartete der Start länger als seine 5 s und fiel ohne ein Wort. Die Simulation genau des Falls (Plündern als
+Gruppe, kein Plündermeister, Raidleiter mit Offiziersrang) öffnete das Fenster bei allen; nur mit voller Schlange blieb es aus.
+Bewiesen ist die Ursache im Spiel nicht.
+**Folge:** Andere Nachrichten warten die paar Zehntelsekunden länger. Die Raider brauchen nichts Neues; die Lootleitung braucht
+die neue Version.
+**Durchgesetzt durch:** `tests/test_roll_window_queue.lua`, `tests/test_roll_window_raid.lua` (die Sperre).

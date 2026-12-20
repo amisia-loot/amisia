@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(raid): a roll round reaches the raiders right after a boss kill, and the loot lead hears when it does not (F-338)
+
+    The round's start now goes before every other addon message, so a busy moment no longer drops it. If it still
+    cannot go out, or you may not send rounds in this raid, a chat line says so and why.
+
 - fix(raid): the SR window lists only your own faction's Head of Onyxia and Head of Nefarian (F-337)
 
     Both factions' heads share one name, and the game gives a character only its own. A reservation of either still
