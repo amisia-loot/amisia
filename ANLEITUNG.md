@@ -3,7 +3,7 @@
 Schritt für Schritt, fast alles mit der Maus. Wo doch ein Befehl nötig ist, steht er fertig zum Kopieren da.
 
 **Kurz vorweg:** Dieses Repo enthält das ganze Amisia: das Hauptaddon `Amisia/`, die vier Module
-`Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` und `Amisia_Characters/`, die Website `Amisia-Website/`, Werkzeuge
+`Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` und `Amisia_Characters/`, Werkzeuge
 (`tools/`), Tests (`tests/`) und Dokumente (`docs/`). Du arbeitest an deiner eigenen Kopie. Bei
 GitHub landet deine Arbeit erst, wenn mrvulo sie freigegeben hat. Kaputt machen kannst du also nichts.
 
@@ -177,7 +177,8 @@ Releases macht **mrvulo**. Dabei passiert mehr als bei kleinen Addons: Das Fenst
 erzeugt, die Version in allen `.toc`-Dateien gesetzt, auf CurseForge hochgeladen und der Release-Ordner verteilt.
 Wenn deine Änderung raus soll, sag ihm einfach Bescheid.
 
-Die Website (`Amisia-Website/`) geht übrigens von selbst online, sobald eine Änderung daran in `main` landet.
+Eine Website gibt es nicht mehr (seit 2026-12-21 entfernt); die Release-Zip entsteht beim Release im Ordner `dist/` und
+wird nicht eingecheckt.
 
 ---
 

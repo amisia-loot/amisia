@@ -29,7 +29,7 @@ QUESTIE_REPO = 'Questie/questiedb'
 QUESTIE_PATH = 'data/Forever'
 QUESTIE_LICENSE = 'GPL-3.0 (contributions since 2026-10-21; older imported content of unclear licence)'
 QUESTIE_SOURCE = f'QuestieDB Forever data (github.com/{QUESTIE_REPO}, {QUESTIE_LICENSE}; see LICENSES/THIRD-PARTY.md)'
-USER_AGENT = 'Amisia-build-tool/1.0 (tools/questie_data.py; +https://amisia-loot.github.io)'
+USER_AGENT = 'Amisia-build-tool/1.0 (tools/questie_data.py; +https://github.com/amisia-loot/amisia-loot.github.io)'
 KEEP_FILES = ('LICENSE.md', 'PROVENANCE.md')
 PAUSE = 1.0   # seconds between two requests
 

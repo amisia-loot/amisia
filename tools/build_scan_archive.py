@@ -17,7 +17,7 @@ SavedVariables of 2026-10-07 were 2.3 MB and cost about 7 MB of Lua memory at ev
   holds: per item id a hash of its line, per item the hashes of its notes, the ids the client's
   ItemSparse knows, and a stamp. The addon (Collect/ScanTrim.lua) removes from `scan.items`,
   `scan.sources` and `scan.retry` only what the marker covers, so its file keeps only what is new.
-- The builds (build_scan.py full, build_gear.py, build_bis.py) read the archive and the
+- The builds (build_gear.py, build_bis.py, build_dungeons.py) read the archive and the
   SavedVariables together (`with_archive`, `overlay`), so a trimmed file builds the same data.
 - The scans by id (D-104): `scan.quests` (/amisia scan quests: per quest id "title\tdifficulty
   level\tquest level\ttype\tgroup\tobjectives\trewards\tchoices\tmoney\txp" (the last four since

@@ -18,10 +18,10 @@ VERSIONS = [{'id': 13001, 'name': '1.60.1'}, {'id': 12001, 'name': '2.5.6'}, {'i
 def addon(tmp_path, toc=TOC, zipped=None):
     root = str(tmp_path)
     os.makedirs(os.path.join(root, 'Amisia'))
-    os.makedirs(os.path.join(root, 'Amisia-Website'))
+    os.makedirs(os.path.join(root, 'dist'))
     with open(os.path.join(root, 'Amisia', 'Amisia.toc'), 'w', encoding='utf-8') as fh:
         fh.write(toc)
-    with zipfile.ZipFile(os.path.join(root, 'Amisia-Website', 'Amisia.zip'), 'w') as zf:
+    with zipfile.ZipFile(os.path.join(root, 'dist', 'Amisia.zip'), 'w') as zf:
         zf.writestr('Amisia/Amisia.toc', zipped or toc)
     with open(os.path.join(root, 'CHANGELOG.md'), 'w', encoding='utf-8') as fh:
         fh.write('# Changelog\n\n## 2.49.0 (2026-11-04)\n\n- Neu: etwas\n\n## 2.48.2 (2026-11-03)\n\n- alt\n')

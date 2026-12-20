@@ -21,11 +21,10 @@ der Gilde bleibt als schreibgeschütztes Archiv lesbar. Für TBC/Era gibt es kei
 Review-Funde. Nutzer 2026-10-25 mit einem Screenshot von 2.46.1 auf TBC/Classic: "Nur Raid-Teil + sauberes UI".
 **Folge:** Kein TBC-Code des alten 1.9-Clients und keine Daten oder Seiten für TBC/Era; die Forever-Teile laden nur
 mit `[AllowLoadGameType camelot]` (D-57). Generierte Daten tragen `[AllowLoadGameType camelot]`.
-`Amisia-Website/data/tbc.js` und Co. sind nur noch Archiv (kein Neubau). Bis 2026-10-25 galt: nur Forever
+Amisia-Website/data/tbc.js und Co. waren nur noch Archiv (kein Neubau; mit der Website entfernt, D-251). Bis 2026-10-25 galt: nur Forever
 (`## Interface: 16001` allein), nie wieder TBC- oder Fremdversions-Code.
 **Durchgesetzt durch:** `tests/test_forever_only.lua`, `tests/test_tbc_raid.lua`, `tests/test_era_raid.lua`,
-`tools/tests/test_data_files.py::test_data_holds_forever_and_the_tbc_archive_only`,
-`tools/tests/test_site_archive.py`, `tools/tests/test_contracts.py::test_the_toc_loads_the_forever_parts_on_forever_only`,
+`tools/tests/test_contracts.py::test_the_toc_loads_the_forever_parts_on_forever_only`,
 `tools/tests/test_contracts.py::test_no_tbc_client_left_in_the_addon`.
 
 ## D-02 Keine Links auf Fan- und Datenseiten; Wowhead-Itemlinks sind in Ordnung
@@ -40,7 +39,8 @@ Sammlungen. Amisia baut eigene Daten und Ansichten.
 Hand zur Prüfung sind erlaubt, Übernahme von Daten oder BiS-Listen nicht.
 **Durchgesetzt durch:** `tools/tests/test_contracts.py::test_no_links_to_fan_sites` (erlaubte Hosts:
 Wowhead/zamimg und die eigenen Dienste der Seite; in `Amisia/LICENSES/` dazu fsf.org und gnu.org, weil
-der GPL-Text unverändert mitgeht), `tools/tests/test_site_wowhead.py`.
+der GPL-Text unverändert mitgeht). Seit D-251 prüft der Test nur noch das Addon; die Website und ihr Test der
+Wowhead-Links sind entfernt.
 **Nachtrag 2026-10-31 (F-127):** Der Talentrechner liest eingefügte Build-Links von talentsforever.com und
 wowforevertalents.com. Beide Namen dürfen im Code und im Tooltip des Code-Felds stehen, nie als `http`-Link;
 Amisia exportiert keinen Link dorthin und fragt die Seiten nie ab.
@@ -300,7 +300,8 @@ System, mit dem er begann; erst der nächste Raid nimmt das neue. Würfel-Raids 
 nachträglich.
 **Grund:** Vom Nutzer bestätigt.
 **Folge:** Die Seite ist die Wahrheit der Stände; das Addon liefert nur Neues (PS/PE/PA/PX).
-**Durchgesetzt durch:** `tests/test_points_rounds.lua`, `tests/test_points.lua`, `tools/tests/test_points_site.py`.
+**Durchgesetzt durch:** `tests/test_points_rounds.lua`, `tests/test_points.lua`, `tools/tests/test_points_export.py`
+(die Seite als Wahrheit der Stände ist mit D-251 entfernt; das Addon schreibt PS/PE/PA/PX weiter).
 
 ## D-15 Nur fertige Versionen erreichen das Spiel
 
@@ -337,8 +338,9 @@ Neue Texte (Drops, Wunschliste) sind eigene Texte, nicht Teil des Raid-Exports, 
 **Grund:** Ältere Seiten überspringen unbekannte Zeilen; Exportmarken bleiben gültig.
 **Folge:** Addon-Schreiber und Site-Parser ändern sich im selben Commit; jede Zeile hat ihre Zeile in
 ARCHITECTURE.md.
-**Durchgesetzt durch:** `tools/tests/test_export_format.py::test_every_line_the_addon_writes_is_read`,
-`tools/tests/test_contracts.py::test_every_export_line_has_its_row`, `tools/tests/test_contracts.py::test_the_site_reads_what_the_table_says`.
+**Nachtrag 2026-12-21 (D-251):** Die Website mit ihrem Parser ist entfernt. Die Regel gilt weiter für den Schreiber des
+Addons und seine Zeile in ARCHITECTURE.md.
+**Durchgesetzt durch:** `tools/tests/test_export_format.py`, `tools/tests/test_contracts.py::test_every_export_line_has_its_row`.
 
 ## D-18 Sync: ein Hüter, ganze Abbilder, Vertrauen nur über die Gildenliste
 
@@ -416,7 +418,7 @@ einer Nacht (Hyjal zuerst, BT danach). Nur die erste Sichtung zählt; wer von de
 (Offizierseintrag oder `!bench` vor der Grenze), ist nie zu spät.
 **Grund:** Regel des Nutzers.
 **Folge:** Addon und Seite setzen dieselbe Regel um.
-**Durchgesetzt durch:** `tests/test_late.lua`, `tests/test_bench.lua`, `tools/tests/test_late_rule.py`.
+**Durchgesetzt durch:** `tests/test_late.lua`, `tests/test_bench.lua` (die Seite ist mit D-251 entfernt).
 
 ## D-24 Materialien: gelernt, Maximum statt Summe
 
@@ -427,7 +429,8 @@ Auf der Seite zählt pro Nacht, Raider und Item das Größere aus Vergabe und Ad
 Eine Bankzählung schreibt nie Bestandskorrekturen.
 **Grund:** Wunsch des Nutzers ("alle Materialien, die in Raids droppen"); Doppelzählung vermeiden.
 **Folge:** Materialien gehen nach Hausregel an die Gildenbank und werden nie angesagt.
-**Durchgesetzt durch:** `tests/test_mats_learn.lua`, `tests/test_mats_migrate.lua`, `tools/tests/test_site_mats.py`.
+**Durchgesetzt durch:** `tests/test_mats_learn.lua`, `tests/test_mats_migrate.lua`, `tools/tests/test_mats_export.py` (die Seite
+ist mit D-251 entfernt).
 
 ## D-25 Keine Spielernamen in Drop-Daten
 
@@ -436,7 +439,7 @@ Eine Bankzählung schreibt nie Bestandskorrekturen.
 Client-Kennung, keinen Spielernamen; Exportzeilen und Seitendaten ebenso.
 **Grund:** Datensparsamkeit beim Gildenaustausch.
 **Folge:** Der gleiche Kill zählt einmal, egal wie viele ihn sehen.
-**Durchgesetzt durch:** `tests/test_drops.lua`, `tools/tests/test_drop_import.py`.
+**Durchgesetzt durch:** `tests/test_drops.lua`, `tools/tests/test_export_format.py::test_no_player_name_in_the_drop_lines`.
 
 ## D-26 Gewünschtes ändert keine Vergaberegel; Loot-Prio und Wünsche kommen von der Seite
 
@@ -523,14 +526,16 @@ Im `onAuthStateChange`-Callback nie auf Supabase warten. `refreshRole` setzt die
 Antwort zurück. Wer online ist, läuft über die Tabelle `presence` (Herzschlag), nicht über
 Realtime-Presence. Mitgliederdaten stehen nicht im Ledger-JSON.
 **Grund:** Datenschutz; Deadlocks und verlorene Speicherungen in der Praxis.
-**Folge:** Nach jeder Änderung an `Amisia-Website/data/*.js` `BUILD_ID` in `Amisia-Website/index.html` erhöhen.
+**Folge:** Nach jeder Änderung an Amisia-Website/data/*.js BUILD_ID in Amisia-Website/index.html erhöhen (bis D-251).
 **Nachtrag 2026-10-17 (Sicherheitsprüfung):** Wer Besitzer oder Editor ist, entscheidet nur, was ein Konto
 nicht selbst ändern kann: die bestätigte E-Mail und die Discord-Identität (Benutzername, Kennung), nie
 `user_metadata` (jeder kann sie mit `auth.updateUser` umschreiben) und nie der Discord-Anzeigename
 (Migration `20261017_identities_from_providers.sql`). Jeder Wert aus dem Ledger, der in ein HTML-Attribut
 kommt, geht durch `esc()`.
-**Durchgesetzt durch:** `tools/tests/test_data_files.py::test_build_id_is_new_since_1_9` (BUILD_ID),
-`tools/tests/test_site_escape.py` (Attribute); die Identitätsregel ist nicht maschinell geprüft.
+**Nachtrag 2026-12-21:** Aufgehoben durch D-251: die Website ist entfernt, damit auch BUILD_ID und die Regel der
+Attribute. Bis dahin prüften sie tools/tests/test_data_files.py (BUILD_ID) und tools/tests/test_site_escape.py
+(Attribute); beide sind mit der Seite gegangen.
+**Nicht maschinell geprüft**
 
 ## D-34 Scan-Daten leben auf dem N100, das Addon räumt Ausgewertetes weg
 
@@ -1404,13 +1409,14 @@ Raid-Modul aus deren TBC- bzw. Vanilla-TOC.
 ## D-58 Releases auch auf CurseForge: Upload aus dem Release, Token nur auf dem N100
 
 **Datum:** 2026-11-04
-**Entscheidung:** `build.py release` lädt nach dem Push `Amisia-Website/Amisia.zip` über die Upload-API von
+**Entscheidung:** `build.py release` lädt nach dem Push die Release-Zip (seit D-251 `dist/Amisia.zip`) über die Upload-API von
 CurseForge hoch (`tools/curseforge.py`). Das Projekt steht in `## X-Curse-Project-ID` von `Amisia.toc`, der Token in
 `~/.config/amisia/curseforge.token` (nie im Repository, nie im Chat). Die Spielversionen sind die Interface-Nummern
 der TOC, wie CurseForge sie nennt (16001 -> 1.60.1, 20506 -> 2.5.6, 11509 -> 1.15.9), der Changelog ist der Abschnitt
 der Version in `CHANGELOG.md` (seit D-160 in Kurzform), der Dateityp "release". Ohne Projekt oder Token wird übersprungen; kennt CurseForge
 eine Spielversion nicht, wird nichts hochgeladen. Ein fehlgeschlagener Upload lässt den Release stehen (Exit 1,
-nochmal mit `python3 tools/curseforge.py upload`); `--no-upload` lässt ihn aus. Die Website bleibt mit derselben Zip.
+nochmal mit `python3 tools/curseforge.py upload`); `--no-upload` lässt ihn aus. Die Website bot dieselbe Zip an, bis sie
+mit D-251 ging; seitdem liegt die Zip unversioniert in `dist/`.
 **Grund:** Nutzer 2026-11-04: "können wir Amisia auch bei curseforge hochladen", dann "Ja, vorbereiten". Updates
 kommen so über die CurseForge-App, ohne Zip von der Website.
 **Folge:** Die Projektseite auf CurseForge hat wie das Addon keine Links zu Fan-Seiten und nennt keine anderen
@@ -3239,21 +3245,21 @@ Schritts, kein Dateiname und keine ID im Text), `tests/test_pages.lua`, `tests/t
 ## D-119 Drops ohne Kopieren: der Datenbau schreibt die Kills als öffentliche Datei der Seite
 
 **Datum:** 2026-11-13
-**Entscheidung:** `python3 tools/build.py data` hat den Schritt "site drops" (`tools/build_site_drops.py`, F-187,
+**Entscheidung:** `python3 tools/build.py data` hat den Schritt "site drops" (tools/build_site_drops.py, F-187,
 Spec `docs/specs/2026-11-13-drops-website.md`), vor dem BiS-Bau:
 - **Archiv:** die Drop-Sätze der SavedVariables (`AmisiaDB.drops.k`, eigene und gehörte; Standard
   `~/addons/_SavedVariables/Amisia.lua`, `--sv`) gehen in `tools/drop_obs.json` (committet), mit den Regeln von
   `tools/build_scan.py` (ein Kill je Kennung, je Item die größere Zahl, die kleinere Herkunft, der frühere Tag). Das
   Addon hält Sätze nur 28 Tage und höchstens 4000; das Archiv behält sie für immer (wie D-34 für die Scans). Das
   Addon wird deswegen nie gekürzt: der Austausch in der Gilde braucht seine Sätze.
-- **Datei:** jeder Kill des Archivs in `Amisia-Website/data/drops-forever.js` (`window.__DROPS["forever"]`: `k` als
+- **Datei:** jeder Kill des Archivs in Amisia-Website/data/drops-forever.js (`window.__DROPS["forever"]`: `k` als
   `[Kennung, NPC, Instanz, Schwierigkeit, Tag, G|E, [Item, Anzahl, ...]]` nach Tag und Kennung, `names` und `zones`
   nur soweit genutzt). Nur aus dem Archiv gebaut: gleiches Archiv, gleiche Bytes; ohne Kills leer geschrieben.
 - **Öffentlich:** die Datei ist auf GitHub Pages lesbar, sobald sie gepusht ist (der Ledger hinter der Anmeldung
   nicht). Sie trägt darum nur Drop-Statistik: keine Spieler-, Charakter-, Gilden-, Realm- oder Kontonamen, nicht die
   Kopfzeile des Textes "Drops für die Website" (Name des Exportierenden), nicht die zufällige Client-Kennung je Kill.
   Kill-Kennungen (Hash der Leichen-GUID, D-25), Tage, Boss- und Instanznamen sind öffentlich.
-- **BUILD_ID:** ändert sich der Inhalt der Datei, hebt der Schritt `BUILD_ID` in `Amisia-Website/index.html` (Unix-Zeit,
+- **BUILD_ID:** ändert sich der Inhalt der Datei, hebt der Schritt `BUILD_ID` in Amisia-Website/index.html (Unix-Zeit,
   mindestens alt + 1); D-33 gilt für diese Datei damit von selbst.
 - **Seite:** Forever lädt die Datei (`GAMES[].drops`, `?v=BUILD_ID`, einmal; eine fehlende Datei ändert nichts).
   Loot Tables zählt Datei und Ledger (`dropObs`) je Kill-Kennung einmal (Items beider, früherer Tag, Namen des
@@ -3267,11 +3273,12 @@ Spielstand mit den Drop-Daten liegt ohnehin auf dem N100, das Kopieren und Einf�
 Archiv als Grundbestand der Dropraten liest (`ns.BIS.O`), ändert ein Datenbau mit neuen Kills auch
 `Amisia/Data/BisData.lua`. `tools/build_scan.py` (voller Bau, `obsBosses` in `data/forever.js`) bleibt; beide lesen
 dasselbe Archiv. Annahmen (nicht gefragt): kein zweites Archiv; einzelne Kills statt Summen; leere Datei statt keiner.
-**Durchgesetzt durch:** `tools/tests/test_build_site_drops.py` (Inhalt ohne Namen und Herkunft, gleiche Bytes,
-Archiv behält Kills, ohne SavedVariables, kaputte Datei, BUILD_ID, Datei passt zum Archiv),
-`tools/tests/test_drop_import.py` (Datei allein, Ledger allein, beide mit Überschneidung, fehlende oder kaputte Datei,
-zweimal eingefügt, `obsThrough`, Plan), `tools/tests/test_site_load.py` (einmal geladen, nur Forever, fehlende Datei,
-späte Datei), `tools/tests/test_data_files.py`, `tools/tests/test_build_tool.py::test_data_steps_order`.
+**Nachtrag 2026-12-21 (D-251):** Datei, BUILD_ID und Seite sind mit der Website entfernt, ebenso tools/build_site_drops.py
+und seine Tests. Das Archiv bleibt: der Schritt heißt jetzt "drop archive" und ist `tools/build_scan.py` (ohne die Datei
+data/forever.js, die es früher auch schrieb); er schreibt nur `tools/drop_obs.json`, das `tools/build_bis.py` und
+`tools/build_dungeons.py` lesen.
+**Durchgesetzt durch:** `tools/tests/test_build_scan.py::test_the_program_joins_the_drop_records_into_the_archive`,
+`tools/tests/test_build_tool.py::test_data_steps_order`.
 
 ## D-120 Alles Fehlende scannen: eine Reihe über die Scans, offen nach eigenem Stempel, weiter nach dem Grund
 
@@ -7383,6 +7390,33 @@ Bossen, ohne den Endboss The Wild King. Ohne die Markierung endete ein Lauf ohne
 `tools/tests/test_build_dungeons.py` es an (es erwartet genau einen Bonus-Boss, Umbrinoth). Ältere Läufe in den Barrow Deeps
 ohne Umbrinoth bleiben "Nicht beendet".
 **Durchgesetzt durch:** `tests/test_bonus_boss.lua`, `tools/tests/test_build_dungeons.py`.
+
+## D-251 Die Website ist entfernt
+
+**Datum:** 2026-12-21
+**Entscheidung:** Die Website (der Gilden-Ledger auf GitHub Pages) ist aus dem Repository entfernt: der Ordner
+`Amisia-Website/` (Seite, `data/*.js`, Bilder, die Download-Zip und `supabase/` mit Funktionen und Migrationen), der
+Workflow `pages.yml`, tools/build_site_drops.py, die Ausgabe `data/forever.js` von `tools/build_scan.py` mit allem, was
+nur sie fütterte (Zonen- und Bosslisten, Icons, Sprite, die Datei "Download observations"), die Leseprobe der
+Raid-Tabellen von `tools/build_gear.py` und die Tests, die nur die Seite prüften (`tools/tests/site_*.cjs` und ihre
+Python-Hüllen). `BUILD_ID` gibt es nicht mehr. Das Archiv der Kills bleibt: der Schritt "drop archive" von
+`build.py data` (`tools/build_scan.py`) schreibt nur `tools/drop_obs.json`. Die Release-Zip entsteht in `dist/Amisia.zip`,
+steht in `.gitignore`, wird nicht mehr committet und von `tools/curseforge.py` von dort hochgeladen; ein fehlgeschlagener
+Release löscht sie wieder. Die User-Agents der Abrufer nennen das GitHub-Repository statt der Seite. Das Addon bleibt
+unverändert.
+**Grund:** Nutzer 2026-12-21 (Sprachanruf): "Die Webseite können wir komplett löschen. Entfernen, die brauchen wir
+nicht." Auf die Frage nach dem Umfang: "Nur die Webseite."
+**Folge:** GitHub Pages muss getrennt in den Einstellungen des Repositorys abgeschaltet werden (dieser Commit schaltet
+nichts ab; die zuletzt veröffentlichte Seite bleibt bis dahin online). Das Supabase-Projekt bleibt, bis der Nutzer es
+löscht. Die Export-Knöpfe und -Texte des Addons ("Drops für die Website", der Raid-Export, die Wunschliste) und das
+Einfügen der Blöcke `#AMISIA-WL/ALTS/LC/PTS` bleiben und führen nun ins Leere; nur der Drop-Text hat mit
+`build_scan.py --drops` noch einen Leser. Ihr Format halten die Tests des Addons und die Python-Tests unten weiter fest.
+Ältere Entscheidungen zur Seite (D-17, D-33, D-58, D-119 u. a.) tragen einen Nachtrag; alte Specs bleiben als Geschichte.
+**Durchgesetzt durch:** `tools/tests/test_build_tool.py::test_release` (Zip in `dist/`, nicht committet, derselbe Pfad
+wie `tools/curseforge.py`), `tools/tests/test_build_tool.py::test_release_never_bumps_on_a_failed_check` (keine Zip
+nach einem fehlgeschlagenen Release), `tools/tests/test_build_tool.py::test_data_steps_order` (Schritt "drop archive"),
+`tools/tests/test_build_scan.py::test_the_program_joins_the_drop_records_into_the_archive` (nur das Archiv wird
+geschrieben), `tools/tests/test_curseforge.py`, `tools/tests/test_export_format.py`, `tools/tests/test_contracts.py::test_paste_in_blocks`.
 
 ## D-252 Item-Quellen aus der WoWSims-Item-Datenbank: nur wo keine andere Quelle etwas sagt
 

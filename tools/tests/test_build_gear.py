@@ -250,28 +250,6 @@ def test_places_learn_instance_ids_from_drop_notes():
     assert p.of_name("Onyxia's Lair") == ("Onyxia's Lair", 249, 2159), 'from the facts'
 
 
-FOREVER_JS = ('window.__LOOT=window.__LOOT||{};window.__LOOT["forever"]={"zones":['
-              '{"key":"ony","name":"Onyxia\'s Lair","short":"Ony","color":["#b9915a","#8a6428"]},'
-              '{"key":"field","name":"Seen in the world","short":"World","color":["#7c9a6d","#5d7452"]}],'
-              '"bosses":[{"name":"Onyxia","zone":"ony"},{"name":"Alter Seekrabbler","zone":"field"}],'
-              '"items":[{"id":18205,"name":"Eskhandar\'s Collar","sources":["Onyxia"]},'
-              '{"id":262888,"name":"X","sources":["Alter Seekrabbler"]}]};\n')
-
-
-def test_forever_raid_zones_become_raid_sources(tmp_path):
-    js = tmp_path / 'forever.js'
-    js.write_text(FOREVER_JS, encoding='utf-8')
-    cfg = {"Onyxia's Lair": {'key': 'ony', 'raid': True, 'instance': 249, 'area': 2159},
-           'Seen in the world': {'key': 'field'}}
-    raids = build_gear.load_forever_raids(str(js), cfg)
-    assert raids == [("Onyxia's Lair", 'Onyxia', 18205, 249, 2159)], 'only raid zones'
-    scan = {18205: dict(scan_item("Eskhandar's Collar", loc='INVTYPE_NECK', q=4, lvl=60), ilvl=80)}
-    src, keep, _, stats, dropped, *_ = build_gear.build(scan, {}, att(), forever_raids=raids)
-    assert src.rows[keep[18205][1][0] - 1] == ('X', "Onyxia's Lair", 'Onyxia', 249, 2159, 1, 0)
-    assert dropped['raid level'] == 0, 'raid gear of a Forever raid stays'
-    assert build_gear.load_forever_raids(str(js), {}) == [], 'no raid zones, nothing new'
-
-
 def test_a_classic_raid_forever_opened_is_a_raid_source_and_keeps_its_tokens():
     """F-289: Onyxia's Lair stood on the list of the closed Classic raids, so her loot was left out."""
     inst = {760: {'name': "Onyxia's Lair", 'area': 2159, 'maps': [248], 'points': [], 'file': 'o',
@@ -301,12 +279,6 @@ def test_onyxias_whole_loot_is_in_the_shipped_data():
         assert re.search(r'^\s*\[%d\]=\{"' % iid, text, re.M), iid
     tokens = re.search(r'^\s*\[10184\]=\{([\d,]+)\}', text[text.index('\nBL={'):], re.M).group(1).split(',')
     assert {'279031', '279032', '279033'} <= set(tokens)
-
-
-def test_the_real_zone_list_marks_forever_raids():
-    with open(build_gear.FOREVER_ZONES, encoding='utf-8') as fh:
-        cfg = json.load(fh)
-    assert cfg["Onyxia's Lair"].get('raid') is True and cfg["Onyxia's Lair"].get('instance') == 249
 
 
 def test_output_header_names_the_sources_and_no_guard(tmp_path):

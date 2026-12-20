@@ -22,15 +22,15 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
 
 - `data` runs the data builds in dependency order: `build_scan_archive.py update`, `build_dungeons.py --wago`, `build_gear.py`,
   `build_map.py`, `build_dungeonquests.py`, `build_quests.py`, `build_questitems.py`, `build_professions.py`,
-  `build_talents.py`, `build_magescrolls.py`, `build_raidcheck.py`, `build_raidbuffs.py` (F-224, below), `build_enchants.py`, `build_dungeonart.py --wago`, `build_dungeonmaps.py` (F-270, below), `build_site_drops.py` (F-187, below), `build_bis.py`,
+  `build_talents.py`, `build_magescrolls.py`, `build_raidcheck.py`, `build_raidbuffs.py` (F-224, below), `build_enchants.py`, `build_dungeonart.py --wago`, `build_dungeonmaps.py` (F-270, below), `build_navanchors.py`, `build_tiertokens.py`, `build_scan.py` (the drop archive, F-187, below), `build_bis.py`,
   `build_scan_lists.py` (last: it reads the NPC ids of the files before it). It stops at the first build
-  that fails and ends with `git diff --stat` of `Amisia_Gear/Data`, `tools`, `Amisia-Website/data` and `Amisia-Website/index.html`. Without `--wago` it first
+  that fails and ends with `git diff --stat` of every part's `Data` and `tools`. Without `--wago` it first
   chooses the newest, fullest copy of every client table (`client_tables.py`, below) and prints per table
   the file it took (version, rows, source); `--wago DIR` reads only that folder instead. Professions, talents, mage scrolls, the raid check and the raid buffs are skipped with a
   note naming the missing tables (`build.py tables`, or export them on the PC with `tools/export_db2.ps1 -Tables ...`),
   dungeons and dungeon art fall back to their kept snapshots. `--sv` goes to `build_gear.py`,
   `build_map.py` (learned entrances), `build_professions.py` (trainers read in the game), `build_dungeonquests.py` (the collector's own quest observations), `build_questitems.py` (the own links of quest items, F-173),
-  `build_bis.py`, `build_scan_archive.py`, `build_site_drops.py` (the drop records), `build_dungeons.py` and `build_scan_lists.py` (the scans by id, D-104;
+  `build_bis.py`, `build_scan_archive.py`, `build_scan.py` (the drop records), `build_dungeons.py` and `build_scan_lists.py` (the scans by id, D-104;
   default: what each finds, e.g. `~/addons/_SavedVariables/Amisia.lua`);
   `--att DIR` builds every step from another AllTheThings download (it sets `AMISIA_ATT_CACHE`, see
   `att_data.py`; e.g. a fresh download in `~/addons/_cache/att_<date>` to compare before it replaces the
@@ -71,7 +71,8 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
 - `release X.Y.Z` refuses a dirty tree (and untracked addon files), a version that is not newer and,
   unless `--no-push`, a branch other than main. It sets `## Version:` in the TOC (the only place the
   version stands; `Core/Core.lua` reads it with `C_AddOns.GetAddOnMetadata`), runs `check` and puts
-  everything back when it fails, builds `Amisia-Website/Amisia.zip` (tracked files under `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` and `Amisia_Characters/`, one top folder each, no
+  everything back when it fails, builds `dist/Amisia.zip` (never committed: `dist/` is in `.gitignore`, and a release
+  that fails after it removes it again; D-251; tracked files under `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` and `Amisia_Characters/`, one top folder each, no
   dotfiles), turns the English notes under `## Unreleased` in `CHANGELOG.md` into the version's
   section (D-60): heading `## [vX.Y.Z](<repo>/releases/tag/vX.Y.Z) (date)`, a line `[Full Changelog]`
   (compare with the last version) `[Previous Releases]`, then the notes; it stops before anything
@@ -388,9 +389,7 @@ for the officer view).
 - Export lines (new, nothing old changed): `BQ <itemID> <min> <target|0> <set epoch> <set by>` (item 0:
   the list is empty now), `BP <itemID> <count> <epoch> <name>`, and
   `BT <from> <to> <tab|0> <kind> <itemID|0> <count|copper> <tab1|0> <tab2|0> <name>` for each log
-  entry no export carried yet. The site keeps the newest needs list with its pledges
-  (`state.bankNeeds`) and merges the log by the same rule (`state.bankLog`, 1000 entries); the Mats
-  tab shows a need line per material and the log under the requests.
+  entry no export carried yet. (The site that kept the needs list and merged the log is gone, D-251.)
 
 ## client_tables.py and fetch_tables.py: where the client tables come from (D-101)
 
@@ -467,9 +466,9 @@ memory at every login, so it is kept here for good and the addon lets go of what
   archive holds or the client does not know (up to `cmax`); then the marker is let go. Setting
   `tools.scanAutotrim` (default on), `/amisia scan aufräumen` (`cleanup`) at once with a report.
   The scan's progress (`next`, `from`, `to`) and the suffixes stay. The file shrinks at the next logout.
-- `build_gear.py`, `build_scan.py` (full) and `build_bis.py` read the archive under the files
+- `build_gear.py`, `build_dungeons.py` and `build_bis.py` read the archive under the files
   (`--scan-archive`, `""` for none); `build_scan.collect` hands items and notes in id order, so the
-  trimmed file builds the same `GearData.lua` and `forever.js` (`tools/tests/test_scan_archive.py`
+  trimmed file builds the same `GearData.lua` and reads the same scan (`tools/tests/test_scan_archive.py`
   runs that round trip with the real files when they are there).
 
 The scans by id (D-104; `Collect/ScanQuests.lua`, `ScanNpcs.lua`) ride along: `scan.quests` and `scan.npcs`
@@ -515,85 +514,25 @@ python3 tools/build_scan_lists.py [--wago DIR] [--sv FILE...] [--scan-archive FI
   match. Rares without an encounter (the Drowned City's Gill, Umbra, Zin'aka) have no German name in any
   table: they need an English client or a sighting.
 
-## build_scan.py
-
-Builds `Amisia-Website/data/forever.js`, the loot tables for World of Warcraft: Forever, from what the Amisia
-addon saved.
-
-1. In game, outside any instance: `/amisia scan 1 250000` (takes a while; `/amisia scan status`
-   shows progress, `/amisia scan stop` pauses, `/amisia scan` resumes). Then log out so the
-   client writes the file. On the Forever beta the file is written at logout but not read back,
-   so a scan has to finish within one session.
-2. Run the build with every officer's file that holds raid sessions:
-
-   ```
-   python tools/build_scan.py "C:/Program Files (x86)/World of Warcraft/_forever_/WTF/Account/<account>/SavedVariables/Amisia.lua"
-   ```
-
-   `--no-icons` skips the icon names and the sprite. `--out` changes the target.
-   `--catalog` also lists every scanned epic (and rare from item level 60, `--catalog-ilvl`) without
-   an observed drop under the boss "Unknown source", so loot can be awarded before the boss tables
-   exist. `--listfile <community-listfile.csv>` (from wowdev/wow-listfile) names the icon file ids
-   of the scan; the ones used are cached in `tools/icon-fileids.json`. Icons neither names stay empty;
-   Wowhead is asked only with `--wowhead` (off by default since 2026-10-08, docs/DECISIONS.md D-03).
-3. Read the warnings: add unknown instances to `tools/forever_zones.json`, mark trash sources
-   or rename bosses in `tools/forever_bosses.json`, run again.
-4. Bump `BUILD_ID` in `Amisia-Website/index.html`, so browsers fetch the new `Amisia-Website/data/forever.js`, then commit and
-   push. The `forever` entry of `GAMES` already points at the file.
-
-The boss loot tables grow with the raids: every item that lay in an opened loot window is
-listed under its source. Requires `lupa`; icons need `Pillow` and internet access.
-
-### Drop records of the guild
-
-The addon records every boss kill whose loot window a guild member opens in a dungeon or raid
-(no player names) and shares the records in the guild. `build_scan.py` keeps all of them for good in
-`tools/drop_obs.json` (committed) and writes the loot tables per boss into `Amisia-Website/data/forever.js`
-(`obsBosses` with kills and per item the kills that had it, `obsZones`, `obsItems`, and
-`obsThrough`, the newest day in the archive; the site adds only the kills it imported after it).
-The records come from:
-
-- the SavedVariables given for a full build (`drops.k`);
-- `--drops <file>`: the addon's text "Drops für die Website" (`/amisia drops export`), saved to a file;
-- `--obs <file>`: the site's "Download observations" (Loot Tables tab, editors only).
-
-Without SavedVariables on the command line only the observations change: the records of
-`~/addons/_SavedVariables/Amisia.lua` (when Syncthing brings the file to the N100), `--drops` and
-`--obs` go into the archive and the observation keys of `Amisia-Website/data/forever.js` are replaced in place; the
-item catalog of the last full build stays. This needs no WoW install and no client tables, so it
-runs on the N100:
+## build_scan.py: the SavedVariables in Python and the drop archive
 
 ```
-python tools/build_scan.py --obs amisia-drop-obs-2026-10-20.json
+python3 tools/build_scan.py [--sv FILE ...] [--drops TEXT ...] [--archive FILE]
 ```
 
-The file is rewritten only when the tables change; then bump `BUILD_ID`.
+First a library of the data builds: `load_sv` runs an Amisia SavedVariables file in a sandbox, `collect` gives the
+item scan, the collector's notes and the raid sessions, `collect_observed` the source collector's records (own values,
+heard ones only where two accounts agree). As a program it is the step "drop archive" of `build.py data` (F-187, D-119;
+before `build_bis.py`, which reads the archive): the addon records every boss kill whose loot window a guild member
+opens (no player names); the own records of the SavedVariables (`drops.k` with `mine`, D-153; default
+`~/addons/_SavedVariables/Amisia.lua` when it is there) and the addon's text "Drops für die Website" (`--drops <file>`,
+`/amisia drops export`, DZ/DN/DK lines) go into `tools/drop_obs.json` (committed) and stay there for good: one kill per
+id, items at their larger count, the smaller origin, the earlier day. `build_bis.py` reads it for the drop rates
+(`ns.BIS.O`), `build_dungeons.py` for boss names. It writes nothing else (until 2026-12-21 it also built the site's
+loot tables `data/forever.js`, and `build_site_drops.py` the site's `data/drops-forever.js`; the site is gone, D-251).
+A SavedVariables file that does not parse is named and skipped. No network.
 
-Since F-187 every `build.py data` fills the same archive from the SavedVariables (`build_site_drops.py`, below), so
-the kills also reach the site as `Amisia-Website/data/drops-forever.js` without a run of `build_scan.py`.
-
-Tests: `python -m pytest tools/tests -q`.
-
-## build_site_drops.py
-
-```
-python3 tools/build_site_drops.py [--sv FILE ...] [--archive FILE] [--out FILE] [--index FILE]
-```
-
-The guild's boss kills for the site's Loot Tables tab without pasting (F-187, D-119); a step of `build.py data`
-(before `build_bis.py`, which reads the same archive). It joins the drop records of the SavedVariables
-(`drops.k`, own and heard; default `~/addons/_SavedVariables/Amisia.lua` when it is there, `--sv` with no file:
-none) into `tools/drop_obs.json` with `build_scan.py`'s rules (one kill per id, items at their larger count, the
-earlier day) and writes every kill of the archive to `Amisia-Website/data/drops-forever.js`:
-`window.__DROPS["forever"] = {v: 1, k: [[id, npc, instance, difficulty, day, G|E, [item, count, ...]], ...],
-names: {npc: boss}, zones: {instance: [party|raid, name]}}`, kills by day then id, names only those the kills
-use. That is the text "Drops für die Website" without its head line (the exporter's name) and without the origin
-of each kill (a random client id); no guild, realm or account. The file is public on GitHub Pages once pushed.
-
-The output depends on the archive only (the same archive, the same bytes); without kills it is written empty.
-When its content changes, `BUILD_ID` in `Amisia-Website/index.html` rises to the current Unix time (at least by
-one); otherwise nothing is touched. A SavedVariables file that does not parse is named and skipped. No network,
-no Supabase. `tools/tests/test_build_site_drops.py` holds the committed file against the committed archive.
+Tests: `tools/tests/test_build_scan.py`, `tools/tests/test_collect_records.py`.
 
 ## att_data.py
 
@@ -1106,8 +1045,7 @@ python tools/build_gear.py [--att DIR] [--refresh-att] [--wago DIR] [--sv FILE..
   records quests (giver and turn-in NPC with places, rewards, choices, quest level, the lowest player
   level offered, faction), vendors (gear, recipes, limited goods) and drops of non-boss NPCs.
   `build_scan.collect_observed` reads it; `build_gear.py` uses it below ATT (a quest or NPC ATT knows
-  keeps ATT's record, the observation adds what ATT lacks), `build_scan.py` adds it to the site's
-  `via` line and the field drops.
+  keeps ATT's record, the observation adds what ATT lacks).
 - Vendors, rare mobs and named mobs carry the NPC id as their last field (V and P at 7, R at 5, W
   at 6), from ATT or the collector's `[npcID]`; `Gear.lua` does not read it, `build_map.py` keys the
   map points by it.
@@ -1122,9 +1060,6 @@ python tools/build_gear.py [--att DIR] [--refresh-att] [--wago DIR] [--sv FILE..
   every one it has).
 - Dungeon names are those of `tools/forever_dungeons.json` (ATT's and the other sources' spellings
   map to them through the names and aliases there).
-- Forever raids: drops the site recorded in `Amisia-Website/data/forever.js` for a zone that
-  `tools/forever_zones.json` marks `"raid": true` (with `"instance"` and `"area"` where known) become
-  raid sources (`X`). Mark a new Forever raid there once the site has its loot, then rebuild.
 - The quest scan by id (D-104, D-107): a quest's reward and choice items (lines of layout 2,
   `scan_quest_rewards`) become its quest source for each item no quest source names yet: AllTheThings'
   record of the quest where it has one, else the collector's, else the scan's title and level without a
@@ -1298,7 +1233,7 @@ python tools/build_dungeons.py [--wago [DIR ...]] [--no-att] [--questie DIR | --
   dungeon without a fact range and the required levels of its items for the high end ("~16-20").
 
 - Forever's new dungeons and raids: public facts (Blizzard's announcements, the public dungeon list),
-  checked by hand. Onyxia's instance and area id from `tools/forever_zones.json`.
+  checked by hand. Onyxia's instance and area id from the former `tools/forever_zones.json` (gone with the site, D-251).
 - Classic dungeons: the names the repo's own data uses (`GearData.lua` dungeon sources and dungeon
   quests, `MapData.lua` entrances). Their level ranges stay empty in the facts; the client's level
   (`forever_dungeons_client.json`) and the required levels of the dungeon's items give an estimate,
@@ -1817,12 +1752,6 @@ boot, 64x64), `place_ship_a.tga` / `place_ship_h.tga` (a ship from above, blue o
 and `place_zeppelin.tga` (from above, 128x64). Shapes are drawn eight times larger, scaled down and
 get a dark rim. `--preview DIR` also writes PNGs and an enlarged sheet. Requires Pillow; a changed
 texture needs a full client restart.
-
-## bossnames.js (frozen)
-
-`Amisia-Website/data/bossnames.js` maps the boss names a localized client shows to the names of the
-TBC archive's loot tables. It is frozen: the archive is read-only, the builder (`build_bossnames.py`)
-is gone, and `tools/tests/test_data_files.py` holds its TBC table unchanged.
 
 ## export_db2.ps1
 

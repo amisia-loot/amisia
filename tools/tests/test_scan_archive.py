@@ -246,12 +246,6 @@ def test_a_build_after_the_trim_gives_the_same_data(tmp_path):
         tags_now = open(build_gear.QUEST_TAGS, 'rb').read() if os.path.exists(build_gear.QUEST_TAGS) else None
         assert tags_now == tags_before, 'a trial build changed tools/quest_tag_archive.json'
 
-    # data/forever.js, built by build_scan.py from each (no icons; the drop archive a copy)
-    outs = []
-    for name, path in (('before', sv), ('after', str(trimmed_path))):
-        drops = tmp_path / f'drop_obs.{name}.json'
-        shutil.copy(os.path.join(ROOT, 'tools', 'drop_obs.json'), drops)
-        out = tmp_path / f'forever.{name}.js'
-        assert build_scan.main([path, '--out', str(out), '--archive', str(drops), '--scan-archive', str(archive), '--no-icons']) == 0
-        outs.append(out.read_text(encoding='utf-8'))
-    assert outs[0] == outs[1], 'forever.js differs after the trim'
+    # the scan as build_scan.collect reads it under the archive (items, sessions, notes)
+    reads = [build_scan.collect(sa.with_archive([build_scan.load_sv(path)], str(archive))) for path in (sv, str(trimmed_path))]
+    assert reads[0] == reads[1], 'the scan reads differently after the trim'

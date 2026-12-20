@@ -1,6 +1,6 @@
 # Amisia architecture
 
-What the parts are, how data moves, and the contracts between the addon, the tools and the site.
+What the parts are, how data moves, and the contracts between the addon and the tools.
 Read this and [DECISIONS.md](DECISIONS.md) before changing anything. Change this file in the same
 commit as a protocol, an export line, a saved key, a settings section or a TOC file.
 `tools/tests/test_contracts.py` (run by `python3 tools/build.py check`) holds the tables marked
@@ -11,20 +11,18 @@ The other documents: [DECISIONS.md](DECISIONS.md) (the user's decisions), `docs/
 `tools/features.py`) and `docs/specs` (a short spec before each larger feature, `README.md` says
 when and how, `TEMPLATE.md` the headings; older drafts in `docs/superpowers`). See D-35.
 
-Three parts:
+Two parts (the site, the guild ledger on GitHub Pages, was removed on 2026-12-21, D-251):
 
 | Part | Where | What |
 |---|---|---|
 | Addon | `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/`, `Amisia_Characters/` | WoW Forever addon in six addons (F-202, D-130; F-228, D-158; F-253, D-187; F-292, D-219): the core `Amisia` (TOC `## Interface: 16001, 20506, 11509`; main window, settings, sync between Amisia clients, overview, the raid part (raid recording, awards, rolls, DKP/EPGP, lineup, calendar) and, on Forever only, professions, duels and tools, the collecting, the item library and the data more than one part reads) and five modules, `## Interface: 16001`, Forever only: one per tab, `Amisia_Gear` ("Amisia: Ausrüstung": gear, BiS, planner), `Amisia_Dungeons` ("Amisia: Dungeons & Raids": dungeons, raids, dungeon quests, map, routes, runs) and `Amisia_Talents` ("Amisia: Talente"), and `Amisia_Quests` ("Amisia: Quests": the page Quests, the quest items, the quest start; needs Dungeons & Raids, off by default) and `Amisia_Characters` ("Amisia: Charaktere": the own characters, who has which item, raid IDs and cooldowns; needs the core only, on by default). On TBC Anniversary (20506) and Classic Era (11509, with SoD and Hardcore) the core loads, from its own `Amisia_TBC.toc` / `Amisia_Vanilla.toc` (its TOC without the Forever parts; the modules' list no file; written by `build.py tocs`; D-01, D-57). |
-| Site | `Amisia-Website/index.html` (+ `Amisia-Website/data/*.js`) | The guild ledger on GitHub Pages; state in Supabase (`ledgers.main`). Reads the addon's export lines, writes the paste-in blocks for the addon. TBC is a read-only archive. |
-| Tools | `tools/` | Python builders of the `Data/*.lua` of the core and the modules (`tools/modules.py`, `DATA_HOME`) and `Amisia-Website/data/forever.js`, the build/check/release entry point `tools/build.py`, tests in `tools/tests` and `tests/` (the addon's Lua tests). |
+| Tools | `tools/` | Python builders of the `Data/*.lua` of the core and the modules (`tools/modules.py`, `DATA_HOME`) and the archives they read (`tools/*.json`), the build/check/release entry point `tools/build.py`, tests in `tools/tests` and `tests/` (the addon's Lua tests). |
 
 Folders: `Amisia/` (the core), `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` and `Amisia_Characters/` (the modules) are the
 addon and nothing else (exactly what `tools/release_addon.sh` copies to the game, each with its TOC
 `<folder>.toc` at its root; a file's path inside its folder is unique over the six, so "Raid/Awards.lua" names
-one file); `Amisia-Website/` is the site (`index.html`, its images, `data/`, the
-download `Amisia.zip`, and `supabase/`, the database sources, which `.github/workflows/pages.yml`
-leaves out of the deploy); `tests/` holds the addon's Lua tests and stub, `tools/` the builders and
+one file); `dist/` holds the release zip `Amisia.zip` (built by `build.py release`, uploaded to CurseForge, never
+committed: `.gitignore`, D-251); `tests/` holds the addon's Lua tests and stub, `tools/` the builders and
 tool tests, `docs/` the documents.
 
 ## Module map (checked)
@@ -345,8 +343,8 @@ Other folders: `Amisia_Dungeons/Media/Maps` (BLP, the raids' drawn maps, made by
 ## Data flow
 
 ```
-in game                                  N100 / tools                         site (Amisia-Website/index.html)
--------                                  ------------                         --------------------------------
+in game                                  N100 / tools
+-------                                  ------------
 Scan/Collect/Collector/Drops/QuestXP ->  AmisiaDB (SavedVariables)
    (and /amisia selbsttest AMISIA-WERTE)    -> Syncthing (PC -> ~/addons/_SavedVariables/Amisia.lua)
                                             -> tools/build_scan_archive.py -> tools/scan_archive.json (all scan data
@@ -358,9 +356,8 @@ ScanQuests/ScanNpcs.lua (by id, D-104) -> AmisiaDB.scan.quests/npcs -> scan arch
                                             as sources, D-107), build_dungeons (boss NPCs by the
                                             encounter's name), build_scan_lists -> Data/ScanNames.lua (titles, names)
 client table QuestV2 + the NPC ids of the data files -> build_scan_lists.py -> Data/ScanLists.lua (what the scans ask)
-                                            -> tools/build_scan.py -> Amisia-Website/data/forever.js, tools/drop_obs.json
-Drops/DropSync.lua (own and heard kills) -> AmisiaDB.drops -> build_site_drops.py (build.py data, F-187, D-119) -> tools/drop_obs.json
-                                            (for good) -> Amisia-Website/data/drops-forever.js (no names, BUILD_ID raised) -> Loot Tables
+Drops/DropSync.lua (own kills, D-153)    -> AmisiaDB.drops -> build_scan.py (build.py data, step "drop archive", F-187, D-119)
+                                            -> tools/drop_obs.json (for good) -> build_bis.py (ns.BIS.O), build_dungeons.py (NPC names)
 client tables (export_db2.ps1 on the PC) -> ~/addons/_wago --------------+
 wago.tools CSV exports (build.py tables)  -> ~/addons/_cache/wago --------+-> tools/client_tables.py: per table the
 AllTheThings' copies (4 tables)           -> ~/addons/_cache/att/.config/.wago   newest build, then more rows
@@ -420,11 +417,10 @@ tools/quest_hints.json (hand-kept, D-65)  -> build_dungeonquests.py -> Data/Dung
 tools/scan_archive.json (quest scan, D-104) + client tables in deDE (Map, LFGDungeons, DungeonEncounter, AreaTable) -> build_dungeonquests.py -> Data/DungeonQuestData.lua (D-109: dungeon quests no source places, fields 23 XP and 24)
 ItemSparse (client table, export_db2)   -> build_gear.py -> Data/GearData.lua (RP, the reputation an item asks for; else ForeverDB's client/seen rows, else AllTheThings)
 Collector.lua (a merchant window: price, standing) -> AmisiaDB.collect.s -> build_gear.py -> Data/GearData.lua (VP, before the community's)
-raid recording, awards, bank, points  -> "#AMISIA 2" export text --- paste --> Import tab (amParse...)
-                                      <-- paste "#AMISIA-WL/ALTS/LC/PTS" --- "Copy for the addon"
-drops text ("Drops für die Website")  -> "#AMISIA 2" DZ/DN/DK ----- paste --> Loot Tables (amParseDrops; other officers:
-                                         the owner's kills come with data/drops-forever.js, one count per kill id)
-wishlist text                         -> "#AMISIA 2" WL ------------ paste --> Wishlist (amParseWishes)
+raid recording, awards, bank, points  -> "#AMISIA 2" export text (copied out; no reader since the site went, D-251)
+paste "#AMISIA-WL/ALTS/LC/PTS/RAID"   -> ns.ImportSiteText (written by hand or kept from the site)
+drops text ("Drops für die Website")  -> "#AMISIA 2" DZ/DN/DK -> build_scan.py --drops (into tools/drop_obs.json)
+wishlist text                         -> "#AMISIA 2" WL (copied out; no reader since D-251)
 Amisia clients  <--- addon messages (Comm: sync, exchanges) --->  Amisia clients
 ```
 
@@ -451,7 +447,7 @@ Amisia clients  <--- addon messages (Comm: sync, exchanges) --->  Amisia clients
 - The scan data (`AmisiaDB.scan`: item lines, collector notes, suffixes) lives for good in
   `tools/scan_archive.json` (committed, about 2.5 MB; git keeps it compressed). `build.py data` joins
   the SavedVariables into it first and writes the marker `Data/ScanDone.lua`; `build_gear.py`,
-  `build_scan.py` (full) and `build_bis.py` read the archive under the files (the file's line wins,
+  `build_dungeons.py` and `build_bis.py` read the archive under the files (the file's line wins,
   notes join; `--scan-archive ""` for none), and `build_scan.collect` hands items in id order, so a
   file the addon trimmed builds the same data (`tools/tests/test_scan_archive.py`, round trip with
   the real files). The marker holds per item a hash of its line, per item the hashes of its notes and
@@ -461,12 +457,10 @@ Amisia clients  <--- addon messages (Comm: sync, exchanges) --->  Amisia clients
   `Amisia/LICENSES/THIRD-PARTY.md` (their header names the source and points there; a fan site only as a name in
   the header of `Data/GearData.lua`, never as a link). "Generated file is current" tests
   live in `tools/tests/test_build_*.py`.
-- After a change to an `Amisia-Website/data/*.js` file, bump `BUILD_ID` in `Amisia-Website/index.html`.
-  `tools/build_site_drops.py` does it itself for `data/drops-forever.js` (only when the file's content changed).
 - The guild's drop records live for good in `tools/drop_obs.json` (committed; the addon keeps 28 days): every
-  `build.py data` joins the SavedVariables' `drops.k` into it (step "site drops", D-119) and writes the public
-  `Amisia-Website/data/drops-forever.js` from it (kills without exporter, origin or any name but bosses' and
-  instances'); `build_bis.py` reads the same archive for the base stock of the drop rates (`ns.BIS.O`).
+  `build.py data` joins the SavedVariables' own `drops.k` into it (step "drop archive", `tools/build_scan.py`, D-119,
+  D-251; kills without exporter or any name but bosses' and instances'); `build_bis.py` reads it for the base stock of
+  the drop rates (`ns.BIS.O`), `build_dungeons.py` for boss names.
 
 ## Comm (addon messages)
 
@@ -644,44 +638,45 @@ dropped.
 
 Text block `#AMISIA 2 <exporter>` ... `#END`, fields split by spaces, names with `_` for the space,
 free text (source name, note) always last. Rules (DECISIONS): existing lines stay byte for byte; a new
-line is a new two-letter kind; the header stays `#AMISIA 2`; the site skips kinds it does not know.
+line is a new two-letter kind; the header stays `#AMISIA 2`; a reader skips kinds it does not know.
 Three texts use the header: the raid export (`ns.ExportText`, Core.lua), the drops text
 (`ns.DropsExportText`, Drops.lua) and the wishlist text (`ns.WishExportText`, Bis.lua).
-`tools/tests/test_export_format.py` reads a real export back with the site's parser.
+`tools/tests/test_export_format.py`, `tools/tests/test_mats_export.py` and `tools/tests/test_points_export.py` hold real
+exports against this format. The site that read them (the guild ledger) is gone (D-251); the addon still writes them.
 
 ### Export lines (checked)
 
-| Line | Fields | Writer | Site reader |
-|---|---|---|---|
-| `S` | session id, date, instance id, zone... | Record.lua | amParse |
-| `M` | name, class, first seen epoch, late 1/0 | Record.lua | amParse |
-| `L` | name, item id, count (materials) | Record.lua | amParse |
-| `I` | name, item id, count (blue+ loot) | Record.lua | amParse |
-| `D` | item id, count, source name... (loot windows) | Record.lua | amParse |
-| `A` | name, item id, epoch, MS/OS/SR/- (group loot: `ns.AwardKind`, F-307), source... | Record.lua | amParse |
-| `AS` | award id, item id, epoch, BANK/DE, receiver or -, source... | Record.lua | amParse |
-| `AX` | award id, edited epoch, first winner or -, [note...] (after its A/AS) | Record.lua | amParse |
-| `AD` | award id, item id, epoch, deleted epoch | Record.lua | amParse |
-| `EK` | encounter id, start, end, K/W, size, difficulty, E/B/L/H, boss name... | Record.lua | amParse |
-| `EP` | encounter id, end epoch, names... | Record.lua | amParse |
-| `BN` | name, class, epoch, S/O, officer or -, [note...] | Record.lua | amParse |
-| `R` | item id, epoch, W/A/O, winner or -, `name:choice[:roll]`... | GroupRolls.lua | ignored (not read by the site yet) |
-| `PS` | pool, system, on/off | Points.lua | amParsePoints |
-| `PE` | id, character, amount, code, epoch, [boss...] | Points.lua | amParsePoints |
-| `PA` | award id, D/G, amount, epoch, officer | Points.lua | amParsePoints |
-| `E` | end of a session block | Record.lua | amParse |
-| `K` | epoch, date, HH:MM, tabs with items, visible, total, counted by | Record.lua | amParseBank |
-| `B` | item id, count (bank count) | Record.lua | amParseBank |
-| `LC` | item id, edited epoch, officer, prio token or -, [note...] | LootPrio.lua | amParsePrio |
-| `PX` | id, name, D/E/G, amount, epoch, officer, reason... | Points.lua | amParsePoints |
-| `BQ` | item id, min, target, set epoch, set by (item 0: list empty) | Record.lua | amParseGuildBank |
-| `BP` | item id, count, epoch, name | Record.lua | amParseGuildBank |
-| `BT` | from, to, tab, kind, item id, count/copper, tab1, tab2, name | Record.lua | amParseGuildBank |
-| `N` | item id, quality, item name... | Record.lua | amParse |
-| `DZ` | instance id, party/raid, name... | Drops.lua | amParseDrops |
-| `DN` | npc id, encounter id, name... | Drops.lua | amParseDrops |
-| `DK` | kill id, npc, instance, difficulty, date, origin, G/E, `item:n,...` or - | Drops.lua | amParseDrops |
-| `WL` | item id, prio 1-3, epoch, name, [note...] | Bis.lua | amParseWishes |
+| Line | Fields | Writer |
+|---|---|---|
+| `S` | session id, date, instance id, zone... | Record.lua |
+| `M` | name, class, first seen epoch, late 1/0 | Record.lua |
+| `L` | name, item id, count (materials) | Record.lua |
+| `I` | name, item id, count (blue+ loot) | Record.lua |
+| `D` | item id, count, source name... (loot windows) | Record.lua |
+| `A` | name, item id, epoch, MS/OS/SR/- (group loot: `ns.AwardKind`, F-307), source... | Record.lua |
+| `AS` | award id, item id, epoch, BANK/DE, receiver or -, source... | Record.lua |
+| `AX` | award id, edited epoch, first winner or -, [note...] (after its A/AS) | Record.lua |
+| `AD` | award id, item id, epoch, deleted epoch | Record.lua |
+| `EK` | encounter id, start, end, K/W, size, difficulty, E/B/L/H, boss name... | Record.lua |
+| `EP` | encounter id, end epoch, names... | Record.lua |
+| `BN` | name, class, epoch, S/O, officer or -, [note...] | Record.lua |
+| `R` | item id, epoch, W/A/O, winner or -, `name:choice[:roll]`... | GroupRolls.lua |
+| `PS` | pool, system, on/off | Points.lua |
+| `PE` | id, character, amount, code, epoch, [boss...] | Points.lua |
+| `PA` | award id, D/G, amount, epoch, officer | Points.lua |
+| `E` | end of a session block | Record.lua |
+| `K` | epoch, date, HH:MM, tabs with items, visible, total, counted by | Record.lua |
+| `B` | item id, count (bank count) | Record.lua |
+| `LC` | item id, edited epoch, officer, prio token or -, [note...] | LootPrio.lua |
+| `PX` | id, name, D/E/G, amount, epoch, officer, reason... | Points.lua |
+| `BQ` | item id, min, target, set epoch, set by (item 0: list empty) | Record.lua |
+| `BP` | item id, count, epoch, name | Record.lua |
+| `BT` | from, to, tab, kind, item id, count/copper, tab1, tab2, name | Record.lua |
+| `N` | item id, quality, item name... | Record.lua |
+| `DZ` | instance id, party/raid, name... | Drops.lua |
+| `DN` | npc id, encounter id, name... | Drops.lua |
+| `DK` | kill id, npc, instance, difficulty, date, origin, G/E, `item:n,...` or - | Drops.lua |
+| `WL` | item id, prio 1-3, epoch, name, [note...] | Bis.lua |
 
 Order in the raid export: header, `K`/`B`, `LC`, `PX`, `BQ`/`BP`, `BT`, then per session
 `S M L I D (A|AS AX)* AD EK EP BN R PS PE PA E`, then `N`, `#END`. Sessions are fingerprinted by
@@ -690,28 +685,27 @@ Order in the raid export: header, `K`/`B`, `LC`, `PX`, `BQ`/`BP`, `BT`, then per
 Other machine lines: `AMISIA-WERTE 1 <class> <level> key=value...` (self-test report, read by
 `tools/build_bis.py --werte` into `tools/bis_measured.json`).
 
-### Paste-in blocks (site -> addon) (checked)
+### Paste-in blocks (read by the addon) (checked)
 
-All are `#AMISIA-<X> 1 <game> <yyyy-mm-dd> ...` up to `#END`, written by the site's "Copy for the
-addon" and read in one paste by `ns.ImportSiteText` (Alts.lua). The game must be `forever`. Pasted
+All are `#AMISIA-<X> 1 <game> <yyyy-mm-dd> ...` up to `#END`, read in one paste by `ns.ImportSiteText` (Alts.lua).
+The site's "Copy for the addon" wrote the first four until the site was removed (D-251); now they come by hand. The game must be `forever`. Pasted
 text is untrusted: codes and bars stripped, every field checked and capped, at most 2000 lines.
 
-| Block | Lines | Site writer | Addon reader -> saved |
-|---|---|---|---|
-| `#AMISIA-WL` | `W <item> <prio 1-3> <name> [note]` | wishAddonText | ns.ParseGuildWishes -> `bis.guild` |
-| `#AMISIA-ALTS` | `A <alt> <main>` | altAddonText | ns.ParseAlts -> `alts` |
-| `#AMISIA-LC` | `C <item> <edited epoch> <token or -> [note]` | prioAddonText | ns.ParseLootPrio -> `prio.site` |
-| `#AMISIA-PTS` | head adds `<roll/dkp/epgp> <as-of epoch>`; `CFG k=v...`, `P <main> <a> [<b>]`, `R <sid>...`, `K <date:inst>...`, `I <12 hex>...` | pointsAddonText | ns.ParsePointsSite -> `points.site` |
-| `#AMISIA-RAID` | head adds `[<title...>]`; `S <name with _> <T/H/M/R/-> [<class token or ->] [<B bench / ? maybe / ->] [<group 1-8 or ->]` | - (read by the addon only: written by hand or by the addon's own "Als Text exportieren", `ns.LineupExport`, F-161; the site's sign-up tab was dropped on 2026-10-10) | ns.ParseLineup -> `lineup.nights[date]` (also the paste field of the page Aufstellung); a group past five players or past the raid size is not taken |
+| Block | Lines | Addon reader -> saved |
+|---|---|---|
+| `#AMISIA-WL` | `W <item> <prio 1-3> <name> [note]` | ns.ParseGuildWishes -> `bis.guild` |
+| `#AMISIA-ALTS` | `A <alt> <main>` | ns.ParseAlts -> `alts` |
+| `#AMISIA-LC` | `C <item> <edited epoch> <token or -> [note]` | ns.ParseLootPrio -> `prio.site` |
+| `#AMISIA-PTS` | head adds `<roll/dkp/epgp> <as-of epoch>`; `CFG k=v...`, `P <main> <a> [<b>]`, `R <sid>...`, `K <date:inst>...`, `I <12 hex>...` | ns.ParsePointsSite -> `points.site` |
+| `#AMISIA-RAID` | head adds `[<title...>]`; `S <name with _> <T/H/M/R/-> [<class token or ->] [<B bench / ? maybe / ->] [<group 1-8 or ->]` | written by hand or by the addon's own "Als Text exportieren" (`ns.LineupExport`, F-161); ns.ParseLineup -> `lineup.nights[date]` (also the paste field of the page Aufstellung); a group past five players or past the raid size is not taken |
 
-Soft-reserves are not a site block: a softres CSV (also its LootReserve and Weakaura exports), the softres.it code (its "Gargul" export: Base64 of
+Soft-reserves are not such a block: a softres CSV (also its LootReserve and Weakaura exports), the softres.it code (its "Gargul" export: Base64 of
 zlib-packed JSON, unpacked with the client's `C_EncodingUtil`; softreserves, hard reserves, notes,
 classes and the softres +1 are read, bonus rolls left out) or `Name [item]` lines pasted in game
 (`ns.SetSoftRes`, also `/amisia sr <code>`, saved as `softres`). Neither are the lineup's plain "Name Rolle" lines and a sign-up
 bot's text (`ns.ParseLineup`, Lineup.lua), nor the JSON of an event of the sign-up bot (F-223, D-148; `ns.CalBot.Read`,
 CalendarBot.lua: at most 262144 characters and 20 levels; `title`, `description`, `startTime` fill the form of "Termin anlegen ..."
-on the calendar page (`ns.CalBot.Form`), `signUps` are read by `ns.ParseLineup` into the event's night; nothing of it is saved as it is). A block whose site writer is `-` is read by the addon
-only (`test_paste_in_blocks` lets it pass without a site writer).
+on the calendar page (`ns.CalBot.Form`), `signUps` are read by `ns.ParseLineup` into the event's night; nothing of it is saved as it is).
 
 ## SavedVariables `AmisiaDB` (checked)
 
@@ -753,7 +747,7 @@ saved structure that crosses parts (a setting moved to another section first of 
 | `bankLog` | `{list, tabs, at, by, got = {by, at, n}, named}` guild bank log entries with time windows; an entry's `r` the officer who reported it (BankShare.lua, F-238), `got` the last entries heard; `named` true once the "?" twins of older versions were dropped (D-171 Nachtrag 4) | BankLog.lua, BankShare.lua | `ns.BankLogLoaded`; `bank.logDays`, 1000 entries |
 | `scan` | `{items, sources, suffix, retry, next, from, to, count, sourceCount, done, trim, quests, npcs, ...}` item scan and collector notes; `done` the time the last item run asked everything (nil after a stop; F-186); `gear` the stamp (`SB.GearStamp()`) of the last gear list run asked through (F-188); `trim = {built, at, items, notes, retry, quests, npcs, total}` the last trim; `quests = {loc, next, n, at, done, stamp, v, list = {[questID] = "title\tdifficulty\tquest level\ttype\tgroup\tobjectives\trewards\tchoices\tmoney\txp"}, none = "a-b,c"}` the quest scan (rewards "id" or "id*count" apart by ",", choices "id,id", money in copper; the last four and `v = 2` only with the probe's reward verdicts, D-107), `npcs = {loc, a, b, n, at, doneA, doneB, stamp, list = {[npcID] = "name\ttitle\trank\tkind"}, empty = "a-b,c"}` the NPC scan (D-104) | Scan.lua, Collect.lua, ScanTrim.lua, ScanQuests.lua, ScanNpcs.lua | rate moved to settings (2.0); `retry` (the ids to ask again) holds at most 20000 ids (`ns.SCAN_MAX_RETRY`, D-151: a longer saved list is cut at login); `ScanTrim.lua` removes from `items`, `sources` and `retry` what `Data/ScanDone.lua` covers, from `quests`/`npcs` the lines of their language (QL, NL) and the empty ids (QE, NE); `QS.DB`/`NS_.DB` check the shape on use |
 | `probe` | `{v = 1, build, at, src = probe/mini, npc, npcNew, quest, questTip, questReward, questXP, model, vignette, questMap, journal, taxi (ok/retry/none), route (info/tip), burst (0-10)}` the verdicts of `/amisia selbsttest daten` (or the NPC scan's mini-probe) for this client build (D-104) | ScanById.lua, SelfTestData.lua | `SB.ProbeLoaded`: known fields and values only, without build or time dropped; a verdict of another build is not read |
-| `drops` | `{v = 1, me = client id, k = records, inst, npc, enc}`; a record `{npc, inst, diff, day, o, enc, it, src, mine, oi}`: `mine` the own loot window opened it, `oi` the items that own window showed (D-153; only own records with `oi` go into the archive, the site and the BiS data) | Drops.lua | `ns.DropsMigrate`; 28 days, 4000 records |
+| `drops` | `{v = 1, me = client id, k = records, inst, npc, enc}`; a record `{npc, inst, diff, day, o, enc, it, src, mine, oi}`: `mine` the own loot window opened it, `oi` the items that own window showed (D-153; only own records with `oi` go into the archive and the BiS data) | Drops.lua | `ns.DropsMigrate`; 28 days, 4000 records |
 | `collect` | `{ver = 3, q, s, w}` records as strings (own mask); a quest `day;own;giver;giverPos;ender;enderPos;rewards;choices;questLevel;minPlayerLevel;faction;pre;giverName;enderName;objective;title` (enderName and objective since 3, F-135: the turn-in NPC's name and the offer's objective text, plain, 300 characters at most, only for quests of the dungeon quest data; never sent to the guild) | Collector.lua | `ns.CollectMigrate`; v1 kept as heard; v1/v2 quests get an empty enderName and objective (the title's own bit moves along) |
 | `questxp` | `[questID] = {xp, level}` | QuestXP.lua | `QX.Migrate` |
 | `questItems` | `{v = 1, links = {[item id] = "quest,quest"}, keep = {[item id] = true}}` the own links of quest items to quests (the turn-in dialog's required quest items, the log's item objectives matched to a bag item) and the items marked "Behalten" (F-173, D-105), for the whole account | Gear/QuestItems.lua | `QI.Loaded`: whole ids 1-9999999, lists of whole quest ids (no empty part), at most 8 quests per item, the 2000 highest items with links, 500 marks (`true` only); the N100 joins the links into `tools/quest_item_archive.json` (`build_questitems.py`), the addon trims nothing else |
@@ -960,7 +954,7 @@ The loot toast's settings (F-152) were `ui.lootToast*` until 2.71.0; since then 
 
 | Command | Does |
 |---|---|
-| `data [--sv FILE] [--wago DIR] [--refresh-att]` | first, without `--wago`, the choice of the client tables (`tools/client_tables.py`, printed per table: build, rows, source); then every generator in order: scan archive (and its marker), dungeons, gear, map, dungeon quests, quests, professions, talents, mage scrolls, raid check, dungeon art, dungeon maps, nav anchors (TaxiNodes into `Data/NavAnchors.lua`, F-290), tier tokens (ItemSet into `Data/TierTokens.lua`, F-295), site drops (`tools/drop_obs.json`, `Amisia-Website/data/drops-forever.js`, BUILD_ID; D-119), BiS; a step without its client tables is skipped or uses its kept snapshot; ends with `git diff --stat`; no network |
+| `data [--sv FILE] [--wago DIR] [--refresh-att]` | first, without `--wago`, the choice of the client tables (`tools/client_tables.py`, printed per table: build, rows, source); then every generator in order: scan archive (and its marker), dungeons, gear, map, dungeon quests, quests, professions, talents, mage scrolls, raid check, dungeon art, dungeon maps, nav anchors (TaxiNodes into `Data/NavAnchors.lua`, F-290), tier tokens (ItemSet into `Data/TierTokens.lua`, F-295), drop archive (`tools/build_scan.py` into `tools/drop_obs.json`; D-119, D-251), BiS, scan lists; a step without its client tables is skipped or uses its kept snapshot; ends with `git diff --stat`; no network |
 | `tables [--version V] [--tables T ...]` | the client tables from wago.tools' CSV exports for the newest `wowf` build (or V) into `~/addons/_cache/wago` (`tools/fetch_tables.py`, D-101); a table already there is never asked for again |
 | `questie` | QuestieDB's Forever data (`data/Forever/*.lua`, `LICENSE.md`, `PROVENANCE.md`) through the GitHub API into `~/addons/_cache/questiedb` (`tools/questie_data.py`, D-157), one request at a time; `data` only reads it |
 | `wowsims` | the WoWSims presets for Forever (`ui/specs/*/*/presets.ts`, the classes' `*_ep.ts`, `gear_sets/*.gear.json|.gear.siml`, `proto/common.proto`, `assets/database/db.json` (item sources, F-346, D-252), `LICENSE`) through the GitHub API into `~/addons/_cache/wowsims` (`tools/wowsims_weights.py`, F-230, D-161), one request at a time; by hand before a release, not in the automatic run; `data` only reads it (`SIM` and `SETS` of `GearWeights.lua`, item sources of `GearData.lua`) |
@@ -971,7 +965,7 @@ The loot toast's settings (F-152) were `ui.lootToast*` until 2.71.0; since then 
 | `snapshots [--out DIR] [--compare DIR] [--locale enUS]` | PNG of every page and window from the test stub, an index.html contact sheet, changed layouts |
 | `whatsnew` | `Amisia/Data/WhatsNew.lua` for the TOC's version (`tools/build_whatsnew.py`, F-236, D-168): German titles from `docs/FEATURES.md`, English summaries from `CHANGELOG.md`, the part of each item from its note's scope (`WHERE`), the newest five versions; `check` fails while it differs or while a feat note of the coming or current version cannot be read or has a scope `WHERE` lacks (`test_build_whatsnew.py`, `build_whatsnew.lint`) |
 | `tocs` | writes the core's `## Version` into the modules' TOCs (`Amisia_Gear.toc`, `Amisia_Dungeons.toc`, `Amisia_Talents.toc`, `Amisia_Quests.toc`, `Amisia_Characters.toc`), and every folder's `<folder>_TBC.toc` and `<folder>_Vanilla.toc` from its TOC (D-57, D-130, D-158) |
-| `release X.Y.Z [-m ...] [--no-push] [--no-copy] [--no-upload]` | warning with Amisia's game errors, clean tree, TOC version (the modules' and the classic TOCs too), `Data/WhatsNew.lua` for it (the notes under "Unreleased" count as the new version's, F-236), check (TOCs restored on failure), `Amisia-Website/Amisia.zip` (four top folders), CHANGELOG.md, commit `Amisia X.Y.Z: ...`, push main, `tools/release_addon.sh`, the zip to CurseForge (`tools/curseforge.py`, D-58; skipped without project id or token), then the test list of the version's features in `docs/FEATURES.md` (a warning when none carries it) |
+| `release X.Y.Z [-m ...] [--no-push] [--no-copy] [--no-upload]` | warning with Amisia's game errors, clean tree, TOC version (the modules' and the classic TOCs too), `Data/WhatsNew.lua` for it (the notes under "Unreleased" count as the new version's, F-236), check (TOCs restored on failure), `dist/Amisia.zip` (one top folder per part; never committed, removed again when the release fails, D-251), CHANGELOG.md, commit `Amisia X.Y.Z: ...`, push main, `tools/release_addon.sh`, the zip to CurseForge (`tools/curseforge.py`, D-58; skipped without project id or token), then the test list of the version's features in `docs/FEATURES.md` (a warning when none carries it) |
 | `testlist [--all] [--out FILE]` | the German check list of the features with status `gebaut` from `docs/FEATURES.md`, newest version first; `--all` adds those that need a group, guild or raid |
 | `tested F-001 [...] [--raid]` | sets their status in `docs/FEATURES.md` to `im Spiel geprüft (today)` (`im Raid bewährt`) |
 | `perf [--sv FILE] [--rows N]` | the measurements of `/amisia leistung` saved in `~/addons/_SavedVariables/Amisia.lua` (`AmisiaDB.perf`), newest first: per run a head (when, kind, duration, end, version, build, game, where, frames, fps, combat, Amisia's ms per second and per frame, calls, spikes, garbage, memory, load, data) and its rows by own time (`tools/perf_report.py`, F-184) |
@@ -989,7 +983,7 @@ Actions (`.github/workflows/check.yml`) runs the checks on push. When `release` 
 |---|---|
 | `~/addons/Amisia` (N100) | the only working copy; commits and pushes happen here |
 | `~/addons/_release/Amisia` | committed HEAD of `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/` and `Amisia_Characters/`, one subfolder each (`_release/Amisia/Amisia`, `.../Amisia_Gear`, ..., F-202, F-228; a folder of an earlier release, `Amisia_Raid`, goes), written only by `tools/release_addon.sh`; Syncthing folder `amisia` (send-only) -> `C:\Users\aobiw\VuloSync\Amisia` on the PC; each subfolder junctioned into `_forever_\Interface\AddOns\<folder>` (Forever; until 2026-10-31 `_classic_beta_`) and, the core only (D-57), into `_anniversary_\Interface\AddOns\Amisia` (TBC Anniversary) and `_classic_era_\Interface\AddOns\Amisia` (Classic Era); `tools/install_junctions.ps1` (run once as administrator on the PC after a release with a new set of folders, F-202, F-228, F-253) makes one junction per folder (`Amisia` in all three clients, the modules in `_forever_` only), removes the junctions of `Amisia_Raid` and any wrong one, only junctions, never a real folder, and changes nothing while the release folder lacks a subfolder; only Forever's SavedVariables come back |
-| `~/addons/_SavedVariables/Amisia.lua` | receive-only copy of the PC's SavedVariables (folder `vfui-savedvariables`); read only; its scan part goes into `tools/scan_archive.json` with every `build.py data`, after which the addon trims it; its drop records (`drops.k`) into `tools/drop_obs.json` and `Amisia-Website/data/drops-forever.js` (D-119; nothing trimmed); after a logout `tools/auto_data.py` builds and checks it by itself on branch `auto/sv-<date>`, never on main (D-122) |
+| `~/addons/_SavedVariables/Amisia.lua` | receive-only copy of the PC's SavedVariables (folder `vfui-savedvariables`); read only; its scan part goes into `tools/scan_archive.json` with every `build.py data`, after which the addon trims it; its own drop records (`drops.k`) into `tools/drop_obs.json` (D-119; nothing trimmed); after a logout `tools/auto_data.py` builds and checks it by itself on branch `auto/sv-<date>`, never on main (D-122) |
 | `~/.config/amisia/curseforge.token` | the CurseForge API token for `tools/curseforge.py` (D-58); only on the N100, never in the repository; the project is `## X-Curse-Project-ID` in `Amisia.toc` |
 | `~/addons/_SavedVariables/!BugGrabber.lua` | receive-only copy of the PC's error catcher SavedVariables (same Syncthing folder); read only by `build.py errors`, `check` and `release` |
 | `~/addons/_wago` | receive-only client tables (folder `amisia-wago`), exported on the PC by `tools/export_db2.ps1`, run by the Windows task "Amisia Client-Tabellen" (`tools/install_export_task.ps1`, D-51); still possible, no longer the only source of the tables (D-101) |
@@ -1008,6 +1002,4 @@ Actions (`.github/workflows/check.yml`) runs the checks on push. When `release` 
 | `~/.venvs/amisia` | Python with lupa and pytest for the tests |
 
 In-game tests are the user's (PC); `/reload` after a release (a new file or texture needs a full
-client restart). PC-only builder: `tools/build_scan.py` (full; `Amisia-Website/data/bossnames.js`, the TBC
-archive's boss names, is frozen and has no builder);
-optional PC-only build input: the live SavedVariables.
+client restart). Optional PC-only build input: the live SavedVariables.

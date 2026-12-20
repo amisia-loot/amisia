@@ -35,7 +35,7 @@ WOWSIMS_CACHE = os.path.expanduser(os.environ.get('AMISIA_WOWSIMS_CACHE') or '~/
 WOWSIMS_REPO = 'wowsims/forever'
 WOWSIMS_LICENSE = 'MIT'
 WOWSIMS_SOURCE = f'WoWSims for WoW Forever (github.com/{WOWSIMS_REPO}, {WOWSIMS_LICENSE}; see LICENSES/THIRD-PARTY.md)'
-USER_AGENT = 'Amisia-build-tool/1.0 (tools/wowsims_weights.py; +https://amisia-loot.github.io)'
+USER_AGENT = 'Amisia-build-tool/1.0 (tools/wowsims_weights.py; +https://github.com/amisia-loot/amisia-loot.github.io)'
 # proto/common.proto: the ItemSlot order of a gear set's items (SLOT_ORDER below)
 KEEP_FILES = ('LICENSE', 'proto/common.proto', 'assets/database/db.json')
 PAUSE = 1.0   # seconds between two requests

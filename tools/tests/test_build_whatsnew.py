@@ -161,7 +161,7 @@ def test_release_writes_it_for_the_new_version(tmp_path):
     sh(root, 'git', 'config', 'user.email', 'test@example.invalid')
     sh(root, 'git', 'config', 'commit.gpgsign', 'false')
     make_addon(root, '2.1.0')
-    write(os.path.join(root, 'Amisia-Website', 'index.html'), '<!doctype html>\n')
+    write(os.path.join(root, '.gitignore'), 'dist/\n')   # the release zip stays untracked (D-251)
     write(os.path.join(root, 'tools', 'release_addon.sh'), '#!/usr/bin/env bash\n')
     write(os.path.join(root, 'docs', 'FEATURES.md'), FEATURES)
     write(os.path.join(root, 'CHANGELOG.md'), CHANGELOG)

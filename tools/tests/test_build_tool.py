@@ -13,6 +13,7 @@ TOOLS = os.path.dirname(HERE)
 ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 import build  # noqa: E402
+import curseforge  # noqa: E402
 import modules  # noqa: E402
 
 TOC = """## Interface: 16001, 20506, 11509
@@ -77,7 +78,7 @@ def repo(tmp_path):
     sh(root, 'git', 'config', 'user.email', 'test@example.invalid')
     sh(root, 'git', 'config', 'commit.gpgsign', 'false')
     make_addon(root)
-    write(os.path.join(root, 'Amisia-Website', 'index.html'), '<!doctype html>\n')
+    write(os.path.join(root, '.gitignore'), 'dist/\n')   # as the real repository: the release zip stays untracked (D-251)
     marker = str(tmp_path / 'copied')
     write(os.path.join(root, 'tools', 'release_addon.sh'), f'#!/usr/bin/env bash\necho copied > "{marker}"\n')
     sh(root, 'git', 'add', '-A')
@@ -186,7 +187,7 @@ def test_data_steps_order():
     names = [s[0] for s in build.data_steps()]
     assert names == ['scan archive', 'dungeons', 'gear', 'map', 'dungeon quests', 'quests', 'quest items', 'professions', 'talents',
                      'mage scrolls', 'raid check', 'raid buffs', 'enchants', 'dungeon art', 'dungeon maps', 'nav anchors', 'tier tokens',
-                     'site drops', 'bis', 'scan lists']
+                     'drop archive', 'bis', 'scan lists']
     steps = {s[0]: s for s in build.data_steps(sv='/x/Amisia.lua', wago='/w', refresh_att=True)}
     assert steps['gear'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua', '--refresh-att']
     assert steps['bis'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua']
@@ -197,9 +198,9 @@ def test_data_steps_order():
     # the scans by id (D-104): boss NPCs from the NPC scan, the lists and names last
     assert steps['dungeons'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua']
     assert steps['scan lists'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua']
-    # the guild's boss kills for the site (F-187): before the BiS build, which reads the same archive
-    assert steps['site drops'][1:] == ('build_site_drops.py', ['--sv', '/x/Amisia.lua'], None, None)
-    assert {s[0]: s for s in build.data_steps()}['site drops'][2] == [], 'without --sv: the default file when it is there'
+    # the guild's boss kills into tools/drop_obs.json (F-187): before the BiS build, which reads the same archive
+    assert steps['drop archive'][1:] == ('build_scan.py', ['--sv', '/x/Amisia.lua'], None, None)
+    assert {s[0]: s for s in build.data_steps()}['drop archive'][2] == [], 'without --sv: the default file when it is there'
     assert steps['talents'][4] == 'skip' and steps['professions'][4] == 'skip'
     assert steps['mage scrolls'][2] == ['--wago', '/w'] and steps['mage scrolls'][4] == 'skip'
     import build_magescrolls
@@ -260,7 +261,10 @@ def test_release(repo):
     assert subject == 'Amisia 1.1.0: Core: x is two; Notes for the next steps; Changelog notes'
     assert head(root, '%B').rstrip().endswith(build.TRAILER)
     assert sh(root, 'git', 'status', '--porcelain') == '', 'everything committed'
-    with zipfile.ZipFile(os.path.join(root, 'Amisia-Website', 'Amisia.zip')) as zf:
+    # the zip in dist/, never committed (D-251); CurseForge's upload reads it from there
+    assert build.ZIP_REL == 'dist/Amisia.zip' == curseforge.ZIP_REL
+    assert sh(root, 'git', 'ls-files', 'dist').strip() == '' and 'Amisia.zip' not in sh(root, 'git', 'show', '--stat', 'HEAD')
+    with zipfile.ZipFile(os.path.join(root, 'dist', 'Amisia.zip')) as zf:
         names = sorted(zf.namelist())
         assert names == ['Amisia/Amisia.toc', 'Amisia/Amisia_TBC.toc', 'Amisia/Amisia_Vanilla.toc',
                          'Amisia/Core/Core.lua', 'Amisia/Media/Icons/x.tga',
@@ -361,7 +365,7 @@ def test_release_never_bumps_on_a_failed_check(repo):
     with pytest.raises(SystemExit, match='already has 1.1.0'):
         build.release(root, '1.1.0', push=False, copy=False, check=lambda: 0)
     assert build.toc_version(root) == '1.0.0' and sh(root, 'git', 'status', '--porcelain') == ''
-    assert not os.path.exists(os.path.join(root, 'Amisia-Website', 'Amisia.zip'))
+    assert not os.path.exists(os.path.join(root, 'dist', 'Amisia.zip')), 'the zip of a failed release is gone'
     assert head(root) == 'A changelog'
 
 

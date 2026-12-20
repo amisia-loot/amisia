@@ -94,8 +94,6 @@ WOW_ROOT = os.environ.get('AMISIA_WOW_ROOT', r'C:\Program Files (x86)\World of W
 # while it exists.
 FOREVER_FLAVORS = ('_forever_', '_classic_beta_')
 WOWSRC_JSON = os.path.join(HERE, 'gear_wowsrc.json')
-FOREVER_JS = os.path.join(ROOT, 'Amisia-Website', 'data', 'forever.js')
-FOREVER_ZONES = os.path.join(HERE, 'forever_zones.json')
 FACTS = os.path.join(HERE, 'forever_dungeons.json')
 # item sources kept by hand: facts the user saw in game or told, each with where it came from (D-156)
 HAND = os.path.join(HERE, 'forever_gear_sources.json')
@@ -198,33 +196,6 @@ def client_crafts(wago_dir, att_crafted=(), quest_at=None):
         rows = out.setdefault(key, {})
         rows[made[0]] = min(skill, rows.get(made[0], skill))
     return {k: sorted(rows.items()) for k, rows in sorted(out.items())}
-
-
-# ---------------------------------------------------------------- the site's Forever raids
-def load_forever_raids(path=FOREVER_JS, zones_cfg=None):
-    """[(raid name, boss, item id, instance id, area id)] from the site's Forever tables, for the zones
-    tools/forever_zones.json marks "raid": true (with optional "instance" and "area" ids)."""
-    if zones_cfg is None:
-        with open(FOREVER_ZONES, encoding='utf-8') as fh:
-            zones_cfg = json.load(fh)
-    if not os.path.exists(path):
-        return []
-    with open(path, encoding='utf-8') as fh:
-        s = fh.read()
-    data = json.loads(s[s.index('={') + 1:].rstrip().rstrip(';'))
-    raid_zones = {}
-    for z in data.get('zones', []):
-        cfg = zones_cfg.get(z['name'])
-        if isinstance(cfg, dict) and cfg.get('raid'):
-            raid_zones[z['key']] = (z['name'], cfg.get('instance') or 0, cfg.get('area') or 0)
-    boss_zone = {b['name']: b['zone'] for b in data.get('bosses', [])}
-    out = []
-    for it in data.get('items', []):
-        for boss in it.get('sources') or []:
-            z = raid_zones.get(boss_zone.get(boss))
-            if z:
-                out.append((z[0], boss, it['id'], z[1], z[2]))
-    return sorted(set(out))
 
 
 # ---------------------------------------------------------------- wowsrc.com
@@ -1890,7 +1861,8 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
             if iid in items and not sells(iid, npc):
                 note(iid, src.add(*rec), 'open pvp' if kind == 'P' else 'open vendor')
 
-    # --- Forever raids the site has recorded: raid, boss, instance, area, phase 1, no token
+    # --- raid drops the caller hands in (raid, boss, instance, area): phase 1, no token (the site's tables that
+    # gave them are gone, D-251; the tests still place a raid source this way)
     for rname, boss, iid, inst, area in forever_raids or []:
         note(iid, src.add('X', rname, boss, inst or 0, area or 0, 1, 0), 'raid')
 
@@ -2591,9 +2563,7 @@ def main(argv=None):
 
     crafts = client_crafts(args.wago, att.get('crafted', []), quest_learned(att.get('quests')))
     log(f'client recipes: {sum(len(r) for r in crafts.values())} crafted items with their skill')
-    forever_raids = load_forever_raids()
-    log(f'wowsrc: {len(wowsrc.get("dungeons", []))} dungeons; '
-        f'forever raids: {len(forever_raids)} drops')
+    log(f'wowsrc: {len(wowsrc.get("dungeons", []))} dungeons')
 
     # what earlier scans said, kept in the generated file: the item table and the stats
     last = args.out if os.path.exists(args.out) else OUT
@@ -2641,7 +2611,7 @@ def main(argv=None):
     if wowsims:
         wowsims['area_ui'] = (questie or {}).get('zones') or questie_data.area_zones(args.wago)
     src, keep, zone_rows, stats, dropped, unmatched, missing = build(
-        scan_items, collected, att, crafts, wowsrc, itemsparse, forever_raids, facts,
+        scan_items, collected, att, crafts, wowsrc, itemsparse, None, facts,
         prev_items, observed, scanned, hand, questie, holidays, web, world, wowsims)
     if world.get('vendors'):
         took = {k: v for k, v in stats.items() if k.startswith('open ') or k.startswith('vendor ')}

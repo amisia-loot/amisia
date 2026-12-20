@@ -14,8 +14,7 @@
   `Amisia_Quests/` Quests (needs Dungeons & Raids, off by default);
   a file's folder says its part, `tools/modules.py` `DATA_HOME` where
   each generated `Data/*` stands;
-  `Amisia-Website/` the site (`index.html`, `data/*.js`, `Amisia.zip`, `supabase/` not deployed; GitHub
-  Pages via `.github/workflows/pages.yml`, the only live copy; the claude.ai twin is unmaintained);
+  `dist/` the release zip `Amisia.zip` (untracked; the website was removed, D-251);
   `tests/` the addon's Lua tests; `tools/` builders and tool tests; `docs/` the documents.
 - One entry point: `python3 tools/build.py check` (must stay green), `tables`, `data [--sv FILE] [--wago DIR]`,
   `snapshots [--out DIR] [--compare DIR]`, `release X.Y.Z -m "summary"`. Details in `tools/README.md`.
@@ -35,7 +34,6 @@
 - Scan data (`AmisiaDB.scan`) lives for good in `tools/scan_archive.json`; `build.py data` joins the
   SavedVariables into it and writes `Data/ScanDone.lua`, after which the addon trims its file (D-34).
   Commit and push the archive: it is the only copy of what the addon trimmed.
-- Bump `BUILD_ID` in `Amisia-Website/index.html` whenever an `Amisia-Website/data/*.js` file changes.
 - Saving in the addon folders does not reach the game: only `tools/build.py release` (via
   `tools/release_addon.sh`) copies a committed version to the Syncthing release folder; then `/reload`.
   Machines and folders: ARCHITECTURE.md, "Machines".

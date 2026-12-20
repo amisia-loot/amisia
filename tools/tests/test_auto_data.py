@@ -310,7 +310,6 @@ def repo(tmp_path, monkeypatch):
     put(os.path.join(r, 'tools', 'drop_obs.json'), json.dumps({'k': {}}, indent=1, sort_keys=True) + '\n')
     put(os.path.join(r, 'Amisia', 'Data', 'ScanDone.lua'), '-- items 1\n')
     put(os.path.join(r, 'Amisia_Talents', 'Data', 'TalentData.lua'), f'build="{OLD}",max=51,\n')
-    put(os.path.join(r, 'Amisia-Website', 'data', 'drops-forever.js'), '// none\n')
     sh('git', 'init', '-q', '-b', 'main', cwd=r)
     sh('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'add', '-A', cwd=r)
     sh('git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'start', cwd=r)

@@ -66,7 +66,7 @@ snapshots  draws every page (raider, officer and expert view) and side window fr
          the shots whose layout boxes differ from an earlier run's folder.
 release  refuses a dirty tree, sets ## Version in the TOC, writes Data/WhatsNew.lua for it (the notes under
          "## Unreleased" count as the new version's), runs check (and puts the TOC back when it
-         fails), builds Amisia-Website/Amisia.zip, turns the English notes under "## Unreleased" in
+         fails), builds dist/Amisia.zip (not committed, D-251), turns the English notes under "## Unreleased" in
          CHANGELOG.md into the version's section (D-60; stops without notes), commits "Amisia X.Y.Z:
          <summary>", tags it vX.Y.Z, pushes origin main with the tag, makes the tag a GitHub release
          (gh; github-release X.Y.Z retries) and copies the release to the folder
@@ -110,6 +110,8 @@ LUAPARSE_DIRS = (os.path.join(ROOT, 'node_modules'), os.path.expanduser('~/addon
 TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
 RELEASE_SUBJECT = re.compile(r'^Amisia (\d+\.\d+\.\d+): ')
 REPO_URL = 'https://github.com/amisia-loot/amisia-loot.github.io'
+# the release zip: built by every release, uploaded to CurseForge, never committed (.gitignore; D-251)
+ZIP_REL = 'dist/Amisia.zip'
 CHANGELOG_HEAD = ('# Changelog\n\nWhat changed in each release of Amisia, in English (D-60). New notes go under the\n'
                   'heading "Unreleased" with the change itself; `build.py release` turns them into the version\'s section.\n')
 UNRELEASED = '## Unreleased'
@@ -311,9 +313,9 @@ def data_steps(sv=None, wago=WAGO, refresh_att=False):
         ('nav anchors', 'build_navanchors.py', ['--wago', wago], ['TaxiNodes'], 'skip'),
         # the raids' set tokens and the set pieces they stand for (F-295, D-221); after the scan archive
         ('tier tokens', 'build_tiertokens.py', ['--wago', wago], ['ItemSet'], 'skip'),
-        # the guild's boss kills (F-187, D-119): the SavedVariables into tools/drop_obs.json and the site's
-        # data/drops-forever.js (BUILD_ID raised when it changes); before the BiS build, which reads the archive
-        ('site drops', 'build_site_drops.py', sv_args, None, None),
+        # the guild's boss kills (F-187, D-119): the SavedVariables into tools/drop_obs.json (the site that showed
+        # them is gone, D-251); before the BiS build, which reads the archive
+        ('drop archive', 'build_scan.py', sv_args, None, None),
         ('bis', 'build_bis.py', ['--wago', wago] + sv_args, None, None),
         # last: reads the NPC ids of the files above; the quest list from QuestV2, the scanned names (D-104)
         ('scan lists', 'build_scan_lists.py', ['--wago', wago] + sv_args, None, None),
@@ -381,7 +383,7 @@ def cmd_data(args):
         done.append(f'{name} {time.time() - t0:.0f}s')
     say()
     say('built: ' + ', '.join(done) + (('; skipped: ' + ', '.join(skipped)) if skipped else ''))
-    stat = git(ROOT, 'diff', '--stat', '--', *sorted({os.path.relpath(os.path.dirname(f), ROOT) for f in modules.data_files()}), 'tools', 'Amisia-Website/data', 'Amisia-Website/index.html').rstrip()
+    stat = git(ROOT, 'diff', '--stat', '--', *sorted({os.path.relpath(os.path.dirname(f), ROOT) for f in modules.data_files()}), 'tools').rstrip()
     say('changed:\n' + stat if stat else 'changed: nothing (every generated file is current)')
     return 0
 
@@ -743,10 +745,10 @@ def release_test_list(root, version):
 
 # ---------------------------------------------------------------- release
 def build_zip(root, out=None):
-    """Amisia-Website/Amisia.zip from the tracked files of the addon folders (the core and its modules, one
+    """dist/Amisia.zip (untracked, .gitignore; D-251) from the tracked files of the addon folders (the core and its modules, one
     top folder each: Amisia/, Amisia_Gear/, Amisia_Dungeons/, Amisia_Talents/,
     Amisia_Quests/, Amisia_Characters/), without dotfiles."""
-    out = out or os.path.join(root, 'Amisia-Website', 'Amisia.zip')
+    out = out or os.path.join(root, ZIP_REL)
     n = 0
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zf:
@@ -891,8 +893,7 @@ def release(root, version, summary=None, push=True, copy=True, check=None, day=N
     if push and branch != 'main':
         raise SystemExit(f'releases are pushed from main, this is {branch} (or use --no-push)')
 
-    touched = [f'{d}/{d}.toc' for d in addon_folders(root)] + flavor_toc_names(root) + \
-        ['Amisia-Website/Amisia.zip', 'CHANGELOG.md']
+    touched = [f'{d}/{d}.toc' for d in addon_folders(root)] + flavor_toc_names(root) + ['CHANGELOG.md']
     # the news after an update (F-236): written for the new version where the addon ships the file
     news = whatsnew_rel(root)
     if news:
@@ -904,14 +905,20 @@ def release(root, version, summary=None, push=True, copy=True, check=None, day=N
         for ln in note:
             say('  ' + ln)
 
+    built = []
+
     def undo():
-        """Back to HEAD: no version bump, zip or changelog entry is left behind by a failed release."""
+        """Back to HEAD: no version bump or changelog entry is left behind by a failed release, nor the zip it
+        built (dist/, never committed, D-251): a later upload must not send a version that was not released."""
         git(root, 'reset', '-q', '--', *touched, check=False)
         for rel in touched:
             if git(root, 'ls-files', '--', rel).strip():
                 git(root, 'checkout', '--', rel, check=False)
             elif os.path.exists(os.path.join(root, rel)):
                 os.remove(os.path.join(root, rel))
+        for path in built:
+            if os.path.exists(path):
+                os.remove(path)
 
     try:
         set_toc_version(root, version)
@@ -924,6 +931,7 @@ def release(root, version, summary=None, push=True, copy=True, check=None, day=N
             say(f'check failed: nothing released, the TOC stays at {current}')
             return 1
         zpath, n = build_zip(root)
+        built.append(zpath)
         say(f'{os.path.relpath(zpath, root)}: {n} files')
         subjects = commits_since_release(root)
         update_changelog(root, version, current, day or time.strftime('%Y-%m-%d'))

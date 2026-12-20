@@ -110,8 +110,8 @@ SRC_HEAD = 'Offene Quellen (täglich'   # first line of its block in amisia-data
 SRC_GOT = re.compile(r'^(\w+): .*\((\d+) downloaded, (\d+) unchanged\)', re.M)
 SRC_REV = re.compile(r'^(\w+): .*?; revision ([^;]+);', re.M)
 TALENT_DATA = 'Amisia_Talents/Data/TalentData.lua'   # its build line names the client build (F-228: the module Talente's)
-SV_PATHS = ('Amisia/Data', 'Amisia_Gear/Data', 'Amisia_Dungeons/Data', 'Amisia_Talents/Data', 'Amisia_Quests/Data', 'tools',
-            'Amisia-Website')   # what a data build may change (F-228: every part's Data/)
+SV_PATHS = ('Amisia/Data', 'Amisia_Gear/Data', 'Amisia_Dungeons/Data', 'Amisia_Talents/Data', 'Amisia_Quests/Data',
+            'tools')   # what a data build may change (F-228: every part's Data/; the site is gone, D-251)
 # what "new" counts: (archive, key, label); key "a/*" sums the dicts under a (one per locale)
 SV_COUNTS = (
     ('tools/scan_archive.json', 'items', 'Items'),

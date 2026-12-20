@@ -1,7 +1,7 @@
 """Uploads the release zip to CurseForge (DECISIONS D-58).
 
     python3 tools/curseforge.py versions             the CurseForge game versions of the TOC's clients
-    python3 tools/curseforge.py upload [--dry-run]   Amisia-Website/Amisia.zip as the TOC's version
+    python3 tools/curseforge.py upload [--dry-run]   dist/Amisia.zip (built by build.py release) as the TOC's version
 
 The zip holds the core and its modules, one top folder each (Amisia/, Amisia_Gear/, Amisia_Dungeons/, Amisia_Talents/, Amisia_Quests/, Amisia_Characters/,
 F-202, F-228, F-253, F-292); the
@@ -30,7 +30,7 @@ import zipfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = 'https://wow.curseforge.com/api'
 TOKEN_FILE = os.path.expanduser('~/.config/amisia/curseforge.token')
-ZIP_REL = 'Amisia-Website/Amisia.zip'
+ZIP_REL = 'dist/Amisia.zip'   # built by build.py release, never committed (D-251)
 TOC_REL = 'Amisia/Amisia.toc'
 
 

@@ -1,5 +1,5 @@
 # Runs the checks of tools/build.py (syntax, addon tests, tool tests, UTF-8, TOC, luacheck) on every
-# push and pull request. It deploys nothing: pages.yml publishes the site.
+# push and pull request. It deploys nothing.
 name: check
 
 on:

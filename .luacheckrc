@@ -4,7 +4,7 @@ std = "lua51"
 max_line_length = false          -- long lines are the house style; not reflowed
 codes = true
 -- only the addon is linted; the tests run against a stub with globals of their own
-exclude_files = { "tests/**", "tools/**", "Amisia-Website/**", ".claude/**" }
+exclude_files = { "tests/**", "tools/**", "dist/**", ".claude/**" }
 ignore = {
     "211/ADDON",   -- "local ADDON, ns = ..." heads every file; most never need the name
     "212",         -- unused arguments: client callbacks and handlers keep their full signature

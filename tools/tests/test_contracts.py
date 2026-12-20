@@ -22,7 +22,6 @@ ADDON = os.path.join(ROOT, 'Amisia')
 TOOLS = os.path.join(ROOT, 'tools')
 ARCH = os.path.join(ROOT, 'docs', 'ARCHITECTURE.md')
 DECISIONS = os.path.join(ROOT, 'docs', 'DECISIONS.md')
-SITE = os.path.join(ROOT, 'Amisia-Website', 'index.html')
 
 
 def read(path):
@@ -197,10 +196,6 @@ def written_lines():
     return out
 
 
-def site_reads():
-    return set(re.findall(r"f\[0\] [!=]== '([A-Z]{1,3})'", read(SITE)))
-
-
 def test_every_export_line_has_its_row(arch):
     written = written_lines()
     doc = rows(arch, 'Export lines')
@@ -212,33 +207,13 @@ def test_every_export_line_has_its_row(arch):
             assert f + '.lua' in doc[kind][2], f'{kind} is written by {f}.lua, ARCHITECTURE.md names "{doc[kind][2]}"'
 
 
-def test_the_site_reads_what_the_table_says(arch):
-    reads = site_reads()
-    site = read(SITE)
-    doc = rows(arch, 'Export lines')
-    assert not reads - set(doc), 'the site reads lines ARCHITECTURE.md does not list: ' + ', '.join(sorted(reads - set(doc)))
-    for kind, cells in doc.items():
-        reader = cells[3]
-        if reader.startswith('ignored'):
-            assert kind not in reads, f'{kind} is read by the site now: name its reader in ARCHITECTURE.md'
-        else:
-            assert kind in reads, f'{kind}: the site has no branch for it, yet ARCHITECTURE.md names {reader}'
-            assert 'function ' + reader + '(' in site, f'{kind}: index.html has no function {reader}'
-
-
 def test_paste_in_blocks(arch):
-    site = read(SITE)
-    on_site = set(re.findall(r"'#AMISIA-([A-Z]+) 1 '", site))
+    # the site that wrote most of them is gone (D-251); the addon still reads every block of the table
     in_addon = set()
     for _, text in code_files():
         in_addon |= set(re.findall(r'#AMISIA%-([A-Z]+)', text))
     table = rows(arch, 'Paste-in blocks')
     doc = {k.replace('#AMISIA-', '') for k in table}
-    # a block the site does not write (site writer "-", read by the addon only: #AMISIA-RAID, written
-    # by hand since the site's sign-up tab was dropped, D-41) needs no site writer
-    addon_only = {k.replace('#AMISIA-', '') for k, cells in table.items() if cells[2].startswith('-')}
-    assert on_site == doc - addon_only, f'blocks the site writes {sorted(on_site)} against ARCHITECTURE.md {sorted(doc - addon_only)}'
-    assert not on_site & addon_only, f'blocks marked "read by the addon only" that the site writes: {sorted(on_site & addon_only)}'
     assert in_addon == doc, f'blocks the addon reads {sorted(in_addon)} against ARCHITECTURE.md {sorted(doc)}'
     pts = read(modules.path_of('Raid/Points.lua'))
     parser = re.search(r'^function ns\.ParsePointsSite\(.*?^end', pts, re.M | re.S)
@@ -361,8 +336,8 @@ def test_no_tbc_client_left_in_the_addon():
             assert word not in text, f'{rel} still names {word} (no code of the TBC client of 1.9, D-01)'
 
 
-ALLOWED_HOSTS = ('wowhead.com', 'zamimg.com', 'supabase.co', 'jsdelivr.net', 'fonts.googleapis.com',
-                 'github.com', 'blizzard.com', 'w3.org')
+# the site's own services (Supabase, its script and font CDNs) went with the site (D-251)
+ALLOWED_HOSTS = ('wowhead.com', 'zamimg.com', 'github.com', 'blizzard.com', 'w3.org')
 
 
 # a licence text ships verbatim: the GPL names the FSF's pages (D-02); ForeverDB's LICENSE.txt names its site (D-201)
@@ -386,7 +361,7 @@ FAN_SITE_CREDITS = {'Data/GearData.lua'}
 
 
 def test_no_links_to_fan_sites():
-    texts = [('index.html', read(SITE))] + addon_files(exts=('.lua', '.toc', '.xml', '.txt'))
+    texts = addon_files(exts=('.lua', '.toc', '.xml', '.txt'))
     for rel, text in texts:
         body = text.split('local _, ns', 1)[-1] if rel in FAN_SITE_CREDITS else text
         for site in ('foreverchanges', 'metaforge'):
@@ -405,11 +380,12 @@ def test_no_links_to_fan_sites():
             assert text.count(SOFTRES_LINK) == 1, f'{rel}: the list\'s link stands once (D-224)'
             text = text.replace(SOFTRES_LINK, '')
         for host in re.findall(r'https?://([A-Za-z0-9.-]+)', text):
-            assert host.endswith(allowed), f'{rel} links to {host}: only Wowhead and the site\'s own services'
+            assert host.endswith(allowed), f'{rel} links to {host}: only Wowhead and the hosts of ALLOWED_HOSTS'
 
 
-# fetchers kept from the TBC ledger and the first Forever builds; see DECISIONS.md D-03
-WOWHEAD_FETCH_KNOWN = {'build_scan.py'}
+# fetchers kept from the TBC ledger and the first Forever builds (DECISIONS.md D-03): none since build_scan.py lost
+# the site's icon lookup (D-251)
+WOWHEAD_FETCH_KNOWN = set()
 # the one tool that may ask wago.tools, and only along its API and CSV routes (DECISIONS.md D-101)
 WAGO_FETCHER = 'fetch_tables.py'
 # the one tool that downloads QuestieDB, through the GitHub API (DECISIONS.md D-157)
@@ -468,14 +444,14 @@ def test_no_tool_fetches_from_the_forbidden_sites():
     # the QuestieDB fetcher: the GitHub API of that one repository, one place that asks the network
     text = read(os.path.join(TOOLS, QUESTIE_FETCHER))
     for url in re.findall(r'https?://[^\s\'"\)\]]+', text):
-        assert re.match(r'^https://(api\.github\.com/repos/\{QUESTIE_REPO\}|github\.com/Questie/questiedb\b|amisia-loot\.github\.io)',
+        assert re.match(r'^https://(api\.github\.com/repos/\{QUESTIE_REPO\}|github\.com/Questie/questiedb\b|github\.com/amisia-loot/amisia-loot\.github\.io\b)',
                         url), f'tools/{QUESTIE_FETCHER} names {url}'
     assert "QUESTIE_REPO = 'Questie/questiedb'" in text
     assert text.count('urlopen(') == 1, f'tools/{QUESTIE_FETCHER}: one place that asks the network'
     # the WoWSims fetcher: the GitHub API of that one repository, one place that asks the network, nothing it reads runs
     text = read(os.path.join(TOOLS, WOWSIMS_FETCHER))
     for url in re.findall(r'https?://[^\s\'"\)\]]+', text):
-        assert re.match(r'^https://(api\.github\.com/repos/\{WOWSIMS_REPO\}|github\.com/wowsims/forever\b|amisia-loot\.github\.io)',
+        assert re.match(r'^https://(api\.github\.com/repos/\{WOWSIMS_REPO\}|github\.com/wowsims/forever\b|github\.com/amisia-loot/amisia-loot\.github\.io\b)',
                         url), f'tools/{WOWSIMS_FETCHER} names {url}'
     assert "WOWSIMS_REPO = 'wowsims/forever'" in text
     assert text.count('urlopen(') == 1, f'tools/{WOWSIMS_FETCHER}: one place that asks the network'
@@ -637,7 +613,7 @@ def test_amisia_ships_the_gpl_in_every_folder():
 
 
 def test_bis_picks_are_a_bis_recommendation_not_a_guild_one():
-    texts = [('index.html', read(SITE)), ('tools/bis_picks.json', read(os.path.join(TOOLS, 'bis_picks.json')))]
+    texts = [('tools/bis_picks.json', read(os.path.join(TOOLS, 'bis_picks.json')))]
     texts += addon_files(exts=('.lua',))
     for rel, text in texts:
         low = text.lower()
@@ -842,7 +818,7 @@ def test_every_decision_says_how_it_is_kept():
 
 def test_every_test_the_decisions_name_exists():
     text = read(DECISIONS)
-    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia_Characters|Amisia-Website)/[\w./-]+?)(?:::(\w+))?`', text)
+    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia_Characters)/[\w./-]+?)(?:::(\w+))?`', text)
     assert named
     for path, func in named:
         full = os.path.join(ROOT, path)
