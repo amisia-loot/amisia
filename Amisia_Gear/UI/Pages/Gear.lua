@@ -359,16 +359,17 @@ local function chipSet()
     return out
 end
 
+-- The chip "Berufe": mine (the default, F-336), all, off.
 local function profClick()
     local src = ns.BisOpts().sources
     if not src.C then
         src.C = true
-        ns.Set("bis.prof", "all")   -- l10n-ok: setting key
-    elseif ns.Get("bis.prof") ~= "mine" and ns.BisSkills() then   -- l10n-ok: setting key
         ns.Set("bis.prof", "mine")   -- l10n-ok: setting key
+    elseif ns.Get("bis.prof") == "mine" and ns.BisSkills() then   -- l10n-ok: setting key
+        ns.Set("bis.prof", "all")   -- l10n-ok: setting key
     else
         src.C = false
-        ns.Set("bis.prof", "all")   -- l10n-ok: setting key
+        ns.Set("bis.prof", "mine")   -- l10n-ok: setting key
     end
     ns.Fire("BIS_CHANGED")
 end

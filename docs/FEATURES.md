@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-336 Gebundene Handwerks-Items nur mit dem Beruf
+- Version: 2.161.1
+- Status: gebaut
+- Prüfung: Wenn du keine Lederverarbeitung hast und im Ausrüstungsplaner mit einem Druiden um Stufe 27 den Kopfplatz anklickst, dann fehlen "Lederhelm des Verteidigers" und die anderen Lederhelme, die beim Aufheben binden; Hergestelltes, das du kaufen kannst, steht weiter da.
+- Prüfung: Wenn du Lederer mit genug Skill bist, dann stehen sie wieder in der Liste.
+- Prüfung: Wenn du in der Ausrüstung den Chip "Berufe: meine" anklickst, dann steht dort "Berufe: alle" und die gebundenen Items sind wieder Vorschläge.
+- Notiz: DECISIONS D-248. Ohne Spec (der Filter besteht seit langem, neu ist der Standard). Die Suche nach Namen findet weiter alles.
+
 ### F-335 Weniger kurze Ruckler
 - Version: 2.161.0
 - Status: gebaut

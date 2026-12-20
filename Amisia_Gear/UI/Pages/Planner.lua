@@ -394,7 +394,7 @@ local function suggestions(res, o, slot, lo, hi)
         end
     else
         local b = ns.BisFor(o.class, o.spec, hi, { sources = o.sources, plan = o.plan, kind = o.kind, exclude = o.exclude,
-            faction = o.faction, style = o.style, worldEpic = o.worldEpic })
+            faction = o.faction, style = o.style, worldEpic = o.worldEpic, prof = o.prof, skills = ns.BisSkillsAt(o, hi) })
         local list = b[NORM[slot] or slot] or {}
         if b.world then list = Gear.MergeWorld(list, Gear.WorldList(b, slot)) end
         for i = 1, math.min(PL.RANK_N, #list) do

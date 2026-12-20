@@ -124,7 +124,7 @@ local function levelSets()
     local o = ns.BisOpts()
     if not o.class or not Gear.Available() then return {} end
     local key = table.concat({ tostring(ns.Data("GEAR")), tostring(ns.BIS), ns.BisScoreStamp(), Gear.StatsWaits(), o.class,
-        tostring(o.spec), tostring(o.kind), tostring(o.faction), tostring(o.plan), tostring(o.prof),
+        tostring(o.spec), tostring(o.kind), tostring(o.faction), tostring(o.plan), tostring(o.prof), ns.BisSkillsKey(o),
         ns.PlayStyle.Key(o.style) }, "|")
     if levelAll and levelKey == key then return levelAll end
     local out = {}
@@ -132,7 +132,7 @@ local function levelSets()
         -- the play style (F-124) as the own options have it, at the range's top level
         local style = o.style and ns.PlayStyle.Context({ level = b.to, skills = o.skills }) or nil
         local res = ns.BisFor(o.class, o.spec, b.to, { faction = o.faction, sources = o.sources, plan = o.plan,
-            exclude = o.exclude, style = style })
+            exclude = o.exclude, style = style, prof = o.prof, skills = ns.BisSkillsAt(o, b.to) })
         local set = { id = -(LEVEL_BASE + b.i), cat = "level", items = {}, slots = {}, level = b.to, from = b.from, to = b.to,
             name = b.from == b.to and L["Auf Stufe %d"]:format(b.to) or L["Stufe %d bis %d"]:format(b.from, b.to) }
         for _, sl in ipairs(Gear.SLOTS) do

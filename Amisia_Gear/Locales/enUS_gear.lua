@@ -255,7 +255,7 @@ L["Gewünschte Items tragen im Lootfenster und an den Würfelfenstern ein \"W\".
 L["Im Vergabe-Dialog stehen die Raider, die sich das Item wünschen, oben."] = "In the award dialog the raiders who wish for the item come first."
 L["Setboni zählen in der Wertung mit."] = "Set bonuses count in the score."
 L["Spielt einen Ton zum Drop-Hinweis."] = "Plays a sound with the drop alert."
-L["Welche hergestellten Items als Ziel in Frage kommen: alle oder nur die deiner eigenen Berufe."] = "Which crafted items can be targets: all, or only those of your own professions."
+L["Was beim Herstellen bindet, kann dir niemand verkaufen: \"nur meine Berufe\" schlägt es nur vor, wenn du den Beruf hast."] = "Nobody can sell you what binds when it is made: \"only my professions\" suggests it only if you have the profession."
 
 -- the settings sections of 2.32.0
 L["Gildenwünsche"] = "Guild wishes"

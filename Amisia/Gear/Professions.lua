@@ -14,19 +14,22 @@ local Pr = {}
 
 -- The client's skill lines without the headers (C_SkillInfo's tables, SkillLineAttributes), or nil
 -- when the client offers no skill list. The core's (F-228): professions, mage scrolls, the gear and the
--- quests read them.
+-- quests read them. Second: true while a section of the skill window is folded, its lines are then missing.
 function ns.SkillLines()
     local info = _G.C_SkillInfo
     if not (type(info) == "table" and type(info.GetNumSkillLines) == "function" and type(info.GetSkillLineInfo) == "function") then
         return nil
     end
-    local out = {}
+    local out, folded = {}, false
     local ok, n = pcall(info.GetNumSkillLines)
     for i = 1, (ok and tonumber(ns.Plain(n))) or 0 do
         local ok2, s = pcall(info.GetSkillLineInfo, i)
-        if ok2 and type(s) == "table" and not s.isHeader then out[#out + 1] = s end
+        if ok2 and type(s) == "table" then
+            if not s.isHeader then out[#out + 1] = s
+            elseif s.isExpanded == false or s.isCollapsed == true then folded = true end
+        end
     end
-    return out
+    return out, folded
 end
 ns.Prof = Pr
 

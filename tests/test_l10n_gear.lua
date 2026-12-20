@@ -80,7 +80,7 @@ local f = NS.PageFrame("gear")
 assert(f and f:IsShown())
 assert(plain(f.spec.label:GetText()) == "Arms/Fury (guessed)", f.spec.label:GetText())
 assert(f.views.goals.label:GetText() == "Goals" and f.views.wish.label:GetText() == "Wishlist (0)", f.views.wish.label:GetText())
-assert(f.open:GetText() == "Table" and f.src.C.label:GetText() == "Profs: all" and f.src.W.label:GetText() == "World")
+assert(f.open:GetText() == "Table" and f.src.C.label:GetText() == "Profs: mine" and f.src.W.label:GetText() == "World")
 local counts = f.counts:GetText()
 assert(has(counts, "Level 60") and has(counts, "Bank not opened yet"), counts)
 local G = f.goals

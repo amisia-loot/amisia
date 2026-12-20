@@ -111,7 +111,7 @@ assert(o.sources.H == nil and o.sources.F == nil, "no switches for heroic dungeo
 assert(not o.sources.A and not o.sources.P, "auction house and PvP off by default")
 -- the fixture's world drop counts with its switch on
 o.sources.W = true
-assert(o.phase == nil and o.prof == "all" and o.exclude == me.ex, "no phase, all professions, the character's exclusions")
+assert(o.phase == nil and o.prof == "mine" and o.exclude == me.ex, "no phase, own professions (F-336), the character's exclusions")
 STUB.level = 63
 assert(NS.BisOpts().level == 60, "capped at the data's level")
 STUB.level = 60
@@ -138,8 +138,8 @@ assert(ids(NS.BisTargets().HEAD) == "106,105,101", "horde sees its vendor")
 STUB.faction = "Alliance"
 assert(ids(NS.BisTargets().HEAD) == "105,101,117", "and the alliance does not")
 
--- professions: "only mine" keeps bind on equip, drops bind on pickup without the skill
-assert(NS.Set("bis.prof", "mine"))
+-- professions: "only mine" (the default, F-336) keeps bind on equip, drops bind on pickup without the skill
+assert(NS.Get("bis.prof") == "mine" and NS.BisSkills() == nil, "the client tells no skill line yet: nothing left out")
 STUB.skills = { { name = "Berufe", header = true }, { name = "Schneiderei", rank = 300 } }
 STUB.fire("SKILL_LINES_CHANGED")
 local sk = NS.BisSkills()
@@ -155,7 +155,28 @@ assert(ids(NS.BisTargets().CHEST) == "110,107,108", "the English name counts too
 STUB.skills = { { name = "Unbekannt", rank = 300, id = 164 } }
 STUB.fire("SKILL_LINES_CHANGED")
 assert(NS.BisSkills().blacksmithing == 300, "the skill line id counts without a known name")
+-- no profession at all: what binds to its maker is no option; with "all" it is again
+STUB.skills = { { name = "Schwerter", rank = 300, id = 43 } }
+STUB.fire("SKILL_LINES_CHANGED")
+assert(ids(NS.BisTargets().CHEST) == "110,108,109", "no profession: " .. ids(NS.BisTargets().CHEST))
+assert(NS.Set("bis.prof", "all") and ids(NS.BisTargets().CHEST) == "110,107,108", "all: " .. ids(NS.BisTargets().CHEST))
 NS.Reset("bis.prof")
+-- above the own level the skill still rises: a profession the character has counts in full, another not at all
+local at = NS.BisSkillsAt({ level = 20, skills = { blacksmithing = 90, tailoring = 0 } }, 30)
+assert(at.blacksmithing == 999 and at.tailoring == 0, "a higher level")
+assert(NS.BisSkillsAt({ level = 20, skills = { blacksmithing = 90 } }, 20).blacksmithing == 90, "the own level")
+-- a folded section hides its lines: what the profession windows showed counts, and only then
+local prof = AmisiaDB.prof
+AmisiaDB.prof = { chars = { [NS.UnitFullName("player")] = { [164] = { rank = 300, known = {} } } } }
+STUB.skills = { { name = "Berufe", header = true, folded = true }, { name = "Schwerter", rank = 300, id = 43 } }
+STUB.fire("SKILL_LINES_CHANGED")
+assert(NS.BisSkills().blacksmithing == 300 and ids(NS.BisTargets().CHEST) == "110,107,108", "folded: the remembered one")
+STUB.skills[1].folded = nil
+STUB.fire("SKILL_LINES_CHANGED")
+assert(not NS.BisSkills().blacksmithing and ids(NS.BisTargets().CHEST) == "110,108,109", "unfolded and gone: unlearned")
+AmisiaDB.prof = prof
+STUB.skills = nil
+STUB.fire("SKILL_LINES_CHANGED")
 
 ---------------------------------------------------------------------------
 -- exclusions: the next option moves up; another valid source keeps an item
@@ -369,7 +390,7 @@ assert(NS.BisTargets().HEAD[1].id == 105)
 for path, want in pairs({ ["bis.tooltip"] = { "toggle", true }, ["bis.tooltipNone"] = { "toggle", false },
                           ["bis.minTotal"] = { "slider", 0.3 }, ["bis.toast"] = { "toggle", true },
                           ["bis.toastUpgrade"] = { "toggle", true }, ["bis.toastSound"] = { "toggle", true },
-                          ["bis.wishAutoRemove"] = { "toggle", true }, ["bis.prof"] = { "choice", "all" } }) do
+                          ["bis.wishAutoRemove"] = { "toggle", true }, ["bis.prof"] = { "choice", "mine" } }) do
     local it = NS.SettingItem(path)
     assert(it and it.type == want[1] and it.default == want[2] and it.section.key == "bis", path)
 end

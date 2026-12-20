@@ -1907,7 +1907,7 @@ _G.C_SkillInfo = {
     GetSkillLineInfo = function(i)
         local s = STUB.skills and STUB.skills[i]
         if not s then return nil end
-        return { name = s.name, skillID = s.id or 0, isHeader = s.header and true or false, isCollapsed = false,
+        return { name = s.name, skillID = s.id or 0, isHeader = s.header and true or false, isCollapsed = s.folded and true or false,
                  rank = s.rank or 0, tempPoints = 0, modifier = 0, maxRank = s.max or 300 }
     end,
 }

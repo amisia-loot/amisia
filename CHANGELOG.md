@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): the gear planner leaves out crafted items that bind to their maker unless you have the profession (F-336)
+
+    Nobody can sell you such an item. Crafted items you can buy are still suggested. "Profs: all" on the gear page
+    brings the others back, and a search by name still finds every item.
+
 ## [v2.161.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.0) (2026-12-20)
 
 [Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.160.0...v2.161.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)

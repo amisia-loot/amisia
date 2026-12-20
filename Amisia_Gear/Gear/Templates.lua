@@ -60,7 +60,7 @@ function TP.Plan(level, preraid)
     end
     level = math.max(1, math.min(tonumber(level) or ownLevel(), Gear.Cap()))
     local res = ns.BisFor(o.class, o.spec, level, { sources = src, plan = o.plan, faction = o.faction,
-        exclude = o.exclude, kind = o.kind, prof = o.prof, skills = o.skills, style = o.style })
+        exclude = o.exclude, kind = o.kind, prof = o.prof, skills = ns.BisSkillsAt(o, level), style = o.style })
     return mapOf(res), level
 end
 

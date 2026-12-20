@@ -7294,3 +7294,15 @@ den alten Stand zeigen. Der Plan einer anderen Klasse rechnet weiter am Stück (
 **Nachtrag 2026-12-20, 16:44** (Messung im Spiel nach der Änderung): Dungeons 220 -> 49 ms, Raids 104 -> 32, Planer 124 -> 19, die Stücke höchstens 9 bis 15 ms. Die Karte war nicht
 umgestellt (99 ms, fast alles `ns.DungeonQuestSteps`); sie hat jetzt auch ein `prepare`.
 **Durchgesetzt durch:** `tests/test_slices.lua`; Ergebnisse alt gegen neu am echten Spielstand gleich.
+
+## D-248 Was an den Hersteller bindet, ist nur mit dem Beruf ein Vorschlag
+
+**Datum:** 2026-12-20
+**Entscheidung:** (F-336, Auftrag des Nutzers) `bis.prof` steht ab Werk auf "nur meine Berufe" statt "alle": Ein hergestelltes Item, das beim Aufheben bindet, zählt nur, wenn der
+eigene Charakter den Beruf und den Skill hat. Was beim Anlegen bindet, bleibt, denn das kann man kaufen. Wer "alle" gespeichert hat, behält es.
+- **Über der eigenen Stufe** (Planer, Vorlagen, Stufensets) steigt der Skill noch: Dort reicht der Beruf (`ns.BisSkillsAt`).
+- **Unbekannt heißt zeigen:** Nennt das Spiel noch keine Fertigkeit, fällt nichts weg. Ist ein Abschnitt des Fertigkeitenfensters zugeklappt, fehlen seine Zeilen; dann zählt,
+  was die Berufsfenster des Charakters zeigten. Sonst nicht, denn das merkt sich auch verlernte Berufe.
+- **Ausgenommen:** der Plan einer anderen Klasse und "Bestes auf Stufe N" rechnen weiter mit allen Berufen.
+**Grund:** Niemand kann so ein Item verkaufen; der Planer nannte einem Druiden ohne Lederverarbeitung einen Lederhelm als BiS.
+**Durchgesetzt durch:** `tests/test_bis_targets.lua`, `tests/test_bis_page.lua`.

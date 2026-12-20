@@ -413,16 +413,34 @@ local function addSkill(out, key, rank)
     out[PROF_ID[key]] = out[key]
 end
 
--- The own professions with skill, or nil when the client offers no skill list (the chip "nur
--- meine" then has no use). C_SkillInfo gives a table per line (SkillLineAttributes).
+-- The own professions with skill, or nil when the client offers no skill list or tells no line yet (the
+-- chip "nur meine" then has no use). C_SkillInfo gives a table per line (SkillLineAttributes). While a
+-- section of the skill window is folded its lines are missing: then also what the character's profession
+-- windows showed (else not: that keeps a profession unlearned since).
 function ns.BisSkills()
     if skills ~= nil then return skills or nil end
-    local out, lines = {}, Gear.SkillLines()
+    local out, lines, folded = {}, Gear.SkillLines()
     for _, s in ipairs(lines or {}) do
         addSkill(out, PROF_BY_ID[s.skillID] or (type(s.name) == "string" and PROF_BY_NAME[s.name:lower()]), s.rank)
     end
-    skills = lines and out or false
+    if folded then
+        local p = AmisiaDB and AmisiaDB.prof
+        local known = type(p) == "table" and type(p.chars) == "table" and p.chars[ns.UnitFullName("player") or ""]
+        for id, s in pairs(type(known) == "table" and known or {}) do
+            if PROF_BY_ID[id] and type(s) == "table" then addSkill(out, PROF_BY_ID[id], s.rank) end
+        end
+    end
+    skills = lines and (folded or #lines > 0) and out or false
     return skills or nil
+end
+
+-- The own professions for a plan up to a level: above the own one the skill still rises, so a profession the
+-- character has counts in full (F-336).
+function ns.BisSkillsAt(o, level)
+    if type(o.skills) ~= "table" or (level or 0) <= (o.level or 1) then return o.skills end
+    local out = {}
+    for k, v in pairs(o.skills) do out[k] = v > 0 and 999 or v end
+    return out
 end
 
 ---------------------------------------------------------------------------
@@ -483,7 +501,7 @@ function ns.BisOpts()
         faction = ns.OwnFaction(),
         level = math.max(1, math.min(tonumber(UnitLevel("player")) or 1, Gear.Cap())),
         sources = sourceState(),
-        prof = ns.Get("bis.prof") or "all", skills = ns.BisSkills(),   -- l10n-ok: setting key
+        prof = ns.Get("bis.prof") or "mine", skills = ns.BisSkills(),   -- l10n-ok: setting key
         exclude = c and c.ex or nil,
         plan = c and c.plan or "auto",
     }
@@ -538,6 +556,9 @@ local function capKey(cap)
     table.sort(out)
     return table.concat(out, ",")
 end
+
+-- The own professions of an option set as part of a cache key.
+function ns.BisSkillsKey(o) return sortedKeys(o.skills) end
 
 -- Everything a result depends on, as one string; st is the counter in it (default the stamp).
 -- noOwn: without the own picks (Gear.Best does not read them)
@@ -3082,8 +3103,8 @@ ns.RegisterSettings{ key = "bis", label = L["Ausrüstung und Wünsche"], order =
       tip = L["Von Hand gepflegte beste Items, die die Wertung allein verfehlt (Procs, Effekte), stehen in ihrem Slot zuerst."] },
     { key = "bis.hitCap", type = "toggle", label = L["Trefferwertung nur bis zur Grenze"], default = true,   -- l10n-ok: setting key
       tip = L["Trefferwertung über 6 % zählt nicht (Gewichtung Raid auf Stufe 60: 9 % für Waffen, 16 % für Zauber), gerechnet mit deinem Trefferwert aus dem Charakterfenster."] },
-    { key = "bis.prof", type = "choice", label = L["Hergestellte Items"], default = "all",   -- l10n-ok: setting key
-      values = { { "all", L["alle"] }, { "mine", L["nur meine Berufe"] } }, tip = L["Welche hergestellten Items als Ziel in Frage kommen: alle oder nur die deiner eigenen Berufe."] },
+    { key = "bis.prof", type = "choice", label = L["Hergestellte Items"], default = "mine",   -- l10n-ok: setting key
+      values = { { "all", L["alle"] }, { "mine", L["nur meine Berufe"] } }, tip = L["Was beim Herstellen bindet, kann dir niemand verkaufen: \"nur meine Berufe\" schlägt es nur vor, wenn du den Beruf hast."] },
     { key = "bis.effortTie", type = "slider", label = L["Gleichstand für Aufwand (Prozent)"], default = 3, min = 0, max = 10, step = 1,   -- l10n-ok: setting key
       expert = true, tip = L["Liegen Optionen so nah an der besten, kommt die leichter zu bekommende zuerst."] },
     { key = "bis.minTotal", type = "slider", label = L["Upgrade erst ab (Prozent mehr Leistung)"], default = 0.3, min = 0, max = 5, step = 0.1,   -- l10n-ok: setting key

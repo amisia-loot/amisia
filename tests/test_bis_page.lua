@@ -64,7 +64,7 @@ assert(has(counts, "Level 60") and has(counts, "3 Upgrades") and has(counts, "Ba
 assert(not has(counts, "ausgeschlossen") and not f.reset:IsShown(), "no exclusions: " .. counts)
 for _, k in ipairs({ "X", "Q", "D", "C", "V", "W", "A", "P" }) do assert(f.src[k]:IsShown(), "chip " .. k) end
 assert(f.src.X.on and f.src.Q.on and not f.src.A.on and not f.src.P.on, "auction house and PvP start off")
-assert(f.src.C.label:GetText() == "Berufe: alle")
+assert(f.src.C.label:GetText() == "Berufe: meine", "what binds to its maker only with the profession (F-336)")
 
 ---------------------------------------------------------------------------
 -- targets
@@ -181,12 +181,16 @@ assert(AmisiaDB.settings.bis.sources.X == false and not f.src.X.on)
 assert(has(rows[1].best:GetText(), "Helm Dungeon"), "without raids the dungeon helm: " .. rows[1].best:GetText())
 f.src.X:Click()
 assert(AmisiaDB.settings.bis.sources.X == true and has(rows[1].best:GetText(), "Helm A"))
+STUB.skills = { { name = "Schwerter", rank = 1, id = 43 } }
+STUB.fire("SKILL_LINES_CHANGED")
 f.src.C:Click()
-assert(f.src.C.label:GetText() == "Berufe: meine" and NS.Get("bis.prof") == "mine" and f.src.C.on)
+assert(f.src.C.label:GetText() == "Berufe: alle" and NS.Get("bis.prof") == "all" and f.src.C.on)
 f.src.C:Click()
 assert(f.src.C.label:GetText() == "Berufe" and AmisiaDB.settings.bis.sources.C == false and not f.src.C.on)
 f.src.C:Click()
-assert(f.src.C.label:GetText() == "Berufe: alle" and AmisiaDB.settings.bis.sources.C == true and NS.Get("bis.prof") == "all")
+assert(f.src.C.label:GetText() == "Berufe: meine" and AmisiaDB.settings.bis.sources.C == true and NS.Get("bis.prof") == "mine")
+STUB.skills = nil
+STUB.fire("SKILL_LINES_CHANGED")
 
 ---------------------------------------------------------------------------
 -- here
