@@ -67,4 +67,18 @@ assert(C(VULO, "NS.SRRound.Hosted()") == nil and C(VULO, "AmisiaDB.softres.round
 assert(C(VULO, "for _, e in ipairs(NS.SoftResHistory()) do if e.list.round then return false end end return true"),
     "nothing aside keeps a running round")
 assert(C(PUG, "NS.SRRound.View()") == nil, "the raid heard the end")
+
+-- 4. F-340: Pug misses the "deleted" (Vulo's client held it in a fight longer than its 30 s): a repeat takes the copy away
+C(VULO, "AmisiaDB.softres = nil")
+assert(C(VULO, "return NS.SRRound.Start({ key = 'barrow', max = 2 })") == true)
+BUS.tick(15)
+C(KIM, ("NS.SRRound.Request('+', %d)"):format(A))
+BUS.tick(6)
+assert(C(PUG, ("return NS.ReservedBy(%d)[1]"):format(A)) == KIM, "Pug holds a live copy")
+BUS.lock(true)
+C(VULO, "NS.ClearSoftRes()")
+BUS.tick(40)
+BUS.lock(false)
+BUS.tick(5)
+assert(C(PUG, "AmisiaDB.softres == nil"), "the repeat reached Pug: the deleted list is gone")
 print("softres review fixes ok")

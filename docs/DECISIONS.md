@@ -7095,6 +7095,10 @@ nach 20 s sagt eine Zeile, dass die Übergabe nicht zustande kam. Ja geht nur bi
 "Laden" eines alten Raids beendet die eigene Runde vorher (wie ein Import) und lädt nie eine laufende Runde mit. Durchgesetzt durch
 `tests/test_softres_review_fixes.lua`.
 
+**Nachtrag 2026-12-20 (F-340):** Das "gelöscht" einer Liste (F-325, `R.Deleted`) geht nach 20, 60 und 180 s noch einmal raus. Wer es
+verpasste (im Kampf länger als seine 30 s gehalten, kurz weg), behielt die Liste sonst als einfache Liste bis zu ihrem Ablauf. Es nimmt
+nur die Liste dieses Leiters von diesem Zeitpunkt weg. Durchgesetzt durch `tests/test_softres_review_fixes.lua`.
+
 ## D-238 Alte Raids statt einer abgelaufenen Liste
 
 **Datum:** 2026-12-17
@@ -7339,3 +7343,8 @@ die neue Version.
 
 **Nachtrag 2026-12-20:** (Prüfung) Läuft die Schlange über 200, fällt nie ein Eintrag mit `opts.first`: zuerst `low`, dann Datenteile,
 dann der älteste ohne `first`. `opts.lost` wird erst gerufen, wenn die Schlange neu steht. Durchgesetzt durch `tests/test_roll_window_queue.lua`.
+
+**Nachtrag 2026-12-20 (F-340):** Eine Lootleitung nur durch "Immer ich" (`loot.lead` "me", nicht Raidleiter, Plündermeister oder
+Hüter einer Aufzeichnung) trauen die Raider nur über ihr Hallo mit "L". Wer nach diesem Hallo kam, lehnte ihre Runden still ab.
+Vor jeder Runde geht jetzt ihr Hallo in den Raid, vor dem `WS` und höchstens einmal je Minute (`ns.RaidHelloForRound`); stellt sie im
+Raid auf "Immer ich" um, geht es sofort. Durchgesetzt durch `tests/test_roll_window_lead_me.lua`.

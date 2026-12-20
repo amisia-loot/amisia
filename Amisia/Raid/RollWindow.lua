@@ -992,6 +992,8 @@ function ns.RollWindowStarted(r)
         ns.msg(L["Würfel-Fenster: Die Runde für %s ging nicht rechtzeitig raus, die anderen sehen kein Fenster. /roll zählt trotzdem."]
             :format(r.link or r.name or "?"))
     end
+    -- a lead by "Immer ich" tells the raid first (F-340: a raider who joined later refused his rounds)
+    if channel == "RAID" and ns.RaidHelloForRound then ns.RaidHelloForRound() end
     if not ns.CommSend("WS", fields, channel, nil, { ttl = math.min(r.seconds, START_TTL), key = "WS", first = true, lost = lost }) then
         lost()
         return

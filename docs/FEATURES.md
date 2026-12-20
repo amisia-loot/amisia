@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-340 Gelöschte SR-Liste und „Immer ich“ erreichen alle
+- Version: 2.161.1
+- Status: gebaut
+- Prüfung: Wenn du eine SR-Liste löschst, während ein Raider kurz offline ist, und er innerhalb von drei Minuten wiederkommt, dann ist die Liste auch bei ihm weg.
+- Prüfung: Wenn ein Assistent mit „Lootleitung: Immer ich“ ohne laufende Aufzeichnung eine Würfelrunde startet, dann bekommen auch Raider, die später in den Raid kamen, das Würfel-Fenster.
+- Notiz: DECISIONS D-237 und D-249 Nachtrag, aus der Prüfung vom 2026-12-20.
+
 ### F-339 SR-Übergabe, Laden und Entfernen ohne Fehler
 - Version: 2.161.1
 - Status: gebaut

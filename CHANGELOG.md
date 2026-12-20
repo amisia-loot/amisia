@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(raid): a deleted SR list also leaves raiders who missed the message, and an "Always me" loot lead's rounds reach late joiners (F-340)
+
+    Deleting or cancelling an SR list is repeated a few times, so a raider who was briefly away or in a fight loses
+    the old list too. A loot lead set to "Always me" tells the raid before each roll round, so raiders who joined
+    later get the roll window.
+
 - fix(raid): the SR round's handover, "Laden" of an old raid and the soft-reserve page's "Entfernen" (F-339)
 
     A handover accepted too late no longer leaves two loot leads on one round, and an ended round no longer comes

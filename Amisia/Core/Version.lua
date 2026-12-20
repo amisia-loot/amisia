@@ -155,6 +155,29 @@ local function raidHello()
     if hello("RAID", nil, { key = "HI:RAID" }) then raidHelloAt, raidHelloKey = t, key end
 end
 
+-- Before a roll round of a loot lead by "Immer ich" (loot.lead "me", F-340): the raid hears the hello with its "L" first, so a
+-- raider who came after the last hello takes the round (Need.lua trusts such a lead only by it). Going first, at most once a
+-- minute; true when one went into the queue.
+local LEAD_HELLO_GAP = 60
+function ns.RaidHelloForRound()
+    if not homeRaid() or ns.Get("loot.lead") ~= "me" then return false end
+    local t = now()
+    if raidHelloAt and t - raidHelloAt < LEAD_HELLO_GAP then return false end
+    if hello("RAID", nil, { key = "HI:RAID", first = true }) then
+        raidHelloAt, raidHelloKey = t, ownKey()
+        return true
+    end
+    return false
+end
+
+-- The loot lead set to "Immer ich" in a raid: the raid hears it at once, not only at the next join (F-340).
+ns.Listen("SETTING", function(path)
+    if path == "loot.lead" and ns.Get("loot.lead") == "me" and homeRaid() then
+        raidHelloAt = nil
+        C_Timer.After(1, raidHello)
+    end
+end)
+
 local function scheduleRaidHello()
     C_Timer.After(1 + math.random() * 4, raidHello)
 end

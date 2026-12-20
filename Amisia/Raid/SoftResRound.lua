@@ -780,11 +780,22 @@ end
 
 -- The own list sr was deleted, or its round cancelled: the group hears it, so the copies it kept of the round's list go at once. SoftResShare's
 -- "SV -" reaches only a raid, from an officer who had announced the list since its last change.
+local DELETED_AGAIN = { 20, 60, 180 }   -- F-340: seconds after which the "deleted" goes out once more
 function R.Deleted(sr)
     local channel = chan()
     if not ns.FOREVER or not channel or type(sr) ~= "table" or sr.from or sr.hidden or not tonumber(sr.at) then return false end
-    return ns.CommSend("SS", { tostring(sr.at), "deleted", "1", "-", "-", "x", "-", "0", "d" }, channel, nil,
-        { ttl = 30, key = "SS" }) and true or false
+    local fields = { tostring(sr.at), "deleted", "1", "-", "-", "x", "-", "0", "d" }
+    local ok = ns.CommSend("SS", fields, channel, nil, { ttl = 30, key = "SS" }) and true or false
+    -- again a few times (review 2026-12-20: a raider who missed the one message, held in a fight or a moment away, kept the
+    -- deleted list as a plain list until it expired); harmless for anyone who heard it: only that host's list of that time goes
+    local at = sr.at
+    for _, after in ipairs(DELETED_AGAIN) do
+        C_Timer.After(after, function()
+            local c = chan()
+            if c then ns.CommSend("SS", fields, c, nil, { ttl = 30, key = "SSd:" .. tostring(at) }) end
+        end)
+    end
+    return ok
 end
 
 -- Whether the own round can be cancelled with the list before it coming back: only in the session that started it
