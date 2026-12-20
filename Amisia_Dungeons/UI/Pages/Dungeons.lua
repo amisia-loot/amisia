@@ -3242,6 +3242,15 @@ local function buildCards(B, top, ctx)
         self.entries = list or {}
         self:Layout()
     end
+    -- Builds the hidden cards n entries need, in slices (D-247): some 40 cards at once were half of the first opening.
+    function V:Reserve(n)
+        while #self.cards < n do
+            local c = newDungeonCard(self)
+            c:Hide()
+            self.cards[#self.cards + 1] = c
+            ns.Pause()
+        end
+    end
     function V:ShowKey(key)
         local y = key and self.at[key]
         if not y then return end
@@ -3711,6 +3720,23 @@ local function fillArt(B, e)
     if B.mark then B.mark:SetText(ns.DungeonMarked() == e.key and DTEXT.unmark or DTEXT.mark) end
 end
 
+-- What the refresh below reads, made in slices first (D-247): the list, the open quests of every card, the entry of a
+-- chosen dungeon out of reach.
+local function prepare(B)
+    local list = ns.DungeonList()
+    for _, e in ipairs(list) do ns.DungeonQuests(e.key) end
+    for _, key in pairs({ ns.Runs.Here() or false, state().dungeon or false }) do
+        if key and not ns.Dungeons.IsRaid(key) then
+            ns.DungeonInfo(key)
+            ns.DungeonQuests(key)
+        end
+    end
+    ns.DungeonNext()
+    ns.Dungeons.OtherSideStarts()
+    ns.Pause()
+    if state().dview ~= "table" then B.cards:Reserve(#list) end
+end
+
 local function refresh(B)
     K.namesFresh()
     if B.spec and ns.GearPageKit then ns.GearPageKit.fillSpec(B.spec, ns.ItemOpts(), not B.lootSpec) end
@@ -4033,7 +4059,7 @@ ns.DungeonJournalKit = { buildArt = buildArt, fillArt = fillArt, buildDetail = b
 
 ns.RegisterPanel{ key = "dungeons", label = "Dungeons", sub = L["Was dir jeder Dungeon bringt: Bosse, Beute und Quests."], icon = ICON, order = 51, group = "dungeons",
     available = function() return ns.Gear.Available() end,
-    create = create, refresh = refresh,
+    create = create, prepare = prepare, refresh = refresh,
     -- the level ranges of the table in the side bar while the start shows (D-74)
     jumps = function(B) return B.table and B.table:IsShown() and B.table.groups or {} end,
     jump = function(B, key) if B.table then B.table:JumpTo(key) end end }

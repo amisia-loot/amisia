@@ -401,6 +401,7 @@ local function buildIndex(facts)
     if not d then return idx end
     local srcTo, srcQid, qidItems = {}, {}, {}
     for n, rec in ipairs(d.S) do
+        if n % 100 == 0 then ns.Pause() end
         -- a dungeon's drops (D) and a Forever raid's (X, D-212: the build writes a raid boss's loot as a raid
         -- source so the planner's filter "Raids" finds it; the bosses' loot here reads both)
         if rec[1] == "D" or rec[1] == "X" then
@@ -430,7 +431,10 @@ local function buildIndex(facts)
             end
         end
     end
+    local n = 0
     for id, row in pairs(d.I) do
+        n = n + 1
+        if n % 500 == 0 then ns.Pause() end
         for i = Gear.FIRST_SOURCE, #row do
             local s = srcTo[row[i]]
             if s and s.boss then
@@ -511,7 +515,12 @@ end
 
 local function getIndex(facts)
     if not index or indexGear ~= ns.Data("GEAR") or indexFacts ~= facts or indexQuests ~= ns.DUNGEON_QUESTS then
-        index, indexGear, indexFacts, indexQuests = buildIndex(facts), ns.Data("GEAR"), facts, ns.DUNGEON_QUESTS
+        local gear, quests = ns.Data("GEAR"), ns.DUNGEON_QUESTS
+        local idx = buildIndex(facts)
+        -- made in slices (ns.Pause): a direct call may have built the same one meanwhile, and what is kept holds its tables
+        if not index or indexGear ~= gear or indexFacts ~= facts or indexQuests ~= quests then
+            index, indexGear, indexFacts, indexQuests = idx, gear, facts, quests
+        end
     end
     return index
 end
@@ -804,6 +813,7 @@ local function compute(entry, e, x, seen, o, gains, limit)
     local counted = {}
     local bosses = {}
     for _, b in ipairs(bossesOf(e.key, x, seen)) do
+        ns.Pause()
         if not exBoss[b.name] then
             local all = {}
             for _, id in ipairs(b.src.ids) do all[#all + 1] = { id, b.src.items[id] } end
@@ -861,6 +871,7 @@ local function compute(entry, e, x, seen, o, gains, limit)
     end
 
     local quests = {}
+    ns.Pause()
     for _, q in ipairs(x.quests) do
         local rec = q.rec
         if Gear.SourceOk(rec, po) then
@@ -980,6 +991,8 @@ function ns.DungeonList()
         if a.max ~= b.max then return a.max < b.max end
         return a.name < b.name
     end)
+    -- made in slices: a direct call may have made the same list meanwhile, its entries are in use
+    if key == listKey then return listRes end
     listKey, listRes = key, list
     return list
 end
@@ -1036,7 +1049,8 @@ function ns.DungeonInfo(dkey)
     if not o or not o.class then return nil end
     local key = stateKey(o, facts)
     if key ~= infoKey then infoKey, infoRes = key, {} end
-    if infoRes[dkey] ~= nil then return infoRes[dkey] or nil end
+    local res = infoRes   -- of this state: made in slices, another one may take its place meanwhile
+    if res[dkey] ~= nil then return res[dkey] or nil end
     local idx = getIndex(facts)
     local found
     for _, e in ipairs(facts) do
@@ -1047,7 +1061,8 @@ function ns.DungeonInfo(dkey)
             break
         end
     end
-    infoRes[dkey] = found or false
+    if res[dkey] ~= nil then return res[dkey] or nil end
+    res[dkey] = found or false
     return found
 end
 
@@ -1075,6 +1090,8 @@ local function otherSideStarts()
     return out
 end
 
+D.OtherSideStarts = otherSideStarts
+
 -- Every item boss name (its NPC npc) of instance dkey is known to drop, for any class and spec (the
 -- Übersicht's whole loot, F-269): the item data's, the ones only the guild saw and every other item the
 -- drop counts know of its NPC (ns.DropItems: also materials, recipes), without grey items and the quest
@@ -1091,7 +1108,8 @@ function D.BossLoot(dkey, name, npc)
     local key = stateKey(o, facts)
     if key ~= lootKey then lootKey, lootRes = key, {} end
     local ck = tostring(dkey) .. "\0" .. name
-    if lootRes[ck] then return lootRes[ck] end
+    local res = lootRes   -- of this state: the index may be made in slices, another state may take its place meanwhile
+    if res[ck] then return res[ck] end
     local idx = getIndex(facts)
     local x = idx.byKey[dkey]
     if not x then return {} end
@@ -1102,7 +1120,7 @@ function D.BossLoot(dkey, name, npc)
         if b.lname == ln or (k and nameKey(b.name) == k) or (npc and b.npc == npc) then boss = b; break end
     end
     local out = {}
-    if not boss then lootRes[ck] = out; return out end
+    if not boss then res[ck] = out; return out end
     local all = {}
     for _, id in ipairs(boss.src.ids) do all[#all + 1] = { id, boss.src.items[id] } end
     local extra = {}
@@ -1190,7 +1208,7 @@ function D.BossLoot(dkey, name, npc)
         if p.q ~= q.q then return p.q > q.q end
         return p.id < q.id
     end)
-    if not loading then lootRes[ck] = out end
+    if not loading then res[ck] = out end
     return out
 end
 
@@ -1699,7 +1717,8 @@ function ns.DungeonQuests(dkey)
     if not o or not o.class then return {}, status end
     local key = stateKey(o, facts)
     if key ~= questKey then questKey, questRes = key, {} end
-    local kept = questRes[dkey]
+    local res = questRes   -- of this state: made in slices, another one may take its place meanwhile
+    local kept = res[dkey]
     if kept then return kept, status end
     local x = getIndex(facts).byKey[dkey]
     local out = {}
@@ -1708,6 +1727,7 @@ function ns.DungeonQuests(dkey)
     po.exclude = nil
     po.style = nil
     for _, q in ipairs(x and x.quests or {}) do
+        ns.Pause()
         local rec = q.rec
         local qid = type(rec[7]) == "number" and rec[7] > 0 and rec[7] or nil
         if Gear.SourceOk(rec, po) and (not q.dq or questFits(q.dq, o)) then
@@ -1740,7 +1760,8 @@ function ns.DungeonQuests(dkey)
         if a.title ~= b.title then return a.title < b.title end
         return (a.qid or 0) < (b.qid or 0)
     end)
-    questRes[dkey] = out
+    if res[dkey] then return res[dkey], status end
+    res[dkey] = out
     return out, status
 end
 

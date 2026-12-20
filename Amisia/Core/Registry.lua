@@ -164,7 +164,9 @@ end
 ---------------------------------------------------------------------------
 -- Page: { key, label, sub = its one line in the page head (a text; D-69), icon, order,
 --         group, officer, expert, available = fn, create = fn(parent) -> frame,
---         refresh = fn(frame) }. Built the first time it is opened, refreshed only while shown.
+--         refresh = fn(frame), prepare = fn(frame) }. Built the first time it is opened, refreshed only while shown.
+-- prepare (optional): makes what the refresh reads and keeps it; run in slices over some frames before the
+-- refresh when it takes long (Core/Slices.lua, D-247), so it may call ns.Pause() and changes nothing on the screen.
 -- group names the page's group in the side bar (ns.PANEL_GROUPS); bottom (the old sidebar) is still
 -- allowed but no longer read.
 function ns.RegisterPanel(spec)
@@ -204,7 +206,7 @@ function ns.Panel(key)
     return nil
 end
 
--- Card on the overview: { key, order, officer, expert, available = fn, fill = fn(card) }.
+-- Card on the overview: { key, order, officer, expert, available = fn, fill = fn(card), prepare = fn (as a page's) }.
 function ns.RegisterCard(spec)
     assert(type(spec.key) == "string" and type(spec.fill) == "function", "RegisterCard needs key and fill")
     upsert(ns.cards, spec, "key")

@@ -107,7 +107,10 @@ function ns.QuestIndex()
     if type(d) ~= "table" or type(d.Q) ~= "table" then return nil, "nodata" end
     if index and indexData == d then return index end
     local byId, list, nxt = {}, {}, {}
+    local n = 0
     for qid, s in pairs(d.Q) do
+        n = n + 1
+        if n % 50 == 0 then ns.Pause() end
         local r = type(qid) == "number" and parse(qid, s) or nil
         if r then
             byId[qid] = r
@@ -115,7 +118,8 @@ function ns.QuestIndex()
         end
     end
     table.sort(list, function(a, b) return a[ID] < b[ID] end)
-    for _, r in ipairs(list) do
+    for i, r in ipairs(list) do
+        if i % 100 == 0 then ns.Pause() end
         for p in eachId(r[PRE]) do
             -- a quest listing itself is no follow-up of itself
             if byId[p] and p ~= r[ID] then
@@ -130,6 +134,8 @@ function ns.QuestIndex()
             end
         end
     end
+    -- made in slices: a direct call may have made it meanwhile
+    if index and indexData == d then return index end
     index, indexData = { byId = byId, list = list, next = nxt, count = #list, npcName = {}, npcPts = {}, data = d }, d
     return index
 end
@@ -708,7 +714,8 @@ function ns.QuestList(filter)
     if key == listKey then return listRows, listCounts end
     local counts = { open = 0, active = 0, locked = 0, done = 0, total = 0, zones = {} }
     local byZone, zoneCount = {}, {}
-    for _, r in ipairs(idx.list) do
+    for i, r in ipairs(idx.list) do
+        if i % 50 == 0 then ns.Pause() end
         local status, foreign = statusOf(idx, r)
         if not (mine and foreign) then
             local qid = r[ID]
@@ -742,6 +749,7 @@ function ns.QuestList(filter)
     table.sort(counts.zones, zoneOrder)
     local rows = {}
     for _, z in ipairs(zoneList) do
+        ns.Pause()
         local list = byZone[z.zone]
         -- the sort keys once per quest, not per comparison
         local rank, min, title = {}, {}, {}

@@ -2472,6 +2472,18 @@ local function placeMember(f, v)
     end
 end
 
+-- The recipes of every profession and who knows them, parsed in slices before the overview counts them (D-247).
+local function prepare()
+    if view() ~= OVERVIEW then return end
+    for _, skill in ipairs(Pr.Skills()) do
+        Pr.Recipes(skill)
+        ns.Pause()
+    end
+    Cr.Has(0)   -- who knows which recipe
+    ns.Pause()
+    if inGuild() then Cr.GuildProfs() end
+end
+
 local function refresh(f)
     local s = state()
     local v = view()
@@ -2968,7 +2980,7 @@ if type(ChatEdit_InsertLink) == "function" then
 end
 
 ns.RegisterPanel{ key = "professions", label = L["Berufe"], sub = L["Rezepte, der Weg zum nächsten Skill und die Hersteller der Gilde."], icon = ICON, order = 57, group = "prof",
-    available = function() return Pr.Available() end, create = create, refresh = refresh,
+    available = function() return Pr.Available() end, create = create, refresh = refresh, prepare = prepare,
     -- the side bar (D-78): Übersicht, the professions, Lager and Händlergunst; a click shows that view
     jumps = function() return marks() end, jump = function(_, key) openView(key) end }
 

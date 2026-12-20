@@ -24,6 +24,7 @@ Locales\enUS_forever.lua
 Core\Registry.lua
 Core\Perf.lua
 Core\LazyData.lua
+Core\Slices.lua
 Core\Core.lua
 Core\Names.lua
 Core\Migrate.lua

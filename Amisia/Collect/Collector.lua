@@ -1031,7 +1031,10 @@ function ns.CollectQuest(id) return get("q", id) end
 
 -- What this client saw itself of a quest, for the three readers below: { s = the record string it was read
 -- from, name, point, ender, enderPoint, objective }. Kept per quest while the string stays the same: the dungeon
--- pages ask for every quest of every chain, and parsing checks the whole record each time.
+-- pages ask for every quest of every chain. Only the own mask and the fields it marks are read, without the full
+-- check of ns.CollectParse: every saved record passed it when it was loaded (CollectMigrate) or put (put), and
+-- checking some hundred quests again was a quarter of the first opening of the dungeon page (F-335).
+local OWN_AT = { gpos = 2, epos = 4, gname = 11, ename = 12, obj = 13 }   -- places in FIELDS.q
 local ownSeen = {}
 local NONE = {}
 local function ownQuest(id)
@@ -1042,9 +1045,14 @@ local function ownQuest(id)
     local e = ownSeen[id]
     if e and e.s == s then return e end
     e = { s = s }
-    local r = ns.CollectParse("q", s)
-    if r then
-        local function own(f) return ns.CollectOwn("q", r, f) and r[f] ~= "" and r[f] or nil end
+    local mask = num(s:match("^%d+;(%d+);") or "", 0, 2 ^ #FIELDS.q - 1)
+    local f = mask and mask > 0 and split(s, #FIELDS.q + 2)
+    if f then
+        local function own(name)
+            local i = OWN_AT[name]
+            local v = f[i + 2]
+            return hasBit(mask, i) and v ~= "" and v or nil
+        end
         local gpos, epos = own("gpos"), own("epos")
         e.name, e.ender, e.objective = own("gname"), own("ename"), own("obj")
         e.point = gpos and gpos:match("^%d+:%d+:%d+$") or nil

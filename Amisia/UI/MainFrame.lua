@@ -1373,6 +1373,7 @@ local function showPage(key, chosen)
         if k ~= current then frame:Hide() end
     end
     if not built[current] then
+        F.began = debugprofilestop and debugprofilestop() or nil
         local ok, frame = pcall(p.create, content)
         if not ok or type(frame) ~= "table" then
             -- not passed to the error handler: the error page shows it and the window stays usable
@@ -1389,6 +1390,47 @@ end
 function ns.ShowPage(key) showPage(key, true) end
 
 local soonPending, soonDirty = false, false
+
+-- The page's own refresh and what reads from the refreshed page.
+local function refreshPage(p, frame)
+    -- the error page of a failed create has none of the page's fields: its refresh would only fail again
+    if p.refresh and frame and not frame.isError then
+        -- /amisia leistung (F-184) times the page's own refresh as "Refresh <page key>"
+        local ok, err
+        if ns.Perf.on then ok, err = ns.Perf.PCall(ns.Perf.Label("Refresh ", p.key), p.refresh, frame) else ok, err = pcall(p.refresh, frame) end
+        if not ok then reportError(err) end
+    end
+    if frame and F.waiting == frame then
+        F.waiting = nil
+        frame:SetAlpha(1)
+        F.wait:Hide()
+    end
+    -- the side bar after the page: its marks come from what the page shows now (D-74)
+    local byGroup = pagesByGroup()
+    updateTabs(byGroup)
+    updateNav(byGroup)
+    -- the hits again for the new data, at the same scroll place
+    if #query >= M.SEARCH_MIN then showResults() else updateSearchHint() end
+    updateHelp()
+end
+-- once its results are ready in a later frame (timed like ns.Refresh below)
+local refreshReady = ns.Perf.Wrap("Refresh window", function(p, frame) refreshPage(p, frame) end)
+
+-- A page never filled yet waits without its empty parts: one grey line until its first results are there.
+local function showWaiting(frame)
+    if frame.filled then return end
+    if not F.wait then
+        F.wait = W.Text(content, T.FONT.hint)
+        F.wait:SetPoint("CENTER")
+        F.wait:SetText(L["Amisia rechnet ..."])
+    end
+    F.waiting = frame
+    frame:SetAlpha(0)
+    F.wait:Show()
+end
+
+-- Refreshes the open page. One with long results (p.prepare) makes them in slices first (Core/Slices.lua, D-247): when
+-- everything is kept already it is refreshed at once, else it shows what it had and follows a few frames later.
 function ns.Refresh()
     if not F or not F:IsShown() then return end
     soonDirty = false
@@ -1401,20 +1443,27 @@ function ns.Refresh()
     updateHeader()
     updatePageHead(p)
     local frame = built[current]
-    -- the error page of a failed create has none of the page's fields: its refresh would only fail again
-    if p.refresh and frame and not frame.isError then
-        -- /amisia leistung (F-184) times the page's own refresh as "Refresh <page key>"
-        local ok, err
-        if ns.Perf.on then ok, err = ns.Perf.PCall(ns.Perf.Label("Refresh ", current), p.refresh, frame) else ok, err = pcall(p.refresh, frame) end
-        if not ok then reportError(err) end
+    if F.wait and F.waiting ~= frame then F.wait:Hide() end
+    if p.prepare and frame and not frame.isError then
+        local function shown() return F:IsShown() and current == p.key end
+        local ready = ns.Slices.Run("page", p.key, function() p.prepare(frame) end, function()
+            refreshReady(p, frame)
+            frame.filled = true
+        end, shown, F.began)
+        F.began = nil
+        if not ready then
+            showWaiting(frame)
+            -- the tabs and the side bar follow the click at once
+            local byGroup = pagesByGroup()
+            updateTabs(byGroup)
+            updateNav(byGroup)
+            return
+        end
+        frame.filled = true
+    else
+        ns.Slices.Stop("page")
     end
-    -- the side bar after the page: its marks come from what the page shows now (D-74)
-    local byGroup = pagesByGroup()
-    updateTabs(byGroup)
-    updateNav(byGroup)
-    -- the hits again for the new data, at the same scroll place
-    if #query >= M.SEARCH_MIN then showResults() else updateSearchHint() end
-    updateHelp()
+    refreshPage(p, frame)
 end
 -- the window's part of a refresh (head, tabs, side bar, search) as "Refresh window" (F-184)
 ns.Refresh = ns.Perf.Wrap("Refresh window", ns.Refresh)

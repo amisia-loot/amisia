@@ -1085,9 +1085,11 @@ end
 -- never read.
 function Pr.KnownCount(skill)
     if not Pr.HasSnapshot(skill) then return nil end
+    -- read once, not per recipe (Pr.Known looks the character up each time, F-335)
+    local known = store(false)[skill].known
     local n = 0
     for _, r in ipairs(Pr.Recipes(skill)) do
-        if Pr.Known(r.spell, skill) then n = n + 1 end
+        if known[r.spell] == true then n = n + 1 end
     end
     return n
 end

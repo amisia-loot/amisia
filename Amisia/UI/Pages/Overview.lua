@@ -23,6 +23,12 @@ ns.RegisterPanel{ key = "overview", label = L["Übersicht"], sub = L["Was gerade
         f.empty:Set(L["Noch nichts zu zeigen"], L["Hier stehen Karten zu Raid, Vergaben und Ausrüstung, sobald es etwas gibt."])
         return f
     end,
+    -- what a card shows may take long (the gear card): made in slices first (D-247)
+    prepare = function()
+        for _, spec in ipairs(ns.cards) do
+            if spec.prepare and ns.Visible(spec) then spec.prepare() end
+        end
+    end,
     refresh = function(f)
         local n = 0
         for _, spec in ipairs(ns.cards) do

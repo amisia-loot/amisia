@@ -7272,3 +7272,23 @@ am Stück.
   geprüft am echten Spielstand.
 - Dieselbe Änderung am Sammler-Abgleich brachte nichts Messbares und blieb draußen.
 **Durchgesetzt durch:** `tests/test_perf_hitches.lua`, `tests/test_perf_drop_index.lua`.
+
+## D-247 Lange Seiten in Stücken vorbereiten statt am Stück rechnen
+
+**Datum:** 2026-12-20
+**Entscheidung:** (F-335; Messung im Spiel vom 2026-12-20, 13:08 bis 13:25, Auftrag des Nutzers) Außerhalb des Fensters blieb ein einziger Aufruf über 5 ms; die
+Hänger kamen vom Öffnen der Seiten (Dungeons 220 ms, Übersicht 127, Planer 124, Raids 104, Quests 79, Berufe 35). Sie behalten ihre Ergebnisse, aber jeder Drop, jede
+Quest und jedes geladene Item macht alle ungültig, und die nächste Anzeige rechnete sie am Stück neu.
+- **In Stücken** (`Core/Slices.lua`): Eine Seite mit `prepare` macht ihre Ergebnisse in einer Coroutine, höchstens 8 ms je Bild, und wird aufgefrischt, sobald alles
+  behalten ist. Ist schon alles da, passiert das sofort wie bisher. Bis dahin bleibt stehen, was sie zeigte; beim allerersten Mal steht "Amisia rechnet ..." da.
+- **Derselbe Code:** Die Schleifen rufen `ns.Pause()`, das außerhalb eines Auftrags nichts tut. Es gibt keine zweite Fassung der Rechnung, und wer direkt fragt
+  (Tooltip, Leiste, Befehl), bekommt die Antwort weiter sofort.
+- **Zustand ändert sich zwischendurch:** Ein Ergebnis liegt unter dem Schlüssel, mit dem es begonnen wurde; danach läuft die Arbeit noch einmal, bis sie in ein Stück
+  passt, höchstens fünfmal.
+- **Weniger Arbeit:** Die Wertung eines Items bleibt behalten, solange Werte und Gewichtung dieselben sind (`Gear.ScoreKept`); die eigenen Questbeobachtungen werden ohne
+  zweite Vollprüfung gelesen; die bekannten Rezepte zählen schlägt den Charakter einmal nach statt je Rezept; die Karten der Dungeons entstehen nach und nach.
+**Grund:** Die Arbeit ist auf viele kleine Schritte verteilt, einzelne Abkürzungen hätten sie höchstens halbiert. Vorausrechnen nach jedem Drop kostete dauernd Rechenzeit für Seiten,
+die niemand ansieht.
+**Folge:** Im Testlauf mit dem echten Spielstand dauert das längste Stück beim erneuten Öffnen 8 bis 9 ms statt 40 bis 65. Eine Seite kann nach einer Änderung einige Bilder lang
+den alten Stand zeigen. Der Plan einer anderen Klasse rechnet weiter am Stück (`ns.BisWithPlan` ist ein `pcall`). Das Bauen der Rahmen beim ersten Öffnen bleibt am Stück.
+**Durchgesetzt durch:** `tests/test_slices.lua`; Ergebnisse alt gegen neu am echten Spielstand gleich.

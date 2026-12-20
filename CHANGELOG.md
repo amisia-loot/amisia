@@ -32,6 +32,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     data bit by bit. The first tooltip of a quest item no longer reads all quests, and with thousands of recorded
     boss kills an answer from the guild costs about half as much.
 
+- perf(ui): opening a page no longer freezes the game for a moment (F-335)
+
+    Overview, gear, planner, dungeons, raids, quests and professions work out their values in small steps over a few
+    frames. Until they are ready the page shows what it had; the first time it says "Amisia is working ...".
+
 - data(scan): the save file of 2026-12-19, evening (F-249)
 
     New boss kills and drops.

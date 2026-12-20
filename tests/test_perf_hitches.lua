@@ -1,7 +1,7 @@
 -- The hitches found on 2026-12-20 stay away (F-184, D-246): the profession reagents are counted a few per frame
 -- after a change of the bags and once per visit of the bank, at its closing only after a change; a wave of roster
 -- changes asks for the leader once; the results thrown away while items load at most once a second; a quest record
--- is parsed once while it stays the same; the client's bank count asked once per item until the bags change.
+-- is read without checking all of it again; the client's bank count asked once per item until the bags change.
 STUB.class, STUB.level, STUB.faction = "WARRIOR", 60, "Alliance"
 GetRealmName = function() return "Forever" end
 local me = NS.UnitFullName("player")
@@ -115,12 +115,25 @@ for _ = 1, 4 do
     assert(who == "Hilda" and point == "1440:10:20" and NS.CollectQuestOwnEnd(77001) == nil)
     assert(NS.CollectQuestObjective(77001) == "Bring mir Erz")
 end
-assert(parsed == 1, "parsed once: " .. parsed)
+assert(parsed == 0, "read without the full check, the record passed it when it was saved: " .. parsed)
 AmisiaDB.collect.q[77001] = record("Bruno", "1440:30:40")
 assert(select(2, NS.CollectQuestOwnStart(77001)) == "1440:30:40", "a new record is read anew")
 AmisiaDB.collect.q[77001] = NS.CollectMark("q", AmisiaDB.collect.q[77001], "heard")
 assert(NS.CollectQuestOwnStart(77001) == nil and NS.CollectQuestObjective(77001) == nil, "only heard: nothing")
 assert(NS.CollectQuestOwnStart(77002) == nil, "no record")
+-- the short way reads what the full one does, whichever fields are the client's own
+local FULL = "20000;%d;5;1440:10:20;6;1441:30:40;;;10;8;H;0;Hilda;Bruno;Bring mir Erz;Titel"
+for _, m in ipairs({ 0, 1, 2, 3, 8, 10, 1024, 1026, 2048, 2056, 4096, 8192, 7178, 15370 }) do
+    local text = FULL:format(m)
+    local r = parse("q", text)
+    assert(r, "a valid record: " .. m)
+    AmisiaDB.collect.q[77003] = text
+    local function own(f) return NS.CollectOwn("q", r, f) and r[f] or nil end
+    local who, at = NS.CollectQuestOwnStart(77003)
+    local ender, there = NS.CollectQuestOwnEnd(77003)
+    assert(who == own("gname") and at == own("gpos") and ender == own("ename") and there == own("epos")
+        and NS.CollectQuestObjective(77003) == own("obj"), "the same either way: " .. m)
+end
 
 -- one quest's record is read on its own, without the index of all quests (D-246), and is the same either way
 local function text(r)

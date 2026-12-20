@@ -350,6 +350,11 @@ end
 ns.RegisterPanel{ key = "raidjournal", label = "Raids", sub = L["Bosse und Beute der Raids, mit deinen Upgrades."], icon = ICON, order = 52, group = "dungeons",
     available = function() return ns.Gear.Available() end,
     create = create, refresh = refresh,
+    -- the raids' values, made in slices first (D-247)
+    prepare = function()
+        ns.RaidList()
+        ns.Dungeons.OtherSideStarts()
+    end,
     -- the raid sizes of the table in the side bar while the start shows (D-74)
     jumps = function(B) return B.table and B.table:IsShown() and B.table.groups or {} end,
     jump = function(B, key) if B.table then B.table:JumpTo(key) end end }

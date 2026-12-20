@@ -253,7 +253,10 @@ function ns.BisWithPlan(class, level, fn, ...)
     if class == planFor and level == planLevel then return fn(...) end
     local pc, pl = planFor, planLevel
     planFor, planLevel = class, level
+    -- no slice ends inside (Core/Slices.lua): the scope would stay open for everyone else
+    ns.Slices.Hold()
     local r = pack(pcall(fn, ...))
+    ns.Slices.Release()
     planFor, planLevel = pc, pl
     if not r[1] then error(r[2], 0) end
     return unpack(r, 2, r.n)
@@ -1153,6 +1156,7 @@ local function evaluate(item, o)
     if row and (row[8] or 0) > 0 and not Gear.HasClassBit(row[8], o.class) then return cannot end
     local s
     if type(item) == "string" and item:find("item:", 1, true) then s = Gear.ReadStats(item) end
+    local plain = not s   -- the item's own stats, not a link's with its suffix
     if not s then
         local failed
         s, failed = Gear.Stats(id)
@@ -1164,7 +1168,7 @@ local function evaluate(item, o)
     local kind = KIND_OF[group]
     local slotKey = SLOT_OF[group]
     local cap = o.cap and o.cap[Gear.CAP_ROW[group] or slotKey]
-    local score = Gear.Score(s, w, o.level, kind, o.class, cap)
+    local score = (plain and Gear.ScoreKept or Gear.Score)(s, w, o.level, kind, o.class, cap)
     local gain, mine, switch, against = gainFor(slotKey, group, id, score, context(o))
     local pick, pickWorn = pickState(o, id, slotKey, against)
     local own, ownWorn = ownState(o, id, slotKey, against)
@@ -1724,6 +1728,8 @@ local function targetsOf(opts)
         if not opts and not planFor then targetOwnStamp = stamp end
         return targetRes
     end
+    -- made in slices (ns.Pause in Gear.Best), the state may change meanwhile: the result is that of now
+    local began = stamp
     -- read only below: the annotations go into new tables. Kept only when no item was still
     -- waiting for its stats (the client may have them by the next call).
     local bkey = optsKey(o, scoreStamp, true)
@@ -1784,7 +1790,7 @@ local function targetsOf(opts)
     end
     targetKey, targetRes = key, r
     -- a plan's targets are never the own ones the tooltips ask for (ns.BisTargetsCached)
-    targetOwnStamp = (not opts and not planFor) and stamp or nil
+    targetOwnStamp = (not opts and not planFor) and began or nil
     return r
 end
 
@@ -1794,7 +1800,9 @@ function ns.BisTargets(opts)
     if not planFor then return targetsOf(opts) end
     local keep = { targetKey, targetRes, bestKey, bestRes, bestWaits, targetOwnStamp }
     targetKey, targetRes, bestKey, bestRes, bestWaits = planCache[1], planCache[2], planCache[3], planCache[4], planCache[5]
+    ns.Slices.Hold()
     local ok, r = pcall(targetsOf, opts)
+    ns.Slices.Release()
     planCache = { targetKey, targetRes, bestKey, bestRes, bestWaits }
     targetKey, targetRes, bestKey, bestRes, bestWaits, targetOwnStamp = unpack(keep, 1, 6)
     if not ok then error(r, 0) end

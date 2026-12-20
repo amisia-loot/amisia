@@ -1021,13 +1021,15 @@ local function enchAll()
     for _, sl in ipairs(Gear.SLOTS) do links[#links + 1] = tostring(DK.wornLink(sl.key)) end
     local k = table.concat(links, "|")
     if k == enchKey and enchBy then return enchBy end
-    enchKey, enchBy = k, {}
+    local by = {}
     local o = ns.BisOpts and ns.BisOpts() or nil   -- once for all 17 slots
     for _, sl in ipairs(Gear.SLOTS) do
+        ns.Pause()
         local ok, v = pcall(E and E.ForSlot or function() end, sl.key, o)
-        enchBy[sl.key] = ok and v or false
+        by[sl.key] = ok and v or false
     end
-    return enchBy
+    enchKey, enchBy = k, by
+    return by
 end
 
 local function enchTip(self)
@@ -1524,6 +1526,14 @@ end
 local MARK_LABEL = {}
 for _, c in ipairs(Cat.CATS) do MARK_LABEL[c.key] = c.label end
 
+-- What the refresh below reads, made in slices first (D-247); a plan's in one piece (ns.BisWithPlan is a pcall).
+local prepareOwn = inPlan(function()
+    local res = ns.BisTargets()
+    if planned() then return end
+    ns.BisSummary(res, ns.BisOpts())
+    enchAll()
+end)
+
 -- The own character or a plan (F-257).
 local refreshOwn = inPlan(function(f)
     K.namesFresh()
@@ -1885,6 +1895,9 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         end)
         W.FillTo(f.list, f, f.top, PL.MIN_ROWS, PL.ROW_H)
         return f
+    end,
+    prepare = function()
+        if not planMember then prepareOwn() end
     end,
     refresh = function(f)
         if planMember then return memberRefresh(f) end

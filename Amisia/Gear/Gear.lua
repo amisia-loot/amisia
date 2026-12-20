@@ -376,6 +376,29 @@ function Gear.Score(s, w, level, kind, class, cap)
     return score
 end
 
+-- Gear.Score of a stats table that stays as it is (Gear.Stats', never one changed afterwards), kept as long as the
+-- table and the weights live: a score depends on nothing else but the level, the class and the weapon's place. So a
+-- change of the worn items, the bags or the kills scores no item again (F-335). An item with hit rating under a cap
+-- depends on what is worn and is scored each time.
+do
+    local weak = { __mode = "k" }
+    local kept = setmetatable({}, weak)   -- [weights] = { [class|level|kind] = { [stats] = score } }
+    function Gear.ScoreKept(s, w, level, kind, class, cap)
+        if cap and (s.HIT or s.MHIT or s.SHIT) then return Gear.Score(s, w, level, kind, class, cap) end
+        local byW = kept[w]
+        if not byW then byW = {}; kept[w] = byW end
+        local key = tostring(class) .. "|" .. level .. "|" .. tostring(kind)
+        local list = byW[key]
+        if not list then list = setmetatable({}, weak); byW[key] = list end
+        local v = list[s]
+        if not v then
+            v = Gear.Score(s, w, level, kind, class)
+            list[s] = v
+        end
+        return v
+    end
+end
+
 -- The same score in parts: { { key, label, amount (text), value, weight, points }, ... } with the
 -- largest part first and parts without points left out. Ratings show as percent with the rating
 -- in brackets ("1,2 % (26)"), defence as skill points; weight is then per percent or point. Hit
@@ -1364,11 +1387,11 @@ end
 
 local function hasHit(s) return s.HIT or s.MHIT or s.SHIT end
 
-local function scoreOf(id, s, w, level, place, class, cap)
+local function scoreOf(kept, id, s, w, level, place, class, cap)
     -- an item with hit rating under a cap depends on what is worn: never kept
     if cap and hasHit(s) then return Gear.Score(s, w, level, place, class, cap) end
-    local byId = memo[id]
-    if not byId then byId = {}; memo[id] = byId end
+    local byId = kept[id]
+    if not byId then byId = {}; kept[id] = byId end
     local k = level * 5 + (place and PLACE_SLOT[place] or 0)
     local v = byId[k]
     if not v then
@@ -1625,13 +1648,14 @@ function Gear.Best(opts)
     local key = class .. "/" .. tostring(opts.spec) .. "/" .. tostring(opts.kind)
         .. (opts.kind == "Eigene" and ("/" .. Gear.ownRev) or "")
     if key ~= memoKey then memo, memoKey = {}, key end
+    local scores = memo   -- made in slices (ns.Pause), another spec's lists may take the memo's place meanwhile
     local caps = opts.cap
     local useSuffix = opts.suffix ~= "base"
     local B = ns.BIS
     local ef = type(B) == "table" and type(B.EF) == "table" and B.EF or nil
     local function score(id, st, place, group)
         local cap = caps and caps[CAP_ROW[group] or ""]
-        local v = scoreOf(id, st, w, level, place, class, cap)
+        local v = scoreOf(scores, id, st, w, level, place, class, cap)
         local suffix
         local variants = useSuffix and Gear.SuffixStats(id)
         if variants then
@@ -1644,8 +1668,8 @@ function Gear.Best(opts)
                 for _, vs in pairs(variants) do if hasHit(vs) then keep = false break end end
             end
             if keep then
-                byId = memo[id]
-                if not byId then byId = {}; memo[id] = byId end
+                byId = scores[id]
+                if not byId then byId = {}; scores[id] = byId end
                 k = -1 - (level * 5 + (place and PLACE_SLOT[place] or 0))
                 best = byId[k]
                 if best and best.variants ~= variants then best = nil end
@@ -1703,7 +1727,10 @@ function Gear.Best(opts)
         end
     end
 
+    local seen = 0
     for id, row in pairs(d.I) do
+        seen = seen + 1
+        if seen % 100 == 0 then ns.Pause() end
         if not (exItem and exItem[id]) and (row[4] or 0) <= level and Gear.Usable(class, row, level, opts.spec) then
             local ok, effort, epicW = false, nil, false
             for i = Gear.FIRST_SOURCE, #row do
@@ -1773,7 +1800,9 @@ function Gear.Best(opts)
         return list
     end
     for _, sl in ipairs(Gear.SLOTS) do sort(res[sl.key]) end
+    ns.Pause()
     for _, list in pairs(lists) do sort(list) end
+    ns.Pause()
     if world then
         -- an epic world drop that scores nothing is no suggestion; each marked world
         for k, list in pairs(world) do

@@ -1433,6 +1433,7 @@ StaticPopupDialogs["AMISIA_BIS_CLEAR_EX"] = {
 
 ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Item je Platz und woher du es bekommst."], icon = "Interface\\Icons\\INV_Chest_Chain_05", order = 50, group = "gear",
     available = function() return Gear.Available() end,
+    prepare = function() ns.BisTargets() end,   -- in slices first (D-247)
     create = function(parent)
         local f = W.Page(parent)
         -- the head row: spec, views, the table; the counts with the reset of exclusions; the source
@@ -1612,7 +1613,10 @@ local function bestUpgrade(res)
     return best
 end
 
-ns.RegisterCard{ key = "gear", order = 30, available = function() return Gear.Available() end, fill = function(c)
+ns.RegisterCard{ key = "gear", order = 30, available = function() return Gear.Available() end, prepare = function()
+    ns.BisTargets()
+    if ns.DungeonNext then ns.DungeonNext() end
+end, fill = function(c)
     local o = ns.BisOpts()
     local res = ns.BisTargets()
     local n = wishCount()

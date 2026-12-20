@@ -1417,6 +1417,7 @@ end
 
 local function build()
     if index and index.gen == gen then return index end
+    local began = gen   -- made in slices (ns.Pause), the lists may change meanwhile: the result is that of now
     local bySpell = {}
     -- via, age: a crafter passed on (F-240), by whom and how many days ago it sent itself
     local function add(name, rank, own, spell, via, age)
@@ -1439,8 +1440,14 @@ local function build()
             end
         end
         local s = store(false)
-        for name, c in pairs(s and s.c or {}) do
+        -- the names first: between two slices the exchange may add a crafter
+        local all = s and s.c or {}
+        local names = {}
+        for name in pairs(all) do names[#names + 1] = name end
+        for _, name in ipairs(names) do
+            local c = all[name]
             if not own[name:lower()] and type(c) == "table" and type(c.p) == "table" then
+                ns.Pause()
                 for skill, p in pairs(c.p) do
                     local spells = decode(skill, p)
                     if not spells then
@@ -1456,7 +1463,8 @@ local function build()
             end
         end
     end
-    index = { gen = gen, bySpell = bySpell, byItem = nil }
+    if index and index.gen == began then return index end
+    index = { gen = began, bySpell = bySpell, byItem = nil }
     return index
 end
 
