@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.161.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.1) (2026-12-20)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.0...v2.161.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(raid): a click on a soft-reserve row shows the whole row (F-341)
 
     Long lists of names and "got" entries were cut off. A click on an item or raider row now shows every name in the

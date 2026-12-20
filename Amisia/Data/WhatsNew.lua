@@ -7,8 +7,16 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.161.0",
+version="2.161.1",
 versions={
+{"2.161.1",{
+{"F-341","SR-Zeilen ganz lesen","A click on a soft-reserve row shows the whole row","all"},
+{"F-340","Gelöschte SR-Liste und \"Immer ich\" erreichen alle","A deleted SR list also leaves raiders who missed the message, and an \"Always me\" loot lead's rounds reach late joiners","all"},
+{"F-339","SR-Übergabe, Laden und Entfernen ohne Fehler","The SR round's handover, \"Laden\" of an old raid and the soft-reserve page's \"Entfernen\"","all"},
+{"F-338","Würfel-Fenster kommt auch direkt nach dem Boss an","A roll round reaches the raiders right after a boss kill, and the loot lead hears when it does not","all"},
+{"F-337","Im SR-Fenster nur der Kopf der eigenen Fraktion","The SR window lists only your own faction's Head of Onyxia and Head of Nefarian","all"},
+{"F-336","Gebundene Handwerks-Items nur mit dem Beruf","The gear planner leaves out crafted items that bind to their maker unless you have the profession","gear"},
+}},
 {"2.161.0",{
 {"F-333","Quellenangabe im Ausrüstungsplaner","The gear planner says better where an item comes from","gear"},
 {"F-335","Weniger kurze Ruckler","Fewer short hitches while you play and while a page is open","all"},
@@ -27,9 +35,6 @@ versions={
 }},
 {"2.158.2",{
 {"F-326","Würfel-Fenster in der Gruppe für jeden, der den Loot verteilt","In a group of five the roll window opens for whoever hands out the loot","all"},
-}},
-{"2.158.1",{
-{"F-325","SR-Liste löschen und abbrechen bei allen, \"(nicht im Raid)\" nur mit Raid oder Gruppe","Deleting the list after an SR round, or cancelling the round, removes it for everyone","all"},
 }},
 },
 }
