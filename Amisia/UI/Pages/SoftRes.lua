@@ -255,7 +255,7 @@ local function buildRow(r)
     r.load:Hide()
     -- F-318: an old raid goes for good (a test, a wrong import), after a question
     r.drop = W.Link(r, L["Entfernen##SR"], function(self)
-        local i, label = self.index, self.label
+        local i, label = self.index, self.raidLabel
         if not i then return end
         W.Confirm(L["Alten Raid entfernen"], L["%s aus den alten Raids entfernen? Das lässt sich nicht zurücknehmen."]:format(label or "?"),
             L["Entfernen##SR"], function() ns.SoftResHistoryRemove(i) end)
@@ -328,7 +328,8 @@ local function fillRow(r, e)
     local head = e.kind == "oldhead"
     r.load.index = head and e.index or nil
     r.load:SetShown(head and ns.IsOfficerView() or false)
-    r.drop.index, r.drop.label = head and e.index or nil, head and e.label or nil
+    -- not .label: that is the link's own text (a hover over it read a string, user 2026-12-20)
+    r.drop.index, r.drop.raidLabel = head and e.index or nil, head and e.label or nil
     r.drop:SetShown(head)
     r.drop:ClearAllPoints()
     if r.load:IsShown() then r.drop:SetPoint("RIGHT", r.load, "LEFT", -4, 0) else r.drop:SetPoint("RIGHT", -4, 0) end

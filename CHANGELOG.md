@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(raid): the SR round's handover, "Laden" of an old raid and the soft-reserve page's "Entfernen" (F-339)
+
+    A handover accepted too late no longer leaves two loot leads on one round, and an ended round no longer comes
+    back through a late yes. Loading an old raid while your SR round runs now ends the round for the raid first.
+    Hovering "Entfernen" next to an old raid no longer raises a Lua error.
+
 - fix(raid): a roll round reaches the raiders right after a boss kill, and the loot lead hears when it does not (F-338)
 
     The round's start now goes before every other addon message, so a busy moment no longer drops it. If it still

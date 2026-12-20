@@ -454,6 +454,7 @@ local gen = 0                      -- goes up with every change of the own round
 local prevList                     -- { list, kept }: what R.Start replaced, for R.Cancel
 local hashCache                    -- { gen, sr, h, t }
 local giveChanged                  -- F-317: a change while the round is offered goes to the new host too (set below)
+local giving                       -- F-317, the old host: { to, name, n, id, at } (here: R.Finish and R.Cancel drop it)
 local handedTo                     -- F-317: { name, id, at } the round this client handed over (the "!sr" hint)
 local askedBy = {}                 -- raider (lower) -> { t = GetTime() of his last "?", h = the list's hash then }
 local ASKED_GAP = 10
@@ -770,6 +771,8 @@ function R.Finish()
     sr.round = nil
     gen = gen + 1
     lastSS = nil
+    -- an offer that still waits goes with the round (review 2026-12-20: a late yes brought the ended round back)
+    giving = nil
     ns.Fire("SRROUND", "state")
     if ns.Refresh then ns.Refresh() end
     return true
@@ -802,6 +805,7 @@ function R.Cancel()
     sr.round = nil
     gen = gen + 1
     lastSS = nil
+    giving = nil
     if prevList and not prevList.kept then
         AmisiaDB.softres = prevList.list
     elseif prevList then
@@ -1369,7 +1373,6 @@ end)
 -- hash, says yes (SK ok) and announces it himself with the same round id, which the raiders take as the round's new host.
 ---------------------------------------------------------------------------
 local OFFER_FOR, OFFER_GAP = 60, 30
-local giving               -- the old host: { to, name, n, id, at }
 local taking               -- the new host: { from, fromName, id, n, key, max, flags, ends, open, hash, count, items, hard, extra, none, at }
 local offerNo, offerAt = 0, nil
 
@@ -1510,6 +1513,15 @@ end)
 ns.CommOn("SG", function(sender, f)
     local id, n, k = tonumber(f[1]), tonumber(f[2]), f[3]
     if k == "t" then
+        -- the old host confirms the handover: only now does this client lead the round (review 2026-12-20: it led at
+        -- its own yes, and a yes after the old host had stopped waiting gave the round two hosts)
+        local t = taking
+        local from = listName(sender)
+        if t and t.accepted and t.id == id and t.n == n and (t.from == sender or (from and ns.SameName(from, t.fromName or "")))
+            and type(f[4]) == "string" and ns.SameName(f[4], me() or "") then
+            R.BecomeHost(t)
+            return
+        end
         if view and fromHost(sender) and view.id == id then view.next = f[4] end
         return
     end
@@ -1533,6 +1545,7 @@ ns.CommOn("SG", function(sender, f)
     end
     local t = taking
     if not t or t.id ~= id or t.n ~= n or t.from ~= sender then return end
+    -- while the yes is on its way the old host still takes requests and sends them here: they stay in t
     if k == "e" then
         if f[4] == "r" then t.items = {} end
         for i = 5, #f do
@@ -1557,6 +1570,7 @@ ns.CommOn("SG", function(sender, f)
         if f[5] ~= "-" then for x in f[5]:gmatch("[^,]+") do t.none[x] = true end end
     elseif k == "z" then
         if t.shown then return end
+        if t.accepted then return end
         if hashOf(t.items, t.hard, t.extra) ~= t.hash then
             if not t.asked then
                 t.asked = true
@@ -1575,13 +1589,24 @@ end)
 
 function R.Taking() return taking end
 
--- The new host says yes: the round is his, with the same id; the raid hears it from him.
+-- The new host says yes: the old host hears it and confirms to the raid (SG "t"); only then is the round his
+-- (R.BecomeHost). The old host waits OFFER_FOR from his offer; a yes after that would find nobody waiting.
+local ACCEPT_WAIT = 20      -- the yes without the old host's confirmation falls after this
 function R.AcceptHandover()
     local t = taking
-    if not t or hosted() or now() - t.at > OFFER_FOR * 2 then
-        taking = nil
+    if not t or t.accepted or hosted() or now() - t.at > OFFER_FOR - 5 then
+        if t and not t.accepted then taking = nil end
         return nil, L["Das Angebot ist abgelaufen."]
     end
+    t.accepted = now()
+    ns.CommSend("SK", { tostring(t.id), tostring(t.n), "ok" }, "WHISPER", t.from, { ttl = 15 })
+    ns.Fire("SRROUND", "state")
+    return true
+end
+
+-- The round becomes this client's, as the offer and the changes after it brought it, with the same id; the raid hears it.
+function R.BecomeHost(t)
+    if taking ~= t or hosted() then return false end
     taking = nil
     local sr = { version = 3, date = date("%Y-%m-%d"), raw = "", byItem = {}, times = {}, renamed = {}, reminded = {}, src = "round",
                  notes = {}, classes = {}, plus = {}, hard = {}, at = t.id, count = 0 }
@@ -1610,7 +1635,6 @@ function R.AcceptHandover()
     prevList, lastSS, hashCache, handedTo = nil, nil, nil, nil
     view = nil
     gen = gen + 1
-    ns.CommSend("SK", { tostring(t.id), tostring(t.n), "ok" }, "WHISPER", t.from, { ttl = 30 })
     sendSS(true)
     local channel = chan()
     if channel then
@@ -1693,7 +1717,13 @@ C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker SR handover", function()
         giving = nil
         ns.Fire("SRROUND", "state")
     end
-    if taking and now() - taking.at > OFFER_FOR * 2 then taking = nil end
+    if taking and taking.accepted and now() - taking.accepted > ACCEPT_WAIT then
+        ns.msg(L["Die Übergabe kam nicht zustande; die SR-Runde bleibt bei %s."]:format(taking.fromName or "?"))
+        taking = nil
+        ns.Fire("SRROUND", "state")
+    elseif taking and not taking.accepted and now() - taking.at > OFFER_FOR * 2 then
+        taking = nil
+    end
 end))
 
 ---------------------------------------------------------------------------

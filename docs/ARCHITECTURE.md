@@ -476,7 +476,7 @@ kinds need no protocol bump). More fields than the check needs are allowed (a la
 |---|---|---|
 | `Amisia` | every control kind | 10 messages burst, refill 1/s |
 | `AmisiaD` | only `BL` (blob parts) | 10 messages burst, refill 1/s; leaves 260 bytes for a waiting control message |
-| both | - | 1000 bytes burst, refill 500 bytes/s; queue max 200 (low priority, then data parts fall out first) |
+| both | - | 1000 bytes burst, refill 500 bytes/s; queue max 200 (low priority, then data parts, then the oldest entry without `opts.first` fall out first) |
 | `GargulComm2`, `RCLC` | parts of the other loot addons' messages (D-209), only from `Raid/ForeignRoll.lua` and `Raid/ForeignCouncil.lua` | 10 messages burst per prefix, refill 1/s; the control lane, the shared byte budget |
 
 Send queue: priority = control before data; `opts.low` entries (exchanges) go only while nothing

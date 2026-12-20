@@ -1873,9 +1873,14 @@ function ns.SoftResRestoreOld(i)
     local e = h[tonumber(i) or 1]
     if type(e) ~= "table" or type(e.list) ~= "table" then return false end
     table.remove(h, tonumber(i) or 1)
+    -- an own SR round ends first, as for an import: the raid's windows close (review 2026-12-20: it went aside unended,
+    -- the raiders kept reserving into nothing)
+    if ns.SRRound then ns.SRRound.Finish() end
     if AmisiaDB.softres then ns.SoftResArchive() end
     local sr = e.list
     sr.at, sr.date, sr.live, sr.used = ns.ServerTime(), date("%Y-%m-%d"), nil, nil
+    -- a list loaded again is a list, never a running round (one kept aside with its round by an older version)
+    sr.round = nil
     AmisiaDB.softres = sr
     ns.MigrateSoftRes(AmisiaDB)
     ns.MarkSoftResLoot()

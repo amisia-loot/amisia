@@ -1030,10 +1030,13 @@ end
 pump = function(force)
     local t = now()
     local keep = {}
+    local fell = {}
     for _, e in ipairs(queue) do
-        if e.expires > t then keep[#keep + 1] = e else stats.expired = stats.expired + 1; lose(e) end
+        if e.expires > t then keep[#keep + 1] = e else stats.expired = stats.expired + 1; fell[#fell + 1] = e end
     end
     queue = keep
+    -- told only once the queue is the new one: a lost callback may send again
+    for _, e in ipairs(fell) do lose(e) end
     if #queue == 0 then
         stopTicker()
         return
@@ -1081,8 +1084,10 @@ local function enqueue(entries, key)
             queue[#queue + 1] = e
         end
     end
+    local fell = {}
     while #queue > MAX_QUEUE do
-        -- the oldest entry of lowest priority, else the oldest data part, else the oldest message
+        -- the oldest entry of lowest priority, else the oldest data part, else the oldest message that does not go
+        -- first (a round's start sits at the front: it must not be the one that falls, F-338)
         local drop
         for i, q in ipairs(queue) do
             if q.low then drop = i break end
@@ -1091,10 +1096,15 @@ local function enqueue(entries, key)
             if drop then break end
             if q.prefix == PREFIX_DATA then drop = i break end
         end
-        lose(table.remove(queue, drop or 1))
+        for i, q in ipairs(queue) do
+            if drop then break end
+            if not q.first then drop = i break end
+        end
+        fell[#fell + 1] = table.remove(queue, drop or 1)
         stats.dropped = stats.dropped + 1
         noteOnce("full", L["Sendeschlange voll, älteste Nachricht verworfen."])
     end
+    for _, e in ipairs(fell) do lose(e) end
     startTicker()
     pump(false)
 end

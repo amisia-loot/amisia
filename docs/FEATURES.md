@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-339 SR-Übergabe, Laden und Entfernen ohne Fehler
+- Version: 2.161.1
+- Status: gebaut
+- Prüfung: Wenn du auf der SR-Seite unter "Alte Raids" mit der Maus über "Entfernen" fährst, dann kommt kein Lua-Fehler.
+- Prüfung: Wenn du die SR-Runde übergibst und der andere erst nach über einer Minute "Übernehmen" klickt, dann führst du sie weiter und er bekommt "Das Angebot ist abgelaufen".
+- Prüfung: Wenn du bei laufender SR-Runde einen alten Raid "Laden" klickst, dann schließt sich das SR-Fenster bei den Raidern.
+- Notiz: Aus der Prüfung vom 2026-12-20 (DECISIONS D-237 Nachtrag); der Lua-Fehler kam vom Nutzer.
+
 ### F-338 Würfel-Fenster kommt auch direkt nach dem Boss an
 - Version: 2.161.1
 - Status: gebaut

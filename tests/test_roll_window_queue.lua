@@ -39,6 +39,17 @@ BUS.tick(2)
 assert(C(KIM, "local r = AmisiaRollWindow.rows[1].r; return r.done == true"), "the end went first too")
 BUS.tick(60)
 
+-- a full queue (200 waiting, review 2026-12-20): the start is not the one that falls
+C(VULO, [[for i = 1, 215 do NS.CommSend("ZZ", { tostring(i) }, "RAID") end]])
+assert(C(VULO, "return NS.CommQueueSize()") >= 199, "the queue is full")
+C(VULO, "STUB.messages = {}")
+assert(C(VULO, ("return NS.StartRoll(%q, 20) == true"):format(LINK)))
+BUS.tick(1.5)
+assert(shown(KIM) and shown(ANNA), "the start did not fall: the raiders see the window")
+assert(not said(VULO, "ging nicht rechtzeitig raus"), "nothing lost")
+C(VULO, "NS.StopRoll()")
+BUS.tick(240)
+
 -- the lead hands the raid lead to Kim: the round cannot go out any more, the lead hears why, once
 C(VULO, "STUB.leader = false; STUB.fire('GROUP_ROSTER_UPDATE')")
 BUS.tick(2)

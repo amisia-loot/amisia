@@ -7087,6 +7087,14 @@ Raider; ihm wurde die Runde angeboten, obwohl er sie nicht führen soll, und ein
 nennt zu jedem, der kann, warum (Raidleiter, Plündermeister, Offizier), und grau, wer dürfte, aber kein oder ein zu altes Amisia hat
 (`R.HandoverList`, `RW.HandoverMenu`). Bis 2.157.0 warf es beim Öffnen einen Lua-Fehler; der Test drückt jetzt den Knopf.
 
+**Nachtrag 2026-12-20:** (Prüfung des SR-Fensters) Das Ja des neuen Leiters macht ihn noch nicht zum Leiter: Er schickt SK "ok" und
+wartet auf das SG "t" des alten Leiters (`R.BecomeHost`); bis dahin nimmt er weiter auf, was der alte nachschickt. Ohne Bestätigung
+nach 20 s sagt eine Zeile, dass die Übergabe nicht zustande kam. Ja geht nur bis 55 s nach dem Angebot (der alte wartet 60 s).
+`R.Finish` und `R.Cancel` verwerfen ein wartendes Angebot. Vorher führte ein spätes Ja zu zwei Leitern derselben Runde, und ein Ja nach
+"Beenden" holte die Runde zurück. Ältere alte Leiter senden "t" ebenso; ein älterer neuer Leiter übernimmt wie bisher sofort.
+"Laden" eines alten Raids beendet die eigene Runde vorher (wie ein Import) und lädt nie eine laufende Runde mit. Durchgesetzt durch
+`tests/test_softres_review_fixes.lua`.
+
 ## D-238 Alte Raids statt einer abgelaufenen Liste
 
 **Datum:** 2026-12-17
@@ -7328,3 +7336,6 @@ Bewiesen ist die Ursache im Spiel nicht.
 **Folge:** Andere Nachrichten warten die paar Zehntelsekunden länger. Die Raider brauchen nichts Neues; die Lootleitung braucht
 die neue Version.
 **Durchgesetzt durch:** `tests/test_roll_window_queue.lua`, `tests/test_roll_window_raid.lua` (die Sperre).
+
+**Nachtrag 2026-12-20:** (Prüfung) Läuft die Schlange über 200, fällt nie ein Eintrag mit `opts.first`: zuerst `low`, dann Datenteile,
+dann der älteste ohne `first`. `opts.lost` wird erst gerufen, wenn die Schlange neu steht. Durchgesetzt durch `tests/test_roll_window_queue.lua`.

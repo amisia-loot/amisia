@@ -2194,6 +2194,7 @@ L["%s hat die SR-Runde nicht übernommen; du führst sie weiter."] = "%s did not
 L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"] = "%s hands you the SR round (%s, %d reservations). Take it over?"
 L["Amisia: Die SR-Runde führt jetzt %s: '!sr [Item]' an %s flüstern."] = "Amisia: %s leads the SR round now: whisper '!sr [item]' to %s."
 L["Das Angebot ist abgelaufen."] = "The offer has expired."
+L["Die Übergabe kam nicht zustande; die SR-Runde bleibt bei %s."] = "The handover did not happen; the SR round stays with %s."
 L["Die SR-Runde kam nicht vollständig an; sie bleibt bei %s."] = "The SR round did not arrive whole; it stays with %s."
 L["Gerade erst angeboten: kurz warten."] = "Just offered: wait a moment."
 L["Gibt die Runde an einen anderen, der sie weiterführt (er bestätigt). Danach nimmt er die SRs an, schließt und beendet sie."] = "Hands the round to another who leads it on (he confirms). He then takes the SRs, closes and ends it."
