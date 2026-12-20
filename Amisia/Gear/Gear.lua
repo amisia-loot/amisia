@@ -2169,13 +2169,15 @@ end
 
 -- An item's source in one line, rec its first one (F-333): "Drop: 5 Gegner (Durotar, Tirisfal)" where several mobs
 -- drop it, "Drop: <mob>, <zone>" for one, a rare with its zone; every other kind as SourceText's short form.
+-- tight: without the zones, for a cell the line does not fit.
 local ZONES_IN_LINE = 2
-function Gear.SourceShort(id, rec)
+function Gear.SourceShort(id, rec, tight)
     if not rec then return "" end
-    if rec[1] == "R" then return Gear.SourceText(rec) end
+    if rec[1] == "R" then return Gear.SourceText(rec, tight) end
     if rec[1] ~= "W" or not rec[2] then return Gear.SourceText(rec, true) end
     local n, zones = Gear.DropPlaces(id)
-    if n < 2 then return Gear.SourceText(rec) end
+    if n < 2 then return Gear.SourceText(rec, tight) end
+    if tight then return L["Drop: %d Gegner"]:format(n) end
     local names = {}
     for _, z in ipairs(zones) do if z.name then names[#names + 1] = z.name end end
     if #names == 0 then return L["Drop: %d Gegner"]:format(n) end

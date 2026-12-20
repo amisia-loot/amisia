@@ -197,7 +197,8 @@ end
 -- Buckets (day and instance) and weeks of the own records
 ---------------------------------------------------------------------------
 local index
-ns.Listen("DROPS_CHANGED", function() index = nil end)
+local dropGen = 0         -- bumped by every change of the records
+ns.Listen("DROPS_CHANGED", function() index, dropGen = nil, dropGen + 1 end)
 
 -- The digest of a record's items and encounter (4 hex), kept per item table (a merge replaces it).
 local digests = setmetatable({}, { __mode = "k" })
@@ -216,36 +217,60 @@ end
 -- { today, buckets = { [key] = { key, day, inst, ids (sorted), dig = { [id] = digest }, hash, w } },
 --   weeks = { [0..3] = { n, hash, list } }, total, newest }. A bucket's checksum covers its ids and
 -- the digests of their items, so two clients with the same kills but other items pull too.
-local function indexNow()
-    local today = ns.DropsToday()
-    if index and index.today == today then return index end
+-- The checksum of a bucket or a week, kept with its text: after a change only the buckets that differ are
+-- worked out again (with 4000 records all of them were a hitch after every answer of the guild, D-246).
+local sums = {}           -- bucket key or week -> { text, checksum }
+local function sumOf(key, text, fresh)
+    local c = sums[key]
+    if not c or c[1] ~= text then c = { text, hex4(text) } end
+    fresh[key] = c
+    return c[2]
+end
+
+-- pause (optional, called with the number of records just worked on) lets the caller spread the work over
+-- frames; the records are listed first, so a change while it waits cannot break the walk over them.
+local function build(today, pause)
     local d = ns.DropsDB()
-    local buckets, total, newest = {}, 0, nil
+    local ids, recs = {}, {}
     for id, r in pairs(d and d.k or {}) do
-        local w = math.floor((today - r.day) / 7)
+        local n = #ids + 1
+        ids[n], recs[n] = id, r
+    end
+    -- days[day][inst] = the bucket: its key is put together once, not per record
+    local days, buckets, total, newest = {}, {}, 0, nil
+    for i, id in ipairs(ids) do
+        local r = recs[i]
+        local day, inst = r.day, r.inst
+        local w = math.floor((today - day) / 7)
         if w >= 0 and w <= 3 then
-            local key = ns.DropsDate(r.day) .. ":" .. r.inst
-            local b = buckets[key]
+            local of = days[day]
+            if not of then
+                of = {}
+                days[day] = of
+            end
+            local b = of[inst]
             if not b then
-                b = { key = key, day = r.day, inst = r.inst, ids = {}, dig = {}, w = w }
-                buckets[key] = b
+                b = { key = ns.DropsDate(day) .. ":" .. inst, day = day, inst = inst, ids = {}, dig = {}, w = w }
+                of[inst], buckets[b.key] = b, b
             end
             b.ids[#b.ids + 1] = id
             b.dig[id] = digest(r)
             total = total + 1
-            if not newest or r.day > newest then newest = r.day end
+            if not newest or day > newest then newest = day end
         end
+        if pause then pause(1) end
     end
-    local weeks = {}
+    local weeks, fresh = {}, {}
     for w = 0, 3 do weeks[w] = { n = 0, list = {} } end
     for _, b in pairs(buckets) do
         table.sort(b.ids)
         local parts = {}
         for i, id in ipairs(b.ids) do parts[i] = id .. b.dig[id] end
-        b.hash = hex4(table.concat(parts, ","))
+        b.hash = sumOf(b.key, table.concat(parts, ","), fresh)
         local wk = weeks[b.w]
         wk.n = wk.n + #b.ids
         wk.list[#wk.list + 1] = b
+        if pause then pause(#b.ids) end
     end
     for w = 0, 3 do
         local wk = weeks[w]
@@ -255,12 +280,51 @@ local function indexNow()
         else
             local parts = {}
             for i, b in ipairs(wk.list) do parts[i] = b.key .. "=" .. b.hash end
-            wk.hash = hex4(table.concat(parts, ","))
+            wk.hash = sumOf(w, table.concat(parts, ","), fresh)
         end
     end
-    index = { today = today, buckets = buckets, weeks = weeks, total = total, newest = newest }
+    sums = fresh
+    return { today = today, buckets = buckets, weeks = weeks, total = total, newest = newest }
+end
+
+local function indexNow()
+    local today = ns.DropsToday()
+    if not index or index.today ~= today then index = build(today) end
     return index
 end
+
+-- The index worked out a few records per frame long before the first announcement; after a change meanwhile it
+-- starts again a little later (the records' checksums worked out so far are kept).
+local WARM_AFTER, WARM_AGAIN, WARM_PER_FRAME = 14, 5, 40
+local function warmIndex()
+    if index or not AmisiaDB or not ns.Get("drops.share") then return end
+    local today, startGen = ns.DropsToday(), dropGen
+    local work = 0
+    local job = coroutine.create(function()
+        return build(today, function(n)
+            work = work + n
+            if work >= WARM_PER_FRAME then
+                work = 0
+                coroutine.yield()
+            end
+        end)
+    end)
+    local step
+    step = function()
+        if index then return end
+        if startGen ~= dropGen then return C_Timer.After(WARM_AGAIN, warmIndex) end
+        local ok, res = coroutine.resume(job)
+        if not ok then return report(res) end
+        if coroutine.status(job) == "dead" then
+            index = res
+            return
+        end
+        C_Timer.After(0, step)
+    end
+    step = ns.Perf.Wrap("Timer DropSync checksums", step)   -- /amisia leistung (F-184)
+    step()
+end
+ns.OnEvent("PLAYER_LOGIN", function() C_Timer.After(WARM_AFTER, warmIndex) end)
 
 ---------------------------------------------------------------------------
 -- Announcing (DV)

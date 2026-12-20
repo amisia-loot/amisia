@@ -122,6 +122,27 @@ AmisiaDB.collect.q[77001] = NS.CollectMark("q", AmisiaDB.collect.q[77001], "hear
 assert(NS.CollectQuestOwnStart(77001) == nil and NS.CollectQuestObjective(77001) == nil, "only heard: nothing")
 assert(NS.CollectQuestOwnStart(77002) == nil, "no record")
 
+-- one quest's record is read on its own, without the index of all quests (D-246), and is the same either way
+local function text(r)
+    local keys, out = {}, {}
+    for k in pairs(r) do keys[#keys + 1] = k end
+    table.sort(keys)
+    for i, k in ipairs(keys) do out[i] = k .. "=" .. (type(r[k]) == "table" and table.concat(r[k], ",") or tostring(r[k])) end
+    return table.concat(out, ";")
+end
+local Q, quests = NS.Data("QUEST_DATA").Q, {}
+collectgarbage()
+collectgarbage("stop")
+local kb = collectgarbage("count")
+assert(NS.Quests.Record(176).name == 'Wanted: "Hogger"')
+kb = collectgarbage("count") - kb
+collectgarbage("restart")
+assert(kb < 200, "one quest, not all of them: " .. kb .. " KB")
+for q in pairs(Q) do quests[q] = text(NS.Quests.Record(q)) end
+assert(NS.QuestIndex().byId[176], "the index")
+for q, t in pairs(quests) do assert(text(NS.Quests.Record(q)) == t, "quest " .. q) end
+assert(NS.Quests.Record(99999999) == nil and NS.Quests.Record("x") == nil)
+
 -- names: the quick look at plain ASCII gives what the full one gave
 assert(NS.DropsUtf8Ok("Rasselnder Skorpid") and NS.DropsUtf8Ok("Händlerin") and not NS.DropsUtf8Ok("H\228ndler"))
 assert(NS.CollectCleanObjective(("x"):rep(400)) == ("x"):rep(300) and #NS.CollectCleanObjective(("ä"):rep(400)) == 600

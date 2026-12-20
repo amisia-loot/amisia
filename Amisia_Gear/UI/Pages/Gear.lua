@@ -19,6 +19,7 @@ local K = ns.ItemKit
 local CHECK = K.CHECK
 local ROW_H = 24
 local GOAL_ROWS, HERE_ROWS, WISH_ROWS, GUILD_ROWS = 11, 14, 12, 11
+local OPT_SRC_W = 174   -- the source cell of an option
 local PRIO_TEXT = { [3] = L["hoch"], [2] = L["mittel"], [1] = L["niedrig"] }
 local PRIO_NEXT = { [3] = 2, [2] = 1, [1] = 3 }
 local PRIO_TIP = { [3] = L[" (hoch)"], [1] = L[" (niedrig)"] }
@@ -63,6 +64,14 @@ local function sourceText(id, o, pick)
     end
     if t == "" and type(pick) == "table" and type(pick.src) == "string" then return pick.src end
     return t
+end
+
+-- The source text in a cell w wide; one that does not fit goes without its zones instead of being cut off.
+local function setSource(fs, w, id, o, pick)
+    fs:SetText(sourceText(id, o, pick))
+    local full = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
+    local rec = full > w and firstSource(id, o)
+    if rec then fs:SetText(Gear.SourceShort(id, rec, true)) end
 end
 
 -- What the planner did with an option, as short grey notes: a BiS pick, the set it belongs to,
@@ -564,7 +573,7 @@ local function buildGoals(f)
         b.name = col(b, 20, 212, nil, T.FONT.text)
         -- the map button sits in the 18 px before the source
         b.map = mapButton(b, 236)
-        b.src = col(b, 254, 174, nil, T.FONT.text)
+        b.src = col(b, 254, OPT_SRC_W, nil, T.FONT.text)
         b.gain = col(b, 432, 46, nil, T.FONT.text)
         b.gain:SetJustifyH("RIGHT")
         b.wish = W.Button(b, L["Wunsch##Knopf"], 78, function(self)
@@ -728,7 +737,8 @@ local function fillGoals(G, o, res)
         if e then
             b.rank:SetText(tostring(i))
             b.name:SetText(marks(e) .. itemText(e.id) .. noteText(e))
-            b.src:SetText(e.owned and OWNED_TEXT[e.owned] or sourceText(e.id, o, e.pick))
+            local have = e.owned and OWNED_TEXT[e.owned]
+            if have then b.src:SetText(have) else setSource(b.src, OPT_SRC_W, e.id, o, e.pick) end
             setMapButton(b.map, e.id, nil, e.owned)
             b.gain:SetText(gainText(e))
             if e.worn then

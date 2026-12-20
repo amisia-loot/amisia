@@ -123,6 +123,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn die Seite Dungeons offen ist und du ein Item bekommst oder anlegst, dann bleibt das Bild flüssig und die Werte stimmen danach.
 - Prüfung: Wenn du die Weltkarte offen hast und ihr Fenster verschiebst, dann folgt die Routen-Leiste wie vorher.
 - Prüfung: Wenn du `/amisia leistung 30` tippst, normal spielst und dich danach ausloggst, dann liest `python3 tools/build.py perf` auf dem N100 die neue Messung; vorher war sie von Version 2.82.0.
+- Prüfung: Wenn du nach dem Login zum ersten Mal auf einen Questgegenstand zeigst, dann erscheint der Tooltip ohne Haker.
 - Notiz: DECISIONS D-246. Ohne Spec (nur Leistung, keine Anzeige ändert sich).
 
 ### F-334 Tooltip auch für noch nicht geladene Items
@@ -137,6 +138,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du im Ausrüstungsplaner den Ringplatz anklickst, dann steht bei "Band von Accuria" "Drop: 5 Gegner (Durotar, Tirisfal)" statt nur eines Gegners.
 - Prüfung: Wenn du mit der Maus darauf zeigst, dann nennt der Tooltip unter "Quellen" die Gegner je Gebiet; bei einem Questitem die Quest mit Stufe und Ort.
+- Prüfung: Wenn in der Übersicht der Ausrüstung eine Quelle nicht in die Zeile passt, dann steht sie ohne Gebiet da und ist nicht abgeschnitten.
 - Notiz: DECISIONS D-245.
 
 ### F-332 Das richtige Symbol statt eines Fragezeichens

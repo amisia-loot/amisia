@@ -17,7 +17,8 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(gear): the gear planner says better where an item comes from (F-333)
 
     An item several mobs drop shows how many and in which zones instead of the first mob's name, and the tooltip lists
-    every source: the mobs by zone, quests with level and place, vendors with their price.
+    every source: the mobs by zone, quests with level and place, vendors with their price. Where the line does not fit,
+    the zone stays out instead of being cut off.
 
 - fix(gear): items the game has not loaded yet show a tooltip too (F-334)
 
@@ -28,7 +29,8 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     After every change of your bags and at the bank, Amisia counted all profession reagents at once; now a few per
     frame. The dungeon pages and the overview do much less when an item comes in, the open world map costs less, a
     raid filling up no longer makes Amisia look through everybody at each change, and the guild exchange prepares its
-    data bit by bit.
+    data bit by bit. The first tooltip of a quest item no longer reads all quests, and with thousands of recorded
+    boss kills an answer from the guild costs about half as much.
 
 - data(scan): the save file of 2026-12-19, evening (F-249)
 

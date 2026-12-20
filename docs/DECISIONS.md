@@ -7264,3 +7264,11 @@ langen Aufrufe, mit der Messung aus dem Spiel (2026-11-13, D-116) und einem Test
 **Folge:** Anzeigen ändern sich nicht; während Items laden, kann ein Wert bis zu eine Sekunde später kommen. Das erste Öffnen von Übersicht und Dungeons rechnet weiter
 am Stück.
 **Durchgesetzt durch:** `tests/test_perf_hitches.lua`.
+**Nachtrag 2026-12-20:** Die erste Messung im Spiel mit dieser Fassung (28 min, 0,94 ms/s) zeigte das Zählen bei höchstens 2,2 ms, dazu drei neue einmalige Hänger:
+- **Tooltip eines Questgegenstands** (45 ms): `Quests.Record` las für eine Quest alle 4580 ein; ohne fertiges Verzeichnis liest es jetzt nur die eine.
+- **Drop-Abgleich** (41 ms vor der ersten Ansage, 31 ms bei einer Antwort der Gilde, mit 4000 Kills): Das Verzeichnis entsteht ab 14 s nach dem Login, 40 Kills je Bild
+  (ändert sich dabei etwas, fängt es 5 s später neu an). Eine Prüfsumme wird mit ihrem Text gemerkt, nach einer Änderung also nur für die Tage und Instanzen neu gerechnet,
+  die sich unterscheiden. Die Reihenfolge der ältesten Kills wird je Tag sortiert statt über alle mit einem Lua-Vergleich. Ergebnis und Protokoll sind gleich geblieben,
+  geprüft am echten Spielstand.
+- Dieselbe Änderung am Sammler-Abgleich brachte nichts Messbares und blieb draußen.
+**Durchgesetzt durch:** `tests/test_perf_hitches.lua`, `tests/test_perf_drop_index.lua`.

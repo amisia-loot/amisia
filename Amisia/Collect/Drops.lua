@@ -317,13 +317,32 @@ local function records(d)
     return nRecords
 end
 
+-- The ids of the records k by day, then id (byAge's order): each day sorted on its own without a Lua
+-- comparison, which costs a fraction of one sort over all 4000.
+local function idsByAge(k)
+    local byDay, days, out = {}, {}, {}
+    for id, r in pairs(k) do
+        local list = byDay[r.day]
+        if not list then
+            list = {}
+            byDay[r.day] = list
+            days[#days + 1] = r.day
+        end
+        list[#list + 1] = id
+    end
+    table.sort(days)
+    for _, day in ipairs(days) do
+        table.sort(byDay[day])
+        for _, id in ipairs(byDay[day]) do out[#out + 1] = id end
+    end
+    return out
+end
+
 -- The day of the oldest record that would go next, or nil (the list is made once and used up
 -- from the front; records made after it are newer or as old as its first).
 local function oldestDay(d)
     if not evict or evictAt > #evict then
-        evict, evictAt = {}, 1
-        for id in pairs(d.k) do evict[#evict + 1] = id end
-        table.sort(evict, byAge(d.k))
+        evict, evictAt = idsByAge(d.k), 1
     end
     while evictAt <= #evict and not d.k[evict[evictAt]] do evictAt = evictAt + 1 end
     local id = evict[evictAt]

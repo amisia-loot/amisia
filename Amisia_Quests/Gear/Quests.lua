@@ -148,10 +148,14 @@ end
 
 -- A record with named fields (for the tooltip and the tests): id, zone, name, min, fac, classes,
 -- races, skill, giver, points, start, pre, alt, rewards (lists), need (how many of pre, nil for all),
--- breadcrumb, repeatable, classic.
+-- breadcrumb, repeatable, classic. Before the index exists only this one quest is parsed: an item's tooltip
+-- asks for one, and all 4580 at once were a hitch of 45 ms (D-246).
 function Q.Record(qid)
-    local idx = ns.QuestIndex()
-    local r = idx and idx.byId[qid]
+    if not enabled() then return nil end
+    local d = ns.Data("QUEST_DATA")
+    if type(d) ~= "table" or type(d.Q) ~= "table" then return nil end
+    local r
+    if index and indexData == d then r = index.byId[qid] elseif type(qid) == "number" then r = parse(qid, d.Q[qid]) end
     if not r then return nil end
     local function list(v)
         local out = {}

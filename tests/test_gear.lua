@@ -241,6 +241,10 @@ do
     assert(short(1092) == "Drop: 4 Gegner (Durotar, Mulgore +1)", short(1092))
     assert(short(1093) == "Drop: Skorpid, Durotar", short(1093))
     assert(short(1094) == "Quest: Fund (20) |cff4a8fe0[A]|r", short(1094))
+    local function tight(id) return Gear.SourceShort(id, Gear.Sources(id)[1], true) end
+    assert(tight(1091) == "Drop: 3 Gegner" and tight(1093) == "Drop: Skorpid", "a narrow cell: without the zones")
+    assert(Gear.SourceShort(1, { "R", "Sturmschwinge", 12, -91 }) == "Rar: Sturmschwinge (12), Durotar")
+    assert(Gear.SourceShort(1, { "R", "Sturmschwinge", 12, -91 }, true) == "Rar: Sturmschwinge (12)")
     local function lines(id, o) return table.concat(Gear.SourceLines(id, o), " / ") end
     assert(lines(1091) == "Drop (Durotar): Matrose, Skorpid / Drop (Tirisfal): Zelot", lines(1091))
     assert(lines(1094) == "Quest: Fund (20), Tirisfal |cff4a8fe0[A]|r / Drop: Skorpid, Durotar", lines(1094))
