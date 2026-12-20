@@ -121,7 +121,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn die Lootleitung ohne Plündermeister ein Item per Bedarf gewinnt und es danach an einen Raider vergibt, dann steht bei den alten Raids hinter "bekam" nur der Raider.
 - Prüfung: Wenn sie danach "Rückgängig" klickt, dann steht wieder ihr Gruppenbeute-Gewinn da.
-- Notiz: DECISIONS D-231 Nachtrag. Gilt für neue Vergaben; die vom 20.12. bleiben, bis jemand sie löscht.
+- Prüfung: Wenn du nach dem Update einloggst, dann steht beim Onyxia-Raid vom 20.12. unter "Alte Raids" hinter "bekam" nicht mehr Firez Jr neben dem Raider.
+- Notiz: DECISIONS D-231 Nachtrag. Am echten Spielstand: 7 Gruppenbeute-Vergaben an Firez Jr ersetzt, 3 nie weitergegebene bleiben.
 
 ### F-341 SR-Zeilen ganz lesen
 - Version: 2.161.1

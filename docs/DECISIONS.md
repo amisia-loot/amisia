@@ -6913,11 +6913,14 @@ speichern wer was bekommen hat ohne plündermeister", zum Vorschlag "Ja, eintrag
 **Folge:** Einstellung `raidlog.groupAwards`. Übergabe-Liste und Würfelrunden lassen diese Vergaben außen vor. Gibt ein Gewinner sein Item weiter, ändert ein Offizier die Vergabe.
 **Durchgesetzt durch:** `tests/test_group_awards.lua`, `tests/test_group_awards_sync.lua`.
 
-**Nachtrag 2026-12-20 (F-342):** (Nutzer mit Bild "bekam: Pentum Gremium, Firez Jr") Gewinnt der Spieler ein Item beim
-Plündern als Gruppe nur, um es weiterzugeben, und vergibt er es danach selbst (von Hand, aus der Tasche verrollt, an Bank oder
-Entzaubern), ersetzt diese Vergabe die Gruppenbeute-Vergabe an ihn: Die jüngste Gruppenbeute desselben Items an den Spieler aus den
-letzten 2 Stunden geht zu den Grabsteinen (der Abgleich hört "delete"), "Rückgängig" holt sie mit zurück. Gruppenbeute anderer Spieler
-bleibt, ebenso eine ältere als 2 Stunden. Vergaben des Abgleichs (mit eigener id) fragen nicht. Durchgesetzt durch
+**Nachtrag 2026-12-20 (F-342):** (Nutzer mit Bild "bekam: Pentum Gremium, Firez Jr": "wenn einer das lootet, heißt es nicht,
+dass er's bekommt") Ohne Plündermeister gewann die Raidleitung jedes Item per Bedarf und gab es weiter; gezählt wurden beide. Eine
+Vergabe, die selbst keine Gruppenbeute ist (von Hand, aus der Tasche verrollt, Bank, Entzaubern, auch vom Abgleich), ersetzt eine
+Gruppenbeute-Vergabe desselben Items aus den 2 Stunden davor, wer sie auch einträgt: zuerst die des eigenen Spielers, sonst die
+des Gewinners mit den meisten Gruppenbeute-Gewinnen im Raid (wer alles lootet, gibt weiter), dann die jüngste. Sie geht zu den
+Grabsteinen mit `carriedBy`; eine eigene Vergabe meldet das dem Abgleich, "Rückgängig" holt sie zurück. Raids der letzten 30 Tage
+bereinigt jeder Client einmal je Login still und gleich (`ns.CarryFix`); was schon ersetzt wurde, zählt nicht zweimal. Am echten
+Spielstand vom 20.12.: 7 von 10 Gruppenbeute-Vergaben an Firez Jr ersetzt, 3 nie weitergegebene bleiben. Durchgesetzt durch
 `tests/test_group_awards_carry.lua`.
 
 ## D-232 Wege, Bossorte und Durchgänge der Karten aus zwei GPL-Addons, über Weltkoordinaten geprüft

@@ -143,19 +143,29 @@ end
 
 local remove   -- below: a living award into the tombstones
 
--- The award of group loot this client's player won for item before time t and now hands on (F-342, user 2026-12-20: the
--- raid leader won Todesbringer by need to hand it out, gave it to the SR's raider, and the old raids named both): the
--- newest such award of the last CARRY_FOR seconds, else nil. Only an own new award asks (the sync's carry their id).
+-- Group loot handed on (F-342, user 2026-12-20: without a master looter the raid leader won every item by need, handed
+-- each to its raider, and the old raids named both: "wenn einer das lootet, heißt es nicht, dass er's bekommt"). An award
+-- of an item that is no group loot itself takes the place of a group-loot award of the same item from the CARRY_FOR
+-- seconds before it: the own player's first, else the winner who won the most group loot in that raid (who loots
+-- everything hands it on), then the newest. The group-loot award goes to the tombstones with carriedBy, the award's id.
 local CARRY_FOR = 2 * 3600       -- an item looted to be handed out stays tradeable this long
 local function carried(s, item, t)
+    if not ns.GroupAward then return nil end
     local me = ns.UnitFullName("player")
-    if not me or not ns.GroupAward then return nil end
-    local best
+    local wins, cands = {}, {}
     for _, x in ipairs(s.awards or {}) do
-        if x.item == item and ns.GroupAward(x) and (x.to == nil or x.to == "player") and type(x.name) == "string"
-            and ns.SameName(x.name, me) and (tonumber(x.t) or 0) <= t and t - (tonumber(x.t) or 0) <= CARRY_FOR
-            and (not best or (tonumber(x.t) or 0) > (tonumber(best.t) or 0)) then
-            best = x
+        if ns.GroupAward(x) and (x.to == nil or x.to == "player") and type(x.name) == "string" then
+            local k = x.name:lower()
+            wins[k] = (wins[k] or 0) + 1
+            local xt = tonumber(x.t) or 0
+            if x.item == item and xt <= t and t - xt <= CARRY_FOR then cands[#cands + 1] = x end
+        end
+    end
+    local best, bestScore
+    for _, x in ipairs(cands) do
+        local score = (me and ns.SameName(x.name, me)) and 1e6 or wins[x.name:lower()]
+        if not best or score > bestScore or (score == bestScore and (tonumber(x.t) or 0) > (tonumber(best.t) or 0)) then
+            best, bestScore = x, score
         end
     end
     return best
@@ -187,9 +197,13 @@ function ns.AddAwardTo(s, f)
     -- award of the sync (it carries its id) keeps the source the keeper sent
     if a.src == "?" and f.id == nil then a.src = ns.AwardBoss(s, a) or "?" end
     s.gone = s.gone or {}
-    -- the group loot this player won only to hand on goes: this award takes its place (taken back with it)
-    local carry = quiet == 0 and f.id == nil and carried(s, item, t) or nil
-    if carry then remove(s, carry.id) end
+    -- group loot that was only handed on goes: this award takes its place (taken back with it); the sync's awards too,
+    -- quietly, so every client comes to the same (the keeper's deletion follows)
+    local carry = not (ns.GroupAward and ns.GroupAward(a)) and carried(s, item, t) or nil
+    if carry then
+        remove(s, carry.id)
+        carry.carriedBy = a.id
+    end
     s.awards[#s.awards + 1] = a
     if to == "player" and not noteWinner(s, name, t) and s == ns.Active() and quiet == 0 then
         ns.msg(L["Hinweis: %s ist nicht in der Gruppe. Die Vergabe ist gespeichert, aber ohne Anwesenheit."]:format(name))
@@ -222,6 +236,40 @@ function ns.AddAwardTo(s, f)
     end
     return a
 end
+
+-- Raids recorded before F-342 (or synced from an older version): once per login, the awards of the last CARRY_DAYS days
+-- get the same, quietly on every client (the same result everywhere). An award whose group loot went already is skipped.
+local CARRY_DAYS = 30
+function ns.CarryFix(s)
+    if type(s) ~= "table" or type(s.awards) ~= "table" or not ns.GroupAward then return 0 end
+    local done = {}
+    for _, g in ipairs(s.gone or {}) do if g.carriedBy then done[g.carriedBy] = true end end
+    local list = {}
+    for _, a in ipairs(s.awards) do
+        if not ns.GroupAward(a) and tonumber(a.item) and not done[a.id] then list[#list + 1] = a end
+    end
+    table.sort(list, function(x, y) return (tonumber(x.t) or 0) < (tonumber(y.t) or 0) end)
+    local n = 0
+    for _, a in ipairs(list) do
+        local carry = carried(s, a.item, tonumber(a.t) or 0)
+        if carry then
+            remove(s, carry.id)
+            carry.carriedBy = a.id
+            n = n + 1
+        end
+    end
+    return n
+end
+
+ns.OnEvent("PLAYER_LOGIN", function()
+    C_Timer.After(8, function()
+        local since, n = time() - CARRY_DAYS * 86400, 0
+        for _, s in ipairs(ns.Sessions and ns.Sessions() or {}) do
+            if type(s) == "table" and (tonumber(s.last) or tonumber(s.start) or 0) >= since then n = n + ns.CarryFix(s) end
+        end
+        if n > 0 then changed() end
+    end)
+end)
 
 -- Changes { name, kind, note, to } of a living award. A new name keeps the first one in orig;
 -- bank or disenchant means kind "-".
