@@ -1227,6 +1227,8 @@ roten Branch. Zum Veröffentlichen den Branch nach main mergen (oder `build.py d
 `build.py release`. Jeder Build wird einmal versucht (`--force` erneut).
 **Durchgesetzt durch:** `tools/tests/test_auto_data.py`.
 
+**Nachtrag 2026-12-21 (D-253):** Grüne Daten eines `auto/*`-Branches kopiert Schritt E jeden Morgen auf den eigenen PC; gepusht, gemergt und veröffentlicht wird weiter nur auf Zuruf.
+
 ## D-52 Duelle: nur die Meldung des Spiels, Klassen ohne Nachfrage oder per Klick, nichts wird gesendet
 
 **Datum:** 2026-10-16
@@ -3435,6 +3437,8 @@ Ein Abend voller Logouts kostet höchstens einen Bau und eine Prüfung je 6 Stun
 vor C, wartender Build, "nichts Neues" ohne Branch, rote Prüfung mit Branch, kaputte Datei, Block neben Bericht und
 Blick, veralteter Bericht, Worktree entfernt, main und sein Arbeitsverzeichnis unverändert auch wenn schmutzig,
 nur die neuesten 5 Branches, `--dry-run`, Schalter).
+
+**Nachtrag 2026-12-21 (D-253):** Grüne Daten eines `auto/*`-Branches kopiert Schritt E jeden Morgen auf den eigenen PC; gepusht, gemergt und veröffentlicht wird weiter nur auf Zuruf.
 
 ## D-123 Questgegenstände: ein eigener Abschnitt in den Einstellungen, ein Weg hin und zurück
 
@@ -6446,6 +6450,8 @@ werden sollen: "Ja, täglich prüfen". Anlass: die ersten Raids (Hyjal Summit, B
   hatte, steht unter "All Rights Reserved" (CurseForge, eigene Seite); seine Daten kommen nicht in Amisia (D-04, D-05).
 **Durchgesetzt durch:** `tools/tests/test_auto_data.py` (Abschnitt "trigger D").
 
+**Nachtrag 2026-12-21 (D-253):** Grüne Daten eines `auto/*`-Branches kopiert Schritt E jeden Morgen auf den eigenen PC; gepusht, gemergt und veröffentlicht wird weiter nur auf Zuruf.
+
 ## D-212 Raid-Beute von AllTheThings, auch wo sie von Wowhead stammt
 
 **Datum:** 2026-12-10
@@ -7445,3 +7451,28 @@ offen. Der Kopf von `GearData.lua` nennt WoWSims mit `LICENSES/WoWSims-MIT.txt`.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_wowsims_item_sources_only_fill_what_no_other_source_names`,
 `tools/tests/test_wowsims_weights.py::test_the_item_sources_are_read_from_the_database`,
 `tools/tests/test_contracts.py::test_every_generated_file_names_its_generator_and_sources`.
+
+## D-253 Grüne Daten gehen jeden Morgen auf den eigenen PC, nie öffentlich
+
+**Datum:** 2026-12-21
+**Entscheidung:** (F-344, Spec `docs/specs/2026-12-20-daten-release-automatisch.md`) `tools/auto_data.py` hat einen Schritt E:
+ab 6 Uhr, höchstens einmal am Tag, kommt der neueste `auto/*`-Branch mit "Prüfung grün" in den Release-Ordner
+`~/addons/_release/Amisia`, den Syncthing zum PC schickt. Der Ordner trägt die Commit-ID in `.amisia-commit`
+(`tools/release_addon.sh` schreibt sie auch).
+- **Nie öffentlich:** kein Push nach `main`, kein Merge, keine Version, kein Tag, kein GitHub-Release, kein CurseForge.
+  Veröffentlicht wird weiter nur auf Zuruf (D-51).
+- **Nur Daten:** Weichen die Addon-Dateien außerhalb von `Data/` vom Stand auf dem PC ab (dem Commit des Merkzettels,
+  ohne ihn dem letzten Tag `v*`), kopiert E nicht. So kommt kein ungetesteter Code mit den Daten ins Spiel, und eine
+  Kopie, die eine Sitzung zum Testen gemacht hat, bleibt.
+- **Nie älter als ein Release:** Ein Branch ohne den neuesten Tag `v*` bleibt draußen.
+- **Bericht:** Block "Auf dem PC (...)" in `~/addons/_auto/amisia-data.txt`, mit den Fehlern aus dem Spiel. Aus mit
+  `~/addons/_auto/amisia-pc.off` oder `AMISIA_AUTO_PC=0`.
+- **Sitzungsbeginn:** Mit sauberem Arbeitsbaum holt Claude zuerst `git pull --rebase` (CLAUDE.md).
+**Grund:** Nutzer 2026-12-20 auf die Frage, wie weit die Automatik gehen soll: "Das erste." (bis zum Daten-Release);
+2026-12-21 nach dem Einwand, dass ungeprüfte Daten sonst ohne seinen Blick öffentlich würden, zum Vorschlag "Daten jeden
+Morgen auf deinen PC, öffentlich veröffentlichst du weiter selbst; 6 Uhr und automatisches Pullen ja": "Genau das, was
+du gesagt hast." Zur Spec: "Ja, passt so. Soll gebaut werden." Am 2026-12-20 lagen die Tiefbrandmantelung und
+Umbrinoths zwölfte Beute seit 16:35 grün auf `auto/sv-2026-12-20` und kamen nicht ins Spiel.
+**Folge:** Das eigene Spiel kann neuere Daten haben als der letzte Release. `main` und die Gilde bekommen sie mit dem
+nächsten Release (`build.py data` auf main, dann `build.py release`). Ein Release setzt den Merkzettel neu.
+**Durchgesetzt durch:** `tools/tests/test_auto_data.py` (Schritt E, Merkzettel von `release_addon.sh`).

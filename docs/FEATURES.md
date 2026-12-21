@@ -123,6 +123,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du im Planer "ohne bekannte Quelle" einschaltest, dann sind es 71 Items weniger als vorher.
 - Notiz: DECISIONS D-252. Nur für Items, die keine andere Quelle erklärt, nur Phase 1.
 
+### F-344 Neue Daten jeden Morgen auf dem eigenen PC
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du abends ausloggst und am nächsten Morgen nach 6 Uhr WoW startest, dann sind die Items und Quellen dieses Abends im Planer und im Journal.
+- Prüfung: Wenn die Prüfung des Datenbaus rot ist, dann bleibt der PC beim alten Stand, und `~/addons/_auto/amisia-data.txt` nennt im Block "Auf dem PC" den Grund.
+- Prüfung: Wenn eine Sitzung gerade ungepushten Code auf den PC kopiert hat, dann überschreibt die Automatik ihn nicht und sagt es im Bericht.
+- Notiz: DECISIONS D-253. Nur der eigene PC: kein Push, kein Release, nichts für die Gilde.
+
 ### F-343 Bonus-Boss: Umbrinoth zählt nicht zum Durchgang
 - Version: 2.161.2
 - Status: gebaut

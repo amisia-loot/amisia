@@ -151,6 +151,14 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   `Offene Quellen (täglich, ...)` at the end of `amisia-data.txt`, kept under every later build report, names the
   branch, the check and the new files per source. `--sources-now` runs it now; off: `~/addons/_auto/amisia-sources.off`
   or `AMISIA_AUTO_SOURCES=0`.
+- Step E (F-344, D-253), after the triggers, from 6 o'clock (`PC_HOUR`) and at most once a day (state in
+  `~/addons/_auto/amisia-pc.json`): the newest `auto/*` branch whose commit says "Prüfung grün" goes into the release
+  folder `~/addons/_release/Amisia` (`git archive` of the addon folders, as `tools/release_addon.sh`; Syncthing sends it
+  to the PC), with its commit in `.amisia-commit` (`release_addon.sh` writes it too). Nothing when the branch lacks the
+  newest tag `v*` (a release is newer) or when its addon files outside `Data/` differ from the marker's commit (else from
+  the last tag): no untested code with the data, and a session's test copy stays. Never a push, a merge or a release.
+  The block `Auf dem PC (...)` of `amisia-data.txt` says what was copied or why not, with Amisia's errors from the
+  game. `--pc-now` runs it now; off: `~/addons/_auto/amisia-pc.off` or `AMISIA_AUTO_PC=0`.
 - After every automatic build `tools/build_diff.py` compares main's build with the new one: its first lines
   ("new in this build") go to the end of `amisia-data.txt`, the whole report to
   `~/addons/_auto/amisia-data-diff.txt`. Not into the branch: the report is rebuilt any time with

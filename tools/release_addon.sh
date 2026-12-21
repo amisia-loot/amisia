@@ -16,4 +16,6 @@ mkdir -p "$REL"
 # everything but the Syncthing marker and ignore file goes, then HEAD comes back
 find "$REL" -mindepth 1 -maxdepth 1 ! -name .stfolder ! -name .stignore -exec rm -rf {} +
 git archive HEAD "${FOLDERS[@]}" | tar -x -C "$REL"
+# the commit the PC now holds: the daily copy of green data (tools/auto_data.py step E, F-344) never puts other code over it
+git rev-parse HEAD > "$REL/.amisia-commit"
 echo "released $(grep -m1 '^## Version' Amisia/Amisia.toc | cut -d' ' -f3) ($(git rev-parse --short HEAD)) to $REL (${FOLDERS[*]})"

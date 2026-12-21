@@ -56,8 +56,17 @@ D. the open community sources (D-211), when no client build was built or waits, 
 Before the triggers: a report about a client build whose data main has by now (merged, or built by hand)
 is replaced by one line that says so.
 
+E. the own PC (F-344, D-253), after the triggers, from PC_HOUR (6) on and at most once a day: the newest auto/data-*,
+   auto/sv-* or auto/sources-* branch whose commit says "Prüfung grün" goes into the release folder
+   (~/addons/_release/Amisia, as tools/release_addon.sh; Syncthing sends it to the PC) with the marker .amisia-commit.
+   Not when that branch does not hold the newest release tag v* (a release is newer), nor when its addon files outside
+   Data/ differ from the commit the marker names (else from the last tag): untested code never comes in with the
+   data, and a copy a session made for a test stays. The block "Auf dem PC (...)" of amisia-data.txt says what was
+   copied or why not (with Amisia's errors from the game); state in ~/addons/_auto/amisia-pc.json. Off with
+   ~/addons/_auto/amisia-pc.off or AMISIA_AUTO_PC=0; `--pc-now` runs it now.
+
 It never pushes, never merges into main and never releases: the user starts the release (DECISIONS
-D-51, D-122). `--dry-run` only says what it would do; `--force` tries the newest export again; `--look-now`
+D-51, D-122, D-253). `--dry-run` only says what it would do; `--force` tries the newest export again; `--look-now`
 looks at wago.tools even when the last look is less than a day old.
 """
 import argparse
@@ -66,6 +75,7 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -109,9 +119,20 @@ SRC_BRANCH = 'auto/sources-'
 SRC_HEAD = 'Offene Quellen (täglich'   # first line of its block in amisia-data.txt
 SRC_GOT = re.compile(r'^(\w+): .*\((\d+) downloaded, (\d+) unchanged\)', re.M)
 SRC_REV = re.compile(r'^(\w+): .*?; revision ([^;]+);', re.M)
+PC_STATE = 'amisia-pc.json'
+PC_OFF_FILE = 'amisia-pc.off'
+PC_OFF_ENV = 'AMISIA_AUTO_PC'
+PC_HOUR = 6                     # step E copies from this hour on, once a day (F-344, D-253)
+PC_HEAD = 'Auf dem PC'          # first line of its block in amisia-data.txt
+PC_BRANCHES = ('auto/data-', SV_BRANCH, SRC_BRANCH)
+PC_GREEN = 'Prüfung grün'       # the commit subject of a green auto build says so
+RELEASE_DIR = os.environ.get('AMISIA_RELEASE') or os.path.expanduser('~/addons/_release/Amisia')   # tools/release_addon.sh
+PC_MARKER = '.amisia-commit'    # the commit the release folder holds (tools/release_addon.sh and step E write it)
+ADDON_FOLDERS = ('Amisia', 'Amisia_Gear', 'Amisia_Dungeons', 'Amisia_Talents', 'Amisia_Quests', 'Amisia_Characters')
+KEEP_IN_RELEASE = ('.stfolder', '.stignore')
 TALENT_DATA = 'Amisia_Talents/Data/TalentData.lua'   # its build line names the client build (F-228: the module Talente's)
 SV_PATHS = ('Amisia/Data', 'Amisia_Gear/Data', 'Amisia_Dungeons/Data', 'Amisia_Talents/Data', 'Amisia_Quests/Data',
-            'tools')   # what a data build may change (F-228: every part's Data/; the site is gone, D-251)
+            'Amisia_Characters/Data', 'tools')   # what a data build may change (F-228: every part's Data/; the site is gone, D-251)
 # what "new" counts: (archive, key, label); key "a/*" sums the dicts under a (one per locale)
 SV_COUNTS = (
     ('tools/scan_archive.json', 'items', 'Items'),
@@ -234,7 +255,8 @@ def keep_parts(state_dir):
     write_status(state_dir, split_status(state_dir)[0],
                  load_state(os.path.join(state_dir, SV_STATE)).get('lines') or [],
                  load_state(os.path.join(state_dir, WAGO_STATE)).get('line'),
-                 load_state(os.path.join(state_dir, SRC_STATE)).get('lines') or [])
+                 load_state(os.path.join(state_dir, SRC_STATE)).get('lines') or [],
+                 load_state(os.path.join(state_dir, PC_STATE)).get('lines') or [])
 
 
 def remove_worktree(path):
@@ -310,15 +332,15 @@ def branch_exists(branch):
 
 
 def split_parts(state_dir):
-    """amisia-data.txt in its four parts: (the build report's lines, the lines of the block "Spielstand
+    """amisia-data.txt in its five parts: (the build report's lines, the lines of the block "Spielstand
     vom ..." (D-122; it holds no empty line), the line of the daily look or None, the lines of the block
-    "Offene Quellen ..." (D-211; no empty line either))."""
+    "Offene Quellen ..." (D-211; no empty line either), the lines of the block "Auf dem PC ..." (F-344, D-253))."""
     try:
         with open(os.path.join(state_dir, 'amisia-data.txt'), encoding='utf-8') as fh:
             lines = fh.read().splitlines()
     except OSError:
         lines = []
-    rest, block, look, src, inside = [], [], None, [], None
+    rest, block, look, src, pc, inside = [], [], None, [], [], None
     for ln in lines:
         if ln.startswith(WAGO_LINE):
             look, inside = ln, None
@@ -328,6 +350,9 @@ def split_parts(state_dir):
         elif ln.startswith(SRC_HEAD):
             src = [ln]
             inside = src
+        elif ln.startswith(PC_HEAD):
+            pc = [ln]
+            inside = pc
         elif inside is not None and ln.strip():
             inside.append(ln)
         else:
@@ -335,7 +360,7 @@ def split_parts(state_dir):
             rest.append(ln)
     while rest and not rest[-1].strip():
         rest.pop()
-    return rest, block, look, src
+    return rest, block, look, src, pc
 
 
 def split_status(state_dir):
@@ -343,13 +368,17 @@ def split_status(state_dir):
     return split_parts(state_dir)[:3]
 
 
-def write_status(state_dir, rest, block, look, src=None):
+def write_status(state_dir, rest, block, look, src=None, pc=None):
     """The build report, then the block of the SavedVariables, then the line of the look, then the block of
-    the open sources (kept from the file when src is None), an empty line between them."""
+    the open sources, then the block of the copy to the PC (each kept from the file when None), an empty line
+    between them."""
+    parts = split_parts(state_dir)
     if src is None:
-        src = split_parts(state_dir)[3]
+        src = parts[3]
+    if pc is None:
+        pc = parts[4]
     out = list(rest)
-    for part in (block, [look] if look else [], src):
+    for part in (block, [look] if look else [], src, pc):
         if part:
             out += ([''] if out else []) + list(part)
     os.makedirs(state_dir, exist_ok=True)
@@ -763,7 +792,7 @@ def fetch_sources(py=None):
 
 def set_src_block(state_dir, lines):
     """Puts the block of the open sources into amisia-data.txt, keeping the other parts."""
-    rest, block, look, _ = split_parts(state_dir)
+    rest, block, look, _, _ = split_parts(state_dir)
     write_status(state_dir, rest, block, look, lines)
 
 
@@ -825,6 +854,166 @@ def sources_trigger(args, now=None, fetch=fetch_sources, build=data_on_branch, o
     return 0 if result in ('ok', 'nothing new') else 1
 
 
+# ---------------------------------------------------------------- step E: green data to the own PC (F-344, D-253)
+def pc_on(state_dir, env=None):
+    """Whether step E is on: not off by the file PC_OFF_FILE or PC_OFF_ENV=0."""
+    env = os.environ if env is None else env
+    return env.get(PC_OFF_ENV, '1') != '0' and not os.path.exists(os.path.join(state_dir, PC_OFF_FILE))
+
+
+def pc_due(state, now, hour=PC_HOUR):
+    """Whether step E runs now: from hour on, once a (local) day."""
+    t = time.localtime(now)
+    return t.tm_hour >= hour and state.get('day') != time.strftime('%Y-%m-%d', t)
+
+
+def green_candidates(prefixes=PC_BRANCHES):
+    """The auto/* branches whose commit says the check was green: [(commit time, branch, full commit)], newest last."""
+    out = []
+    fmt = '%(refname:short)%09%(objectname)%09%(committerdate:unix)%09%(subject)'
+    for prefix in prefixes:
+        for ln in git('for-each-ref', f'--format={fmt}', f'refs/heads/{prefix}*', check=False).splitlines():
+            parts = ln.split('\t', 3)
+            if len(parts) == 4 and PC_GREEN in parts[3]:
+                out.append((int(parts[2] or 0), parts[0], parts[1]))
+    return sorted(out)
+
+
+def commit_known(commit):
+    return subprocess.run(['git', 'cat-file', '-e', f'{commit}^{{commit}}'], cwd=ROOT, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def is_ancestor(a, b):
+    return subprocess.run(['git', 'merge-base', '--is-ancestor', a, b], cwd=ROOT, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
+def last_release_tag():
+    """The newest release tag v<X.Y.Z>, or None."""
+    tags = git('tag', '--list', 'v*', '--sort=-v:refname', check=False).split()
+    return tags[0] if tags else None
+
+
+def code_files(a, b):
+    """The addon files outside a Data/ folder that differ between commits a and b: code, locales, TOCs, art."""
+    names = git('diff', '--name-only', a, b, '--', *ADDON_FOLDERS, check=False).splitlines()
+    return [n for n in names if n and '/Data/' not in n]
+
+
+def read_marker(release_dir):
+    """The commit the release folder holds (PC_MARKER), or None."""
+    text = read(os.path.join(release_dir, PC_MARKER)).strip()
+    return text or None
+
+
+def copy_to_release(commit, release_dir):
+    """The addon folders of commit into release_dir, as tools/release_addon.sh does (a folder of before goes, the
+    Syncthing marker and ignore file stay), then the marker with the commit."""
+    os.makedirs(release_dir, exist_ok=True)
+    for name in os.listdir(release_dir):
+        if name not in KEEP_IN_RELEASE:
+            path = os.path.join(release_dir, name)
+            if os.path.isdir(path) and not os.path.islink(path):
+                shutil.rmtree(path)
+            else:
+                os.remove(path)
+    # only the folders the commit holds (git archive stops on a path that matches nothing)
+    top = set(git('ls-tree', '--name-only', commit, check=False).split())
+    folders = [f for f in ADDON_FOLDERS if f in top]
+    if not folders:
+        raise OSError(f'{commit[:8]} holds no addon folder')
+    arch = subprocess.Popen(['git', 'archive', commit, *folders], cwd=ROOT, stdout=subprocess.PIPE)
+    try:
+        subprocess.run(['tar', '-x', '-C', release_dir], stdin=arch.stdout, check=True)
+    finally:
+        arch.stdout.close()
+    if arch.wait() != 0:
+        raise subprocess.CalledProcessError(arch.returncode, 'git archive')
+    with open(os.path.join(release_dir, PC_MARKER), 'w', encoding='utf-8') as fh:
+        fh.write(commit + '\n')
+
+
+def game_errors(py=None):
+    """The lines `build.py errors` names for Amisia (none when the game caught none)."""
+    rc, out = run([py or sys.executable, os.path.join(ROOT, 'tools', 'build.py'), 'errors'], ROOT)
+    lines = [ln for ln in out.splitlines() if ln.strip()]
+    if rc != 0 or not lines or not lines[0].startswith('Fehler aus dem Spiel von Amisia'):
+        return []
+    return lines[:4]
+
+
+def set_pc_block(state_dir, lines):
+    """Puts the block of step E into amisia-data.txt, keeping the other parts."""
+    rest, block, look, src, _ = split_parts(state_dir)
+    write_status(state_dir, rest, block, look, src, lines)
+
+
+def pc_trigger(args, now=None, copy=copy_to_release, errors=game_errors, log=print):
+    """Step E (F-344, D-253): from PC_HOUR on, once a day, the newest green auto/* branch into the release folder,
+    which Syncthing sends to the PC. Never a push, a merge or a release. Not when the branch is older than the last
+    release, nor when its code (outside Data/) differs from the code the PC holds (the marker's commit, else the last
+    release tag): untested code never comes in with the data, and a session's test copy stays. Returns 1 when the
+    copy failed."""
+    now = time.time() if now is None else now
+    if not pc_on(args.state_dir):
+        log(f'PC copy off ({PC_OFF_FILE} in {args.state_dir} or {PC_OFF_ENV}=0)')
+        return 0
+    path = os.path.join(args.state_dir, PC_STATE)
+    state = load_state(path)
+    if not (getattr(args, 'pc_now', False) or pc_due(state, now)):
+        return 0
+    day = time.strftime('%Y-%m-%d', time.localtime(now))
+    head = f'{PC_HEAD} ({stamp(now)}): '
+
+    def done(lines, commit=None, rc=0):
+        for ln in lines:
+            log(ln)
+        if not args.dry_run:
+            st = {'day': day, 'at': stamp(now), 'commit': commit or state.get('commit'), 'lines': lines}
+            os.makedirs(args.state_dir, exist_ok=True)
+            with open(path, 'w', encoding='utf-8') as fh:
+                json.dump(st, fh, indent=1)
+            set_pc_block(args.state_dir, lines)
+        return rc
+
+    cands = green_candidates()
+    if not cands:
+        return done([head + 'kein grüner Datenstand auf einem auto/*-Branch, nichts kopiert.'])
+    _, branch, commit = cands[-1]
+    short = commit[:8]
+    marker = read_marker(args.release_dir)
+    if marker == commit:
+        return done([head + f'{branch} ({short}) ist schon auf dem PC.'], commit)
+    tag = last_release_tag()
+    if tag and not is_ancestor(tag, commit):
+        return done([head + f'{branch} ({short}) ist älter als der Release {tag}: nichts kopiert.'])
+    if marker and not commit_known(marker):
+        return done([head + f'auf dem PC liegt ein unbekannter Stand ({marker[:8]}): nichts kopiert. Ein Release oder '
+                     'tools/release_addon.sh setzt ihn neu.'])
+    base = marker or tag
+    if not base:
+        return done([head + 'kein Release-Tag und kein Merkzettel: nichts kopiert.'])
+    code = code_files(base, commit)
+    if code:
+        return done([head + f'{branch} ({short}) nicht kopiert: sein Code weicht vom Stand auf dem PC ({base[:8]}) ab '
+                     f'({len(code)} Dateien, z. B. {code[0]}). Den Code bringt ein Release oder tools/release_addon.sh.'])
+    if args.dry_run:
+        log(f'would copy {branch} ({short}) to {args.release_dir}')
+        return 0
+    try:
+        copy(commit, args.release_dir)
+    except (OSError, subprocess.CalledProcessError) as e:
+        return done([head + f'{branch} ({short}): Kopie fehlgeschlagen ({e}).'], rc=1)
+    n = len([x for x in git('diff', '--name-only', base, commit, '--', *ADDON_FOLDERS, check=False).splitlines() if x])
+    lines = [head + f'{branch} ({short}) kopiert, im Spiel nach /reload.',
+             f'Gegenüber dem bisherigen Stand ({base[:8]}): {n} Daten-Dateien; nichts gepusht, nichts veröffentlicht.']
+    errs = errors()
+    if errs:
+        lines += ['Achtung, ' + errs[0]] + ['  ' + ln.strip() for ln in errs[1:]]
+    return done(lines, commit)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--wago', default=WAGO)
@@ -838,6 +1027,8 @@ def main(argv=None):
     ap.add_argument('--sv', default=SV_FILE, help=f'the SavedVariables of trigger C (default {SV_FILE}; only read)')
     ap.add_argument('--force-sv', action='store_true', help='take the SavedVariables over now: no gap, even unchanged')
     ap.add_argument('--sources-now', action='store_true', help='run the open sources now, even when the last run is not a day old')
+    ap.add_argument('--pc-now', action='store_true', help='step E now: the newest green data to the PC, even before 6 or twice a day')
+    ap.add_argument('--release-dir', default=RELEASE_DIR, help=f'the folder Syncthing sends to the PC (default {RELEASE_DIR})')
     args = ap.parse_args(argv)
 
     os.makedirs(args.state_dir, exist_ok=True)
@@ -847,7 +1038,13 @@ def main(argv=None):
     except OSError:
         print('another run is busy')
         return 0
+    rc = triggers(args)
+    # step E: the newest green data to the own PC, after the triggers built what they found (F-344, D-253)
+    return pc_trigger(args) or rc
 
+
+def triggers(args):
+    """Triggers A to D (see the module's text). Returns the exit code."""
     if not args.dry_run:
         for name in publish_pc_scripts(args.base):
             print(f'PC script {name} updated in {PC_SCRIPTS}')

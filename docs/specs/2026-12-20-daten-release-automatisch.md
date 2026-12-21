@@ -1,6 +1,6 @@
 # Spec: Neue Daten automatisch auf den PC
 
-Stand: 2026-12-21 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-21 · Status: freigegeben (2026-12-21) ·
 Feature: F-344
 
 ## Ziel
@@ -87,3 +87,4 @@ Nichts.
 - 2026-12-21: Nach der Erklärung und dem Einwand, dass ungeprüfte Daten sonst ohne seinen Blick öffentlich würden, auf den
   Vorschlag "Daten jeden Morgen auf deinen PC, öffentlich veröffentlichst du weiter selbst; 6 Uhr und automatisches Pullen
   ja": "Genau das, was du gesagt hast." Damit: kein Push, keine Releases, nur die Kopie auf den PC.
+- 2026-12-21: Zur umgeschriebenen Spec: "Ja, passt so. Soll gebaut werden." 

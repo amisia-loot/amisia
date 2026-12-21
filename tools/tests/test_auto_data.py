@@ -780,3 +780,143 @@ def test_a_sources_build_on_the_real_worktree(repo, tmp_path, monkeypatch):
     monkeypatch.delenv('FAKE_SOURCES')
     assert auto_data.data_on_branch(args, 'h', [], f'auto/sources-{day}', 't', OLD, auto_data.SRC_BRANCH)[0] == 'nothing new'
 
+
+
+# ---------------------------------------------------------------- step E: green data to the own PC (F-344, D-253)
+def pc_args(tmp_path, **kw):
+    a = argparse.Namespace(state_dir=str(tmp_path / 'auto'), release_dir=str(tmp_path / 'release'), dry_run=False,
+                           pc_now=False)
+    vars(a).update(kw)
+    return a
+
+
+def commit_on(r, branch, files, subject, start='main'):
+    """A commit on branch (made from start) that writes files {path: text}; returns its full id."""
+    sh('git', 'checkout', '-q', '-B', branch, start, cwd=r)
+    for path, text in files.items():
+        put(os.path.join(r, path), text)
+    sh('git', 'add', '-A', cwd=r)
+    sh('git', 'commit', '-q', '-m', subject, cwd=r)
+    c = sh('git', 'rev-parse', 'HEAD', cwd=r).strip()
+    sh('git', 'checkout', '-q', 'main', cwd=r)
+    return c
+
+
+GREEN = 'Spielstand vom 2026-12-20 übernommen (automatisch gebaut, Prüfung grün)'
+RED = 'Spielstand vom 2026-12-20 übernommen (automatisch gebaut, Prüfung rot)'
+MORNING = time.mktime((2026, 12, 21, 7, 0, 0, 0, 0, -1))
+
+
+def pc_run(args, now=MORNING):
+    log = []
+    rc = auto_data.pc_trigger(args, now=now, errors=lambda: [], log=log.append)
+    return rc, log
+
+
+@pytest.fixture
+def released(repo, monkeypatch):
+    """The repo with the release tag v1.0.0 on main and no switch set."""
+    monkeypatch.delenv(auto_data.PC_OFF_ENV, raising=False)
+    sh('git', 'tag', 'v1.0.0', cwd=repo)
+    return repo
+
+
+def test_green_data_goes_to_the_pc_once_a_day_from_six(released, tmp_path):
+    args = pc_args(tmp_path)
+    c = commit_on(released, 'auto/sv-2026-12-20', {'Amisia/Data/ScanDone.lua': '-- items 2\n'}, GREEN)
+    before = main_state(released)
+    assert pc_run(args, now=time.mktime((2026, 12, 21, 5, 59, 0, 0, 0, -1)))[1] == [], 'not before six'
+    rc, log = pc_run(args)
+    assert rc == 0 and 'auto/sv-2026-12-20' in log[0] and 'kopiert' in log[0], log
+    rel = args.release_dir
+    with open(os.path.join(rel, 'Amisia', 'Data', 'ScanDone.lua'), encoding='utf-8') as fh:
+        assert fh.read() == '-- items 2\n'
+    assert auto_data.read_marker(rel) == c
+    assert os.path.isdir(os.path.join(rel, 'Amisia_Talents')) and not os.path.exists(os.path.join(rel, 'tools'))
+    assert main_state(released) == before, 'the main checkout stays as it was'
+    assert 'Auf dem PC (2026-12-21 07:00): auto/sv-2026-12-20' in status(args)
+    assert pc_run(args, now=MORNING + 3600)[1] == [], 'once a day'
+    log = pc_run(args, now=MORNING + 86400)[1]
+    assert 'ist schon auf dem PC' in log[0], log
+
+
+def test_the_release_folder_keeps_the_syncthing_files_and_drops_the_rest(released, tmp_path):
+    args = pc_args(tmp_path)
+    for name in ('.stfolder', '.stignore', 'Amisia_Old'):
+        put(os.path.join(args.release_dir, name, 'x') if name != '.stignore' else os.path.join(args.release_dir, name), 'x')
+    commit_on(released, 'auto/sv-2026-12-20', {'Amisia/Data/ScanDone.lua': '-- items 2\n'}, GREEN)
+    assert pc_run(args)[0] == 0
+    names = set(os.listdir(args.release_dir))
+    assert {'.stfolder', '.stignore', 'Amisia', auto_data.PC_MARKER} <= names and 'Amisia_Old' not in names
+
+
+def test_red_or_older_than_the_release_stays_off_the_pc(released, tmp_path):
+    args = pc_args(tmp_path)
+    commit_on(released, 'auto/sv-2026-12-20', {'Amisia/Data/ScanDone.lua': '-- items 2\n'}, RED)
+    log = pc_run(args)[1]
+    assert 'kein grüner Datenstand' in log[0] and not os.path.exists(args.release_dir)
+    # a green branch made before the newest release
+    old = commit_on(released, 'auto/sources-2026-12-19', {'Amisia/Data/ScanDone.lua': '-- items 3\n'}, GREEN)
+    commit_on(released, 'main', {'Amisia/Core.lua': '-- released code\n'}, 'Amisia 1.0.1')
+    sh('git', 'tag', 'v1.0.1', cwd=released)
+    log = pc_run(args, now=MORNING + 86400)[1]
+    assert 'älter als der Release v1.0.1' in log[0] and old[:8] in log[0] and not os.path.exists(args.release_dir)
+
+
+def test_untested_code_never_comes_in_with_the_data(released, tmp_path):
+    args = pc_args(tmp_path)
+    # main has code after the release; the data branch carries it
+    commit_on(released, 'main', {'Amisia/Core.lua': '-- new, untested\n'}, 'Neues Feature')
+    commit_on(released, 'auto/sv-2026-12-20', {'Amisia/Data/ScanDone.lua': '-- items 2\n'}, GREEN)
+    log = pc_run(args)[1]
+    assert 'nicht kopiert' in log[0] and 'Amisia/Core.lua' in log[0] and not os.path.exists(args.release_dir), log
+    # a session copied that code for a test (tools/release_addon.sh writes the marker): now the data may follow
+    put(os.path.join(args.release_dir, auto_data.PC_MARKER), sh('git', 'rev-parse', 'main', cwd=released))
+    log = pc_run(args, now=MORNING + 86400)[1]
+    assert 'kopiert' in log[0] and 'nicht' not in log[0], log
+
+
+def test_a_session_test_copy_is_never_overwritten(released, tmp_path):
+    args = pc_args(tmp_path)
+    test_copy = commit_on(released, 'feature', {'Amisia/Core.lua': '-- being tested\n'}, 'Test')
+    put(os.path.join(args.release_dir, auto_data.PC_MARKER), test_copy + '\n')
+    commit_on(released, 'auto/sv-2026-12-20', {'Amisia/Data/ScanDone.lua': '-- items 2\n'}, GREEN)
+    log = pc_run(args)[1]
+    assert 'nicht kopiert' in log[0] and auto_data.read_marker(args.release_dir) == test_copy, log
+    put(os.path.join(args.release_dir, auto_data.PC_MARKER), 'f' * 40 + '\n')
+    log = pc_run(args, now=MORNING + 86400)[1]
+    assert 'unbekannter Stand' in log[0], log
+
+
+def test_the_switch_and_dry_run_of_the_pc_copy(released, tmp_path, monkeypatch):
+    args = pc_args(tmp_path)
+    commit_on(released, 'auto/sv-2026-12-20', {'Amisia/Data/ScanDone.lua': '-- items 2\n'}, GREEN)
+    monkeypatch.setenv(auto_data.PC_OFF_ENV, '0')
+    assert 'PC copy off' in pc_run(args)[1][0]
+    monkeypatch.delenv(auto_data.PC_OFF_ENV)
+    put(os.path.join(args.state_dir, auto_data.PC_OFF_FILE), '')
+    assert 'PC copy off' in pc_run(args)[1][0]
+    os.remove(os.path.join(args.state_dir, auto_data.PC_OFF_FILE))
+    dry = pc_args(tmp_path, dry_run=True)
+    log = pc_run(dry)[1]
+    assert log[-1].startswith('would copy auto/sv-2026-12-20') and not os.path.exists(args.release_dir)
+    assert not os.path.exists(os.path.join(args.state_dir, auto_data.PC_STATE))
+
+
+def test_the_pc_block_keeps_the_other_parts(tmp_path):
+    args = pc_args(tmp_path)
+    auto_data.write_status(args.state_dir, ['Amisia-Daten für Client-Build x: bereit'], ['Spielstand vom 1: ok'],
+                           'wago.tools (täglich, 1): nichts', ['Offene Quellen (täglich, 1): nichts'])
+    auto_data.set_pc_block(args.state_dir, ['Auf dem PC (1): kopiert', 'zweite Zeile'])
+    auto_data.set_sv_block(args.state_dir, ['Spielstand vom 2: ok'])
+    rest, block, look, src, pc = auto_data.split_parts(args.state_dir)
+    assert rest == ['Amisia-Daten für Client-Build x: bereit'] and block == ['Spielstand vom 2: ok']
+    assert look.startswith('wago.tools') and src == ['Offene Quellen (täglich, 1): nichts']
+    assert pc == ['Auf dem PC (1): kopiert', 'zweite Zeile']
+
+
+def test_the_release_script_writes_the_marker():
+    with open(os.path.join(os.path.dirname(__file__), '..', 'release_addon.sh'), encoding='utf-8') as fh:
+        text = fh.read()
+    assert f'git rev-parse HEAD > "$REL/{auto_data.PC_MARKER}"' in text
+    assert 'FOLDERS=(' + ' '.join(auto_data.ADDON_FOLDERS) + ')' in text

@@ -41,7 +41,9 @@
   `auto/data-<build>` (D-51). At the start of a session read `~/addons/_auto/amisia-data.txt` and tell the
   user when data is ready or red, and what its block "Spielstand vom ..." says is new or red (the SavedVariables
   built on `auto/sv-<date>`, D-122) and its block "Offene Quellen" (the community sources, daily, on
-  `auto/sources-<date>`, D-211); release only when the user asks.
+  `auto/sources-<date>`, D-211) and its block "Auf dem PC" (step E copies the newest green data to the own PC
+  every morning from 6, never pushed or released, F-344, D-253); release only when the user asks. With a clean
+  working tree, start with `git pull --rebase`; otherwise only say what came in.
 - Client tables may be fetched from wago.tools, but only by `python3 tools/build.py tables`
   (`tools/fetch_tables.py`: its API and CSV exports of product `wowf`, one request at a time, nothing twice;
   DECISIONS D-101, which changed D-03). QuestieDB (GPL-3.0) only by `python3 tools/build.py questie`
