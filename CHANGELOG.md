@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(gear): a quest item in the gear planner opens its quest (F-348)
+
+    Click the quest symbol of an item a quest gives, and the Quests page opens at that quest with its chain and its
+    rewards. Without the module Quests a chat line says how to turn it on.
+
 - fix(dungeons): Umbrinoth gets his portrait (F-347)
 
     The Barrow Deeps' bonus boss now has his NPC (259913, from AllTheThings), so once your game has seen him his round

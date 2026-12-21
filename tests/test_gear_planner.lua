@@ -28,7 +28,7 @@ NS.GEAR = { game = "forever", cap = 60, built = "test-planner", I = {}, Z = {}, 
     { "X", "Geschmolzener Kern", "Ragnaros", 409, 2717, 1, 0 },   -- 1
     { "D", "Stratholme", "Baron Totenschwur", nil, 329, 2017 },   -- 2
     { "C", "leatherworking", 300 },                                -- 3
-    { "Q", "Endlich frei", 30, 25, "", 1429, 0, 0 },               -- 4
+    { "Q", "Endlich frei", 30, 25, "", 1429, 5000, 0 },            -- 4
 } }
 STUB.areas[2717], STUB.areas[2017] = "Geschmolzener Kern", "Stratholme"
 Gear._reset()
@@ -368,6 +368,22 @@ assert(plain(rowOf(405).gain:GetText()) == "neu", "nothing worn: " .. plain(rowO
 d.slots.FEET:Click()
 assert(ids() == "pick,408", ids())
 assert(has(rowOf(408).name:GetText(), "!") and plain(rowOf(408).sub:GetText()) == "BiS · Quest: Endlich frei", plain(rowOf(408).sub:GetText()))
+-- F-348: a click on the quest's symbol opens the quest on the page Quests; without the module it says how
+do
+    local qrow = rowOf(408)
+    local keepShow, keepMsg = NS.ShowQuest, NS.msg
+    local shown, said
+    NS.ShowQuest = function(qid) shown = qid end
+    local qtip = tipOf(function() qrow.srcBtn:GetScript("OnEnter")(qrow.srcBtn) end)
+    assert(has(qtip, "unter Quests öffnen"), "the quest symbol's tooltip: " .. qtip)
+    qrow.srcBtn:Click()
+    assert(shown == 5000, "the click opens quest 5000: " .. tostring(shown))
+    NS.ShowQuest = nil
+    NS.msg = function(t) said = t end
+    qrow.srcBtn:Click()
+    assert(said and has(said, "Modul Quests"), "without the module: how to turn it on: " .. tostring(said))
+    NS.ShowQuest, NS.msg = keepShow, keepMsg
+end
 -- the menu "Optionen": the weapon plan, the gear page's source switches, the play style; its tooltip why
 local otip = tipOf(function() f.optLink.scripts.OnEnter(f.optLink) end)
 assert(has(otip, "Waffen:") and has(otip, "Warum diese Gewichte") and has(otip, "Spielstil"), otip)

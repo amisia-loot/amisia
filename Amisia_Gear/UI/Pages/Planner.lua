@@ -628,7 +628,8 @@ local function srcArt(rec)
 end
 
 -- What a click on a row's source symbol opens (F-157): a dungeon or raid at the boss that drops the
--- item, a crafted item's recipe on the page Berufe. Returns the action and its tooltip line, or nil.
+-- item, a crafted item's recipe on the page Berufe, a quest's reward the quest on the page Quests
+-- (F-348). Returns the action and its tooltip line, or nil.
 local function srcAction(rec, id)
     if not (rec and id) then return nil end
     if rec[1] == "D" or rec[1] == "X" then
@@ -642,6 +643,14 @@ local function srcAction(rec, id)
         if r then
             return function() ns.ShowRecipe(skill, r.spell) end, L["Klick: das Rezept unter Berufe öffnen."]
         end
+    elseif rec[1] == "Q" and tonumber(rec[7]) and tonumber(rec[7]) > 0 then
+        -- F-348: the quest on the page Quests (module "Quests"); without the module what turns it on
+        local qid = tonumber(rec[7])
+        if ns.ShowQuest then
+            return function() ns.ShowQuest(qid) end, L["Klick: die Quest unter Quests öffnen, mit Reihe und Belohnungen."]
+        end
+        return function() ns.msg(L["Die Quest zeigt das Modul Quests: Einstellungen > Module > Quests anhaken, dann /reload."]) end,
+            L["Klick: wie du das Modul Quests einschaltest, das die Quest zeigt."]
     end
     return nil
 end

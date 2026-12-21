@@ -370,6 +370,26 @@ local function create(parent)
     return f
 end
 
+-- Opens the page at quest qid (F-348: a click on a quest source in the gear planner): its title in the
+-- search, every status and zone, the chain and reward filters off, its zone open and the quest
+-- unfolded with its chain and rewards. "Nur für mich" goes off only for a quest it would hide.
+function ns.ShowQuest(qid)
+    qid = tonumber(qid)
+    if not (qid and AmisiaDB and AmisiaDB.settings) then return false end
+    local s = state()
+    local info = ns.QuestState(qid)
+    s.search = Q.Title(qid)
+    s.zone, s.chains, s.upgrades = "all", nil, nil
+    s.show = { open = true, active = true, locked = true, done = true }
+    if info and info.foreign then s.mine = false end
+    local rec = info and info.rec
+    if rec then s.collapsed[Q.DisplayZone(rec.zone)] = nil end
+    s.expanded[qid] = true
+    if page and page.search then page.search:SetText(s.search) end
+    if ns.ShowPage then ns.ShowPage("quests") end
+    return true
+end
+
 ns.RegisterPanel{ key = "quests", label = "Quests", sub = L["Deine Quests mit dem nächsten Schritt und der Belohnung."], icon = ICON, order = 54, group = "dungeons",
     available = function() return ns.Get("quests.enabled") ~= false end,
     create = create, refresh = refresh,

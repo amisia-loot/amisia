@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-348 Quest-Item im Planer öffnet seine Quest
+- Version: 2.162.1
+- Status: gebaut
+- Prüfung: Wenn das Modul Quests an ist und du im Planer bei einem Quest-Item (Zeile "Quest: ...") auf das Quest-Symbol rechts klickst, dann öffnet sich die Seite Quests mit dieser Quest aufgeklappt: ihre Reihe und ihre Belohnungen, alle Status sichtbar, ihr Titel in der Suche.
+- Prüfung: Wenn du mit der Maus auf dieses Symbol gehst, dann sagt der Tooltip "Klick: die Quest unter Quests öffnen, mit Reihe und Belohnungen."
+- Prüfung: Wenn das Modul Quests aus ist und du dort klickst, dann sagt eine Chatzeile, wie man es einschaltet, und es kommt kein Fehler.
+- Notiz: 2026-12-21, Nutzer mit Bild vom Planer (Geistjägerkopfputz, Quest Frostrachen): "wenn ich aufs Quest-Item drücke, dass ich dann zu der Quest bekomme". Keine Spec (kleine Erweiterung von F-157). Die Ansicht mit allen Schritten folgt als F-349 nach der Spec `docs/specs/2026-12-21-questweg-alle-quests.md`.
+
 ### F-347 Umbrinoth hat seine NPC-Nummer
 - Version: 2.162.1
 - Status: gebaut

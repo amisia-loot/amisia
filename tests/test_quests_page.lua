@@ -127,6 +127,21 @@ f.show.locked:Click()
 assert(f.listKey ~= key0 and f.list.offset == 0, "a status chip resets the scroll offset")
 f.show.locked:Click()
 
+-- F-348: ns.ShowQuest (a quest source clicked in the gear planner) opens the quest unfolded, every status shown
+NS.ShowPage("raid")
+assert(NS.ShowQuest(21) and NS.CurrentPage() == "quests")
+qs = AmisiaDB.settings.questsPage
+assert(qs.search == "Skirmish at Echo Ridge" and qs.expanded[21] and qs.show.locked and qs.show.done and qs.zone == "all")
+assert(f.search:GetText() == "Skirmish at Echo Ridge")
+t = texts()
+assert(has(t[2], "Skirmish") and has(t[3], "1. Kobold Camp Cleanup") and has(t[5], "3. Skirmish"), table.concat(t, " | "))
+-- another faction's quest: "Nur für mich" goes off, else it would hide it
+assert(NS.ShowQuest(200) and not qs.mine and rowOf("Horde Thing"), table.concat(texts(), " | "))
+qs.mine, qs.expanded[21] = true, nil
+f.reset:Click()
+qs.show = { open = true, active = true, locked = false, done = false }
+NS.Dispatch("quests")
+
 -- the layout
 local L = dofile(ADDON_DIR .. "/../tests/layout.lua")(f, 602, 478)
 local r1 = f.list.rows[2]

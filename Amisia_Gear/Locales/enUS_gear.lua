@@ -428,6 +428,9 @@ L["Klick: passende Verzauberungen."] = "Click: enchantments that fit."
 L["Klick auf einen Platz: seine Vorschläge. Klick auf eine Zeile: deine Wahl für den Platz, nochmal: aufheben. Stern: Wunschliste. Das Quadrat neben einem Platz: die Verzauberung."] = "Click a slot: its suggestions. Click a row: your pick for the slot, again: lift it. Star: wish list. The square beside a slot: its enchantment."
 L["Klick: %s öffnen, beim Boss mit diesem Item."] = "Click: open %s at the boss with this item."
 L["Klick: das Rezept unter Berufe öffnen."] = "Click: open the recipe under Professions."
+L["Klick: die Quest unter Quests öffnen, mit Reihe und Belohnungen."] = "Click: open the quest under Quests, with its chain and rewards."
+L["Die Quest zeigt das Modul Quests: Einstellungen > Module > Quests anhaken, dann /reload."] = "The module Quests shows the quest: tick Settings > Modules > Quests, then /reload."
+L["Klick: wie du das Modul Quests einschaltest, das die Quest zeigt."] = "Click: how to turn on the module Quests, which shows the quest."
 
 -- gear without a known source (F-175, D-107)
 L["+ %d weitere ohne bekannte Quelle"] = "+ %d more without a known source"
