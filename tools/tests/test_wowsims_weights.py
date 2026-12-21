@@ -298,3 +298,23 @@ def test_the_item_sources_are_read_from_the_database(tmp_path, capsys):
         1: [{'k': 'drop', 'npc': 10, 'name': 'Baron', 'area': 2017}, {'k': 'drop', 'npc': None, 'name': 'Trash', 'area': 2017}],
         2: [{'k': 'quest', 'quest': 53, 'title': 'Sweet Amber', 'side': 'A', 'area': 40},
             {'k': 'vendor', 'npc': 7, 'name': 'Lina', 'side': 'H', 'area': 1519}]}
+
+
+def test_the_newer_layout_reads(tmp_path):
+    # F-346: a spec's own ep.ts, gear sets in a subfolder, commented-out presets, item names of the database
+    assert ws.kept('ui/specs/druid/feralbear/ep.ts') and ws.kept('ui/specs/rogue/dps/gear_sets/muti/muti.gear.json')
+    assert not ws.kept('ui/specs/druid/feralbear/apls/ep.ts')
+    text = ("import MutiGear from './gear_sets/muti/muti.gear.json';\n"
+            "export const A = PresetUtils.makePresetGear('BiS', MutiGear, { group: 'Mutilate' });\n"
+            "//export const B = PresetUtils.makePresetGear('Venom BiS', MutiGear, { group: 'Mutilate' });\n")
+    assert ws.parse_gear_presets(text) == [('BiS', 'Mutilate', './gear_sets/muti/muti.gear.json', 'MutiGear')]
+    ep = "export const BearEp = Stats.fromMap({ [Stat.StatStamina]: 1.5, [Stat.StatArmor]: 0.1 });\n"
+    presets = "import { BearEp } from './ep';\nexport const W = PresetUtils.makePresetEpWeights('Bear', BearEp);\n"
+    assert ws.parse_presets(presets, [ep])[0][:2] == ('Bear', {'STA': 1.5, 'ARMOR': 0.1})
+    assert ws.parse_presets('//PresetUtils.makePresetEpWeights(\'Old\', X);\n') == []
+    (tmp_path / 'assets' / 'database').mkdir(parents=True)
+    (tmp_path / 'assets' / 'database' / 'db.json').write_text(json.dumps({'items': [
+        {'id': 280924, 'name': 'Crown of Conviction', 'scalingOptions': {'0': {'ilvl': 70}}}, {'id': 5, 'name': ''}]}),
+        encoding='utf-8')
+    assert ws.database_names(str(tmp_path)) == ({280924: 'Crown of Conviction'}, {280924: 70})
+    assert ws.database_names(str(tmp_path / 'none')) == ({}, {})

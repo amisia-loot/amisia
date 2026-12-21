@@ -711,9 +711,12 @@ against Amisia's specs and keys, the download without network, the header; the g
   and "Trash" as the dungeon's trash, a chest as D (X in a Forever raid), a world drop as W, a quest and a vendor (P
   for a PvP quartermaster) with AllTheThings' record where it has one; an instance Amisia does not know and a Classic
   raid Forever has not opened are left out. The header of `GearData.lua` credits it with `LICENSES/WoWSims-MIT.txt`.
-  First build 2026-12-21 (3b9c125a9b, the commit of the templates): 143 sources, 71 items out of "ohne bekannte Quelle"
-  (the dungeon set vendors Deliana and Mokvar, one dungeon drop). The newer master (23ec341df7) also places the set
-  pieces of the Forever raids, but renamed presets there first need SPECS/SET_NAMES updated (D-252).
+  Build of 2026-12-21 (master d500f7ebbf): 255 sources, 180 items out of "ohne bekannte Quelle" (the dungeon set
+  vendors Deliana and Mokvar, the set pieces of the Forever raids at the boss of their token, a few drops and quests).
+- The newer layout (D-252 Nachtrag): a spec's own `ep.ts` (`SPEC_EP`, the bear's `BearEp`) is read with the class's
+  `*_ep.ts`; gear sets may stand in a subfolder of `gear_sets` (the rogue's); commented-out lines are no presets
+  (`_uncommented`); `load_sets` names a `.gear.siml`'s items also through the item database (`database_names`, the
+  caller's names win). 30 templates and 51 sets.
 
 ## web_sources.py: item sources from fan sites (D-157, step 2)
 

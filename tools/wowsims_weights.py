@@ -42,8 +42,10 @@ PAUSE = 1.0   # seconds between two requests
 PRESETS = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/presets\.ts$')
 # a class's shared weights that its specs' presets import (druid/feral_ep.ts: the bear's and the cat's)
 SHARED_EP = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+_ep\.ts$')
+# a spec's own weights file its presets import (druid/feralbear/ep.ts: BearEp)
+SPEC_EP = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/(?:[a-z_]+_)?ep\.ts$')
 # the gear sets the presets import (F-239): a spec's own and a class's shared folder (ui/specs/warrior/shared/...)
-GEAR_SET_FILE = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/gear_sets/[\w.-]+\.gear\.(?:json|siml)$')
+GEAR_SET_FILE = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/gear_sets/(?:[\w-]+/)?[\w.-]+\.gear\.(?:json|siml)$')
 
 
 def log(*a):
@@ -53,7 +55,7 @@ def log(*a):
 def kept(path):
     """Whether refresh() downloads a file of the repository."""
     return (path in KEEP_FILES or bool(PRESETS.match(path)) or bool(SHARED_EP.match(path))
-            or bool(GEAR_SET_FILE.match(path)))
+            or bool(SPEC_EP.match(path)) or bool(GEAR_SET_FILE.match(path)))
 
 
 def _token():
@@ -138,7 +140,8 @@ SPECS = {
                                        'Disc Raid Healing': ('Disziplin Raid', None),
                                        'Holy Single-Target': ('Heilig Einzelziel', 'holy'),
                                        'Holy Raid Healing': ('Heilig Raid', 'holy')}),
-    'druid/balance': ('DRUID', 'balance', {'P1': ('Gleichgewicht P1', None), 'Pre-BiS': ('Gleichgewicht Pre-BiS', None)}),
+    'druid/balance': ('DRUID', 'balance', {'P1': ('Gleichgewicht P1', None), 'Pre-BiS': ('Gleichgewicht Pre-BiS', None),
+                                           'Pre-Raid BiS': ('Gleichgewicht Pre-BiS', None)}),
     'druid/feralcat': ('DRUID', 'feral', {'Cat': ('Katze', None)}),
     'druid/feralbear': ('DRUID', 'bear', {'Bear': ('Bär', None)}),
     'hunter/dps': ('HUNTER', 'dps', {'Weave': ('Jäger Weben', None), 'Turret': ('Jäger stationär', None),
@@ -146,11 +149,16 @@ SPECS = {
     'rogue/dps': ('ROGUE', 'dps', {'Combat Sinister': ('Kampf Finsterer Stoß', None), 'Combat Daggers': ('Kampf Dolche', None),
                                    'Subtlety': ('Täuschung', None), 'Assassination': ('Meucheln', None)}),
     'warrior/dps': ('WARRIOR', 'dps', {'Pre-BiS - Fury': ('Furor Pre-BiS', None), 'Pre-BiS - Arms': ('Waffen Pre-BiS', None),
-                                       'Pre-BiS - Fury 2H': ('Furor Zweihand Pre-BiS', None)}),
+                                       'Pre-BiS - Fury 2H': ('Furor Zweihand Pre-BiS', None),
+                                       'BiS - Fury': ('Furor BiS', None), 'BiS - Arms': ('Waffen BiS', None),
+                                       'BiS - Fury 2H': ('Furor Zweihand BiS', None)}),
     'warrior/protection': ('WARRIOR', 'tank', {'Pre-BiS - Offensive': ('Schutz offensiv', None),
-                                               'Pre-BiS - Balanced': ('Schutz ausgewogen', None)}),
+                                               'Pre-BiS - Balanced': ('Schutz ausgewogen', None),
+                                               'BiS - Offensive': ('Schutz offensiv BiS', None),
+                                               'BiS - Balanced': ('Schutz ausgewogen BiS', None)}),
     'shaman/elemental': ('SHAMAN', 'ele', {'Default': ('Elementar', None)}),
-    'shaman/enhancement': ('SHAMAN', 'enh', {'Pre-BiS': ('Verstärkung Pre-BiS', None)}),
+    'shaman/enhancement': ('SHAMAN', 'enh', {'Pre-BiS': ('Verstärkung Pre-BiS', None),
+                                             'Pre-Raid BiS': ('Verstärkung Pre-BiS', None)}),
     'paladin/retribution': ('PALADIN', 'ret', {'Holy Shock': ('Vergeltung Heiliger Schock', None),
                                                'Unsealed Wrath': ('Vergeltung ohne Siegel', None)}),
 }
@@ -236,8 +244,9 @@ def _weights(expr, defs, depth=0):
 def parse_presets(text, shared=()):
     """[(preset name, {Amisia key: weight per point}, [skipped names with the reason])] of one presets.ts, in the
     file's order; shared: the texts of the class's *_ep.ts the presets may name. A preset whose weights are not a
-    plain map comes back with None."""
-    defs = _definitions([text] + list(shared))
+    plain map comes back with None. A commented-out line counts for nothing."""
+    text = _uncommented(text)
+    defs = _definitions([text] + [_uncommented(s) for s in shared])
     out = []
     for m in CALL.finditer(text):
         name = m.group(1).replace("\\'", "'")
@@ -274,10 +283,12 @@ def load(base=WOWSIMS_CACHE, quiet=False):
             text = fh.read()
         shared = []
         class_dir = os.path.join(root, folder.split('/')[0])
-        for f in sorted(os.listdir(class_dir)):
-            if f.endswith('_ep.ts'):
-                with open(os.path.join(class_dir, f), encoding='utf-8') as fh:
-                    shared.append(fh.read())
+        spec_dir = os.path.dirname(path)
+        for d in (spec_dir, class_dir):
+            for f in sorted(os.listdir(d)):
+                if f.endswith('_ep.ts') or (d == spec_dir and f == 'ep.ts'):
+                    with open(os.path.join(d, f), encoding='utf-8') as fh:
+                        shared.append(fh.read())
         for preset, w, skipped in parse_presets(text, shared):
             for why in skipped:
                 if not quiet:
@@ -316,37 +327,67 @@ SIML_SLOT = {'head': 'HEAD', 'neck': 'NECK', 'shoulder': 'SHOULDER', 'back': 'BA
 SET_NAMES = {
     'warrior/dps': ('WARRIOR', 'dps', {('Pre-BiS', 'Fury'): ('Furor Pre-BiS', None),
                                        ('Pre-BiS', 'Arms'): ('Waffen Pre-BiS', None),
-                                       ('Pre-BiS', 'Fury 2H'): ('Furor Zweihand Pre-BiS', None)}),
+                                       ('Pre-BiS', 'Fury 2H'): ('Furor Zweihand Pre-BiS', None),
+                                       ('BiS', 'Fury'): ('Furor BiS', None),
+                                       ('BiS', 'Arms'): ('Waffen BiS', None),
+                                       ('BiS', 'Fury 2H'): ('Furor Zweihand BiS', None)}),
     'warrior/protection': ('WARRIOR', 'tank', {('Pre-BiS', 'Offensive'): ('Schutz offensiv', None),
-                                               ('Pre-BiS', 'Balanced'): ('Schutz ausgewogen', None)}),
+                                               ('Pre-BiS', 'Balanced'): ('Schutz ausgewogen', None),
+                                               ('BiS', 'Offensive'): ('Schutz offensiv BiS', None),
+                                               ('BiS', 'Balanced'): ('Schutz ausgewogen BiS', None)}),
     'paladin/retribution': ('PALADIN', 'ret', {('Holy Shock', None): ('Vergeltung Heiliger Schock', None),
-                                               ('Default', None): ('Vergeltung Pre-BiS', None)}),
+                                               ('Default', None): ('Vergeltung Pre-BiS', None),
+                                               ('Pre-BiS', 'Holy Shock'): ('Vergeltung Heiliger Schock', None),
+                                               ('Pre-BiS', 'Unsealed Wrath'): ('Vergeltung Pre-BiS', None),
+                                               ('P1 BiS', 'Unsealed Wrath'): ('Vergeltung BiS', None)}),
     'paladin/holy': ('PALADIN', 'holy', {('Default', None): ('Heilig Pre-BiS', None)}),
-    'paladin/protection': ('PALADIN', 'tank', {('Default', None): ('Schutz Pre-BiS', None)}),
+    'paladin/protection': ('PALADIN', 'tank', {('Default', None): ('Schutz Pre-BiS', None),
+                                               ('BiS', 'Offensive'): ('Schutz offensiv BiS', None),
+                                               ('BiS', 'Balanced'): ('Schutz ausgewogen BiS', None)}),
     'hunter/dps': ('HUNTER', 'dps', {('Pre-BiS', 'Weave'): ('Jäger Weben Pre-BiS', None),
                                      ('Pre-BiS (Cheap)', 'Weave'): ('Jäger Weben günstig', None),
                                      ('Pre-BiS', 'Turret'): ('Jäger stationär Pre-BiS', None),
                                      ('Pre-BiS (Cheap)', 'Turret'): ('Jäger stationär günstig', None),
                                      ('Pre-BiS', 'Melee'): ('Jäger Nahkampf Pre-BiS', None),
-                                     ('Pre-BiS (Cheap)', 'Melee'): ('Jäger Nahkampf günstig', None)}),
+                                     ('Pre-BiS (Cheap)', 'Melee'): ('Jäger Nahkampf günstig', None),
+                                     ('BiS', 'Weave'): ('Jäger Weben BiS', None),
+                                     ('BiS', 'Turret'): ('Jäger stationär BiS', None),
+                                     ('BiS', 'Melee'): ('Jäger Nahkampf BiS', None)}),
     'rogue/dps': ('ROGUE', 'dps', {('Slow Main Hand', None): ('Kampf Finsterer Stoß', None),
                                    ('Backstab Combat', None): ('Kampf Dolche', None),
                                    ('Backstab Subtlety', None): ('Täuschung', None),
-                                   ('Mutilate', None): ('Meucheln', None)}),
+                                   ('Mutilate', None): ('Meucheln', None),
+                                   ('Pre-raid', 'Sinister Strike'): ('Kampf Finsterer Stoß', None),
+                                   ('BiS', 'Sinister Strike'): ('Kampf Finsterer Stoß BiS', None),
+                                   ('Pre-raid', 'Backstab'): ('Kampf Dolche', None),
+                                   ('BiS', 'Backstab'): ('Kampf Dolche BiS', None),
+                                   ('Pre-raid', 'Mutilate'): ('Meucheln', None),
+                                   ('BiS', 'Mutilate'): ('Meucheln BiS', None),
+                                   ('Pre-raid', 'Hemorrhage'): ('Blutsturz', None),
+                                   ('BiS', 'Hemorrhage'): ('Blutsturz BiS', None)}),
     'priest/healer': ('PRIEST', None, {('Pre-raid', None): ('Heiler Pre-BiS', None)}),
-    'shaman/elemental': ('SHAMAN', 'ele', {('Budget', None): ('Elementar günstig', None)}),
+    'shaman/elemental': ('SHAMAN', 'ele', {('Budget', None): ('Elementar günstig', None),
+                                           ('Pre-Raid Budget', None): ('Elementar günstig', None),
+                                           ('Pre-Raid BiS', None): ('Elementar Pre-BiS', None)}),
+    'shaman/enhancement': ('SHAMAN', 'enh', {('Pre-Raid BiS', None): ('Verstärkung Pre-BiS', None)}),
+    'druid/balance': ('DRUID', 'balance', {('Pre-Raid BiS', None): ('Gleichgewicht Pre-BiS', None)}),
+    'druid/feralbear': ('DRUID', 'bear', {('Bear', None): ('Bär Pre-BiS', None)}),
     'mage/dps': ('MAGE', None, {('Preraid', 'Arcane'): ('Arkan Pre-BiS', 'arcane'),
                                 ('Preraid', 'Fire'): ('Feuer Pre-BiS', 'fire'),
-                                ('Preraid', 'Frost'): ('Frost Pre-BiS', 'frost')}),
+                                ('Preraid', 'Frost'): ('Frost Pre-BiS', 'frost'),
+                                ('Raid', 'Arcane'): ('Arkan Raid', 'arcane'),
+                                ('Raid', 'Fire'): ('Feuer Raid', 'fire'),
+                                ('Raid', 'Frost'): ('Frost Raid', 'frost')}),
     'warlock/dps': ('WARLOCK', None, {('Aff (Wrack)', None): ('Gebrechen (Wrack)', 'affli'),
                                       ('Destro', None): ('Zerstörung', 'destro'),
                                       ('SM/Ruin', None): ('SM/Ruin', None),
                                       ('Demo (Fire Brand)', None): ('Dämonologie Feuerbrand', None),
                                       ('Demo (Shadow Brand)', None): ('Dämonologie Schattenbrand', None)}),
-    'druid/feralcat': ('DRUID', 'feral', {('Pre-raid', None): ('Katze Pre-BiS', None)}),
+    'druid/feralcat': ('DRUID', 'feral', {('Pre-raid', None): ('Katze Pre-BiS', None),
+                                          ('Cat', None): ('Katze Pre-BiS', None)}),
 }
 
-GEAR_IMPORT = re.compile(r"^import\s+(\w+)\s+from\s+'([^']*gear_sets/[\w.-]+\.gear\.(?:json|siml))'\s*;?", re.M)
+GEAR_IMPORT = re.compile(r"^import\s+(\w+)\s+from\s+'([^']*gear_sets/(?:[\w-]+/)?[\w.-]+\.gear\.(?:json|siml))'\s*;?", re.M)
 GEAR_CALL = re.compile(r"makePresetGear\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*([\w.]+)\s*")
 GROUP = re.compile(r"\bgroup\s*:\s*'((?:[^'\\]|\\.)*)'")
 
@@ -386,10 +427,16 @@ def _options(text, rest, start):
     return g.group(1).replace("\\'", "'") if g else None
 
 
+def _uncommented(text):
+    """The text with its line comments blanked (a `//export const X = makePresetGear(...)` is no preset)."""
+    return re.sub(r'(?m)^[ \t]*//.*$', '', text)
+
+
 def parse_gear_presets(text):
     """[(label, group or None, relative gear set path or None, variable)] of the makePresetGear calls of one
     presets.ts, in the file's order; the path is None when the call's gear is no imported gear_sets file (a build's
-    `X.player.equipment`)."""
+    `X.player.equipment`). A commented-out line counts for nothing."""
+    text = _uncommented(text)
     imports = {m.group(1): m.group(2) for m in GEAR_IMPORT.finditer(text)}
     out = []
     for m in GEAR_CALL.finditer(text):
@@ -457,6 +504,12 @@ def load_sets(base=WOWSIMS_CACHE, names=None, known=(), levels=None, quiet=False
         if not quiet:
             log(f'no WoWSims download in {base} (python3 tools/build.py wowsims): no gear sets')
         return None
+    if names:
+        # the item database of the same download names every item its sets use, Forever's new ones as well;
+        # the caller's names win
+        db_names, db_levels = database_names(base)
+        names = {**db_names, **names}
+        levels = {**db_levels, **(levels or {})}
     slugs = item_slugs(names) if names else None
     sets = {}
     for folder, (cls, spec, labels) in SET_NAMES.items():
@@ -512,6 +565,24 @@ def load_sets(base=WOWSIMS_CACHE, names=None, known=(), levels=None, quiet=False
 # ---------------------------------------------------------------- item sources (F-346, D-252)
 DB_FILE = 'assets/database/db.json'
 SOURCE_SIDE = {1: 'A', 2: 'H'}
+
+
+def database_names(base=WOWSIMS_CACHE):
+    """({item id: English name}, {item id: item level}) of the item database (assets/database/db.json), for the
+    .gear.siml files' item names; empty without it."""
+    path = os.path.join(base, *DB_FILE.split('/'))
+    if not os.path.exists(path):
+        return {}, {}
+    with open(path, encoding='utf-8') as fh:
+        db = json.load(fh)
+    names, levels = {}, {}
+    for it in db.get('items') or ():
+        if isinstance(it, dict) and isinstance(it.get('id'), int) and it.get('name'):
+            names[it['id']] = it['name']
+            lvl = ((it.get('scalingOptions') or {}).get('0') or {}).get('ilvl')
+            if isinstance(lvl, int):
+                levels[it['id']] = lvl
+    return names, levels
 
 
 def load_item_sources(base=WOWSIMS_CACHE, quiet=False):

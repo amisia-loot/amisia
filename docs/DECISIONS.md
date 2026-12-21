@@ -6716,6 +6716,8 @@ können und wenn man auf tier kopf token klick das richtige items für die specs
 - **Reihenfolge:** "Dropchance" (Standard, D-204) oder "Qualität" im Kopf des Bosses, gespeichert in `settings.bis.lootSort`. Bei
   gleicher Qualität gilt die Reihenfolge nach Dropchance.
 - **Nicht gemacht:** Der Planer kennt für die Set-Teile weiter keine Quelle; die Marke als ihre Quelle ist ein eigener Schritt.
+  **Nachtrag 2026-12-21 (F-346, D-252):** Seit den WoWSims-Quellen nennt der Planer für die Set-Teile den Boss, der ihre Marke
+  droppt (die Beine: die Truhe "Cache of the Warden"); WoWSims ordnet sie so zu, und es passt zu den Marken der Bosse (`BL`).
 **Grund:** Eine Marke sagt nicht, was man dafür bekommt, und ihr Tooltip nennt nur drei Klassen.
 **Folge:** Neue Dateien `Amisia_Dungeons/Data/TierTokens.lua`, `Gear/TierTokens.lua`.
 **Durchgesetzt durch:** `tests/test_tier_tokens.lua`, `tools/tests/test_build_tiertokens.py`.
@@ -7441,13 +7443,24 @@ Datenbank stammen: "WoWSims-Quellen einbauen") Die Item-Datenbank von WoWSims f�
   Amisia nicht kennt, und ein klassischer Raid, den Forever nicht geöffnet hat, bleiben draußen.
 - **Nichts vom anderen Addon:** Dessen Dateien stehen unter "All Rights Reserved" und nennen Wowhead als Quelle für Händler und
   Weltbosse. Sie dienten nur als Hinweis, welche offene Quelle Lücken füllt; übernommen ist nichts daraus.
-- **Stand des Downloads:** WoWSims-Commit 3b9c125a9b, derselbe wie für Vorlagen und Sets. Der neuere Stand (23ec341df7) hat
-  Vorlagen umbenannt und berechnet manche Gewichte; mit ihm fielen 3 Vorlagen und 7 Sets weg. Er kommt erst mit einer neuen
-  Zuordnung in `SPECS`/`SET_NAMES` (`build.py wowsims --ref` bzw. `tools/wowsims_weights.py --ref`).
+- **Stand des Downloads:** zuerst WoWSims-Commit 3b9c125a9b, derselbe wie für Vorlagen und Sets.
 **Grund:** 484 Items standen ohne Quelle im Planer, darunter das ganze Dungeon-Set-Angebot von Deliana und Mokvar.
-**Folge:** Erster Bau: 143 Quellen (142 Händler, ein Dungeon-Drop), 71 Items verlassen "ohne bekannte Quelle". Der neuere
-WoWSims-Stand nennt zusätzlich die Set-Teile der Forever-Raids am Boss ihrer Marke (107 Quellen); D-221 lässt diese Quelle
-offen. Der Kopf von `GearData.lua` nennt WoWSims mit `LICENSES/WoWSims-MIT.txt`.
+**Folge:** Erster Bau: 143 Quellen (142 Händler, ein Dungeon-Drop), 71 Items verlassen "ohne bekannte Quelle". Der Kopf von
+`GearData.lua` nennt WoWSims mit `LICENSES/WoWSims-MIT.txt`.
+
+**Nachtrag 2026-12-21 (F-346, Nutzer: "Ja, neue WoWSims-Version anbinden"):** Der Download folgt wieder `master` (d500f7ebbf).
+Dort heißen Vorlagen und Sets anders und liegen anders; damit nichts wegfällt:
+- **Zuordnung:** `SPECS` und `SET_NAMES` kennen die neuen Namen ("Pre-Raid BiS", "Pre-raid"/"BiS" mit Gruppe, "Pre-BiS" mit
+  Gruppe bei Vergeltung, "Cat", "Bear") und behalten die alten deutschen Namen, wo es dasselbe ist. Neu sind die BiS- und
+  Raid-Vorlagen und -Sets (Furor/Waffen/Schutz BiS, Vergeltung BiS, Jäger BiS, Schurke BiS und Blutsturz BiS, Elementar
+  Pre-BiS, Gleichgewicht/Verstärkung/Bär Pre-BiS, Arkan/Feuer/Frost Raid).
+- **Dateien:** geladen werden auch die `ep.ts` einer Spezialisierung (der Bär: `BearEp`) und Sets in Unterordnern von
+  `gear_sets` (Schurke). Auskommentierte Zeilen zählen nicht (ein `//export const ... makePresetGear` ist keine Vorlage).
+- **Namen der Set-Items:** Die Item-Datenbank desselben Downloads nennt jedes Item mit Namen und Stufe; sie ergänzt QuestieDB
+  und ItemSparse, damit die neuen Forever-Items der BiS-Sets aufgehen.
+- **Ergebnis:** 30 Vorlagen (vorher 25) und 51 Sets (vorher 29). 255 Item-Quellen, 180 Items verlassen "ohne bekannte Quelle";
+  dazu die Set-Teile der Forever-Raids am Boss, der ihre Marke droppt (107 Quellen, die Beine an der Truhe "Cache of the
+  Warden" der Barrow Deeps). Das schließt die Lücke, die D-221 offen ließ.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_wowsims_item_sources_only_fill_what_no_other_source_names`,
 `tools/tests/test_wowsims_weights.py::test_the_item_sources_are_read_from_the_database`,
 `tools/tests/test_contracts.py::test_every_generated_file_names_its_generator_and_sources`.
