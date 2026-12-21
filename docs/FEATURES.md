@@ -116,6 +116,26 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-353 Seite Quests für Einsteiger: "Was jetzt?", Gruppen, Filter
+- Version: -
+- Status: geplant
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+
+### F-352 Boss-Fähigkeiten im Dungeon-Journal
+- Version: -
+- Status: geplant
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+
+### F-351 Karte: Nummer, Stufe und Haken am Bossbild
+- Version: -
+- Status: geplant
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+
+### F-350 Dungeon-Quests wie ein Journal: EP-Kopf, Gruppen, Aufklappen, Quests abholen
+- Version: -
+- Status: geplant
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+
 ### F-349 Questweg für jede Quest, Schritt für Schritt
 - Version: 2.163.0
 - Status: gebaut

@@ -1,6 +1,6 @@
 # Spec: Dungeon-Journal wie aus einem Guss: Quests mit EP, Bosse mit Fähigkeiten, Karte mit Nummern, Quests für Einsteiger
 
-Stand: 2026-12-21 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-21 · Status: freigegeben (2026-12-21) ·
 Feature: F-350 (Dungeon-Quests), F-351 (Karte), F-352 (Boss-Fähigkeiten), F-353 (Seite Quests für Einsteiger)
 
 ## Ziel
@@ -195,4 +195,8 @@ Nichts Neues. Es gibt keine neue Nachricht, die Gruppenzahl kommt aus dem besteh
 
 ## Entscheidungen
 
-Noch keine.
+- 2026-12-21: alle sechs Fragen: "Passt, so bauen" -> die Vorschläge gelten: (1) CMaNGOS classic-db als Quelle der
+  klassischen Boss-Zauber, (2) MyBossSuite nur mit den Dateien aus Warcraft-Logs-Auswertungen, (3) Forever-Dungeons ohne
+  Quelle erst "Noch keine Fähigkeiten bekannt", von Hand nur, was der Nutzer meldet, (4) die neue Liste ersetzt das
+  Quest-Journal F-138, (5) Seite Quests gruppiert nach Im Log > Verfügbar hier > andere Zonen, (6) Reihenfolge
+  Dungeon-Quests, Karte, Fähigkeiten, Seite Quests.
