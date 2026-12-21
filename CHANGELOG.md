@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.164.0](https://github.com/amisia-loot/amisia/releases/tag/v2.164.0) (2026-12-21)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.163.0...v2.164.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(dungeons): a dungeon's quests as one clear list with XP, groups and every step (F-350)
 
     The Quests part of a dungeon now starts with the XP of all its open quests and the level you reach after them, with

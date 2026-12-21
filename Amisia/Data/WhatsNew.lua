@@ -7,8 +7,14 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.163.0",
+version="2.164.0",
 versions={
+{"2.164.0",{
+{"F-350","Dungeon-Quests wie ein Journal: EP-Kopf, Gruppen, Aufklappen, Quests abholen","A dungeon's quests as one clear list with XP, groups and every step","dungeons"},
+{"F-353","Seite Quests für Einsteiger: \"Was jetzt?\", Gruppen, Filter","The Quests page for new players: \"What now?\", the log first, filters in a menu","dungeons"},
+{"F-352","Boss-Fähigkeiten im Dungeon-Journal","Bosses show their most important abilities","dungeons"},
+{"F-351","Karte: Nummer, Stufe und Haken am Bossbild","Numbers, levels and kill checks on the dungeon maps","dungeons"},
+}},
 {"2.163.0",{
 {"F-349","Questweg für jede Quest, Schritt für Schritt","Every quest step by step","dungeons"},
 {"F-348","Quest-Item im Planer öffnet seine Quest","A quest item in the gear planner opens its quest","gear"},
@@ -29,13 +35,6 @@ versions={
 {"F-338","Würfel-Fenster kommt auch direkt nach dem Boss an","A roll round reaches the raiders right after a boss kill, and the loot lead hears when it does not","all"},
 {"F-337","Im SR-Fenster nur der Kopf der eigenen Fraktion","The SR window lists only your own faction's Head of Onyxia and Head of Nefarian","all"},
 {"F-336","Gebundene Handwerks-Items nur mit dem Beruf","The gear planner leaves out crafted items that bind to their maker unless you have the profession","gear"},
-}},
-{"2.161.0",{
-{"F-333","Quellenangabe im Ausrüstungsplaner","The gear planner says better where an item comes from","gear"},
-{"F-335","Weniger kurze Ruckler","Fewer short hitches while you play and while a page is open","all"},
-{"F-334","Tooltip auch für noch nicht geladene Items","Items the game has not loaded yet show a tooltip too","gear"},
-{"F-332","Das richtige Symbol statt eines Fragezeichens","Items show their icon instead of a question mark","gear"},
-{"F-331","Questbelohnungen nur von der eigenen Fraktion","The gear planner suggests quest rewards of your own faction only","gear"},
 }},
 },
 }
