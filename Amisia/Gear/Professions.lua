@@ -1591,6 +1591,9 @@ end)
 ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "prof", pages = { "professions" }, forever = true, items = {
     { key = "prof.reagentTooltip", type = "toggle", label = L["Materialien im Item-Tooltip"], default = false,
       tip = L["Eine graue Zeile an Materialien: für wie viele Rezepte sie gebraucht werden und wie viele davon die Gilde kann."] },
+    -- the crates and writs (F-345, Gear/ProfFavor.lua)
+    { key = "prof.favorTooltip", type = "toggle", label = L["Kisten und Aufträge im Item-Tooltip"], default = true,
+      tip = L["An Kisten für Händlergunst: womit du sie füllst, wie viel du davon hast und wo du sie abgibst. An Handwerksaufträgen: was der Kunde will, wo er steht, der Ruf und wer aus der Gilde es herstellen kann."] },
     { key = "prof.watchChat", type = "toggle", label = L["Chatzeile bei gesuchten Rezepten"], default = true,
       tip = L["Sagt einmal im Chat, wenn jemand aus der Gilde ein Rezept lernt, das du mit der Glocke gesucht hast."] },
     -- the reagents bound when picked up (F-242, Gear/ProfBound.lua)

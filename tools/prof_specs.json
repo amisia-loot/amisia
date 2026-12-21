@@ -1,0 +1,15 @@
+{
+ "note": "F-345, D-254: the profession specialisations. Only ids: the spell a character knows once it chose the path (IsSpellKnown), its profession, AllTheThings' structures block of the recipes only that path's trainer teaches, the group of paths that exclude each other, the path it needs first, and the quests of both factions in their order. Names, givers, places, levels, ranks and what to bring come from AllTheThings (tools/build_professions.py read_specs); the build stops on an id it cannot find.",
+ "paths": [
+  {"spell": 9788, "skill": 164, "block": "ARMORSMITHING", "group": "smith", "quests": [5283, 5301]},
+  {"spell": 9787, "skill": 164, "block": "WEAPONSMITHING", "group": "smith", "quests": [5284, 5302]},
+  {"spell": 17039, "skill": 164, "needs": 9787, "group": "master", "quests": [5307]},
+  {"spell": 17041, "skill": 164, "needs": 9787, "group": "master", "quests": [5306]},
+  {"spell": 17040, "skill": 164, "needs": 9787, "group": "master", "quests": [5305]},
+  {"spell": 20219, "skill": 202, "block": "GNOMISH_ENGINEERING", "group": "eng", "quests": [3632, 3640, 3641, 3635, 3642, 3643]},
+  {"spell": 20222, "skill": 202, "block": "GOBLIN_ENGINEERING", "group": "eng", "quests": [4181, 3526, 3638, 3639]},
+  {"spell": 10656, "skill": 165, "block": "DRAGONSCALE", "group": "lw", "quests": [5141, 5145]},
+  {"spell": 10658, "skill": 165, "block": "ELEMENTAL", "group": "lw", "quests": [5144, 5146]},
+  {"spell": 10660, "skill": 165, "block": "TRIBAL", "group": "lw", "quests": [5143, 5148]}
+ ]
+}

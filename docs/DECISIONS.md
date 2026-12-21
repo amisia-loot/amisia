@@ -7476,3 +7476,34 @@ Umbrinoths zwölfte Beute seit 16:35 grün auf `auto/sv-2026-12-20` und kamen ni
 **Folge:** Das eigene Spiel kann neuere Daten haben als der letzte Release. `main` und die Gilde bekommen sie mit dem
 nächsten Release (`build.py data` auf main, dann `build.py release`). Ein Release setzt den Merkzettel neu.
 **Durchgesetzt durch:** `tools/tests/test_auto_data.py` (Schritt E, Merkzettel von `release_addon.sh`).
+
+## D-254 Kisten, Handwerksaufträge und Spezialisierungen aus Client und AllTheThings, Ruf aus dem Spiel
+
+**Datum:** 2026-12-21
+**Entscheidung:** (F-345, Spec `docs/specs/2026-12-21-kisten-auftraege-spezialisierungen.md`, Nutzer 2026-12-21: "Passt, alle
+Vorschläge") Die Händlergunst zeigt neben den Rezepten die Kisten und die Handwerksaufträge, jeder Beruf mit Spezialisierungen
+hat im Kopf den Link "Spezialisierung".
+- **Quellen:** Die Bündel einer Kiste und ihre Mengen kommen aus dem Client (Beschreibung und Effekte ihres Zaubers). Gunst,
+  versiegelte Kiste, Abgabe, die einmaligen Quests, die Aufträge (Item, Kunde, Ort, Rang) und die Spezialisierungs-Quests
+  (Geber, Ort, Stufe, Rang, was mitzubringen ist) kommen aus AllTheThings (MIT, D-157). Die Spec nannte QuestieDB für die
+  Spezialisierungen; QuestieDB kennt aber keine Mengen der mitzubringenden Items, AllTheThings schon. `tools/prof_specs.json`
+  hält nur IDs. Hochgeladene Dateien eines anderen Addons ohne Lizenz dienten nur als Hinweis, was es gibt; übernommen ist
+  nichts daraus (D-03, D-04).
+- **Ruf je Auftrag:** Keine erlaubte Quelle nennt ihn. Amisia misst ihn beim Abgeben (Antwort 1) und merkt ihn je Account in
+  `AmisiaDB.prof.writRep`; `build.py data` trägt ihn in die Daten. Je Auftrag zählt die kleinste Messung (ein Bonus auf Ruf
+  erhöht nur); ein Gewinn kurz nach einer anderen Quest (versiegelte Kiste, Einführungsquests) zählt nicht. Das Abgeben baut die
+  Daten nicht (D-28): `ns.PROF_WRIT_QUESTS` steht außerhalb der Tabelle. Ein Auftrag ohne eigenen Wert zeigt "etwa" den Wert eines
+  anderen Auftrags seines Rangs.
+- **Fraktion eines Auftrags:** Keine Quelle nennt sie; alle Aufträge stehen für beide Fraktionen da, bis eine Quelle sie nennt
+  (`WRIT` hat das Feld).
+- **Anzeige:** Unter Berufe > Händlergunst die Umschalter "Rezepte | Kisten | Handwerksaufträge" ("Aufträge" heißen schon die
+  Gildenaufträge, F-231). Die Spezialisierungen als eigene Ansicht über den Link im Kopf des Berufs (Antwort 3: "auf der Seite
+  des Berufs"; die Kopfzeile hat für eine Karte keinen Platz). Tooltip an Kiste, versiegelter Kiste und Auftrag (Antwort 2, an);
+  er baut die Daten nur außerhalb des Kampfs und nur für die Items aus `ns.PROF_FAVOR_ITEMS`. Der eigene Stand bei der
+  Handelsfraktion steht über den Aufträgen (Antwort 4).
+**Grund:** Die Händlergunst sagte nur "Gunst gibt es für volle Kisten und Handwerksaufträge"; wer eine Kiste oder einen Auftrag
+fand, musste auf fremden Seiten nachsehen.
+**Folge:** Erster Bau: 30 Kisten (alle mit Bündeln), 150 Aufträge (13 ohne Kunden: dort der Ort aus AllTheThings oder "Ort
+unbekannt"), 6 einmalige Quests, 10 Spezialisierungen. Neue Kisten oder Aufträge kommen mit `build.py data`.
+**Durchgesetzt durch:** `tools/tests/test_build_professions.py` (test_crates, test_writs, test_specialisations, ...),
+`tests/test_prof_favor.lua`.

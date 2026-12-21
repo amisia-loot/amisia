@@ -1592,6 +1592,22 @@ python tools/build_professions.py [--wago DIR] [--att ~/addons/_cache/att] [--sc
   300 KB). The date alone does not rewrite the
   file.
 
+- Merchant's Favor beyond the recipes and the specialisations (F-345, D-254): `CRATE` (every client item "Waylaid
+  Crate: ..."; the bundles from its use spell's description, `$M3 Peacebloom`, with the count of the spell's effect 2;
+  `read_trade()` reads the sealed crate, its favor (`Merchant's Favor xN`) and the turn-in NPCs of `aqd`/`hqd` from
+  AllTheThings' `expansion features/waylaid crates.lua`, the one-time quests with a side and favor as `FAVORQ`), `WRIT`
+  (`craftsman's writs.lua`: `qs` the writ, `cost` the item, `cr` the customer, the rank from the comment `[Expert]`, the
+  profession from the `prof(...)` around it; a writ without a customer keeps the place of its `coord`), `TFAC` (the
+  tabards "Azeroth Commerce Authority Tabard" and "Durotar Supply and Logistics Tabard": their `MinFactionID`), `SPEC`
+  and `QC` (`tools/prof_specs.json`, `--specs`: only spell, skill line, structures block, group, needs and the quests;
+  `quest_facts()` takes each quest's `cost`, `lvl` and `learnedAt`, those of the `sharedData` around it where the block
+  has none). A spell the client lacks or a quest AllTheThings lacks stops the build. The reputation of a writ:
+  `update_writ_rep()` joins `AmisiaDB.prof.writRep` of the SavedVariables into `tools/writ_rep.json` (`--writ-rep`), per writ
+  the smallest reading (a racial or other bonus only adds); `ns.PROF_WRIT_QUESTS` names the writs' quests outside the lazy table.
+  `ns.PROF_FAVOR_ITEMS` outside the lazy table names the crates, sealed crates and writs for the item tooltip. First build
+  2026-12-21: 30 crates (all with their bundles), 150 writs, 6 one-time quests, 10 specialisations; about 356 KB in all
+  (the test allows 380 KB).
+
 Tests: `tools/tests/test_build_professions.py` on hand-made CSVs (`tools/tests/fixtures/wago_prof`),
 a hand-made AllTheThings fixture (`tools/tests/fixtures/att_prof`) and hand-made collector notes
 (`tools/tests/fixtures/scan_archive_prof.json`).

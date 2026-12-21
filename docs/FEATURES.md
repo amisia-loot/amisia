@@ -2243,10 +2243,10 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: geplant
 - Prüfung: Wenn du unter Berufe > Händlergunst "Kisten" wählst, dann stehen 30 Kisten nach Stufe, jede mit ihren Bündeln, Mengen und der Gunst, und eine Kiste aus deinen Taschen steht oben.
 - Prüfung: Wenn du von einem Bündel genug in Taschen oder Bank hast, dann ist seine Zeile grün.
-- Prüfung: Wenn du "Aufträge" wählst, dann steht jeder Auftrag mit Item, Rang, Kunde und Zone; ein Klick auf den Kunden setzt den Wegpunkt; Aufträge der anderen Fraktion fehlen.
+- Prüfung: Wenn du "Handwerksaufträge" wählst, dann steht jeder Auftrag mit Item, Rang, Kunde und Zone; ein Klick auf die Zeile setzt den Wegpunkt zum Kunden.
 - Prüfung: Wenn ein Gildenmitglied das verlangte Item herstellen kann, dann steht sein Name beim Auftrag.
-- Prüfung: Wenn du als Ingenieur ab Stufe 30 die Karte "Spezialisierung" öffnest, dann siehst du Gnomen- und Goblin-Ingenieur mit den Quests deiner Fraktion; hast du eines gelernt, ist es markiert und das andere ausgegraut.
-- Notiz: Spec `docs/specs/2026-12-21-kisten-auftraege-spezialisierungen.md` (freigegeben 2026-12-21).
+- Prüfung: Wenn du unter Ingenieurskunst oben rechts "Spezialisierung" klickst, dann siehst du Gnomen- und Goblin-Ingenieur mit den Quests deiner Fraktion; hast du eines gelernt, ist es markiert und das andere ausgegraut.
+- Notiz: Spec `docs/specs/2026-12-21-kisten-auftraege-spezialisierungen.md` (freigegeben 2026-12-21); DECISIONS D-254. Ruf je Auftrag misst Amisia beim Abgeben; die Fraktion eines Auftrags nennt keine Quelle (alle für beide). Auch `/amisia berufe kisten` und `/amisia berufe handwerk`.
 
 ### F-233 Berufe der Gilde: Übersicht, Material-Suche, Rezept-Wunsch
 - Version: 2.107.0

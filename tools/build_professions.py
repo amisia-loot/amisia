@@ -35,6 +35,14 @@ Inputs:
   SavedVariables into tools/trainer_archive.json (kept for good; the addon drops a reading the data
   holds, TD): the real learn rank of each recipe a trainer teaches, the trainer (N<npc>), the
   learning cost (L).
+- Merchant's Favor beyond the recipes (F-345, D-254): the Waylaid Crates (the client's item, its use
+  spell's description names the bundles, $M<n> Name, and the spell's effect n-1 their count; AllTheThings'
+  expansion features/waylaid crates.lua the sealed crate, its favor and where it is turned in, and the
+  one-time quests of the trade camp), the Craftsman's Writs (AllTheThings' craftsman's writs.lua: quest,
+  writ item, the item asked, customer and place, rank; the reputation a character saw it give,
+  AmisiaDB.prof.writRep joined from the SavedVariables into tools/writ_rep.json), the trade factions (the
+  client's tabards), and the specialisations (tools/prof_specs.json: only ids; quests, givers, places, levels
+  and what to bring from AllTheThings).
 
 Names are not written for recipes and items: the addon asks the client (German). Only NPC and quest
 names (English, from AllTheThings' comments) go in, for sources the client cannot name; a quest with
@@ -83,6 +91,8 @@ SPEC_BLOCKS = {'WEAPONSMITHING', 'ARMORSMITHING', 'GNOMISH_ENGINEERING', 'GOBLIN
 COOLDOWN_MIN_MS = 10 * 60 * 1000
 HOUR_MS = 3600 * 1000
 COOLDOWNS = os.path.join(HERE, 'prof_cooldowns.json')
+SPECS = os.path.join(HERE, 'prof_specs.json')          # the specialisations, only ids (F-345)
+WRIT_REP = os.path.join(HERE, 'writ_rep.json')         # the reputation a writ gave, seen in the game (F-345)
 # spells with a cooldown that are no recipe but belong on the cooldown tab, by their English name (F-258):
 # Forever's legacy talent of the professions; only the spell of that name with a cooldown of an hour or more
 SELF_COOLDOWN_NAMES = ('Dedicated Study',)
@@ -95,6 +105,13 @@ CAMP_TEXT = re.compile(r'(Campfire|Cooking Fire) nearby|placement of up to', re.
 OVER = re.compile(r'May be placed over an? ([^.]+?) to replace it', re.I)
 WRIT = re.compile(r"^Craftsman's Writ: (.+)$")
 CERT = re.compile(r'^(.+) Certification$')
+# F-345: the Waylaid Crates ("Waylaid Crate: Earthly Expert Herbs"), the bundles their use spell names
+CRATE_NAME = re.compile(r'^Waylaid Crate: .*?\b(Apprentice|Journeyman|Expert|Artisan)\b')
+BUNDLE = re.compile(r'\$M(\d+)\s+([^\n|$]+)')
+TIER_WORD = {'Apprentice': 1, 'Journeyman': 2, 'Expert': 3, 'Artisan': 4}
+# the trade factions by their tabards' names in the client (MinFactionID of "<name> Tabard")
+TRADE_FACTION_NAMES = {'A': 'Azeroth Commerce Authority', 'H': 'Durotar Supply and Logistics'}
+MAX_BUNDLES = 8
 MAX_SOURCES = 6     # sources per recipe item
 MAX_QUESTS = 12     # quests per recipe a quest teaches itself (Q<quest> in R; Camping 101: one per start zone)
 SOURCE_ORDER = {'F': 0, 'V': 1, 'Q': 2, 'D': 3, 'Z': 4, 'W': 5}
@@ -170,7 +187,9 @@ def read_client(*dirs, att=None):
                                            # what a vendor pays for one (the route's estimate, S)
                                            'sell': _int(r.get('SellPrice')),
                                            # 1: bound when picked up (F-242)
-                                           'bond': _int(r.get('Bonding'))})
+                                           'bond': _int(r.get('Bonding')),
+                                           # F-345: a writ's level and quest
+                                           'level': _int(r.get('RequiredLevel')), 'quest': _int(r.get('StartQuestID'))})
     for r in _rows('SpellName', dirs):
         out['names'].setdefault(_int(r.get('ID')), r.get('Name_lang') or '')
     for r in _rows('Spell', dirs):
@@ -234,15 +253,16 @@ def _read(path):
 
 
 def read_structures(base):
-    """(trainer {spell: tier 0-4}, favor {item: [(price, standing, 'A'|'H')]}, spec {spell}) from the
+    """(trainer {spell: tier 0-4}, favor {item: [(price, standing, 'A'|'H')]}, spec {spell}, blocks {block:
+    [spell]} of the specialisations' lists, F-345) from the
     structures files: the trainer lists by tier (other lists, as the master trainers' Shadoweave or
     First Aid's apprentice-journeyman list, tier 0), a specialisation's list (SPEC_BLOCKS) as spec,
     the Merchant's Favor lists by faction and standing. A recipe removed before Forever and the
     profession rank spells (with a "rank" field) are left out."""
-    trainer, favor, spec = {}, {}, set()
+    trainer, favor, spec, blocks = {}, {}, set(), {}
     folder = os.path.join(base, '.config', 'structures')
     if not os.path.isdir(folder):
-        return trainer, favor, spec
+        return trainer, favor, spec, blocks
     for name in sorted(os.listdir(folder)):
         if not name.endswith('.lua'):
             continue
@@ -279,13 +299,18 @@ def read_structures(base):
                 rank_open = spell if '{' in code and '}' not in code else None
                 if block in SPEC_BLOCKS:
                     spec.add(spell)
+                    if spell not in blocks.setdefault(block, []):
+                        blocks[block].append(spell)
                 else:
                     trainer.setdefault(spell, TIERS.get(block, 0))
             elif rank_open and '["rank"]' in line:
                 trainer.pop(rank_open, None)
                 spec.discard(rank_open)
+                for lst in blocks.values():
+                    if rank_open in lst:
+                        lst.remove(rank_open)
                 rank_open = None
-    return trainer, favor, spec
+    return trainer, favor, spec, blocks
 
 
 def read_profession_db(base):
@@ -336,7 +361,7 @@ def read_att(base, db=None):
         return empty_att()
     if db is None:
         db = att_data.load(base, items=False)
-    trainer, favor, spec = read_structures(base)
+    trainer, favor, spec, spec_blocks = read_structures(base)
     sources = {}
 
     def add(item, token):
@@ -387,12 +412,212 @@ def read_att(base, db=None):
     return {'commit': db.get('commit'), 'trainer': trainer, 'spec': spec, 'favor': favor, 'trainers': trainers,
             'profdb': read_profession_db(base),
             'vendors': read_favor_vendors(base), 'sources': sources, 'npcs': npcs, 'quests': quests, 'sold': sold,
-            'gathered': db.get('gathered') or {}, 'quest_recipes': quest_recipes, 'itemdb': read_itemdb_ids(base)}
+            'gathered': db.get('gathered') or {}, 'quest_recipes': quest_recipes, 'itemdb': read_itemdb_ids(base),
+            # F-345: the specialisations' lists, the profession rank a quest asks, the trade camp's goods, the
+            # download (for the costs of the specialisation quests)
+            'spec_blocks': spec_blocks, 'learned': {qid: q.get('learnedAt') or 0 for qid, q in db['quests'].items()},
+            'trade': read_trade(base, db.get('maps') or {}), 'base': base}
 
 
 def empty_att():
     return {'commit': None, 'trainer': {}, 'spec': set(), 'favor': {}, 'trainers': {}, 'profdb': {}, 'vendors': {'A': [], 'H': []}, 'sources': {},
-            'npcs': {}, 'quests': {}, 'sold': {}, 'gathered': {}, 'quest_recipes': {}, 'itemdb': set()}
+            'npcs': {}, 'quests': {}, 'sold': {}, 'gathered': {}, 'quest_recipes': {}, 'itemdb': set(),
+            'spec_blocks': {}, 'learned': {}, 'trade': empty_trade(), 'base': None}
+
+
+# ---------------------------------------------------------------- the trade camp (F-345)
+_QOPEN = re.compile(r'^\s*q\((\d+),\s*\{(.*)$')
+_PROF_OPEN = re.compile(r'\bprof\(([A-Z_]+),')
+_QS = re.compile(r'\bqs\s*=\s*(\d+)')
+_NPC_AT = re.compile(r'\b(qg|cr)\s*=\s*(\d+)\s*,?[ \t]*(?:--[ \t]*([^\n]*))?')
+_COORD = re.compile(r'coord\s*=\s*\{\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*MAP\.([A-Z0-9_]+)')
+_COST_ITEM = re.compile(r'\{\s*"i"\s*,\s*(\d+)\s*,\s*(\d+)\s*\}')
+_FAVOR_AMOUNT = re.compile(r"currency\(3402\)\s*,?[ \t]*--[ \t]*Merchant's Favor x(\d+)")
+_LVL = re.compile(r'\blvl\s*=\s*(\d+)')
+_SOURCE_QUEST = re.compile(r'\bsourceQuest\s*=\s*(\d+)')
+_SIDE_BLOCK = re.compile(r'\b([ah])qd\s*=\s*\{(.*?)\n\s*\},', re.S)
+_RANK = re.compile(r'\[(Journeyman|Expert|Artisan)\]')
+_CRATE_ITEM = re.compile(r'\bi\((\d+),\s*\{[ \t]*--[ \t]*Waylaid Crate:[^\n]*\n\s*i\((\d+)\)')
+
+
+def att_quest_blocks(src, only=None):
+    """{quest: (line index, the comment of its first line, the text of its block)} of the q(...) records of a
+    file, each block up to the brace that closes it; only: the quest ids wanted (None all)."""
+    lines, out = src.split('\n'), {}
+    for i, line in enumerate(lines):
+        m = _QOPEN.match(line)
+        if not m:
+            continue
+        qid = int(m.group(1))
+        if (only is not None and qid not in only) or qid in out:
+            continue
+        depth, body = 0, []
+        for j in range(i, len(lines)):
+            code = lines[j].split('--', 1)[0]
+            depth += code.count('{') - code.count('}')
+            body.append(lines[j])
+            if depth <= 0:
+                break
+        rest = m.group(2)
+        comment = rest.split('--', 1)[1].strip() if '--' in rest else ''
+        out[qid] = (i, comment, '\n'.join(body))
+    return out
+
+
+def _point(text, maps):
+    """The first coord of a text as "uiMapID:x:y" (hundredths of a percent), or ''."""
+    m = _COORD.search(text)
+    if not m or m.group(3) not in maps:
+        return ''
+    return f'{int(maps[m.group(3)])}:{att_data.hundredths(float(m.group(1)))}:{att_data.hundredths(float(m.group(2)))}'
+
+
+def _npc(text, maps):
+    """(npc, English name, point) of the qg or cr of a text, or None."""
+    m = _NPC_AT.search(text)
+    if not m:
+        return None
+    return int(m.group(2)), att_data.clean_name(m.group(3) or ''), _point(text, maps)
+
+
+def _side(text):
+    m = _RACES.search(text)
+    return 'A' if m and m.group(1) == 'ALLIANCE' else 'H' if m else ''
+
+
+def empty_trade():
+    return {'crates': {}, 'sealed': {}, 'intro': {}, 'writs': {}}
+
+
+def read_trade(base, maps):
+    """The trade camp of AllTheThings' expansion features (F-345):
+    {'crates': {crate item: {'sealed', 'made'}}, 'sealed': {sealed crate: {'favor', 'quest', 'A'/'H': (npc, name,
+     point)}}, 'intro': {quest: {'name', 'favor', 'faction', 'pre', 'npc'}}, 'writs': {writ item: {'quest', 'item',
+     'n', 'rank', 'skill', 'npc', 'faction', 'level'}}}; empty parts without the files."""
+    out = empty_trade()
+    folder = os.path.join(base, 'expansion features') if base else ''
+    crates = os.path.join(folder, 'waylaid crates.lua')
+    if os.path.exists(crates):
+        src = _read(crates)
+        crafted = src.find('readable = "Crafted"')
+        for m in _CRATE_ITEM.finditer(src):
+            out['crates'][int(m.group(1))] = {'sealed': int(m.group(2)), 'made': 0 <= crafted < m.start()}
+        for qid, (_, comment, text) in sorted(att_quest_blocks(src).items()):
+            fav = _FAVOR_AMOUNT.search(text)
+            if not fav:
+                continue
+            qs = _QS.search(text)
+            sides = {k.upper(): _npc(body, maps) for k, body in _SIDE_BLOCK.findall(text)}
+            if qs and int(qs.group(1)) in {c['sealed'] for c in out['crates'].values()}:
+                rec = {'favor': int(fav.group(1)), 'quest': qid}
+                rec.update({k: v for k, v in sides.items() if v})
+                out['sealed'].setdefault(int(qs.group(1)), rec)
+            elif _side(text):
+                pre = _SOURCE_QUEST.search(text)
+                out['intro'][qid] = {'name': re.sub(r'\s*\([AH]\)$', '', att_data.clean_name(comment)),
+                                     'favor': int(fav.group(1)), 'faction': _side(text),
+                                     'pre': int(pre.group(1)) if pre else 0, 'npc': _npc(text, maps)}
+    writs = os.path.join(folder, "craftsman's writs.lua")
+    if os.path.exists(writs):
+        src = _read(writs)
+        profs = [(src[:m.start()].count('\n'), ATT_PROF.get(m.group(1), 0)) for m in _PROF_OPEN.finditer(src)]
+        for qid, (at, comment, text) in sorted(att_quest_blocks(src).items()):
+            qs, cost, npc = _QS.search(text), _COST_ITEM.search(text), _npc(text, maps)
+            rank = _RANK.search(comment)
+            if not (qs and cost and rank):
+                continue
+            skill = 0
+            for line_no, sl in profs:
+                if line_no <= at:
+                    skill = sl
+            lvl = _LVL.search(text)
+            out['writs'][int(qs.group(1))] = {'quest': qid, 'item': int(cost.group(1)), 'n': int(cost.group(2)),
+                                              'rank': TIERS[rank.group(1).upper()], 'skill': skill, 'npc': npc,
+                                              'point': _point(text, maps),
+                                              'faction': _side(text), 'level': int(lvl.group(1)) if lvl else 0}
+    return out
+
+
+_SHARED = re.compile(r'^([ \t]*)n\([A-Z_]+,\s*sharedData\(\{(.*?)\}\s*,\s*\{', re.S | re.M)
+_LEARNED = re.compile(r'\blearnedAt\s*=\s*(\d+)')
+
+
+def quest_facts(base, ids):
+    """{quest: {'cost': [(item, count)], 'lvl', 'learned'}} of the quests asked, from the data files of the
+    download: what to bring (cost), the level and the profession rank; a block without lvl or learnedAt takes
+    those of the sharedData around it (the specialisation quests of professions/*.lua share them)."""
+    want, out = set(ids), {}
+    if not base or not want:
+        return out
+    pat = re.compile(r'\bq\((' + '|'.join(str(q) for q in sorted(want)) + r'),\s*\{')
+    for path in att_data.data_files(base):
+        src = _read(path)
+        if not pat.search(src):
+            continue
+        shared = []
+        for m in _SHARED.finditer(src):
+            lv, la = _LVL.search(m.group(2)), _LEARNED.search(m.group(2))
+            shared.append((src[:m.start()].count('\n'), len(m.group(1).expandtabs(4)),
+                           int(lv.group(1)) if lv else 0, int(la.group(1)) if la else 0))
+        lines = src.split('\n')
+        for qid, (at, _, text) in att_quest_blocks(src, want - set(out)).items():
+            indent = len(lines[at]) - len(lines[at].lstrip())
+            lv, la = _LVL.search(text), _LEARNED.search(text)
+            lvl, learned = int(lv.group(1)) if lv else 0, int(la.group(1)) if la else 0
+            # the nearest sharedData before the quest that encloses it (a smaller indent; the last such one)
+            near = None
+            for line_no, ind, slv, sla in shared:
+                if line_no < at and ind < len(lines[at][:indent].expandtabs(4)):
+                    near = (slv, sla)
+            if near:
+                lvl, learned = lvl or near[0], learned or near[1]
+            out[qid] = {'cost': [(int(a), int(b)) for a, b in _COST_ITEM.findall(text)], 'lvl': lvl, 'learned': learned}
+    return out
+
+
+def read_specs(path=SPECS):
+    """The specialisation paths of tools/prof_specs.json (only ids), or [] without the file."""
+    if not path or not os.path.exists(path):
+        return []
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh).get('paths') or []
+
+
+def writ_rep_from_sv(db):
+    """{writ item: reputation} of a SavedVariables' AmisiaDB.prof.writRep, checked as the addon writes it."""
+    prof = db.get('prof') if isinstance(db, dict) else None
+    rep = prof.get('writRep') if isinstance(prof, dict) else None
+    out = {}
+    for k, v in (rep.items() if isinstance(rep, dict) else ()):
+        if isinstance(k, int) and not isinstance(k, bool) and 0 < k < 10**7 and isinstance(v, int) \
+                and not isinstance(v, bool) and 0 < v <= 10000:
+            out[k] = v
+    return out
+
+
+def load_writ_rep(path=WRIT_REP):
+    if not path or not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return {int(k): int(v) for k, v in (json.load(fh).get('writs') or {}).items()}
+
+
+def update_writ_rep(svs, path=WRIT_REP, today=None):
+    """Joins the reputation the SavedVariables saw writs give into tools/writ_rep.json (per writ the smallest
+    reading: a racial or other bonus only adds); returns the archive's {writ item: reputation}."""
+    arch = load_writ_rep(path)
+    old = dict(arch)
+    for p in svs:
+        for writ, rep in writ_rep_from_sv(build_scan.load_sv(p)).items():
+            # the smallest reading: a character with a reputation bonus sees more than the writ gives
+            arch[writ] = min(rep, arch.get(writ, rep))
+    if arch != old or (arch and not os.path.exists(path)):
+        with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+            json.dump({'updated': today or time.strftime('%Y-%m-%d'),
+                       'writs': {str(k): v for k, v in sorted(arch.items())}}, fh, indent=1)
+            fh.write('\n')
+        log(f'{os.path.relpath(path, ROOT)}: {len(arch)} writs with their reputation')
+    return arch
 
 
 def quest_info(q, npcs):
@@ -603,12 +828,13 @@ def phantom_items(client, att, known=None):
     return {item for item in client['teach'] if item not in have}
 
 
-def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None):
+def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, specs=None, writ_rep=None):
     """The neutral form render() writes: P, R, I, G, V, S, CD, N, Q, TR, CAMP, FAVOR, L, TD, client,
     source, report. seen: read_seen_vendors()'s merchants (none when not given); cooldowns: the
     hand-kept cooldown recipes (read_cooldown_file()), used only without the client table
     SpellCooldowns; trainers: the trainer archive's readings (load_trainer_archive()['trainers']);
-    known: the item ids of every ItemSparse build on disk (known_item_ids()), for phantom_items()."""
+    known: the item ids of every ItemSparse build on disk (known_item_ids()), for phantom_items(); specs: the
+    specialisation paths (read_specs()); writ_rep: {writ item: reputation} seen in the game (F-345)."""
     trained = trainer_offers(trainers or {})
     with_trainer = set()      # the recipes that got their trainer (N): their costs go into L
     phantoms = phantom_items(client, att, known)
@@ -803,6 +1029,10 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None):
             npcs_used.add(nid)
     report['trainers'] = {'read': len(TD), 'recipes': report.get('trainer recipes', 0),
                           'offers not in the data': len(set(trained) - listed)}
+    # F-345: the crates, writs, the trade camp's quests and the specialisations; their NPCs and quests into N and Q
+    extra = {}
+    trade = trade_info(client, att, R, specs or [], writ_rep or {}, npcs_used, quests_used, extra)
+    report['trade'] = trade.pop('report')
     # the quests (I, RS and R's Q tokens) with their giver (in N)
     Q = {}
     for qid in sorted(quests_used):
@@ -812,7 +1042,9 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None):
         Q[qid] = f'{name}|{level}|{fac}|{giver}|{pt}'
     N = {}
     for nid in sorted(npcs_used):
-        name, where, fac = att['npcs'].get(nid, ('', '', ''))
+        name, where, fac = att['npcs'].get(nid) or extra.get(nid) or ('', '', '')
+        if nid in extra and not re.match(r'^\d+:\d+:\d+$', where or '') and extra[nid][1]:
+            where = extra[nid][1]
         e = (trainers or {}).get(nid)
         if e and not name:
             name = e.get('n') or ''
@@ -821,7 +1053,7 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None):
         N[nid] = f'{name}|{where}|{fac}'
 
     return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
-            'FAVOR': favor_info(client, att, R), 'L': L, 'TD': TD, 'client': client['client'],
+            'FAVOR': favor_info(client, att, R), 'L': L, 'TD': TD, 'client': client['client'], **trade,
             'source': (att.get('commit') or '')[:10], 'report': report}
 
 
@@ -891,9 +1123,122 @@ def favor_info(client, att, R):
     return {'currency': FAVOR_CURRENCY, 'cert': cert, 'writ': writ, 'vendor': att['vendors']}
 
 
+def _by_name(client):
+    """{English item name: id} of the client's items: the lowest id of a name, one a vendor buys first."""
+    out = {}
+    for iid, it in sorted(client['items'].items(), key=lambda x: (0 if x[1].get('sell') else 1, x[0])):
+        if it['name']:
+            out.setdefault(it['name'].strip(), iid)
+    return out
+
+
+def crate_bundles(client, item, by_name):
+    """[(item, count)] the bundles that fill a Waylaid Crate: the names its use spell's description gives
+    ("$M3 Peacebloom"), the count the spell's effect n-1 has; None when the client names none or a name is
+    no item."""
+    use = client['use'].get(item)
+    found = BUNDLE.findall(client['desc'].get(use, '') if use else '')
+    if not found:
+        return None
+    effects = {_int(e.get('EffectIndex')): e for e in client['spellEffects'].get(use, [])}
+    out = []
+    for n, name in found:
+        iid = by_name.get(name.strip())
+        e = effects.get(int(n) - 1)
+        count = _int(e.get('EffectBasePointsF')) if e else 0
+        if not iid or count <= 0:
+            return None
+        out.append((iid, count))
+    return out[:MAX_BUNDLES]
+
+
+def trade_info(client, att, R, specs, writ_rep, npcs_used, quests_used, extra):
+    """F-345: CRATE, WRIT, FAVORQ, SPEC, QC and the trade factions (TFAC) for the data; the NPCs they name go into
+    npcs_used (those AllTheThings' zone files lack into extra: {npc: (name, point, faction)}), the
+    specialisations' quests into quests_used. A specialisation the sources cannot follow stops the build."""
+    trade = att.get('trade') or empty_trade()
+    by_name = _by_name(client)
+    rep = {'crates': 0, 'crates without bundles': [], 'crates without favor': [], 'writs': 0, 'writs with reputation': 0}
+
+    def npc(rec, fac=''):
+        if not rec:
+            return 0
+        nid, name, point = rec
+        npcs_used.add(nid)
+        if nid not in att['npcs']:
+            extra.setdefault(nid, (name, point, fac))
+        return nid
+
+    CRATE = {}
+    for item, it in sorted(client['items'].items()):
+        m = CRATE_NAME.match(it['name'])
+        if not m:
+            continue
+        info = trade['crates'].get(item, {})
+        sealed = trade['sealed'].get(info.get('sealed'), {})
+        bundles = crate_bundles(client, item, by_name)
+        if not bundles:
+            rep['crates without bundles'].append(item)
+        if not sealed.get('favor'):
+            rep['crates without favor'].append(item)
+        turn = f'{npc(sealed.get("A"), "A")}.{npc(sealed.get("H"), "H")}'
+        CRATE[item] = (f'{TIER_WORD[m.group(1)]}:{1 if info.get("made") else 0}:{sealed.get("favor", 0)}:'
+                       f'{info.get("sealed", 0)}:{turn}:' + ','.join(f'{i}:{n}' for i, n in bundles or []))
+    rep['crates'] = len(CRATE)
+
+    WRIT = {}
+    for writ, w in sorted(trade['writs'].items()):
+        it = client['items'].get(writ)
+        if not it:
+            continue
+        r = writ_rep.get(writ, 0)
+        if r:
+            rep['writs with reputation'] += 1
+        # without a customer the place the data gives (a trunk), "uiMapID/x/y"
+        where = '' if w['npc'] else (w.get('point') or '').replace(':', '/')
+        WRIT[writ] = (f'{w["quest"]}:{w["item"]}:{w["n"]}:{w["rank"]}:{w["skill"]}:{npc(w["npc"], w["faction"])}:'
+                      f'{w["faction"]}:{w["level"] or it.get("level", 0)}:{r}:{where}')
+    rep['writs'] = len(WRIT)
+
+    FAVORQ = {}
+    for qid, q in sorted(trade['intro'].items()):
+        FAVORQ[qid] = f'{q["favor"]}|{q["faction"]}|{q["pre"]}|{npc(q["npc"], q["faction"])}|{q["name"]}'
+
+    TFAC = {}
+    for side, name in TRADE_FACTION_NAMES.items():
+        for iid, it in sorted(client['items'].items()):
+            if it['name'] == f'{name} Tabard' and it.get('faction'):
+                TFAC[side] = it['faction']
+                break
+
+    SPEC, QC = {}, {}
+    listed = {int(l.split(':')[0]) for lst in R.values() for l in lst}
+    facts = quest_facts(att.get('base'), [q for p in specs for q in p['quests']])
+    for p in specs:
+        sp = int(p['spell'])
+        if not client['names'].get(sp):
+            raise SystemExit(f'tools/prof_specs.json: spell {sp} is not in the client (SpellName)')
+        level, rank = 0, 0
+        for q in p['quests']:
+            if q not in att['quests']:
+                raise SystemExit(f'tools/prof_specs.json: quest {q} of spell {sp} is not in AllTheThings')
+            quests_used.add(q)
+            f = facts.get(q) or {}
+            level = max(level, att['quests'][q][1] or 0, f.get('lvl') or 0)
+            rank = max(rank, (att.get('learned') or {}).get(q) or 0, f.get('learned') or 0)
+            if f.get('cost'):
+                QC[q] = ','.join(f'{i}:{n}' for i, n in f['cost'])
+        unlocks = [x for x in (att.get('spec_blocks') or {}).get(p.get('block') or '', []) if x != sp and x in listed]
+        SPEC[sp] = (f'{int(p["skill"])}:{p["group"]}:{int(p.get("needs") or 0)}:{rank}:{level}:'
+                    + '.'.join(str(q) for q in p['quests']) + ':' + '.'.join(str(x) for x in unlocks))
+    rep['specs'] = len(SPEC)
+    return {'CRATE': CRATE, 'WRIT': WRIT, 'FAVORQ': FAVORQ, 'TFAC': TFAC, 'SPEC': SPEC, 'QC': QC, 'report': rep}
+
+
 def empty():
     return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
             'FAVOR': {'currency': FAVOR_CURRENCY, 'cert': {}, 'writ': {}, 'vendor': {'A': [], 'H': []}},
+            'CRATE': {}, 'WRIT': {}, 'FAVORQ': {}, 'TFAC': {}, 'SPEC': {}, 'QC': {},
             'L': {}, 'TD': {}, 'client': '', 'source': '', 'report': {}}
 
 
@@ -956,6 +1301,19 @@ def drop_recipes(data):
     return {npc: ','.join(sorted(v, key=lambda x: int(x.split(':')[0]))) for npc, v in out.items()}
 
 
+def favor_items(data):
+    """{item: 1 crate, 2 sealed crate, 3 writ} of CRATE and WRIT (ns.PROF_FAVOR_ITEMS)."""
+    out = {}
+    for item, line in (data.get('CRATE') or {}).items():
+        out[int(item)] = 1
+        sealed = _int(str(line).split(':')[3]) if str(line).count(':') >= 3 else 0
+        if sealed:
+            out.setdefault(sealed, 2)
+    for item in (data.get('WRIT') or {}):
+        out.setdefault(int(item), 3)
+    return out
+
+
 def render(data, built):
     out = ['-- GENERATED by tools/build_professions.py. Do not edit; rebuild instead.',
            f'-- Sources: the WoW Forever client tables ({data.get("client") or "none"}) and AllTheThings Forever data',
@@ -985,6 +1343,15 @@ def render(data, built):
            '-- CAMP: "item:skillLine:rank:useSpell:recipeSpell:slots:overItem".',
            '-- TR: [skill line] = { npc, ... } the trainers with a place (AllTheThings\' zone files), each in N.',
            '-- L: [spell] = copper a trainer read in the game asks. TD: [npc] = the time of its reading the data holds.',
+           '-- F-345: CRATE: [Waylaid Crate] = "tier:made:favor:sealed:npcA.npcH:item:n,item:n,..." (tier 1-4, made 1 for',
+           '-- crafted goods, the favor of the sealed crate, its item, the turn-in NPCs in N, 0 unknown; the bundles, one of',
+           '-- them fills it). WRIT: [Craftsman\'s Writ] = "quest:item:n:rank:skill line:npc:faction:level:reputation:where"',
+           '-- (the item asked, rank 2-4, the customer in N or 0, A/H/empty, reputation 0 unknown, without a customer the',
+           '-- place "uiMapID/x/y" or empty). FAVORQ: [quest] =',
+           '-- "favor|faction|pre|npc|name" the trade camp\'s one-time quests. TFAC: { A = faction id, H = ... } the trade',
+           '-- factions. SPEC: [spell] = "skill line:group:needs:rank:level:quest.quest...:recipe.recipe..." the',
+           '-- specialisations (group: the paths that exclude each other; the quests of both factions in Q; the recipes',
+           '-- only that path learns). QC: [quest] = "item:n,..." what a specialisation quest asks to bring.',
            # the cooldown recipes once more, outside the lazy table: the cooldown exchange (F-232, D-163)
            # checks and reads them at login and on every message without building the data (D-28)
            '-- PROF_COOLDOWNS: CD again, read without building PROFESSIONS (Gear/ProfCooldowns.lua), and the cooldown',
@@ -999,6 +1366,12 @@ def render(data, built):
            '-- PROF_DROPS: [npc] = "item:skill line:rank,..." the recipe items a mob drops (I\'s D<npc>), read without',
            '-- building PROFESSIONS (the boss view of Dungeons and Raids, F-250).',
            'ns.PROF_DROPS = {' + ','.join(f'[{k}]={lua_str(v)}' for k, v in sorted(drop_recipes(data).items())) + '}',
+           '-- PROF_FAVOR_ITEMS: [item] = 1 a Waylaid Crate, 2 a sealed crate, 3 a Craftsman\'s Writ (CRATE, WRIT; F-345): the',
+           '-- item tooltip asks it before it builds PROFESSIONS.',
+           'ns.PROF_FAVOR_ITEMS = {' + ','.join(f'[{k}]={v}' for k, v in sorted(favor_items(data).items())) + '}',
+           '-- PROF_WRIT_QUESTS: [quest] = Craftsman\'s Writ (WRIT): the turn-in that measures a writ\'s reputation, read',
+           '-- without building PROFESSIONS (D-28).',
+           'ns.PROF_WRIT_QUESTS = {' + ','.join(f'[{int(str(v).split(":")[0])}]={int(k)}' for k, v in sorted((data.get('WRIT') or {}).items())) + '}',
            'ns.PROFESSIONS = {',
            f'    built = {lua_str(built)}, client = {lua_str(data.get("client") or "")}, source = {lua_str(data.get("source") or "")},',
            '    P = { ' + ', '.join(f'{{ {s}, {lua_str(k)} }}' for s, k in data['P']) + ' },',
@@ -1026,6 +1399,13 @@ def render(data, built):
     out.append('        cert = ' + _num_map(F['cert'], indent=8) + ',')
     out.append('        writ = ' + _num_map(F['writ'], indent=8) + ',')
     out.append('    },')
+    out.append('    CRATE = ' + _str_map(data.get('CRATE') or {}, per_line=2) + ',')
+    out.append('    WRIT = ' + _str_map(data.get('WRIT') or {}, per_line=3) + ',')
+    out.append('    FAVORQ = ' + _str_map(data.get('FAVORQ') or {}, per_line=2) + ',')
+    tf = data.get('TFAC') or {}
+    out.append('    TFAC = { ' + ', '.join(f'{k} = {int(v)}' for k, v in sorted(tf.items())) + ' },')
+    out.append('    SPEC = ' + _str_map(data.get('SPEC') or {}, per_line=2) + ',')
+    out.append('    QC = ' + _str_map(data.get('QC') or {}, per_line=3) + ',')
     out.append('}')
     # the addon builds the table on first use (Core/LazyData.lua)
     return lua_data.lazy('\n'.join(out) + '\n', 'PROFESSIONS', len(data['P']))
@@ -1040,6 +1420,8 @@ def main(argv=None):
     ap.add_argument('--sv', nargs='*', help='Amisia SavedVariables with trainers read in the game (default: '
                     'those build_scan_archive finds)')
     ap.add_argument('--trainers', default=TRAINERS, help='the trainer archive (default tools/trainer_archive.json)')
+    ap.add_argument('--specs', default=SPECS, help='the specialisations (default tools/prof_specs.json)')
+    ap.add_argument('--writ-rep', default=WRIT_REP, help='the reputation writs gave (default tools/writ_rep.json)')
     ap.add_argument('--out', default=OUT)
     ap.add_argument('--empty', action='store_true', help='write the file without data')
     args = ap.parse_args(argv)
@@ -1060,7 +1442,8 @@ def main(argv=None):
         trainers = update_trainers(svs, args.trainers)
         import client_tables
         known = known_item_ids(args.wago, *[d for _, d in client_tables.sources()])
-        data = combine(client, att, seen, read_cooldown_file(), trainers, known)
+        writ_rep = update_writ_rep(svs, args.writ_rep)
+        data = combine(client, att, seen, read_cooldown_file(), trainers, known, read_specs(args.specs), writ_rep)
     text = render(data, time.strftime('%Y-%m-%d'))
     old = None
     if os.path.exists(args.out):
@@ -1085,6 +1468,10 @@ def main(argv=None):
         f'offers not in the data: {tr.get("offers not in the data", 0)}')
     log(f'  recipes a quest teaches: {rep.get("quest recipes", 0)}, phantom recipe items left out: '
         f'{rep.get("phantom items", 0)}')
+    tr2 = rep.get('trade') or {}
+    log(f'  crates: {tr2.get("crates", 0)} (without bundles: {tr2.get("crates without bundles") or "none"}, without favor: '
+        f'{tr2.get("crates without favor") or "none"}), writs: '
+        f'{tr2.get("writs", 0)} ({tr2.get("writs with reputation", 0)} with reputation), specialisations: {tr2.get("specs", 0)}')
     cd = rep.get('cooldowns') or {}
     log(f'  sell prices (estimate): {len(data["S"])} reagents; cooldown recipes: {cd.get("recipes", 0)} '
         f'(from the {cd.get("from", "-")})')

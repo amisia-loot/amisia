@@ -124,3 +124,12 @@ Nutzer 2026-12-21: "Passt, alle Vorschläge" ->
 - Frage 2: eigene Einstellung "Kisten und Aufträge im Item-Tooltip", ab Werk an.
 - Frage 3: Spezialisierungen als Karte auf der Seite des Berufs.
 - Frage 4: der eigene Stand bei der Handelsfraktion im Kopf von "Aufträge".
+
+Beim Bau (2026-12-21, DECISIONS D-254) geändert:
+- Der Umschalter heißt "Rezepte | Kisten | Handwerksaufträge": "Aufträge" heißen auf der Seite schon die Gildenaufträge (F-231).
+- Die Spezialisierungen sind ein Link "Spezialisierung" im Kopf des Berufs, der ihre eigene Ansicht öffnet; für eine Karte hat der
+  Kopf keinen Platz.
+- Die Spezialisierungs-Quests (Geber, Ort, Stufe, Rang, was mitzubringen ist) kommen aus AllTheThings statt QuestieDB: QuestieDB
+  kennt die Mengen nicht.
+- Die Fraktion eines Auftrags nennt keine Quelle: alle Aufträge stehen für beide Fraktionen da (das Abnahmekriterium "Aufträge der
+  anderen Fraktion fehlen" gilt erst, wenn eine Quelle sie nennt). 13 Aufträge haben keinen Kunden: dort der Ort aus AllTheThings.

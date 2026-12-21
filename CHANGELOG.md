@@ -5,6 +5,14 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(professions): crates, crafting writs and specialisations on the professions page (F-345)
+
+    Under Professions > Merchant's Favor two new views: the Waylaid Crates with the bundles that fill them, how many you
+    have, the favor and where to turn them in, and the Crafting Writs with the item asked, the customer, the reputation and
+    who of your guild can make it. A profession with specialisations (Blacksmithing, Engineering, Leatherworking) has a link
+    "Specialisation" with the quests of your faction, what to bring and the recipes each path unlocks. Crates and writs
+    explain themselves in their item tooltip.
+
 - feat(gear): the gear planner knows where 71 more items come from, from the WoWSims item database (F-346)
 
     Items no other source explained now have one, above all the dungeon set pieces Deliana in Ironforge and Mokvar

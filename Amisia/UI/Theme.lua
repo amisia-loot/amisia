@@ -851,6 +851,9 @@ T.PROFPAGE = {
     -- the tab Aufträge (F-231): rows ORDER_H high (at least ORDER_ROWS): the item's icon in the rounded ring, "4x
     -- [Item]" and under it the order's line from ROW_TEXT_X; at the right up to two red buttons ORDER_ACT_GAP apart
     ORDER_ROWS = 9, ORDER_H = 34, ORDER_ACT_GAP = 4, ORDER_ACT_W = 190,
+    -- Kisten, Handwerksaufträge, Spezialisierung (F-345): the rows of the orders (ORDER_ROWS, ORDER_H); the first
+    -- line leaves FAVOR_ACT_W for the writ's "Rezept"; the head's link "Spezialisierung" centred on line 2
+    FAVOR_ACT_W = 70,
     -- "Auftrag stellen" beside "Fragen" in the recipe's guild box, ORDER_BTN_GAP after it
     ORDER_BTN_GAP = 4,
     -- the head row's seven tabs (F-231) TAB_ROW_GAP apart (T.TAB_GAP elsewhere), so they fit the page's width
