@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.161.2",
+version="2.162.0",
 versions={
+{"2.162.0",{
+{"F-345","Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen","Crates, crafting writs and specialisations on the professions page","forever"},
+{"F-346","Item-Quellen aus WoWSims","The gear planner knows where 180 more items come from, and has more simulation sets","gear"},
+}},
 {"2.161.2",{
 {"F-343","Bonus-Boss: Umbrinoth zählt nicht zum Durchgang","Umbrinoth is marked as the Barrow Deeps' bonus boss, and a clear no longer needs him","dungeons"},
 {"F-342","Weitergegebene Gruppenbeute zählt nur einmal","An item someone won by group loot only to hand out counts once, for whoever got it","all"},
@@ -30,12 +34,6 @@ versions={
 }},
 {"2.160.0",{
 {"F-179","Dungeonquest-Geber auf der Weltkarte","Amisia's pins on the world map are off until you switch them on","dungeons"},
-}},
-{"2.159.0",{
-{"F-328","Düsterbruch in drei Teilen: Ost, West und Nord","Dire Maul is three dungeons: East, West and North","dungeons"},
-{"F-329","Der Teil von Düsterbruch steht schon beim Betreten fest","Amisia knows the wing of Dire Maul as you walk in","dungeons"},
-{"F-330","Der Flügel des Scharlachroten Klosters steht schon beim Betreten fest","The wings of the Scarlet Monastery are known at their doors too","dungeons"},
-{"F-327","Charaktere im Item-Tooltip nur, wenn es kein anderes Addon zeigt","The item tooltip leaves your characters to another addon that names them already","characters"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.162.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.162.0) (2026-12-21)
+
+[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.2...v2.162.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+
 - feat(professions): crates, crafting writs and specialisations on the professions page (F-345)
 
     Under Professions > Merchant's Favor two new views: the Waylaid Crates with the bundles that fill them, how many you
