@@ -117,8 +117,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-346 Item-Quellen aus WoWSims
-- Version: -
-- Status: geplant
+- Version: 2.162.0
+- Status: gebaut
 - Prüfung: Wenn du im Ausrüstungsplaner ein Teil des Dungeon-Sets 2 (z. B. von "Battlegear of Heroism") ansiehst, dann steht als Quelle der Händler Deliana (Eisenschmiede) bzw. Mokvar (Orgrimmar).
 - Prüfung: Wenn du im Planer "ohne bekannte Quelle" einschaltest, dann sind es 71 Items weniger als vorher.
 - Notiz: DECISIONS D-252. Nur für Items, die keine andere Quelle erklärt, nur Phase 1.
@@ -2239,8 +2239,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-170, Spec `docs/specs/2026-11-25-amisia-versionen.md` (Nutzer 2026-11-25: "Eigene Seite"). Alle Clients (Reiter Gilde, auch TBC/Era); die Liste auf "Über und Befehle" ist jetzt eine Zeile mit Link.
 
 ### F-345 Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen
-- Version: -
-- Status: geplant
+- Version: 2.162.0
+- Status: gebaut
 - Prüfung: Wenn du unter Berufe > Händlergunst "Kisten" wählst, dann stehen 30 Kisten nach Stufe, jede mit ihren Bündeln, Mengen und der Gunst, und eine Kiste aus deinen Taschen steht oben.
 - Prüfung: Wenn du von einem Bündel genug in Taschen oder Bank hast, dann ist seine Zeile grün.
 - Prüfung: Wenn du "Handwerksaufträge" wählst, dann steht jeder Auftrag mit Item, Rang, Kunde und Zone; ein Klick auf die Zeile setzt den Wegpunkt zum Kunden.
