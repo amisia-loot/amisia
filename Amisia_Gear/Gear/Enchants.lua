@@ -1,9 +1,6 @@
--- Enchant suggestions per slot (F-128, spec docs/specs/2026-10-31-verzauberungen.md): what is on a
--- worn item, which permanent enchantments fit it (Data/EnchantData.lua from the client tables) and
--- what each brings the own spec against the one on it (ns.BisStatsChange: the same model as the
--- upgrades), with their sources (a recipe of Enchanting or Engineering, an item such as an armour kit
--- or a scroll), reagents and the guild's crafters (ns.Prof, ns.Crafters). Only the worn item, no
--- temporary enchantments, nothing is sent or saved. The goals window and the slot card show it.
+-- Enchant suggestions per slot (F-128, docs/specs/2026-10-31-verzauberungen.md): which permanent enchantments (Data/EnchantData.lua)
+-- fit a worn item and what each brings the own spec against the one on it (ns.BisStatsChange), with sources, reagents and the
+-- guild's crafters. Only the worn item, no temporary enchantments, nothing sent or saved. The goals window and slot card show it.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -52,7 +49,6 @@ end
 
 function E.Available() return ns.HasData("ENCHANT") end
 
--- The enchantment id of an item link ("item:id:enchant:..."), nil without one.
 function E.OfLink(link)
     link = ns.Plain(link)
     local id = type(link) == "string" and tonumber(link:match("item:%-?%d+:(%d*)"))
@@ -73,8 +69,7 @@ local function sourceName(s)
     return itemName(s.id)
 end
 
--- The name of an enchantment: its recipe's or item's name from the client, else the English name
--- of the data, else "Verzauberung <id>".
+-- The name of an enchantment: its recipe's or item's name from the client, else the English name of the data, else "Verzauberung <id>".
 function E.Name(id)
     local d = data()
     local list = d and d.src[id] or {}
@@ -91,8 +86,7 @@ function E.Name(id)
     return L["Verzauberung %d"]:format(id)
 end
 
--- The icon of an enchantment (the planner's enchant square, F-149): its recipe's spell icon or its
--- item's icon from the client, recipes first; nil when the client has none.
+-- The icon of an enchantment (the planner's enchant square, F-149): its recipe's spell icon or its item's icon, recipes first; nil when none.
 function E.Icon(id)
     local d = data()
     local list = d and d.src[id] or {}
@@ -113,8 +107,6 @@ function E.Icon(id)
     return nil
 end
 
--- The scoring stats of an enchantment ({ AGI = 3, ... }); weapon damage becomes damage per second
--- with the weapon's speed.
 function E.Stats(id, speed)
     local d = data()
     local e = d and d.ench[id]
@@ -131,7 +123,6 @@ function E.Stats(id, speed)
     return out
 end
 
--- "+3 Beweglichkeit, +2 Ausdauer" (weapon damage as it stands on the item: "+3 Waffenschaden").
 function E.Text(id)
     local d = data()
     local e = d and d.ench[id]
@@ -177,11 +168,9 @@ end
 
 local function playerLevel() return tonumber(ns.Plain(UnitLevel("player"))) or 60 end
 
--- The suggestions for the worn item of a slot (a key of Gear.SLOTS): { slotKey, link, current =
--- { id, name, text } or nil, list = { { id, name, text, total, score, fx, later, sources } },
--- better (one scored row brings more) }; nil when the slot is empty or nothing fits its item.
--- The list: what brings more for the own spec first (by the model's percent, else the weighted
--- score), then what does more than the scoring counts (procs, resistances, skills) without a number.
+-- The suggestions for the worn item of a slot (a key of Gear.SLOTS): { slotKey, link, current = { id, name, text } or nil,
+-- list = { { id, name, text, total, score, fx, later, sources } }, better }; nil when the slot is empty or nothing fits.
+-- The list: what brings more for the own spec first (model percent, else weighted score), then what does more than the scoring counts (procs, resistances, skills).
 function E.ForSlot(slotKey, opts)
     local d = data()
     if not d then return nil end
@@ -204,7 +193,6 @@ function E.ForSlot(slotKey, opts)
     local curId = E.OfLink(link)
     local cur = curId and E.Stats(curId, speed) or {}
     local level = playerLevel()
-    -- the options once for every candidate (ns.BisStatsChange would build them again for each)
     opts = opts or (ns.BisOpts and ns.BisOpts()) or nil
     local out = { slotKey = slotKey, link = link, list = {}, better = false }
     if curId then out.current = { id = curId, name = E.Name(curId), text = E.Text(curId) } end
@@ -255,7 +243,6 @@ function E.ForSlot(slotKey, opts)
     return out
 end
 
--- The short gain text of a row: "+1,8 %" (the model), "+12" (the weighted score) or "".
 function E.GainText(row)
     if not row.scored then return "" end
     if type(row.total) == "number" then return ns.UpgradePct(row.total) end
@@ -277,8 +264,7 @@ function E.SourceText(row)
     return text
 end
 
--- The tooltip of a row: name, stats, every source with its reagents (count in the bags) and who of
--- the guild can make it.
+-- The tooltip of a row: name, stats, every source with its reagents (count in the bags) and who of the guild can make it.
 function E.Tooltip(owner, row)
     GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
     GameTooltip:AddLine(row.name, 1, 0.82, 0)
@@ -312,8 +298,7 @@ function E.Tooltip(owner, row)
     GameTooltip:Show()
 end
 
--- A click on a row: Shift puts the recipe's or item's link into the chat; else the map target on
--- the first source with a place (a trainer, a vendor of the recipe), or on the item's sources.
+-- A click on a row: Shift puts the recipe's or item's link into the chat; else the map target on the first source with a place, or on the item's sources.
 function E.Click(row)
     local s = row.sources[1]
     if IsShiftKeyDown and IsShiftKeyDown() then
@@ -348,7 +333,6 @@ function E.Click(row)
     ns.msg(L["Für diese Verzauberung kennt Amisia keinen Ort."])
 end
 
--- The slot card's line: "Verzauberung: <jetzt> · besser: <Name> (+x,x %)", nil without a section.
 function E.CardLine(slotKey)
     local ok, res = pcall(E.ForSlot, slotKey)
     if not ok or not res then return nil end

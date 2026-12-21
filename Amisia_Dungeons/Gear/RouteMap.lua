@@ -1,17 +1,12 @@
--- The own routes on the world map (F-167, D-97): the route of Gear/Routes.lua drawn on a layer of
--- Amisia's own, the click layer of the route mode and the route bar. Built the way of MapPins.lua
--- (D-64): the route layer is one frame of Amisia's, a child of the map canvas
--- (WorldMapFrame.ScrollContainer.Child), without mouse; its lines (the client's CreateLine on that
--- frame, else small dots) and Amisia's own buttons as the numbered stops stand on it by normalized
--- x/y; it reads the shown map and the canvas only in its own OnUpdate, which runs only while the map
--- shows. No data provider, pin pool, template, hook or script of the map, no write into it.
---
--- The click layer (overlay) is a second frame of Amisia's on the canvas, above the pins, shown only
--- while a tool ("Stopp", "Zeichnen") is on, never made or shown in combat (a fight turns the tools
--- off); while it hides the map takes its clicks as before. The stops take the mouse only in the
--- route mode. The bar (AmisiaRouteBar) is a frame of UIParent, placed at the map's lower left corner
--- by reading the scroll container's place each frame (no anchor on a frame of the map), shown while
--- the map shows and "Routen-Leiste auf der Weltkarte zeigen" is on.
+-- The own routes on the world map (F-167, D-97): Gear/Routes.lua's route drawn on a layer of Amisia's own, the click layer
+-- of the route mode and the route bar. Built like MapPins.lua (D-64): the route layer is a mouse-less frame child of the
+-- map canvas (WorldMapFrame.ScrollContainer.Child) with lines (CreateLine, else dots) and numbered stop buttons by
+-- normalized x/y; it reads the map and canvas only in its own OnUpdate (runs only while the map shows). No data provider,
+-- pin pool, template, hook or script of the map, no write into it.
+-- The click layer (overlay) is a second frame above the pins, shown only while a tool ("Stopp", "Zeichnen") is on, never
+-- made or shown in combat (a fight turns the tools off). Stops take the mouse only in route mode. The bar (AmisiaRouteBar)
+-- is a UIParent frame placed at the map's lower left by reading the scroll container's place each frame (no anchor on a
+-- map frame), shown while the map shows and "Routen-Leiste auf der Weltkarte zeigen" is on.
 local ADDON, ns = ...
 ns.Load(function()
 local W, T = ns.W, ns.Theme
@@ -44,9 +39,6 @@ local function mapShown()
     return type(wm) == "table" and wm:IsShown() and true or false
 end
 
----------------------------------------------------------------------------
--- Drawing
----------------------------------------------------------------------------
 local function lineAt(i, x1, y1, x2, y2, color, thick, w, h)
     local l = lines[i]
     if not l then
@@ -201,11 +193,7 @@ local function safeDraw()
     end
 end
 
----------------------------------------------------------------------------
--- The click layer of the tools
----------------------------------------------------------------------------
--- Where the cursor stands on the canvas: x, y (0-1), or nil outside it (the canvas's place and scale
--- read, nothing of it changed; the click layer covers it exactly).
+-- Where the cursor stands on the canvas: x, y (0-1), or nil outside it (only reads the canvas; the click layer covers it).
 local function cursorAt()
     if not canvas or not GetCursorPosition then return nil end
     local cx, cy = GetCursorPosition()
@@ -218,7 +206,6 @@ local function cursorAt()
 end
 RM.CursorAt = cursorAt
 
--- The shown stop nearest to x, y within HIT pixels on the screen, or nil.
 local function stopNear(x, y)
     if not x or not seen.w or not seen.scale or seen.scale <= 0 then return nil end
     local best, bestD
@@ -290,16 +277,12 @@ local function makeOverlay()
     return overlay
 end
 
--- The click layer shows while a tool is on, the bar shows and no fight runs.
 local function syncOverlay()
     local want = R.Tool() ~= nil and bar ~= nil and bar:IsShown() and not inCombat()
     if want and not overlay then makeOverlay() end
     if overlay and overlay:IsShown() ~= want then overlay:SetShown(want) end
 end
 
----------------------------------------------------------------------------
--- The bar
----------------------------------------------------------------------------
 local TIPS = {
     route = { L["Route"], L["Der Routen-Modus: die Route auf dieser Karte zeigen und bearbeiten. Aus: die Karte ist wie immer."] },
     stop = { L["Stopp"], L["An: ein Klick auf die Karte setzt einen nummerierten Stopp. Rechtsklick auf einen Stopp: Beschriften, Reihenfolge, Löschen."] },
@@ -369,7 +352,6 @@ local function moreEntries()
 end
 RM.MoreEntries = moreEntries
 
--- the text at the bar's end: the counts, the stop being named, the offers
 local function infoText()
     if bar.labelFor then return L["Name für Stopp %d, Enter:"]:format(bar.labelFor) end
     local n = #R.Offers() + #R.PointOffers()
@@ -390,7 +372,6 @@ local function layoutBar()
         bar[key]:SetShown(on)
         if on then items[#items + 1] = bar[key] end
     end
-    -- the menu of the offers also while the mode is off
     if not on and #R.Offers() + #R.PointOffers() > 0 then
         bar.load:Show()
         items[#items + 1] = bar.load
@@ -428,7 +409,6 @@ local function commitName(text)
     if R.Current() then R.SetName(text) end
 end
 
--- The bar's field takes the label of stop i (Enter keeps it).
 function RM.LabelStop(i)
     local cur = R.Current()
     local s = cur and cur.stops[i]
@@ -448,7 +428,6 @@ local function makeBar()
     bar = CreateFrame("Frame", "AmisiaRouteBar", UIParent)
     bar:SetSize(200, P.BAR_H)
     bar:SetClampedToScreen(true)
-    -- its ground takes the clicks, so none falls through to the map under it
     bar:EnableMouse(true)
     W.Flat(bar, 0, 0, 0, P.BAR_SHADE)
     W.Border(bar, T.GOLD[1], T.GOLD[2], T.GOLD[3], 0.5)
@@ -499,7 +478,6 @@ local function placeBar()
     if type(l) ~= "number" or type(b) ~= "number" or not es or not us or us <= 0 then
         l, b, es, us = nil, nil, nil, nil
     end
-    -- often while the map shows: compared as numbers (no string made each time)
     if seen.barPlaced and l == seen.barL and b == seen.barB and es == seen.barES then return false end
     seen.barPlaced, seen.barL, seen.barB, seen.barES = true, l, b, es
     bar:ClearAllPoints()
@@ -513,7 +491,6 @@ local function placeBar()
     return true
 end
 
--- Returns true when the bar had to move.
 local function syncBar()
     if not bar then return end
     local want = mapShown() and ns.Get("map.routeBar") ~= false
@@ -525,12 +502,9 @@ local function syncBar()
     return moved
 end
 
----------------------------------------------------------------------------
--- The layer
----------------------------------------------------------------------------
--- Every frame while the map shows: a new map, a change of the route or of the canvas's size or scale
--- draws again; the bar and the click layer follow: looked at ten times a second, every frame while the map
--- window moves (this was Amisia's costliest script in the measurement of 2026-11-13).
+-- Every frame while the map shows: a new map, a change of the route or of canvas size or scale draws again; the bar and
+-- click layer follow, polled ten times a second and every frame while the map window moves (this was Amisia's costliest
+-- script in the 2026-11-13 measurement).
 local BAR_EVERY = 0.1
 local barWait = 0
 local function onUpdate(_, elapsed)
@@ -584,7 +558,6 @@ ns.Listen("ROUTES", function()
     end
 end)
 
--- For the tests: the layer, the click layer, the bar, the shown stops and lines.
 function RM.Layer() return layer end
 function RM.Overlay() return overlay end
 function RM.Bar() return bar end

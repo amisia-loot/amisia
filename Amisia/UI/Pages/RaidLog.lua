@@ -1,14 +1,12 @@
--- Raid log: the timeline of one raid (start, late raiders, raiders from the bench, every boss
--- attempt, the end) with the details of an attempt, the bench of the raid and its Discord text.
--- Everyone sees the timeline and the bench; entering bosses, editing the bench and the Discord text
--- are for officers.
+-- Raid log: the timeline of one raid (start, late raiders, bench, every boss attempt, the end) with an attempt's details,
+-- the raid's bench and its Discord text. Everyone sees timeline and bench; entering bosses, editing the bench and the Discord text are for officers.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 local LOG_ROWS, BENCH_ROWS, ROW_H = 12, 10, 22
 local MAX_PARTS = 6
-local OUTSIDE_FOR = 600   -- seconds: the group outside offered for "Alle eintragen"
+local OUTSIDE_FOR = 600 -- seconds: the group outside offered for "Alle eintragen"
 local GREY, GREEN, RED, ORANGE, LABEL = T.GREY, T.GREEN, "|cffe05a5a", T.ORANGE, T.LABEL
 local SRC_TEXT = { enc = L["Kampf"], kill = L["Kampf (Ende)"], loot = L["Lootfenster"], hand = L["von Hand"] }
 local VIEWS = { verlauf = "verlauf", log = "verlauf", bench = "bench", ersatzbank = "bench", ersatz = "bench", discord = "discord",
@@ -16,23 +14,21 @@ local VIEWS = { verlauf = "verlauf", log = "verlauf", bench = "bench", ersatzban
 local KIND_ORDER = { start = 1, late = 2, bench = 2, kill = 3, pull = 4, ["end"] = 5 }
 
 local page
-local view = "verlauf"   -- kept until logout
-local chosenRaid         -- session id, "next" (tonight before the raid), or nil for the default
-local chosenKill         -- the attempt in the detail area, or "pull" for the running one
-local adding = false     -- the "Boss eintragen" line is open
+local view = "verlauf" -- kept until logout
+local chosenRaid -- session id, "next" (tonight before the raid), or nil for the default
+local chosenKill -- the attempt in the detail area, or "pull" for the running one
+local adding = false -- the "Boss eintragen" line is open
 local addOk = true
-local addName, addAt     -- the boss to enter, and the time of its loot window
-local addFor             -- the raid the "Boss eintragen" line was opened for
-local benchName          -- the name chosen in the bench line
-local part = 1           -- the Discord part shown
-local discordText = ""   -- what the read-only box holds
-local discordFor         -- the raid and the part the box holds
+local addName, addAt -- the boss to enter, and the time of its loot window
+local addFor -- the raid the "Boss eintragen" line was opened for
+local benchName -- the name chosen in the bench line
+local part = 1 -- the Discord part shown
+local discordText = "" -- what the read-only box holds
+local discordFor -- the raid and the part the box holds
 local discordPart
 local focusDiscord = false
 
----------------------------------------------------------------------------
 -- Helpers
----------------------------------------------------------------------------
 local function hm(t) return date("%H:%M", t or 0) end
 
 -- "05.10." (English "Oct 5") from "2026-10-05".
@@ -67,8 +63,7 @@ local function shownView()
     return view
 end
 
--- The raid the page shows, or "next" for tonight before the raid: the chosen one, else the
--- recording, else (bench view) tonight, else the newest raid.
+-- The raid the page shows, or "next" for tonight before the raid: the chosen one, else the recording, else (bench view) tonight, else the newest.
 local function chosen()
     local act = ns.Active()
     if chosenRaid == "next" and not act then return "next" end
@@ -119,9 +114,7 @@ local function countsText(s)
     return table.concat(parts, " · ")
 end
 
----------------------------------------------------------------------------
 -- Verlauf
----------------------------------------------------------------------------
 local function timeline(s)
     local out = {}
     if type(s) ~= "table" then return out end
@@ -212,7 +205,6 @@ local function buildLog(f)
     -- no raid yet: the page says so over the list instead of an empty table
     V.empty = V:Empty(440)
 
-    -- the detail area under the list
     V.title = W.Text(V, T.FONT.title, 490)
     V.title:SetPoint("TOPLEFT", V.list, "BOTTOMLEFT", 6, -6)
     V.del = W.Button(V, L["Löschen##Knopf"], 90, function()
@@ -432,9 +424,7 @@ local function refreshLog(V, s)
     V.detail:SetText(table.concat(detailLines(s, k), "\n"))
 end
 
----------------------------------------------------------------------------
 -- Ersatzbank
----------------------------------------------------------------------------
 -- The bench the view works on: a raid, or tonight's (nil while nothing is entered).
 local function benchOf(s)
     if s == "next" then return tonightBench() end
@@ -462,7 +452,6 @@ local BENCH_COLS = { { "name", 6, 128, "Name" }, { "since", 138, 36, L["Seit"] }
 
 local function buildBench(f)
     local B = W.Page(f, { view = true })
-    -- whose bench, then the entry line (officers)
     B:Bands({ "line", "row" })
     B.label = B:Line(1)
     B.pick = W.Picker(B, 200, function(v) benchName = v end)
@@ -576,9 +565,7 @@ local function refreshBench(B, s)
     end
 end
 
----------------------------------------------------------------------------
 -- Discord
----------------------------------------------------------------------------
 local function setDiscord(D, text, s)
     discordText = text or ""
     discordFor, discordPart = type(s) == "table" and s.id or nil, part
@@ -589,7 +576,6 @@ end
 
 local function buildDiscord(f)
     local D = W.Page(f, { view = true })
-    -- the parts as chips, the text down to the footer
     local top = D:Bands({ "row" })
     D.chips = {}
     for i = 1, MAX_PARTS do
@@ -607,8 +593,7 @@ local function buildDiscord(f)
     D.area = W.ReadOnlyArea(D, function() return discordText or "" end)
     D.area:SetPoint("TOPLEFT", 0, top)
     D.area:SetPoint("BOTTOMRIGHT", 0, D:Bottom())
-    -- the text is kept while the box has the focus (a live raid changes it every minute and would
-    -- take the selection away); leaving the box brings it up to date
+    -- the text is kept while the box has the focus (a live raid changes it every minute and would take the selection away); leaving the box brings it up to date
     D.area.box:SetScript("OnEditFocusLost", function()
         if page and page:IsShown() and D:IsShown() then ns.Refresh() end
     end)
@@ -647,9 +632,7 @@ local function refreshDiscord(D, s)
         #parts > 1 and L[" Teil %d von %d."]:format(part, #parts) or ""))
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function setView(v)
     view = v
     if v == "bench" then ns.RequestGuildRoster() end
@@ -677,8 +660,6 @@ ns.RegisterPanel{ key = "raidlog", label = L["Raid-Log"], sub = L["Bosse, Beute 
     create = function(parent)
         local f = W.Page(parent)
         page = f
-        -- the head row: the raid and entering a boss (officers); then the counts and the views
-        -- (the Discord text is the view "Discord")
         f:Bands({ "row", "line", "row" })
         f.raid = W.Picker(f, 220, function(v)
             chosenRaid = v

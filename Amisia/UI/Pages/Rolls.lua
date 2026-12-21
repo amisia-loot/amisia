@@ -1,15 +1,13 @@
 -- Rolls: the running round and the last rounds of this session; the floating roll window stays.
--- The head row's links (D-167): "Wurf eintragen" while a round takes rolls by hand (a dialog, as
--- /amisia wurf), "Erneut ansagen" while the loot window has something to announce (as /amisia ansage).
+-- Head links (D-167): "Wurf eintragen" while a round takes hand rolls (as /amisia wurf), "Erneut ansagen" while the loot window has something to announce (as /amisia ansage).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
--- rows of 22 down to the footer (two hint lines): 44 + 18 x 22 = 440 of the 438 the content leaves
+-- rows of 22 down to the footer: 44 + 18 x 22 = 440 of the 438 the content leaves
 local ROWS, ROW_H = 18, 22
 
--- One line for a round: time, item, and the winner with kind and plus-one, the tie, or the state;
--- then the boss fight lockdown and the rolls entered by hand.
+-- One round per line: time, item, winner (kind, plus-one), tie or state; then the boss fight lockdown and hand rolls.
 local function roundLine(r)
     local list = ns.RollRanking(r)
     local who
@@ -38,13 +36,11 @@ local function roundLine(r)
 end
 ns.RoundLine = roundLine
 
--- the last rounds: one column of 578 px (the list is 590 wide, its scroll bar beside it)
 local COLS = { { "text", 6, 578, L["Letzte Runden"] } }
 
 ns.RegisterPanel{ key = "rolls", label = "Rolls", sub = L["Die laufende Würfelrunde und wer gewürfelt hat."], icon = "Interface\\Icons\\INV_Misc_Dice_01", order = 20, group = "raid", officer = true,
     create = function(parent)
         local f = W.Page(parent)
-        -- the head row: the running round, the roll window at the right
         f:Bands({ "row" })
         f.current = W.Text(f, T.FONT.body)
         f.open = W.Button(f, L["Roll-Fenster"], 120, function() ns.ShowRollFrame() end)
@@ -86,8 +82,7 @@ ns.RegisterPanel{ key = "rolls", label = "Rolls", sub = L["Die laufende Würfelr
         f.empty:SetShown(#list == 0)
     end }
 
--- "Wurf eintragen": name and number in one box, read like /amisia wurf ("Vulo Sturmwind 87 os");
--- a wrong line keeps the dialog open with the reason in the chat.
+-- "Wurf eintragen": name and number in one box, read like /amisia wurf ("Vulo Sturmwind 87 os"); a wrong line keeps the dialog open with the reason in the chat.
 local function rollBox(d) return (d.GetEditBox and d:GetEditBox()) or d.editBox or d.EditBox end
 local USAGE = L["Name und Zahl, etwa: Vuloo 87 (Offspec: Vuloo 87 os)"]
 local function addRoll(d)
@@ -120,7 +115,6 @@ StaticPopupDialogs["AMISIA_ADD_ROLL"] = {
     preferredIndex = 3,
 }
 
--- the links come and go with the loot window and the rounds
 ns.Listen("LOOT_WINDOW", function()
     if ns.CurrentPage and ns.CurrentPage() == "rolls" and ns.Refresh then ns.Refresh() end
 end)

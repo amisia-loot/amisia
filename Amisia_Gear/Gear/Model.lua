@@ -1,12 +1,9 @@
--- Amisia's upgrade model: what an item changes for the own character in its spec, in percent of the
--- spec's whole output (damage, healing or survival). The weights of GearWeights.lua are the slopes of
--- four models (physical, caster, healer, tank) at a reference character; here the same models run on
--- a state: the character sheet as read out of combat (or, before the first read, the class's base
--- values plus the worn gear). The item's change is the model's output with the compared items out and
--- the new one in, against the output now, so hit over the cap, crit times attack power or mana against
--- spell power come out of the formulas themselves. tools/build_bis.py has the same functions (m_*);
--- tools/tests/test_upgrade_model.py holds the two equal. DECISIONS D-54, spec
--- docs/specs/2026-10-17-upgrade-genau.md.
+-- Amisia's upgrade model: what an item changes for the own character in its spec, in percent of the spec's whole output
+-- (damage, healing or survival). GearWeights.lua's weights are the slopes of four models (physical, caster, healer, tank)
+-- at a reference character; here the same models run on a state: the character sheet read out of combat (before the first
+-- read: the class's base values plus the worn gear). An item's change is the output with the compared items out and the
+-- new one in, against the output now, so hit over the cap, crit times attack power etc. come out of the formulas.
+-- tools/build_bis.py has the same functions (m_*); tools/tests/test_upgrade_model.py holds them equal. D-54, docs/specs/2026-10-17-upgrade-genau.md.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,15 +13,12 @@ local Model = {}
 ns.Model = Model
 
 local SCHOOLS = { "SP_ARCANE", "SP_FIRE", "SP_NATURE", "SP_FROST", "SP_SHADOW", "SP_HOLY" }
--- spell school index of GetSpellBonusDamage / GetSpellCritChance
 local SCHOOL_INDEX = { SP_HOLY = 2, SP_FIRE = 3, SP_NATURE = 4, SP_FROST = 5, SP_SHADOW = 6, SP_ARCANE = 7 }
--- the school a healer's spells crit with
 local HEAL_SCHOOL = { PALADIN = "SP_HOLY", PRIEST = "SP_HOLY", SHAMAN = "SP_NATURE", DRUID = "SP_NATURE" }
 local RATING_HASTE_MELEE, RATING_HASTE_SPELL, RATING_EXPERTISE = 18, 20, 24
 
 local function C() return ns.GEAR_WEIGHTS and ns.GEAR_WEIGHTS.model end
--- The constants of the weighting "Raid" (F-225, D-150) while Model.Change runs for it, else nil: a
--- target three levels higher (misses, dodge, armour formula), mana hardly short, no wand.
+-- Constants of the weighting "Raid" (F-225, D-150) while Model.Change runs for it, else nil: a target three levels higher (misses, dodge, armour formula), mana hardly short, no wand.
 local RAID
 local function target(key) return RAID and RAID[key] or C()[key] end
 local function levelsUp() return RAID and RAID.levels or 2 end
@@ -59,7 +53,6 @@ local function baseAttr(class, level, key)
     return 20 + (b60 - 20) * (math.max(level, 1) - 1) / 59
 end
 
--- The parameters of a spec's model ({ model = "phys" | "caster" | "heal" | "tank", ... }), or nil.
 function Model.Params(class, specKey)
     if not Model.Available() then return nil end
     local sp = Gear.SpecInfo(class, specKey)
@@ -68,9 +61,7 @@ end
 
 local function physOf(p) return p.model == "phys" and p or p.threat or {} end
 
----------------------------------------------------------------------------
 -- States
----------------------------------------------------------------------------
 
 local function copy(st)
     local out = {}
@@ -81,8 +72,7 @@ local function copy(st)
     return out
 end
 
--- A state from a reference character (the planner's form: attributes, ratings in percent, item
--- totals, weapon damage and speed), as build_bis.py's m_state_from_ref.
+-- A state from a reference character (the planner's form: attributes, ratings in percent, item totals, weapon damage and speed), as build_bis.py's m_state_from_ref.
 function Model.FromRef(class, p, ref)
     local level, agi = ref.level, ref.AGI
     local a, i = apc(class, level), ipc(class, level)
@@ -116,8 +106,7 @@ function Model.FromRef(class, p, ref)
     return st
 end
 
--- The reference of a character at level wearing the stat tables in items ({ { stats, place }, ... }):
--- the class's base attributes plus the items, as build_bis.py's reference().
+-- The reference of a character at level wearing the stat tables in items ({ { stats, place }, ... }): class base attributes plus the items, as build_bis.py's reference().
 function Model.Ref(class, level, items, plan)
     local tot = {}
     local mh, rg = {}, {}
@@ -148,8 +137,7 @@ function Model.Ref(class, level, items, plan)
     return ref
 end
 
--- The state with an item's stats s added (sign 1) or taken away (sign -1); place ("2H", "MH", "OH",
--- "RANGED" or nil) is where its weapon damage and speed go. A new table.
+-- The state with an item's stats s added (sign 1) or taken away (sign -1); place ("2H", "MH", "OH", "RANGED" or nil) is where its weapon damage and speed go. A new table.
 function Model.Apply(class, p, st, s, place, sign)
     st = copy(st)
     local level = st.level
@@ -229,15 +217,12 @@ function Model.Apply(class, p, st, s, place, sign)
         if place == "RANGED" then st.rSpeed = s.SPEED
         elseif place == "2H" or place == "MH" then st.mhSpeed = s.SPEED end
     end
-    -- two weapons miss more: an off-hand weapon in starts it, out or a two-hander in ends it
     if place == "OH" then st.dw = sign > 0
     elseif place == "2H" and sign > 0 then st.dw = false end
     return st
 end
 
----------------------------------------------------------------------------
 -- The four models
----------------------------------------------------------------------------
 
 local function ohFactor()
     local t1 = 1 - target("meleeMiss") / 100 - target("targetDodge") / 100
@@ -245,7 +230,6 @@ local function ohFactor()
     return math.floor(0.5 * tdw / t1 * 1000 + 0.5) / 1000
 end
 
--- Damage per second of the physical model and its size in attack power.
 local function phys(p, st)
     local level = st.level
     local r = specialsRate(p.r_spec or 0, level)
@@ -285,7 +269,6 @@ local function barTime(p, st)
     return st.mana * p.eff * T / B / (p.model == "heal" and c.dutyHeal or c.dutyCaster)
 end
 
--- Damage (or healing) per cast with crit, hit, haste and mana, and its size in spell power.
 local function caster(class, p, st, bar)
     local c = C()
     local B, _, k = cast(p, st.level)
@@ -296,14 +279,12 @@ local function caster(class, p, st, bar)
     return dmg * (1 + 0.5 * st.scrit / 100) * t * (1 + (1 - s) * st.shaste / 100) * math.max(pool, 1) ^ s, dmg / k
 end
 
--- Effective health against a target two levels higher (three in a raid), and its size in stamina.
 local function eh(st)
     local K = 400 + 85 * (st.level + levelsUp())
     local av = math.min(0.6, (st.miss + st.dodge + st.parry + 0.3 * st.block) / 100)
     return st.hp * (st.armor + K) / K / (1 - av), st.hp / 10
 end
 
--- What the model counts straight, in the spec's unit per point as an item shows it.
 local function linear(class, p, st)
     local c = C()
     local w = {}
@@ -367,17 +348,15 @@ local function linearGain(w, s, place)
     return total
 end
 
--- The change of the spec's output when outItems leave and inItems come ({ { stats, place }, ... }):
--- { total, main, surv, threat (percent; surv nil for a tank, threat nil for the others), gain (in
--- the spec's unit), size (the output's size in that unit) }. kind: "Speedrun" or "Hardcore" (the
--- survival share of non-tanks) or "Raid" (a raid boss from the level the data names, never for a
--- healer; else as Speedrun); wb: the bracket's weights for gems, resilience, spell penetration.
+-- The change of the spec's output when outItems leave and inItems come ({ { stats, place }, ... }): { total, main, surv,
+-- threat (percent; surv nil for a tank, threat nil for the others), gain (spec's unit), size }. kind: "Speedrun" or
+-- "Hardcore" (the survival share of non-tanks) or "Raid" (a raid boss from the level the data names, never for a healer;
+-- else as Speedrun); wb: the bracket's weights for gems, resilience, spell penetration.
 local change
 function Model.Change(class, p, kind, st, outItems, inItems, wb)
     local r = kind == "Raid" and p.model ~= "heal" and C().raid or nil
     RAID = type(r) == "table" and st.level >= (r.level or 60) and r or nil
-    -- set for this call alone (every use of the models comes through here, so an error below cannot
-    -- leave it behind for another weighting)
+    -- set for this call alone (every use of the models comes through here, so an error below cannot leave it behind)
     local res = change(class, p, kind, st, outItems, inItems, wb)
     RAID = nil
     return res
@@ -432,9 +411,7 @@ change = function(class, p, kind, st, outItems, inItems, wb)
     return { total = 100 * gain / size, main = 100 * main, surv = 100 * surv, gain = gain, size = size, after = after }
 end
 
----------------------------------------------------------------------------
 -- The character sheet
----------------------------------------------------------------------------
 
 local function num(f, ...)
     if type(f) ~= "function" then return nil end
@@ -443,8 +420,7 @@ local function num(f, ...)
     return tonumber(ns.Plain(a)), tonumber(ns.Plain(b)), tonumber(ns.Plain(c)), tonumber(ns.Plain(d))
 end
 
--- The worn items as { stats, place } with their slot: { [inv] = { s, place, link } }, and whether a
--- worn item has no stats yet (then the result must not be kept).
+-- The worn items as { stats, place } with their slot: { [inv] = { s, place, link } }, and whether a worn item has no stats yet (then the result must not be kept).
 local function wornItems()
     local out, partial = {}, false
     for _, sl in ipairs(Gear.SLOTS) do
@@ -462,7 +438,6 @@ local function wornItems()
 end
 Model.WornItems = wornItems
 
--- Which form a druid's sheet was read in: "bear", "cat" or "caster" (everyone else: "caster").
 local function formGroup()
     local _, class = UnitClass("player")
     if class ~= "DRUID" or type(GetShapeshiftFormID) ~= "function" then return "caster" end
@@ -474,14 +449,12 @@ local function formGroup()
 end
 local SPEC_FORM = { feral = "cat", bear = "bear" }
 
--- The raw sheet: what the client says about the own character, or nil when it says nothing.
 local function readSheet()
     local level = num(UnitLevel, "player")
     if not level then return nil end
     local raw = { level = level, base = {}, eff = {}, school = {}, scrit = {} }
     for i, k in ipairs({ "STR", "AGI", "STA", "INT", "SPI" }) do
-        -- stat, effectiveStat, posBuff, negBuff (PaperDollFrame): the naked value is the effective one
-        -- without everything added (gear, buffs, talents) and taken away (negBuff is negative)
+        -- stat, effectiveStat, posBuff, negBuff (PaperDollFrame): the naked value is the effective one without everything added (gear, buffs, talents) and taken away (negBuff is negative)
         local _, eff, pos, neg = num(UnitStat, "player", i)
         if not eff then return nil end
         raw.base[k], raw.eff[k] = eff - (pos or 0) - (neg or 0), eff
@@ -513,15 +486,13 @@ local function readSheet()
     return raw
 end
 
--- Snapshots per form ("caster", "cat", "bear"), read out of combat; dirty after a change of gear,
--- level or talents (not of buffs: the number should not flicker).
+-- Snapshots per form ("caster", "cat", "bear"), read out of combat; dirty after a change of gear, level or talents (not buffs: the number should not flicker).
 local sheets, dirtyAt, sheetN = {}, 0, 0
 local function now() return GetTime and GetTime() or 0 end
-local readSoon   -- below: fresh and readSoon call each other
+local readSoon
 local function fresh()
     if dirtyAt == false then return end
     if InCombatLockdown and InCombatLockdown() then return end
-    -- the sheet follows a gear change a moment later: read then
     local since = dirtyAt > 0 and now() - dirtyAt or 1
     if since < 0.5 then
         readSoon(0.55 - since)
@@ -533,17 +504,14 @@ local function fresh()
     sheets[raw.form] = raw
     dirtyAt = false
     sheetN = sheetN + 1
-    -- the results change, Gear.Best's lists do not (they never read the sheet)
     if ns.BisBumpResults then ns.BisBumpResults() end
 end
--- a read that is due runs a moment later by itself, so a kept tooltip line is made again (the read
--- bumps Bis.lua's stamp)
+-- a read that is due runs a moment later by itself, so a kept tooltip line is made again (the read bumps Bis.lua's stamp)
 readSoon = function(wait)
     if C_Timer and C_Timer.After then C_Timer.After(wait, fresh) end
 end
 function Model.MarkDirty()
     dirtyAt = now()
-    -- every form was read with the old gear or talents: they go
     sheets = {}
     readSoon(0.6)
 end
@@ -554,9 +522,7 @@ end
 function Model.SheetCount() return sheetN end
 function Model._reset() sheets, dirtyAt, sheetN = {}, 0, 0 end
 
--- A state for spec p from the raw sheet and the worn items. Talents and buffs that raise an
--- attribute by a percentage show as the ratio of the sheet's value to base plus gear (between 1 and
--- 1.2; under 1.02 counts as 1).
+-- A state for spec p from the raw sheet and the worn items. Talents and buffs that raise an attribute by a percentage show as the ratio of the sheet's value to base plus gear (1 to 1.2; under 1.02 counts as 1).
 local function fromSheet(class, p, raw, worn)
     local gear = {}
     local mh, oh, rg, mp5 = nil, nil, nil, 0
@@ -589,7 +555,6 @@ local function fromSheet(class, p, raw, worn)
     st.rcrit = raw.rcrit or st.crit
     st.hit, st.shit = raw.hit or 0, raw.shit or 0
     st.exp, st.haste, st.shaste = raw.exp or 0, raw.haste or 0, raw.shaste or 0
-    -- the generic spell damage is what every school has; the rest is the school's own
     local spg
     for _, school in ipairs(SCHOOLS) do
         local v = raw.school[school]
@@ -619,8 +584,7 @@ local function fromSheet(class, p, raw, worn)
     return st
 end
 
--- The state of the own character for spec p: from the sheet when one was read in the spec's form,
--- else from the base values and the worn gear (approx = true). nil without data.
+-- The state of the own character for spec p: from the sheet when one was read in the spec's form, else from base values and worn gear (approx = true). nil without data.
 function Model.OwnState(class, specKey, p, plan)
     if not p then return nil end
     local worn = wornItems()
@@ -632,8 +596,7 @@ function Model.OwnState(class, specKey, p, plan)
     return Model.FromRef(class, p, Model.Ref(class, level, list, plan)), true, nil
 end
 
--- The main values the model of p uses, for "Warum?" and the tooltip: { { label, text }, ... } with
--- "512 -> 522" where the exchange moves them; changedOnly leaves the others out.
+-- The main values the model of p uses, for "Warum?" and the tooltip: { { label, text }, ... } with "512 -> 522" where the exchange moves them; changedOnly leaves the others out.
 function Model.Values(class, p, st, after, changedOnly)
     local out = {}
     local function add(label, key, pct)
@@ -674,7 +637,6 @@ if f then
     end
     f:SetScript("OnEvent", function(_, event)
         if event == "PLAYER_REGEN_ENABLED" or event == "UPDATE_SHAPESHIFT_FORM" then
-            -- a form not read yet (or a read the fight held back) is read now
             if not sheets[formGroup()] and dirtyAt == false then dirtyAt = 0 end
             if dirtyAt ~= false then readSoon(0.1) end
             return

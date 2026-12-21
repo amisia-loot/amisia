@@ -1,24 +1,16 @@
--- Pull and break timer (F-164, D-94): `/amisia pull [Sekunden]` (3 to 60, default pull.seconds; "stop"
--- or 0 cancels) and `/amisia raidpause [Minuten]` (en `break`; 1 to 30, default pull.minutes; "stop"
--- cancels; `/amisia pause <Minuten>` too). In a raid the leader or an assistant, in a party the leader
--- starts it for the group; alone it runs only here. The pull timer never starts in combat.
--- The group sees the pull through the client's own countdown when the client has it
--- (C_PartyInfo.DoCountdown, looked up when used; the big numbers for everyone, no addon needed) and
--- one line "Pull in 10 Sekunden" in the group chat (raid warning when allowed, else raid or party
--- chat, ns.Say); without the client's countdown the chat also counts 5 4 3 2 1 and "Pull!". The break
--- says "Pause: 5 Minuten (bis HH:MM)", "Pause: noch 1 Minute" and "Pause vorbei". The chat lockdown of
--- a boss fight (Forever) stops it quietly with one line in the own chat, like a line the client
--- refuses. The running timer shows in the main window's status line (ns.PullTimerStatus, event
--- PULLTIMER) and its menu offers start and cancel. Nothing is saved; a /reload ends it here (the
--- client's countdown runs on).
+-- Pull and break timer (F-164, D-94): `/amisia pull [Sekunden]` (3-60) and `/amisia raidpause [Minuten]` (1-30; "stop"
+-- cancels). Raid leader or assistant, party leader; alone it runs only here. Never starts in combat. The group sees the
+-- client's countdown (C_PartyInfo.DoCountdown, looked up when used) plus one chat line (raid warning when allowed, ns.Say);
+-- without it the chat counts 5..1. The chat lockdown of a boss fight stops it quietly. Status in the main window
+-- (ns.PullTimerStatus, event PULLTIMER). Nothing saved; /reload ends it here.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local PULL_MIN, PULL_MAX = 3, 60       -- seconds of a pull timer
-local BREAK_MIN, BREAK_MAX = 1, 30     -- minutes of a break
-local COUNT_FROM = 5                   -- the chat counts the last seconds from here (no client countdown)
-local PULL_TTL = 1.5                   -- a countdown line is worthless a moment later
+local PULL_MIN, PULL_MAX = 3, 60
+local BREAK_MIN, BREAK_MAX = 1, 30
+local COUNT_FROM = 5
+local PULL_TTL = 1.5
 local BREAK_TTL = 30
 
 local PT = {}
@@ -29,20 +21,17 @@ local ticker
 
 local function changed() ns.Fire("PULLTIMER") end
 
--- The client's countdown function, or nil.
 local function countdownFn()
     local api = _G.C_PartyInfo
     local fn = type(api) == "table" and api.DoCountdown
     return type(fn) == "function" and fn or nil
 end
 
--- Whether the chat may carry the lines now: not in the lockdown of a boss fight (chat or encounter).
 local function chatClosed()
     return ns.ChatLocked() or ns.AddOnRestricted(1) or ns.AddOnRestricted(5)
 end
 
--- Who starts it: "group" (raid leader or assistant, party leader), "local" (alone), or nil and the
--- reason (in a group without the lead).
+-- Who starts it: "group" (raid leader/assistant, party leader), "local" (alone), or nil and the reason.
 function PT.Mode()
     if not IsInGroup() then return "local" end
     if UnitIsGroupLeader("player") then return "group" end
@@ -61,7 +50,6 @@ local function finish()
     changed()
 end
 
--- A line to the group; false (and the timer ended with one own line) when it cannot go out.
 local function say(text, ttl)
     if not cur or not cur.group then return true end
     if chatClosed() then
@@ -105,7 +93,6 @@ local function tick()
             if cur.group then say(L["Pause vorbei"], BREAK_TTL) else ns.msg(L["Pause vorbei"]) end
             return finish()
         end
-        -- one minute left: once, when the break was longer than that
         if s <= 60 and cur.total > 60 and not cur.said.minute then
             cur.said.minute = true
             local line = L["Pause: noch %s"]:format(minutesText(1))
@@ -140,7 +127,6 @@ function PT.Pull(seconds)
     if mode == "group" then
         local fn = countdownFn()
         cur.client = fn ~= nil and pcall(fn, seconds) or false
-        -- a line that cannot go out ended the timer and said why
         if not say(L["Pull in %d Sekunden"]:format(seconds), PULL_TTL + 1) then return nil end
     else
         ns.msg(L["Pull in %d Sekunden"]:format(seconds) .. " " .. L["(nur bei dir: du bist in keiner Gruppe)"])
@@ -149,7 +135,6 @@ function PT.Pull(seconds)
     return true
 end
 
--- Starts a break of minutes (nil: the setting). Returns true, or nil and the reason.
 function PT.Break(minutes)
     minutes = tonumber(minutes) or ns.Get("pull.minutes")
     minutes = math.floor(minutes + 0.5)
@@ -159,7 +144,6 @@ function PT.Break(minutes)
     local mode, why = PT.Mode()
     if not mode then return nil, why end
     if mode == "group" and chatClosed() then return nil, L["Der Chat ist im Bosskampf gesperrt."] end
-    -- a pull timer that runs gives way (its countdown on the client's screen ends with it)
     if cur and cur.kind == "pull" then PT.Stop() end
     start("break", minutes * 60, mode)
     local line = L["Pause: %s (bis %s)"]:format(minutesText(minutes), date("%H:%M", time() + minutes * 60))
@@ -172,12 +156,10 @@ function PT.Break(minutes)
     return true
 end
 
--- Cancels the running timer (kind: only that one). Returns true when one ran.
 function PT.Stop(kind)
     if not cur or (kind and cur.kind ~= kind) then return false end
     local was = cur
     if was.group and was.kind == "pull" and was.client then
-        -- the client's countdown ends with 0
         local fn = countdownFn()
         if fn then pcall(fn, 0) end
     end
@@ -187,13 +169,11 @@ function PT.Stop(kind)
     return true
 end
 
--- The running timer: kind, seconds left, whether the group sees it; nil when none runs.
 function PT.Running()
     if not cur then return nil end
     return cur.kind, left(), cur.group
 end
 
--- The status line's text of the running timer, or nil.
 function ns.PullTimerStatus()
     if not cur then return nil end
     local s = left()
@@ -201,7 +181,6 @@ function ns.PullTimerStatus()
     return L["Pause: noch %d:%02d"]:format(math.floor(s / 60), s % 60)
 end
 
--- The two entries of the status line's menu (MainFrame): start, or cancel while one runs.
 function ns.PullTimerMenu()
     local mode, why = PT.Mode()
     local function entry(kind, label, stopLabel, startFn, tip)
@@ -221,12 +200,10 @@ function ns.PullTimerMenu()
     }
 end
 
--- A fight starts during a pull timer: the pull happened (or someone pulled early); the timer ends here.
 ns.OnEvent("PLAYER_REGEN_DISABLED", function()
     if cur and cur.kind == "pull" then finish() end
 end)
 
--- The typed words: a number, "stop"/"0" (or "aus", "abbrechen"); "" the default.
 local STOP_WORDS = { stop = true, aus = true, abbrechen = true, cancel = true, off = true } -- l10n-ok: typed words
 local function slash(kind, rest)
     local word = (type(rest) == "string" and rest:match("^%s*(%S*)") or ""):lower()
@@ -256,7 +233,6 @@ ns.RegisterSettings{ key = "pull", label = L["Pull- und Pausen-Timer"], order = 
       tip = L["So lange dauert die Pause, wenn du keine Zahl angibst (Menü der Statuszeile, /amisia raidpause)."] },
 }}
 
--- for the tests
 PT._reset = function()
     cur = nil
     stopTicker()

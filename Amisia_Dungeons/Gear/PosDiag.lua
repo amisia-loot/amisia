@@ -1,37 +1,9 @@
--- What the own position in instances measured, and its test in the game (ns.PosDiag, F-290, D-218). Nobody can check
--- Gear/PosTrack.lua outside the game: how the client holds its marker at the screen's edge, the angle of its camera,
--- how late the marker comes, whether it tells its values in a fight. `/amisia selbsttest position` (en selftest
--- position), also a button in the settings section "Dungeonkarte", measures for 20 seconds and tells in the chat how
--- well; outdoors the client still tells the true place, and the measured one is compared with it. Everything
--- else goes into AmisiaDB.posDiag, which tools/pos_replay.py reads on the N100. `... position kampf` (en combat) reads
--- the marker for 15 seconds of a fight. With dungeonmap.diag on, sessions in an instance are recorded too.
---
---   D.Start(fight)       the test, or with fight the one in a fight; true when it runs
---   D.Running()          "test", "fight" or nil
---   D.Tick(now)          one frame (the OnUpdate of D.frame; a test calls it)
---   D.Parse(text)        the lines of a run as lists by their letter (below)
---   D.Analyse(data, o)   what they show (below); o = { nodes = NAV_ANCHORS, factors, windows (at most so many), pause,
---                        held (a list: gets every marker at the edge, seen and expected) }
---
--- AmisiaDB.posDiag = { v = 1, runs = { run, ... } }: the oldest first, at most RUNS, each at most CAP characters, half of
--- them kept free for each kind. Only numbers, words of this file and of Gear/PosTrack.lua; no names of players.
---   run    { at, build, v (Amisia), kind = "test" | "live" | "fight", out (true: outdoors), inst, side (1 Alliance, 2
---          Horde), w, h, fov, mark, scale (the picture, PosSolve.Geometry), dur, fps, first (seconds to the first place),
---          lines, counts (PosTrack.Counts of this run), lat (marker latency: [frames] = how often, none), over
---          ("pin" | "quest": which the client let lead), secret (names of functions that told a secret), locks (the
---          active addon restrictions), nopos (the client tells no position), back ("yes" "no" "none" "open": the followed
---          target came back), blocked (the client's blocked actions naming Amisia), stopped (why it ended early),
---          floor, door (instance: the floor and the yards to the entrance), read (fight: { ok, secret, none }),
---          res (D.Analyse), err (its error) }
---   lines  one per event, its letter, the seconds since the start, then (angles in degrees, places in yards: north, west):
---          G w h fov mark                        the screen's measures, again when they change
---          S id x y zoom kind                    a marker: pixels from the bottom left; f free, t top, l low, s side
---          F x y z yaw pitch rms n r free taken  a solution of the search (taken 1: it agrees with the place shown)
---          T x y z facing                        the truth outdoors (z 0: the client does not tell it)
---          P x y z yaw r                         the place shown at the moment of the T before it
---          E word a b                            an event of PosTrack.OnEvent; "phase" n of the test
---          C floor candidates                    the floor of the place, when it changes
---          K x y zoom word                       in a fight: the marker, "ok" "secret" or "none"
+-- Own-position measurement and its in-game test (ns.PosDiag, F-290, D-218). PosTrack.lua cannot be checked outside the game: edge
+-- holding of the marker, camera angle, delay, whether values stay secret in a fight. `/amisia selbsttest position` (en selftest
+-- position; `kampf`/`combat` for 15 s of a fight) measures 20 s and reports in chat; outdoors it compares with the client's true
+-- place. Results go into AmisiaDB.posDiag, read on the N100 by tools/pos_replay.py. With dungeonmap.diag on, instance sessions are
+-- recorded too. Data shape of runs and lines: see ARCHITECTURE.md. API: D.Start(fight), D.Running, D.Tick(now), D.Parse(text),
+-- D.Analyse(data, o).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -65,9 +37,7 @@ D.frame = frame
 local function now() return GetTime and GetTime() or 0 end
 local function num(v) return type(v) == "number" and v == v and v < huge and v > -huge and v or nil end
 
----------------------------------------------------------------------------
 -- Reading the client
----------------------------------------------------------------------------
 -- fn's first three values; nil where it is missing or fails. A secret one is nil and its function noted.
 local function ask(name, fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -112,9 +82,7 @@ local function truth()
     if x and y then return x, y, num(z) or 0, num((ask("GetPlayerFacing", _G.GetPlayerFacing))) end
 end
 
----------------------------------------------------------------------------
 -- Recording
----------------------------------------------------------------------------
 -- A number with at most two decimals.
 local function n2(v)
     v = num(v)
@@ -136,7 +104,6 @@ local function line(letter, t, ...)
     r.buf[#r.buf + 1] = text
 end
 
--- A word at most once in every seconds.
 local function seldom(word, t, every)
     local at = cur.said[word]
     if at and t - at < every then return false end
@@ -179,7 +146,6 @@ local function store(run)
     end
 end
 
--- Ends the recording: the run as it is saved.
 local function close(t)
     local c = cur
     if not c then return end
@@ -227,7 +193,6 @@ function P.OnSample(t, id, x, y, zoom, kind)
     line("S", t, id, x, y, zoom, KINDS[kind] or "f")
 end
 
--- How long the marker takes to the next flight master: from here D.Tick watches it.
 local function watch(t)
     local w = cur.watch
     if w then cur.lat.none = (cur.lat.none or 0) + 1 end
@@ -289,15 +254,11 @@ ns.Listen("POS_FIX", function(fix)
     end
 end)
 
--- The client blocks an action and names the addon: what the feature must never cause.
 local BLOCKED = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
 function D.Listen(on)
     for _, e in ipairs(BLOCKED) do pcall(on and frame.RegisterEvent or frame.UnregisterEvent, frame, e) end
 end
 
----------------------------------------------------------------------------
--- What the lines show
----------------------------------------------------------------------------
 function D.Parse(text)
     local out = { G = {}, S = {}, F = {}, T = {}, P = {}, E = {}, C = {}, K = {} }
     for row in tostring(text or ""):gmatch("[^\n]+") do
@@ -320,7 +281,6 @@ local function quantile(list, q)
 end
 local function r2(v) return v and floor(v * 100 + 0.5) / 100 or nil end
 
--- The true place at time t between two looks; nil outside of them.
 local function placeAt(T, t)
     local a, b = 1, #T
     if b == 0 or t < T[1].t - TRUTH or t > T[b].t + TRUTH then return nil end
@@ -376,7 +336,6 @@ local function aim(q, list, g, work)
         work(#list * 4)
         local before, better = best, false
         for _ = 1, 5 do
-            -- three equations by Cramer's rule
             local a, b, c = A[1], A[2], A[3]
             local d1, d2, d3 = a[1] * (1 + lambda) + 1e-9, b[2] * (1 + lambda) + 1e-9, c[3] * (1 + lambda) + 1e-9
             local m1, m2, m3 = d2 * d3 - b[3] * c[2], b[1] * d3 - b[3] * c[1], b[1] * c[2] - d2 * c[1]
@@ -400,7 +359,6 @@ local function aim(q, list, g, work)
     return sqrt(best / max(1, 2 * #list - 3))
 end
 
--- The direction and height from nothing: every direction, the best three followed.
 local function search(list, g, work)
     local all = {}
     for p = -10, 70, 10 do
@@ -424,15 +382,14 @@ local function search(list, g, work)
     return best, rest
 end
 
--- data: D.Parse. Compares the place shown with the true one; and from the true place it finds where the camera looked
--- by the free markers alone, so the rest of those held at the edge tells whether the assumed rule is the client's:
---   err    { n, med, p90, max, inside (share within the circle shown), swap (the median with the axes exchanged),
---          z (the height, where known) } in yards;  yaw (degrees between camera and facing while walking)
---   axes   { ok, swap }: how well the way walked agrees with the facing, 1 the best, as read and exchanged
---   looks, good: looks of the camera with 4 free markers or more, and those whose markers fit
---   factor the height of the view by cameraFov that fits best; fit = { [factor] = rest }
---   rest   { free, top, low, side = { n, med, p90 } } in pixels at the factor the solver uses
---   eye    { n, med }: the camera's point over the feet, beside a flight master or where the client tells the height
+-- data: D.Parse. Compares the place shown with the true one; from the true place it finds where the camera looked by the
+-- free markers alone, so the rest of those held at the edge tells whether the assumed rule is the client's:
+--   err    { n, med, p90, max, inside, swap (median with axes exchanged), z } in yards;  yaw (camera vs facing, walking)
+--   axes   { ok, swap }: how well the way walked agrees with the facing, 1 the best
+--   looks, good: camera looks with 4+ free markers, and those whose markers fit
+--   factor the view height by cameraFov that fits best; fit = { [factor] = rest }
+--   rest   { free, top, low, side = { n, med, p90 } } in pixels at the solver's factor
+--   eye    { n, med }: the camera's point over the feet
 function D.Analyse(data, o)
     o = o or {}
     local T, res, done = data.T, {}, 0
@@ -449,7 +406,6 @@ function D.Analyse(data, o)
         nodes[id] = { id = id, xw = tonumber(x), yw = tonumber(y), zw = tonumber(z) }
     end
 
-    -- the place shown, the way walked
     local errs, swaps, highs, turns, inside = {}, {}, {}, {}, 0
     for _, p in ipairs(data.P) do
         local x, y, z = placeAt(T, p.t)
@@ -482,7 +438,6 @@ function D.Analyse(data, o)
     if way > 0 then res.axes = { ok = r2(axes.ok / way), swap = r2(axes.swap / way) } end
     res.yaw = r2(quantile(turns, 0.5))
 
-    -- the looks: markers of half a second, the true place known at each
     local G = data.G[1]
     if #T == 0 or not G then return res end
     local looks, look = {}, nil
@@ -534,7 +489,6 @@ function D.Analyse(data, o)
         for _, w in ipairs(use) do
             if g then rests[#rests + 1] = aim({ w.q[1], w.q[2], w.q[3] }, w.free, g, work) end
         end
-        -- the better half: the camera turned during the others
         local r = quantile(rests, 0.3)
         if r then
             res.fit[("%.3f"):format(f)] = r2(r)
@@ -574,9 +528,7 @@ function D.Analyse(data, o)
     return res
 end
 
----------------------------------------------------------------------------
 -- The test
----------------------------------------------------------------------------
 -- What the client follows, and whether two looks at it are the same.
 local FIELDS = { "kind", "quest", "pinType", "pinID", "waypoint", "contentType", "contentID", "vignette" }
 local function same(a, b)
@@ -593,7 +545,6 @@ local function quit()
     frame:Hide()
 end
 
--- Why there is no test here, in words for the player.
 local function refusal()
     local state, why = P.State()
     if state == "closed" then return L["Das Spiel zeigt deine Position hier nicht."] end
@@ -658,7 +609,6 @@ local STEP_TEXT = {
     [4] = L["Stell die Kamera steil nach unten und lass sie los. Gleich fertig."],
 }
 
--- The end of the reading: the target goes back.
 local function finish(t, stopped)
     cur.run.stopped = stopped
     test.stage, test.ended = "back", t
@@ -666,7 +616,6 @@ local function finish(t, stopped)
     local s = P.Session()
     test.state, test.why = P.State()
     P.Want("test", false)
-    -- another map of Amisia is open: the session goes on
     test.open = s ~= nil and P.Session() ~= nil or nil
 end
 
@@ -678,7 +627,6 @@ local function look(t)
         if x then line("T", t, x, y, z, facing and deg(facing) or "-") end
         local f = P.Fix()
         if f and f.live then line("P", t, f.x, f.y, f.z, f.yaw and deg(f.yaw) or "-", f.r) end
-        -- does a flight master lead while a quest is followed too?
         local C = _G.C_SuperTrack
         if not fighting() and C and not cur.run.over then
             local quest, pin = ask("GetSuperTrackedQuestID", C.GetSuperTrackedQuestID), ask("GetSuperTrackedMapPin", C.GetSuperTrackedMapPin)
@@ -700,7 +648,6 @@ local function look(t)
     end
 end
 
--- In a fight: only the marker is read, nothing of what the client follows (D-62).
 local function readFight(t)
     if t < test.nextTruth then return end
     test.nextTruth = t + TRUTH
@@ -754,7 +701,6 @@ local function settled(t)
     return test.open or test.returned or t - test.ended >= BACK_WAIT
 end
 
--- The followed target after the test against the one before.
 local function checkBack()
     if test.open then return "open" end
     local a, b = test.before, P.Note()
@@ -774,7 +720,6 @@ local function startCount(t)
     end)
 end
 
--- About 1.5 ms of the analysis per frame; true when it is over.
 local function countOn()
     local job = test.job
     if not job then return true end
@@ -830,7 +775,6 @@ function D.Tick(t)
             ns.msg(STEP_TEXT[step])
         end
     elseif stage == "back" then
-        -- in a fight nothing goes back: wait
         if hot then test.ended = t elseif settled(t) then startCount(t) end
     elseif stage == "count" and countOn() then
         local run = test.run
@@ -849,7 +793,6 @@ frame:SetScript("OnEvent", function(_, event, addon, what)
     line("E", now(), event == "ADDON_ACTION_FORBIDDEN" and "forbidden" or "blocked", addon, what)
 end)
 
--- A /reload, a logout, another world: what was measured so far is kept.
 local function cutOff()
     if test and test.stage == "count" then
         store(test.run)
@@ -867,7 +810,6 @@ end
 ns.OnEvent("PLAYER_LOGOUT", cutOff)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() if test then cutOff() end end)
 
--- For the tests.
 D._CAP, D._RUNS = CAP, RUNS
 function D._reset()
     if test then P.Want("test", false) end

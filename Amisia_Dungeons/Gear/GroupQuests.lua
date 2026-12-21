@@ -1,31 +1,10 @@
--- The group's quest state of a dungeon (F-178, D-110, ns.GroupQuests, spec
--- docs/specs/2026-11-11-gruppen-queststatus.md): which member of the own party has which quest of a
--- dungeon in the log, ready to turn in, done, or still lacks it, so the group sees before the first pull
--- whom a quest still has to be shared with and who can turn in.
---
--- Only in an own party of up to five (PARTY, ns.HomeGroup; never in a raid, never GUILD or WHISPER),
--- only between Amisia clients. Two message kinds:
---   QS <dungeon key> <version 1> <flags: "T" cut short, "-"> <list>   the sender's state of every quest
---        of that dungeon's list in its quest data: the quest ids ascending, each as the base-36
---        difference to the one before, followed by its state character: "." can take it, "<" not yet
---        (level, pre-quest), "+" in the log, "!" in the log and ready to turn in, "*" done, "/" can never
---        take it (faction, class, race, or a quest that excludes it is done); "-" for an empty list.
---        A quest the list does not name is unknown to that sender (another data version, cut short).
---   QR <dungeon keys, comma, at most 4> <version 1>   asks the party for its QS of those dungeons.
--- Sent: on entering a dungeon in a party and on joining a party inside one (QS, and QR while a member's
--- state is missing), when the own state of a watched dungeon changes (quest accepted, completed, turned
--- in, abandoned, a level; coalesced over 2 s, a dungeon at most every 6 s, 12 QS a minute), as the
--- answer to a QR (after 0.5-3.5 s by the name, none when the own QS went out after the last roster
--- change and within 10 s), and when the roster gains a member or the page Dungeons shows a dungeon's
--- quests while a member's state of it is missing (QR, one per 15 s; none while a QR of that dungeon
--- went within 30 s). Never in combat, in the lockdown, a battleground or before the quest log answered.
--- With "Meinen Dungeon-Queststand mit der Gruppe teilen" (quests.groupShare) off no QS goes out; what
--- the others send still shows. The state lives in memory only: dropped when a member leaves, when the
--- party ends or becomes a raid, and after 30 minutes.
---
--- What it shows: a mark per member on the Quests rows of the page Dungeons (ns.GroupQuests.Marks), the
--- tooltip's lines (GQ.TipLines), "N teilen" in the dungeon bar (GQ.ShareCount), and GQ.Share: the
--- client's quest share of a quest in the own log, only on a click and never in combat.
+-- The group's quest state of a dungeon (F-178, D-110, ns.GroupQuests, docs/specs/2026-11-11-gruppen-queststatus.md): which party
+-- member has which quest in the log, ready, done or lacks it. Only in an own party of up to five (PARTY, ns.HomeGroup; never raid,
+-- GUILD or WHISPER), only between Amisia clients. Messages QS (the sender's state of every quest of a dungeon, state chars
+-- "." "<" "+" "!" "*" "/") and QR (asks for QS); wire format: see ARCHITECTURE.md. Sent on entering a dungeon, on a state change
+-- (coalesced, rate-limited), as answer to a QR; never in combat, lockdown, a battleground or before the quest log answered.
+-- With quests.groupShare off no QS goes out. State is memory only and dropped when the group changes or after 30 minutes.
+-- Shown: marks on the Quests rows (GQ.Marks), tooltip lines, "N teilen" in the dungeon bar, GQ.Share (a click only, never in combat).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -56,9 +35,6 @@ for k, v in pairs(STATE_CHAR) do CHAR_STATE[v] = k end
 local function now() return GetTime() end
 local function plain(v) return ns.Plain(v) end
 
----------------------------------------------------------------------------
--- The wire form
----------------------------------------------------------------------------
 local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
 local function b36(n)
     local s = ""
@@ -135,9 +111,7 @@ function GQ.Decode(text)
     return out, n
 end
 
----------------------------------------------------------------------------
 -- The own state
----------------------------------------------------------------------------
 -- { { qid, state }, ... } of every quest of dkey's list.
 function GQ.OwnEntries(dkey)
     local D = ns.Dungeons
@@ -149,7 +123,6 @@ function GQ.OwnEntries(dkey)
     return out
 end
 
--- The fields of the own QS of dkey.
 function GQ.OwnFields(dkey)
     -- the envelope: proto digit, kind, then tab-separated fields; the flag takes one character
     local head = #("1QS\t" .. dkey .. "\t" .. GQ.VERSION .. "\tT\t")
@@ -157,9 +130,6 @@ function GQ.OwnFields(dkey)
     return { dkey, tostring(GQ.VERSION), cut and "T" or "-", text }
 end
 
----------------------------------------------------------------------------
--- The party
----------------------------------------------------------------------------
 local function inParty() return ns.HomeGroup() and not ns.HomeRaid() end
 
 local function selfName() return ns.UnitFullName("player") end
@@ -202,9 +172,6 @@ local function dropAll()
     if had then fire(nil) end
 end
 
----------------------------------------------------------------------------
--- Sending
----------------------------------------------------------------------------
 local function inCombat()
     if InCombatLockdown() then return true end
     local f = _G.UnitAffectingCombat
@@ -215,7 +182,6 @@ local function inCombat()
     return false
 end
 
--- Whether anything may be sent now.
 local function mayTalk()
     if not ns.CommAvailable() or not inParty() then return false end
     if inCombat() or ns.CommHeld() or ns.ChatLocked() or ns.InPvPInstance() then return false end
@@ -251,7 +217,6 @@ local function schedule(dkey, delay, force)
     wake(pending[dkey].due - t)
 end
 
--- An own QR of keys, in delay seconds.
 local function ask(keys, delay)
     local t = now()
     for _, k in ipairs(keys) do
@@ -303,7 +268,6 @@ flush = function()
     end
     local nextDue
     local function soonest(at) nextDue = math.min(nextDue or at, at) end
-    -- the own questions first: one QR with every key due
     local keys = {}
     for k, due in pairs(askWant) do
         if due <= t + 0.01 then keys[#keys + 1] = k else soonest(due) end
@@ -363,7 +327,6 @@ end
 
 local function watch(k)
     watched[k] = now()
-    -- at most MAX_KEYS watched: the oldest goes
     local n, oldest = 0, nil
     for key, at in pairs(watched) do
         n = n + 1
@@ -372,7 +335,6 @@ local function watch(k)
     if n > GQ.MAX_KEYS and oldest then watched[oldest] = nil end
 end
 
--- Whether some member has no fresh state of dkey.
 local function missing(dkey)
     local t = now()
     for _, m in ipairs(GQ.Members()) do
@@ -382,15 +344,11 @@ local function missing(dkey)
     return false
 end
 
--- The own quest state changed: every key others look at, after a moment.
 local function ownChanged()
     if not inParty() then return end
     for _, k in ipairs(interest()) do schedule(k, GQ.SETTLE, false) end
 end
 
----------------------------------------------------------------------------
--- Where the character stands, the roster
----------------------------------------------------------------------------
 local function readHere()
     local R = ns.Runs
     if not (R and R.Here) then return {} end
@@ -470,11 +428,7 @@ function GQ.Look(dkey)
     ask({ dkey }, 0.5)
 end
 
----------------------------------------------------------------------------
--- Receiving
----------------------------------------------------------------------------
--- The member a message is from, or nil: the server's sender in the own party, on PARTY only, not in
--- the own lockdown.
+-- Sender of a message or nil: the server's sender in the own party, on PARTY only, not in the own lockdown.
 local function from(sender, chan)
     if chan ~= "PARTY" or not inParty() then return nil end
     if ns.CommHeld() or ns.ChatLocked() then return nil end
@@ -493,7 +447,6 @@ local function store(name, dkey, q, cut)
         members[low] = m
     end
     m.keys[dkey] = { at = now(), q = q, cut = cut }
-    -- at most MAX_KEYS dungeons a member: the oldest goes
     local n, oldest = 0, nil
     for k, e in pairs(m.keys) do
         n = n + 1
@@ -533,13 +486,10 @@ ns.CommOn("QR", function(sender, f, chan)
     end
 end)
 
----------------------------------------------------------------------------
 -- What the pages read
----------------------------------------------------------------------------
--- The state of quest qid of dungeon dkey for member m (GQ.Members): "done", "ready", "active",
--- "open" (lacks it, can take it), "locked" (lacks it, not yet), "na" (can never take it) or "unknown"
--- (no Amisia, sending off, another data version). Without a message the quest data's class and
--- faction still say "na" (the party shares the own faction).
+-- State of quest qid of dkey for member m (GQ.Members): "done", "ready", "active", "open" (lacks it, can take it),
+-- "locked", "na" (never) or "unknown" (no Amisia, sending off, other data version). Without a message class and
+-- faction still say "na".
 function GQ.StateOf(m, dkey, qid)
     local e = members[m.low] and members[m.low].keys[dkey]
     if e and now() - e.at >= GQ.STALE then
@@ -559,15 +509,13 @@ function GQ.StateOf(m, dkey, qid)
     return "unknown"
 end
 
--- Whether member m sent a fresh state of dkey.
 function GQ.HasState(m, dkey)
     local e = members[m.low] and members[m.low].keys[dkey]
     return e ~= nil and now() - e.at < GQ.STALE
 end
 
--- The marks, one per member: its initial in its class colour, then the client's quest mark of its
--- state (as the own row's: "!" can take it, grey not yet; "?" in the log, yellow ready; the tick done),
--- "-" can never take it, a grey initial and "?" unknown.
+-- Marks, one per member: initial in class colour, then the client's quest mark of its state ("!" can take, grey not yet;
+-- "?" in the log, yellow ready; tick done), "-" never, grey initial and "?" unknown.
 local ICON = {
     open = "|TInterface\\GossipFrame\\AvailableQuestIcon:12:12|t",
     locked = "|TInterface\\GossipFrame\\AvailableQuestIcon:12:12:0:0:16:16:0:16:0:16:110:110:110|t",
@@ -587,7 +535,6 @@ function GQ.Mark(m, state)
     return ns.ClassColored(ini, m.class) .. (ICON[state] or "")
 end
 
--- The marks of quest qid of dkey for the party, or "" alone.
 function GQ.Marks(dkey, qid)
     if type(qid) ~= "number" then return "" end
     local parts = {}
@@ -595,7 +542,6 @@ function GQ.Marks(dkey, qid)
     return table.concat(parts, " ")
 end
 
--- The members of the party by their state of qid: { [state] = { name, ... } }.
 function GQ.ByState(dkey, qid)
     local out = {}
     for _, m in ipairs(GQ.Members()) do
@@ -606,14 +552,12 @@ function GQ.ByState(dkey, qid)
     return out
 end
 
--- Whether the own quest qid is in the log (to share).
 local function ownInLog(qid)
     local D = ns.Dungeons
     local s = D and D.OwnQuestState and D.OwnQuestState(qid) or nil
     return s == "active" or s == "ready"
 end
 
--- The members who lack quest qid and can take it now (state "open").
 function GQ.Lacking(dkey, qid)
     local out = {}
     for _, m in ipairs(GQ.Members()) do
@@ -633,7 +577,6 @@ local LINES = {
     { "open", L["Fehlt: %s"] }, { "locked", L["Fehlt, noch nicht annehmbar: %s"] },
     { "na", L["Kann sie nicht annehmen: %s"] }, { "unknown", L["Unbekannt (kein Amisia oder Teilen aus): %s"] },
 }
--- The tooltip lines of quest qid of dkey for the party: { text, ... }; {} alone.
 function GQ.TipLines(dkey, qid)
     if type(qid) ~= "number" or #GQ.Members() == 0 then return {} end
     local by = GQ.ByState(dkey, qid)
@@ -665,9 +608,6 @@ function GQ.ShareCount(keys)
     return n
 end
 
----------------------------------------------------------------------------
--- Sharing a quest with the party (the client's quest share)
----------------------------------------------------------------------------
 local function call(f, ...)
     if type(f) ~= "function" then return nil end
     local ok, a = pcall(f, ...)
@@ -675,16 +615,14 @@ local function call(f, ...)
     return plain(a)
 end
 
--- Whether this client has a quest share call.
 function GQ.ShareAvailable()
     local Q = _G.C_QuestLog
     local select_ = (type(Q) == "table" and type(Q.SetSelectedQuest) == "function") or type(_G.SelectQuestLogEntry) == "function"
     return type(_G.QuestLogPushQuest) == "function" and select_
 end
 
--- Shares the own quest qid with the party: selects it in the quest log, asks whether it can be shared,
--- calls QuestLogPushQuest, puts the selection back. Only out of combat and inside a click. Returns true,
--- or nil and why.
+-- Shares own quest qid with the party: selects it in the log, checks it can be shared, QuestLogPushQuest, restores the
+-- selection. Only out of combat and inside a click. true, or nil and why.
 function GQ.Share(qid)
     if type(qid) ~= "number" then return nil, L["Keine Quest."] end
     if inCombat() then return nil, L["Nicht im Kampf."] end
@@ -719,9 +657,6 @@ function GQ.Share(qid)
     return true
 end
 
----------------------------------------------------------------------------
--- Events
----------------------------------------------------------------------------
 ns.OnEvent("QUEST_LOG_UPDATE", function()
     if not logReady then
         logReady = true
@@ -739,13 +674,10 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function()
         GQ.UpdateHere()
     end)
 end)
--- a fight or the lockdown ended: what waits goes
 ns.OnEvent("PLAYER_REGEN_ENABLED", function() if next(pending) or next(askWant) then wake(0.5) end end)
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function() if next(pending) or next(askWant) then wake(1) end end)
--- the first kill on a map of several dungeons says which one (D-106)
 ns.Listen("RUN", function() GQ.UpdateHere() end)
 
--- for the tests
 function GQ._reset()
     dropAll()
     hereKeys, lastAsk, wakeAt = {}, -1000, nil
@@ -753,11 +685,9 @@ function GQ._reset()
 end
 function GQ._state() return { members = members, pending = pending, askWant = askWant, watched = watched, lastSent = lastSent } end
 
--- The section "Dungeon-Quests" (F-253, D-187): the switches of the dungeon quests, which stood in the section
--- Quests until the page Quests went into the module Amisia_Quests; their keys stay (quests.*), so what was set
--- holds.
+-- Section "Dungeon-Quests" (F-253, D-187): the dungeon quest switches (keys quests.*, unchanged since the page Quests
+-- moved into Amisia_Quests).
 ns.RegisterSettings{ key = "dungeonquests", label = L["Dungeon-Quests"], order = 50, group = "dungeons", pages = { "dungeons" }, items = {
-    -- F-178: the group's quest state of a dungeon (this file, D-110)
     { key = "quests.groupShare", type = "toggle", label = L["Meinen Dungeon-Queststand mit der Gruppe teilen"], default = true,
       tip = L["In einer Gruppe (nicht im Raid) sehen die anderen mit Amisia, welche Quests eines Dungeons du hast, abgeben kannst, erledigt hast oder noch brauchst. Aus: Amisia schickt nichts davon; was die anderen schicken, siehst du weiter."] },
     -- F-134: the quest part of the page Dungeons and /amisia dungeon quests leave the done quests out

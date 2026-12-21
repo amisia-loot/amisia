@@ -1,8 +1,7 @@
--- Gegenstände (tab Charaktere, key "charitems", F-293, D-219): every item of the own characters (Gear/CharItems.lua) with
--- how many and whose: bags, bank, mail and worn gear, and beside them the guild bank as Amisia counted it last. The
--- head: the search, one character or all, the place. A click on an item opens its menu (as a hit of the main window's
--- search), Shift puts the link into the chat, Ctrl dresses it up. State: settings.window.chars (who, place; the search is
--- not kept).
+-- Gegenstände (tab Charaktere, key "charitems", F-293, D-219): every item of the own characters (Gear/CharItems.lua)
+-- with how many and whose (bags, bank, mail, worn) and the guild bank as last counted. Head: search, one character
+-- or all, the place. An item click opens its menu, Shift links it, Ctrl dresses it up. State: settings.window.chars
+-- (who, place; the search is not kept).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -155,7 +154,7 @@ local function shown() return page ~= nil and page:IsVisible() and ns.CurrentPag
 ns.Listen("CHARS_CHANGED", W.RefreshWhileShown(shown, 1))
 W.RefreshOnItemNames(function() return missing end, shown)
 
--- Opens the page with a search text and one character (both optional: nothing and everyone).
+-- Opens the page with a search text and one character (both optional).
 function ns.ShowCharItems(text, who)
     query = tostring(text or "")
     local st = state()

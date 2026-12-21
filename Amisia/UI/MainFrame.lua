@@ -1,11 +1,8 @@
--- Amisia main window as a hub (D-73): a dark window with a thin gold edge; the head with the logo, the
--- name and the client's picture behind it, the search box and the square buttons (feedback, minimize,
--- close); under it the tabs (ns.PANEL_GROUPS), each with its own side bar on the left (the tab's
--- symbol and name, its pages and side windows as rows with their symbols); the page on the right
--- under its head; the footer with the recording state and the version. The size can be dragged at
--- the bottom right corner (D-68, D-71); the minimize button folds the window to a small bar (D-71).
--- Typing two characters into the search box turns the side bar into the results (UI/Search.lua).
--- Pages are built the first time they are opened and refreshed only while shown.
+-- Amisia main window as a hub (D-73): dark window with a thin gold edge; head (logo, name, search box, square buttons for
+-- feedback, minimize, close), the tabs (ns.PANEL_GROUPS) each with a side bar (symbol, name, pages and side windows as rows),
+-- the page on the right under its head, the footer with the recording state and the version. Resize at the bottom right
+-- corner (D-68, D-71); minimize folds it to a small bar (D-71). Two characters in the search box turn the side bar into the
+-- results (UI/Search.lua). Pages are built on first open and refreshed only while shown.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -15,30 +12,26 @@ local M = T.MAIN
 local WIDTH, HEIGHT = M.W, M.H
 local NAV_W = M.NAV_W
 local ROW_H = M.NAV_ROW_H
-local PAGE_H0 = T.PAGE_H   -- the page area at the window's own height (HEIGHT)
-local PAGE_W0 = T.PAGE_W   -- and at its own width (WIDTH)
+local PAGE_H0 = T.PAGE_H -- the page area at the window's own height (HEIGHT)
+local PAGE_W0 = T.PAGE_W -- and at its own width (WIDTH)
 local DOT = "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:10:10:0:0|t "
 local PORTRAIT = "Interface\\AddOns\\Amisia\\Media\\Icons\\Amisia"
 local WINDOW_SIGN = "Interface\\ChatFrame\\UI-ChatIcon-Maximize-Up"
 
 local H = T.HUB
 local F, mini, minBtn, navHead, viewText, nav, content, statusBar, statusText, menuBtn, helpBtn, settingsBtn, search, results, noHits, searchHint, homeBtn, grip
-local pageHead, pageIcon, pageTitle, pageSub   -- the page head over the page (D-69, D-73)
-local tabBar, tabs = nil, {}   -- the tabs under the head (D-73), by group key
-local openTab          -- the tab whose side bar shows
+local pageHead, pageIcon, pageTitle, pageSub -- the page head over the page (D-69, D-73)
+local tabBar, tabs = nil, {} -- the tabs under the head (D-73), by group key
+local openTab -- the tab whose side bar shows
 local built, current = {}, nil
-local previous      -- the page shown before the current one (the feedback's details name it)
-local navShownFor   -- the page (and what the settings show) the side bar last scrolled into view
-local query = ""          -- the search text, trimmed and lower case
+local previous -- the page shown before the current one (the feedback's details name it)
+local navShownFor -- the page (and what the settings show) the side bar last scrolled into view
+local query = "" -- the search text, trimmed and lower case
 
--- The side windows in the side bar (D-68; until 2.62.0 the side tabs on the right edge): each a row of
--- its group with the chat window's maximize sign, right under the page it goes with (after: else at the
--- group's end); row: a shorter name for the row where the full one does not fit (it stands right under
--- its page: "Importieren" under "Soft-Reserves"); tip: what the window is for (the row's tooltip under
--- its full name).
+-- The side windows in the side bar (D-68): each a row of its group with the chat window's maximize sign, right under the
+-- page it goes with (after: else at the group's end); row: a shorter name where the full one does not fit; tip: the row's tooltip.
 local SIDE_WINDOWS = {
-    -- the tab Ausrüstung has none (D-80): the goals are the page Ausrüstungsplaner, the gear table opens
-    -- from the page Ausrüstung
+    -- the tab Ausrüstung has none (D-80): the goals are the page Ausrüstungsplaner, the gear table opens from the page Ausrüstung
     { key = "talents", label = L["Talentrechner"], group = "talents", after = "talents", frame = "AmisiaTalentFrame",
       tip = L["Talente planen, im großen Fenster."],
       visible = function() return ns.Talents ~= nil and ns.Talents.Available() and ns.ToggleTalentFrame ~= nil end,
@@ -58,12 +51,10 @@ local SIDE_WINDOWS = {
       toggle = function() if ns.GuildQueue then ns.GuildQueue.Toggle() end end },
 }
 
--- settings.window: the place (point, rel, x, y), the dragged height (h, H_MIN to H_MAX; nil: HEIGHT)
--- and width (w, W_MIN to W_MAX; nil: WIDTH),
--- the last group (tab: a group key) and the last page of each group (pages: { [group] = page key }); the
--- collapsed sections of before 2.27.0 are dropped. Once per session the group and the pages are checked
--- against today's groups (D-68 moved the pages of "gear", "calendar" and "pvp"): each page goes under its
--- group now, a page no longer there is dropped, an unknown tab becomes the group of its last page.
+-- settings.window: the place (point, rel, x, y), the dragged height (h, H_MIN to H_MAX; nil: HEIGHT) and width (w, W_MIN to W_MAX; nil: WIDTH),
+-- the last group (tab) and the last page of each group (pages: { [group] = page key }). Once per session the group and pages
+-- are checked against today's groups (D-68 moved pages): each page goes under its group, a page no longer there is dropped,
+-- an unknown tab becomes the group of its last page.
 local windowChecked = false
 local function windowState()
     AmisiaDB.settings.window = type(AmisiaDB.settings.window) == "table" and AmisiaDB.settings.window or {}
@@ -85,8 +76,7 @@ local function windowState()
             local now = p and ns.PanelGroup(p)
             if now and (pages[now] == nil or g == now) then pages[now] = key end
         end
-        -- the tab of the last page: an unknown tab, or one whose page moved to another tab (D-73: the
-        -- group "gear" of before 2.27.0 is a tab again, its page "map" is under Dungeons & Raids)
+        -- the tab of the last page: an unknown tab, or one whose page moved to another tab (D-73)
         if w.tab ~= nil then
             local p = type(w.pages[w.tab]) == "string" and ns.Panel(w.pages[w.tab]) or nil
             if p then w.tab = ns.PanelGroup(p) elseif not known[w.tab] then w.tab = nil end
@@ -130,8 +120,7 @@ function ns.ApplyScale(v)
     if F then F:SetScale((v or ns.Get("ui.scale") or 100) / 100) end
 end
 
--- F-208: the main window's opacity (ui.alpha, 30-100 %); the whole window, its text with it. The
--- slider in the title bar follows (a change in the settings moves it too).
+-- F-208: the main window's opacity (ui.alpha, 30-100 %); the whole window, its text with it. The title-bar slider follows.
 local alphaSlider, alphaSync
 function ns.ApplyAlpha(v)
     v = math.max(30, math.min(100, tonumber(v or ns.Get("ui.alpha")) or 100))
@@ -143,15 +132,13 @@ function ns.ApplyAlpha(v)
     end
 end
 
--- The opacity slider (F-208): "Deckkraft" and a thin slider in the title bar, left of the minimize
--- button; dragging it sets ui.alpha in steps of 5.
+-- The opacity slider (F-208): "Deckkraft" left of the minimize button; dragging it sets ui.alpha in steps of 5.
 local function buildAlphaSlider(anchor)
     local A = M.ALPHA
     local holder = CreateFrame("Frame", nil, F)
     holder:SetSize(A.LABEL_W + A.GAP + A.W, A.H)
     holder:SetPoint("RIGHT", anchor, "LEFT", -A.GAP_R, 0)
-    -- over the frame's art: the template's border (NineSlice) lies at level 500 over the window's own
-    -- children; the title bar's buttons sit higher, the slider with them
+    -- over the frame's art: the template's border (NineSlice) lies at level 500 over the window's own children; the title bar's buttons and the slider sit higher
     local level = F:GetFrameLevel() + 1
     if F.NineSlice and F.NineSlice.GetFrameLevel then level = math.max(level, F.NineSlice:GetFrameLevel() + 1) end
     if anchor and anchor.GetFrameLevel then level = math.max(level, anchor:GetFrameLevel()) end
@@ -255,8 +242,7 @@ local function updateHeader()
     end
 end
 
--- The page head (D-69): the open page's name and its one line (sub: a text; none: the name alone, a
--- little lower).
+-- The page head (D-69): the open page's name and its one line (sub: a text; none: the name alone, a little lower).
 local setArt
 local function updatePageHead(p)
     setArt(pageIcon, p and T.NAV_ICONS[p.key])
@@ -266,14 +252,12 @@ local function updatePageHead(p)
     pageSub:SetShown(type(sub) == "string" and sub ~= "")
 end
 
--- The "?" shows only when the open page has explanations (footer lines with help = true, D-67);
--- after the page's refresh, which writes them.
+-- The "?" shows only when the open page has explanations (footer lines with help = true, D-67), after the page's refresh, which writes them.
 local function updateHelp()
     helpBtn:SetShown(#W.HelpLines(content) > 0)
 end
 
--- The menu behind the status line (D-67): the recording and the view, which were two red buttons in
--- the head. Each entry says what a click does; its tip says more.
+-- The menu behind the status line (D-67): the recording and the view. Each entry says what a click does; its tip says more.
 local function headMenu()
     local menu = {}
     -- the raid recording's switch
@@ -294,8 +278,7 @@ local function headMenu()
     return menu
 end
 
--- The view switch in the head: a click shows the other view (and sets it, as the setting
--- "Ansicht" does); "Automatisch" stays in the settings and in /amisia ansicht auto.
+-- The view switch in the head: a click shows the other view (sets it as "Ansicht" does); "Automatisch" stays in the settings and /amisia ansicht auto.
 function ns.ToggleView()
     if not ns.MayOfficerView() then return end
     ns.Set("ui.view", ns.IsOfficerView() and "raider" or "officer")
@@ -316,8 +299,7 @@ local function pagesByGroup()
     return out
 end
 
--- What the settings show (the chosen section, or the sorted keys of a page's sections; "" while
--- searching): a fold in the page list holds only while this stays the same.
+-- What the settings show (the chosen section, or the sorted keys of a page's sections; "" while searching): a fold in the page list holds only while this stays the same.
 local function settingsShown(chosen, set)
     if chosen then return chosen end
     if not set then return "" end
@@ -327,9 +309,8 @@ local function settingsShown(chosen, set)
     return table.concat(keys, " ")
 end
 
--- Folded by a click in the page list, as the auction house's categories: the tabs under "Einstellungen"
--- (treeShut) and the open tab's sections (tabShut = { key, at }); both hold for what the settings show
--- at the click (at), another section or page's sections unfold everything again.
+-- Folded by a click in the page list: the tabs under "Einstellungen" (treeShut) and the open tab's sections (tabShut = { key, at });
+-- both hold for what the settings show at the click (at), another section or page unfolds everything again.
 local treeShut, tabShut
 
 -- The side windows of a group that are there (the view, the data), in their order.
@@ -346,10 +327,8 @@ local function windowEntry(def)
     return { kind = "win", key = def.key, label = def.row or def.label, def = def, on = win ~= nil and win:IsShown() and true or false }
 end
 
--- What the side bar shows (D-73): the pages of the open tab, each side window right under its page
--- (or at the end), and while the settings page is open, under it its tabs and, under the tab of the
--- chosen section, that tab's sections (D-49), unless folded: { kind = "page"|"group"|"section"|"win",
--- key, label, on = chosen, changed, open, has }.
+-- What the side bar shows (D-73): the pages of the open tab, each side window under its page, and while the settings page is open its tabs
+-- and the chosen tab's sections (D-49), unless folded: { kind = "page"|"group"|"section"|"win", key, label, on = chosen, changed, open, has }.
 local function navEntries(byGroup)
     local out = {}
     byGroup = byGroup or pagesByGroup()
@@ -395,9 +374,7 @@ local function navEntries(byGroup)
             end
         end
     end
-    -- the open page's marks under its tab's pages (D-74: the level ranges of Dungeons; D-75: a mark may
-    -- carry its symbol, be chosen and start a new block), the gold line over the first and over each
-    -- block; a click shows that part of the page or runs its action
+    -- the open page's marks under its tab's pages (D-74 level ranges, D-75 symbol, chosen, new block), the gold line over the first and each block; a click shows that part of the page or runs its action
     local p = current and ns.Panel(current)
     local frame = current and built[current]
     if p and p.jumps and frame then
@@ -410,17 +387,14 @@ local function navEntries(byGroup)
     return out
 end
 
--- The side bar: one row each, packed as the auction house's category list, NAV_ROW_H high; it
--- scrolls (wheel, bar) when not all fit, and scrolls the open page into view when it changed.
+-- The side bar: one row each, packed as the auction house's category list, NAV_ROW_H high; it scrolls (wheel, bar) and scrolls the open page into view when it changed.
+-- F.navOrder holds what is shown, top to bottom ({ button = row, entry = what it shows }).
 -- F.navOrder holds what is shown, top to bottom ({ button = row, entry = what it shows }).
 local function updateNav(byGroup)
     local entries = navEntries(byGroup)
     for i, e in ipairs(entries) do
         if e.kind == "page" and e.key == current then
-            -- once per page and view, and again when the settings show something else (their tree
-            -- changed; a view switch adds or drops rows above it):
-            -- what hangs under it (the settings' tabs and sections) comes into view with it; above
-            -- the view, its group's heading too when that is right above
+            -- once per page and view, and again when the settings show something else: what hangs under it comes into view with it (and its group's heading when right above the view)
             local shown = current .. "\0" .. tostring(ns.IsOfficerView()) .. "\0" .. tostring(e.at or "")
             if navShownFor ~= shown then
                 navShownFor = shown
@@ -444,9 +418,7 @@ local function updateNav(byGroup)
     F.navOrder = order
 end
 
----------------------------------------------------------------------------
 -- Groups
----------------------------------------------------------------------------
 -- The page a group opens: the one last open there when it is still shown, else its first.
 local function tabPage(group)
     local pages = pagesByGroup()[group] or {}
@@ -466,11 +438,8 @@ function ns.ShowTab(group)
     end
 end
 
----------------------------------------------------------------------------
 -- The window's size (D-68: the height, D-71: the width)
----------------------------------------------------------------------------
--- The most room the screen gives at the window's scale along one axis (UIParent's GetHeight or
--- GetWidth), never less than lo nor more than hi.
+-- The most room the screen gives at the window's scale along one axis, never less than lo nor more than hi.
 local function screenRoom(lo, hi, side)
     local top = hi
     local ui = UIParent and UIParent[side] and UIParent[side](UIParent) or 0
@@ -482,9 +451,7 @@ end
 local function heightRoom() return screenRoom(M.H_MIN, M.H_MAX, "GetHeight") end
 local function widthRoom() return screenRoom(M.W_MIN, M.W_MAX, "GetWidth") end
 
--- Sets the window's size (clamped), the page area (T.PAGE_H, T.PAGE_W_NOW) and the side bar's rows;
--- the pages' lists and bands follow with W.FitLists and W.FitWidths (at the end of a drag, not on
--- every step). The width and the height it got.
+-- Sets the window's size (clamped), the page area (T.PAGE_H, T.PAGE_W_NOW) and the side bar's rows; pages' lists and bands follow with W.FitLists / W.FitWidths at the end of a drag, not on every step. Returns the width and height it got.
 applySize = function(w, h)
     w = math.floor(math.max(M.W_MIN, math.min(widthRoom(), tonumber(w) or WIDTH)) + 0.5)
     h = math.floor(math.max(M.H_MIN, math.min(heightRoom(), tonumber(h) or HEIGHT)) + 0.5)
@@ -513,8 +480,7 @@ local function sizeDone()
     ns.Refresh()
 end
 
--- The grip at the bottom right corner: the chat window's size grabber. Dragging it sets the size
--- under the cursor; the window's top left stays where it is (anchored there for the drag).
+-- The grip at the bottom right corner: the chat window's size grabber. The window's top left stays where it is (anchored there for the drag).
 local function buildGrip()
     local g = W.GripButton(F)
     local startX, startY, startW, startH
@@ -554,9 +520,7 @@ local function buildGrip()
     return g
 end
 
----------------------------------------------------------------------------
 -- Minimize (D-71): the window folds to a small bar in the tooltip's frame, at its top right corner
----------------------------------------------------------------------------
 local function minimize()
     if not F or not mini then return end
     local p = ns.Panel(current)
@@ -577,8 +541,7 @@ local function buildMini()
 end
 local function restore() if mini then mini:Open() end end
 
--- A square button of the head (D-73): dark with the gold edge, a gold sign (a symbol from art, else
--- the glyph) and a soft gold light under the mouse.
+-- A square button of the head (D-73): dark with the gold edge, a gold sign (a symbol from art, else the glyph) and a soft gold light under the mouse.
 local function headButton(parent, art, glyph, title, tip, onClick)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(M.HBTN, M.HBTN)
@@ -604,11 +567,8 @@ local function headButton(parent, art, glyph, title, tip, onClick)
     return b
 end
 
----------------------------------------------------------------------------
 -- The search over the page list (UI/Search.lua finds, this shows)
----------------------------------------------------------------------------
--- While the box holds fewer than SEARCH_MIN characters, the line "Noch 1 Zeichen für die Suche" in
--- place of the side bar (D-70: the list fills the side bar, there is no room under it).
+-- While the box holds fewer than SEARCH_MIN characters, the line "Noch 1 Zeichen für die Suche" replaces the side bar (D-70).
 local function updateSearchHint()
     local left = M.SEARCH_MIN - #query
     if #query == 0 or left <= 0 then
@@ -621,8 +581,7 @@ local function updateSearchHint()
     searchHint:Show()
 end
 
--- The hits of the search text in place of the page list. A refresh (data, a setting) keeps the
--- scroll place (SetItems clamps it); only a new text starts at the top (setQuery).
+-- The hits of the search text in place of the page list. A refresh keeps the scroll place (SetItems clamps it); only a new text starts at the top (setQuery).
 local function showResults()
     local searching = #query >= M.SEARCH_MIN
     nav:SetShown(#query == 0)
@@ -661,9 +620,7 @@ function ns.ClearSearch()
     setQuery("")
 end
 
--- A result row: a group as the auction house's category bar (gold name, the count white), a hit as
--- its indented sub-category bar (white, from RES_HIT_X); no icons, as there. Without the client's
--- bars: the group as a section bar and the hit as a plain list row, as before 2.29.0.
+-- A result row: a group as the auction house's category bar (gold name, white count), a hit as its indented sub-category bar (white, from RES_HIT_X); no icons. Without the client's bars: a section bar and a plain list row.
 local function buildResult(r)
     local w = NAV_W - T.SCROLL_ROOM
     r.headArt = W.NavBar(r, false)
@@ -672,8 +629,8 @@ local function buildResult(r)
         r.headArt:Fit(M.RES_ROW_H - 1)
         r.hitArt:Fit(M.RES_ROW_H - 1)
         r.bg:Hide()
-        r.hover:SetAlpha(0)       -- the bars bring their own glow
-        r.headArt.hover:Hide()    -- a group is no button: no glow over it
+        r.hover:SetAlpha(0) -- the bars bring their own glow
+        r.headArt.hover:Hide() -- a group is no button: no glow over it
     else
         r.headArt, r.hitArt = nil, nil
         r.bar = W.SectionHeader(r, "", false)
@@ -742,8 +699,7 @@ local function fillResult(r, hit)
     r.label:SetText(hit.label or hit.text)
 end
 
--- The side windows' rows follow their windows: each window calls this when it shows or hides (through
--- W.Window's onVisibility, so the windows need not know this file; the name is from the side tabs).
+-- The side windows' rows follow their windows: each window calls this when it shows or hides (through W.Window's onVisibility).
 function ns.UpdateSideTabs()
     -- also while the search shows its results: the side bar comes back as it is now
     if F and F:IsShown() then updateNav() end
@@ -752,9 +708,7 @@ end
 -- Where a row's name starts, by what it shows.
 local LABEL_X = { page = M.NAV_SUB_X, win = M.NAV_SUB_X, group = M.NAV_SUB2_X, section = M.NAV_SUB3_X, jump = M.NAV_LABEL_X }
 
--- A symbol (def: { atlas } or { file, coords, own }, T.NAV_ICONS, T.TAB_ICONS, a mark's icon) on tex, shown;
--- none (hidden, false) without def or when the client lacks the atlas or (where it can tell,
--- GetFileIDFromPath) the file; an own file (shipped with the addon, D-81) is not looked up. A pooled texture's coordinates from an atlas are reset for a file.
+-- A symbol (def: { atlas } or { file, coords, own }, T.NAV_ICONS, T.TAB_ICONS, a mark's icon) on tex, shown; none (hidden, false) without def or when the client lacks the atlas or the file (GetFileIDFromPath); an own file (D-81) is not looked up. A pooled texture's coordinates from an atlas are reset for a file.
 setArt = function(tex, def)
     if def and def.atlas and W.HasAtlas(def.atlas) then
         tex:SetAtlas(def.atlas, false)
@@ -781,7 +735,7 @@ local function navClick(self)
         e.def.toggle()
         ns.UpdateSideTabs()
     elseif e.kind == "section" then
-        navShownFor = nil   -- the settings' tree may grow: into view again
+        navShownFor = nil -- the settings' tree may grow: into view again
         ns.ShowSettingsSection(e.key)
     elseif e.kind == "group" then
         navShownFor = nil
@@ -812,10 +766,9 @@ local function navClick(self)
     end
 end
 
--- A row of the side bar (D-73): on the side bar's ground, a light shade under the mouse; the chosen
--- one lighter with a gold bar at its left edge; a page or side window its symbol (T.NAV_ICONS) and its
--- name in gold from NAV_SUB_X (white under the mouse), a side window the chat window's maximize sign at
--- the right; the settings' tabs from NAV_SUB2_X (gold), a section white from NAV_SUB3_X (D-49).
+-- A row of the side bar (D-73): a light shade under the mouse, the chosen one lighter with a gold bar at its left edge; page or
+-- side window: symbol (T.NAV_ICONS) and name in gold from NAV_SUB_X (white under the mouse), a side window the maximize sign at the
+-- right; the settings' tabs from NAV_SUB2_X (gold), a section white from NAV_SUB3_X (D-49).
 local function buildNav(b)
     local w = NAV_W - T.SCROLL_ROOM
     b.bg:Hide()
@@ -921,12 +874,8 @@ local function fillNav(b, e)
     b:SetSelected(e.on)
 end
 
----------------------------------------------------------------------------
 -- The tabs (D-73)
----------------------------------------------------------------------------
--- A tab: dark with a thin gold edge, its symbol and its name in gold (the gear tab its symbol only);
--- the chosen one lighter with the gold line at its bottom and the name white. A click opens the tab's
--- last page.
+-- A tab: dark with a thin gold edge, symbol and name in gold (the gear tab its symbol only); the chosen one lighter with the gold line at its bottom and the name white. A click opens the tab's last page.
 local function buildTab(group)
     local b = CreateFrame("Button", nil, tabBar)
     b.key = group.key
@@ -993,9 +942,7 @@ local function buildTab(group)
     return b
 end
 
--- The tabs with a visible page, left to right from TAB_X (the gear tab at the right end), the open one
--- chosen; the side bar's head shows the open tab. F.tabOrder: the shown tabs in order. A side window alone
--- keeps no tab (its click would open no page: a side window in a tab without pages).
+-- The tabs with a visible page, left to right from TAB_X (the gear tab at the right end), the open one chosen. F.tabOrder: the shown tabs in order. A side window alone keeps no tab.
 local function updateTabs(byGroup)
     local order, x = {}, M.TAB_X
     for _, g in ipairs(ns.PANEL_GROUPS) do
@@ -1048,7 +995,6 @@ local function build()
     -- the windows it lifted over itself go back to their own strata (F-208)
     F:HookScript("OnHide", function() W.BackFromMain() end)
     -- the hub's dark ground inside the frame, on the left from where the client's ground starts, under the metal
-    -- (user 2026-12-16: "der hintergrund ... muss bis zum blizzardrahmen")
     local left = F.NineSlice and T.GROUND_LEFT or M.FRAME_X
     F.groundLeft = left
     F.ground = F:CreateTexture(nil, "BACKGROUND", nil, 1)
@@ -1056,8 +1002,7 @@ local function build()
     F.ground:SetPoint("BOTTOMRIGHT", -M.FRAME_X, M.FRAME_BOTTOM)
     F.ground:SetColorTexture(H.BG[1], H.BG[2], H.BG[3], H.BG[4])
 
-    -- the head (D-73): a shade lighter than the window, the client's picture behind its right part
-    -- fading in from the left, the gold line under it; it moves the window
+    -- the head (D-73): a shade lighter than the window, the client's picture behind its right part fading in from the left, the gold line under it; it moves the window
     local head = CreateFrame("Frame", nil, F)
     head:SetPoint("TOPLEFT", F.groundLeft, -M.FRAME_TOP)
     head:SetPoint("TOPRIGHT", -M.FRAME_X, -M.FRAME_TOP)
@@ -1093,8 +1038,7 @@ local function build()
     head.rule:SetPoint("BOTTOMLEFT", 0, -1)
     head.rule:SetPoint("BOTTOMRIGHT", 0, -1)
     head.rule:SetColorTexture(H.EDGE[1], H.EDGE[2], H.EDGE[3], H.EDGE[4])
-    -- the logo round in a thin gold ring on the head's own ground (no disc behind it, the logo is
-    -- transparent); a click opens the overview (the window's "home")
+    -- the logo round in a thin gold ring on the head's own ground (the logo is transparent); a click opens the overview
     local logo = head:CreateTexture(nil, "OVERLAY", nil, 2)
     logo:SetSize(M.LOGO, M.LOGO)
     logo:SetPoint("LEFT", M.LOGO_X + M.FRAME_X - F.groundLeft, 0)
@@ -1106,7 +1050,7 @@ local function build()
         logo:AddMaskTexture(mask)
     end
     local ring = head:CreateTexture(nil, "OVERLAY", nil, 0)
-    ring:SetTexture(T.DBOSS.RING)   -- the hollow gold ring of the boss portraits (F-154)
+    ring:SetTexture(T.DBOSS.RING) -- the hollow gold ring of the boss portraits (F-154)
     ring:SetVertexColor(H.EDGE[1], H.EDGE[2], H.EDGE[3], 1)
     head.ring = ring
     ring:SetPoint("TOPLEFT", logo, "TOPLEFT", -2, 2)
@@ -1229,15 +1173,14 @@ local function build()
     searchHint = W.Text(listInset, T.FONT.hint, NAV_W - 2 * M.NAV_LABEL_X)
     searchHint:Hide()
 
-    -- the footer (D-73): the recording state (a click opens the menu with the recording and the view,
-    -- D-67), the view and the version at the right end, the line over it
+    -- the footer (D-73): the recording state (a click opens the menu, D-67), the view and the version at the right end, the line over it
     local bar = CreateFrame("Button", nil, F)
     bar:SetHeight(M.FOOT_H)
     bar:SetPoint("BOTTOMLEFT", M.FOOT_X, M.FRAME_BOTTOM)
     bar:SetWidth(T.PAGE_W)
     statusBar = bar
     statusText = W.Text(bar, T.FONT.text)
-    statusText:SetPoint("LEFT", 0, 1)   -- the menu's arrow clear of the window's edge
+    statusText:SetPoint("LEFT", 0, 1) -- the menu's arrow clear of the window's edge
     local function openMenu() W.Menu(menuBtn, headMenu()) end
     menuBtn = W.ArrowButton(bar, "down", M.MENU_SIZE, openMenu)
     menuBtn:SetPoint("LEFT", statusText, "RIGHT", M.ICON_GAP, 0)
@@ -1256,8 +1199,7 @@ local function build()
     bar:SetScript("OnLeave", function() GameTooltip:Hide() end)
     menuBtn:HookScript("OnEnter", statusTip)
     menuBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    -- the author's channels (D-108) at the right end, the last of T.LINKS outermost: a click shows the
-    -- link to copy; the view and the version stand left of them
+    -- the author's channels (D-108) at the right end, the last of T.LINKS outermost: a click shows the link to copy; the view and the version stand left of them
     local linksW = 0
     F.links = {}
     for i = #T.LINKS, 1, -1 do
@@ -1279,8 +1221,7 @@ local function build()
     footLine:SetPoint("BOTTOMRIGHT", -M.FRAME_X, M.BOTTOM - 1)
     footLine:SetColorTexture(H.LINE[1], H.LINE[2], H.LINE[3], H.LINE[4])
 
-    -- the page head (D-69, D-73): the page's symbol, name, one line, the gold line fading to both
-    -- ends, "?" and the gear
+    -- the page head (D-69, D-73): symbol, name, one line, the gold line fading to both ends, "?" and the gear
     pageHead = CreateFrame("Frame", nil, contentInset)
     pageHead:SetPoint("TOPLEFT", M.PAGE_PAD, -M.PAGE_PAD)
     pageHead:SetPoint("TOPRIGHT", -M.PAGE_PAD, -M.PAGE_PAD)
@@ -1325,8 +1266,7 @@ local function build()
     helpBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
     helpBtn:Hide()
 
-    -- 602 x 478 at the window's own height, as before: the pages keep their layout; a taller window
-    -- gives the pages' lists more rows (T.PAGE_H, W.FitLists)
+    -- 602 x 478 at the window's own height: the pages keep their layout; a taller window gives the lists more rows (T.PAGE_H, W.FitLists)
     content = CreateFrame("Frame", nil, contentInset)
     content:SetPoint("TOPLEFT", M.PAGE_PAD, -(M.PAGE_PAD + M.PAGE_HEAD))
     content:SetPoint("BOTTOMRIGHT", -M.PAGE_PAD, M.PAGE_PAD)
@@ -1350,9 +1290,7 @@ function ns.CurrentPage() return current end
 function ns.PageFrame(key) return built[key] end
 function ns.PreviousPage() return previous end
 
--- Shows the page key (a page not shown now: the overview, else the first shown). chosen: the player
--- (or a command) asked for it, so it is remembered as its tab's page; a redirect is not (the page
--- before it stays the tab's page, and the tab follows what is shown).
+-- Shows the page key (a page not shown now: the overview, else the first shown). chosen: the player (or a command) asked for it, so it is remembered as its tab's page; a redirect is not.
 local function showPage(key, chosen)
     if not F then build() end
     local p = ns.Panel(key)
@@ -1429,8 +1367,7 @@ local function showWaiting(frame)
     F.wait:Show()
 end
 
--- Refreshes the open page. One with long results (p.prepare) makes them in slices first (Core/Slices.lua, D-247): when
--- everything is kept already it is refreshed at once, else it shows what it had and follows a few frames later.
+-- Refreshes the open page. One with long results (p.prepare) makes them in slices first (Core/Slices.lua, D-247): everything kept: at once, else it shows what it had and follows a few frames later.
 function ns.Refresh()
     if not F or not F:IsShown() then return end
     soonDirty = false
@@ -1468,9 +1405,7 @@ end
 -- the window's part of a refresh (head, tabs, side bar, search) as "Refresh window" (F-184)
 ns.Refresh = ns.Perf.Wrap("Refresh window", ns.Refresh)
 
--- A refresh at the next frame for data changes (a loot line, an award, a sync, a roster snapshot, a
--- setting): many in one frame make one refresh; nothing while the window is closed (its show
--- refreshes). A refresh in between (a click) takes the place of the waiting one.
+-- A refresh at the next frame for data changes: many in one frame make one; nothing while the window is closed (its show refreshes). A refresh in between takes the place of the waiting one.
 function ns.RefreshSoon()
     if not F or not F:IsShown() then return end
     soonDirty = true

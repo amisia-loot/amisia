@@ -1,22 +1,15 @@
--- Amisia scan trim: AmisiaDB.scan (the item scan's lines, the collector's notes, the ids to ask again,
--- the quest and NPC scans by id: their lines per language and the ids without an answer, D-104)
--- exists only to reach the N100, where tools/build_scan_archive.py keeps all of it for good in
--- tools/scan_archive.json. The marker Data/ScanDone.lua (ns.Data("SCAN_DONE")) says what that archive
--- held when this version was built: per item id a hash of its line, per item the hashes of its notes,
--- and the ids the client's own item table knows. What it covers is taken out of the saved table, so
--- the file and the login keep only what is new since the build. Nothing the marker does not cover is
--- ever removed: a line that changed since (another hash) stays, and so do the scan's progress fields
--- (next, from, to, rate) and the random suffixes (Gear.lua reads those in game).
---
--- At login (tools.scanAutotrim, default on) the work starts a few seconds late and runs in small
--- steps on timers, so the login has no hitch; /amisia scan aufräumen does it at once.
+-- Scan trim: AmisiaDB.scan (item lines, collector notes, retry ids, quest and NPC scan lines, D-104) only exists
+-- to reach the N100, where tools/build_scan_archive.py keeps it in tools/scan_archive.json. The marker
+-- Data/ScanDone.lua (ns.Data("SCAN_DONE")) says what the archive held at build time (hashes of item lines and
+-- notes, ids the client's item table knows); what it covers is taken out of the saved table. Nothing outside the
+-- marker is removed: changed lines (another hash), progress fields (next, from, to, rate) and random suffixes stay.
+-- At login (tools.scanAutotrim) it starts late and runs in small timer steps (no hitch); /amisia scan aufräumen is at once.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
 local MOD = 1000000007   -- the hash of tools/build_scan_archive.py: h = (h * 31 + byte) % MOD
--- delay: seconds after the login; step: seconds between two steps; budget: work per step (one per
--- marker entry or id, one per 16 bytes hashed)
+-- delay: seconds after login; step: seconds between steps; budget: work per step (one per marker entry/id, one per 16 bytes hashed)
 ns.SCAN_TRIM = { delay = 8, step = 0.02, budget = 3000 }
 
 local byte = string.byte
@@ -43,15 +36,13 @@ end
 
 local count = ns.Count
 
--- The parts of the scans by id (Collect/ScanQuests.lua, ScanNpcs.lua) and their marker fields: lines per
--- language "<step>.<hash>" (QL, NL) and the ids without an answer as ranges (QE, NE).
+-- The parts of the scans by id and their marker fields: lines per language "<step>.<hash>" (QL, NL), unanswered id ranges (QE, NE).
 local ID_PARTS = {
     { key = "quests", lines = "QL", empty = "QE", field = "none" },
     { key = "npcs", lines = "NL", empty = "NE", field = "empty" },
 }
 
--- Removes from list (id -> line) every line whose hash the marker text "<step>.<hash>,..." lists for
--- its id. Returns the count and the bytes.
+-- Removes from list (id -> line) every line whose hash the marker text "<step>.<hash>,..." lists for its id. Returns count and bytes.
 local function trimLines(list, text, spend)
     local ids = sortedIDs(list)
     local i, id, n, bytes = 1, 0, 0, 0
@@ -101,8 +92,7 @@ function ns.ScanTrimRanges(have, gone)
     return SB.RangesText(out), removed
 end
 
--- The work, as a function that calls pause() whenever its budget for one step is used up. Returns
--- the counts: items, sources (items whose notes all went), notes, retry, bytes.
+-- The work, as a function that calls pause() when a step's budget is used up. Returns counts: items, sources, notes, retry, bytes.
 local function trim(m, s, pause)
     local res = { items = 0, sources = 0, notes = 0, retry = 0, bytes = 0, quests = 0, npcs = 0 }
     local budget = ns.SCAN_TRIM.budget
@@ -112,7 +102,6 @@ local function trim(m, s, pause)
         if used >= budget then used = 0; pause() end
     end
 
-    -- the retry ids, unique and in order; drop[id] = true for the ones to let go
     local retry = {}
     do
         local seen = {}
@@ -123,7 +112,6 @@ local function trim(m, s, pause)
     end
     local drop = {}
 
-    -- item lines: removed where the hash matches; a retry id the archive holds a line of goes too
     local items = type(s.items) == "table" and s.items or {}
     local ids = sortedIDs(items)
     spend(#ids / 20)
@@ -151,8 +139,6 @@ local function trim(m, s, pause)
         end
     end
 
-    -- collector notes: each note whose hash the marker lists for its item goes; an item without notes
-    -- left goes as a whole
     local sources = type(s.sources) == "table" and s.sources or {}
     local sids = sortedIDs(sources)
     local j, sid = 1, 0
@@ -190,8 +176,6 @@ local function trim(m, s, pause)
         end
     end
 
-    -- retry ids the client's own item table does not know (up to cmax; a higher id may be newer than
-    -- the table and stays)
     local cmax = tonumber(m.cmax) or 0
     if retry[1] and cmax > 0 and type(m.C) == "string" and m.C ~= "" then
         local k, last = 1, 0
@@ -212,7 +196,6 @@ local function trim(m, s, pause)
         end
     end
     if next(drop) then
-        -- in one step: the list as it is now (a retry run may have taken it meanwhile)
         local keep = {}
         for _, rid in ipairs(type(s.retry) == "table" and s.retry or {}) do
             if drop[rid] then
@@ -225,8 +208,7 @@ local function trim(m, s, pause)
         s.retry = keep
     end
 
-    -- the scans by id (quests, NPCs; D-104): lines of the scan's language whose hash the marker lists,
-    -- and the ids without an answer the archive holds too
+    -- the scans by id (D-104): lines of the scan's language whose hash the marker lists, and unanswered ids the archive holds
     for _, part in ipairs(ID_PARTS) do
         local p = type(s[part.key]) == "table" and s[part.key] or nil
         local loc = p and p.loc
@@ -250,8 +232,6 @@ local function trim(m, s, pause)
         end
     end
 
-    -- a Lua table keeps its size when its keys go: new tables with what is left give the memory back now
-    -- (in one step: anything added meanwhile is copied too)
     for _, key in ipairs({ "items", "sources" }) do
         if type(s[key]) == "table" then
             local fresh = {}
@@ -281,7 +261,6 @@ local function finish(res, m, loud)
                quests = res.quests, npcs = res.npcs, total = (tonumber(before.total) or 0) + res.items }
     lastRun = res
     running = false
-    -- the marker is spent for this session (what comes later is new anyway)
     ns.DropData("SCAN_DONE")
     if loud or (before.built ~= m.built and res.items + res.notes + res.retry + res.quests + res.npcs > 0) then ns.msg(report(res, m)) end
     if ns.Refresh then ns.Refresh() end

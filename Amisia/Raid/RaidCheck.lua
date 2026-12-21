@@ -1,21 +1,8 @@
--- The raid check (F-098, spec docs/specs/2026-10-12-raid-check.md, parts A and B, D-46): before the
--- pull an officer sees per raider the flask, the elixirs, the food ("Well Fed") and the class buffs
--- (read by the client itself from the raiders' auras, out of combat) and what each raider's Amisia
--- says about itself: the lowest durability, the item level, empty and unenchanted slots, free talent
--- points. The lists of flasks, elixirs, food and class buffs are Data/RaidCheckData.lua (built from
--- the client tables, spell ids only).
---
--- Messages (Core/Comm.lua):
---   XQ <question id>   an officer -> RAID on "Prüfen": every Amisia of the raid answers once
---   XA <question id|-> <lowest durability|-> <items under the threshold> <item level x10|-> <empty
---      slots|-> <unenchanted slots|-> <free points|-> <consumables F/E<n>/W|->
---      a raider -> RAID 0-3 s after an XQ, or once by itself on a ready check (question id "-")
--- Trust: XQ only from a verified officer (rank flag 22) in the own raid; XA from a guild member in the
--- own raid, kept only in the officer view with the officer rank and only in memory (30 minutes, until
--- the raid ends). Nothing in combat or the lockdown: an answer that does not go out within 10 s
--- falls; a second question within 10 s is not answered again. A ready check in a boss fight is
--- secret: no answer. The chat line "Amisia Raid-Check: Es fehlt: ..." goes only on the officer's
--- click, with raidcheck.chat on, never in the lockdown, two lines at most, names of the raid only.
+-- Raid check (F-098, spec docs/specs/2026-10-12-raid-check.md parts A+B, D-46): before the pull an officer sees per raider flask,
+-- elixirs, food and class buffs (read from auras, out of combat) and each raider's own report (durability, item level, empty and
+-- unenchanted slots, free talent points). Messages XQ/XA (docs/ARCHITECTURE.md): XQ only from a verified officer in the own
+-- raid; XA kept only in the officer view, in memory. Nothing in combat or the lockdown (late answers fall); a ready check in a
+-- boss fight is secret. The chat line goes only on the officer's click, never in the lockdown. Spell lists: Data/RaidCheckData.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -24,42 +11,38 @@ local RR = ns.RaidRead
 local RC = {}
 ns.RaidCheck = RC
 
-local ANSWER_SPREAD = 3     -- an XA waits 0 to 3 s (not every raider at once)
-local ANSWER_TTL = 10       -- and falls when it has not gone 10 s after it was queued
-local ANSWER_GAP = 10       -- a second question within this many seconds is not answered again
-local ASK_GAP = 10          -- "Prüfen" sends XQ at most this often
-local SELF_FRESH = 600      -- a raider out of sight: the own report counts when at most this old
-local KEEP = 1800           -- answers kept in memory (seconds)
-local ORANGE = 50           -- durability below this: orange (below raidcheck.durability: red)
-local CHAT_TTL = 10         -- a chat line that waits (lockdown, throttle) falls after this
+local ANSWER_SPREAD = 3
+local ANSWER_TTL = 10
+local ANSWER_GAP = 10
+local ASK_GAP = 10
+local SELF_FRESH = 600
+local KEEP = 1800
+local ORANGE = 50
+local CHAT_TTL = 10
 local CHAT_LINES = 2
--- the off hand counts as empty only without a two-hand weapon; the ranged slot not for the classes
--- with relics (librams, totems, idols)
+-- the off hand counts as empty only without a two-hand weapon; the ranged slot not for relic classes (librams, totems, idols)
 local NO_RANGED = { PALADIN = true, SHAMAN = true, DRUID = true }
 local SHIELD = 17
 
--- the buff groups: their word in the cells and the "Es fehlt" line (the data names their class)
 RC.GROUP_SHORT = { int = L["Int##Buff"], sta = L["Ausd##Buff"], wild = L["Mal##Buff"], spirit = L["Wille##Buff"], bless = L["Segen##Buff"] }
 RC.GROUP_NAME = { int = L["Intelligenz"], sta = L["Ausdauer"], wild = L["Mal der Wildnis"], spirit = L["Willenskraft"], bless = L["Segen"] }
 RC.GROUP_ORDER = { "int", "sta", "wild", "spirit", "bless" }
 
-local answers = {}          -- [lower name] = the own report of a raider (XA), in memory only
-local lastAnswer = -1e9     -- GetTime() of the own last XA
-local lastAsk = -1e9        -- GetTime() of the own last XQ
-local lastRows              -- the rows of the last read (shown in combat): { at, list }
+local answers = {}
+local lastAnswer = -1e9
+local lastAsk = -1e9
+local lastRows
 
 local function me() return ns.UnitFullName("player") end
--- RAIDCHECK once for a burst of answers (40 raiders answer within 3 s): the page reads the auras of
--- the raid once, not once per answer
+-- RAIDCHECK once per burst of answers (40 raiders answer within 3 s): the page reads the raid's auras once
 local function fireSoon() ns.FireSoon("RAIDCHECK") end
 
--- Who may see and ask: the officer view with the officer rank (D-41, as the lineup), or the author's
--- character (ns.SelfMayOfficer, D-92; the raiders still answer only an officer rank).
+-- Who may see and ask: the officer view with the officer rank (D-41, as the lineup), or the author's character
+-- (ns.SelfMayOfficer, D-92; raiders still answer only an officer rank).
 function ns.RaidCheckAllowed()
     return ns.IsOfficerView() and ns.SelfMayOfficer(true) or false
 end
 
--- Why nothing is read or sent now: "combat", "lock" (the chat lockdown of a boss fight) or nil.
 function RC.Locked()
     if InCombatLockdown() then return "combat" end
     if ns.ChatLocked() then return "lock" end
@@ -69,9 +52,6 @@ end
 
 local homeRaid = ns.HomeRaid
 
----------------------------------------------------------------------------
--- The lists (Data/RaidCheckData.lua)
----------------------------------------------------------------------------
 local data, buffKey, groups
 local function lists()
     if data then return data end
@@ -85,8 +65,8 @@ local function lists()
     end
     return d
 end
--- What auras (RR.Auras(...).all) hold: { flask = info, elixirs = { info }, food = info, have = { [group]
--- = info } }; info = { id, left, name }. Secret auras are skipped.
+-- What auras (RR.Auras(...).all) hold: { flask = info, elixirs = { info }, food = info, have = { [group] = info } };
+-- info = { id, left, name }. Secret auras are skipped.
 function RC.Classify(all)
     local d = lists()
     local out = { elixirs = {}, have = {} }
@@ -109,12 +89,8 @@ function RC.Classify(all)
     return out
 end
 
--- Whether a classification counts as supplied: a flask or at least one elixir (the spec's choice).
 function RC.Supplied(c) return c ~= nil and (c.flask ~= nil or #c.elixirs > 0) end
 
----------------------------------------------------------------------------
--- The own report: durability, item level, empty and unenchanted slots, free points, consumables
----------------------------------------------------------------------------
 local function equipLoc(link)
     local item = _G.C_Item
     if type(link) ~= "string" or type(item) ~= "table" or type(item.GetItemInfoInstant) ~= "function" then return nil end
@@ -127,9 +103,8 @@ local function slotsOf()
     return d and d.slots or { 15, 5, 9, 10, 8, 16, 17 }, d and d.shield or SHIELD
 end
 
--- The worn items in the enchanted slots of the data's list without a permanent enchant (by the
--- item link, else the tooltip line type 15; the off hand only with a shield), as inventory slots.
--- worn: { [inv] = link } (default: read now). Also the goals window's filter (F-113).
+-- Worn items in the data's enchanted slots without a permanent enchant (by item link, else tooltip line type 15; off hand
+-- only with a shield), as inventory slots. worn: { [inv] = link } (default: now). Also the goals window's filter (F-113).
 function RC.Unenchanted(worn)
     if not worn then
         worn = {}
@@ -155,8 +130,7 @@ function RC.Unenchanted(worn)
     return out
 end
 
--- The own report now: { at, dur (lowest %), below (items under the threshold), ilvl, empty = { inv },
--- unench = { inv }, free, level, cons = classification, auras = readable or not }.
+-- The own report now: { at, dur, below, ilvl, empty = { inv }, unench = { inv }, free, level, cons, auras }.
 function RC.Own()
     local o = { at = math.floor(time()), empty = {}, unench = {}, below = 0 }
     local ok, a = pcall(RR.Auras, "player")
@@ -195,7 +169,6 @@ function RC.Own()
     return o
 end
 
--- "F", "E2", "W" joined ("FE2W"), "-" for none.
 local function consText(c)
     if not c then return "-" end
     local s = (c.flask and "F" or "") .. (#c.elixirs > 0 and ("E" .. math.min(#c.elixirs, 9)) or "") .. (c.food and "W" or "")
@@ -209,14 +182,12 @@ local function slotList(list)
     return table.concat(out, ",")
 end
 
--- The XA fields of an own report.
 function RC.AnswerFields(q, o)
     return { q or "-", o.dur and tostring(o.dur) or "-", tostring(math.min(o.below or 0, 19)),
              o.ilvl and tostring(math.floor(o.ilvl * 10 + 0.5)) or "-", slotList(o.empty), slotList(o.unench),
              o.free and tostring(math.max(0, math.min(o.free, 99))) or "-", consText(o.cons) }
 end
 
--- An XA as a report (the fields are checked by Comm.lua).
 local function parseList(v)
     local out = {}
     if v == "-" then return out end
@@ -235,11 +206,8 @@ function RC.ParseAnswer(f)
              free = tonumber(f[7]), cons = c, heard = true }
 end
 
----------------------------------------------------------------------------
 -- Answering: XQ from an officer, the ready check by itself
----------------------------------------------------------------------------
--- Sends the own report to the raid (question id q, "-" on a ready check). Returns whether it went
--- into the queue.
+-- Sends the own report to the raid (question id q, "-" on a ready check). Returns whether it was queued.
 function RC.Answer(q)
     if ns.Get("raidcheck.answer") == false or not homeRaid() then return false end
     if RC.Locked() then return false end
@@ -272,9 +240,8 @@ ns.CommOn("XA", function(sender, f, chan)
     end)
 end)
 
--- The ready check: every Amisia answers once by itself, outside the lockdown, when a member of the
--- own guild started it (no answer in a raid of strangers); in a boss fight the event is secret and
--- nobody answers. The officer's page reads the buffs again.
+-- The ready check: every Amisia answers once by itself, outside the lockdown, when a member of the own guild started it; in
+-- a boss fight the event is secret and nobody answers. The officer's page reads the buffs again.
 ns.OnEvent("READY_CHECK", function(initiator)
     initiator = ns.Plain(initiator)
     if type(initiator) ~= "string" then return end
@@ -287,14 +254,12 @@ ns.OnEvent("READY_CHECK", function(initiator)
     end
 end)
 
--- The raid ended: the answers go.
 ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     if (GetNumGroupMembers() or 0) == 0 then
         answers, lastRows = {}, nil
     end
 end)
 
--- The own report of a raider (the own one read now), nil when none or older than 30 minutes.
 function RC.AnswerOf(name)
     if not name then return nil end
     if ns.SameName(name, me()) then
@@ -307,11 +272,9 @@ function RC.AnswerOf(name)
     return nil
 end
 
----------------------------------------------------------------------------
 -- Asking: "Prüfen"
----------------------------------------------------------------------------
--- Reads every buff again and asks the Amisia clients of the raid (XQ). Returns true and the chat
--- line, or nil and the reason ("Nicht im Kampf." in combat or the lockdown: nothing sent).
+-- Reads every buff again and asks the raid's Amisia clients (XQ). Returns true and the chat line, or nil and the reason
+-- ("Nicht im Kampf." in combat or the lockdown: nothing sent).
 function RC.Ask()
     if not ns.RaidCheckAllowed() then return nil, L["Der Raid-Check ist nur für Offiziere."] end
     if RC.Locked() then return nil, L["Nicht im Kampf."] end
@@ -329,9 +292,7 @@ function RC.Ask()
     return true, L["Raid-Check: gefragt, die Antworten kommen in wenigen Sekunden."]
 end
 
----------------------------------------------------------------------------
 -- The rows of the page: one per raider
----------------------------------------------------------------------------
 -- The group: { { name, unit, g, c, l, online, dead } }; alone only the player.
 local function roster()
     local out = {}
@@ -342,7 +303,6 @@ local function roster()
             name = ns.FullName(ns.Plain(name))
             if name then
                 out[#out + 1] = { name = name, unit = "raid" .. i, g = tonumber(ns.Plain(subgroup)) or 1, c = ns.Plain(file), l = tonumber(ns.Plain(level)),
-                                  -- secret flags (a boss fight) are never compared: online and alive then
                                   online = ns.Plain(online) ~= false, dead = ns.Plain(dead) == true }
             end
         end
@@ -368,9 +328,8 @@ local function call(name, ...)
     return ns.Plain(v)
 end
 
--- One row: { name, unit, g, c, l, me, state = "ok"/"offline"/"dead"/"far", src = "read"/"self"/nil,
--- cons = classification, missing = { group keys }, ver, noRaid = Amisia without the raid module (its
--- hello said so, F-202: it answers no raid check), rep = the own report (XA) }.
+-- One row: { name, unit, g, c, l, me, state = "ok"/"offline"/"dead"/"far", src = "read"/"self"/nil, cons, missing = { group
+-- keys }, ver, noRaid (Amisia without the raid module, F-202: answers no raid check), rep = the own report (XA) }.
 local function readRow(m, versions)
     local r = { name = m.name, unit = m.unit, g = m.g, c = m.c, l = m.l, me = ns.SameName(m.name, me()), state = "ok" }
     local seen = not r.me and versions[m.name:lower()] or nil
@@ -396,7 +355,6 @@ local function readRow(m, versions)
     return r
 end
 
--- Which buff groups count in this raid: the class is in it (a talent buff only when someone carries it).
 local function needed(rows)
     lists()
     local classes, carried = {}, {}
@@ -411,8 +369,8 @@ local function needed(rows)
     return out
 end
 
--- The rows of the raid: { at, combat = "combat"/"lock"/nil, list = rows, need = group keys }. In
--- combat or the lockdown the rows of the last read, nothing read again.
+-- The raid's rows: { at, combat = "combat"/"lock"/nil, list, need = group keys }. In combat or the lockdown the last read's
+-- rows, nothing read again.
 function RC.Rows()
     local locked = RC.Locked()
     if locked and lastRows then
@@ -427,7 +385,6 @@ function RC.Rows()
     local need = needed(list)
     for _, r in ipairs(list) do
         r.missing = {}
-        -- the class buffs only from the auras read (an own report names no class buffs)
         if r.cons and r.src == "read" then
             for _, key in ipairs(need) do
                 if not r.cons.have[key] then r.missing[#r.missing + 1] = key end
@@ -443,7 +400,6 @@ function RC.Rows()
     return out
 end
 
--- The counts of the line "Es fehlt": { supplied = n, food = n, [group] = n }, of the rows with buffs.
 function RC.Missing(rows)
     local out = { supplied = 0, food = 0 }
     for _, r in ipairs(rows.list) do
@@ -456,7 +412,6 @@ function RC.Missing(rows)
     return out
 end
 
--- "Es fehlt: 3 Fläschchen, 2 Essen, 1 Segen" or "Es fehlt nichts."
 function RC.MissingText(rows)
     local m = RC.Missing(rows)
     local parts = {}
@@ -469,7 +424,6 @@ function RC.MissingText(rows)
     return L["Es fehlt: %s"]:format(table.concat(parts, ", "))
 end
 
--- The colour of a durability: red under the threshold, orange under 50, else nil.
 function RC.DurColor(pct)
     if type(pct) ~= "number" then return nil end
     if pct < (ns.Get("raidcheck.durability") or 30) then return "red" end
@@ -477,11 +431,8 @@ function RC.DurColor(pct)
     return nil
 end
 
----------------------------------------------------------------------------
 -- The chat line (optional, officers, click only)
----------------------------------------------------------------------------
--- The parts of the line: "Fläschchen: Anna, Bert", "Essen: Carl", "Haltbarkeit unter 30 %: Dora".
--- Only names of the raid list and fixed words.
+-- The parts of the line: "Fläschchen: Anna, Bert", "Essen: Carl", "Haltbarkeit unter 30 %: Dora". Raid names and fixed words only.
 function RC.ChatParts(rows)
     local flask, food, dur = {}, {}, {}
     for _, r in ipairs(rows.list) do
@@ -496,13 +447,11 @@ function RC.ChatParts(rows)
     return parts
 end
 
--- Whether the button may be used now (the setting, the officer, not in the lockdown, in a raid).
 function RC.CanSay()
     return ns.Get("raidcheck.chat") == true and ns.RaidCheckAllowed() and not RC.Locked() and homeRaid()
 end
 
--- Says what is missing in the raid chat (two lines at most). Returns the number of lines, or nil and
--- the reason.
+-- Says what is missing in the raid chat (two lines at most). Returns the number of lines, or nil and the reason.
 function RC.Say()
     if ns.Get("raidcheck.chat") ~= true then return nil, L["Die Chatzeile ist in den Einstellungen aus."] end
     if not ns.RaidCheckAllowed() then return nil, L["Der Raid-Check ist nur für Offiziere."] end
@@ -518,9 +467,6 @@ function RC.Say()
     return n
 end
 
----------------------------------------------------------------------------
--- Settings and /amisia raidcheck
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "raidcheck", label = L["Raid-Check"], order = 31, group = "raid", pages = { "raidcheck" }, items = {
     { key = "raidcheck.answer", type = "toggle", label = L["Auf Raid-Check antworten"], default = true,
       tip = L["Fragt ein Offizier deines Raids (\"Prüfen\" oder ein Bereitschaftscheck), schickt Amisia ihm Haltbarkeit, Itemstufe, leere und unverzauberte Plätze, freie Talentpunkte und deine Fläschchen, Elixiere und Essen."] },
@@ -538,7 +484,6 @@ local function slotNames(list)
     return #names > 0 and table.concat(names, ", ") or L["keine"]
 end
 
--- The name of an inventory slot (the gear planner's).
 function RC.SlotName(inv)
     for _, s in ipairs(RR.Slots()) do
         if s.inv == inv then return s.name end
@@ -547,7 +492,6 @@ function RC.SlotName(inv)
 end
 RC.SlotNames = slotNames
 
--- The own line for the chat (raiders: what the officer sees of them).
 function RC.OwnLine()
     local o = RC.Own()
     local c = o.cons
@@ -578,7 +522,6 @@ ns.RegisterSlash("raidcheck", { desc = L["Raid-Check: Buffs, Verbrauch, Ausrüst
     end
 end })
 
--- for the tests
 ns._raidcheck = { answers = function() return answers end,
                   reset = function() answers, lastAnswer, lastAsk, lastRows = {}, -1e9, -1e9, nil end }
 end)

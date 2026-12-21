@@ -1,50 +1,32 @@
--- Amisia raid sign-up (D-42, part H of the spec docs/specs/2026-10-10-raid-aufstellung.md): a raider
--- with Amisia signs up for a coming date of the game calendar (a guild event of the next 14 days,
--- Raid/Calendar.lua) with "Anmelden", "Vorläufig" or "Abmelden", a role and a short note. Saved on
--- the raider's side (AmisiaDB.signup, per character), sent to the guild as the message AN; every
--- officer with Amisia in the officer view takes it into the lineup of the night (Raid/Lineup.lua,
--- source "Amisia"). AmisiaDB is account-wide: an officer takes the sign-ups of the own characters
--- of the same account straight from it, without a message.
---
--- Messages (Core/Comm.lua):
---   AN <night> <A|V|X> <T|H|M|R|-> <class|-> <epoch of the click> <event id|-> [<note|->]
---        raider -> GUILD on the click and once after the login (low); WHISPER as the answer to AQ
---   AQ <O|-> <rev>   an officer -> GUILD once 40-70 s after the login (low): "who signed up?"
--- Trust: the name is the sender the server sets (never a field); every client keeps AN only from a
--- guild member, for tonight up to 14 days ahead, 4 nights per sender, 80 names per night (part I:
--- the raid calendar window shows them to everyone, D-43); the officer also takes them into the
--- lineup; a raider answers AQ only to a verified officer (rank flag 22), at most once in 10 minutes
--- with at most 4 messages.
--- Part H3: the same click (the window's buttons, /amisia anmelden, /amisia abmelden) also signs up,
--- tentative or off in the game calendar when the date is a guild event with sign-up and
--- signup.calendar is on (Raid/CalendarWrite.lua: the client's own calls, the status read again);
--- a write that fails or is blocked turns to "Bitte auch im Kalender eintragen." with "Kalender
--- öffnen" and says why once. The re-send after the login and the answers to AQ never write.
+-- Raid sign-up (D-42, spec docs/specs/2026-10-10-raid-aufstellung.md part H): a raider signs up for a coming calendar date
+-- ("Anmelden", "Vorläufig", "Abmelden", role, note); saved per character (AmisiaDB.signup), sent to the guild as AN, taken into
+-- the lineup by officers (Raid/Lineup.lua). Queried by AQ (docs/ARCHITECTURE.md). Trust: the sender is the server's, AN only
+-- from guild members, 4 nights per sender, 80 names per night (D-43). Part H3: the same click also signs up in the game
+-- calendar when signup.calendar is on (Raid/CalendarWrite.lua).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local MAX_NIGHTS = 4       -- sign-ups kept per character (the soonest); nights per sender at the officer
-local MAX_CHARS = 12       -- characters kept
-local SEEN_MAX = 80        -- received sign-ups kept per night (the lineup's 80 names)
-local NOTE_MAX = 40        -- bytes of a note
-local LOGIN_AFTER, LOGIN_SPREAD = 40, 30   -- the login's work 40-70 s after the login
-local RESEND_EVERY = 1800  -- the own sign-ups go out again after a login at most this often (/reload too)
-local ANSWER_EVERY = 600   -- one answer to an officer's AQ in this many seconds
-local ANSWER_MAX = 4       -- messages of one answer
-local ANSWER_SPREAD = 20   -- the answer waits 0 to this many seconds (not every raider at once)
-local CLICK_TTL = 900      -- a click's message waits this long in the queue (lockdown, throttle)
+local MAX_NIGHTS = 4
+local MAX_CHARS = 12
+local SEEN_MAX = 80
+local NOTE_MAX = 40
+local LOGIN_AFTER, LOGIN_SPREAD = 40, 30
+local RESEND_EVERY = 1800
+local ANSWER_EVERY = 600
+local ANSWER_MAX = 4
+local ANSWER_SPREAD = 20
+local CLICK_TTL = 900
 
 local IS_ROLE = { T = true, H = true, M = true, R = true }
 local OWN = { A = true, V = true, X = true }
--- what the player types after /amisia anmelden: German T/H/N/F, English T/H/M/R
 local ROLE_WORD = { t = "T", h = "H", n = "M", f = "R", m = "M", r = "R" } -- l10n-ok: the typed role letters
 
 local DB
-local terms               -- the coming dates (ns.Cal.Events()); nil until read
+local terms
 local loading = false
 local resent, asked = false, false
-local answered = {}       -- [officer, lower] = GetTime() of the last answer
+local answered = {}
 
 local function me() return ns.UnitFullName("player") end
 local function tonight() return ns.NightOf(time()) end
@@ -55,7 +37,6 @@ local function posNum(v)
     return nil
 end
 
--- A note as it is kept and sent: codes, links, bars, tabs and control characters away, 40 bytes.
 function ns.SignupCleanNote(text)
     if type(text) ~= "string" then return nil end
     text = ns.StripCodes(text, " "):gsub("%c", " "):gsub("%s+", " ")
@@ -76,18 +57,15 @@ local function cleanRec(r)
              w = cleanNote(r.w), e = eventId(r.e), k = CAL_RESULT[r.k] and r.k or nil }
 end
 
----------------------------------------------------------------------------
--- Saved: AmisiaDB.signup = { v = 1, chars = { [name] = { [night] = { s, r, c, t, w, e, k } } }, sent,
--- seen = { [night] = { [name] = { s, r, c, t, w, e, g } } } }
----------------------------------------------------------------------------
+-- AmisiaDB.signup = { v = 1, chars = { [name] = { [night] = { s, r, c, t, w, e, k } } }, sent, seen = { [night] = { [name] =
+-- { s, r, c, t, w, e, g } } } }
 local function validName(name)
     local cn = type(name) == "string" and ns.FullName(name)
     if cn and #cn <= 48 and not cn:find("[%d%c|]") then return cn end
     return nil
 end
 
--- The received sign-ups (part I): nights tonight up to 14 days ahead, every field checked, the 80
--- newest clicks per night.
+-- The received sign-ups (part I): nights tonight up to 14 days ahead, every field checked, the 80 newest clicks per night.
 local function cleanSeen(seen)
     local out = {}
     for night, map in pairs(type(seen) == "table" and seen or {}) do
@@ -149,7 +127,6 @@ end)
 
 function ns.SignupState() return DB and DB.signup or nil end
 
--- The sign-ups of a character (default: the own), tonight on: { [night] = rec }.
 function ns.SignupOf(name)
     local st = ns.SignupState()
     local map = st and st.chars[name or me() or ""]
@@ -160,7 +137,6 @@ function ns.SignupOf(name)
     return out
 end
 
--- The own coming sign-ups as a list by night: { { night, rec } }.
 local function upcoming(name)
     local list = {}
     for night, rec in pairs(ns.SignupOf(name)) do list[#list + 1] = { night = night, rec = rec } end
@@ -168,7 +144,6 @@ local function upcoming(name)
     return list
 end
 
--- The other characters of this account with a sign-up for night: { { name, rec } }.
 function ns.SignupAlts(night)
     local st = ns.SignupState()
     local out, mine = {}, (me() or ""):lower()
@@ -179,7 +154,6 @@ function ns.SignupAlts(night)
     return out
 end
 
--- The role to offer: the newest own sign-up's, else from the class.
 function ns.SignupDefaultRole()
     local best, bt
     for _, it in ipairs(upcoming()) do
@@ -190,13 +164,10 @@ function ns.SignupDefaultRole()
     return ns.LINEUP_GUESS[ns.Plain(class) or ""] or "R"
 end
 
----------------------------------------------------------------------------
 -- The dates: the guild events of the next 14 days from the calendar
----------------------------------------------------------------------------
 -- The dates read last (nil: not yet), and whether a read runs.
 function ns.SignupTerms() return terms, loading end
 
--- Reads the dates (ns.Cal.Load) and calls fn(list or nil, why) when given.
 function ns.SignupLoadTerms(fn)
     if not IsInGuild() then
         if fn then fn(nil, "guild") end
@@ -216,7 +187,6 @@ function ns.SignupLoadTerms(fn)
     end)
 end
 
--- The calendar changed (a guild event made, moved or deleted): the dates are read anew.
 ns.Listen("CALENDAR_CHANGED", function(event)
     if terms and (event == "CALENDAR_UPDATE_GUILD_EVENTS" or event == "CALENDAR_UPDATE_EVENT_LIST") and ns.Cal.Available() then
         terms = ns.Cal.Events()
@@ -231,7 +201,6 @@ local function termOf(night, id)
     return nil
 end
 
--- "Fr 20:00 Molten Core"
 function ns.SignupTermText(t)
     return ("%s %s"):format(ns.Cal.When(t.at), t.title or "?")
 end
@@ -240,7 +209,6 @@ local ROLE_NAME = { T = L["Tank"], H = L["Heiler"], M = L["Nahkampf"], R = L["Fe
 local ROLE_SHORT = { T = L["T##Rolle"], H = L["H##Rolle"], M = L["N##Rolle"], R = L["F##Rolle"] }
 ns.SIGNUP_ROLE_SHORT = ROLE_SHORT
 
--- "angemeldet (H)", "vorläufig (H)", "abgemeldet" or "noch offen".
 function ns.SignupStateText(rec)
     if not rec then return L["noch offen"] end
     if rec.s == "X" then return L["abgemeldet"] end
@@ -248,21 +216,17 @@ function ns.SignupStateText(rec)
     return rec.r and ("%s (%s)"):format(word, ROLE_SHORT[rec.r]) or word
 end
 
--- "angemeldet als Heiler", "vorläufig als Heiler", "abgemeldet".
 local function stateLong(rec)
     if rec.s == "X" then return L["abgemeldet"] end
     local role = ROLE_NAME[rec.r] or L["ohne Rolle"]
     return (rec.s == "V" and L["vorläufig als %s"] or L["angemeldet als %s"]):format(role)
 end
 
----------------------------------------------------------------------------
 -- Sending and the officer's side
----------------------------------------------------------------------------
--- The officer drops a second AN of a sender for the same night within 10 s (Core/Comm.lua, keyed
--- gap): a message for a night waits until AN_GAP seconds after the last one for it went, so a quick
--- second click (another role, "Abmelden") is not lost.
+-- The officer drops a second AN of a sender for the same night within 10 s (Core/Comm.lua, keyed gap): a message for a night
+-- waits AN_GAP s after the last one for it, so a quick second click is not lost.
 local AN_GAP = 11
-local lastSent = {}       -- [night] = GetTime() when its last AN went
+local lastSent = {}
 
 local function sendAN(night, rec, chan, target, opts)
     if not (ns.CommReady and ns.CommReady()) then return false end
@@ -274,7 +238,6 @@ local function sendAN(night, rec, chan, target, opts)
     return ns.CommSend("AN", fields, chan, target, o) and true or false
 end
 
--- Whether a guild officer other than oneself is online (by the roster): nil when it cannot be read.
 local function officerOnline()
     local list = ns.GuildRoster and ns.GuildRoster()
     if not list then return nil end
@@ -285,14 +248,12 @@ local function officerOnline()
     return false
 end
 
--- The officer takes sign-ups only in the officer view with the officer rank and lineup.signups.
 local function takes()
     return ns.LineupAllowed and ns.LineupAllowed() and ns.Get("lineup.signups") ~= false
 end
 
--- Every client keeps the sign-ups it receives (part I, the raid calendar window for the whole guild):
--- name the sender (a guild member), the sender's clock orders its clicks, 4 nights per sender, 80
--- names per night. Returns whether it changed.
+-- Every client keeps the sign-ups it receives (part I): name is the sender (a guild member), the sender's clock orders its
+-- clicks, 4 nights per sender, 80 names per night. Returns whether it changed.
 local function keepSeen(night, name, rec)
     if not DB or not ns.LineupSignupNight(night) then return false end
     rec = cleanRec(rec)
@@ -318,15 +279,11 @@ local function keepSeen(night, name, rec)
     return true
 end
 
--- The sign-ups received for night: { [name] = rec } (the own account's characters are in
--- ns.SignupState().chars).
 function ns.SignupSeen(night)
     local st = ns.SignupState()
     return st and st.seen and st.seen[night] or {}
 end
 
--- The officer: the sign-ups of every character of this account into the lineup, without a
--- message (AmisiaDB is account-wide). Returns how many changed it.
 function ns.SignupTakeOwn()
     if not takes() or not ns.LineupSignup then return 0 end
     local st = ns.SignupState()
@@ -348,10 +305,8 @@ ns.CommOn("AN", function(sender, f)
                   w = f[7] and f[7] ~= "-" and cleanNote(f[7]) or nil, e = f[6] ~= "-" and f[6] or nil }
     ns.TrustWait(name, "member", function(ok)
         if not ok then return end
-        -- everyone keeps it (the raid calendar window); only an officer takes it into the lineup
         keepSeen(night, name, rec)
         if not takes() then return end
-        -- at most 4 nights per sender
         local nights = ns.LineupSignupNights(name)
         if #nights >= MAX_NIGHTS then
             local has = false
@@ -362,10 +317,8 @@ ns.CommOn("AN", function(sender, f)
     end)
 end)
 
--- A delay of 0 to n seconds that differs per character (from its name).
 local function spread(n) return ns.Spread(n, me()) end
 
--- A raider answers a verified officer's question with the own coming sign-ups (WHISPER).
 ns.CommOn("AQ", function(sender, f)
     if not DB or f[1] ~= "O" then return end
     local name = ns.TrustName(sender)
@@ -385,7 +338,6 @@ ns.CommOn("AQ", function(sender, f)
     end)
 end)
 
--- Once after the login: the own coming sign-ups again (not within 30 minutes of the last time).
 function ns.SignupResend()
     if resent or not DB or not IsInGuild() or not (ns.CommReady and ns.CommReady()) then return 0 end
     resent = true
@@ -399,7 +351,6 @@ function ns.SignupResend()
     return n
 end
 
--- Once after the login, an officer asks the guild for the sign-ups (AQ).
 function ns.SignupAsk()
     if asked or not DB or not IsInGuild() or not takes() or not (ns.CommReady and ns.CommReady()) then return false end
     asked = true
@@ -429,20 +380,14 @@ ns.OnEvent("PLAYER_LOGIN", function()
     C_Timer.After(LOGIN_AFTER + spread(LOGIN_SPREAD), loginWork)
 end)
 
----------------------------------------------------------------------------
--- The click: Anmelden, Vorläufig, Abmelden
----------------------------------------------------------------------------
-local calPending = {}     -- [night] = true while the calendar write of a click runs
-local calWhy = {}         -- [night] = the reason the last write failed (the hint's tooltip)
+local calPending = {}
+local calWhy = {}
 
--- Whether the calendar write of night's click still runs, and why the last one failed.
 function ns.SignupCalendarState(night) return calPending[night] == true, calWhy[night] end
 
--- "Spielkalender: angemeldet."
 local CAL_DONE = { A = L["Spielkalender: angemeldet."], V = L["Spielkalender: vorläufig."], X = L["Spielkalender: entfernt."] }
 
--- Part H3: the calendar entry of a click (never of a message). Writes rec.k ("ok", "err", "off")
--- when it is done and says it in the chat once (a failure with its reason).
+-- Part H3: the calendar entry of a click (never of a message). Writes rec.k ("ok", "err", "off") and says it in the chat once.
 function ns.SignupCalendarWrite(term, rec)
     local night = term.night
     if ns.Get("signup.calendar") == false then
@@ -474,10 +419,9 @@ function ns.SignupCalendarWrite(term, rec)
     return true
 end
 
--- Signs the own character up for term (an entry of ns.SignupTerms()) with status "A", "V" or "X",
--- role (T/H/M/R) and note. Saves, sends AN to the guild, takes it into the own lineup (an officer).
--- opts.click: the player's own click or command: the calendar entry too (part H3). Returns true and
--- the chat line, or nil and the reason.
+-- Signs the own character up for term (ns.SignupTerms() entry) with status "A", "V" or "X", role (T/H/M/R) and note. Saves,
+-- sends AN to the guild, takes it into the own lineup (officer). opts.click: the player's own click or command: the calendar
+-- entry too (H3). Returns true and the chat line, or nil and the reason.
 function ns.SignupSet(term, status, role, note, opts)
     if not DB then return nil, L["Amisia ist noch nicht geladen."] end
     if not IsInGuild() then return nil, L["Nur in einer Gilde."] end
@@ -493,10 +437,8 @@ function ns.SignupSet(term, status, role, note, opts)
     local st = DB.signup
     st.chars[name] = st.chars[name] or {}
     local map = st.chars[name]
-    -- an earlier click for the same night with the same second: the new one is a second later
     if map[term.night] and map[term.night].t >= rec.t then rec.t = map[term.night].t + 1 end
     map[term.night] = rec
-    -- 4 nights per character: the soonest stay
     local nights = {}
     for night in pairs(map) do
         if night < tonight() then map[night] = nil else nights[#nights + 1] = night end
@@ -514,7 +456,6 @@ function ns.SignupSet(term, status, role, note, opts)
     else
         line = line .. " " .. L["Gesendet."]
     end
-    -- the chat line first, then the calendar's (its result may come at once)
     if opts and opts.click then
         ns.msg(line)
         line = nil
@@ -524,14 +465,10 @@ function ns.SignupSet(term, status, role, note, opts)
     return true, line
 end
 
--- The date a command or the window starts with: the next of the raid type, else the next.
 function ns.SignupNextTerm()
     return ns.Cal.Next(terms or {})
 end
 
----------------------------------------------------------------------------
--- Settings and /amisia anmelden
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "signup", label = L["Raid-Anmeldung"], order = 60, group = "guild", pages = { "calendar", "overview" }, items = {
     { key = "signup.calendar", type = "toggle", label = L["Auch im Spielkalender eintragen"], default = true,
       tip = L["Anmelden, Vorläufig und Abmelden in Amisia tragen dich auch im Spielkalender ein (nur bei Gildenereignissen mit Anmeldung, nie im Kampf). Geht es nicht, sagt Amisia es und bittet dich, es im Kalender selbst zu tun."] },
@@ -544,7 +481,6 @@ local function usage()
     ns.msg(L["Aufruf: /amisia anmelden [T/H/N/F [Notiz]]"])
 end
 
--- Signs the own character up (status A with role and note) or off (X) for the next date.
 local function signupFor(status, role, note)
     if not IsInGuild() then
         ns.msg(L["Nur in einer Gilde."])
@@ -566,7 +502,6 @@ local function signupFor(status, role, note)
     end)
 end
 
--- /amisia anmelden [T/H/N/F [Notiz]]: the window, or signed up with a role and a note.
 ns.RegisterSlash("anmelden", { en = "signup", args = L["[T/H/N/F [Notiz]]"],
     desc = L["Raid-Anmeldung für den nächsten Termin aus dem Spielkalender"], run = function(rest)
         local word, more = (rest or ""):match("^(%S*)%s*(.-)$")
@@ -582,11 +517,9 @@ ns.RegisterSlash("anmelden", { en = "signup", args = L["[T/H/N/F [Notiz]]"],
         if not ROLE_WORD[word] then return usage() end
         signupFor("A", ROLE_WORD[word], more)
     end })
--- /amisia abmelden: signed off for the next date.
 ns.RegisterSlash("abmelden", { en = "signoff", desc = L["Vom nächsten Termin aus dem Spielkalender abmelden"],
     run = function() signupFor("X") end })
 
--- for the tests
 ns._signup = { termOf = termOf, reset = function() resent, asked, answered, terms, loading, lastSent = false, false, {}, nil, false, {} end,
                MAX_NIGHTS = MAX_NIGHTS, SEEN_MAX = SEEN_MAX, keepSeen = keepSeen }
 end)

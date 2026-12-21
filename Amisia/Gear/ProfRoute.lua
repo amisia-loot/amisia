@@ -1,38 +1,19 @@
--- Amisia profession route (F-137, spec docs/specs/2026-11-06-berufsroute.md): the cheapest way from
--- the own rank to the top of a crafting profession, step by step, with the trainer visits, the
--- recipes to buy (switch "auch Händler") and a shopping list of the materials; and the reagents in
--- the bags and banks of the own characters for its column "Twinks" (all reagents of the data, the
--- crafting list's alts and the craftable count "(n)", F-159); where a reagent comes from for the
--- page's menu "Woher?" (vendors, recipes, gathering zones, mobs; PROFESSIONS.RS, F-160, D-90).
---
--- The route goes rank by rank: at each rank the allowed recipe with the smallest expected cost per
--- skill point, equal recipes in a row merged into one step; ties: a known recipe first, then fewer
--- distinct reagents. The cost of one craft is one measure in copper: the vendor price of each
--- reagent (PROFESSIONS.V); for a reagent no vendor sells an estimate (what the profession itself or
--- smelting makes it from, else its sell price PROFESSIONS.S times EST_FACTOR, at least EST_MIN, and
--- EST_NONE without any price); plus CRAFT_PENALTY per craft, so a long green tail loses against an
--- orange or yellow recipe; plus a one-time cost (learning, the recipe item) spread over the ranks the
--- recipe still gives sure points. That sum is divided by the expected points (chance orange 1,
--- yellow and green (grey - rank) / (grey - yellow), grey 0; an intermediate's points count too).
--- The costs the route shows are the real vendor costs only; estimated materials are named, not
--- counted. Allowed: known recipes, the recipes learned with the profession, trainer recipes up to
--- the current trainer limit (from the rank Prof.LearnRank names), recipes without any source only
--- in a skill line without a trainer list (Prof.PresumedTrainer: cooking, poisons) and, with the
--- switch, recipes whose recipe item a vendor of the own faction sells (no reputation). Never a
--- recipe with a cooldown (PROFESSIONS.CD: transmutes, Mooncloth), not even a known one. An
--- intermediate made by the same profession (a bolt of cloth) is crafted in the step too and its
--- points count. Pure local: nothing is sent; computed at most once per rank change, never in combat
--- or the lockdown (the page asks only while it shows the route).
---
--- AmisiaDB.prof.bags = { [character] = { day, realm, faction ("A"/"H"), items = { [item] = bags +
--- bank }, bank = { [item] = the bank part, last seen }, track = { item, ... } } }: the own
--- characters' profession reagents, saved on logout, at the bank and throttled on
--- BAG_UPDATE_DELAYED. track is the list of reagents worth counting, refreshed whenever the profession
--- data is built anyway (the page, the route): the events count only that list and never build the
--- data (D-28). Nothing is sent.
---
--- F-243 (D-176): a recipe step's sell value: its expected crafts times the products per craft times what a vendor
--- pays for one (PROFESSIONS.SP); out.sell the route's sum. Vendor prices only, no auction house.
+-- Amisia profession route (F-137, docs/specs/2026-11-06-berufsroute.md): the cheapest way from the own rank to the top of a
+-- crafting profession, step by step, with trainer visits, recipes to buy (switch "auch Händler") and a shopping list; plus the
+-- reagents in the own characters' bags and banks (column "Twinks", F-159) and where a reagent comes from (menu "Woher?",
+-- F-160, D-90). Pure local: nothing is sent; computed at most once per rank change, never in combat or the lockdown.
+-- Per rank the allowed recipe with the smallest expected cost per skill point wins, equal recipes in a row merge; ties: a known
+-- recipe, then fewer reagents. Cost of a craft (copper): vendor prices of the reagents (an estimate where no vendor sells:
+-- what the profession or smelting makes it from, else sell price x EST_FACTOR, at least EST_MIN, EST_NONE without a price)
+-- plus CRAFT_PENALTY, plus one-time costs spread over the ranks the recipe still gives sure points, divided by the expected
+-- points (orange 1, yellow/green (grey - rank) / (grey - yellow), grey 0). The costs shown are real vendor costs only.
+-- Allowed: known recipes, those learned with the profession, trainer recipes up to the trainer limit (Prof.LearnRank), source-less
+-- recipes only where no trainer list exists (Prof.PresumedTrainer), with the switch recipe items a vendor of the own faction
+-- sells. Never a recipe with a cooldown. An intermediate of the same profession is crafted in the step too.
+-- AmisiaDB.prof.bags = { [character] = { day, realm, faction, items = { [item] = bags + bank }, bank = { [item] = bank part },
+-- track = { item, ... } } }: saved on logout, at the bank and throttled on BAG_UPDATE_DELAYED. track (reagents worth counting)
+-- is refreshed whenever the profession data is built anyway; events count only that list and never build the data (D-28).
+-- F-243 (D-176): a recipe step's sell value = expected crafts x products per craft x vendor price (PROFESSIONS.SP); out.sell is the sum.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -41,30 +22,20 @@ local Pr = ns.Prof
 local R = {}
 ns.ProfRoute = R
 
--- the professions with a route (skill lines): the crafting ones, cooking, first aid and poisons
 R.SKILLS = { [171] = true, [164] = true, [333] = true, [202] = true, [165] = true, [197] = true, [185] = true,
     [129] = true, [40] = true }
--- skill lines without trainer tiers: the character's level sets the maximum (poisons)
 R.NO_TIERS = { [40] = true }
--- the trainer limits when the data has none (T); a higher own maximum adds a step
 R.DEFAULT_CAPS = { 75, 150, 225, 300 }
 R.TIER_NAMES = { L["Lehrling"], L["Geselle"], L["Experte"], L["Fachmann"] }
 
--- The cost measure (copper), tuned on the real data of 1.60.1.70790 (both factions, start 1, 100,
--- 200, trainer only and vendors too) so that the routes read like a levelling guide: mostly orange
--- and yellow recipes, green only for a few ranks, no hundreds of rare materials.
--- EST_FACTOR: a material no vendor sells is worth its sell price times this (what it roughly costs
---   at the auction house or in farming time);
--- EST_MIN: but at least this much per piece (cloth and herbs sell for a few copper, yet are not free);
--- EST_NONE: a material with neither a vendor nor a sell price (rare drops, quest items);
--- CRAFT_PENALTY: added per craft (the main recipe and each intermediate craft): the time a craft
---   takes, so that ten green crafts for five points lose against five orange ones;
--- MIN_CHANCE: a recipe whose chance of a point is below this (green close to grey) is no step: the
---   ranks no other recipe covers are a gap "only recipes that hardly give points".
+-- The cost measure (copper), tuned on real data (1.60.1.70790) so routes read like a levelling guide: mostly orange and yellow recipes, green for a few ranks, no hundreds of rare materials.
+-- EST_FACTOR: a material no vendor sells is worth its sell price times this; EST_MIN: at least this per piece; EST_NONE: neither vendor nor sell price;
+-- CRAFT_PENALTY: per craft (main and intermediates), so ten green crafts lose against five orange ones;
+-- MIN_CHANCE: a recipe with a lower point chance (green close to grey) is no step: ranks no other recipe covers are a "gap".
 R.EST_FACTOR, R.EST_MIN, R.EST_NONE, R.CRAFT_PENALTY, R.MIN_CHANCE = 4, 20, 2000, 30, 0.25
 
 local ENCHANTING, MINING = 333, 186
-local BAGS_CHARS, BAGS_ITEMS = 40, 1500     -- characters and items kept in AmisiaDB.prof.bags at most
+local BAGS_CHARS, BAGS_ITEMS = 40, 1500
 local EPS = 1e-9
 
 local function data() return ns.Data("PROFESSIONS") end
@@ -85,16 +56,13 @@ end
 
 function R.Has(skill) return R.SKILLS[tonumber(skill) or 0] == true and Pr.Key(skill) ~= nil end
 
----------------------------------------------------------------------------
 -- Vendor prices, estimates, learning costs, trainer limits
----------------------------------------------------------------------------
 local priceCache = { data = nil, items = {}, recipes = {} }
 local function freshPrices()
     if priceCache.data ~= data() then priceCache = { data = data(), items = {}, recipes = {} } end
 end
 
--- V[item] read: the price and the vendors as NPCs ({ id, name, point, zone, faction }) of the own
--- faction or neutral; strict: a list of the other faction's vendors only gives no price.
+-- V[item] read: the price and the vendors as NPCs ({ id, name, point, zone, faction }) of the own faction or neutral; strict: a list of only the other faction's vendors gives no price.
 local function vendorLine(item, strict)
     local d = data()
     local s = d and d.V and d.V[item]
@@ -124,34 +92,27 @@ local function cached(store, item, strict)
     return hit.price, hit.vendors
 end
 
--- The vendor price of one reagent in copper and its vendors of the own faction (or neutral); nil
--- when no vendor sells it. Trade goods are sold to both sides and the data knows the vendors of one
--- side only for many of them: a price whose vendors are all of the other faction (or with an empty
--- list) still counts, with no vendor to go to (the shopping list: "Händler (Ort unbekannt)").
+-- The vendor price of one reagent in copper and its own-faction (or neutral) vendors; nil when no vendor sells it. Trade goods
+-- are sold to both sides but the data knows the vendors of one side only: a price whose vendors are all of the other faction
+-- (or an empty list) still counts, with no vendor to go to (shopping list: "Händler (Ort unbekannt)").
 function R.Price(item) return cached("items", item, false) end
 
--- The same for a recipe item, strictly: recipe vendors are bound to their faction, so a list of the
--- other faction's vendors only gives no price (an empty list counts, with no place).
+-- The same for a recipe item, strictly: recipe vendors are bound to their faction (an empty list counts, with no place).
 function R.RecipePrice(item) return cached("recipes", item, true) end
 
--- What the trainer asks for a recipe (copper): the data's (L), else an own reading; nil when unknown.
 function R.LearnCost(spell)
     local d = data()
     local c = tonumber(d and d.L and d.L[tonumber(spell)])
     if c then return c end
-    -- an own reading at a trainer the data does not hold yet (F-155)
     local offer = Pr.TrainerOffer and Pr.TrainerOffer(spell)
     return offer and offer.cost or nil
 end
 
--- Whether a recipe has a cooldown (PROFESSIONS.CD): never a route step.
 function R.Cooldown(spell)
     local d = data()
     return d and d.CD and d.CD[tonumber(spell)] ~= nil or false
 end
 
--- The recipes of a skill line and of smelting that make an item (no cooldown recipes): item ->
--- { recipe, ... }, per skill line, rebuilt with the data.
 local makerIndex = { data = nil }
 local function makersOf(skill)
     if makerIndex.data ~= data() then makerIndex = { data = data() } end
@@ -168,25 +129,19 @@ local function makersOf(skill)
     return m
 end
 
--- What a vendor pays for one of a recipe's products (PROFESSIONS.SP, F-243), nil when unknown.
 function R.SellPrice(item)
     local d = data()
     local v = d and d.SP and tonumber(d.SP[tonumber(item) or 0])
     return v and v > 0 and v or nil
 end
 
--- The sell-price estimate of one piece (nil without a sell price in S).
 local function sellEstimate(item)
     local d = data()
     local sell = d and d.S and tonumber(d.S[item])
     return sell and math.max(R.EST_MIN, sell * R.EST_FACTOR) or nil
 end
 
--- The worth of one piece of a material for the route's cost measure (copper) and whether it is a
--- vendor price: the vendor price; else the cheaper of what the route's own profession or smelting
--- makes it from (its reagents' worth per piece made) and its sell price times EST_FACTOR (at least
--- EST_MIN): a leather skinners bring costs less than the leather it could be cured from; else
--- EST_NONE.
+-- The worth of one piece of a material for the cost measure (copper) and whether it is a vendor price: the vendor price; else the cheaper of what the route's profession or smelting makes it from and its sell price x EST_FACTOR (at least EST_MIN); else EST_NONE.
 local worthCache = { data = nil }
 function R.Worth(item, skill, depth, seen)
     item = tonumber(item)
@@ -217,12 +172,9 @@ function R.Worth(item, skill, depth, seen)
     return out, false
 end
 
--- The trainer limits of a skill line: { { cap, cost } } ascending (cost nil: unknown) and the top
--- rank. From the data (T) when it has them, else 75/150/225/300 up to the highest trainer tier of
--- the recipes; the own maximum (the profession window's or the spell book's) above the last one
--- adds one more (Forever's ranks go past 300 for some professions). Trainer costs only from T
--- (cost nil: unknown). A skill line without tiers (R.NO_TIERS) has none: the top is the own
--- maximum, else 300.
+-- The trainer limits of a skill line: { { cap, cost } } ascending (cost nil: unknown) and the top rank. From the data (T), else
+-- 75/150/225/300 up to the highest trainer tier of the recipes; the own maximum above the last adds one more (Forever's
+-- ranks go past 300 for some professions). A skill line without tiers (R.NO_TIERS) has none: the top is the own maximum, else 300.
 function R.Caps(skill, max)
     max = tonumber(max) or 0
     if R.NO_TIERS[skill] then return {}, max > 0 and max or R.DEFAULT_CAPS[#R.DEFAULT_CAPS] end
@@ -234,8 +186,6 @@ function R.Caps(skill, max)
     end
     table.sort(caps, function(a, b) return a.cap < b.cap end)
     if #caps == 0 then
-        -- the client's trainer tiers (rank spells) are not in the data: the classic limits, as many
-        -- as the highest trainer tier of the recipes (all four without trainer tokens)
         local n = 0
         for _, r in ipairs(Pr.Recipes(skill)) do
             for _, tok in ipairs(r.src) do
@@ -250,11 +200,8 @@ function R.Caps(skill, max)
     return caps, caps[#caps].cap
 end
 
----------------------------------------------------------------------------
 -- Recipes
----------------------------------------------------------------------------
--- The chance of a skill point at a rank: orange 1, yellow and green (grey - rank) / (grey - yellow),
--- grey 0.
+-- The chance of a skill point at a rank: orange 1, yellow and green (grey - rank) / (grey - yellow), grey 0.
 function R.Chance(r, rank)
     if r.grey <= 0 or rank >= r.grey then return 0 end
     if rank < r.yellow then return 1 end
@@ -263,9 +210,7 @@ function R.Chance(r, rank)
     return (r.grey - rank) / span
 end
 
--- The trainer tier a recipe needs (0: learned with the profession or no tier), or nil when no
--- trainer teaches it. A specialisation's recipe (S) is no trainer recipe; one without any source
--- only where the skill line has no trainer list (Pr.PresumedTrainer).
+-- The trainer tier a recipe needs (0: learned with the profession or no tier), or nil when no trainer teaches it. A specialisation's recipe (S) is no trainer recipe; one without any source only where the skill line has no trainer list (Pr.PresumedTrainer).
 local function trainerTier(r)
     local tier
     for _, tok in ipairs(r.src) do
@@ -276,7 +221,6 @@ local function trainerTier(r)
             tier = tier and math.min(tier, t) or t
         end
     end
-    -- a trainer read in the game (F-155) or presumed: no tier, its rank from Pr.LearnRank
     if not tier and (Pr.HasTrainer(r) or Pr.PresumedTrainer(r)) then return 0 end
     return tier
 end
@@ -286,8 +230,7 @@ local function isAuto(r)
     return false
 end
 
--- A recipe a vendor of the own faction sells as a recipe item without a reputation: { item, price,
--- vendors, rank }, or nil.
+-- A recipe a vendor of the own faction sells as a recipe item without a reputation: { item, price, vendors, rank }, or nil.
 local function vendorRecipe(r)
     for _, id in ipairs(r.items) do
         local ri = Pr.RecipeItem(id)
@@ -299,11 +242,7 @@ local function vendorRecipe(r)
     return nil
 end
 
--- Prepares the recipes of a skill line for the route: each with its reagents (parts: item, n, price
--- or nil, worth), whether it is known, the tier it needs, the rank it can be learned from, what
--- learning or buying costs once. Recipes nobody can plan (drops, favor, reputation, the other
--- faction, a specialisation, no source where the trainer's list is known), cooldown recipes and
--- recipes without reagent data are left out (the second value holds the latter).
+-- Prepares the recipes of a skill line for the route: each with reagents (parts: item, n, price or nil, worth), known, the tier it needs, the rank it can be learned from, and the one-time cost. Left out: recipes nobody can plan (drops, favor, reputation, other faction, specialisation, no source where the trainer list is known), cooldown recipes, and recipes without reagent data (the second value holds those).
 local function prepare(skill, o)
     local list, noReagents = {}, {}
     for _, r in ipairs(Pr.Recipes(skill)) do
@@ -327,13 +266,12 @@ local function prepare(skill, o)
                         e.parts[#e.parts + 1] = p
                         sum = sum + p.n * p.worth
                     end
-                    e.unit = sum / math.max(1, r.count)   -- the worth of the reagents per piece made
+                    e.unit = sum / math.max(1, r.count)
                     list[#list + 1] = e
                 end
             end
         end
     end
-    -- who of them makes a reagent (the intermediates): known ones first
     local makers = {}
     for _, e in ipairs(list) do
         if e.r.item > 0 then
@@ -355,28 +293,22 @@ local function prepare(skill, o)
     return list, noReagents
 end
 
----------------------------------------------------------------------------
 -- The route
----------------------------------------------------------------------------
 local function usable(e, rank, tier)
     return rank >= e.learn and (not e.tier or e.tier <= tier)
 end
 
--- One craft of e at a rank: the expected points, the cost measure per point (pp), the real vendor
--- copper, the pieces without a vendor price, the intermediate used ({ e, k = crafts per main
--- craft, part }).
+-- One craft of e at a rank: the expected points, the cost measure per point (pp), the real vendor copper, the pieces without a vendor price, the intermediate used ({ e, k = crafts per main craft, part }).
 local function evaluate(e, rank, tier, paid)
     local r = e.r
     local ch = R.Chance(r, rank)
     if ch <= 0 or not usable(e, rank, tier) then return nil end
-    -- green near grey: below MIN_CHANCE no route step (a gap says so)
     if ch < R.MIN_CHANCE then return nil, "low" end
     local pts, crafts, unpriced, priced, worth, pre = ch, 1, 0, 0, 0, nil
     local once = paid[e] and 0 or e.oneTime
     for _, p in ipairs(e.parts) do
         local maker
-        -- one intermediate per recipe: the first reagent without a price the profession makes here,
-        -- when making it costs no more than getting it otherwise (bolts yes, leather from leather no)
+        -- one intermediate per recipe: the first reagent without a price the profession makes here, when making it costs no more than getting it otherwise (bolts yes, leather from leather no)
         if not pre and not p.price then
             for _, m in ipairs(p.makers or {}) do
                 if usable(m, rank, tier) and m.unit <= p.worth * 1.05 + 1 then
@@ -400,7 +332,6 @@ local function evaluate(e, rank, tier, paid)
             if p.price then priced = priced + p.n * p.price else unpriced = unpriced + p.n end
         end
     end
-    -- a one-time cost (learning, buying) spread over the ranks the recipe still gives sure points
     local span = math.max(1, r.green - rank)
     return { e = e, pts = pts, pp = (worth + R.CRAFT_PENALTY * crafts + once / span) / pts, unpriced = unpriced,
         priced = priced, worth = worth, pre = pre, known = e.known, distinct = #e.parts, spell = r.spell }
@@ -414,7 +345,6 @@ local function better(a, b, prev)
     return a.spell < b.spell
 end
 
--- The base reagents of one craft (main plus intermediate), as { [item] = n }.
 local function baseReagents(v)
     local out, pre = {}, v.pre
     for _, p in ipairs(v.e.parts) do
@@ -427,19 +357,13 @@ local function baseReagents(v)
     return out
 end
 
--- The route of a skill line. o: rank (nil: not learned, a preview from 1), max (the own limit, nil
--- unknown), vendor (also vendor recipes), known (function(recipe) -> true when the character knows
--- it; default Pr.Known). Returns { skill, start, top, learned, steps = { ... }, total (copper of the
--- vendor part), unknown (a step uses materials without a vendor price), recipes (steps of kind
--- recipe), maxKnown (the own limit was given; else the classic limit over the rank is assumed),
--- levelCap (the own limit is no trainer limit: the character's level holds it, the route ends
--- there), overTop (the rank is above every known limit: top = rank) }.
--- Steps: { kind = "trainer", at, tier, name, cap, cost } | { kind = "buy", at, recipe, item, price,
--- vendors } | { kind = "recipe", from, to, recipe, entry, pre (recipe), preKnown, crafts, preCrafts,
--- points, cost (vendor copper), unpriced (pieces without a vendor price), worth (the estimate
--- included), reagents = { [item] = n }, colorFrom, colorTo, learnCost, chosenAt } | { kind = "gap",
--- from, to, why = "none"/"noreagents"/"low" (only recipes below MIN_CHANCE) }. Every rank from start
--- to top - 1 lies in exactly one recipe or gap step (from <= rank < to).
+-- The route of a skill line. o: rank (nil: not learned, a preview from 1), max (the own limit, nil unknown), vendor (also
+-- vendor recipes), known (function(recipe) -> bool; default Pr.Known). Returns { skill, start, top, learned, steps, total
+-- (vendor copper), unknown (a step uses materials without a vendor price), recipes, maxKnown, levelCap (the own limit is no
+-- trainer limit: the level holds it, the route ends there), overTop (rank above every known limit: top = rank) }.
+-- Steps: { kind = "trainer", at, tier, name, cap, cost } | { kind = "buy", at, recipe, item, price, vendors } | { kind = "recipe",
+-- from, to, recipe, entry, pre, preKnown, crafts, preCrafts, points, cost, unpriced, worth, reagents, colorFrom, colorTo,
+-- learnCost, chosenAt } | { kind = "gap", from, to, why = "none"/"noreagents"/"low" }. Every rank from start to top - 1 lies in exactly one recipe or gap step.
 function R.Compute(skill, o)
     o = o or {}
     local knownFn = o.known or function(r) return Pr.Known(r.spell, skill) == true end
@@ -453,7 +377,6 @@ function R.Compute(skill, o)
         recipes = 0, maxKnown = m > 0 }
     local steps = out.steps
 
-    -- an own limit that is no trainer limit: the level holds it (Forever), the route ends there
     if learned and m > 0 then
         local isCap = noTiers and m >= top and m >= R.DEFAULT_CAPS[#R.DEFAULT_CAPS]
         for _, c in ipairs(caps) do if c.cap == m then isCap = true end end
@@ -463,7 +386,6 @@ function R.Compute(skill, o)
         end
     end
     if start > top then
-        -- above every known limit (the limit unknown): the rank is the top, nothing to plan
         top = start
         out.overTop = true
     end
@@ -496,7 +418,7 @@ function R.Compute(skill, o)
         local c = caps[nextTier]
         steps[#steps + 1] = { kind = "trainer", at = at, tier = nextTier, name = R.TIER_NAMES[nextTier], cap = c.cap, cost = c.cost }
         if c.cost then out.total = out.total + c.cost end
-        cur = nil   -- the trainer visit ends the step before it
+        cur = nil
         return true
     end
     if not learned and not noTiers then
@@ -504,7 +426,6 @@ function R.Compute(skill, o)
         trainer(1)
     end
 
-    -- the ranks recipes without reagent data would cover (for the gap's reason)
     local function hasNoReagents(rank)
         for _, r in ipairs(noReagents) do
             if R.Chance(r, rank) > 0 and rank >= Pr.LearnRank(r) then return true end
@@ -543,7 +464,6 @@ function R.Compute(skill, o)
             local e = best.e
             local preE = best.pre and best.pre.e or nil
             if not (cur and cur.kind == "recipe" and cur.entry == e and cur.preEntry == preE) then
-                -- the recipes to buy first: the intermediate's, then the main one's
                 if preE then buyStep(preE, rank) end
                 buyStep(e, rank)
                 cur = { kind = "recipe", from = rank, to = rank, recipe = e.r, entry = e, pre = preE and preE.r or nil,
@@ -577,7 +497,6 @@ function R.Compute(skill, o)
     for _, s in ipairs(steps) do
         if s.kind == "recipe" then
             s.points = s.to - s.from
-            -- F-243: what the products of the step fetch at a vendor (an intermediate is used up, not sold)
             local sp = s.recipe.item and s.recipe.item > 0 and R.SellPrice(s.recipe.item)
             if sp then
                 s.made = s.crafts * math.max(1, s.recipe.count or 1)
@@ -594,10 +513,8 @@ function R.Compute(skill, o)
     return out
 end
 
----------------------------------------------------------------------------
 -- The page's route: cached per rank, the steps already done kept
----------------------------------------------------------------------------
-local routes = {}   -- skill -> { key, route }
+local routes = {}
 
 local function blocked()
     if InCombatLockdown and ns.Plain(InCombatLockdown()) == true then return true end
@@ -613,7 +530,6 @@ local function knownSig(skill)
     return n
 end
 
--- Steps of the route before that are behind the new rank: done.
 local function carryDone(old, rank, newCap)
     local out = {}
     for _, s in ipairs(old and old.steps or {}) do
@@ -633,10 +549,7 @@ local function carryDone(old, rank, newCap)
     return out
 end
 
--- The route the page shows for a skill line: the own rank and limit, the switch "auch Händler".
--- Computed again only when one of them, the known recipes or the data changed; never in combat or
--- the lockdown (then the last route, and true as the second value). nil without a route. The steps
--- behind the rank stay ticked, also across the switch: they lie before the rank either way.
+-- The route the page shows for a skill line: the own rank and limit, the switch "auch Händler". Computed again only when one of them, the known recipes or the data changed; never in combat or the lockdown (then the last route, and true as the second value). nil without a route. Steps behind the rank stay ticked, also across the switch.
 function R.Get(skill, vendor)
     if not R.Has(skill) then return nil end
     local rank, max = Pr.Rank(skill)
@@ -655,14 +568,12 @@ function R.Get(skill, vendor)
         route.steps = all
     end
     routes[skill] = { key = key, route = route }
-    -- the data is built now: the bag counts take the list of reagents worth counting from it
     R.SaveBags()
     return route, false
 end
 
 function R._reset() routes = {} end
 
--- The index of the step to do now: the first one not done.
 function R.Current(route)
     for i, s in ipairs(route and route.steps or {}) do
         if not s.done then return i end
@@ -670,11 +581,8 @@ function R.Current(route)
     return nil
 end
 
----------------------------------------------------------------------------
 -- Where a material comes from
----------------------------------------------------------------------------
-local srcIndex   -- { data, made = { [item] = { [skill] = true } }, first = { [item] = skill }, used = ...,
-                 -- recipes = { [item] = { recipe, ... } } }
+local srcIndex
 local function sources()
     if srcIndex and srcIndex.data == data() then return srcIndex end
     srcIndex = { data = data(), made = {}, first = {}, used = {}, recipes = {} }
@@ -703,7 +611,6 @@ local function sources()
     return srcIndex
 end
 
--- PROFESSIONS.RS[item] as its tokens ("H186@1439.1426", "D123", "Z1438", "W", "Q42").
 local function reagentTokens(item)
     local d = data()
     local s = d and d.RS and d.RS[tonumber(item)]
@@ -713,10 +620,7 @@ local function reagentTokens(item)
     return out
 end
 
--- The source of a material for the shopping list: kind ("vendor" with a vendor of a known place,
--- "vendorx" a vendor price without such a vendor, "smelt", "craft", "gather" (with its skill line),
--- "mine", "disenchant", "drop", "world", "quest", "farm") and, for "craft" and "gather", the skill
--- line (for "craft" the route's own first).
+-- The source of a material for the shopping list: kind ("vendor" with a vendor of a known place, "vendorx" a vendor price without such a vendor, "smelt", "craft", "gather", "mine", "disenchant", "drop", "world", "quest", "farm") and, for "craft" and "gather", the skill line (for "craft" the route's own first).
 function R.Source(item, skill)
     local price, vendors = R.Price(item)
     if price then
@@ -752,14 +656,11 @@ function R.Source(item, skill)
     return "farm"
 end
 
----------------------------------------------------------------------------
 -- Where a reagent comes from (F-160): the lines of the menu "Woher?"
----------------------------------------------------------------------------
 local WHERE_VENDORS, WHERE_RECIPES, WHERE_ZONES, WHERE_MOBS = 3, 3, 4, 3
 
 local function zoneName(map) return Pr.ZoneName(map) or ("Zone " .. tostring(map)) end
 
--- "Westfall 42, 65" for a point, the zone's name for a zone, nil for nothing.
 local function placeText(point, zone)
     if point then
         return ("%s %d, %d"):format(zoneName(point.map), math.floor(point.x * 100 + 0.5), math.floor(point.y * 100 + 0.5))
@@ -767,14 +668,12 @@ local function placeText(point, zone)
     return zone and zoneName(zone) or nil
 end
 
--- A collector place "map:x:y" as a point (only the client's own sightings become one).
 local function seenPoint(pos)
     local m, x, y = tostring(pos or ""):match("^(%d+):(%d+):(%d+)$")
     if not m then return nil end
     return { map = num(m), x = num(x) / 10000, y = num(y) / 10000 }
 end
 
--- Sorts places nearest first (a place on another continent or without a point after them, by name).
 local function byDistance(list, me)
     local Map = ns.Map
     for _, e in ipairs(list) do
@@ -788,12 +687,7 @@ local function byDistance(list, me)
     end)
 end
 
--- The sources of a reagent: { { kind, text, point (a waypoint), map (a zone for the world map),
--- recipe (the recipe to open), tip } } in this order: vendors (nearest first), the recipes that make
--- it (the own professions first), the gathering zones (the own zone first), mobs (nearest first),
--- zone drops, quests, world drop, disenchanting; nothing known: one line without action. Vendors
--- and mobs: the data's and what this client's collector saw (D-62: only an own sighting's place is
--- a waypoint).
+-- The sources of a reagent: { { kind, text, point (a waypoint), map (a zone for the world map), recipe, tip } } in this order: vendors (nearest first), recipes that make it (own professions first), gathering zones (own zone first), mobs (nearest first), zone drops, quests, world drop, disenchanting; nothing known: one line without action. Vendors and mobs: the data's and this client's collector (D-62: only an own sighting's place is a waypoint).
 function R.ReagentSources(item)
     item = tonumber(item)
     local out = {}
@@ -804,7 +698,6 @@ function R.ReagentSources(item)
         out[#out + 1] = e
         return e
     end
-    -- vendors
     local price, vendors = R.Price(item)
     local list, seen = {}, {}
     for _, npc in ipairs(vendors or {}) do
@@ -833,7 +726,6 @@ function R.ReagentSources(item)
     if #list > WHERE_VENDORS then
         add({ kind = "more", text = L["... und %d weitere Händler"]:format(#list - WHERE_VENDORS) })
     end
-    -- the recipes that make it
     local recipes = {}
     for _, r in ipairs(sources().recipes[item] or {}) do
         if not R.Cooldown(r.spell) or Pr.Known(r.spell, r.skill) == true then recipes[#recipes + 1] = r end
@@ -852,7 +744,6 @@ function R.ReagentSources(item)
         add({ kind = "craft", recipe = r, text = L["Herstellen: %s (%s)"]:format(Pr.RecipeName(r), Pr.Name(r.skill)),
             tip = L["Klick: das Rezept."] })
     end
-    -- gathered, dropped, quests
     local mobs, zones, quests, world = {}, {}, {}, false
     for _, tok in ipairs(reagentTokens(item)) do
         local k, rest = tok:sub(1, 1), tok:sub(2)
@@ -860,7 +751,6 @@ function R.ReagentSources(item)
             local skill, maps = rest:match("^(%d+)@?(.*)$")
             skill = num(skill)
             local own = me and me.map
-            -- the own zone first, the others in the data's order
             local zl = {}
             for m in (maps or ""):gmatch("%d+") do
                 if num(m) == own then table.insert(zl, 1, num(m)) else zl[#zl + 1] = num(m) end
@@ -882,7 +772,6 @@ function R.ReagentSources(item)
         elseif k == "Z" then
             zones[#zones + 1] = num(rest)
         elseif k == "Q" then
-            -- the client's or the quest scan's name first (Q holds more than the name, F-051)
             quests[#quests + 1] = Pr.QuestName(num(rest))
         elseif k == "W" then
             world = true
@@ -920,9 +809,7 @@ function R.ReagentSources(item)
     return out
 end
 
----------------------------------------------------------------------------
 -- The bags of the own characters (AmisiaDB.prof.bags)
----------------------------------------------------------------------------
 local function charKey() return ns.UnitFullName and ns.UnitFullName("player") or "?" end
 
 local function bagsRoot(create)
@@ -970,9 +857,7 @@ local function cleanText(v, max)
     return type(v) == "string" and v ~= "" and #v <= max and not v:find("|", 1, true) and v or nil
 end
 
--- Called on ADDON_LOADED: AmisiaDB.prof.bags checked (names without codes, day, realm, faction A/H,
--- counts positive whole numbers, the list of reagents; the newest BAGS_CHARS characters), other
--- fields dropped.
+-- Called on ADDON_LOADED: AmisiaDB.prof.bags checked (names without codes, day, realm, faction A/H, positive whole counts, the reagent list; the newest BAGS_CHARS characters), other fields dropped.
 function ns.ProfBagsLoaded(root)
     local p = type(root) == "table" and root.prof
     if type(p) ~= "table" or p.bags == nil then return end
@@ -1001,9 +886,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.ProfBagsLoaded(AmisiaDB) end
 end)
 
--- The reagents worth counting: every reagent of the data (PROFESSIONS.G), so that an alt counts
--- what the main crafts with (F-159), as a sorted list. Only while the profession data is built
--- (ns.DataLoaded): nil otherwise, so that no event builds it (D-28).
+-- The reagents worth counting: every reagent of the data (PROFESSIONS.G), so an alt counts what the main crafts with (F-159), as a sorted list. Only while the profession data is built (ns.DataLoaded): nil otherwise, so no event builds it (D-28).
 local trackCache
 local function trackedFromData()
     if not ns.DataLoaded("PROFESSIONS") then return nil end
@@ -1027,7 +910,6 @@ local function trackedFromData()
     return list
 end
 
--- Without the data: the longest list another own character saved (a fresh alt counts at once).
 local function trackedFromOthers(root, me)
     local best
     for name, e in pairs(root or {}) do
@@ -1039,14 +921,11 @@ local function trackedFromOthers(root, me)
 end
 
 local bankOpen = false
-local changes, counted = 1, 0   -- the changes of the bags so far, and how many of them the last full count saw
-local job                   -- the count spread over frames (startCount), a token of its own
-local PER_FRAME = 40        -- items of it per frame: the client's count takes about 10 us an item
+local changes, counted = 1, 0
+local job
+local PER_FRAME = 40
 
--- Counts this character's profession reagents into AmisiaDB.prof.bags: the bags always, the bank
--- part while the bank is open or the client tells it (else the last one seen stays). The items:
--- from the data while it is built, else the list saved the last time (never builds the data).
--- Returns the count as a function that counts the next n items and tells whether it is done (then it is saved), or nil.
+-- Counts this character's profession reagents into AmisiaDB.prof.bags: the bags always, the bank part while the bank is open or the client tells it (else the last one stays). Items: from the data while built, else the list saved last time (never builds the data). Returns a function that counts the next n items and tells whether it is done (then saved), or nil.
 local function newCount()
     if not AmisiaDB then return nil end
     local f = C_Item and C_Item.GetItemCount
@@ -1056,11 +935,9 @@ local function newCount()
     local old = root and type(root[key]) == "table" and root[key] or {}
     local list = trackedFromData()
     if not list then
-        -- the longer of the own list saved last time and another character's
         local other = trackedFromOthers(root, key)
         list = type(old.track) == "table" and (not other or #old.track >= #other) and old.track or other
     end
-    -- the bound reagents always with a list (F-242: who of the guild holds them), even beyond the list's cap
     if type(list) == "table" and #list > 0 and type(ns.PROF_BOP) == "table" and next(ns.PROF_BOP) then
         local have, extra = {}, {}
         for _, item in ipairs(list) do have[item] = true end
@@ -1100,15 +977,13 @@ local function newCount()
     end
 end
 
--- Counts at once (the logout, the closing bank).
 function R.SaveBags()
     job = nil
     local count = newCount()
     return count ~= nil and count(math.huge)
 end
 
--- Counts a few items per frame: all at once it was a 14 ms hitch after every change of the bags (measured in game).
--- A change meanwhile begins it anew; the fight stops it (the next change or the logout counts).
+-- Counts a few items per frame: all at once was a 14 ms hitch after every bag change (measured). A change meanwhile begins anew; the fight stops it (the next change or the logout counts).
 local function startCount()
     local count = newCount()
     if not count then return end
@@ -1127,19 +1002,16 @@ local function startCount()
         end
         if count(PER_FRAME) then job = nil else C_Timer.After(0, step) end
     end
-    step = ns.Perf.Wrap("Timer Reagent count", step)   -- /amisia leistung (F-184)
+    step = ns.Perf.Wrap("Timer Reagent count", step)
     step()
 end
 
--- How many of an item the other own characters hold (bags and bank, as last seen): only those of
--- the same realm and faction (an alt of the other faction cannot mail it); an entry saved before
--- realm and faction were kept counts again once that character logged in.
+-- How many of an item the other own characters hold (bags and bank, as last seen): only the same realm and faction (an alt of the other faction cannot mail it); an entry saved before realm and faction were kept counts again once that character logged in.
 function R.Twinks(item)
     local _, n = R.TwinksBy(item)
     return n
 end
 
--- The same per character: { { name, n, bank } } by n (most first), and the sum.
 function R.TwinksBy(item)
     local out, sum = {}, 0
     local root = bagsRoot(false)
@@ -1162,7 +1034,6 @@ function R.TwinksBy(item)
     return out, sum
 end
 
--- How many this character has: the client's count with the bank, or the bags and the last bank count.
 function R.Have(item)
     local have = Pr.Count(item)
     local f = C_Item and C_Item.GetItemCount
@@ -1176,8 +1047,7 @@ function R.Have(item)
     return have
 end
 
--- How often this character can craft a recipe now (F-159): from the bags (what the craft takes) and
--- with the bank; nil when its reagents are unknown or it has none.
+-- How often this character can craft a recipe now (F-159): from the bags and with the bank; nil when its reagents are unknown or it has none.
 function R.Craftable(spell)
     local list = Pr.Reagents(spell)
     if not list or #list == 0 then return nil end
@@ -1208,8 +1078,7 @@ ns.OnEvent("BAG_UPDATE_DELAYED", function()
     saveSoon()
 end)
 ns.OnEvent("PLAYER_LOGOUT", function() R.SaveBags() end)
--- The client tells the bank twice (its own event and the interaction manager's): counted once. At its closing only
--- what changed since the last count is worth one, at once, as the client may not tell the bank's part afterwards.
+-- The client tells the bank twice (its own event and the interaction manager's): counted once. At its closing only what changed since the last count is worth one, at once, as the client may not tell the bank's part afterwards.
 local openedAt
 local function bankOpened()
     if bankOpen and openedAt == GetTime() then return end
@@ -1222,7 +1091,6 @@ local function bankClosed()
 end
 ns.OnEvent("BANKFRAME_OPENED", bankOpened)
 ns.OnEvent("BANKFRAME_CLOSED", bankClosed)
--- The bank's containers: the purchased tabs of the character bank (C_Bank; there is no bank -1).
 function ns.BankTabs()
     local B = _G.C_Bank
     local kind = Enum and Enum.BankType and Enum.BankType.Character
@@ -1234,7 +1102,6 @@ function ns.BankTabs()
     return out
 end
 
--- Forever's interaction manager: whether the window it names is the banker's
 local function banker(kind)
     local E = Enum and Enum.PlayerInteractionType
     return E and E.Banker ~= nil and ns.Plain(kind) == E.Banker
@@ -1247,13 +1114,8 @@ ns.OnEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind)
     if banker(kind) then bankClosed() end
 end)
 
----------------------------------------------------------------------------
 -- The shopping list
----------------------------------------------------------------------------
--- The materials of the steps not done: { { item, need, have, twinks, missing, price, kind, from
--- (skill line of "craft"), vendors, enough } } by need. A step lists the base reagents of its intermediate (the
--- linen of a bolt); intermediates already held (own bags and bank, twinks) are used first: their base reagents
--- leave the list, and the intermediate stands in it with the pieces used (enough).
+-- The materials of the steps not done: { { item, need, have, twinks, missing, price, kind, from, vendors, enough } } by need. A step lists the base reagents of its intermediate; intermediates already held (own bags, bank, twinks) are used first: their base reagents leave the list and the intermediate stands in it with the pieces used (enough).
 function R.Shopping(route)
     local need, inter = {}, {}
     for _, s in ipairs(route and route.steps or {}) do
@@ -1280,8 +1142,7 @@ function R.Shopping(route)
     return R.ShoppingFor(need, route and route.skill)
 end
 
--- The same list for any need ({ [item] = count }; the crafting list of the professions page, D-82);
--- skill: the profession whose own crafts count as a source (nil: none).
+-- The same list for any need ({ [item] = count }; the crafting list of the professions page, D-82); skill: the profession whose own crafts count as a source (nil: none).
 function R.ShoppingFor(need, skill)
     local out = {}
     for item, n in pairs(need) do

@@ -1,9 +1,7 @@
--- The loot lead's clicks on an item (F-299, D-224): Alt-click on an item in the own bags starts a
--- round for it (the loot window's Alt-click is RollFrame.lua's, Alt+Shift the award dialog's),
--- Ctrl+Shift-click on an item in the open loot window or the own bags gives it to the disenchanter
--- after a question (ns.DisenchantItem), and the tooltip of such an item names the keys. The client
--- hands a click in the bags its place (ItemLocation); a link in the chat has none, so a click there
--- never starts anything.
+-- The loot lead's clicks on an item (F-299, D-224): Alt-click on an item in the own bags starts a round (the loot window's Alt-click is
+-- RollFrame.lua's, Alt+Shift the award dialog's); Ctrl+Shift-click in the open loot window or own bags gives it to the disenchanter after a
+-- question (ns.DisenchantItem); the tooltip names the keys. The client hands a bag click its place (ItemLocation); a chat link has none,
+-- so a click there starts nothing.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -14,14 +12,12 @@ local DICE = ICON:format("Interface\\Buttons\\UI-GroupLoot-Dice-Up")
 local COIN = ICON:format("Interface\\Icons\\INV_Misc_Coin_01")
 local SHARD = ICON:format("Interface\\Icons\\INV_Enchant_Disenchant")
 
--- Who hands out the loot here: the loot lead of a raid; in a party every officer view, as for the
--- loot window's Alt-click.
+-- Who hands out the loot here: the loot lead of a raid; in a party every officer view, as for the loot window's Alt-click.
 local function leads()
     if IsInRaid() then return ns.IsLootLead() end
     return IsInGroup() and ns.IsOfficerView() and true or false
 end
 
--- The bag and slot of a click's place, nil for anything but the carried bags.
 local function bagOf(loc)
     if type(loc) ~= "table" or type(loc.GetBagAndSlot) ~= "function" then return nil end
     local ok, bag, slot = pcall(loc.GetBagAndSlot, loc)
@@ -30,9 +26,8 @@ local function bagOf(loc)
     return bag, slot
 end
 
--- The bag and slot of the bag button under the mouse when it holds item id, else nil: a click whose place the client
--- did not hand over (Forever, user 2026-12-16: "ich wollte so alt draufdrücken, ging nicht"), read off the button as
--- the tooltip's hint does. A link in the chat is no bag button, so a click there still starts nothing.
+-- The bag and slot of the bag button under the mouse when it holds item id, else nil: for a click whose place the client did not hand
+-- over (Forever), read off the button as the tooltip's hint does. A chat link is no bag button.
 local function focusBag(id)
     local f
     if type(_G.GetMouseFoci) == "function" then
@@ -50,14 +45,12 @@ local function focusBag(id)
     return bag, slot
 end
 
--- Whether the copy in bag, slot can still go to someone else (Handover.lua, Forever; elsewhere the
--- client does not say it, so the click decides).
+-- Whether the copy in bag, slot can still go to someone else (Handover.lua, Forever; elsewhere the client does not say, so the click decides).
 local function tradeable(bag, slot)
     if not ns.BagTradeable then return true end
     return ns.BagTradeable(bag, slot)
 end
 
--- Whether every copy of an item in the bags waits for the player it was awarded to (said then).
 local function given(link, id)
     if not ns.BagRollCopies or ns.BagRollCopies(id) > 0 then return false end
     ns.msg(L["%s ist schon vergeben und wartet auf die Übergabe. Erst die Vergabe zurücknehmen."]:format(link))
@@ -67,7 +60,6 @@ end
 local function inLoot(id) return ns.LootWindowCount and (ns.LootWindowCount(id) or 0) > 0 or false end
 
 local function rollFromBag(link, id, bag, slot)
-    -- the same item in the open loot window: RollFrame.lua starts that round
     if ns.Get("rolls.altClick") and inLoot(id) then return end
     if (ns.LinkQuality(link) or MIN_QUALITY) < MIN_QUALITY then
         ns.msg(L["Alt-Klick in den Taschen startet Runden nur für grüne und bessere Items. Sonst: /amisia roll <Item-Link>."])
@@ -84,8 +76,7 @@ local function rollFromBag(link, id, bag, slot)
     if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
 end
 
--- A round for the item in bag, slot (the roll window's list and an item dropped on it, F-310): the loot lead only,
--- the same checks as the Alt-click in the bags. Returns true when it started.
+-- A round for the item in bag, slot (the roll window's list and an item dropped on it, F-310): loot lead only, same checks as the bag Alt-click. Returns true when started.
 function ns.RollFromBag(link, id, bag, slot)
     if not leads() then
         ns.msg(L["Runden startet die Lootleitung (Offiziersansicht)."])
@@ -126,8 +117,6 @@ if type(HandleModifiedItemClick) == "function" then
     end))
 end
 
--- The keys in the tooltip of an item they work on: one in the open loot window, or a tradeable one
--- under the mouse in the own bags.
 ns.OnItemTooltip("itemclicks", function(tip, link, id)
     if tip ~= GameTooltip or not ns.Get("rolls.clickHints") or not leads() then return false end
     local loot = inLoot(id)

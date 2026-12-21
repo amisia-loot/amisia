@@ -1,12 +1,9 @@
--- Amisia guild characters (F-210, D-135): which characters of the guild belong to one player and their
--- item levels, for the members page only. Sources: the own characters of this account (AmisiaDB.account,
--- read at login and after an equipment change), the message AC that every member's Amisia sends to the
--- guild once per session with its hello (Core/Version.lua: the main and up to 10 "Name:Itemlevel"),
--- the item level the player tooltip read (UI/UnitInfo.lua) and the guild notes ("Twink von X", "X Twink",
--- "Twink: X", "Main: X", "alt of X", "X's alt", or exactly another member's name). For the display
--- the website's alt list (Raid/Alts.lua) comes first, then a character's own report, then another's,
--- then the notes. ns.MainOf, ns.AltMain and ns.AltsOf stay with the website's list: points, loot prio,
--- lineup and soft-reserves never read this file.
+-- Guild characters (F-210, D-135): which characters of the guild belong to one player and their item levels, for the members
+-- page only. Sources: own characters of this account (AmisiaDB.account, read at login and after equipment changes), the message
+-- AC every member's Amisia sends once per session with its hello (Core/Version.lua: main and up to 10 "Name:Itemlevel"), the item
+-- level the player tooltip read (UI/UnitInfo.lua) and guild notes ("Twink von X", "X Twink", "Twink: X", "Main: X", "alt of X",
+-- "X's alt", or exactly another member's name). Display order: the website's alt list (Raid/Alts.lua), a character's own report,
+-- another's, the notes. ns.MainOf, ns.AltMain, ns.AltsOf stay with the website's list: points, loot prio, lineup and soft-reserves never read this file.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -23,8 +20,7 @@ local function changed()
     ns.FireSoon("GUILD_CHARS")
 end
 
--- A character's name as the message and the saved data allow it: no digits, commas, colons, bars or
--- control characters, at most 48 bytes.
+-- A character's name as the message and saved data allow it: no digits, commas, colons, bars or control characters, at most 48 bytes.
 local function validName(v)
     return type(v) == "string" and v ~= "" and #v <= NAME_MAX and not v:find("[%c,:|%d]") and ns.FullName(v) == v
 end
@@ -32,9 +28,7 @@ ns.GuildCharName = validName
 
 local function validIl(v) return type(v) == "number" and v >= 1 and v <= 999 and v == math.floor(v) end
 
----------------------------------------------------------------------------
 -- The saved tables
----------------------------------------------------------------------------
 local function account()
     if type(AmisiaDB) ~= "table" then return nil end
     if type(AmisiaDB.account) ~= "table" then AmisiaDB.account = { v = 1, chars = {} } end
@@ -79,9 +73,7 @@ local function cleanProfs(v)
     return #out > 0 and table.concat(out, ",") or nil
 end
 
----------------------------------------------------------------------------
 -- The own characters of this account
----------------------------------------------------------------------------
 local function ownGuild()
     if not ns.InGuild() then return nil end
     local g = ns.Plain((GetGuildInfo("player")))
@@ -113,7 +105,6 @@ function ns.GuildCharsReadOwn()
     class = ns.Plain(class)
     local level = plainNum(UnitLevel("player"))
     local e = a.chars[name] or {}
-    -- another character under a deleted one's name begins afresh; a renamed one leaves its old name
     local guid = ns.Plain(UnitGUID and UnitGUID("player"))
     if type(guid) == "string" and guid:find("^Player%-") and #guid <= 64 then
         if e.guid and e.guid ~= guid then e = {} end
@@ -125,7 +116,6 @@ function ns.GuildCharsReadOwn()
     e.class = type(class) == "string" and class:match("^%u+$") and class or e.class
     e.level = (level and level >= 1 and level <= 99) and math.floor(level) or e.level
     e.il = ownIl() or e.il
-    -- right after the login the client may not name the guild yet: the old name stays while in a guild
     local guild = ownGuild()
     if guild or not ns.InGuild() then e.guild = guild end
     e.at = time()
@@ -142,8 +132,7 @@ local function better(x, y)
     return x.name < y.name
 end
 
--- The own characters of a guild (the own guild by default), the main first, then by level, then by
--- name: { { name, class, level, il, at } }, and the main's name.
+-- The own characters of a guild (own guild by default), main first, then by level, then name: { { name, class, level, il, at } }, and the main's name.
 function ns.GuildCharsOwn(guild)
     guild = guild or ownGuild()
     local a = account()
@@ -165,8 +154,7 @@ function ns.GuildCharsOwn(guild)
     return out, main.name
 end
 
--- The ranks of the own professions into the account entry (F-292: the page Charaktere shows them for every
--- character). Only what the spell book lists now; a book the client has not loaded leaves the old ones.
+-- The ranks of the own professions into the account entry (F-292). Only what the spell book lists now; an unloaded book leaves the old ones.
 function ns.AccountReadProfs()
     local a = account()
     local name = ns.UnitFullName("player")
@@ -185,8 +173,7 @@ function ns.AccountReadProfs()
     return e.profs
 end
 
--- Every own character of the account this client knows: { [name] = { class, level, il, guild, at, guid, profs =
--- { { skill, rank, max } } } } (copies; F-292).
+-- Every own character of the account this client knows: { [name] = { class, level, il, guild, at, guid, profs = { { skill, rank, max } } } } (copies; F-292).
 function ns.AccountChars()
     local out = {}
     for name, e in pairs((account() or { chars = {} }).chars) do
@@ -201,8 +188,7 @@ function ns.AccountChars()
     return out
 end
 
--- At login and entering the world, after a level up and a guild change; after equipment changes at
--- most every 10 s.
+-- At login and entering the world, after a level up and a guild change; after equipment changes at most every 10 s.
 for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "PLAYER_GUILD_UPDATE" }) do
     ns.OnEvent(event, function() ns.GuildCharsReadOwn() end)
 end
@@ -218,12 +204,8 @@ ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", function()
     end)
 end)
 
----------------------------------------------------------------------------
 -- The message AC
----------------------------------------------------------------------------
--- The fields of the own AC: the main, then "Name:Itemlevel" ("-" without one) of the own characters of
--- this guild (the main first, then by level), at most 10, those that do not fit the message's bytes
--- left out. nil without a guild or characters.
+-- The fields of the own AC: the main, then "Name:Itemlevel" ("-" without one) of the own characters of this guild (main first, then by level), at most 10, those not fitting the bytes left out. nil without a guild or characters.
 function ns.GuildCharsFields()
     local list, main = ns.GuildCharsOwn()
     if not main then return nil end
@@ -242,8 +224,7 @@ function ns.GuildCharsFields()
     return fields
 end
 
--- Right after the guild hello went (Core/Version.lua: once per session, not after a /reload within 30
--- minutes): the own characters to the guild.
+-- Right after the guild hello went (Core/Version.lua: once per session, not after a /reload within 30 minutes): the own characters to the guild.
 function ns.GuildCharsHello()
     if not ns.CommAvailable() then return nil end
     ns.GuildCharsReadOwn()
@@ -269,7 +250,6 @@ local function take(sender, f)
         if name then
             local own = ns.SameName(name, sender)
             local e = list[name]
-            -- a character's own report wins over another's (as long as it is kept)
             if own or type(e) ~= "table" or not e.self then
                 e = type(e) == "table" and e or {}
                 e.main = main
@@ -310,9 +290,7 @@ function ns.GuildCharsInspected(name, il)
     changed()
 end
 
----------------------------------------------------------------------------
 -- On load: both tables made and checked
----------------------------------------------------------------------------
 function ns.GuildCharsLoaded(DB)
     if type(DB.account) ~= "table" then DB.account = {} end
     local a = DB.account
@@ -356,9 +334,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ADDON and AmisiaDB then ns.GuildCharsLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
 -- Guild notes
----------------------------------------------------------------------------
 -- the words a note uses, German and English alike (matched lower-case; never shown)
 local NOTE_PATTERNS = {
     "^twink von (.+)$", "^twink:%s*(.+)$", "^main:%s*(.+)$", "^alt of (.+)$", "^(.+)'s alt$", "^(.+) twink$", -- l10n-ok: note words
@@ -417,15 +393,11 @@ function ns.GuildCharsNoteMain(roster, m)
     return noteMain(rosterIndex(roster), m)
 end
 
----------------------------------------------------------------------------
 -- The members page's view
----------------------------------------------------------------------------
 local built = {}
 
--- For every member of the roster: { main = name or nil, src = "site"/"amisia"/"note", il, ilAt }
--- by lower name. main is nil for a main or a character without a known main. The website's list
--- first, then the character's own report (or the own account), then another's report, then the
--- notes. A main of a main is followed (one player, one group); a loop ends without a main.
+-- For every roster member: { main = name or nil, src = "site"/"amisia"/"note", il, ilAt } by lower name. main is nil for a main or a
+-- character without a known main. Order: website list, the character's own report (or own account), another's report, notes. A main of a main is followed; a loop ends without a main.
 function ns.GuildCharsView(roster)
     roster = roster or (ns.GuildRoster and ns.GuildRoster())
     if not roster then return {} end
@@ -455,7 +427,6 @@ function ns.GuildCharsView(roster)
             elseif ownSet[low] and ownMain then
                 v.main, v.src = ownMain, "amisia"
             else
-                -- stored under the roster's spelling (take, ns.GuildCharsInspected)
                 local e = list[m.name]
                 if type(e) == "table" and e.main then
                     v.main, v.src = spelled(e.main), "amisia"
@@ -476,7 +447,6 @@ function ns.GuildCharsView(roster)
             view[low] = v
         end
     end
-    -- a main of a main: the top one (at most 5 steps; a loop leaves the character without one)
     for low, v in pairs(view) do
         if v.main then
             local top, seen, steps = v.main, { [low] = true }, 0

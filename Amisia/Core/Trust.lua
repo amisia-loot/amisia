@@ -1,8 +1,6 @@
--- Amisia trust: who a sender of an addon message is, from the group and the guild roster, never
--- from what a message claims. The server sets the sender; Amisia checks that the name stands in
--- the own guild and that its rank is an officer rank (the rank permission "officer rank", with a
--- fallback and a setting). The guild roster comes from C_Club (secret in the chat lockdown, so it
--- is only read outside of it), else from the classic guild roster functions.
+-- Trust: who an addon message's sender is, from the group and guild roster, never from what a message claims. The server sets the
+-- sender; Amisia checks the name stands in the own guild and its rank is an officer rank (rank permission "officer rank", with a
+-- fallback and a setting). The roster comes from C_Club (secret in the chat lockdown, so read outside it), else the classic guild functions.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -39,7 +37,7 @@ local function classFile(id)
     return ""
 end
 
--- A text of the roster (class, rank and zone name, a note) as it may be shown: a string, else nil.
+-- A roster text (class, rank, zone name, note) as it may be shown: a string, else nil.
 local function text(v)
     v = ns.Plain(v)
     if type(v) ~= "string" or v == "" then return nil end
@@ -58,8 +56,7 @@ local function canViewOfficerNote()
     return false
 end
 
--- How long a member is offline as the client counts it: { y, mo, d, h } (years, months, days and
--- hours since), nil when the client does not say.
+-- How long a member is offline as the client counts it: { y, mo, d, h } since, nil when the client does not say.
 local function lastOnline(y, mo, d, h)
     y, mo, d, h = tonumber(ns.Plain(y)), tonumber(ns.Plain(mo)), tonumber(ns.Plain(d)), tonumber(ns.Plain(h))
     if not (y or mo or d or h) then return nil end
@@ -88,7 +85,6 @@ local function clubMembers()
             local rank = tonumber(ns.Plain(info.guildRankOrder))
             local presence = ns.Plain(info.presence)
             if name and rank then
-                -- presence: 0 unknown, 1 online, 2 mobile, 3 offline, 4 away, 5 busy
                 local online = presence == 1 or presence == 4 or presence == 5
                 local class, className = classFile(ns.Plain(info.classID))
                 out[#out + 1] = { name = name, rank = rank, guid = ns.Plain(info.guid),
@@ -118,7 +114,6 @@ local function rosterMembers()
     for i = 1, n do
         local okRow, name, rankName, rankIndex, level, className, zone, note, officerNote, online, status, class, _, _, _, _, _, guid = pcall(GetGuildRosterInfo, i)
         if okRow then
-            -- the classic roster writes "Name-Realm": the own realm's ending away (ns.StripOwnRealm)
             name = ns.Plain(name)
             name = ns.FullName(ns.StripOwnRealm(name) or name)
             rankIndex, online, class = tonumber(ns.Plain(rankIndex)), ns.Plain(online), ns.Plain(class)
@@ -150,9 +145,7 @@ end
 
 local function firstOf(low) return low:match("^(%S+)") end
 
--- The lookup index of a member list, built once per roster build (a sender is looked up for every
--- addon message): low[name:lower()] = the first member of that spelling; first[first name] =
--- { n = members, d = different spellings, m = the first member } (lowercase keys).
+-- The lookup index of a member list, built once per roster build (every addon message looks a sender up): low[name:lower()] = first member of that spelling; first[first name] = { n = members, d = spellings, m = first member }.
 local function index(list)
     local idx = { low = {}, first = {} }
     for _, m in ipairs(list) do
@@ -190,8 +183,7 @@ local function setRoster(list)
     if selfRank ~= before and ns.RefreshSoon then ns.RefreshSoon() end
 end
 
--- Builds the roster when it is due: never in the lockdown (C_Club answers secret values there),
--- at most every 10 s, sooner when it is empty and something changed.
+-- Builds the roster when due: never in the lockdown (C_Club answers secret values), at most every 10 s, sooner when empty and something changed.
 local function refresh(noAsk)
     if ns.ChatLocked() then return end
     local t = now()
@@ -207,8 +199,7 @@ local function refresh(noAsk)
     if #roster == 0 and not noAsk and ns.RequestGuildRoster then ns.RequestGuildRoster() end
 end
 
--- The roster to read now, or nil when it cannot be read (empty, or the lockdown without cache
--- permission). noAsk: an empty roster is not asked for (a reader that polls).
+-- The roster to read now, or nil when it cannot be read (empty, or lockdown without cache permission). noAsk: an empty roster is not asked for (a polling reader).
 local function readable(allowLocked, noAsk)
     if ns.ChatLocked() then
         if not allowLocked then return nil end
@@ -225,8 +216,7 @@ local function readable(allowLocked, noAsk)
     return roster
 end
 
--- A member of the roster: the same spelling (any case), else the one member whose first name
--- matches when one side has no surname (ns.SameNameIn over the roster, through the index).
+-- A member of the roster: the same spelling (any case), else the one member whose first name matches when one side has no surname (ns.SameNameIn through the index).
 find = function(name)
     name = ns.FullName(name)
     if not name or not rosterIdx then return nil end
@@ -248,20 +238,16 @@ function ns.GuildMember(name)
     return { name = m.name, rank = m.rank, guid = m.guid, online = m.online, class = m.class or "" }
 end
 
--- The guild roster for reading only: { { name, rank, guid, online, class, level, className, rankName,
--- zone, note, officerNote (only when the client shows the player officer notes), last = { y, mo, d, h }
--- (offline since, as the client counts it) } } (the client's texts, or nil), the roster built before
--- a lockdown in it; nil when it cannot be read (no guild, empty, nothing built yet). Never asks the
--- client for it.
+-- The guild roster for reading only: { { name, rank, guid, online, class, level, className, rankName, zone, note, officerNote (only when
+-- the client shows officer notes), last = { y, mo, d, h } } } (client texts, or nil), the roster built before a lockdown; nil when it cannot
+-- be read (no guild, empty, nothing built yet). Never asks the client.
 function ns.GuildRoster()
     local list = readable(true, true)
     if not list or #list == 0 then return nil end
     return list
 end
 
----------------------------------------------------------------------------
 -- Officer ranks
----------------------------------------------------------------------------
 local function rankFlags(rank)
     local api = _G.C_GuildInfo
     local fn = type(api) == "table" and api.GuildControlGetRankFlags
@@ -334,9 +320,7 @@ function ns.IsVerifiedMember(name)
     return m ~= nil
 end
 
--- Whether the own character has an officer rank (a forced officer view does not count). Reads the
--- roster built before a lockdown, without a new query. noAsk: an empty roster is not asked for (the
--- sync polls this every few seconds).
+-- Whether the own character has an officer rank (a forced officer view does not count). Reads the roster built before a lockdown, no new query. noAsk: an empty roster is not asked (the sync polls this).
 function ns.SelfIsOfficer(noAsk)
     local own = ownRank(noAsk)
     return own ~= nil and ns.IsOfficerRank(own) or false
@@ -364,11 +348,8 @@ function ns.RankList()
     return out, rule == "flags" and N_("Rangrechte") or rule == "setting" and N_("Einstellung") or N_("Rückfall")
 end
 
----------------------------------------------------------------------------
 -- Names
----------------------------------------------------------------------------
--- The own realm as the client writes it behind a sender ("Name-Realm"), or nil.
--- (read for every message: no table or closure made per call)
+-- The own realm as the client writes it behind a sender ("Name-Realm"), or nil. Read for every message: no table or closure per call.
 local function ownRealm()
     local f = _G.GetNormalizedRealmName
     if type(f) == "function" then
@@ -392,8 +373,7 @@ local function ownRealmKey(own)
     return lastOwnKey
 end
 
--- A raw sender without the realm ending, but only when that ending is the own realm (a player of
--- another realm is never taken for a guild member of the same name); nil otherwise.
+-- A raw sender without the realm ending, only when that ending is the own realm (another realm's player is never taken for a same-named guild member); nil otherwise.
 function ns.StripOwnRealm(raw)
     if type(raw) ~= "string" then return nil end
     local base, realm = raw:match("^(.+)%-([^%-]+)$")
@@ -403,14 +383,10 @@ function ns.StripOwnRealm(raw)
     return base
 end
 
--- A raw sender as the name it has in the group or the guild: the same spelling (any case), else a
--- first name alone that only one of them carries; then the text before the own realm's ending.
--- nil when nobody fits.
+-- A raw sender as the name it has in the group or guild: the same spelling (any case), else a first name only one of them carries; then the text before the own realm's ending. nil when nobody fits.
 function ns.TrustName(raw)
     raw = ns.Plain(raw)
     if type(raw) ~= "string" or raw == "" then return nil end
-    -- the group (40 at most, its index read once per frame) first, then the guild through its
-    -- index: the names of both, each spelling once, the group's spelling first
     local gIdx = ns.GroupIndex()
     local group = gIdx.low
     local idx = readable(false) and rosterIdx or nil
@@ -421,7 +397,6 @@ function ns.TrustName(raw)
         if group[low] then return group[low] end
         local m = idx and idx.low[low]
         if m then return m.name end
-        -- a first name alone: only when exactly one name of group and guild carries it
         local f = firstOf(low)
         local g, e = ns.GroupFirst(gIdx)[f], idx and idx.first[f]
         local d = (g and g.d or 0) + (e and e.d or 0)
@@ -443,9 +418,7 @@ end
 
 -- ns.InMyGroup (whether a name is in the own group) lives in Names.lua with the group index.
 
----------------------------------------------------------------------------
 -- Waiting for the roster
----------------------------------------------------------------------------
 local waiting = {}        -- { name, need = "officer"|"member", fn, since }
 local waitTicker
 
@@ -475,9 +448,7 @@ local function settle()
     end
 end
 
--- Calls fn(true|false) once the sender can be checked: need "officer" (a verified officer) or
--- "member" (in the guild). Right away when the roster can be read; otherwise it waits up to 60 s
--- (at most 20 waiting in all, more get false at once) while the roster is asked for.
+-- Calls fn(true|false) once the sender can be checked: need "officer" or "member". Right away when the roster can be read; else waits up to 60 s (20 waiting at most, more get false at once).
 function ns.TrustWait(name, need, fn)
     local v = verdict(name, need)
     if v ~= nil then return fn(v) end
@@ -492,9 +463,7 @@ for _, event in ipairs({ "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "CLUB_MEM
     ns.OnEvent(event, function() dirty = true end)
 end
 
----------------------------------------------------------------------------
 -- Setting and command
----------------------------------------------------------------------------
 do
     local values = { { "auto", L["Automatisch"] }, { 1, L["Rang %d"]:format(1) } }
     for n = 2, 10 do values[#values + 1] = { n, L["Rang 1 bis %d"]:format(n) } end

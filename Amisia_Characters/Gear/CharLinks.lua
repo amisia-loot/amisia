@@ -1,18 +1,9 @@
--- The characters of the player's other accounts (F-305, D-229, spec docs/specs/2026-12-14-charaktere-mehrere-accounts.md):
--- what Amisia keeps of them, what it gives them, and the code that carries it by hand. SavedVariables belong to one
--- account, so the accounts hand each other their own characters: by whisper once they are paired (Gear/CharSync.lua), or
--- as a text to copy here and paste there.
---
--- AmisiaDB.charLinks = { v = 1, id = this account's own mark (8 hex), list = { [id] = { label, at = epoch of its newest
---   whole state, via = "code"/"sync", key = 16 hex while paired, since = epoch of the pairing, hidden = { [name] = true },
---   list = { [full name] = rec } } } }. A rec has the fields of AmisiaDB.chars' entries (Gear/Chars.lua) and what the
---   core keeps of an own character: il, guild, profs = "skill:rank:maximum,...", ids = "instance:difficulty:reset:kills:
---   bosses,..." ("" none, nil unknown), cds = "spell:ready from,...", and h = the sender's checksum of it (8 hex).
---   At most LIM.accounts accounts with LIM.chars characters each.
--- It is never in AmisiaDB.account, raidcheck or prof.cd: the guild hears of the own account's characters only.
---
--- The code: "AmisiaChars1;" and packed parts between ";": the head { v, id, t = epoch, n = characters }, then one part
--- { n = name, c = rec, h } per character. It is packed, not encrypted, and holds no key.
+-- The characters of the player's other accounts (F-305, D-229, docs/specs/2026-12-14-charaktere-mehrere-accounts.md): what Amisia
+-- keeps of them and gives them. SavedVariables belong to one account, so accounts hand each other their own characters by whisper
+-- once paired (Gear/CharSync.lua) or as a text to copy and paste. Never in AmisiaDB.account, raidcheck or prof.cd: the guild hears
+-- of the own account's characters only. The code "AmisiaChars1;..." is packed, not encrypted, and holds no key.
+-- AmisiaDB.charLinks = { v = 1, id = own mark (8 hex), list = { [id] = { label, at, via, key, since, hidden, list = { [full name] = rec } } } };
+-- rec: fields of AmisiaDB.chars entries plus il, guild, profs, ids, cds, h = the sender's checksum. Caps LIM.accounts, LIM.chars.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -31,7 +22,6 @@ local LIM = {
 K.LIM = LIM
 local PREFIX = "AmisiaChars1"
 
--- what is taken from an entry of AmisiaDB.chars, in the order of the checksum
 local FIELDS = { "guid", "realm", "faction", "race", "class", "level", "money", "xp", "xpMax", "rested", "resting", "zone",
     "dur", "durAvg", "free", "slots", "bags", "bank", "worn", "bankAt", "mailAt", "mailMore" }
 
@@ -57,7 +47,6 @@ function K.CleanLabel(v)
     v = v:gsub("[%c|]", ""):match("^%s*(.-)%s*$")
     if #v > LIM.label then
         v = v:sub(1, LIM.label)
-        -- a letter cut in the middle: its first bytes go too
         v = v:gsub("[\192-\255][\128-\191]*$", function(tail)
             local b = tail:byte()
             local need = b >= 240 and 4 or b >= 224 and 3 or 2
@@ -67,9 +56,6 @@ function K.CleanLabel(v)
     return v ~= "" and v or nil
 end
 
----------------------------------------------------------------------------
--- The saved table
----------------------------------------------------------------------------
 local function root(create)
     local db = AmisiaDB
     if type(db) ~= "table" then return nil end
@@ -89,15 +75,14 @@ local function changed()
     ns.Fire("CHAR_LINKS")
 end
 
--- This account's own mark, made at the first need. K.NewId: another one (a copied SavedVariables folder gives two
--- accounts the same).
+-- This account's own mark, made at the first need. K.NewId: another one (a copied SavedVariables folder gives two accounts the same).
 function K.Id()
     local d = root(true)
     if not d then return nil end
     if not isHex(d.id, 8) then d.id = K.Hex(8) end
     return d.id
 end
--- The pairings of the old one go: the folder was copied with their keys, which are the other account's.
+-- The old pairings go: the folder was copied with their keys, which are the other account's.
 function K.NewId()
     local d = root(true)
     if not d then return nil end
@@ -107,9 +92,6 @@ function K.NewId()
     return d.id
 end
 
----------------------------------------------------------------------------
--- One character: out of a row of ns.Chars, its checksum, and the check of a received or saved one
----------------------------------------------------------------------------
 local function ownRec(r)
     local e = r.e or {}
     local rec = { at = math.max(r.at or 0, e.at or 0) }
@@ -135,7 +117,7 @@ local function ownRec(r)
     return rec
 end
 
--- 8 hex over everything a rec holds; its time only by ten minutes, so "last seen" moves on without a message a minute.
+-- 8 hex over everything a rec holds; its time only by ten minutes, so "last seen" does not cause a message a minute.
 local function hashOf(rec)
     local parts = { tostring(math.floor((rec.at or 0) / 600)) }
     for _, k in ipairs(FIELDS) do parts[#parts + 1] = tostring(rec[k]) end
@@ -144,8 +126,7 @@ local function hashOf(rec)
     return ns.Checksum(table.concat(parts, "\n")):sub(9, 16)
 end
 
--- What this account gives: { { name, c = rec, h } } by name, the hidden characters left out.
--- Kept until the rows of ns.Chars are built again.
+-- What this account gives: { { name, c = rec, h } } by name, hidden characters left out. Kept until the rows of ns.Chars are rebuilt.
 local own, ownOf
 function K.Own()
     local rows, stamp = C.Own()
@@ -161,7 +142,6 @@ function K.Own()
     return out
 end
 
--- A list "a:b:c,..." of n whole numbers each, what does not fit left out, at most max entries.
 local function cleanList(v, n, max)
     if type(v) ~= "string" or #v > 1000 then return nil end
     local pattern = "^" .. ("(%d+):"):rep(n - 1) .. "(%d+)$"
@@ -172,13 +152,12 @@ local function cleanList(v, n, max)
     return table.concat(out, ",")
 end
 
--- A rec from another client or the saved file as a fresh table with known fields in their bounds; nil without a time.
+-- A rec from another client or the saved file as a fresh table with known fields in bounds; nil without a time.
 function K.CleanRec(v, t)
     if type(v) ~= "table" or not whole(v.at, 0, 1e11) then return nil end
     t = t or now()
     local e = { at = v.at, mail = type(v.mail) == "table" and v.mail or nil }
     for _, k in ipairs(FIELDS) do
-        -- the checks of Chars.lua look at numbers, texts and flags; a table is none of them
         if type(v[k]) ~= "table" then e[k] = v[k] end
     end
     C.CleanEntry(e, t)
@@ -191,14 +170,10 @@ function K.CleanRec(v, t)
     return e
 end
 
----------------------------------------------------------------------------
--- The accounts
----------------------------------------------------------------------------
 function K.Get(id) return list()[id] end
 function K.Label(id) local a = list()[id] return a and a.label or nil end
 
--- { { id, label, at, via, paired, n, money } }, by name; money: what ns.Chars.Money counts of it (a character known from
--- two accounts stands in one of them, a hidden one nowhere).
+-- { { id, label, at, via, paired, n, money } }, by name; money: what ns.Chars.Money counts (a character known from two accounts stands in one).
 function K.Accounts()
     local out, money = {}, {}
     for _, r in ipairs(C.All()) do
@@ -216,7 +191,6 @@ function K.Accounts()
     return out
 end
 
--- The first free "Account 2", "Account 3", ... (this one is the first).
 local function freeLabel()
     local taken = {}
     for _, a in pairs(list()) do taken[a.label] = true end
@@ -226,7 +200,6 @@ local function freeLabel()
     end
 end
 
--- The account id, made when it is new; nil and the reason with too many.
 local function account(id)
     local d = root(true)
     if not d then return nil end
@@ -291,8 +264,7 @@ function K.SetHidden(name, on)
     changed()
 end
 
--- Takes one character of an account: true when it is new or newer than what is known. force: the account itself says so
--- (the exchange), whatever the times. quiet: the caller tells the change.
+-- Takes one character of an account: true when new or newer. force: the account itself says so (the exchange). quiet: the caller tells the change.
 function K.Put(id, name, rec, quiet, force)
     local a = list()[id]
     if not a or not validName(name) then return false end
@@ -310,7 +282,7 @@ function K.Put(id, name, rec, quiet, force)
     return true
 end
 
--- The whole state of an account is known as of t: the characters not in keep ({ [name] = true }) are gone there.
+-- The whole state of an account is known as of t: characters not in keep ({ [name] = true }) are gone there.
 function K.Complete(id, keep, t, via)
     local a = list()[id]
     if not a then return end
@@ -326,9 +298,6 @@ function K.Complete(id, keep, t, via)
     if any then changed() else ns.Fire("CHAR_LINKS") end
 end
 
----------------------------------------------------------------------------
--- The rows for ns.Chars.All
----------------------------------------------------------------------------
 local function numbers(v, pattern)
     local out = {}
     for a, b, c, d, e in tostring(v or ""):gmatch(pattern) do
@@ -338,7 +307,7 @@ local function numbers(v, pattern)
 end
 
 -- Every character of the other accounts as a row of C.All, with account (the id) and label; known from two accounts
--- (lost SavedVariables give an account a new mark): the newer one, equally old the account heard of last.
+-- (lost SavedVariables give a new mark): the newer one, equally old the account heard of last.
 function K.Rows(t)
     t = t or now()
     local by, out = {}, {}
@@ -371,7 +340,6 @@ function K.Rows(t)
             end
         end
         for _, x in ipairs(PC and numbers(rec.cds, "(%d+):(%d+)") or {}) do
-            -- only what this client knows as a cooldown
             local group = PC.Group(x[1])
             if group then r.cds[#r.cds + 1] = { group = group, spell = x[1], label = PC.Label(x[1]), at = x[2] } end
         end
@@ -384,9 +352,7 @@ function K.Rows(t)
     return out
 end
 
----------------------------------------------------------------------------
 -- The code
----------------------------------------------------------------------------
 -- The text with every own character that is not hidden, and how many; nil and the reason.
 function K.Export()
     C.Collect()
@@ -403,8 +369,8 @@ function K.Export()
     return table.concat(parts, ";"), #chars
 end
 
--- A pasted code read and checked: { id, t, n, list = { [name] = rec } }; nil and the reason, and true when the code bears
--- this account's own mark (it is its own, or the SavedVariables folder was copied: K.NewId, then read it again).
+-- A pasted code read and checked: { id, t, n, list = { [name] = rec } }; nil and the reason, and true when it bears
+-- this account's own mark (its own, or the SavedVariables folder was copied: K.NewId, then read again).
 function K.Read(text)
     if type(text) ~= "string" or #text > LIM.code then return nil, L["Das ist kein Charakter-Code von Amisia."] end
     text = text:gsub("%s+", "")
@@ -436,27 +402,21 @@ function K.Read(text)
     return out
 end
 
--- Takes a read code: the account's name, how many characters are new or newer, and whether the code is older than what is
--- known (then nothing is deleted); nil and the reason.
+-- Takes a read code: the account's name, how many characters are new, and whether the code is older than what is known (then nothing is deleted); nil and the reason.
 function K.Apply(info)
     local a, why = account(info.id)
     if not a then return nil, why end
     local n, keep = 0, {}
     local older = (a.at or 0) > info.t
-    -- the characters gone there make room first
     for name in pairs(info.list) do keep[name] = true end
     if not older then K.Complete(info.id, keep, info.t, a.key and "sync" or "code") end
     for name, rec in pairs(info.list) do
-        -- an older code knows characters that are gone since
         if (not older or a.list[name]) and K.Put(info.id, name, rec, true) then n = n + 1 end
     end
     changed()
     return a.label, n, older
 end
 
----------------------------------------------------------------------------
--- The saved table's check
----------------------------------------------------------------------------
 function ns.CharLinksLoaded(db)
     local d = type(db) == "table" and db.charLinks
     if d == nil then return end

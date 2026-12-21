@@ -1,10 +1,7 @@
--- The journal's detail parts (F-146, D-72) for the pages Dungeons and Raids: the tabs under the
--- image (Übersicht, Karte, Quests, Wunschliste, Zugang, Zeiten, Notiz), the run in the bosses' header line (kills
--- "n/m" with a bar, "Lauf zurücksetzen"), a boss's kill mark and menu, the instance map (the
--- view of UI/DungeonMapView.lua) and the keys (each key
--- with its state and the steps that lead to it: quest givers and places, Wegpunkt and Weltkarte; F-266). The
--- run comes from Gear/Runs.lua, the floors and the keys from the facts (DungeonData.lua: maps, keys), the
--- steps' texts from Gear/AccessText.lua.
+-- The journal's detail parts (F-146, D-72) for the pages Dungeons and Raids: tabs under the image (Übersicht, Karte, Quests,
+-- Wunschliste, Zugang, Zeiten, Notiz), the run in the bosses' header (kills "n/m" with a bar, "Lauf zurücksetzen"), a boss's
+-- kill mark and menu, the instance map (UI/DungeonMapView.lua) and the keys with their state and steps (F-266). The run
+-- comes from Gear/Runs.lua, floors and keys from the facts (DungeonData.lua), step texts from Gear/AccessText.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,9 +13,6 @@ local GREY = T.GREY
 local P = {}
 ns.JournalParts = P
 
----------------------------------------------------------------------------
--- Tabs
----------------------------------------------------------------------------
 local PART_TEXT = { bosses = L["Übersicht"], map = L["Karte"], quests = "Quests", wish = L["Wunschliste"], access = L["Zugang"], times = L["Zeiten"], note = L["Notiz##Dungeon"] }
 local PART_TIP = {
     bosses = L["Die Bosse mit ihrer Beute und dein Lauf: welche Bosse du schon getötet hast."],
@@ -44,7 +38,6 @@ function P.BuildTabs(B, top, keys, field)
     end
 end
 
--- The tabs shown, from the left (one gone, the next moves up).
 function P.PlaceTabs(B)
     local row = {}
     for _, k in ipairs(B.partKeys) do row[#row + 1] = B.parts[k] end
@@ -65,9 +58,6 @@ function P.PartOf(B, e)
     return p
 end
 
----------------------------------------------------------------------------
--- The run
----------------------------------------------------------------------------
 local RTEXT = {
     title = L["Dein Lauf"],
     tip = L["Die Bosse, die du seit dem Betreten dieser Instanz getötet hast. Ein neuer Lauf beginnt, wenn die Instanz zurückgesetzt wird oder du nach einer halben Stunde draußen wiederkommst. Rechtsklick auf einen Boss: von Hand markieren."],
@@ -77,7 +67,6 @@ local RTEXT = {
     noMark = L["Markieren geht nur in der Instanz oder für ihren laufenden Lauf."],
 }
 
--- "1/4" and the bar (B.runBar), "Lauf zurücksetzen" (B.resetRun).
 function P.BuildRun(B)
     local R = D.RUN
     local f = CreateFrame("Frame", nil, B)
@@ -128,9 +117,9 @@ function P.BossIndex(dkey, name)
     return nil
 end
 
--- Whether boss name of dkey is killed in the run. rank: its place in the game's order where the page
--- knows it (ns.Dungeons.JournalBosses matches by NPC when the loot data spells the name otherwise); npc:
--- a boss without an encounter (Ruuzlu) counts by its NPC once seen dead or looted (D-152).
+-- Whether boss name of dkey is killed in the run. rank: its game-order place where the page knows it (JournalBosses matches by
+-- NPC when the loot data spells the name otherwise); npc: a boss without an encounter (Ruuzlu) counts by NPC once seen dead
+-- or looted (D-152).
 function P.BossKilled(dkey, name, rank, npc)
     local i = dkey and (rank or P.BossIndex(dkey, name))
     if i then return ns.Runs.Killed(dkey, i) end
@@ -142,7 +131,6 @@ function P.BossMenu(B, owner, e)
     local dkey = B.entry and B.entry.key
     local i = dkey and (e.rank or P.BossIndex(dkey, e.text))
     if not i or not ns.Runs.Encounters(dkey) then
-        -- a boss without an encounter: by its NPC (D-152)
         local npc = dkey and e.npc
         if not (npc and ns.Runs.NpcBoss(dkey, npc)) then return end
         local done = ns.Runs.NpcKilled(dkey, npc)
@@ -159,9 +147,6 @@ function P.BossMenu(B, owner, e)
     end, tip = RTEXT.tip } })
 end
 
----------------------------------------------------------------------------
--- The instance map: the view of UI/DungeonMapView.lua (F-291)
----------------------------------------------------------------------------
 local V = ns.DungeonMapView
 P.TURN, P.CutTile, P.TileMap, P.Floors = V.TURN, V.CutTile, V.TileMap, V.Floors
 
@@ -184,14 +169,11 @@ function P.BuildMap(B, top)
     return v
 end
 
--- Fills the map view with e's map on the floor it stands on.
 function P.FillMap(B, e)
     V.Show(B.mapView, e and e.key)
 end
 
----------------------------------------------------------------------------
 -- The keys (F-266, D-199): each key with its state, then the steps that lead to it
----------------------------------------------------------------------------
 local ATEXT = {
     need = { required = L["nötig"], optional = L["optional"] },
     why = { door = L["öffnet die Instanz"], part = L["öffnet einen Teil"], summon = L["ruft einen Boss"],
@@ -218,7 +200,6 @@ function P.Keys(dkey)
     return f and type(f.keys) == "table" and #f.keys > 0 and f.keys or nil
 end
 
--- Whether the character has item id (bags, bank, key ring).
 local function hasItem(id)
     local f = (C_Item and C_Item.GetItemCount) or _G.GetItemCount
     if type(f) ~= "function" then return false end
@@ -284,10 +265,9 @@ end
 
 local PROGRESS = { done = true, ready = true, active = true }
 
--- The steps of key k (of dungeon dkey) as the character stands: { n, s (the data's step), quest (true for a quest
--- step), qid, title, giver, point, inside, state (done, ready, active, open, locked, gone; an action: done or
--- "action"), done, next (the first not done), key (the map target's key) }, the number done. A later step done or
--- in the log makes every earlier one done, the key there all of them (F-266).
+-- Steps of key k (of dungeon dkey) as the character stands: { n, s, quest, qid, title, giver, point, inside, state (done, ready,
+-- active, open, locked, gone; an action: done or "action"), done, next (first not done), key (map target key) }, and the
+-- number done. A later step done or in the log makes every earlier one done, the key there all of them (F-266).
 function P.StepStates(k, dkey, have)
     if have == nil then have = hasItem(k.item) end
     local out = {}
@@ -388,7 +368,6 @@ function ns.AccessNote(key)
     return notes[key]
 end
 
--- "Alchemist Arbington · Westliche Pestländer 42, 84", "Rattlegore · im Dungeon (Eingang: <Zone> 70, 74)", "Ort unbekannt".
 local function placeLine(e)
     local Map = ns.Map
     local where
@@ -417,7 +396,6 @@ local function goStep(e, open)
 end
 P.GoStep = goStep
 
--- A plaque: a dark ground, a thin edge, a word.
 local function newBadge(parent)
     local A = D.ACCESS
     local b = CreateFrame("Frame", nil, parent)
@@ -459,9 +437,8 @@ end
 
 local function hasFile(path) return not (GetFileIDFromPath and GetFileIDFromPath(path) == nil) end
 
--- The keys view on B from top: a list of rows ROW_H high: a key (icon, name with NÖTIG/OPTIONAL, what it
--- opens, who needs it, have or not), the line over its steps, each step (mark, title, where, what to do,
--- Wegpunkt and Weltkarte; a click on the row sets the waypoint).
+-- The keys view on B from top: rows ROW_H high: a key (icon, name with NÖTIG/OPTIONAL, what it opens, who needs it, have or
+-- not), the line over its steps, each step (mark, title, where, what to do, Wegpunkt and Weltkarte; a click sets the waypoint).
 function P.BuildAccess(B, top)
     local A = D.ACCESS
     local list = W.List(B, 5, A.ROW_H, function(r)
@@ -613,9 +590,6 @@ ns.OnEvent("QUEST_ACCEPTED", accessChanged)
 ns.OnEvent("QUEST_REMOVED", accessChanged)
 ns.OnEvent("BAG_UPDATE_DELAYED", accessChanged)
 
----------------------------------------------------------------------------
--- The times (F-166, Gear/RunTimes.lua)
----------------------------------------------------------------------------
 P.TIMES_HINT = L["Die Uhr läuft ab dem ersten Kampf nach dem Betreten und hält beim letzten Boss; draußen und ausgeloggt läuft sie weiter. Zwischenzeit: seit dem Start. Nicht beendete Läufe zählen nie als Bestzeit. /amisia zeiten zeigt das Fenster."]
 local TTEXT = {
     best = L["Bester Lauf"], bosses = L["Bestzeit je Boss"], runs = L["Letzte Läufe"],
@@ -660,7 +634,6 @@ local function timesRows(dkey)
     if #times.runs > 0 then
         out[#out + 1] = { kind = "head", cells = { TTEXT.runs, TTEXT.total, TTEXT.size, TTEXT.who } }
         for _, r in ipairs(times.runs) do
-            -- killed of all, both without the bonus bosses (F-343)
             local kills, total = 0, 0
             for _, id in ipairs(encs) do
                 if not bonus[id] then
@@ -726,9 +699,6 @@ function P.FillTimes(B, e, on)
     end
     B.clearTimes:SetShown(on and #rows > 0 or false)
 end
----------------------------------------------------------------------------
--- The own note (F-212, Gear/DungeonNotes.lua)
----------------------------------------------------------------------------
 local NTEXT = {
     count = L["Länge %d/%d"],
     clear = L["Notiz leeren"],

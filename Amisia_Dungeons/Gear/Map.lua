@@ -1,9 +1,7 @@
--- Amisia map: where the sources of an item stand (quest givers, vendors, rare and named mobs, raid
--- and dungeon entrances), from the generated MapData.lua, and one target at a time. The target
--- becomes the client's user waypoint with its guide arrow; where the client cannot set it (a map
--- without waypoints, a refusal, a client without the waypoint functions) Amisia shows it itself.
--- Only fixed places from the data are shown; nothing here reads other units or works inside
--- instances.
+-- Amisia map: where an item's sources stand (quest givers, vendors, rares, named mobs, raid and dungeon entrances), from
+-- the generated MapData.lua, and one target at a time. The target becomes the client's user waypoint with its guide
+-- arrow; where the client cannot set it Amisia shows it itself. Only fixed places from the data; nothing reads other
+-- units or works inside instances.
 local ADDON, ns = ...
 ns.Load(function()
 local Gear = ns.Gear
@@ -15,9 +13,6 @@ ns.Map = Map
 local ARRIVE = 15          -- yards: closer than this counts as arrived
 local SAME = 0.001         -- a waypoint within this (map fraction) is the one Amisia set
 
----------------------------------------------------------------------------
--- Saved state and its move
----------------------------------------------------------------------------
 
 local function inRange(v) return type(v) == "number" and v >= 0 and v <= 1 end
 
@@ -49,15 +44,11 @@ local function db()
     return m
 end
 
----------------------------------------------------------------------------
--- Keys and points
----------------------------------------------------------------------------
 
 local function posNum(v) return type(v) == "number" and v > 0 end
 
--- The stable key of a source record (tools/build_map.py's key_of does the same): Q:<quest id>,
--- U:<NPC id> where the record carries one, else V:/R:/W:<name>, I:<instance id> or N:<dungeon> for
--- raids, dungeons and dungeon trash; nil for sources without a place.
+-- Stable key of a source record (as tools/build_map.py key_of): Q:<quest id>, U:<NPC id> if the record has one, else
+-- V:/R:/W:<name>, I:<instance id> or N:<dungeon> (raids, dungeons, dungeon trash); nil without a place.
 function ns.MapKeyOf(rec)
     if type(rec) ~= "table" then return nil end
     local k = rec[1]
@@ -100,11 +91,8 @@ local function knownMap(id)
     return true
 end
 
--- The points of a key: { { map = uiMapID, x = 0-1, y = 0-1 }, ... }; broken parts and maps the client
--- does not know are skipped. Empty when the key has no place.
--- Points of a text "uiMapID:x:y ..." (x, y in hundredths of a percent) as { { map, x, y } }; broken
--- parts and maps the client does not know are skipped. Other generated data (the dungeon quests)
--- writes its points the same way.
+-- Points of a key: { { map = uiMapID, x = 0-1, y = 0-1 } }; broken parts and unknown maps skipped. Empty without a place.
+-- Also of a text "uiMapID:x:y ..." (hundredths of a percent); the dungeon quests' data writes points the same way.
 function Map.ParsePoints(text)
     local list = {}
     if type(text) == "string" then
@@ -128,23 +116,17 @@ function ns.MapPoints(key)
     return list
 end
 
--- uiMapIDs of the data the client did not know this session.
 function Map.UnknownMaps() return unknownMaps end
 
--- Who stands at a key (the quest giver), English, or nil.
 function Map.Giver(key)
     local map = ns.Data("MAP")
     return map and map.G and map.G[key] or nil
 end
 
--- Test hook: forget the parsed points (after the data changed).
 function Map._reset()
     parsed, unknownMaps, placeCache, whereCache = {}, {}, {}, {}
 end
 
----------------------------------------------------------------------------
--- The places of an item
----------------------------------------------------------------------------
 
 local function isWish(id)
     local c = ns.BisChar and ns.BisChar()
@@ -166,9 +148,8 @@ local function placesOf(list)
     return out
 end
 
--- The gear page's options (ns.BisOpts), made once per state of Bis.lua (its stamp) and of what the
--- stamp does not follow (faction, level, class), and a number that changes with them. The caches
--- of the places and their texts go with every new set of options.
+-- The gear page's options (ns.BisOpts), made once per Bis.lua stamp and per faction, level, class; the place and text
+-- caches go with every new set.
 local opts, optsGen, optsStamp, optsFac, optsLevel, optsClass = nil, 0, nil, nil, nil, nil
 function Map.PageOpts()
     local st = ns.BisStamp and ns.BisStamp() or 0
@@ -183,10 +164,9 @@ function Map.PageOpts()
     return opts, optsGen
 end
 
--- The sources of an item that have a place: { { key, rec, points, giver }, ... } in the order of
--- Gear.Sources, one entry per key. Without opts the gear page's own filters (ns.BisOpts); a wish
--- whose sources the filters all leave out takes every source. Without opts the list is kept until
--- the options, the wish or the data change: callers must not change it.
+-- Sources of an item that have a place: { { key, rec, points, giver } } in Gear.Sources order, one per key. Without opts
+-- the gear page's filters (ns.BisOpts); a wish whose sources the filters all drop takes every source. Cached without
+-- opts until options, wish or data change; callers must not change it.
 function ns.MapItemPlaces(id, o)
     id = tonumber(id)
     if not id or not ns.HasData("MAP") or not Gear.Available() or not Gear.Item(id) then return {} end
@@ -201,9 +181,6 @@ function ns.MapItemPlaces(id, o)
     return out
 end
 
----------------------------------------------------------------------------
--- Where the player is
----------------------------------------------------------------------------
 
 local function inInstance()
     if not IsInInstance then return false end
@@ -221,7 +198,6 @@ local function worldOf(map, x, y)
     return cont, wx, wy
 end
 
--- For the map page: the world position of a map point (continent, x, y in yards), or nil.
 Map.WorldOf = worldOf
 
 -- The player's place: uiMapID, x, y (0-1) and the world position (continent, x, y in yards); nil
@@ -251,7 +227,6 @@ function Map.PlayerPosition()
     return nil
 end
 
--- Yards from the player to a point, or nil (other continent, no position). me: Map.PlayerPosition().
 function Map.Distance(point, me)
     me = me or Map.PlayerPosition()
     if not me or not me.wx or not point then return nil end
@@ -276,7 +251,6 @@ function ns.MapNearest(points)
     return points[1], nil
 end
 
--- The nearest point of a list of places (only key's, when given): point, its place, yards (or nil).
 local function nearestOf(places, key)
     local all, owner = {}, {}
     for _, p in ipairs(places) do
@@ -312,15 +286,11 @@ local function playerCell()
 end
 Map.PlayerCell = playerCell
 
----------------------------------------------------------------------------
--- Texts
----------------------------------------------------------------------------
 
 local function isEntrance(key) return type(key) == "string" and (key:sub(1, 2) == "I:" or key:sub(1, 2) == "N:") end
 
--- The name this client saw itself for the NPC of a key (the collector's own records, in the client's
--- language): a quest's giver for "Q:<quest id>", the vendor or looted NPC for "U:<NPC id>"; nil
--- without one. Kept per key until the collector's records change.
+-- The name this client saw itself for the NPC of a key (collector records): a quest's giver for "Q:<id>", the vendor or
+-- looted NPC for "U:<id>"; nil without. Cached per key until the records change.
 local ownNames, ownGen = {}, nil
 function Map.OwnName(key)
     if type(key) ~= "string" then return nil end
@@ -365,32 +335,24 @@ local function zoneName(map)
     return Gear.ZoneName(map) or ("Zone " .. tostring(map))
 end
 
--- "47, 33"
 function Map.Coords(point)
     return ("%d, %d"):format(math.floor(point.x * 100 + 0.5), math.floor(point.y * 100 + 0.5))
 end
 
--- "Gorn One Eye, Durotar 47, 33" or "Karazhan (Eingang Gebirgspass der Totenwinde 47, 70)".
 local function whereText(name, point, entrance)
     if entrance then return (L["%s (Eingang %s %s)"]):format(name, zoneName(point.map), Map.Coords(point)) end
     return ("%s, %s %s"):format(name, zoneName(point.map), Map.Coords(point))
 end
 
--- The short label of a target.
 local function labelOf(place)
     local name = placeName(place)
     if isEntrance(place.key) then return L["%s (Eingang)"]:format(name) end
     return name
 end
 
--- For the pins and the page: the name and the label of a place { key, rec, giver }, a zone's name.
 Map.PlaceName, Map.LabelOf, Map.ZoneName = placeName, labelOf, zoneName
 
----------------------------------------------------------------------------
--- The client's user waypoint (Forever)
----------------------------------------------------------------------------
 
--- Whether the client has the user waypoint with its guide arrow; decided at run time.
 function Map.ClientWaypoints()
     return C_Map ~= nil and type(C_Map.SetUserWaypoint) == "function" and type(C_Map.ClearUserWaypoint) == "function"
         and type(C_Map.GetUserWaypoint) == "function" and type(UiMapPoint) == "table"
@@ -401,10 +363,9 @@ end
 local busy = false   -- Amisia is setting or clearing the waypoint itself
 local pendingClear   -- a target whose client waypoint is to go once that is safe again
 
--- Whether Amisia may touch the client's waypoint, super tracking or world map now (D-62): not in an
--- instance, in combat or in the lockdown. The objective tracker answers such a call with an update in
--- the next frame that carries the caller's taint; in an instance its scenario part reads auras,
--- which are secret there, and the update breaks ("tainted by 'Amisia'").
+-- Whether Amisia may touch the client's waypoint, super tracking or world map now (D-62): not in an instance, combat or
+-- lockdown. The objective tracker answers such a call with an update in the next frame that carries the caller's taint;
+-- in an instance its scenario part reads secret auras and breaks ("tainted by 'Amisia'").
 function Map.ClientSafe()
     if InCombatLockdown and ns.Plain(InCombatLockdown()) == true then return false end
     if ns.ChatLocked and ns.ChatLocked() then return false end
@@ -412,7 +373,6 @@ function Map.ClientSafe()
     return true
 end
 
--- Where the client's waypoint stands on a map: x, y, or nil when there is none or it is elsewhere.
 local function waypointOn(map)
     if not Map.ClientWaypoints() then return nil end
     if C_Map.GetUserWaypointPositionForMap then
@@ -422,7 +382,6 @@ local function waypointOn(map)
             if type(x) == "number" and type(y) == "number" then return x, y end
         end
     end
-    -- without a position for this map: the waypoint itself, when it was set on this map
     local ok, point = pcall(C_Map.GetUserWaypoint)
     if not ok or type(point) ~= "table" or not point.position then return nil end
     if ns.Plain(point.uiMapID) ~= map then return nil end
@@ -437,7 +396,6 @@ local function hasWaypoint()
     return ok and point ~= nil
 end
 
--- Whether the client's waypoint stands where the target is.
 local function waypointAt(t)
     local x, y = waypointOn(t.map)
     return x ~= nil and math.abs(x - t.x) <= SAME and math.abs(y - t.y) <= SAME
@@ -487,9 +445,6 @@ end
 ns.OnEvent("PLAYER_REGEN_ENABLED", clearPending)
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", clearPending)
 
----------------------------------------------------------------------------
--- The target
----------------------------------------------------------------------------
 
 local NO_DATA = L["Keine Kartendaten für diesen Client."]
 local NO_PLACE = L["Für dieses Item kennt Amisia keinen Ort."]
@@ -523,7 +478,6 @@ function ns.MapSetPoint(point, label, key, id)
     if setWaypoint(t.map, t.x, t.y) then
         t.ours = true
     else
-        -- no waypoint here: an old one of ours must not keep pointing elsewhere
         clearOwn(old)
     end
     ns.Fire("MAP_TARGET")
@@ -532,7 +486,6 @@ function ns.MapSetPoint(point, label, key, id)
     return true
 end
 
--- Sets the target to the nearest place of an item (or of the chosen source key).
 function ns.MapSetTarget(id, key)
     if not ns.HasData("MAP") then return nil, NO_DATA end
     id = tonumber(id)
@@ -541,7 +494,6 @@ function ns.MapSetTarget(id, key)
     return ns.MapSetPoint(point, labelOf(place), place.key, id)
 end
 
--- Clears the target; the client's waypoint only when Amisia set it and it still stands there.
 function ns.MapClearTarget()
     local m = db()
     local t = m and m.target
@@ -567,9 +519,8 @@ function ns.MapCheckArrival()
     return true
 end
 
--- The client's waypoint changed. Arrived: as above. Otherwise, when Amisia's waypoint is gone or
--- stands elsewhere (the player set or removed one), Amisia's target goes quietly and the
--- waypoint is left as it is.
+-- The client's waypoint changed. Arrived: as above. Otherwise, when Amisia's waypoint is gone or elsewhere (the player set
+-- or removed one), Amisia's target goes quietly and the waypoint stays.
 local function onWaypointUpdated()
     if busy then return end
     local t = ns.MapTarget()
@@ -612,9 +563,6 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.MapMigrate(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
--- The world map
----------------------------------------------------------------------------
 
 -- Opens the world map on the point's zone (not in combat). Returns true when it did.
 -- The main window under the world map while the map is open; its own strata back when the map hides.
@@ -646,11 +594,9 @@ function ns.MapShowOnWorldMap(point)
     end
     local frame = _G.WorldMapFrame
     if not frame then return false end
-    -- The client opens the map itself (D-64): C_Map.OpenWorldMap fires WORLD_MAP_OPEN, and the map's
-    -- own event handler opens it on that map, untainted. Amisia's own call of the client's Lua
-    -- function or of the map's SetMapID ran the panel manager and the map's providers tainted, and
-    -- closing that map later was blocked (SetPassThroughButtons, SetPropagateMouseClicks). Without
-    -- the function Amisia opens nothing.
+    -- The client opens the map itself (D-64): C_Map.OpenWorldMap fires WORLD_MAP_OPEN and the map's own handler opens it,
+    -- untainted. Amisia's own call of the client's function or SetMapID ran the panel manager and providers tainted and
+    -- blocked closing the map later (SetPassThroughButtons, SetPropagateMouseClicks). Without the function nothing opens.
     local open = C_Map and C_Map.OpenWorldMap
     if type(open) ~= "function" then
         ns.msg(L["Öffne die Weltkarte mit M."])
@@ -673,9 +619,6 @@ function ns.MapShowOnWorldMap(point)
     return true
 end
 
----------------------------------------------------------------------------
--- Direction
----------------------------------------------------------------------------
 
 -- The world directions of a map's east and south (unit vectors), measured once per map: the world
 -- position of two nearby map points tells them whatever the client's axes are.
@@ -713,22 +656,16 @@ function Map.Bearing(point, me)
 end
 
 local WORDS = { N_("Nord"), N_("Nordost"), N_("Ost"), N_("Südost"), N_("Süd"), N_("Südwest"), N_("West"), N_("Nordwest") }
--- One of eight directions for a bearing (radians clockwise from north).
 function Map.DirectionWord(bearing)
     if type(bearing) ~= "number" then return nil end
     local i = math.floor(((bearing % (2 * math.pi)) / (math.pi / 4)) + 0.5) % 8
     return L[WORDS[i + 1]]
 end
 
----------------------------------------------------------------------------
--- The target window (AmisiaArrow, F-203, tokens T.TARGETWIN): a dark card with a compass at the left (a
--- ring that turns with the player's facing, its triangle at the world's north, and the arrow to the
--- target), at the right the target's name, the distance with the time to it, the target's coordinates
--- and zone and the player's own; compact only the compass and the distance. It shows Amisia's target,
--- else the client's map pin (Ctrl + click on the world map, C_Map.GetUserWaypoint). Drag moves it (not
--- in a fight), the X clears the target (and the client's pin with it), right click: a menu. No
--- protected frame: it shows and turns in a fight too.
----------------------------------------------------------------------------
+-- The target window (AmisiaArrow, F-203, T.TARGETWIN): a dark card with a compass (ring turning with the player's
+-- facing, triangle at north, arrow to the target), the target's name, distance with time, coordinates and zone;
+-- compact: compass and distance only. Shows Amisia's target, else the client's map pin (C_Map.GetUserWaypoint). Drag
+-- moves it (not in a fight), X clears the target, right click: menu. No protected frame, works in a fight.
 
 local ARROW_TEX = "Interface\\AddOns\\Amisia\\Media\\Icons\\arrow"
 local RING_TEX = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\compass_ring"
@@ -749,7 +686,6 @@ local function clientPin()
     local map = ns.Plain(point.uiMapID)
     local x, y = ns.Plain(point.position.x), ns.Plain(point.position.y)
     if type(map) ~= "number" or not inRange(x) or not inRange(y) then return nil end
-    -- Amisia's own waypoint that is to go once that is safe (D-62) is no pin of the player's
     local p = pendingClear
     if p and p.map == map and math.abs(p.x - x) <= SAME and math.abs(p.y - y) <= SAME then return nil end
     pin.map, pin.x, pin.y, pin.label = map, x, y, L["Kartenmarkierung"]
@@ -757,14 +693,12 @@ local function clientPin()
     return pin
 end
 
--- What the window shows: Amisia's target, else the client's map pin; nil for none.
 function Map.Shown()
     return ns.MapTarget() or clientPin()
 end
 
--- Whether the window should show, and for what: map.arrow "on" for every target, "auto" only for
--- Amisia's target while the client's own guide does not carry it; outside instances and with a
--- readable position. Returns the position (Map.PlayerPosition) and the target, or nil.
+-- Whether the window should show, and for what: map.arrow "on" for every target, "auto" only for Amisia's target while
+-- the client's guide does not carry it; not in instances, with a readable position. Returns position and target, or nil.
 local function arrowWanted()
     local mode = ns.Get("map.arrow")
     if mode == "off" then return nil end
@@ -772,7 +706,6 @@ local function arrowWanted()
     if t then
         if mode ~= "on" and t.ours then return nil end
     else
-        -- the client's own pin has the client's guide: only with "on"
         if mode ~= "on" then return nil end
         t = clientPin()
         if not t then return nil end
@@ -793,7 +726,6 @@ local function arrowPlace(f)
     end
 end
 
--- Whether the client can turn the textures: GetPlayerFacing gives a number and the texture turns.
 local function facing(icon)
     if not (GetPlayerFacing and icon.SetRotation) then return nil end
     local ok, f = pcall(GetPlayerFacing)
@@ -801,19 +733,16 @@ local function facing(icon)
     return type(f) == "number" and f or nil
 end
 
--- "55,2 · 53,8" (in English "55.2 · 53.8")
 local function xyText(x, y)
     return ("%s · %s"):format(ns.Num(x * 100, 1), ns.Num(y * 100, 1))
 end
 
--- "438 m", from 1000 on "1,2k m" (in English yards)
 local function distText(d)
     if d < 1000 then return (L["%d m"]):format(math.floor(d + 0.5)) end
     return (L["%sk m"]):format(ns.Num(d / 1000, 1))
 end
 Map.DistText = distText
 
--- "39 s", from a minute on "2 min"
 local function etaText(sec)
     if sec < 60 then return (L["%d s"]):format(math.max(1, math.floor(sec + 0.5))) end
     return (L["%d min"]):format(math.floor(sec / 60 + 0.5))
@@ -821,7 +750,6 @@ end
 
 local function compact() return ns.Get("map.compact") and true or false end
 
--- The time right behind the distance's text (the distance's box is wider than its text).
 local function placeEta(f)
     local S = ns.Theme.TARGETWIN
     local w = f.dist.GetStringWidth and f.dist:GetStringWidth() or 0
@@ -829,14 +757,12 @@ local function placeEta(f)
     f.eta:SetPoint("BOTTOMLEFT", f.dist, "BOTTOMLEFT", math.floor((tonumber(w) or 0) + 0.5) + S.ETA_GAP, 1)
 end
 
--- The layout of the card, detailed or compact.
 local function layout(f)
     local S = ns.Theme.TARGETWIN
     local small = compact()
     f:SetSize(small and S.COMPACT_W or S.W, S.H)
     for _, fs in ipairs({ f.label, f.eta, f.where, f.me }) do fs:SetShown(not small) end
     f.dist:ClearAllPoints()
-    -- cut to the card, never wrapped; the time stands right behind the text (placeEta)
     f.dist:SetWidth((small and S.COMPACT_W or S.W) - S.PAD - S.RING - S.GAP - S.PAD)
     if f.dist.SetWordWrap then f.dist:SetWordWrap(false) end
     if small then
@@ -870,7 +796,6 @@ local function arrowUpdate(f, dt)
         f:Hide()
         return
     end
-    -- a new target: the speed starts again
     local key = ("%d:%.4f:%.4f"):format(t.map, t.x, t.y)
     if f.key ~= key then f.key, f.lastD, f.speed = key, nil, nil end
     f.label:SetText(t.label or "?")
@@ -901,10 +826,8 @@ local function arrowUpdate(f, dt)
         f.dist:SetTextColor(0.3, 0.9, 0.3)
         return
     end
-    -- the time to the target: the speed of getting closer, smoothed over about a second
     if f.lastD and dt and dt > 0 then
         local v = (f.lastD - d) / dt
-        -- a jump (a teleport, a death) is no speed
         if math.abs(v) <= JUMP then
             local w = math.min(1, dt / SMOOTH)
             f.speed = f.speed and (f.speed * (1 - w) + v * w) or v
@@ -927,7 +850,6 @@ local function arrowUpdate(f, dt)
     placeEta(f)
 end
 
--- The X and "Ziel löschen": Amisia's target, and the client's pin with it (once that is safe, D-62).
 local function clearShown()
     if ns.MapTarget() then
         ns.MapClearTarget()
@@ -1003,7 +925,6 @@ local function makeArrow()
     f.where:SetPoint("TOPLEFT", f.dist, "BOTTOMLEFT", 0, -S.LINE_GAP)
     f.me = W.Text(f, T.FONT.hint, textW)
     f.me:SetPoint("TOPLEFT", f.where, "BOTTOMLEFT", 0, -1)
-    -- the X: clears the target; left of it the compact switch
     local ok, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
     if not ok or not close then close = CreateFrame("Button", nil, f) end
     close:SetSize(S.BTN + 4, S.BTN + 4)
@@ -1049,7 +970,6 @@ local function makeArrow()
     return f
 end
 
--- Shows or hides the window for the current target and setting; the tick runs only while it shows.
 function Map.UpdateArrow()
     if not arrowWanted() then
         if arrow then arrow:Hide() end
@@ -1084,7 +1004,6 @@ local function windowOpen()
     end
 end
 
--- The tooltip line of the menu entry: the target, or how to set one.
 local function windowTip()
     local t = Map.Shown()
     if t then return (L["Ziel: %s, %s %s."]):format(t.label or "?", zoneName(t.map), Map.Coords(t)) end
@@ -1093,7 +1012,6 @@ end
 
 ns.TargetWindow = { Open = windowOpen, Tip = windowTip }
 
--- Puts the window back to its start (the saved position is gone already).
 function ns.MapResetArrow()
     if arrow then arrowPlace(arrow) end
 end
@@ -1106,17 +1024,12 @@ end)
 ns.OnEvent("PLAYER_ENTERING_WORLD", Map.UpdateArrow)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", Map.UpdateArrow)
 ns.OnEvent("ZONE_CHANGED", Map.UpdateArrow)
--- the client's map pin set or removed (Ctrl + click on the world map, its X)
 ns.OnEvent("USER_WAYPOINT_UPDATED", function()
-    -- Amisia setting or clearing it: the event comes inside the call, MAP_TARGET follows
     if busy then return end
     pinArrivedAt = nil
     Map.UpdateArrow()
 end)
 
----------------------------------------------------------------------------
--- Tooltip line
----------------------------------------------------------------------------
 
 -- The nearest place of an item as text, kept per item until its places change or, for an item with
 -- more than one point, the player moves to another 2 % cell (the hover path reads only the cell).
@@ -1125,7 +1038,6 @@ local function whereEntry(id, key)
     if #places == 0 then return nil end
     local m, cx, cy
     if #places > 1 or #places[1].points > 1 then m, cx, cy = playerCell() end
-    -- a source key narrows it to that place; kept apart from the item's nearest
     local ck = key and (tostring(id) .. "|" .. key) or id
     local e = whereCache[ck]
     if e and e.list == places and e.m == m and e.cx == cx and e.cy == cy then return e end
@@ -1138,14 +1050,12 @@ local function whereEntry(id, key)
     return e
 end
 
--- "Gorn One Eye, Durotar 47, 33" (the nearest place of an item, of the source key's when given), or nil.
 function Map.Where(id, key)
     id = tonumber(id)
     local e = id and ns.Data("MAP") and whereEntry(id, key)
     return e and e.text or nil
 end
 
--- "Fundort: Gorn One Eye, Durotar 47, 33" for an item with a place (the nearest), with map.tooltip.
 function ns.MapTooltipLine(id)
     id = tonumber(id)
     if not id or not ns.HasData("MAP") or not ns.Get("map.tooltip") then return nil end
@@ -1153,12 +1063,8 @@ function ns.MapTooltipLine(id)
     return e and e.line or nil
 end
 
----------------------------------------------------------------------------
--- Settings and commands
----------------------------------------------------------------------------
 
 ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, group = "dungeons", pages = { "map" }, available = function() return ns.HasData("MAP") end, items = {
-    -- off until the player switches them on (D-111, addendum 2026-12-19), like map.questGivers below
     { key = "map.pins", type = "toggle", label = L["Orte auf der Weltkarte zeigen"], default = false,
       tip = L["Pins für Upgrades und Wünsche, mit Item-Symbol, und die Pins der Quest-Schritte auf der Weltkarte."] },
     { key = "map.pinsTargets", type = "toggle", label = L["Pins für Upgrades aus Ziele"], default = true, tip = L["Die Weltkarte zeigt Pins, wo deine Upgrades zu holen sind (Seite Ausrüstung, Ziele)."] },
@@ -1167,14 +1073,12 @@ ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, g
     { key = "map.pinsContinent", type = "toggle", label = L["Pins auch auf der Kontinentkarte"], default = true, tip = L["Die Pins stehen auch auf der Karte des Kontinents, nicht nur auf der Zonenkarte."] },
     { key = "map.entrances", type = "toggle", label = L["Eingänge auf der Karte"], default = true,
       tip = L["Die Weltkarte zeigt die Eingänge der Dungeons und Raids. Klick öffnet den Dungeon in Amisia, Shift-Klick setzt das Ziel."] },
-    -- the givers of the dungeon quests you can take now or soon (F-179, Gear/QuestGiverPins.lua)
     { key = "map.questGivers", type = "toggle", label = L["Dungeonquest-Geber auf der Karte"], default = false,
       tip = L["Die Weltkarte zeigt auf der Zonenkarte die Questgeber der Dungeon- und Raidquests, die du jetzt oder in bis zu zwei Stufen annehmen kannst und die noch Erfahrung bringen, mit Stufe und Dungeon. Klick öffnet die Quests des Dungeons in Amisia."] },
     { key = "map.flights", type = "toggle", label = L["Flugmeister auf der Karte"], default = false,
       tip = L["Die Weltkarte zeigt die Flugmeister deiner Fraktion und die neutralen."] },
     { key = "map.transports", type = "toggle", label = L["Zeppeline und Schiffe auf der Karte"], default = false,
       tip = L["Die Weltkarte zeigt, wo Zeppeline und Schiffe ablegen und wohin sie fahren."] },
-    -- the departure times (F-267, D-200, Gear/TransportTimes.lua, Gear/TransportWindow.lua)
     { key = "map.transportTimes", type = "toggle", label = L["Abfahrtszeiten messen und zeigen"], default = true,
       tip = L["Amisia misst, wann Zeppeline und Schiffe ablegen, wenn du mitfährst, und zeigt die Zeiten im Fenster am Anleger und im Tooltip ihrer Pins auf der Karte."] },
     { key = "map.transportWindow", type = "toggle", label = L["Fenster an Anlegern"], default = true,
@@ -1182,7 +1086,6 @@ ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, g
     { key = "map.transportShare", type = "toggle", label = L["Abfahrtszeiten in der Gilde teilen"], default = true,
       tip = L["Eigene Messungen gehen an die Gilde; fehlt dir eine Zeit, fragt Amisia einmal die Gilde. Nur selbst Gemessenes wird gesendet."] },
     { key = "map.pinScale", type = "slider", label = L["Pin-Größe (%)"], default = 100, min = 60, max = 160, step = 10, expert = true, tip = L["Größe der Pins auf der Karte in Prozent."] },
-    -- the target window (F-203): every target, or only where the client's guide cannot carry it
     { key = "map.arrow", type = "choice", label = L["Zielfenster mit Kompass"], default = "on",
       values = { { "on", L["Immer"] }, { "auto", L["Nur ohne Pfeil des Clients"] }, { "off", L["Aus"] } },
       tip = L["Ein kleines Fenster mit Kompass, Entfernung, Zeit und Koordinaten für dein Ziel und die Kartenmarkierung des Clients (Strg + Klick auf die Weltkarte). Nur ohne Pfeil des Clients: nur für Ziele, die der Client nicht selbst anzeigen kann."] },
@@ -1196,7 +1099,6 @@ ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, g
       onChange = function() if ns.MapBeacon then ns.MapBeacon.Update() end end,
       tip = L["Steht der Fuß der Lichtsäule über dem Boden, setzt ihn dieser Wert um so viele Meter tiefer. Aus der Nähe rutscht er auf dem Bildschirm weiter als aus der Ferne, wie bei einem Ding in der Welt."] },
     { key = "map.tooltip", type = "toggle", label = L["Fundort im Tooltip (mit Shift)"], default = true, tip = L["Mit gedrückter Shift-Taste nennt der Item-Tooltip, wo das Item zu finden ist."] },
-    -- the own routes (F-167, Gear/Routes.lua, Gear/RouteMap.lua)
     { key = "map.routeBar", type = "toggle", label = L["Routen-Leiste auf der Weltkarte zeigen"], default = true,
       tip = L["Eine kleine Leiste unten links auf der Weltkarte: Route an, Stopps setzen, zeichnen, speichern, laden, teilen. /amisia route geht auch ohne sie."] },
     { key = "map.routeShare", type = "toggle", label = L["Geteilte Routen annehmen dürfen"], default = true,
@@ -1215,7 +1117,6 @@ ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, g
       end, tip = L["Setzt den Pfeil an seinen Standardplatz zurück."] },
 }}
 
--- The item of a command: a link, else a bare item id.
 local function itemOf(rest)
     local id = ns.ItemID(rest)
     if id then return id end

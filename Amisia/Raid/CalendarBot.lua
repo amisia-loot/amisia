@@ -1,19 +1,12 @@
--- Amisia calendar: an event of the sign-up bot in Discord, pasted (F-223, D-148, spec
--- docs/specs/2026-11-16-kalender-termin-aus-discord.md). An addon has no network: the player copies the
--- event's JSON (the bot hands every event out under a public address, its dashboard has a button for
--- it) and pastes it. Read from it, and nothing else: title, description, startTime (a Unix time) and
--- the sign-ups (signUps: name, className, specName, roleName, status).
---   CB.Form(text)   the values for the form of "Termin anlegen ..." (Raid/CalendarCreate.lua): day and
---                   time in the game calendar's clock, title (31 characters), description (255), and
---                   the instance of the game's list the title names. Nothing is made by the paste:
---                   the player sees the form and clicks "Anlegen" himself.
---   CB.Read(text)   the JSON as a table for ns.ParseLineup (Raid/Lineup.lua reads the sign-ups); the
---                   copy of a browser's tree view of the JSON is read too (Firefox's default view).
---   CB.ReadPlan(text) the bot's raid plan of an event (its composition, F-282, D-213): slots (name, className,
---                   specName, groupNumber, slotNumber) and groups (name, position), as JSON or tree copy.
--- Pasted text is untrusted (D-12, D-26): the size and the nesting are capped before the client's reader
--- sees it, every field is checked and cut, codes, links, mentions and Discord's decorations go. No
--- connection to the bot, no key, nothing sent back (D-148).
+-- Amisia calendar: an event of the sign-up bot in Discord, pasted (F-223, D-148, docs/specs/2026-11-16-kalender-termin-aus-discord.md).
+-- An addon has no network: the player copies the event's JSON (the bot serves it at a public address) and pastes it. Read:
+-- title, description, startTime (Unix), signUps (name, className, specName, roleName, status).
+-- CB.Form(text)  values for the form of "Termin anlegen ..." (CalendarCreate.lua): day and time in the game calendar's clock, title (31),
+-- description (255), the instance the title names. The paste makes nothing; the player clicks "Anlegen".
+-- CB.Read(text)  the JSON as a table for ns.ParseLineup; a browser tree-view copy (Firefox) is read too.
+-- CB.ReadPlan(text)  the bot's raid plan (F-282, D-213): slots and groups, as JSON or tree copy.
+-- Pasted text is untrusted (D-12, D-26): size and nesting are capped before the client's reader sees it, every field is checked and cut,
+-- codes, links, mentions and Discord decorations go. No connection to the bot, no key, nothing sent back (D-148).
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -28,24 +21,20 @@ CB.TITLE_READ = 120     -- characters of the bot's title read before it is cut t
 
 local CC = function() return ns.CalCreate end
 
--- Whether the client can read JSON.
 function CB.Available()
     local E = _G.C_EncodingUtil
     return type(E) == "table" and type(E.DeserializeJSON) == "function"
 end
 
--- Where the JSON object of the bot's event starts: a "{" near the start (a line a browser copies along
--- may stand before it) and a start named after it; nil when there is none.
+-- Where the JSON object of the bot's event starts: a "{" near the start (a copied browser line may precede it) and a start named after it.
 local function jsonAt(text)
     local at = text:sub(1, 200):find("{", 1, true)
     if at and text:find('"startTime"', at, true) then return at end
     return nil
 end
 
--- The same event copied from a browser's tree view of the JSON (Firefox shows a JSON address as a tree;
--- select all and copy gives one row per field: the key, a tab, the value, strings in quotes; an object or
--- list is its key alone, the items of a list are 0, 1, 2 ...; seen 2026-11-29). Whether text is that copy:
--- rows for signUps, startTime and className, and no "{" to start a JSON object.
+-- The same event copied from a browser's tree view (Firefox): select all gives one row per field (key, tab, value, strings quoted;
+-- a list's items are 0, 1, 2 ...). Whether text is that copy: rows for signUps, startTime and className, and no "{".
 local function row(text, key)
     return ("\n" .. text .. "\n"):find("\n[ \t]*\"?" .. key .. "\"?[ \t:\r\n]") ~= nil
 end
@@ -53,14 +42,12 @@ local function treeLooks(text)
     return not jsonAt(text) and row(text, "signUps") and row(text, "startTime") and row(text, "className")
 end
 
--- Whether text looks like the bot's event: its JSON object that names a start, or the tree copy of it.
 function CB.Looks(text)
     if type(text) ~= "string" then return false end
     return jsonAt(text) ~= nil or treeLooks(text)
 end
 
--- The bot's raid plan (its composition tool, 2026-12-10): a JSON object with "slots" whose items carry a
--- "groupNumber"; no start. Where its "{" stands, or nil.
+-- The bot's raid plan: a JSON object with "slots" whose items carry a "groupNumber"; no start. Where its "{" stands, or nil.
 local function planAt(text)
     local at = text:sub(1, 200):find("{", 1, true)
     if at and text:find('"slots"', at, true) and text:find('"groupNumber"', at, true) then return at end
@@ -70,15 +57,13 @@ local function planTreeLooks(text)
     return not planAt(text) and row(text, "slots") and row(text, "groupNumber") and row(text, "slotNumber")
 end
 
--- Whether text looks like the bot's raid plan (and not like its event: an event names a start).
 function CB.LooksPlan(text)
     if type(text) ~= "string" or jsonAt(text) then return false end
     return planAt(text) ~= nil or planTreeLooks(text)
 end
 
--- The fields CB.Read hands on, out of the tree copy: title, description, startTime (the first row of each)
--- and the sign-ups. A sign-up is a group of rows (from a list's item number, or from the next name) with a
--- name and an entryTime or a userId; the template's classes and specs have neither and are left out.
+-- The fields CB.Read hands on, out of the tree copy: title, description, startTime and the sign-ups. A sign-up is a group of rows with
+-- a name and an entryTime or userId; the template's classes and specs have neither and are left out.
 local TREE_FIELD = { name = true, className = true, specName = true, roleName = true, status = true, entryTime = true, userId = true }
 local TREE_TOP = { title = true, description = true, startTime = true }
 local function fromTree(text)
@@ -112,9 +97,8 @@ local function fromTree(text)
     return data
 end
 
--- The raid plan out of the tree copy: a slot is a group of rows with a name, a userId and a groupNumber; a
--- group of the plan one with a name and a position and no userId (the template's classes and specs have
--- neither).
+-- The raid plan out of the tree copy: a slot is a group of rows with a name, userId and groupNumber; a plan group has a name and
+-- a position and no userId.
 local PLAN_FIELD = { name = true, className = true, specName = true, groupNumber = true, slotNumber = true,
     userId = true, position = true }
 local function planFromTree(text)
@@ -165,8 +149,7 @@ local function tooDeep(json, max)
     return false
 end
 
--- The start of an event as a Unix time in seconds (a time in milliseconds is taken too); nil when it
--- is no sensible moment.
+-- The start of an event as a Unix time in seconds (milliseconds are taken too); nil when no sensible moment.
 function CB.Start(data)
     local n = type(data) == "table" and tonumber(data.startTime)
     if not n or n ~= n then return nil end
@@ -176,8 +159,7 @@ function CB.Start(data)
     return n
 end
 
--- The pasted event as a table, or nil and why: "not" (no event of the bot), "big" (too long or nested
--- too deep), "api" (the client cannot read JSON).
+-- The pasted event as a table, or nil and why: "not" (no bot event), "big" (too long or nested), "api" (no JSON reader).
 function CB.Read(text)
     if type(text) ~= "string" then return nil, "not" end
     if #text > CB.MAX_JSON then return nil, "big" end
@@ -200,7 +182,7 @@ function CB.Read(text)
     return data
 end
 
--- The pasted raid plan as a table ({ slots, groups }), or nil and why ("not", "big", "api") as CB.Read.
+-- The pasted raid plan as a table ({ slots, groups }), or nil and why as CB.Read.
 function CB.ReadPlan(text)
     if type(text) ~= "string" then return nil, "not" end
     if #text > CB.MAX_JSON then return nil, "big" end
@@ -223,8 +205,8 @@ function CB.ReadPlan(text)
     return data
 end
 
--- A text of the bot without Discord's decorations: timestamps, custom emoji, mentions, links, emoji
--- codes, emoji and Markdown marks away, line breaks as spaces; cut to max characters (CC.Clean).
+-- A bot text without Discord decorations: timestamps, custom emoji, mentions, links, emoji codes, Markdown marks; line breaks
+-- as spaces; cut to max characters (CC.Clean).
 function CB.Plain(text, max)
     if type(text) ~= "string" then return nil end
     local s = text:sub(1, 4000)
@@ -233,7 +215,7 @@ function CB.Plain(text, max)
     s = s:gsub("https?://%S+", " ")
     s = s:gsub(":[%a_][%w_]*:", " ")
     s = s:gsub("[\240-\244][\128-\191][\128-\191][\128-\191]", " ")
-    -- the bot's 3-byte symbols (U+2600-27BF, U+2B00-2BFF: ⚔ ✅ ❤ ⭐), variation selector and joiner
+    -- the bot's 3-byte symbols (U+2600-27BF, U+2B00-2BFF), variation selector and joiner
     s = s:gsub("\226[\152-\158][\128-\191]", " "):gsub("\226[\172-\175][\128-\191]", " ")
     s = s:gsub("\239\184[\128-\143]", ""):gsub("\226\128\141", "")
     s = s:gsub("[%*~`]", ""):gsub("__", "")
@@ -252,9 +234,8 @@ function CB.Why(why)
     return CC().Why(why)
 end
 
--- The values of the pasted event for the form: { kind = "signup", day (noon of its calendar day), at,
--- time (minutes), title, desc, type, tex, texTitle (the instance the title names, else nil: the player
--- picks), signups (their count) }, or nil and why ("not", "big", "api", "past", "late").
+-- The values of the pasted event for the form: { kind = "signup", day, at, time, title, desc, type, tex, texTitle, signups }, or nil
+-- and why ("not", "big", "api", "past", "late").
 function CB.Form(text)
     local data, why = CB.Read(text)
     if not data then return nil, why end

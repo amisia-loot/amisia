@@ -1,18 +1,11 @@
--- Amisia drop records: every boss kill whose loot window the player opens in a dungeon or raid
--- becomes one record, keyed by a hash of the corpse GUID (the same corpse gives the same key on
--- every client, so a kill counts once however many guild members record it). A record holds the
--- NPC, the instance, the difficulty, the day, a random client id as its origin and the items of the
--- window, never a player name. Records are kept 28 days (4000 at most); the guild shares them
--- (DropSync.lua), the website reads them from the text "Drops für die Website", and the observed
--- drop rates per boss come from them plus the generated base stock (ns.BIS.O). Below five such kills the
--- counts other players recorded in Forever stand in (ns.DROP_CHANCES.OC, F-268), never added to the
--- guild's; without any count a Classic chance (ns.DROP_CHANCES.OX) is shown grey, never as a Forever rate.
---
--- The items of a record stay within fixed caps wherever they come from (own loot window, another
--- client, the saved table): at most 16 different items (the loot slots of one corpse) and at most
--- 20 of one item. Above that the 16 lowest item ids stay and a count is cut to 20, so two clients
--- that merge the same records always reach the same items, and a heard record can never blow up an
--- own one.
+-- Drop records: every boss kill whose loot window the player opens in a dungeon or raid becomes one record, keyed
+-- by a hash of the corpse GUID (the same key on every client, so a kill counts once). A record holds NPC, instance,
+-- difficulty, day, a random client id as origin and the window's items, never a player name. Kept 28 days (4000 max);
+-- the guild shares them (DropSync.lua) and the observed drop rates per boss come from them plus the base stock
+-- (ns.BIS.O). Below five such kills other players' counts in Forever stand in (ns.DROP_CHANCES.OC, F-268), never
+-- added to the guild's; without any count a Classic chance (ns.DROP_CHANCES.OX) is shown grey, never as a Forever rate.
+-- A record's items stay within fixed caps wherever they come from: at most 16 different items and 20 of one. Above
+-- that the 16 lowest ids stay and counts are cut to 20, so clients merging the same records reach the same items.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -36,8 +29,7 @@ local SHOW_RATE_FROM = 5      -- kills before a rate is shown as a share
 ns.DROPS_KEEP_DAYS = KEEP_DAYS
 ns.DROPS_MAX_ITEMS, ns.DROPS_MAX_COUNT = MAX_ITEMS, MAX_COUNT
 
--- the last boss kill event in an instance: { enc, name, t, inst, used = record id, rank = rank of
--- that corpse, made = the record was made for the event, named = npc named after the event }
+-- the last boss kill event in an instance: { enc, name, t, inst, used = record id, rank, made = record made for the event, named }
 local lastKill
 local nameless = {}   -- npc -> true: a record of this NPC still waits for its name
 local added = 0       -- own new records this session (the exchange announces after new ones)
@@ -49,9 +41,7 @@ local function hex8(s) return ns.Checksum(s):sub(9, 16) end
 local function isHex8(v) return type(v) == "string" and #v == 8 and v:match("^%x+$") ~= nil end
 local int = ns.Int
 
----------------------------------------------------------------------------
 -- Days and dates (UTC, without the client's time zone)
----------------------------------------------------------------------------
 local function daysFromCivil(y, m, d)
     if m <= 2 then y = y - 1 end
     local era = math.floor(y / 400)
@@ -100,11 +90,8 @@ function ns.DropsDay(text)
     return day
 end
 
----------------------------------------------------------------------------
 -- Kill ids
----------------------------------------------------------------------------
--- The id of a corpse: 8 hex of server, zone UID, NPC and spawn UID of its GUID
--- ("Creature-0-<server>-<map>-<zoneUID>-<npc>-<spawnUID>"), and the NPC id. nil for anything else.
+-- The id of a corpse: 8 hex of server, zone UID, NPC and spawn UID of its GUID, and the NPC id. nil for anything else.
 function ns.DropsKillID(guid)
     if type(guid) ~= "string" then return nil end
     local kind, server, zone, npc, spawn = guid:match("^(%a+)%-%d+%-(%d+)%-%d+%-(%d+)%-(%d+)%-(%x+)$")
@@ -119,12 +106,9 @@ function ns.DropsFallbackID(enc, inst, t)
     return hex8(("E:%d:%d:%d"):format(enc, inst, math.floor(t / KILL_WINDOW)))
 end
 
----------------------------------------------------------------------------
 -- Names
----------------------------------------------------------------------------
 -- Whether s is well-formed UTF-8 (every name the client shows is).
 local function utf8Ok(s)
-    -- plain ASCII (nearly every name) needs no look at each byte
     if not s:find("[\128-\255]") then return true end
     local i, n = 1, #s
     while i <= n do
@@ -141,8 +125,7 @@ local function utf8Ok(s)
     return true
 end
 
--- A name as it may be stored: plain, well-formed UTF-8 without control characters and bars, at most
--- 48 bytes (cut at a whole character); nil when nothing is left. Ends on any input.
+-- A name as stored: plain, valid UTF-8 without control characters and bars, 48 bytes (cut at a whole character); nil when nothing is left.
 local function cleanName(v)
     v = ns.Plain(v)
     if type(v) ~= "string" then return nil end
@@ -150,7 +133,6 @@ local function cleanName(v)
     if not utf8Ok(v) then return nil end
     v = v:match("^%s*(.-)%s*$")
     if #v > MAX_NAME then
-        -- step back over continuation bytes, so the cut falls before a whole character
         local cut = MAX_NAME
         while cut > 0 do
             local next = v:byte(cut + 1)
@@ -176,12 +158,9 @@ local function nameOfGUID(guid)
     return nil
 end
 
----------------------------------------------------------------------------
 -- The saved table
----------------------------------------------------------------------------
--- A random client id, made once: a hash of a fresh table's address and the clocks. It never draws
--- from or seeds math.random (that would shift every other random delay of the session, and a seed
--- from the server time would make other addons' draws predictable), and it reads no name.
+-- A random client id, made once from a fresh table's address and the clocks. It never draws from or seeds math.random
+-- (that would shift other random delays and make other addons' draws predictable), and it reads no name.
 local function newId()
     local profile = type(debugprofilestop) == "function" and debugprofilestop() or 0
     return hex8(("%s:%s:%s:%s"):format(tostring({}), tostring(now()), tostring(GetTime()), tostring(profile)))
@@ -189,8 +168,7 @@ end
 
 local count = ns.Count
 
--- A record as it may be stored or merged: day within the kept days and not after today (UTC server
--- days, the same on every client) unless anyDay (the saved table: a day ahead is tolerated there).
+-- A record as stored or merged: day within the kept days and not after today (UTC) unless anyDay (the saved table tolerates a day ahead).
 local function validRecord(r, today, anyDay)
     if type(r) ~= "table" then return false end
     if not int(r.npc, 0, 9999999) or not int(r.inst, 1, 99999) or not int(r.diff, 0, 255) then return false end
@@ -249,8 +227,7 @@ local function bump()
     if ns.Fire then ns.Fire("DROPS_CHANGED") end
 end
 
--- The number of records (kept up to date by merging and recording, counted again by prune) and the
--- order in which the oldest go when the 4000 are full: ids sorted by day, then id, from evictAt on.
+-- The record count (kept by merging and recording, recounted by prune) and the order the oldest go when 4000 are full: ids by day, then id, from evictAt on.
 local nRecords, kOf = 0, nil
 local evict, evictAt = nil, 1
 
@@ -266,7 +243,6 @@ local function cappedNames(t, max, used)
     if count(t) <= max then return end
     local list = {}
     for key in pairs(t) do list[#list + 1] = key end
-    -- names without records go first, then the lowest ids
     table.sort(list, function(a, b)
         if (used[a] or false) ~= (used[b] or false) then return not used[a] end
         return a < b
@@ -274,8 +250,7 @@ local function cappedNames(t, max, used)
     for i = 1, #list - max do t[list[i]] = nil end
 end
 
--- Records older than 28 days go, then the oldest above 4000; names without records above 2000
--- (bosses, encounters) and 500 (instances).
+-- Records older than 28 days go, then the oldest above 4000; names without records above 2000 (bosses, encounters) and 500 (instances).
 local function prune(d)
     local min = ns.DropsToday() - KEEP_DAYS + 1
     local ids = {}
@@ -317,8 +292,7 @@ local function records(d)
     return nRecords
 end
 
--- The ids of the records k by day, then id (byAge's order): each day sorted on its own without a Lua
--- comparison, which costs a fraction of one sort over all 4000.
+-- The ids of the records k by day, then id: each day sorted alone without a Lua comparison, a fraction of one sort over all 4000.
 local function idsByAge(k)
     local byDay, days, out = {}, {}, {}
     for id, r in pairs(k) do
@@ -338,8 +312,7 @@ local function idsByAge(k)
     return out
 end
 
--- The day of the oldest record that would go next, or nil (the list is made once and used up
--- from the front; records made after it are newer or as old as its first).
+-- The day of the oldest record that would go next, or nil (the list is made once and used up from the front).
 local function oldestDay(d)
     if not evict or evictAt > #evict then
         evict, evictAt = idsByAge(d.k), 1
@@ -373,8 +346,7 @@ local function evictOldest(d)
     end
 end
 
--- Shape of AmisiaDB.drops on ADDON_LOADED: a client id (created once), checked records and names,
--- retention. Running it twice changes nothing. No records come from the collector's notes.
+-- Shape of AmisiaDB.drops on ADDON_LOADED: client id, checked records and names, retention. Idempotent. No records come from the collector's notes.
 function ns.DropsMigrate(root)
     local d = type(root.drops) == "table" and root.drops or {}
     root.drops = d
@@ -385,7 +357,6 @@ function ns.DropsMigrate(root)
     end
     local today = ns.DropsToday()
     for id, r in pairs(d.k) do
-        -- items of an older build (30 items, counts to 200) are brought within the caps
         local it = type(r) == "table" and capItemsKept(r.it) or nil
         if it then r.it = it end
         if not isHex8(id) or not it or not validRecord(r, today, true) then
@@ -438,17 +409,14 @@ end
 -- Own new records this session.
 function ns.DropsAdded() return added end
 
----------------------------------------------------------------------------
 -- Merging (the exchange hands every received record to this)
----------------------------------------------------------------------------
 local function copyItems(it)
     local out = {}
     for id, n in pairs(it) do out[id] = n end
     return out
 end
 
--- The union of two item tables: each item at its larger count, then within the caps (the 16 lowest
--- ids, counts to 20). The same result in any order. Whether it differs from cur, and the union.
+-- The union of two item tables: each item at its larger count, within the caps. Order-independent. Returns whether it differs from cur, and the union.
 local function unionItems(cur, it)
     local all, changed = copyItems(cur), false
     for id, c in pairs(it) do
@@ -468,7 +436,6 @@ local function mergeOne(d, r, today)
     local it = capItems(r.it)
     local cur = d.k[r.h]
     if not cur then
-        -- with 4000 kept, a record older than the oldest kept one would go again at once
         if records(d) >= MAX_RECORDS then
             local oldest = oldestDay(d)
             if oldest and r.day < oldest then return nil, "full" end
@@ -481,20 +448,17 @@ local function mergeOne(d, r, today)
     if r.o ~= d.me and (d.peers[r.o] or -1) < r.day then d.peers[r.o] = r.day end
     local changed, union = unionItems(cur.it, it)
     if changed then cur.it = union end
-    -- a corpse looted on both sides of midnight (UTC) is one kill of the earlier day
     if r.day < cur.day then cur.day, changed = r.day, true end
-    -- the own record keeps the own origin; between heard ones the smaller id wins on every client
     if not cur.mine and r.o < cur.o then cur.o, changed = r.o, true end
     if cur.enc == nil and r.enc ~= nil then cur.enc, changed = r.enc, true end
     if cur.npc == 0 and r.npc > 0 and cur.src == r.src then cur.npc, changed = r.npc, true end
     return changed and "merged" or "same"
 end
 
--- Merges one record { h, npc, inst, diff, day, o, enc, it, src }: the same id is one kill. Items are
--- the union at the larger count within the caps (16 items, 20 each); the day the earlier one; the
--- origin stays on an own record and is the smaller id on a heard one; enc and npc are filled in when
--- missing; nothing else is overwritten. A record after today, older than 28 days or (with 4000 kept)
--- older than the oldest kept one is refused. Returns "new", "merged", "same", or nil and the reason.
+-- Merges one record { h, npc, inst, diff, day, o, enc, it, src }: the same id is one kill. Items: union at the larger
+-- count within the caps; day the earlier; origin stays on an own record, smaller id on a heard one; enc and npc
+-- filled in when missing; nothing else is overwritten. Refused: after today, older than 28 days, or (with 4000
+-- kept) older than the oldest kept. Returns "new", "merged", "same", or nil and the reason.
 function ns.DropsMerge(r)
     local d = ns.DropsDB()
     if not d then return nil, "not loaded" end
@@ -504,9 +468,7 @@ function ns.DropsMerge(r)
     return res, why
 end
 
--- Merges a list of records with one prune and one change event at the end (the exchange hands a
--- whole blob to this). Returns the results in the order of the list and the counts { new, merged,
--- same, refused }.
+-- Merges a list of records with one prune and one change event at the end. Returns the results in order and the counts { new, merged, same, refused }.
 function ns.DropsMergeAll(list)
     local d = ns.DropsDB()
     local out, n = {}, { new = 0, merged = 0, same = 0, refused = 0 }
@@ -522,8 +484,7 @@ function ns.DropsMergeAll(list)
     return out, n
 end
 
--- A name heard from another client: taken only where none is known. Fires DROPS_CHANGED once when
--- at least one name was added. Returns the number of names added.
+-- A name heard from another client: taken only where none is known. Fires DROPS_CHANGED once if any was added. Returns how many.
 function ns.DropsLearnNames(npcNames, zones, encNames)
     local d = ns.DropsDB()
     if not d then return 0 end
@@ -547,15 +508,12 @@ function ns.DropsLearnNames(npcNames, zones, encNames)
     return n
 end
 
----------------------------------------------------------------------------
 -- Recording
----------------------------------------------------------------------------
 local bossSet, bossOf
 
--- A boss NPC: among the bosses of the dungeon facts (ns.BIS.DG), or in the base stock (ns.BIS.O)
--- with at least BOSS_FROM_KILLS archived kills. The base stock alone is no proof: a trash corpse
--- that held a kill event for the time being (see ns.DropsFromLoot) can reach the archive, but it
--- rarely does so again and again, while a boss the facts miss is recorded on every run.
+-- A boss NPC: in the dungeon facts' bosses (ns.BIS.DG), or in the base stock (ns.BIS.O) with at least BOSS_FROM_KILLS
+-- archived kills. The base stock alone is no proof: a trash corpse that held a kill event (see ns.DropsFromLoot)
+-- can reach the archive, but rarely again and again, while a boss the facts miss is recorded every run.
 local BOSS_FROM_KILLS = 3
 local function isBoss(npc)
     local B = ns.BIS
@@ -603,7 +561,6 @@ local function onKill(enc, name)
     local inst = instanceNow()
     if not inst then return end
     local t = now()
-    -- END and BOSS_KILL of one fight are one kill
     if lastKill and lastKill.enc == enc and lastKill.inst == inst and t - lastKill.t <= KILL_WINDOW then return end
     lastKill = { enc = enc, name = cleanName(name), t = t, inst = inst }
 end
@@ -622,8 +579,7 @@ local function setName(d, npc, name)
     nameless[npc] = nil
 end
 
--- What the loot window holds, by corpse: { id, npc, guid, items, rare }; "?" for slots whose source
--- cannot be read (a secret GUID): only the fallback id of a kill event can take them.
+-- What the loot window holds, by corpse: { id, npc, guid, items, rare }; "?" for slots with an unreadable (secret) source: only a kill event's fallback id takes them.
 local function readWindow()
     local groups, order = {}, {}
     local n = tonumber(ns.Plain(GetNumLootItems())) or 0
@@ -655,14 +611,11 @@ local function readWindow()
     return groups, order
 end
 
--- Called by Collect.lua on LOOT_OPENED: the boss corpses of the window become records (or add their
--- items to the record of a corpse opened before).
---
--- Which corpse a kill event belongs to: a corpse of a known boss or with a rare item takes it at
--- once. A corpse with neither takes it only for the time being (it may be the boss: unknown, nothing
--- rare in its window); a corpse of a known boss or with a rare item opened later within the 120 s
--- takes the event over, and the first one, trash after all, loses its record and the name it got
--- from the event. So trash looted between a boss kill and its corpse never becomes the kill.
+-- Called by Collect.lua on LOOT_OPENED: boss corpses of the window become records (or add items to a record opened before).
+-- Which corpse a kill event belongs to: a known boss or a corpse with a rare item takes it at once. A corpse with
+-- neither takes it only for the time being; a known boss or rare-item corpse opened later within 120 s takes the
+-- event over, and the first one (trash after all) loses its record and the name it got. So trash looted between a
+-- boss kill and its corpse never becomes the kill.
 function ns.DropsFromLoot()
     if not AmisiaDB or not ns.Get("drops.record") then return end
     if type(GetNumLootItems) ~= "function" or type(GetLootSlotLink) ~= "function" then return end
@@ -696,8 +649,6 @@ function ns.DropsFromLoot()
         return r
     end
 
-    -- the corpse that held the event for the time being gives it up: its record goes when it was
-    -- made for the event, the name it got from the event too
     local function takeOver()
         local old = kill.used and d.k[kill.used]
         if old and kill.made and old.mine then
@@ -740,7 +691,6 @@ function ns.DropsFromLoot()
                 if kill and not kill.used then enc, kill.used = kill.enc, g.id end
                 r = add(g.id, g, "G", g.npc, enc)
             elseif kill and not kill.used then
-                -- only for the time being, see above
                 kill.used, kill.weak, kill.made = g.id, true, true
                 r = add(g.id, g, "G", g.npc, kill.enc)
             end
@@ -752,7 +702,6 @@ function ns.DropsFromLoot()
                 if name then setName(d, g.npc, name) elseif d.npc[g.npc] == nil then nameless[g.npc] = true end
             end
         elseif kill then
-            -- no readable corpse: the kill event's fallback id (the same window on every client)
             local id = ns.DropsFallbackID(kill.enc, inst, kill.t)
             if d.k[id] or not kill.used or kill.used == id then
                 kill.used = id
@@ -784,14 +733,10 @@ ns.OnEvent("PLAYER_TARGET_CHANGED", function()
     end
 end)
 
----------------------------------------------------------------------------
 -- Rates
----------------------------------------------------------------------------
 local sums, sumsVersion, sumsOT, sumsOI, sumsBIS   -- npc -> { k = kills, it = { [item] = kills with it } } after OT
 
--- Whether a record counts on top of the base stock: a day after its day (ns.BIS.OT) and an id it
--- does not hold. ns.BIS.OI lists the ids of the base stock's last day, so a corpse looted on both
--- sides of midnight (UTC) counts once.
+-- Whether a record counts on top of the base stock: a day after its day (ns.BIS.OT) and an id it does not hold (ns.BIS.OI lists the base stock's last-day ids, so a corpse looted across midnight UTC counts once).
 local function afterBase(id, r, ot, oi)
     return r.day > ot and not (oi and oi[id])
 end
@@ -801,9 +746,7 @@ local function baseIds()
     return type(B) == "table" and type(B.OI) == "table" and B.OI or nil
 end
 
--- The boss NPC of a record: its own, or for a fallback record (NPC 0, known by its encounter) the
--- boss the client's encounter table names for that encounter (ns.BIS.EN, tools/build_bis.py); 0
--- when neither says.
+-- The boss NPC of a record: its own, or for a fallback record (NPC 0) the boss the client's encounter table names (ns.BIS.EN, tools/build_bis.py); 0 when neither.
 function ns.DropsBossOf(r)
     if r.npc > 0 then return r.npc end
     local B = ns.BIS
@@ -854,8 +797,7 @@ local function openDrops()
     return type(D) == "table" and D or nil
 end
 
--- n drops in K kills of item at npc as one community source counted them in Forever, and that
--- source's mark (f, d, e, r); nil when none counted the item there.
+-- n drops in K kills of item at npc as one community source counted them in Forever, and its mark (f, d, e, r); nil when none.
 function ns.DropCommunity(npc, item)
     npc, item = tonumber(npc), tonumber(item)
     local D = npc and item and openDrops()
@@ -867,8 +809,7 @@ function ns.DropCommunity(npc, item)
     return math.min(n, K), K, type(e.s) == "string" and e.s or nil
 end
 
--- Every item known to drop from npc (F-269, the boss view's whole loot): the guild's base stock and own
--- records, the community's counts and the Classic chances; { [item] = true }, empty when none is known.
+-- Every item known to drop from npc (F-269): base stock and own records, community counts and Classic chances; { [item] = true }.
 function ns.DropItems(npc)
     npc = tonumber(npc)
     local out = {}
@@ -896,12 +837,10 @@ function ns.DropClassic(npc, item)
     return math.min(pct, 100) / 100
 end
 
--- The drop rate of item at npc: p = (n + 3 * p0) / (K + 3), with K kills and n kills with the item
--- (base stock ns.BIS.O plus the records after its day ns.BIS.OT) and p0 the expected chance (given,
--- else one of the boss's known items of the same quality). Below SHOW_RATE_FROM such kills a
--- community count of the item (ns.DropCommunity) takes their place, never added to them. Without
--- either and without p0 the Classic chance (ns.DropClassic). Returns p, n, K, source ("g" the
--- guild, a community mark, "c" Classic with n and K 0, nil for p0 alone); nil when nothing is known.
+-- The drop rate of item at npc: p = (n + 3 * p0) / (K + 3), K kills, n kills with the item (base stock plus records
+-- after ns.BIS.OT), p0 the expected chance. Below SHOW_RATE_FROM kills a community count (ns.DropCommunity) takes
+-- their place, never added; without either and without p0 the Classic chance (ns.DropClassic). Returns p, n, K,
+-- source ("g" guild, a community mark, "c" Classic with n and K 0, nil for p0 alone); nil when nothing is known.
 function ns.DropRate(npc, item, p0)
     npc, item = tonumber(npc), tonumber(item)
     if not npc or not item then return nil end
@@ -936,8 +875,7 @@ local function countText(n, K)
     return nil
 end
 
--- n sightings in K kills of a community source: "Community: 9 von 41 Kills (22 %)", below five
--- kills "Community: gesehen 2-mal in 3 Kills".
+-- n sightings in K kills of a community source: "Community: 9 von 41 Kills (22 %)", below five kills "Community: gesehen 2-mal in 3 Kills".
 local function communityText(n, K)
     if K >= SHOW_RATE_FROM then
         return L["Community: %d von %d Kills (%d %%)"]:format(n, K, math.floor(n / K * 100 + 0.5))
@@ -950,9 +888,7 @@ function ns.DropClassicText(p)
     return L["Classic: ~%d %%"]:format(math.floor(p * 100 + 0.5))
 end
 
--- "9 von 41 Kills der Gilde (22 %)", below five kills "gesehen 2-mal in 3 Kills" or the
--- community's "Community: 9 von 41 Kills (22 %)", else the expected chance, the Classic one or
--- "Chance unbekannt".
+-- "9 von 41 Kills der Gilde (22 %)", below five kills "gesehen 2-mal in 3 Kills", or the community's, else the expected chance, the Classic one or "Chance unbekannt".
 function ns.DropRateText(npc, item, p0)
     local p, n, K, src = ns.DropRate(npc, item, p0)
     if K and K > 0 and src ~= "g" then
@@ -967,11 +903,8 @@ function ns.DropRateText(npc, item, p0)
     return L["Chance unbekannt"]
 end
 
----------------------------------------------------------------------------
 -- The tooltip line: "Drop bei <Boss>: <rate>" on items the guild saw drop
----------------------------------------------------------------------------
--- item -> npc of the boss that drops it most often (base stock plus the records after its day).
--- Built once per change of the records or the base stock, never per hover.
+-- item -> npc of the boss that drops it most often (base stock plus records after its day). Built once per change, never per hover.
 local tipIndex, tipVersion, tipBase, tipOT
 local tipStats = { builds = 0 }
 
@@ -999,7 +932,6 @@ local function tipBoss(item)
             for id, n in pairs(c.it) do
                 if type(id) == "number" and n > 0 and c.k > 0 then
                     local best = tipIndex[id]
-                    -- the boss that drops it most often, then the higher share, then the lower id
                     if not best or n > best.n or (n == best.n and (n / c.k > best.n / best.k
                         or (n / c.k == best.n / best.k and npc < best.npc))) then
                         tipIndex[id] = { npc = npc, n = n, k = c.k }
@@ -1012,8 +944,7 @@ local function tipBoss(item)
     return e and e.npc or nil
 end
 
--- "Drop bei Faldrim Ambossmahl: 9 von 41 Kills der Gilde (22 %)" for an item the guild saw drop,
--- or nil.
+-- "Drop bei Faldrim Ambossmahl: 9 von 41 Kills der Gilde (22 %)" for an item the guild saw drop, or nil.
 function ns.DropsTooltipLine(item)
     item = tonumber(item)
     if not item or not AmisiaDB then return nil end
@@ -1042,15 +973,11 @@ ns.OnEvent("ADDON_LOADED", function(name)
     end)
 end)
 
----------------------------------------------------------------------------
 -- The list per instance and boss (tools page)
----------------------------------------------------------------------------
 local KIND_TEXT = { party = "Dungeon", raid = "Raid" }
 
--- Rows for the page: { kind = "inst", inst, text, rate, K }, then per boss { kind = "boss", npc,
--- enc, text, rate, K } and its items { kind = "item", npc, id, n, K, text, rate }. Kills and
--- sightings as for the rates (base stock plus the records after its day); a fallback record
--- (no NPC) counts under its encounter. Instances and bosses by name, items by count, then id.
+-- Rows for the page: { kind = "inst", inst, text, rate, K }, per boss { kind = "boss", npc, enc, text, rate, K } and its
+-- items { kind = "item", npc, id, n, K, text, rate }. Counts as for the rates; a fallback record (no NPC) counts under its encounter. Sorted by name, items by count, then id.
 function ns.DropsBossList()
     local d = ns.DropsDB()
     if not d then return {} end
@@ -1065,7 +992,6 @@ function ns.DropsBossList()
     end
     local oi = baseIds()
     for id, r in pairs(d.k) do
-        -- a fallback record counts under the boss of its encounter where the client's table names one
         local npc = ns.DropsBossOf(r)
         local key = npc > 0 and npc or ("e" .. tostring(r.enc))
         local b = boss(key, npc, npc > 0 and nil or r.enc)
@@ -1085,7 +1011,6 @@ function ns.DropsBossList()
             end
         end
     end
-    -- the dungeon facts place the bosses of the base stock
     local dgInst, dgName = {}, {}
     if type(B) == "table" and type(B.DG) == "table" then
         for _, dg in ipairs(B.DG) do
@@ -1117,7 +1042,6 @@ function ns.DropsBossList()
     local order = {}
     for _, g in pairs(insts) do order[#order + 1] = g end
     table.sort(order, function(a, b)
-        -- the bosses without an instance last
         if (a.inst == 0) ~= (b.inst == 0) then return b.inst == 0 end
         local na, nb = a.name or L["Instanz %s"]:format(a.inst), b.name or L["Instanz %s"]:format(b.inst)
         if na ~= nb then return na < nb end
@@ -1156,9 +1080,7 @@ function ns.DropsBossList()
     return rows
 end
 
----------------------------------------------------------------------------
 -- Status and the text "Drops für die Website"
----------------------------------------------------------------------------
 -- { kills, own, heard, bosses, newest (day or nil), heardAt (epoch or nil) }
 function ns.DropsStatus()
     local d = ns.DropsDB()
@@ -1179,9 +1101,7 @@ end
 
 local sortedKeys = ns.SortedKeys
 
--- Every kept record as text for the website: "#AMISIA 2 <who exports>", DZ (instances), DN (boss
--- names), DK (one line per kill, sorted by day, then id), "#END". No player name in the lines. Not
--- part of the raid export.
+-- Every kept record as text for the website: "#AMISIA 2 <who exports>", DZ (instances), DN (boss names), DK (one line per kill, by day, then id), "#END". No player name. Not part of the raid export.
 function ns.DropsExportText()
     local d = ns.DropsDB()
     local lines = { "#AMISIA 2 " .. ns.ExportName(ns.UnitFullName("player") or "?") }
@@ -1202,14 +1122,12 @@ function ns.DropsExportText()
         if ra.day ~= rb.day then return ra.day < rb.day end
         return a < b
     end)
-    -- DZ <instanceID> <party|raid> <name>
     for _, inst in ipairs(sortedKeys(insts)) do
         local z = d.inst[inst]
         if z then
             lines[#lines + 1] = ("DZ %d %s %s"):format(inst, z[1], z[2])
         end
     end
-    -- DN <npcID> <encounterID|0> <name>: the encounter most of its records name
     for _, npc in ipairs(sortedKeys(npcs)) do
         local name = d.npc[npc]
         if name then
@@ -1224,7 +1142,6 @@ function ns.DropsExportText()
         local name = d.enc[enc]
         if name then lines[#lines + 1] = ("DN %d %d %s"):format(0, enc, name) end
     end
-    -- DK <h> <npcID> <instanceID> <difficultyID> <YYYY-MM-DD> <origin> <G|E> <itemID>:<n>,...|-
     for _, id in ipairs(ids) do
         local r = d.k[id]
         local items = {}
@@ -1236,9 +1153,7 @@ function ns.DropsExportText()
     return table.concat(lines, "\n")
 end
 
----------------------------------------------------------------------------
 -- Settings and command
----------------------------------------------------------------------------
 ns.DROPS_SETTINGS = { key = "drops", label = L["Drop-Daten"], order = 92, group = "amisia", pages = { "dungeons", "raidjournal", "tools" }, items = {
     { key = "drops.record", type = "toggle", label = L["Boss-Loot in Dungeons und Raids aufzeichnen"], default = true,
       tip = L["Ein geöffnetes Lootfenster eines Bosses wird ein Kill mit seinen Items, ohne Spielernamen."] },

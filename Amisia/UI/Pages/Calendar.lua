@@ -1,34 +1,22 @@
--- Kalender (the tab "Kalender", for everyone; D-45): the raid dates as a month sheet in the look of
--- the client's calendar. The head row: the month in gold between two arrows, "Heute" on the right.
--- The grid: the weekdays on the client calendar's weekday bar (the week starts as the client's
--- calendar does: Monday on a German client, Sunday on an English one), 6 rows of 7 days on its
--- parchment, the days of other months darker, today framed in gold, the chosen day with the client's
--- day highlight. A day with a guild event shows its time and title and a dot in the colour of the own
--- state; a past day with a recorded raid its zone. A click on a day shows its dates on the right and
--- the participants of the chosen one (the raid calendar window's list: Raid/RaidCalendar.lua's data,
--- the row of UI/RaidCalendar.lua); a recorded raid opens its Raid-Log. "Anmelden ..." / "Ändern ..."
--- opens the sign-up window, officers have "Zur Aufstellung". The dates are those Amisia reads anyway
--- (tonight to 14 days, ns.SignupTerms); the participants are read through the same reader as the
--- window (ns.Cal.Read: never while the client's calendar window shows another event, not in combat,
--- always CloseEvent). Months go back to the first recorded raid and forward to the last day read or
--- the last day the game takes an event on (C_Calendar.GetMaxCreateDate).
--- F-217 (D-142): the shown month also lists every guild event, guild announcement and own event or
--- invite of the game calendar (ns.Cal.Month), the latter two in their own colour and without a
--- participant list. "Termin anlegen ..." turns the right inset into a form whose "Anlegen" makes a guild
--- event or announcement in the game calendar with the same click (ns.CalCreate); "Für Discord" shows the
--- chosen date as Discord text to copy.
--- F-222 (D-147): "Bearbeiten" and "Löschen" stand beside it for an event the game lets the player change
--- or delete (ns.CalEdit.Rights). "Bearbeiten" opens the event and shows the same form with its values
--- ("Speichern" writes the changed fields with that click; day and kind stay); "Löschen" asks first.
+-- Kalender (tab "Kalender", everyone; D-45): the raid dates as a month sheet in the look of the client's calendar. Head row:
+-- month between two arrows, "Heute". Grid: weekdays (the week starts as the client's calendar does: Monday on a German
+-- client, Sunday on an English one), 6 rows of 7 days, other months darker, today gold, the chosen day with the client's
+-- highlight; a day with a guild event shows time, title and a dot in the own state's colour, a past day with a recorded raid
+-- its zone. A click on a day shows its dates and the chosen one's participants (data of Raid/RaidCalendar.lua, row of
+-- UI/RaidCalendar.lua); a recorded raid opens its Raid-Log. "Anmelden ..." / "Ändern ..." opens the sign-up window, officers
+-- have "Zur Aufstellung". Dates are those Amisia reads anyway (ns.SignupTerms), read through the same reader as the window
+-- (ns.Cal.Read: never while the client's calendar window shows another event, not in combat, always CloseEvent). Months go
+-- back to the first recorded raid and forward to the last day read or C_Calendar.GetMaxCreateDate.
+-- F-217 (D-142): the month also lists guild events, announcements and own events or invites of the game calendar (ns.Cal.Month;
+-- the latter two in their own colour, no participant list). "Termin anlegen ..." turns the right inset into a form whose
+-- "Anlegen" makes a guild event or announcement with the same click (ns.CalCreate); "Für Discord" shows the date as text to copy.
+-- F-222 (D-147): "Bearbeiten" / "Löschen" for an event the game lets the player change (ns.CalEdit.Rights); "Bearbeiten" opens the
+-- event and shows the form with its values ("Speichern" writes the changed fields; day and kind stay), "Löschen" asks first.
 -- Another day, another page, a fight or the client's calendar window end an edit without a change.
--- F-223 (D-148): the form's "Aus Discord ..." takes the pasted JSON of an event of the sign-up bot
--- (ns.CalBot.Form) and fills the form with its day, time, title and description; the player still clicks
--- "Anlegen" himself.
+-- F-223 (D-148): "Aus Discord ..." fills the form from the pasted JSON of a sign-up bot event (ns.CalBot.Form); the player clicks "Anlegen" himself.
+-- F-218 (D-143): the guild's running calls (ns.GuildCalls) stand on their day in their own colour, a "jetzt" call tonight with "jetzt"
+-- instead of a time (F-219, D-144); "Zum Aufruf" opens the page Aufrufe at that call. No call goes into the game calendar.
 -- Nothing else here writes into the calendar.
--- F-218 (D-143): the guild's running calls (ns.GuildCalls: the own and the others') stand on their day in their
--- own colour, one for "jetzt" (or whose time has come) tonight with "jetzt" instead of a time (F-219, D-144); the
--- inset names art, creator, level and roles, "Zum Aufruf" opens the page Aufrufe at that call (the own one: its
--- creator's view). No call goes into the game calendar.
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -38,11 +26,9 @@ local GREY, WHITE = T.GREY, "|cffffffff"
 
 local MONTHS = { N_("Januar"), N_("Februar"), N_("März"), N_("April"), N_("Mai"), N_("Juni"), N_("Juli"),
                  N_("August"), N_("September"), N_("Oktober"), N_("November"), N_("Dezember") }
--- the client's calendar (Blizzard_Calendar/Localization.lua) starts the week on Monday in these
--- locales, else on Sunday (Constants.lua); once it is loaded, its CALENDAR_FIRST_WEEKDAY counts
+-- the client's calendar (Blizzard_Calendar/Localization.lua) starts the week on Monday in these locales, else Sunday; once loaded, its CALENDAR_FIRST_WEEKDAY counts
 local MONDAY_FIRST = { deDE = true, enGB = true, esES = true, frFR = true, itIT = true, ruRU = true }
--- the client calendar's art (Interface\Calendar, Blizzard_Calendar): the parchment of a day (four
--- variants of 90 x 90 in CalendarBackground), the weekday bar (90 x 28 at 180/256), the day highlight
+-- the client calendar's art (Interface\Calendar): the parchment of a day (four 90 x 90 variants), the weekday bar (90 x 28 at 180/256), the day highlight
 local ART = "Interface\\Calendar\\CalendarBackground"
 local DAY_TEX = 90 / 256 - 0.001
 local WEEKDAY_TOP, WEEKDAY_H = 180 / 256, 28 / 256 - 0.001
@@ -51,32 +37,29 @@ local DOT = "Interface\\AddOns\\Amisia\\Media\\Icons\\dot"
 local DAY = 86400
 
 local page
-local view = {}           -- the month shown: { y, m }
-local chosen              -- the chosen day (a night, "yyyy-mm-dd")
-local chosenAuto          -- chosen by the page (the next date), not by a click: follows the dates
-local chosenTerm          -- the chosen date of that day (its index in the day's dates)
-local chosenKey           -- and which date it is: the index moves when a date is added or a "jetzt" call passes one
-local asked               -- the dates were asked for once (ns.SignupLoadTerms)
+local view = {} -- the month shown: { y, m }
+local chosen -- the chosen day (a night, "yyyy-mm-dd")
+local chosenAuto -- chosen by the page (the next date), not by a click: follows the dates
+local chosenTerm -- the chosen date of that day (its index in the day's dates)
+local chosenKey -- and which date it is: the index moves when a date is added or a "jetzt" call passes one
+local asked -- the dates were asked for once (ns.SignupLoadTerms)
 local reader
-local mode                -- the right inset: nil the day, "form" a new event, "edit" an event's values, "discord" the text to copy,
-                          -- "bot" the paste field for an event of the sign-up bot
-local botError            -- why the last paste was no event
-local months = {}         -- [y * 12 + m - 1] = { list (ns.Cal.Month), at = GetTime(), dirty, far }
-local monthAsking         -- the month being read
-local form = {}           -- the form's values (kind, type, tex, texTitle, time, title, desc)
+local mode -- the right inset: nil the day, "form" a new event, "edit" an event's values, "discord" the text to copy, "bot" the paste field
+local botError -- why the last paste was no event
+local months = {} -- [y * 12 + m - 1] = { list (ns.Cal.Month), at = GetTime(), dirty, far }
+local monthAsking -- the month being read
+local form = {} -- the form's values (kind, type, tex, texTitle, time, title, desc)
 local formError, formWait -- the form's last reason; an entry runs
 local KIND_COLOR = { GUILD_ANNOUNCEMENT = { 0.55, 0.78, 1 }, PLAYER = { 0.62, 0.86, 0.62 }, CALL = { 0.86, 0.68, 1 } }
 local CC = function() return ns.CalCreate end
 local CE = function() return ns.CalEdit end
 local CB = function() return ns.CalBot end
 local GC = function() return ns.GuildCalls end
-local editWait            -- an edit or a delete is being prepared (the event found, opened)
-local removeAsking        -- the question before a delete shows
-local dayError            -- why the last edit or delete did not work (the day's view)
+local editWait -- an edit or a delete is being prepared (the event found, opened)
+local removeAsking -- the question before a delete shows
+local dayError -- why the last edit or delete did not work (the day's view)
 
----------------------------------------------------------------------------
 -- Dates and months
----------------------------------------------------------------------------
 local function firstWeekday()
     local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Blizzard_Calendar")
     if loaded and type(CALENDAR_FIRST_WEEKDAY) == "number" and CALENDAR_FIRST_WEEKDAY >= 1 and CALENDAR_FIRST_WEEKDAY <= 7 then
@@ -94,8 +77,7 @@ local function addMonths(y, m, n)
     return math.floor(i / 12), i % 12 + 1
 end
 
--- The 42 days of the sheet of month y, m: { { y, m, d, key, inMonth } }, starting on the first
--- weekday of the client's calendar.
+-- The 42 days of the sheet of month y, m: { { y, m, d, key, inMonth } }, from the first weekday of the client's calendar.
 local function sheet(y, m)
     local first = date("*t", noon(y, m, 1))
     local lead = (first.wday - firstWeekday() + 7) % 7
@@ -111,8 +93,7 @@ local function sheet(y, m)
 end
 ns.CalendarSheet = sheet
 
--- The guild's running calls (F-218, F-219): { call, own, at, when, night, title, kind = "CALL", extra }; one
--- for "jetzt" or whose time has come stands tonight at the present time with "jetzt" (when).
+-- The guild's running calls (F-218, F-219): { call, own, at, when, night, title, kind = "CALL", extra }; a "jetzt" one stands tonight at the present time.
 local function callItems()
     local G = GC()
     if not G then return {} end
@@ -131,9 +112,7 @@ local function callItems()
     return out
 end
 
--- The guild events by night (ns.SignupTerms: tonight to 14 days; they carry the sign-up and the
--- participants), the other events of the months read (ns.Cal.Month: marked extra), the calls with a
--- time (F-218) and the recorded raids by night.
+-- The guild events by night (ns.SignupTerms: with sign-up and participants), the other events of the months read (ns.Cal.Month: marked extra), the calls with a time (F-218) and the recorded raids by night.
 local function byNight()
     local terms, raids = {}, {}
     local seen = {}
@@ -266,9 +245,7 @@ local function titleColor(t)
     return t.raid and { 1, 0.82, 0 } or { 0.8, 0.8, 0.8 }
 end
 
----------------------------------------------------------------------------
 -- Choosing
----------------------------------------------------------------------------
 -- Leaves an edit or a waiting delete without a change (another day, another page, "Abbrechen").
 local function endEdit()
     if mode == "edit" then mode = nil end
@@ -294,12 +271,10 @@ local function choose(night, index)
     if reader then reader.Read(false) end
 end
 
----------------------------------------------------------------------------
 -- The months of the game calendar (ns.Cal.Month)
----------------------------------------------------------------------------
-local MONTH_AGAIN = 120   -- seconds: a month is read again after this long
-local MONTH_DIRTY = 2     -- after a change in the calendar: the set month and its neighbours this soon
-local MONTH_FAR = 30      -- a month the client has to set (SetAbsMonth) at most this often
+local MONTH_AGAIN = 120 -- seconds: a month is read again after this long
+local MONTH_DIRTY = 2 -- after a change in the calendar: the set month and its neighbours this soon
+local MONTH_FAR = 30 -- a month the client has to set (SetAbsMonth) at most this often
 
 local function setIndex()
     local info = ns.Cal.call("GetMonthInfo", 0)
@@ -325,15 +300,13 @@ local function askMonth()
     ns.Cal.Month(y, m, function(list, partial)
         monthAsking = nil
         local old = months[i]
-        -- not read now (busy, combat, the client's window) or not whole: the old list stays or the
-        -- new one counts until it is read again
+        -- not read now (busy, combat, the client's window) or not whole: the old list stays or the new one counts until it is read again
         months[i] = { list = list or (old and old.list), at = GetTime(), far = far, dirty = (list == nil or partial == true) or nil }
         if page and page:IsVisible() and ns.CurrentPage() == "calendar" then ns.Refresh() end
     end)
 end
 
--- A change in the calendar: every month read is read again when shown.
--- A burst of changes refreshes once.
+-- A change in the calendar: every month read is read again when shown. A burst of changes refreshes once.
 local dirtyPending = false
 ns.Listen("CALENDAR_CHANGED", function()
     for _, mo in pairs(months) do mo.dirty = true end
@@ -347,9 +320,7 @@ ns.Listen("CALENDAR_CHANGED", function()
     end
 end)
 
----------------------------------------------------------------------------
 -- The new event's form (F-217)
----------------------------------------------------------------------------
 local TYPE_ORDER = { 0, 1, 2, 3, 4 }
 
 local function chosenNoon()
@@ -396,8 +367,7 @@ local function openBot()
     if page and page.botBox.box.SetFocus then page.botBox.box:SetFocus() end
 end
 
--- Takes the pasted event into the form: the sheet goes to its day, the form has its values. quiet: a
--- paste still coming in (the text changed) shows no reason while it is no event yet.
+-- Takes the pasted event into the form: the sheet goes to its day, the form has its values. quiet: a paste still coming in shows no reason while it is no event yet.
 local function takeBot(quiet)
     if mode ~= "bot" or not page then return end
     local text = page.botBox.box:GetText() or ""
@@ -477,9 +447,7 @@ local function create()
     ns.Refresh()
 end
 
----------------------------------------------------------------------------
 -- Edit and delete (F-222): ns.CalEdit holds the session, the form shows its values
----------------------------------------------------------------------------
 local function fail(text)
     dayError = text
     ns.msg(text)
@@ -664,9 +632,7 @@ function ns.ShowCalendar(night)
     ns.ShowPage("calendar")
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function buildCell(f, i)
     local cell = CreateFrame("Button", nil, f.grid)
     cell:SetSize(C.CELL_W, C.CELL_H)
@@ -769,8 +735,7 @@ local function fillCell(cell, d, terms, raids, today)
     end
 end
 
--- A date of the chosen day on the right: its time and title, the own state's dot; recorded raids
--- the same with the zone (a click opens their Raid-Log).
+-- A date of the chosen day on the right: time, title, own state's dot; recorded raids the same with the zone (a click opens their Raid-Log).
 local function buildTerm(f, i)
     local b = CreateFrame("Button", nil, f.right)
     b:SetHeight(C.TERM_H)
@@ -797,7 +762,7 @@ end
 local function build(parent)
     local f = W.Page(parent)
     page = f
-    -- the head row: the month between its arrows, "Heute" on the right
+    -- head row: the month between its arrows, "Heute" on the right
     f:Bands({ "row" })
     f.prev = W.ArrowButton(f, "left", T.ARROW, function() local y, m = addMonths(view.y, view.m, -1) showMonth(y, m) ns.Refresh() end)
     f.next = W.ArrowButton(f, "right", T.ARROW, function() local y, m = addMonths(view.y, view.m, 1) showMonth(y, m) ns.Refresh() end)
@@ -1042,16 +1007,14 @@ local function build(parent)
     f:BottomRow({ { f.status, fill = true } }, { f.toCall, f.discord, f.edit, f.remove, f.lineup, f.signup, f.create }, { shown = true })
     f.hint:SetText(L["Klick auf einen Tag: seine Termine und wer kommt. Der Punkt zeigt deinen Stand."])
 
-    -- shown: on the screen, not only the open page of a closed window (that read the calendar on every
-    -- change in the background; the lineup page asks the same)
+    -- shown: on the screen, not only the open page of a closed window (that read the calendar on every change in the background)
     reader = V.Reader({ shown = function()
             local main = _G.AmisiaFrame
             return page ~= nil and page:IsVisible() and (not main or main:IsShown()) and ns.CurrentPage() == "calendar"
         end,
         term = currentTerm, refresh = function() if ns.CurrentPage() == "calendar" then ns.Refresh() end end })
-    -- the chosen date is read when the page shows (and on a click on a day), never from a refresh:
-    -- a read that fails at once would refresh and read again without end
-    -- (on the next frame: the main window shows after its page on the first open)
+    -- the chosen date is read when the page shows (and on a click on a day), never from a refresh: a read that fails at once would refresh and read again without end
+    -- on the next frame: the main window shows after its page on the first open
     f:SetScript("OnShow", function()
         ensureChosen()
         C_Timer.After(0, function() reader.Read(false) end)
@@ -1079,7 +1042,7 @@ local function fillForm(f, day)
     f.typePick:SetValues(types)
     f.typePick:SetValue(form.type)
     local texs = CC().Textures(form.type)
-    -- no instance field where the game names none (Forever, D-142 Nachtrag 2026-11-29)
+    -- no instance field where the game names none (Forever, D-142)
     local withTex = (form.type == 0 or form.type == 1) and #texs > 0
     f.texLabel:SetShown(withTex)
     f.texPick:SetShown(withTex)
@@ -1156,8 +1119,7 @@ local function fillRight(f, terms, raids)
     local inForm = mode == "form" or mode == "edit"
     f.form:SetShown(inForm)
     if inForm then
-        -- the dates of the chosen calendar day (the day's list is the night's: an event before the
-        -- night's start stands under the night before)
+        -- the dates of the chosen calendar day (the day's list is the night's: an event before the night's start stands under the night before)
         local same = {}
         if chosen and at then
             for _, k in ipairs({ key(at - DAY), chosen }) do
@@ -1298,8 +1260,7 @@ local function fillRight(f, terms, raids)
     local rights = inDay and t and CE() and CE().IsEvent(t) and CE().Rights(t) or nil
     local stop = rights and (rights.edit or rights.remove) and CE().Blocker() or nil
     local why = stop and CE().Why(stop) or nil
-    -- neither link although one would expect them (the player's own event, a function the client lacks,
-    -- an event the client's list does not hold): "Löschen" grey, the reason in its tooltip and on a click
+    -- neither link although one would expect them (the player's own event, a function the client lacks, an event the client's list does not hold): "Löschen" grey, reason in its tooltip and on a click
     local explain = rights and not rights.edit and not rights.remove and CE().Explain(t) or nil
     f.edit:SetShown(rights and rights.edit or false)
     f.remove:SetShown(rights and (rights.remove or explain ~= nil) or false)

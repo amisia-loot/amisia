@@ -1,17 +1,13 @@
--- The button "Amisia" at the game's guild window (F-210): Forever's guild and communities window
--- (CommunitiesFrame, Blizzard_Communities, loaded on demand) and the classic guild frame in the friends
--- window (GuildFrame, TBC and Era). A red button of Amisia's own, a child of that frame: it shows and
--- hides with it and never touches the frame's own controls or functions (no hook, nothing replaced).
--- Under the frame's bottom right corner (the communities window has nothing there); in the friends
--- window right of its last tab, where the tab row below the frame has room. A click opens the members
--- page, without the raid module the main window.
+-- The button "Amisia" at the game's guild window (F-210): CommunitiesFrame (Forever) and GuildFrame (TBC, Era).
+-- A child of that frame: shows and hides with it, never touches its controls (no hook). A click opens the
+-- members page, without the raid module the main window.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 local G = T.GUILDBUTTON
 
-local buttons = {}           -- frame name -> the button
+local buttons = {} -- frame name -> button
 ns.GuildButtons = buttons
 
 local function open()
@@ -54,8 +50,7 @@ local function check()
 end
 ns.GuildButtonCheck = check
 
--- Blizzard_Communities loads on demand (the guild key), long after Amisia: the core's ADDON_LOADED is
--- unregistered by then, so a frame of its own listens.
+-- Blizzard_Communities loads on demand, after the core's ADDON_LOADED is unregistered: a frame of its own listens.
 local watch = CreateFrame("Frame")
 watch:RegisterEvent("ADDON_LOADED")
 watch:RegisterEvent("PLAYER_LOGIN")

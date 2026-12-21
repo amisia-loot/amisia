@@ -1,16 +1,12 @@
--- Aufrufe der Gilde (F-211, D-136, spec docs/specs/2026-11-15-gilde-aufrufe.md): a member with Amisia puts
--- up a call (a dungeon, a group quest, help, anything else) with the roles it wants; every member with
--- Amisia sees it on the page Aufrufe (UI/Pages/Calls.lua) and once as a chat line with [Anmelden], signs up
--- with a role by whisper, and the creator invites the signed-up players (one by one or "Alle einladen" in
--- sign-up order up to the roles wanted; more than five turn the group into a raid). Messages (prefix
--- control): EA (the call, GUILD on every change at most every 10 s and as a heartbeat every 5 minutes,
--- WHISPER as the answer to EQ), EJ (a sign-up or a withdrawal, WHISPER to the creator), EX (the end, GUILD),
--- EQ (the question after the login, GUILD; every creator answers with its own call only). Only members of the
--- own guild count; a call is its sender's (keyed by the server's sender name), a sign-up its sender's. The
--- own running call with its sign-ups is saved (AmisiaDB.guildCall) and goes out again after a /reload; a
--- call ends with "Beenden", 2 hours after its time, or (for the others) 10 minutes without an EA. Nothing is
--- sent during the chat lockdown: the action waits with one chat line. The creator may change the own call
--- (GC.Edit, F-219, D-144): a new revision of the same call, its sign-ups kept.
+-- Aufrufe der Gilde (F-211, D-136, docs/specs/2026-11-15-gilde-aufrufe.md): a member with Amisia puts up a call (dungeon, group quest,
+-- help, other) with the wanted roles; members with Amisia see it on the page Aufrufe (UI/Pages/Calls.lua) and once as a chat line with
+-- [Anmelden], sign up with a role by whisper, and the creator invites them (one by one or "Alle einladen" in sign-up order up to the
+-- roles wanted; more than five turn the group into a raid). Messages: EA (the call, GUILD on a change at most every 10 s and a
+-- 5-minute heartbeat, WHISPER as the answer to EQ), EJ (sign-up or withdrawal, WHISPER to the creator), EX (end, GUILD), EQ (question
+-- after login, GUILD; every creator answers with its own call only). Only members of the own guild count; a call and a sign-up are the
+-- sender's (server's sender name). The own call with its sign-ups is saved (AmisiaDB.guildCall) and goes out again after /reload; it
+-- ends with "Beenden", 2 hours after its time, or (for others) 10 minutes without an EA. Nothing is sent in the chat lockdown: the
+-- action waits with one chat line. The creator may change the own call (GC.Edit, F-219, D-144): a new revision, sign-ups kept.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -30,7 +26,6 @@ local TITLE_BYTES, NOTE_BYTES = 120, 240
 local ASK_AFTER, ASK_SPREAD = 20, 20       -- the question after the login: 20 to 40 s
 local REANNOUNCE_AFTER = 5                 -- the own call after a /reload: 5 to 10 s
 local TICK = 1
--- the invites
 local INVITE_GAP = 0.5
 local NO_ANSWER = 90          -- seconds an invite counts as open
 local CONVERT_WAIT = 10
@@ -67,10 +62,7 @@ local function now() return GetTime() end
 
 local function changed() ns.FireSoon("GUILD_CALLS") end
 
----------------------------------------------------------------------------
--- Texts
----------------------------------------------------------------------------
--- s cut to at most chars characters and bytes bytes, never inside a character.
+-- Texts: s cut to at most chars characters and bytes bytes, never inside a character.
 local function cut(s, chars, bytes)
     local out, n, i = {}, 0, 1
     while i <= #s and n < chars do
@@ -83,8 +75,7 @@ local function cut(s, chars, bytes)
     return table.concat(out)
 end
 
--- A title or note as the user typed it: no colour codes, links, bars, control characters or tabs, single
--- spaces, trimmed, at most chars characters (and bytes bytes); nil when nothing is left.
+-- A title or note as typed: no colour codes, links, bars, control characters or tabs, single spaces, trimmed, at most chars characters (and bytes bytes); nil when empty.
 function GC.Clean(text, chars, bytes)
     if type(text) ~= "string" then return nil end
     text = ns.StripCodes(text):gsub("[%c]", " "):gsub("%s+", " "):match("^%s*(.-)%s*$")
@@ -93,16 +84,13 @@ function GC.Clean(text, chars, bytes)
     return text
 end
 
--- The characters of s (UTF-8).
 function GC.Chars(s)
     local n = 0
     for _ in tostring(s or ""):gmatch("[^\128-\191]") do n = n + 1 end
     return n
 end
 
----------------------------------------------------------------------------
 -- Dungeons (only with the module Dungeons & Raids, F-202, F-228)
----------------------------------------------------------------------------
 local function dungeons()
     local D = ns.HasModule("dungeons") and ns.Dungeons
     if not D or type(D.Facts) ~= "function" then return nil end
@@ -131,7 +119,6 @@ function GC.DungeonChoices()
     return out
 end
 
--- A dungeon's name in this client's language, nil when the data lacks the key.
 function GC.DungeonName(key)
     if type(key) ~= "string" then return nil end
     local facts, D = dungeons()
@@ -145,15 +132,11 @@ function GC.DungeonName(key)
     return nil
 end
 
--- What a call shows as its title: the dungeon's name in this client's language, else the sender's title.
 function GC.Title(c)
     return (c.art == "D" and GC.DungeonName(c.key)) or c.title
 end
 
----------------------------------------------------------------------------
--- Times
----------------------------------------------------------------------------
--- An epoch for "20:30" today (a time before now: tomorrow), nil for anything else.
+-- Times: an epoch for "20:30" today (a time before now: tomorrow), nil for anything else.
 function GC.ParseTime(text)
     local h, m = tostring(text or ""):match("^%s*(%d%d?)[:%.](%d%d)%s*$")
     h, m = tonumber(h), tonumber(m)
@@ -169,13 +152,11 @@ end
 local function base(c) return (c.at and c.at > 0) and c.at or c.created or GetServerTime() end
 function GC.EndsAt(c) return base(c) + LIFE end
 
--- "jetzt" or "ab 20:30".
 function GC.WhenText(c)
     if not c.at or c.at == 0 or c.at <= GetServerTime() then return L["jetzt"] end
     return L["ab %s##Aufruf"]:format(date("%H:%M", c.at))
 end
 
--- "noch 1:45 h", "noch 12 min".
 function GC.LeftText(c)
     local left = math.max(0, GC.EndsAt(c) - GetServerTime())
     if left >= 3600 then
@@ -184,9 +165,6 @@ function GC.LeftText(c)
     return L["noch %d min"]:format(math.max(1, math.ceil(left / 60)))
 end
 
----------------------------------------------------------------------------
--- The own call
----------------------------------------------------------------------------
 local function own()
     local c = type(AmisiaDB) == "table" and AmisiaDB.guildCall
     return type(c) == "table" and c or nil
@@ -201,7 +179,6 @@ local function locked()
 end
 GC.Locked = locked
 
--- The counts of the own call: need, signed and in the group per role ({ T, H, S } each).
 local function ownCounts(c)
     local signed, inGroup = { T = 0, H = 0, S = 0 }, { T = 0, H = 0, S = 0 }
     for _, s in ipairs(c.signups) do
@@ -218,7 +195,6 @@ local function full(need, inGroup)
     return true
 end
 
--- need, signed and in group of any call ({ T, H, S }) and whether it is full.
 function GC.Counts(c)
     if c == own() then
         local need, signed, inGroup = ownCounts(c)
@@ -285,8 +261,7 @@ local function newId()
     return ("%04x"):format(math.random(0, 65535))
 end
 
--- The checked fields of a call's spec, or nil and the reason. keepAt: the time the call has (a change may
--- keep it even when it is past).
+-- The checked fields of a call's spec, or nil and the reason. keepAt: the time the call has (a change may keep it even when past).
 local function checked(spec, keepAt)
     spec = type(spec) == "table" and spec or {}
     local art = VALID_ART[spec.art] and spec.art or nil
@@ -310,8 +285,7 @@ local function checked(spec, keepAt)
     return { art = art, key = key, title = title, min = min, at = at, need = need, note = GC.Clean(spec.note, NOTE_CHARS, NOTE_BYTES) }
 end
 
--- Puts up the own call. spec: { art, key, title, min, at (0 now, else an epoch), need = { T, H, S }, note }.
--- true, or nil and the reason.
+-- Puts up the own call. spec: { art, key, title, min, at (0 now, else an epoch), need = { T, H, S }, note }. true, or nil and the reason.
 function GC.Create(spec)
     if type(AmisiaDB) ~= "table" then return nil, L["Noch nicht geladen."] end
     if own() then return nil, L["Du hast schon einen Aufruf. Erst beenden."] end
@@ -332,9 +306,8 @@ function GC.Create(spec)
     return true
 end
 
--- Changes the own call (F-219, D-144): the same id, its sign-ups and declined names kept, a new revision to the
--- guild (EA at most every 10.5 s; in the lockdown once it is over). The time may stay as it is even when past.
--- true (also when nothing changed), or nil and the reason.
+-- Changes the own call (F-219, D-144): the same id, sign-ups and declined names kept, a new revision to the guild (EA at most every
+-- 10.5 s; in the lockdown once over). The time may stay even when past. true (also when nothing changed), or nil and the reason.
 function GC.Edit(spec)
     local c = own()
     if not c then return nil, L["Du hast keinen Aufruf."] end
@@ -352,7 +325,6 @@ function GC.Edit(spec)
     return true
 end
 
--- Ends the own call (EX to the guild; in the lockdown once it is over).
 function GC.End(quiet)
     local c = own()
     if not c then return nil end
@@ -369,7 +341,6 @@ function GC.End(quiet)
     return true
 end
 
--- A sign-up of the own call by name, or nil.
 local function signupOf(name)
     local c = own()
     if not c then return nil end
@@ -380,7 +351,6 @@ local function signupOf(name)
 end
 GC.SignupOf = signupOf
 
--- Whether a guild member is online (true when the roster does not say).
 local function online(name)
     local m = ns.GuildMember(name)
     if not m then return true end
@@ -388,14 +358,10 @@ local function online(name)
 end
 GC.Online = online
 
----------------------------------------------------------------------------
--- Invites (the creator)
----------------------------------------------------------------------------
 local REASON = { combat = L["Nicht im Kampf"], lock = L["Nicht im Bosskampf"], lead = L["Nur als Gruppenleiter"],
                  pvp = L["Nicht im Schlachtfeld"] }
 GC.REASON = REASON
 
--- Why inviting is off now: a code and its text, or nil.
 function GC.InviteBlocked()
     local why
     if inFight() then why = "combat"
@@ -423,13 +389,11 @@ local function inviteUnit(name)
     return true
 end
 
--- Whether a sign-up waits for the answer to an own invite.
 function GC.Invited(name)
     local at = invitedAt[tostring(name):lower()]
     return at ~= nil and now() - at < NO_ANSWER
 end
 
--- Invites one sign-up: true, or nil and the reason (said in the chat by the page).
 function GC.Invite(name)
     local s = signupOf(name)
     if not s then return nil, L["Nicht angemeldet."] end
@@ -445,7 +409,6 @@ function GC.Invite(name)
     return true
 end
 
--- Declines a sign-up: it leaves the list and cannot sign up to this call again.
 function GC.Decline(name)
     local c = own()
     local s, i = signupOf(name)
@@ -456,8 +419,7 @@ function GC.Decline(name)
     return true
 end
 
--- The names "Alle einladen" takes: sign-ups in order, not in the group, online, not invited, as many per
--- role as the role still needs.
+-- The names "Alle einladen" takes: sign-ups in order, not in the group, online, not invited, as many per role as it still needs.
 function GC.InviteList()
     local c = own()
     if not c then return {} end
@@ -538,7 +500,6 @@ step = function()
     schedule(INVITE_GAP)
 end
 
--- "Alle einladen": true, or nil and the reason.
 function GC.InviteAll()
     if not own() then return nil, L["Kein eigener Aufruf."] end
     local _, why = GC.InviteBlocked()
@@ -553,9 +514,6 @@ end
 
 function GC.Running() return run ~= nil end
 
----------------------------------------------------------------------------
--- Signing up (another's call)
----------------------------------------------------------------------------
 function GC.MySignup(low)
     local m = mine[tostring(low):lower()]
     local c = calls[tostring(low):lower()]
@@ -602,9 +560,6 @@ function GC.SignUp(low, role)
 end
 function GC.Withdraw(low) return GC.SignUp(low, nil) end
 
----------------------------------------------------------------------------
--- Others' calls
----------------------------------------------------------------------------
 -- Others' calls, newest first, filtered by art ("all" or nil: every one).
 function GC.List(art)
     local out = {}
@@ -625,7 +580,6 @@ function GC.Focus() return focus end
 function GC.FocusClicks() return focusClicks end
 function GC.SetFocus(low) focus = low and tostring(low):lower() or nil end
 
--- "Heiler, 2 Schaden": what a call still lacks.
 function GC.MissingText(c)
     local need, _, inGroup = GC.Counts(c)
     local parts = {}
@@ -636,7 +590,6 @@ function GC.MissingText(c)
     return table.concat(parts, ", ")
 end
 
--- "Tank 1/1 · Heiler 0/1 · Schaden 2/3" (in the group of wanted).
 function GC.RolesText(c)
     local need, _, inGroup = GC.Counts(c)
     local parts = {}
@@ -654,7 +607,6 @@ end
 local LINK = "addon:Amisia:call:"
 local LINK_COLOUR = "|cff4fb8ff"
 
--- The chat line of a new call: "Vulo sucht: Kloster - Kathedrale (ab 35), Heiler, 2 Schaden [Anmelden]".
 function GC.ChatLine(c)
     local missing = GC.MissingText(c)
     local text = L["%s sucht: %s (ab %d)"]:format(ns.ClassColored(c.by, c.class), GC.Title(c), c.min)
@@ -694,7 +646,6 @@ local function take(name, f)
         if mine[low] and mine[low].id ~= f[1] then mine[low] = nil end
     end
     c.rev, c.art, c.key = rev, f[3], f[4] ~= "-" and f[4] or nil
-    -- another's call switched to "jetzt": its life counts from now here too
     if not fresh and at == 0 and (c.at or 0) > 0 then c.created = GetServerTime() end
     c.title, c.min, c.at = f[5], tonumber(f[6]), at
     c.need, c.signed, c.inGroup = parseTriple(f[8]), parseTriple(f[9]), parseTriple(f[10])
@@ -771,7 +722,6 @@ ns.CommOn("EJ", function(sender, f, chan)
     end)
 end)
 
--- The question after a login: only the own call, by whisper after 0 to 5 s.
 ns.CommOn("EQ", function(sender, f, chan)
     if chan ~= "GUILD" then return end
     local name = ns.TrustName(sender)
@@ -784,9 +734,6 @@ ns.CommOn("EQ", function(sender, f, chan)
     end)
 end)
 
----------------------------------------------------------------------------
--- The clock: the heartbeat, the lockdown's waiting actions, the ends
----------------------------------------------------------------------------
 local function tick()
     local t, server = now(), GetServerTime()
     local c = own()
@@ -812,7 +759,6 @@ end
 C_Timer.NewTicker(TICK, ns.Perf.Wrap("Ticker GuildCalls", tick))
 GC.Tick = tick
 
--- The group changed: who is in it counts as "dabei" (a new revision when the counts changed).
 ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     local c = own()
     if c and lastDigest and digest(c) ~= lastDigest then ownChanged() end
@@ -820,15 +766,13 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     changed()
 end)
 
--- A fraction 0 to 1 of the own name and the clock: the spread after the login without math.random (the
--- other login timers keep the random numbers they had before this file).
+-- A fraction 0 to 1 of the own name and the clock: the spread after login without math.random (other login timers keep their sequence).
 local function spread()
     local n = math.floor((GetTime() or 0) * 1000)
     for i = 1, #(ns.UnitFullName("player") or "") do n = n + ns.UnitFullName("player"):byte(i) * i end
     return (n % 1000) / 1000
 end
 
--- After the login (and a /reload): the question to the guild; the own call goes out again.
 ns.OnEvent("PLAYER_LOGIN", function()
     local f = spread()
     C_Timer.After(ASK_AFTER + f * ASK_SPREAD, function()
@@ -842,10 +786,7 @@ ns.OnEvent("PLAYER_LOGIN", function()
     end
 end)
 
----------------------------------------------------------------------------
--- The chat link
----------------------------------------------------------------------------
--- A click on [Anmelden]: the page Aufrufe at that call.
+-- The chat link: a click on [Anmelden] opens the page Aufrufe at that call.
 function GC.OnLink(_, link)
     if type(link) ~= "string" or link:sub(1, #LINK) ~= LINK then return end
     local id = link:sub(#LINK + 1)
@@ -863,9 +804,6 @@ do
     end
 end
 
----------------------------------------------------------------------------
--- On load: the saved own call checked, dropped 2 hours after its time
----------------------------------------------------------------------------
 local function validName(v) return type(v) == "string" and v ~= "" and #v <= 48 and not v:find("[%c,:|%d]") end
 
 function GC.Loaded(DB)
@@ -911,9 +849,6 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then GC.Loaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
--- Setting
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "guildCalls", label = L["Aufrufe"], order = 61, group = "guild", pages = { "calls" }, items = {
     { key = "guildCalls.chat", type = "toggle", label = L["Neue Aufrufe der Gilde im Chat melden"], default = true,
       tip = L["Eine Zeile mit [Anmelden], wenn ein Gildenmitglied einen Aufruf einstellt; einmal je Aufruf."] },

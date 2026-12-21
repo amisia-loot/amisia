@@ -1,23 +1,9 @@
--- The own characters (F-292, D-219, spec docs/specs/2026-12-12-charaktere.md): what Amisia keeps of each character
--- of this account that was played with the module, and the one list of them for the pages, the card and the search.
---
--- Read is only what the client says about the played character: gold, experience, rest, bags, worn gear and its
--- durability, the place; the bank while the banker's window is open, the mail while the mailbox is open. Changes are
--- gathered (LIM.delay seconds), never in combat, every value through ns.Plain and protected: what cannot be read
--- (secret, not loaded yet) leaves the old value. Nothing goes to the guild, the export or the site; only an account of
--- the player's own, paired or given a code by hand, gets it (F-305, D-229, Gear/CharLinks.lua, Gear/CharSync.lua). The
--- characters of those accounts stand in C.All too, with row.account (their account's id) and row.label (its name).
---
--- Level, item level, guild and professions (ns.AccountChars), raid IDs (ns.RaidIDsOwn) and profession cooldowns
--- (ns.ProfCooldowns.Own) are the core's and are read from there, never kept a second time; a character only the
--- core knows stands in the list too, with "-" for the rest.
---
--- AmisiaDB.chars = { v = 1, list = { [full name] = e }, gone = { [full name] = epoch } }: e = { at = epoch of the last
---   reading, guid, realm, faction = "A"/"H", race, class, level, money (copper), xp, xpMax, rested (experience),
---   resting = in an inn or a capital, zone, dur, durAvg = lowest and average durability (percent), free, slots = bag
---   places, bags, bank, worn = "item:count,..." (one entry per item), bankAt, mail = { { until, copper,
---   "item:count,..." } }, mailAt, mailMore = the mailbox held more than it showed, hidden }. At most 50 characters (the
---   latest read stay). gone: forgotten characters the core still knows; a character's next login takes it out.
+-- The own characters (F-292, D-219, docs/specs/2026-12-12-charaktere.md): what Amisia keeps of each character of this account
+-- played with the module, and the one list for the pages, card and search. Only what the client says about the played character
+-- is read; changes are gathered (LIM.delay), never in combat, every value through ns.Plain (secret or not loaded leaves the old
+-- value). Bank only while the banker's window is open, mail while the mailbox is. Nothing goes to the guild or export; only an own
+-- account (F-305, CharLinks.lua, CharSync.lua) gets it. Level, item level, guild, professions, IDs and cooldowns are the core's, never kept twice.
+-- AmisiaDB.chars = { v = 1, list = { [full name] = e }, gone = { [full name] = epoch } }, at most 50 characters (shape: Chars.lua Check, ARCHITECTURE.md).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -56,8 +42,8 @@ local function validName(v)
 end
 local function validGuid(v) return type(v) == "string" and #v <= 64 and v:find("^Player%-%d+%-%x+$") ~= nil and v or nil end
 
--- What a function of the client answers, every value plain: ok, then up to 13 values (a secret one is nil). ok is false
--- without the function, after an error and when one of the values is secret: then nothing of the answer counts.
+-- What a client function answers, every value plain: ok, then up to 13 values (a secret one is nil). ok is false
+-- without the function, after an error or when a value is secret: then nothing of the answer counts.
 local function ask(fn, ...)
     if type(fn) ~= "function" then return false end
     local r = { pcall(fn, ...) }
@@ -84,7 +70,6 @@ local function changed(own)
     ns.FireSoon("CHARS_CHANGED")
 end
 
--- The characters of other accounts changed (Gear/CharLinks.lua).
 function C.Touch() changed() end
 
 function C.Me()
@@ -101,9 +86,6 @@ function C.MyFaction()
 end
 function C.MaxLevel() return askNumber(_G.GetMaxPlayerLevel) or 60 end
 
----------------------------------------------------------------------------
--- The saved table
----------------------------------------------------------------------------
 local function root(create)
     if type(AmisiaDB) ~= "table" then return nil end
     local d = AmisiaDB.chars
@@ -117,7 +99,6 @@ local function root(create)
 end
 local function list() local d = root(false) return d and d.list or {} end
 
--- The latest by at stay, the played character always.
 local function trim(t, max, atOf)
     local names, me = {}, C.Me()
     for name in pairs(t) do names[#names + 1] = name end
@@ -131,7 +112,6 @@ local function trim(t, max, atOf)
     for i = max + 1, #names do t[names[i]] = nil end
 end
 
--- "item:count,..." of a list { { item, count } } in its order, the counts of one item added up.
 local function pack(entries)
     local sum, order = {}, {}
     for _, x in ipairs(entries) do
@@ -155,8 +135,7 @@ local function cleanItems(v)
     return pack(entries)
 end
 
--- The fields of an entry in their bounds, in place; what is not goes, expired mail too. (Gear/CharLinks.lua checks the
--- characters of another account with it.)
+-- The fields of an entry in their bounds, in place; the rest goes, expired mail too. (CharLinks.lua checks another account's characters with it.)
 function C.CleanEntry(e, t)
     e.at = math.min(e.at, t)
     e.guid = validGuid(e.guid)
@@ -184,7 +163,6 @@ function C.CleanEntry(e, t)
     return e
 end
 
--- AmisiaDB.chars checked when Amisia loads: names, texts and numbers in their bounds, expired mail out.
 function ns.CharsLoaded(db)
     local d = type(db) == "table" and db.chars
     if d == nil then return end
@@ -216,14 +194,9 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.CharsLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
--- Reading the played character
----------------------------------------------------------------------------
--- Each reader returns nil for "cannot be read now".
 
--- The items of the bags ids: { { item, count } }, the places and the free ones of the bags that take any item.
--- nil when one answer is missing or the client has not loaded every item yet (it counts fewer free places than it
--- names items).
+-- Items of the bags ids: { { item, count } }, the places and the free ones of the bags that take any item.
+-- nil when an answer is missing or the client has not loaded every item yet (it counts fewer free places than items).
 local function readBags(ids)
     local api = _G.C_Container
     if type(api) ~= "table" then return nil end
@@ -255,8 +228,7 @@ local function readBags(ids)
     return out, places, free
 end
 
--- The bags worth counting: the backpack and the bags, then the reagent bag and the keyring (a list each) where the
--- client has them. false when an equipped bag is not loaded yet (the backpack always has places).
+-- The bags worth counting: backpack and bags, then reagent bag and keyring where the client has them. false when an equipped bag is not loaded yet.
 local function bagIds()
     local api = _G.C_Container
     if type(api) ~= "table" or (askNumber(api.GetContainerNumSlots, 0) or 0) == 0 then return false end
@@ -303,7 +275,6 @@ local function readXp(e)
     end
     local xp, max = askNumber(_G.UnitXP, "player"), askNumber(_G.UnitXPMax, "player")
     if not xp or not max or max <= 0 then return any end
-    -- no rest: the client answers nothing
     local ok, rested = ask(_G.GetXPExhaustion)
     if setOwn(e, "xp", xp) then any = true end
     if setOwn(e, "xpMax", max) then any = true end
@@ -326,10 +297,9 @@ local function readPlace(e)
     return any
 end
 
--- gear was read since the last loading screen: from then on "nothing worn" is true and not an answer too early
+-- gear was read since the last loading screen: only then "nothing worn" is true and not an answer too early
 local wornSeen = false
 
--- true: changed, false: the same, nil: not readable yet (readDurability too).
 local function readWorn(e, leaving)
     local entries = {}
     for slot = 1, 19 do
@@ -360,7 +330,6 @@ local function readDurability(e, leaving)
         end
     end
     if not low then
-        -- nothing worn that wears out
         if leaving or not wornSeen then return nil end
         if not e.dur then return false end
         e.dur, e.durAvg = nil, nil
@@ -370,7 +339,6 @@ local function readDurability(e, leaving)
     return setOwn(e, "durAvg", math.max(0, math.min(100, math.floor(cur / max * 100 + 0.5)))) or any
 end
 
--- true: changed, false: the same, nil: not loaded yet.
 local function readOwnBags(e)
     local ids, reagent, keys = bagIds()
     if not ids then return nil end
@@ -384,14 +352,12 @@ local function readOwnBags(e)
     return setOwn(e, "free", free) or any
 end
 
--- in combat, or the client does not say
 local function combat()
     local ok, on = ask(_G.InCombatLockdown)
     return not ok or (on and true or false)
 end
 
--- The entry of the played character, made when it is new; another GUID under the same name (a new character) begins
--- afresh. Its name is no longer forgotten.
+-- The played character's entry, made when new; another GUID under the same name (a new character) begins afresh.
 local function ownEntry()
     local me = C.Me()
     local d = me and root(true)
@@ -401,7 +367,6 @@ local function ownEntry()
     local e = d.list[me]
     if type(e) ~= "table" or (guid and e.guid and e.guid ~= guid) then
         e = {}
-        -- a renamed character: its entry moves to the new name, the core forgets the old one
         for old, x in pairs(d.list) do
             if guid and old ~= me and type(x) == "table" and x.guid == guid then
                 e = x
@@ -434,8 +399,8 @@ end
 local dirty = { bags = true, worn = true, dur = true, profs = true }
 local due, tries = false, 0
 
--- Reads what changed into the entry of the played character. leaving: the logout (the client says "not resting" then
--- already: the last answer stays). Returns whether it read (false in combat or without a name).
+-- Reads what changed into the played character's entry. leaving: the logout (the client says "not resting" then already:
+-- the last answer stays). Returns whether it read (false in combat or without a name).
 function C.Collect(leaving)
     if combat() then return false end
     local e, d = ownEntry()
@@ -443,7 +408,6 @@ function C.Collect(leaving)
     local any = readMoney(e)
     if readXp(e) then any = true end
     if not leaving and readPlace(e) then any = true end
-    -- the gear before its durability: that is "nothing wears out" only once gear was read
     if dirty.worn then
         local got = readWorn(e, leaving)
         dirty.worn = got == nil
@@ -476,7 +440,6 @@ local function soon(...)
     C_Timer.After(LIM.delay, function()
         due = false
         if not C.Collect() then return end
-        -- bags or gear the client had not loaded: again, a few times
         local open = dirty.bags or dirty.worn or dirty.dur
         if open and tries < LIM.tries then
             tries = tries + 1
@@ -487,13 +450,9 @@ local function soon(...)
     end)
 end
 
----------------------------------------------------------------------------
--- The bank and the mailbox
----------------------------------------------------------------------------
 local bankOpen, bankDue = false, false
 
--- Whether a tab of the bank has no places although a bag lies in it: not loaded yet (tab i is the bag in slot i of the
--- bank's own bags, as the client's bank window shows them).
+-- Whether a bank tab has no places although a bag lies in it: not loaded yet (tab i is the bag in slot i of the bank's own bags).
 local function tabMissing(ids)
     local api, index = _G.C_Container, _G.Enum and Enum.BagIndex
     local row = type(index) == "table" and index.Characterbanktab
@@ -537,17 +496,14 @@ local function bankClosed()
 end
 ns.OnEvent("BANKFRAME_OPENED", bankOpened)
 ns.OnEvent("BANKFRAME_CLOSED", bankClosed)
--- Forever's windows tell it through the interaction manager too
 ns.OnEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(kind) if ns.IsBanker(kind) then bankOpened() end end)
 ns.OnEvent("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", function(kind) if ns.IsBanker(kind) then bankClosed() end end)
 ns.OnEvent("PLAYERBANKSLOTS_CHANGED", bankSoon)
 
--- mailSeen: the mailbox answered since it opened (before that the client knows no letter)
 local mailOpen, mailSeen, mailDue, mailTries = false, false, false, 0
 
--- The letters the open mailbox shows: those with gold or items and without cash on delivery (an item one has to pay for
--- is not owned); a currency is no item. nil when the client names fewer items of a letter than it holds (not loaded yet);
--- anyway: those it names count.
+-- The letters the open mailbox shows: with gold or items and without cash on delivery (an item one pays for is not owned);
+-- a currency is no item. nil when the client names fewer items of a letter than it holds (not loaded yet); those it names count.
 function C.ReadMail(anyway)
     if not mailSeen or combat() then return false end
     local ok, shown, total = ask(_G.GetInboxNumItems)
@@ -586,7 +542,6 @@ local function mailSoon()
     C_Timer.After(LIM.mailDelay, function()
         if not mailDue then return end
         mailDue = false
-        -- items the client had not loaded: again, a few times
         if C.ReadMail(mailTries >= LIM.tries) == nil then
             mailTries = mailTries + 1
             mailSoon()
@@ -601,7 +556,6 @@ end
 local function mailOpened() mailOpen, mailSeen = true, false end
 local function mailClosed()
     if not mailOpen then return end
-    -- an answer not read yet
     if mailDue then
         mailDue = false
         C.ReadMail()
@@ -612,18 +566,13 @@ ns.OnEvent("MAIL_SHOW", mailOpened)
 ns.OnEvent("MAIL_INBOX_UPDATE", mailAnswer)
 ns.OnEvent("MAIL_CLOSED", mailClosed)
 
----------------------------------------------------------------------------
--- When it reads
----------------------------------------------------------------------------
 local entered = false
 ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, isReload)
     tries = 0
-    -- a loading screen leaves the banker and the mailbox behind
     bankOpen, mailOpen, mailSeen, mailDue, wornSeen = false, false, false, false, false
     soon("bags", "worn", "dur", "profs")
     if entered then return end
     entered = true
-    -- the line about expiring mail once per login: a /reload says nothing again
     if ns.Plain(isReload) == true then return end
     C_Timer.After(LIM.loginLine, function()
         local line = ns.Get("chars.mailHint") and C.MailLine()
@@ -635,7 +584,6 @@ for event, part in pairs({ PLAYER_MONEY = false, PLAYER_XP_UPDATE = false, UPDAT
         SKILL_LINES_CHANGED = "profs" }) do
     ns.OnEvent(event, function() if part then soon(part) else soon() end end)
 end
--- the place at once: at the logout, seconds later in an inn, the client no longer tells it
 for _, event in ipairs({ "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA" }) do
     ns.OnEvent(event, function()
         local e = not combat() and ownEntry()
@@ -647,12 +595,10 @@ ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", function() soon("worn", "dur") end)
 ns.OnEvent("BAG_UPDATE_DELAYED", function()
     tries = 0
     soon("bags")
-    -- Forever's bank tabs are bags: their changes come as bag updates
     bankSoon()
 end)
 ns.OnEvent("PLAYER_REGEN_ENABLED", function()
     soon()
-    -- windows still open whose changes came in the fight
     bankSoon()
     mailSoon()
 end)
@@ -661,10 +607,6 @@ ns.OnEvent("PLAYER_LOGOUT", function()
     C.Collect(true)
 end)
 
----------------------------------------------------------------------------
--- The views
----------------------------------------------------------------------------
--- The letters of an entry that have not expired.
 function C.Mail(e, t)
     local out = {}
     t = t or now()
@@ -674,7 +616,6 @@ function C.Mail(e, t)
     return out
 end
 
--- How many letters of an entry expire within LIM.mailSoon, and when the first does.
 function C.MailSoon(e, t)
     local n, first = 0, nil
     t = t or now()
@@ -687,9 +628,8 @@ function C.MailSoon(e, t)
     return n, first
 end
 
--- The rest of a character as a share of its level (0 to 1.5) and whether it is an estimate: the last reading plus what
--- the time since then gives (the rule of the Classic game; that Forever counts the same is not proven, so the pages say
--- "etwa"). nil at the highest level and without a reading.
+-- The rest of a character as a share of its level (0 to 1.5) and whether it is an estimate: the last reading plus the
+-- time since (Classic's rule; that Forever counts the same is not proven, so the pages say "etwa"). nil at max level or without a reading.
 function C.Rested(name, e, t)
     if type(e) ~= "table" or not e.xpMax or e.xpMax <= 0 or (e.level or 0) >= C.MaxLevel() then return nil end
     local part = math.min(LIM.restMax, (e.rested or 0) / e.xpMax)
@@ -698,10 +638,9 @@ function C.Rested(name, e, t)
     return math.min(LIM.restMax, part + gain), gain > 0
 end
 
--- Every own character, the collected ones and those only the core knows: { { name, me = the played one, e = its entry
--- (nil: never collected), class, level, il, guild, at = last seen, realm, faction, hidden, profs = { { skill, rank, max } },
--- ids = its raid IDs (nil: unknown), cds = its cooldown lines, account, label = another own account's (F-305) } }, by
--- name. hidden: the hidden ones too. Kept until something changes (the saved data, the core's, the day's minute).
+-- Every own character, collected or only known to the core: { { name, me, e = its entry (nil: never collected), class,
+-- level, il, guild, at = last seen, realm, faction, hidden, profs = { { skill, rank, max } }, ids = raid IDs (nil: unknown),
+-- cds, account, label = another own account's (F-305) } }, by name. hidden: the hidden ones too. Kept until something changes.
 -- A character known from both sides (one account on two computers) counts once: the played one and the newer state win.
 local built
 function C.All(hidden)
@@ -751,7 +690,6 @@ function C.All(hidden)
         for _, x in ipairs(ns.CharLinks and ns.CharLinks.Rows(t) or {}) do
             local r = by[x.name]
             if x.name == me then
-                -- the played character is always the own one
             elseif not r then
                 by[x.name] = x
                 rows[#rows + 1] = x
@@ -770,8 +708,8 @@ function C.All(hidden)
     end
     return out, #built.rows - #out
 end
--- The characters of this account alone, the hidden ones left out: what another own account gets (F-305). Second: a table
--- that is another one once the rows were built again.
+-- The characters of this account alone, hidden ones left out: what another own account gets (F-305). Second: a table
+-- that is another one once the rows were rebuilt.
 function C.Own()
     C.All()
     local out = {}
@@ -781,7 +719,6 @@ function C.Own()
     table.sort(out, function(a, b) return a.name < b.name end)
     return out, built
 end
--- the core's raid IDs and cooldowns tell their changes
 for event, key in pairs({ RAIDIDS = "_idsRev", PROF_COOLDOWNS = "_cdsRev" }) do
     C[key] = 0
     ns.Listen(event, function()
@@ -798,7 +735,6 @@ function C.Find(name)
     return nil
 end
 
--- How many cooldown lines of a row are ready.
 function C.Ready(r)
     local n = 0
     for _, l in ipairs(r.cds) do
@@ -807,7 +743,6 @@ function C.Ready(r)
     return n
 end
 
--- The gold of every shown character: the sum, and per realm { { realm, copper } } (most first).
 function C.Money()
     local sum, by, out = 0, {}, {}
     for _, r in ipairs(C.All()) do
@@ -829,15 +764,13 @@ function C.Money()
     return sum, out
 end
 
--- "1.234.567" in German, "1,234,567" in English.
 function C.Thousands(n)
     local s, sep = tostring(math.floor(n)), ns.GERMAN and "." or ","
     for _ = 1, 4 do s = s:gsub("^(%d+)(%d%d%d)", "%1" .. sep .. "%2") end
     return s
 end
 
--- Copper as the client writes money, with its coins: "1.234g 5s 20c"; short: the two largest parts at most, only gold from
--- 100 gold on.
+-- Copper as the client writes money, with coins: "1.234g 5s 20c"; short: the two largest parts at most, only gold from 100 gold on.
 function C.MoneyText(copper, short)
     copper = math.floor(tonumber(copper) or 0)
     local T = ns.Theme
@@ -854,10 +787,8 @@ function C.MoneyText(copper, short)
     return table.concat(out, " ")
 end
 
--- "heute", "gestern", "vor 5 Tagen"
 function C.SeenText(at)
     if not at or at <= 0 then return L["nie"] end
-    -- from noon to noon: a day may have 23 or 25 hours
     local function noon(t)
         local d = date("*t", t)
         return time({ year = d.year, month = d.month, day = d.day, hour = 12 })
@@ -867,15 +798,14 @@ function C.SeenText(at)
     return days == 1 and L["gestern"] or L["vor %d Tagen"]:format(days)
 end
 
--- "in 2 Tagen", "in 5 Std."
 function C.InText(at)
     local left = math.max(0, at - now())
     if left >= 2 * 86400 then return L["in %d Tagen"]:format(math.floor(left / 86400)) end
     return L["in %d Std."]:format(math.max(1, math.floor(left / 3600)))
 end
 
--- A character's name in its class colour, with its crest and realm where they are not the played character's, and the
--- name of its account when it is another one's (bare: without that).
+-- A character's name in its class colour, with crest and realm where they are not the played character's, and its
+-- account's name when another one's (bare: without that).
 function C.NameText(r, bare)
     local s = ns.ClassColored(r.name, r.class)
     local realm, side = C.MyRealm(), C.MyFaction()
@@ -885,7 +815,6 @@ function C.NameText(r, bare)
     return s
 end
 
--- The login's line: whose mail with content expires within three days, nil for none.
 function C.MailLine()
     local parts = {}
     for _, r in ipairs(C.All()) do
@@ -900,9 +829,6 @@ function C.MailLine()
     return L["Post läuft bald ab: %s"]:format(table.concat(parts, ", "))
 end
 
----------------------------------------------------------------------------
--- Hide, show again, forget
----------------------------------------------------------------------------
 function C.SetHidden(name, on)
     local d = root(true)
     if not d or not validName(name) then return false end
@@ -924,7 +850,7 @@ function C.SetHidden(name, on)
     return true
 end
 
--- Forgets a character until it is played again; not the played one (its next reading would bring it back at once) and not
+-- Forgets a character until it is played again; not the played one (its next reading would bring it back) and not
 -- another account's (its next exchange would: the page Accounts removes the whole account).
 function C.Forget(name)
     local d = root(true)
@@ -939,9 +865,7 @@ function C.Forget(name)
     return true
 end
 
----------------------------------------------------------------------------
--- The self-test's line (Core/SelfTest.lua); its report is copied to others, so the gold stands in it as "ok" only
----------------------------------------------------------------------------
+-- The self-test's line (Core/SelfTest.lua); its report is copied to others, so gold stands in it as "ok" only
 function C.ProbeText()
     local function word(v) return v == nil and "?" or tostring(v) end
     local e = {}
@@ -957,9 +881,7 @@ function C.ProbeText()
         got == nil and " (?)" or "", word(e.dur), tabs and #tabs or "?", okM and word(shown) or "?")
 end
 
----------------------------------------------------------------------------
 -- Settings
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "chars", label = L["Charaktere"], order = 70, group = "characters",
     pages = { "characters", "charitems", "charlocks", "characcounts" }, items = {
     { key = "chars.tooltip", type = "toggle", label = L["Deine Charaktere im Item-Tooltip"], default = true,

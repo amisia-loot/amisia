@@ -1,42 +1,11 @@
--- What a run brings besides its time (F-180, D-112): the own character's mob experience, the money it
--- looted and the dungeon's rare mobs seen dead, kept in the running clock of Gear/RunTimes.lua (live.x,
--- live.g, live.rk; saved with it, so a /reload keeps them as it keeps the time) and copied into the run
--- record at its end (run.x, run.g). Counted only while a clock runs and the character stands in its
--- instance; never sent.
--- - Mob XP: the change of the XP bar (UnitXP, UnitXPMax, UnitLevel on PLAYER_XP_UPDATE; a level-up
---   counts the rest of the old bar and the new part, also when the bar wraps before the level changes;
---   PLAYER_LEVEL_UP is not read: during it the client may still name the old level), less the XP of a turned-in quest (QUEST_TURNED_IN
---   names it; it may come just before or just after the bar moves). A secret value (a boss fight) skips
---   the reading: the next plain one (after the fight: PLAYER_REGEN_ENABLED, ENCOUNTER_END) counts the
---   whole step. No chat line and no combat log is read.
--- - Gold: a rise of GetMoney (PLAYER_MONEY) while no merchant, mail, trade, bank, auction house, guild
---   bank or quest reward window is open, less the money of a turned-in quest; a fall (repairs, a
---   purchase, a flight) never counts: the value only grows.
--- - Loot value (F-235, D-169): the vendor price (C_Item.GetItemInfo's sell price) times the count of every
---   item of the own loot lines ("Ihr erhaltet Beute: ...", the client's LOOT_ITEM_SELF and
---   LOOT_ITEM_SELF_MULTIPLE; an item handed over without looting, LOOT_ITEM_PUSHED_SELF: a quest reward,
---   a purchase, is not loot) into live.v; an item the client has not loaded yet counts once
---   GET_ITEM_INFO_RECEIVED brings its price (into the clock it was looted in).
--- - Reputation (F-235): the gains of the client's reputation lines (CHAT_MSG_COMBAT_FACTION_CHANGE, read
---   with the client's FACTION_STANDING_INCREASED and its bonus forms) into live.f, all factions together;
---   a loss never counts, nor a gain while the quest reward window is open or within 3 seconds of a
---   turned-in quest (before or after it). A secret line (a boss fight) is not read.
--- - Rares: a rare of the dungeon (DungeonData.lua rares, or learned) counts as killed when the character
---   sees its creature dead: the target or the mouseover dead (UnitIsDead) with its NPC id in the GUID, or
---   a loot window from its corpse (GetLootSourceInfo). A rare never seen dead stays grey.
--- - Learned rares (F-235): a creature the client classifies "rare" or "rareelite" (UnitClassification)
---   seen inside a 5-player dungeon (not a raid) as the target, under the mouse or as a name plate, alive
---   or dead, is remembered for that dungeon (its NPC id and the client's name, never the client's
---   "Unknown"; no boss and no rare the data knows of any dungeon of the map; on a map of several only once
---   a kill told the dungeon, D-106). Account-wide in AmisiaDB.rares = { v = 1, list = {
---   [dungeon key] = { [NPC id] = { n = name, t = epoch first seen } } } }, at most 12 per key and
---   80 keys (the oldest go); never sent. tools/build_dungeons.py carries them into Data/DungeonData.lua.
--- - Learned currencies (F-265): a currency the character gains (CURRENCY_DISPLAY_UPDATE with a rise, or the
---   own CHAT_MSG_CURRENCY line with its link) inside a 5-player dungeon whose key is sure (as for the rares)
---   is remembered for that dungeon, unless the quest reward window is open or a quest was turned in within
---   3 seconds before or after. Account-wide in AmisiaDB.coins = { v = 1, list = { [dungeon key] =
---   { [currency id] = { n = the client's name, t = epoch first seen } } } }, at most 8 per key and 80 keys;
---   never sent. RG.Coins(key) joins the data's (DungeonData.lua coins) and the learned ones.
+-- What a run brings besides its time (F-180, D-112): mob XP, looted money, loot value, reputation and the dungeon's rare mobs
+-- seen dead, kept in the running clock of RunTimes.lua (live.x, g, v, f, rk; saved with it) and copied into the run record at
+-- its end. Counted only while a clock runs and the character is in its instance; never sent. Data shape: see ARCHITECTURE.md.
+-- XP: change of the XP bar on PLAYER_XP_UPDATE less a turned-in quest's XP; a secret value (boss fight) skips the reading and the
+-- next plain one counts the whole step. PLAYER_LEVEL_UP is not read (the client may still name the old level). Gold: only rises,
+-- not while a merchant, mail, trade, bank, AH, guild bank or quest reward window is open. Loot value (F-235, D-169) and
+-- reputation (F-235) read the client's chat lines, never a secret one. Rares: counted when the creature is seen dead (target,
+-- mouseover, loot source). Learned rares (F-235) and currencies (F-265) are remembered per dungeon in AmisiaDB.rares / .coins.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -73,9 +42,7 @@ local function counting()
     return l
 end
 
----------------------------------------------------------------------------
 -- Quest rewards: taken off the next step, or off the step just counted
----------------------------------------------------------------------------
 local owe = {}      -- [field] = { n, at }: quest XP or money not yet met by a step
 local recent = {}   -- [field] = { n, at, l }: the last step counted into clock l
 
@@ -109,9 +76,6 @@ local function quest(field, n)
     if n > 0 then owe[field] = { n = n, at = clockNow() } end
 end
 
----------------------------------------------------------------------------
--- Mob XP: the XP bar
----------------------------------------------------------------------------
 local bar   -- { lvl, xp, max }: the bar at the last plain reading (this session)
 
 local function readBar()
@@ -160,9 +124,7 @@ function RG.Capped()
     return ns.Plain(call(_G.IsXPUserDisabled)) == true
 end
 
----------------------------------------------------------------------------
 -- Gold: rises of the purse outside the trading windows
----------------------------------------------------------------------------
 local purse          -- the money at the last plain reading (this session)
 local busy = {}      -- the windows open now in which money moves without loot
 for open, close in pairs({ MERCHANT_SHOW = "MERCHANT_CLOSED", TRADE_SHOW = "TRADE_CLOSED", MAIL_SHOW = "MAIL_CLOSED",
@@ -184,9 +146,7 @@ local function moneyStep(count)
 end
 RG.MoneyStep = moneyStep
 
----------------------------------------------------------------------------
 -- Rares seen dead
----------------------------------------------------------------------------
 -- The NPC id in a creature's GUID ("Creature-0-3110-0-47-644-00002E7CF2" -> 644), or nil.
 local function npcOf(guid)
     guid = ns.Plain(guid)
@@ -217,7 +177,6 @@ local function rareDead(npc)
 end
 RG.RareDead = rareDead
 
--- unit dead and a rare of the run's map: killed.
 local function seeUnit(unit)
     -- the cheap question first: UNIT_HEALTH of the target comes often in a fight
     if ns.Plain(call(UnitIsDead, unit)) ~= true then return end
@@ -243,9 +202,7 @@ local function seeLoot()
     end
 end
 
----------------------------------------------------------------------------
 -- The vendor value of the looted items (F-235)
----------------------------------------------------------------------------
 local lootMatch      -- the own loot lines' matchers, built on first use (the global strings are loaded then)
 local pending = {}   -- { id, n, l, at }: items looted before the client knew their price
 local PENDING_AGE = 60   -- seconds a looted item waits for its price
@@ -294,7 +251,6 @@ local function onLoot(text)
     if price then
         addValue(l, price * n)
     else
-        -- the ones waiting too long go (the client never sent their data)
         for i = #pending, 1, -1 do
             if clockNow() - (pending[i].at or 0) > PENDING_AGE then table.remove(pending, i) end
         end
@@ -320,9 +276,6 @@ local function itemArrived(id)
     end
 end
 
----------------------------------------------------------------------------
--- Reputation (F-235)
----------------------------------------------------------------------------
 local repMatch      -- the matchers of the gain lines, the most specific first
 local questAt       -- clockNow() of the last turned-in quest
 local repRecent = {}   -- { n, at, l }: the gains counted in the last seconds (a quest may name itself after)
@@ -345,7 +298,6 @@ local function repGain(text)
     for _, m in ipairs(repMatch) do
         local a = m(text)
         if a then
-            -- the faction is a name, the gain the first whole number after it
             for i = 2, #a do
                 local n = type(a[i]) == "string" and a[i]:match("^%d+$") and tonumber(a[i])
                 if n then return n end
@@ -387,9 +339,6 @@ local function repQuest()
     if back then ns.Fire("RUNTIMES", "gain") end
 end
 
----------------------------------------------------------------------------
--- Rares learned in the game (F-235)
----------------------------------------------------------------------------
 local RARE_CLASS = { rare = true, rareelite = true }
 
 -- a name to keep: plain text, not the client's word for a creature not loaded yet (UNKNOWNOBJECT,
@@ -472,10 +421,9 @@ local function isBoss(key, npc)
     return false
 end
 
--- The dungeon key a creature seen now belongs to and the keys of its map: only in a 5-player dungeon
--- (instance type "party": a raid's elite adds and bosses are no rares to learn). The only key of the
--- map; on a map of several (D-106) the one stood in when that is sure (a kill since entering), else the
--- running clock's when a kill confirmed it; nil where none can be told.
+-- Dungeon key a creature seen now belongs to, and its map's keys: only in a 5-player dungeon (instance type "party"; a
+-- raid's adds and bosses are no rares to learn). The map's only key; on a multi-dungeon map (D-106) the one stood in when
+-- sure (a kill since entering), else the running clock's when a kill confirmed it; nil otherwise.
 local function keyHere()
     local inst, kind = ns.RunTimes.InstanceNow()
     if not inst or kind ~= "party" then return nil end
@@ -522,9 +470,6 @@ local function learn(unit)
 end
 RG.Learn = learn
 
----------------------------------------------------------------------------
--- Currencies learned in the game (F-265)
----------------------------------------------------------------------------
 local MAX_COIN_ID = 999999
 local MAX_COIN_KEY, MAX_COIN = 8, 80   -- learned currencies per key, keys
 
@@ -653,9 +598,7 @@ local function onCurrencyLine(text)
 end
 RG.OnCurrency, RG.OnCurrencyLine = onCurrency, onCurrencyLine
 
----------------------------------------------------------------------------
 -- Events
----------------------------------------------------------------------------
 -- A world entered (also after a /reload): the readings start again from here, nothing counted.
 local function sync()
     xpStep(false)
@@ -703,12 +646,10 @@ ns.Listen("RUNTIMES", function(what)
         owe, recent, pending, repRecent = {}, {}, {}, {}
         sync()
     elseif what == "done" or what == "end" then
-        -- items still waiting for their price belong to the clock that ended
         pending = {}
     end
 end)
 
--- for the tests
 RG._reset = function()
     bar, purse, owe, recent, busy = nil, nil, {}, {}, {}
     pending, repRecent, questAt, lootMatch, repMatch = {}, {}, nil, nil, nil

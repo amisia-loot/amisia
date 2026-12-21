@@ -1,11 +1,8 @@
--- Amisia version check: which Amisia version the guild and the raid run. One hello (HI) into the
--- guild per session after the login and one into the raid on entering it or starting a recording;
--- a question (VQ) on request, answered by whisper after a random delay. Only senders of the own
--- guild count. A newer version is pointed out once per version, and only when an officer or two
--- members run it. The hello names the loaded modules (F-202): a member without the raid module shows
--- as "ohne Raid", not as outdated.
--- The hello also names the client's language (F-209, D-134: GetLocale(), e.g. "deDE"); the player
--- tooltip shows it as "Spielsprache" (ns.VersionLang, UI/UnitInfo.lua).
+-- Version check: which Amisia version the guild and the raid run. One hello (HI) into the guild per session after login and one into the
+-- raid on entering it or starting a recording; a question (VQ) on request, answered by whisper after a random delay. Only senders of the
+-- own guild count. A newer version is pointed out once per version, only when an officer or two members run it. The hello names the
+-- loaded modules (F-202: a member without the raid module shows "ohne Raid", not outdated) and the client language (F-209, D-134:
+-- GetLocale(), e.g. "deDE"; the player tooltip shows it as "Spielsprache", ns.VersionLang, UI/UnitInfo.lua).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -41,9 +38,7 @@ local function versionOn()
     return ns.CommAvailable() and ns.Get("sync.versionCheck") ~= false
 end
 
----------------------------------------------------------------------------
 -- Versions
----------------------------------------------------------------------------
 local function numbers(v)
     local a, b, c = tostring(v or ""):match("^(%d+)%.(%d+)%.(%d+)$")
     return tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0
@@ -58,9 +53,7 @@ function ns.CompareVersion(a, b)
     return 0
 end
 
----------------------------------------------------------------------------
 -- The hello
----------------------------------------------------------------------------
 -- "O" officer view, "L" loot lead, "-" neither.
 local function ownFlags()
     local f = ""
@@ -74,10 +67,8 @@ local function ownKey()
     return s and ns.RaidKey and ns.RaidKey(s) or "-"
 end
 
--- The loaded parts (F-202, D-130; F-228, D-158): "r" the raid part (the core's since F-228, always there;
--- older versions without it ran Amisia without raid), then a letter per loaded module: "g" Ausrüstung,
--- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187), "c" Charaktere (F-292; "rgdtqc" all). Before
--- F-228 "g" stood for all three; before F-253 the quests were part of "d".
+-- The loaded parts (F-202, D-130; F-228, D-158): "r" the raid part (the core's since F-228, always there), then a letter per module: "g" Ausrüstung,
+-- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187), "c" Charaktere (F-292; "rgdtqc" all). Before F-228 "g" stood for all three; before F-253 quests were part of "d".
 local function ownModules()
     return "r" .. (ns.HasModule("gear") and "g" or "") .. (ns.HasModule("dungeons") and "d" or "")
         .. (ns.HasModule("talents") and "t" or "") .. (ns.HasModule("quests") and "q" or "")
@@ -85,8 +76,7 @@ local function ownModules()
 end
 ns.VersionModules = ownModules
 
--- The modules a hello named: lower-case letters (at most 8), else nil (an older Amisia without the
--- field runs every part: nil counts as all).
+-- The modules a hello named: lower-case letters (at most 8), else nil (an older Amisia without the field runs every part).
 local function modulesOf(field)
     if type(field) == "string" and #field <= 8 and field:match("^%l*$") then return field end
     return nil
@@ -155,9 +145,7 @@ local function raidHello()
     if hello("RAID", nil, { key = "HI:RAID" }) then raidHelloAt, raidHelloKey = t, key end
 end
 
--- Before a roll round of a loot lead by "Immer ich" (loot.lead "me", F-340): the raid hears the hello with its "L" first, so a
--- raider who came after the last hello takes the round (Need.lua trusts such a lead only by it). Going first, at most once a
--- minute; true when one went into the queue.
+-- Before a roll round of a loot lead by "Immer ich" (loot.lead "me", F-340): the raid hears the hello with its "L" first, so a late raider takes the round (Need.lua trusts such a lead only by it). Goes first, at most once a minute; true when one was queued.
 local LEAD_HELLO_GAP = 60
 function ns.RaidHelloForRound()
     if not homeRaid() or ns.Get("loot.lead") ~= "me" then return false end
@@ -192,9 +180,7 @@ ns.Listen("RECORDING", function(s)
     if s then scheduleRaidHello() end
 end)
 
----------------------------------------------------------------------------
 -- The question
----------------------------------------------------------------------------
 -- "1 Minute" or "n Minuten", rounded up (whole seconds first: clock steps leave fractions).
 local function minutes(seconds)
     local n = math.max(1, math.ceil(math.floor(seconds + 0.5) / 60))
@@ -231,13 +217,11 @@ function ns.VersionAsk(where)
     if not ok then return nil, why end
     askedAt[where] = t
     ns.Fire("SYNC_VERSIONS")
-    -- the silent members show once the answers had their time
     C_Timer.After((where == "raid" and NO_ANSWER_AFTER or GUILD_ANSWERS_IN) + 0.1, function() ns.Fire("SYNC_VERSIONS") end)
     return true
 end
 
--- Whether a question to "raid" or "guild" was asked in this session and its answers had their time
--- (raid 10 s, guild 16 s): a member who is online and stayed silent then likely has no Amisia (F-237).
+-- Whether a question to "raid" or "guild" was asked this session and its answers had their time (raid 10 s, guild 16 s): an online member who stayed silent then likely has no Amisia (F-237).
 function ns.VersionAnswered(where)
     local at = askedAt[where]
     if not at then return false end
@@ -252,7 +236,6 @@ ns.CommOn("VQ", function(sender, fields, chan)
     if not name then return end
     ns.TrustWait(name, "member", function(ok)
         if not ok or not versionOn() then return end
-        -- the queue ticks every 0.25 s: the spread leaves room for one tick
         if chan == "GUILD" then
             C_Timer.After(1, function() hello("WHISPER", sender, { jitter = 13.75, ttl = 120 }) end)
         else
@@ -261,16 +244,12 @@ ns.CommOn("VQ", function(sender, fields, chan)
     end)
 end)
 
----------------------------------------------------------------------------
 -- What was seen
----------------------------------------------------------------------------
--- A number that grows with every change of the seen list made here (Need.lua keeps its list of
--- raiders with Amisia while it stays).
+-- A number that grows with every change of the seen list made here (Need.lua keeps its raiders-with-Amisia list while it stays).
 local seenRev = 0
 function ns.VersionSeenRev() return seenRev end
 
 local function trim(d)
-    -- counted first: a hello mostly replaces an entry, and the list is only built when it is too long
     local count = 0
     for _ in pairs(d.seen) do count = count + 1 end
     if count <= SEEN_MAX then return end
@@ -286,8 +265,6 @@ end
 function ns.VersionSeen()
     local out, d = {}, db()
     if not d then return out end
-    -- the group once per call (ns.InMyGroup per entry built it again for every name: 40 hellos as a
-    -- raid enters made a second of it), exact names first
     local group = ns.GroupRoster()
     local exact, byFirst = {}, {}
     for _, n in ipairs(group) do
@@ -296,7 +273,6 @@ function ns.VersionSeen()
         byFirst[f] = byFirst[f] or {}
         table.insert(byFirst[f], n)
     end
-    -- the same name, else one of the group with the same first name (ns.SameNameIn matches no other)
     local function inGroup(name)
         if exact[name:lower()] then return true end
         for _, n in ipairs(byFirst[(name:match("^(%S+)") or name):lower()] or {}) do
@@ -343,9 +319,7 @@ function ns.VersionNewer()
     return nil
 end
 
--- The state of the last full check (seen list, warned version, own version) when it left nothing
--- to say: a hello of the own version or an older one can then add nothing (it only takes entries
--- out of the candidates), so only a newer one checks again.
+-- The state of the last full check (seen list, warned version, own version) when it left nothing to say: a hello of the own or an older version adds nothing, so only a newer one checks again.
 local checked = {}
 
 local function checkNewer()
@@ -415,9 +389,7 @@ function ns.VersionLoaded(DB)
     if d.helloAt ~= nil and type(d.helloAt) ~= "number" then d.helloAt = nil end
 end
 
----------------------------------------------------------------------------
 -- The list of the page and the command
----------------------------------------------------------------------------
 local function classOf(name)
     for i = 1, GetNumGroupMembers() or 0 do
         local n, _, _, _, _, class = GetRaidRosterInfo(i)
@@ -427,10 +399,8 @@ local function classOf(name)
     return nil
 end
 
--- The rows of the version list: the own client, every version seen and, 10 s after a raid
--- question, the raid members without an answer ({ missing = true }). Each row: name, v, p, flags,
--- where, at, class, self, m, outdated (older than the highest in the group), tooOld (protocol under
--- the keeper's minimum), noRaid (Amisia without the raid module: neither outdated nor too old, F-202).
+-- The rows of the version list: the own client, every version seen and, 10 s after a raid question, raid members without an answer ({ missing = true }).
+-- Each row: name, v, p, flags, where, at, class, self, m, outdated (older than the highest in the group), tooOld (protocol under the keeper's minimum), noRaid (F-202).
 function ns.VersionRows()
     local rows, me = {}, ns.UnitFullName("player")
     local inRaid = homeRaid()
@@ -453,7 +423,6 @@ function ns.VersionRows()
         if a.where == "raid" or (a.at or 0) == (b.at or 0) then return a.name:lower() < b.name:lower() end
         return (a.at or 0) > (b.at or 0)
     end)
-    -- the highest version in the group (outside a raid: of everyone seen)
     local top
     for _, r in ipairs(rows) do
         if r.v and (r.where == "raid" or not inRaid) and (not top or ns.CompareVersion(r.v, top) > 0) then top = r.v end
@@ -475,8 +444,7 @@ function ns.VersionRows()
     return rows
 end
 
--- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests", "characters" in load
--- order. No field (before F-202) is every module of that time; before F-228 (2.104.0) "g" stood for all three.
+-- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests", "characters". No field (before F-202) is every module of that time; before F-228 "g" stood for all three.
 local MODULE_KEYS = { { "g", "gear" }, { "d", "dungeons" }, { "t", "talents" }, { "q", "quests" }, { "c", "characters", new = true } }
 function ns.VersionModuleKeys(r)
     local out = {}
@@ -484,7 +452,6 @@ function ns.VersionModuleKeys(r)
     local m = r.m
     local all = m == nil or (m:find("g", 1, true) and ns.CompareVersion(r.v, "2.104.0") < 0)
     for _, k in ipairs(MODULE_KEYS) do
-        -- new: no Amisia of that time had it
         if (all and not k.new) or (m and m:find(k[1], 1, true)) then out[#out + 1] = k[2] end
     end
     return out
@@ -507,9 +474,7 @@ local function printList()
     end
 end
 
----------------------------------------------------------------------------
 -- Settings and command
----------------------------------------------------------------------------
 do
     local items = ns.SYNC_SETTINGS.items
     local at = 2
@@ -532,7 +497,6 @@ ns.RegisterSlash("version", { aliases = { "versionen" }, desc = L["Amisia-Versio
     end
     ns.msg(where == "raid" and L["Frage den Raid nach Amisia-Versionen. Die Liste folgt in 10 Sekunden."]
         or L["Frage die Gilde nach Amisia-Versionen. Die Liste folgt in 16 Sekunden."])
-    -- the guild answers by whisper within GUILD_ANSWERS_IN seconds, the raid within NO_ANSWER_AFTER
     C_Timer.After((where == "raid" and NO_ANSWER_AFTER or GUILD_ANSWERS_IN) + 0.1, printList)
 end })
 end)

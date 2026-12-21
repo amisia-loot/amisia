@@ -1,13 +1,7 @@
--- "[Einladen]" behind "<Name> ist jetzt online." (F-197, D-127; every player, on by default with
--- invites.onlineLink): a chat filter on CHAT_MSG_SYSTEM finds the client's own line ERR_FRIEND_ONLINE_SS
--- (a friend or a guild member coming online) and adds an addon link "|Haddon:Amisia:inv:<name>|h". A
--- click (the client's SetItemRef event of addon links, EventRegistry "SetItemRef") invites that player
--- (C_PartyInfo.InviteUnit, else InviteUnit). No link for the player himself, someone already in the
--- group or while this client is in a group it may not invite to; a secret line (the chat lockdown) stays
--- as it is. The name in the line shows in its class colour (invites.onlineClass, on): the class from the
--- guild roster, else from the friend list. When Amisia's language (ui.language) is not the client's,
--- the client's lines "ist jetzt online." and "ist jetzt offline." show in Amisia's language
--- (OI.InLanguage), so the line and its "[Einladen]" speak one language. Sends nothing; nothing is saved.
+-- "[Einladen]" behind "<Name> ist jetzt online." (F-197, D-127; invites.onlineLink): a CHAT_MSG_SYSTEM filter finds
+-- ERR_FRIEND_ONLINE_SS and adds an addon link "|Haddon:Amisia:inv:<name>|h"; a click invites (C_PartyInfo.InviteUnit). No
+-- link for oneself, someone in the group, or when this client may not invite; a secret line (chat lockdown) stays
+-- untouched. Name in class colour (invites.onlineClass); online/offline text in Amisia's language (D-128). Sends and saves nothing.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -20,18 +14,14 @@ local COLOUR = "|cff4fb8ff"
 
 local function enabled() return ns.Get("invites.onlineLink") and true or false end
 
--- A client format as a pattern: its "%s" captured, the rest literal; nil for none.
 local function toPattern(fmt)
     if type(fmt) ~= "string" or fmt == "" then return nil end
-    -- literal first; then "%s" and a positional "%1$s" become captures
     local p = fmt:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
     p = p:gsub("%%%%%d%%%$s", "(.-)")
     p = p:gsub("%%%%s", "(.-)")
     return "^" .. p .. "$"
 end
 
--- The client's line as a pattern: its "%s" (the name in the link, the name shown) captured; nil
--- without the global.
 local linePattern, lineFrom
 local function pattern()
     local fmt = _G.ERR_FRIEND_ONLINE_SS
@@ -45,9 +35,8 @@ local function offlinePattern()
     return offPattern
 end
 
--- The client's lines "ist jetzt online." and "ist jetzt offline." in Amisia's language when it is not
--- the client's (ui.language, D-128): the line rebuilt from Amisia's own words with the client's
--- player link; as it is when both are one language or the line is not one of them.
+-- The client's online/offline lines rebuilt in Amisia's language when ui.language differs (D-128), with the client's
+-- player link; unchanged otherwise.
 function OI.InLanguage(text)
     if ns.LANG == ns.CLIENT_LANG or type(text) ~= "string" then return text end
     local p = pattern()
@@ -62,7 +51,6 @@ function OI.InLanguage(text)
     return text
 end
 
--- The name a line of the client names as coming online, or nil.
 function OI.NameOf(text)
     text = ns.Plain(text)
     local p = type(text) == "string" and pattern()
@@ -70,20 +58,17 @@ function OI.NameOf(text)
     local linked, shown = text:match(p)
     local name = linked or shown
     if type(name) ~= "string" then return nil end
-    -- a player link may carry more fields after the name ("Name-Realm:lineID")
     name = name:match("^([^:|%[%]]+)")
     if not name or name == "" then return nil end
     return name
 end
 
--- Whether this client may invite now: outside a group, or as the leader, or as an assistant of a raid.
 function OI.CanInvite()
     if not IsInGroup() then return true end
     if UnitIsGroupLeader("player") then return true end
     return IsInRaid() and UnitIsGroupAssistant("player") and true or false
 end
 
--- The class token of a guild member or a friend, or nil.
 local function classToken(localized)
     for _, list in ipairs({ _G.LOCALIZED_CLASS_NAMES_MALE or {}, _G.LOCALIZED_CLASS_NAMES_FEMALE or {} }) do
         for token, shown in pairs(list) do
@@ -111,7 +96,6 @@ function OI.ClassOf(name)
     return nil
 end
 
--- The line with the name shown between "[" and "]" in its class colour; as it is without a class.
 function OI.Colour(text, name)
     local class = OI.ClassOf(name)
     if not class then return text end
@@ -125,11 +109,9 @@ local function linkFor(name)
     return ("%s|H%s%s|h[%s]|h|r"):format(COLOUR, PREFIX, name, L["Einladen##online"])
 end
 
--- The chat filter: the line with the link, or it as it is.
 function OI.Filter(_, _, text, ...)
     local name = OI.NameOf(text)
     if not name then
-        -- an offline line: only its language
         local plain = ns.Plain(text)
         if type(plain) == "string" then return false, OI.InLanguage(plain), ... end
         return false, text, ...
@@ -142,7 +124,6 @@ function OI.Filter(_, _, text, ...)
     return false, text .. " " .. linkFor(name), ...
 end
 
--- A click on the link: invites name. true, or false and the reason (said in the chat).
 function OI.Invite(name)
     name = ns.Plain(name)
     if type(name) ~= "string" or name == "" then return false end
@@ -162,7 +143,6 @@ function OI.Invite(name)
     return ok
 end
 
--- the client's event for addon links (all three clients: LinkTypes.AddOn -> EventRegistry "SetItemRef")
 function OI.OnLink(_, link)
     if type(link) ~= "string" or link:sub(1, #PREFIX) ~= PREFIX then return end
     OI.Invite(link:sub(#PREFIX + 1))

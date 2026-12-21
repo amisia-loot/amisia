@@ -1,13 +1,10 @@
--- The talent calculator's rules, without any frame: WoW Forever's talent trees from TalentData.lua
--- (ns.TALENTS, tools/build_talents.py from the client's Trait* tables), plans per class, the row
--- locks and prerequisites as the client applies them, points per level (and with the Talented
--- perk), a short share code, the player's live talents (C_ClassTalents/C_Traits) and the client's
--- own texts with the data as fallback. Pages/Talents.lua draws it.
---
--- A node row of the data: { node, entry, spell, icon, tree, row, col, max ranks, gates, pre, name,
--- text, values }. gates: 0 or { counting group, points, ... }: that many points spent in the nodes
--- of the counting group (the rows above). pre: 0 or node ids; a positive id is "sufficient" (one
--- full source of these is enough), a negative one "required" (that node must be full).
+-- The talent calculator's rules, without any frame: Forever's talent trees from TalentData.lua (ns.TALENTS,
+-- tools/build_talents.py from the client's Trait* tables), plans per class, the row locks and prerequisites as the client applies
+-- them, points per level (and with the Talented perk), a short share code, the player's live talents (C_ClassTalents/C_Traits)
+-- and the client's own texts with the data as fallback. Pages/Talents.lua draws it.
+-- A node row: { node, entry, spell, icon, tree, row, col, max ranks, gates, pre, name, text, values }. gates: 0 or { counting
+-- group, points, ... }: that many points spent in the counting group's nodes (the rows above). pre: 0 or node ids; a positive id
+-- is "sufficient" (one full source of these is enough), a negative one "required" (that node must be full).
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -20,12 +17,11 @@ local NODE, ENTRY, SPELL, ICON, TREE, ROW, COL, MAX, GATES, PRE, NAME, TEXT, VAL
 T.F = { NODE = NODE, ENTRY = ENTRY, SPELL = SPELL, ICON = ICON, TREE = TREE, ROW = ROW, COL = COL, MAX = MAX,
         GATES = GATES, PRE = PRE, NAME = NAME, TEXT = TEXT, VALUES = VALUES }
 
--- the class names when the client gives none (German keys, shown through L)
 local CLASS_NAME = { WARRIOR = N_("Krieger"), PALADIN = N_("Paladin"), HUNTER = N_("Jäger"), ROGUE = N_("Schurke"),
     PRIEST = N_("Priester"), SHAMAN = N_("Schamane"), MAGE = N_("Magier"), WARLOCK = N_("Hexenmeister"), DRUID = N_("Druide") }
 
-local prepared = {}     -- class -> { byId, order[tree], data }
-local treeNames = {}    -- class -> { [tree index] = client name } (false: asked, none)
+local prepared = {}
+local treeNames = {}
 
 function T._reset()
     prepared, treeNames = {}, {}
@@ -34,14 +30,12 @@ end
 local function data() return ns.Data("TALENTS") end
 
 function T.Available()
-    -- the generator's count of classes, while the table waits (opening the window builds nothing)
     local n = ns.DataSize("TALENTS")
     if n then return n > 0 end
     local d = data()
     return type(d) == "table" and type(d.classes) == "table" and next(d.classes) ~= nil
 end
 
--- The prepared class: its data plus the nodes by id and per tree in row/column order.
 function T.Class(cls)
     local d = data()
     local c = d and d.classes and d.classes[cls]
@@ -74,15 +68,13 @@ local function playerClass()
     return cls
 end
 
--- The classes with data: the player's own first, then by class id.
 function T.Classes()
     local d = data()
     local out = {}
     for cls in pairs(d and d.classes or {}) do out[#out + 1] = cls end
     local mine = playerClass()
     table.sort(out, function(a, b)
-        -- the own class first; never "less than" itself (table.sort may compare an element with
-        -- itself and fails on an order function that says so)
+        -- the own class first; never "less than" itself (table.sort may compare an element with itself and fails on an order function that says so)
         if (a == mine) ~= (b == mine) then return a == mine end
         return (d.classes[a].id or 99) < (d.classes[b].id or 99)
     end)
@@ -94,7 +86,6 @@ function T.Max()
     return d and tonumber(d.max) or 51
 end
 
--- The talent points a character has at level with talented ranks of the Talented perk.
 function T.PointsAt(level, talented)
     local d = data()
     if not d then return 0 end
@@ -110,7 +101,6 @@ function T.PointsAt(level, talented)
     return math.min(T.Max(), n)
 end
 
--- The lowest level with at least points talent points; nil when no level gives that many.
 function T.LevelFor(points, talented)
     if (points or 0) <= 0 then return 1 end
     for level = 1, 60 do
@@ -119,9 +109,7 @@ function T.LevelFor(points, talented)
     return nil
 end
 
----------------------------------------------------------------------------
 -- Names and texts: the client's own (German) where it gives one, else the data (enUS)
----------------------------------------------------------------------------
 local function plainString(v)
     v = ns.Plain and ns.Plain(v) or v
     return type(v) == "string" and v ~= "" and v or nil
@@ -171,8 +159,7 @@ function T.NodeIcon(n)
     return (call("C_Spell", "GetSpellTexture", n[SPELL]))
 end
 
--- The text of rank (1 at rank 0): the client's text of that rank, else the data's with the
--- rank's values put in.
+-- The text of rank (1 at rank 0): the client's text of that rank, else the data's with the rank's values put in.
 function T.NodeText(n, rank)
     if not n then return "" end
     rank = math.max(1, math.min(n[MAX], tonumber(rank) or 1))
@@ -185,14 +172,11 @@ function T.NodeText(n, rank)
     end))
 end
 
----------------------------------------------------------------------------
 -- Plans and the rules
----------------------------------------------------------------------------
 function T.NewPlan(cls) return { class = cls, ranks = {} } end
 
 function T.Rank(plan, id) return plan.ranks[id] or 0 end
 
--- Points spent in the plan, or in tree (1-3) only.
 function T.Spent(plan, tree)
     local c = T.Class(plan.class)
     local n = 0
@@ -214,7 +198,6 @@ local function full(c, plan, id)
     return n ~= nil and (plan.ranks[id] or 0) >= n[MAX]
 end
 
--- What keeps node n from taking a point (rank aside): a line per missing requirement.
 local function missing(c, plan, n)
     local out = {}
     local g = n[GATES]
@@ -251,7 +234,6 @@ local function missing(c, plan, n)
     return out
 end
 
--- The requirements of a node the plan does not meet (for the tooltip).
 function T.Missing(plan, id)
     local c = T.Class(plan.class)
     local n = c and c.byId[id]
@@ -259,7 +241,6 @@ function T.Missing(plan, id)
     return missing(c, plan, n)
 end
 
--- Whether node id can take one more point with points to spend at most; else false and why.
 function T.CanAdd(plan, id, points)
     local c = T.Class(plan.class)
     local n = c and c.byId[id]
@@ -277,7 +258,6 @@ function T.Add(plan, id, points)
     return true
 end
 
--- Whether node id can give a point back: every spent point stays valid without it.
 function T.CanRemove(plan, id)
     local c = T.Class(plan.class)
     local r = plan.ranks[id] or 0
@@ -300,7 +280,6 @@ function T.Remove(plan, id)
     return true
 end
 
--- As many points as possible in or out of one node; the number moved.
 function T.AddAll(plan, id, points)
     local n = 0
     while T.Add(plan, id, points) do n = n + 1 end
@@ -313,7 +292,6 @@ function T.RemoveAll(plan, id)
     return n
 end
 
--- All points of one tree back (the other trees' locks count only their own tree).
 function T.ResetTree(plan, tree)
     local c = T.Class(plan.class)
     for id in pairs(plan.ranks) do
@@ -324,10 +302,7 @@ end
 
 function T.Reset(plan) plan.ranks = {} end
 
----------------------------------------------------------------------------
--- The share code: AT1.<CLASS>.<tree 1>.<tree 2>.<tree 3>, one digit per node in row/column order,
--- zeros at the end left out.
----------------------------------------------------------------------------
+-- The share code: AT1.<CLASS>.<tree 1>.<tree 2>.<tree 3>, one digit per node in row/column order, trailing zeros left out.
 function T.Encode(plan)
     local c = T.Class(plan.class)
     local parts = { "AT" .. CODE_VERSION, plan.class }
@@ -339,11 +314,7 @@ function T.Encode(plan)
     return table.concat(parts, ".")
 end
 
--- A build link of the two talent calculator sites (F-127; D-02: read from pasted text, never linked):
---   talentsforever.com/<class>/<level>/<tree 1>-<tree 2>-<tree 3>[-<order>]-<version>
---   wowforevertalents.com/<class>/?t=<version letter><tree 1>-<tree 2>-<tree 3>
--- Their trees are digits in row/column order like the share code; the level, the order and the
--- version are not used. The class token and the three trees; nil when the text holds no such link.
+-- A build link of the two talent calculator sites (F-127; D-02: read from pasted text, never linked): talentsforever.com/<class>/<level>/<t1>-<t2>-<t3>[-<order>]-<version>, wowforevertalents.com/<class>/?t=<version letter><t1>-<t2>-<t3>. Their trees are digits in row/column order like the share code; level, order and version are not used. The class token and the three trees; nil when the text holds no such link.
 local function siteLink(text)
     local low = text:lower()
     local cls, digits = low:match("talentsforever%.com/(%a+)/%d+/([%d%-]+)")
@@ -358,15 +329,13 @@ local function siteLink(text)
     return cls:upper(), { parts[1] or "", parts[2] or "", parts[3] or "" }
 end
 
--- The plan of a code or a site's build link (also inside a line of chat text), rebuilt with the
--- rules; nil and why.
+-- The plan of a code or a site's build link (also inside a line of chat text), rebuilt with the rules; nil and why.
 function T.Decode(text)
     text = tostring(text or "")
     if not text:find("%S") then return nil, L["Kein Code eingegeben."] end
     local cls, parts = siteLink(text)
     if not cls then
-        -- trees at the end without points may be left out ("AT1.MAGE.2"); a sentence's full stop after
-        -- the code is no fourth tree
+        -- trees at the end without points may be left out ("AT1.MAGE.2"); a sentence's full stop after the code is no fourth tree
         local version, rest, after
         version, cls, rest, after = text:match("AT(%d+)%.(%u+)([%.%d]*)(.?)")
         if not version or after:find("%w") or (rest ~= "" and rest:sub(1, 1) ~= ".") then
@@ -393,8 +362,7 @@ function T.Decode(text)
             if r > 0 then want[n[NODE]] = r end
         end
     end
-    -- rebuilt row by row; a prerequisite later in the order (same row, or one the data draws
-    -- upwards) takes another pass
+    -- rebuilt row by row; a prerequisite later in the order (same row, or one the data draws upwards) takes another pass
     local plan = T.NewPlan(cls)
     local all = {}
     for t = 1, 3 do for _, n in ipairs(c.order[t]) do all[#all + 1] = n end end
@@ -419,11 +387,8 @@ function T.Decode(text)
     return plan
 end
 
----------------------------------------------------------------------------
 -- The player's talents in the game
----------------------------------------------------------------------------
--- The live plan of the player's class and { config, spent, free, total, missing }; nil and why
--- when the client gives none (no API, no talent configuration, another class).
+-- The live plan of the player's class and { config, spent, free, total, missing }; nil and why when the client gives none (no API, no talent configuration, another class).
 function T.Live()
     local cls = playerClass()
     local c = T.Class(cls)
@@ -460,17 +425,13 @@ function T.Live()
     return plan, result
 end
 
--- Points per tree (1-3) of the player's live talents, nil when the client gives none.
 function T.LiveTrees()
     local plan = T.Live()
     if not plan then return nil end
     return { T.Spent(plan, 1), T.Spent(plan, 2), T.Spent(plan, 3) }
 end
 
--- Points per tree (1-3) of the character the last NotifyInspect asked for, of class cls (after
--- INSPECT_READY): the inspect talent configuration through C_Traits, else the classic clients'
--- compatibility calls (C_SpecializationInfo.GetSpecializationInfo / GetTalentTabInfo with isInspect).
--- nil when the client tells nothing.
+-- Points per tree (1-3) of the character the last NotifyInspect asked for, of class cls (after INSPECT_READY): the inspect talent configuration through C_Traits, else the classic compatibility calls (C_SpecializationInfo.GetSpecializationInfo / GetTalentTabInfo with isInspect). nil when the client tells nothing.
 function T.InspectTrees(cls)
     local c = T.Class(cls)
     local TR = _G.C_Traits
@@ -508,11 +469,7 @@ function T.InspectTrees(cls)
     return any and pts or nil
 end
 
----------------------------------------------------------------------------
--- What the page keeps: AmisiaDB.talents = { class, level, talented, slot, plans = { [class] = code },
--- plans2 = { [class] = code } }: two plans per class, slot 1 "Primär" (plans) and slot 2
--- "Sekundär" (plans2); slot is the one shown (nil: 1).
----------------------------------------------------------------------------
+-- What the page keeps: AmisiaDB.talents = { class, level, talented, slot, plans = { [class] = code }, plans2 = { [class] = code } }: two plans per class, slot 1 "Primär" (plans), slot 2 "Sekundär" (plans2); slot is the one shown (nil: 1).
 function T.State()
     if type(AmisiaDB) ~= "table" then return { plans = {}, plans2 = {} } end
     local s = type(AmisiaDB.talents) == "table" and AmisiaDB.talents or {}
@@ -523,7 +480,6 @@ function T.State()
     return s
 end
 
--- The plan slot shown: 1 (Primär) or 2 (Sekundär).
 function T.Slot() return T.State().slot == 2 and 2 or 1 end
 function T.SetSlot(slot) T.State().slot = slot == 2 and 2 or nil end
 
@@ -537,8 +493,7 @@ function T.SavePlan(plan, slot)
     if T.Spent(plan) > 0 then list[plan.class] = T.Encode(plan) else list[plan.class] = nil end
 end
 
--- The saved plan of a class in a slot (default the shown one; an empty plan without, or when the
--- code no longer fits the data).
+-- The saved plan of a class in a slot (default the shown one; an empty plan without, or when the code no longer fits the data).
 function T.LoadPlan(cls, slot)
     local code = slotPlans(slot)[cls]
     local plan = type(code) == "string" and T.Decode(code)

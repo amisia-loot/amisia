@@ -1,7 +1,7 @@
--- Amisia comm: the addon message layer between Amisia clients. Two prefixes (control and data), an
--- envelope with the protocol number, packing of tables through the client's own encoding functions,
--- chunking and reassembly, a send queue with its own throttle per prefix that waits in the chat
--- lockdown and reads every send result, no sending in battlegrounds, receive limits per sender.
+-- Comm: the addon message layer between Amisia clients. Two prefixes (control, data), an envelope with the protocol
+-- number, packing through the client's encoding functions, chunking and reassembly, a send queue with its own
+-- throttle per prefix that waits in the chat lockdown and reads every send result, no sending in battlegrounds,
+-- receive limits per sender.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -34,23 +34,20 @@ local BYTE_WINDOW, BYTE_MAX = 60, 20480
 local IGNORE_FOR = 60
 local OPEN_PARTS, OPEN_BYTES = 90, 18000   -- parts and Base64 bytes of the open sets of one sender
 local OUTSIDER_FOR = 60     -- seconds the data parts of a sender outside the guild are dropped unread
--- seconds between two handled messages per sender; a new keeper's gathering (RQ with "G") apart, and a guild
--- queue state with a battleground that popped, was joined or declined (QW with a P, J or L entry: QWP, F-227) apart,
--- and a guild bank pull by whisper (BQ L/C/LC: BQL, F-238) apart from the question to the guild (BQ ? / ?C)
+-- seconds between two handled messages per sender; apart: a new keeper's gathering (RQ "G"), a guild queue state with
+-- a popped/joined/declined battleground (QWP, F-227), a guild bank pull by whisper (BQL, F-238)
 local KIND_GAP = { VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10, GW = 5, JA = 30, JO = 2, JX = 10 }
--- the same per first field: a drop question per week, a drop request per (first) bucket; a source
--- question per kind, a source request per kind and bucket; a roll window answer and a bags-full note per round; a raid
--- sign-up per night; the raid IDs of a character; a soft-reserve question per list (its import epoch);
--- a feedback answer per report id; the group quest state per dungeon; a raid note question per note; a guild
--- order's state per order id and revision, a crafter's step per order id; a departure time per route (F-267)
+-- the same per first field: a drop question per week, a drop request per bucket; a source question per kind, a source
+-- request per kind and bucket; a roll window answer and bags-full note per round; a raid sign-up per night; raid IDs
+-- per character; a soft-reserve question per list; a feedback answer per report id; group quest state per dungeon; a
+-- raid note question per note; a guild order's state per order id and revision; a departure time per route (F-267)
 local KEYED_GAP = { DQ = 60, DR = 60, CQ = 60, CR = 60, WA = 2, WF = 10, AN = 10, IV = 60, SQ = 5, FA = 5, QS = 3, NQ = 5, EJ = 5, OA = 2, OT = 3, ZA = 60 }
 local KEYED_MAX = 64        -- keyed gaps remembered per sender before the old ones are cleared
--- the longest keyed gap: an older mark holds nothing back any more, so a full list drops it
+-- the longest keyed gap: an older mark holds nothing back, so a full list drops it
 local KEYED_GAP_MAX = 0
 for _, gap in pairs(KEYED_GAP) do KEYED_GAP_MAX = math.max(KEYED_GAP_MAX, gap) end
 
--- PARTY only in an own home party (D-97: the routes and points shared with a group of five; D-110: the
--- group's quest state of a dungeon; D-138: the group note)
+-- PARTY only in an own home party (D-97 routes and points, D-110 group quest state, D-138 group note)
 local CHANNELS = { RAID = true, PARTY = true, GUILD = true, WHISPER = true }
 local BLOB_ARTS = { SP = true, SO = true, OP = true, DK = true, CK = true, LC = true, PK = true, KS = true, SR = true, RN = true, AG = true, JC = true }
 -- parts a blob of an art may have (default MAX_PARTS)
@@ -63,9 +60,7 @@ local function now() return GetTime() end
 
 local report = ns.ReportError
 
----------------------------------------------------------------------------
 -- Debug lines (sync.debug): grey, at most 20 a minute
----------------------------------------------------------------------------
 local debugTimes = {}
 local function debugLine(text, always)
     if not ns.Get("sync.debug") then return end
@@ -79,7 +74,6 @@ local function debugLine(text, always)
         if #keep >= 20 then return end
         keep[#keep + 1] = t
     end
-    -- what others sent shows as text: a bar of theirs could draw a texture or a clickable link
     DEFAULT_CHAT_FRAME:AddMessage("|cff999999Amisia Sync: " .. tostring(text):gsub("|", "||") .. "|r")
 end
 
@@ -99,11 +93,8 @@ local function describe(kind, fields)
     return kind .. (fields[1] and (" " .. table.concat(fields, " ")) or "")
 end
 
----------------------------------------------------------------------------
 -- Prefixes
----------------------------------------------------------------------------
--- What the client answered to each registration (the self-test shows it): the result, or the
--- error text of a raising call.
+-- What the client answered to each registration (the self-test shows it): the result, or the error text of a raising call.
 local prefixResults = {}
 
 do
@@ -114,7 +105,6 @@ do
         for _, prefix in ipairs({ PREFIX_CTRL, PREFIX_DATA }) do
             local ok, result = pcall(register, prefix)
             prefixResults[#prefixResults + 1] = { prefix = prefix, ok = ok, result = result }
-            -- 0 success, 1 already registered; 2 invalid and 3 too many prefixes switch the layer off
             if not ok or (result ~= 0 and result ~= 1 and result ~= true) then available = false end
         end
         if not available then
@@ -134,8 +124,7 @@ function ns.CommPrefixResults()
     return out
 end
 
--- The layer works. Every feature checks its own switch besides; sync.enabled stops only the raid
--- state sync (ns.RaidSyncReady, D-165).
+-- The layer works. Every feature checks its own switch too; sync.enabled stops only the raid state sync (ns.RaidSyncReady, D-165).
 function ns.CommReady() return available end
 
 -- The layer works and the raid state sync (awards, plus-one, bench, boss kills) is switched on.
@@ -157,9 +146,7 @@ function ns.CommStats()
     return out
 end
 
----------------------------------------------------------------------------
 -- Packing
----------------------------------------------------------------------------
 local function deflate()
     local e = _G.Enum and Enum.CompressionMethod
     return e and e.Deflate or 0
@@ -202,9 +189,7 @@ function ns.CommChunks(text)
     return out
 end
 
----------------------------------------------------------------------------
 -- Field checks of the received kinds
----------------------------------------------------------------------------
 local function isKey(v) return type(v) == "string" and v:match("^%d%d%d%d%-%d%d%-%d%d:%d+$") ~= nil end
 local function isNum(v, lo, hi)
     local n = type(v) == "string" and v:match("^%d+$") and tonumber(v) or nil
@@ -249,8 +234,7 @@ local function commaList(v, max, ok, allowEmpty)
     return true
 end
 
--- The drop exchange (DropSync.lua): week "w:hhhh:n", bucket "day:inst:hhhh:n", a known kill as its
--- id (8 hex) and the digest of its items (4 hex).
+-- The drop exchange (DropSync.lua): week "w:hhhh:n", bucket "day:inst:hhhh:n", a known kill as id (8 hex) and items digest (4 hex).
 local function weekEntry(e)
     local w, _, n = e:match("^(%d):(%x%x%x%x):(%d+)$")
     return w ~= nil and isNum(w, 0, 3) and isNum(n, 0, 999999)
@@ -269,8 +253,7 @@ local function drPairs(f)
     return true
 end
 
--- The source exchange (CollectSync.lua): a kind "q:hhhh:n", a bucket "bb:hhhh:n" (bb two hex,
--- 00-3f), a known record as 4 hex.
+-- The source exchange (CollectSync.lua): kind "q:hhhh:n", bucket "bb:hhhh:n" (bb two hex, 00-3f), a known record as 4 hex.
 local COLLECT_KINDS = { q = true, s = true, w = true }
 local function collectKindEntry(e)
     local k, n = e:match("^([qsw]):%x%x%x%x:(%d+)$")
@@ -290,9 +273,8 @@ local function needEntry(e)
     return id ~= nil and isNum(id, 1, 9999999) and isNum(min, 0, 99999) and isNum(target, 0, 99999)
 end
 
--- a loot rule "id:kind:value:target" (LootRules.lua): q with 2 or 3 and m with "-" to bank, de or rnd
--- (a random candidate), i with item ids joined by "+" (at most 50) to bank, de or rnd, p with one item
--- id to a player's name ("_" for the space, no digits), r (recipes) with "-" to bank, rnd or a name
+-- a loot rule "id:kind:value:target" (LootRules.lua): q with 2 or 3 and m with "-" to bank, de or rnd (random candidate), i with
+-- item ids joined by "+" (50 at most) to bank, de or rnd, p with one item id to a player's name ("_" for the space, no digits), r (recipes) with "-" to bank, rnd or a name
 local function ruleTarget(v) return v == "bank" or v == "de" or v == "rnd" end
 local function ruleName(v)
     return type(v) == "string" and v ~= "" and #v <= 48 and not v:find("[%s%c,:|+%d]") and not ruleTarget(v:lower())
@@ -451,7 +433,6 @@ local VALID = {
         return true
     end,
     CW = function(f) return #f >= 1 and isNum(f[1], 1, 3600) end,
-    -- loot council (LootPrio.lua): LV <raid key> <hash> <items> from the keeper; LQ <raid key> <own hash>
     LV = function(f) return #f >= 3 and isKey(f[1]) and isHex(f[2], 16) and isNum(f[3], 0, 999) end,
     LQ = function(f) return #f >= 2 and isKey(f[1]) and isHex(f[2], 16) end,
     -- soft-reserves (SoftResShare.lua): SV <import epoch> <hash|-> <reservations> from an officer with
@@ -469,7 +450,6 @@ local VALID = {
         and isNum(f[3], 0, 9999999) end,
     SA = function(f) return #f >= 6 and isNum(f[1], 1, 4e9) and isNum(f[2], 0, 9999999) and isNum(f[3], 0, 8) and isNum(f[4], 0, 5)
         and (f[5] == "-" or (#f[5] <= 200 and f[5]:match("^%d+[%d,]*$") ~= nil)) and (f[6] == "0" or f[6] == "1") end,
-    -- SH <round id> <r|a> <the hard reserves' item ids, comma, or ->
     SH = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "r" or f[2] == "a")
         and (f[3] == "-" or (#f[3] <= 240 and f[3]:match("^%d+[%d,]*$") ~= nil)) end,
     -- SX <round id> <r|a> <the host's own items' ids, comma, or -> (F-311)
@@ -505,7 +485,6 @@ local VALID = {
         elseif k == "n" then
             return (f[4] == "r" or f[4] == "a") and type(f[5]) == "string" and #f[5] <= 240 and (f[5] == "-" or not f[5]:find("[%d;:=|%c]"))
         end
-        -- t: the old host tells the raid who leads the round now (its raiders take him for that round)
         if k == "t" then return type(f[4]) == "string" and #f[4] <= 48 and not f[4]:find("[%d,;:=|%c]") end
         return k == "z" or k == "?"
     end,
@@ -518,7 +497,6 @@ local VALID = {
     TN = function(f)
         if #f < 5 or not isNum(f[1], 1, 4e9) or not isNum(f[2], 1, 6) or not isNum(f[3], 1, 6) or tonumber(f[2]) > tonumber(f[3]) then return false end
         if not isHex(f[4], 16) or type(f[5]) ~= "string" or #f[5] < 1 or #f[5] > 200 or f[5]:find("[%c|]") then return false end
-        -- every % starts a whole escape
         return not f[5]:gsub("%%%x%x", ""):find("%", 1, true)
     end,
     TQ = function(f) return #f >= 2 and (f[1] == "-" or isNum(f[1], 1, 4e9)) and (f[2] == "-" or isHex(f[2], 16)) end,
@@ -643,7 +621,6 @@ local VALID = {
     end,
     GA = function(f) return #f >= 2 and isHex(f[1], 4) and #f[2] == 1 and f[2]:match("^[YNXP]$") ~= nil end,
     GW = function(f) return #f >= 1 and isHex(f[1], 4) end,
-    -- raid IDs (Raid/RaidIDs.lua): IV <character> <class|-> <level> <ids|-> (6 at most); IQ - (an officer asks)
     IV = function(f) return #f >= 4 and charName(f[1]) and CLASS_TOKEN[f[2]] == true and isNum(f[3], 1, 99) and commaList(f[4], 6, lockEntry, true) end,
     IQ = function(f) return #f >= 1 and f[1] == "-" end,
     -- feedback (Core/Feedback.lua): FB <id> <part> <parts 2-4>, part 1: <B|W> <version> <f|t|e> <locale>
@@ -792,11 +769,8 @@ end
 
 local function prefixOf(kind) return kind == "BL" and PREFIX_DATA or PREFIX_CTRL end
 
----------------------------------------------------------------------------
 -- Who may be talked to
----------------------------------------------------------------------------
--- The own echo: exactly the own full name, also with the own realm ending. Never a first name
--- alone (another character with that first name would be deaf to this client).
+-- The own echo: exactly the own full name, also with the own realm ending. Never a first name alone (another character with it would be deaf).
 local function isSelf(sender)
     local me = ns.UnitFullName("player")
     local name = ns.FullName(sender)
@@ -814,14 +788,12 @@ end
 
 local homeRaid, inGuild = ns.HomeRaid, ns.InGuild
 
--- Whispers to players who just went offline (2.94.1): the time of the last whisper to a name and the time
--- the server said the name is offline (its "... ist jetzt offline." or "kein Spieler ... online" line).
+-- Whispers to players who just went offline (2.94.1): time of the last whisper to a name and of the server's "... ist jetzt offline." / "kein Spieler ... online" line.
 local OFFLINE_KEEP, GONE_FOR = 60, 120
 local whisperedAt, goneAt = {}, {}
 local function nameKey(name)
     name = ns.Plain(name)
     if type(name) ~= "string" or name == "" then return nil end
-    -- only the own realm's ending goes: a Forever surname may hold a dash ("Anna Mond-Licht")
     return (ns.StripOwnRealm(name) or name):lower()
 end
 local function gone(target)
@@ -859,9 +831,7 @@ local function inPvP()
     return false
 end
 
----------------------------------------------------------------------------
 -- The lockdown
----------------------------------------------------------------------------
 local function restricted()
     return ns.AddOnRestricted(_G.Enum and Enum.AddOnRestrictionType and Enum.AddOnRestrictionType.Chat or 5)
 end
@@ -875,9 +845,7 @@ local lockCheckedAt = 0
 
 function ns.CommHeld() return held or lockedNow() end
 
----------------------------------------------------------------------------
 -- The send queue
----------------------------------------------------------------------------
 local queue = {}          -- { prefix, text, chan, target, key, expires, ready, tries, kind, desc }
 local foreign = {}        -- D-209: another loot addon's prefix -> { on, registered, handler = fn(text, chan, sender) }
 local msgTokens = { [PREFIX_CTRL] = MSG_BURST, [PREFIX_DATA] = MSG_BURST }
@@ -927,7 +895,6 @@ end
 local function attempt(i)
     local e = queue[i]
     local ok = channelOk(e.chan, e.target, e.anyone)
-    -- a part of another loot addon's message whose switch went off meanwhile
     if ok and e.prefix ~= PREFIX_CTRL and e.prefix ~= PREFIX_DATA and not (foreign[e.prefix] and foreign[e.prefix].on) then ok = false end
     if not ok then
         stats.dropped = stats.dropped + 1
@@ -992,9 +959,7 @@ local function free(e)
     return yes == true
 end
 
--- The next entry that may go now: the first ready control message, else the first ready data part
--- (which leaves bytes for a waiting control message). Entries of lowest priority (opts.low) only
--- while nothing else waits in the queue. nil when nothing may go.
+-- The next entry that may go: the first ready control message, else the first ready data part (leaving bytes for a waiting control message). Lowest priority (opts.low) only while nothing else waits. nil when none.
 local function pick()
     local t = now()
     local urgent = false
@@ -1035,7 +1000,6 @@ pump = function(force)
         if e.expires > t then keep[#keep + 1] = e else stats.expired = stats.expired + 1; fell[#fell + 1] = e end
     end
     queue = keep
-    -- told only once the queue is the new one: a lost callback may send again
     for _, e in ipairs(fell) do lose(e) end
     if #queue == 0 then
         stopTicker()
@@ -1055,8 +1019,7 @@ pump = function(force)
     if #queue == 0 then stopTicker() end
 end
 
--- Puts entries into the queue (the oldest data part, then the oldest control message falls out
--- above 200) and sends what may go.
+-- Puts entries into the queue (above 200 the oldest data part, then the oldest control message falls out) and sends what may go.
 local function enqueue(entries, key)
     if key then
         local keep, at = {}, nil
@@ -1068,7 +1031,6 @@ local function enqueue(entries, key)
             end
         end
         queue = keep
-        -- a single message keeps the place of the one it replaces (one that goes first goes to the front)
         if at and #entries == 1 and not entries[1].first then
             table.insert(queue, at, entries[1])
             entries = {}
@@ -1076,7 +1038,6 @@ local function enqueue(entries, key)
     end
     for _, e in ipairs(entries) do
         if e.first then
-            -- before everything that does not go first, after the ones that already wait to go first
             local at = 1
             while queue[at] and queue[at].first do at = at + 1 end
             table.insert(queue, at, e)
@@ -1134,14 +1095,11 @@ local function envelope(kind, fields)
     return text, parts
 end
 
--- Sends one control message. kind: "HI", "VQ", ...; fields: list of strings; chan "GUILD", "RAID",
--- "PARTY" (only the routes, D-97, the group quest state, D-110, and the group note, D-138) or "WHISPER" with target. opts.ttl (seconds, default 60), opts.key (a waiting entry with the same
--- key is replaced), opts.jitter (random delay of 0 to n seconds before the first try), opts.low
--- (lowest priority: goes only while nothing else waits, ttl default 120), opts.when (a function; the
--- entry waits while it does not return true), opts.sent (a function called once the message went),
--- opts.first (it goes before every waiting message that does not, F-338: the roll window's round), opts.lost (a
--- function called once when it falls without going out: expired, dropped or refused, F-338),
--- opts.anyone (a whisper to a name outside group and guild: only Feedback's FB and FA, D-61).
+-- Sends one control message. kind: "HI", "VQ", ...; fields: list of strings; chan "GUILD", "RAID", "PARTY" (only routes D-97, group
+-- quest state D-110, group note D-138) or "WHISPER" with target. opts: ttl (s, default 60), key (a waiting entry with the same key is
+-- replaced), jitter (random 0 to n s before the first try), low (lowest priority, only while nothing else waits, ttl 120), when (entry
+-- waits until it returns true), sent (called once it went), first (goes before every waiting message that does not, F-338), lost (called
+-- once when it falls without going out: expired, dropped, refused, F-338), anyone (a whisper outside group and guild: only Feedback's FB and FA, D-61).
 function ns.CommSend(kind, fields, chan, target, opts)
     if not available then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
     if kind == "BL" then return nil, L["Daten gehen über CommSendBlob."] end
@@ -1153,14 +1111,11 @@ function ns.CommSend(kind, fields, chan, target, opts)
     return true
 end
 
----------------------------------------------------------------------------
--- Other loot addons' prefixes (D-209, spec docs/specs/2026-12-08-probe-und-fremde-loot-addons.md): read and
--- written only by ForeignRoll.lua and ForeignCouncil.lua, registered only while their switch is on. Their
--- parts go through this queue (its lockdown hold, throttle and channel checks), one token bucket each.
----------------------------------------------------------------------------
+-- Other loot addons' prefixes (D-209, docs/specs/2026-12-08-probe-und-fremde-loot-addons.md): used only by ForeignRoll.lua and
+-- ForeignCouncil.lua, registered only while their switch is on. Their parts go through this queue (lockdown hold, throttle,
+-- channel checks), one token bucket each.
 
--- Registers prefix for reading and writing (on) or stops reading it (off; the client keeps a registered
--- prefix until the next /reload). Returns true when the client took it.
+-- Registers prefix for reading and writing (on) or stops reading it (off; the client keeps it until /reload). Returns true when the client took it.
 function ns.CommForeign(prefix, on, handler)
     if type(prefix) ~= "string" or prefix == PREFIX_CTRL or prefix == PREFIX_DATA then return nil end
     local f = foreign[prefix] or {}
@@ -1180,8 +1135,7 @@ function ns.CommForeign(prefix, on, handler)
     return true
 end
 
--- Queues the parts of one message of another loot addon on prefix (registered with ns.CommForeign): chan
--- "RAID", "PARTY" or "WHISPER" with target; opts.ttl, opts.key as CommSend. Every part keeps its place.
+-- Queues the parts of one message of another loot addon on prefix (ns.CommForeign): chan "RAID", "PARTY" or "WHISPER" with target; opts.ttl, opts.key as CommSend. Every part keeps its place.
 function ns.CommSendForeign(prefix, parts, chan, target, opts)
     local f = foreign[prefix]
     if not available or not f or not f.on then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
@@ -1203,8 +1157,7 @@ function ns.CommSendForeign(prefix, parts, chan, target, opts)
     return true
 end
 
--- Drops the waiting messages sent with opts.key key (a state that may not go any more: the guild queue's QW on
--- entering a battleground, F-227). Returns how many went.
+-- Drops the waiting messages sent with opts.key key (e.g. the guild queue's QW on entering a battleground, F-227). Returns how many went.
 function ns.CommCancel(key)
     local n = 0
     for i = #queue, 1, -1 do
@@ -1216,16 +1169,13 @@ function ns.CommCancel(key)
     return n
 end
 
--- The blob counter starts from the clock, not at 1: receivers remember a finished set (art:key:seq
--- of a sender) for DONE_KEEP seconds, so after a quick /reload a counter from 1 would repeat a recent
--- id and its first blob would be dropped as a late double. The clock moves ten steps a second, faster
--- than any sender sends blobs.
+-- The blob counter starts from the clock, not 1: receivers remember a finished set (art:key:seq) for DONE_KEEP s, so a
+-- counter from 1 after a quick /reload would repeat a recent id and be dropped as a late double. The clock moves ten steps a second.
 local seq = math.floor((GetTime() or 0) * 10) % 999999
 
--- Packs tbl, cuts it into parts and queues them. art "SP", "SO", "OP", "DK", "CK", "LC", "KS", "PK", "SR", "RN", "AG" or "JC"; key the raid
--- key (DK: the bucket key, the same "date:instance" form; CK: "0000-00-00:<kind * 100 + bucket + 1>"; PK:
--- "0000-00-01:<request number>"; SR: "<list date>:<import epoch>"; RN: "<date>:<note id>"). opts as CommSend. Returns true and the
--- number of parts and their bytes.
+-- Packs tbl, cuts it into parts and queues them. art "SP", "SO", "OP", "DK", "CK", "LC", "KS", "PK", "SR", "RN", "AG" or "JC"; key the raid key
+-- (DK: bucket key; CK: "0000-00-00:<kind * 100 + bucket + 1>"; PK: "0000-00-01:<request number>"; SR: "<list date>:<import epoch>";
+-- RN: "<date>:<note id>"). opts as CommSend. Returns true and the number of parts and bytes.
 function ns.CommSendBlob(art, key, tbl, chan, target, opts)
     if not available then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
     if not BLOB_ARTS[art] then return nil, L["Unbekannte Datenart."] end
@@ -1235,7 +1185,6 @@ function ns.CommSendBlob(art, key, tbl, chan, target, opts)
     local packed, err = ns.CommPack(tbl)
     if not packed then return nil, err end
     local chunks = ns.CommChunks(packed)
-    -- translated like every reason here; Raid/Sync.lua and Raid/LootPrio.lua compare it with L["Daten zu groß."]
     if #chunks > (ART_PARTS[art] or MAX_PARTS) then return nil, L["Daten zu groß."] end
     seq = seq % 999999 + 1
     opts = opts or {}
@@ -1256,9 +1205,7 @@ ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
     end)
 end)
 
----------------------------------------------------------------------------
 -- Receiving
----------------------------------------------------------------------------
 local handlers, blobHandlers = {}, {}
 
 function ns.CommOn(kind, fn)
@@ -1281,8 +1228,7 @@ end
 -- per sender (lower case): { times = { t }, bytes = { { t, n } }, ignoreUntil, kinds = { kind -> t },
 -- last = the time of its latest message }
 local senders = {}
--- A sender silent for 10 minutes without an open part set is forgotten: every limit and gap it
--- held (10 s, 60 s, at most 5 minutes) has run out, so a fresh state means the same.
+-- A sender silent for 10 minutes without an open part set is forgotten: every limit it held (at most 5 minutes) has run out.
 local SENDER_IDLE, SENDER_SWEEP = 600, 60
 local sendersSweptAt = 0
 
@@ -1355,8 +1301,7 @@ local function sweep()
     end
 end
 
--- One timer for all open sets: it fires when the oldest of them would be lost and arms itself again
--- for the next (one timer per part would stack up to 60 of them per blob).
+-- One timer for all open sets: fires when the oldest would be lost and re-arms (one timer per part would stack up to 60 per blob).
 local sweepArmed = false
 local function armSweep()
     if sweepArmed then return end
@@ -1379,8 +1324,7 @@ local function dropSet(s, set)
     for j, x in ipairs(s.sets) do if x == set then table.remove(s.sets, j) break end end
 end
 
--- A finished set: unpacked only for a member of the own guild (the roster may have to be read
--- first), then handed to the handlers of its kind.
+-- A finished set: unpacked only for a member of the own guild (the roster may have to be read first), then handed to the handlers of its kind.
 local function finishSet(sender, name, set)
     local text = table.concat(set.parts, "", 1, set.n)
     local function unpack()
@@ -1417,7 +1361,6 @@ local function onPart(s, sender, name, f, chan)
         if x.id == id then set = x break end
     end
     if set and set.n ~= n then
-        -- the same set with another part count: all of it is bad
         dropSet(s, set)
         ns.Fire("COMM_BLOB_LOST", set.sender, set.art, set.key)
         bad("Teile")
@@ -1437,7 +1380,6 @@ local function onPart(s, sender, name, f, chan)
     set.last = now()
     armSweep()
     if not set.parts[i] then
-        -- the open parts and bytes of one sender are bounded before anything is unpacked
         local parts, bytes = 0, 0
         for _, x in ipairs(s.sets) do parts, bytes = parts + x.got, bytes + (x.bytes or 0) end
         if parts + 1 > OPEN_PARTS or bytes + #f[6] > OPEN_BYTES then
@@ -1463,7 +1405,6 @@ local function onMessage(prefix, text, chan, sender)
         text, chan, sender = ns.Plain(text), ns.Plain(chan), ns.Plain(sender)
         if type(text) ~= "string" or type(chan) ~= "string" or type(sender) ~= "string" or sender == "" then return end
         if chan ~= "RAID" and chan ~= "PARTY" and chan ~= "WHISPER" then return end
-        -- the own messages echo back from the group channel
         if isSelf(sender) then return end
         stats.foreign = (stats.foreign or 0) + 1
         local ok, err = pcall(f.handler, text, chan, sender)
@@ -1528,11 +1469,7 @@ local function onMessage(prefix, text, chan, sender)
     end
     if kind == "BL" then
         if not ns.CommPacking() then return end
-        -- no blob art goes to the guild channel (each is RAID or WHISPER): parts there are dropped
-        -- unread, before they could be unpacked (security audit 2026-10-17)
         if chan ~= "RAID" and chan ~= "WHISPER" then return bad("Kanal") end
-        -- data only from members of the own guild: an outsider's parts are dropped from the first
-        -- one on, unread, for a minute
         if s.outsider and now() < s.outsider then return end
         local name = ns.TrustName(sender) or sender
         if ns.IsVerifiedMember(name) == false then
@@ -1546,11 +1483,8 @@ end
 
 ns.OnEvent("CHAT_MSG_ADDON", onMessage)
 
----------------------------------------------------------------------------
--- A player went offline (2.94.1): the whispers to the name waiting in the queue go, new ones wait GONE_FOR
--- seconds (a message from the name ends that), and the server's "no player named ... online" line for a
--- name Amisia whispered within OFFLINE_KEEP stays out of the chat.
----------------------------------------------------------------------------
+-- A player went offline (2.94.1): whispers to the name in the queue go, new ones wait GONE_FOR s (a message from the name ends that),
+-- and the server's "no player named ... online" line for a name Amisia whispered within OFFLINE_KEEP stays out of the chat.
 local function lineName(text, global)
     text = ns.Plain(text)
     local pattern = type(text) == "string" and ns.TemplatePattern(rawget(_G, global)) or nil
@@ -1568,8 +1502,7 @@ local function dropWhispers(k)
     end
 end
 
--- Whether a system line is the server's answer to a whisper of Amisia's to a player who is offline; and that
--- player's name key (lower case, no realm; F-221: the layer search lets the name rest).
+-- Whether a system line is the server's answer to a whisper of Amisia's to an offline player; and that name's key (lower case, no realm; F-221).
 function ns.CommOfflineLine(text)
     local k = lineName(text, "ERR_CHAT_PLAYER_NOT_FOUND_S")
     local at = k and whisperedAt[k]
@@ -1588,7 +1521,6 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
 end)
 -- a message from the name: it is back
 ns.OnEvent("CHAT_MSG_ADDON", function(_, _, _, sender)
-    -- every addon's messages come here: nothing to do while nobody is marked gone
     if next(goneAt) == nil then return end
     local k = nameKey(sender)
     if k then goneAt[k] = nil end
@@ -1606,9 +1538,7 @@ do
     end
 end
 
----------------------------------------------------------------------------
 -- Settings and the sync command
----------------------------------------------------------------------------
 -- The "sync" settings section; later parts add their items to SYNC_SETTINGS.items and register it
 -- again.
 ns.SYNC_SETTINGS = { key = "sync", label = L["Sync und Version"], order = 85, group = "amisia", pages = { "about", "versions" }, items = {
@@ -1635,7 +1565,6 @@ ns.RegisterSlash("sync", { args = SYNC_USAGE, desc = L["Stand des Abgleichs"], r
             ns.msg(L["Addon-Nachrichten sind nicht verfügbar."])
             return
         end
-        -- the raid sync tells its state itself (word ""); the layer alone says its queue
         if syncWords[""] then return syncWords[""](more) end
         ns.msg(L["Sync %s · %d Nachrichten warten%s."]:format(ns.Get("sync.enabled") ~= false and L["an"] or L["aus"],
             #queue, ns.CommHeld() and L[" (Sperre)"] or ""))

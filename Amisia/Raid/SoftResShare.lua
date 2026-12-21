@@ -1,31 +1,24 @@
--- Amisia soft-reserves shared with the raid (F-107, spec 2026-10-17 part A, D-53). An officer in the
--- officer view with a list he took himself (AmisiaDB.softres without "from") announces it: "SV <import
--- epoch> <hash> <reservations>" into the raid 10 s after a change, every 240 s and soon after someone
--- joins. A client with another state asks by whisper "SQ <epoch> <own hash>"; the officer answers
--- with the whole list as blob "SR" (key "<list date>:<epoch>"; three or more askers within 2 s: one
--- send into the raid). Only a verified officer of the own guild in the own group is listened to, a
--- list is taken only when asked for and checked whole, and its hash must be the one announced.
--- Raiders and officers without an own list take it (AmisiaDB.softres with "from" = the officer);
--- an officer with an own list in the officer view gets it only as an offer (memory, until /reload)
--- and takes it with "Liste übernehmen" on the page. The newest import wins (equal: the smaller name).
--- "SV <epoch> - 0" after clearing: who holds that officer's list of that epoch clears it too.
+-- Soft-reserves shared with the raid (F-107, spec 2026-10-17 part A, D-53): an officer with a list he took himself announces SV
+-- into the raid; a client with another state asks SQ by whisper and gets the list as blob "SR" (docs/ARCHITECTURE.md). Only a
+-- verified officer of the own guild in the own group is heard; a list is taken only when asked for, checked whole, and its hash
+-- must match. An officer with an own list gets another only as an offer. The newest import wins. "SV <epoch> - 0": clear.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local SV_EVERY = 240           -- an officer repeats his state this often
-local SV_GAP = 10              -- and not more often than this after a change
-local ANSWER_AFTER = 2         -- requests within this go out together
-local ANSWER_RAID = 3          -- this many requesters: one send into the raid
-local ANSWER_EVERY = 30        -- one blob per asker and list state this often
+local SV_EVERY = 240
+local SV_GAP = 10
+local ANSWER_AFTER = 2
+local ANSWER_RAID = 3
+local ANSWER_EVERY = 30
 local MAX_RAIDERS, MAX_ITEMS, MAX_HARD = 100, 2000, 200
 local MAX_NAME, MAX_NOTE, MAX_ID = 48, 60, 9999999
 
-local lastSV                   -- { at, h, t }: the last own announcement
+local lastSV
 local asks = {}
-local answered = {}            -- asker -> { h, t }: the last blob sent to him
-local wanted = {}              -- officer name -> { at, h }: the list asked for
-local offer                    -- { from, at, h, sr }: a newer list for an officer with his own
+local answered = {}
+local wanted = {}
+local offer
 local stats = { sent = 0, taken = 0, offered = 0, refused = 0, cleared = 0 }
 
 local function now() return GetTime() end
@@ -35,23 +28,17 @@ local report = ns.ReportError
 
 local homeRaid = ns.HomeRaid
 
--- The list this client may announce: its own (not one received, not a hidden one), in the officer view.
 local function ownList()
     local sr = AmisiaDB and AmisiaDB.softres
-    -- a raid with hidden reserves on softres.it stays with who imported it (D-223)
+    -- A raid with hidden reserves on softres.it stays with who imported it (D-223).
     if not sr or sr.from or sr.hidden or not ns.IsOfficerView() then return nil end
-    -- an open SR round (F-309) goes out by its own messages; the list is shared once it is closed
     if type(sr.round) == "table" and sr.round.open then return nil end
-    -- an expired list is shared no more (it goes aside at the next check)
     if ns.SoftResExpired and ns.SoftResExpired(sr) then return nil end
     if (tonumber(sr.count) or 0) == 0 and not (type(sr.hard) == "table" and next(sr.hard)) then return nil end
     if type(sr.at) ~= "number" then sr.at = ns.ServerTime() end
     return sr
 end
 
----------------------------------------------------------------------------
--- The list as it travels: names sorted, a name's items sorted with doubles repeated
----------------------------------------------------------------------------
 local function sortedNames(sr)
     local set, out = {}, {}
     for _, names in pairs(sr.byItem or {}) do
@@ -63,7 +50,6 @@ local function sortedNames(sr)
     return out
 end
 
--- { v = 1, at, d, sid, r = { { n, c, i, o, p } }, h = { { id, to, note } } } of a stored list.
 local function payloadOf(sr)
     local items = {}
     for item, names in pairs(sr.byItem or {}) do
@@ -94,7 +80,6 @@ local function payloadOf(sr)
     return { v = 1, at = sr.at, d = sr.date, sid = sr.sid, r = r, h = h }
 end
 
--- The hash of a list: what travels, in one text.
 local function hashOf(sr)
     local p = payloadOf(sr)
     local lines = { tostring(p.d or "") .. "|" .. tostring(p.sid or "") }
@@ -110,7 +95,6 @@ ns.SoftResHash = hashOf
 
 local function count(sr) return tonumber(sr.count) or 0 end
 
--- A received list checked whole, as a stored list; nil when anything is off.
 local function checkList(tbl, at)
     if type(tbl) ~= "table" or tbl.v ~= 1 or tbl.at ~= at or type(tbl.r) ~= "table" or type(tbl.h) ~= "table" then return nil end
     if type(tbl.d) ~= "string" or not tbl.d:match("^%d%d%d%d%-%d%d%-%d%d$") then return nil end
@@ -157,13 +141,10 @@ local function checkList(tbl, at)
     return sr
 end
 
----------------------------------------------------------------------------
--- Sending
----------------------------------------------------------------------------
-local refusedHash             -- the hash of an own list a receiver would refuse (said once)
+local refusedHash
 
--- Announces the own list. The receivers keep 8 s between two SV of a sender (Comm's KIND_GAP): a
--- new list or a clear waits for SV_GAP after the last one, so none is dropped there.
+-- Announces the own list. Receivers keep 8 s between two SV of a sender (Comm's KIND_GAP): a new list or clear waits SV_GAP
+-- after the last one, so none is dropped.
 local function sendSV()
     if not shareOn() or not homeRaid() then lastSV = nil return end
     local sr = ownList()
@@ -176,7 +157,6 @@ local function sendSV()
     end
     if refusedHash == h then return end
     if not checkList(payloadOf(sr), sr.at) then
-        -- an entry the receivers would refuse (a list of an older version): nothing goes out
         refusedHash = h
         ns.msg(L["Soft-Reserves: diese Liste lässt sich nicht teilen (ungültige Einträge). Bitte neu einfügen."])
         return
@@ -186,8 +166,8 @@ local function sendSV()
     end
 end
 
--- The batched answers (PointsSync and LootPrio use them too): ns.AnswerBatch(send) gives ask(), which
--- runs send() ANSWER_AFTER s after the first request, so requests within it go out together.
+-- The batched answers (PointsSync and LootPrio use them too): ns.AnswerBatch(send) gives ask(), which runs send()
+-- ANSWER_AFTER s after the first request, so requests within it go out together.
 function ns.AnswerBatch(send)
     local waiting = false
     return function()
@@ -201,8 +181,8 @@ function ns.AnswerBatch(send)
     end
 end
 
--- Answers the askers who with send(chan, target, opts): ANSWER_RAID or more get one send into the
--- raid, the others a whisper each (queue key "<kind>:<sender>").
+-- Answers the askers who with send(chan, target, opts): ANSWER_RAID or more get one send into the raid, the others a whisper
+-- each (queue key "<kind>:<sender>").
 function ns.AnswerAskers(who, kind, send)
     if #who >= ANSWER_RAID then
         send("RAID", nil, { ttl = 600, low = true })
@@ -215,12 +195,10 @@ local function sendList()
     local sr = ownList()
     local who = {}
     for s, at in pairs(asks) do
-        -- an asker of a list replaced since he asked waits for the next SV (he would refuse it)
         if sr and at == sr.at then who[#who + 1] = s end
     end
     asks = {}
     if not sr or not shareOn() then return end
-    -- one answer per asker and state in ANSWER_EVERY (an asker repeating SQ gets no blob each time)
     local h, t = hashOf(sr), now()
     local fresh = {}
     for _, w in ipairs(who) do
@@ -247,8 +225,6 @@ end
 
 local askList = ns.AnswerBatch(sendList)
 
--- After an import: announce at once (the window's "Übernehmen", "/amisia sr <code>"). Whether the
--- list goes to the raid.
 function ns.SoftResShareNow()
     if not shareOn() or not homeRaid() or not ownList() then return false end
     if lastSV then lastSV.h = nil end
@@ -257,8 +233,8 @@ function ns.SoftResShareNow()
     return true
 end
 
--- The own list was cleared: the raid hears it once ("-"), so the copies of it go too (after SV_GAP
--- since the last SV, which the receivers' gap would drop otherwise).
+-- The own list was cleared: the raid hears it once ("-"), so the copies go too (after SV_GAP since the last SV, which the
+-- receivers' gap would otherwise drop).
 local clearGen = 0
 function ns.SoftResShareCleared(sr)
     offer = nil
@@ -276,9 +252,7 @@ function ns.SoftResShareCleared(sr)
     send()
 end
 
----------------------------------------------------------------------------
 -- Receiving
----------------------------------------------------------------------------
 -- Whether a list (from, at) beats the one held (sr): newer wins, equal by the smaller name.
 local function beats(from, at, sr)
     if not sr then return true end
@@ -287,9 +261,8 @@ local function beats(from, at, sr)
     return from < (sr.from or "")
 end
 
--- Whether this client takes lists only as offers (an officer with his own list).
--- An officer keeps his own list in the raider view too (only a player without the officer rank, by
--- a roster that can be read, takes a newer list over an own one).
+-- Whether this client takes lists only as offers (an officer with his own list). An officer keeps his own list in the raider
+-- view too (only a player without the officer rank, by a readable roster, takes a newer list over an own one).
 local function offerOnly()
     local sr = AmisiaDB and AmisiaDB.softres
     if sr == nil or sr.from ~= nil then return false end
@@ -297,7 +270,6 @@ local function offerOnly()
     return ns.IsVerifiedOfficer(ns.UnitFullName("player")) ~= false
 end
 
--- The offer, while it still beats the own list (an own import after it makes it old).
 local function liveOffer()
     if not offer or not offerOnly() then return nil end
     if not beats(offer.from, offer.at, AmisiaDB.softres) then offer = nil return nil end
@@ -309,7 +281,6 @@ function ns.SoftResWithdrawn(name, at)
     local roster = ns.GroupRoster()
     local function his(from, t) return from ~= nil and t == at and ns.SameNameIn(from, name, roster) end
     if offer and his(offer.from, offer.at) then offer = nil; ns.Refresh() end
-    -- a list still on its way is taken no more
     for from, w in pairs(wanted) do
         if his(from, w.at) then wanted[from] = nil end
     end
@@ -396,13 +367,11 @@ ns.CommOnBlob("SR", function(sender, tbl, chan, key)
     end)
 end)
 
--- The offered list for the page: { from, at, n }, or nil.
 function ns.SoftResOffer()
     local o = liveOffer()
     return o and { from = o.from, at = o.at, n = o.sr.count } or nil
 end
 
--- Takes the offered list in place of the own one (the page's "Liste übernehmen").
 function ns.TakeSoftResOffer()
     if not liveOffer() then return false end
     if ns.SRRound then ns.SRRound.Finish() end
@@ -418,7 +387,6 @@ end
 
 function ns.SoftResShareStats() return stats end
 
--- someone joined: the next tick announces again (within SV_GAP)
 local members = 0
 ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     local n = GetNumGroupMembers() or 0

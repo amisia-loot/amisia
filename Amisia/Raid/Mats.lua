@@ -1,33 +1,26 @@
--- Amisia raid materials: the list of guild materials is learned, not named in the code. A trade
--- good (or reagent) of the quality setting that drops in a loot window, is looted or is handed out
--- while a raid is recorded goes into AmisiaDB.mats = { [itemID] = { name, q, first, manual, hide } }.
--- ns.MATS and ns.MAT_ORDER (Core.lua) are rebuilt from it in place, in the order first seen, so the
--- material loot (L lines), the guild bank count (K/B lines), the pages and the loot announcement
--- read it as before. An officer takes a material out (it stays remembered as hidden, so it is not
--- learned again) or adds one by link.
+-- Raid materials: the guild material list is learned, not named in code. A trade good or reagent of the quality setting
+-- that drops, is looted or handed out in a recorded raid goes into AmisiaDB.mats; ns.MATS and ns.MAT_ORDER (Core.lua) are
+-- rebuilt from it in place. An officer hides a material (remembered) or adds one by link.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local CAP = 40            -- materials in the list at most
-local HIDDEN_CAP = 100    -- materials taken out that are remembered, oldest go first
+local CAP = 40
+local HIDDEN_CAP = 100
 ns.MAT_CAP = CAP
 
--- Item classes of raid materials: trade goods, and reagents (the class some raid drops of the
--- classic item data carry). Trade goods of the enchanting subclass come from disenchanting.
 local ItemClass = Enum and Enum.ItemClass
 local CLASS_TRADEGOODS = ItemClass and ItemClass.Tradegoods or 7
 local CLASS_REAGENT = ItemClass and ItemClass.Reagent or 5
 local SUB_ENCHANTING = 12
 
-local DB          -- AmisiaDB, set by MatsLoaded
-local fullNoted   -- the "list is full" note was given this session
+local DB
+local fullNoted
 
 local function msg(text) if ns.msg then ns.msg(text) end end
 
 local function visible(e) return type(e) == "table" and not e.hide end
 
--- Item class and subclass, also for items the client has not cached (GetItemInfoInstant).
 local function itemClass(id)
     local instant = C_Item and C_Item.GetItemInfoInstant
     if instant then
@@ -76,7 +69,6 @@ local function countVisible()
     return n
 end
 
--- The visible materials in the order first seen: { id, name, q, first, manual }.
 function ns.MatEntries()
     local out = {}
     if not (DB and DB.mats) then return out end
@@ -90,7 +82,6 @@ function ns.MatEntries()
     return out
 end
 
--- The saved entry of a material, or nil.
 function ns.MatInfo(id)
     return DB and DB.mats and DB.mats[id] or nil
 end
@@ -101,7 +92,6 @@ function ns.HiddenMatCount()
     return n
 end
 
--- ns.MATS and ns.MAT_ORDER from AmisiaDB.mats, filled in place (other files hold the tables).
 local function rebuild()
     wipe(ns.MATS)
     wipe(ns.MAT_ORDER)
@@ -127,7 +117,6 @@ local function pruneHidden()
     for i = 1, #hidden - HIDDEN_CAP do DB.mats[hidden[i].id] = nil end
 end
 
--- Puts an item on the list when it qualifies; first: when it was seen. Returns true when it is new.
 local function learn(id, link, q, first)
     if not (DB and DB.mats) or not ns.Get("mats.learn") then return false end
     id = tonumber(id)
@@ -148,7 +137,6 @@ local function learn(id, link, q, first)
     return true
 end
 
--- An item met in the running raid recording: looted, in a loot window or handed out.
 function ns.LearnMat(id, link, q)
     if not (ns.Active and ns.Active()) then return false end
     if not learn(id, link, q) then return false end
@@ -159,11 +147,9 @@ function ns.LearnMat(id, link, q)
     return true
 end
 
--- By hand (an officer): any item. Returns ok and the message for the chat.
 function ns.AddMat(item)
     if not (DB and DB.mats) then return false, L["Amisia ist noch nicht geladen."] end
     local id = tonumber(item) or ns.ItemID(item)
-    -- a whole positive id only ("0" or "-5" made a junk entry and a B line until the next load)
     if not id or id < 1 or id % 1 ~= 0 then return false, L["Kein Gegenstand erkannt. Mit Shift-Klick einen Link einfügen."] end
     local link = type(item) == "string" and item or nil
     local e = DB.mats[id]
@@ -182,7 +168,6 @@ function ns.AddMat(item)
     return true, L["%s steht jetzt in der Materialliste."]:format(DB.mats[id].name)
 end
 
--- Takes a material out; it stays remembered, so it is not learned again.
 function ns.RemoveMat(item)
     if not (DB and DB.mats) then return false, L["Amisia ist noch nicht geladen."] end
     local id = tonumber(item) or ns.ItemID(item)
@@ -194,7 +179,6 @@ function ns.RemoveMat(item)
     return true, L["%s ist aus der Materialliste heraus. /amisia mats add <Link> holt es zurück."]:format(e.name)
 end
 
--- Raids recorded before the list was learned teach their materials once.
 local function learnFromSessions()
     for _, s in ipairs(DB.sessions or {}) do
         local start = tonumber(s.start) or 0
@@ -209,8 +193,8 @@ local function learnFromSessions()
     end
 end
 
--- On ADDON_LOADED (Core.lua), after the raids are in shape: cleans the saved list, learns from the
--- raids recorded before it once, and builds ns.MATS. Loading twice changes nothing.
+-- On ADDON_LOADED (Core.lua), after the raids are in shape: cleans the list, learns from earlier raids once, builds
+-- ns.MATS. Idempotent.
 function ns.MatsLoaded(root)
     DB = root
     root.mats = type(root.mats) == "table" and root.mats or {}
@@ -232,9 +216,6 @@ function ns.MatsLoaded(root)
     rebuild()
 end
 
----------------------------------------------------------------------------
--- Settings and the command
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "mats", label = L["Raidmaterialien"], order = 64, group = "guild", pages = { "bank" }, officer = true, items = {
     { key = "mats.learn", type = "toggle", label = L["Materialien im Raid lernen"], default = true,
       tip = L["Handwerkswaren, die in einer Raidaufnahme droppen, geplündert oder vergeben werden, kommen von selbst in die Materialliste (höchstens 40)."] },

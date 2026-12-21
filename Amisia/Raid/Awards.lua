@@ -1,16 +1,9 @@
 -- Amisia awards: the book of what the master looter hands out, and how a hand-out gets in.
---
--- The book: every award has a fixed id (12 hex characters, unique in its raid) so the ledger
--- recognises the same award on a second import. A deleted award moves to s.gone as a tombstone
--- with deleted = epoch, so s.awards only ever holds living awards and the export can tell the
--- site what vanished. Every change fires DATA_CHANGED and lands on an undo stack of 20 steps that
--- lives until logout.
---
--- The hand-out: remembered when GiveMasterLoot runs and written as an award once the client
--- confirms it: the loot chat line for that player and item, or the loot slot being emptied.
--- Without confirmation it is dropped after a few seconds. Every loot slot keeps its own open
--- hand-out, so a second one before the first is confirmed does not push the first out. A hand-out
--- to the bank or disenchant character of the settings is written with to = "bank" or "de".
+-- Every award has a fixed id (12 hex, unique in its raid) so the ledger recognises it on a second import. A deleted award
+-- moves to s.gone as a tombstone (deleted = epoch), so s.awards holds only living ones. Every change fires DATA_CHANGED
+-- and lands on an undo stack of 20 steps (until logout).
+-- A hand-out is remembered when GiveMasterLoot runs and written once the client confirms it (loot chat line or the emptied
+-- slot); unconfirmed it drops after a few seconds. Each loot slot keeps its own open hand-out. Bank/disenchant: to = "bank" or "de".
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -25,23 +18,18 @@ local GONE = L["Vergabe nicht mehr vorhanden."]
 
 local undo = {}   -- { op = "add"|"edit"|"delete"|"restore"|"rename", s, id, before = copy, item, name, ... }
 
----------------------------------------------------------------------------
--- Helpers
----------------------------------------------------------------------------
 local function copy(a)
     local c = {}
     for k, v in pairs(a) do c[k] = v end
     return c
 end
 
--- Puts the fields of src into a, dropping what src does not have.
 local function assign(a, src)
     for k in pairs(a) do a[k] = nil end
     for k, v in pairs(src) do a[k] = v end
 end
 
--- A note without bars and line breaks, trimmed and cut to max bytes (default NOTE_MAX); the core's
--- (Core/Registry.lua, F-202: the gear module's wishes use it too).
+-- A note without bars and line breaks, trimmed and cut to max bytes (default NOTE_MAX); Core/Registry.lua's (F-202).
 local function cleanNote(text, max)
     return ns.CleanNote(text, tonumber(max) or NOTE_MAX)
 end
@@ -52,7 +40,6 @@ local function idUsed(s, id)
     return false
 end
 
--- A new id: the time and a random part, rolled again while the raid already has it.
 local function newId(s, t)
     local id
     repeat
@@ -79,8 +66,8 @@ local function alive(s)
     return false
 end
 
--- Attendance for an award: a name already in the raid's members, or (in the running recording)
--- in the group, is noted; any other name is left alone, so a typo does not invent a raider.
+-- Attendance for an award: a name already in the raid's members (or the group, when recording) is noted;
+-- any other is left alone, so a typo does not invent a raider.
 local function noteWinner(s, name, t)
     if s.members[name] or (s == ns.Active() and ns.InGroup(name)) then
         ns.NoteMember(s, name, nil, t)
@@ -89,14 +76,11 @@ local function noteWinner(s, name, t)
     return false
 end
 
----------------------------------------------------------------------------
 -- Quiet changes and the sync report
----------------------------------------------------------------------------
-local quiet = 0   -- > 0 inside ns.AwardsQuiet
+local quiet = 0
 
--- Runs fn(...) for a change applied on behalf of someone else (the sync): no undo step, no note in
--- the chat, no report to the sync. Returns what fn returns; an error is raised after the count is
--- set back.
+-- Runs fn(...) for a change applied for someone else (the sync): no undo step, no chat note, no report. Returns fn's result;
+-- an error is raised after the count is reset.
 function ns.AwardsQuiet(fn, ...)
     quiet = quiet + 1
     local res = { pcall(fn, ...) }
@@ -126,10 +110,7 @@ local function changed()
     ns.Fire("DATA_CHANGED")
 end
 
----------------------------------------------------------------------------
--- The book
----------------------------------------------------------------------------
--- The award with this id: the award, its index and whether it lies among the tombstones.
+-- The book: the award with this id: the award, its index and whether it lies among the tombstones.
 function ns.FindAward(s, id)
     if not s or not id then return nil end
     for i, a in ipairs(s.awards or {}) do
@@ -141,13 +122,12 @@ function ns.FindAward(s, id)
     return nil
 end
 
-local remove   -- below: a living award into the tombstones
+local remove
 
--- Group loot handed on (F-342, user 2026-12-20: without a master looter the raid leader won every item by need, handed
--- each to its raider, and the old raids named both: "wenn einer das lootet, heißt es nicht, dass er's bekommt"). An award
--- of an item that is no group loot itself takes the place of a group-loot award of the same item from the CARRY_FOR
--- seconds before it: the own player's first, else the winner who won the most group loot in that raid (who loots
--- everything hands it on), then the newest. The group-loot award goes to the tombstones with carriedBy, the award's id.
+-- Group loot handed on (F-342): without a master looter the raid leader won every item by need and handed it to its raider.
+-- An award of an item that is no group loot itself takes the place of a group-loot award of the same item from the CARRY_FOR
+-- seconds before: the own player's first, else the winner with most group loot in that raid, then the newest. The group-loot
+-- award goes to the tombstones with carriedBy = the award's id.
 local CARRY_FOR = 2 * 3600       -- an item looted to be handed out stays tradeable this long
 local function carried(s, item, t)
     if not ns.GroupAward then return nil end
@@ -171,9 +151,8 @@ local function carried(s, item, t)
     return best
 end
 
--- A new award in raid s: { name, item, kind, src, t, to, note, manual, id }. A bank or disenchant
--- award has kind "-" and, without a receiver, the name "-". id (12 hex, only the sync gives one)
--- is taken when the raid does not have it yet; otherwise a new one is rolled.
+-- A new award in raid s: { name, item, kind, src, t, to, note, manual, id }. Bank/disenchant has kind "-" and name "-"
+-- without a receiver. id (only the sync gives one) is taken when the raid lacks it, else a new one is rolled.
 function ns.AddAwardTo(s, f)
     if type(s) ~= "table" or type(s.awards) ~= "table" then
         return nil, L["Keine Aufnahme: Vergaben werden nur in einer Raidinstanz mit Raidgruppe gespeichert."]
@@ -193,12 +172,10 @@ function ns.AddAwardTo(s, f)
         src = (type(f.src) == "string" and f.src ~= "") and f.src or "?",
         to = to, note = cleanNote(f.note), manual = f.manual and true or nil,
     }
-    -- a new award of this client without a known source: the corpse or boss it came from (F-283, F-304); an
-    -- award of the sync (it carries its id) keeps the source the keeper sent
+    -- a new own award without a known source: the corpse or boss it came from (F-283, F-304); a synced one keeps the keeper's source
     if a.src == "?" and f.id == nil then a.src = ns.AwardBoss(s, a) or "?" end
     s.gone = s.gone or {}
-    -- group loot that was only handed on goes: this award takes its place (taken back with it); the sync's awards too,
-    -- quietly, so every client comes to the same (the keeper's deletion follows)
+    -- group loot that was only handed on goes: this award takes its place (taken back with it); synced awards too, quietly, so every client agrees
     local carry = not (ns.GroupAward and ns.GroupAward(a)) and carried(s, item, t) or nil
     if carry then
         remove(s, carry.id)
@@ -212,10 +189,8 @@ function ns.AddAwardTo(s, f)
         local _, ilink, q = GetItemInfo(item)
         ns.RememberItem(item, ilink, q)
     end
-    -- only the running recording moves on; an old raid must not become resumable
     if s == ns.Active() then
         s.last = math.max(tonumber(s.last) or 0, t)
-        -- a trade good handed out in the raid joins the material list
         if ns.LearnMat then
             local _, ilink, q = GetItemInfo(item)
             ns.LearnMat(item, ilink, q)
@@ -237,8 +212,8 @@ function ns.AddAwardTo(s, f)
     return a
 end
 
--- Raids recorded before F-342 (or synced from an older version): once per login, the awards of the last CARRY_DAYS days
--- get the same, quietly on every client (the same result everywhere). An award whose group loot went already is skipped.
+-- Raids from before F-342 (or an older sync): once per login the awards of the last CARRY_DAYS days get the same, quietly
+-- on every client. An award whose group loot went already is skipped.
 local CARRY_DAYS = 30
 function ns.CarryFix(s)
     if type(s) ~= "table" or type(s.awards) ~= "table" or not ns.GroupAward then return 0 end
@@ -271,8 +246,7 @@ ns.OnEvent("PLAYER_LOGIN", function()
     end)
 end)
 
--- Changes { name, kind, note, to } of a living award. A new name keeps the first one in orig;
--- bank or disenchant means kind "-".
+-- Changes { name, kind, note, to } of a living award. A new name keeps the first one in orig; bank/disenchant means kind "-".
 function ns.EditAward(s, id, f)
     local a, _, inGone = ns.FindAward(s, id)
     if not a or inGone then return nil, GONE end
@@ -286,7 +260,6 @@ function ns.EditAward(s, id, f)
     end
     if f.name ~= nil then
         local name = ns.FullName(f.name)
-        -- the bank or the disenchanter may go without a receiver, written as "-"
         if not name and a.to ~= "player" then name = "-" end
         if not name then
             assign(a, before)
@@ -298,7 +271,6 @@ function ns.EditAward(s, id, f)
             if a.to == "player" then noteWinner(s, name, a.t) end
         end
     end
-    -- a player needs a name: back from the bank without a receiver is refused
     if a.to == "player" and a.name == "-" then
         assign(a, before)
         return nil, L["Name oder Item fehlt."]
@@ -394,8 +366,7 @@ function ns.RenameAwards(s, from, to)
     return #before
 end
 
--- Members of raid s that may be meant by a name not among them: the same character by
--- ns.SameName or the same first name, sorted. A name that is a member needs no suggestion.
+-- Members of raid s a name may mean: the same character by ns.SameName or the same first name, sorted.
 function ns.NameSuggestions(s, name)
     local out = {}
     name = ns.FullName(name)
@@ -412,7 +383,6 @@ function ns.NameSuggestions(s, name)
     return out
 end
 
--- "bank" or "de" when the name is the bank or disenchant character of the settings.
 function ns.IsSpecialName(name)
     if type(name) ~= "string" or name == "" then return nil end
     local bank, de = ns.Get("awards.bankName"), ns.Get("awards.deName")
@@ -421,9 +391,6 @@ function ns.IsSpecialName(name)
     return nil
 end
 
----------------------------------------------------------------------------
--- Undo
----------------------------------------------------------------------------
 local VERB = { add = L["Hinzufügen"], edit = L["Ändern"], delete = L["Löschen"], restore = L["Wiederherstellen"] }
 
 local function label(e)
@@ -451,7 +418,7 @@ local function doable(e)
     return not inGone
 end
 
--- What the next undo would take back, or nil. Steps undo would skip are skipped here as well.
+-- What the next undo would take back, or nil (skipped steps skipped here too).
 function ns.UndoLabel()
     for i = #undo, 1, -1 do
         if doable(undo[i]) then return label(undo[i]) end
@@ -459,14 +426,13 @@ function ns.UndoLabel()
     return nil
 end
 
--- Takes back the last change. A step whose raid or award no longer exists is skipped.
+-- Takes back the last change; a step whose raid or award is gone is skipped.
 function ns.UndoAward()
     while #undo > 0 do
         local e = table.remove(undo)
         if doable(e) then
             local text = label(e)
             local done
-            -- every step goes to the sync as the change it makes
             local reports = {}
             local function all(a)
                 local note = a.note
@@ -479,7 +445,6 @@ function ns.UndoAward()
                     reports[1] = { "delete", { id = e.id } }
                     -- the group loot it had taken the place of comes back (F-342)
                     if e.carried and revive(e.s, e.carried) then reports[2] = { "restore", { id = e.carried } } end
-                    -- the raiders of the other roll addon lose it too, as on a deletion
                     if ns.RollAddonAwardGone then
                         local ok, err = pcall(ns.RollAddonAwardGone, e.id)
                         if not ok then ns.ReportError(err) end
@@ -492,7 +457,6 @@ function ns.UndoAward()
                 local a, _, inGone = ns.FindAward(e.s, e.id)
                 if a and not inGone then
                     local was = all(a)
-                    -- the revision of the sync is no part of the step taken back
                     local v = a.v
                     assign(a, e.before)
                     a.v = v
@@ -525,21 +489,16 @@ function ns.UndoAward()
     return nil
 end
 
----------------------------------------------------------------------------
--- The move of 1.4 data: ids and to for every award, tombstone lists, and the export marks
--- carried over so an exported raid stays "done" instead of turning "changed".
----------------------------------------------------------------------------
+-- The move of 1.4 data: ids and to for every award, tombstone lists, and the export marks carried over so an exported raid stays "done".
 function ns.MigrateAwards(DB)
     if (tonumber(DB.awardsVersion) or 0) >= 1 then return end
     DB.sessions = DB.sessions or {}
     DB.exported = DB.exported or {}
-    -- 1. which raids were exported as they are, by the old form of the fingerprint
     local matched = {}
     for _, s in ipairs(DB.sessions) do
         local e = DB.exported[s.id]
         if e and e.h == ns.SessionHash(s, true) then matched[#matched + 1] = s end
     end
-    -- 2. ids and targets
     for _, s in ipairs(DB.sessions) do
         s.gone = s.gone or {}
         for _, a in ipairs(s.awards or {}) do
@@ -547,19 +506,14 @@ function ns.MigrateAwards(DB)
             if not VALID_TO[a.to] then a.to = "player" end
         end
     end
-    -- 3. the new fingerprint for what was exported
     for _, s in ipairs(matched) do
         DB.exported[s.id].h = ns.SessionHash(s)
     end
-    -- 4.
     DB.awardsVersion = 1
 end
 
----------------------------------------------------------------------------
--- Plus-one: mainspec wins of a player in this raid or this ID week. Only living awards to a
--- player with kind MS count, with rolls.plusOS (on) offspec wins too; SR, bank and disenchant never.
----------------------------------------------------------------------------
--- The raid with the latest start, the running recording included.
+-- Plus-one: mainspec wins of a player in this raid or this ID week. Only living MS awards count (with rolls.plusOS offspec too);
+-- SR, bank and disenchant never. The raid with the latest start, the running recording included.
 local function newestSession()
     local best
     for _, s in ipairs(ns.Sessions()) do
@@ -577,8 +531,7 @@ local function weekStart()
     return time() + left - 7 * 86400
 end
 
--- The raids a scope covers and the scope that applied: "week" falls back to "raid" when the
--- client does not know the weekly reset.
+-- The raids a scope covers and the scope that applied: "week" falls back to "raid" without a known weekly reset.
 local function plusSessions(scope)
     scope = scope or ns.Get("rolls.plusScope")
     if scope == "week" then
@@ -595,7 +548,6 @@ local function plusSessions(scope)
     return { s }, "raid"
 end
 
--- The scope the plus-one counts in right now: "raid" or "week".
 function ns.PlusScope()
     local _, scope = plusSessions()
     return scope
@@ -611,8 +563,7 @@ function ns.PlusAward(a)
     return type(a) == "table" and plusAward(a) or false
 end
 
--- The keeper's plus-one of the running raid, for a client that does not count itself: not the
--- keeper and no officer (a raider follows the keeper's number). nil when it does not apply.
+-- The keeper's plus-one of the running raid for a client that does not count itself (not the keeper, no officer); else nil.
 local function keeperPlus(scope)
     local s = ns.Active()
     local p = s and type(s.sync) == "table" and s.sync.plus
@@ -623,14 +574,10 @@ local function keeperPlus(scope)
     return p
 end
 
--- The plus-one wins of the raids of a scope by the winner's spelling, counted once per frame: the
--- roll start asks for 40 names, the award list for every row. { count = { name -> wins }, byMain =
--- { lower main -> wins } of the winners whose name and main both carry a surname, slow = { the
--- other winners, as first seen }, memo = { asked name -> plus-one } }. Two names with surnames
--- belong to one player exactly when their mains are the same (ns.SameMain), so those winners are
--- added up by the main; the others go through ns.SameMain one by one. Made again in the next frame, when
--- the raids of the scope or their award counts change, with another alt list, and on every change
--- of the book (also one by the sync).
+-- The plus-one wins of a scope's raids by winner spelling, counted once per frame (the roll start asks for 40 names, the award
+-- list for every row): { count, byMain = { lower main -> wins }, slow = { other winners }, memo }. Two names with surnames are one
+-- player exactly when their mains match (ns.SameMain), so those are added up by main; the others go through ns.SameMain one by one.
+-- Rebuilt next frame, on changed raids, award counts or alt list, and on every change of the book (the sync's too).
 local tallyOf
 dropPlus = function() tallyOf = nil end
 ns.Listen("DATA_CHANGED", dropPlus)
@@ -660,7 +607,6 @@ local function plusTally(scope)
     for i, s in ipairs(sessions) do
         c.sizes[i] = #(s.awards or {})
         for _, a in ipairs(s.awards or {}) do
-            -- a winner without a name counts for no one (ns.SameMain matches nothing)
             if plusAward(a) and type(a.name) == "string" then
                 if not c.count[a.name] then
                     c.count[a.name] = 0
@@ -684,9 +630,8 @@ end
 
 local function known(src) return type(src) == "string" and src ~= "" and src ~= "?" end
 
--- The name of what a loot window of raid s belonged to (F-304), or nil: the one it was recorded with, else the
--- NPC in its GUID (the client often keeps the target's name secret in a raid, the corpse's GUID not), else, for
--- a chest or an NPC without a scanned name, the boss killed before it. d: the entry of s.drops ({ src, t }).
+-- The name of what a loot window of raid s belonged to (F-304), or nil: its recorded one, else the NPC in its GUID (the client often
+-- keeps the target's name secret in a raid, the corpse's GUID not), else for a chest or unscanned NPC the boss killed before it.
 function ns.DropSource(s, guid, d)
     if d and known(d.src) then return d.src end
     if type(guid) ~= "string" then return nil end
@@ -699,8 +644,7 @@ function ns.DropSource(s, guid, d)
     return k and k.name or nil
 end
 
--- A source guessed from the item data for a boss of another instance (2.136.0 to 2.143.0 stored it): the raid
--- neither killed nor looted it.
+-- A source guessed from item data for a boss of another instance (stored in 2.136.0 to 2.143.0): the raid neither killed nor looted it.
 local function foreignGuess(s, a)
     if not ns.ItemBoss or not tonumber(s.instanceID) or a.src ~= ns.ItemBoss(a.item)
         or a.src == ns.ItemBoss(a.item, s.instanceID, true) then return false end
@@ -713,9 +657,8 @@ local function foreignGuess(s, a)
     return true
 end
 
--- The boss or NPC an award's item came from, or nil (F-283, F-304): its own source; else the loot window the
--- item lay in, the last one before the hand-out; else the boss of this raid that drops it; else the boss killed
--- right before (the recorder keeps no green items of a loot window).
+-- The boss or NPC an award's item came from, or nil (F-283, F-304): its own source; else the loot window the item lay in; else the
+-- boss of this raid that drops it; else the boss killed right before (the recorder keeps no green items of a loot window).
 function ns.AwardBoss(s, a)
     if type(a) ~= "table" then return nil end
     if type(s) ~= "table" then
@@ -731,7 +674,6 @@ function ns.AwardBoss(s, a)
     end
     local name = drop and ns.DropSource(s, guid, drop)
     if name then return name end
-    -- only a raid without an instance id asks every instance
     local inst = tonumber(s.instanceID)
     name = ns.ItemBoss and ns.ItemBoss(a.item, inst, inst ~= nil)
     if name then return name end
@@ -739,15 +681,13 @@ function ns.AwardBoss(s, a)
     return k and k.name or nil
 end
 
--- The source an award shows: the boss or NPC, else the raid's name (only shown, the award keeps "?" so the sync
--- stays the keeper's).
+-- The source an award shows: the boss or NPC, else the raid's name (display only; the award keeps "?" so the sync stays the keeper's).
 function ns.AwardSource(s, a)
     return ns.AwardBoss(s, a) or (type(s) == "table" and known(s.zone) and s.zone) or "?"
 end
 
--- The plus-one of a player: the counted wins (plusAward) of the character and of every character linked
--- to the same main (Alts.lua). The keeper's number, where it applies, is looked up by the name
--- first, then by the main.
+-- The plus-one of a player: the counted wins of the character and of every character linked to the same main (Alts.lua);
+-- the keeper's number, where it applies, is looked up by name first, then by main.
 function ns.PlusCount(name, scope)
     if not ns.FullName(name) then return 0 end
     local kp = keeperPlus(scope)
@@ -773,15 +713,12 @@ function ns.PlusCount(name, scope)
     return n
 end
 
--- Everyone with a plus-one in the scope: { { name, n, names } }, most first, then by name. One
--- entry per player: spellings of one character (with and without surname) and the alts of a main
--- are counted together, under the main's name for an alt, else under the first spelling seen.
--- names holds every spelling that won, the main and its known alts (the sync writes them all);
--- won only the spellings that won.
+-- Everyone with a plus-one in the scope: { { name, n, names } }, most first, then by name. One entry per player: spellings and
+-- alts of a main count together, under the main's name for an alt. names holds every spelling that won, the main and its known
+-- alts (the sync writes them all); won only the spellings that won.
 function ns.PlusList(scope)
     local out, sessions = {}, plusSessions(scope)
-    -- lower main of a winner -> its entry: the same player again needs no scan; a new key looks
-    -- through the entries with ns.SameMain (a spelling without surname)
+    -- lower main of a winner -> its entry; a new key looks through the entries with ns.SameMain
     local byKey = {}
     for _, s in ipairs(sessions) do
         for _, a in ipairs(s and s.awards or {}) do
@@ -836,10 +773,7 @@ end
 
 ns.RegisterSlash("plus", { officer = true, args = L["[Name]"], desc = L["Plus-Eins der Gewinner im Chat"], run = plusCommand })
 
----------------------------------------------------------------------------
--- Settings
----------------------------------------------------------------------------
--- A character name: no digits, at most one space (a Forever surname); empty switches it off.
+-- Settings: a character name has no digits, at most one space (a Forever surname); empty switches it off.
 local function validName(v)
     local name = ns.FullName(v)
     if not name then return "" end
@@ -848,7 +782,7 @@ local function validName(v)
     return name
 end
 
--- The section is everyone's for the tooltip line; the rest are the officers' items.
+-- the section is everyone's for the tooltip line; the rest are the officers' items
 ns.RegisterSettings{ key = "awards", label = L["Vergaben"], order = 28, group = "raid", pages = { "awards" }, items = {
     { key = "awards.tooltip", type = "toggle", label = L["Vergabe-Verlauf im Item-Tooltip"], default = true,
       tip = L["Zeigt im Tooltip eines Items, wer es in aufgezeichneten Raids bekommen hat (die letzten drei)."] },
@@ -861,18 +795,16 @@ ns.RegisterSettings{ key = "awards", label = L["Vergaben"], order = 28, group = 
       tip = L["Master Loot an diesen Namen zählt als Entzaubern."], invalid = L["Name ohne Ziffern, höchstens ein Leerzeichen."] },
 }}
 
----------------------------------------------------------------------------
 -- Hand-outs through master loot
----------------------------------------------------------------------------
 local PENDING_TTL = 5
-local pending = {}   -- loot slot -> { slot, name, item, link, src, t, token, kind, note, pts }
-local lastSlot       -- slot of the latest hand-out
+local pending = {}
+local lastSlot
 
--- The open hand-out of a loot slot, or of the latest hand-out when no slot is given.
+-- The open hand-out of a loot slot, or of the latest one when no slot is given.
 function ns.PendingAward(slot) return pending[slot or lastSlot or 0] end
 
--- Gives the open hand-out of a slot a note and a kind (the loot rules: "Regel: ...", "-"), right
--- after GiveMasterLoot; the award written on confirmation carries them. false without one.
+-- Gives the open hand-out of a slot a note and a kind (loot rules: "Regel: ...", "-") right after GiveMasterLoot;
+-- the award written on confirmation carries them. false without one.
 function ns.TagPendingAward(slot, note, kind)
     local a = slot and pending[slot]
     if not a then return false end
@@ -880,15 +812,13 @@ function ns.TagPendingAward(slot, note, kind)
     return true
 end
 
--- Short name without the realm part.
 local function shortName(name)
     return ns.FullName(name)
 end
 
--- Name of what a loot slot came from: the drop recorded for its source, else the current target.
--- On Forever the slot's GUID, the target's GUID and its name may be secret in an instance: such a
--- value is never a table key, compared or returned (the source is "?" then). A readable slot GUID names its NPC
--- without the target (F-304); a targeted player is no source.
+-- Name of what a loot slot came from: the drop recorded for its source, else the current target. On Forever the slot's GUID,
+-- the target's GUID and name may be secret in an instance: such a value is never a table key, compared or returned (source "?").
+-- A readable slot GUID names its NPC without the target (F-304); a targeted player is no source.
 function ns.LootSourceName(slot)
     local s = ns.Active()
     local raw = (slot and slot > 0 and GetLootSourceInfo) and GetLootSourceInfo(slot) or nil
@@ -932,10 +862,8 @@ local function commit(a)
     end
 end
 
--- The master loot candidate index of name for a loot slot: the one candidate that is name
--- (ns.SameName: a side without surname matches on the first name). nil, and true when two or more
--- fit (then nobody gets the item: it could go to the wrong raider); nil alone when none fits.
--- Secret candidate names are skipped.
+-- The master loot candidate index of name for a loot slot: the one candidate that is name (ns.SameName). nil, and true when two
+-- or more fit (then nobody gets the item: it could go to the wrong raider); nil alone when none fits. Secret names are skipped.
 function ns.LootCandidate(slot, name)
     name = ns.FullName(ns.Plain(name))
     if not slot or not name or type(GetMasterLootCandidate) ~= "function" then return nil end
@@ -1001,11 +929,7 @@ end)
 
 ns.OnEvent("LOOT_CLOSED", function() wipe(pending) end)
 
----------------------------------------------------------------------------
--- Commands
----------------------------------------------------------------------------
--- "/amisia award <Name|bank|de> <Item-Link oder ID> [ms|os|sr]" and "/amisia unaward"; without
--- anything the award dialog opens.
+-- Commands: "/amisia award <Name|bank|de> <Item-Link oder ID> [ms|os|sr]", "/amisia unaward"; without arguments the dialog opens.
 local SPECIAL_TO = { bank = "bank", de = "de" }
 local SPECIAL_TEXT = { bank = L["an die Bank"], de = L["zum Entzaubern"] }
 
@@ -1020,7 +944,7 @@ function ns.AwardCommand(rest)
         ns.ShowAwardDialog(nil, ns.Active())
         return
     end
-    -- the name runs up to the item link or the item id, so a Forever surname fits
+    -- the name runs up to the item link or id, so a Forever surname fits
     local name, tail = rest:match("^(.-)%s*(|c.*)$")
     if not name then name, tail = rest:match("^(%D-)%s+(%d.*)$") end
     if not name then name, tail = rest:match("^(%S+)%s*(.*)$") end

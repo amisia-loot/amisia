@@ -1,8 +1,7 @@
--- Accounts (tab Charaktere, key "characcounts", F-305, D-229): the player's other accounts whose characters stand in the
--- lists too. One row per account (name, characters, gold, how it is kept up to date, since when) and, above them, the
--- requests for a pairing; a click opens the menu of either. The head: pair an account, copy
--- and paste a code. The window AmisiaCharLinkFrame serves all four (a code to copy, one to paste, the name to pair with,
--- a new name). The store is Gear/CharLinks.lua, the exchange Gear/CharSync.lua.
+-- Accounts (tab Charaktere, key "characcounts", F-305, D-229): the other accounts whose characters stand in the lists.
+-- One row per account (name, characters, gold, how kept up to date, since when) and above them the requests for a
+-- pairing; a click opens the menu. The head pairs, copies and pastes a code; the window AmisiaCharLinkFrame serves all
+-- four modes. Store: Gear/CharLinks.lua, exchange: Gear/CharSync.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -19,9 +18,7 @@ local function say(text)
     ns.Refresh()
 end
 
----------------------------------------------------------------------------
 -- The window
----------------------------------------------------------------------------
 local F
 local ownMark = false   -- the pasted code bears this account's own mark
 local last   -- the pasted text the preview was made from
@@ -182,9 +179,7 @@ local function open(mode, id)
 end
 function ns.ShowCharLink(mode, id) return open(mode, id) end
 
----------------------------------------------------------------------------
 -- The rows
----------------------------------------------------------------------------
 -- A request's menu: accepted only after the question, declined only by its own entry (closing the question is no answer).
 local function requestMenu(req)
     return { { req.name, head = true },
@@ -285,9 +280,7 @@ local function fillRow(row, x)
     row.at:SetText(x.req and "" or x.at and stamp(x.at) or (GREY .. "-|r"))
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function build(parent)
     local f = W.Page(parent)
     page = f

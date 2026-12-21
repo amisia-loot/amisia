@@ -1,10 +1,7 @@
--- Amisia professions: the recipes of ProfessionData.lua (tools/build_professions.py) read for the
--- professions page. Names come from the client (German), the data holds numbers only. What the own
--- character knows is read while its profession window is open (C_TradeSkillUI) and kept per
--- character; the reagents come from the data when the build had the client table, else from the
--- client (C_TradeSkillUI.GetRecipeSchematic). Recipe sources: the data's, plus the vendors and
--- drops the source collector saw itself or heard of (Collector.lua).
---
+-- Amisia professions: the recipes of ProfessionData.lua (tools/build_professions.py) read for the professions page. Names
+-- come from the client, the data holds numbers only. What the own character knows is read while its profession window is
+-- open (C_TradeSkillUI) and kept per character; reagents come from the data, else the client (GetRecipeSchematic).
+-- Recipe sources: the data's plus what the source collector saw or heard (Collector.lua).
 -- AmisiaDB.prof = { chars = { [name] = { [skillLine] = { rank, max, day, known = { [spell] = true } } } } }
 local ADDON, ns = ...
 ns.Load(function()
@@ -12,9 +9,7 @@ local L = ns.L
 
 local Pr = {}
 
--- The client's skill lines without the headers (C_SkillInfo's tables, SkillLineAttributes), or nil
--- when the client offers no skill list. The core's (F-228): professions, mage scrolls, the gear and the
--- quests read them. Second: true while a section of the skill window is folded, its lines are then missing.
+-- The client's skill lines without the headers (C_SkillInfo), or nil when the client offers no skill list (F-228: the core's, read by professions, mage scrolls, gear, quests). Second: true while a section of the skill window is folded (its lines are missing).
 function ns.SkillLines()
     local info = _G.C_SkillInfo
     if not (type(info) == "table" and type(info.GetNumSkillLines) == "function" and type(info.GetSkillLineInfo) == "function") then
@@ -33,15 +28,13 @@ function ns.SkillLines()
 end
 ns.Prof = Pr
 
-local KNOWN_CAP = 1200  -- recipes kept per profession and character at most
+local KNOWN_CAP = 1200
 
--- The profession keys of the data, named in the client's language.
 Pr.NAMES = {
     alchemy = L["Alchimie"], blacksmithing = L["Schmiedekunst"], enchanting = L["Verzauberkunst"], engineering = L["Ingenieurskunst"],
     leatherworking = L["Lederverarbeitung"], tailoring = L["Schneiderei"], cooking = L["Kochkunst"], firstaid = L["Erste Hilfe"],
     fishing = L["Angeln"], herbalism = L["Kräuterkunde"], mining = L["Bergbau"], skinning = L["Kürschnerei"], poisons = L["Gifte"],
 }
--- Their icons (the client's), and the secondary professions (the others are main professions).
 Pr.ICONS = {
     alchemy = "Interface\\Icons\\Trade_Alchemy", blacksmithing = "Interface\\Icons\\Trade_BlackSmithing",
     enchanting = "Interface\\Icons\\Trade_Engraving", engineering = "Interface\\Icons\\Trade_Engineering",
@@ -57,12 +50,10 @@ Pr.TIERS ={ [0] = L["Lehrer"], L["Lehrer (Lehrling)"], L["Lehrer (Geselle)"], L[
 Pr.STANDING = { L["Hasserfüllt"], L["Feindselig"], L["Unfreundlich"], "Neutral", L["Freundlich"], L["Wohlwollend"], L["Respektvoll"],
     L["Ehrfürchtig"] }
 Pr.FACTION_NAME = { A = L["Allianz"], H = "Horde" }
--- the difficulty colours of the client's recipe list
 Pr.COLORS = { orange = "ffff8040", yellow = "ffffff00", green = "ff40bf40", grey = "ff808080", red = "ffff2020", none = "ffffffff" }
 
 local function data() return ns.Data("PROFESSIONS") end
 function Pr.Available()
-    -- the generator's count, while the table waits (opening the window builds nothing)
     local n = ns.DataSize("PROFESSIONS")
     if n then return n > 0 end
     local d = data()
@@ -77,9 +68,7 @@ local function call(fn, ...)
     return a, b, c, d, e, f, g, h, i, j, k
 end
 
----------------------------------------------------------------------------
 -- Reading the data
----------------------------------------------------------------------------
 local cache = { data = nil, recipes = {}, bySpell = nil, items = {}, camp = nil }
 local function fresh()
     if cache.data ~= data() then
@@ -88,7 +77,6 @@ local function fresh()
 end
 function Pr._reset() cache = { data = nil, recipes = {}, bySpell = nil, items = {}, camp = nil } end
 
--- The key of a skill line ("blacksmithing"), or nil.
 function Pr.Key(skill)
     local d = data()
     for _, p in ipairs(d and d.P or {}) do
@@ -98,22 +86,18 @@ function Pr.Key(skill)
 end
 function Pr.Name(skill) return Pr.NAMES[Pr.Key(skill) or ""] or L["Beruf %s"]:format(tostring(skill)) end
 
--- The skill lines of the data in its order.
 function Pr.Skills()
     local out = {}
     for _, p in ipairs(data() and data().P or {}) do out[#out + 1] = p[1] end
     return out
 end
 
----------------------------------------------------------------------------
 -- Professions written in a guild note ("Alchi 300 / Kräuter", "BS 225, Mining")
----------------------------------------------------------------------------
 -- The client's skill lines (the same in every Classic client and in the data).
 local NOTE_SKILL = { alchemy = 171, blacksmithing = 164, enchanting = 333, engineering = 202, leatherworking = 165,
     tailoring = 197, cooking = 185, firstaid = 129, fishing = 356, herbalism = 182, mining = 186, skinning = 393,
     poisons = 40 }
-Pr.SKILL_LINES = NOTE_SKILL   -- profession key -> skill line (the player tooltip's icons, UI/UnitInfo.lua)
--- A word that starts with one of these stems names the profession (German and English, common short forms).
+Pr.SKILL_LINES = NOTE_SKILL
 local NOTE_STEMS = {
     { "alch", "alchemy" }, { "schmied", "blacksmithing" }, { "blacksmith", "blacksmithing" },
     { "verzaub", "enchanting" }, { "enchant", "enchanting" }, { "ingenieur", "engineering" }, { "ingi", "engineering" },
@@ -125,11 +109,9 @@ local NOTE_STEMS = {
     { "kürsch", "skinning" }, { "kuersch", "skinning" }, { "kursch", "skinning" }, { "skinn", "skinning" }, -- l10n-ok: words read from notes
     { "gift", "poisons" }, { "poison", "poisons" },
 }
--- Short forms that only count as the whole word.
 local NOTE_WORDS = { bs = "blacksmithing", vz = "enchanting", vzk = "enchanting", ench = "enchanting",
     eng = "engineering", ing = "engineering", inge = "engineering", lw = "leatherworking", lv = "leatherworking",
     schnei = "tailoring", eh = "firstaid", bb = "mining", skin = "skinning" }
--- Armour and weapon smiths name blacksmithing in the middle of the word.
 local NOTE_INSIDE = { { "schmied", "blacksmithing" } }
 
 local function noteKey(word)
@@ -144,11 +126,7 @@ local function noteKey(word)
     return nil
 end
 
--- The professions a note names, in the note's order: { { skill = skill line, rank = the number right
--- after it (1..450) or nil } }; each skill once; {} when there is none. Words are runs of letters
--- (bytes over 127 count as letters, so umlauts stay inside a word); "Erste Hilfe" and "First Aid"
--- are read as one word. The answer is kept per note text (the members page reads every note on each
--- refresh): callers only read it, never change it.
+-- The professions a note names, in the note's order: { { skill, rank = the number right after it (1..450) or nil } }; each skill once; {} when none. Words are runs of letters (bytes over 127 count, so umlauts stay inside); "Erste Hilfe" and "First Aid" are one word. Kept per note text (the members page reads every note each refresh): callers never change it.
 local noteMemo, noteMemoN = {}, 0
 local NOTE_MEMO_MAX = 2000
 
@@ -205,14 +183,12 @@ local function parse(line, skill)
         local quest = tok:match("^Q(%d+)$")
         if recipeItem then r.items[#r.items + 1] = num(recipeItem)
         elseif trainer then r.trainers[#r.trainers + 1] = num(trainer)
-        -- a quest that teaches the recipe itself (F-051)
         elseif quest then r.quests[#r.quests + 1] = num(quest)
         else r.src[#r.src + 1] = tok end
     end
     return r
 end
 
--- The recipes of a skill line, parsed once (the data's order: by difficulty).
 function Pr.Recipes(skill)
     fresh()
     local list = cache.recipes[skill]
@@ -238,8 +214,7 @@ function Pr.Recipe(spell)
     return cache.bySpell[tonumber(spell)]
 end
 
--- The recipe that makes item id (F-157), of the profession key ("tailoring") when given, and its
--- skill line; nil when the data has none.
+-- The recipe that makes item id (F-157), of the profession key when given, and its skill line; nil when none.
 function Pr.RecipeForItem(id, key)
     id = tonumber(id)
     if not id then return nil end
@@ -253,7 +228,6 @@ function Pr.RecipeForItem(id, key)
     return nil
 end
 
--- A recipe item: { id, spell, rank, faction, standing, sources = { "V123", "F45@4A", ... } } or nil.
 function Pr.RecipeItem(id)
     fresh()
     id = tonumber(id)
@@ -272,7 +246,6 @@ function Pr.RecipeItem(id)
     return out or nil
 end
 
--- An NPC of the data: name (English), point { map, x, y } (0-1) or zone uiMapID, faction.
 function Pr.Npc(id)
     local d = data()
     local s = d and d.N and d.N[tonumber(id)]
@@ -290,9 +263,7 @@ function Pr.Npc(id)
     return out
 end
 
--- A quest of the data (Q: "name|level|faction|giver|point", an older file the name alone): { id, name
--- (English), level (0 unknown), faction ("A", "H", "" both), giver (an NPC of N or nil), point (the
--- quest's own start { map, x, y } or nil) and pos (the same as "uiMapID:x:y") }, or nil.
+-- A quest of the data (Q: "name|level|faction|giver|point"): { id, name (English), level (0 unknown), faction ("A", "H", "" both), giver (NPC or nil), point (the quest's own start or nil), pos } or nil.
 function Pr.Quest(id)
     id = tonumber(id)
     local d = data()
@@ -307,8 +278,7 @@ function Pr.Quest(id)
     return out
 end
 
--- The name of a quest in the client's language where it is known (the client's title, the quest
--- scan's), else the data's English one, else "Quest <id>".
+-- The name of a quest in the client's language where known, else the data's English one, else "Quest <id>".
 function Pr.QuestName(id)
     id = tonumber(id)
     local api = _G.C_QuestLog
@@ -321,9 +291,7 @@ function Pr.QuestName(id)
     return L["Quest %d"]:format(id or 0)
 end
 
----------------------------------------------------------------------------
 -- Names from the client
----------------------------------------------------------------------------
 function Pr.SpellName(spell)
     local name
     if C_Spell and C_Spell.GetSpellName then name = call(C_Spell.GetSpellName, spell) end
@@ -332,15 +300,10 @@ function Pr.SpellName(spell)
     return type(name) == "string" and name ~= "" and name or nil
 end
 
--- A spell's data (its description above all) comes back empty until the client has loaded it; the
--- first ask after the login often finds it not loaded. spell -> "asked" (load requested, waiting
--- for SPELL_DATA_LOAD_RESULT) or "done" (the result came: never asked again, so an empty text
--- cannot loop).
+-- A spell's data (description above all) comes back empty until the client has loaded it; the first ask after login often finds it not loaded. spell -> "asked" (waiting for SPELL_DATA_LOAD_RESULT) or "done" (never asked again, so an empty text cannot loop).
 local spellLoad = {}
 
--- Whether the client still has to load the spell's data: asks it to (once) and returns true while
--- the load is pending; false when the data is there, was loaded once already, or the client has no
--- way to load it.
+-- Whether the client still has to load the spell's data: asks once and returns true while pending; false when there, loaded once already, or the client cannot load it.
 function Pr.LoadSpell(spell)
     spell = tonumber(spell)
     local api = _G.C_Spell
@@ -365,8 +328,7 @@ ns.OnEvent("SPELL_DATA_LOAD_RESULT", function(spell)
     end
 end)
 
--- The client's description of a spell; nil and true while the client still loads it (or may: a
--- client without RequestLoadSpellData fills it in on its own), nil and false when it has none.
+-- The client's description of a spell; nil and true while the client still loads it, nil and false when it has none.
 function Pr.SpellDescription(spell)
     local text
     if C_Spell and C_Spell.GetSpellDescription then text = call(C_Spell.GetSpellDescription, spell) end
@@ -378,7 +340,6 @@ function Pr.SpellDescription(spell)
     return nil, Pr.LoadSpell(spell)
 end
 
--- Name, quality and link of an item, when the client has it.
 function Pr.ItemInfo(id)
     local f = C_Item and C_Item.GetItemInfo
     if not f then return nil end
@@ -392,14 +353,11 @@ function Pr.ZoneName(map)
     return type(info) == "table" and type(info.name) == "string" and info.name or nil
 end
 
--- The name a recipe shows: the client's spell name, else the made item's, else its number.
 function Pr.RecipeName(r)
     return Pr.SpellName(r.spell) or (r.item > 0 and (Pr.ItemInfo(r.item))) or L["Rezept %s"]:format(r.spell)
 end
 
----------------------------------------------------------------------------
 -- The own professions and what the character knows
----------------------------------------------------------------------------
 local function charKey() return ns.UnitFullName and ns.UnitFullName("player") or "?" end
 
 local function store(create)
@@ -407,7 +365,6 @@ local function store(create)
     local p = AmisiaDB.prof
     if type(p) ~= "table" or type(p.chars) ~= "table" then
         if not create then return nil end
-        -- never the whole table: it also holds the wishes, the cooldowns and the lists
         if type(p) ~= "table" then
             p = {}
             AmisiaDB.prof = p
@@ -424,11 +381,9 @@ local function store(create)
     return c
 end
 
--- The own professions from the spell book: { { skill, rank, max, name } } in the client's order.
 function Pr.Own()
     local out, seen = {}, {}
     if type(GetProfessions) == "function" and type(GetProfessionInfo) == "function" then
-        -- prim1, prim2 and up to five secondary ones (Camelot: cooking, first aid, fishing, poisons, ...)
         local list = { call(GetProfessions) }
         for i = 1, 7 do
             local idx = list[i]
@@ -443,8 +398,7 @@ function Pr.Own()
             end
         end
     end
-    -- a profession seen in its window but missing from the book (a client without the book
-    -- functions): from the saved state
+    -- a profession seen in its window but missing from the book (a client without the book functions): from the saved state
     local c = store(false)
     if c then
         local extra = {}
@@ -459,7 +413,6 @@ function Pr.Own()
     return out
 end
 
--- The own rank in a skill line, or nil.
 function Pr.Rank(skill)
     for _, p in ipairs(Pr.Own()) do
         if p.skill == skill then return p.rank, p.max end
@@ -467,8 +420,7 @@ function Pr.Rank(skill)
     return nil
 end
 
--- Whether the character knows a recipe: true, false, or nil when its profession window was never
--- read (nothing to say).
+-- Whether the character knows a recipe: true, false, or nil when its profession window was never read.
 function Pr.Known(spell, skill)
     local c = store(false)
     local s = c and c[skill]
@@ -481,7 +433,6 @@ function Pr.HasSnapshot(skill)
     return c ~= nil and type(c[skill]) == "table" and type(c[skill].known) == "table"
 end
 
--- Reads the open profession window when it shows the own profession.
 local function tradeSkillOwn()
     local T = C_TradeSkillUI
     if type(T) ~= "table" then return false end
@@ -497,8 +448,7 @@ function Pr.ReadTradeSkill()
     local info = call(T.GetBaseProfessionInfo)
     local skill = type(info) == "table" and tonumber(ns.Plain(info.professionID)) or nil
     if not skill or not Pr.Key(skill) then return false end
-    -- every recipe where the client tells them all; else the list the window shows, which follows its
-    -- search and filters: what it shows joins what was known, nothing goes
+    -- every recipe where the client tells them all; else the list the window shows (it follows its search and filters): what it shows joins what was known, nothing goes
     local ids = call(T.GetAllRecipeIDs)
     local full = type(ids) == "table"
     if not full then ids = call(T.GetFilteredRecipeIDs) end
@@ -516,7 +466,7 @@ function Pr.ReadTradeSkill()
             end
         end
     end
-    if n == 0 and #ids > 0 and (full or not old) then return false end   -- the list is not filled yet
+    if n == 0 and #ids > 0 and (full or not old) then return false end
     if not full and old then
         for spell in pairs(old) do
             if not known[spell] and n < KNOWN_CAP then
@@ -529,7 +479,6 @@ function Pr.ReadTradeSkill()
     local prev = c[skill]
     local rank, max = tonumber(ns.Plain(info.skillLevel)) or 0, tonumber(ns.Plain(info.maxSkillLevel)) or 0
     c[skill] = { rank = rank, max = max, day = ns.DropsToday and ns.DropsToday() or 0, known = known }
-    -- the window updates its list often: news only when rank, cap or the known recipes changed
     local same = type(prev) == "table" and prev.rank == rank and prev.max == max and type(prev.known) == "table"
     if same then
         local m = 0
@@ -569,7 +518,6 @@ ns.OnEvent("TRADE_SKILL_SHOW", later)
 ns.OnEvent("TRADE_SKILL_LIST_UPDATE", later)
 ns.OnEvent("TRADE_SKILL_DATA_SOURCE_CHANGED", later)
 ns.OnEvent("NEW_RECIPE_LEARNED", onLearned)
--- every skill-up (weapon skills too) fires this: news only when the own professions changed
 local ownSig
 local function ownSignature()
     local parts = {}
@@ -583,38 +531,29 @@ ns.OnEvent("SKILL_LINES_CHANGED", function()
     ns.Fire("PROF_CHANGED")
 end)
 
----------------------------------------------------------------------------
 -- Difficulty
----------------------------------------------------------------------------
--- The colour of a recipe at a rank, as the client's list shows it: "orange", "yellow", "green",
--- "grey"; "red" when it is not known and needs a higher rank to learn; "none" without data.
--- The rank from which a recipe can be learned: the data's when above 1 (a recipe item's requirement,
--- the client's minimum); 1 for a recipe learned with the profession; else (the client tables say 1
--- for the trainer recipes) the yellow rank, never earlier than the game allows: the recipe items of
--- the data are learnable at or before yellow, often 15-40 ranks before, so the trainer's real rank
--- is not known and later is the safe side (F-137 review). Not below what the tier's trainer asks
--- (Journeyman 50, Expert 125, Artisan 200).
+-- The colour of a recipe at a rank, as the client's list: "orange", "yellow", "green", "grey"; "red" when not known and it needs a higher rank to learn; "none" without data.
+-- The rank from which a recipe can be learned: the data's when above 1; 1 for a recipe learned with the profession; else
+-- (the client tables say 1 for trainer recipes) the yellow rank, never earlier than the game allows: recipe items are
+-- learnable at or before yellow, often 15-40 ranks before, the trainer's real rank is unknown and later is the safe side
+-- (F-137). Not below the tier's trainer (Journeyman 50, Expert 125, Artisan 200).
 local TIER_FLOOR = { [2] = 50, [3] = 125, [4] = 200 }
 
--- The own newest reading of a recipe at a trainer (ProfTrainers.lua, F-155), or nil.
 function Pr.TrainerOffer(spell)
     return ns.ProfTrainers and ns.ProfTrainers.Of(spell) or nil
 end
 
--- Whether a trainer is known to teach a recipe: the data's trainers (N, read in the game and built
--- in) or an own reading.
+-- Whether a trainer is known to teach a recipe: the data's trainers or an own reading.
 function Pr.HasTrainer(r) return #r.trainers > 0 or Pr.TrainerOffer(r.spell) ~= nil end
 
--- Whether the learn rank is the game's own (an own reading, a trainer of the data, a recipe item's
--- requirement, learned with the profession), not the estimate of Pr.LearnRank ("?" on the page).
+-- Whether the learn rank is the game's own (own reading, data trainer, recipe item's requirement, learned with the profession), not Pr.LearnRank's estimate ("?" on the page).
 function Pr.LearnExact(r)
     if r.learn > 1 or #r.items > 0 or Pr.HasTrainer(r) then return true end
     for _, tok in ipairs(r.src) do if tok == "A" then return true end end
     return false
 end
 
--- Where a recipe's learn rank comes from a trainer: "own" (an own reading), "data" (the data's
--- trainers), else nil.
+-- Where a recipe's learn rank comes from a trainer: "own", "data", else nil.
 function Pr.LearnFromTrainer(r)
     if Pr.TrainerOffer(r.spell) then return "own" end
     if #r.trainers > 0 then return "data" end
@@ -644,16 +583,12 @@ function Pr.Difficulty(r, rank, known)
     return "grey"
 end
 
--- Whether the own rank allows learning it.
 function Pr.Learnable(r, rank) return rank ~= nil and rank >= Pr.LearnRank(r) end
 
----------------------------------------------------------------------------
 -- Reagents
----------------------------------------------------------------------------
 local reagentCache = {}
 
--- The reagents of a recipe: { { item, n } }, and where they come from ("data", "client"); nil when
--- neither knows them.
+-- The reagents of a recipe: { { item, n } }, and where from ("data", "client"); nil when neither knows them.
 function Pr.Reagents(spell)
     local d = data()
     local s = d and d.G and d.G[spell]
@@ -685,12 +620,8 @@ function Pr.Count(item)
     return tonumber(f and call(f, item, true)) or 0
 end
 
----------------------------------------------------------------------------
 -- Sources
----------------------------------------------------------------------------
--- Item -> what the source collector saw: { vendors = { { npc, name, pos, price, rep, own, ownPos } },
--- drops = { { npc, name, pos, own, ownPos } } }, rebuilt when the collector changes. ownPos: the place
--- was seen by this client itself (only such a place becomes a waypoint).
+-- Item -> what the source collector saw: { vendors = { { npc, name, pos, price, rep, own, ownPos } }, drops = { { npc, name, pos, own, ownPos } } }, rebuilt when the collector changes. ownPos: seen by this client itself (only that becomes a waypoint).
 local obsIndex, obsGen
 function Pr.Observed(item)
     local gen = ns.CollectGen and ns.CollectGen() or 0
@@ -732,7 +663,6 @@ local function money(copper)
     if s > 0 then return ("%ds %dc"):format(s, c) end
     return ("%dc"):format(c)
 end
--- the short money text of the page ("14g 30s", "30s 5c", "5c"); the route's costs too
 Pr.Money = money
 
 local function where(npc)
@@ -754,10 +684,9 @@ local function posText(pos)
     return z and Pr.ZoneName(z) or nil, nil
 end
 
-local MAX_QUEST_LINES = 3   -- quests that teach a recipe shown at most (Camping 101: one per start zone)
+local MAX_QUEST_LINES = 3
 
--- A quest as a source line: "Quest: <name> (Stufe 40, Horde), <giver>, <zone> 81, 23" and the point
--- of its giver (else the quest's own start), or nil.
+-- A quest as a source line: "Quest: <name> (Stufe 40, Horde), <giver>, <zone> 81, 23" and the point of its giver (else the quest's own start), or nil.
 local function questLine(qid)
     local q = Pr.Quest(qid) or { id = qid, level = 0, faction = "" }
     local parts = {}
@@ -767,7 +696,6 @@ local function questLine(qid)
     local npc = q.giver and Pr.Npc(q.giver)
     local point = npc and npc.point or q.point
     if npc then
-        -- the name the NPC scan found in the client's language (D-104) before the data's English one
         local name = ns.ScannedNpcName and ns.ScannedNpcName(npc.id) or npc.name or ("NPC " .. npc.id)
         local w = where(npc) or (q.pos and posText(q.pos))
         text = text .. ", " .. name .. (w and (", " .. w) or "")
@@ -778,8 +706,7 @@ local function questLine(qid)
     return text, point
 end
 
--- The quests that teach a recipe itself, those of the own faction (and of both): the others only
--- when no quest is left.
+-- The quests that teach a recipe itself, those of the own faction (and of both): the others only when none is left.
 local function ownQuests(r)
     local me = ns.OwnFaction and ns.OwnFaction()
     local own, all = {}, {}
@@ -791,9 +718,7 @@ local function ownQuests(r)
     return #own > 0 and own or all
 end
 
--- The sources of a recipe as lines: { kind = "A"|"T"|"V"|"F"|"D"|"Z"|"W"|"Q"|"?", text, point,
--- own }. kind order: with the profession, trainer, the quests that teach it themselves, recipe items
--- (favor, vendor, quest, drop), what the collector saw.
+-- The sources of a recipe as lines: { kind = "A"|"T"|"V"|"F"|"D"|"Z"|"W"|"Q"|"?", text, point, own }. Order: with the profession, trainer, quests that teach it, recipe items (favor, vendor, quest, drop), what the collector saw.
 function Pr.Sources(r)
     local out = {}
     local function add(kind, text, point, extra)
@@ -809,7 +734,6 @@ function Pr.Sources(r)
             if tier then add("T", Pr.TIERS[num(tier)] or Pr.TIERS[0]) end
         end
     end
-    -- the trainers read in the game: the own newest reading, then the data's (F-155)
     local offer = Pr.TrainerOffer(r.spell)
     local shownNpc
     if offer then
@@ -826,7 +750,6 @@ function Pr.Sources(r)
             add("T", L["Lehrer: %s%s"]:format(npc and npc.name or ("NPC " .. id), w and (", " .. w) or ""), npc and npc.point, { npc = id })
         end
     end
-    -- the quests that teach it themselves (F-051): learn rank r.learn is the rank they ask
     local quests = ownQuests(r)
     for i = 1, math.min(#quests, MAX_QUEST_LINES) do
         local text, point = questLine(quests[i])
@@ -867,7 +790,7 @@ function Pr.Sources(r)
         for _, v in ipairs(obs and obs.vendors or {}) do
             if not listed[v.npc] then
                 local pt, point = posText(v.pos)
-                if not v.ownPos then point = nil end   -- a place heard from the guild is shown, never a waypoint
+                if not v.ownPos then point = nil end
                 add("V", L["Händler: %s%s, %s%s"]:format(v.name ~= "" and v.name or ("NPC " .. v.npc), pt and (", " .. pt) or "",
                     money(v.price), v.own and L[" (selbst gesehen)"] or L[" (von der Gilde)"]), point,
                     { npc = v.npc, observed = true, own = v.own, item = itemId })
@@ -882,7 +805,6 @@ function Pr.Sources(r)
             end
         end
         if ri and (ri.rank or 0) > 0 then
-            -- the item's own requirement, as a note of the item source
             out.rank = math.max(out.rank or 0, ri.rank)
         end
         if ri and ri.faction > 0 then out.rep = { faction = ri.faction, standing = ri.standing } end
@@ -894,11 +816,9 @@ function Pr.Sources(r)
     return out
 end
 
--- Whether a recipe without any source is a trainer recipe all the same: only in a skill line whose
--- data has no trainer list at all (cooking, poisons, the smelting of mining; their trainers teach
--- every recipe that is neither learned with the profession nor taught by a recipe item). Where the
--- data lists the trainer's recipes (T, S), a recipe outside the list comes from a quest, a
--- reputation, an instance or is new to Forever (F-137 review).
+-- Whether a recipe without any source is a trainer recipe all the same: only in a skill line whose data has no trainer list
+-- (cooking, poisons, mining's smelting; their trainers teach every recipe not learned with the profession or taught by a
+-- recipe item). Where the data lists the trainer's recipes (T, S), a recipe outside it comes from a quest, reputation, instance or is new to Forever (F-137).
 local trainerLists
 function Pr.PresumedTrainer(r)
     if #r.src > 0 or #r.items > 0 or #(r.quests or {}) > 0 or Pr.HasTrainer(r) then return false end
@@ -918,8 +838,7 @@ function Pr.PresumedTrainer(r)
     return not has
 end
 
--- The source kinds of a recipe for the filter: set of "T" (trainer, with the profession too), "V",
--- "F", "D" (drops of all kinds), "Q".
+-- The source kinds of a recipe for the filter: set of "T" (trainer, with the profession too), "V", "F", "D" (drops of all kinds), "Q".
 function Pr.SourceKinds(r)
     local set = {}
     for _, tok in ipairs(r.src) do
@@ -941,16 +860,12 @@ function Pr.SourceKinds(r)
     return set
 end
 
----------------------------------------------------------------------------
 -- The list the page shows
----------------------------------------------------------------------------
 local lower = ns.Fold
 
--- The recipes of a skill line after the filters: opts.search (part of the recipe or item name, any
--- case), opts.known ("known", "unknown"), opts.learnable (the own rank reaches the learn rank),
--- opts.source ("T", "V", "F", "D", "Q"), opts.guild ("has" or true: someone of the guild knows it,
--- Crafters.lua; "none": nobody of the guild with Amisia does, F-233),
--- opts.of (a set { [spell] = true }: only these, e.g. one member's recipes from Crafters.KnownOf).
+-- The recipes of a skill line after the filters: opts.search (part of recipe or item name), opts.known ("known", "unknown"),
+-- opts.learnable (own rank reaches the learn rank), opts.source ("T", "V", "F", "D", "Q"), opts.guild ("has"/true: someone of
+-- the guild knows it, "none": nobody with Amisia does, F-233), opts.of (a set { [spell] = true }, e.g. Crafters.KnownOf).
 -- Each entry is the recipe with name, known, color; sorted by the learn rank.
 function Pr.List(skill, opts)
     opts = opts or {}
@@ -967,7 +882,6 @@ function Pr.List(skill, opts)
         if ok and opts.source and not Pr.SourceKinds(r)[opts.source] then ok = false end
         if ok and opts.guild then
             local has = ns.Crafters and ns.Crafters.Has(r.spell) or false
-            -- "none": nobody of the guild with Amisia knows it (F-233); "has" (or true): someone does
             if (opts.guild == "none") == has then ok = false end
         end
         local name = Pr.RecipeName(r)
@@ -979,8 +893,7 @@ function Pr.List(skill, opts)
             out[#out + 1] = { recipe = r, name = name, known = known, color = Pr.Difficulty(r, rank, known) }
         end
     end
-    -- by the skill needed to learn it (the number the list shows), then by when it turns yellow,
-    -- then by name (the user, 2026-10-11: the data's order put a few recipes out of line)
+    -- by the skill needed to learn it, then by when it turns yellow, then by name (the data's order put a few recipes out of line)
     table.sort(out, function(a, b)
         local ra, rb = a.recipe, b.recipe
         if ra.learn ~= rb.learn then return ra.learn < rb.learn end
@@ -991,8 +904,7 @@ function Pr.List(skill, opts)
     return out
 end
 
--- The skill lines in the order the picker shows: the own professions first (book order), then
--- the secondary ones, then the rest in the data's order.
+-- The skill lines in the picker's order: the own professions first (book order), then the secondary ones, then the rest in the data's order.
 function Pr.Ordered()
     local out, seen = {}, {}
     for _, p in ipairs(Pr.Own()) do
@@ -1010,9 +922,7 @@ function Pr.Ordered()
     return out
 end
 
----------------------------------------------------------------------------
 -- Camp objects and Merchant's Favor
----------------------------------------------------------------------------
 -- { { item, skill, rank, use, recipe, slots, over } } in the data's order.
 function Pr.Camp()
     fresh()
@@ -1030,9 +940,7 @@ function Pr.Camp()
     return out
 end
 
--- The Merchant's Favor: { currency, amount, name, vendors = { npc... } of the own faction (both
--- without one), cert = { [skill] = item }, writs = { [skill] = count }, recipes = { { recipe, price,
--- standing } } of the own faction }.
+-- The Merchant's Favor: { currency, amount, name, vendors = { npc... } of the own faction (both without one), cert = { [skill] = item }, writs = { [skill] = count }, recipes = { { recipe, price, standing } } of the own faction }.
 function Pr.Favor()
     local d = data()
     local F = d and d.FAVOR
@@ -1072,8 +980,7 @@ function Pr.Favor()
     return out
 end
 
--- The own Merchant's Favor (the client's currency of the data): amount, name; nil without the data
--- or the currency (cheap: no recipe walk, for the side bar's count).
+-- The own Merchant's Favor (the client's currency of the data): amount, name; nil without the data or currency (cheap: no recipe walk, for the side bar's count).
 function Pr.FavorAmount()
     local d = data()
     local F = d and d.FAVOR
@@ -1084,11 +991,9 @@ function Pr.FavorAmount()
     return tonumber(ns.Plain(info.quantity)), ns.Plain(info.name)
 end
 
--- How many recipes of a skill line the own character knows, or nil while its profession window was
--- never read.
+-- How many recipes of a skill line the own character knows, or nil while its profession window was never read.
 function Pr.KnownCount(skill)
     if not Pr.HasSnapshot(skill) then return nil end
-    -- read once, not per recipe (Pr.Known looks the character up each time, F-335)
     local known = store(false)[skill].known
     local n = 0
     for _, r in ipairs(Pr.Recipes(skill)) do
@@ -1097,9 +1002,7 @@ function Pr.KnownCount(skill)
     return n
 end
 
--- The trainers of a skill line with a place (data TR, each an NPC of N) the own faction may use: its
--- own and the neutral ones, those in the own capitals first, then the rest of the own faction, then
--- the neutral ones (by id within each). Without a known faction all of them.
+-- The trainers of a skill line with a place (data TR, each an NPC of N) the own faction may use: own and neutral ones, those in the own capitals first, then the rest of the own faction, then neutral (by id within each). Without a known faction all.
 local CAPITALS = { A = { [1453] = true, [1455] = true, [1457] = true }, H = { [1454] = true, [1456] = true, [1458] = true } }
 function Pr.Trainers(skill)
     local d = data()
@@ -1122,8 +1025,7 @@ function Pr.Trainers(skill)
     return out
 end
 
--- The trainer of a skill line nearest to the player (ns.MapNearest: same continent), else the first
--- of Pr.Trainers (the own capital's); nil without one.
+-- The trainer of a skill line nearest to the player (ns.MapNearest: same continent), else the first of Pr.Trainers; nil without one.
 function Pr.NearestTrainer(skill)
     local list = Pr.Trainers(skill)
     if #list == 0 then return nil end
@@ -1136,10 +1038,8 @@ function Pr.NearestTrainer(skill)
     return p and owner[p] or list[1]
 end
 
----------------------------------------------------------------------------
 -- Favourites and the crafting list of the own character (D-82):
 -- AmisiaDB.prof.lists = { [character] = { fav = { [spell] = true }, queue = { { spell, n } } } }
----------------------------------------------------------------------------
 local FAV_CAP, QUEUE_CAP, QUEUE_N = 500, 50, 999
 local function lists(create)
     if not AmisiaDB then return nil end
@@ -1172,7 +1072,6 @@ function Pr.IsFav(spell)
     return l ~= nil and type(l.fav) == "table" and l.fav[tonumber(spell)] == true
 end
 
--- Turns a recipe's star on or off; false when the list is full.
 function Pr.SetFav(spell, on)
     spell = tonumber(spell)
     if not spell then return false end
@@ -1183,7 +1082,6 @@ function Pr.SetFav(spell, on)
     return true
 end
 
--- The favourite recipes the data knows, by profession (data order) and name.
 function Pr.Favs()
     local l = lists(false)
     local out = {}
@@ -1202,7 +1100,6 @@ function Pr.Favs()
     return out
 end
 
--- The crafting list: { { recipe, n crafts } } in the order added (recipes the data no longer knows left out).
 function Pr.Queue()
     local l = lists(false)
     local out = {}
@@ -1214,7 +1111,6 @@ function Pr.Queue()
     return out
 end
 
--- Adds n crafts of a recipe (to its entry when it is there already); false when the list is full.
 function Pr.QueueAdd(spell, n)
     spell, n = tonumber(spell), math.floor(tonumber(n) or 1)
     if not spell or n < 1 then return false end
@@ -1232,7 +1128,6 @@ function Pr.QueueAdd(spell, n)
     return true
 end
 
--- Removes a recipe from the crafting list (all of it), or everything without a spell.
 function Pr.QueueRemove(spell)
     local l = lists(false)
     if not l or type(l.queue) ~= "table" then return end
@@ -1246,8 +1141,6 @@ function Pr.QueueRemove(spell)
     ns.Fire("PROF_LISTS_CHANGED")
 end
 
--- The reagents of the crafting list summed: { [item] = count } and whether a recipe's reagents are
--- unknown (the client did not answer).
 function Pr.QueueNeeds()
     local need, unknown = {}, false
     for _, e in ipairs(Pr.Queue()) do
@@ -1258,18 +1151,13 @@ function Pr.QueueNeeds()
     return need, unknown
 end
 
--- Whether a writ (crafting order) exists for the item a recipe makes.
 function Pr.HasWrit(r)
     local d = data()
     return r.item > 0 and d and d.FAVOR and d.FAVOR.writ and d.FAVOR.writ[r.item] ~= nil or false
 end
 
----------------------------------------------------------------------------
--- The guild's professions (F-233, spec docs/specs/2026-11-23-gilde-berufe-uebersicht.md): the highest
--- rank, the materials and the recipe wish
----------------------------------------------------------------------------
--- The highest rank the profession data knows: the highest learn rank of its recipes (today 300), not
--- a trainer's limit; nil without data.
+-- The guild's professions (F-233, docs/specs/2026-11-23-gilde-berufe-uebersicht.md): the highest rank, the materials and the recipe wish
+-- The highest rank the profession data knows: the highest learn rank of its recipes (today 300), not a trainer's limit; nil without data.
 function Pr.TopRank()
     fresh()
     if cache.top == nil then
@@ -1284,9 +1172,7 @@ function Pr.TopRank()
     return cache.top or nil
 end
 
--- The reverse index material -> recipes, built at its first use from the data's reagents (G) and kept
--- with the data (lazy, D-28, D-162): [item] = { { spell, n per craft } } in the data's order, each
--- recipe once. Reagents only the client knows (no G) are not in it.
+-- The reverse index material -> recipes, built at its first use from the data's reagents (G) and kept with the data (lazy, D-28, D-162): [item] = { { spell, n per craft } }, each recipe once. Reagents only the client knows are not in it.
 local function usedIndex()
     fresh()
     if cache.used then return cache.used end
@@ -1315,7 +1201,6 @@ local function usedIndex()
     return used
 end
 
--- The recipes that need item: { { recipe, n per craft } }; {} when none does.
 function Pr.UsedIn(item)
     local out = {}
     for _, e in ipairs(usedIndex()[tonumber(item) or 0] or {}) do
@@ -1325,9 +1210,7 @@ function Pr.UsedIn(item)
     return out
 end
 
--- The materials a search of "Aus Material" names: the item of an item link (shift-clicked in), else
--- every material of the index whose client name holds the text (any case, at least two letters), by
--- id. Second value: a name was not loaded yet (GET_ITEM_INFO_RECEIVED brings it).
+-- The materials a search of "Aus Material" names: the item of an item link, else every material of the index whose client name holds the text (any case, at least two letters), by id. Second value: a name was not loaded yet (GET_ITEM_INFO_RECEIVED brings it).
 function Pr.Materials(text)
     if type(text) ~= "string" then return {}, false end
     local id = ns.ItemID(text)
@@ -1347,9 +1230,7 @@ function Pr.Materials(text)
     return out, missing
 end
 
--- The list of "Aus Material": every recipe of every profession that needs one of items, once:
--- { recipe, name, known, color, mats = { { item, n } } }, by the data's profession order, then the learn
--- rank, then the name.
+-- The list of "Aus Material": every recipe of every profession that needs one of items, once: { recipe, name, known, color, mats }, by the data's profession order, learn rank, name.
 function Pr.MaterialList(items)
     local ranks, order = {}, {}
     for _, p in ipairs(Pr.Own()) do ranks[p.skill] = p.rank end
@@ -1378,9 +1259,7 @@ function Pr.MaterialList(items)
     return out
 end
 
--- The item tooltip's line on a material (prof.reagentTooltip, off by default): "Material für 12 Rezepte
--- (Gilde kann 5)", the guild part only in a guild; nil for an item no recipe needs. Builds the profession
--- data only out of combat (as the crafters' line).
+-- The item tooltip's line on a material (prof.reagentTooltip, off by default): "Material für 12 Rezepte (Gilde kann 5)", the guild part only in a guild; nil for an item no recipe needs. Builds the profession data only out of combat.
 function Pr.ReagentLine(item)
     item = tonumber(item)
     if not item or not ns.HasData("PROFESSIONS") then return nil end
@@ -1413,11 +1292,8 @@ ns.OnEvent("ADDON_LOADED", function(name)
     end)
 end)
 
----------------------------------------------------------------------------
 -- The recipe wish (F-233, D-162): "Melden, wenn es jemand lernt" on a recipe nobody of the guild knows.
--- AmisiaDB.prof.watch = { [spell] = { at = epoch of the wish, hit = name, hitAt = epoch } } per account,
--- at most WATCH_MAX, private: never sent.
----------------------------------------------------------------------------
+-- AmisiaDB.prof.watch = { [spell] = { at = epoch of the wish, hit = name, hitAt = epoch } } per account, at most WATCH_MAX, private: never sent.
 local WATCH_MAX, WATCH_CHAT_HOUR = 50, 10
 Pr.WATCH_MAX = WATCH_MAX
 
@@ -1438,7 +1314,6 @@ end
 
 local function epoch() return type(time) == "function" and time() or 0 end
 
--- Whether an own character of the account knows the recipe (from its profession window).
 function Pr.OwnKnows(spell)
     local p = AmisiaDB and AmisiaDB.prof
     for _, c in pairs(type(p) == "table" and type(p.chars) == "table" and p.chars or {}) do
@@ -1456,7 +1331,6 @@ function Pr.IsWatched(spell)
     return w ~= nil and type(w[tonumber(spell)]) == "table"
 end
 
--- Turns a recipe wish on or off; false when the list is full or the data lacks the recipe.
 function Pr.SetWatch(spell, on)
     spell = tonumber(spell)
     if not spell then return false end
@@ -1475,7 +1349,6 @@ function Pr.SetWatch(spell, on)
     return true
 end
 
--- The wishes the data knows: { { recipe, at, hit, hitAt } } by profession (data order) and name.
 function Pr.Watches()
     local out = {}
     for spell, e in pairs(watchStore(false) or {}) do
@@ -1494,8 +1367,7 @@ function Pr.Watches()
     return out
 end
 
--- The chat line of a fulfilled wish: at most once per recipe and name in a session (the stored hit
--- keeps it from coming again) and WATCH_CHAT_HOUR lines an hour.
+-- The chat line of a fulfilled wish: at most once per recipe and name in a session (the stored hit keeps it from coming again) and WATCH_CHAT_HOUR lines an hour.
 local told, chatTimes = {}, {}
 local function say(r, name)
     if not ns.Get("prof.watchChat") then return end
@@ -1515,11 +1387,7 @@ local function say(r, name)
     ns.msg(L["%s kann jetzt %s."]:format(name, link))
 end
 
--- Compares the wishes with who knows their recipes now: a recipe the data no longer has, or one an own
--- character learned, goes silently; the first guild member with Amisia who knows one (not an own
--- character; Crafters.ForSpell, the order of "Hergestellt von") becomes its hit, said once in the chat
--- (prof.watchChat). Only while the profession data is built (D-28): an event never builds it, the page
--- Berufe and the crafters' tooltip do, and the next check finds what came meanwhile.
+-- Compares the wishes with who knows their recipes now: a recipe the data no longer has, or one an own character learned, goes silently; the first guild member with Amisia who knows one (not an own character; Crafters.ForSpell) becomes its hit, said once in the chat (prof.watchChat). Only while the profession data is built (D-28): an event never builds it, the page Berufe and the crafters' tooltip do; the next check finds what came meanwhile.
 function Pr.WatchCheck()
     local w = watchStore(false)
     if not w or next(w) == nil or not ns.DataLoaded("PROFESSIONS") then return end
@@ -1543,7 +1411,6 @@ function Pr.WatchCheck()
     if changed then ns.Fire("PROF_LISTS_CHANGED") end
 end
 
--- A heard crafter's list (or an own one) changed: the wishes are compared a second later.
 local watchDue = false
 ns.Listen("CRAFTERS_CHANGED", function()
     if watchDue then return end
@@ -1554,9 +1421,7 @@ ns.Listen("CRAFTERS_CHANGED", function()
     end)
 end)
 
--- Called on ADDON_LOADED: AmisiaDB.prof.watch checked (spells and epochs whole positive numbers, a
--- hit a name without codes, the newest WATCH_MAX wishes); whether the data has the spell is checked
--- when it is built (Pr.WatchCheck).
+-- Called on ADDON_LOADED: AmisiaDB.prof.watch checked (whole positive numbers, a hit a name without codes, the newest WATCH_MAX wishes); whether the data has the spell is checked when it is built (Pr.WatchCheck).
 function ns.ProfWatchLoaded(root)
     local p = type(root) == "table" and root.prof
     if type(p) ~= "table" or p.watch == nil then return end
@@ -1585,21 +1450,16 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.ProfWatchLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
 -- Settings (F-233): the section Berufe
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "prof", pages = { "professions" }, forever = true, items = {
     { key = "prof.reagentTooltip", type = "toggle", label = L["Materialien im Item-Tooltip"], default = false,
       tip = L["Eine graue Zeile an Materialien: für wie viele Rezepte sie gebraucht werden und wie viele davon die Gilde kann."] },
-    -- the crates and writs (F-345, Gear/ProfFavor.lua)
     { key = "prof.favorTooltip", type = "toggle", label = L["Kisten und Aufträge im Item-Tooltip"], default = true,
       tip = L["An Kisten für Händlergunst: womit du sie füllst, wie viel du davon hast und wo du sie abgibst. An Handwerksaufträgen: was der Kunde will, wo er steht, der Ruf und wer aus der Gilde es herstellen kann."] },
     { key = "prof.watchChat", type = "toggle", label = L["Chatzeile bei gesuchten Rezepten"], default = true,
       tip = L["Sagt einmal im Chat, wenn jemand aus der Gilde ein Rezept lernt, das du mit der Glocke gesucht hast."] },
-    -- the reagents bound when picked up (F-242, Gear/ProfBound.lua)
     { key = "prof.bopShare", type = "toggle", label = L["Gebundene Materialien mit der Gilde teilen"], default = true,
       tip = L["Sagt der Gilde, wie viele beim Aufheben gebundene Materialien (Dämonische Rune, Blut der Helden ...) deine Charaktere dieser Gilde haben. Ohne das sieht dich niemand unter \"Gebunden in der Gilde\"."] },
-    -- the profession cooldowns (F-232, Gear/ProfCooldowns.lua)
     { key = "prof.cdLogin", type = "toggle", label = L["Bereite Abklingzeiten beim Einloggen"], default = true,
       tip = L["Sagt beim Einloggen einmal im Chat, welche deiner Charaktere eine Transmutation oder Mondstoff herstellen können."] },
     { key = "prof.cdAlert", type = "toggle", label = L["Hinweis, wenn eine Abklingzeit bereit wird"], default = true,

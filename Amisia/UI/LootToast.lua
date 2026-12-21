@@ -1,17 +1,9 @@
--- The loot toast (F-152, D-79): what the character gets shows for a moment near the middle of the
--- screen, rises a little and fades out:
--- - an item the character loots (a mob, a chest: "You receive loot") or gets from a quest ("You receive
---   item" while no vendor, trade, mail, bank or auction window is open: those are purchases and
---   handovers, not rewards) as "+[icon] Name x3" in the colour of its quality (the quality's colour of
---   the client; Forever's links carry the named form |cnIQ2:, which is read too);
--- - money the character loots (CHAT_MSG_MONEY: "You loot 2 Silver, 51 Copper", also a group's share)
---   or gets for a quest (QUEST_TURNED_IN's reward) as "+1g 20s 5c" with the coins' icons, the gold in
---   gold, the silver in silver, the copper in copper. Sales, the mail and trades show nothing.
--- Several stack under each other. The section "Item-Anzeige" (toast.*, F-158, D-89) switches it and
--- sets the lowest quality, the font, its size, outline and shadow, the icon, the alignment, how long a
--- line stays and how it moves, where new lines come, how many at once and the opacity; "Verschieben"
--- unlocks the holder to drag it (its place in settings.toast.point). A secret chat line (Forever's
--- encounter lockdown) shows nothing. Nothing is sent.
+-- The loot toast (F-152, D-79): what the character gets shows near the screen middle, rises and fades. Shown:
+-- items looted or given by a quest (not while a vendor, trade, mail, bank or auction window is open: those are
+-- purchases/handovers), as "+[icon] Name x3" in quality colour (Forever links carry |cnIQ2: too); money looted
+-- (CHAT_MSG_MONEY, also a group's share) or from a quest (QUEST_TURNED_IN) as "+1g 20s 5c" with coin icons.
+-- Several lines stack. Settings: section "Item-Anzeige" (toast.*, F-158, D-89); "Verschieben" drags the holder
+-- (settings.toast.point). A secret chat line (encounter lockdown) shows nothing. Nothing is sent.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -19,11 +11,11 @@ local W, T = ns.W, ns.Theme
 local LT = T.LOOTTOAST
 
 local holder
-local lines = {}   -- the lines shown now, the newest last
+local lines = {} -- the lines shown now, the newest last
 
 local function now() return GetTime and GetTime() or 0 end
 
--- The font size of the setting (LT.SIZE_MIN to SIZE_MAX), the icon and the line follow it.
+-- Font size of the setting (LT.SIZE_MIN..SIZE_MAX); icon and line follow it.
 local function size()
     local s = tonumber(ns.Get("toast.size")) or LT.SIZE
     return math.max(LT.SIZE_MIN, math.min(LT.SIZE_MAX, math.floor(s + 0.5)))
@@ -37,7 +29,7 @@ end
 local function showTime() return num("toast.duration", LT.SHOW_MIN, LT.SHOW_MAX, LT.SHOW) end
 local function maxLines() return math.floor(num("toast.lines", LT.MAX_MIN, LT.MAX_MAX, LT.MAX)) end
 
--- The saved place of the holder: { point, x, y } (from UIParent's same point), or nil.
+-- Saved place of the holder: { point, x, y } (from UIParent's same point), or nil.
 local function placeState()
     if not AmisiaDB then return nil end
     AmisiaDB.settings = AmisiaDB.settings or {}
@@ -66,7 +58,7 @@ local function build()
     holder:SetMovable(true)
     holder.pool = {}
     place()
-    -- the move mode (F-158): a dark ground with a gold edge, the hint and "Fertig"
+    -- move mode (F-158): dark ground, gold edge, hint and "Fertig"
     local box = CreateFrame("Frame", nil, holder)
     box:SetAllPoints()
     box:SetFrameLevel(math.max(0, (holder:GetFrameLevel() or 1) - 1))
@@ -92,8 +84,7 @@ local function build()
     box:Hide()
 end
 
--- The font file of the setting toast.font ("default": the font object's own), its outline flags
--- (toast.outline: "default" the font object's, "none", "OUTLINE", "THICKOUTLINE").
+-- Font file of toast.font ("default": the font object's own) and its outline flags (toast.outline).
 local function fontOf(l)
     local base, _, baseFlags
     local obj = _G[LT.FONT]
@@ -105,7 +96,7 @@ local function fontOf(l)
     return file, flags
 end
 
--- Sets line l's text and icon to the size s, the font, outline and shadow of the settings.
+-- Sets line l's text and icon to size s, font, outline and shadow of the settings.
 local function sizeLine(l, s)
     l.size = s
     l:SetSize(LT.W, lineH(s))
@@ -123,7 +114,7 @@ local function sizeLine(l, s)
     end
 end
 
--- The x of line l in the holder: its icon and text left, in the middle or right (toast.align).
+-- The x of line l in the holder (toast.align).
 local function lineX(l)
     local a = ns.Get("toast.align") or "left"
     if a == "left" then return 0 end
@@ -133,7 +124,7 @@ local function lineX(l)
     return math.floor(a == "center" and free / 2 or free)
 end
 
--- A free line (a frame with the icon and the text), reused.
+-- A free line (icon and text frame), reused.
 local function takeLine()
     for _, l in ipairs(holder.pool) do
         if not l.busy then return l end
@@ -147,14 +138,11 @@ local function takeLine()
     return l
 end
 
--- Places the shown lines: by toast.order the oldest at the top and each new one its height + SPACE
--- under the one before ("down"), or the newest at the top ("up"); all moved by how far their time
--- has gone (toast.motion: up or down RISE px over the time shown, or still); alpha in over FADE_IN,
--- out over FADE_OUT at the end, times the opacity (toast.alpha). While moved, nothing goes.
+-- Places the shown lines by toast.order and toast.motion; alpha fades in over FADE_IN, out over FADE_OUT, times toast.alpha.
 function step()
     local t = now()
     local show = showTime()
-    -- the lines gone are taken out in place (this runs every frame: no new tables)
+    -- the lines gone are taken out in place (runs every frame: no new tables)
     local kept = 0
     for i = 1, #lines do
         local l = lines[i]
@@ -188,9 +176,9 @@ function step()
     end
     if #lines == 0 and not unlocked then holder:SetScript("OnUpdate", nil) end
 end
-step = ns.Perf.Wrap("OnUpdate LootToast", step)   -- /amisia leistung (F-184)
+step = ns.Perf.Wrap("OnUpdate LootToast", step) -- /amisia leistung (F-184)
 
--- Shows a line: icon (a texture), text (already coloured), id (an item, for the tests).
+-- Shows a line: icon (texture), text (already coloured), id (an item, for the tests).
 local function show(icon, text, id)
     if not holder then build() end
     -- at most toast.lines at once: the oldest goes
@@ -212,12 +200,11 @@ local function show(icon, text, id)
     return true
 end
 
--- The item's name from the link ("|c...|Hitem:...|h[Name]|h|r"), its colour code (the quality's of
--- the client, else the link's own, both forms), its quality (nil when unknown) and its icon.
+-- The item's name, colour code (the client's quality colour, else the link's own, both forms), quality (nil when unknown) and icon.
 local function itemParts(link, id)
     local name = type(link) == "string" and link:match("%[(.-)%]") or nil
     local quality = C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(id) or nil
-    -- Forever has the item functions in C_Item only (so do the classic clients of today)
+    -- Forever has the item functions in C_Item only
     if not quality and C_Item and C_Item.GetItemInfo then quality = select(3, C_Item.GetItemInfo(id)) end
     local color
     local qc = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
@@ -232,7 +219,7 @@ local function itemParts(link, id)
     return name or ("item:" .. id), color, quality, icon
 end
 
--- Shows "+Name xN" for item id (link: the chat's link, for its name and colour).
+-- Shows "+Name xN" for item id (link: the chat's link, for name and colour).
 function ns.LootToast(id, count, link)
     if not ns.Get("toast.show") or not id then return false end
     local name, color, quality, icon = itemParts(link, id)
@@ -242,7 +229,7 @@ function ns.LootToast(id, count, link)
     return show(icon, color and (color .. text .. "|r") or text, id)
 end
 
--- "+1g 20s 5c" with the coins' icons, each in its metal's colour (only the parts there are).
+-- "+1g 20s 5c" with coin icons, each in its metal's colour (only the parts there are).
 local COINS = {
     { 10000, "|cffffd700", "Interface\\MoneyFrame\\UI-GoldIcon" },
     { 100, "|cffc7c7cf", "Interface\\MoneyFrame\\UI-SilverIcon" },
@@ -273,8 +260,7 @@ function ns.LootToastLines()
     return out
 end
 
--- The windows in which a pushed item is no reward (a purchase, a trade, the mail, the bank, the auction
--- house): open while their show event came and their close event not yet.
+-- Windows in which a pushed item is no reward (purchase, trade, mail, bank, auction): open between their show and close events.
 local busy = {}
 for show_, close in pairs({ MERCHANT_SHOW = "MERCHANT_CLOSED", TRADE_SHOW = "TRADE_CLOSED", MAIL_SHOW = "MAIL_CLOSED",
                            BANKFRAME_OPENED = "BANKFRAME_CLOSED", AUCTION_HOUSE_SHOW = "AUCTION_HOUSE_CLOSED",
@@ -299,8 +285,7 @@ local function isLooted(text)
     return false
 end
 
--- The own loot line of the chat: looted, or pushed outside the windows above (a quest's reward). A
--- secret line is skipped.
+-- The own loot line: looted, or pushed outside the windows above (a quest's reward). A secret line is skipped.
 ns.OnEvent("CHAT_MSG_LOOT", function(text)
     text = ns.Plain(text)
     if type(text) ~= "string" or not ns.Get("toast.show") then return end
@@ -310,8 +295,7 @@ ns.OnEvent("CHAT_MSG_LOOT", function(text)
     ns.LootToast(id, count, link)
 end)
 
--- The copper of a money line ("2 Silber, 51 Kupfer"; the client's GOLD_AMOUNT, SILVER_AMOUNT and
--- COPPER_AMOUNT words), or nil.
+-- The copper of a money line (the client's GOLD_AMOUNT, SILVER_AMOUNT, COPPER_AMOUNT words), or nil.
 local function copperOf(text)
     local total, found = 0, false
     for _, part in ipairs({ { "GOLD_AMOUNT", 10000 }, { "SILVER_AMOUNT", 100 }, { "COPPER_AMOUNT", 1 } }) do
@@ -326,7 +310,7 @@ local function copperOf(text)
 end
 ns.LootToastCopperOf = copperOf
 
--- Looted money (also a group's share of it); a secret line is skipped.
+-- Looted money (also a group's share); a secret line is skipped.
 ns.OnEvent("CHAT_MSG_MONEY", function(text)
     text = ns.Plain(text)
     if type(text) ~= "string" then return end
@@ -336,7 +320,7 @@ end)
 -- A quest's money.
 ns.OnEvent("QUEST_TURNED_IN", function(_, _, money) ns.LootToastMoney(money) end)
 
--- A look setting changed: the lines shown now take it at once.
+-- A look setting changed: the lines shown take it at once.
 function ns.ApplyLootToastSize()
     for _, l in ipairs(lines) do sizeLine(l, size()) end
     if holder and #lines > 0 then step() end
@@ -347,8 +331,7 @@ local function preview()
     if ns.Get("toast.money") then show(COINS[1][3], ns.LootToastMoneyText(12345)) end
 end
 
--- The move mode (F-158): on, the holder shows its ground, the hint and "Fertig", takes the mouse,
--- keeps the example lines still until it ends; off, it is fixed again and the lines run out.
+-- Move mode (F-158): the holder shows its ground and hint, takes the mouse and keeps the example lines still; off, it is fixed again.
 function ns.LootToastUnlock(on)
     if not holder then build() end
     unlocked = on and true or false

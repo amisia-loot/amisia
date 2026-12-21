@@ -1,13 +1,8 @@
--- The window "Gewichte" (F-230, D-161, AmisiaWeightsFrame, tokens T.WEIGHTS), opened from the planner's menu
--- "Optionen" > "Gewichte ...": beside the planner, whose suggestions and targets follow every change. For the
--- own class and spec (ns.BisOpts; the sets hold for every character of the class): the line of the spec, the set
--- (its menu, "Neu", "Umbenennen", "Löschen"; the name box in its place while renaming), "Vorlage" (the
--- simulation's weights of the class, GEAR_WEIGHTS.SIM, as a set "<Name> (Sim)"), "Einfügen", "Kopieren",
--- "Amisias Zahlen übernehmen" (the weighting in force at the own level, per point), the weighting (a click goes
--- round: Speedrun, Hardcore, Raid, Eigene with a chosen set); the list of the weights per point: the role's first,
--- then the set's other weights, then "Weitere Werte" (folded). A typed number counts 0.3 s after the last key (or
--- on Enter); empty is 0. The window "Gewichte einfügen" (AmisiaWeightsPaste) reads a pasted text (OW.Parse) with
--- a preview before "Übernehmen", or shows the set's line to copy. Nothing is sent.
+-- The window "Gewichte" (F-230, D-161, AmisiaWeightsFrame, tokens T.WEIGHTS), opened from the planner's "Optionen" > "Gewichte ...",
+-- beside the planner, whose suggestions follow every change. For the own class and spec: the set (menu, new, rename, delete),
+-- "Vorlage" (GEAR_WEIGHTS.SIM as "<Name> (Sim)"), paste, copy, "Amisias Zahlen übernehmen", the weighting (a click goes round),
+-- the weights per point. A typed number counts 0.3 s after the last key (or Enter); empty is 0. "Gewichte einfügen"
+-- (AmisiaWeightsPaste) reads a pasted text (OW.Parse) with a preview, or shows the set's line to copy. Nothing is sent.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -29,7 +24,6 @@ local function who()
     return o.class, o.spec, o
 end
 
--- the weights of a role first (a caster's schools from its spec)
 local ROLE_KEYS = {
     caster = { "SP", "SCHOOL", "INT", "SPI", "MP5", "HIT", "CRIT", "HASTE" },
     heal = { "HEAL", "SP", "INT", "SPI", "MP5", "CRIT", "HASTE" },
@@ -38,7 +32,6 @@ local ROLE_KEYS = {
     hunter = { "AGI", "RAP", "AP", "RDPS", "DPS", "INT", "MP5", "HIT", "CRIT", "HASTE" },
 }
 
--- The rows of the list: { key } for a weight, { more = n } for the fold.
 local function rowItems(class, spec, set)
     local sp = Gear.SpecInfo(class, spec)
     local model = class == "HUNTER" and "hunter" or (sp and sp.model) or "phys"
@@ -61,7 +54,6 @@ local function rowItems(class, spec, set)
             add(k)
         end
     end
-    -- the set's other weights stay in sight
     for _, k in ipairs(Gear.OWN_KEYS) do
         if set and type(set[k]) == "number" and set[k] ~= 0 then add(k) end
     end
@@ -80,8 +72,7 @@ local function say(text)
     if F then F.result:SetText(text or "") end
 end
 
--- The shown set: a newly chosen one (here or elsewhere), else the one shown before if it is still there, else
--- the chosen one, else the first.
+-- The shown set: a newly chosen one (here or elsewhere), else the one shown before if still there, else the chosen one, else the first.
 local lastPick
 local function shownSet(class, spec)
     local pick = OW.Pick(class, spec)
@@ -95,9 +86,6 @@ end
 local refresh
 local typing, shownItems, shownFor   -- a box has the focus; the rows shown and for which set
 
----------------------------------------------------------------------------
--- The list of the weights
----------------------------------------------------------------------------
 
 -- A typed number: taken at once, or false with the reason (left for Enter to say).
 local function take(box, text, loud)
@@ -120,7 +108,6 @@ local function buildRow(r)
     r.label:SetPoint("LEFT", WT.LABEL_X, 0)
     r.box = W.TimeBox(r, WT.BOX_W, function(text) take(r.box, text, true) end)
     r.box:SetPoint("RIGHT", -WT.BOX_X, 0)
-    -- typing counts 0.3 s after the last key, not with every key
     r.box:HookScript("OnTextChanged", function(self, user)
         if not user then return end
         local text, key = self:GetText(), self.key
@@ -128,8 +115,7 @@ local function buildRow(r)
             if self:GetText() == text and self.key == key and self:HasFocus() then take(self, text, false) end
         end)
     end)
-    -- while a box is typed in, the rows keep their order (a weight leaving or reaching 0 would move the
-    -- rows under the box, and the next keys would go to another stat); the order follows on leaving it
+    -- while a box is typed in, the rows keep their order (a weight leaving or reaching 0 would move the rows under the box and the next keys would go to another stat); the order follows on leaving it
     r.box:HookScript("OnEditFocusGained", function() typing = true end)
     r.box:HookScript("OnEditFocusLost", function()
         typing = false
@@ -159,9 +145,6 @@ local function fillRow(r, item)
     if not r.box:HasFocus() then r.box:SetText(OW.NumText(set[item.key])) end
 end
 
----------------------------------------------------------------------------
--- The menus and actions
----------------------------------------------------------------------------
 
 local function setMenu(self)
     local class, spec = who()
@@ -277,9 +260,6 @@ local function fromAmisia()
     refresh()
 end
 
----------------------------------------------------------------------------
--- The paste window
----------------------------------------------------------------------------
 
 local function pastePreview()
     if not P or P.mode ~= "paste" then return end
@@ -420,9 +400,6 @@ local function openPaste(mode)
     if mode == "copy" then P.area.box:HighlightText() end
 end
 
----------------------------------------------------------------------------
--- The window
----------------------------------------------------------------------------
 
 refresh = function()
     if not (F and F:IsShown()) then return end
@@ -531,7 +508,6 @@ local function build()
     F.paste = function() return P end
 end
 
--- Opens the window (the planner's "Optionen" > "Gewichte ...").
 function ns.ShowWeights()
     if not F then build() end
     F:Show()

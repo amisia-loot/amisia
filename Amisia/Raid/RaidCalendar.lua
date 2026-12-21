@@ -1,16 +1,7 @@
--- Amisia raid calendar (part I of the spec docs/specs/2026-10-10-raid-aufstellung.md, D-43): who
--- comes to a coming date, for everyone in the guild (user decision 2026-10-11: the game calendar
--- shows the participants anyway, and the notes go to the whole guild already). The participants of a
--- date come from two sources:
---   K  the invite list of the date's guild event in the game calendar (ns.Cal.Read: never while the
---      client's calendar window shows another event, always CloseEvent, not in combat);
---   A  the sign-ups from Amisia: the AN messages this client received (ns.SignupSeen, kept by every
---      client since part I) and the characters of this account (ns.SignupState, no message needed).
--- One row per name; the valid status and the role follow the officer's lineup rules
--- (ns.LineupResolve: the newest statement of the player, Amisia within 2 minutes of the calendar
--- counts, a calendar status seen first is older than any click; the role from Amisia, the last
--- lineup, else the class, guessed "?"). Nothing here writes into the calendar; AQ stays the
--- officers' (no new message kind). UI/RaidCalendar.lua shows it.
+-- Raid calendar (spec docs/specs/2026-10-10-raid-aufstellung.md part I, D-43): who comes to a coming date, for the whole
+-- guild. Participants: K, the invite list of the date's guild event in the game calendar (ns.Cal.Read: never while the calendar
+-- window shows another event, always CloseEvent, not in combat); A, Amisia sign-ups (ns.SignupSeen, ns.SignupState). Status
+-- and role follow ns.LineupResolve. Never writes into the calendar. UI/RaidCalendar.lua shows it.
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -18,12 +9,11 @@ local L, N_ = ns.L, ns.N_
 local RC = {}
 ns.RaidCal = RC
 
-RC.RELOAD_GAP = 5     -- a date is read again at most this often while the window is open
-RC.POLL = 30          -- and every this many seconds (the client does not tell every change)
-RC.BUSY_RETRY = 2     -- the calendar is read by the lineup or the probe: again after this many seconds
-RC.BUSY_SHOW = 8      -- busy this long without a break: the window says so instead of "wird gelesen"
+RC.RELOAD_GAP = 5
+RC.POLL = 30
+RC.BUSY_RETRY = 2
+RC.BUSY_SHOW = 8
 
--- The groups of the window, top to bottom, by the valid status (Lineup's codes).
 RC.GROUPS = {
     { key = "in", label = N_("Angemeldet / Bestätigt"), codes = { A = true, B = true } },
     { key = "maybe", label = N_("Vorläufig"), codes = { V = true } },
@@ -33,11 +23,9 @@ RC.GROUPS = {
 }
 local ROLE_ORDER = { T = 1, H = 2, M = 3, R = 4 }
 
--- What the calendar said per event (memory only): [night "#" id] = { id, read = epoch of the last
--- read, why = reason of the last failed read, invites, seen = { [lower name] = { code, t } } }; and
--- per night the state of its event read last. A night can have two dates (a meeting before the raid):
--- the raid calendar window reads the night's first, the calendar page the chosen one, and each must
--- show its own event's list, not the one the other read last (2.27.0 review).
+-- Calendar state per event (memory only): [night "#" id] = { id, read, why, invites, seen = { [lower name] = { code, t } } },
+-- plus per night the event read last. A night can have two dates, and the raid calendar window and the calendar page
+-- each must show their own event's list (2.27.0 review).
 local state, latest = {}, {}
 
 local function eventKey(night, ev)
@@ -55,16 +43,13 @@ local function stateOf(ev)
     return s
 end
 
--- The calendar state of the event ev of night (an entry of ns.Cal.Events()), else of the night's
--- event read last (nil: never read).
 function RC.State(night, ev)
     if ev then return state[eventKey(night, ev)] end
     return latest[night]
 end
 
--- Reads the invite list of ev (an entry of ns.Cal.Events()) and keeps it for its night. A status seen
--- first counts as older than any Amisia click (t 0); a changed one with the time Amisia saw the
--- change (as the lineup does; the client gives no response time, check 20). fn(ok, why) when given.
+-- Reads ev's invite list and keeps it for its night. A status seen first counts as older than any Amisia click (t 0); a
+-- changed one with the time Amisia saw it (the client gives no response time, check 20). fn(ok, why) when given.
 function RC.Read(ev, fn)
     ns.Cal.Read(ev, function(invites, why)
         local s = stateOf(ev)
@@ -92,9 +77,8 @@ function RC.Read(ev, fn)
     end)
 end
 
--- The participants of night: { { n, c (class token), lvl, f ("K", "A", "KA"), st (valid status), r,
--- q (role guessed), w (note), as (Amisia status) } }, by group order, role and name. With ev the
--- calendar's list of that event (none while it was not read), else of the night's event read last.
+-- The participants of night: { { n, c, lvl, f ("K", "A", "KA"), st, r, q (role guessed), w (note), as (Amisia status) } }
+-- by group order, role and name. With ev that event's list (none while unread), else the night's event read last.
 function RC.List(night, ev)
     local byLow, list = {}, {}
     local function get(name)
@@ -117,7 +101,6 @@ function RC.List(night, ev)
         e.ks, e.kt = seen and seen.code or inv.code or "O", seen and seen.t or 0
     end
     local now = math.floor(time())
-    -- an Amisia sign-up: the newest click by the sender's clock wins (one name, two sources)
     local function amisia(name, rec)
         local e = get(name)
         if e.au and rec.t <= e.au then return end
@@ -131,7 +114,6 @@ function RC.List(night, ev)
     for name, map in pairs(own and own.chars or {}) do
         if map[night] then amisia(name, map[night]) end
     end
-    -- the level and class of names the calendar did not name: from the guild roster
     local roster = {}
     for _, m in ipairs(ns.GuildRoster and ns.GuildRoster() or {}) do
         if type(m.name) == "string" then roster[m.name:lower()] = m end
@@ -159,10 +141,8 @@ function RC.List(night, ev)
     return list
 end
 
--- The rows of the window: a head per group with its count ({ head = label, count, key }), then its
--- names ({ e = entry, key }); empty groups are left out. And the roles of those signed up or
--- confirmed ({ T, H, M, R }, guessed roles count), the number of names and the count per group
--- ({ in, maybe, bench, out, none }).
+-- The window rows: a head per group ({ head = label, count, key }), then its names ({ e = entry, key }); empty groups left
+-- out. Also the roles of those signed up or confirmed ({ T, H, M, R }), the number of names and the count per group.
 function RC.Rows(night, ev)
     local list = RC.List(night, ev)
     local rows, roles, groups = {}, { T = 0, H = 0, M = 0, R = 0 }, {}
@@ -183,6 +163,5 @@ function RC.Rows(night, ev)
     return rows, roles, #list, groups
 end
 
--- for the tests
 RC._reset = function() state, latest = {}, {} end
 end)

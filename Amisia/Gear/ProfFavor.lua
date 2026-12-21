@@ -1,20 +1,10 @@
--- Amisia Merchant's Favor beyond the recipes and the profession specialisations (F-345, D-254): the Waylaid Crates
--- (which bundle fills which crate, how many the character has, the favor of the sealed crate, where it is turned
--- in), the Craftsman's Writs (the item asked, whether the character has it or knows its recipe, who of the guild
--- can make it, the customer and the reputation), the trade camp's one-time quests, the own standing with the
--- trade faction, and the specialisation paths of Blacksmithing, Engineering and Leatherworking (their quests of
--- the own faction, what to bring, which path the character chose). All from ProfessionData.lua (CRATE, WRIT,
--- FAVORQ, TFAC, SPEC, QC) and the client; names of items from the client, of NPCs and quests the data's English.
---
--- The reputation a writ gives no source names: when the character turns a writ's quest in, the gain line of the
--- client (CHAT_MSG_COMBAT_FACTION_CHANGE, within REP_WINDOW seconds of QUEST_TURNED_IN, the trade faction's name
--- where the client knows it) is kept per account in AmisiaDB.prof.writRep = { [writ item] = reputation } (at most
--- REP_MAX, never sent); tools/build_professions.py carries it into the data (tools/writ_rep.json). A writ without
--- its own value shows the value of another writ of its rank.
---
--- The item tooltip (prof.favorTooltip, on): on a Waylaid Crate the bundles with the count the character has, the
--- favor and where to turn it in; on a Craftsman's Writ the item asked, the customer, the reputation and who of the
--- guild can make it.
+-- Amisia Merchant's Favor beyond recipes and specialisations (F-345, D-254): Waylaid Crates (bundles, counts, favor, turn-in),
+-- Craftsman's Writs (item, who can make it, customer, reputation), the trade camp's quests and standing, and the
+-- specialisation paths of Blacksmithing, Engineering and Leatherworking. Data: ProfessionData.lua (CRATE, WRIT, FAVORQ,
+-- TFAC, SPEC, QC) plus the client.
+-- A writ's reputation no source names is measured: the client's gain line within REP_WINDOW seconds of QUEST_TURNED_IN is
+-- kept in AmisiaDB.prof.writRep = { [writ item] = reputation } (REP_MAX, never sent; build_professions.py carries it into the data).
+-- The item tooltip (prof.favorTooltip, on) shows bundles and turn-in on a crate, item, customer, reputation and crafters on a writ.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -40,13 +30,11 @@ function PF.Available()
     return type(d) == "table" and type(d.CRATE) == "table" and next(d.CRATE) ~= nil
 end
 
--- How many of an item the character has, bags and bank (the bank as the client last saw it).
 function PF.Count(item)
     local f = C_Item and C_Item.GetItemCount
     return tonumber(ns.Plain(call(f, item, true))) or 0
 end
 
--- The client's name of an item (and its quality), else nil; asks the client to load it.
 local asked = {}
 function PF.ItemName(id)
     local f = C_Item and C_Item.GetItemInfo
@@ -60,7 +48,6 @@ function PF.ItemName(id)
     return nil
 end
 
--- "uiMapID:x:y" or "uiMapID/x/y" as { map, x, y } (0-1), or nil.
 local function point(s)
     local m, x, y = tostring(s or ""):match("^(%d+)[:/](%d+)[:/](%d+)$")
     if not m then return nil end
@@ -68,7 +55,6 @@ local function point(s)
 end
 PF.Point = point
 
--- Whether the character turned a quest in (true/false), nil without a way to ask.
 local function questDone(q)
     local Ql = _G.C_QuestLog
     local f = type(Ql) == "table" and Ql.IsQuestFlaggedCompleted or _G.IsQuestFlaggedCompleted
@@ -77,7 +63,6 @@ local function questDone(q)
 end
 PF.QuestDone = questDone
 
--- Whether a quest is in the character's quest log.
 local function onQuest(q)
     local Ql = _G.C_QuestLog
     if type(Ql) == "table" and type(Ql.IsOnQuest) == "function" then return ns.Plain(call(Ql.IsOnQuest, q)) == true end
@@ -86,7 +71,6 @@ local function onQuest(q)
 end
 PF.OnQuest = onQuest
 
--- Whether the character knows a spell: true/false from the client, nil without a way to ask.
 function PF.Known(spell)
     if not spell or spell == 0 then return nil end
     if type(_G.IsPlayerSpell) == "function" then return ns.Plain(call(_G.IsPlayerSpell, spell)) == true end
@@ -96,9 +80,7 @@ function PF.Known(spell)
     return nil
 end
 
----------------------------------------------------------------------------
 -- Crates
----------------------------------------------------------------------------
 -- The turn-in NPC of the own faction (both sides without one: the Alliance's first) as Prof.Npc gives it.
 local function turnIn(turn)
     local a, h = tostring(turn or ""):match("^(%d+)%.(%d+)$")
@@ -119,8 +101,7 @@ local function parseCrate(item, s)
     return c
 end
 
--- One crate with the character's counts: have (crates in bags and bank), each bundle's have and
--- enough, full (a bundle is there), or nil.
+-- One crate with the character's counts: have (crates in bags and bank), each bundle's have and enough, full, or nil.
 function PF.Crate(item)
     local d = data()
     local s = d and d.CRATE and d.CRATE[tonumber(item)]
@@ -136,7 +117,6 @@ function PF.Crate(item)
     return c
 end
 
--- The crate a sealed crate comes from (its favor and turn-in), or nil.
 function PF.SealedCrate(item)
     local d = data()
     item = tonumber(item)
@@ -148,8 +128,7 @@ function PF.SealedCrate(item)
     return nil
 end
 
--- The sealed crates the character has: { { item, n, favor, npc } } (one per sealed crate: several crates of a tier
--- seal into the same one).
+-- The sealed crates the character has: { { item, n, favor, npc } } (several crates of a tier seal into the same one).
 function PF.Sealed()
     local d = data()
     local seen, out = {}, {}
@@ -168,7 +147,6 @@ function PF.Sealed()
     return out
 end
 
--- All crates, those the character carries first, then by tier, raw before made goods.
 function PF.Crates()
     local d = data()
     local out = {}
@@ -185,9 +163,7 @@ function PF.Crates()
     return out
 end
 
----------------------------------------------------------------------------
 -- Writs
----------------------------------------------------------------------------
 local function store(create)
     if not AmisiaDB then return nil end
     local p = AmisiaDB.prof
@@ -203,7 +179,6 @@ local function store(create)
     return p.writRep
 end
 
--- Keeps only whole writ ids with a gain of 1 to 10000 (a hand-edited file), at most REP_MAX.
 function ns.ProfFavorLoaded(db)
     local p = type(db) == "table" and db.prof
     if type(p) ~= "table" or p.writRep == nil then return end
@@ -230,7 +205,6 @@ local function parseWrit(writ, s)
     return w
 end
 
--- The writs of the data parsed once (the data does not change in a session): { [writ] = record }.
 local parsed, itemRecipe
 local function writs()
     if parsed then return parsed end
@@ -243,13 +217,11 @@ local function writs()
     end
     return parsed
 end
--- The writ of a quest from ns.PROF_WRIT_QUESTS (outside the lazy table: a turn-in builds nothing, D-28).
 local function writOfQuest(q)
     local t = ns.PROF_WRIT_QUESTS
     return type(t) == "table" and t[q] or nil
 end
 
--- The data's recipe that makes an item (the first), built once for the writs' items.
 local function recipeFor(item)
     if not itemRecipe then
         itemRecipe = {}
@@ -264,8 +236,7 @@ local function recipeFor(item)
     return itemRecipe[item]
 end
 
--- The reputation of a writ: the data's, else the own measurement, else that of another writ of its rank
--- (approx true); nil unknown.
+-- The reputation of a writ: the data's, else the own measurement, else that of another writ of its rank (approx true); nil unknown.
 function PF.Rep(w)
     if w.rep > 0 then return w.rep end
     local own = store(false)
@@ -279,8 +250,7 @@ function PF.Rep(w)
     return nil
 end
 
--- One writ with the character's state: have (writs), itemHave, recipe (the data's recipe that makes the item) and
--- known (the character knows it), active (its quest in the log).
+-- One writ with the character's state: have, itemHave, recipe, known (the character knows it), active (its quest in the log).
 function PF.Writ(writ)
     local base = writs()[tonumber(writ)]
     if not base then return nil end
@@ -297,8 +267,6 @@ function PF.Writ(writ)
     return w
 end
 
--- The writs for the own faction (all without one): those the character carries or has taken first, then by rank,
--- profession and id.
 function PF.Writs()
     local fac = ns.OwnFaction()
     local out = {}
@@ -318,16 +286,13 @@ function PF.Writs()
     return out
 end
 
--- Who of the guild can make a writ's item (Crafters.ForItem), the own characters included.
 function PF.Crafters(w)
     local Cr = ns.Crafters
     return Cr and Cr.ForItem and Cr.ForItem(w.item) or {}
 end
 
----------------------------------------------------------------------------
 -- The trade camp's quests and the trade faction
----------------------------------------------------------------------------
--- The one-time quests of the own faction (all without one), in their order: { quest, name, favor, npc, done }.
+-- The one-time quests of the own faction (all without one), in order: { quest, name, favor, npc, done }.
 function PF.Intro()
     local d = data()
     local fac = ns.OwnFaction()
@@ -339,7 +304,6 @@ function PF.Intro()
                 npc = num(npc) > 0 and ns.Prof.Npc(num(npc)) or nil, done = questDone(q) }
         end
     end
-    -- in chain order: the first has no pre-quest of the list
     local function depth(e, n)
         if n > 10 or not by[e.pre] then return 0 end
         return 1 + depth(by[e.pre], n + 1)
@@ -356,7 +320,6 @@ function PF.Intro()
     return out
 end
 
--- The own standing with the trade faction: { name, standing (1-8), value, max (within the standing) }, or nil.
 function PF.Standing()
     local d = data()
     local fac = ns.OwnFaction()
@@ -369,9 +332,7 @@ function PF.Standing()
     return { name = name, standing = standing, value = (value or 0) - (lo or 0), max = (hi or 0) - (lo or 0) }
 end
 
----------------------------------------------------------------------------
 -- Specialisations
----------------------------------------------------------------------------
 local function parseSpec(spell, s)
     local skill, group, needs, rank, level, quests, unlocks =
         tostring(s):match("^(%d+):(%w*):(%d+):(%d+):(%d+):([%d.]*):([%d.]*)$")
@@ -383,7 +344,6 @@ local function parseSpec(spell, s)
     return p
 end
 
--- What a quest asks to bring: { { item, n, have } }.
 function PF.QuestCost(q)
     local d = data()
     local out = {}
@@ -393,7 +353,6 @@ function PF.QuestCost(q)
     return out
 end
 
--- Whether a profession has specialisations in the data.
 function PF.HasSpecs(skill)
     local d = data()
     for _, s in pairs(d and d.SPEC or {}) do
@@ -402,9 +361,7 @@ function PF.HasSpecs(skill)
     return false
 end
 
--- The paths of a profession: { spell, name, group, needs, rank, level, unlocks, known, locked (another of its
--- group is known), missing (the path it needs is not known), quests = { { quest, name, done, active, npc, cost } }
--- of the own faction (all without one) } in the data's order of the spell ids within each group.
+-- The paths of a profession: { spell, name, group, needs, rank, level, unlocks, known, locked (another of its group is known), missing (the path it needs is not known), quests = { { quest, name, done, active, npc, cost } } }.
 function PF.Specs(skill)
     local d = data()
     local fac = ns.OwnFaction()
@@ -442,9 +399,7 @@ function PF.Specs(skill)
     return out
 end
 
----------------------------------------------------------------------------
 -- The reputation a writ gives (measured at its turn-in)
----------------------------------------------------------------------------
 local repMatch
 local function repGain(text)
     if not repMatch then
@@ -480,7 +435,6 @@ local function factionOk(name)
     return st ~= nil and name ~= nil and name == st.name
 end
 
--- The smallest reading per writ: a character with a reputation bonus sees more than the writ gives.
 local function remember(writ, n)
     local s = store(true)
     if not s or (s[writ] and s[writ] <= n) then return end
@@ -498,7 +452,7 @@ local function prune(now)
     if turned and now - turned.at > REP_WINDOW then turned = nil end
 end
 
--- The writ awaiting its gain takes the trade faction's gain nearest to its turn-in; the gain is used up.
+-- The writ waiting for its gain takes the trade faction's gain nearest its turn-in; the gain is used up.
 local function match()
     if not turned then return end
     local best, bestDt
@@ -519,7 +473,7 @@ ns.OnEvent("QUEST_TURNED_IN", function(q)
     prune(now)
     local writ = q and writOfQuest(q)
     if not writ then
-        -- another quest (a sealed crate, the trade camp's quests): its gains, before or after, are not a writ's
+        -- another quest (sealed crate, trade camp): its gains are not a writ's
         gains, turned, otherAt = {}, nil, now
         return
     end
@@ -543,9 +497,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.ProfFavorLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
 -- The item tooltip (prof.favorTooltip)
----------------------------------------------------------------------------
 local GREY, GREEN, RED = { 0.56, 0.53, 0.64 }, "|cff40bf40", "|cffff2020"
 
 local function itemLine(item, n, have)
@@ -563,7 +515,6 @@ end
 PF.NpcText = npcText
 
 function PF.Tooltip(tip, id)
-    -- only for the crates and writs (ns.PROF_FAVOR_ITEMS, outside the lazy table); the data is built out of combat
     local kind = id and type(ns.PROF_FAVOR_ITEMS) == "table" and ns.PROF_FAVOR_ITEMS[id]
     if not kind or not ns.Get("prof.favorTooltip") then return false end
     if not ns.DataLoaded("PROFESSIONS") and type(InCombatLockdown) == "function" and InCombatLockdown() then return false end

@@ -1,34 +1,25 @@
--- Amisia setup assistant (DECISIONS D-40): the button "Einrichtung starten" (Einstellungen, Oberfläche, D-167),
--- "/amisia einrichten" (en "setup") and, for an officer
--- (officer rank or the officer view) who has neither finished nor declined it, a one-time offer at
--- the first open of the main window after a login ("Los" / "Später" / "Nicht mehr fragen").
--- Six steps in one window, each with the existing settings only (never a setting of its own):
---   1 Bank-Charakter and Entzauberer (awards.bankName, awards.deName)
---   2 Lootleitung (loot.lead, D-27)
---   3 Lootart (points.system; for DKP points.dkpMode, minBid, price; for EPGP gpBase, gpScale, minEp)
---   4 Roll-Dauer (rolls.seconds, rolls.countdown)
---   5 first loot rules: presets through ns.AddLootRule (LootRules.lua), lootrules.mode
---   6 the summary, each line with "Ändern" back to its step; "Fertig" saves the done mark
--- A change writes at once through ns.Set (the normal onChange paths run); "Weiter", "Überspringen"
--- and "Zurück" write nothing. Saved: AmisiaDB.setup = { done = epoch, never = epoch }.
+-- Amisia setup assistant (D-40): the button "Einrichtung starten" (Einstellungen, Oberfläche, D-167), "/amisia einrichten"
+-- (en "setup") and a one-time offer to officers who neither finished nor declined it, at the first open of the main window after
+-- a login ("Los" / "Später" / "Nicht mehr fragen"). Six steps in one window, using existing settings only: 1 Bank-Charakter and
+-- Entzauberer, 2 Lootleitung (loot.lead, D-27), 3 Lootart (points.system and its keys), 4 Roll-Dauer (rolls.seconds,
+-- rolls.countdown), 5 first loot rules (ns.AddLootRule presets, lootrules.mode), 6 summary with "Ändern" back to its step.
+-- A change writes at once through ns.Set; "Weiter", "Überspringen", "Zurück" write nothing. Saved: AmisiaDB.setup = { done = epoch, never = epoch }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 local S = T.SETUP
 local PAD = T.WINDOW_PAD
-local CW = S.W - 2 * PAD      -- the content's width
+local CW = S.W - 2 * PAD -- the content's width
 local STEPS = 6
 
-local DB                      -- AmisiaDB
-local F, offerFrame           -- the window and the offer, built on first use
+local DB -- AmisiaDB
+local F, offerFrame -- the window and the offer, built on first use
 local step = 1
-local offered                 -- the offer was considered since this login
-local steps                   -- the step definitions (below)
+local offered -- the offer was considered since this login
+local steps -- the step definitions (below)
 
----------------------------------------------------------------------------
 -- Saved: the done and the "never ask" mark
----------------------------------------------------------------------------
 local function epoch(v)
     v = tonumber(v)
     if v and v > 0 and v % 1 == 0 then return v end
@@ -57,9 +48,7 @@ end
 -- the settings button "Einrichtung starten" (Registry.lua, section Oberfläche) shows for them only
 ns.SetupAllowed = officer
 
----------------------------------------------------------------------------
 -- Settings: labels and values from the registry
----------------------------------------------------------------------------
 local function item(path) return ns.SettingItem(path) end
 local function label(path)
     local it = item(path)
@@ -93,9 +82,7 @@ local function set(path, v)
     return ok
 end
 
----------------------------------------------------------------------------
 -- Parts of a step
----------------------------------------------------------------------------
 local function textBlock(parent, lines, font)
     local fs = W.Text(parent, font or T.FONT.text, CW, true)
     fs:SetHeight(lines * S.LINE_H)
@@ -204,9 +191,7 @@ local function nameRow(parent, path)
     return r
 end
 
----------------------------------------------------------------------------
 -- Step 5: the presets of the loot rules
----------------------------------------------------------------------------
 local PRESETS = {
     { label = L["Grünes zum Entzaubern"], rule = { k = "q", q = 2, to = "de" } },
     { label = L["Grünes und Blaues zum Entzaubern"], rule = { k = "q", q = 3, to = "de" } },
@@ -220,8 +205,7 @@ local function hasRule(spec)
     return nil
 end
 
--- Creates the preset's rule once. The raid materials go above the quality rules: a quality rule
--- would else take a green or blue material to the disenchanter first.
+-- Creates the preset's rule once. The raid materials go above the quality rules, else a quality rule would take a green or blue material to the disenchanter first.
 local function addPreset(p)
     if hasRule(p.rule) then
         say(L["Diese Regel gibt es schon."], true)
@@ -263,10 +247,7 @@ local function rulesText()
     return table.concat(lines, "\n")
 end
 
----------------------------------------------------------------------------
--- The steps: title, build(frame) puts its parts into frame.parts, fill(frame) shows the values,
--- summary() the lines of step 6 ({ text } each)
----------------------------------------------------------------------------
+-- The steps: title, build(frame) puts its parts into frame.parts, fill(frame) shows the values, summary() the lines of step 6 ({ text } each)
 local function summaryLine(path) return L["%s: %s"]:format(label(path), valueText(path)) end
 
 steps = {
@@ -407,9 +388,7 @@ steps = {
       end },
 }
 
----------------------------------------------------------------------------
 -- The window
----------------------------------------------------------------------------
 local function stepFrame(k)
     F.pages = F.pages or {}
     local f = F.pages[k]
@@ -493,9 +472,7 @@ end
 ns.Listen("SETTING", function() refresh() end)
 ns.Listen("LOOT_RULES", function() refresh() end)
 
----------------------------------------------------------------------------
 -- The offer at the first open of the main window after a login
----------------------------------------------------------------------------
 local function buildOffer()
     local o = W.Window("AmisiaSetupOffer", S.OFFER_W, S.OFFER_H, { title = L["Amisia einrichten"], strata = "FULLSCREEN_DIALOG" })
     o.text = W.Text(o, T.FONT.body, S.OFFER_W - 2 * PAD, true)
@@ -530,8 +507,7 @@ local function showOffer()
     return offerFrame
 end
 
--- Once per login, at the first open of the main window: the offer, for an officer who has neither
--- finished the setup nor declined it. Returns whether it was shown.
+-- Once per login, at the first open of the main window: the offer, for an officer who has neither finished nor declined the setup. Returns whether it was shown.
 function ns.SetupOfferCheck()
     if offered then return false end
     offered = true

@@ -1,10 +1,7 @@
--- Amisia guild wishes: the website's wishlist pasted in as text ("Copy for the addon" on the
--- Wishlist tab), so officers see at the loot who wished for an item: a tooltip line, a "W" on the
--- loot window and the group loot roll frames, wishers first in the award dialog. Wishes change no
--- rule: the roll order (SR, MS, OS, +1) stays as it is. Stored in AmisiaDB.bis.guild.
---
--- The pasted text is untrusted: escape codes and bars are stripped, every field is checked and
--- capped, and no link is ever built from it.
+-- Amisia guild wishes: the website's wishlist pasted in as text ("Copy for the addon" on the Wishlist tab), so officers
+-- see at the loot who wished for an item: a tooltip line, a "W" on the loot window and the group loot roll frames,
+-- wishers first in the award dialog. Wishes change no rule (roll order SR, MS, OS, +1 stays). Stored in AmisiaDB.bis.guild.
+-- The pasted text is untrusted: escape codes and bars are stripped, every field checked and capped, no link is built from it.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -24,9 +21,7 @@ local PRIO_TIP = { [3] = L[" (hoch)"], [1] = L[" (niedrig)"] }
 local PRIO_TEXT = ns.BIS_PRIO_TEXT
 local BLUE = { 0.55, 0.75, 1 }
 
----------------------------------------------------------------------------
 -- Parser and storage
----------------------------------------------------------------------------
 
 -- Pasted text without escape codes (colours, links, textures, atlases) and without any bar left.
 local stripCodes = ns.StripCodes
@@ -47,12 +42,9 @@ local function byPrio(a, b)
     return a.name < b.name
 end
 
--- Reads the website's text:
---   #AMISIA-WL 1 <game> <yyyy-mm-dd>
---   W <itemID> <prio 1-3> <name with _> [<note>]
---   #END
--- Returns { game, date, list = { [id] = { { name, prio, note }, ... } }, n, skipped } or nil and
--- the reason (German). Lines it does not know are skipped and counted; at most 2000 lines are read.
+-- Reads the website's text ("#AMISIA-WL 1 <game> <date>", "W <itemID> <prio 1-3> <name with _> [<note>]", "#END").
+-- Returns { game, date, list = { [id] = { { name, prio, note }, ... } }, n, skipped } or nil and the reason (German).
+-- Unknown lines are skipped and counted; at most 2000 lines are read.
 function ns.ParseGuildWishes(text)
     if type(text) ~= "string" then return nil, HEAD_FAIL end
     local res = { list = {}, n = 0, skipped = 0 }
@@ -117,8 +109,7 @@ end
 
 local refreshMarks
 
--- Stores a pasted list (the old one stays when the text is refused). Returns the parse result or
--- nil and the reason.
+-- Stores a pasted list (the old one stays when refused). Returns the parse result or nil and the reason.
 function ns.SetGuildWishes(text)
     local res, why = ns.ParseGuildWishes(text)
     if not res then return nil, why end
@@ -136,31 +127,27 @@ function ns.ClearGuildWishes()
     ns.Fire("GUILD_WISHES")
 end
 
--- { date, n, age (whole days since the list's date), game } or nil without a list.
 function ns.GuildWishesInfo()
     local g = guild()
     if not g then return nil end
     return { date = g.date, n = tonumber(g.n) or 0, age = ns.SoftResAge({ date = g.date }), game = g.game }
 end
 
--- "Die Wunschliste ist 16 Tage alt." for a list older than two weeks, else nil.
 function ns.GuildWishesAgeText()
     local info = ns.GuildWishesInfo()
     if info and info.age and info.age > OLD_DAYS then return L["Die Wunschliste ist %d Tage alt."]:format(info.age) end
     return nil
 end
 
--- Who wished for an item: { { name, prio, note, inGroup } } by priority, then name; groupOnly
--- leaves out who is not in the group. A first name alone matches only while no other member of the
--- group carries it (ns.SameNameIn).
+-- Who wished for an item: { { name, prio, note, inGroup } } by priority, then name; groupOnly leaves out who is not in the
+-- group. A first name alone matches only while no other member of the group carries it (ns.SameNameIn).
 function ns.WishersOf(item, groupOnly)
     local g = guild()
     local id = tonumber(item) or ns.ItemID(item)
     local entries = g and id and g.list[id]
     local out = {}
     if type(entries) ~= "table" then return out end
-    -- the group once per call: exact names in a set, the rest by first name, so ns.SameNameIn
-    -- only runs for names that may match
+    -- the group once per call: exact names in a set, the rest by first name, so ns.SameNameIn only runs for names that may match
     local roster = ns.GroupRoster()
     local exact, byFirst = {}, {}
     for _, r in ipairs(roster) do
@@ -192,9 +179,7 @@ local function officerOn(path)
     return guild() ~= nil and ns.Get(path) and ns.IsOfficerView()
 end
 
----------------------------------------------------------------------------
 -- Tooltip line (officers), through the shared item tooltip hook
----------------------------------------------------------------------------
 
 -- "Gewünscht: Anna (hoch), Bob (+2 außerhalb)": in a group only wishers from it, the others counted.
 function ns.GuildWishTooltipText(item)
@@ -229,9 +214,7 @@ ns.OnItemTooltip("guildwish", function(tip, _, id)
     return true
 end)
 
----------------------------------------------------------------------------
 -- "W" on the loot window and the group loot roll frames (SR sits top left, W top right)
----------------------------------------------------------------------------
 
 local lootMarks = setmetatable({}, { __mode = "k" })   -- loot button -> font string
 local rollMarks = setmetatable({}, { __mode = "k" })   -- roll frame -> font string
@@ -258,7 +241,6 @@ local function setMark(store, owner, parent, on)
     end
 end
 
--- btn: an element of the scrolling loot window; the mark sits on its icon button, btn.Item.
 local function markButton(btn, slot, on)
     local icon = btn.Item
     if type(icon) ~= "table" or type(icon.CreateFontString) ~= "function" then return end
@@ -276,14 +258,12 @@ local function markLoot()
     end
 end
 
--- Marks the open loot window again (protected).
 function ns.MarkGuildWishLoot()
     local ok, err = pcall(markLoot)
     if not ok then report(err) end
 end
 
--- The loot window is a scroll box that hands its element frames to other slots while it scrolls:
--- every element it sets up is marked again (the client's initialised-frame callback).
+-- The loot window is a scroll box that hands its element frames to other slots while it scrolls: every element it sets up is marked again (the client's initialised-frame callback).
 local scrollHooked
 local function onLootElement(_, frame)
     if type(frame) ~= "table" or type(frame.GetSlotIndex) ~= "function" then return end
@@ -334,7 +314,6 @@ ns.Listen("SETTING", function(path)
     if path == "wishes.lootMark" or path == "ui.view" then refreshMarks() end   -- l10n-ok: setting key
 end)
 
--- For tests and the window: the W of a loot button and of a roll frame.
 function ns.GuildWishMark(btn) return lootMarks[btn] end
 function ns.GuildWishMarkShown(btn)
     local m = lootMarks[btn]
@@ -345,12 +324,9 @@ function ns.GuildWishRollMarkText(frame)
     return (m and m:IsShown()) and m:GetText() or nil
 end
 
----------------------------------------------------------------------------
 -- Award dialog: wishers first (wishes.award), the rest as before
----------------------------------------------------------------------------
 
--- names: the dialog's names, sorted. Returns the picker values with the wishers of the item first
--- (by priority, "Anna (Wunsch hoch)"), or nil when nothing changes.
+-- names: the dialog's names, sorted. Returns the picker values with the wishers of the item first (by priority, "Anna (Wunsch hoch)"), or nil when nothing changes.
 function ns.GuildWishAwardValues(item, names)
     if not item or not officerOn("wishes.award") then return nil end   -- l10n-ok: setting key
     local wishers = ns.WishersOf(item)
@@ -373,9 +349,7 @@ function ns.GuildWishAwardValues(item, names)
     return values
 end
 
----------------------------------------------------------------------------
 -- Clearing (the gear page's guild view asks with this dialog) and the command
----------------------------------------------------------------------------
 
 StaticPopupDialogs["AMISIA_GUILDWISH_CLEAR"] = {
     text = L["Die Gildenwünsche löschen?"],
@@ -394,7 +368,6 @@ ns.RegisterSlash("wuensche", { en = "wishes", officer = true, desc = L["Gildenw�
             ns.msg(L["Gildenwünsche nur in der Offiziersansicht."])
             return
         end
-        -- the gear page's guild view, with the import box
         ns.ShowGear("guild")
     end })
 

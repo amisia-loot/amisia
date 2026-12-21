@@ -1,10 +1,7 @@
--- /amisia selbsttest: checks in the real client every point the specs leave to an in-game check
--- (names, lockdowns, addon messages, packing, guild ranks, weekly reset, waypoints, loot method,
--- atlases, templates, client functions, events, item constants, the character's stat values with a
--- machine-readable line, saved data) and writes a compact report into a read-only box to copy.
--- Read-only: it sends nothing to chat or other players, and only "/amisia selbsttest wegpunkt" sets
--- a map waypoint. Every check runs protected; a failing check reports its error text instead of
--- raising.
+-- /amisia selbsttest: checks in the real client every point the specs leave to an in-game check (names, lockdowns, addon
+-- messages, packing, guild ranks, reset, waypoints, loot method, atlases, templates, client functions, events, item constants,
+-- stat values, saved data) and writes a compact report into a read-only box. Read-only: sends nothing, only "wegpunkt" sets a waypoint.
+-- Every check runs protected; a failing check reports its error text.
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -16,10 +13,7 @@ local MAX_VALUE = 600     -- characters of one value in the report at most
 local MAX_SHORT = 30      -- problem lines the short variant prints at most
 local SV_BUDGET = 400000  -- table entries the saved-data estimate walks at most
 
----------------------------------------------------------------------------
--- What the client shows passively (nothing is ever sent for it): the raw sender of the last own
--- addon message echo and of a foreign one, the last whisper and the echo of an own whisper.
----------------------------------------------------------------------------
+-- What the client shows passively (nothing is sent): the raw sender of the last own and foreign addon message echo, the last whisper.
 local seen = {}
 local loginAt
 
@@ -30,7 +24,6 @@ local function isSecret(v)
     return ok and s and true or false
 end
 
--- A raw name as it came, or a marker for a secret one.
 local function rawName(v)
     if isSecret(v) then return { secret = true } end
     if type(v) ~= "string" then return { text = tostring(v) } end
@@ -46,7 +39,6 @@ ns.OnEvent("CHAT_MSG_ADDON", function(prefix, _, chan, sender)
     local entry = rawName(sender)
     entry.chan = not isSecret(chan) and tostring(chan) or "?"
     entry.at = GetTime()
-    -- own: the name as it is, or without a "-Realm" ending
     local me = ns.UnitFullName and ns.UnitFullName("player")
     local text = entry.text
     local own = text and me and (ns.SameName(text, me) or (text:find("-", 1, true) and ns.SameName(text:match("^(.*)%-[^%-]*$"), me)))
@@ -65,9 +57,7 @@ ns.OnEvent("CHAT_MSG_WHISPER_INFORM", function(_, target)
     seen.inform = entry
 end)
 
----------------------------------------------------------------------------
 -- Formatting
----------------------------------------------------------------------------
 local function cut(text)
     text = tostring(text or ""):gsub("[\r\n]+", " ")
     if #text > MAX_VALUE then text = text:sub(1, MAX_VALUE) .. "..." end
@@ -93,7 +83,6 @@ local function show(v)
     return t
 end
 
--- Several values separated by commas.
 local function showAll(...)
     local out = {}
     for i = 1, select("#", ...) do out[i] = show((select(i, ...))) end
@@ -108,7 +97,6 @@ local function seenText(e, withChan)
     return name .. (withChan and e.chan and (" (" .. e.chan .. ")") or "") .. L[" vor %d s"]:format(ago)
 end
 
--- A value of the client by its path ("C_Map.GetBestMapForUnit"), or nil.
 local function lookup(path)
     local v = _G
     for part in path:gmatch("[^%.]+") do
@@ -123,16 +111,13 @@ local function fn(path)
     return type(f) == "function" and f or nil
 end
 
--- Calls the client function at path; raises when it is missing (the check then says FEHLT).
 local function call(path, ...)
     local f = fn(path)
     if not f then error({ missing = path }) end
     return f(...)
 end
 
----------------------------------------------------------------------------
 -- The report
----------------------------------------------------------------------------
 -- The marks of the report lines (OK, FEHLT, FEHLER, WERT) are the report's internal codes (the
 -- counts use them); the lines show them in the client's language.
 local FEHLT = "FEHLT" -- l10n-ok: the internal mark, shown through MARKS
@@ -176,16 +161,13 @@ local function check(R, label, f)
     end
 end
 
--- A whole section runs protected too, so an error between its checks stops only that section.
 local function runSection(R, title, body, ...)
     section(R, title)
     local ok, err = pcall(body, R, ...)
     if not ok then add(R, "FEHLER", L["Abschnitt"], errorText(err) or tostring(err)) end
 end
 
----------------------------------------------------------------------------
 -- Client and place
----------------------------------------------------------------------------
 local function currentMap()
     local f = fn("C_Map.GetBestMapForUnit")
     if not f then return nil end
@@ -197,7 +179,6 @@ end
 local function sectionClient(R)
     check(R, "Amisia", function() return "WERT", tostring(ns.VERSION) end)
     check(R, "GetBuildInfo", function() return "WERT", showAll(call("GetBuildInfo")) end)
-    -- D-57: Forever with every part, TBC and Era with the raid part only
     check(R, "Client", function()
         local name = ns.GAME_NAMES and ns.GAME_NAMES[ns.GAME] or tostring(ns.GAME)
         return "WERT", ns.FOREVER and name or L["%s (nur der Raid-Teil)"]:format(name)
@@ -244,9 +225,7 @@ local function sectionClient(R)
     end
 end
 
----------------------------------------------------------------------------
 -- Lockdowns at the time of the test
----------------------------------------------------------------------------
 local function sectionLock(R)
     check(R, "InCombatLockdown", function() return "WERT", show(call("InCombatLockdown")) end)
     check(R, "C_ChatInfo.InChatMessagingLockdown", function() return "WERT", show(call("C_ChatInfo.InChatMessagingLockdown")) end)
@@ -273,11 +252,8 @@ local function sectionLock(R)
     end)
 end
 
----------------------------------------------------------------------------
 -- Names: what the client hands out where
----------------------------------------------------------------------------
 local function sectionNames(R)
-    -- both values always: the question is what the second one holds (surname, realm or nil)
     check(R, "UnitName(\"player\")", function()
         local name, second = call("UnitName", "player")
         return "WERT", showAll(name, second)
@@ -322,9 +298,7 @@ local function sectionNames(R)
     end)
 end
 
----------------------------------------------------------------------------
 -- Addon messages and packing
----------------------------------------------------------------------------
 local ENCODING = { "SerializeCBOR", "DeserializeCBOR", "CompressString", "DecompressString", "EncodeBase64", "DecodeBase64" }
 
 local function same(a, b, depth)
@@ -449,9 +423,7 @@ local function sectionComm(R)
     end)
 end
 
----------------------------------------------------------------------------
 -- Guild: roster readiness, rank flags, officer rights
----------------------------------------------------------------------------
 local OFFICER_FLAG = 22
 
 local function sectionGuild(R)
@@ -507,9 +479,7 @@ local function sectionGuild(R)
     end)
 end
 
----------------------------------------------------------------------------
 -- Weekly reset, map and waypoint
----------------------------------------------------------------------------
 local function sectionMap(R, opts)
     check(R, "C_DateAndTime.GetSecondsUntilWeeklyReset", function()
         local s = call("C_DateAndTime.GetSecondsUntilWeeklyReset")
@@ -573,9 +543,7 @@ local function sectionMap(R, opts)
     end)
 end
 
----------------------------------------------------------------------------
 -- Loot
----------------------------------------------------------------------------
 local function lootMethodName(v)
     local enum = _G.Enum and Enum.LootMethod
     if type(enum) == "table" then
@@ -616,18 +584,13 @@ local function sectionLoot(R)
     end)
 end
 
----------------------------------------------------------------------------
 -- Atlases, templates, client functions, events
----------------------------------------------------------------------------
 local ATLASES = {
     "Profession-Background-Overview", "Professions-background-summarylist", "Professions_Recipe_Active",
     "Professions_Recipe_Hover", "Professions-skillbar-bg", "Professions-skillbar-frame", "common-insideframe",
     "common-dropdown-bg", "common-search-border-left", "common-search-border-middle", "common-search-border-right",
-    -- the quest giver marks on the world map, the dungeon and raid entrances (MapPlaces.lua)
     "QuestNormal", "Dungeon", "Raid",
-    -- the badge of the dungeon quest givers on the world map (F-179, Gear/QuestGiverPins.lua)
     "questlog-questtypeicon-dungeon", "questlog-questtypeicon-raid",
-    -- the page list and the search results: the auction house's category bars (W.NavBar)
     "auctionhouse-nav-button", "auctionhouse-nav-button-select", "auctionhouse-nav-button-highlight",
     "auctionhouse-nav-button-secondary", "auctionhouse-nav-button-secondary-select",
     "auctionhouse-nav-button-secondary-highlight",
@@ -643,12 +606,9 @@ for _, name in ipairs({ "common-dropdown-a-button-shadowless", "common-dropdown-
                         "common-dropdown-a-button-open-shadowless", "common-dropdown-a-button-disabled-shadowless" }) do
     ATLASES[#ATLASES + 1] = name
 end
--- the talent page (Pages/Talents.lua): the arrow heads of the client's talent window and its class
--- backgrounds
 for _, name in ipairs({ "talents-arrow-head-yellow", "talents-arrow-head-gray", "talent-background-mage" }) do
     ATLASES[#ATLASES + 1] = name
 end
--- the raid calendar window (UI/RaidCalendar.lua): the group finder's role and class icons
 for _, name in ipairs({ "groupfinder-icon-role-large-tank", "groupfinder-icon-role-large-heal", "groupfinder-icon-role-large-dps",
                         "groupfinder-icon-class-warrior", "groupfinder-icon-class-priest" }) do
     ATLASES[#ATLASES + 1] = name
@@ -659,7 +619,6 @@ local function sectionAtlases(R)
         add(R, FEHLT, "C_Texture.GetAtlasInfo", L["fehlt (alle Atlanten im Rückfall)"])
         return
     end
-    -- with the side bar's symbols (T.NAV_ICONS, D-70; the theme loads after this file)
     local atlases, files, taken = {}, {}, {}
     for _, a in ipairs(ATLASES) do atlases[#atlases + 1] = a end
     for key, def in pairs(ns.Theme and ns.Theme.NAV_ICONS or {}) do
@@ -680,7 +639,6 @@ local function sectionAtlases(R)
         end
     end
     add(R, okCount == #atlases and "OK" or "WERT", L["Atlanten"], L["%d von %d vorhanden"]:format(okCount, #atlases))
-    -- the side bar's symbol files: a missing one leaves its row without a symbol
     if fn("GetFileIDFromPath") then
         local missing = {}
         for _, file in ipairs(files) do
@@ -691,7 +649,6 @@ local function sectionAtlases(R)
     else
         add(R, "WERT", L["Symbole der Seitenleiste"], L["GetFileIDFromPath fehlt, nicht prüfbar"])
     end
-    -- the sizes the layout scales from (dropdown arrow, head bar)
     local sizes = {}
     for _, name in ipairs({ "common-dropdown-a-button", "Professions-skillbar-bg", "Professions-skillbar-frame" }) do
         local info = C_Texture.GetAtlasInfo(name)
@@ -721,7 +678,6 @@ local function sectionArt(R)
     take(A.party)
     take(A.raid)
     table.sort(ids)
-    -- the pictures of the addon's own folder (D-230)
     for _, path in pairs(type(A.P) == "table" and A.P or {}) do ids[#ids + 1] = path end
     if not artTexture then
         local f = CreateFrame("Frame", nil, UIParent)
@@ -746,7 +702,6 @@ local function sectionArt(R)
     else
         add(R, "OK", L["Dungeonbilder"], L["%d von %d vorhanden"]:format(found, #ids))
     end
-    -- which picture each raid shows (D-192): a journal picture by its file name, else where it came from
     local Dn = ns.Dungeons
     if Dn and Dn.Art and Dn.Facts then
         local SRC = { own = L["eigenes Ladebild"], picture = L["Bild aus Amisia"], stand = L["Ersatzbild"], general = L["allgemeines Bild"] }
@@ -775,7 +730,6 @@ local function sectionArt(R)
             or L["noch keins: erst eine Bossliste öffnen"])
     end
     check(R, L["Bossmodell"], function()
-        -- made once per session, as the template frames
         if not artModel then
             local good, m = pcall(CreateFrame, "PlayerModel", nil, UIParent)
             artModel = good and m or false
@@ -803,7 +757,6 @@ local function sectionArt(R)
         if #lacks > 0 then return FEHLT, L["DressUpModel ohne %s (keine Puppe im Ausrüstungsplaner)"]:format(table.concat(lacks, ", ")) end
         return "OK", L["DressUpModel, SetUnit, Undress, TryOn vorhanden"]
     end)
-    -- the slot buttons of the game's character window the right-click card hooks (F-125)
     check(R, L["Charakterfenster-Slots"], function()
         local n = ns.SlotCardHook and ns.SlotCardHook() or 0
         if n == 0 then return FEHLT, L["keine Slot-Knöpfe gefunden (kein Rechtsklick auf Slots)"] end
@@ -872,11 +825,9 @@ local function sectionTemplates(R)
         end)
     end
     if not ns.FOREVER then return end   -- the map pins load on Forever only
-    -- Amisia's own layer of pins on the world map's canvas (no data provider, no pins of the canvas)
     check(R, L["Pin-Ebene der Weltkarte"], function()
         local layer = ns.Map and ns.Map.PinLayer and ns.Map.PinLayer()
         if layer then return "OK", L["vorhanden"] end
-        -- before the login the layer is not made yet
         if not (IsLoggedIn and IsLoggedIn()) then return "WERT", L["noch nicht geladen"] end
         return FEHLT, L["fehlt (keine Pins auf der Karte)"]
     end)
@@ -925,58 +876,37 @@ local OPTIONAL = {
     -- how ns.MapShowOnWorldMap opens the world map: the client's own handler of WORLD_MAP_OPEN opens
     -- it untainted (D-64); without it Amisia asks for M
     "C_Map.OpenWorldMap",
-    -- the source collector: the quest level from either generation of the quest log, the reputation
-    -- line of a merchant's item
     "C_QuestLog.GetLogIndexForQuestID", "C_QuestLog.GetInfo", "GetQuestLogIndexByID", "GetQuestLogTitle",
     "C_TooltipInfo.GetMerchantItem",
-    -- the merchant's prices before Forever 1.60.1.70245 (C_MerchantFrame.GetItemInfo since)
     "GetMerchantItemInfo",
-    -- the quest tracker: all done quests in one call (else one call per quest), the race for race
-    -- quests
     "C_QuestLog.GetAllCompletedQuestIDs", "UnitRace",
-    -- the talent calculator: the live talents and the client's own texts
     "C_ClassTalents.GetActiveConfigID", "C_Traits.GetConfigInfo", "C_Traits.GetNodeInfo", "C_Traits.GetTreeCurrencyInfo",
     "C_Traits.GetTraitDescription", "C_Traits.GetGroupDisplayInfoByTreeID", "C_Spell.GetSpellName", "C_Spell.GetSpellTexture",
-    -- the dungeon view: the dressing room on Ctrl-click, the quest XP
     "DressUpLink", "IsModifiedClick", "GetRewardXP", "GetQuestLogRewardXP",
     -- the quest scan's rewards by id (D-107; /amisia selbsttest daten names both forms and what they give)
     "GetNumQuestLogRewards", "GetQuestLogRewardInfo", "GetNumQuestLogChoices", "GetQuestLogChoiceInfo",
     "GetQuestLogRewardMoney", "C_QuestLog.GetQuestLogRewardXP",
-    -- the professions page: a spell's description once the client has loaded it
     "C_Spell.RequestLoadSpellData", "C_Spell.IsSpellDataCached",
-    -- the guild crafters: a whisper with a prefilled question (else the chat line opened by hand)
     "ChatFrameUtil.SendTellWithMessage", "ChatFrame_OpenChat",
-    -- the group loot roll log: the client's own roll list (Forever's loot history), the item of a roll
     "C_LootHistory.GetSortedInfoForDrop", "C_LootHistory.GetAllEncounterInfos", "GetLootRollItemInfo", "RollOnLoot", "Menu.ModifyMenu",
-    -- the scrolls page: which spells (charm, Study, Research) the mage knows
     "IsPlayerSpell", "C_SpellBook.IsSpellKnown", "IsSpellKnown",
-    -- the guild bank log (BankLog.lua reads nothing without them)
     "QueryGuildBankLog", "GetNumGuildBankTransactions", "GetGuildBankTransaction", "GetNumGuildBankMoneyTransactions",
     "GetGuildBankMoneyTransaction",
-    -- the trade helper: the bag item's GUID, bound state and trade time, the trade window, the cursor
     "C_Item.GetItemGUID", "C_Item.DoesItemExist", "C_Item.IsBound", "C_TooltipInfo.GetBagItem",
     "C_Container.GetContainerItemInfo", "C_Container.PickupContainerItem", "C_Container.SplitContainerItem", "ClickTradeButton",
     "GetTradePlayerItemInfo", "GetTradeTargetItemInfo", "GetTradeTargetItemLink", "GetPlayerTradeMoney", "GetTargetTradeMoney",
     "GetTradePlayerItemLink", "CursorHasItem", "ClearCursor", "GetGameMessageInfo",
-    -- the places on the world map: the client's own entrances and flight points (then Amisia leaves
-    -- that kind out)
     "C_EncounterJournal.GetDungeonEntrancesForMap", "C_TaxiMap.GetTaxiNodesForMap",
-    -- the duellists' specialisation: inspecting them (Duels.lua, F-114)
     "NotifyInspect", "CanInspect", "ClearInspectPlayer",
-    -- the player tooltip's gear line (UnitInfo.lua, F-169): another player's items, the inspect range
     "GetInventoryItemID", "CheckInteractDistance", "C_Item.GetDetailedItemLevelInfo", "GetAverageItemLevel",
-    -- clearing quest items away (QuestItems.lua, F-173): the bag slot's quest mark, the turn-in's items,
-    -- the log's objectives, the cursor and deleting it (only looked up here, never called)
     "C_Container.GetContainerItemQuestInfo", "GetQuestID", "GetNumQuestItems",
     "C_QuestLog.GetQuestObjectives", "C_QuestLog.GetNumQuestLogEntries", "GetCursorInfo", "DeleteCursorItem",
     "PickupContainerItem",
-    -- the own characters (module Charaktere, F-292): gold, rest, the mailbox, free bag slots
     "GetMoney", "GetXPExhaustion", "IsResting", "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxItem",
     "GetInventoryItemDurability", "C_Container.GetContainerNumFreeSlots",
 }
 ST.OPTIONAL = OPTIONAL
 
--- Objects of the client Amisia builds on.
 local OBJECTS = {
     "UIParent", "GameTooltip", "ItemRefTooltip", "DEFAULT_CHAT_FRAME", "Minimap", "WorldMapFrame", "UISpecialFrames",
     "StaticPopupDialogs", "RAID_CLASS_COLORS", "ChatFontNormal",
@@ -1009,7 +939,6 @@ local function sectionFunctions(R)
         return "WERT", ("ChatEdit_InsertLink %s, ChatFrameUtil.InsertLink %s"):format(fn("ChatEdit_InsertLink") and L["da"] or L["fehlt"],
             fn("ChatFrameUtil.InsertLink") and L["da"] or L["fehlt"])
     end)
-    -- the canvas Amisia's pin layer hangs on (read only)
     check(R, "WorldMapFrame.ScrollContainer.Child", function()
         local w = _G.WorldMapFrame
         local sc = type(w) == "table" and w.ScrollContainer
@@ -1039,9 +968,7 @@ local EVENTS = {
     "SPELL_DATA_LOAD_RESULT", "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "GUILD_ROSTER_UPDATE",
     "LOOT_ROLLS_COMPLETE", "LOOT_ITEM_ROLL_WON", "LOOT_HISTORY_UPDATE_DROP",
     "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "TRADE_PLAYER_ITEM_CHANGED", "UI_INFO_MESSAGE",
-    -- the learned entrances (MapPlaces.lua)
     "LOADING_SCREEN_ENABLED", "PLAYER_LEAVING_WORLD", "CONFIRM_SUMMON",
-    -- the own characters (module Charaktere, F-292)
     "PLAYER_MONEY", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "UPDATE_INVENTORY_DURABILITY",
     "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
 }
@@ -1065,9 +992,7 @@ local function sectionEvents(R)
     listLine(R, L["Ereignisse"], #EVENTS, missing, L["bekannt"])
 end
 
----------------------------------------------------------------------------
 -- Item constants and the stat keys the scoring reads
----------------------------------------------------------------------------
 local LOOT_STRINGS = { "LOOT_ITEM", "LOOT_ITEM_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED",
                        "LOOT_ITEM_PUSHED_MULTIPLE", "LOOT_ITEM_PUSHED_SELF", "LOOT_ITEM_PUSHED_SELF_MULTIPLE" }
 
@@ -1085,7 +1010,6 @@ local function sectionItems(R)
             return "WERT", show(v)
         end)
     end
-    -- the roll lines of group loot (GroupRolls.lua): a client without some of them still logs the rest
     local GR = ns.GroupRolls
     if GR and GR.LINES then
         local have, lack = 0, {}
@@ -1135,7 +1059,6 @@ local function sectionItems(R)
         table.sort(unknown)
         return "WERT", ("%s: %s%s"):format(link, table.concat(keys, " "), #unknown > 0 and L["; unbekannt: %s"]:format(table.concat(unknown, " ")) or "")
     end)
-    -- the trade helper (Handover.lua, spec question 9): the tooltip line, its text, the GUID of a bag item
     check(R, "Enum.TooltipDataLineType.TradeTimeRemaining", function()
         local e = _G.Enum and Enum.TooltipDataLineType
         local v = type(e) == "table" and e.TradeTimeRemaining or nil
@@ -1175,7 +1098,6 @@ local function sectionItems(R)
     -- F-255: the client's count of one item in the bags against Amisia's own count of its stacks, so the crafting
     -- counts, the mage scrolls and the bank-or-bag hint (C_Item.GetItemCount) can be trusted
     check(R, L["Anzahl in den Taschen"], function() return ST.BagCount() end)
-    -- F-292: what the module Charaktere reads of this character now
     check(R, L["Charaktere"], function()
         if not ns.Chars then return "WERT", L["Modul nicht geladen"] end
         return "WERT", ns.Chars.ProbeText()
@@ -1220,18 +1142,12 @@ function ST.BagCount()
     return "FEHLER", L["Gegenstand %d: Client %d, Taschen %d (Abweichung)"]:format(pick, client, stacks[pick])
 end
 
----------------------------------------------------------------------------
--- Values: the character's stats and what the client derives from them. WoW Forever has no gt
--- tables for the conversions (agility to crit, rating to percent ...), so they are measured: one WERT
--- line per value and one machine-readable line for tools/bis_measured.json,
---   AMISIA-WERTE 1 <class> <level> race=<race> str=base,effective,pos,neg ... crm=rating,percent ...
--- A missing function is a WERT line "nicht vorhanden" (no FEHLT: some clients lack some of them),
--- a function that raises one "Fehler: ..."; neither goes into the machine line.
----------------------------------------------------------------------------
+-- Values: the character's stats and what the client derives (Forever has no gt tables for conversions, so they are measured): one WERT line
+-- per value and one machine line for tools/bis_measured.json, AMISIA-WERTE 1 <class> <level> race=<race> str=base,effective,pos,neg ... crm=rating,percent ...
+-- A missing function is a WERT line "nicht vorhanden" (no FEHLT), one that raises "Fehler: ..."; neither goes into the machine line.
 local VALUES_FORMAT = 1
 local STATS = { { 1, "str", N_("Stärke") }, { 2, "agi", N_("Beweglichkeit") }, { 3, "sta", N_("Ausdauer") }, { 4, "int", N_("Intelligenz") },
                 { 5, "spi", N_("Willenskraft") } }
--- the rating constants, where the client defines them, with their key in the machine line
 local RATINGS = {
     { "CR_HIT_MELEE", "hm" }, { "CR_HIT_RANGED", "hr" }, { "CR_HIT_SPELL", "hs" },
     { "CR_CRIT_MELEE", "cm" }, { "CR_CRIT_RANGED", "cr" }, { "CR_CRIT_SPELL", "cs" },
@@ -1239,7 +1155,6 @@ local RATINGS = {
     { "CR_DEFENSE_SKILL", "def" }, { "CR_DODGE", "dr" }, { "CR_PARRY", "pr" }, { "CR_BLOCK", "br" }, { "CR_EXPERTISE", "exp" },
 }
 
--- A number for the machine line: integers plain, else up to four decimals; nil for anything else.
 local function num(v)
     if isSecret(v) or type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
     if v == math.floor(v) and math.abs(v) < 1e15 then return ("%d"):format(v) end
@@ -1247,7 +1162,6 @@ local function num(v)
     return t
 end
 
--- Numbers joined by commas, nil unless every one is a number.
 local function nums(list, n)
     local out = {}
     for i = 1, n do
@@ -1353,15 +1267,8 @@ local function sectionValues(R)
     add(R, "WERT", L["Maschinenzeile"], L["steht oben im Bericht (AMISIA-WERTE)"])
 end
 
----------------------------------------------------------------------------
--- Saved data: size estimate and counts
----------------------------------------------------------------------------
--- Bytes the client would about write for v at depth (indent, key, " = ", value, ",\n"); stops after
--- the budget of entries (state.cut).
----------------------------------------------------------------------------
--- Professions: the functions the professions page reads, the own professions, a recipe's reagents
--- without the profession window, names and descriptions from the client, the Merchant's Favor
----------------------------------------------------------------------------
+-- Saved data: bytes the client would about write for v at depth; stops after the budget of entries (state.cut).
+-- Professions: functions the professions page reads, own professions, a recipe's reagents without the profession window, names/descriptions, the Merchant's Favor
 local PROF_FUNCTIONS = {
     "GetProfessions", "GetProfessionInfo", "C_TradeSkillUI.GetRecipeSchematic", "C_TradeSkillUI.GetRecipeInfo",
     "C_TradeSkillUI.GetBaseProfessionInfo", "C_TradeSkillUI.IsTradeSkillLinked", "C_TradeSkillUI.IsTradeSkillGuild",
@@ -1474,7 +1381,6 @@ local function sectionProfessions(R)
     else
         add(R, "WERT", L["Daten"], L["keine Berufsdaten"])
     end
-    -- the mage scrolls: the Comprehension rank and the charm spell as the client tells them
     local MS = ns.MageScrolls
     if MS and MS.Available() then
         check(R, L["Arkanes Verständnis"], function()
@@ -1633,7 +1539,6 @@ local function sectionTalents(R)
             return "WERT", L["frei %s, ausgegeben %s, höchstens %s"]:format(show(c.quantity), show(c.spent), show(c.maxQuantity))
         end)
     end
-    -- another class: do its texts and tree names come without a configuration of that class?
     local other
     for _, cls in ipairs(classes) do
         if cls ~= mine then other = cls break end
@@ -1695,9 +1600,7 @@ ST.Kit = { newReport = newReport, add = add, section = section, check = check, r
            showAll = showAll, fn = fn, call = call, cut = cut, isSecret = isSecret, FEHLT = FEHLT, listLine = listLine,
            listener = listener, safeWith = safeWith }
 
----------------------------------------------------------------------------
 -- Running it
----------------------------------------------------------------------------
 -- The whole test: { lines, problems, counts, text }. opts.waypoint sets a waypoint at the own
 -- position (the only change the test makes).
 local finish
@@ -1736,7 +1639,6 @@ finish = function(R, headFormat)
         headFormat:format(tostring(ns.VERSION), build, date("%Y-%m-%d %H:%M")),
         L["Ergebnis: %d OK, %d FEHLT, %d FEHLER, %d WERT"]:format(c.OK, c.FEHLT, c.FEHLER, c.WERT),
     }
-    -- the values in one line to paste (section "Werte")
     if R.values then head[#head + 1] = R.values end
     if #R.problems > 0 then
         head[#head + 1] = L["Probleme:"]
@@ -1748,9 +1650,7 @@ finish = function(R, headFormat)
 end
 ST.Kit.finish = finish
 
----------------------------------------------------------------------------
 -- The dialog: the report in a read-only box to copy
----------------------------------------------------------------------------
 local D, reportText, rerun
 
 local function build()
@@ -1764,7 +1664,6 @@ local function build()
     D.area = W.EditArea(D)
     D.area:SetPoint("TOPLEFT", PAD, -52)
     D.area:SetPoint("BOTTOMRIGHT", -PAD, 44)
-    -- read-only like the export box: typing puts the text back and marks it
     D.area.box:SetScript("OnTextChanged", function(self, userInput)
         if userInput then
             self:SetText(reportText or "")
@@ -1848,13 +1747,9 @@ ns.RegisterSlash("selbsttest", { en = "selftest", args = L["[kurz] [wegpunkt] [k
         if ns.PosDiag then return ns.PosDiag.Start(fight) end
         return ns.msg(L["Der Positionstest gehört zum Modul Dungeons & Raids. Schalte es in den Einstellungen ein."])
     end
-    -- the data probe (SelfTestData.lua): asks for NPCs and quests by id and waits for the answers
     if data and ST.Data then return ST.Data.Start() end
-    -- the group probe (SelfTestGroup.lua): its first invite runs inside this key press
     if group and ST.Group then return ST.Group.Start() end
-    -- the calendar write probe (SelfTestCalendarWrite.lua): asks first, then writes
     if calendar and write and ST.CalendarWrite then return ST.CalendarWrite.Start() end
-    -- the calendar probe (SelfTestCalendar.lua) runs on its own: it waits for the client's answers
     if calendar and ST.Calendar then return ST.Calendar.Start() end
     if short then ST.Short(opts) else ST.Show(opts) end
 end })

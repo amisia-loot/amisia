@@ -1,10 +1,7 @@
--- Amisia loot lead: exactly one client per raid announces loot and answers !sr, without any sync.
--- That is the master looter under master loot, else the raid leader; Amisia must run in the
--- officer view. loot.lead = "me" makes this client the lead when the leader has no Amisia.
--- The lead names the items of every corpse once in the raid chat, with the reservers from the
--- raid: from the loot window (master loot or own looting) and from the group loot roll frames.
--- With need.ask it then asks the raid clients who needs the items (Need.lua).
--- Every client marks reserved items on the roll frames with "SR".
+-- Amisia loot lead: exactly one client per raid announces loot and answers !sr, without any sync: the master looter under master loot,
+-- else the raid leader (officer view; loot.lead = "me" makes this client the lead when the leader has no Amisia). It names the items of
+-- every corpse once in the raid chat with the reservers, then (need.ask) asks who needs them (Need.lua). Every client marks reserved
+-- items on the roll frames with "SR".
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -14,9 +11,6 @@ local MASTER = LM.Masterlooter or 2
 local FREE = LM.Freeforall or 0
 local PERSONAL = LM.Personal or 5
 
--- The loot method as a flag for master loot, with the master looter's party and raid index, and
--- a flag for a method that hands out items over group loot rolls (group loot, need before greed,
--- round robin: not master loot, free-for-all or personal loot), from C_PartyInfo.GetLootMethod.
 local function lootMethod()
     local ok, method, partyID, raidID = ns.LootMethod()
     if not ok then return nil end
@@ -28,7 +22,6 @@ end
 function ns.IsLootLead()
     if not IsInRaid() or not ns.IsOfficerView() then return false end
     if ns.Get("loot.lead") == "me" then return true end
-    -- F-301: the master looter over group loot leads, whoever leads the raid
     local over = ns.GroupLoot and ns.GroupLoot.Master()
     if over then return ns.SameName(over, ns.UnitFullName("player")) end
     local master, partyID, raidID = lootMethod()
@@ -36,13 +29,9 @@ function ns.IsLootLead()
         if raidID then return UnitIsUnit("raid" .. raidID, "player") and true or false end
         if partyID then return partyID == 0 end
     end
-    -- no master loot, or no way to tell who loots: the leader leads
     return UnitIsGroupLeader("player") and true or false
 end
 
----------------------------------------------------------------------------
--- What was announced: s.announced of the running recording (survives a /reload), else memory
----------------------------------------------------------------------------
 local KEEP = 12 * 3600       -- keys older than this fall out on the next write
 local ITEM_KEY_FOR = 600     -- an item-list key (no usable source) holds this long
 local MAX_LINES = 8          -- item lines of one announcement
@@ -78,11 +67,6 @@ local function remember(keys)
     for _, k in ipairs(keys) do into[k] = t end
 end
 
----------------------------------------------------------------------------
--- The announcement
----------------------------------------------------------------------------
--- "SR: Fraktur, Vulo Sturmwind x2 (+1 nicht im Raid)" or "frei"; second value: someone in the
--- raid reserved it.
 local function reserversText(id, raid)
     local names, count = ns.ReservedBy(id)
     local shown, outside = {}, 0
@@ -105,15 +89,12 @@ end
 
 local function items(n) return n == 1 and L["1 Item"] or L["%d Items"]:format(n) end
 
--- head ("Amisia Loot (Illidan Sturmgrimm)"), then one line per item, at most 8, into the raid chat;
--- with loot.warning a raid warning as well, when this client may give one.
 local function announce(head, links)
     local raid = ns.GroupRoster()
     local lines, reserved = { ("%s: %s"):format(head, items(#links)) }, 0
     for i, e in ipairs(links) do
         local text, here = reserversText(e.id, raid)
         if here then reserved = reserved + 1 end
-        -- with loot.prio the officers' order behind it (LootPrio.lua)
         local prio = ns.Get("loot.prio") and ns.LootPrioShort and ns.LootPrioShort(e.id)
         if prio then text = text .. L[" · Prio: %s"]:format(prio) end
         if i <= MAX_LINES then lines[#lines + 1] = ("%d. %s %s"):format(i, e.link, text) end
@@ -124,7 +105,6 @@ local function announce(head, links)
         ns.Say(L["Loot: %s, %d reserviert. Liste im Schlachtzugschat."]:format(items(#links), reserved),
             "RAID_WARNING", nil, { ttl = TTL })
     end
-    -- "Wer braucht das?": one question for the announced items (by addon message, never in the chat)
     if ns.NeedAsk and ns.Get("need.ask") ~= false then
         local ids = {}
         for _, e in ipairs(links) do ids[#ids + 1] = e.id end
@@ -132,8 +112,6 @@ local function announce(head, links)
     end
 end
 
--- An item worth announcing: a link at loot.quality or better, no guild material (ns.MATS, the
--- learned raid materials of Mats.lua), nothing ignored.
 local function worth(link)
     link = ns.Plain(link)
     local id = ns.ItemID(link)
@@ -148,7 +126,6 @@ local function plainString(v)
     return (type(v) == "string" and v ~= "") and v or nil
 end
 
--- The name of a slot's source for the head, or nil ("?" or secret).
 local function sourceName(slot)
     if type(ns.LootSourceName) ~= "function" then return nil end
     local ok, name = pcall(ns.LootSourceName, slot)
@@ -157,10 +134,8 @@ local function sourceName(slot)
     return name
 end
 
--- The items of the open loot window grouped by source, in slot order: { key, name, links }.
--- A source is the slot's GUID (GetLootSourceInfo), else the target's; without a usable one (secret
--- or missing) the sorted item ids are the key. Containers from the bags are left out; with
--- skipRules also the items the loot rules hand out by themselves (LootRules.lua, D-37).
+-- The items of the open loot window grouped by source, in slot order: { key, name, links }. Source: the slot's GUID, else the target's; without a usable
+-- one (secret or missing) the sorted item ids are the key. Bag containers left out; with skipRules also items the loot rules hand out (D-37).
 local function lootGroups(skipRules)
     local groups, byKey, loose = {}, {}, nil
     local sourceInfo = _G.GetLootSourceInfo
@@ -221,10 +196,8 @@ local lootOpen = false
 
 local function onLootOpened(_, isFromItem)
     lootOpen = true
-    -- Forever: loot from an item (a container, a bag) is no corpse
     if isFromItem == true then return end
     if not ns.Get("loot.announce") or not ns.IsLootLead() then return end
-    -- under group loot the items are rolled for, and START_LOOT_ROLL announces them already
     if ns.Get("loot.groupLoot") and select(4, lootMethod()) then return end
     for _, g in ipairs(lootGroups(true)) do
         if not seen(g.key) then
@@ -233,7 +206,6 @@ local function onLootOpened(_, isFromItem)
         end
     end
 end
--- LOOT_WINDOW tells the roll window and the page Rolls that "Erneut ansagen" may come or go (D-167)
 ns.OnEvent("LOOT_OPENED", function(...)
     onLootOpened(...)
     ns.Fire("LOOT_WINDOW")
@@ -243,15 +215,11 @@ ns.OnEvent("LOOT_CLOSED", function()
     ns.Fire("LOOT_WINDOW")
 end)
 
--- Whether "Erneut ansagen" has something to say: the officer view, in a raid, an open loot window
--- with an item at the quality line (the checks of /amisia ansage).
 function ns.LootAnnounceReady()
     if not (lootOpen and ns.IsOfficerView() and IsInRaid()) then return false end
     return #lootGroups() > 0
 end
 
--- /amisia ansage and the link "Erneut ansagen" (roll window, page Rolls): the open loot window once
--- more, without the key check.
 local function announceAgain()
     if not ns.IsOfficerView() then ns.msg(L["Ansagen nur in der Offiziersansicht."]) return end
     if not lootOpen then ns.msg(L["Kein Lootfenster offen."]) return end
@@ -265,15 +233,11 @@ local function announceAgain()
 end
 ns.LootAnnounceAgain = announceAgain
 
----------------------------------------------------------------------------
--- Group loot: START_LOOT_ROLL(rollID, rollTime), collected over 1.5 s
----------------------------------------------------------------------------
 local batch   -- { list = { { rollID, id, link, minute } } } while collecting
 
 local function rollKey(rollID, minute) return ("r:%s:%d"):format(tostring(rollID), minute) end
 
--- A roll counts as announced when its id was announced within the last minutes (a roll lasts
--- a few minutes at most; ids come back after a while).
+-- A roll counts as announced when its id was announced within the last minutes (ids come back after a while).
 local function rollSeen(rollID)
     local m = math.floor(time() / 60)
     for d = 0, 5 do
@@ -320,13 +284,8 @@ local function onStartRoll(rollID)
 end
 ns.OnEvent("START_LOOT_ROLL", onStartRoll)
 
----------------------------------------------------------------------------
--- Marks on the group loot roll frames
--- Both clients have GroupLootFrame1-4 with .rollID and .IconFrame; the mark follows each OnShow,
--- so a frame used again for another roll shows the mark of that roll. textOf(frame) gives the text
--- or nil (no mark); the mark sits at point of the icon, y pixels in, or is the font string make(frame)
--- gives. Returns the function that tells the mark a roll frame shows, or nil (for tests and the window).
----------------------------------------------------------------------------
+-- Marks on the group loot roll frames (GroupLootFrame1-4 with .rollID and .IconFrame): the mark follows each OnShow, so a reused frame shows
+-- its new roll's mark. textOf(frame) gives the text or nil; make(frame) the font string. Returns the function that tells the mark a frame shows.
 function ns.RollFrameMark(textOf, point, y, color, make)
     local marks = setmetatable({}, { __mode = "k" })    -- roll frame -> font string
     local hooked = setmetatable({}, { __mode = "k" })
@@ -375,7 +334,6 @@ function ns.RollFrameMark(textOf, point, y, color, make)
     end
 end
 
--- The item a roll frame rolls for, or nil (no link yet, a secret one).
 local function rollItem(frame)
     local fn = _G.GetLootRollItemLink
     if type(fn) ~= "function" then return nil end
@@ -383,7 +341,6 @@ local function rollItem(frame)
     return ok and ns.ItemID(ns.Plain(link)) or nil
 end
 
--- The reservers' names under the roll frame (softres.lootNames, F-297): the frames stand 33 px apart.
 ns.RollNamesText = ns.RollFrameMark(function(frame)
     local id = ns.Get("softres.lootNames") and rollItem(frame)
     local names = id and ns.ReserversLine(id)
@@ -397,7 +354,6 @@ end, nil, nil, nil, function(frame)
     return fs
 end)
 
--- The SR mark (softres.lootMark, every client).
 ns.RollMarkText = ns.RollFrameMark(function(frame)
     local id = ns.Get("softres.lootMark") and rollItem(frame)
     local names = id and ns.ReservedBy(id) or {}
@@ -409,9 +365,6 @@ ns.RollMarkText = ns.RollFrameMark(function(frame)
     return "SR"
 end, "TOPLEFT", -1, { 0.89, 0.72, 0.34 })
 
----------------------------------------------------------------------------
--- Settings and command
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "loot", label = L["Loot-Ansage"], order = 23, group = "raid", pages = { "rolls" }, officer = true, items = {
     { key = "loot.announce", type = "toggle", label = L["Loot im Schlachtzugschat ansagen"], default = true,
       tip = L["Einmal pro Leiche, nur als Lootleitung. Gildenmaterialien nie."] },

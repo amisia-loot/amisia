@@ -1,6 +1,5 @@
--- Amisia core: the version, item helpers, one item tooltip hook for every part, the loot line
--- parser, the chat announcement, the event frame every part registers its events with, and the
--- load of AmisiaDB (migration, settings). The raid recording is Raid/Record.lua.
+-- Core: version, item helpers, one item tooltip hook for every part, the loot line parser, the chat announcement,
+-- the event frame every part registers its events with, and the load of AmisiaDB (migration, settings). Raid recording is Raid/Record.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -24,13 +23,10 @@ function ns.ItemInfo(x)
     return nil
 end
 
----------------------------------------------------------------------------
 -- Item tooltips: one hook for every part of Amisia
----------------------------------------------------------------------------
--- fn(tip, link, id) runs for every item tooltip and returns true when it added a line; it then
--- runs no more for that tooltip until the tooltip is cleared (a tooltip can be handed to the hook
--- twice for one item). Every part runs protected: an error goes to the error handler, the tooltip
--- and the other parts' lines stay. Parts only ever add lines, never set, clear or show a tooltip.
+-- fn(tip, link, id) runs for every item tooltip and returns true when it added a line; it then runs no more for that
+-- tooltip until it is cleared (a tooltip can be handed to the hook twice). Every part runs protected: an error goes to
+-- the error handler, other parts' lines stay. Parts only add lines, never set, clear or show a tooltip.
 local tipParts = {}
 function ns.OnItemTooltip(key, fn)
     tipParts[#tipParts + 1] = { key = key, fn = fn, label = "Tooltip Item " .. tostring(key) }
@@ -44,7 +40,6 @@ local function tipLink(tip)
     if TooltipUtil and TooltipUtil.GetDisplayedItem then
         local ok, _, link = pcall(TooltipUtil.GetDisplayedItem, tip)
         if not ok then link = nil end
-        -- TBC and Era: a tooltip built the old way carries no tooltip data, its GetItem knows the item
         if link or ns.FOREVER then return link end
     end
     if tip.GetItem then
@@ -57,9 +52,7 @@ local function lineCount(tip)
     return type(tip.NumLines) == "function" and tonumber(ns.Plain(tip:NumLines())) or 0
 end
 
--- The lines other addons and the client wrote into tip (its first line, the item's name, aside): fn(left, right) with
--- their plain texts until it returns true; returns whether it did. Amisia's own lines are those added while its parts
--- ran (done.own, the last still open while they run).
+-- The lines other addons and the client wrote into tip (the item name aside): fn(left, right) with plain texts until it returns true; returns whether it did. Amisia's own lines (added while its parts ran, done.own) are skipped.
 function ns.ItemTooltipOthers(tip, fn)
     local done = tipDone[tip]
     local name = type(tip.GetName) == "function" and tip:GetName()
@@ -80,8 +73,7 @@ function ns.ItemTooltipOthers(tip, fn)
     return false
 end
 
--- Runs fn() a moment later, when every addon has written its lines, if tip still shows the same item; once per key and
--- shown item.
+-- Runs fn() a moment later, when every addon has written its lines, if tip still shows the same item; once per key and shown item.
 function ns.ItemTooltipSettled(tip, key, fn)
     local done = tipDone[tip]
     if not done then return end
@@ -99,7 +91,6 @@ local tipReport = ns.ReportError
 
 -- /amisia leistung times the whole as "Tooltip Item" and each part under its key (F-184)
 local onItemTooltip = ns.Perf.Wrap("Tooltip Item", function(tip)
-    -- a part that builds another item tooltip comes back here: nothing then
     if tipBusy or type(tip) ~= "table" or not tip.AddLine then return end
     local ok, link = pcall(tipLink, tip)
     link = ok and ns.Plain(link) or nil
@@ -138,14 +129,12 @@ local onItemTooltip = ns.Perf.Wrap("Tooltip Item", function(tip)
     for _, err in ipairs(errors or {}) do tipReport(err) end
 end)
 
--- The tooltip data processor serves every item tooltip (also SetLootRollItem and SetHyperlink).
--- Without it (a client that lacks it) there are no Amisia lines, and no error.
+-- The tooltip data processor serves every item tooltip (also SetLootRollItem, SetHyperlink); without it there are no Amisia lines and no error.
 if type(TooltipDataProcessor) == "table" and type(TooltipDataProcessor.AddTooltipPostCall) == "function"
     and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, onItemTooltip)
 end
--- TBC and Era (D-57) still build item tooltips the old way: the tooltip's OnTooltipSetItem, not the
--- data processor. Both may fire for one item; tipDone keeps every part to one line per item.
+-- TBC and Era (D-57) still build item tooltips the old way (OnTooltipSetItem, no data processor). Both may fire for one item; tipDone keeps one line per item.
 if not ns.FOREVER then
     for _, tip in ipairs({ _G.GameTooltip, _G.ItemRefTooltip }) do
         if type(tip) == "table" and tip.HookScript and (not tip.HasScript or tip:HasScript("OnTooltipSetItem")) then
@@ -166,16 +155,14 @@ function ns.LinkQuality(link)
     return itemQuality
 end
 
--- Upgrades as every part shows them: the raid's need answers and roll window (Raid/Need.lua) and the
--- gear module's comparisons (Gear/Bis.lua). (Were Gear/Bis.lua's; F-202.)
+-- Upgrades as every part shows them: raid need answers and roll window (Raid/Need.lua) and gear comparisons (Gear/Bis.lua).
 -- "+1,6 %", "-0,4 %", "+12 %" (whole numbers from 10 on).
 function ns.UpgradePct(x)
     local a = math.abs(x)
     return (x < 0 and "-" or "+") .. ns.Num(a, a < 10 and 1 or 0) .. " %"
 end
 
--- The percent of an upgrade as shown everywhere: { total } (the whole output), else { pct } (the
--- slot's score, an answer of an older Amisia: alt), 999 or nothing: "neu".
+-- The percent of an upgrade as shown everywhere: { total } (whole output), else { pct } (an older Amisia's slot score: alt), 999 or nothing: "neu".
 function ns.UpgradePctText(e)
     if type(e) ~= "table" then return L["neu"] end
     if type(e.total) == "number" then return ns.UpgradePct(e.total) end
@@ -207,23 +194,16 @@ function ns.ItemName(id)
     return name or (ns.MATS and ns.MATS[id]) or ("Item " .. tostring(id))
 end
 
----------------------------------------------------------------------------
--- Loot messages
--- The patterns come from the client's own format strings, so a German,
--- English or any other client parses its own chat lines correctly. Numbered
--- specifiers such as %2$s are mapped back to their argument position.
----------------------------------------------------------------------------
+-- Loot messages: patterns come from the client's own format strings (any language); numbered specifiers (%2$s) are mapped back to their argument position.
 local function buildMatcher(fmt)
     if type(fmt) ~= "string" or fmt == "" then return nil end
     local pat = fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1")
     local order, n = {}, 0
-    -- numbered specifiers read %%1%$s after escaping
     pat = pat:gsub("%%%%(%d+)%%%$([sd])", function(idx, kind)
         n = n + 1
         order[n] = tonumber(idx)
         return kind == "d" and "(%d+)" or "(.-)"
     end)
-    -- plain specifiers read %%s after escaping
     pat = pat:gsub("%%%%([sd])", function(kind)
         n = n + 1
         order[n] = n
@@ -251,7 +231,6 @@ local function getMatchers()
         local m = buildMatcher(_G[key])
         if m then matchers[#matchers + 1] = { match = m, mine = mine, hasCount = hasCount } end
     end
-    -- Most specific first: a single-item pattern would also accept a line ending in "x3".
     add("LOOT_ITEM_SELF_MULTIPLE", true, true)
     add("LOOT_ITEM_SELF", true, false)
     add("LOOT_ITEM_PUSHED_SELF_MULTIPLE", true, true)
@@ -304,9 +283,7 @@ function ns.NightOf(t)
     return date("%Y-%m-%d", (t or time()) - nightStart())
 end
 
--- Chat announcement for the group: raid warning for leader or assistant (unless rolls.channel says
--- raid), else raid, else party. Goes through the chat queue (Chat.lua); ttl: seconds the line may
--- wait there (a countdown is worthless later).
+-- Chat announcement for the group: raid warning for leader or assistant (unless rolls.channel says raid), else raid, else party, via the chat queue (Chat.lua); ttl: seconds the line may wait.
 function ns.Announce(text, ttl)
     if not IsInGroup() then return end
     local chan = "PARTY"
@@ -317,8 +294,7 @@ function ns.Announce(text, ttl)
     return ns.Say(text, chan, nil, ttl and { ttl = ttl } or nil)
 end
 
--- Modules add handlers for events; the core frame registers them. extraLabel[event][i] is the label
--- /amisia leistung times handler i under: "Event NAME File:line" of its registration (F-184).
+-- Modules add handlers for events; the core frame registers them. extraLabel[event][i] is handler i's label for /amisia leistung (F-184).
 local extra, extraLabel = {}, {}
 local events -- the event frame, created below
 local perf = ns.Perf
@@ -343,16 +319,13 @@ local function checksum(str)
 end
 ns.Checksum = checksum
 
--- A delay from 0 to n seconds (in tenths) that is the same for name on every call, so that many
--- clients answering one question do not all answer at once.
+-- A delay from 0 to n seconds (tenths) that is the same for name on every call, so many clients answering one question do not all answer at once.
 function ns.Spread(n, name)
     local h = tonumber(checksum(name or "?"):sub(1, 6), 16) or 0
     return (h % (n * 10)) / 10
 end
 
----------------------------------------------------------------------------
 -- Events
----------------------------------------------------------------------------
 events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 for ev in pairs(extra) do pcall(events.RegisterEvent, events, ev) end
@@ -366,31 +339,22 @@ local function onEvent(self, event, arg1, ...)
     local p0, p1, p2, p3
     if (perf.on or perf.boot) and (event ~= "ADDON_LOADED" or arg1 == ADDON) then p0, p1, p2, p3 = perf.Begin() end
     if event == "ADDON_LOADED" then
-        -- once: Locales/Locale.lua hands the event on (ns.CoreLoaded) and the client may deliver it
-        -- too; the first run unregisters it
         if arg1 ~= ADDON or (self.IsEventRegistered and not self:IsEventRegistered("ADDON_LOADED")) then return end
         -- no saved file yet: a first install (UI/WhatsNew.lua shows no news then, F-236)
         ns.NEW_INSTALL = AmisiaDB == nil
         AmisiaDB = AmisiaDB or {}
         DB = AmisiaDB
         DB.settings = DB.settings or {}
-        -- the saved measurements, and a measurement of this login if one was asked for (Core/PerfReport.lua)
         if ns.PerfLoaded then ns.PerfLoaded(DB) end
-        -- the steps of the saved data's version first: they may move a setting before it is checked
         if ns.Migrate then ns.Migrate(DB) end
         ns.ApplySettings(DB)
-        -- AmisiaDB.sync, and the versions seen cleaned (30 days, 300 entries)
         if ns.VersionLoaded then ns.VersionLoaded(DB) end
-        -- the modules' own cleanup follows as their ADDON_LOADED handlers (ns.OnEvent): the raid
-        -- recording's first (Raid/Record.lua, right after this file)
         self:UnregisterEvent("ADDON_LOADED")
     end
     if p0 then perf.End(perf.Label("Core ", event), p0, p1, p2, p3) end
     local list = extra[event]
     if list then
-        -- one failing handler must not keep the others from their event: each runs protected and
-        -- its error goes to the client's error handler once all have run; while /amisia leistung
-        -- measures (or the login's steps are timed) each is timed under its label
+        -- one failing handler must not keep the others from their event: each runs protected, its error goes to the client's handler once all ran; timed under its label while /amisia leistung measures
         local failed
         local labels = (perf.on or perf.boot) and extraLabel[event]
         for i, fn in ipairs(list) do
@@ -405,20 +369,17 @@ local function onEvent(self, event, arg1, ...)
             for _, err in ipairs(failed) do ns.ReportError(err) end
         end
     end
-    -- the login's steps end with the first PLAYER_ENTERING_WORLD after loading
     if perf.boot and event == "PLAYER_ENTERING_WORLD" then perf.BootDone() end
 end
 events:SetScript("OnEvent", onEvent)
--- the files' bodies run on ADDON_LOADED (D-128, D-130): this frame registers during that event, so
--- Locales/Locale.lua hands it on once every body of the core and the modules ran
+-- the files' bodies run on ADDON_LOADED (D-128, D-130): this frame registers during it, Locales/Locale.lua hands it on once every body ran
 local replayed = 0   -- the ADDON_LOADED handlers that had their event
 function ns.CoreLoaded()
     onEvent(events, "ADDON_LOADED", ADDON)
     replayed = extra.ADDON_LOADED and #extra.ADDON_LOADED or 0
 end
 
--- A module the client loaded after the core started (Locales/Locale.lua): the ADDON_LOADED handlers
--- its bodies added since get the core's event now, each protected.
+-- A module the client loaded after the core started: the ADDON_LOADED handlers its bodies added since get the core's event now, each protected.
 function ns.LateLoaded()
     local list = extra.ADDON_LOADED
     if not list then return end
@@ -429,8 +390,7 @@ function ns.LateLoaded()
     replayed = #list
 end
 
--- The bodies ran at PLAYER_LOGIN (a module the core waited for did not come): the handlers registered
--- during that event get it now, once (the client may deliver it to the new frame as well: dropped).
+-- The bodies ran at PLAYER_LOGIN (a module the core waited for did not come): handlers registered during it get it now, once (a repeat from the client is dropped).
 function ns.LoginLoaded()
     onEvent(nil, "PLAYER_LOGIN")
     loginHandedOn = true

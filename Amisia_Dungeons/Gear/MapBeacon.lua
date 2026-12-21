@@ -1,24 +1,11 @@
--- The light over the map pin (F-206, D-132, AmisiaBeacon, tokens T.BEACON): while the client follows its
--- map pin (C_SuperTrack.IsSuperTrackingUserWaypoint: Amisia's target with the client's waypoint or the
--- player's own Ctrl + click), a golden column of light stands on the screen over the place, a glowing
--- ring at its foot and over it a small box with the name ("Kartenmarkierung" or the target's) and the
--- distance. It hangs at the client's navigation frame (C_Navigation.GetFrame), which the client keeps
--- over the place in the world, and hides while that place is not on the screen
--- (C_Navigation.HasValidScreenPosition) or the frame is held at the screen's edge
--- (C_Navigation.WasClampedToScreen). The client gives that place only as a point on the screen, with no
--- height over the ground (a pin from Ctrl + click carries no z), so the column is sized like a thing in
--- the world: shorter and thinner the farther the place (B.Layout, by C_Navigation.GetDistance), its
--- lowest part fading towards the ground, and the setting map.beaconDrop lowers its foot by so many yards
--- (more on the screen near than far) for where the client's point floats over the ground. A plain frame at the back (strata BACKGROUND), no mouse, no
--- protected call; built the first time it shows. The setting map.beacon (Karte, on) switches it.
--- The client only has a navigation frame while it follows the pin, and Forever's world map places a pin
--- with Ctrl + click without following it (SetSuperTrackedUserWaypoint(false)); its own navigation
--- frame also stops all following (ClearAllSuperTracked) whenever the place goes to or comes from the
--- screen's edge. So while map.beacon is on and a pin exists, Amisia follows it itself (B.Follow): a
--- new pin a moment after it is placed, and again after the client's ClearAllSuperTracked (at most every
--- T.BEACON.REFOLLOW seconds). It sets no waypoint; it leaves the pin unfollowed when the player clicks
--- the pin to stop following it, and once the client says the place is reached
--- (NAVIGATION_DESTINATION_REACHED) until a new pin is placed (D-132, Nachtrag 2026-11-15).
+-- The light over the map pin (F-206, D-132, AmisiaBeacon, T.BEACON): while the client follows its map pin
+-- (C_SuperTrack.IsSuperTrackingUserWaypoint), a golden column of light with a ring and a name/distance box stands over the place.
+-- It hangs at the client's navigation frame (C_Navigation.GetFrame) and hides while the place is off screen or clamped to the
+-- edge. The client gives only a screen point without height, so the column shrinks with distance (B.Layout) and map.beaconDrop
+-- lowers its foot. Plain BACKGROUND frame, no mouse, no protected call; setting map.beacon.
+-- The client has a navigation frame only while it follows the pin and stops following (ClearAllSuperTracked) at the screen edge,
+-- so Amisia follows it itself (B.Follow, at most every T.BEACON.REFOLLOW s); no waypoint is set. It stays unfollowed after the
+-- player stops following and after NAVIGATION_DESTINATION_REACHED until a new pin (D-132).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -40,7 +27,6 @@ local function api(name)
     return N and type(N[name]) == "function" and N[name] or nil
 end
 
--- The client's call fn as a plain value (nil when it fails or answers a secret one).
 local function ask(fn)
     if not fn then return nil end
     local ok, v = pcall(fn)
@@ -48,7 +34,6 @@ local function ask(fn)
     return ns.Plain(v)
 end
 
--- Whether the client follows its map pin now.
 local function tracking()
     local S = _G.C_SuperTrack
     if not (S and type(S.IsSuperTrackingUserWaypoint) == "function") then return false end
@@ -65,7 +50,6 @@ function B.Wanted()
     return nav ~= nil
 end
 
--- Whether the place stands on the screen: a valid position, not held at the edge.
 function B.OnScreen()
     if ask(api("HasValidScreenPosition")) == false then return false end
     if ask(api("WasClampedToScreen")) == true then return false end
@@ -79,7 +63,6 @@ function B.Label()
     return L["Kartenmarkierung"]
 end
 
--- The distance as text ("86 m", in English yards), or "" when the client gives none.
 function B.DistanceText()
     local d = ask(api("GetDistance"))
     if type(d) ~= "number" or d < 0 then return "" end
@@ -143,9 +126,8 @@ local function build()
     f:SetFrameStrata("BACKGROUND")
     f:SetSize(S.GLOW_W, S.BEAM_H)
     f:EnableMouse(false)
-    -- the wide soft glow and the bright core of the column, both added to what is behind; each with a
-    -- foot under it: the same texture upside down over part of its height (its light rising from
-    -- FOOT_LOW at the ground to full where the column starts), sized by B.Layout
+    -- the wide soft glow and the bright core, both added to the background; each has a foot (the texture upside down over
+    -- part of its height, light rising from FOOT_LOW at the ground), sized by B.Layout
     local function part(layer, w, a, foot)
         local t = f:CreateTexture(nil, layer)
         t:SetTexture(BEAM_TEX)
@@ -160,14 +142,12 @@ local function build()
     f.glowFoot = part("BACKGROUND", S.GLOW_W, S.GLOW_ALPHA, true)
     f.beam = part("ARTWORK", S.BEAM_W, 1)
     f.beamFoot = part("ARTWORK", S.BEAM_W, 1, true)
-    -- the ring on the ground, squashed into an ellipse, its middle at the foot
     f.ring = f:CreateTexture(nil, "ARTWORK")
     f.ring:SetTexture(RING_TEX)
     f.ring:SetSize(S.RING_W, S.RING_H)
     f.ring:SetPoint("CENTER", f, "BOTTOM", 0, 0)
     f.ring:SetBlendMode("ADD")
     f.ring:SetVertexColor(S.COLOR[1], S.COLOR[2], S.COLOR[3], 1)
-    -- the box over the column: the name, the distance in gold under it
     local box = CreateFrame("Frame", nil, f)
     box:SetSize(S.BOX_MIN, S.BOX_H)
     box:SetPoint("BOTTOM", f, "TOP", 0, S.BOX_GAP)
@@ -198,7 +178,6 @@ local function build()
     return f
 end
 
--- Shows or hides the light after a change of the pin, the following or the setting.
 function B.Update()
     if not B.Wanted() then
         nav = nil
@@ -206,7 +185,6 @@ function B.Update()
         return
     end
     build()
-    -- the column's foot on the place (lowered by map.beaconDrop), sized by the distance
     laid = nil
     B.Layout(ask(api("GetDistance")))
     acc = 0
@@ -237,7 +215,6 @@ function B.Follow()
     if not hasPin() or tracking() then return false end
     local now = GetTime()
     if lastFollow and now - lastFollow < T.BEACON.REFOLLOW then
-        -- just now: once more when the pause is over
         if not waiting then
             waiting = true
             C_Timer.After(T.BEACON.REFOLLOW - (now - lastFollow), function()
@@ -264,7 +241,6 @@ for _, e in ipairs({ "NAVIGATION_FRAME_CREATED", "NAVIGATION_FRAME_DESTROYED", "
     ns.OnEvent(e, function() B.Update() end)
 end
 ns.OnEvent("USER_WAYPOINT_UPDATED", function()
-    -- a new pin (or none): following it is allowed again
     reached = false
     B.Update()
     followSoon()
@@ -280,7 +256,6 @@ if _G.C_SuperTrack and type(_G.C_SuperTrack.ClearAllSuperTracked) == "function" 
 end
 ns.Listen("MAP_TARGET", function() if f and f:IsShown() then fill() end end)
 
--- for the tests
 function B._reset()
     nav, acc, laid = nil, 0, nil
     reached, lastFollow, waiting = false, nil, false

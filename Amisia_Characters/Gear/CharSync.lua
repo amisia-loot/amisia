@@ -1,16 +1,9 @@
--- The exchange between the player's own accounts (F-305, D-229, spec docs/specs/2026-12-14-charaktere-mehrere-accounts.md):
--- the pairing of two accounts and, while both are online in one guild, the characters of each to the other. Only whispers,
--- only to a paired account; the store is Gear/CharLinks.lua.
---
--- Pairing: Y.Ask(name) sends JA (a token, the own mark) to the character that is online on the other account. There the
--- request waits for a click (a chat line and a row on the page Accounts, never a window by itself); both show the same
--- four digits. Y.Accept answers JO with the second half of the key: token + half = the key both keep.
--- Exchange: every LIM.step seconds, outside of combat and instances, Amisia looks whether a character of a paired account
--- is online (the guild roster, its GUID the known one). It sends it JL: the key and the own characters with a checksum each.
--- The other side answers the first one with its own list, drops the characters that are gone and asks for what is new or
--- changed, one at a time (JW -> blob JC). A changed list goes again after LIM.again seconds at the earliest.
--- Trust: the key (it is only ever whispered to a paired account), the guild (blob parts come from members only), and a blob
--- only as the answer to the open question.
+-- Exchange between the player's own accounts (F-305, D-229, docs/specs/2026-12-14-charaktere-mehrere-accounts.md): pairing, and
+-- while both are online in one guild the characters of each to the other, by whisper to a paired account only (store:
+-- CharLinks.lua). Pairing: Y.Ask sends JA, the other side clicks, both show the same four digits, Y.Accept answers JO: token +
+-- half = the key. Exchange: every LIM.step seconds, outside combat and instances, JL (key + checksums) goes to an online paired
+-- character (roster GUID); the answer lists, gone characters drop, new ones are asked one at a time (JW -> blob JC).
+-- Trust: the key (whispered only), the guild (blob parts from members only), a blob only as the answer to the open question.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -40,7 +33,6 @@ local KEY_PREFIX = "0000-00-03:"
 local function enabled() return ns.Get("chars.sync") ~= false end
 local function low(name) return name:lower() end
 
--- Whether an exchange may begin now: not in a fight, an instance or the lockdown.
 local function calm()
     if not enabled() or not ns.CommReady() or ns.CommHeld() then return false end
     if InCombatLockdown and InCombatLockdown() then return false end
@@ -49,7 +41,6 @@ end
 
 local function tell() ns.Fire("CHAR_LINKS") end
 
--- The sender as the roster spells it, once it is a member of the own guild: fn(name).
 local function member(sender, chan, fn)
     if chan ~= "WHISPER" or not enabled() then return end
     local name = ns.TrustName(sender)
@@ -57,15 +48,11 @@ local function member(sender, chan, fn)
     ns.TrustWait(name, "member", function(ok) if ok then fn(name) end end)
 end
 
----------------------------------------------------------------------------
--- The pairing
----------------------------------------------------------------------------
 local asking          -- { name, token, code, at }: the own open request
 local requests = {}   -- { { name, token, id, code, at } }: others' open requests, the oldest first
 local askedAt = {}    -- [name] = GetTime() of the last JA to it: the other side takes one per LIM.askGap
 local crossed         -- { name, token, taken, at }: the own request that was open when its name's was accepted here
 
--- The four digits both sides show.
 local function codeOf(token) return ("%04d"):format(tonumber(ns.Checksum(token):sub(1, 6), 16) % 10000) end
 
 local function tidy()
@@ -75,17 +62,14 @@ local function tidy()
         if t - requests[i].at >= LIM.ask then table.remove(requests, i) end
     end
 end
--- The request and the questions of name are settled: the two are paired.
 local function settled(name)
     if asking and asking.name == name then asking = nil end
     for i = #requests, 1, -1 do if requests[i].name == name then table.remove(requests, i) end end
 end
--- "Warte auf ..." and the rows go from the page when their time is over.
 local function tellLater() C_Timer.After(LIM.ask + 1, tell) end
 function Y.Asking() tidy() return asking end
 function Y.Requests() tidy() return requests end
 
--- Asks the account that plays name now for a pairing. Returns true, or nil and the reason.
 function Y.Ask(name)
     if not enabled() then return nil, L["Der automatische Abgleich ist in den Einstellungen aus."] end
     if not ns.CommReady() or not ns.CommPacking() then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
@@ -103,7 +87,6 @@ function Y.Ask(name)
         if asking and asking.name == m.name then return true end
         return nil, L["Einen Moment: in %d Sekunden kannst du %s wieder fragen."]:format(math.ceil(LIM.askGap - since), m.name)
     end
-    -- asked again while the request is open: the same one, so both keep showing one number
     local token = asking and asking.name == m.name and asking.token or K.Hex(8)
     local ok, err = ns.CommSend("JA", { token, K.Id() }, "WHISPER", m.name, { key = "JA" })
     if not ok then return nil, err end
@@ -134,11 +117,9 @@ local function take(req)
 end
 
 local greet
--- Answers a request (an entry of Y.Requests): the two accounts are paired. Returns true, or nil and the reason.
 function Y.Accept(req)
     tidy()
     if not take(req) then return nil, L["Die Anfrage ist abgelaufen. Stell sie auf dem anderen Account noch einmal."] end
-    -- the same mark on both: a copied SavedVariables folder
     if req.id == K.Id() then K.NewId() end
     local before = K.Get(req.id)
     local oldKey = before and before.key
@@ -147,7 +128,6 @@ function Y.Accept(req)
     if not a then tell() return nil, why end
     local ok, err = ns.CommSend("JO", { req.token, "Y", K.Id(), half }, "WHISPER", req.name)
     if not ok then
-        -- as it was: the pairing there was, or nothing
         if oldKey then K.Pair(req.id, oldKey) elseif before then K.Unpair(req.id) else K.Remove(req.id) end
         return nil, err
     end
@@ -170,7 +150,7 @@ ns.CommOn("JO", function(sender, f, chan)
         if asking and asking.name == name and asking.token == token then
             asking = nil
         elseif crossed and crossed.name == name and crossed.token == token and f[2] == "Y" and GetTime() - crossed.at < LIM.ask then
-            -- both asked and both accepted before either answer came: the lower token's key counts on both sides
+            -- both asked and accepted before either answer came: the lower token's key counts on both sides
             local taken = crossed.taken
             crossed = nil
             if token > taken then return end
@@ -193,22 +173,18 @@ ns.CommOn("JO", function(sender, f, chan)
     end)
 end)
 
----------------------------------------------------------------------------
--- Who is online
----------------------------------------------------------------------------
 local live = {}   -- [account id] = { name, at = GetTime() } of the character that last proved its key this session
 local sent = {}   -- [account id] = { to, sig, at = GetTime() of the last list, heard = it answered or wrote first }
 
 function Y.Live(id, name) live[id] = { name = name, at = GetTime() } end
 
--- The character of a paired account that is online now, nil for none: the one that wrote with the key, else a known one of
--- the roster whose GUID is the known one (another player may have got a freed name, and the key goes with the list).
+-- The character of a paired account that is online now, nil for none: the one that wrote with the key, else a roster
+-- member with the known GUID (another player may have got a freed name; the key goes with the list).
 local function partner(id)
     local a = K.Get(id)
     if not a or not a.key then return nil end
     local l = live[id]
     if l then
-        -- it just wrote: the roster may not know yet that it is online
         if GetTime() - l.at < LIM.fresh then return l.name end
         local m = ns.GuildMember(l.name)
         if m and m.online then return m.name end
@@ -222,16 +198,12 @@ local function partner(id)
 end
 Y.Partner = partner
 
----------------------------------------------------------------------------
--- The own list: JL
----------------------------------------------------------------------------
 local function signature(own)
     local parts = {}
     for i, x in ipairs(own) do parts[i] = x.name .. ":" .. x.h end
     return table.concat(parts, ",")
 end
 
--- The entries in pieces of LIM.entry bytes; "-" for none.
 local function pieces(own)
     local out, at, size = {}, {}, 0
     for _, x in ipairs(own) do
@@ -247,7 +219,6 @@ local function pieces(own)
     return out
 end
 
--- Sends the own list to the account's character that is online. flag "Q": with a question for theirs.
 greet = function(id, flag)
     local a, to = K.Get(id), partner(id)
     if not a or not a.key or not to then return false end
@@ -263,9 +234,6 @@ greet = function(id, flag)
     return true
 end
 
----------------------------------------------------------------------------
--- Asking for characters: one at a time over all accounts
----------------------------------------------------------------------------
 local want = {}     -- { { id, name, h, tries } }
 local open          -- { id, name, h, tries, rid, to }
 local started = {}  -- [account id] = its first whole state comes in: a chat line at the end
@@ -286,7 +254,6 @@ end
 
 local function nextOne()
     if open or not calm() then return end
-    -- the first wish of an account that is online; the others wait for theirs
     local at = {}
     for k, w in ipairs(want) do
         local a = K.Get(w.id)
@@ -322,7 +289,6 @@ local function takeList(id, entries)
     if not a then return end
     if not a.at then started[id] = true end
     local keep = {}
-    -- an older list's wishes are out of date
     for i = #want, 1, -1 do if want[i].id == id then table.remove(want, i) end end
     for _, e in ipairs(entries) do
         local name, h = e:match("^(.+):(%x+)$")
@@ -332,7 +298,6 @@ local function takeList(id, entries)
             want[#want + 1] = { id = id, name = name, h = h, tries = 1 }
         end
     end
-    -- a character that is gone there meanwhile: its late answer brings it back no more
     if open and open.id == id and not keep[open.name] then open = nil end
     K.Complete(id, keep, nil, "sync")
     nextOne()
@@ -394,9 +359,6 @@ ns.CommOnBlob("JC", function(sender, tbl, chan, key)
     finish(o.id)
 end)
 
----------------------------------------------------------------------------
--- Giving characters
----------------------------------------------------------------------------
 local served = {}   -- [account id] = { GetTime(), ... }
 
 ns.CommOn("JW", function(sender, f, chan)
@@ -424,9 +386,6 @@ ns.CommOn("JW", function(sender, f, chan)
     end)
 end)
 
----------------------------------------------------------------------------
--- The end of a pairing
----------------------------------------------------------------------------
 local function forget(id)
     live[id], sent[id], coming[id], served[id], started[id] = nil, nil, nil, nil, nil
     for i = #want, 1, -1 do if want[i].id == id then table.remove(want, i) end end
@@ -459,16 +418,12 @@ ns.CommOn("JX", function(sender, f, chan)
     end)
 end)
 
----------------------------------------------------------------------------
--- The clock
----------------------------------------------------------------------------
 local function anyPaired()
     for _, a in ipairs(K.Accounts()) do if a.paired then return true end end
     return false
 end
 
--- One look at every paired account. now: at once, whatever the times (the menu's "Jetzt abgleichen"). Returns whether a
--- list went.
+-- One look at every paired account. now: at once, whatever the times (menu "Jetzt abgleichen"). Returns whether a list went.
 function Y.Step(now)
     if not calm() then return false end
     local any, sig = false, nil

@@ -1,6 +1,5 @@
--- Amisia registry: every feature announces its page, its overview card, its settings and its
--- slash commands here; the main window, the settings page and the command help are built from
--- what is registered. Loaded first, so every other file can register while it loads.
+-- Registry: every feature announces its page, overview card, settings and slash commands here; the main window, settings page and
+-- command help are built from what is registered. Loaded first, so every other file can register while it loads.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -11,10 +10,9 @@ local slashWords = {}   -- command word or alias -> definition
 local listeners = {}    -- message name -> handlers
 local SETTINGS_VERSION = 2
 
--- The client (D-57): WoW Forever (game type camelot) with every part, TBC Anniversary ("tbc") and
--- Classic Era with SoD and Hardcore ("era") with the raid part only; the Forever files do not load
--- there ([AllowLoadGameType camelot] in the TOC). WOW_PROJECT_CAMELOT exists on Forever only; without a
--- project id the interface number of the build decides.
+-- The client (D-57): WoW Forever (game type camelot) with every part, TBC Anniversary ("tbc") and Classic Era incl. SoD and Hardcore
+-- ("era") with the raid part only; the Forever files do not load there ([AllowLoadGameType camelot] in the TOC). WOW_PROJECT_CAMELOT exists
+-- on Forever only; without a project id the build's interface number decides.
 local function gameOf()
     local id, camelot = _G.WOW_PROJECT_ID, _G.WOW_PROJECT_CAMELOT
     if camelot ~= nil and id == camelot then return "forever" end
@@ -30,15 +28,11 @@ ns.GAME = gameOf()
 ns.FOREVER = ns.GAME == "forever"
 ns.GAME_NAMES = { forever = "WoW Forever", tbc = "TBC Anniversary", era = "Classic Era" }
 
--- The modules (F-202, D-130; F-228, D-158): "gear" (Amisia_Gear, Ausrüstung), "dungeons" (Amisia_Dungeons,
--- Dungeons & Raids), "talents" (Amisia_Talents, Talente), "quests" (Amisia_Quests, the page Quests, F-253,
--- D-187; it needs Dungeons & Raids), "characters" (Amisia_Characters, the own characters, F-292, D-219). A
--- module's first file (Gear/Module.lua, Dungeons/Module.lua, Talents/Module.lua, Quests/Module.lua,
--- Characters/Module.lua) marks it loaded in ns.MODULES (made by
--- Locales/Locale.lua). The core uses a module's code only behind ns.HasModule or a check of the symbol
--- itself, and the modules each other the same way (tools/modules.py checks it); a module that is not
--- there is then simply missing, without an error. Ask in a function, not while the files load: a
--- module's mark comes with its files.
+-- The modules (F-202, D-130; F-228, D-158): "gear" (Amisia_Gear), "dungeons" (Amisia_Dungeons), "talents" (Amisia_Talents), "quests"
+-- (Amisia_Quests, F-253, D-187; needs Dungeons & Raids), "characters" (Amisia_Characters, F-292, D-219). A module's first file
+-- (<Module>/Module.lua) marks it loaded in ns.MODULES (made by Locales/Locale.lua). The core uses a module's code only behind
+-- ns.HasModule or a symbol check, and modules each other the same way (tools/modules.py checks it): a missing module is simply
+-- missing, no error. Ask in a function, not while the files load: a module's mark comes with its files.
 function ns.HasModule(key) return ns.MODULES[key] == true end
 
 local function byOrder(a, b)
@@ -62,24 +56,20 @@ function ns.ReportError(err)
     if handler then handler(err) end
 end
 
--- s without the client's codes: colours (|cffxxxxxx and the named |cnNAME: form), |r, links
--- (|H...|h and the closing |h), textures (|T...|t) and atlases (|A...|a); a "|" left over becomes rep
--- (default: nothing).
+-- s without the client's codes: colours (|cffxxxxxx, |cnNAME:), |r, links (|H...|h, |h), textures (|T...|t), atlases (|A...|a); a leftover "|" becomes rep (default: nothing).
 function ns.StripCodes(s, rep)
     s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[%w_]+:", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
     s = s:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|", rep or "")
     return s
 end
 
--- A note without bars and line breaks, trimmed and cut to max bytes (default 60) without splitting
--- a character; nil when nothing is left. (Was Raid/Awards.lua's; the raid and the gear module use it.)
+-- A note without bars and line breaks, trimmed and cut to max bytes (default 60) without splitting a character; nil when nothing is left.
 function ns.CleanNote(text, max)
     if type(text) ~= "string" then return nil end
     max = tonumber(max) or 60
     text = text:gsub("[\r\n]+", " "):gsub("|", ""):match("^%s*(.-)%s*$")
     if #text > max then
         local cut = max
-        -- a byte 10xxxxxx continues a character: step back to the character's start
         while cut > 0 do
             local b = text:byte(cut + 1)
             if not b or b < 0x80 or b >= 0xC0 then break end
@@ -92,7 +82,6 @@ function ns.CleanNote(text, max)
 end
 
 -- Whole days since a date "YYYY-MM-DD" (t.date; default: the soft-reserve list's), or nil without one.
--- (Was Raid/SoftRes.lua's; the gear module's guild wishes use it too.)
 function ns.SoftResAge(sr)
     sr = sr or (AmisiaDB and AmisiaDB.softres)
     local y, m, d = tostring(sr and sr.date or ""):match("^(%d+)-(%d+)-(%d+)$")
@@ -121,11 +110,8 @@ function ns.Count(t)
     return n
 end
 
----------------------------------------------------------------------------
 -- Internal messages
----------------------------------------------------------------------------
--- listenerLabels[name][i]: the measurement's label of a handler, "Fire NAME File:line" (Core/Perf.lua,
--- which loads after this file; F-184)
+-- listenerLabels[name][i]: the measurement's label of a handler, "Fire NAME File:line" (Core/Perf.lua loads after this file; F-184)
 local listenerLabels = {}
 function ns.Listen(name, fn)
     listeners[name] = listeners[name] or {}
@@ -135,9 +121,7 @@ function ns.Listen(name, fn)
     listenerLabels[name][#listeners[name]] = perf and perf.HandlerLabel("Fire", name, perf.Where(2)) or "Fire " .. name
 end
 
--- Handlers run protected, so one broken handler cannot stop the others; its error still goes to
--- the client's error handler and shows up like any other Lua error. While /amisia leistung measures
--- (or the login's steps are timed) each handler is timed under its label.
+-- Handlers run protected, so one broken handler cannot stop the others; its error still reaches the client's error handler. While /amisia leistung measures each is timed under its label.
 function ns.Fire(name, ...)
     local perf = ns.Perf
     local labels = perf and (perf.on or perf.boot) and listenerLabels[name]
@@ -159,24 +143,17 @@ function ns.FireSoon(name)
     end)
 end
 
----------------------------------------------------------------------------
 -- Pages and overview cards
----------------------------------------------------------------------------
--- Page: { key, label, sub = its one line in the page head (a text; D-69), icon, order,
---         group, officer, expert, available = fn, create = fn(parent) -> frame,
---         refresh = fn(frame), prepare = fn(frame) }. Built the first time it is opened, refreshed only while shown.
--- prepare (optional): makes what the refresh reads and keeps it; run in slices over some frames before the
--- refresh when it takes long (Core/Slices.lua, D-247), so it may call ns.Pause() and changes nothing on the screen.
--- group names the page's group in the side bar (ns.PANEL_GROUPS); bottom (the old sidebar) is still
--- allowed but no longer read.
+-- Page: { key, label, sub = its one line in the page head (D-69), icon, order, group, officer, expert, available = fn,
+--         create = fn(parent) -> frame, refresh = fn(frame), prepare = fn(frame) }. Built the first time it is opened, refreshed only while shown.
+-- prepare (optional): makes what the refresh reads and keeps it; run in slices over some frames when it takes long (Core/Slices.lua,
+-- D-247), so it may call ns.Pause() and changes nothing on screen. group names the page's side bar group (ns.PANEL_GROUPS).
 function ns.RegisterPanel(spec)
     assert(type(spec.key) == "string" and type(spec.create) == "function", "RegisterPanel needs key and create")
     upsert(ns.panels, spec, "key")
 end
 
--- The tabs of the main window (D-73; D-68 to D-70 a side bar with every group, until 2.62.0 the tabs
--- under the window, D-45), left to right along its top; each has its own side bar with its pages.
--- "amisia" is the gear tab at the right end (its symbol only).
+-- The tabs of the main window (D-73), left to right along its top; each has its own side bar with its pages. "amisia" is the gear tab at the right end (symbol only).
 ns.PANEL_GROUPS = {
     { key = "gear", label = L["Ausrüstung"] },
     { key = "dungeons", label = L["Dungeons & Raids"] },
@@ -188,8 +165,7 @@ ns.PANEL_GROUPS = {
     { key = "amisia", label = "Amisia", gear = true },
 }
 
--- The tab of a page: its group, else by its order (a page without one or with an unknown one, a
--- test page).
+-- The tab of a page: its group, else by its order (a page without one or with an unknown one, a test page).
 function ns.PanelGroup(p)
     for _, g in ipairs(ns.PANEL_GROUPS) do
         if g.key == p.group then return p.group end
@@ -217,18 +193,14 @@ local function guildOfficer()
     return type(can) == "function" and can() and true or false
 end
 
--- Who may have the officer view at all (D-87): an officer rank of the guild (the rank rule of
--- the rights, ns.SelfIsOfficer), whoever the client lets edit officer notes, and the author's
--- characters (ns.Feedback.IsAuthor). Everyone else has the raider view only.
+-- Who may have the officer view at all (D-87): an officer rank of the guild (ns.SelfIsOfficer), whoever the client lets edit officer notes, and the author's characters (ns.Feedback.IsAuthor). Everyone else has the raider view only.
 function ns.MayOfficerView()
     if guildOfficer() then return true end
     if ns.Feedback and ns.Feedback.IsAuthor() then return true end
     return ns.SelfIsOfficer and ns.SelfIsOfficer(true) or false
 end
 
--- Whether this client opens its own officer pages (the lineup, the raid check; D-92): an officer
--- rank of the guild, or the author's character, also without a rank or a guild. Only this client's
--- pages: what another client accepts from a sender is still decided there by the sender's rank.
+-- Whether this client opens its own officer pages (lineup, raid check; D-92): an officer rank, or the author's character, also without a rank or guild. Only this client's pages: what another client accepts from a sender is still decided there by rank.
 function ns.SelfMayOfficer(noAsk)
     if ns.Feedback and ns.Feedback.IsAuthor() then return true end
     return ns.SelfIsOfficer and ns.SelfIsOfficer(noAsk) or false
@@ -250,9 +222,7 @@ function ns.Visible(spec)
     return true
 end
 
----------------------------------------------------------------------------
 -- Settings
----------------------------------------------------------------------------
 local function split(path)
     return tostring(path):match("^([%w_]+)%.([%w_]+)$")
 end
@@ -316,10 +286,9 @@ local function check(it, v)
     return ok, value
 end
 
--- Section: { key, label, order, officer, expert, available, items = { item... } }
--- Item: { key = "section.name", type = toggle|slider|time|choice|text|button|desc|custom, label, tip,
---         default, min, max, step, allowOff, values = { { value, text } }, officer, expert,
---         available, validate = fn, onChange = fn(value), run = fn (buttons), invalid = "reason" }
+-- Section: { key, label, order, group = the tab it belongs to (a key of ns.PANEL_GROUPS; "amisia" is "Allgemein"), pages = { page keys whose head button "Einstellungen" opens it }, officer, expert, available, items } (D-49)
+-- Item: { key = "section.name", type = toggle|slider|time|choice|text|button|desc|custom, label, tip, default, min, max, step, allowOff,
+--         values = { { value, text } }, officer, expert, available, validate = fn, onChange = fn(value), run = fn (buttons), invalid = "reason" }
 --         (custom: build = fn(parent) -> frame, fill = fn(frame); the settings page shows the frame)
 -- Section: { key, label, order, group = the tab it belongs to (a key of ns.PANEL_GROUPS; "amisia" is
 --            "Allgemein"), pages = { page keys whose head button "Einstellungen" opens it }, officer,
@@ -340,10 +309,8 @@ end
 
 function ns.SettingItem(path) return items[path] end
 
--- The visible sections, by their tab (in the order of ns.PANEL_GROUPS, "Allgemein" last), then their order: { { key, label,
--- sections = { section, ... } }, ... }; a tab without a visible section is left out. Kept while every
--- section stays as visible as before (the view, expert mode, data there) and none is registered;
--- the list is shared, callers only read it.
+-- The visible sections by tab (order of ns.PANEL_GROUPS, "Allgemein" last), then their order: { { key, label, sections = { section, ... } }, ... };
+-- a tab without a visible section is left out. Kept while every section stays as visible as before and none is registered; shared, callers only read.
 function ns.SettingsGroups()
     local same = groupsKept ~= nil and keptN == #ns.schema
     for i, sec in ipairs(ns.schema) do
@@ -373,8 +340,7 @@ function ns.SettingsGroups()
             shown[#shown + 1] = e
         end
     end
-    -- the tabs by their name, A to Z in the language shown, umlauts as their vowel (D-189; until 2.123.0 in the main
-    -- window's order, D-166)
+    -- the tabs by their name, A to Z in the language shown, umlauts as their vowel (D-189)
     table.sort(shown, function(a, b)
         local fa, fb = ns.Fold(a.label), ns.Fold(b.label)
         if fa ~= fb then return fa < fb end
@@ -397,8 +363,7 @@ function ns.SettingsSectionsOf(pageKey)
     return out
 end
 
--- Whether a setting stores a value that is not its default (buttons, notes and the loot rules' editor
--- store nothing); all: hidden ones count too (officer items in the raider view, expert items).
+-- Whether a setting stores a value that is not its default (buttons, notes and the loot rules' editor store nothing); all: hidden ones count too.
 local function changedItem(it, all)
     return it.key and it.type ~= "button" and it.type ~= "desc" and it.type ~= "custom"
         and (all or ns.Visible(it)) and not ns.IsDefault(it.key)
@@ -412,8 +377,7 @@ function ns.SectionChanged(sec)
     return false
 end
 
--- Sets the shown settings of the sections back to their defaults (all: the hidden ones too, for "Alle
--- Einstellungen zurücksetzen"). Returns how many changed.
+-- Sets the shown settings of the sections back to their defaults (all: hidden ones too, for "Alle Einstellungen zurücksetzen"). Returns how many changed.
 function ns.ResetSections(list, all)
     local n = 0
     for _, sec in ipairs(list) do
@@ -427,8 +391,7 @@ function ns.ResetSections(list, all)
     return n
 end
 
--- The visible settings section a word names: its key ("map"), its name ("Karte und Wegpunkt") or the
--- start of its name ("karte"), any case; nil when none does.
+-- The visible settings section a word names: its key ("map"), name ("Karte und Wegpunkt") or the start of its name ("karte"), any case; nil when none.
 function ns.SettingsSection(word)
     local w = ns.Fold((tostring(word or ""):match("^%s*(.-)%s*$")))
     if w == "" then return nil end
@@ -449,8 +412,7 @@ function ns.SettingsSection(word)
     return nil
 end
 
--- Whether a settings item matches a search text (plain, lower case, not empty): by its label, its
--- tip, its path or the names of its choices. The settings page and the main window's search use it.
+-- Whether a settings item matches a search text (plain, lower case, not empty): label, tip, path or choice names. Used by the settings page and the main window's search.
 function ns.SettingHits(it, query)
     local function hit(text)
         return type(text) == "string" and ns.Fold(text):find(query, 1, true) ~= nil
@@ -501,10 +463,8 @@ function ns.Reset(path)
     ns.Fire("SETTING", path, it.default)
 end
 
--- Called by Core on ADDON_LOADED: moves the flat settings of 1.3 into their sections once and drops
--- stored values of registered settings that no longer pass (a changed range, a hand-edited file). A
--- key no loaded part registers stays as it is: it may be a module's that is switched off (F-202,
--- D-130); only the ordered steps of Core/Migrate.lua remove old keys.
+-- Called by Core on ADDON_LOADED: moves the flat 1.3 settings into sections once and drops stored values of registered settings that no longer pass.
+-- A key no loaded part registers stays (it may be a switched-off module's, F-202, D-130); only Core/Migrate.lua removes old keys.
 function ns.ApplySettings(root)
     root.settings = root.settings or {}
     local s = root.settings
@@ -531,12 +491,9 @@ function ns.ApplySettings(root)
     end
 end
 
----------------------------------------------------------------------------
 -- Slash commands
----------------------------------------------------------------------------
--- def: { en = "word", aliases = { ... }, args = "<x>", desc, officer, run = fn(rest, word) }
--- word is the German command, en the English one (the help of an English client shows it); both and
--- every alias work in every language. A word another command already holds is an error.
+-- def: { en = "word", aliases = { ... }, args = "<x>", desc, officer, run = fn(rest, word) }. word is the German command, en the English one
+-- (shown in an English client's help); both and every alias work in every language. A word another command holds is an error.
 local function claim(w, def)
     local had = slashWords[w]
     if had and had.word ~= def.word then
@@ -596,11 +553,8 @@ SlashCmdList.AMISIA = ns.Dispatch
 
 ns.RegisterSlash("hilfe", { en = "help", aliases = { "?" }, desc = L["alle Befehle"], run = function() ns.ShowHelp() end })
 
----------------------------------------------------------------------------
 -- Interface settings that belong to no single feature
----------------------------------------------------------------------------
--- The language (F-199, D-128): Locales/Locale.lua reads ui.language when Amisia loads, so a new choice
--- holds after a /reload. "Deutsch" and "English" stand in their own language.
+-- The language (F-199, D-128): Locales/Locale.lua reads ui.language when Amisia loads, so a new choice holds after a /reload.
 local LANG_NAME = { deDE = L["Deutsch##Sprache"], enUS = L["English##Sprache"] }
 local LANG_WORDS = { de = "deDE", deutsch = "deDE", german = "deDE", en = "enUS", english = "enUS",
     englisch = "enUS", auto = "auto", client = "auto" }

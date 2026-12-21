@@ -1,12 +1,7 @@
--- Aufrufe (tab Gilde, F-211, D-136, spec docs/specs/2026-11-15-gilde-aufrufe.md): the guild's calls of
--- Raid/GuildCalls.lua. Three views under one head row: the calls of the others (a row each: title and time,
--- art, creator in class colour and the level from, the roles "Tank 1/1 · Heiler 0/1 · Schaden 2/3" with the
--- sign-ups and the time left, the note; "Anmelden" with a role or "Abmelden"), filtered by art with text tabs;
--- the form "Aufruf erstellen" (art, dungeon from Amisia's data with the gear module, title, level from, time,
--- the roles, the note); the creator's view of the own call (the sign-ups with name, level, role, item level
--- and status, "Einladen" and "Ablehnen" under the mouse, "Alle einladen" as the red button with the reason
--- when inviting is off, "Beenden"). A click on [Anmelden] in the chat opens the page at that call.
--- "Ändern" (F-219, D-144) opens the form with the own call's values; "Speichern" sends them as its new revision.
+-- Aufrufe (tab Gilde, F-211, D-136, spec docs/specs/2026-11-15-gilde-aufrufe.md): the guild's calls of Raid/GuildCalls.lua.
+-- Three views under one head row: calls of the others (filter by art), the form "Aufruf erstellen", and the creator's
+-- view of the own call (sign-ups, invite). A click on [Anmelden] in the chat opens the page at that call.
+-- "Ändern" (F-219, D-144) opens the form with the own call's values; "Speichern" sends a new revision.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -14,11 +9,11 @@ local W, T = ns.W, ns.Theme
 local C = T.CALLS
 
 local page
-local mode = "list"          -- "list", "form" or "mine"
+local mode = "list" -- "list", "form" or "mine"
 local filter = "all"
-local form = {}              -- the form's values while it is open
+local form = {} -- the form's values while it is open
 local formError
-local editing                -- the form changes the own call (F-219)
+local editing -- the form changes the own call (F-219)
 
 local function GC() return ns.GuildCalls end
 
@@ -31,9 +26,7 @@ local function label(parent, text)
     return fs
 end
 
----------------------------------------------------------------------------
 -- The calls of the others
----------------------------------------------------------------------------
 local function roleMenu(owner, c)
     local need, _, inGroup = GC().Counts(c)
     local entries = { { L["Anmelden als"], head = true } }
@@ -101,9 +94,7 @@ local function fillRow(r, c)
     end)
 end
 
----------------------------------------------------------------------------
 -- The creator's view
----------------------------------------------------------------------------
 local function statusText(s)
     if ns.InMyGroup(s.n) then return T.GREEN .. L["in der Gruppe"] .. "|r" end
     if GC().Invited(s.n) then return L["eingeladen"] end
@@ -160,9 +151,7 @@ local function fillMineRow(r, s)
     r.invite:SetEnabled(not blocked and not off and not ns.InMyGroup(s.n))
 end
 
----------------------------------------------------------------------------
 -- The form
----------------------------------------------------------------------------
 local function resetForm()
     form = { art = "D", min = math.max(1, math.min(99, tonumber(ns.Plain(UnitLevel("player"))) or 1)), time = "now",
              need = { T = 1, H = 1, S = 3 } }
@@ -324,9 +313,7 @@ local function refreshForm(f)
     end
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function build(parent)
     local f = W.Page(parent)
     page = f
@@ -390,14 +377,11 @@ local function build(parent)
     end)
     f:Footer({ "data" })
 
-    -- the calls
     local LV = W.Page(f, { view = true })
     f.listView = LV
     f.list = LV:List(C.ROWS, C.ROW_H, buildRow, fillRow)
     f.empty = LV:Empty()
-    -- the form
     buildForm(f)
-    -- the own call
     local MV = W.Page(f, { view = true })
     f.mineView = MV
     MV:Bands({ "line", "line" })
@@ -418,7 +402,7 @@ local function refresh(f)
     if editing and not own then editing = nil end
     if mode == "form" and own and not editing then mode = "mine" end
     -- a click on [Anmelden] in the chat: the list at that call
-    -- every click (the same call again too), and with every art, or the tab chosen before may hide it
+    -- every click (the same call again too) and with every art, or the tab chosen before may hide it
     local focus, clicks = GC().Focus(), GC().FocusClicks()
     if focus and clicks ~= f.focusSeen then mode, filter = "list", "all" end
     f.focusSeen = clicks

@@ -1,10 +1,6 @@
--- Amisia alts: which character is the alt of which main, pasted in from the website ("Copy for
--- the addon" on the Wishlist tab, or "Alts for the addon" on the Roster tab). Counting per player
--- goes through ns.MainOf and ns.SameMain: the plus-one of an alt is the plus-one of its main.
--- Soft-reserves, guild wishes, the bench and late marks stay per character. Stored in
--- AmisiaDB.alts = { date, at, by, n, list = { { alt = name, main = name } } }.
---
--- The pasted text is untrusted: escape codes and bars are stripped, every name is checked.
+-- Amisia alts: which character is the alt of which main, pasted in from the website. Counting per player
+-- goes through ns.MainOf / ns.SameMain; soft-reserves, wishes, bench and late marks stay per character.
+-- Stored in AmisiaDB.alts = { date, at, by, n, list = { { alt, main } } }. The pasted text is untrusted.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -25,17 +21,11 @@ local function cleanName(raw)
     return name
 end
 
----------------------------------------------------------------------------
 -- Parser
----------------------------------------------------------------------------
 
--- Reads the website's text:
---   #AMISIA-ALTS 1 <game> <yyyy-mm-dd>
---   A <alt with _> <main with _>
---   #END
--- Returns { game, date, list = { { alt, main } }, n, skipped } or nil and the reason (in the client's language).
--- Skipped: unknown or broken lines, an alt of itself, an alt named twice (the first line stays),
--- and chains (one level only: an alt that is the main of an earlier line, a main that is an alt).
+-- Reads the website's text (#AMISIA-ALTS 1 <game> <date>, lines "A <alt> <main>", #END; "_" is the space).
+-- Returns { game, date, list, n, skipped } or nil and the reason. Skipped: broken lines, an alt of itself,
+-- a repeated alt (first line stays) and chains (an alt that is a main, a main that is an alt).
 function ns.ParseAlts(text)
     if type(text) ~= "string" then return nil, HEAD_FAIL end
     local res = { list = {}, n = 0, skipped = 0 }
@@ -71,8 +61,7 @@ function ns.ParseAlts(text)
         end
     end
     if not head then return nil, HEAD_FAIL end
-    -- line by line: an alt already taken, an alt that is a main of an earlier line, or a main
-    -- that is an alt of an earlier line is skipped (the website never writes them)
+    -- the website never writes chains
     local mains, alts = {}, {}
     for _, r in ipairs(rows) do
         local low, mlow = r.alt:lower(), r.main:lower()
@@ -88,13 +77,10 @@ function ns.ParseAlts(text)
     return res
 end
 
----------------------------------------------------------------------------
 -- Storage and lookups
----------------------------------------------------------------------------
 
 local index, indexOf   -- lower alt name -> entry, built from the stored list
--- memos of the lookups, valid for the list indexOf: lower name -> entry (false: no alt), lower
--- main -> its alts. SameName depends on the two names only, so only a new list clears them.
+-- memos, valid for the list indexOf: lower name -> entry (false: no alt), lower main -> its alts
 local entryMemo, altsMemo = {}, {}
 local function stored()
     local a = AmisiaDB and AmisiaDB.alts
@@ -114,8 +100,7 @@ local function byAlt()
     return index
 end
 
--- Stores a pasted list (the old one stays when the text is refused). Returns the parse result or
--- nil and the reason.
+-- Stores a pasted list (the old one stays when the text is refused). Returns the parse result or nil and the reason.
 function ns.SetAlts(text)
     local res, why = ns.ParseAlts(text)
     if not res then return nil, why end
@@ -137,8 +122,7 @@ function ns.AltsInfo()
     return { date = a.date, n = tonumber(a.n) or #a.list, age = ns.SoftResAge and ns.SoftResAge({ date = a.date }) or nil }
 end
 
--- The entry of an alt: by the exact name first, then by ns.SameName (a spelling without surname)
--- when exactly one entry fits.
+-- The entry of an alt: exact name first, then ns.SameName when exactly one entry fits.
 local function entryOf(name)
     name = ns.FullName(name)
     if not name then return nil end
@@ -199,18 +183,15 @@ function ns.SameMain(a, b)
     return ma ~= nil and mb ~= nil and ns.SameName(ma, mb)
 end
 
----------------------------------------------------------------------------
 -- The website's text: wishes, alts and the loot prio (LootPrio.lua) in one paste
----------------------------------------------------------------------------
 
--- Splits a pasted text into its blocks: { wl = text, alts = text, lc = text, pts = text, raid = text }
--- (any may be missing). #AMISIA-RAID (the lineup, Lineup.lua) the site does not write; it is read here
--- so a hand-written block works in the same paste.
+-- Splits a paste into blocks { wl, alts, lc, pts, raid } (any may be missing). #AMISIA-RAID is not written by the site,
+-- only read so a hand-written block works in the same paste.
 function ns.SiteBlocks(text)
     local out, cur, buf = {}, nil, nil
     if type(text) ~= "string" then return out end
     for raw in text:gmatch("[^\r\n]+") do
-        -- cut and trimmed in linear time ("^%s*(.-)%s*$" is quadratic on a long run of spaces)
+        -- linear trim ("^%s*(.-)%s*$" is quadratic on a long run of spaces)
         local line = raw:sub(1, 2000):gsub("^\239\187\191", "")
         local first = line:find("%S")
         line = first and line:match(".*%S", first) or ""
@@ -232,13 +213,12 @@ function ns.SiteBlocks(text)
     return out
 end
 
--- Imports what the text holds: the guild wishes, the alts, the loot prio, the points, or several. Returns the result
--- line and whether anything was taken. A text with neither block goes to the wishes' parser, so
--- its refusal reads as before.
+-- Imports what the text holds (wishes, alts, loot prio, points, or several). Returns the result line and whether
+-- anything was taken. A text with no block goes to the wishes' parser so its refusal reads as before.
 function ns.ImportSiteText(text)
     local blocks = ns.SiteBlocks(text)
     if not blocks.wl and not blocks.alts and not blocks.lc and not blocks.pts and not blocks.raid then
-        -- the wishes are the gear module's (F-202): without it (and on TBC and Era) nothing reads them
+        -- the wishes are the gear module's (F-202); without it (and on TBC and Era) nothing reads them
         if not ns.SetGuildWishes then return L["Kein Block der Website erkannt."], false end
         local _, why = ns.SetGuildWishes(text)
         return why, false
@@ -294,8 +274,7 @@ function ns.ImportSiteText(text)
     return table.concat(parts, " "), ok
 end
 
--- The link "Twinks löschen" of the page Punkte, view Einfügen (D-167): the list cleared after a question
--- (the command /amisia twinks löschen clears it at once).
+-- The link "Twinks löschen" (D-167): clears the list after a question; /amisia twinks löschen clears at once.
 function ns.AskClearAlts()
     if not ns.IsOfficerView() then
         ns.msg(L["Die Twink-Liste löschen nur Offiziere."])

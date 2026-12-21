@@ -1,18 +1,13 @@
--- Amisia play styles (F-124, D-56): which sources of the own targets fit the way a player plays.
--- Five switches on top of the source chips, any number at once (a source must pass all of them):
---   nodungeon  no dungeon or raid loot, no quest that leads into a dungeon
---   solo       as nodungeon; rare mobs up to the own level + 1; no quest the data or the quest log
---              knows as a group quest
---   buy        vendors and the auction house, plus every item that does not bind on pickup (it can be
---              bought from other players: the source "Auktionshaus (bindet beim Anlegen)")
---   now        the reputation an item asks for is reached; a crafted item that binds on pickup only
---              with the own profession and skill
---   zone       only sources of the current zone or instance; a dungeon whose entrance lies in the zone
---              counts
--- The switches are window state (settings.bis.style, account-wide, like settings.bis.sources), not
--- registered settings (D-49). They change which sources count, never a score, and are never sent.
--- They apply to the own options only (ns.BisOpts: targets, goals window, map pins, "Hier", the slot
--- card); the gear table's other columns, the simulation and the dungeon pages plan without them.
+-- Amisia play styles (F-124, D-56): which sources of the own targets fit the way a player plays. Five switches on top of
+-- the source chips, any number at once (a source must pass all):
+-- nodungeon  no dungeon or raid loot, no quest that leads into a dungeon
+-- solo       as nodungeon; rare mobs up to own level + 1; no group quest (per data or quest log)
+-- buy        vendors and the auction house, plus every item that does not bind on pickup
+-- now        the reputation an item asks for is reached; a crafted item that binds on pickup only with the own profession and skill
+-- zone       only sources of the current zone or instance; a dungeon whose entrance lies in the zone counts
+-- The switches are window state (settings.bis.style, account-wide), not registered settings (D-49). They change which
+-- sources count, never a score, and are never sent. They apply to the own options only (ns.BisOpts: targets, goals window,
+-- map pins, "Hier", slot card); the gear table's other columns, the simulation and the dungeon pages plan without them.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -33,7 +28,6 @@ PS.TIP = {
     now = L["Nur mit dem Ruf, den das Item verlangt; Hergestelltes, das beim Aufheben bindet, nur mit deinem Beruf und Skill."],
     zone = L["Nur Quellen in deiner jetzigen Zone oder Instanz; Dungeons mit Eingang in der Zone zählen dazu."],
 }
--- the words of /amisia spielstil, German and English
 PS.WORDS = {
     ["keine-dungeons"] = "nodungeon", keinedungeons = "nodungeon", nodungeons = "nodungeon", ["no-dungeons"] = "nodungeon",   -- l10n-ok: command word / internal key
     solo = "solo", kaufbar = "buy", buyable = "buy", buy = "buy", jetzt = "now", now = "now",
@@ -75,7 +69,6 @@ local function changed()
     ns.Fire("BIS_CHANGED", "style")
 end
 
--- the zone the switch follows from now on: the current one while it is on
 local function zoneNow()
     local p = PS.On("zone") and ns.BisCurrentPlace and ns.BisCurrentPlace() or nil
     zoneKey = PS.On("zone") and (p and p.key or "-") or nil
@@ -103,7 +96,6 @@ function PS.Clear()
     return true
 end
 
--- The active switches by name in PS.KEYS order, joined ("Kaufbar, Fokus-Zone"), or nil.
 function PS.Names(st)
     st = st or PS.State()
     local out = {}
@@ -111,12 +103,9 @@ function PS.Names(st)
     return #out > 0 and table.concat(out, ", ") or nil
 end
 
----------------------------------------------------------------------------
 -- Data: quest types, reputation
----------------------------------------------------------------------------
 
--- The quest type of a quest: G group or elite, D dungeon, R raid, P PvP; from the data (QT, learned
--- by earlier builds) or what this client learned from its quest log (Collect/QuestTags.lua).
+-- The quest type of a quest: G group or elite, D dungeon, R raid, P PvP; from the data (QT) or what this client learned from its quest log (Collect/QuestTags.lua).
 function PS.QuestTag(qid)
     if type(qid) ~= "number" then return nil end
     local d = ns.Data("GEAR")
@@ -133,14 +122,12 @@ function Gear.ItemRep(id)
     return math.floor(v / 10), v % 10
 end
 
--- The client's name of a standing 0..7 (FACTION_STANDING_LABEL1..8).
 function PS.StandingName(n)
     local s = type(n) == "number" and _G["FACTION_STANDING_LABEL" .. (n + 1)]
     return type(s) == "string" and s or tostring(n)
 end
 
--- The own standing with a faction: standing 0..7 and the faction's name; nil when the client does not
--- say (an unknown faction counts as reached: better shown than hidden).
+-- The own standing with a faction: standing 0..7 and the faction's name; nil when the client does not say (an unknown faction counts as reached: better shown than hidden).
 function PS.Standing(fac)
     local R = _G.C_Reputation
     if type(R) == "table" and type(R.GetFactionDataByID) == "function" then
@@ -160,8 +147,7 @@ function PS.Standing(fac)
     return nil
 end
 
--- "Ruf: Sturmwind, Wohlwollend (du: Freundlich)" for an item that asks for a reputation, else nil;
--- the second value is true when the own standing is too low.
+-- "Ruf: Sturmwind, Wohlwollend (du: Freundlich)" for an item that asks for a reputation, else nil; the second value is true when the own standing is too low.
 function PS.RepText(id)
     local fac, need = Gear.ItemRep(id)
     if not fac then return nil end
@@ -171,11 +157,8 @@ function PS.RepText(id)
     return text, have ~= nil and have < need
 end
 
----------------------------------------------------------------------------
 -- The rules
----------------------------------------------------------------------------
 
--- The source an item that does not bind on pickup has under "Kaufbar" (Gear.SourceText).
 PS.AH_REC = { "A", "B" }
 
 -- Whether an item can be bought from other players: it does not bind on pickup, and it is no quest item.
@@ -184,8 +167,7 @@ function PS.Buyable(row)
     return b ~= 1 and b ~= 4
 end
 
--- The context of the own options, or nil when no switch is on: { on = switches, level, skills,
--- place = { key, keys } (zone), rep = { [faction] = standing or false }, entr = { [place key] = bool } }.
+-- The context of the own options, or nil when no switch is on: { on = switches, level, skills, place = { key, keys } (zone), rep = { [faction] = standing or false }, entr = { [place key] = bool } }.
 function PS.Context(o)
     local st = PS.State()
     if not next(st) then return nil end
@@ -195,7 +177,6 @@ function PS.Context(o)
     return c
 end
 
--- The part of the options' key the switches make: switches, the place (zone) and the stamp.
 function PS.Key(c)
     if not c then return "" end
     local out = {}
@@ -212,7 +193,6 @@ local function standingOf(c, fac)
     return v or nil
 end
 
--- The dungeon of a trash drop ("Trash (Gnomeregan)", a world drop record), or nil.
 local function trashOf(rec)
     local name = rec[1] == "W" and rec[2]
     return type(name) == "string" and name:match("^Trash %((.+)%)$") or nil
@@ -264,7 +244,6 @@ function PS.RecOk(rec, row, c)
     return true
 end
 
--- Whether the item itself passes (the reputation of "Jetzt holbar"); false and "now" when not.
 function PS.ItemOk(id, c)
     if c.on.now then
         local fac, need = Gear.ItemRep(id)
@@ -276,16 +255,14 @@ function PS.ItemOk(id, c)
     return true
 end
 
--- Whether an item that failed by its sources still comes in by being bought ("Kaufbar").
--- sources: the options' source switches (an item without a fixed source is no realistic buy, D-59).
+-- Whether an item that failed by its sources still comes in by being bought ("Kaufbar"). sources: the options' source switches (an item without a fixed source is no realistic buy, D-59).
 function PS.BuyOk(row, c, sources)
     return c.on.buy and PS.Buyable(row) and Gear.BuyRealistic(row, sources) and (PS.RecOk(PS.AH_REC, row, c))
 end
 
--- Whether an item counts for the options as Gear.Best counts it: a source that passes Gear.SourceOk
--- (chips, faction, class, exclusions and, with o.style, the switches), or with "Kaufbar" bought from
--- other players; and with "Jetzt holbar" its reputation. An item without sources (a BiS pick the data
--- does not list) passes no switch: nothing is known of where it comes from.
+-- Whether an item counts for the options as Gear.Best counts it: a source that passes Gear.SourceOk (chips, faction,
+-- class, exclusions and with o.style the switches), or with "Kaufbar" bought from other players; and with "Jetzt holbar"
+-- its reputation. An item without sources (a BiS pick the data does not list) passes no switch.
 function PS.Passes(id, o)
     local row = Gear.Item(id)
     if not row then return false end
@@ -310,15 +287,13 @@ local function withoutStyle(o, fn)
     return res
 end
 
--- Whether the switches (and not the chips or the faction) keep an item out of the options.
 function PS.Blocks(id, o)
     if not (o and o.style) then return false end
     if PS.Passes(id, o) then return false end
     return withoutStyle(o, function(x) return PS.Passes(id, x) end)
 end
 
--- Whether an item passes the options with their switches, and if not the keys of the switches that
--- keep it out (empty: no source is known, "unknown" stands for it).
+-- Whether an item passes the options with their switches, and if not the keys of the switches that keep it out (empty: no source known, "unknown" stands for it).
 function PS.ItemPasses(id, o)
     local c = o and o.style
     if not c then return true, {} end
@@ -332,7 +307,6 @@ function PS.ItemPasses(id, o)
     local row = Gear.Item(id)
     for i = Gear.FIRST_SOURCE, #(row or {}) do
         local rec = Gear.Source(row[i])
-        -- the sources the chips and the faction let through: which switch stops them
         if rec and withoutStyle(o, function(x) return Gear.SourceOk(rec, x, row) end) then
             local _, why1 = PS.RecOk(rec, row, c)
             note(why1)
@@ -342,7 +316,6 @@ function PS.ItemPasses(id, o)
     return false, why
 end
 
--- The switches without one of them (a place picked on "Hier" needs no zone switch), or c itself.
 function PS.Without(c, key)
     if not (c and c.on[key]) then return c end
     local out = {}
@@ -353,7 +326,6 @@ function PS.Without(c, key)
     return out
 end
 
--- The reasons as text: "Keine Dungeons" or, for the reputation, the reputation line.
 function PS.WhyText(id, why)
     local out = {}
     for _, k in ipairs(why or {}) do
@@ -364,9 +336,7 @@ function PS.WhyText(id, why)
     return table.concat(out, "; ")
 end
 
----------------------------------------------------------------------------
 -- What changes the result: reputation, the zone, learned quest types
----------------------------------------------------------------------------
 
 local zonePending = false
 local function zoneCheck()
@@ -397,14 +367,11 @@ ns.OnEvent("UPDATE_FACTION", function()
     if C_Timer and C_Timer.After then C_Timer.After(1, go) else go() end
 end)
 
--- a quest type learned from the quest log (Collect/QuestTags.lua)
 function PS.QuestTagLearned()
     if PS.On("solo") or PS.On("nodungeon") then changed() end
 end
 
----------------------------------------------------------------------------
 -- /amisia spielstil
----------------------------------------------------------------------------
 
 function PS.Command(rest)
     local word = type(rest) == "string" and rest:lower():match("^%s*(%S+)") or nil

@@ -1,14 +1,8 @@
--- Raid-Check (officers only, F-098/F-099, D-46): three views of the raid before the pull and of the
--- guild before the evening. "Buffs & Verbrauch": per raider the flask, elixirs, food, the missing
--- class buffs and the Amisia version (read from the auras out of combat; out of sight the raider's
--- own report); "Ausrüstung": what each raider's Amisia says (item level, lowest durability, empty and
--- unenchanted slots, free talent points, when); "Raid-IDs": per instance who of the guild is free,
--- locked or unknown, grouped by main, filters "nur frei" and "nur Stufe 60". "Prüfen" asks the raid
--- (XQ), "Im Raid-Chat sagen" (raidcheck.chat) says what is missing, "Raid-IDs abfragen" asks the
--- guild (IQ). The logic lives in Raid/RaidCheck.lua and Raid/RaidIDs.lua; this page only shows it.
--- Raiders (no page) have the overview card "Mein Raid-Check" in a raid group or with a sign-up for tonight:
--- the own flask, food, durability, empty and unenchanted slots, free talent points; the tooltip and
--- "Im Chat zeigen" the whole line of /amisia raidcheck with the own raid IDs.
+-- Raid-Check (officers only, F-098/F-099, D-46): "Buffs & Verbrauch" (flask, food, class buffs, Amisia version; read from auras
+-- out of combat, out of sight the raider's own report), "Ausrüstung" (what each raider's Amisia says) and "Raid-IDs"
+-- (who is free or locked, grouped by main). "Prüfen" asks the raid (XQ), "Raid-IDs abfragen" the guild (IQ),
+-- "Im Raid-Chat sagen" (raidcheck.chat) says what is missing. Logic: Raid/RaidCheck.lua and Raid/RaidIDs.lua.
+-- Raiders (no page) get the overview card "Mein Raid-Check" in a raid group or with a sign-up for tonight.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -17,18 +11,17 @@ local GREY, ORANGE, RED, GREEN = T.GREY, T.ORANGE, T.RED, T.GREEN
 
 local ROWS, ROW_H = 17, 20
 local ID_ROWS = 15
-local POLL = 10            -- the buffs are read again this often while the page is open
--- the columns { key, x, width } of the three lists (590 wide: the page less the bar's room)
+local POLL = 10 -- the buffs are read again this often while the page is open
+-- columns { key, x, width } of the three lists (590 wide: the page less the bar's room)
 local BUFF_COLS = { { "g", 6, 14 }, { "name", 24, 140 }, { "flask", 168, 70 }, { "elixir", 242, 50 }, { "food", 296, 54 },
                     { "buffs", 354, 150 }, { "ver", 508, 76 } }
 local GEAR_COLS = { { "g", 6, 14 }, { "name", 24, 140 }, { "ilvl", 168, 46 }, { "dur", 218, 70 }, { "empty", 292, 86 },
                     { "unench", 382, 86 }, { "free", 472, 44 }, { "at", 520, 64 } }
 local ID_COLS = { { "name", 6, 170 }, { "level", 180, 34 }, { "state", 222, 228 }, { "by", 454, 130 } }
-local ALT_X = 18           -- an alt's name, indented under its main
+local ALT_X = 18 -- an alt's name, indented under its main
 
 local page
--- "buffs", "gear" or "ids"; off Forever there is no buff list (Data/RaidCheckData.lua loads on Forever
--- only, D-57) and the view Buffs & Verbrauch is gone
+-- "buffs", "gear" or "ids"; off Forever there is no buff list (Data/RaidCheckData.lua loads on Forever only, D-57)
 local view = ns.FOREVER and "buffs" or "gear"
 local onlyFree, onlyTop = false, false
 
@@ -55,9 +48,7 @@ function ns.ShowRaidCheck(which)
     ns.ShowPage("raidcheck")
 end
 
----------------------------------------------------------------------------
 -- Rows
----------------------------------------------------------------------------
 local function buffTooltip(owner, r)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:AddLine(r.name, 1, 0.82, 0)
@@ -215,9 +206,7 @@ local function wireRow(row, tip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function build(parent)
     local f = W.Page(parent)
     page = f
@@ -254,7 +243,6 @@ local function build(parent)
     f:Place(1, { f.views.buffs, f.views.gear, f.views.ids }, { f.say, f.check, f.ask }, { shown = true })
     f.line = f:Line(2)
     f:Footer({ { "hint", lines = 2, help = true } })
-    -- buffs
     f.buffView = W.Page(f, { view = true, top = top })
     local _, bh = f.buffView:Columns(BUFF_COLS)
     bh.g:SetText(L["Gr.##Gruppe"])
@@ -268,7 +256,6 @@ local function build(parent)
         W.Cells(row, BUFF_COLS)
         wireRow(row, buffTooltip)
     end, fillBuff, { fill = true })
-    -- gear
     f.gearView = W.Page(f, { view = true, top = top })
     local _, gh = f.gearView:Columns(GEAR_COLS)
     gh.g:SetText(L["Gr.##Gruppe"])
@@ -394,10 +381,7 @@ ns.RegisterPanel{ key = "raidcheck", label = L["Raid-Check"], sub = L["Fläschch
     officer = true, available = function() return ns.RaidCheckAllowed() end,
     create = build, refresh = refresh }
 
----------------------------------------------------------------------------
--- The raider's card "Mein Raid-Check" on the overview: what the officers' page shows of him (RC.Own),
--- for whoever has no page Raid-Check, in a raid group or with a sign-up for tonight
----------------------------------------------------------------------------
+-- The raider's card "Mein Raid-Check" on the overview (RC.Own), for whoever has no page Raid-Check
 local function signedTonight()
     local rec = ns.SignupOf and ns.NightOf and ns.SignupOf()[ns.NightOf(time())]
     return rec ~= nil and rec.s ~= "X"
@@ -429,7 +413,7 @@ ns.RegisterCard{ key = "raidcheckOwn", order = 12, available = function() return
     parts[#parts + 1] = L["Haltbarkeit %s"]:format(dur)
     c.line1:SetText(table.concat(parts, " · "))
     local more = {}
-    -- counts only (the slots' names would wrap past the card's two lines); the names in the tooltip
+    -- counts only (names would wrap past the card's two lines); the names in the tooltip
     if #o.empty > 0 then more[#more + 1] = L["%d leer"]:format(#o.empty) end
     if #o.unench > 0 then more[#more + 1] = L["%d unverzaubert"]:format(#o.unench) end
     if o.free and o.free > 0 then more[#more + 1] = L["freie Talentpunkte %s"]:format(tostring(o.free)) end
@@ -450,8 +434,7 @@ local function again()
 end
 ns.Listen("RAIDCHECK", again)
 ns.Listen("RAIDIDS", again)
--- the roster comes in bursts (a raid forming, a group sort): one refresh 0.5 s after the first,
--- only while the page is open, as each refresh reads the auras of the whole raid
+-- the roster comes in bursts (a raid forming, a group sort): one refresh 0.5 s after the first, only while the page is open
 local rosterPending = false
 ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     if rosterPending or not (ns.CurrentPage and ns.CurrentPage() == "raidcheck") then return end

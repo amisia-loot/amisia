@@ -1,17 +1,8 @@
--- The own position on an instance map (F-290, ns.DungeonMapPlayer): one for every view of UI/DungeonMapView.lua, the
--- part Karte of the pages and the small dungeon map. It tells ns.PosTrack when a map wants the position (the view in
--- sight, dungeonmap.live on, the character in the instance shown, that map with a place in the world), turns its place
--- into the point (ns.PosFloor: the floor and the pixels), lets the point glide from one solution to the next
--- (T.DMAP.GLIDE), follows it and its floor, and says in the view's status line what it knows: the state, or the next
--- boss of the dungeon bar's order with the way to it (dungeonmap.next).
---
---   M.Attach(view, owner, parent) -> a   owner: PosTrack's word for the viewer ("journal", "mini"). a.live and a.follow
---                     are the switches "Position" and "Folgen" on parent, shown while they have something to switch;
---                     the caller places them in a.OnSwitches() (called when one comes or goes)
---   M.Of(view)        a of that view
---   M.Refresh()       looks at everything again (a world entered, a setting changed)
---   M.Tick(a, dt)     one frame of the point (the view's OnUpdate; a test calls it)
---   M.StatusOf(a)     the status line's text, nil: the view's own hint
+-- The own position on an instance map (F-290, ns.DungeonMapPlayer): one per view of DungeonMapView.lua. It tells ns.PosTrack when a
+-- map wants the position (view in sight, dungeonmap.live on, character in that instance), turns the place into the point
+-- (ns.PosFloor), glides it (T.DMAP.GLIDE), follows it and its floor, and shows the state or the next boss in the status line
+-- (dungeonmap.next). API: M.Attach(view, owner, parent) (switches "Position"/"Folgen"; the caller places them in a.OnSwitches),
+-- M.Of, M.Refresh, M.Tick(a, dt), M.StatusOf(a).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -57,12 +48,9 @@ local function placeOf(a)
     return f and tm and f.inst == tm.inst and f or nil
 end
 
----------------------------------------------------------------------------
--- The status line
----------------------------------------------------------------------------
--- "Nächster Boss: Name · 85 m": the next one as the dungeon bar tells it (strictly in order); its name alone when the
--- map has no spot for it. Nil when all are killed, on a map of several dungeons before the first kill (D-106), and on
--- that of another one of them than the one stood in.
+-- Status line "Nächster Boss: Name · 85 m": the next boss as the dungeon bar tells it (strictly in order); name alone when the
+-- map has no spot for it. Nil when all are killed, on a multi-dungeon map before the first kill (D-106), and on another
+-- dungeon's map than the one stood in.
 local function nextText(a, f)
     local v = a.view
     if ns.Get("dungeonmap.next") == false then return nil end
@@ -101,9 +89,7 @@ function M.StatusOf(a)
     return nextText(a, f) or a.floor ~= v.floor and TEXT.floor:format(a.floor) or TEXT.on
 end
 
----------------------------------------------------------------------------
 -- The point
----------------------------------------------------------------------------
 local function clear(a)
     a.x = nil
     if a.view.player then V.SetPlayer(a.view, nil) end
@@ -197,9 +183,7 @@ function M.Tick(a, dt)
     if v.follow then V.Center(v, p.x, p.y) end
 end
 
----------------------------------------------------------------------------
 -- The switches and what wants the position
----------------------------------------------------------------------------
 local function paint(a)
     local v = a.view
     V.SetStatus(v, M.StatusOf(a))

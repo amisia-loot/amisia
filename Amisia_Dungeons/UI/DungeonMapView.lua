@@ -1,44 +1,11 @@
--- The instance map (F-146, F-270, F-291): a view any frame can hold, in as many places at once as wanted (the
--- part Karte of the pages Dungeons and Raids, the small dungeon map). It shows the client's own map art of the
--- instance's floors, else the tile map of Data/DungeonMaps.lua with the bosses' spots and the entrance (D-202), else
--- a text; the wheel zooms at the cursor, a drag moves it, the arrows change the floor. A boss stands there with its
--- round portrait (W.Portrait, D-193; the setting dungeonmap.portraits off: the client's skull), grey once killed in
--- the run, the next open one of the order in a gold glow; a click opens it on its page (ns.ShowDungeonBoss), a right
--- click marks it as one to kill (Gear/BossMarks.lua, F-294: the game's skull at its corner). Each boss carries its
--- number in the game's order on a bubble at its lower right corner, its level ("St. 25", Dungeons.BossLevel) above it
--- in the colour against the own level, and once killed in the run the green check at its lower left corner (F-351).
--- Under the marks runs the
--- way through the dungeon (F-308, D-232; the setting dungeonmap.way): faint as a whole, gold with arrows where it leads to
--- the next boss; a passage to another floor is a door, a click on it opens that floor where one comes out.
--- A floor the client has no picture of shows its bosses and the way on the plain ground. The raids' floors have a drawn
--- map (F-320, D-240): a picture of Media/Maps with the title and the rooms' names written over it in the player's
--- language, or the game's own drawn map; the old dungeons have the game's drawn maps as a second set of floors (F-321,
--- D-241). The setting dungeonmap.style "game" shows the tiles instead. Sizes: T.DMAP,
--- the floor row's T.DPART.MAP.
---
---   V.New(parent, opts) -> view   a frame the caller anchors and shows. opts.bar: the floor row above the map;
---                                 opts.small: smaller marks, the floor row as wide as the view, the status line under
---                                 the map; opts.chips: the status line under the map too, so the row has room for chips
---   V.Show(view, dkey, floor)     fills it (floor nil: the one it stands on, a new key's first one)
---   V.Layout(view)                places everything anew at view.zoom, view.ox, view.oy
---
--- For the own position (F-290), all in pixels of the floor shown (view.tileMap.floors[view.floor], which carries
--- the place in the world of Gear/PosFloor.lua: s, fx, fy, z0, z1, a); nothing here measures or asks for a position:
---   V.SetPlayer(view, p)          the point: p = { x, y, r (the circle's radius), live (false: pale), color, turn (the
---                                 wedge's way, radians against the clock from the map's top; nil: no wedge) }, or nil
---                                 for none. Cheap enough for every frame. The caller clears it on another floor.
---                                 view.me is its frame (nil before the first point), for a tooltip; clicks go through
---   V.Center(view, px, py)        brings that place to the middle, as far as the map's edges allow; the zoom stays
---                                 (nothing is placed anew for less than half a pixel)
---   V.SetStatus(view, text)       the status line in place of the hint (nil: the hint again)
---   V.SetFollow(view, on)         view.follow; a drag or a floor arrow turns it off. view.OnFollow(view, on) hears
---                                 of every change (the chip "Folgen"). While on, V.Show to another floor keeps the zoom
---   view.OnShowFloor(view)        called after every fill (another key or floor)
---   view.tools                    where the chips go: the free right end of the floor row (opts.small: of the
---                                 status line), anchored at its right edge, for the owner to size
---
--- V.Has(key): whether there is a map to show · V.HasPlace(view): whether the one shown lies in the world ·
--- V.StandsIn(key): whether the character stands in its instance · V.NextBoss(key): the next one as the dungeon bar says
+-- The instance map (F-146, F-270, F-291): a view any frame can hold (part Karte of the pages, the small dungeon map). Shows the
+-- client's map art of the floors, else the tile map of Data/DungeonMaps.lua with boss spots and entrance (D-202), else a text.
+-- Bosses carry round portraits (W.Portrait, D-193), number, level and kill check (F-351); click opens the boss, right click
+-- marks it (BossMarks.lua, F-294). The way through the dungeon (F-308, D-232), drawn raid maps (F-320, D-240) and old dungeon
+-- maps (F-321, D-241) are drawn here. Sizes: T.DMAP, T.DPART.MAP.
+-- API: V.New(parent, opts), V.Show(view, dkey, floor), V.Layout, V.SetPlayer/Center/SetStatus/SetFollow, V.Has/HasPlace/
+-- API: V.New(parent, opts), V.Show(view, dkey, floor), V.Layout, V.SetFollow, V.SetStatus, V.Center, V.Has/HasPlace/StandsIn/NextBoss.
+-- V.SetPlayer(view, p): p = { x, y, r, live, color, turn } in pixels of the floor shown; nothing here measures a position (F-290).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -48,7 +15,6 @@ local GREY, GOLD = T.GREY, T.GOLD
 
 local V = {}
 ns.DungeonMapView = V
--- the views made, for what changes outside the pages' refresh
 local views = {}
 
 local MTEXT = {
@@ -82,20 +48,15 @@ local WEDGE = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\map_wedge"
 local MAP_ARROW = "Interface\\Minimap\\MinimapArrow"
 -- the passages to another floor (tools/make_ui_icons.py)
 local DOOR = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\map_door"
--- the drawn maps (tools/make_raid_maps.py); the clients that lack the game's own drawn maps of the old instances
 local MAPS = "Interface\\AddOns\\Amisia_Dungeons\\Media\\Maps\\"
 local PIECE = 256     -- pixels of a piece of them
 local NO_CLIENT_MAPS = { ruRU = true, esMX = true, itIT = true }
--- where a boss's spot comes from (Data/DungeonMaps.lua), else Classic data
 local SPOT_TIP = { f = MTEXT.seen, g = MTEXT.told, ["?"] = MTEXT.guess }
--- a boss's spot without portraits: the client's skull; the entrance: the map legend's dungeon mark
 local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
 local ENTRANCE_ATLAS = "Dungeon"
 local ENTRANCE_FILE = D.ACCESS.MAP
 
----------------------------------------------------------------------------
 -- The maps: the client's art, the tile map
----------------------------------------------------------------------------
 -- The art of a floor (uiMapID): { w, h, tileW, tileH, files }, or nil when the client has none.
 local function floorArt(uiMap)
     local M = C_Map
@@ -111,12 +72,10 @@ local function floorArt(uiMap)
     return { w = w, h = h, tileW = tw, tileH = th, files = files }
 end
 
--- The tile map (F-270, D-202). ForeverDB's legend gives each tile q "quarter turns": where the texture's top edge
--- points on the map, 0 right (as stored), 1 down, 2 left, 3 up, that is q quarter turns clockwise. The corners of the
--- tile on screen show the texture's point turned back: one turn takes the screen corner (sx, sy) to the texture's
--- (sy, 1 - sx), so with q = 1 the texture's top-left corner lands top right and its top edge runs down the right side.
--- Always a turn, never a mirror (tests/test_dungeon_tile_map.lua checks it). As SetTexCoord's eight numbers: ULx,
--- ULy, LLx, LLy, URx, URy, LRx, LRy, for the part (u0..u1, v0..v1 of the tile on screen) that is drawn.
+-- The tile map (F-270, D-202). ForeverDB's legend gives each tile q quarter turns clockwise: where the texture's top edge
+-- points, 0 right (as stored), 1 down, 2 left, 3 up. One turn takes the screen corner (sx, sy) to the texture's (sy, 1 - sx),
+-- so with q = 1 the texture's top-left corner lands top right. Always a turn, never a mirror (tests/test_dungeon_tile_map.lua).
+-- As SetTexCoord's eight numbers ULx, ULy, LLx, LLy, URx, URy, LRx, LRy for the drawn part (u0..u1, v0..v1).
 local function turnCoords(q, u0, u1, v0, v1)
     local c = {}
     for i, s in ipairs({ { u0, v0 }, { u0, v1 }, { u1, v0 }, { u1, v1 } }) do
@@ -139,25 +98,23 @@ local function cutTile(fd, x, y, w, h, q, fw, fh)
 end
 V.CutTile = cutTile
 
--- The tile map of a dungeon or raid key from Data/DungeonMaps.lua (lazy, ns.Data): { inst, floors = { { name, w, h,
--- tiles = { { fdid, x, y, w, h, texture coords } }, drawn (drawnMap), s, fx, fy, z0, z1, a } } (cut to the floor; bare: no tile, but something to show), spots = { { floor, x, y, key, n, src (SPOT_TIP) } },
--- ent = { floor, x, y }, ways = { { key, n (the boss's place in the order, 0 none), floor, pts = { x, y, ... } floor pixels, leg (the same for the pieces of one stretch, nil: one piece) } } in
--- their order, links = { { floor, x, y, to } } }, or nil.
--- One instance may hold several keys (the wings of the Scarlet Monastery): they share it.
+-- Tile map of a dungeon or raid key from Data/DungeonMaps.lua (lazy, ns.Data): { inst, floors = { { name, w, h, tiles = {
+-- { fdid, x, y, w, h, texture coords } }, drawn, s, fx, fy, z0, z1, a } } (bare: no tile, but something to show), spots = { {
+-- floor, x, y, key, n, src (SPOT_TIP) } }, ent = { floor, x, y }, ways = { { key, n (boss's place in the order, 0 none),
+-- floor, pts = { x, y, ... } floor pixels, leg } }, links = { { floor, x, y, to } } }, or nil. One instance may hold
+-- several keys (Scarlet Monastery wings): they share it.
 local tileCache = {}
 
--- Whether this client has the game's own drawn maps of the old instances.
 function V.ClientMaps() return not NO_CLIENT_MAPS[GetLocale and GetLocale() or ""] end
 
--- The drawn map of a floor's record fl (p, r; F-320) as an art for V.Show, or nil: its picture as the one tile of a list,
--- or the client's own pieces; names = { { text, x, y (floor pixels) } } of its rooms, in the player's language (the
--- client's name of an area first). titled: the picture has an empty banner for the title.
+-- The drawn map of a floor's record fl (p, r; F-320) as an art for V.Show, or nil: its picture as the one tile of a list, or
+-- the client's pieces; names = { { text, x, y (floor pixels) } } of its rooms in the player's language (client area name
+-- first). titled: the picture has an empty banner for the title.
 local function drawnMap(fl, w, h)
     if type(fl.p) ~= "string" then return nil end
     local art = { w = w, h = h, drawn = true, names = {} }
     if fl.p:find("^%d") then
         if not V.ClientMaps() then return nil end
-        -- four across and three down, the last column and row cut to what shows of them
         art.list = {}
         local n = 0
         for id in fl.p:gmatch("%d+") do
@@ -186,7 +143,6 @@ function V.TileMap(dkey)
     local all = ns.Data("DUNGEON_MAPS")
     if tileCache.src ~= all then tileCache = { src = all } end
     local r = type(all) == "table" and all[inst] or nil
-    -- the second set of floors: the game's drawn maps
     if type(r) == "table" and type(r.d) == "table" and ns.Get("dungeonmap.style") ~= "game" and V.ClientMaps() then r = r.d end
     if type(r) ~= "table" or type(r.f) ~= "table" or #r.f == 0 then return nil end
     local m = tileCache[r]
@@ -247,7 +203,6 @@ function V.TileMap(dkey)
     return m
 end
 
--- The floor a key's map opens on: the one of its first boss (a wing of a shared instance), else the first.
 local function startFloor(tm, dkey)
     local best
     for _, s in ipairs(tm.spots) do
@@ -256,7 +211,6 @@ local function startFloor(tm, dkey)
     return best and best.floor or 1
 end
 
--- The room the map has (its clip's size; before the first layout the page's).
 local function roomOf(v)
     local w, h = v.clip:GetWidth() or 0, v.clip:GetHeight() or 0
     if w <= 0 then w = T.PAGE_W_NOW or T.PAGE_W end
@@ -264,13 +218,10 @@ local function roomOf(v)
     return w, h
 end
 
----------------------------------------------------------------------------
 -- Placing: the map at its zoom, the marks over it
----------------------------------------------------------------------------
 -- The map's tiles at scale s.
 local function placeTiles(v, art, s)
     if art.list then
-        -- the tile map: each tile at its place and size in floor pixels (cut to the floor)
         for i, t in ipairs(v.tiles) do
             local d = art.list[i]
             if d then
@@ -354,7 +305,6 @@ local function placeWay(v, s)
                 line(p[i], p[i + 1], p[i + 2], p[i + 3], S.WAY, v.art.drawn and S.WAY_INK or S.WAY_COLOR, 0)
             end
         end
-        -- which way it goes: an arrow every S.WAY_ARROW_EVERY on the screen, at least one in the middle
         if w.next and long > 0 then
             local count = math.max(1, math.min(S.WAY_ARROWS, math.floor(long * s / S.WAY_ARROW_EVERY)))
             local k, gone = 1, 0
@@ -452,7 +402,6 @@ local function placeMarks(v, rw, rh)
     for _, p in ipairs(v.spots) do
         if p.x then
             local x, y, half = p.mx + v.ox, p.my + v.oy, p.size / 2
-            -- a mark in sight stands whole in the room, one out of sight leaves with the map
             if x >= 0 and x <= rw and half * 2 < rw then x = math.max(half, math.min(rw - half, x)) end
             if y >= 0 and y <= rh and half * 2 < rh then y = math.max(half, math.min(rh - half, y)) end
             p:ClearAllPoints()
@@ -473,13 +422,11 @@ local function placePlayer(v)
     me:Show()
 end
 
--- The offset o of a map size long in a room so long: never past the map's edge, a smaller one centred.
 local function clamp(o, size, room)
     if size <= room then return (room - size) / 2 end
     return math.max(room - size, math.min(0, o))
 end
 
--- Places the map at its zoom and offset (kept inside the map's edges) and the marks over it.
 function V.Layout(v)
     local art = v.art
     if not art then
@@ -495,7 +442,6 @@ function V.Layout(v)
     v.canvas:ClearAllPoints()
     v.canvas:SetPoint("TOPLEFT", v.clip, "TOPLEFT", v.ox, -v.oy)
     v.canvas:SetSize(mw, mh)
-    -- a drag only moves the canvas; the tiles and the marks' spread change with the scale
     if v.scale ~= s or v.dirty then
         placeTiles(v, art, s)
         placeWay(v, s)
@@ -512,12 +458,8 @@ function V.Layout(v)
     placePlayer(v)
 end
 
----------------------------------------------------------------------------
--- The marks: bosses and the entrance
----------------------------------------------------------------------------
 local function sizeOf(v, what) return v.opts.small and S.SMALL[what] or S[what] end
 
--- The cursor from the map room's upper left corner.
 local function cursor(v)
     local x, y = GetCursorPosition()
     local sc = v.clip:GetEffectiveScale()
@@ -526,7 +468,6 @@ local function cursor(v)
     return (x or 0) / sc - left, top - (y or 0) / sc
 end
 
--- A drag moves the map, also one that begins on a mark (v.moved: further than a click).
 local function startDrag(v, button)
     if button ~= "LeftButton" or not v.art then return end
     local sx, sy = cursor(v)
@@ -545,7 +486,6 @@ local function startDrag(v, button)
 end
 local function stopDrag(v) v.clip:SetScript("OnUpdate", nil) end
 
--- The ring of the boss mark p: gold, bright for the next boss and under the mouse, grey once killed (W.DimPortrait).
 local function paintRing(p, over)
     if not p.port then return end
     W.DimPortrait(p.port, p.killed)
@@ -553,7 +493,6 @@ local function paintRing(p, over)
     if c then p.port.ring:SetVertexColor(c[1], c[2], c[3], 1) end
 end
 
--- The mark i of view v (a boss or the entrance), made on first use. A frame, not a button: it hands a drag on.
 local function markOf(v, i)
     local p = v.spots[i]
     if p then return p end
@@ -584,7 +523,6 @@ local function markOf(v, i)
     return p
 end
 
--- The mark p over the others: level (its portrait's frames with it).
 local function raise(v, p, level)
     local l = v.marks:GetFrameLevel() + level
     p:SetFrameLevel(l)
@@ -594,7 +532,6 @@ local function raise(v, p, level)
     end
 end
 
--- The game's skull mark at the upper right corner of the boss mark p, over its portrait; gone without a mark.
 local function markWanted(p, on)
     p.wanted = on
     if not (on or p.skull) then return end
@@ -613,10 +550,9 @@ local function markWanted(p, on)
     p.skull.tex:SetDesaturated(p.killed)
 end
 
--- The boss mark p's own marks (F-351), over its portrait (under the skull of a mark to kill, at another corner): its
--- number n in the game's order on a bubble at the lower right corner (nil: none), its level lv above it (St. 25, the
--- colour against the own level; nil: none) and the green check at the lower left corner once killed. Called after
--- raise(): the marks stand a few levels above p.
+-- Boss mark p's own marks (F-351) over its portrait (under the skull, at another corner): its number n in game order on a
+-- bubble at the lower right (nil: none), its level lv above it (St. 25, colour against the own level) and a green check
+-- at the lower left once killed. Called after raise(): the marks stand a few levels above p.
 local function fillBadges(v, p, n, lv)
     local o = p.over
     if not o then
@@ -670,7 +606,6 @@ local function fillBadges(v, p, n, lv)
     o:Show()
 end
 
--- The mark p as a boss's portrait (npc nil: the skull in the ring): killed grey, the next one larger in a gold glow.
 local function fillPortrait(v, p, npc)
     p.size = sizeOf(v, p.isNext and "NEXT" or "BOSS")
     if not p.port then
@@ -689,7 +624,6 @@ local function fillPortrait(v, p, npc)
     p.icon:Hide()
 end
 
--- The mark p as a plain picture.
 local function fillIcon(p, size)
     p.size = size
     if p.port then p.port:Hide() end
@@ -706,9 +640,9 @@ function V.NextBoss(dkey)
     end
 end
 
--- The pieces of key dkey's way that lead to boss n: from the last one before it in the way's order that is dead, or from
--- where the way begins (a gap of more than S.WAY_GAP yards: another wing); { [piece] = true }. The way's order need not be
--- the boss list's, so a piece may pass a boss who is still alive.
+-- Pieces of key dkey's way that lead to boss n: from the last one before it in the way's order that is dead, or from where
+-- the way begins (a gap over S.WAY_GAP yards: another wing); { [piece] = true }. The way's order need not be the boss
+-- list's, so a piece may pass a living boss.
 local function wayTo(tm, dkey, n)
     local list, last = {}, nil
     for _, w in ipairs(tm.ways) do
@@ -722,7 +656,6 @@ local function wayTo(tm, dkey, n)
         local bx, by = ns.PosFloor.ToWorld(tm.floors[b.floor], b.pts[1], b.pts[2])
         return ax and bx and (ax - bx) ^ 2 + (ay - by) ^ 2 > S.WAY_GAP ^ 2
     end
-    -- by stretches: one may lie in pieces on several maps (w.leg), in a row in the list
     local out, after = {}, nil
     local i = last or 0
     while i >= 1 do
@@ -732,7 +665,6 @@ local function wayTo(tm, dkey, n)
             leg[#leg + 1] = list[i]
         end
         local w = leg[1]
-        -- only as far as the stretches hang together; its own in a row always
         if after and not (w.n == n and after[1].n == n) then
             local joined = false
             for _, a in ipairs(leg) do
@@ -843,7 +775,6 @@ local function fillSpots(v, tm, fi, dkey)
         p:SetSize(p.size, p.size)
         p:Show()
     end
-    -- the floor the next boss is on, when it is another one: its door glows
     local goal
     for _, x in ipairs(tm and first and tm.spots or {}) do
         if x.key == dkey and x.n == first.i and x.floor ~= fi then goal = x.floor end
@@ -882,9 +813,7 @@ local function fillSpots(v, tm, fi, dkey)
     end
 end
 
----------------------------------------------------------------------------
 -- The view
----------------------------------------------------------------------------
 -- The ground of a tile map on the room: the client's parchment, shaded; plain dark brown where the client lacks it.
 local function buildGround(v)
     v.ground = v.clip:CreateTexture(nil, "BACKGROUND")
@@ -895,11 +824,9 @@ local function buildGround(v)
         v.ground:SetTexture(S.GROUND)
         v.ground:SetVertexColor(S.GROUND_TINT[1], S.GROUND_TINT[2], S.GROUND_TINT[3], 1)
     end
-    -- behind a drawn map: the dark its torn parchment ends in
     v.desk = v.clip:CreateTexture(nil, "BACKGROUND", nil, 1)
     v.desk:SetAllPoints()
     v.desk:SetColorTexture(S.DESK[1], S.DESK[2], S.DESK[3], 1)
-    -- the border darkens towards the edge, over the tiles and under the marks
     v.shade = CreateFrame("Frame", nil, v.clip)
     v.shade:SetAllPoints()
     v.shade:SetFrameLevel(v.canvas:GetFrameLevel() + 1)
@@ -962,7 +889,6 @@ local function buildBar(v, low)
     end
 end
 
--- A new map view on parent (the caller anchors and shows it); opts: see the top of the file.
 function V.New(parent, opts)
     local M = D.MAP
     local v = CreateFrame("Frame", nil, parent)
@@ -977,10 +903,8 @@ function V.New(parent, opts)
     v.clip:SetPoint("BOTTOMRIGHT", -3, 3)
     if v.clip.SetClipsChildren then v.clip:SetClipsChildren(true) end
     v.canvas = CreateFrame("Frame", nil, v.clip)
-    -- the last column and row of tiles reach past the map's edge
     if v.canvas.SetClipsChildren then v.canvas:SetClipsChildren(true) end
     buildGround(v)
-    -- the marks' layer lies on the canvas but does not cut them at the map's edge
     v.marks = CreateFrame("Frame", nil, v.clip)
     v.marks:SetAllPoints(v.canvas)
     v.marks:SetFrameLevel(v.canvas:GetFrameLevel() + 2)
@@ -1001,7 +925,6 @@ function V.New(parent, opts)
     v.none:SetJustifyH("CENTER")
     v.none:SetText(MTEXT.none)
     v.floor, v.zoom, v.ox, v.oy, v.follow = 1, 1, 0, 0, false
-    -- the wheel zooms at the cursor, a drag moves the map
     v.clip:EnableMouse(true)
     v.clip:EnableMouseWheel(true)
     v.clip:SetScript("OnMouseWheel", function(_, delta)
@@ -1021,7 +944,6 @@ function V.New(parent, opts)
     return v
 end
 
--- The marked bosses of dkey in a line (F-294): how many are dead and which one is next; nil without marks.
 local function goalText(dkey)
     if not dkey then return nil end
     local dead, n = ns.BossMarks.Count(dkey)
@@ -1032,7 +954,6 @@ local function goalText(dkey)
     end
 end
 
--- The line of v: the position's status, the marked bosses, the hint.
 local function showStatus(v)
     v.hint:SetText(v.status or goalText(v.key) or v.hintText or MTEXT.hint)
 end
@@ -1084,7 +1005,6 @@ function V.Pass(v, p)
     if px then V.Center(v, px, py) end
 end
 
--- The own point of v: a dot with a dark rim in a faint circle, the wedge around it, over the marks.
 local function buildPlayer(v)
     local me = CreateFrame("Frame", nil, v.marks)
     me:SetSize(S.DOT, S.DOT)
@@ -1105,7 +1025,6 @@ local function buildPlayer(v)
     me.wedge:SetPoint("CENTER")
     me.wedge:SetSize(S.WEDGE, S.WEDGE)
     me.wedge:Hide()
-    -- the mouse finds it for the tooltip; a click or a drag goes to what lies under it
     if me.SetMouseClickEnabled then
         me:EnableMouse(true)
         me:SetMouseClickEnabled(false)
@@ -1148,7 +1067,6 @@ local function mapLocked()
     return ns.AddOnRestricted(E and E.Map or 4)
 end
 
--- Whether the character stands in the instance of key (one of the keys of its map, D-106).
 function V.StandsIn(key)
     if not (key and ns.Runs and ns.Runs.Here) then return false end
     local k, _, keys = ns.Runs.Here()
@@ -1159,7 +1077,6 @@ function V.StandsIn(key)
     return false
 end
 
--- Whether the client has the art of any of these floors (uiMap ids).
 local function anyArt(floors)
     for _, id in ipairs(floors) do
         if floorArt(id) then return true end
@@ -1171,7 +1088,6 @@ function V.Has(key)
     return V.TileMap(key) ~= nil or anyArt(V.Floors(key))
 end
 
--- Whether a floor of the map v shows has its place in the world.
 function V.HasPlace(v)
     for _, fl in ipairs(v.tileMap and v.tileMap.floors or {}) do
         if fl.s then return true end
@@ -1179,22 +1095,20 @@ function V.HasPlace(v)
     return false
 end
 
--- Fills view v with key's floor (nil: the one it stands on; another instance starts on its first floor, zoomed out; a tile map on
--- the floor of the key's first boss). The client's own art of the floors wins; without it the tile map of
--- Data/DungeonMaps.lua (F-270, D-202); without both the texts "no map" or "not known yet".
+-- Fills view v with key's floor (nil: the one it stands on; another instance starts on its first floor zoomed out; a tile
+-- map on the floor of the first boss). The client's art wins; else the tile map of Data/DungeonMaps.lua (F-270, D-202);
+-- else the texts "no map" or "not known yet".
 function V.Show(v, key, floor)
     local floors = V.Floors(key)
     local tm = not anyArt(floors) and V.TileMap(key) or nil
     if v.key ~= key then v.key, v.floor, v.zoom, v.ox, v.oy = key, tm and startFloor(tm, key) or 1, 1, 0, 0 end
     if floor then v.floor = floor end
-    -- the other set of floors (dungeonmap.style): it opens anew
     if tm and v.tileMap and v.tileMap ~= tm and v.tileMap.inst == tm.inst and not floor then v.floor = startFloor(tm, key) end
     local count = tm and #tm.floors or #floors
     v.floor = math.max(1, math.min(count, v.floor))
     v.tileMap = tm
     local uiMap = not tm and floors[v.floor] or nil
     local place = tm and ("tiles:" .. tm.inst .. ":" .. v.floor) or uiMap
-    -- another floor starts zoomed out; a map that follows the player keeps its zoom on the way
     if v.place ~= place and not v.follow then v.zoom, v.ox, v.oy = 1, 0, 0 end
     v.place, v.uiMap = place, uiMap
     local art
@@ -1202,7 +1116,6 @@ function V.Show(v, key, floor)
     if tm then
         local fl = tm.floors[v.floor]
         name = fl.name
-        -- the drawn map; with the setting "game" only where there are no tiles
         if fl.drawn and (#fl.tiles == 0 or ns.Get("dungeonmap.style") ~= "game") then
             art = fl.drawn
             if art.titled then
@@ -1220,17 +1133,14 @@ function V.Show(v, key, floor)
         end
     end
     v.art = art
-    -- the number first: a long name (all the floor's bosses) is cut at its end
     v.label:SetText(count > 1 and (GREY .. MTEXT.floor .. "|r  %s"):format(v.floor, count, name or "") or (name or ""))
     local arrows = count > 1 and v.opts.bar and true or false
     v.prev:SetShown(arrows)
     v.next:SetShown(arrows)
     if v.opts.small then
-        -- one floor without a name: no row for it, the map takes its place
         local row = v.opts.bar and (arrows or name ~= nil and name ~= "")
         v.inset:SetPoint("TOPLEFT", 0, row and -(D.MAP.BAR_H + D.MAP.GAP) or 0)
     else
-        -- one floor: its name from the row's left end
         v.label:ClearAllPoints()
         if arrows then
             v.label:SetPoint("LEFT", v.next, "RIGHT", D.MAP.GAP, 0)
@@ -1262,9 +1172,8 @@ function V.Show(v, key, floor)
     v.desk:SetShown(drawn)
     fillSpots(v, art and tm or nil, v.floor, key)
     fillWay(v, art and tm or nil, v.floor, key)
-    -- the player on this floor (inside the instance; since the game update of 2026-12-05 the client's map
-    -- restriction keeps the place, the map and the facing from addons in instances, D-210). Standing in this
-    -- instance without a place while the restriction is on, or on this floor without a place, the hint says so
+    -- the player on this floor (inside the instance; since the 2026-12-05 game update the client's map restriction keeps place,
+    -- map and facing from addons in instances, D-210). Standing here without a place while it is on, the hint says so
     -- instead of the zoom hint.
     v.pin.x, v.pin.y = nil, nil
     local onFloor = mapLocked() and V.StandsIn(key)
@@ -1296,7 +1205,6 @@ function V.Show(v, key, floor)
     if v.OnShowFloor then v.OnShowFloor(v) end
 end
 
--- Fills the views on screen again; the pages do it themselves on a refresh, all: they too.
 local function refill(all)
     for _, v in ipairs(views) do
         if v.key and v:IsVisible() and (all or v.opts.small) then V.Show(v, v.key) end

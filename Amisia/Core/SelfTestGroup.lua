@@ -1,17 +1,9 @@
--- /amisia selbsttest gruppe: what the raid check (spec 2026-10-12) and the invite and sort parts
--- of the raid lineup (spec 2026-10-10, parts C and D, checks 10, 11 and 13) need from the client,
--- checked alone. It looks up the group functions (invite, convert, sort, assistant, ready check),
--- the system message templates and the saved instance functions; invites a name that does not
--- exist (GT.NAME) once inside the key press of the command and once from a C_Timer, and watches
--- the client's answer (system message, error line) and whether it blocks Amisia; asks for the own
--- raid IDs (RequestRaidInfo, UPDATE_INSTANCE_INFO) and lists them; reads the own buffs and whether
--- aura data is secret now (and a player target's buffs); the durability of every worn item, the
--- average item level, the enchant of every worn item (item link and tooltip data line types) and
--- the free talent points. Read-mostly: the two invites go to a name nobody has (the server says
--- "player not found"); nothing else changes, nothing goes to chat or other players. Every call is
--- protected; a missing function is FEHLT, never an error. The report goes into the self-test window.
--- The readers (auras, durability, item level, enchants, talent points, saved instances) are the raid
--- check's (Raid/RaidCheckRead.lua, ns.RaidRead); this file only reports what they read.
+-- /amisia selbsttest gruppe: what the raid check (spec 2026-10-12) and the invite/sort parts of the raid lineup (spec 2026-10-10, parts C and D,
+-- checks 10, 11, 13) need from the client. Looks up the group functions, system message templates and saved instance functions; invites a
+-- name that does not exist (GT.NAME) once inside the command's key press and once from a C_Timer, watching the answer and whether the client
+-- blocks Amisia; asks for the own raid IDs; reads own buffs (and whether aura data is secret now), durability, item level, enchants, free talent
+-- points. Read-mostly: only the two invites go out (to a name nobody has); nothing goes to chat. Every call protected; a missing function is FEHLT.
+-- The readers are the raid check's (Raid/RaidCheckRead.lua, ns.RaidRead); this file only reports.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -120,9 +112,7 @@ local function inviteBlockedNow()
     return nil
 end
 
----------------------------------------------------------------------------
 -- The probe: one at a time, its own event frame only while it runs
----------------------------------------------------------------------------
 local run
 
 local function onEvent(_, event, ...)
@@ -160,9 +150,7 @@ local listen = K.listener(onEvent, WATCH)
 
 local finishProbe
 
----------------------------------------------------------------------------
 -- Functions, group state, templates
----------------------------------------------------------------------------
 local function sectionFunctions(P)
     local R = P.R
     K.section(R, L["Gruppe: Funktionen"])
@@ -199,9 +187,7 @@ local function sectionFunctions(P)
     end
 end
 
----------------------------------------------------------------------------
 -- Own buffs (and a player target's): readable, secret, long ones
----------------------------------------------------------------------------
 local function auraText(a)
     if isSecret(a) or type(a) ~= "table" then return L["<geheim>"] end
     local left
@@ -253,7 +239,6 @@ local function sectionAuras(P)
             add(R, "WERT", L["Lange Buffs (Fläschchen, Elixier, Essen?)"], L["keine ab %d Minuten: ein Fläschchen oder Essen nehmen und neu prüfen"]:format(LONG_AURA / 60))
         end
     end
-    -- a player in the target: are other players' buffs readable (raiders without Amisia)?
     check(R, L["Ziel##Selbsttest"], function()
         local okE, exists = pcall(call, "UnitExists", "target")
         local okP, player = pcall(call, "UnitIsPlayer", "target")
@@ -270,9 +255,7 @@ local function sectionAuras(P)
     end)
 end
 
----------------------------------------------------------------------------
 -- Durability, item level, enchants
----------------------------------------------------------------------------
 local function sectionDurability(P)
     local R = P.R
     K.section(R, L["Haltbarkeit"])
@@ -347,9 +330,7 @@ local function sectionGear(P)
         L["%d im Itemlink, %d als Zeile Typ %d, %d beides; Tooltipdaten von %d Items"]:format(inLink, asLine, wanted, both, read))
 end
 
----------------------------------------------------------------------------
 -- Talent points
----------------------------------------------------------------------------
 local function sectionTalents(P)
     local R = P.R
     K.section(R, L["Talentpunkte"])
@@ -369,9 +350,7 @@ local function sectionTalents(P)
     add(R, "WERT", "UnitCharacterPoints", fn("UnitCharacterPoints") and L["da"] or L["fehlt"])
 end
 
----------------------------------------------------------------------------
 -- The two invites (check 11) and the raid IDs, written at the end
----------------------------------------------------------------------------
 local function invite(P, phase)
     local r = { messages = {}, blocked = {} }
     P.inv[phase] = r
@@ -481,9 +460,7 @@ local function sectionSaved(P)
     end
 end
 
----------------------------------------------------------------------------
 -- The end
----------------------------------------------------------------------------
 local function summary(P)
     local a = P.auras
     local buffs = a and L["%d (%d geheim)"]:format(a.n, a.secret) or L["nicht gelesen"]
@@ -513,9 +490,7 @@ finishProbe = function(P)
     ns.msg(summary(P))
 end
 
----------------------------------------------------------------------------
 -- The start (the slash command, or "Erneut prüfen")
----------------------------------------------------------------------------
 function GT.Start()
     if run and not run.finished and GetTime() - run.at < STALE then
         ns.msg(L["Gruppen-Prüfung läuft schon."])
@@ -524,13 +499,11 @@ function GT.Start()
     local P = { R = K.newReport(), inv = {}, at = GetTime(), instanceInfo = 0 }
     run = P
     listen(true)
-    -- inside the key press: the first invite, then the question for the raid IDs
     invite(P, "key")
     if fn("RequestRaidInfo") then
         local ok, err = pcall(call, "RequestRaidInfo")
         P.asked = ok or err
     end
-    -- what needs no answer is read now
     for _, body in ipairs({ sectionFunctions, sectionAuras, sectionDurability, sectionGear, sectionTalents }) do
         local ok, err = pcall(body, P)
         if not ok then add(P.R, "FEHLER", L["Abschnitt"], cut(tostring(err))) end

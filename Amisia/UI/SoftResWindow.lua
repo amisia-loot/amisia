@@ -1,11 +1,9 @@
 -- The SR window (F-309, spec docs/specs/2026-12-15-sr-fenster.md, AmisiaSRRoundFrame, tokens T.SRROUND): the round of
--- Raid/SoftResRound.lua as the raiders reserve in it. Under the title the raid, the loot lead, the free SRs and the
--- time left; on the left a search box (a shift-clicked item link lands in it while it has the focus) and the views
--- "Meine SRs", "Alle SRs" (not in a hidden round), "Suche", then the raid's bosses and "Trash"; on the right the items
--- with icon, name, reservers and the action "Reservieren" / "Zurücknehmen" ("wartet ..." until the host answered).
--- The host closes, opens again and ends the round at the bottom and takes a raider's SR back with a right click on
--- the row; a raider says "Ich will nichts reservieren". The window "SR-Runde starten" (AmisiaSRRoundStart) asks the
--- raid, the SRs per raider, an item more than once, hidden, the end and whether the loaded list stays.
+-- Raid/SoftResRound.lua as raiders reserve in it. Left: search (a shift-clicked link lands in it while focused) and views
+-- "Meine SRs", "Alle SRs" (not in a hidden round), "Suche", bosses, "Trash"; right: the items with the action "Reservieren" /
+-- "Zurücknehmen" ("wartet ..." until the host answered). The host closes, reopens, ends the round and takes a raider's SR
+-- back (right click); a raider says "Ich will nichts reservieren". "SR-Runde starten" (AmisiaSRRoundStart) asks raid, SRs
+-- per raider, an item more than once, hidden, the end and whether the loaded list stays.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -21,8 +19,8 @@ local RW = {}
 R.Window = RW
 local F, startF
 local place, buildGrip
-local xF, xAdd                     -- the window "Eigene Items" and its add (further down)
-local chosen = { kind = "mine" }   -- the shown view: { kind = mine/all/search/boss/trash/extra/recipe, i = index }
+local xF, xAdd -- the window "Eigene Items" and its add (further down)
+local chosen = { kind = "mine" } -- the shown view: { kind = mine/all/search/boss/trash/extra/recipe, i = index }
 local search = ""
 
 local RESULT_TEXT = {
@@ -62,7 +60,7 @@ local function whoText(names)
         local isMe = self and ns.SameName(n, self)
         local text = isMe and L["du"] or n
         if count[n] > 1 then text = ("%s x%d"):format(text, count[n]) end
-        -- one who is no longer in the group: grey, marked (user 2026-12-16: only the raid's people on the list)
+        -- one who is no longer in the group: grey, marked
         if not isMe and ns.HomeGroup() and not ns.InMyGroup(n) then
             parts[#parts + 1] = GREY .. text .. " " .. L["(nicht im Raid)"] .. "|r"
         else
@@ -72,9 +70,7 @@ local function whoText(names)
     return table.concat(parts, ", ")
 end
 
----------------------------------------------------------------------------
 -- What the lists hold
----------------------------------------------------------------------------
 -- A boss of the raid's loot (SRRound.Loot) as its list names it: a bonus boss with its grey tag (F-343).
 local function bossLabel(b)
     return b.bonus and (b.name .. " " .. GREY .. L["(Bonus-Boss)"] .. "|r") or b.name
@@ -150,9 +146,7 @@ local function itemIds(v)
     return {}
 end
 
----------------------------------------------------------------------------
 -- The rows
----------------------------------------------------------------------------
 local function buildCat(r)
     r.sel = W.SelectBar(r)
     r.label = W.Text(r, T.FONT.body, S.LEFT_W - 2 * S.CAT_PAD - 30)
@@ -312,9 +306,7 @@ local function fillItem(r, e)
     r.back:SetShown(again and not e.pending and e.open and true or false)
 end
 
----------------------------------------------------------------------------
 -- The window
----------------------------------------------------------------------------
 local function stateText(v)
     if not v then
         return GREY .. L["Keine SR-Runde. Die Lootleitung startet sie auf der Seite Soft-Reserves, in der Gruppe oder im Raid."] .. "|r"
@@ -524,7 +516,7 @@ local function build()
     end)
     F:HookScript("OnShow", function() F.mini:Hide() end)
     local pad = T.WINDOW_PAD
-    -- the actions as framed links, plainly buttons (user 2026-12-16); "Raider" filled while its list shows
+    -- the actions as framed links; "Raider" filled while its list shows
     F.raiders = W.FramedLink(F, L["Raider"], function()
         chosen = chosen.kind == "raiders" and { kind = "mine" } or { kind = "raiders" }
         refresh()
@@ -561,7 +553,7 @@ local function build()
 
     F.start = W.Button(F, L["SR-Runde starten"], 130, function() RW.ShowStart() end)
     F.close = W.Button(F, L["SRs schließen"], 110, function()
-        -- reservations of players no longer in the raid: asked to go first (user 2026-12-16)
+        -- reservations of players no longer in the raid: asked to go first
         local gone, n = R.Absent()
         if n > 0 then
             W.Confirm(L["SRs schließen"], L["%d Reservierungen von Spielern, die nicht mehr im Raid sind (%s). Entfernen?"]
@@ -588,7 +580,7 @@ local function build()
             go()
         end
     end)
-    -- red as "SRs schließen" (user 2026-12-15): ending is a step of its own, not a side link
+    -- red as "SRs schließen": ending is a step of its own, not a side link
     F.finish = W.Button(F, L["Beenden##SR"], 110, function()
         W.Confirm(L["SR-Runde beenden"], L["Die Runde beenden? Die Liste bleibt als Soft-Reserve-Liste, die Raider können nichts mehr ändern."],
             L["Beenden##SR"], function() R.Finish() end)
@@ -607,7 +599,7 @@ local function build()
         end)
     end)
     W.Tooltip(F.extra, L["Eigene Items"], L["Items, die Amisia für diesen Raid nicht kennt (z. B. neue Rezepte): hineinziehen oder verlinken. Alle Raider sehen sie unter \"Eigene Items\"."])
-    -- F-317: the round to another who may run one (the menu of those in the group or raid, RW.HandoverMenu)
+    -- F-317: the round to another who may run one (RW.HandoverMenu)
     F.give = W.FramedLink(F, L["Übergeben..."], function(self)
         W.Menu(self, RW.HandoverMenu(), { width = S.GIVE_W })
     end)
@@ -618,7 +610,6 @@ local function build()
     W.Tooltip(F.close, L["SRs schließen"], L["Keine Änderungen mehr. Die Raider sehen \"Geschlossen\"; im Raidchat steht, wie viele reserviert haben."])
     W.Tooltip(F.finish, L["Beenden##SR"], L["Beendet die Runde: die Fenster der Raider gehen zu, die Liste bleibt die Soft-Reserve-Liste."])
     W.Tooltip(F.none, L["Ich will nichts reservieren"], L["Sagt der Lootleitung, dass du nichts willst: du stehst dann nicht unter \"Im Raid ohne Reserve\"."])
-    -- the grip at the bottom right sizes the window; the lists take the rows that fit
     F:SetScript("OnSizeChanged", function() RW.Fit() end)
     buildGrip()
     RW.Fit()
@@ -631,8 +622,7 @@ local function build()
     RW.F = F
 end
 
--- The menu "Übergeben...": who of the group or raid can take the round (the name in class colour, why he may: raid
--- leader, master looter, officer), then in grey who might but has no Amisia or an old one; with nobody what is needed.
+-- The menu "Übergeben...": who of the group or raid can take the round (class colour, why: raid leader, master looter, officer), then in grey who might but has no or an old Amisia.
 local ROLE = { leader = L["Raidleiter"], master = L["Plündermeister"], officer = L["Offizier"] }
 function RW.HandoverMenu()
     local entries = { { ns.HomeRaid() and L["Aus dem Raid kann übernehmen:"] or L["Aus der Gruppe kann übernehmen:"], head = true } }
@@ -731,11 +721,8 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
     end)
 end)
 
----------------------------------------------------------------------------
--- The window "Hard-Reserves wählen" (AmisiaSRHardPicker): the chosen raid's bosses, trash and recipes on the left, their
--- items with a chip "HR" on the right; "Fertig" keeps the choice for the start window and for this raid next time
--- (settings.srHard[raid key] = { item ids }).
----------------------------------------------------------------------------
+-- The window "Hard-Reserves wählen" (AmisiaSRHardPicker): the raid's bosses, trash and recipes left, items with a chip "HR" right;
+-- "Fertig" keeps the choice for the start window and this raid (settings.srHard[raid key] = { item ids }).
 local pickF
 local pick = { key = nil, sel = {}, chosen = 1, onDone = nil }
 
@@ -862,12 +849,9 @@ function RW.PickHard(key, onDone)
     pickRefresh()
 end
 
----------------------------------------------------------------------------
--- The window "Eigene Items" (AmisiaSRExtraPicker, F-311): the loot lead's own items of a raid, for what Amisia's data
--- lacks (new recipes, say). An item comes in dragged onto the window, as a link (shift-click while the box has the
--- focus) or as an id typed into the box; "Entfernen" takes one out. "Fertig" hands the list to onDone; the raid's list
--- is kept in settings.srExtra[raid key] = { item ids } for the next round.
----------------------------------------------------------------------------
+-- The window "Eigene Items" (AmisiaSRExtraPicker, F-311): the loot lead's own items of a raid, for what Amisia's data lacks.
+-- An item comes in by drag, link (shift-click while the box has the focus) or typed id; "Fertig" hands the list to onDone;
+-- kept in settings.srExtra[raid key] = { item ids }.
 local xpick = { key = nil, ids = {}, onDone = nil }
 local EXTRA_MAX = 60
 
@@ -936,7 +920,7 @@ xAdd = function(id)
     xRefresh()
 end
 
--- An item dropped on the window (from the bags, a link's icon, the loot window): it goes into the list.
+-- An item dropped on the window (bags, a link's icon, the loot window) goes into the list.
 local function xDrop()
     local kind, id = GetCursorInfo()
     if kind ~= "item" then return end
@@ -1039,9 +1023,7 @@ function RW.PickExtra(key, ids, onDone)
     xRefresh()
 end
 
----------------------------------------------------------------------------
 -- The window "SR-Runde starten"
----------------------------------------------------------------------------
 local function startRow(i, label, field)
     local y = S.ROWS_Y - (i - 1) * S.ROW_H
     local t = W.Text(startF, T.FONT.body, S.LABEL_W)

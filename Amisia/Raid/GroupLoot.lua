@@ -1,31 +1,21 @@
--- The master looter over group loot (F-301, D-226, spec docs/specs/2026-12-13-pluendermeister-gruppenbeute.md;
--- Forever only, where the client's own master loot leaves out some items): the loot of the chosen
--- qualities lands with one officer although the raid loots as a group. The master looter's client needs on
--- each such item, every raider who said yes passes by itself; the rest goes as always: a round from the
--- bags (F-299), the award, the trade.
---
--- The master looter starts it in the own portrait's menu, on the page Rolls or with /amisia beute start:
--- in an own raid, as its leader or assistant with an officer rank, under group loot (the leader's client
--- offers to switch). His window (GroupLootWindow.lua) lists who takes part; his chat names who rolled
--- although the item was his. A raider is asked once per raid and master looter, also after a new start;
--- the button "Automatisch passen: an" or the portrait's menu switches it off and on again.
---
--- What Amisia clicks: at a raider only "pass", never need or greed, and only after a yes; at the master
--- looter need, else greed, and only once somebody takes part. Never for a legendary item, a quest item, a
--- recipe or a pet, never for one the client does not let it read. A raider does not pass while the master
--- looter is offline or out of sight: the item would stay on the corpse for anyone.
---
+-- The master looter over group loot (F-301, D-226, docs/specs/2026-12-13-pluendermeister-gruppenbeute.md; Forever only, where the
+-- client's own master loot leaves out some items): loot of the chosen qualities lands with one officer although the raid loots as a
+-- group. The master looter's client needs on each such item, every raider who said yes passes by itself; the rest goes as always (a
+-- round from the bags F-299, award, trade). He starts it in the own portrait's menu, on the page Rolls or /amisia beute start: in an own
+-- raid, as leader or assistant with an officer rank, under group loot (the leader's client offers to switch). His window
+-- (GroupLootWindow.lua) lists who takes part; his chat names who rolled although the item was his. A raider is asked once per raid and
+-- master looter; "Automatisch passen: an" or the portrait's menu switches it off.
+-- Clicks: a raider only "pass" and only after a yes; the master looter need, else greed, once somebody takes part. Never for a
+-- legendary, quest item, recipe or pet, nor one the client does not let it read. A raider does not pass while the master looter is
+-- offline or out of sight (the item would stay on the corpse for anyone).
 -- Messages (Core/Comm.lua):
---   GL <run id> <R|E> <qualities 2-4|-> <start epoch>   the master looter -> RAID: at the start, every 60 s, soon
---      after somebody joined, at the end (E); WHISPER as the answer to GW
---   GA <run id> <Y|N|X|P>   a raider -> the master looter WHISPER: yes, no, switched off, asked just now
---   GW <run id>   a raider -> the master looter WHISPER after a /reload: does it still run?
--- Trust: GL only from a verified officer who is the raid's leader or assistant by the own roster; a running
--- one stays until it ends, its master looter leaves or says nothing for 5 minutes (the chat lockdown of a
--- boss fight does not count). Two started at once: the older one stays.
---
--- AmisiaDB.groupLoot = { run = { id, at, q = "34", seen, who = { [name] = Y|N|X|P } } (the own one),
---                        said = { from, a = Y|N|X, t, id, at, q } (the answer of this raid) }
+-- GL <run id> <R|E> <qualities 2-4|-> <start epoch>  master looter -> RAID: at start, every 60 s, soon after a join, at the end (E);
+-- WHISPER as the answer to GW
+-- GA <run id> <Y|N|X|P>  raider -> master looter WHISPER: yes, no, switched off, asked just now
+-- GW <run id>  raider -> master looter WHISPER after a /reload: does it still run?
+-- Trust: GL only from a verified officer who is the raid's leader or assistant by the own roster; a run stays until it ends, its master
+-- looter leaves or says nothing for 5 minutes (a boss fight's chat lockdown does not count). Two at once: the older stays.
+-- AmisiaDB.groupLoot = { run = { id, at, q, seen, who = { [name] = Y|N|X|P } } (own), said = { from, a, t, id, at, q } (this raid's answer) }
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -71,10 +61,7 @@ local function db()
     return AmisiaDB.groupLoot
 end
 
----------------------------------------------------------------------------
--- The raid as the client tells it
----------------------------------------------------------------------------
--- { name, rank = 0|1|2, online, unit } of a name in the own raid, or nil.
+-- The raid as the client tells it: { name, rank = 0|1|2, online, unit } of a name in the own raid, or nil.
 local function member(name)
     if not name or not ns.HomeRaid() then return nil end
     for i = 1, GetNumGroupMembers() or 0 do
@@ -105,7 +92,6 @@ end
 -- The same mode of another loot addon on this client (ForeignRoll.lua): two would click on one roll.
 local function foreignRuns() return ns.ForeignMasterRuns ~= nil and ns.ForeignMasterRuns() end
 
--- The qualities as their digits ("34"), from the settings.
 local function chosen()
     local s = ""
     for _, q in ipairs(QUALITIES) do
@@ -124,18 +110,15 @@ function GL.QualityText(q)
     return table.concat(out, ", ")
 end
 
----------------------------------------------------------------------------
--- Who leads
----------------------------------------------------------------------------
--- Whether the running one of another still counts: heard lately, its master looter in the raid.
+-- Who leads: whether the running one of another still counts: heard lately, its master looter in the raid.
 local function live()
     if not ses then return false end
     if ns.CommHeld and ns.CommHeld() then ses.heard = now() end
     return now() - ses.heard <= SILENT and ns.InMyGroup(ses.from)
 end
 
--- Looks every WATCH seconds while another's runs: a long boss fight is no silence, also when the first
--- look after it comes with the loot; a silent one takes the sign from the screen.
+-- Looks every WATCH seconds while another's runs (a long boss fight is no silence, also when the first look comes with the loot);
+-- a silent one takes the sign from the screen.
 local watching
 local function watch()
     watching = nil
@@ -150,15 +133,13 @@ watch = ns.Perf.Wrap("Timer GroupLoot raider", watch)
 function GL.Running() return run ~= nil end
 function GL.Session() return live() and ses or nil end
 
--- The master looter over group loot: the own name, another's, or nil. The loot lead's clicks, the
--- announcement and the roll window follow it (LootAnnounce.lua, Need.lua).
+-- The master looter over group loot: the own name, another's, or nil. The loot lead's clicks, announcement and roll window follow it (LootAnnounce.lua, Need.lua).
 function GL.Master()
     if not ns.HomeRaid() then return nil end
     if run then return me() end
     return live() and ses.from or nil
 end
 
--- Whether this client may start one: true, or false and the reason.
 function GL.CanStart()
     if not ns.HomeRaid() then return false, L["Den Plündermeister gibt es nur im Schlachtzug."] end
     if not ns.IsOfficerView() then return false, L["Nur in der Offiziersansicht."] end
@@ -175,9 +156,7 @@ function GL.CanStart()
     return true
 end
 
----------------------------------------------------------------------------
 -- The master looter: start, heartbeat, end
----------------------------------------------------------------------------
 local function send(state, target)
     if not run then return end
     ns.CommSend("GL", { run.id, state, run.q ~= "" and run.q or "-", tostring(run.at) }, target and "WHISPER" or "RAID", target,
@@ -230,7 +209,6 @@ local function begin()
     fire()
 end
 
--- The leader's client switches the raid to group loot and starts once the client says so.
 local function switch()
     if InCombatLockdown() then ns.msg(L["Die Plünderart lässt sich im Kampf nicht ändern."]) return end
     local api = _G.C_PartyInfo
@@ -265,7 +243,6 @@ end
 
 function GL.Stop() finish() end
 
--- The qualities changed while it runs: the raiders learn it at once.
 local function qualitiesChanged()
     if not run then return end
     run.q = chosen()
@@ -273,8 +250,8 @@ local function qualitiesChanged()
     fire()
 end
 
--- The raid as the master looter's list: { { name, class, s = state, text, good } }, the missing ones first.
--- s: Y takes part, N said no, X switched it off, P asked, "-" Amisia without an answer, "0" no Amisia, "off" offline.
+-- The raid as the master looter's list: { { name, class, s = state, text, good } }, missing first. s: Y takes part, N said no, X switched off,
+-- P asked, "-" Amisia without an answer, "0" no Amisia, "off" offline.
 local ORDER = { ["0"] = 1, ["-"] = 2, N = 3, X = 4, P = 5, off = 6, Y = 7 }
 local STATE = { Y = ns.N_("passt automatisch"), N = ns.N_("abgelehnt"), X = ns.N_("ausgeschaltet"), P = ns.N_("gefragt, noch keine Antwort"),
     ["-"] = ns.N_("keine Antwort (Amisia zu alt?)"), ["0"] = ns.N_("kein Amisia"), off = ns.N_("offline") }
@@ -307,9 +284,7 @@ local function anyYes()
     return false
 end
 
----------------------------------------------------------------------------
 -- The raider: the question, the answer, the sign on the screen
----------------------------------------------------------------------------
 local function answer(a)
     if ses then ns.CommSend("GA", { ses.id, a }, "WHISPER", ses.from, { key = "GA", ttl = 600 }) end
 end
@@ -337,7 +312,6 @@ function GL.SyncSign()
     if sign then sign:SetShown(show and true or false) end
 end
 
--- The raider's own switch: the sign, the portrait's menu, /amisia beute an and aus.
 function GL.SetPassing(on)
     if run or not live() then ns.msg(L["Gerade gibt es keinen Plündermeister."]) return end
     ses.a = on and "Y" or "X"
@@ -385,12 +359,10 @@ local function ended(silent)
     fire()
 end
 
--- An accepted GL from name.
 local function heard(name, f)
     local id, state, q, at = f[1], f[2], f[3] == "-" and "" or f[3], tonumber(f[4]) or 0
     if run then
         if state ~= "R" then return end
-        -- two at once: the older start stays, at the same second the first name
         if at < run.at or (at == run.at and name:lower() < me():lower()) then
             finish(L["%s ist schon Plündermeister."]:format(name))
         else
@@ -459,11 +431,8 @@ ns.CommOn("GW", function(sender, f, chan)
     end
 end)
 
----------------------------------------------------------------------------
--- The rolls
----------------------------------------------------------------------------
--- Takes the client's roll frame of a roll away: a click from code does not always close it. clicked: not
--- when the client refused the click meanwhile (blocked below), the player needs the frame then.
+-- The rolls: takes the client's roll frame away (a click from code does not always close it). clicked: not when the client refused the
+-- click meanwhile (blocked below), the player needs the frame then.
 local function hideFrame(rollID, clicked)
     C_Timer.After(0, function()
         if clicked and not waiting[rollID] then return end
@@ -477,8 +446,8 @@ local function hideFrame(rollID, clicked)
     end)
 end
 
--- The item of a roll: { id, link, q, need, greed }; nil when the client does not let it be read; false for
--- one that everybody rolls for himself (legendary, quest item, recipe, pet).
+-- The item of a roll: { id, link, q, need, greed }; nil when the client does not let it be read; false for one everybody rolls for himself
+-- (legendary, quest item, recipe, pet).
 local function itemOf(rollID)
     local ok, link = pcall(_G.GetLootRollItemLink, rollID)
     link = ok and ns.Plain(link) or nil
@@ -492,7 +461,6 @@ local function itemOf(rollID)
     return { id = id, link = link, q = q, need = ok2 and ns.Plain(need) and true or false, greed = ok2 and ns.Plain(greed) and true or false }
 end
 
--- Clicks on a roll; false when the call failed.
 local function click(rollID, kind, link)
     waiting[rollID] = link
     C_Timer.After(3, function() waiting[rollID] = nil end)
@@ -616,10 +584,7 @@ ns.OnEvent("CANCEL_LOOT_ROLL", function(rollID)
     if rollID then waiting[rollID], needed[rollID] = nil, nil end
 end)
 
----------------------------------------------------------------------------
--- The raid changes, the login
----------------------------------------------------------------------------
--- Ends what no longer holds; not right after the login, when the group is not read yet.
+-- The raid changes, the login: ends what no longer holds; not right after the login, when the group is not read yet.
 local function check()
     if now() - started < LOGIN then return end
     if not ns.HomeRaid() then
@@ -649,10 +614,8 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
         end)
     end
 end)
--- the client tells the new method a moment after its event
 ns.OnEvent("PARTY_LOOT_METHOD_CHANGED", function() if run then C_Timer.After(1, check) end end)
 
--- On ADDON_LOADED (and in tests): the saved run and answer, checked.
 local function plainQ(q)
     local out = ""
     for _, x in ipairs(QUALITIES) do if covers(q, x) then out = out .. x end end
@@ -699,9 +662,6 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(login, reload)
     end)
 end)
 
----------------------------------------------------------------------------
--- The own portrait's menu, the settings, the command
----------------------------------------------------------------------------
 local ICON = "|TInterface\\AddOns\\Amisia\\Media\\Icons\\Amisia:14:14|t "
 
 local function entry(root, label, fn, tip)

@@ -1,11 +1,8 @@
--- The big generated data files (Data/GearData, MapData, QuestData, ProfessionData, TalentData) hand
--- their table to ns.LazyData as Lua source in one long string: at login only the string is kept,
--- the table is built the first time something asks for it (ns.Data). That keeps the login short and
--- the memory low for players who never open the gear, map, quest, profession or talent pages.
--- ns.HasData tells whether the data is there without building it, ns.DataLoaded whether it is built
--- already, ns.DataSize how many entries the generator counted (availability checks: a file built
--- without data has 0).
--- Assigning ns[key] (a test's fixture, or nil to take the data away) replaces what waits.
+-- The big generated data files (Data/GearData, MapData, QuestData, ProfessionData, TalentData) hand their table to
+-- ns.LazyData as Lua source in one long string: at login only the string is kept, the table is built on the first
+-- ns.Data call (short login, low memory for players who never open those pages). ns.HasData: data there without
+-- building; ns.DataLoaded: built already; ns.DataSize: entries the generator counted (0 for a file built without data).
+-- Assigning ns[key] (a test fixture, or nil) replaces what waits.
 local ADDON, ns = ...
 
 local pending = {}   -- key -> source text of a table not built yet
@@ -56,14 +53,12 @@ function ns.HasData(key)
     return rawget(ns, key) ~= nil or pending[key] ~= nil
 end
 
--- Whether key's table is built already (or a table was put in its place), without building it: for
--- work an event may do only when a page has paid for the build anyway (D-28).
+-- Whether key's table is built already (or a table put in its place), without building: for work an event may do only when a page paid for the build (D-28).
 function ns.DataLoaded(key)
     return rawget(ns, key) ~= nil
 end
 
--- The number of entries of key's data as the generator counted them, while that data waits or is
--- the one built from it; nil otherwise (no count given, or a table put in its place).
+-- The number of entries of key's data as the generator counted, while it waits or is the one built from it; nil otherwise.
 function ns.DataSize(key)
     if pending[key] then return sizes[key] end
     local v = rawget(ns, key)
@@ -80,10 +75,7 @@ end
 -- What was built so far: { key = { ms, kb } } (the tests and tools/load_cost.py read it).
 function ns.DataBuilt() return built end
 
--- /amisia speicher: what the client counts for Amisia before and after a full garbage collection
--- (the difference is garbage the client had not collected yet), the data tables built so far and
--- the entries of the saved scan that still wait for the trim. Not in combat: a full collection can
--- stutter for a moment.
+-- /amisia speicher: what the client counts for Amisia before and after a full garbage collection (the difference is uncollected garbage), the built data tables and the saved scan entries waiting for the trim. Not in combat: a full collection can stutter.
 local function addonKB()
     if not (UpdateAddOnMemoryUsage and GetAddOnMemoryUsage) then return nil end
     UpdateAddOnMemoryUsage()
@@ -93,8 +85,7 @@ local function addonKB()
     return kb
 end
 
--- The memory report and its command use other files (ns.Count, ns.RegisterSlash): they wait for
--- ADDON_LOADED like those (D-128); the data functions above load at once, as the Data files call them.
+-- The memory report and its command wait for ADDON_LOADED (D-128); the data functions above load at once, as the Data files call them.
 ns.Load(function()
 local function mb(kb) return ("%.1f MB"):format(kb / 1024) end
 

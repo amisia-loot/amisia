@@ -1,25 +1,16 @@
--- Amisia calendar edit and delete (F-222, D-147, spec docs/specs/2026-11-16-kalender-bearbeiten-loeschen.md):
--- the player changes or deletes an event of the game calendar from the calendar page, as far as the
--- game lets him (C_Calendar.ContextMenuEventCanEdit / ContextMenuEventCanRemove, the questions of the
--- client's right-click menu; Amisia gives nobody a right of its own). On Forever those questions answer an
--- addon "no" even for the creator's own event (in game 2026-11-17, D-147 Nachtrag): the player's own
--- event (modStatus CREATOR; to change it also MODERATOR) is offered all the same and the game decides
--- when the call is made; CE.Explain says why an event has no link. The calls are the client's own
--- (Blizzard_Calendar.lua: CalendarFrame_OpenEvent, CalendarCreateEventFrame in mode "edit",
--- CalendarCreateEventCreateButton_OnClick, CalendarDayContextMenu_DeleteEvent and its popup):
---   edit    OpenEvent (read), then inside the click on "Speichern" the changed fields (EventSetTitle,
---           EventSetDescription, EventSetTime, EventSetType, EventSetTextureID after the type) and
---           UpdateEvent, which needs a hardware event like AddEvent
---   delete  OpenEvent first (since 2.100.3: the client's rights of a guild event seem to hang on the
---           event it has open; without an answer the delete goes on), then inside the click on the
---           question's "Löschen": ContextMenuSelectEvent, ContextMenuEventRemove
--- One session at a time: CE.Begin finds the event by its eventID in the client's day list (setting the
--- event's month first when it is not the set one or a neighbour, and the month set before back at the
--- end), asks the game for the right and, for an edit, opens the event and holds it open while the form
--- shows (ns.Cal.Hold: no own read opens another one meanwhile). CE.Save and CE.Remove write, CE.Cancel
--- ends without a change. Never in combat, never while the client's calendar window is shown, never while
--- an answer is pending, never from a timer or a message, never retried. Day and kind of an event are
--- never changed, nothing is copied, nobody invited (D-147).
+-- Amisia calendar edit and delete (F-222, D-147, docs/specs/2026-11-16-kalender-bearbeiten-loeschen.md): the player changes or deletes
+-- an event of the game calendar from the calendar page as far as the game lets him (C_Calendar.ContextMenuEventCanEdit / CanRemove;
+-- Amisia gives nobody a right of its own). On Forever those questions answer an addon "no" even for the creator's own event
+-- (D-147 Nachtrag): the player's own event (modStatus CREATOR; to change it also MODERATOR) is offered anyway and the game decides
+-- at the call; CE.Explain says why an event has no link. Calls are the client's own (Blizzard_Calendar.lua):
+-- edit    OpenEvent (read), then inside the click on "Speichern" EventSetTitle/Description/Time/Type/TextureID and UpdateEvent
+-- (needs a hardware event like AddEvent)
+-- delete  OpenEvent first (the client's rights of a guild event seem to hang on the open event; without an answer the delete goes on),
+-- then inside the click on "Löschen": ContextMenuSelectEvent, ContextMenuEventRemove
+-- One session at a time: CE.Begin finds the event by eventID in the client's day list (setting its month first and back at the end),
+-- asks the game for the right and, for an edit, opens the event and holds it open (ns.Cal.Hold: no own read opens another).
+-- CE.Save and CE.Remove write, CE.Cancel ends without a change. Never in combat, with the client's calendar window shown, while an
+-- answer is pending, from a timer or message, or retried. Day and kind are never changed, nothing copied, nobody invited.
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -47,21 +38,16 @@ local function has(list)
     end
     return true
 end
--- The first function of an edit ("edit") or a delete ("remove") the client lacks, or nil.
 function CE.Missing(what)
     local ok, name = has(CE.FUNCS)
     if ok then ok, name = has(what == "remove" and CE.FUNCS_REMOVE or CE.FUNCS_EDIT) end
     return not ok and name or nil
 end
--- Whether the client has every function of an edit ("edit") or a delete ("remove").
 function CE.Available(what)
     return has(CE.FUNCS) and has(what == "remove" and CE.FUNCS_REMOVE or CE.FUNCS_EDIT)
 end
 
----------------------------------------------------------------------------
--- Finding an event of the sheet in the client's day list
----------------------------------------------------------------------------
--- The month the client's calendar has set: its index y * 12 + m - 1, y, m; nil when not known.
+-- Finding an event of the sheet in the client's day list. The month the client's calendar has set: index y * 12 + m - 1, y, m; nil if unknown.
 local function setMonth()
     local info = call("GetMonthInfo", 0)
     local y, m = type(info) == "table" and plain(info.year), type(info) == "table" and plain(info.month)
@@ -69,14 +55,12 @@ local function setMonth()
     return y * 12 + (m - 1), y, m
 end
 
--- Whether item (an event of the sheet: a sign-up date or one of ns.Cal.ReadMonth) is an event of the
--- game calendar that can be changed at all: no call of the guild, a kind the sheet shows.
+-- Whether item (a sign-up date or ns.Cal.ReadMonth event) can be changed at all: no guild call, a kind the sheet shows.
 function CE.IsEvent(item)
     if type(item) ~= "table" or item.call or type(item.at) ~= "number" then return false end
     return Cal.MONTH_KINDS[item.kind or "GUILD_EVENT"] == true
 end
 
--- The months from the set one to item's (nil: the client names no month).
 local function offsetOf(item)
     local cur = setMonth()
     if not cur then return nil end
@@ -84,9 +68,8 @@ local function offsetOf(item)
     return t.year * 12 + (t.month - 1) - cur
 end
 
--- item in the client's list of its day at the month offset: its index and the day event; nil when it
--- is not there. Found by its eventID, an item without one by its start and title.
--- An event id as text: the client gives a number or (newer clients) a string of digits.
+-- item in the client's list of its day at the month offset: its index and the day event; nil when not there. Found by eventID,
+-- else by start and title. An event id as text: the client gives a number or (newer clients) a digit string.
 local function idText(id)
     id = plain(id)
     if type(id) == "number" then return ("%.0f"):format(id) end
@@ -105,8 +88,7 @@ local function locate(item, offset)
             if want and id then
                 if id == want then return i, e, t.day end
             elseif Cal.Epoch(e.startTime) == item.at and Cal.Clean(e.title) == item.title then
-                -- one side names no id (the sheet read it from another list, or the client's id is
-                -- no number): the same start and title
+                -- one side names no id (read from another list, or the id is no number): the same start and title
                 return i, e, t.day
             end
         end
@@ -114,8 +96,7 @@ local function locate(item, offset)
     return nil, nil, t.day, n
 end
 
--- What the game answers to a question about an event: "yes", "no", "secret" (a hidden value),
--- "error" (the call failed) or "none" (nothing or something else).
+-- What the game answers to a question about an event: "yes", "no", "secret", "error" (call failed) or "none".
 local function ask(name, ...)
     local f = api(name)
     if not f then return "none" end
@@ -128,28 +109,23 @@ local function ask(name, ...)
     return "none"
 end
 
--- Whether the player made the day event e (or item says so), or may change it as its moderator.
 local function ownEvent(item, e, moderator)
     local mod = type(e) == "table" and plain(e.modStatus) or nil
     if mod == "CREATOR" or (type(item) == "table" and item.creator == true) then return true end
     return moderator == true and mod == "MODERATOR"
 end
 
--- Whether the player may change ("edit") or delete ("remove") the day event e at its place: the game
--- says so, or it is the player's own event (to change it also as its moderator). In game 2026-11-17
--- (Forever 1.60.1, Amisia 2.100.2) the game answered an addon "no" to both questions for the creator's
--- own event while its own right-click menu, which asks the same, offers "Löschen" (D-147 Nachtrag): so
--- the own event is tried, and the game decides when the call is made (the server on a delete and on
--- UpdateEvent). Nobody gets a right of Amisia's: what the game refuses fails there.
+-- Whether the player may change ("edit") or delete ("remove") the day event e: the game says so, or it is the player's own event (to
+-- change it also as moderator). In game 2026-11-17 (Forever 1.60.1) the game answered an addon "no" for the creator's own event while
+-- its own menu offers "Löschen" (D-147 Nachtrag), so the own event is tried and the game decides at the call.
 local function allowed(what, item, e, off, day, index)
     if ask(what == "edit" and "ContextMenuEventCanEdit" or "ContextMenuEventCanRemove", off, day, index) == "yes" then return true end
     return ownEvent(item, e, what == "edit")
 end
 
--- What the game lets the player do with item: { edit, remove } (booleans). Asked of the game when the
--- event's month is the set one or a neighbour; for a month further away (the client has not loaded
--- it) the links show for the player's own events and the game is asked once CE.Begin has set the month.
--- An event whose start has passed is never offered for an edit.
+-- What the game lets the player do with item: { edit, remove }. Asked when the event's month is the set one or a neighbour; for a
+-- month further away the links show for the player's own events and the game is asked once CE.Begin set the month. A started
+-- event is never offered for an edit.
 function CE.Rights(item)
     local out = { edit = false, remove = false }
     if not CE.IsEvent(item) then return out end
@@ -171,11 +147,8 @@ function CE.Rights(item)
     return out
 end
 
--- Why item has neither "Bearbeiten" nor "Löschen" although one would expect them, as a line for the
--- page; nil when the links show or there is nothing to say (another player's event the game plainly
--- refuses, an event far away). Said for: a function the client lacks, a calendar month the client does
--- not name, an event the client's day list does not hold, an answer of the game that is no plain yes
--- or no, and the player's own event the game refuses.
+-- Why item has neither "Bearbeiten" nor "Löschen", as a line for the page; nil when the links show or there is nothing to say.
+-- Said for: a missing client function, an unnamed month, an event missing from the day list, a non-plain answer, an own event the game refuses.
 local ANSWER_WORD = { yes = N_("ja"), no = N_("nein"), secret = N_("verdeckt"), error = N_("Fehler"), none = N_("keine Antwort") }
 function CE.Explain(item)
     if not CE.IsEvent(item) then return nil end
@@ -197,9 +170,6 @@ function CE.Explain(item)
     return L["Ändern und Löschen: das Spiel sagt ändern %s, löschen %s."]:format(L[ANSWER_WORD[edit]], L[ANSWER_WORD[remove]])
 end
 
----------------------------------------------------------------------------
--- Reasons
----------------------------------------------------------------------------
 local WHY = {
     right = N_("Das Spiel erlaubt dir das bei diesem Termin nicht."),
     gone = N_("Ereignis nicht mehr im Kalender."),
@@ -213,15 +183,13 @@ local WHY = {
     timeout = N_("Der Kalender hat nicht geantwortet. Schau im Spielkalender nach, wie der Termin steht."),
     month = N_("Der Kalender hat den Monat des Termins nicht geladen. Gleich noch einmal."),
 }
--- The text of a reason (the entry's reasons for what both share: combat, window, busy, pending, time ...).
+-- The text of a reason (the entry's shared reasons: combat, window, busy, pending, time ...).
 function CE.Why(why)
     if WHY[why] then return L[WHY[why]] end
     return CC().Why(why)
 end
 
----------------------------------------------------------------------------
 -- The session and the client's events
----------------------------------------------------------------------------
 local BLOCK = { ADDON_ACTION_BLOCKED = true, ADDON_ACTION_FORBIDDEN = true }
 local ERRORS = { CALENDAR_UPDATE_ERROR = true, CALENDAR_UPDATE_ERROR_WITH_COUNT = true, CALENDAR_UPDATE_ERROR_WITH_PLAYER_NAME = true }
 local ANSWER = { CALENDAR_UPDATE_EVENT = true, CALENDAR_UPDATE_EVENT_LIST = true, CALENDAR_ACTION_PENDING = true }
@@ -260,8 +228,7 @@ local function listen(on)
     end
 end
 
--- Ends the session s: the event Amisia opened is closed again and the month set before comes back,
--- both unless the client's calendar window shows now (the event and the month are its own then).
+-- Ends session s: the event Amisia opened is closed and the earlier month comes back, both unless the client's calendar window shows now.
 local function release(s)
     if session ~= s then return end
     session = nil
@@ -273,8 +240,7 @@ local function release(s)
     ns.Fire("CALENDAR_CHANGED", "CALENDAR_UPDATE_EVENT_LIST")
 end
 
--- Ends the session without a write and tells the page why (ns.Listen("CALEDIT_ENDED")); a waiting
--- CE.Begin gets its fn(false, why).
+-- Ends the session without a write and tells the page why (ns.Listen("CALEDIT_ENDED")); a waiting CE.Begin gets fn(false, why).
 local function abort(s, why)
     if session ~= s then return end
     local fn = (s.stage ~= "open" and s.stage ~= "ready") and s.fn or nil
@@ -284,8 +250,7 @@ local function abort(s, why)
 end
 
 function CE.Session() return session end
--- What the game answered about the event the last session opened, as a sentence for a failure's
--- message; nil when it opened none.
+-- What the game answered about the event the last session opened, as a sentence for a failure message; nil when none.
 function CE.Said()
     if not said then return nil end
     return L["Antwort des Spiels bei offenem Termin: ändern %s, löschen %s, bearbeitbar %s."]:format(
@@ -294,11 +259,8 @@ end
 function CE.Busy() return session ~= nil end
 function CE.Refused() return refused end
 
--- Ends the session without a change (the form's "Abbrechen", another day, another page, the question's
--- "Abbrechen").
--- A write still running is not stopped (the game has it); its answer then always ends the session.
--- An event the client is still opening is closed once it came open (its answer would open it with
--- nobody left to close it).
+-- Ends the session without a change. A write still running is not stopped (the game has it; its answer ends the session). An event
+-- the client is still opening is closed once open (else nobody would close it).
 function CE.Cancel()
     local s = session
     if not s then return end
@@ -320,8 +282,7 @@ function CE.Blocker()
     return nil
 end
 
--- The values of the event the client has open now, for the form: { title, desc, time (minutes),
--- type, tex (EventSetTextureID's index or nil), kind (calendarType), at }; nil when one cannot be read.
+-- The values of the event the client has open, for the form: { title, desc, time, type, tex, kind, at }; nil when unreadable.
 local function readOpen()
     local info = call("GetEventInfo")
     if type(info) ~= "table" then return nil end
@@ -334,9 +295,8 @@ local function readOpen()
              tex = type(tex) == "number" and tex >= 1 and tex or nil, kind = plain(info.calendarType), at = at }
 end
 
--- Whether the event the client has open is still the session's: open, editable, on the same day, on
--- the day Amisia opened it at (C_Calendar.GetEventIndex where the client answers it). Another event
--- coming open or this one closing ends the session before (CALENDAR_OPEN_EVENT, CALENDAR_CLOSE_EVENT).
+-- Whether the open event is still the session's: open, editable, same day, on the day Amisia opened it (C_Calendar.GetEventIndex).
+-- Another event opening or this one closing ends the session first (CALENDAR_OPEN_EVENT, CALENDAR_CLOSE_EVENT).
 local function stillOpen(s)
     if api("IsEventOpen") and plain(call("IsEventOpen")) == false then return false end
     if not s.own and plain(call("EventCanEdit")) ~= true then return false end
@@ -353,9 +313,8 @@ local function stillOpen(s)
     return true
 end
 
--- Ends a write: ok, or why with the client's detail. A refusal of the game itself turns Amisia's
--- edit and delete off until /reload. An edit the game answered with an error keeps the form's event
--- open for another try; everything else ends the session.
+-- Ends a write: ok, or why with the client's detail. A game refusal turns Amisia's edit and delete off until /reload. An edit the game
+-- answered with an error keeps the event open for another try; everything else ends the session.
 local function finishJob(s, ok, why, detail)
     local j = s.job
     if not j or j.done then return end
@@ -367,7 +326,6 @@ local function finishJob(s, ok, why, detail)
     end
     local keep = not ok and why == "error" and s.what == "edit" and session == s and not s.cancelled and stillOpen(s)
     if keep then
-        -- the failed try's EventSet* values stay in the open event: the next try compares with those
         s.info = readOpen() or s.info
     else
         release(s)
@@ -375,10 +333,8 @@ local function finishJob(s, ok, why, detail)
     j.fn(ok, why, detail)
 end
 
--- Whether the wanted change shows. A delete: the event gone from its day, looked up only while the
--- month the place was counted from is still the set one (the client's calendar window sets its own).
--- An edit: the client done with the action it took (seen pending, or its own event updated), so a
--- calendar event of someone else is no answer.
+-- Whether the wanted change shows. Delete: the event gone from its day, looked up only while the month it was counted from is still
+-- set. Edit: the client done with its action (seen pending, or its own event updated), so someone else's event is no answer.
 local function answered(s)
     if s.what == "remove" then
         if setMonth() ~= s.monthSet then return false end
@@ -410,7 +366,7 @@ onEvent = function(event, ...)
         if s.stage == "opening" then
             if s.onOpen then s.onOpen() end
         elseif s.stage == "open" and not j then
-            -- another event came open (the client's window, another addon): it is not Amisia's to close
+            -- another event came open (client window, another addon): not Amisia's to close
             s.opened = false
             abort(s, "closed")
         end
@@ -426,7 +382,7 @@ onEvent = function(event, ...)
             j.sawPending = true
         elseif j and j.called and not j.settling then
             if event == "CALENDAR_UPDATE_EVENT" then j.gotUpdate = true end
-            -- on the next frames: the client fills its lists after the event, and its error still counts
+            -- next frames: the client fills its lists after the event, and its error still counts
             j.settling = true
             C_Timer.After(CE.SETTLE, function()
                 j.settling = nil
@@ -438,8 +394,7 @@ onEvent = function(event, ...)
     end
 end
 
--- The client's calendar window opening ends a session that waits for the player (the window shows its
--- own month and every opened event): looked at while one runs.
+-- The client's calendar window opening ends a session that waits for the player (it shows its own month and opened events).
 local function watchWindow(s)
     C_Timer.After(CE.WATCH_EVERY, function()
         if session ~= s then return end
@@ -448,13 +403,9 @@ local function watchWindow(s)
     end)
 end
 
----------------------------------------------------------------------------
--- Begin: find the event, ask the game, open it for an edit
----------------------------------------------------------------------------
--- Starts an edit ("edit") or a delete ("remove") of item. Returns false and why when nothing started;
--- else true, and fn(ok, why, info) follows: for an edit once the client has the event open (info: its
--- values, readOpen), for a delete once the event is found and the game allows it (then the page asks
--- the player). A session that started stays until CE.Save / CE.Remove answered or CE.Cancel.
+-- Begin: starts an edit ("edit") or delete ("remove") of item. Returns false and why when nothing started; else true and fn(ok, why, info)
+-- follows: for an edit once the event is open (info: values, readOpen), for a delete once found and allowed (then the page asks).
+-- The session stays until CE.Save / CE.Remove answered or CE.Cancel.
 function CE.Begin(item, what, fn)
     if what ~= "edit" and what ~= "remove" then return false, "failed" end
     if not CE.IsEvent(item) then return false, "gone" end
@@ -476,13 +427,11 @@ function CE.Begin(item, what, fn)
         if not index then return abort(s, missing or "gone") end
         s.offset, s.day, s.index, s.monthSet = offset, day, index, (setMonth())
         if not allowed(what, item, e, offset, day, index) then return abort(s, "right") end
-        -- the player's own event: the client's EventCanEdit is not asked either (it answers an addon as
-        -- the questions above); UpdateEvent decides
+        -- the player's own event: the client's EventCanEdit is not asked either (it answers an addon as above); UpdateEvent decides
         s.own = ownEvent(item, e, true)
         said = nil
-        -- The event is opened for a delete too (2.100.3): what is known of the client says its rights of a
-        -- guild event hang on the event it has open, and the game's own menu is mostly used on an event
-        -- the player clicked open before. A delete goes on without it when the client does not open it.
+        -- The event is opened for a delete too (2.100.3): the rights of a guild event seem to hang on the open event. A delete goes on
+        -- without it when the client does not open it.
         local remove = what == "remove"
         local function ready()
             s.stage = "ready"
@@ -503,7 +452,7 @@ function CE.Begin(item, what, fn)
                 end
                 return abort(s, "open")
             end
-            -- on the next frame: the client fills the event after its handlers
+            -- next frame: the client fills the event after its handlers
             C_Timer.After(0, function()
                 if session ~= s then return end
                 if s.cancelled then return release(s) end
@@ -513,11 +462,9 @@ function CE.Begin(item, what, fn)
                     return abort(s, "read")
                 end
                 if info.at ~= item.at or (item.title and Cal.Clean(info.title) ~= item.title) then
-                    -- another event came open instead: not Amisia's to close
                     s.opened = false
                     return abort(s, "closed")
                 end
-                -- what the game says now the event is open (CE.Said: told when a write fails)
                 said = { edit = ask("ContextMenuEventCanEdit", offset, day, index),
                          remove = ask("ContextMenuEventCanRemove", offset, day, index), open = ask("EventCanEdit") }
                 if remove then return ready() end
@@ -563,8 +510,7 @@ function CE.Begin(item, what, fn)
             found(0, late and "month" or nil)
         end)
     end
-    -- a list event of something else may come before the month's: only one that shows the event counts
-    -- before the wait is over
+    -- a list event of something else may come before the month's: only one showing the event counts before the wait is over
     s.onMonth = function()
         if setMonth() == t.year * 12 + (t.month - 1) and locate(item, 0) then loaded() end
     end
@@ -576,10 +522,7 @@ function CE.Begin(item, what, fn)
     return true
 end
 
----------------------------------------------------------------------------
--- Save and Remove: the writes, each inside the player's click
----------------------------------------------------------------------------
--- Why a write cannot run now (nil: it can), for a session in stage.
+-- Save and Remove: the writes, each inside the player's click. Why a write cannot run now (nil: it can), for a session in stage.
 local function writeBlocker(s, stage)
     if not s or s.stage ~= stage then return "closed" end
     if s.job then return "pending" end
@@ -590,9 +533,8 @@ local function writeBlocker(s, stage)
     return nil
 end
 
--- What of form { type, tex, time (minutes), title, desc } differs from the open event's values:
--- { title, desc, time, type, tex } (the cleaned new values), or nil when nothing does. form.cleanTitle
--- and form.cleanDesc are filled.
+-- What of form { type, tex, time, title, desc } differs from the open event's values: { title, desc, time, type, tex } (cleaned new
+-- values), or nil when nothing does. form.cleanTitle / cleanDesc are filled.
 function CE.Changes(form)
     local s = session
     local info = s and s.info
@@ -601,7 +543,6 @@ function CE.Changes(form)
     form.cleanTitle = C.Clean(form.title, C.TITLE_CHARS)
     form.cleanDesc = C.Clean(form.desc, C.DESC_CHARS) or ""
     local out, any = {}, false
-    -- the boxes show the cleaned values: only a real change counts
     if form.cleanTitle and form.cleanTitle ~= info.title and form.cleanTitle ~= C.Clean(info.title, C.TITLE_CHARS) then
         out.title, any = form.cleanTitle, true
     end
@@ -634,9 +575,8 @@ function CE.Check(form)
     return nil
 end
 
--- The player's click on "Speichern": the changed fields and UpdateEvent, all inside this click.
--- Returns false and why when nothing was called (fn is not called then); else true, and fn(ok, why,
--- detail) follows with the client's answer or after CE.WAIT.
+-- The player's click on "Speichern": changed fields and UpdateEvent, all inside this click. Returns false and why when nothing was
+-- called (fn not called); else true and fn(ok, why, detail) follows with the client's answer or after CE.WAIT.
 function CE.Save(form, fn)
     local why = CE.Check(form)
     if why then return false, why end
@@ -668,7 +608,6 @@ function CE.Save(form, fn)
         finishJob(s, false, j.blocked and "blocked" or "error", j.blocked or j.error)
         return true
     end
-    -- the client's own button is on only while the event's settings differ
     if api("EventHaveSettingsChanged") and plain(call("EventHaveSettingsChanged")) == false then
         j.called = true
         finishJob(s, false, "same")
@@ -691,9 +630,8 @@ function CE.Save(form, fn)
     return true
 end
 
--- The player's click on the question's "Löschen": the event at the place found is the session's still
--- (its eventID), the game still allows it, then the client's two calls inside this click. Returns
--- false and why when nothing was called; else true, and fn(ok, why, detail) follows.
+-- The player's click on "Löschen": the event at the place found is still the session's (eventID), the game still allows it, then the
+-- client's two calls inside this click. Returns false and why when nothing was called; else true and fn(ok, why, detail) follows.
 function CE.Remove(fn)
     local s = session
     local why = writeBlocker(s, "ready")
@@ -729,19 +667,16 @@ function CE.Remove(fn)
     C_Timer.After(CE.WAIT, function()
         if j.done then return end
         if j.blocked then return finishJob(s, false, "blocked", j.blocked) end
-        -- the list's event may have got lost: the event gone is the answer
         if session == s and answered(s) then return finishJob(s, true) end
         finishJob(s, false, "timeout")
     end)
     return true
 end
 
--- "Fr 21.11. 19:30 Molten Core" of an event (the chat lines and the question).
 function CE.Label(at, title)
     return ("%s %s %s"):format(ns.RaidCalView and ns.RaidCalView.DayText(at) or date("%d.%m.", at), date("%H:%M", at), title or "")
 end
 
--- for the tests
 CE._reset = function()
     if session then
         local s = session

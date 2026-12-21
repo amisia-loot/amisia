@@ -1,28 +1,10 @@
--- The run timer window (F-166, D-96; the look of F-180, D-112: AmisiaRunTimer, tokens T.RUNTIMER). The
--- title is the dungeon's name (a wing as "Scharlachrotes Kloster: Friedhof", D-106). Under it three
--- values side by side, a grey word over a large white value: "Zeit" (the running total of
--- Gear/RunTimes.lua, GetTime only for the live display; after the end the final time), "Mob-XP" and
--- "Beute" (Gear/RunGains.lua: the own character's mob experience, and the looted money plus the vendor
--- value of the looted items of this run, F-235; the setting runtimes.lootValue off: "Gold", the money
--- alone). At the level cap (or with XP turned off) "Ruf" in the place of "Mob-XP": the reputation of the
--- run (F-235). The mouse on a value splits it (gold and items; XP and reputation). A grey line with the
--- best time ("Bestzeit 24:12", "Noch keine Bestzeit", "Bestzeit vorher ...", before the first fight
--- "Die Uhr läuft ab dem ersten Kampf."), a thin gold rule, the dungeon's bosses as round portraits in the game's order (the kit of the pages, W.Portrait):
--- in colour while alive, crossed out in red and stepped back once killed in this run; the mouse names
--- the boss, its split and the difference to the best run's split (green faster, red slower) or, for the
--- next boss, the best run's split as the target. Under the heading "Rare" the dungeon's rare mobs
--- (DungeonData.lua rares), stepped back, crossed out once seen dead in this run; a dungeon without rare
--- data has no such row. "Gold" shows numbers with the client's coin icons. At the bottom the result
--- ("Neue Bestzeit! -0:40", "Erste gemessene Zeit", "+1:40 zur Bestzeit", "Nicht beendet") and the link
--- "Alle Zeiten" (the part Zeiten of the page); while the clock runs "Lauf abbrechen" in the result's place
--- (a question first, then RT.Stop). Many bosses wrap into rows (W.Grid); the window grows.
--- It opens by itself when a clock starts (the settings runtimes.window and, in a raid, runtimes.raids;
--- not with another addon that shows the time, ns.DungeonBar.Yield, F-205), stays while the clock runs
--- (a ghost outside too), shows the result until the character leaves the instance and closes when a
--- clock ends unfinished. A plain frame, nothing secure: it is built on
--- entering an instance (out of combat), shown in a fight without any protected call. Movable, its
--- place in settings.runTimerWindow; the grip in the lower right corner scales it (its scale there
--- too); Escape leaves it open.
+-- The run timer window (F-166, D-96; look F-180, D-112: AmisiaRunTimer, T.RUNTIMER). Title the dungeon (a wing as "Scharlachrotes
+-- Kloster: Friedhof", D-106); values "Zeit" (RunTimes.lua; GetTime only for the live display), "Mob-XP"/"Ruf" and "Beute" (RunGains.lua;
+-- runtimes.lootValue off: "Gold"); best time line, boss portraits in game order (W.Portrait; killed ones crossed out, tooltip split
+-- vs. best), "Rare" row, result and "Alle Zeiten"; "Lauf abbrechen" while the clock runs. Opens by itself when a clock starts
+-- (runtimes.window, runtimes.raids; not with another time addon, DungeonBar.Yield, F-205), closes when a clock ends unfinished.
+-- Plain frame, nothing secure: built on entering an instance (out of combat), shown in a fight. Place in settings.runTimerWindow;
+-- the corner grip scales it; Escape leaves it open.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -81,12 +63,9 @@ function ns.ResetRunTimerPosition()
     place()
 end
 
----------------------------------------------------------------------------
--- Formats
----------------------------------------------------------------------------
--- copper as numbers with the client's coin icons ("36 [silver] 76 [copper]"), from a gold coin on
--- without the copper so it fits its column. Built here from the money frame's three icons: the client's
--- own GetCoinTextureString is missing on Forever, and the letters of the fallback ("36S 76K") read badly.
+-- Copper as numbers with the client's coin icons ("36 [silver] 76 [copper]"), from a gold coin on without copper so it fits
+-- its column. Built from the money frame's three icons: GetCoinTextureString is missing on Forever, the fallback's
+-- letters ("36S 76K") read badly.
 function TW.Money(copper)
     local c = math.max(0, math.floor(tonumber(copper) or 0))
     if c == 0 then return "0" end
@@ -100,7 +79,6 @@ function TW.Money(copper)
     return table.concat(parts, " ")
 end
 
--- the mob XP: "-" at the level cap without any counted, else the number
 function TW.XPText(x)
     x = math.max(0, math.floor(tonumber(x) or 0))
     if x == 0 and ns.RunGains and ns.RunGains.Capped() then return "-" end
@@ -122,9 +100,6 @@ function TW.LootValue(rec)
     return g + v, g, v
 end
 
----------------------------------------------------------------------------
--- Building
----------------------------------------------------------------------------
 local function showTip(self)
     local tip = self.tip
     if not tip then return end
@@ -155,7 +130,6 @@ end
 
 local function buildPortrait()
     local p = W.Portrait(F, S.PORT)
-    -- the red cross over a boss killed or a rare seen dead
     p.cross = p.top:CreateTexture(nil, "OVERLAY", nil, 2)
     p.cross:SetSize(S.CROSS, S.CROSS)
     p.cross:SetPoint("CENTER")
@@ -211,7 +185,6 @@ local function buildGrip()
     return g
 end
 
--- The bar the window folds to (F-324): the instance, the clock and the bosses killed.
 local function fillBar()
     if not shownKey then return end
     local l, secs = RT.Live()
@@ -330,11 +303,8 @@ local function build()
 end
 TW.Build = build
 
----------------------------------------------------------------------------
--- Filling
----------------------------------------------------------------------------
--- What the window shows for key: the live clock, else the run just ended there, else the best run as
--- the targets (waiting for the first fight).
+-- What the window shows for key: the live clock, else the run just ended, else the best run as the targets (waiting for
+-- the first fight).
 local function stateOf(key)
     local l, secs = RT.Live()
     if l and l.k == key then return "live", l, secs end
@@ -343,12 +313,10 @@ local function stateOf(key)
     return "wait", nil, 0
 end
 
--- The shown name of NPC npc (the scanned name in the client's language), else name.
 local function npcName(npc, name)
     return npc and ns.ScannedNpcName and ns.ScannedNpcName(npc) or name
 end
 
--- The tooltip lines of boss line x (RT.Lines) of key: { title, line, ... }.
 function TW.BossTip(key, x)
     local npc = ns.Dungeons and ns.Dungeons.BossNpc and ns.Dungeons.BossNpc(key, x.name) or nil
     local tip = { npcName(npc, x.name) }
@@ -367,14 +335,12 @@ function TW.BossTip(key, x)
     return tip, npc
 end
 
--- The tooltip lines of rare r ({ npc, English name }), killed or not.
 function TW.RareTip(r, killed)
     return { npcName(r[1], r[2]), killed and (GREEN .. TEXT.killed .. "|r") or (GREY .. TEXT.alive .. "|r"), GREY .. TEXT.rareHint .. "|r" }
 end
 
--- Shows list (portraits of pool, made on use) from y down: each item { npc, dim (stepped back), done
--- (crossed out), tip }. Returns the
--- offset below them (y when none).
+-- Shows list (portraits of pool, made on use) from y down: each item { npc, dim, done, tip }. Returns the offset below
+-- them (y when none).
 local function fillPortraits(pool, list, y)
     local shown = {}
     for i, it in ipairs(list) do
@@ -405,7 +371,6 @@ local function resultText(mode, done)
     return RED .. L["%s zur Bestzeit"]:format(RT.Diff(done.run.t - done.prev)) .. "|r"
 end
 
--- The three values (time, XP or reputation, loot): also alone, for a gain.
 local function fillValues(rec, secs)
     F.total:SetText(RT.Fmt(secs))
     local f = rec and math.max(0, math.floor(tonumber(rec.f) or 0)) or 0
@@ -477,7 +442,6 @@ local function refresh()
         F.rareHead:Hide()
     end
     y = fillPortraits(F.rares, rares, y)
-    -- the result and the link
     y = y - S.SECTION_GAP
     F.result:SetText(resultText(mode, done))
     F.result:ClearAllPoints()
@@ -486,7 +450,6 @@ local function refresh()
     F.all:SetPoint("TOPRIGHT", -(S.PAD + S.GRIP_ROOM), y)   -- clear of the grip in the corner
     F.settings:ClearAllPoints()
     F.settings:SetPoint("TOPRIGHT", -(S.PAD + S.GRIP_ROOM), y - T.CHIP_H)
-    -- in the result's place (empty while the clock runs)
     F.stop:ClearAllPoints()
     F.stop:SetPoint("TOPLEFT", S.PAD - T.TAB_PAD, y)
     F.stop:SetShown(mode == "live")
@@ -520,10 +483,8 @@ end
 
 function TW.Shown() return F ~= nil and F:IsShown() and shownKey or nil end
 
--- A clock started (RunTimes.Fight): the window opens when the settings say so.
 function TW.Started(kind)
     if not ns.Get("runtimes.window") then return end
-    -- another addon shows the time already (F-205, D-131)
     if ns.DungeonBar and ns.DungeonBar.Yield() then return end
     if kind == "raid" and not ns.Get("runtimes.raids") then return end
     local l = RT.Live()
@@ -532,7 +493,6 @@ end
 
 ns.Listen("RUNTIMES", function(what)
     if not F or not (F:IsShown() or F.mini:IsShown()) then return end
-    -- a clock that ended unfinished closes the window; a finished one shows its result
     if what == "end" and TW.mode == "live" then
         TW.Hide()
         return

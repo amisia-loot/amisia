@@ -1,21 +1,17 @@
--- Amisia and the roll rounds of the other roll addon over its addon messages (F-280, spec
--- docs/specs/2026-12-08-probe-und-fremde-loot-addons.md, parts B and C; DECISIONS D-209, which widens D-44).
--- Its format: a table { a = action, b = content } packed by ForeignWire.lua (serialized, raw deflate, the
--- channel encoding, cut into parts of 255 bytes). Amisia reads and writes three actions only:
---   10 start  { item = "item:<id>", time = seconds, note, SupportedRolls = { { label, min, max, priority, isOS, plusOne } } }
---   11 stop   (no content; from the starter)
---   35 award  { { op = 1, Award = { checksum, itemLink, awardedTo, timestamp, winnerClass, OS } } | { op = 3, checksum } }
--- Reading (B): a start from the master looter (without master loot the leader) of the own group opens the
--- roll window (RollWindow.lua) with the round's own ranges, the loot lead's Amisia watches it (Rolls.lua);
--- the same round seen in the chat (RollWatch.lua) is one round. No officer rank is needed: the window only
--- offers a /roll. Writing (C): the loot lead's own roll round goes out as a start, its end as a stop, and an
--- award of its item (Awards.lua) as an award, a deleted award as op 3 with the same checksum. Never a
--- version, a sender name or any other action; nothing when the lead runs that addon itself (it sends).
+-- Amisia and the roll rounds of the other roll addon over its addon messages (F-280, docs/specs/2026-12-08-probe-und-fremde-loot-addons.md
+-- parts B and C; D-209, which widens D-44). Format: a table { a = action, b = content } packed by ForeignWire.lua. Three actions only:
+-- 10 start  { item = "item:<id>", time, note, SupportedRolls = { { label, min, max, priority, isOS, plusOne } } }
+-- 11 stop   (no content; from the starter)
+-- 35 award  { { op = 1, Award = { checksum, itemLink, awardedTo, timestamp, winnerClass, OS } } | { op = 3, checksum } }
+-- Reading (B): a start from the master looter (else the leader) of the own group opens the roll window (RollWindow.lua) with the round's
+-- ranges, the loot lead's Amisia watches it (Rolls.lua); the same round seen in the chat (RollWatch.lua) is one round. No officer rank
+-- needed: the window only offers a /roll. Writing (C): the loot lead's own roll round goes out as a start, its end as a stop, an award of
+-- its item (Awards.lua) as an award, a deleted award as op 3 with the same checksum. Never a version, a sender name or another action;
+-- nothing when the lead runs that addon itself.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
--- its prefix and its folder (C_AddOns.IsAddOnLoaded: the lead's own copy sends itself); D-05 exception, D-209
 local PREFIX, ADDON_NAME = "GargulComm2", "Gargul"
 local START, STOP, AWARD = 10, 11, 35
 local GAP = 0.5                -- at most two starts a second per sender
@@ -41,8 +37,7 @@ local function ownCopy()
     return ok and ns.Plain(loaded) == true
 end
 
--- Whether the other addon's own master looter over group loot runs on this client (F-301): its raiders and
--- its master looter roll by themselves then, so GroupLoot.lua keeps its hands off.
+-- Whether the other addon's own master looter over group loot runs on this client (F-301): its raiders roll by themselves then, so GroupLoot.lua keeps its hands off.
 function ns.ForeignMasterRuns()
     local g = rawget(_G, ADDON_NAME)
     local box = type(g) == "table" and rawget(g, ADDON_NAME .. "MasterLoot")
@@ -52,11 +47,8 @@ function ns.ForeignMasterRuns()
     return ok and on == true
 end
 
----------------------------------------------------------------------------
--- The same keys (D-209 Nachtrag, user 2026-12-15): the other addon starts its own round, award or disenchant on the
--- clicks Amisia uses too, so one click starts both. Once a session, in the officer view, a chat line names the keys
--- it shares with Amisia's switched-on clicks and where they are turned off there. Read from its settings, never set.
----------------------------------------------------------------------------
+-- The same keys (D-209 Nachtrag): the other addon starts its own round, award or disenchant on the clicks Amisia uses too, so one click
+-- starts both. Once a session, in the officer view, a chat line names the shared keys and where they are turned off. Read from its settings, never set.
 local SHARED_KEYS = {
     { path = "ShortcutKeys.rollOffOrAuction", value = "ALT_CLICK", own = { "rolls.altClick", "rolls.bagClick" }, label = L["Alt-Klick (Würfeln)"] },
     { path = "ShortcutKeys.rollOff", value = "ALT_CLICK", own = { "rolls.altClick", "rolls.bagClick" }, label = L["Alt-Klick (Würfeln)"] },
@@ -64,7 +56,6 @@ local SHARED_KEYS = {
     { path = "ShortcutKeys.disenchant", value = "CTRL_SHIFT_CLICK", own = { "awards.deClick" }, label = L["Strg+Shift-Klick (Entzaubern)"] },
 }
 
--- The keys both use now: { label, ... } (each once), {} when none or the other addon is not there.
 function ns.ForeignKeyClashes()
     local out, seen = {}, {}
     if not ownCopy() then return out end
@@ -105,7 +96,6 @@ local function sayKeysSoon(wait)
     end)
 end
 ns.OnEvent("PLAYER_LOGIN", function() sayKeysSoon(15) end)
--- in a group again (the officer view may have come with it)
 ns.OnEvent("GROUP_ROSTER_UPDATE", function() if IsInGroup() then sayKeysSoon(5) end end)
 
 local function groupChan()
@@ -114,7 +104,6 @@ local function groupChan()
     return nil
 end
 
--- A note: no codes, no bars, at most 60 characters (UTF-8 kept whole); nil when empty.
 local function cleanNote(s)
     if type(s) ~= "string" then return nil end
     s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("%c", " ")
@@ -128,8 +117,7 @@ local function cleanNote(s)
     return s ~= "" and s or nil
 end
 
--- The ranges of a start: { MS = { label, min, max }, OS = { ... } } (the first range without and the first
--- with the offspec flag), nil when it has none Amisia can offer.
+-- The ranges of a start: { MS = { label, min, max }, OS = { ... } } (first range without / with the offspec flag), nil if none Amisia can offer.
 local function rangesOf(list)
     if type(list) ~= "table" then return nil end
     local out
@@ -149,8 +137,6 @@ local function rangesOf(list)
     return out
 end
 
--- The sender in its group spelling when it is the master looter (without master loot the leader) of the
--- own group; nil otherwise.
 local function lootBoss(sender)
     if not IsInGroup() or inPvP() then return nil end
     local name = ns.TrustName and ns.TrustName(sender) or ns.FullName(sender)
@@ -159,9 +145,6 @@ local function lootBoss(sender)
     return name
 end
 
----------------------------------------------------------------------------
--- Reading
----------------------------------------------------------------------------
 local function linkOf(itemString)
     local _, link = ns.ItemInfo(itemString)
     return ns.Plain(link)
@@ -169,7 +152,6 @@ end
 
 local function onStart(b, sender, name)
     if type(b) ~= "table" or type(b.item) ~= "string" then return end
-    -- a round an Amisia lead sent out for the other addon's raiders: Amisia raiders have it from WS already
     if b.amisia then return end
     local id = tonumber(b.item:match("^item:(%d+)"))
     local secs = tonumber(b.time)
@@ -187,7 +169,6 @@ local function onStart(b, sender, name)
         if startSeq[key] ~= seq or not enabled() then return true end
         s.link = linkOf(itemString)
         if not s.link then return false end
-        -- the time the item took to load is gone from the round
         s.secs = math.max(5, s.secs - math.floor(GetTime() - arrived))
         if ns.ForeignRollStarted then ns.ForeignRollStarted(s, name, sender, arrived) end
         return true
@@ -229,7 +210,6 @@ local function handler(text, chan, sender)
     if a == START then
         onStart(msg.b, sender, name)
     elseif a == STOP then
-        -- a start whose item still loads is over as well
         local key = sender:lower()
         startSeq[key] = (startSeq[key] or 0) + 1
         if ns.ForeignRollStopped then ns.ForeignRollStopped(name) end
@@ -238,18 +218,14 @@ local function handler(text, chan, sender)
     end
 end
 
----------------------------------------------------------------------------
--- Writing: the loot lead's own rounds and awards
----------------------------------------------------------------------------
--- "item:19019" from a link: its item part without the empty fields at the end.
+-- Writing: the loot lead's own rounds and awards. "item:19019" from a link: its item part without the empty trailing fields.
 local function itemString(link)
     local s = type(link) == "string" and link:match("|H(item:[^|]+)|h")
     if not s then return nil end
     return (s:gsub(":+$", ""))
 end
 
--- ttl: how long it may wait in the queue (a start held by the boss fight lockdown must not open a window
--- for a round that is over)
+-- ttl: how long it may wait in the queue (a start held by the boss fight lockdown must not open a window for a round that is over)
 local function send(content, ttl)
     local chan = groupChan()
     if not chan then return nil end
@@ -258,16 +234,14 @@ local function send(content, ttl)
     return ns.CommSendForeign(PREFIX, parts, chan, nil, { ttl = ttl or 30 })
 end
 
--- Whether this client sends for its rounds now: switched on, the prefix taken, the lead's own copy of the
--- other addon not loaded, the verified loot lead of its group (the checks of WS).
+-- Whether this client sends for its rounds now: switched on, prefix taken, the lead's own copy of the other addon not loaded, verified loot lead.
 local function sending()
     return enabled() and ns.CommForeign(PREFIX, true, handler) and not ownCopy()
         and ns.NeedCanAsk and ns.NeedCanAsk() and groupChan() ~= nil
 end
 
--- Rolls.lua: an own roll round started (never a practice or watched round). A points round (bids,
--- need/greed) is not a roll, and a tie-break is only for the tied (the other addon would open it for
--- everyone): they do not go out.
+-- Rolls.lua: an own roll round started (never a practice or watched round). Points rounds (bids, need/greed) are no roll and a tie-break
+-- is only for the tied (the other addon would open it for everyone): they do not go out.
 function ns.RollAddonRoundStarted(r)
     if r.mode or r.only or not sending() then return end
     local item = itemString(r.link)
@@ -278,8 +252,7 @@ function ns.RollAddonRoundStarted(r)
     if ok then r.rollAddonSent = true end
 end
 
--- Rolls.lua: the round ended. Only an early end (Stopp) goes out: at its full time the other addon's
--- raiders have ended it themselves, and a late stop would make them say that none runs.
+-- Rolls.lua: the round ended. Only an early end (Stopp) goes out: at full time the raiders ended it themselves, and a late stop would make them say none runs.
 function ns.RollAddonRoundEnded(r)
     if not r.rollAddonSent or r.rollAddonStopped then return end
     r.rollAddonStopped = true
@@ -288,7 +261,6 @@ end
 
 local CLASS_NUMBER = { WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5, SHAMAN = 7, MAGE = 8, WARLOCK = 9, DRUID = 11 }
 
--- Awards.lua: award a of the running recording. It goes out when an own round of its item was sent.
 function ns.RollAddonAwarded(a)
     if not a or a.to ~= "player" or not enabled() then return end
     local round
@@ -306,7 +278,6 @@ function ns.RollAddonAwarded(a)
     if ok then sentChecksum[a.id] = checksum end
 end
 
--- Awards.lua: an award with this id was deleted: one that went out is taken back.
 function ns.RollAddonAwardGone(id)
     local checksum = id and sentChecksum[id]
     if not checksum then return end
@@ -314,7 +285,6 @@ function ns.RollAddonAwardGone(id)
     if sending() then send({ a = AWARD, b = { { op = 3, checksum = checksum } } }) end
 end
 
--- the prefix is taken while the switch is on (and before the first group message arrives)
 local function apply() ns.CommForeign(PREFIX, enabled(), handler) end
 ns.OnEvent("PLAYER_LOGIN", apply)
 ns.Listen("SETTING", function(path) if path == "rolls.foreignRoll" then apply() end end)  -- l10n-ok: a setting key

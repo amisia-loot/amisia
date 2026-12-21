@@ -1,9 +1,7 @@
--- Amisia foreign wire: the addon-message formats of the other loot addons, rebuilt from their
--- format descriptions (no foreign code, D-19): message parts of 255 bytes, the addon-channel byte
--- escape, raw DEFLATE, a binary serializer and the "^1 ... ^^" text serializer. Pure Lua 5.1 without
--- the bit library. Every public entry point is protected and answers nil on bad input.
--- Caps: 16384 bytes per joined message, parts expire after 30 s, 65536 bytes inflated, tables
--- 12 deep with 500 entries in all.
+-- Amisia foreign wire: the addon-message formats of the other loot addons, rebuilt from their format descriptions (no foreign code,
+-- D-19): 255-byte message parts, the addon-channel byte escape, raw DEFLATE, a binary serializer and the "^1 ... ^^" text serializer.
+-- Pure Lua 5.1 without the bit library. Every public entry point is protected and answers nil on bad input. Caps: 16384 bytes per
+-- joined message, parts expire after 30 s, 65536 bytes inflated, tables 12 deep with 500 entries.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -29,13 +27,11 @@ for i = 0, 31 do POW2[i] = 2 ^ i end
 local frexp = math.frexp
 local ldexp = math.ldexp or function(m, e) return m * 2 ^ e end
 
--- the values of a pcall without its flag, nil when it failed
 local function guarded(ok, ...)
     if ok then return ... end
     return nil
 end
 
--- numbers used by the serializers: integral and finite
 local function isInt(n)
     return n == n and n > -huge and n < huge and floor(n) == n
 end
@@ -45,7 +41,6 @@ local function negZero(n)
     return n == 0 and sub(tostring(n), 1, 1) == "-"
 end
 
--- keys in a fixed order: strings, then numbers, then booleans
 local RANK = { string = 1, number = 2, boolean = 3 }
 local function keyLess(a, b)
     local ra, rb = RANK[type(a)] or 4, RANK[type(b)] or 4
@@ -55,7 +50,6 @@ local function keyLess(a, b)
     return a < b
 end
 
--- the length of the array part (1..n without a hole) and the other keys, sorted
 local function splitTable(t)
     local n = 0
     while t[n + 1] ~= nil do n = n + 1 end
@@ -67,9 +61,7 @@ local function splitTable(t)
     return n, keys
 end
 
--------------------------------------------------------------------------------------------------
 -- Message parts (255 bytes per addon message; \001 first, \002 middle, \003 last, \004 escape)
--------------------------------------------------------------------------------------------------
 
 local MAX_PART = 255
 
@@ -113,8 +105,7 @@ function Wire.Join(state, text)
     end))
 end
 
--- The same for the senders of one prefix: joins holds a state per key only while its message is
--- unfinished, n of them; more than max at once begin anew. Returns the whole message or nil, and n.
+-- The same for the senders of one prefix: joins holds a state per key only while its message is unfinished, n of them; more than max begin anew. Returns the message or nil, and n.
 function Wire.JoinFrom(joins, n, max, key, text)
     local state = joins[key]
     local had = state ~= nil
@@ -132,8 +123,7 @@ function Wire.JoinFrom(joins, n, max, key, text)
     return whole, n
 end
 
--- The parts exactly as the other loot addons send text: one message when it fits, a leading byte
--- \001-\009 escaped with \004 (or split when the escape would not fit), else 254-byte parts.
+-- The parts as the other loot addons send text: one message when it fits, a leading byte \001-\009 escaped with \004 (or split), else 254-byte parts.
 function Wire.Split(text)
     if type(text) ~= "string" then return nil end
     return guarded(pcall(function()
@@ -153,9 +143,6 @@ function Wire.Split(text)
     end))
 end
 
--------------------------------------------------------------------------------------------------
--- Addon-channel escape: \000 -> \001\002, \001 -> \001\003
--------------------------------------------------------------------------------------------------
 
 local ENC = { ["\000"] = "\001\002", ["\001"] = "\001\003" }
 local DEC = { ["\002"] = "\000", ["\003"] = "\001" }
@@ -165,15 +152,11 @@ function Wire.EncodeChannel(s)
     return (gsub(s, "[%z\001]", ENC))
 end
 
--- nil when the text holds a raw \000; an \001 before any other byte stays as it is
 function Wire.DecodeChannel(s)
     if type(s) ~= "string" or find(s, "%z") then return nil end
     return (gsub(s, "\001([\002\003])", DEC))
 end
 
--------------------------------------------------------------------------------------------------
--- Raw DEFLATE (RFC 1951)
--------------------------------------------------------------------------------------------------
 
 local LEN_BASE = { 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115,
                    131, 163, 195, 227, 258 }
@@ -183,9 +166,8 @@ local DIST_BASE = { 1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 2
 local DIST_EXTRA = { 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13 }
 local CL_ORDER = { 16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15 }
 
--- A canonical Huffman code from its code lengths (lengths[0..n-1]): counts per length and the
--- symbols ordered by length, then value. Over-subscribed sets fail; incomplete ones decode until
--- an unused code comes.
+-- A canonical Huffman code from its code lengths: counts per length and symbols ordered by length, then value. Over-subscribed sets fail;
+-- incomplete ones decode until an unused code comes.
 local function buildHuffman(lengths, n)
     local counts = {}
     for len = 0, 15 do counts[len] = 0 end
@@ -244,7 +226,6 @@ local function inflate(input)
         for i = 0, count - 1 do v = v + bit() * POW2[i] end
         return v
     end
-    -- Huffman codes come most significant bit first
     local function decode(h)
         local counts, code, first, index = h.counts, 0, 0, 0
         for len = 1, 15 do
@@ -348,7 +329,6 @@ local function inflate(input)
     return concat(parts)
 end
 
--- string, or nil and the reason
 function Wire.Inflate(s)
     if type(s) ~= "string" then return nil, "not a string" end
     local ok, res = pcall(inflate, s)
@@ -356,7 +336,6 @@ function Wire.Inflate(s)
     return nil, tostring(res)
 end
 
--- stored blocks (BTYPE 00) of at most 65535 bytes each
 function Wire.Deflate(s)
     if type(s) ~= "string" then return nil end
     local out, len, pos = {}, #s, 1
@@ -372,11 +351,8 @@ function Wire.Deflate(s)
     return concat(out)
 end
 
--------------------------------------------------------------------------------------------------
--- Binary serializer (version byte 1; read up to version 2)
--- Type byte: NNNNNNN1 a 7-bit int; CCCCTT10 a short string/map/array/mixed with its count;
--- NNNNS100 a 12-bit int (one more byte follows); TTTTT000 a type index, its payload after it.
--------------------------------------------------------------------------------------------------
+-- Binary serializer (version byte 1; read up to version 2). Type byte: NNNNNNN1 a 7-bit int; CCCCTT10 a short string/map/array/mixed
+-- with its count; NNNNS100 a 12-bit int (one more byte follows); TTTTT000 a type index, its payload after it.
 
 local T_NIL, T_NUM16, T_NUM24, T_NUM32, T_NUM64, T_FLOAT, T_FLOATSTR = 0, 1, 3, 5, 7, 9, 10
 local T_TRUE, T_FALSE, T_STR8, T_TABLE8, T_ARRAY8, T_MIXED8, T_STRREF8, T_TABREF8 = 12, 13, 14, 17, 20, 23, 26, 29
@@ -670,7 +646,6 @@ local function lsWrite(value)
     return concat(out)
 end
 
--- the values, or nil on bad input
 function Wire.LibSerializeRead(s)
     return guarded(pcall(lsRead, s))
 end
@@ -679,10 +654,7 @@ function Wire.LibSerializeWrite(v)
     return guarded(pcall(lsWrite, v))
 end
 
--------------------------------------------------------------------------------------------------
--- Text serializer: "^1" then ^S string, ^N number, ^F mantissa ^f exponent, ^B/^b, ^Z nil,
--- ^T ... ^t table, then "^^". Strings escape bytes <= 32, "^", "~" and DEL with "~".
--------------------------------------------------------------------------------------------------
+-- Text serializer: "^1" then ^S string, ^N number, ^F mantissa ^f exponent, ^B/^b, ^Z nil, ^T ... ^t table, then "^^". Strings escape bytes <= 32, "^", "~", DEL with "~".
 
 local function escapeChar(c)
     local b = byte(c)
@@ -822,7 +794,6 @@ local function aceRead(s)
     return n, out
 end
 
--- true and the values, or false and the reason
 function Wire.AceDeserialize(s)
     local res = { pcall(function()
         local n, out = aceRead(s)
@@ -832,9 +803,6 @@ function Wire.AceDeserialize(s)
     return unpack(res)
 end
 
--------------------------------------------------------------------------------------------------
--- The two chains
--------------------------------------------------------------------------------------------------
 
 local function pack(raw)
     if not raw then return nil end

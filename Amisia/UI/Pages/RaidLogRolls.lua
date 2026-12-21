@@ -1,7 +1,5 @@
--- The raid log page's view "Würfe": the group loot rolls (GroupRolls.lua) of the chosen raid, or of
--- the dungeon runs, newest first: time, item, result (winner with choice and number, everyone
--- passed, open) and the number of choices; below, every choice of the chosen roll, the winner
--- first. Built and filled by UI/Pages/RaidLog.lua (ns.RaidLogRolls.Build / Refresh).
+-- The raid log page's view "Würfe": group loot rolls (GroupRolls.lua) of the chosen raid or the dungeon runs, newest first,
+-- with the choices of the chosen roll below. Built by UI/Pages/RaidLog.lua (ns.RaidLogRolls.Build / Refresh).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -13,8 +11,8 @@ local QUALITY = T.QUALITY_HEX
 local ORDER = { N = 1, O = 2, T = 3, G = 4, D = 5, P = 6 }
 
 local V
-local source = "raid"   -- "raid" (the chosen raid) or "runs" (the dungeon runs); kept until logout
-local chosenEntry       -- the roll in the detail area
+local source = "raid" -- "raid" (the chosen raid) or "runs" (dungeon runs); kept until logout
+local chosenEntry -- the roll in the detail area
 
 local R = {}
 ns.RaidLogRolls = R
@@ -58,7 +56,7 @@ local function choices(e)
     return n
 end
 
--- The rows of the view: the raid's entries, or per run a header and its entries (newest first).
+-- Rows of the view: the raid's entries, or per run a header and its entries (newest first).
 local function items(s)
     local out = {}
     if source == "runs" then
@@ -93,7 +91,7 @@ local function fill(r, x)
     if e == chosenEntry then r.sel:Show() else r.sel:Hide() end
 end
 
--- The choices of a roll, the winner first, then by choice and number.
+-- The choices of a roll, winner first, then by choice and number.
 local function detail(x)
     if not x or not x.e then return GREY .. L["Einen Wurf wählen."] .. "|r" end
     local e = x.e
@@ -116,13 +114,12 @@ local function detail(x)
     return table.concat(lines, "\n")
 end
 
--- the columns (the list is 590 wide, its bar beside it)
+-- columns (the list is 590 wide, its bar beside it)
 local COLS = { { "time", 6, 44, L["Zeit"] }, { "what", 54, 250, L["Gegenstand"] }, { "result", 308, 226, L["Ergebnis"] },
     { "n", 538, 40, L["Wahl"] } }
 
 function R.Build(f)
     V = W.Page(f, { view = true })
-    -- the source and its counts, then the list
     V:Bands({ "row" })
     V.source = W.Choice(V, 110, function(v)
         source = v
@@ -148,7 +145,6 @@ function R.Build(f)
         end)
     end, fill)
     V.empty = V:Empty(440)
-    -- the chosen roll under the list, as in the timeline
     V.title = W.Text(V, T.FONT.title, 578)
     V.title:SetPoint("TOPLEFT", V.list, "BOTTOMLEFT", T.LAYOUT.TEXT_X, -6)
     V.detail = W.ScrollText(V)

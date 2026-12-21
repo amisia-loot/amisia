@@ -1,17 +1,11 @@
--- Amisia's measurement of its own CPU time (F-184, D-116, spec docs/specs/2026-11-12-leistung-messen.md).
--- Loaded right after the registry, before every file it measures; the command, the report and the
--- saved runs live in Core/PerfReport.lua (the last file of the TOC).
---
--- ns.Perf.Wrap(label, fn) gives a function that, while no measurement runs, checks one upvalue and
--- tail-calls fn; while one runs it times the call. Every number of a label is its own time ("self
--- time"): what a wrapped call inside it took counts for that call's label, not twice. So the labels
--- add up to Amisia's measured time. A call over SPIKE milliseconds of its own time is a spike.
--- Errors pass through unchanged (no pcall); the time of a call that failed is lost, and the
--- bookkeeping of nested calls starts again at the next frame.
---
--- Always on (without a measurement): the time from the top of the first TOC file to the end of the
--- last (Locales/Locale.lua stamps ns.PERF_T0) and the time of the bus handlers (ns.OnEvent, ns.Fire)
--- until the first PLAYER_ENTERING_WORLD after loading ("boot"): two clock reads per handler.
+-- Amisia's measurement of its own CPU time (F-184, D-116, docs/specs/2026-11-12-leistung-messen.md). Loaded right after the
+-- registry, before every file it measures; command, report and saved runs are in Core/PerfReport.lua (last TOC file).
+-- ns.Perf.Wrap(label, fn) gives a function that, while no measurement runs, checks one upvalue and tail-calls fn; while one
+-- runs it times the call. A label's number is its own ("self") time: wrapped calls inside count for their own label, so labels add
+-- up to Amisia's measured time. A call over SPIKE ms of own time is a spike. Errors pass through (no pcall); a failed call's time
+-- is lost and nested bookkeeping restarts next frame.
+-- Always on: the time from the first TOC file to the end of the last (Locales/Locale.lua stamps ns.PERF_T0) and the bus handlers
+-- (ns.OnEvent, ns.Fire) until the first PLAYER_ENTERING_WORLD after loading ("boot"): two clock reads per handler.
 local _, ns = ...
 ns.Load(function()
 
@@ -50,7 +44,7 @@ local function add(t, label, selfMs, incMs, kb)
     if selfMs > SPIKE then r.sp = r.sp + 1 end
 end
 
--- Begins a measured stretch: its start, its memory and the nested counters of the stretch around it.
+-- Begins a measured stretch: start, memory and the nested counters of the stretch around it.
 local function begin()
     local savedMs, savedKB = child, childKB
     child, childKB = 0, 0
@@ -62,7 +56,6 @@ end
 local function finish(label, t0, kb0, savedMs, savedKB)
     local dt = clock() - t0
     local dkb = gc("count") - kb0
-    -- another addon's debugprofilestart sets the clock back; a collection inside frees memory
     if dt < 0 then dt = 0 end
     if dkb < 0 then dkb = 0 end
     local selfMs, selfKB = dt - child, dkb - childKB
@@ -78,13 +71,11 @@ local function finishWith(label, t0, kb0, savedMs, savedKB, ...)
     return ...
 end
 
--- For a stretch that is no function call of its own (the core's own branch of the event frame, a
--- data build): local a, b, c, d = P.Begin() ... P.End(label, a, b, c, d). Only while P.on or P.boot.
+-- For a stretch that is no function call (the core's event frame branch, a data build): local a, b, c, d = P.Begin() ... P.End(label, a, b, c, d). Only while P.on or P.boot.
 P.Begin = begin
 P.End = finish
 
--- fn wrapped: untouched while no measurement runs; returns and errors pass through. Without a clock
--- fn itself comes back.
+-- fn wrapped: untouched while no measurement runs; returns and errors pass through. Without a clock fn itself comes back.
 function P.Wrap(label, fn)
     if not clock then return fn end
     return function(...)
@@ -94,8 +85,7 @@ function P.Wrap(label, fn)
     end
 end
 
--- pcall(fn, ...) timed under label (the bus and ns.Fire, which run their handlers protected anyway):
--- returns what pcall returns. Only while P.on or P.boot.
+-- pcall(fn, ...) timed under label (the bus and ns.Fire, which run handlers protected anyway): returns what pcall returns. Only while P.on or P.boot.
 function P.PCall(label, fn, ...)
     local t0, kb0, savedMs, savedKB = begin()
     return finishWith(label, t0, kb0, savedMs, savedKB, pcall(fn, ...))
@@ -117,10 +107,9 @@ function P.Label(prefix, key)
     return s
 end
 
--- "Raid/Rolls:123": where the Lua function level steps up from the caller of Where stands (1: the
--- caller itself, 2: its caller), from debugstack; nil without it. The stack's frames without a file of
--- Amisia's (C functions such as pcall, tail calls) and those of this file are skipped, so the count
--- does not depend on how the client numbers its levels. Only at registration, never per call.
+-- "Raid/Rolls:123": where the function level steps above the caller of Where stands (1: the caller, 2: its caller), from
+-- debugstack; nil without it. Frames without an Amisia file (C functions, tail calls) and this file's are skipped, so the count
+-- does not depend on how the client numbers levels. Only at registration, never per call.
 function P.Where(level)
     if type(debugstack) ~= "function" then return nil end
     local ok, s = pcall(debugstack, 1, 8, 0)
@@ -145,14 +134,11 @@ function P.HandlerLabel(kind, name, where)
     return ("%s %s %s"):format(kind, tostring(name), where or "?")
 end
 
----------------------------------------------------------------------------
 -- The running measurement
----------------------------------------------------------------------------
 local frame
 local frames, frameMs, combat = 0, 0, 0
 
 local function onFrame(_, elapsed)
-    -- no Amisia code is running between two frames: a failed call left nothing open
     child, childKB = 0, 0
     elapsed = elapsed or 0
     frames = frames + 1

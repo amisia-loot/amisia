@@ -1,19 +1,9 @@
--- Feedback (F-130, spec docs/specs/2026-11-05-feedback.md, D-61): a bug report or a wish from any
--- player to the author, in game. The report goes as invisible addon messages (WHISPER, kind FB: one
--- part with the details, then up to three parts of text) to the author's character; when he is
--- offline (the server's "not online" line, swallowed, or no answer within ACK_WAIT) it waits in
--- AmisiaDB.feedback.out and is tried again (after a login in 2-5 minutes, then every 30 minutes at
--- most, never in combat, the lockdown or an instance, MAX_TRIES tries, then "nicht zugestellt").
--- Only the author's client takes FB; it keeps the report in the inbox and answers FA ("angekommen").
--- Strangers may send, so the receiver caps everything: 3 reports per sender and day, 500 characters,
--- 4 parts within 60 s, 300 reports in the inbox (the oldest done ones go first), codes and bars
--- stripped, the sender only from the server's name, blocked senders dropped. Also keeps the last Lua
--- error naming Amisia (the client's error handler, chained) for "Fehler anhängen", and counts them.
--- A bug also carries its context (F-275): the client build, the group, the instance with its
--- difficulty and the Amisia errors since the login, as codes in part 1's field 12 (see ctxOf).
--- Saved: AmisiaDB.feedback { v = 1, seq, out = { { id, kind = B/W, text, meta, at, state, tries, next } },
--- inbox = { { id, from, kind, text, meta, at, done, new } }, day = { date, n }, recv = { date, n = { [lower
--- name] = n } }, blocked = { [lower name] = true }, err = { m, at } }; meta = { v, g, loc, cls, lvl, page, err, ctx }.
+-- Feedback (F-130, D-61, docs/specs/2026-11-05-feedback.md): a bug report or wish to the author, in game, as invisible WHISPER addon messages
+-- (kind FB: one details part, up to three text parts). When he is offline (swallowed "not online" line, or no answer within ACK_WAIT) it waits in
+-- AmisiaDB.feedback.out and is retried (never in combat, lockdown or an instance; MAX_TRIES, then "nicht zugestellt"). Only the author's client
+-- takes FB, keeps it in the inbox, answers FA. Strangers may send, so the receiver caps everything: 3 reports per sender and day, 500 characters,
+-- 4 parts within 60 s, 300 in the inbox, codes and bars stripped, sender only from the server's name, blocked senders dropped. Also keeps the last
+-- Lua error naming Amisia (chained error handler) for "Fehler anhängen". A bug carries its context (F-275) as codes in part 1's field 12 (ctxOf).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -21,9 +11,7 @@ local L = ns.L
 local Fb = {}
 ns.Feedback = Fb
 
--- The author's characters (D-61): who receives. game: the client (ns.GAME) the character lives on;
--- faction: his faction (a whisper does not cross it); the realm is not checked (Forever's realm of the
--- author is not written down here; a player of another realm just waits until MAX_TRIES).
+-- The author's characters (D-61): who receives. game: the client (ns.GAME) it lives on; faction: his faction (a whisper does not cross it); the realm is not checked (a player of another realm just waits until MAX_TRIES).
 Fb.AUTHORS = { { name = "Vulo Vultrox", game = "forever", faction = "Horde" } }
 
 Fb.MAX_CHARS = 500      -- characters of a report's text
@@ -59,9 +47,7 @@ local function fbData() return AmisiaDB and type(AmisiaDB.feedback) == "table" a
 
 local function changed() ns.Fire("FEEDBACK") end
 
----------------------------------------------------------------------------
 -- Text: plain, valid UTF-8, counted in characters
----------------------------------------------------------------------------
 local CHAR = "[%z\1-\127\194-\244][\128-\191]*"
 
 -- Characters of s (valid UTF-8 sequences).
@@ -72,9 +58,7 @@ function Fb.Chars(s)
     return n
 end
 
--- s as plain text: colour codes, links (their shown text stays), textures and every other bar away,
--- control characters but the line break away, only valid UTF-8, at most three line breaks in a row,
--- trimmed; cut to max characters when max is given.
+-- s as plain text: colour codes, links (their text stays), textures and other bars away, control characters but the line break away, valid UTF-8 only, at most three line breaks in a row, trimmed; cut to max characters.
 function Fb.Clean(s, max)
     if type(s) ~= "string" then return "" end
     s = s:gsub("\r\n?", "\n")
@@ -129,9 +113,7 @@ local function today(t) return date("%Y-%m-%d", t or epoch()) end
 
 local function lowName(n) return type(n) == "string" and n:lower() or "" end
 
----------------------------------------------------------------------------
 -- Who is the author, can he be reached
----------------------------------------------------------------------------
 local function myName() return ns.UnitFullName("player") end
 
 local function authorNamed(name)
@@ -151,8 +133,7 @@ local function myFaction()
     return ok and ns.Plain(f) or nil
 end
 
--- The author characters a report can go to from here (this client, the faction), in list order; an
--- empty list when none.
+-- The author characters a report can go to from here (this client, the faction), in list order; empty when none.
 function Fb.Targets()
     local out, fac = {}, myFaction()
     for _, a in ipairs(Fb.AUTHORS) do
@@ -166,9 +147,7 @@ function Fb.Reachable()
     return Fb.IsAuthor() or #Fb.Targets() > 0
 end
 
----------------------------------------------------------------------------
 -- The last Amisia error (for "Fehler anhängen")
----------------------------------------------------------------------------
 local lastErr   -- { m, at } before AmisiaDB is there
 local errCount = 0   -- the Amisia errors noted since the login (F-275)
 
@@ -183,8 +162,7 @@ local function noteError(msg)
     if fb then fb.err = lastErr end
 end
 
--- Amisia chains itself in front of the client's error handler (whatever is set when it loads):
--- every error goes on to it unchanged, Amisia only notes one that names Amisia.
+-- Amisia chains itself in front of the client's error handler: every error goes on unchanged, Amisia only notes one that names Amisia.
 do
     local okGet, prev = pcall(function() return geterrorhandler and geterrorhandler() end)
     local set = _G.seterrorhandler
@@ -203,9 +181,7 @@ function Fb.LastError()
     return e and e.m or nil
 end
 
----------------------------------------------------------------------------
 -- Saved data
----------------------------------------------------------------------------
 local int = ns.Int
 
 local function isId(v) return type(v) == "string" and #v <= 20 and v:match("^%d+%-%d+$") ~= nil end
@@ -215,11 +191,8 @@ local function plainField(v, max)
     return v
 end
 
----------------------------------------------------------------------------
--- The context of a bug (F-275): codes joined by ",", the instance last (its name may hold a comma):
--- b<version>/<build>, r<n> (raid) / p<n> (party) / s (alone), e<Amisia errors since the login>,
--- i<difficulty id>:<instance name>. Codes, so the author reads it in his own language; at most CTX_MAX.
----------------------------------------------------------------------------
+-- The context of a bug (F-275): codes joined by ",", the instance last (its name may hold a comma): b<version>/<build>, r<n> raid /
+-- p<n> party / s alone, e<Amisia errors since login>, i<difficulty id>:<instance name>. Codes, so the author reads it in his own language; at most CTX_MAX.
 local CTX_MAX = 120   -- characters (the sender: bytes) of the context
 local CTX_NAME = 60   -- characters of the instance name
 
@@ -233,8 +206,7 @@ local function cutBytes(s, bytes)
     return cur
 end
 
--- The context read: { b = version, n = build, grp = "r"/"p"/"s", size, e, diff, inst }; bad or
--- unknown codes are dropped.
+-- The context read: { b = version, n = build, grp = "r"/"p"/"s", size, e, diff, inst }; bad or unknown codes dropped.
 local function parseCtx(s)
     local c = {}
     if type(s) ~= "string" then return c end
@@ -273,16 +245,14 @@ local function ctxSegments(c)
     return out
 end
 
--- A context as it may be kept: cleaned (codes and bars away, CTX_MAX characters), only known codes;
--- nil when nothing is left ("-" too). Strangers send it (D-61).
+-- A context as it may be kept: cleaned (codes and bars away, CTX_MAX characters), known codes only; nil when nothing is left. Strangers send it (D-61).
 local function shapeCtx(s)
     if type(s) ~= "string" or s == "" or s == "-" then return nil end
     local segs = ctxSegments(parseCtx(Fb.Clean(s, CTX_MAX)))
     return #segs > 0 and table.concat(segs, ",") or nil
 end
 
--- A kept context in at most bytes bytes: the instance name shorter, then codes dropped from the end;
--- nil when none fits.
+-- A kept context in at most bytes bytes: the instance name shorter, then codes dropped from the end; nil when none fits.
 local function fitCtx(ctx, bytes)
     local segs = ctxSegments(parseCtx(ctx))
     while #segs > 0 do
@@ -295,8 +265,7 @@ local function fitCtx(ctx, bytes)
     return nil
 end
 
--- This client's context now (raw codes, shaped by shapeMeta): the build, the group, the instance with
--- its difficulty (none outside), the Amisia errors since the login.
+-- This client's context now (raw codes, shaped by shapeMeta): build, group, instance with difficulty (none outside), Amisia errors since login.
 local function ctxNow()
     local segs = {}
     local okB, ver, build = pcall(GetBuildInfo)
@@ -336,8 +305,7 @@ local function shapeMeta(m)
     }
 end
 
--- Shapes AmisiaDB.feedback: every entry checked (bad ones dropped), a report still "unterwegs"
--- waits again, the lists capped. Twice changes nothing.
+-- Shapes AmisiaDB.feedback: every entry checked (bad ones dropped), a report still "unterwegs" waits again, lists capped. Idempotent.
 function ns.FeedbackLoaded(root, now)
     now = now or epoch()
     local fb = type(root.feedback) == "table" and root.feedback or {}
@@ -392,8 +360,7 @@ function ns.FeedbackLoaded(root, now)
     return fb
 end
 
--- The lists capped: own reports OUT_MAX (delivered and lost ones go first), the inbox INBOX_MAX (the
--- oldest done ones first, then the oldest open ones).
+-- The lists capped: own reports OUT_MAX (delivered and lost first), the inbox INBOX_MAX (oldest done, then oldest open).
 function Fb.Trim(fb)
     local function drop(list, max, first)
         while #list > max do
@@ -420,9 +387,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     end
 end)
 
----------------------------------------------------------------------------
 -- Sending
----------------------------------------------------------------------------
 local inPvP = function()
     local ok, _, kind = pcall(GetInstanceInfo)
     if ok and (kind == "pvp" or kind == "arena") then return true end
@@ -434,8 +399,7 @@ local inPvP = function()
     return false
 end
 
--- Whether a report may go now: messages work, no combat, no lockdown, no battleground or arena;
--- a retry (retry) also not in any instance. false and the reason otherwise.
+-- Whether a report may go now: messages work, no combat, lockdown, battleground or arena; a retry also not in any instance. false and the reason otherwise.
 function Fb.CanSend(retry)
     if not ns.CommAvailable() then return false, L["Addon-Nachrichten sind nicht verfügbar."] end
     if InCombatLockdown() then return false, L["Im Kampf."] end
@@ -448,8 +412,7 @@ function Fb.CanSend(retry)
     return true
 end
 
--- The details that go with a report (shown under the field): Amisia version, game, client language,
--- class, level, the page open before; for a bug the last Amisia error when withErr and its context (F-275).
+-- The details that go with a report: Amisia version, game, client language, class, level, the page open before; for a bug the last Amisia error (withErr) and its context (F-275).
 function Fb.Meta(kind, withErr)
     local _, cls = UnitClass("player")
     local lvl = tonumber(ns.Plain(UnitLevel("player")))
@@ -490,16 +453,13 @@ function Fb.MetaText(meta)
     return table.concat(parts, " · ")
 end
 
--- The FB messages of a report: the details first, then the text in pieces; nil when it is too long.
--- Field 12 of the details, the context (F-275), takes what the message leaves (it is shortened, never
--- the error); old clients ignore it.
+-- The FB messages of a report: details first, then the text in pieces; nil when too long. Field 12 (the context, F-275) takes what the message leaves (shortened, never the error); old clients ignore it.
 local function messages(e)
     local list = pieces(e.text)
     if #list == 0 or #list > TEXT_PARTS then return nil end
     local m, n = e.meta, #list + 1
     local first = { e.id, "1", tostring(n), e.kind, m.v or "?", m.g or "f", m.loc or "enUS", m.cls or "-",
                     tostring(m.lvl or 0), m.page or "-", m.err and cutEscaped(m.err, ERR_BYTES) or "-" }
-    -- the envelope: protocol, kind, a tab before every field (Comm.lua)
     local used = #tostring(ns.SYNC_PROTO) + 2 + #first
     for _, f in ipairs(first) do used = used + #f end
     local room = (ns.COMM_MAX_TEXT or 250) - used - 1
@@ -527,15 +487,13 @@ local function sendTo(e, idx)
     local at = GetTime()
     f.idx, f.at = idx, at
     lastSendTo, lastSendAt = a.name, at
-    -- no answer within ACK_WAIT: the try failed (unless a later send to the next character runs)
     C_Timer.After(ACK_WAIT, function()
         if flight[e.id] == f and f.at == at then failed(e, false) end
     end)
     return true
 end
 
--- A try failed (no answer, or "not online"): the next author character of the list, else the report
--- waits again (or is lost after MAX_TRIES).
+-- A try failed (no answer, or "not online"): the next author character, else the report waits again (or is lost after MAX_TRIES).
 failed = function(e, offline)
     local f = flight[e.id]
     if f and offline and targetOf(f.idx + 1) then
@@ -596,8 +554,7 @@ end
 
 local storeReport
 
--- Sends a report: kind "B" (bug) or "W" (wish), the text (cleaned, 1-500 characters), withErr: a
--- bug takes the last Amisia error along. Returns true, or nil and the reason (shown in the chat).
+-- Sends a report: kind "B" or "W", text (cleaned, 1-500 characters), withErr: a bug takes the last Amisia error along. Returns true, or nil and the reason (shown in chat).
 function Fb.Submit(kind, text, withErr)
     local fb = fbData()
     if not fb then return nil, L["Amisia ist noch nicht geladen."] end
@@ -612,7 +569,6 @@ function Fb.Submit(kind, text, withErr)
     local e = { id = newId(fb), kind = kind, text = text, meta = Fb.Meta(kind, withErr), at = epoch(), state = "wait", tries = 0, next = 0 }
     if not messages(e) then return nil, L["Der Text ist zu lang (viele Sonderzeichen)."] end
     fb.day.n = fb.day.n + 1
-    -- the author himself: straight into the inbox, nothing is sent
     if Fb.IsAuthor() then
         e.state = "done"
         table.insert(fb.out, e)
@@ -680,10 +636,7 @@ ns.OnEvent("PLAYER_LOGIN", function()
     end
 end)
 
----------------------------------------------------------------------------
--- "Not online": the server's line for a whisper to an offline name, swallowed when it is the author
--- Amisia just sent to
----------------------------------------------------------------------------
+-- "Not online": the server's line for a whisper to an offline name, swallowed when it is the author Amisia just sent to
 local function offlineName(text)
     text = ns.Plain(text)
     local pattern = ns.TemplatePattern(_G.ERR_CHAT_PLAYER_NOT_FOUND_S)
@@ -723,9 +676,7 @@ do
     end
 end
 
----------------------------------------------------------------------------
 -- The author's client: the inbox
----------------------------------------------------------------------------
 local sets = {}     -- lower sender -> { id, n, got = { [part] = fields }, at }
 local told = false  -- the session's chat summary went
 local acked = {}    -- "<lower sender>:<id>" -> GetTime of the last answer to a report sent again
@@ -865,7 +816,6 @@ ns.CommOn("FB", function(sender, f, chan)
     local from = ns.FullName(ns.StripOwnRealm(sender) or sender)
     if not from or #from > NAME_MAX or from:find("[%c|]") or fb.blocked[from:lower()] then return end
     local id, part, n = f[1], tonumber(f[2]), tonumber(f[3])
-    -- a report already in the inbox: only the answer again (its FA got lost), once in REACK_GAP
     for _, e in ipairs(fb.inbox) do
         if e.id == id and e.from:lower() == from:lower() then
             local k, t = from:lower() .. ":" .. id, GetTime()
@@ -880,7 +830,6 @@ ns.CommOn("FB", function(sender, f, chan)
     local low, t = from:lower(), GetTime()
     local s = sets[low]
     if s and (s.id ~= id or t - s.at > SET_WAIT) then
-        -- one open report per sender: a newer one replaces an old one only after its time ran out
         if t - s.at <= SET_WAIT then return end
         s = nil
     end
@@ -897,9 +846,7 @@ ns.CommOn("FB", function(sender, f, chan)
     finish(fb, from, sender, s)
 end)
 
----------------------------------------------------------------------------
 -- The sender's client: "angekommen"
----------------------------------------------------------------------------
 ns.CommOn("FA", function(sender, f, chan)
     if chan ~= "WHISPER" then return end
     local name = ns.StripOwnRealm(sender) or sender

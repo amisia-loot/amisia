@@ -1,22 +1,21 @@
--- Settings: built from the registered sections; changed rows carry a dot and a reset button. The page
--- shows one section (chosen in the page list, which lists the sections under their tabs while this page
--- is open: UI/MainFrame.lua), the sections of a page (its head button "Einstellungen", with "Zurück zu
--- <Seite>"), or, while the search box holds text, the hits of every section (D-49).
+-- Settings: built from the registered sections; changed rows carry a dot and a reset button. Shows one section (chosen in the
+-- page list, UI/MainFrame.lua), the sections of a page (head button "Einstellungen"), or the hits of every section while
+-- the search box has text (D-49).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 local GOLD = W.GOLD
 local ROW_H, LABEL_W = 26, 300
-local RESET_GAP = 8   -- the reset button right of its control
+local RESET_GAP = 8 -- the reset button right of its control
 
-local rows = {}   -- path -> row
+local rows = {} -- path -> row
 local scroll, child, page
-local touched     -- the path of the row the player changed last: it keeps its place on screen
-local placeAgain  -- while set: put that row back in place when the client takes the new scroll range
-local query = ""  -- the search text, folded (ns.Fold; "" shows the chosen sections)
-local fromTop     -- the next layout starts at the top (a new search)
-local forPage     -- the page whose sections show (its head button); nil: the chosen section
+local touched -- the path of the row the player changed last: it keeps its place on screen
+local placeAgain -- while set: put that row back in place when the client takes the new scroll range
+local query = "" -- the search text, folded (ns.Fold; "" shows the chosen sections)
+local fromTop -- the next layout starts at the top (a new search)
+local forPage -- the page whose sections show (its head button); nil: the chosen section
 
 function ns.SettingsRows() return rows end
 
@@ -84,8 +83,7 @@ local function makeRow(it)
     if it.type ~= "button" and it.type ~= "desc" then
         -- the client's reset button (a chip's atlas carries a dropdown arrow, at 20 px it read "x >")
         r.reset = W.ResetButton(r, T.RESET, function() touched = path; ns.Reset(path); ns.Refresh() end)
-        -- right beside its control (D-57: a column 160 px on stood far from a checkbox); without one where
-        -- the widest control would end
+        -- right beside its control (D-57); without one where the widest control would end
         if r.control then
             r.reset:SetPoint("LEFT", r.control, "RIGHT", RESET_GAP, 0)
         else
@@ -129,8 +127,7 @@ local function hit(text)
     return type(text) == "string" and ns.Fold(text):find(query, 1, true) ~= nil
 end
 
--- An item matches by its label, its tip or the names of its choices (ns.SettingHits, shared with the
--- main window's search); a section by its name.
+-- An item matches by label, tip or choice names (ns.SettingHits, shared with the main window's search); a section by its name.
 local function itemHits(it) return ns.SettingHits(it, query) end
 
 -- The offset of a placed row or header from the top of the list (W.Column anchors TOPLEFT).
@@ -141,9 +138,8 @@ local function topOf(f)
     end
 end
 
--- A setting can show or hide whole sections above it (the view, the expert mode): before the new
--- layout, remember the row the player just changed (else the topmost row in view) and how far below
--- the top of the view it sits; the returned function scrolls so that it sits there again.
+-- A setting can show or hide sections above it: remember the row the player changed (else the topmost in view) and its
+-- offset; the returned function scrolls so it sits there again.
 local function holdPlace()
     local top, h = scroll:GetVerticalScroll() or 0, scroll:GetHeight() or 0
     local anchor = touched and rows[touched]
@@ -168,9 +164,8 @@ local function holdPlace()
     end
     return function()
         apply()
-        -- the client takes the new scroll range later (and its scroll bar then keeps the old share
-        -- of the range, which moved the row when sections came in): place again on the range change
-        -- and on the next frame, for a moment
+        -- the client takes the new scroll range later (its bar keeps the old share and moved the row): place again on the range change
+        -- and on the next frame
         placeAgain = apply
         if C_Timer and C_Timer.After then
             C_Timer.After(0, apply)
@@ -179,7 +174,7 @@ local function holdPlace()
     end
 end
 
--- The window state of the main window (settings.window): section, the section chosen last.
+-- Window state of the main window (settings.window): section, the section chosen last.
 local function windowState()
     local s = AmisiaDB and AmisiaDB.settings
     if type(s) ~= "table" then return {} end
@@ -187,7 +182,7 @@ local function windowState()
     return s.window
 end
 
--- The section shown: the one chosen last while it is visible, else the first visible one.
+-- The section shown: the one chosen last while visible, else the first visible one.
 local function chosenSection()
     local groups = ns.SettingsGroups()
     local want = windowState().section
@@ -199,8 +194,7 @@ local function chosenSection()
     return groups[1] and groups[1].sections[1] or nil
 end
 
--- What the page list shows under "Einstellungen": the chosen section's key, or the keys of the
--- sections a page's head button opened (set); nil while the search box holds text.
+-- What the page list shows under "Einstellungen": the chosen section's key, or the keys a page's head button opened; nil while searching.
 function ns.SettingsChosen()
     if query ~= "" then return nil end
     if forPage then
@@ -234,7 +228,6 @@ function ns.ShowSettingsSection(key)
     forPage = nil
     clearSearch()
     fromTop = true
-    -- showing the page refreshes it
     if ns.ShowPage then ns.ShowPage("settings") end
 end
 
@@ -244,7 +237,6 @@ function ns.ShowSettingsFor(pageKey)
     forPage = pageKey
     clearSearch()
     fromTop = true
-    -- showing the page refreshes it
     if ns.ShowPage then ns.ShowPage("settings") end
 end
 
@@ -268,15 +260,13 @@ end
 ns.RegisterPanel{ key = "settings", label = L["Einstellungen"], sub = L["Alles, was du an Amisia einstellen kannst."], icon = "Interface\\Icons\\Trade_Engineering", order = 900, group = "amisia",
     create = function(parent)
         local f = W.Page(parent)
-        -- the head row: the search, beside it how many settings it finds; on the right "Zurück zu
-        -- <Seite>" (the sections of a page) and "Zurücksetzen" (the shown sections)
+        -- head row: search and hit count; right "Zurück zu <Seite>" and "Zurücksetzen"
         local top = f:Bands({ "row" })
         f.search = W.SearchBox(f, 220, nil, L["Einstellung suchen"])
         f.search:HookScript("OnTextChanged", function(self)
             local text = ns.Fold((self:GetText() or ""):match("^%s*(.-)%s*$"))
             if text == query then return end
             query = text
-            -- a new search starts at the top of what it finds
             touched, fromTop = nil, true
             ns.Refresh()
         end)
@@ -353,7 +343,6 @@ ns.RegisterPanel{ key = "settings", label = L["Einstellungen"], sub = L["Alles, 
                     end
                     h:Show()
                     placed[h] = true
-                    -- a section after the first starts a section gap lower
                     column[#column + 1] = { h, gap = #column > 0 and T.SECTION_GAP or 0, right = 0 }
                     for _, it in ipairs(shown) do
                         local r = rows[it.key] or makeRow(it)
@@ -367,10 +356,9 @@ ns.RegisterPanel{ key = "settings", label = L["Einstellungen"], sub = L["Alles, 
         end
         for _, h in pairs(headers) do if not placed[h] then h:Hide() end end
         for _, r in pairs(rows) do if not placed[r] then r:Hide() end end
-        -- the headers span the width, the rows keep theirs; the last section's gap ends the list
+        -- the headers span the width, the rows keep theirs
         local bottom = W.Column(child, column, 0, 0, 0)
         child:SetHeight(math.max(10, -bottom + (#column > 0 and T.SECTION_GAP or 0)))
-        -- the head: "Zurück zu <Seite>" for the sections of a page, "Zurücksetzen" while one is changed
         local from = not searching and forPage and ns.Panel(forPage)
         if from then
             page.back:SetText(L["Zurück zu %s"]:format(from.label))

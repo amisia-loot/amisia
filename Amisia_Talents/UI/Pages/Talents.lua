@@ -1,21 +1,11 @@
--- The page "Talente" and the window "Talentrechner" (AmisiaTalentFrame): WoW Forever's talent
--- trees of every class in the look of the game's classic three-tree talent window: three panels
--- side by side in a thin gold-brown frame, each on its part of the client's class art, its name and
--- points centred at the top (right-click there or its red X on hover resets the tree), a 4 x 7 grid
--- of square icons with a thin square frame and a rank plate, straight gold lines for the
--- prerequisites; over them the line "Stufe · Verfügbar · Verteilt · Übrig". Left click +1, right
--- click -1, shift for all ranks; the tooltip names what a talent still needs. Level and the Talented
--- perk set the free points; each class keeps two plans as share codes, "Primär" and "Sekundär". The
--- own class can load its talents from the game. The rules live in Talents.lua, the sizes and colours
--- in ns.Theme.TALENT.
--- D-76: on the page the classes (with their crests), the two plans and the actions (Eigene laden,
--- Plan leeren, Build importieren, Build exportieren) are marks of the side bar (jumps/jump);
--- the window has no side bar and keeps its own controls (class picker, plan tabs, buttons).
--- One builder (buildView) draws the view for a parent in a size profile: TALENT.PAGE on the page in
--- the main window (it grows with the window, T.PAGE_W_NOW and T.PAGE_H), TALENT.BIG in the window.
--- Both views show the one plan (S below): a click in one changes the other on its refresh. The
--- window is moved and scaled on its own (settings talentWindow and ui.talentScale, Ctrl + mouse
--- wheel over it).
+-- The page "Talente" and the window "Talentrechner" (AmisiaTalentFrame): Forever's talent trees of every class in the look of
+-- the game's classic three-tree window: three panels on the client's class art, name and points at the top (right-click there or
+-- the red X resets the tree), a 4 x 7 grid of square icons with a rank plate, gold prerequisite lines, the line "Stufe ·
+-- Verfügbar · Verteilt · Übrig". Left click +1, right click -1, Shift all ranks. Level and the Talented perk set the free points;
+-- each class keeps two plans as share codes ("Primär", "Sekundär"). Rules: Talents.lua; sizes and colours: ns.Theme.TALENT.
+-- D-76: on the page the classes, plans and actions are marks of the side bar; the window has no side bar and keeps its own
+-- controls. One builder (buildView) draws a view in a size profile (TALENT.PAGE grows with the main window, T.PAGE_W_NOW and
+-- T.PAGE_H; TALENT.BIG in the window); both show the one plan (S below). The window is moved and scaled on its own (settings talentWindow, ui.talentScale).
 local ADDON, ns = ...
 ns.Load(function()
 local W, T, Theme = ns.W, ns.Talents, ns.Theme
@@ -33,12 +23,10 @@ local TURN = { down = 0, right = math.pi / 2, left = -math.pi / 2, up = math.pi 
 local HINT = L["Linksklick: +1 · Rechtsklick: -1 · Shift: alle Ränge"]
 local SHORT_HINT = L["Linksklick + · Rechtsklick -"]
 
--- what both views show: the plan of the shown class, the talents in the game (own class)
 local S = { plan = nil, live = nil }
 local page, big, win
 local refreshView
 
--- the plan both views show (tests and the snapshot scene); nil opens the class's saved plan again
 function ns.TalentsPlan() return S.plan end
 function ns.TalentsSetPlan(plan) S.plan = plan end
 
@@ -54,20 +42,17 @@ local function points()
     return T.PointsAt(s.level or 60, s.talented or 0)
 end
 
--- the views built so far (the page, the window's)
 local function eachView(fn)
     if page then fn(page) end
     if big then fn(big) end
 end
 
--- Refreshes both views: the page through the main window (only while it shows the page), the
--- window's while it is open.
+-- Refreshes both views: the page through the main window (only while it shows the page), the window's while it is open.
 local function refreshAll()
     ns.Refresh()
     if big and win and win:IsShown() then refreshView(big) end
 end
 
--- the message under the trees, in both views
 local function say(text, isError)
     eachView(function(v)
         v.msg:SetText(text or "")
@@ -79,8 +64,7 @@ local function save()
     T.SavePlan(S.plan)
 end
 
--- The plan a class opens with: its saved one in the shown slot, else (the own class, slot 1) the
--- talents in the game.
+-- The plan a class opens with: its saved one in the shown slot, else (the own class, slot 1) the talents in the game.
 local function openPlan(cls)
     local plan, saved = T.LoadPlan(cls)
     if not saved and T.Slot() == 1 and cls == playerClass() then
@@ -99,7 +83,6 @@ local function chooseClass(cls)
     refreshAll()
 end
 
--- The other plan slot of the shown class: the current plan saved, the slot's plan opened.
 local SLOTS = { { 1, L["Primär"] }, { 2, L["Sekundär"] } }
 local function chooseSlot(slot)
     if slot == T.Slot() then return end
@@ -111,7 +94,6 @@ local function chooseSlot(slot)
     refreshAll()
 end
 
--- The talents in the game as the plan (the own class).
 local function loadLive()
     local plan, info = T.Live()
     if not plan then
@@ -125,7 +107,6 @@ local function loadLive()
     refreshAll()
 end
 
--- Every point out of the shown plan.
 local function resetPlan()
     if not S.plan then return end
     T.Reset(S.plan)
@@ -134,9 +115,7 @@ local function resetPlan()
     refreshAll()
 end
 
----------------------------------------------------------------------------
 -- The tooltip of a talent
----------------------------------------------------------------------------
 local function tooltip(btn)
     local n, plan = btn.node, S.plan
     if not n or not plan then return end
@@ -185,11 +164,8 @@ local function click(btn, button)
     if GameTooltip.IsOwned and GameTooltip:IsOwned(btn) then tooltip(btn) end
 end
 
----------------------------------------------------------------------------
 -- Building: the trees, the buttons and arrows of the shown class
----------------------------------------------------------------------------
--- A square ring of four colour textures around frame b: its outer edge out px outside b (negative:
--- inside), size px thick. Returns the four textures.
+-- A square ring of four colour textures around frame b: its outer edge out px outside b (negative: inside), size px thick. Returns the four textures.
 local function ring(b, out, size, layer, r, g, bl, a)
     local function edge(p1, x1, y1, p2, x2, y2, w, h)
         local t = b:CreateTexture(nil, layer)
@@ -206,9 +182,7 @@ local function ring(b, out, size, layer, r, g, bl, a)
              edge("TOPRIGHT", out, out - size, "BOTTOMRIGHT", out, -out + size, size, nil) }
 end
 
--- A talent button as in the classic talent window, in the sizes of profile P: the square icon, a
--- thin square frame around it tinted by the state, a soft gold glow outside the frame when the
--- talent is full, the rank on a dark plate over the icon's lower right edge.
+-- A talent button as in the classic talent window, in the sizes of profile P: the square icon, a thin square frame tinted by the state, a gold glow when full, the rank on a dark plate over the icon's lower right edge.
 local function talentButton(tree, P)
     local size = P.ICON + 2 * TT.FRAME
     local b = CreateFrame("Button", nil, tree)
@@ -240,7 +214,6 @@ local function talentButton(tree, P)
     return b
 end
 
--- state: locked (a tier or prerequisite missing), free (reachable, no point), partial, maxed
 local function setState(b, state)
     b.state = state
     local c = TT.FRAME_COLOR[state] or TT.FRAME_COLOR.locked
@@ -258,9 +231,7 @@ local function setState(b, state)
     b.rank:SetTextColor(rc[1], rc[2], rc[3])
 end
 
--- A line from the prerequisite src to node dst (both on one tree, one column or one row: the
--- client's data has no other), drawn behind the buttons, with an arrow head in the gap before dst;
--- its textures come from the tree's pool (a class switch reuses them, nothing is made again).
+-- A line from the prerequisite src to node dst (both on one tree, one column or one row: the data has no other), drawn behind the buttons, with an arrow head in the gap before dst; textures come from the tree's pool (a class switch reuses them).
 local function arrow(tree, P, srcBtn, dstBtn, src, dst)
     tree.arrowPool = tree.arrowPool or {}
     tree.arrowsUsed = (tree.arrowsUsed or 0) + 1
@@ -274,7 +245,6 @@ local function arrow(tree, P, srcBtn, dstBtn, src, dst)
     a.head:ClearAllPoints()
     a.line:Show()
     a.head:Show()
-    -- the head sits in the gap, its tip on dst's frame; the line runs under the head's back half
     local tip, back = P.ARROW / 2, P.ARROW - 2
     if src[F.COL] == dst[F.COL] then
         a.dir = src[F.ROW] < dst[F.ROW] and "down" or "up"
@@ -306,7 +276,6 @@ local function arrow(tree, P, srcBtn, dstBtn, src, dst)
     return a
 end
 
--- gold when the prerequisite is full, dark grey while it is not
 local function paintArrow(a, plan)
     local met = T.Rank(plan, a.src) >= T.Node(plan.class, a.src)[F.MAX]
     local atlas = met and "talents-arrow-head-yellow" or "talents-arrow-head-gray"
@@ -316,7 +285,6 @@ local function paintArrow(a, plan)
     if hasAtlas(atlas) and a.head:SetAtlas(atlas) then a.head:Show() else a.head:Hide() end
 end
 
--- Throws away the buttons and arrows of the class view v showed before and builds the ones of cls.
 local function buildClass(v, cls)
     for _, b in pairs(v.buttons) do b:Hide() end
     for _, a in pairs(v.arrows) do a.line:Hide() a.head:Hide() end
@@ -368,15 +336,12 @@ local function resetTree(t)
     refreshAll()
 end
 
--- A tree in profile P: a dark panel, its head centred at the top (the name large and gold,
--- "N Punkte" small under it). The head takes the mouse: a right click resets the tree, hovering
--- shows its red X.
+-- A tree in profile P: a dark panel, its head centred at the top (name large and gold, "N Punkte" small under it). The head takes the mouse: a right click resets the tree, hovering shows its red X.
 local function makeTree(f, P, t)
     local tree = CreateFrame("Frame", nil, f)
     tree:SetSize(P.TREE_W, P.TREE_H)
     local g = TT.TREE_GROUND
     tree.ground = W.Flat(tree, g[1], g[2], g[3], g[4])
-    -- the tree's part of the client's class art (paintArt), over the dark ground
     tree.bg = tree:CreateTexture(nil, "BACKGROUND", nil, 1)
     tree.bg:SetPoint("TOPLEFT", 1, -1)
     tree.bg:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -388,7 +353,6 @@ local function makeTree(f, P, t)
     head:SetPoint("TOPRIGHT", 0, 0)
     head:SetHeight(P.HEAD_H)
     head:EnableMouse(true)
-    -- the name keeps the X's room free on both sides, so it stays centred
     local nameW = P.TREE_W - 2 * (TT.RESET + TT.RESET_X + 2)
     tree.nameRoom = 2 * (TT.RESET + TT.RESET_X + 2)
     tree.name = W.Text(head, P.NAME_FONT, nameW)
@@ -422,7 +386,6 @@ local function makeTree(f, P, t)
     return tree
 end
 
--- A code typed or pasted into the box of view v.
 local function onCode(v, text)
     if not v or (S.plan and text == T.Encode(S.plan)) then return end
     -- an empty box (the import mark emptied it, nothing pasted): the plan's code again, no error
@@ -447,12 +410,9 @@ local function onCode(v, text)
     refreshAll()
 end
 
--- The width of a view in profile P: three trees and the two gaps between them.
 local function viewWidth(P) return 3 * P.TREE_W + 2 * P.TREE_GAP end
 
--- The tree's part of the client's class art: the third of talent-background-<class> under tree t,
--- cut to the tree's shape (as wide as the tree's height allows, centred in the third); without the
--- atlas only the dark ground.
+-- The tree's part of the client's class art: the third of talent-background-<class> under tree t, cut to the tree's shape; without the atlas only the dark ground.
 local function paintArt(f, cls)
     local name = "talent-background-" .. cls:lower()
     local info = hasAtlas(name) and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
@@ -485,17 +445,13 @@ local function paintArt(f, cls)
     f.bgClass = cls
 end
 
--- A talent's button at its row and column of the grid.
 local function placeButton(f, b)
     local G, n = f.layoutInfo, b.node
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", f.trees[n[F.TREE]], "TOPLEFT", G.left + n[F.COL] * G.pitch, -(G.top + n[F.ROW] * G.pitch))
 end
 
--- The view's size: the window's view keeps its profile's; the page takes the width and the height
--- the main window gives (T.PAGE_W_NOW, T.PAGE_H; never less than the profile's). The trees share the
--- width and grow down by the extra height; the grid stays centred in each tree. Places the trees, the
--- line over them, the line under them and the buttons again when the size changed.
+-- The view's size: the window's view keeps its profile's; the page takes the width and height the main window gives (T.PAGE_W_NOW, T.PAGE_H; never less than the profile's). The trees share the width and grow down by the extra height. Re-places everything when the size changed.
 local function layoutView(f)
     local P = f.P
     local VW, extraH = viewWidth(P), 0
@@ -515,18 +471,15 @@ local function layoutView(f)
         tree.name:SetWidth(tw - tree.nameRoom)
         tree.pts:SetWidth(tw - tree.nameRoom)
     end
-    -- the grid of 4 columns centred in the tree: the button is the icon with its frame around it
     local G = f.layoutInfo
     G.left = math.floor((tw - (3 * G.pitch + G.button)) / 2)
     for _, b in pairs(f.buttons) do placeButton(f, b) end
-    -- the four parts of the line over the trees, each a quarter of the width, centred
     local band = f.statBand
     for i, fs in ipairs(f.stats) do
         fs:ClearAllPoints()
         fs:SetWidth(math.floor(VW / 4))
         fs:SetPoint("LEFT", band, "LEFT", math.floor((i - 1) * VW / 4), 0)
     end
-    -- under the trees: the last message at the left, the talents in the game at the right
     local lineY = -(f.treeTop + th + LAY.GAP)
     f.msg:ClearAllPoints()
     f.msg:SetWidth(VW - P.LIVE_W - 2 * LAY.TEXT_X - 8)
@@ -536,11 +489,7 @@ local function layoutView(f)
     if f.bgClass then paintArt(f, f.bgClass) end
 end
 
--- The one builder of the talent view: a W.Page on parent in the sizes of profile P (TALENT.PAGE or
--- TALENT.BIG). opts.controls (the window): the class picker and the plan tabs in the head row,
--- "Eigene laden" and "Alles zurücksetzen" in the bottom row, the click hint as the footer; without
--- (the page) those are the side bar's marks (D-76), the page grows with the main window and the
--- short click hint stands at the bottom row's right end.
+-- The one builder of the talent view: a W.Page on parent in the sizes of profile P. opts.controls (the window): class picker and plan tabs in the head row, "Eigene laden" and "Alles zurücksetzen" in the bottom row, the click hint as footer; without (the page) those are the side bar's marks (D-76) and the short hint stands at the bottom row's right end.
 local function buildView(parent, P, opts)
     opts = opts or {}
     local VW = viewWidth(P)
@@ -551,8 +500,6 @@ local function buildView(parent, P, opts)
     local btn = P.ICON + 2 * TT.FRAME
     f.layoutInfo = { left = 0, top = P.GRID_TOP, pitch = P.PITCH, button = btn }
 
-    -- the window's head row: class, steppers, plan tabs; the line "Stufe · Verfügbar · Verteilt ·
-    -- Übrig" under it (on the page it is the first band)
     if opts.controls then
         f:Bands({ "row", "line" })
         f.statBand = f.bands[2]
@@ -596,14 +543,12 @@ local function buildView(parent, P, opts)
     f.codeLabel = W.Text(f, Theme.FONT.text, 34)
     f.codeLabel:SetText("Code")
     f.code = W.LineEdit(f, 200, function(text) onCode(f, text) end)
-    -- a click into the box marks the code, ready to copy
     f.code:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
     W.Tooltip(f.code, L["Build-Code"], L["Zum Teilen kopieren (Strg+C). Einen Code oder einen Build-Link von talentsforever.com oder wowforevertalents.com einfügen und Enter drücken übernimmt ihn."])
     local steppers = { { f.levelLabel }, { f.level, gap = 2 }, { f.talentedLabel, gap = 10 }, { f.talented, gap = 2 } }
 
     if opts.controls then
         f.class = W.Picker(f, 130, function(v) chooseClass(v) end)
-        -- the plan slot: Primär | Sekundär as two text tabs (D-67), a click switches
         f.slots = {}
         for i, s in ipairs(SLOTS) do
             f.slots[i] = W.Tab(f, s[2], function() chooseSlot(s[1]) end)
@@ -634,8 +579,7 @@ local function buildView(parent, P, opts)
     return f
 end
 
--- The line over the trees: the level (red with the level the plan needs when it gives too few
--- points), the points the level gives, the points spent and what is left (red when too many).
+-- The line over the trees: the level (red with the level the plan needs when it gives too few points), the points the level gives, spent and left (red when too many).
 local function statLine(f, s, spent, pts, need)
     local W1, R = "|cffffffff", "|cffff4040"
     local level = s.level or 60
@@ -703,7 +647,6 @@ refreshView = function(f)
         paintArrow(a, plan)
     end
 
-    -- the own class: the talents in the game
     S.live = nil
     local own = cls == playerClass()
     local live, info
@@ -724,10 +667,7 @@ local function create(parent)
     return page
 end
 
----------------------------------------------------------------------------
--- The page's marks in the side bar (D-75, D-76): the classes with their crests (the shown one
--- chosen), the two plans, the actions
----------------------------------------------------------------------------
+-- The page's marks in the side bar (D-75, D-76): the classes with their crests, the two plans, the actions
 local function crest(cls)
     local CI = Theme.CLASS_ICON
     local tc = type(_G.CLASS_ICON_TCOORDS) == "table" and _G.CLASS_ICON_TCOORDS[cls] or CI.COORDS[cls]
@@ -742,8 +682,7 @@ local function importBox(v)
     say(L["Code oder Build-Link einfügen und Enter drücken."])
 end
 
--- The export mark: the box with the plan's code, focused and marked for Ctrl+C (the game gives an
--- addon no clipboard).
+-- The export mark: the box with the plan's code, focused and marked for Ctrl+C (the game gives an addon no clipboard).
 local function exportBox(v)
     if not S.plan then return end
     v.code:SetText(T.Encode(S.plan))
@@ -801,9 +740,7 @@ ns.RegisterPanel{ key = "talents", label = L["Talente"], sub = L["Talente planen
     create = create, refresh = refreshView,
     jumps = function() return T.Available() and marks() or {} end, jump = jump }
 
----------------------------------------------------------------------------
 -- The window "Talentrechner": the view in the BIG profile, moved and scaled on its own
----------------------------------------------------------------------------
 local function winState()
     local st = type(AmisiaDB) == "table" and AmisiaDB.settings
     if type(st) ~= "table" then return nil end
@@ -827,16 +764,14 @@ function ns.ApplyTalentScale(v)
     if win then win:SetScale((tonumber(v) or tonumber(ns.Get("ui.talentScale")) or 100) / 100) end
 end
 
--- The settings section "Talente" (tab Talente, the page's gear button, D-166): the window's size. The
--- key stays ui.talentScale (it sat in "Oberfläche" until then; nothing moves in AmisiaDB).
+-- The settings section "Talente" (tab Talente, the page's gear button, D-166): the window's size. The key stays ui.talentScale (it sat in "Oberfläche" until then; nothing moves in AmisiaDB).
 ns.RegisterSettings{ key = "talents", label = L["Talente"], order = 58, group = "talents", pages = { "talents" }, items = {
     { key = "ui.talentScale", forever = true, type = "slider", label = L["Größe des Talentfensters (%)"], default = 100, min = 70, max = 150, step = 5,
       tip = L["Das große Talentfenster (Talentrechner). Strg + Mausrad über dem Fenster ändert die Größe auch."],
       onChange = function(v) ns.ApplyTalentScale(v) end },
 }}
 
--- Ctrl + mouse wheel over the window: SCALE_STEP percent bigger or smaller, within the setting's
--- bounds, saved as the setting.
+-- Ctrl + mouse wheel over the window: SCALE_STEP percent bigger or smaller, within the setting's bounds, saved as the setting.
 local function wheel(_, delta)
     if not (IsControlKeyDown and IsControlKeyDown()) or not tonumber(delta) or delta == 0 then return end
     local it = ns.SettingItem("ui.talentScale")
@@ -849,8 +784,6 @@ end
 local function buildWindow()
     local P, WT = TT.BIG, TT.WINDOW
     local VW = viewWidth(P)
-    -- head row, the line of points, trees, the message line, the bottom row, the hint (the gaps of
-    -- ns.Theme.LAYOUT)
     local VH = LAY.ROW_H + LAY.GAP + LAY.LINE_H + LAY.GAP + P.TREE_H + LAY.GAP + LAY.LINE_H + LAY.GAP + LAY.ROW_H + LAY.GAP + LAY.LINE_H
     -- the main window's strata (FULLSCREEN): it stays open with the world map as the main window does
     win = W.Window("AmisiaTalentFrame", VW + 2 * Theme.WINDOW_PAD, WT.TOP + VH + WT.BOTTOM, { title = L["Talentrechner"],
@@ -894,13 +827,11 @@ function ns.ToggleTalentFrame()
     return ns.ShowTalentFrame()
 end
 
--- Opens the page; code: a share code to take over.
 function ns.ShowTalents(code)
     if ns.ShowPage then ns.ShowPage("talents") end
     if code and code:find("%S") and page then onCode(page, code) end
 end
 
--- /amisia talente [Code|gross]: the page, a build, or the window
 local BIG_WORDS = { gross = true, ["gro\195\159"] = true, big = true }   -- l10n-ok: typed words
 ns.RegisterSlash("talente", { en = "talents", aliases = { "talent" }, args = L["[Code|gross]"],
     desc = L["Talentrechner öffnen (mit Code oder Build-Link: Build übernehmen, gross: großes Fenster)"],
@@ -913,7 +844,6 @@ ns.RegisterSlash("talente", { en = "talents", aliases = { "talent" }, args = L["
         ns.ShowTalents(rest)
     end })
 
--- the own talents changed in the game: show them in the open views
 local function changed()
     if page and page:IsShown() and ns.CurrentPage and ns.CurrentPage() == "talents" then ns.Refresh() end
     if big and win and win:IsShown() then refreshView(big) end

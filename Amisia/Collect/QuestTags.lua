@@ -1,12 +1,8 @@
--- Amisia quest types: which quests the game calls group, dungeon, raid or PvP quests, as this client
--- sees them in its quest log. Neither the open quest data nor the client tables say so; the play style
--- "Solo machbar" (Gear/PlayStyle.lua, F-124) needs it. Read from the quest log (the tag of a quest,
--- C_QuestLog.GetQuestTagInfo / GetQuestTagInfo, and its suggested group size) when it changes.
---
--- AmisiaDB.questtags = { v = 1, list = { [questID] = code } }, code G group or elite, D dungeon, R raid,
--- P PvP. Own data only; nothing of it is sent. tools/build_gear.py joins it into
--- tools/quest_tag_archive.json and writes the types into the gear data (QT), so the file may forget.
--- Recorded only while the quests are recorded (the switch collect.quests).
+-- Quest types: which quests the game calls group, dungeon, raid or PvP quests, read from the quest log
+-- (GetQuestTagInfo + suggested group size) when it changes. Needed by "Solo machbar" (Gear/PlayStyle.lua, F-124).
+-- AmisiaDB.questtags = { v = 1, list = { [questID] = code } }, code G group/elite, D dungeon, R raid, P PvP.
+-- Own data only, never sent; tools/build_gear.py joins it into tools/quest_tag_archive.json, so the file may
+-- forget. Recorded only while collect.quests is on.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -21,8 +17,7 @@ local TAG_CODE = { [1] = "G", [41] = "P", [62] = "R", [81] = "D", [88] = "R", [8
 local int = ns.Int
 local report = ns.ReportError
 
--- Called on ADDON_LOADED: AmisiaDB.questtags with valid entries only, the newest MAX_TAGS ids kept
--- (the highest: newer quests have higher ids).
+-- Called on ADDON_LOADED: valid entries only, the newest (highest) MAX_TAGS ids kept.
 function QT.Loaded(root)
     local q = type(root.questtags) == "table" and root.questtags or {}
     local list = type(q.list) == "table" and q.list or {}

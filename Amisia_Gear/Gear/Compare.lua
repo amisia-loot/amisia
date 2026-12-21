@@ -1,9 +1,7 @@
--- Amisia comparison marks: where the client offers an item, a short text on its icon says what it
--- brings against the worn gear ("+12%", "neu", "ab 58", "-8%"), from ns.UpgradeOf (Bis.lua), the one
--- scoring every display uses. Group loot roll frames (GroupLootFrame1-4, rollID, IconFrame) and
--- quest rewards (QuestInfo_Display fills QuestInfoFrame.rewardsFrame.RewardButtons: quest giver,
--- quest log, map details). Only hooks (HookScript, hooksecurefunc), nothing of the client's code is
--- replaced; an error goes to the error handler. Switch: bis.compare.
+-- Amisia comparison marks: where the client offers an item, a short text on its icon says what it brings against the
+-- worn gear ("+12%", "neu", "ab 58", "-8%"), from ns.UpgradeOf (Bis.lua). On group loot roll frames (GroupLootFrame1-4)
+-- and quest rewards (QuestInfo_Display fills QuestInfoFrame.rewardsFrame.RewardButtons). Only hooks (HookScript,
+-- hooksecurefunc), nothing of the client's code is replaced; an error goes to the error handler. Switch: bis.compare.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -26,8 +24,7 @@ local function hide(owner)
     if m then m:Hide() end
 end
 
--- Puts the text on the icon (bottom, centred), coloured by what it says. parent is the frame that
--- holds the font string, icon the region it sits on.
+-- Puts the text on the icon (bottom, centred), coloured by what it says. parent holds the font string, icon is the region it sits on.
 local function show(owner, parent, icon, u, text)
     local m = marks[owner]
     if not m then
@@ -41,8 +38,7 @@ local function show(owner, parent, icon, u, text)
     m:Show()
 end
 
--- Marks owner for link. getLink is asked again on a retry (the frame may show another item by
--- then); tries counts the retries while stats load.
+-- Marks owner for link. getLink is asked again on a retry (the frame may show another item by then); tries counts retries while stats load.
 local function mark(owner, parent, icon, getLink, tries)
     if not on() then return hide(owner) end
     local link = ns.Plain(getLink())
@@ -70,9 +66,7 @@ local function guarded(fn, ...)
     if not ok then report(err) end
 end
 
----------------------------------------------------------------------------
 -- Group loot roll frames
----------------------------------------------------------------------------
 
 local function rollLink(frame)
     local fn = _G.GetLootRollItemLink
@@ -90,9 +84,7 @@ end
 
 ns.Gear.HookRollFrames(onRollFrameShow)
 
----------------------------------------------------------------------------
 -- Quest rewards
----------------------------------------------------------------------------
 
 local function rewardLink(button)
     local info = _G.QuestInfoFrame
@@ -124,9 +116,7 @@ if type(_G.QuestInfo_Display) == "function" and type(hooksecurefunc) == "functio
     hooksecurefunc("QuestInfo_Display", ns.Perf.Wrap("Hook QuestInfo_Display", function() guarded(markRewards) end))
 end
 
----------------------------------------------------------------------------
 -- Again after a change of the gear or the setting; for tests
----------------------------------------------------------------------------
 
 local function refresh()
     guarded(function()

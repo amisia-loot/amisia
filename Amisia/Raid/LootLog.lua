@@ -1,10 +1,7 @@
--- The loot log (F-261, D-194): the last items of quality rare (blue) or better that anyone looted where the
--- player could see it in chat ("X erhält Beute: [Item]", the client's LOOT_ITEM, LOOT_ITEM_MULTIPLE,
--- LOOT_ITEM_SELF, LOOT_ITEM_SELF_MULTIPLE; never the pushed lines of a quest reward, a purchase or a
--- craft), with the boss killed in the same instance at most BOSS_FOR seconds before. Where it records
--- follows record.lootLog: "raid" (raid instances), "dungeon" (raids and 5-player dungeons), "always".
--- AmisiaDB.lootLog = { v = 1, list = { { t, who, id, n, q, nm, boss, zone } } }, oldest first, MAX at
--- most; shaped on first use. Local only: nothing is sent or received. The page is UI/Pages/LootLog.lua.
+-- Loot log (F-261, D-194): rare-or-better items anyone looted in chat sight, with the boss killed in the same
+-- instance at most BOSS_FOR s before (LOOT_ITEM* lines, never quest rewards, purchases or crafts). Where it records
+-- follows record.lootLog. AmisiaDB.lootLog = { v = 1, list = { { t, who, id, n, q, nm, boss, zone } } }, oldest first.
+-- Local only. Page: UI/Pages/LootLog.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -12,11 +9,11 @@ local L = ns.L
 local LL = {}
 ns.LootLog = LL
 
-local MAX = 200          -- entries kept, the oldest go first
+local MAX = 200
 LL.MAX = MAX
-local BOSS_FOR = 300     -- seconds after a kill an item still counts as that boss's
-local MAX_TEXT = 64      -- bytes of a stored name, boss or zone
-local MAX_ITEM = 100     -- bytes of a stored item name
+local BOSS_FOR = 300
+local MAX_TEXT = 64
+local MAX_ITEM = 100
 
 local function text(v, max)
     v = ns.Plain(v)
@@ -25,10 +22,7 @@ local function text(v, max)
     return v ~= "" and v or nil
 end
 
----------------------------------------------------------------------------
--- The saved list
----------------------------------------------------------------------------
-local shapedFor   -- the table last shaped (a new AmisiaDB.lootLog is shaped again)
+local shapedFor
 
 local function shape(d)
     local keep = {}
@@ -60,7 +54,6 @@ local function store()
     return d
 end
 
--- The entries, oldest first (the saved list itself: callers only read it).
 function LL.List()
     local d = store()
     return d and d.list or {}
@@ -75,21 +68,16 @@ function LL.Clear()
     return n
 end
 
--- "raid", "dungeon" or "always"
 function LL.Mode()
     local m = ns.Get("record.lootLog")
     return (m == "dungeon" or m == "always") and m or "raid"
 end
 
----------------------------------------------------------------------------
--- Recording
----------------------------------------------------------------------------
 local function where()
     local name, kind, _, _, _, _, _, inst = GetInstanceInfo()
     return ns.Plain(kind), text(name), ns.Plain(inst)
 end
 
--- Whether loot is recorded in an instance of this type now.
 function LL.Records(kind)
     local mode = LL.Mode()
     if kind == "raid" then return true end
@@ -112,7 +100,6 @@ local function getMatchers()
 end
 function LL._resetMatchers() matchers = nil end
 
--- who (full name), link, count of a loot line, or nil
 local function parse(line)
     for _, m in ipairs(getMatchers()) do
         local a = m.match(line)
@@ -131,7 +118,7 @@ local function parse(line)
     return nil
 end
 
-local lastKill   -- { name, inst, t }: the last boss killed, in memory only
+local lastKill
 
 local function onKill(_, name)
     local _, _, inst = where()
@@ -139,7 +126,6 @@ local function onKill(_, name)
 end
 
 local function onLoot(line)
-    -- a secret line of a boss fight is skipped
     line = ns.Plain(line)
     if type(line) ~= "string" then return end
     local kind, zone, inst = where()
@@ -168,16 +154,13 @@ ns.OnEvent("ENCOUNTER_END", function(enc, name, _, _, success)
 end)
 ns.OnEvent("BOSS_KILL", onKill)
 
----------------------------------------------------------------------------
 -- Text for the page: name, search, CSV
----------------------------------------------------------------------------
 -- The item's name: the client's, else the one from the loot line.
 function LL.ItemName(e)
     local name = C_Item.GetItemInfo(e.id)
     return name or e.nm or ns.ItemName(e.id)
 end
 
--- Whether an entry has quality q or better and holds every word of search (folded: case and umlauts).
 function LL.Matches(e, q, words)
     if (e.q or 0) < (q or 0) then return false end
     if not words or #words == 0 then return true end
@@ -188,7 +171,6 @@ function LL.Matches(e, q, words)
     return true
 end
 
--- The search box's words, folded.
 function LL.Words(search)
     local out = {}
     for w in ns.Fold(search or ""):gmatch("%S+") do out[#out + 1] = w end
@@ -205,7 +187,6 @@ local function qualityName(q)
     return _G["ITEM_QUALITY" .. tostring(q) .. "_DESC"] or tostring(q)
 end
 
--- The entries (newest first, as shown) as CSV, one line each under the head line.
 function LL.CSV(entries)
     local lines = { table.concat({ csvField(L["Wann"]), csvField(L["Spieler"]), csvField("Item"), csvField("ItemID"),
         csvField(L["Anzahl"]), csvField(L["Qualität"]), csvField("Boss"), csvField(L["Instanz"]) }, ",") }

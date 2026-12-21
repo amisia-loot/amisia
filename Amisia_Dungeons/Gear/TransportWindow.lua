@@ -1,11 +1,9 @@
--- The window "Abfahrten" at a dock (F-267, D-200, AmisiaTransportTimer, tokens T.TRANSPORT): shows when the player
--- stands at most 60 yards from a dock with a destination of his faction (outdoors, not in flight) and goes 10 s
--- after he is more than 100 yards away; on board of a route it shows the arrival (the destination as its head,
--- "Ankunft 1:12"). Per destination the line of the dock's tooltip (Map.DockTimes), the window as wide as its
--- longest line needs (T.TRANSPORT W to MAX_W); under them where the times come from, or how to measure one. Dragged
--- where the player wants it (settings.map.transportPos); right-click: "Legt jetzt ab" and "Liegt jetzt an" per
--- destination (a measurement by hand), "Fenster ausblenden" (map.transportWindow off), "Einstellungen".
--- It follows the probe of TransportTimes.lua (TRANSPORT_TICK) and has no OnUpdate of its own.
+-- The window "Abfahrten" at a dock (F-267, D-200, AmisiaTransportTimer, T.TRANSPORT): shows when the player stands within
+-- 60 yards of a dock with a destination of his faction (outdoors, not in flight) and goes 10 s after he is over 100 yards
+-- away; on board it shows the arrival ("Ankunft 1:12"). Per destination the dock tooltip's line (Map.DockTimes), width by
+-- the longest line (T.TRANSPORT W to MAX_W); under them where the times come from, or how to measure one. Movable
+-- (settings.map.transportPos); right-click: "Legt jetzt ab"/"Liegt jetzt an" per destination (by hand), "Fenster
+-- ausblenden" (map.transportWindow off), "Einstellungen". Follows TransportTimes.lua's probe (TRANSPORT_TICK), no OnUpdate.
 local ADDON, ns = ...
 ns.Load(function()
 local Map, TT = ns.Map, ns.Transport

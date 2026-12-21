@@ -1,21 +1,13 @@
--- Amisia calendar writing (part H3 of the spec docs/specs/2026-10-10-raid-aufstellung.md, D-42): the
--- player signs up, tentative or off in the game calendar with the same click that signs up in Amisia.
--- Only the own character (the client's functions know no other), only a guild event with sign-up
--- (inviteType Signup), never for an event the player created, never in combat, never while the
--- client's calendar window is shown, never from a message (the login's re-send and the answers to
--- AQ never come here), never retried from a timer. The calls are the client's own (its calendar
--- window, Blizzard_Calendar.lua 2909-3070: on a sign-up event "Anmelden" EventSignUp, "Vorläufig"
--- EventTentative, both only while not signed up, "Entfernen" RemoveEvent; the right-click menu
--- ContextMenuSelectEvent + ContextMenuEventSignUp):
---   Anmelden   not signed up: ContextMenuSelectEvent + ContextMenuEventSignUp, inside the click;
---              tentative: RemoveEvent, then EventSignUp (the event opened first)
---   Vorläufig  not signed up: EventTentative; signed up: RemoveEvent, then EventTentative
---   Abmelden   signed up or tentative: RemoveEvent
--- Afterwards the own status is read again (the day event, else the opened event); a call the client
--- blocked (ADDON_ACTION_BLOCKED/FORBIDDEN for Amisia), CALENDAR_UPDATE_ERROR or a status that did not
--- change ends with "err" and its reason, and the window asks the player to sign up in the calendar.
--- The calendar probe /amisia selbsttest kalender schreiben (Core/SelfTestCalendarWrite.lua) tries
--- every one of these calls on its own and reports which work; CW.PLAN is the place to change them.
+-- Amisia calendar writing (part H3 of docs/specs/2026-10-10-raid-aufstellung.md, D-42): the player signs up, tentative or off in the
+-- game calendar with the same click that signs up in Amisia. Only the own character, only a guild event with sign-up (inviteType
+-- Signup), never for an event the player created, in combat, with the client's calendar window shown, from a message (login re-send,
+-- AQ answers) or retried from a timer. Calls are the client's own (Blizzard_Calendar.lua 2909-3070):
+-- Anmelden   not signed up: ContextMenuSelectEvent + ContextMenuEventSignUp inside the click; tentative: RemoveEvent, then EventSignUp
+-- Vorläufig  not signed up: EventTentative; signed up: RemoveEvent, then EventTentative
+-- Abmelden   signed up or tentative: RemoveEvent
+-- Afterwards the own status is read again; a blocked call (ADDON_ACTION_BLOCKED/FORBIDDEN), CALENDAR_UPDATE_ERROR or an unchanged
+-- status ends with "err" and the window asks the player to sign up in the calendar. /amisia selbsttest kalender schreiben
+-- (Core/SelfTestCalendarWrite.lua) tries every call; CW.PLAN is the place to change them.
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -27,24 +19,20 @@ CW.CHECK_AFTER = 2       -- seconds after the calls (or the first calendar event
 CW.WAIT = 8              -- seconds until the status must have changed
 local plain = ns.Plain
 
--- the status groups of the calendar module (Enum.CalendarStatus)
 CW.IN, CW.TENT, CW.OUT = ns.Cal.IN, ns.Cal.TENT, ns.Cal.OUT
 local WANT = { A = CW.IN, V = CW.TENT, X = CW.OUT }
 
--- What a click needs, by the wanted status and the group of the status now: a list of steps (each
--- the name of a client function; "menu" = ContextMenuSelectEvent + ContextMenuEventSignUp inside the
--- click), nil when nothing is to do.
+-- What a click needs, by the wanted status and the group of the status now: a list of steps (client function names; "menu" =
+-- ContextMenuSelectEvent + ContextMenuEventSignUp inside the click), nil when nothing is to do.
 CW.PLAN = {
     A = { OUT = { "menu" }, TENT = { "RemoveEvent", "EventSignUp" } },
     V = { OUT = { "EventTentative" }, IN = { "RemoveEvent", "EventTentative" } },
     X = { IN = { "RemoveEvent" }, TENT = { "RemoveEvent" } },
 }
--- Statuses an officer set (Invited, Declined, Confirmed, Out, Standby): the client's own buttons offer
--- "Anmelden" and "Vorläufig" only while not signed up (7), so Amisia writes neither then and the
--- officer's status stays; "Abmelden" stays RemoveEvent ("Entfernen" is offered for every status but 7).
+-- Statuses an officer set (Invited, Declined, Confirmed, Out, Standby): the client offers "Anmelden" and "Vorläufig" only while not
+-- signed up (7), so Amisia writes neither then; "Abmelden" stays RemoveEvent (offered for every status but 7).
 CW.OFFICER = { [0] = true, [2] = true, [3] = true, [4] = true, [5] = true }
 
--- The calendar day today (the client's calendar time, else the own clock): "yyyy-mm-dd".
 local function today()
     local C = _G.C_DateAndTime
     local f = type(C) == "table" and C.GetCurrentCalendarTime
@@ -60,13 +48,11 @@ local function today()
     return date("%Y-%m-%d")
 end
 
--- Whether ev (an entry of ns.Cal.Events()) is on a calendar day before today: the client takes no
--- answer there any more (its isTodayOrLater), also while the raid night of 00:00-06:00 still shows it.
+-- Whether ev is on a calendar day before today: the client takes no answer there (isTodayOrLater), also while the 00:00-06:00 raid night shows it.
 function CW.Past(ev)
     return type(ev) == "table" and type(ev.at) == "number" and date("%Y-%m-%d", ev.at) < today()
 end
 
--- the client functions a plan may call (and the reads it needs)
 CW.FUNCS = { "GetDayEvent", "ContextMenuSelectEvent", "ContextMenuEventSignUp", "EventSignUp", "EventTentative", "RemoveEvent" }
 
 local api, call = ns.Cal.api, ns.Cal.call
@@ -78,14 +64,12 @@ function CW.Group(status)
     return nil
 end
 
--- The steps for wanting status (A/V/X) from the calendar status now; nil: nothing to do.
 function CW.Plan(want, status)
     local p = CW.PLAN[want]
     local g = CW.Group(status)
     return p and g and p[g] or nil
 end
 
--- Whether the client has every function of the writes.
 function CW.Available()
     if not ns.Cal.CanReadInvites() then return false end
     for _, n in ipairs(CW.FUNCS) do
@@ -94,12 +78,9 @@ function CW.Available()
     return true
 end
 
--- The event as it stands now (ns.Cal.Target: its day event, own status, sign-up type, creator).
 CW.Target = ns.Cal.Target
 
----------------------------------------------------------------------------
 -- Watching the client while a write runs
----------------------------------------------------------------------------
 local BLOCK = { ADDON_ACTION_BLOCKED = true, ADDON_ACTION_FORBIDDEN = true }
 local ERRORS = { CALENDAR_UPDATE_ERROR = true, CALENDAR_UPDATE_ERROR_WITH_COUNT = true, CALENDAR_UPDATE_ERROR_WITH_PLAYER_NAME = true }
 local CHANGES = { CALENDAR_UPDATE_EVENT_LIST = true, CALENDAR_UPDATE_GUILD_EVENTS = true, CALENDAR_UPDATE_EVENT = true,
@@ -135,7 +116,6 @@ local function listen(on)
     end
 end
 
--- Runs the steps; true, or false and the error of the client's function.
 local function runSteps(t, steps)
     for _, s in ipairs(steps) do
         local ok, err
@@ -150,10 +130,7 @@ local function runSteps(t, steps)
     return true
 end
 
----------------------------------------------------------------------------
--- The write of a click
----------------------------------------------------------------------------
--- The reasons (chat and the hint's tooltip).
+-- The write of a click. The reasons (chat and the hint's tooltip).
 local WHY = {
     off = N_("Einstellung \"Auch im Spielkalender eintragen\" ist aus."),
     nofunc = N_("Der Spielkalender bietet die nötigen Funktionen nicht."),
@@ -170,7 +147,6 @@ local WHY = {
     status = N_("Der Kalender nennt deinen Stand bei diesem Ereignis nicht."),
     unknown = N_("Der Kalender sagt nicht, wer das Ereignis angelegt hat."),
 }
--- what a refusal inside the open event (Write's use) turns into
 local OPEN_WHY = { combat = "combat", window = "window", other = "open" }
 function CW.Why(why) return L[WHY[why] or WHY.failed] end
 
@@ -188,7 +164,6 @@ end
 
 local verify
 
--- One check at a time: the next in d seconds unless one waits already.
 local function schedule(j, d)
     if j.done or j.pending then return end
     j.pending = true
@@ -198,8 +173,7 @@ local function schedule(j, d)
     end)
 end
 
--- Reads the own status after the calls: the day event, every CW.CHECK_AFTER seconds; at CW.WAIT the
--- event opened once more for the last word (its own status).
+-- Reads the own status after the calls: the day event, every CW.CHECK_AFTER seconds; at CW.WAIT the opened event once more for the last word.
 verify = function(j)
     if j.done then return end
     if j.blocked then return finish(j, false, "blocked") end
@@ -210,7 +184,6 @@ verify = function(j)
     local t = CW.Target(j.ev)
     if t and WANT[j.want][t.status] then return finish(j, true) end
     if GetTime() - j.at < CW.WAIT then return schedule(j, CW.CHECK_AFTER) end
-    -- the last word: the opened event's own status
     ns.Cal.Open(j.ev, function()
         local info = call("GetEventInfo")
         return type(info) == "table" and plain(info.inviteStatus) or nil
@@ -222,11 +195,9 @@ verify = function(j)
     end)
 end
 
--- The player's click: want (A/V/X) for term (an entry of ns.SignupTerms()). fn(ok, why) when it is
--- done (ok true: the calendar shows it, or there was nothing to do; why "creator" when the player
--- created the event, "officer" (third: the status) when an officer set the status and the click
--- is Anmelden or Vorläufig, "past" for an event of a past calendar day: nothing written). Returns false and why when nothing could start (fn is called
--- too), true when it runs.
+-- The player's click: want (A/V/X) for term (an entry of ns.SignupTerms()). fn(ok, why) when done (ok true: the calendar shows it or
+-- nothing to do; why "creator", "officer" (an officer set the status and the click is Anmelden/Vorläufig), "past": nothing written).
+-- Returns false and why when nothing could start (fn is called too), true when it runs.
 function CW.Write(term, want, fn)
     local function no(why)
         fn(false, why)
@@ -240,7 +211,6 @@ function CW.Write(term, want, fn)
     local t, why = CW.Target(term)
     if not t then return no(why) end
     if not t.signup then return no("nosignup") end
-    -- an event of a past calendar day: the client's buttons are off there, nothing is written
     if CW.Past(t.ev) then
         fn(true, "past")
         return true, "past"
@@ -251,9 +221,7 @@ function CW.Write(term, want, fn)
     end
     -- the creator's remove may delete the event for everyone: unknown counts as no
     if t.creator == nil then return no("unknown") end
-    -- an own status the groups do not know: nothing to plan, and not "the same"
     if not CW.Group(t.status) then return no("status") end
-    -- an officer set the status: Anmelden and Vorläufig leave it (the client offers neither)
     if want ~= "X" and CW.OFFICER[t.status] then
         fn(true, "officer", t.status)
         return true, "officer"
@@ -266,7 +234,6 @@ function CW.Write(term, want, fn)
     local j = { ev = t.ev, want = want, fn = fn, at = GetTime() }
     job = j
     listen(true)
-    -- a change in the calendar: the status is read a moment later
     j.onChange = function() if j.called then schedule(j, CW.CHECK_AFTER) end end
     local function after(ok, err)
         j.called = true
@@ -278,15 +245,13 @@ function CW.Write(term, want, fn)
         schedule(j, CW.CHECK_AFTER)
     end
     if steps[1] == "menu" then
-        -- inside the click: the client's right-click menu
         local ok, err = runSteps(t, steps)
         after(ok, err)
         return true
     end
     -- the event opened first: the client's buttons act on the open event
     ns.Cal.Open(t.ev, function()
-        -- a fight that began while the client opened it, the client's calendar window opened
-        -- meanwhile, or another event open (the player's click, another addon): nothing is called
+        -- a fight that began while the client opened it, its calendar window opened meanwhile, or another event open: nothing is called
         if InCombatLockdown() then return { false, "combat" } end
         if ns.Cal.WindowShown() then return { false, "window" } end
         if not ns.Cal.OpenIsSignup(t.ev) then return { false, "other" } end
@@ -299,6 +264,5 @@ function CW.Write(term, want, fn)
     return true
 end
 
--- for the tests
 CW._reset = function() job = nil if watcher then listen(false) end end
 end)

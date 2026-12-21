@@ -1,7 +1,6 @@
--- The master looter's window "Plündermeister" (F-301, D-226, AmisiaGroupLootFrame, tokens T.GROUPLOOT): the
--- qualities that go to him, how many raiders take part, and each raider with his state (GroupLoot.lua's
--- GL.Rows; whoever does not pass stands first). Opens at the start, from the own portrait's menu, the page
--- Rolls and /amisia beute; closing it ends nothing, the button below does. No protected frame.
+-- The master looter's window "Plündermeister" (F-301, D-226, AmisiaGroupLootFrame, tokens T.GROUPLOOT): the qualities that go to him,
+-- how many raiders take part and each raider's state (GroupLoot.lua's GL.Rows; whoever does not pass first). Opens at the start, from
+-- the portrait's menu, the page Rolls and /amisia beute; closing ends nothing, the button below does. No protected frame.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L

@@ -1,21 +1,8 @@
--- Professions page: the recipes of one profession in the colours of the client's recipe list (the
--- own rank decides), filtered by name, known/unknown, learnable and source; the chosen recipe in
--- the detail field (what it makes with the upgrade mark, the four difficulty steps, reagents with
--- the own count, where it comes from, Merchant's Favor and crafting orders, who of the guild makes it
--- (Crafters.lua) with a button that asks one of them by whisper). Two more views in the profession
--- picker: the camp objects ("Lager") and the Merchant's Favor ("Händlergunst"). The filters: two
--- dropdowns that name themselves ("Bekannt: Alle", "Quelle: Händler"), the chips Lernbar and
--- Gilde (with the guild's count), "N von M Rezepten"; an empty result names what each filter holds
--- back and offers "Filter zurücksetzen". Beside the profession the switch "Rezepte | Route" (F-137):
--- the route of Gear/ProfRoute.lua as step cards (the current one marked, done ones ticked and
--- short) or its shopping list ("Schritte | Einkauf"), recipes "nur Lehrer | auch Händler".
--- The overview (F-151, D-78), the view when none is chosen: the own professions, all professions,
--- camp and favor as cards; the side bar lists the same views as marks (Übersicht, each profession
--- with its icon, Lager, Händlergunst with the own favor).
--- The tab "Abklingzeiten" (F-232, Gear/ProfCooldowns.lua): the own characters' and the guild's recipes with a long
--- cooldown, ready or the time left; a click on a guild member opens the members page's menu (Flüstern).
--- The tab "Aufträge" (F-231, Gear/GuildOrders.lua): the own guild orders, those an own character can craft and the
--- guild's others, with their buttons; "Auftrag stellen" in a recipe's guild box opens the small window for one.
+-- Professions page: recipes of one profession in the client's recipe-list colours (the own rank decides), filtered by name,
+-- known, learnable, source and guild; the chosen recipe in the detail field (reagents, source, Merchant's Favor, orders, guild
+-- crafters with a whisper button). The picker also holds "Lager" and "Händlergunst". "Rezepte | Route" (F-137): Gear/ProfRoute.lua.
+-- The overview (F-151, D-78) is the view when none is chosen. "Abklingzeiten" (F-232, Gear/ProfCooldowns.lua), "Aufträge" (F-231,
+-- Gear/GuildOrders.lua; "Auftrag stellen" opens a small window).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -25,7 +12,6 @@ local GREY = T.GREY
 local GREEN = "|cff40bf40"
 local ICON = "Interface\\Icons\\Trade_BlackSmithing"
 local QUALITY = T.QUALITY_HEX
--- the dropdowns' entries (W.Picker); the field shows "<filter>: <entry>", SHORT where it differs
 local SOURCES = { { value = "all", text = L["Alle Quellen"] }, { value = "T", text = L["Lehrer"] },
     { value = "V", text = L["Händler"] }, { value = "F", text = L["Händlergunst"] }, { value = "D", text = "Drop" },
     { value = "Q", text = "Quest" } }
@@ -33,12 +19,12 @@ local KNOWN = { { value = "all", text = L["Alle"] }, { value = "known", text = L
     { value = "unknown", text = L["Unbekannt"] } }
 local SHORT = { all = L["Alle"] }
 local CAMP, FAVOR, OVERVIEW = "camp", "favor", "overview"
-local COOLDOWNS = "cooldowns"   -- the tab Abklingzeiten (F-232), a view like FAVOR
-local ORDERS = "orders"         -- the tab Aufträge (F-231), a view like FAVOR
--- F-345: the Merchant's Favor's crates and writs, a profession's specialisations (s.skill), views like ORDERS
+local COOLDOWNS = "cooldowns" -- the tab Abklingzeiten (F-232), a view like FAVOR
+local ORDERS = "orders" -- the tab Aufträge (F-231), a view like FAVOR
+-- F-345: crates, writs and specialisations, views like ORDERS
 local CRATES, WRITS, SPECS = "crates", "writs", "specs"
 local MARKS = P.MARK_ICONS
-local RECIPES, ROUTE = "recipes", "route"   -- settings.professions.mode
+local RECIPES, ROUTE = "recipes", "route" -- settings.professions.mode
 local ROW_HINT = L["Klick: Details. Shift-Klick: Link in den Chat."]
 
 local page
@@ -49,9 +35,7 @@ local function state()
     s.professions = type(s.professions) == "table" and s.professions or {}
     local t = s.professions
     t.sel = type(t.sel) == "table" and t.sel or {}
-    -- the dropdown Gilde (F-233): nil all, "has" someone of the guild knows it, "none" nobody does
     if t.guildFilter ~= "has" and t.guildFilter ~= "none" then t.guildFilter = nil end
-    -- the switch "Rezepte | Aus Material" (F-233): "mat" searches materials, with its own text
     if t.find ~= "mat" then t.find = nil end
     if type(t.matSearch) ~= "string" or t.matSearch == "" then t.matSearch = nil end
     return t
@@ -59,8 +43,7 @@ end
 
 local function color(c, text) return ("|c%s%s|r"):format(c, text) end
 
--- A search (or the chip Gilde with a search) asks the heard crafters of its hits whose list is old and who are
--- online for a fresh one, 1 s after it was entered (Crafters.AskOld, F-035); a newer search replaces it.
+-- A search asks the heard crafters of its hits whose list is old and who are online for a fresh one, 1 s after entry (Crafters.AskOld, F-035); a newer search replaces it.
 local askSeq = 0
 local function askSoon()
     askSeq = askSeq + 1
@@ -83,14 +66,11 @@ local function itemText(id, fallback)
     return color(QUALITY[q or 1] or QUALITY[1], name or fallback or ("Item " .. tostring(id)))
 end
 
--- The first open of a session shows the overview, whatever view is saved (D-78): opened by the tab or
--- the page's row; a mark, a card, the picker, a command with a view and ns.ShowRecipe choose a view
--- (chosen()) and end it. Only in memory.
+-- The first open of a session shows the overview whatever view is saved (D-78); a mark, card, picker, command or ns.ShowRecipe choose a view and end it. Memory only.
 local atStart = true
 local function chosen() atStart = false end
-local toGuild = false     -- /amisia berufe gilde: the overview scrolls to the guild's cards once (F-233)
+local toGuild = false -- /amisia berufe gilde: scroll to the guild's cards once (F-233)
 
--- The shown view: OVERVIEW, a skill line, CAMP or FAVOR (D-78). Default: the overview.
 local function view()
     if atStart then return OVERVIEW end
     local v = state().view
@@ -111,7 +91,6 @@ local function wearable(id)
         and loc ~= "INVTYPE_BAG"
 end
 
--- The upgrade mark of what a recipe makes, as on the other pages ("+12%", "neu", "ab 30").
 local function upgradeMark(item)
     if not item or item <= 0 or not wearable(item) or not ns.UpgradeOf then return nil end
     local ok, u = pcall(ns.UpgradeOf, item)
@@ -121,23 +100,15 @@ local function upgradeMark(item)
     return u.up and (GREEN .. short .. "|r") or (GREY .. short .. "|r"), u
 end
 
----------------------------------------------------------------------------
--- The member mode (F-182, D-114): the recipes one guild member shares for one profession (a click on
--- a profession box of the page Mitglieder). Only in memory: another view or tab, its chip "Von: Name",
--- "Filter zurücksetzen", ns.ShowProfessions/ShowRecipe and a /reload end it.
----------------------------------------------------------------------------
-local member              -- { name, skill } or nil
+-- The member mode (F-182, D-114): the recipes one guild member shares for one profession. Memory only: another view or tab, the chip "Von: Name", "Filter zurücksetzen", ns.ShowProfessions/ShowRecipe and /reload end it.
+local member
 
--- The member's recipes of skill v as a set (empty when none can be read), the count, why not.
 local function memberKnown(v)
     if not (member and member.skill == v and Cr and Cr.KnownOf) then return nil end
     local set, n, why = Cr.KnownOf(member.name, v)
     return set or {}, n, why
 end
 
----------------------------------------------------------------------------
--- The list
----------------------------------------------------------------------------
 local function listOf(v)
     local s = state()
     if v == CAMP then
@@ -160,7 +131,6 @@ local function listOf(v)
         source = s.source ~= "all" and s.source or nil, guild = s.guildFilter, of = (memberKnown(v)) })
 end
 
--- The filters that are on, each with its name as the head row shows it and the field it clears.
 local function entryText(values, v)
     for _, e in ipairs(values) do if e.value == v then return e.text end end
     return tostring(v)
@@ -185,14 +155,11 @@ local function recipesText(n)
     return n == 1 and L["1 Rezept"] or L["%d Rezepte"]:format(n)
 end
 
--- The help of an empty recipe list: for each filter that is on and whose removal alone brings
--- recipes back, how many; when no single filter does, how many the list shows without all of them.
--- The second value: a filter is on (the reset button shows).
+-- Help of an empty list: per filter that is on and whose removal alone brings recipes back, how many; else how many without all of them. Second value: a filter is on.
 local function emptyHelp(v)
     local filters = activeFilters()
     if #filters == 0 then return L["Keine Rezepte zu diesen Filtern."], false end
     local s = state()
-    -- a filter off for a moment: a field of the view state, or the member mode (only in memory)
     local function take(key)
         local keep
         if key == "member" then keep, member = member, nil else keep, s[key] = s[key], nil end
@@ -218,7 +185,6 @@ local function emptyHelp(v)
     return L["Keine Rezepte zu diesen Filtern."] .. "\n" .. table.concat(parts, "\n"), true
 end
 
--- How many recipes of the profession someone of the guild shares (what the chip Gilde alone shows).
 local function guildCount(v)
     local has = ns.Crafters and ns.Crafters.Has
     if not has then return 0 end
@@ -249,14 +215,12 @@ local function campName(c)
     return name
 end
 
--- r, g, b of a colour code "ffrrggbb"
 local function rgb(hex)
     local r, g, b = tostring(hex):match("^%x%x(%x%x)(%x%x)(%x%x)$")
     if not r then return 1, 1, 1 end
     return tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255
 end
 
--- The client's icon of what an entry makes (the item), else the recipe's spell, else the question mark.
 local function entryIcon(item, spell)
     local icon = item and item > 0 and C_Item and C_Item.GetItemIconByID and ns.Plain(C_Item.GetItemIconByID(item)) or nil
     if not icon and spell and spell > 0 then
@@ -293,7 +257,6 @@ local function ringColor(fr, item)
     fr.ring:SetVertexColor(c[1], c[2], c[3], 1)
 end
 
--- The short source word of a row ("Lehrer", "Händler", ...), the first the recipe has.
 local TAGS = { { "T", L["Lehrer"] }, { "F", L["Gunst"] }, { "V", L["Händler"] }, { "Q", "Quest" }, { "D", "Drop" } }
 local function sourceTag(r)
     local kinds = Pr.SourceKinds(r) or {}
@@ -303,7 +266,6 @@ local function sourceTag(r)
     return ""
 end
 
--- Whether someone of the guild other than the own characters knows a recipe (the green dot).
 local function guildKnows(spell)
     if not (Cr.Has and Cr.Has(spell)) then return false end
     for _, c in ipairs(Cr.ForSpell(spell)) do
@@ -314,8 +276,7 @@ end
 
 local function inGuild() return type(IsInGuild) == "function" and ns.Plain(IsInGuild()) == true end
 
--- The second line of a row of "Aus Material" (F-233): the profession and who of the guild makes it
--- (the names as "Hergestellt von" gives them); of a wish in "Gesucht": nobody yet or who can now.
+-- Second line of an "Aus Material" row (F-233): profession and guild crafters; of a wish: nobody yet or who can now.
 local function subLine(e)
     if e.mats then
         local makers = Cr.ForSpell(e.recipe.spell)
@@ -328,7 +289,6 @@ local function subLine(e)
     return nil
 end
 
--- A row of one line (the name in the middle) or two (the name, the second line under it).
 local function placeName(r, sub)
     r.name:ClearAllPoints()
     if sub then
@@ -343,7 +303,6 @@ end
 
 local function fillRow(r, e)
     r.sel:SetShown(page and page.selected == e)
-    -- a block's head in the list (Favoriten: "Gesucht", F-233): the gold word alone
     if e.head then
         placeName(r, nil)
         r.name:SetText(color("ffffd100", e.head))
@@ -381,7 +340,6 @@ local function fillRow(r, e)
             end
         end
         r.name:SetText(color(col, name))
-        -- "Aus Material": how many of the material one craft takes
         if e.mats then
             r.mark:SetText(GREY .. ("%dx"):format(e.mats[1][2]) .. "|r")
         else
@@ -401,8 +359,6 @@ local function fillRow(r, e)
     r.bar:SetColorTexture(rgb(col))
 end
 
--- A row of the recipe list (D-82): a thin frame (gold when chosen), the difficulty bar, the icon in its
--- ring, the name, the tag, the two dots and the skill.
 local function buildRow(r)
     local e = P.ROW_EDGE
     r.edges = W.Border(r, e[1], e[2], e[3], e[4])
@@ -437,19 +393,9 @@ local function buildRow(r)
     r.rank:SetPoint("RIGHT", -T.LAYOUT.TEXT_X, 0)
 end
 
----------------------------------------------------------------------------
--- The detail field
----------------------------------------------------------------------------
--- the colour of a recipe for a rank (Pr.Difficulty) in words
 local COLOR_WORDS = { orange = L["orange"], yellow = L["gelb"], green = L["grün"], grey = L["grau"],
     red = L["noch nicht lernbar"] }
 
----------------------------------------------------------------------------
--- The recipe's detail (D-82): icon, name and star, a quiet line, the boxes Details, Reagenzien and
--- the guild's crafters
----------------------------------------------------------------------------
--- The text of the box Details: the four colour steps, the own rank, known, the count, where it is
--- learned (with the recipe item and what it needs), the crafting order note. Second value: the sources.
 local function detailsText(r)
     local lines = {}
     -- the learn rank: the game's own, an estimate with "?" (F-155), "(vom Lehrer)" when a trainer said it
@@ -489,7 +435,6 @@ local function detailsText(r)
     return table.concat(lines, "\n"), src
 end
 
--- The recipe of an entry: a recipe's own, a camp object's when the data has it, else nil.
 local function entryRecipe(e)
     if not e then return nil end
     if e.recipe then return e.recipe end
@@ -497,8 +442,6 @@ local function entryRecipe(e)
     return c and c.recipe > 0 and Pr.Recipe(c.recipe) or nil
 end
 
--- The camp lines over a camp object's Details: the profession and rank it needs, the slots, what it
--- replaces, the client's description of its use.
 local function campText(c)
     local lines = {}
     if c.skill > 0 then
@@ -517,8 +460,6 @@ local function campText(c)
     return table.concat(lines, "\n")
 end
 
--- The guild's crafters of a recipe as text (online first and green; the offline ones only when
--- shown, else their count) and whether anyone knows it.
 local function guildText(spell, offline)
     local makers = Cr.ForSpell(spell)
     if #makers == 0 then return GREY .. L["Hergestellt von: niemand aus der Gilde bekannt"] .. "|r", false end
@@ -528,7 +469,7 @@ local function guildText(spell, offline)
     end
     local text = #shown > 0 and Cr.Text(shown, 12, true) or (GREY .. L["Gerade niemand online."] .. "|r")
     if hidden > 0 then text = text .. "\n" .. GREY .. L["%d offline"]:format(hidden) .. "|r" end
-    -- the crafters passed on by another member (F-240): by whom, and how old
+    -- the crafters passed on by another member (F-240)
     local viaN = 0
     for _, c in ipairs(shown) do
         local via = Cr.ViaText and Cr.ViaText(c)
@@ -538,7 +479,6 @@ local function guildText(spell, offline)
         end
     end
     if viaN > 3 then text = text .. "\n" .. GREY .. L["%d weitere weitergegeben"]:format(viaN - 3) .. "|r" end
-    -- the crafters a search asked for a fresh list (F-035)
     local asking = {}
     for _, c in ipairs(makers) do
         if Cr.Asking and Cr.Asking(c.name) then asking[#asking + 1] = c.name end
@@ -570,7 +510,7 @@ local function itemName(id)
     return name or ("Item " .. tostring(id))
 end
 
--- "have / need" in green (enough in the bags and bank), orange (enough with the alts) or red (F-159).
+-- "have / need": green enough in bags and bank, orange with alts, red (F-159).
 local function haveText(have, twinks, need)
     local c = have >= need and GREEN or (have + twinks >= need and T.ORANGE) or T.RED
     local own = tostring(have)
@@ -578,7 +518,6 @@ local function haveText(have, twinks, need)
     return c .. ("%s / %d"):format(own, need) .. "|r"
 end
 
--- The tooltip lines of the own characters holding an item (F-159).
 local function addHolders(item)
     local list = Route.TwinksBy(item)
     if #list == 0 then return end
@@ -593,8 +532,7 @@ local function addHolders(item)
     end
 end
 
--- The menu "Woher?" of a reagent (F-160): vendors, recipes, gathering zones, mobs; a click on a line
--- sets the waypoint, opens the zone's world map or the recipe.
+-- Menu "Woher?" of a reagent (F-160): vendors, recipes, gathering zones, mobs; a click sets the waypoint, opens the map or the recipe.
 local function whereMenu(owner, item)
     if not item then return end
     if GameTooltip then GameTooltip:Hide() end
@@ -649,9 +587,7 @@ local function reagentRow(box, i)
     return row
 end
 
--- Places the boxes one under the other at the width the window gives (the texts' heights as the
--- client measures them).
--- A text's height: what the client measures, at least its own lines.
+-- Places the boxes one under the other at the width the window gives.
 local function textHeight(fs)
     local _, breaks = (fs:GetText() or ""):gsub("\n", "")
     return math.max(math.ceil(fs:GetStringHeight() or 0), (breaks + 1) * P.RD_LINE_H)
@@ -671,7 +607,6 @@ local function layoutRecipe(rd)
     end
     rd.info:SetWidth(inner)
     local infoH = textHeight(rd.info)
-    -- the controls' line only when it holds something (a camp object without recipe and place has none)
     local ctrl = (rd.count:IsShown() or rd.go:IsShown()) and (4 + P.RD_CTRL_H) or 0
     place(rd.details, P.RD_BOX_PAD + P.RD_HEAD_H + infoH + ctrl + P.RD_BOX_PAD)
     if rd.reag:IsShown() then
@@ -694,8 +629,6 @@ local function layoutRecipe(rd)
     rd.child:SetHeight(math.max(1, -y))
 end
 
--- An entry in the detail (D-82): a recipe (also from the favourites and the favor view) or a camp
--- object, whose recipe, when the data has it, fills the same boxes.
 local function showRecipe(f, e)
     local rd = f.rd
     rd.entry = e
@@ -721,12 +654,10 @@ local function showRecipe(f, e)
         rd.title:SetText(r.item > 0 and itemText(r.item, e.name) or color(Pr.COLORS.none, e.name))
     end
     if r then rd.star.icon:SetAlpha(Pr.IsFav(r.spell) and 1 or P.STAR_OFF) end
-    -- the bell (F-233): on a recipe that is wished, or that nobody of the guild (and no own character) knows
     local bell = r ~= nil and (Pr.IsWatched(r.spell) or (inGuild() and not Cr.Has(r.spell) and not Pr.OwnKnows(r.spell)))
     rd.bell:SetShown(bell)
     if bell then rd.bell.icon:SetAlpha(Pr.IsWatched(r.spell) and 1 or P.STAR_OFF) end
     rd.title:SetPoint("RIGHT", bell and rd.bell or rd.star, "LEFT", -4, 0)
-    -- the quiet line: the upgrade, the profession (camp: Lager), the guild
     local parts = {}
     local mark = upgradeMark(item)
     if mark then parts[#parts + 1] = L["Upgrade: %s"]:format(mark) end
@@ -754,8 +685,6 @@ local function showRecipe(f, e)
         layoutRecipe(rd)
         return
     end
-    -- the reagents with the own count (bags and bank) and the alts' (F-159); the head with how often
-    -- a known recipe can be crafted now
     local list = Pr.Reagents(r.spell)
     for i, g in ipairs(list or {}) do
         local row = reagentRow(rd.reag, i)
@@ -777,11 +706,10 @@ local function showRecipe(f, e)
     for i = #(list or {}) + 1, #rd.reag.rows do rd.reag.rows[i]:Hide() end
     rd.reag.note:SetShown(list == nil or #list == 0)
     rd.reag.note:SetText(GREY .. (list and L["Keine Reagenzien."] or L["Reagenzien: noch unbekannt (Client antwortet nicht)"]) .. "|r")
-    -- the guild
     local offline = state().offline and true or false
     rd.offline:SetChecked(offline)
     local who, any = guildText(r.spell, offline)
-    -- F-242: who of the guild holds the recipe's reagents that bind when picked up
+    -- F-242: who of the guild holds the recipe's bind-on-pickup reagents
     for _, b in ipairs(ns.ProfBound and ns.ProfBound.ForReagents(list) or {}) do
         who = who .. "\n" .. L["Gebunden in der Gilde, %s: %s"]:format(itemName(b.item), b.text)
         any = true
@@ -790,7 +718,6 @@ local function showRecipe(f, e)
     rd.guild.ground:SetColorTexture(unpack(any and P.RD_GUILD_BG or P.RD_BOX_BG))
     rd.askWho = Cr.AskWhom(r.spell)
     rd.ask:SetShown(rd.askWho ~= nil)
-    -- "Auftrag stellen" (F-231): beside "Fragen", in a guild with the guild orders on
     rd.order:SetShown(ns.GuildOrders ~= nil and inGuild() and ns.Get("orders.on") ~= false)
     rd.order:ClearAllPoints()
     if rd.askWho then
@@ -801,10 +728,7 @@ local function showRecipe(f, e)
     layoutRecipe(rd)
 end
 
----------------------------------------------------------------------------
--- "Auftrag stellen" (F-231): the small window for a guild order of a recipe: count 1-20, who brings the
--- material, a note of 60 bytes, the guild chat line (its default the setting orders.announce)
----------------------------------------------------------------------------
+-- "Auftrag stellen" (F-231): small window for a guild order: count 1-20, who brings the material, a note of 60 bytes, guild chat line (orders.announce).
 local orderDlg
 local function orderDialog()
     if orderDlg then return orderDlg end
@@ -864,7 +788,6 @@ local function orderDialog()
     return d
 end
 
--- Opens the window for a recipe (the page's "Auftrag stellen"); the window, or nil without the recipe.
 function ns.ShowOrderDialog(spell, name)
     local r = Pr.Recipe(tonumber(spell))
     if not r or not ns.GuildOrders then return nil end
@@ -902,7 +825,6 @@ local function buildRecipeDetail(f, top)
     end, "*")
     rd.star:SetPoint("TOPRIGHT", -P.RD_PAD, -P.RD_PAD)
     W.Tooltip(rd.star, L["Favorit"], L["Merkt das Rezept unter Favoriten (für diesen Charakter)."])
-    -- the recipe wish (F-233): the bell left of the star, on a recipe nobody of the guild knows
     rd.bell = W.IconButton(rd, P.STAR, { file = P.BELL_ICON }, function()
         local r = entryRecipe(rd.entry)
         if not r then return end
@@ -940,7 +862,6 @@ local function buildRecipeDetail(f, top)
     rd.child:SetSize(rdWidth(), 10)
     rd.scroll:SetScrollChild(rd.child)
     W.Scroll(rd.scroll, rd)
-    -- Details: the text, then the count with "+ Liste" and the waypoint
     rd.details = newBox(rd.child, L["Details"])
     rd.info = W.Text(rd.details, T.FONT.text, rdWidth() - 2 * P.RD_BOX_PAD, true)
     rd.info:SetJustifyV("TOP")
@@ -972,12 +893,10 @@ local function buildRecipeDetail(f, top)
     W.FitChip(rd.go)
     rd.go:SetPoint("BOTTOMRIGHT", -P.RD_BOX_PAD + T.TAB_PAD, P.RD_BOX_PAD)
     W.Tooltip(rd.go, L["Wegpunkt"], L["Setzt den Wegpunkt auf die erste Quelle mit Ort."])
-    -- Reagenzien
     rd.reag = newBox(rd.child, L["Reagenzien"])
     rd.reag.rows = {}
     rd.reag.note = W.Text(rd.reag, T.FONT.text, rdWidth() - 2 * P.RD_BOX_PAD, true)
     rd.reag.note:SetPoint("TOPLEFT", P.RD_BOX_PAD, -(P.RD_BOX_PAD + P.RD_HEAD_H))
-    -- the guild's crafters: "Offline zeigen", the names, "Fragen"
     rd.guild = newBox(rd.child, L["Gildenmitglieder, die es können"])
     rd.offline = W.Toggle(rd.guild, function(on)
         state().offline = on or nil
@@ -1000,7 +919,6 @@ local function buildRecipeDetail(f, top)
     W.FitChip(rd.ask)
     rd.ask:SetPoint("BOTTOMLEFT", P.RD_BOX_PAD - T.TAB_PAD, P.RD_BOX_PAD)
     W.Tooltip(rd.ask, L["Fragen"], L["Öffnet ein Flüstern an jemanden aus der Gilde, der das Rezept kennt (online zuerst)."])
-    -- the guild order (F-231): beside "Fragen" (placed by showRecipe)
     rd.order = W.Link(rd.guild, L["Auftrag stellen"], function()
         local r = entryRecipe(rd.entry)
         if r then ns.ShowOrderDialog(r.spell, rd.entry.name) end
@@ -1014,11 +932,9 @@ local function buildRecipeDetail(f, top)
     return rd
 end
 
----------------------------------------------------------------------------
--- The route (F-137): steps and shopping list
----------------------------------------------------------------------------
-local FAV, QUEUE = "fav", "queue"   -- settings.professions.mode besides RECIPES and ROUTE (D-82)
-local MAT = "mat"                   -- settings.professions.find: the switch "Aus Material" (F-233)
+-- The route (F-137)
+local FAV, QUEUE = "fav", "queue" -- settings.professions.mode besides RECIPES and ROUTE (D-82)
+local MAT = "mat" -- settings.professions.find: the switch "Aus Material" (F-233)
 local function mode()
     local m = state().mode
     if m == ROUTE or m == FAV or m == QUEUE then return m end
@@ -1029,7 +945,6 @@ local function money(c) return Pr.Money(math.floor((c or 0) + 0.5)) end
 local function times(n) return math.max(0, math.ceil((n or 0) - 1e-6)) end
 local function colorWord(c) return color(Pr.COLORS[c] or Pr.COLORS.none, COLOR_WORDS[c] or "?") end
 
--- The vendor of a list nearest to the player with a known place (and that place), else the first.
 local function nearestVendor(vendors)
     local points, owner = {}, {}
     for _, npc in ipairs(vendors or {}) do
@@ -1055,7 +970,6 @@ local function goToVendor(vendors, what)
     end
 end
 
--- The reagents of one craft as "2 Leinenstoff, 1 Grobes Garn".
 local function perPiece(r)
     local parts = {}
     for _, g in ipairs(Pr.Reagents(r.spell) or {}) do parts[#parts + 1] = ("%d %s"):format(g[2], itemName(g[1])) end
@@ -1070,8 +984,7 @@ local function stepCost(s)
     return money(s.cost)
 end
 
--- A step's two lines: what to do, and the expected crafts with the reagents (the third value: the
--- second line without the reagents, when they do not fit).
+-- A step's two lines: what to do, and the expected crafts with reagents (third value: the second line without reagents when they do not fit).
 local function stepLines(s)
     if s.kind == "trainer" then
         return L["Bei %d: zum Lehrer, %s lernen (bis %d)"]:format(s.at, s.name or L["nächste Stufe"], s.cap), ""
@@ -1093,7 +1006,7 @@ local function stepLines(s)
         head[#head + 1] = pre
     end
     if not s.known then head[#head + 1] = s.learnCost > 0 and L["lernen: %s"]:format(money(s.learnCost)) or L["noch lernen"] end
-    -- F-243: what the products fetch at a vendor
+    -- F-243
     if s.sell and s.sell > 0 then head[#head + 1] = L["Verkauf %s"]:format(money(s.sell)) end
     local short = table.concat(head, " · ")
     return line1, short .. " · " .. L["je Stück: %s"]:format(perPiece(s.recipe)), short
@@ -1139,7 +1052,7 @@ local function stepTooltip(owner, s)
             GameTooltip:AddLine(L["Noch nicht bekannt: beim Lehrer oder Händler lernen."], 1, 1, 1, true)
         end
         if s.unpriced > 0 then GameTooltip:AddLine(L["Materialien ohne Händlerpreis zählen nicht zu den Kosten."], 0.6, 0.6, 0.6, true) end
-        -- F-243: the vendor's price for the products, and the balance when every material has a price
+        -- F-243: the vendor's price for the products, and the balance
         if s.sell and s.sell > 0 then
             GameTooltip:AddLine(L["Verkauf beim Händler: etwa %s (%d Stück)"]:format(money(s.sell), times(s.made)), 1, 1, 1, true)
             if s.unpriced <= 0 then
@@ -1196,7 +1109,7 @@ local function fillShop(r, e)
     r.twinks:SetText(e.twinks > 0 and tostring(e.twinks) or (GREY .. "0|r"))
     r.miss:SetText(e.missing > 0 and (T.RED .. e.missing .. "|r") or (GREY .. "0|r"))
     r.price:SetText(e.price and money(e.price) or (GREY .. "-|r"))
-    -- F-242: a reagent bound when picked up: who of the guild holds it
+    -- F-242
     local B = ns.ProfBound
     local held = B and B.IsBound(e.item) and B.Text(e.item, 2, true)
     r.src:SetText(held and L["gebunden, in der Gilde: %s"]:format(held) or sourceText(e))
@@ -1214,7 +1127,6 @@ local function shopTooltip(owner, e)
     GameTooltip:Show()
 end
 
--- The head, the note under it and the lists of the route view.
 local function refreshRoute(f, v)
     local s = state()
     local vendor = s.routeVendor and true or false
@@ -1235,9 +1147,9 @@ local function refreshRoute(f, v)
     else
         local open = 0
         for _, st in ipairs(route.steps) do if not st.done then open = open + 1 end end
-        -- without a single price (no vendor sells the materials) the cost is unknown, not 0
+        -- without a single price the cost is unknown, not 0
         local cost = route.total > 0 and L["etwa %s"]:format(money(route.total)) or L["Kosten unbekannt"]
-        -- F-243: what the products fetch at a vendor, all steps together
+        -- F-243
         if route.sell and route.sell > 0 then cost = cost .. " · " .. L["Verkauf etwa %s"]:format(money(route.sell)) end
         if route.learned then
             f.routeHead:SetText(L["Rang %d bis %d · %s · %d Schritte"]:format(route.start, route.top, cost, open))
@@ -1271,9 +1183,6 @@ local function refreshRoute(f, v)
     f.shopView:SetShown(tab == "shop")
 end
 
----------------------------------------------------------------------------
--- Head texts
----------------------------------------------------------------------------
 local function statusText(v, n)
     if v == CAMP then return L["%d Lagerobjekte"]:format(n) end
     if v == FAVOR then
@@ -1285,7 +1194,6 @@ local function statusText(v, n)
         if certs > 0 then parts[#parts + 1] = L["%d Zertifizierungen (1000 Gunst, Rang 300)"]:format(certs) end
         return table.concat(parts, " · ")
     end
-    -- the member mode: of the member's recipes that Amisia's data has
     local set = memberKnown(v)
     if set then
         local all = 0
@@ -1311,15 +1219,11 @@ local function hintText(v)
         return L["Lagerobjekte brauchen ein Lagerfeuer in der Nähe und teilen eine Abklingzeit. Wirkung nach Sitzen am Feuer."]
     end
     if member and member.skill == v then return L["Die Rezepte, die %s mit der Gilde teilt."]:format(member.name) .. " " .. ROW_HINT end
-    -- what the own character knows comes from its profession window
     if Pr.Rank(v) and not Pr.HasSnapshot(v) then return L["Für \"Bekannt\" das Berufsfenster einmal öffnen."] .. " " .. ROW_HINT end
     return ROW_HINT
 end
 
----------------------------------------------------------------------------
--- The overview (F-151, D-78): the own professions, all professions, camp and favor as cards in
--- sections; the side bar's marks name the same views
----------------------------------------------------------------------------
+-- The overview (F-151, D-78): cards in sections
 local function profIcon(skill)
     return { file = Pr.ICONS[Pr.Key(skill) or ""] or Pr.ICON_UNKNOWN, coords = P.ICON_COORDS }
 end
@@ -1330,8 +1234,7 @@ local function hasFavor()
     return type(d) == "table" and type(d.FAVOR) == "table"
 end
 
--- Shows a view of the page: OVERVIEW, a skill line, CAMP or FAVOR; recipes: the recipe list, not
--- the route (a card of the overview).
+-- Shows a view of the page: OVERVIEW, a skill line, CAMP or FAVOR; recipes: the recipe list, not the route.
 local function openView(v, recipes)
     local s = state()
     s.view = v
@@ -1342,14 +1245,9 @@ local function openView(v, recipes)
     ns.Refresh()
 end
 
--- The guild orders (F-231) and the cooldowns (F-232) as views of their own: shown where their part runs
--- (Forever) and, for the orders, in a guild with the orders on
 local function hasOrders() return ns.GuildOrders ~= nil and inGuild() and ns.Get("orders.on") ~= false end
 local function hasCooldowns() return ns.ProfCooldowns ~= nil end
 
--- The marks of the side bar (D-75): Übersicht, each profession of the data with its icon, then a
--- block with Lager and Händlergunst (the own favor at the right), Aufträge (the open ones an own
--- character can craft at the right) and Abklingzeiten; the shown view is chosen.
 local function marks()
     if not Pr.Available() then return {} end
     local v = view()
@@ -1364,7 +1262,6 @@ local function marks()
         out[#out + 1] = { key = FAVOR, label = L["Händlergunst"], icon = MARKS.favor, on = v == FAVOR or v == CRATES or v == WRITS, rule = not camp,
             count = Pr.FavorAmount() }
     end
-    -- a rule above the first of the block when Lager and Händlergunst left none
     local block = (hasCamp() or hasFavor()) and -1 or #out
     if hasOrders() then
         local n = ns.GuildOrders.ForMeCount()
@@ -1387,9 +1284,7 @@ local function setArt(tex, art)
     end
 end
 
--- The guild's lines of a card under "Alle Berufe" (F-233): members (with Amisia), how many on the highest
--- rank, the recipes the guild knows of all, where it comes from; each with a short form for a narrow card,
--- the tooltip's lines, and the click: the profession with "Gilde: Kann niemand".
+-- The guild's lines of a card under "Alle Berufe" (F-233): each with a short form for a narrow card, the tooltip lines and the click ("Gilde: Kann niemand").
 local function guildCard(skill, e, others)
     e = e or { members = 0, amisia = 0, note = 0, top = 0, best = 0 }
     local top = Pr.TopRank()
@@ -1412,7 +1307,6 @@ local function guildCard(skill, e, others)
         from[#from + 1] = e.amisia == 1 and L["Rezepte von 1 Mitglied mit Amisia"] or L["Rezepte von %d Mitgliedern mit Amisia"]:format(e.amisia)
     end
     if e.note > 0 then from[#from + 1] = L["%d weitere laut Gildennotiz (ohne Rezepte)"]:format(e.note) end
-    -- where it comes from (nothing on the card while nobody has it: its first line says so)
     g[5] = #from > 0 and table.concat(from, "; ") or ""
     g[6] = #from > 0 and L["%d mit Amisia, %d laut Notiz"]:format(e.amisia, e.note) or nil
     local tip = { g[1], g[3], #from > 0 and g[5] or L["Niemand aus der Gilde nennt den Beruf."] }
@@ -1443,7 +1337,6 @@ local function overviewSections()
         end
     end
     local all = {}
-    -- in a guild each card has the guild's lines (F-233)
     local gp, others
     if inGuild() then gp, others = Cr.GuildProfs() end
     for _, skill in ipairs(Pr.Skills()) do
@@ -1479,8 +1372,7 @@ local function overviewSections()
             open = function() openView(COOLDOWNS) end,
             tip = L["Klick: die Abklingzeiten deiner Charaktere und der Gilde."] }
     end
-    -- the mages' scrolls (Forever, UI/Pages/MageScrolls.lua): the page is in the side bar for mages only,
-    -- this card opens it for everyone (whoever finds a scroll can see where they go)
+    -- the mages' scrolls card opens the page for everyone (it is in the side bar for mages only)
     if ns.MageScrolls and ns.MageScrolls.Available() and ns.ShowMageScrolls then
         more[#more + 1] = { icon = MARKS.scrolls, name = L["Schriftrollen"],
             sub = L["Schriftrollen der Magier und wo du sie findest"],
@@ -1490,8 +1382,7 @@ local function overviewSections()
     local secs = { { title = L["Deine Berufe"], cards = own, none = L["Noch kein Beruf erlernt."] },
         { title = L["Alle Berufe"], cards = all, guild = gp ~= nil } }
     if #more > 0 then secs[#secs + 1] = { title = L["Weiteres"], cards = more, wide = true } end
-    -- the nearest trainer of each profession the own faction may use (the data's order: crafting,
-    -- cooking, first aid, fishing, then gathering); a profession without one is left out
+    -- the nearest trainer of each profession the own faction may use; one without is left out
     local trainers = {}
     for _, skill in ipairs(Pr.Skills()) do
         local t = Pr.NearestTrainer(skill)
@@ -1501,12 +1392,11 @@ local function overviewSections()
     return secs
 end
 
-local trainerTable   -- the table of "Nächste Lehrer" (built below)
+local trainerTable -- built below
 local function cardTooltip(self)
     if not GameTooltip or not self.entry then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(self.entry.name, 1, 0.82, 0)
-    -- the whole line when the card shows its short form
     if self.entry.short then GameTooltip:AddLine(self.entry.sub, 1, 1, 1) end
     if self.entry.tip then GameTooltip:AddLine(self.entry.tip, 0.85, 0.85, 0.85, true) end
     GameTooltip:Show()
@@ -1523,13 +1413,11 @@ local function newCard(ov)
     c.hover:SetColorTexture(1, 1, 1, P.CARD_HOVER)
     c.icon = c:CreateTexture(nil, "ARTWORK")
     c.icon:SetSize(P.CARD_ICON, P.CARD_ICON)
-    -- at the height of the name and its line, also on a card with the guild's lines (F-233)
     c.icon:SetPoint("TOPLEFT", P.CARD_PAD, -math.floor((P.CARD_H - P.CARD_ICON) / 2))
     c.name = W.Text(c, P.CARD_NAME_FONT, 10)
     c.name:SetPoint("TOPLEFT", P.CARD_TEXT_X, P.CARD_NAME_Y)
     c.sub = W.Text(c, P.CARD_SUB_FONT, 10)
     c.sub:SetPoint("TOPLEFT", P.CARD_TEXT_X, P.CARD_SUB_Y)
-    -- the guild's lines (F-233): a part of the card of its own that opens "Gilde: Kann niemand"
     c.gbtn = CreateFrame("Button", nil, c)
     c.gbtn:SetPoint("TOPLEFT", 1, P.CARD_GUILD_Y)
     c.gbtn:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -1571,7 +1459,6 @@ local function newCard(ov)
     return c
 end
 
--- A section head: gold text and a thin gold line after it that fades out to the right.
 local function newHead(ov)
     local h = CreateFrame("Frame", nil, ov.child)
     h:SetHeight(P.SEC_H)
@@ -1591,8 +1478,7 @@ local function newHead(ov)
     return h
 end
 
--- Places the sections in the scroll child at the page's width now (D-71): the cards in as many
--- columns of at least CARD_MIN_W as fit (CARD_COLS_MIN to CARD_COLS_MAX), the wide ones WIDE_COLS.
+-- Places the sections at the page's width (D-71): cards in as many columns of at least CARD_MIN_W as fit (CARD_COLS_MIN..CARD_COLS_MAX), the wide ones WIDE_COLS.
 local function layoutOverview(ov)
     local width = (T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM
     ov.child:SetWidth(width)
@@ -1635,7 +1521,7 @@ local function layoutOverview(ov)
             c.sub:SetWidth(tw)
             c.name:SetText(e.name)
             c.sub:SetText(e.sub)
-            -- a narrow card: the short form ("12/564 bekannt"), the whole line in the tooltip
+            -- a narrow card: the short form, the whole line in the tooltip
             if e.short and (c.sub:GetStringWidth() or 0) > tw then c.sub:SetText(e.short) end
             c:SetHeight(e.guild and P.CARD_GUILD_H or P.CARD_H)
             c.gbtn:SetShown(e.guild ~= nil)
@@ -1674,10 +1560,7 @@ local function layoutOverview(ov)
     ov.child:SetHeight(math.max(1, -y))
 end
 
--- "Nächste Lehrer": a framed table of TRAINER_COLS cells a row (a list without its bar, so the cells
--- may end in the client's ellipsis): the profession's icon and name, "Name, Zone" of its nearest
--- trainer and the map button that sets the waypoint (ns.MapSetPoint: the client's only where D-62
--- allows it).
+-- "Nächste Lehrer": a framed table of TRAINER_COLS cells a row (no list bar, so cells may end in the client's ellipsis) with a map button (ns.MapSetPoint, D-62).
 local function hasFile(path) return not (GetFileIDFromPath and GetFileIDFromPath(path) == nil) end
 
 local function trainerWhere(t)
@@ -1736,7 +1619,6 @@ trainerTable = function(ov)
             r.cells[k] = c
         end
     end, fillTrainers, { bar = false })
-    -- the overview's scroll frame takes the wheel; a thin frame round the table
     tl:EnableMouseWheel(false)
     local e = P.TRAINER_EDGE
     W.Border(tl, e[1], e[2], e[3], e[4])
@@ -1744,8 +1626,7 @@ trainerTable = function(ov)
     return tl
 end
 
--- F-262: the button "Gilde abfragen" in the overview's head row, in a guild only; while it waits its minutes, the
--- page following them while it is shown.
+-- F-262: "Gilde abfragen" in the overview's head row, in a guild only; the page follows its wait while shown.
 local followScan = W.RefreshWhileShown(function()
     return page ~= nil and page:IsShown() and page.ovView ~= nil and page.ovView:IsShown()
 end, 20)
@@ -1769,13 +1650,11 @@ local function fillScan(ov)
 end
 
 local function buildOverview(f)
-    -- under the page's top: the line of explanation, then the sections in a scroll frame with the
-    -- client's thin bar
     local ov = W.Page(f, { view = true, top = 0 })
     ov:Bands({ "row" })
     ov.intro = W.Text(ov, T.FONT.hint)
     ov.intro:SetText(L["Wähle einen Beruf: seine Rezepte, wo du sie lernst, Reagenzien und wer in der Gilde sie kann."])
-    -- F-262: the guild asked for its recipes now, at most every 30 minutes (Crafters.lua)
+    -- F-262: at most every 30 minutes (Crafters.lua)
     ov.scan = W.Button(ov, L["Gilde abfragen"], nil, function() Cr.AskGuild() end)
     W.FitChip(ov.scan)
     if ov.scan.SetMotionScriptsWhileDisabled then ov.scan:SetMotionScriptsWhileDisabled(true) end
@@ -1808,10 +1687,6 @@ local function buildOverview(f)
     return ov
 end
 
----------------------------------------------------------------------------
--- Refresh and build
----------------------------------------------------------------------------
--- The line under the page: the profession data's date and client.
 local function dataLine(f)
     local d = ns.Data("PROFESSIONS")
     f.data:SetText(L["Berufsdaten vom %s (Client %s) · Namen aus dem Client."]:format(d and d.built or "?", d and d.client or "?"))
@@ -1839,7 +1714,6 @@ local function linkOf(e)
     return C_Spell and C_Spell.GetSpellLink and ns.Plain(C_Spell.GetSpellLink(r.spell)) or nil
 end
 
--- The tooltip of an entry: the item it makes (or the camp object), else the recipe spell.
 local function entryTooltip(owner, e)
     if not e or e.head or not GameTooltip then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
@@ -1853,7 +1727,6 @@ local function entryTooltip(owner, e)
     else
         GameTooltip:SetText(e.name or "")
     end
-    -- "Aus Material" (F-233): what one craft takes and who of the guild makes it
     if e.mats then
         GameTooltip:AddLine(" ")
         for _, m in ipairs(e.mats) do
@@ -1875,8 +1748,7 @@ local function insertLink(link)
     end
 end
 
--- A filter as a dropdown (W.Picker) whose field reads "<filter>: <entry>", as wide as its widest
--- entry needs.
+-- A filter as a dropdown (W.Picker) whose field reads "<filter>: <entry>", as wide as its widest entry needs.
 local function filterPicker(parent, fmt, values, onPick)
     local p = W.Picker(parent, nil, onPick)
     local set = p.SetValue
@@ -1884,7 +1756,6 @@ local function filterPicker(parent, fmt, values, onPick)
         set(self, v)
         self.label:SetText(fmt:format(SHORT[v] or entryText(self.values, v)))
     end
-    -- new entries (the dropdown Gilde counts its entries, F-233): the width follows the widest
     function p:Fit(list)
         self:SetValues(list)
         local widest = 0
@@ -1900,23 +1771,18 @@ local function filterPicker(parent, fmt, values, onPick)
     return p
 end
 
--- The entries of the dropdown Gilde (F-233) with the counts of the profession.
 local function guildValues(has, none)
     return { { value = "all", text = L["Alle"] }, { value = "has", text = L["Kann jemand (%d)"]:format(has) },
         { value = "none", text = L["Kann niemand (%d)"]:format(none) } }
 end
 
--- The filter menu's flyout: Bekannt and Quelle in the first row, Gilde and Lernbar in the second (F-233:
--- the dropdown Gilde with its counts does not fit beside the others), as wide as they are now.
+-- The filter menu's flyout: Bekannt and Quelle in the first row, Gilde and Lernbar in the second (F-233).
 local function layoutFilters(f)
     local w1 = W.Row(f.filters, { f.known, f.source }, T.LAYOUT.ITEM_GAP, P.FLY_PAD, -P.FLY_PAD)
     local w2 = W.Row(f.filters, { f.guild, f.learn }, T.LAYOUT.ITEM_GAP, P.FLY_PAD, -(P.FLY_PAD + T.LAYOUT.ROW_H + T.LAYOUT.GAP))
     f.filters:SetSize(math.max(w1, w2) + P.FLY_PAD, 2 * T.LAYOUT.ROW_H + T.LAYOUT.GAP + 2 * P.FLY_PAD)
 end
 
----------------------------------------------------------------------------
--- The crafting list (D-82): the queued recipes with their count, the reagents of all of them
----------------------------------------------------------------------------
 local function fillQueue(r, e)
     r.iconFrame.icon:SetTexture(entryIcon(e.recipe.item, e.recipe.spell))
     ringColor(r.iconFrame, e.recipe.item)
@@ -2009,8 +1875,6 @@ local function buildQueue(f, top)
     return qv
 end
 
--- The favourites as list entries (all professions, D-82), then the block "Gesucht" (F-233): its head
--- and the wished recipes with who can make them now. Second value: the favourites, third: the wishes.
 local function favList()
     local ranks = {}
     for _, p in ipairs(Pr.Own()) do ranks[p.skill] = p.rank end
@@ -2033,7 +1897,6 @@ local function favList()
     return out, favs, #wishes
 end
 
--- Why a member's list cannot be shown (Crafters.KnownOf's reason), as the page says it; nil when it can.
 local MEMBER_WHY = {
     foreign = L["Die Rezeptliste von %s passt nicht zu deinen Berufsdaten; sie wird beim nächsten Austausch neu geholt."],
     nodata = L["Amisias Berufsdaten fehlen die Rezepte dieses Berufs; die Liste von %s lässt sich nicht lesen."],
@@ -2045,9 +1908,6 @@ local function memberWhy(v)
     return why and MEMBER_WHY[why] and MEMBER_WHY[why]:format(member.name) or nil
 end
 
--- The head band of the member mode: "Schneiderei - Rezepte von Name", the member's skill, recipes and
--- age as the page Mitglieder shows them, and the reason when the list cannot be read, else that the
--- colours and marks are the own character's.
 local function memberHead(v, name)
     local line = ""
     local profs = Cr and Cr.Professions and Cr.Professions()[member.name:lower()]
@@ -2055,7 +1915,6 @@ local function memberHead(v, name)
         if p.skill == v and ns.MembersProfParts then
             local skill, recipes, age = ns.MembersProfParts(p)
             line = table.concat({ L["Skill: %s"]:format(skill), recipes, age }, " · ")
-            -- passed on by another member (F-240)
             local via = Cr.ViaText and Cr.ViaText(p)
             if via then line = line .. " · " .. via end
         end
@@ -2064,7 +1923,6 @@ local function memberHead(v, name)
         memberWhy(v) or L["Farben, \"(bekannt)\" und \"Kann ich\" zeigen deinen eigenen Stand."]
 end
 
--- The text of an empty "Aus Material": what to type, or that no recipe needs what was searched.
 local function matEmpty(text, mats)
     if not text then
         return L["Tippe den Namen eines Materials oder füge es mit Shift-Klick ein: hier stehen dann alle Rezepte aller Berufe, die es brauchen."]
@@ -2075,9 +1933,6 @@ local function matEmpty(text, mats)
     return L["Kein Rezept braucht %s."]:format(what)
 end
 
--- The head band (D-82): the icon, "Schneiderei - Alle Rezepte", the skill and the recipes, the
--- legend, and the hint while the profession window was never read; "Aus Material" (F-233) with the
--- materials found (mats).
 local function fillHead(f, v, m, n, mats)
     local icon, title, line, note, legend = nil, "", "", "", false
     if type(v) == "number" then
@@ -2125,11 +1980,10 @@ local function fillHead(f, v, m, n, mats)
         icon, title, line = MARKS.favor, L["Händlergunst"], L["Rezepte für Gunst und wie du sie bekommst"]
     end
     if icon then setArt(f.headIcon.icon, icon) end
-    -- a profession with specialisations: "Spezialisierung" at the right of the second line (F-345)
     local spec = type(v) == "number" and m == RECIPES and not (member and member.skill == v) and ns.ProfFavor
         and ns.ProfFavor.HasSpecs(v) or false
     f.specLink:SetShown(spec)
-    -- the line stops before the link (only its right end moves; its height and place stay those of line 2)
+    -- the line stops before the link (only its right end moves)
     f.rank:SetPoint("RIGHT", -T.LAYOUT.TEXT_X - (spec and (f.specLink:GetWidth() + T.LAYOUT.ITEM_GAP) or 0), 0)
     f.title:SetText(title)
     f.rank:SetText(line)
@@ -2137,20 +1991,16 @@ local function fillHead(f, v, m, n, mats)
     f.legend:SetShown(legend)
 end
 
----------------------------------------------------------------------------
--- The tab Abklingzeiten (F-232): "Deine Charaktere", then per cooldown the guild's members
----------------------------------------------------------------------------
 local function ownClass(name)
     local a = AmisiaDB and type(AmisiaDB.account) == "table" and type(AmisiaDB.account.chars) == "table" and AmisiaDB.account.chars[name]
     return type(a) == "table" and a.class or nil
 end
 
--- The entries of the list: heads, a note under an empty block, the rows.
 local function cooldownEntries()
     local PCd = ns.ProfCooldowns
     local out = {}
     if not PCd then return out, 0, 0 end
-    -- F-241: the own line that gets ready next, above the own block
+    -- F-241
     local nxt = PCd.NextText and PCd.NextText()
     if nxt then out[#out + 1] = { next = nxt } end
     out[#out + 1] = { head = L["Deine Charaktere"] }
@@ -2198,7 +2048,7 @@ local function fillCooldown(r, e)
     r.name:SetText(name)
     r.what:SetText(e.label)
     r.state:SetText(PCd and PCd.TimeText(e.at) or "")
-    -- F-258: an own line whose recipe lacks something says what instead of the last recipe
+    -- F-258: an own line whose recipe lacks something says what
     local miss = e.own and PCd and PCd.MissingText(e.name, e.spell)
     r.recipe:SetText(miss and (T.RED .. miss .. "|r") or (GREY .. (PCd and PCd.SpellName(e.spell) or "") .. "|r"))
 end
@@ -2209,7 +2059,6 @@ local function cooldownTooltip(owner, e)
     GameTooltip:SetText(e.name)
     GameTooltip:AddLine(("%s: %s"):format(e.label, ns.ProfCooldowns.TimeText(e.at)), 1, 1, 1)
     GameTooltip:AddLine(L["Zuletzt: %s"]:format(ns.ProfCooldowns.SpellName(e.spell)), 1, 1, 1)
-    -- F-258: what the recipe lacks, have / need
     for _, m in ipairs(e.own and ns.ProfCooldowns.Missing(e.name, e.spell) or {}) do
         GameTooltip:AddLine(("%s: %s%d / %d|r"):format(ns.ProfCooldowns.ItemName(m.item), T.RED, m.have, m.need), 1, 1, 1)
     end
@@ -2221,7 +2070,7 @@ local function cooldownTooltip(owner, e)
     GameTooltip:Show()
 end
 
--- F-241: the bell of an own line switches its alert (and the login line) off and on
+-- F-241: the bell switches its alert (and the login line) off and on
 local function cooldownBell(row)
     local e = row and row.item
     if not e or not e.own or not ns.ProfCooldowns then return end
@@ -2274,10 +2123,6 @@ local function buildCooldowns(f)
     return cv
 end
 
----------------------------------------------------------------------------
--- The tab Aufträge (F-231): "Meine Aufträge", "Für mich herstellbar", "Alle offenen"
----------------------------------------------------------------------------
--- The entries of the list: heads, a note under an empty block, the orders; and the three counts.
 local function orderEntries()
     local GO = ns.GuildOrders
     local out = {}
@@ -2335,7 +2180,6 @@ local function orderActions(e)
     return acts
 end
 
--- The second line of an order: state (own) or requester, age, material, note, which own character can.
 local function orderLine(e)
     local GO, o = ns.GuildOrders, e.order
     local parts = {}
@@ -2389,7 +2233,6 @@ local function fillOrder(r, e)
     r.line:SetText(orderLine(e))
     local acts = orderActions(e)
     r.acts = acts
-    -- the rightmost button is a2; with two, a1 left of it
     local btns = #acts == 2 and { r.a1, r.a2 } or { r.a2 }
     for i, a in ipairs(acts) do
         local b = btns[i]
@@ -2457,14 +2300,10 @@ local function buildOrders(f)
     return ov
 end
 
----------------------------------------------------------------------------
--- Kisten, Handwerksaufträge and the specialisations (F-345, Gear/ProfFavor.lua): one list of heads and rows
--- (the item's icon, two lines), a click sets the waypoint; the writs' "Rezept" opens the recipe
----------------------------------------------------------------------------
+-- Kisten, Handwerksaufträge, specialisations (F-345, Gear/ProfFavor.lua): one list of heads and rows; a click sets the waypoint; a writ's "Rezept" opens the recipe
 local QUEST_ICON = "Interface\\GossipFrame\\AvailableQuestIcon"
 local DONE_ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
 
--- "20x Friedensblume (34)": green with enough, else red have
 local function needText(item, n, have)
     return ("%dx %s %s(%d)|r"):format(n, itemName(item), have >= n and GREEN or T.RED, have)
 end
@@ -2552,7 +2391,6 @@ local function pathState(p)
     return table.concat(parts, " · ")
 end
 
--- line 1, line 2, icon, item (the ring's quality) of an entry
 local function favorLines(e)
     local PF = ns.ProfFavor
     if e.sealed then
@@ -2561,7 +2399,6 @@ local function favorLines(e)
             GREY .. L["abgeben bei %s"]:format(npcWhere(x.npc)) .. "|r", entryIcon(x.item), x.item
     elseif e.intro then
         local q = e.intro
-        -- the client's title where it knows it, else the data's English name
         local name = Pr.QuestName(q.quest)
         if name == L["Quest %d"]:format(q.quest) and q.name ~= "" then name = q.name end
         local l1 = ("%s · %s"):format(name, L["%d Gunst"]:format(q.favor))
@@ -2659,7 +2496,6 @@ local function fillFavor(r, e)
     ringColor(r.iconFrame, item)
     r.what:SetText(l1)
     r.line:SetText(l2)
-    -- a writ whose recipe the data knows: "Rezept" opens it
     if e.writ and e.writ.recipe then
         r.a2:SetText(L["Rezept"])
         W.FitChip(r.a2)
@@ -2709,7 +2545,6 @@ local function refreshFavorList(f, v)
         local rank, max = Pr.Rank(skill)
         f.fvCounts:SetText(L["%s: Spezialisierung"]:format(Pr.Name(skill)) .. (rank and (" · " .. L["Dein Skill: %d/%d"]:format(rank, max or 0)) or ""))
     end
-    -- the list starts at the top for another view or another profession's specialisations
     local key = v == SPECS and (v .. tostring(state().skill)) or v
     if f.fvShown ~= key then f.fvList.offset = 0 end
     f.fvShown = key
@@ -2721,7 +2556,6 @@ local function buildFavorList(f)
     f.fvView = fv
     fv:Bands({ "row", "line" })
     f.fvCounts = fv:Line(2)
-    -- the switch "Rezepte | Kisten | Handwerksaufträge" of the Merchant's Favor
     local function sw(label, tip, key)
         local t = W.Tab(fv, label, function()
             local s = state()
@@ -2765,9 +2599,7 @@ local function buildFavorList(f)
     return fv
 end
 
--- The tabs of the head row (D-82): which is on, the route only where the profession has one.
 local function fillTabs(f, v, m, onRoute)
-    -- the member mode is no tab: "Alle Rezepte" shows the whole list again
     f.tabAll:SetOn(type(v) == "number" and m == RECIPES and not member)
     f.tabFav:SetOn(type(v) == "number" and m == FAV)
     f.tabFavor:SetOn(v == FAVOR or v == CRATES or v == WRITS)
@@ -2778,8 +2610,7 @@ local function fillTabs(f, v, m, onRoute)
     f.tabOrders:SetOn(v == ORDERS)
 end
 
--- The member mode's parts: the chip "Von: Name" beside the filter button and the link "< Gildenmitglieder"
--- first in the tabs' row, where the eye starts; ends the mode when the page shows another view.
+-- The member mode's parts: the chip "Von: Name" and the link "< Gildenmitglieder"; ends the mode when the page shows another view.
 local function placeMember(f, v)
     if member and (v ~= member.skill or mode() ~= RECIPES) then member = nil end
     f.memberChip:SetShown(member ~= nil)
@@ -2791,14 +2622,14 @@ local function placeMember(f, v)
     end
 end
 
--- The recipes of every profession and who knows them, parsed in slices before the overview counts them (D-247).
+-- Recipes of every profession and who knows them, parsed in slices before the overview counts them (D-247).
 local function prepare()
     if view() ~= OVERVIEW then return end
     for _, skill in ipairs(Pr.Skills()) do
         Pr.Recipes(skill)
         ns.Pause()
     end
-    Cr.Has(0)   -- who knows which recipe
+    Cr.Has(0)
     ns.Pause()
     if inGuild() then Cr.GuildProfs() end
 end
@@ -2807,7 +2638,6 @@ local function refresh(f)
     local s = state()
     local v = view()
     placeMember(f, v)
-    -- the overview (D-78): its cards instead of the head row, the filters, the list and the route
     local over = v == OVERVIEW
     f.ovView:SetShown(over)
     f.cdView:SetShown(v == COOLDOWNS)
@@ -2819,7 +2649,6 @@ local function refresh(f)
         f.shownView = v
         f.ovView.secs = overviewSections()
         layoutOverview(f.ovView)
-        -- /amisia berufe gilde (F-233): scrolled to "Alle Berufe" with the guild's lines
         local ov = f.ovView
         fillScan(ov)
         if toGuild then
@@ -2831,7 +2660,6 @@ local function refresh(f)
         dataLine(f)
         return
     end
-    -- the tab Abklingzeiten (F-232): the tabs and its list, nothing of a profession's view
     if v == COOLDOWNS then
         for _, w in ipairs(f.chrome) do w:Hide() end
         f.filters:Hide()
@@ -2844,7 +2672,6 @@ local function refresh(f)
         dataLine(f)
         return
     end
-    -- the tab Aufträge (F-231): the tabs and its list
     if v == ORDERS then
         for _, w in ipairs(f.chrome) do w:Hide() end
         f.filters:Hide()
@@ -2857,7 +2684,6 @@ local function refresh(f)
         dataLine(f)
         return
     end
-    -- the crates, the writs and a profession's specialisations (F-345): the tabs and their list
     if v == CRATES or v == WRITS or v == SPECS then
         for _, w in ipairs(f.chrome) do w:Hide() end
         f.filters:Hide()
@@ -2879,7 +2705,7 @@ local function refresh(f)
     if type(v) == "number" then s.skill = v end
     local m = type(v) == "number" and mode() or nil
     local onRoute = routeShown(v)
-    -- the mode "route" kept for a profession without a route (gathering, fishing): its recipes with their filters
+    -- the mode "route" kept for a profession without a route (gathering, fishing): its recipes
     if m == ROUTE and not onRoute then m = RECIPES end
     for _, t in ipairs(f.tabs) do t:Show() end
     fillTabs(f, v, m, onRoute)
@@ -2921,20 +2747,17 @@ local function refresh(f)
     f.known:SetValue(s.known or "all")
     f.source:SetValue(s.source or "all")
     f.learn:SetOn(s.learnable and true or false)
-    -- Gilde with its counts (F-233): the recipes someone of the guild knows and those nobody does
     local guildN = isRecipes and guildCount(v) or 0
     f.guildCount = guildN
     f.guildOthers = select(2, Cr.GuildProfs())
     f.guild:Fit(guildValues(guildN, isRecipes and (#Pr.Recipes(v) - guildN) or 0))
     f.guild:SetValue(s.guildFilter or "all")
     layoutFilters(f)
-    -- "Aus Material" (F-233): the search names materials, the list holds the recipes of every profession
-    -- that need them; the filters and the member mode rest meanwhile
+    -- "Aus Material" (F-233): the search names materials, the list holds recipes of every profession that need them; filters and member mode rest meanwhile
     local isMat = isRecipes and s.find == MAT
     if isMat then member = nil end
     f.findRec:SetOn(isRecipes and not isMat)
     f.findMat:SetOn(isMat)
-    -- the dot: a filter of the menu is on (the member mode has its own chip)
     f.filterBtn.dot:SetShown(#activeFilters() > (member and 1 or 0))
     local text = (isMat and s.matSearch or s.search) or ""
     if not f.search:HasFocus() and f.search:GetText() ~= text then f.search:SetText(text) end
@@ -2945,8 +2768,6 @@ local function refresh(f)
     f.filterBtn:SetShown(isRecipes and not isMat)
     f.memberChip:SetShown(member ~= nil and not isMat)
     if not isRecipes or isMat then f.filters:Hide() end
-    -- without the search and the filters (favourites, camp, favor) the counts take the whole band
-    -- the Merchant's Favor: "Rezepte | Kisten | Handwerksaufträge" before its counts (F-345)
     local favorSw = v == FAVOR and ns.ProfFavor and ns.ProfFavor.Available()
     for _, t in ipairs({ f.swRec, f.swCrates, f.swWrits }) do t:SetShown(favorSw and true or false) end
     f.swRec:SetOn(true)
@@ -2987,7 +2808,6 @@ local function refresh(f)
         else
             local help = L["Für diesen Client gibt es keine Berufsdaten."]
             if Pr.Available() then help, canReset = emptyHelp(v) end
-            -- the member's list cannot be read: say why instead of what the filters hold back
             local why = isRecipes and memberWhy(v)
             if why then help, canReset = why, true end
             f.empty:Set(L["Keine Rezepte"], help)
@@ -2997,7 +2817,6 @@ local function refresh(f)
         f.empty:Hide()
     end
     f.reset:SetShown(canReset and isRecipes)
-    -- every view's entry in the detail with the boxes (D-82): recipes, favourites, favor, camp
     f.rd:Show()
     showRecipe(f, f.selected)
     if isFav then
@@ -3010,15 +2829,13 @@ local function refresh(f)
     f.hint:SetText(isMat and L["Klick: Details. Shift-Klick auf ein Item in der Tasche, während die Suche den Cursor hat, sucht genau dieses Material."]
         or hintText(v))
     dataLine(f)
-    -- the wishes against who knows their recipes now (the data is built here, D-28)
+    -- the data is built here (D-28)
     Pr.WatchCheck()
 end
 
 local function create(parent)
     local f = W.Page(parent)
     page = f
-    -- the head row: the tabs (D-82); the head band: icon, title, skill, legend and hint; then the
-    -- search with the filter menu and the counts
     local top = f:Bands({ "row", { "line", lines = P.HEAD_LINES }, "row" })
     local function newTab(label, tip, tabKey)
         local t = W.Tab(f, label, function()
@@ -3048,7 +2865,7 @@ local function create(parent)
     f.tabCd = newTab(L["Abklingzeiten"], L["Transmutation, Mondstoff und andere Rezepte mit langer Abklingzeit: wann deine Charaktere und die Gilde sie wieder nutzen können."], COOLDOWNS)
     f.tabs = { f.tabAll, f.tabFav, f.tabFavor, f.tabQueue, f.tabOrders, f.tabRoute, f.tabCd }
     f.modeRecipes, f.modeRoute = f.tabAll, f.tabRoute
-    -- the row of the tabs: seven since F-231, TAB_ROW_GAP apart so they fit the page's 590 px
+    -- seven tabs since F-231, TAB_ROW_GAP apart so they fit 590 px
     f.tabRow = { f.tabs[1] }
     for i = 2, #f.tabs do f.tabRow[i] = { f.tabs[i], gap = P.TAB_ROW_GAP } end
     f.routeRank = W.Text(f, T.FONT.head, P.RANK_W)
@@ -3056,7 +2873,6 @@ local function create(parent)
     f.routeRank:Hide()
     f:Place(1, f.tabRow)
 
-    -- the head band
     local hb = CreateFrame("Frame", nil, f)
     hb:SetHeight(P.HEAD_LINES * T.LAYOUT.LINE_H)
     f.headBlock = hb
@@ -3083,7 +2899,6 @@ local function create(parent)
     f.rank = W.Text(hb, T.FONT.text)
     f.rank:SetPoint("TOPLEFT", P.HEAD_TEXT_X, -T.LAYOUT.LINE_H - 2)
     f.rank:SetPoint("RIGHT", -T.LAYOUT.TEXT_X, 0)
-    -- a profession's specialisations (F-345): the link at the right of the second line
     f.specLink = W.Link(hb, L["Spezialisierung"], function()
         local s = state()
         chosen()
@@ -3112,7 +2927,6 @@ local function create(parent)
         ns.Refresh()
         askSoon()
     end, L["Rezept suchen"])
-    -- the Merchant's Favor's switch "Rezepte | Kisten | Handwerksaufträge" (F-345)
     local function favorSw(label, tip, key)
         local t = W.Tab(f, label, function()
             chosen()
@@ -3127,7 +2941,6 @@ local function create(parent)
     f.swRec = favorSw(L["Rezepte"], L["Die Rezepte für Händlergunst und ihre Händler."], FAVOR)
     f.swCrates = favorSw(L["Kisten"], L["Kisten für Händlergunst: womit du sie füllst und wo du sie abgibst."], CRATES)
     f.swWrits = favorSw(L["Handwerksaufträge"], L["Handwerksaufträge: was der Kunde will, wo er steht und wer es herstellen kann."], WRITS)
-    -- the switch "Rezepte | Aus Material" before the search (F-233)
     f.findRec = W.Tab(f, L["Rezepte"], function()
         state().find = nil
         ns.Refresh()
@@ -3141,7 +2954,6 @@ local function create(parent)
     end)
     W.FitChip(f.findMat)
     W.Tooltip(f.findMat, L["Aus Material"], L["Die Suche findet Materialien: alle Rezepte aller Berufe, die sie brauchen, mit Menge und wer in der Gilde sie kann. Shift-Klick auf ein Item fügt es ein."])
-    -- the filter menu: Amisia's funnel opens a small panel with the filters under it
     f.filterBtn = W.IconButton(f, P.FILTER_BTN, { file = P.FILTER_ICON }, function()
         f.filters:SetShown(not f.filters:IsShown())
     end, "F")
@@ -3174,7 +2986,6 @@ local function create(parent)
         ns.Refresh()
     end)
     W.Tooltip(f.learn, L["Lernbar"], L["Nur unbekannte Rezepte, die dein Rang schon erlaubt."])
-    -- Gilde (F-233): all, what someone of the guild knows, what nobody does; the entries count
     f.guild = filterPicker(f.filters, L["Gilde: %s"], guildValues(0, 0), function(v)
         state().guildFilter = (v == "has" or v == "none") and v or nil
         ns.Refresh()
@@ -3190,7 +3001,6 @@ local function create(parent)
         return text
     end)
     layoutFilters(f)
-    -- the member mode (F-182): its chip beside the filter button ends it, the link goes back
     f.memberChip = W.TabCheck(f, L["Von: %s"]:format(""), function()
         member = nil
         ns.Refresh()
@@ -3205,7 +3015,6 @@ local function create(parent)
     W.FitChip(f.back)
     W.Tooltip(f.back, L["Gildenmitglieder"], L["Zurück zur Liste der Gildenmitglieder (Gilde > Mitglieder)."])
     f.back:Hide()
-    -- set apart from the tabs: a way out, not one more view
     f.backTabs = { f.back, { f.tabs[1], gap = P.BACK_GAP } }
     for i = 2, #f.tabs do f.backTabs[#f.backTabs + 1] = f.tabRow[i] end
     f.counts = W.Text(f, T.FONT.hint)
@@ -3217,7 +3026,6 @@ local function create(parent)
     W.Tooltip(f.clearQueue, L["Liste leeren"], L["Nimmt alle Rezepte von der Herstellliste."])
     f.clearQueue:Hide()
     f:Place(3, { f.findRec, f.findMat, f.search, f.filterBtn, { f.counts, fill = true } })
-    -- the hint takes two lines when it needs them (the favor vendors), the data line under it
     f:Footer({ { "hint", lines = 2, help = true }, { "data", help = true } })
 
     f.list = f:List(P.ROWS, P.ROW_H, function(r)
@@ -3236,7 +3044,7 @@ local function create(parent)
         r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end, fillRow, { fill = true, top = top, width = P.LIST_W })
     f.empty = f:Empty(P.LIST_W - 10)
-    -- under the empty state's help; a child of the list it stands over (the list holds it)
+    -- a child of the list it stands over (the list holds it)
     f.reset = W.Link(f.list, L["Filter zurücksetzen"], resetFilters)
     W.FitChip(f.reset)
     f.reset:SetPoint("TOP", f.empty.text, "BOTTOM", 0, -T.EMPTY.BUTTON_GAP)
@@ -3247,13 +3055,11 @@ local function create(parent)
         return text
     end)
 
-    -- every entry in the detail with the boxes (D-82)
     f.rd = buildRecipeDetail(f, top)
     f.rd.head:SetScript("OnEnter", function(self) entryTooltip(self, f.rd.entry) end)
     f.rd.head:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     buildQueue(f, top)
 
-    -- the route view under the head row: the switches, the head, a note; the steps or the shopping list
     local rv = W.Page(f, { view = true, top = -(T.LAYOUT.ROW_H + T.LAYOUT.GAP) })
     f.routeView = rv
     rv:Bands({ "row", "row", "line" })
@@ -3284,7 +3090,6 @@ local function create(parent)
     rv:Place(2, { { f.routeHead, fill = true } })
     f.routeNote = rv:Line(3)
 
-    -- the steps: two lines per card, the cost at the right, a tick on the done ones
     f.stepsView = W.Page(rv, { view = true, top = rv.top })
     f.steps = f.stepsView:List(P.STEP_ROWS, P.STEP_H, function(r)
         r.sel = W.SelectBar(r)
@@ -3306,7 +3111,6 @@ local function create(parent)
         r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end, fillStep, { fill = true })
 
-    -- the shopping list
     f.shopView = W.Page(rv, { view = true, top = rv.top })
     local _, sh = f.shopView:Columns(P.SHOP_COLS)
     sh.name:SetText(L["Material"])
@@ -3334,9 +3138,7 @@ local function create(parent)
     return f
 end
 
--- A link shift-clicked into the chat lands in the search while it has the focus and "Aus Material" is
--- on (F-233): that item is the material searched. The client calls ChatFrameUtil.InsertLink;
--- ChatEdit_InsertLink is its deprecated alias with a hook of its own.
+-- A link shift-clicked into the chat lands in the search while "Aus Material" is on (F-233). The client calls ChatFrameUtil.InsertLink (ChatEdit_InsertLink is its deprecated alias with a hook of its own).
 local function onInsertLink(link)
     if not (page and page.search and page.search:HasFocus() and ns.ItemID(link)) then return end
     local s = state()
@@ -3354,11 +3156,9 @@ end
 
 ns.RegisterPanel{ key = "professions", label = L["Berufe"], sub = L["Rezepte, der Weg zum nächsten Skill und die Hersteller der Gilde."], icon = ICON, order = 57, group = "prof",
     available = function() return Pr.Available() end, create = create, refresh = refresh, prepare = prepare,
-    -- the side bar (D-78): Übersicht, the professions, Lager and Händlergunst; a click shows that view
     jumps = function() return marks() end, jump = function(_, key) openView(key) end }
 
--- Opens the page; what: a profession (German name or key, a prefix is enough), "übersicht", "lager"
--- or "gunst".
+-- Opens the page; what: a profession (German name or key, a prefix is enough), "übersicht", "lager" or "gunst".
 function ns.ShowProfessions(what)
     if AmisiaDB and AmisiaDB.settings and type(what) == "string" and what ~= "" then
         local w = ns.Fold(what)
@@ -3373,7 +3173,6 @@ function ns.ShowProfessions(what)
         elseif w:find("^übersicht") or w:find("^ubersicht") or w:find("^overview") then   -- l10n-ok: command words
             state().view = OVERVIEW
         elseif w:find("^gilde") or w:find("^guild") then   -- l10n-ok: command words
-            -- the overview at the cards with the guild's lines (F-233)
             state().view = OVERVIEW
             toGuild = true
         elseif w:find("^lager") or w:find("^camp") then
@@ -3397,8 +3196,7 @@ function ns.ShowProfessions(what)
     if ns.ShowPage then ns.ShowPage("professions") end
 end
 
--- Opens the page at one recipe (a hit of the main window's search): its profession, the recipe's
--- name in the search, the filters off so it shows, the recipe chosen.
+-- Opens the page at one recipe (a hit of the main window's search): its profession, the filters off, the recipe chosen.
 function ns.ShowRecipe(skill, spell, name)
     if AmisiaDB and AmisiaDB.settings and type(skill) == "number" then
         local s = state()
@@ -3412,8 +3210,7 @@ function ns.ShowRecipe(skill, spell, name)
     if ns.ShowPage then ns.ShowPage("professions") end
 end
 
--- Opens the page at one guild member's shared recipes of a profession (a click on a profession box of
--- the page Mitglieder, F-182): its recipe list, the other filters off, only that member's recipes.
+-- Opens the page at one guild member's shared recipes of a profession (F-182): the other filters off.
 function ns.ShowMemberRecipes(name, skill)
     skill = tonumber(skill)
     if AmisiaDB and AmisiaDB.settings and type(name) == "string" and name ~= "" and skill and Pr.Key(skill) then
@@ -3429,9 +3226,7 @@ end
 ns.RegisterSlash("berufe", { en = "professions", aliases = { "beruf", "profession" }, args = L["[Beruf|lager|gunst|kisten|handwerk|route|gilde|abklingzeiten|auftraege]"],
     desc = L["Rezepte, Lager und Händlergunst"], run = function(rest) ns.ShowProfessions(rest) end })
 
----------------------------------------------------------------------------
--- Changes: the shown page follows the profession window, the collector and item names
----------------------------------------------------------------------------
+-- Changes: the page follows the profession window, the collector and item names
 local function shown()
     return page ~= nil and page:IsShown() and ns.CurrentPage and ns.CurrentPage() == "professions"
 end

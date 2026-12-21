@@ -1,15 +1,8 @@
--- Amisia award history: who got an item and what a player got, read from the living awards of the
--- saved raids (s.awards; a deleted or undone award lies in s.gone and never counts).
---
--- One index, built on the first question and dropped on every change of the book (DATA_CHANGED,
--- which every award change fires, the sync's snapshots too), of the alts (ALTS) and of the raid
--- list itself (a deleted raid gives a new list): item id -> awards newest first, and player (lower
--- main) -> awards to a player newest first. A tooltip never walks the raids.
---
--- The item tooltip (awards.tooltip): "Vergeben: Fraktur (MS), 09.09.", at most three, newest first,
--- "+N weitere" for the rest; bank and disenchant as such. Shown to everyone: who got an item is said
--- in the raid chat and a raider sees every award of the synced raid on the page Vergaben. The
--- per-player numbers (the roll window) stay with the officers, as on the page Statistik.
+-- Amisia award history: who got an item and what a player got, from the living awards of the saved raids
+-- (s.awards; deleted or undone ones lie in s.gone and never count). One index, built on the first question and dropped on
+-- DATA_CHANGED, alt changes (ALTS) and a new raid list: item id -> awards newest first, lower main -> awards. A tooltip never
+-- walks the raids. The item tooltip (awards.tooltip) shows at most three, newest first, to everyone; per-player numbers
+-- (roll window) stay with the officers, as on the page Statistik.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -73,17 +66,14 @@ ns.Listen("DATA_CHANGED", drop)
 ns.Listen("ALTS", drop)
 ns.Listen("RECORDING", drop)
 
--- For tests: whether the index is built right now.
 function ns.AwardHistoryBuilt() return index ~= nil end
 
--- The living awards of an item, newest first: { { item, name, kind, to, t } } (a shared list:
--- read only).
+-- The living awards of an item, newest first: { { item, name, kind, to, t } } (a shared list: read only).
 function ns.AwardsOfItem(id)
     id = tonumber(id)
     return id and current().items[id] or {}
 end
 
--- Who an award went to: the bank, disenchant, or the name (an alt with its main) and the kind.
 local function who(e)
     if TO_TEXT[e.to] then return TO_TEXT[e.to] end
     local parts = {}
@@ -94,8 +84,7 @@ local function who(e)
     return ("%s (%s)"):format(e.name, table.concat(parts, ", "))
 end
 
--- The tooltip lines of an item: "Vergeben: Fraktur (MS), 09.09." then the next two, and
--- "+N weitere"; an empty list when it was never given out.
+-- The tooltip lines of an item: "Vergeben: Fraktur (MS), 09.09.", the next two, "+N weitere"; empty when never given out.
 function ns.AwardTooltipLines(id)
     local list, out = ns.AwardsOfItem(id), {}
     for i = 1, math.min(#list, TIP_MAX) do
@@ -120,9 +109,8 @@ ns.OnItemTooltip("awards", function(tip, _, id)
     return true
 end)
 
--- What a player got (every character of the player, as on the page Statistik): { n, ms, os, sr,
--- days, last = newest award ever or nil }; n and the split count the last days (default the range
--- "letzte 4 Wochen" of the statistics).
+-- What a player got (every character of the player): { n, ms, os, sr, days, last }; the counts cover the last days
+-- (default the statistics' "letzte 4 Wochen").
 function ns.AwardHistoryOf(name, days, now)
     days = days or ns.STATS_RANGE_DAYS or 28
     now = now or time()
@@ -132,7 +120,6 @@ function ns.AwardHistoryOf(name, days, now)
     local players = current().players
     local pl = players[tostring(ns.MainOf(name) or name):lower()]
     if not pl then
-        -- another spelling of the same character (with or without the surname)
         for _, o in pairs(players) do
             if ns.SameMain(o.name, name) then pl = o break end
         end
@@ -148,8 +135,7 @@ function ns.AwardHistoryOf(name, days, now)
     return res
 end
 
--- The lines for a roller in the roll window: "Letzte 4 Wochen: 3 Items (2 MS, 1 OS)" or
--- "Letzte 4 Wochen: nichts bekommen", then "Zuletzt: <Item>, 09.09." when there is a last item.
+-- The roll window lines for a roller: the recent counts, then "Zuletzt: <Item>, 09.09." when there is one.
 function ns.AwardHistoryLines(name, now)
     local h = ns.AwardHistoryOf(name, nil, now)
     local out = {}

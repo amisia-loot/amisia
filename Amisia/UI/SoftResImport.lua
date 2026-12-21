@@ -1,11 +1,7 @@
--- The soft-reserve import window (F-108, spec 2026-10-17 part B): the pasted text (a softres.it
--- CSV, its code or "Name [item]" lines), the preview line, the raid members without a reservation
--- with "Erinnern" and "Im Raid posten", and the preview list: the hard reserves on top (with
--- "Ansagen"), then one row per raider with the name in class colour, the finding under it (name
--- unclear with the suggestions, wrong class, too many, fixed name, not in the raid) and the items as
--- icons in their quality colour. Nothing is stored before "Übernehmen". With an empty text the
--- loaded list is shown (a list shared by another officer has no text); without one the text box
--- fills the window.
+-- The soft-reserve import window (F-108, spec 2026-10-17 part B): pasted text (softres.it CSV, its code or "Name [item]"
+-- lines), preview line, raid members without a reservation ("Erinnern", "Im Raid posten") and the preview list (hard reserves,
+-- then one row per raider with findings and item icons). Nothing is stored before "Übernehmen". An empty text shows the
+-- loaded list (a list shared by another officer has no text); without a preview the text box fills the window.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,8 +12,8 @@ local GREY, ORANGE, RED, GREEN, GOLD = T.GREY, T.ORANGE, "|cffff5050", T.GREEN, 
 local GetItemInfo = C_Item.GetItemInfo
 
 local F, editBox, resultText, dateText, previewText
-local previewGen = 0   -- the newest pending preview; older timers do nothing
-local model            -- the shown preview (ns.SoftResPreview)
+local previewGen = 0 -- the newest pending preview; older timers do nothing
+local model -- the shown preview (ns.SoftResPreview)
 
 local TONE = { unclear = ORANGE, class = ORANGE, over = RED, renamed = GOLD, absent = GREY }
 local QCOLOR = T.QUALITY_RGB
@@ -46,13 +42,10 @@ local function itemLink(id)
     return link or ("item:" .. tostring(id))
 end
 
--- The text in the box is the loaded list (or empty, which shows the loaded list): the reminders and
--- the post act on the loaded list only.
+-- The text in the box is the loaded list (or empty, which shows the loaded list): reminders and the post act on the loaded list only.
 local function onLoaded() return model ~= nil and model.same end
 
----------------------------------------------------------------------------
 -- The rows of the preview
----------------------------------------------------------------------------
 local function buildRow(r)
     r.edges = W.Border(r, S.HARD[1], S.HARD[2], S.HARD[3], S.HARD[4])
     r.name = W.Text(r, T.FONT.body, S.STATUS_W)
@@ -173,20 +166,17 @@ local function fillRow(r, e)
     setIcons(r, e.items)
 end
 
----------------------------------------------------------------------------
 -- The window
----------------------------------------------------------------------------
 local function missingText(m)
     local parts = {}
     for _, p in ipairs(m.missing) do parts[#parts + 1] = classColored(p.name, p.class) end
     return table.concat(parts, ", ")
 end
 
--- Without a preview the text box takes the room of the boxes below it, and the line above it may wrap
--- (the help without a list); with one the box is small and the preview stands under it.
+-- Without a preview the text box takes the room of the boxes below it, and the line above it may wrap; with one the box is small.
 local function layout(empty)
     F.emptyLayout = empty
-    local pad, more = T.WINDOW_PAD, F:GetHeight() - S.H   -- what the grip added to the window's height
+    local pad, more = T.WINDOW_PAD, F:GetHeight() - S.H -- what the grip added to the window's height
     dateText:SetWordWrap(empty)
     dateText:SetMaxLines(empty and 2 or 1)
     F.box:ClearAllPoints()
@@ -194,10 +184,10 @@ local function layout(empty)
     F.box:SetHeight(empty and S.EMPTY_BOX_H + more or S.BOX_H)
     previewText:ClearAllPoints()
     previewText:SetPoint("TOPLEFT", pad, empty and S.EMPTY_PREVIEW_Y - more or S.PREVIEW_Y)
-    F.list:SetShown(not empty)   -- it would lie over the large box and take its clicks and wheel
+    F.list:SetShown(not empty) -- it would lie over the large box and take its clicks and wheel
 end
 
--- The window's parts for its size (the grip): the texts and boxes as wide as it, the list's rows that fit.
+-- The window's parts for its size (the grip): texts and boxes as wide as it, the list's rows that fit.
 local function fit(_, w, h)
     local inner = w - 2 * T.WINDOW_PAD
     for _, fs in ipairs({ dateText, previewText, resultText }) do fs:SetWidth(inner) end
@@ -297,8 +287,7 @@ end
 ns.SoftResImportRefresh = refresh
 
 local function build()
-    -- a dialog in the client's frame without a portrait, the title in its bar; the side tab of the
-    -- main window follows it
+    -- a dialog in the client's frame without a portrait, the title in its bar; the main window's side tab follows it
     F = W.Window("AmisiaSoftResFrame", S.W, S.H, { title = L["Soft-Reserves"], strata = "FULLSCREEN_DIALOG",
         onShow = refresh, resize = { minW = S.MIN_W, minH = S.MIN_H, maxW = S.MAX_W, maxH = S.MAX_H, fit = fit },
         onVisibility = function() if ns.UpdateSideTabs then ns.UpdateSideTabs() end end })
@@ -308,8 +297,7 @@ local function build()
     dateText = W.Text(F, T.FONT.text, inner)
     dateText:SetPoint("TOPLEFT", pad, S.DATE_Y)
 
-    -- the pasted text: the shared edit area (an inset, the thin bar inside its right edge; a click
-    -- anywhere in it focuses the text)
+    -- the pasted text: the shared edit area (a click anywhere in it focuses the text)
     local boxBg = W.EditArea(F)
     boxBg:SetPoint("TOPLEFT", pad, S.BOX_Y)
     boxBg:SetSize(inner, S.BOX_H)
@@ -324,7 +312,6 @@ local function build()
     previewText:SetMaxLines(2)
     previewText:SetTextColor(T.GOLD[1], T.GOLD[2], T.GOLD[3])
 
-    -- the raid members without a reservation
     local miss = W.Inset(F)
     miss:SetPoint("TOPLEFT", pad, S.MISS_Y)
     miss:SetSize(inner, S.MISS_H)
@@ -345,7 +332,6 @@ local function build()
     W.Tooltip(miss.post, L["Im Raid posten"], L["Wie viele reserviert haben und wer noch nicht, in den Schlachtzugschat. Gilt der übernommenen Liste: erst übernehmen."])
     F.miss = miss
 
-    -- the preview list
     F.listHead = W.Text(F, T.FONT.head, 200)
     F.listHead:SetPoint("TOPLEFT", pad, S.HEAD_Y)
     F.listCount = W.Text(F, T.FONT.head, 200)

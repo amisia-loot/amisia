@@ -1,5 +1,5 @@
--- Raid-Archiv (key "raids"): the recorded sessions, a selection for the export, and the details of
--- one session. Not the gear tab's raid journal "Raids" (key "raidjournal").
+-- Raid-Archiv (key "raids"): recorded sessions, a selection for the export and one session's details.
+-- Not the gear tab's raid journal "Raids" (key "raidjournal").
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -36,7 +36,6 @@ local function detailText(s)
         end
     end
     table.sort(drops)
-    -- living awards only: "Item an Name (MS)", bank and disenchant with their receiver, notes in brackets
     local awards = {}
     for _, a in ipairs(s.awards or {}) do
         local text
@@ -48,7 +47,6 @@ local function detailText(s)
         end
         awards[#awards + 1] = text .. (a.note and (" (" .. a.note .. ")") or "")
     end
-    -- the bosses in order, wipes before a kill counted with it, bosses only wiped on at their last wipe
     local bosses = {}
     for _, r in ipairs(ns.BossRuns and ns.BossRuns(s, true) or {}) do
         if r.kill then
@@ -71,8 +69,7 @@ local function detailText(s)
 end
 ns.RaidDetailText = detailText
 
--- The head row's buttons follow the selection: "Löschen (n)" only with ticked raids, "Alle wählen"
--- turns into "Keine wählen" once every raid is ticked.
+-- Head buttons follow the selection: "Löschen (n)" only with ticked raids, "Alle wählen" becomes "Keine wählen" once all are ticked.
 local function updateHead(f)
     local n, all = 0, ordered()
     local allOn = #all > 0
@@ -94,9 +91,7 @@ local function col(parent, x, w, label, template)
     return fs
 end
 
--- One column per tracked material (ns.MAT_ORDER, learned in raids, first seen first) and one for
--- the summed gems (ns.GEMS). Without a tracked material no column is shown. Three material
--- columns at most, two when a gem column shares the width.
+-- One column per tracked material (ns.MAT_ORDER, first seen first) and one for summed gems (ns.GEMS); none without a material; three material columns at most, two with a gem column.
 local MAT_X, MAT_STEP, MAT_W = 380, 56, 54
 local function matColumns()
     local n = #ns.MAT_ORDER
@@ -109,7 +104,6 @@ local function shortName(id)
     return (ns.ItemName(id):match("%S+")) or "?"
 end
 
--- the columns; the material and gem columns move with the materials there are (refresh)
 local COLS = { { "date", 30, 80, L["Datum"] }, { "zone", 112, 200, "Raid" }, { "raiders", 316, 60, L["Raider##Spalte"] },
     { "mat1", MAT_X, MAT_W }, { "mat2", MAT_X + MAT_STEP, MAT_W }, { "mat3", MAT_X + 2 * MAT_STEP, MAT_W },
     { "gems", MAT_X + 2 * MAT_STEP, 90 } }
@@ -117,7 +111,6 @@ local COLS = { { "date", 30, 80, L["Datum"] }, { "zone", 112, 200, "Raid" }, { "
 ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgezeichneten Raids, zum Ansehen, Ankreuzen und Löschen."], icon = "Interface\\Icons\\Ability_Warrior_BattleShout", order = 34, group = "raid", officer = true,
     create = function(parent)
         local f = W.Page(parent)
-        -- the head row: how many raids, select all and delete at the right
         f:Bands({ "row" })
         f.pageText = W.Text(f, T.FONT.hint)
         f.del = W.Button(f, L["Löschen (%d)"]:format(0), 100, function()
@@ -136,7 +129,6 @@ ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgeze
         end)
         W.FitChip(f.del, 100)
         W.FitChip(f.all)
-        -- the tooltip also on the disabled button: it says why it is grey
         if f.del.SetMotionScriptsWhileDisabled then f.del:SetMotionScriptsWhileDisabled(true) end
         W.Tooltip(f.del, L["Löschen##Knopf"], L["Löscht die angekreuzten Raids aus Amisia, nach einer Rückfrage. Zuerst Raids in der Liste ankreuzen."])
         f:Place(1, { { f.pageText, fill = true } }, { f.all, f.del })
@@ -146,7 +138,6 @@ ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgeze
         f.list = f:List(ROWS, ROW_H, function(r)
             r.box = W.Toggle(r, function(on)
                 if r.item then ns.RaidSelection[r.item.id] = on or nil end
-                -- the counts on Löschen and on the export's "Angekreuzte"
                 ns.Refresh()
             end)
             r.box:SetPoint("LEFT", 6, 0)
@@ -187,10 +178,9 @@ ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgeze
         end)
         f.empty = f:Empty()
         f.empty:Set(L["Noch kein Raid aufgezeichnet"], L["Die Aufnahme startet in einer Raidinstanz mit Raidgruppe."])
-        -- what the colours of the list mean
         f:Footer({ { "hint", help = true } })
         f.hint:SetText(L["Graues Datum: exportiert und seitdem unverändert. Orange +N: so viele Raider kamen zu spät."])
-        -- the chosen raid under the list; the text ends with the list, its bar lies under the list's
+        -- the text ends with the list; its bar lies under the list's
         f.detail = W.ScrollText(f)
         f.detail:SetPoint("TOPLEFT", f.list, "BOTTOMLEFT", T.LAYOUT.TEXT_X, -T.LAYOUT.GAP * 2)
         f.detail:SetPoint("BOTTOMRIGHT", -T.SCROLL_ROOM, f:Bottom())

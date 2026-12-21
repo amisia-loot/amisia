@@ -1,8 +1,6 @@
--- Amisia bench: raiders waiting outside on call, per raid (s.bench). Before the first recording of
--- a night the entries gather in AmisiaDB.benchNext and move into that night's recording when it
--- starts or resumes. A raider who comes from the bench is never late (Core's noteMember). Officers
--- enter names (suggested from the group outside, the guild and friends); raiders without the addon
--- sign up with !bench, which only the loot lead answers, by whisper.
+-- Amisia bench: raiders waiting outside on call, per raid (s.bench). Before a night's first recording the entries gather in
+-- AmisiaDB.benchNext and move into that recording when it starts or resumes. A raider from the bench is never late (Core's
+-- noteMember). Officers enter names; raiders without the addon sign up with !bench, which only the loot lead answers (whisper).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -14,7 +12,6 @@ local GUILD_EVERY = 10      -- seconds between two guild roster requests
 local MAX_NAME = 40
 local MAX_BENCH = 40        -- entries per raid
 
--- "2026-10-05" -> "05.10." (English "Oct 5")
 local function shortDate(night)
     local y, m, d = tostring(night or ""):match("^(%d+)-(%d+)-(%d+)$")
     if not d then return "?" end
@@ -23,7 +20,6 @@ end
 
 local function tonight() return ns.NightOf(time()) end
 
--- AmisiaDB.benchNext of the current night; one of an earlier night falls away.
 local function benchNext(create)
     local DB = AmisiaDB
     if type(DB) ~= "table" then return nil end
@@ -42,7 +38,6 @@ end
 
 function ns.BenchLoaded() benchNext(false) end
 
--- The entries of a raid or of benchNext.
 local function entries(s)
     if s.members then
         s.bench = type(s.bench) == "table" and s.bench or {}
@@ -58,14 +53,12 @@ local function size(list)
     return n
 end
 
--- The words for a target in answers: "Schwarzer Tempel, 05.10." or "heute, 05.10.".
 function ns.BenchLabel(s)
     if type(s) ~= "table" then return "?" end
     if s.members then return ("%s, %s"):format(s.zone or "?", shortDate(s.date)) end
     return L["heute, %s"]:format(shortDate(s.date))
 end
 
--- The running recording, else tonight's benchNext (created when missing).
 function ns.BenchTarget()
     local s = ns.Active and ns.Active()
     if not s then s = benchNext(true) end
@@ -73,7 +66,6 @@ function ns.BenchTarget()
     return s, ns.BenchLabel(s)
 end
 
--- Core: a recording of the night of benchNext takes its entries over.
 function ns.TakeBenchNext(s)
     local b = benchNext(false)
     if not b or type(s) ~= "table" or b.date ~= s.date then return end
@@ -88,10 +80,7 @@ function ns.TakeBenchNext(s)
     AmisiaDB.benchNext = nil
 end
 
----------------------------------------------------------------------------
--- Rosters: group, guild, friends (every value through ns.Plain)
----------------------------------------------------------------------------
--- The group roster: { name, class, zone, online } of readable lines, and the own zone.
+-- Rosters: group, guild, friends (every value through ns.Plain). The group roster: { name, class, zone, online } and the own zone.
 local function groupRows()
     local rows, me, here = {}, ns.UnitFullName("player"), nil
     for i = 1, GetNumGroupMembers() or 0 do
@@ -106,13 +95,12 @@ local function groupRows()
     return rows, here
 end
 
--- The guild roster as { name, class, online } (Trust's: C_Club, else the classic roster functions,
--- the one built before a lockdown in it), or nil when it cannot be read (no guild, nobody). Read only.
+-- The guild roster as { name, class, online } (Trust's: C_Club, else the classic functions, the one built before a lockdown),
+-- or nil when unreadable. Read only.
 local function guildList()
     return ns.GuildRoster and ns.GuildRoster() or nil
 end
 
--- Class tokens from localized class names, for the friend list.
 local function classToken(localized)
     if type(localized) ~= "string" or localized == "" then return "" end
     for _, map in ipairs({ _G.LOCALIZED_CLASS_NAMES_MALE, _G.LOCALIZED_CLASS_NAMES_FEMALE }) do
@@ -144,7 +132,6 @@ local function friendList()
     return out
 end
 
--- for the lineup (Lineup.lua): the same readers of the group and the friend list
 ns.BenchGroupRows, ns.BenchFriendRows = groupRows, friendList
 
 local requestedAt
@@ -160,7 +147,6 @@ function ns.RequestGuildRoster()
     return true
 end
 
--- true, false, or nil when the guild roster cannot be read.
 local function inGuild(name)
     local list = guildList()
     if not list then return nil end
@@ -183,11 +169,8 @@ local function classOf(name)
     return ""
 end
 
----------------------------------------------------------------------------
--- The bench
----------------------------------------------------------------------------
--- Who stands in the raid of s: raiders seen in the last 10 minutes and, for the running recording,
--- whoever is online in the own zone right now; with the group as roster for ns.SameNameIn.
+-- Who stands in the raid of s: raiders seen in the last 10 minutes and, for the running recording, whoever is online in the own
+-- zone; with the group as roster for ns.SameNameIn.
 local function raidNow(s)
     local ctx = { names = {}, roster = {} }
     if not s.members then return ctx end
@@ -213,8 +196,7 @@ local function inRaid(s, name, ctx)
     return false
 end
 
--- The entry of name on the bench of s, and its key: the same spelling, else ns.SameNameIn with the
--- group and the full bench names as roster (a first name alone only when unique).
+-- The entry of name on the bench of s, and its key: the same spelling, else ns.SameNameIn (a first name alone only when unique).
 function ns.IsBenched(s, name)
     name = ns.FullName(ns.Plain(name))
     if not name or type(s) ~= "table" then return nil end
@@ -247,14 +229,13 @@ function ns.IsBenched(s, name)
     return hit, hitKey
 end
 
--- Adds or updates name on the bench of s (a raid or benchNext; nil: ns.BenchTarget()).
--- opts: { self = true for !bench, note, class }. Returns the entry and its key, or nil and the reason.
+-- Adds or updates name on the bench of s (a raid or benchNext; nil: ns.BenchTarget()). opts: { self = true for !bench, note, class }.
+-- Returns the entry and its key, or nil and the reason.
 function ns.BenchAdd(s, name, opts)
     opts = type(opts) == "table" and opts or {}
     if s == nil then s = ns.BenchTarget() end
     if type(s) ~= "table" then return nil, L["Kein Raid."] end
-    -- a benchNext held on to that is no longer tonight's (an earlier night, or taken over by a
-    -- recording): the write goes to the current target
+    -- a held benchNext that is no longer tonight's (earlier night, or taken over by a recording): the write goes to the current target
     if not s.members and (type(AmisiaDB) ~= "table" or s ~= AmisiaDB.benchNext or s.date ~= tonight()) then
         s = ns.BenchTarget()
         if type(s) ~= "table" then return nil, L["Kein Raid."] end
@@ -313,15 +294,13 @@ function ns.BenchList(s)
     return out
 end
 
--- Names to put on the bench of s for a picker: the group outside, the guild online, friends
--- online; without doubles, without whoever is benched or in the raid.
+-- Names to put on the bench of s for a picker: group outside, guild online, friends online; without doubles, benched or raid members.
 function ns.BenchSuggestions(s)
     local out = {}
     if type(s) ~= "table" then return out end
     local t = time()
     local ctx = raidNow(s)
-    -- the names offered so far, for ns.SameName in constant time: the whole name (lower case), the
-    -- first names of all, and the first names of those without surname
+    -- names offered so far, for ns.SameName in constant time: whole name, first names of all, first names of those without surname
     local full, firsts, bare = {}, {}, {}
     local function taken(name)
         local low = name:lower()
@@ -336,8 +315,7 @@ function ns.BenchSuggestions(s)
         full[low], firsts[first] = true, true
         if not low:find(" ", 1, true) then bare[first] = true end
     end
-    -- ns.IsBenched and inRaid only for a name that shares a first name with the bench or the raid:
-    -- any other name cannot match (ns.SameName needs the first names to agree)
+    -- ns.IsBenched and inRaid only for a name that shares a first name with the bench or raid (ns.SameName needs the first names to agree)
     local function firstsOf(names)
         local set = {}
         for _, n in ipairs(names) do
@@ -382,22 +360,17 @@ function ns.BenchSuggestions(s)
     return out
 end
 
----------------------------------------------------------------------------
--- !bench for raiders without the addon
----------------------------------------------------------------------------
 local function notify(text)
     if ns.Get("bench.notify") then ns.msg(text) end
 end
 
--- No answers from a battleground or an arena.
 local function inBattleground()
     local _, kind = GetInstanceInfo()
     kind = ns.Plain(kind)
     return kind == "pvp" or kind == "arena"
 end
 
--- sender is the raw (plain) text the client gave; the answer goes back to it by whisper. who is its
--- name in the group or the guild (Chat.lua), the name the bench entry is for.
+-- sender is the raw text the client gave; the answer goes back by whisper. who is its name in the group or guild (Chat.lua).
 local function onBench(sender, rest, _, who)
     if not ns.Get("bench.chat") or not ns.IsLootLead() or inBattleground() then return end
     local name = ns.FullName(who or sender)
@@ -458,9 +431,6 @@ end
 ns.RegisterChatCommand("bench", onBench)
 ns.RegisterChatCommand("ersatz", onBench)
 
----------------------------------------------------------------------------
--- Settings and /amisia ersatz
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "bench", label = L["Ersatzbank"], order = 12, group = "raid", pages = { "raidlog", "raids", "lineup" }, officer = true, items = {
     { key = "bench.chat", type = "toggle", label = L["Auf !bench antworten"], default = true, officer = true,
       tip = L["Nur als Lootleitung, per Flüsterung."] },
@@ -468,8 +438,7 @@ ns.RegisterSettings{ key = "bench", label = L["Ersatzbank"], order = 12, group =
     { key = "bench.notify", type = "toggle", label = L["Neue Einträge der Ersatzbank im Chat melden"], default = true, officer = true, tip = L["Sagt dir im eigenen Chat, wenn jemand neu auf der Ersatzbank steht."] },
 }}
 
--- "Vulo Sturmwind ab 21 Uhr": the name is the first word, or the first two when exactly those
--- two make a known name (suggestions, bench, group, guild); the rest is the note.
+-- "Vulo Sturmwind ab 21 Uhr": the name is the first word, or the first two when exactly those make a known name; the rest is the note.
 local function splitNameNote(rest, s)
     local w1, w2, more = rest:match("^(%S+)%s+(%S+)%s*(.*)$")
     if w1 then

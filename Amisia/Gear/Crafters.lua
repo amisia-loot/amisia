@@ -1,39 +1,12 @@
--- Amisia crafters ("Wer kann was herstellen"): guild members share the recipes their own characters
--- know (Professions.lua reads them from the own profession window); every client keeps per crafter
--- name what it heard, with the day it last heard of it, and shows who can make a recipe or an item.
---
--- The exchange works like the drop and source exchanges (DropSync.lua, CollectSync.lua), only much
--- smaller. A client announces a digest of its own crafters to the guild (PV); whoever holds another
--- digest from that sender asks it by whisper (PQ: a format and a request number); the answer is one
--- PK blob (20 parts at most) with the sender's own crafters: per profession the rank and the known
--- recipes as a bitset over the sender's recipe index of that profession (the spells of
--- ProfessionData sorted by id, with the index's checksum), or, after the asker found another index
--- (other data), as a list of spell steps. A busy or spent sender says so (PW). Both sides pull,
--- neither pushes: a blob nobody asked for is dropped, a request takes its one answer. Only between
--- guild members, only the sender's own characters of this guild, and a heard crafter must stand in
--- the roster and be the sender or its known alt (the website's alts list); a list keeps only the
--- spells of the own recipe index; per sender and in all the store stays within byte caps; never in the lockdown or
--- while a raid is synced (combat holds nothing back); inside an instance or a battleground nothing goes, what wanted
--- to (an announcement, a request, an answer to one) waits and goes 5 to 15 s after the character is out again; at
--- the lowest priority of the queue within fixed byte caps. A search on the professions page asks the heard
--- crafters of its hits whose list is older than 3 days and who are online now at once (Cr.AskOld, the same PQ).
---
--- F-240 (spec docs/specs/2026-11-27-rezepte-abgleich.md, D-174): a client that heard no sender today asks the guild
--- once, 60 to 120 s after the login (PH); every member that shares answers it 5 to 60 s later with its PV by
--- whisper, which also names how many crafters it heard first-hand (each once an hour per asker, ten askers an hour);
--- for the hour after the question the asker may pull pqBoost times. From the two answerers with the most it pulls
--- those (PQ format R): the crafters that sent themselves to the answerer within relayDays, standing in its roster,
--- never the answerer's own and never what was passed on (no chains). A passed-on crafter keeps the day it sent
--- itself and the answerer (via, relay = true); one that sent itself is never replaced by one passed on that is not
--- newer, and replaces it always.
---
--- Crafter protocol 1. Older clients do not know PV and drop it as an unknown message; they never send
--- PQ, so nothing else reaches them. PH and the format R are additions within protocol 1: an older client drops
--- PH (an unknown kind) and the format R (Comm's PQ check); R is only asked of an answer that named its count.
---
--- AmisiaDB.crafters = { v = 1, src = { [lower sender] = { d = digest, at = day, f = "L" (lists) } },
---   c = { [name] = { via = sender, self = true (the crafter sent it), relay = true (passed on by via, F-240), seen = day,
---   p = { [skill] = { r = rank, m = max, h = index checksum, b = bitset hex | l = "spell,spell,..." } } } } }
+-- Amisia crafters ("Wer kann was herstellen"): guild members share the recipes of their own characters (read by Professions.lua);
+-- every client keeps per crafter what it heard and shows who can make a recipe or item. Like DropSync.lua/CollectSync.lua, smaller.
+-- PV announces a digest to the guild, PQ asks by whisper, PK is the answer blob (bitset over the sender's recipe index, or spell
+-- steps when the asker has other data), PW says busy or spent; both sides pull, an unasked blob is dropped. Guild members only,
+-- roster names only; never in the lockdown or while a raid is synced; inside an instance it waits and goes 5 to 15 s after leaving.
+-- F-240 (D-174): a client that heard no sender today asks once (PH) 60 to 120 s after login; answerers whisper their PV and pass on
+-- crafters that sent themselves within relayDays (PQ format R, never chains; via/relay = true). Messages, caps and data shapes:
+-- docs/ARCHITECTURE.md. Protocol 1: older clients drop PV, PH and format R as unknown.
+-- AmisiaDB.crafters = { v = 1, src = { [lower sender] = { d = digest, at = day, f = "L" } }, c = { [name] = { via, self, relay, seen, p = { [skill] = { r, m, h, b | l } } } } }
 -- AmisiaDB.prof.guild = { [own character] = guild name } (which guild an own character's recipes go to)
 local ADDON, ns = ...
 ns.Load(function()
@@ -46,43 +19,43 @@ ns.CRAFT_PROTO = 1
 
 -- the caps and times; a table so a test can lower one
 local LIM = {
-    firstMin = 120, firstSpread = 120,  -- the first announcement 120 to 240 s after the login
-    every = 3600,                       -- again every hour (a member who logged in later hears it too)
-    changeGap = 600,                    -- after a change of the own recipes at most every 10 minutes
+    firstMin = 120, firstSpread = 120,
+    every = 3600,
+    changeGap = 600,
     tick = 5,
-    pqWait = 90,                        -- seconds a request waits for its blob
-    pqPerHour = 20,                     -- requests of this client in an hour
-    retryWait = 300, retries = 1,       -- a sender that did not answer is asked once more after 5 min
-    askKeep = 300,                      -- seconds the answer to a request is still taken
+    pqWait = 90,
+    pqPerHour = 20,
+    retryWait = 300, retries = 1,
+    askKeep = 300,
     peersMax = 20, peerKeep = 3600, pullJitter = 30,
     serveGap = 20, partsWindow = 600, partsMax = 60,   -- an answering client: a blob per 20 s, 60 parts per 10 min
-    serveMax = 4, serveKeep = 300,      -- requests waiting for their blob (one per asker)
+    serveMax = 4, serveKeep = 300,
     busyWait = 120, doneWait = 3600,
     blobParts = 20,
     sessionBytes = 32768, askerShare = 4, pwReserve = 512,
     crafterMax = 12, profMax = 8, knownMax = 1200,
-    keepDays = 45,                      -- a crafter not heard of for 45 days is forgotten
+    keepDays = 45,
     selfDays = 14,                      -- what a crafter sent itself is not replaced by another sender's word for 14 days
-    storeMax = 500,                     -- crafters kept at most (the oldest go first)
-    storeBytes = 393216,                -- bytes of bitsets and lists kept at most (the oldest crafters go first)
-    viaBytes = 24576,                   -- bytes of bitsets and lists kept at most from one sender
-    bitsMax = 300,                      -- hex characters of one bitset (1200 recipes)
+    storeMax = 500,
+    storeBytes = 393216,
+    viaBytes = 24576,
+    bitsMax = 300,
     outWait = 5, outSpread = 10,        -- seconds after leaving an instance before the exchange talks again
-    askOldDays = 3,                     -- a search asks a crafter heard of more than 3 days ago
-    askPerMinute = 6,                   -- asks of a search in a minute
-    askGap = 60,                        -- seconds between two requests to one crafter (the receiver's gap for PQ)
-    askScan = 200,                      -- hits of a search looked at
+    askOldDays = 3,
+    askPerMinute = 6,
+    askGap = 60,
+    askScan = 200,
     -- F-240: the question after the login (PH) and the answers to it
-    helloMin = 60, helloSpread = 60,    -- the question 60 to 120 s after the login, once a session
-    helloKeep = 600,                    -- seconds a whispered PV is taken as an answer to it
-    replyMin = 5, replySpread = 55,     -- an answer 5 to 60 s after the question
+    helloMin = 60, helloSpread = 60,
+    helloKeep = 600,
+    replyMin = 5, replySpread = 55,
     replyGap = 1800, replyPerHour = 10, -- one answer per asker in 30 minutes (F-262: the button; was an hour), ten askers an hour
     scanGap = 1800,                     -- F-262: "Gilde abfragen" again 30 minutes after the last question (the login's too)
-    pqBoost = 40,                       -- requests in the hour after the own question (else pqPerHour)
+    pqBoost = 40,
     -- F-240: passing on what a crafter sent itself (the format R)
-    relayDays = 14,                     -- heard first-hand within 14 days
-    relayPick = 2,                      -- the answerers with the most asked for them
-    relayMax = 40,                      -- crafters in one R answer at most
+    relayDays = 14,
+    relayPick = 2,
+    relayMax = 40,
 }
 ns.CRAFTERS_LIMITS = LIM
 
@@ -102,7 +75,7 @@ local lastBlob
 local partsLog = {}
 local firstAt, lastPV, lastD
 local nonceSeq
-local askedAt = {}        -- lower name -> GetTime() of the last request to it
+local askedAt = {}
 -- F-240: the own question after the login and the answers to others' questions
 local helloAt, helloSent  -- when the own question goes (set at the login); GetTime() it went, false: not needed
 local boostUntil = 0      -- until then pqBoost requests in the hour
@@ -110,9 +83,9 @@ local offers = {}         -- lower name -> { name, n }: answerers of the own que
 local relayPicked, relayPickedN = false, 0
 local helloForce = false  -- F-262: "Gilde abfragen" asked; the question goes as soon as the exchange may talk
 local replies = {}        -- answers waiting: { name, low, at }
-local repliedAt = {}      -- lower name -> GetTime() of the last answer to its question
-local replyTimes = {}     -- GetTime() of the answers of the last hour
-local searchAsks = {}     -- GetTime() of the search's requests of the last minute
+local repliedAt = {}
+local replyTimes = {}
+local searchAsks = {}
 local asking = {}         -- lower name -> GetTime() until which a search's request to it waits for its answer
 
 local function now() return GetTime() end
@@ -130,9 +103,7 @@ local function debugLine(text)
     if ns.Get("sync.debug") then DEFAULT_CHAT_FRAME:AddMessage("|cff999999" .. L["Amisia Rezepte: %s"]:format(text) .. "|r") end
 end
 
----------------------------------------------------------------------------
 -- The store of heard crafters
----------------------------------------------------------------------------
 local function store(create)
     if not AmisiaDB then return nil end
     local s = AmisiaDB.crafters
@@ -144,7 +115,7 @@ local function store(create)
     return s
 end
 
-local gen = 0             -- the crafters (heard or own) changed: indexes and caches are built again
+local gen = 0
 local function changed()
     gen = gen + 1
     ns.Fire("CRAFTERS_CHANGED")
@@ -173,8 +144,7 @@ function Cr.Bytes(c)
     return n
 end
 
--- Drops what is malformed, what was not heard of for keepDays and, above storeMax, the oldest.
--- Returns how many crafters went.
+-- Drops what is malformed, not heard of for keepDays, and above storeMax the oldest. Returns how many went.
 function Cr.Prune()
     local s = store(false)
     if not s then
@@ -198,7 +168,7 @@ function Cr.Prune()
             gone = gone + 1
         end
     end
-    -- above storeMax crafters or storeBytes of bitsets and lists: the oldest go
+    -- above storeMax crafters or storeBytes: the oldest go
     local bytes = 0
     for _, x in ipairs(list) do
         x.bytes = Cr.Bytes(s.c[x.name])
@@ -224,9 +194,7 @@ function Cr.Prune()
     return gone
 end
 
----------------------------------------------------------------------------
--- The own crafters: the characters of this account that stand in the current guild
----------------------------------------------------------------------------
+-- The own crafters: the characters of this account in the current guild
 local function guildName()
     if type(IsInGuild) ~= "function" or ns.Plain(IsInGuild()) ~= true then return nil end
     local g = type(GetGuildInfo) == "function" and ns.Plain((GetGuildInfo("player"))) or nil
@@ -254,9 +222,8 @@ ns.Listen("PROF_CHANGED", function()
     changed()
 end)
 
--- The own crafters announced to the guild: { { name, profs = { { skill, rank, max, known = { [spell]
--- = true }, day (read on that day) } } } }, the current character first, then by name; at most
--- crafterMax with profMax professions each, only professions read from the window.
+-- The own crafters announced to the guild: { { name, profs = { { skill, rank, max, known = { [spell] = true }, day } } } },
+-- the current character first, then by name; at most crafterMax with profMax professions each, only professions read from the window.
 local NONE = {}          -- the one empty list (the same table each time, so the caches keyed by it hold)
 function Cr.Own()
     local p, g = profDB(), guildName()
@@ -303,8 +270,7 @@ local function sortedSpells(known)
     return out
 end
 
--- The digest of the own crafters (8 hex): names, professions, ranks and every known spell. The same
--- whatever format a blob uses, so an asker can compare it with what it pulled.
+-- The digest of the own crafters (8 hex): names, professions, ranks, known spells. Same for every blob format, so an asker can compare.
 local digestCache
 function Cr.Digest()
     local list = Cr.Own()
@@ -326,9 +292,7 @@ function Cr.Digest()
     return d, #list
 end
 
----------------------------------------------------------------------------
 -- The recipe index of a profession: its spells sorted by id, with a checksum
----------------------------------------------------------------------------
 local idxData, idxCache = nil, {}
 local function indexOf(skill)
     local d = ns.Data("PROFESSIONS")
@@ -356,8 +320,7 @@ local function indexOf(skill)
 end
 Cr._index = indexOf
 
--- The known spells of the index as hex, bit i of the index in byte floor(i / 8), the lowest bit
--- first.
+-- The known spells of the index as hex, bit i in byte floor(i / 8), lowest bit first.
 local function toBits(ix, known)
     local out = {}
     local nb = math.ceil(#ix.list / 8)
@@ -373,7 +336,7 @@ local function toBits(ix, known)
     return table.concat(out)
 end
 
--- The spells of a bitset over the index, or nil when it does not fit the index.
+-- The spells of a bitset over the index, or nil when it does not fit.
 local function fromBits(ix, hex)
     if #hex ~= 2 * math.ceil(#ix.list / 8) then return nil end
     local out = {}
@@ -392,9 +355,7 @@ local function fromBits(ix, hex)
 end
 Cr._toBits, Cr._fromBits = toBits, fromBits
 
----------------------------------------------------------------------------
 -- When the exchange may talk
----------------------------------------------------------------------------
 local function battlefield()
     local pvp = _G.C_PvP
     if type(pvp) ~= "table" or type(pvp.IsActiveBattlefield) ~= "function" then return false end
@@ -410,8 +371,8 @@ local function inside()
     return battlefield()
 end
 
--- Whether the character is inside an instance or a battleground, or came out of one only moments ago (5 to 15 s,
--- so the guild's members leaving one dungeon do not all talk at once). What wanted to go waits meanwhile.
+-- Whether the character is inside an instance or battleground, or left one only moments ago (5 to 15 s, so a group
+-- leaving a dungeon does not talk at once). What wanted to go waits.
 local wasInside, outAt = false, nil
 local function away()
     if inside() then
@@ -428,8 +389,7 @@ end
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() away() end)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", function() away() end)
 
--- Whether nothing may go and nothing waits: sharing off, no messages, no guild, the lockdown, a raid synced.
--- Combat holds nothing back.
+-- Whether nothing may go and nothing waits: sharing off, no messages, no guild, the lockdown, a raid synced. Combat holds nothing back.
 local function shut()
     if not AmisiaDB or not ns.Get("crafters.share") then return true end
     if not ns.CommAvailable() or not ns.CommPacking() then return true end
@@ -444,9 +404,7 @@ function ns.CraftersCanTalk()
 end
 local canTalk = function() return ns.CraftersCanTalk() end
 
----------------------------------------------------------------------------
 -- Sending within the session's bytes and each asker's share
----------------------------------------------------------------------------
 local function askerOf(low)
     local a = askers[low]
     if not a then
@@ -481,9 +439,7 @@ local function send(kind, fields, chan, target, key, low, reserve)
     return true
 end
 
----------------------------------------------------------------------------
 -- Announcing (PV)
----------------------------------------------------------------------------
 local function setFirst()
     if firstAt then return end
     local d = ns.DropsDB and ns.DropsDB()
@@ -506,12 +462,10 @@ local function announce()
     end
 end
 
----------------------------------------------------------------------------
 -- Pulling: PQ and the PK blob
----------------------------------------------------------------------------
 local function queuePeer(name, d, n, nb, f, retry)
     local low = name:lower()
-    -- one waiting pull per sender, and apart from it one of what it passes on (format R, F-240)
+    -- one waiting pull per sender, and one of what it passes on (format R, F-240)
     for i, p in ipairs(peers) do
         if p.low == low and (p.f == "R") == (f == "R") then table.remove(peers, i) break end
     end
@@ -548,8 +502,7 @@ local function startNext()
     for i = #peers, 1, -1 do
         if t - peers[i].at > LIM.peerKeep then table.remove(peers, i) end
     end
-    -- not within the receiver's gap for PQ after the last request to it (a pull of what it passes on follows one of
-    -- its own crafters, F-240)
+    -- not within the receiver's PQ gap after the last request to it (a pull of passed-on crafters follows one of its own, F-240)
     for i, p in ipairs(peers) do
         if p.nb <= t and not (askedAt[p.low] and t - askedAt[p.low] < LIM.askGap + 2) then ready[#ready + 1] = i end
     end
@@ -562,7 +515,7 @@ local function startNext()
     local p = table.remove(peers, i)
     local s = store(false)
     local src = s and s.src[p.low]
-    if p.f ~= "R" and src and src.d == p.d then return end   -- pulled meanwhile
+    if p.f ~= "R" and src and src.d == p.d then return end
     local f = p.f == "R" and "R" or p.f or (src and src.f) or "B"
     local nonce = nextNonce()
     if not send("PQ", { tostring(ns.CRAFT_PROTO), f, tostring(nonce) }, "WHISPER", p.name) then return end
@@ -573,7 +526,7 @@ local function startNext()
     pull = { name = p.name, low = p.low, d = p.d, n = p.n, f = f, nonce = nonce, deadline = t + LIM.pqWait, retry = p.retry }
 end
 
--- The crafters of this sender heard again (an announcement with the digest pulled): seen today.
+-- The crafters of this sender heard again (announcement with the digest pulled): seen today.
 local function touch(low)
     local s = store(false)
     if not s then return end
@@ -585,7 +538,7 @@ local function touch(low)
 end
 
 ns.CommOn("PV", function(sender, f, chan)
-    -- F-240: by whisper only as an answer to the own question, with the count of crafters passed on
+    -- F-240: by whisper only as an answer to the own question, with the count passed on
     local answer = chan == "WHISPER" and helloSent and now() - helloSent <= LIM.helloKeep
     if chan ~= "GUILD" and not answer then return end
     if tonumber(f[1]) ~= ns.CRAFT_PROTO then
@@ -638,10 +591,9 @@ ns.CommOn("PW", function(sender, f, chan)
     pull = nil
 end)
 
--- A blob checked whole: { v = 1, d = digest, f = "B"|"L", m = 1 (cut), c = { { name, { { skill, rank,
--- max, index checksum, bitset hex | { spell steps } } } } } }; at most crafterMax crafters with
--- profMax professions each, every name a plain character name, every field in its range; one bad
--- field drops the whole blob. Returns the crafters { { name, p = { [skill] = stored profession } } }.
+-- A blob checked whole: { v = 1, d = digest, f = "B"|"L", m = 1 (cut), c = { { name, { { skill, rank, max, index
+-- checksum, bitset hex | { spell steps } } } } } }; at most crafterMax crafters with profMax professions, names plain,
+-- every field in range; one bad field drops the whole blob. Returns { { name, p = { [skill] = stored profession } } }.
 local BLOB_KEYS = { v = true, d = true, f = true, m = true, c = true }
 local function checkSteps(steps)
     if type(steps) ~= "table" then return nil end
@@ -700,12 +652,10 @@ end
 -- Whether the profession data is built already (a check that needs it builds nothing else).
 local function dataBuilt() return ns.DataLoaded("PROFESSIONS") end
 
--- Takes the checked crafters of a sender: each must stand in the guild; what a crafter sent itself
--- is not replaced by another sender's word for selfDays; a whole answer drops the sender's crafters
--- it no longer names (a cut one keeps them and is pulled again at the next announcement). Returns
--- true when a bitset did not fit the own index (other data).
--- Whether name is the sender or one of its characters: a known alt of the sender's main (the alts
--- list pasted from the website). Another member's word about someone else is never taken.
+-- Takes the checked crafters of a sender: each must stand in the guild; what a crafter sent itself is not replaced by
+-- another sender's word for selfDays; a whole answer drops the sender's crafters it no longer names (a cut one keeps
+-- them and is pulled again at the next announcement). Returns true when a bitset did not fit the own index (other data).
+-- Whether name is the sender or one of its characters: a known alt of the sender's main. Another member's word about someone else is never taken.
 local function sameAccount(senderName, name)
     if name:lower() == senderName:lower() then return true end
     local ms = ns.AltMain and ns.AltMain(senderName)
@@ -714,8 +664,7 @@ local function sameAccount(senderName, name)
     return ns.SameName(ms or senderName, mn or name)
 end
 
--- The spells of a list kept: only those of the own recipe index of the profession (nil when the
--- profession has no index here).
+-- The spells of a list kept: only those of the own recipe index of the profession (nil without an index).
 local function knownList(skill, l)
     local ix = indexOf(skill)
     if not ix then return nil end
@@ -809,8 +758,7 @@ local function apply(senderName, low, list, tbl)
 end
 
 -- F-240: an answer in the format R checked whole: { v = 1, d, f = "R", m, c = { { name, { { skill, rank, max, index
--- checksum, bitset hex | { spell steps } } }, age in days 0..relayDays } } }; at most relayMax crafters; one bad
--- field drops the whole answer. Returns { { name, p, age } }.
+-- checksum, bitset hex | { spell steps } } }, age in days 0..relayDays } } }; at most relayMax crafters; one bad field drops it. Returns { { name, p, age } }.
 local function checkRelay(tbl)
     if type(tbl) ~= "table" or tbl.v ~= 1 or not isHex8(tbl.d) or tbl.f ~= "R" or (tbl.m ~= nil and tbl.m ~= 1) then return nil end
     for k in pairs(tbl) do
@@ -852,9 +800,9 @@ local function checkRelay(tbl)
     return out
 end
 
--- F-240: takes the crafters a sender passed on: each must stand in the guild, be none of the own characters and
--- not the sender's (those come the usual way); one is kept with the day it sent itself, unless the store has it
--- from that day or later; the sender's passed-on crafters stay within viaBytes. Returns how many were taken.
+-- F-240: takes the crafters a sender passed on: each must stand in the guild, be none of the own characters and not
+-- the sender's (those come the usual way); kept with the day it sent itself unless the store has it from that day or
+-- later; the sender's passed-on crafters stay within viaBytes. Returns how many were taken.
 local function applyRelay(senderName, low, list)
     local s = store(true)
     local d, n = today(), 0
@@ -878,8 +826,7 @@ local function applyRelay(senderName, low, list)
                     local l = knownList(skill, p.l)
                     if l then p.l = l else x.p[skill] = nil end
                 elseif dataBuilt() then
-                    -- a bitset of another recipe index is of no use here (and asking the passer for lists would not
-                    -- change what it passes on)
+                    -- a bitset of another recipe index is of no use here (asking the passer for lists would not change what it passes on)
                     local ix = indexOf(skill)
                     if ix and (ix.hash ~= p.h or not fromBits(ix, p.b)) then x.p[skill] = nil end
                 end
@@ -957,9 +904,7 @@ ns.CommOnBlob("PK", function(sender, tbl, chan, key)
     if mine then pull = nil end
 end)
 
----------------------------------------------------------------------------
 -- Answering: PQ with a PK blob, PW when busy or spent
----------------------------------------------------------------------------
 local function shareLeft(low) return askerOf(low).bytes < LIM.sessionBytes / LIM.askerShare and stats.bytes < LIM.sessionBytes end
 local function sendPW(name, low, wait)
     send("PW", { tostring(math.max(1, math.min(3600, math.floor(wait or LIM.busyWait)))) }, "WHISPER", name, nil, low, true)
@@ -982,8 +927,7 @@ ns.CommOn("PQ", function(sender, f, chan)
             return
         end
         if shut() then return end
-        -- inside an instance the request waits for the way out (as long as the asker takes the answer, serveKeep);
-        -- a refusal is not sent from there, the asker asks again
+        -- inside an instance the request waits for the way out (as long as the asker takes the answer, serveKeep); no refusal is sent from there
         local wait = away()
         local low = name:lower()
         if not shareLeft(low) then
@@ -1028,7 +972,7 @@ local function wire(f, list, n)
     return t
 end
 
-local fitRelay, relayCount, hello, replyDue, pickRelays   -- F-240, below (they read the roster)
+local fitRelay, relayCount, hello, replyDue, pickRelays
 
 -- The most crafters that pack into maxParts: table and packed text, or nil.
 local function fit(f, maxParts)
@@ -1097,9 +1041,7 @@ local function serveOne()
     partsLog[#partsLog + 1] = { t, n or parts }
 end
 
----------------------------------------------------------------------------
 -- The clock
----------------------------------------------------------------------------
 local function tick()
     if not AmisiaDB then return end
     local t = now()
@@ -1150,9 +1092,7 @@ function ns.CraftersOpenAsk(name, nonce, f)
     asked[nonce] = { low = name:lower(), f = f or "B", at = now() }
 end
 
----------------------------------------------------------------------------
 -- Who can make what
----------------------------------------------------------------------------
 local index               -- { gen, bySpell = { [spell] = { [name] = { rank, own } } }, byItem }
 local function stale(low)
     local s = store(false)
@@ -1177,12 +1117,10 @@ local function roster()
     return rosterMap
 end
 
----------------------------------------------------------------------------
 -- F-240: what this client passes on (format R), the own question after the login and the answers to others'
----------------------------------------------------------------------------
 
 -- The crafters that sent themselves to this client within relayDays and stand in the roster, none of the own
--- characters, never one passed on: { { name, c, age } }, the newest first.
+-- characters, never a passed-on one: { { name, c, age } }, the newest first.
 local function relayList()
     local s, r = store(false), roster()
     if not s or not r then return {} end
@@ -1205,8 +1143,7 @@ end
 
 relayCount = function() return math.min(#relayList(), 999) end
 
--- The answer in the format R: the first n crafters of list, each profession as it is stored (a bitset with its
--- index checksum, or the spell list as steps with the checksum 00000000).
+-- The answer in the format R: the first n crafters of list, each profession as stored (bitset with its index checksum, or the spell list as steps with checksum 00000000).
 local function wireRelay(list, n)
     local t = { v = 1, d = Cr.Digest(), f = "R", c = {} }
     for i = 1, n do
@@ -1292,8 +1229,7 @@ hello = function()
     end
 end
 
--- F-262: the seconds until "Gilde abfragen" may ask again (30 minutes after the last question, the login's too),
--- and whether an asked question still waits for the exchange to talk (inside an instance, say).
+-- F-262: seconds until "Gilde abfragen" may ask again (30 minutes after the last question, the login's too), and whether an asked question still waits for the exchange to talk.
 function Cr.ScanWait()
     if helloForce then return 0, true end
     if type(helloSent) == "number" then
@@ -1303,8 +1239,7 @@ function Cr.ScanWait()
     return 0, false
 end
 
--- F-262: the button "Gilde abfragen" (and /amisia hersteller fragen): the question of the login (PH) now, also
--- when a sender was heard today; the answers and pulls as after the login. Says in the chat why not.
+-- F-262: the button "Gilde abfragen" (and /amisia hersteller fragen): the login's question (PH) now, also when a sender was heard today; answers and pulls as after the login. Says in the chat why not.
 function Cr.AskGuild()
     if not AmisiaDB or not ns.Get("crafters.share") then
         ns.msg(L["Gilde abfragen geht nur, wenn du deine Rezepte teilst (Einstellungen, Hersteller der Gilde)."])
@@ -1348,8 +1283,7 @@ pickRelays = function()
     relayPickedN = math.min(LIM.relayPick, #list)
 end
 
--- Another member's question: an answer (the own PV by whisper with the count passed on) 5 to 60 s later, once an
--- hour per asker and replyPerHour askers an hour; nothing without anything to give.
+-- Another member's question: an answer (own PV by whisper with the passed-on count) 5 to 60 s later, once an hour per asker and replyPerHour askers an hour; nothing without anything to give.
 ns.CommOn("PH", function(sender, f, chan)
     if chan ~= "GUILD" then return end
     if tonumber(f[1]) ~= ns.CRAFT_PROTO then
@@ -1410,7 +1344,7 @@ local function decode(skill, p)
         return out
     end
     local ix = indexOf(skill)
-    if not ix then return {} end   -- a profession the own data does not have
+    if not ix then return {} end
     if ix.hash ~= p.h then return nil end
     return fromBits(ix, p.b)
 end
@@ -1451,8 +1385,7 @@ local function build()
                 for skill, p in pairs(c.p) do
                     local spells = decode(skill, p)
                     if not spells then
-                        -- the bitset fits other data: that sender is asked for lists next time (not a passer, F-240:
-                        -- its lists would not change what it passes on)
+                        -- the bitset fits other data: that sender is asked for lists next time (not a passer, F-240)
                         if not c.relay then stale(c.via:lower()) end
                     else
                         local via = c.relay and c.via or nil
@@ -1468,10 +1401,8 @@ local function build()
     return index
 end
 
--- The crafters of entries { [name] = { rank, own, via, age } } as a sorted list { { name, rank, own, online, away, via, age } }
--- (via: passed on by that member, F-240):
--- online first (when the roster says so), then the higher rank, then the name; a heard crafter that
--- left the guild (the roster can be read and lacks it) is left out.
+-- The crafters of entries { [name] = { rank, own, via, age } } as a sorted list { { name, rank, own, online, away, via, age } }:
+-- online first (when the roster says so), then higher rank, then name; a heard crafter that left the guild (roster readable, lacks it) is left out.
 local function sorted(entries)
     local r = roster()
     local out = {}
@@ -1497,8 +1428,7 @@ function Cr.ForSpell(spell)
     return sorted(build().bySpell[tonumber(spell)])
 end
 
--- Whether anyone of the guild knows the recipe (the page's filter): the same crafters as Cr.ForSpell,
--- so a heard crafter who left the guild counts as little there as here (F-233).
+-- Whether anyone of the guild knows the recipe (the page's filter): the same crafters as Cr.ForSpell (F-233).
 function Cr.Has(spell)
     local e = build().bySpell[tonumber(spell)]
     if e == nil or next(e) == nil then return false end
@@ -1538,8 +1468,7 @@ function Cr.ForItem(item)
     return sorted(merged)
 end
 
--- F-240: "laut Vulo, Stand vor 3 Tagen" of a crafter passed on (an entry of Cr.ForSpell or Cr.Professions), nil
--- for one heard from itself.
+-- F-240: "laut Vulo, Stand vor 3 Tagen" of a passed-on crafter (an entry of Cr.ForSpell or Cr.Professions), nil for one heard from itself.
 function Cr.ViaText(c)
     if type(c) ~= "table" or type(c.via) ~= "string" then return nil end
     local age = tonumber(c.age)
@@ -1547,8 +1476,7 @@ function Cr.ViaText(c)
     return L["laut %s, Stand von heute"]:format(c.via)
 end
 
--- "Anna (300), Bob (275)" of a sorted list, at most max names and "+n" for the rest; online names
--- in green when color.
+-- "Anna (300), Bob (275)" of a sorted list, at most max names and "+n" for the rest; online names green when color.
 function Cr.Text(list, max, color)
     local parts = {}
     for i, c in ipairs(list) do
@@ -1574,9 +1502,8 @@ local function anyone()
     return #Cr.Own() > 0
 end
 
--- The tooltip line of an item ("Kann herstellen: Anna (300), Bob (275)"), or nil; kept per item for
--- 30 s and while nothing changes (at most TIP_CACHE_MAX items, then it starts again). Builds the
--- profession data only out of combat.
+-- The tooltip line of an item ("Kann herstellen: Anna (300), Bob (275)"), or nil; kept per item for 30 s and while
+-- nothing changes (TIP_CACHE_MAX items). Builds the profession data only out of combat.
 local TIP_CACHE_MAX = 200
 local tipCache, tipGen, tipN = {}, -1, 0
 function Cr.TooltipLine(item)
@@ -1610,8 +1537,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     end)
 end)
 
--- The crafter to ask first for a recipe: an online one that is not an own character, else any one
--- that is not; nil when there is none.
+-- The crafter to ask first for a recipe: an online one that is not an own character, else any such; nil for none.
 function Cr.AskWhom(spell)
     local first, afk
     for _, c in ipairs(Cr.ForSpell(spell)) do
@@ -1624,8 +1550,7 @@ function Cr.AskWhom(spell)
     return afk or first
 end
 
--- Opens a whisper to name with a prefilled question for what (a link or a name); false when the
--- client has no way to.
+-- Opens a whisper to name with a prefilled question for what (a link or a name); false when the client has no way to.
 function Cr.Whisper(name, what)
     if type(name) ~= "string" or name == "" then return false end
     local text = L["Hallo! Kannst du mir %s herstellen? Die Materialien bringe ich mit."]:format(what or "?")
@@ -1644,15 +1569,11 @@ function Cr.Whisper(name, what)
     return false
 end
 
----------------------------------------------------------------------------
--- Asking on a search (F-035): the heard crafters of the hits whose list is old and who are online now
----------------------------------------------------------------------------
--- Asks the heard crafters of spells (the hits of a search, the first askScan) whose list was last heard of more
--- than askOldDays days ago and whom the roster names online for a fresh list: the same PQ a pull sends, to the
--- crafter itself, its answer taken like a pull's. Oldest first; askPerMinute requests a minute, one request to a
--- crafter per askGap seconds, within the requests of the hour (pqPerHour); never where the exchange may not
--- talk (canTalk: an instance, the lockdown, sharing off, ...), never to an own character or the one being pulled.
--- Returns the names asked.
+-- Asking on a search (F-035)
+-- Asks the heard crafters of spells (a search's hits, the first askScan) whose list is over askOldDays old and whom the
+-- roster names online: the same PQ a pull sends, to the crafter itself. Oldest first; askPerMinute requests a minute, one
+-- per crafter per askGap seconds, within pqPerHour; never where the exchange may not talk, never to an own character or
+-- the one being pulled. Returns the names asked.
 function Cr.AskOld(spells)
     local out = {}
     if type(spells) ~= "table" or #spells == 0 or not canTalk() then return out end
@@ -1699,7 +1620,7 @@ function Cr.AskOld(spells)
         end
     end
     if #out > 0 then
-        -- the page says "fragt nach" while the answers are awaited, and no more once they are not
+        -- the page says "fragt nach" while answers are awaited
         ns.Fire("CRAFTERS_CHANGED")
         C_Timer.After(LIM.pqWait + 1, function() ns.Fire("CRAFTERS_CHANGED") end)
     end
@@ -1712,9 +1633,7 @@ function Cr.Asking(name)
     return till and now() < till or false
 end
 
----------------------------------------------------------------------------
 -- The professions per crafter (the members page): read only, no profession data needed
----------------------------------------------------------------------------
 local BITS = {}            -- [hex digit] = the bits it sets
 for i = 0, 15 do
     local n, v = 0, i
@@ -1731,9 +1650,9 @@ end
 
 local profsCache          -- { gen, own (the list of Cr.Own it read), day, map }
 
--- The professions of every crafter Amisia knows, the own characters of this guild and the heard
--- ones: [lower name] = { { skill, rank, max, known = recipes known, age = days since it was read or
--- heard (nil: unknown), own, relay, via (passed on by that member, F-240) } } by skill line. Built again after a change of the crafters or the day.
+-- The professions of every crafter Amisia knows (own characters of this guild and heard ones): [lower name] = { { skill,
+-- rank, max, known = recipes known, age = days since read or heard (nil: unknown), own, relay, via (F-240) } } by skill
+-- line. Built again after a change of the crafters or the day.
 function Cr.Professions()
     local own, d = Cr.Own(), today()
     local c = profsCache
@@ -1778,12 +1697,10 @@ function Cr.Professions()
     return map
 end
 
--- The recipes one crafter shares for one profession (the Berufe page's member mode, F-182, D-114):
--- a set { [spell] = true }, its size, and when there is none why not: "unknown" (no own character of
--- this guild and no heard crafter by that name), "none" (that profession is not shared), "foreign"
--- (a bitset of another recipe index: its sender is asked for lists next time, as build() does) or
--- "nodata" (a bitset of a profession the own data lacks). Any case of the name; an own character
--- before a heard one. Kept per gen (and own list) like the other indexes.
+-- The recipes one crafter shares for one profession (the Berufe page's member mode, F-182, D-114): a set { [spell] = true },
+-- its size, and when none why: "unknown" (no own character of this guild, no heard crafter by that name), "none" (not
+-- shared), "foreign" (a bitset of another index: its sender is asked for lists next time) or "nodata" (a bitset of a
+-- profession the own data lacks). Any case of the name; an own character before a heard one. Kept per gen like the other indexes.
 local knownCache          -- { gen, own, map = { [lower name .. "#" .. skill] = { set, n, why } } }
 function Cr.KnownOf(name, skill)
     skill = tonumber(skill)
@@ -1843,18 +1760,14 @@ function Cr.KnownOf(name, skill)
     return set, n, why
 end
 
----------------------------------------------------------------------------
 -- The guild's professions (F-233): per profession who has it, from the recipe exchange and the notes
----------------------------------------------------------------------------
 local guildCache          -- { roster list, profs map, top, map }
 
--- Per skill line { members, amisia, note, top = how many stand on the data's highest rank, best = the
--- highest rank known, oldest = days since the oldest list used }, and whether anyone but the own
--- characters shares recipes (others). A member counts once per character (an own alt too, as in
--- "Hergestellt von"): with the profession from the recipe exchange (Cr.Professions: the own characters
--- of this guild, the heard crafters that stand in the roster, all of them while it cannot be read) or,
--- when that has none, from its public or officer note (Prof.FromNote; such a member counts for members
--- and ranks, never for recipes). Built again when the roster, the crafters or the data change.
+-- Per skill line { members, amisia, note, top = how many stand on the data's highest rank, best = the highest rank
+-- known, oldest = days since the oldest list used }, and whether anyone but the own characters shares recipes (others).
+-- A member counts once per character: with the profession from the recipe exchange (Cr.Professions) or, when that has
+-- none, from its public or officer note (Prof.FromNote; counts for members and ranks, never recipes). Built again when
+-- the roster, the crafters or the data change.
 function Cr.GuildProfs()
     local list = ns.GuildRoster and ns.GuildRoster() or nil
     local profs = Cr.Professions()
@@ -1907,9 +1820,7 @@ function Cr.GuildProfs()
     return map, others
 end
 
----------------------------------------------------------------------------
 -- Settings and command
----------------------------------------------------------------------------
 ns.CRAFTERS_SETTINGS = { key = "crafters", label = L["Hersteller der Gilde"], order = 55, group = "prof", pages = { "professions" }, items = {
     { key = "crafters.share", type = "toggle", label = L["Rezepte mit der Gilde teilen"], default = true,
       tip = L["Welche Rezepte deine Charaktere dieser Gilde kennen; nicht aus Instanzen (was dort wartet, geht danach)"] },

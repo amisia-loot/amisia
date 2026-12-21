@@ -1,21 +1,8 @@
--- Amisia's dungeon quest givers on the world map (F-179, D-111): a small quest giver "!" with the
--- quest log's dungeon or raid mark at every known giver of a dungeon or raid quest the own character
--- can take now or within two levels (the planner's "bald") and that is not grey yet, on zone maps only. One pin per giver and
--- place, however many quests it hands out; the tooltip names per quest its level tag ("[D35]",
--- "[R60]"), its title and its dungeon; a click opens that dungeon's quests on the page Dungeons (a
--- raid's part Zugang on the page Raids), the first quest by level where a giver has several.
---
--- The quests come from the dungeon quest data (Data/DungeonQuestData.lua, its D lists) through
--- ns.Dungeons: D.OwnQuestState (F-178) for done, in the log, never ("na": faction, class, race, a quest
--- that excludes it) and locked, D.QuestNode for the giver and its points (what the collector saw itself
--- first). No pin for a quest that starts inside its dungeon, by an item, or whose giver has no known
--- place (the scan-only quests of F-177).
---
--- The pins stand on Amisia's own layer of the world map (MapPins.lua, D-64): Amisia's own buttons,
--- nothing of the map canvas, no hook, no data provider; the layer redraws on its own frame half a
--- second after a change (Map.RedrawSoon), never per frame. The pin sits a little up and right of the
--- giver's point, so a quest mark of the client or of another addon at the same giver stays readable.
--- Setting map.questGivers ("Dungeonquest-Geber auf der Karte", off until switched on).
+-- Dungeon quest givers on the world map (F-179, D-111): a small quest "!" with the dungeon or raid mark at every known giver of a
+-- quest the character can take now or within two levels and that is not grey, zone maps only. One pin per giver and place; a click
+-- opens that dungeon's quests (a raid's part Zugang). Quests come through ns.Dungeons (D.OwnQuestState F-178, D.QuestNode, own
+-- observation first); none for quests starting inside, by an item or without a known giver place (F-177). Pins stand on MapPins.lua's
+-- layer (D-64): own buttons, no hook, no data provider; redraw 0.5 s after a change (Map.RedrawSoon). Setting map.questGivers (off).
 local ADDON, ns = ...
 ns.Load(function()
 local Map, W, D = ns.Map, ns.W, ns.Dungeons
@@ -48,9 +35,7 @@ local TEXT = {
 
 local report = ns.ReportError
 
----------------------------------------------------------------------------
 -- Which quests and givers
----------------------------------------------------------------------------
 
 local function factsByKey()
     local out = {}
@@ -66,9 +51,8 @@ local function levelOf(r)
     return lv
 end
 
--- Whether a quest of the data gets a pin for the character o (ns.QuestOpts with the own level):
--- "open" (it can be taken now), "soon" (only the own level holds it back, by at most G.SOON levels) or
--- nil (done, in the log, never for this character, a pre-quest open, too far ahead).
+-- Whether a quest gets a pin for character o (ns.QuestOpts): "open" (takeable now), "soon" (only the own level holds it
+-- back, by at most G.SOON levels) or nil (done, in the log, never, pre-quest open, too far ahead).
 function G.PinState(qid, o)
     local s = D.OwnQuestState(qid, o)
     if s == "open" then return "open" end
@@ -89,9 +73,8 @@ local function byLevel(a, b)
     return a.qid < b.qid
 end
 
--- Every giver with a place, for the quests G.PinState lets through that are not grey for the own level
--- (D.GreyAt): { key, giver, point, quests = { { qid, title, level, minLevel, dkey, raid,
--- dname, state } } (lowest level first), soon (every quest only "soon"), raid (every quest a raid's) }.
+-- Every giver with a place, for quests G.PinState lets through that are not grey (D.GreyAt): { key, giver, point, quests =
+-- { { qid, title, level, minLevel, dkey, raid, dname, state } } (lowest level first), soon (all only "soon"), raid (all raid) }.
 local function buildGivers()
     local out = {}
     local dq = ns.DUNGEON_QUESTS
@@ -164,9 +147,8 @@ function G.Givers()
     return giversRes
 end
 
--- The pins of a map: zone maps only (on a continent the givers of a city or a camp would lie on one
--- another), the lowest quests first, at most MAX_PINS. Each the giver's entry with x, y and dx, dy (the
--- pin's offset from the point).
+-- Pins of a map: zone maps only (on a continent a city's or camp's givers would overlap), lowest quests first, at most
+-- MAX_PINS. Each the giver's entry with x, y and dx, dy (offset from the point).
 function G.Pins(mapID)
     mapID = tonumber(mapID)
     if not mapID or not ns.Get("map.questGivers") or not Map.MapKindOf or Map.MapKindOf(mapID) ~= ZONE then return {} end
@@ -213,9 +195,7 @@ function G._reset()
     gen = gen + 1
 end
 
----------------------------------------------------------------------------
 -- Texts
----------------------------------------------------------------------------
 
 -- "[D35]", "[R60]", "[D?]" for a quest of unknown level.
 function G.Tag(q)
@@ -275,13 +255,11 @@ local function tooltip(owner, e)
     GameTooltip:Show()
 end
 
----------------------------------------------------------------------------
 -- Clicks
----------------------------------------------------------------------------
 
--- Opens a dungeon quest's dungeon on the page Dungeons at its quest (the part Quests with its quest
--- path), a raid's on the page Raids at its part Zugang; the world map stays in front (F-011). In
--- combat, when the window does not come up, a line in the chat. Returns true when the window shows.
+-- Opens a dungeon quest's dungeon on the page Dungeons at its quest (part Quests with its path), a raid's on the page
+-- Raids at part Zugang; the world map stays in front (F-011). In combat, when the window does not come up, a chat line.
+-- Returns true when the window shows.
 function G.Open(q)
     local ok, shown = pcall(function()
         if q.raid then return ns.ShowRaid and ns.ShowRaid(q.dkey, "access") end
@@ -327,9 +305,7 @@ local function click(self, button)
     end
 end
 
----------------------------------------------------------------------------
 -- The pin: one of Amisia's own buttons on its layer of the world map (MapPins.lua)
----------------------------------------------------------------------------
 
 local function setupPin(pin)
     pin.icon = pin:CreateTexture(nil, "ARTWORK")

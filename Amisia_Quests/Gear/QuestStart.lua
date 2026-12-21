@@ -1,37 +1,13 @@
--- An item that starts a quest (F-181, D-113, spec docs/specs/2026-11-11-quest-start-item.md; window
--- AmisiaQuestStart, tokens T.QUESTSTART): when such an item lands in the bags (looted, traded, mailed,
--- bought: the bags 0 to 4 count) and its quest is neither in the log nor completed, a small window shows
--- the item's name as its title, its icon in Amisia's rounded ring with the quest giver's "!" at the corner
--- and one line: a click on the icon starts the quest.
---
--- Which item starts a quest: the client's quest mark of the bag slot (C_Container.GetContainerItemQuestInfo;
--- Forever has no global bag functions, none is looked up): its questID, and isActive for "in the log". When the
--- client answers for a slot, its answer counts (no quest id: no start item). Only when the client gives
--- nothing (no function, an error, no answer) Amisia's own data decides: kind S of Data/QuestItemData.lua
--- (the client table ItemSparse) and the start items of Data/DungeonQuestData.lua (field 15: quests without
--- a giver). Never the item's name or its tooltip. The quest's state is Gear/QuestItems.lua's
--- (QI.QuestState: in the log, completed by the client's flag once it answered the quest log, not for this
--- character by the quest data); only "away" (neither) shows.
---
--- The click: a SecureActionButtonTemplate button (type "item", item "item:<id>": the client uses the item
--- wherever it lies, never a bag slot that may hold something else by now) lies over the icon. Using an item
--- is protected, and a window holding a protected button is protected itself: in combat it can be neither
--- shown, hidden nor moved, and the button's attributes cannot change. So Amisia never shows, hides, moves
--- or fills the window in combat (InCombatLockdown): a new item waits in the queue until PLAYER_REGEN_ENABLED;
--- a window already open stays as it is (its click still works), and what would close or change it (the X,
--- the quest accepted, the item gone) only changes its line ("Schließt nach dem Kampf.") until combat ends.
--- Escape does not close it (UISpecialFrames would hide a protected frame from a tainted path); the X does.
--- Without the template, or once the client refused the use for Amisia (ADDON_ACTION_FORBIDDEN/_BLOCKED),
--- the window only informs: "Rechtsklick auf den Gegenstand in der Tasche ..." with bag and slot.
---
--- When: never while the chat lockdown or a boss encounter is on (also not opened then; it waits). After a
--- login or /reload, LOGIN_DELAY seconds later and once the client answered the quest log, the start items
--- already in the bags show once, at most LOGIN_MAX of them; every later arrival shows. One window, a queue
--- (the title counts "1 von 2"); an item shown or closed is not shown again this session, however often the
--- bags change; it comes back after the next login or /reload while the quest is still open. The window
--- closes by itself when the quest is accepted (QUEST_ACCEPTED, the log) or the item leaves the bags (not
--- while it is only on the cursor). The bags are read after BAG_UPDATE_DELAYED, at most every THROTTLE
--- seconds, never per frame. Setting quests.startPopup (on); its place in settings.questStartWindow.
+-- An item that starts a quest (F-181, D-113, docs/specs/2026-11-11-quest-start-item.md; AmisiaQuestStart, T.QUESTSTART): when such
+-- an item lands in the bags and its quest is neither in the log nor done, a small window shows it; a click on the icon starts the
+-- quest. Start item: the client's bag-slot quest mark (C_Container.GetContainerItemQuestInfo) decides when it answers, else
+-- Data/QuestItemData.lua kind S and DungeonQuestData.lua field 15. Never the name or tooltip.
+-- Secure click: a SecureActionButtonTemplate button (type "item") lies over the icon, so the window is protected: in combat it
+-- can be neither shown, hidden, moved nor filled. New items wait for PLAYER_REGEN_ENABLED; an open window only changes its line.
+-- Escape does not close it (a tainted UISpecialFrames hide). Without the template, or after the client refused the use
+-- (ADDON_ACTION_FORBIDDEN/_BLOCKED), it only informs.
+-- Never during chat lockdown or an encounter. After login at most LOGIN_MAX items show once; one window with a queue; a shown or
+-- closed item does not return this session. Setting quests.startPopup.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -88,7 +64,6 @@ local function enabled() return ns.Get("quests.startPopup") ~= false end
 
 local function inCombat() return type(InCombatLockdown) == "function" and plain(InCombatLockdown()) == true end
 
--- Whether a new window may open: not in combat, the chat lockdown or a boss encounter.
 local function quiet()
     if inCombat() then return false end
     if ns.ChatLocked and ns.ChatLocked() then return false end
@@ -97,9 +72,6 @@ local function quiet()
 end
 QS.Quiet = quiet
 
----------------------------------------------------------------------------
--- Which item starts which quest
----------------------------------------------------------------------------
 
 -- The client's quest mark of a bag slot: answered (true when the client said anything for the slot), the
 -- quest the item starts (or nil), whether that quest is in the log.
@@ -175,9 +147,6 @@ local function open(e)
 end
 QS.Open = open
 
----------------------------------------------------------------------------
--- The window
----------------------------------------------------------------------------
 
 local function windowState()
     if not AmisiaDB then return nil end
@@ -217,7 +186,6 @@ local function qualityOf(e)
     return T.QUALITY_RGB[q or 1] or T.QUALITY_RGB[1]
 end
 
--- Where item id lies now (its first stack), for the tooltip and the informing line.
 local function whereNow(id)
     for bag, slot, x in QI.EachSlot() do
         if x == id then return bag, slot end
@@ -290,7 +258,6 @@ local function build()
     slot:SetScript("OnEnter", showTip)
     slot:SetScript("OnLeave", hideTip)
     F.slot = slot
-    -- the quest giver's "!" at the icon's lower right corner, on a frame above the ring
     F.markFrame = CreateFrame("Frame", nil, F)
     F.markFrame:SetSize(S.MARK, S.MARK)
     F.markFrame:SetPoint("BOTTOMLEFT", slot, "BOTTOMRIGHT", S.MARK_X - S.MARK, -S.MARK_Y)
@@ -314,7 +281,6 @@ local function setHint(text)
     return h
 end
 
--- Fills the window with entry e: only out of combat (the button's attribute).
 local function fill(e)
     F.entry, F.count, F.informs = e, #queue, refused or not B
     local n = #queue
@@ -369,7 +335,6 @@ local function update()
 end
 QS.Update = update
 
--- The X: the item shown is done for this session (it stays seen), the next one shows.
 function QS.Dismiss()
     local e = F and F.entry
     if e then
@@ -384,20 +349,15 @@ function QS.Shown() return F ~= nil and F:IsShown() end
 function QS.Current() return F and F:IsShown() and F.entry or nil end
 function QS.Refused() return refused end
 
----------------------------------------------------------------------------
--- Reading the bags
----------------------------------------------------------------------------
 
--- The item on the cursor (a stack being moved still counts as in the bags).
 local function cursorItem()
     local kind, id = call(_G.GetCursorInfo)
     if plain(kind) ~= "item" then return nil end
     return tonumber(plain(id))
 end
 
--- One read of the bags: drops queued items that left the bags or whose quest is in the log or completed,
--- queues new start items of open quests (the first read after a login at most LOGIN_MAX). Returns the
--- number queued.
+-- One read of the bags: drops queued items that left the bags or whose quest is in the log or completed, queues new start items
+-- of open quests (the first read after a login at most LOGIN_MAX). Returns the number queued.
 function QS.Pass()
     if not enabled() or not loginReady then return 0 end
     -- in combat, the lockdown or an encounter the bags are not read (values may be secret: an item would
@@ -484,9 +444,6 @@ local function onRefused(who, what)
     end
 end
 
----------------------------------------------------------------------------
--- Events
----------------------------------------------------------------------------
 
 local function safe(fn)
     return function(...)

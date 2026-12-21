@@ -1,12 +1,7 @@
--- Amisia-Versionen (tab Gilde, F-237, spec docs/specs/2026-11-25-amisia-versionen.md, D-170): who runs which
--- Amisia version in raid and guild, over the page's whole height. The rows of the version check
--- (Core/Version.lua, ns.VersionRows: the own client, every hello seen in 30 days, the raid members without an
--- answer after "Raid fragen") and, greyed, every guild member of ns.GuildRoster without a hello ("nichts gehört";
--- "kein Amisia?" only once a guild question of this session had its answers and the member is online). Columns
--- Name (class colour, the online mark of the guild roster), Version, Module, Sprache, Ansicht, Wo, Zuletzt; a click
--- on a head sorts, a second turns it round. The filters Alle, Online, Veraltet, Ohne Amisia and the sort are the
--- session's. The head: the summary, the newer version, "Raid fragen" and "Gilde fragen". Every client: the guild
--- tab is there on TBC and Era too (the page Mitglieder), and without a guild the page shows the raid.
+-- Amisia-Versionen (tab Gilde, F-237, spec docs/specs/2026-11-25-amisia-versionen.md, D-170): who runs which Amisia version
+-- in raid and guild. Rows: the version check (Core/Version.lua, ns.VersionRows) and, greyed, guild members of
+-- ns.GuildRoster without a hello ("nichts gehört"; "kein Amisia?" only after a guild question of this session was
+-- answered and the member is online). A click on a head sorts. Filters and sort are the session's. Without a guild the page shows the raid.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -14,18 +9,16 @@ local W, T = ns.W, ns.Theme
 local V = T.VERSIONS
 
 local page
-local filter = "all"            -- all, online, old, none
-local sortKey, sortDesc         -- nil: the raid, the guild, then the members without Amisia
-local built = {}                -- the rows of the last build and what they were built from
+local filter = "all" -- all, online, old, none
+local sortKey, sortDesc -- nil: the raid, the guild, then the members without Amisia
+local built = {} -- the rows of the last build and what they were built from
 
 local FILTERS = { "all", "online", "old", "none" }
 local SORTS = { name = true, ver = true, mods = true, lang = true, view = true, where = true, last = true }
 
 local function colored(color, text) return color .. text .. "|r" end
 
----------------------------------------------------------------------------
 -- The rows
----------------------------------------------------------------------------
 -- The guild roster by lower-case name and by first name (with the count of members of that first name).
 local function rosterIndex(roster)
     local low, first = {}, {}
@@ -39,8 +32,7 @@ local function rosterIndex(roster)
     return { low = low, first = first }
 end
 
--- The member of a name: the same spelling, else the one member with its first name when one side has no
--- surname (as ns.SameName).
+-- The member of a name: the same spelling, else the one member with its first name when one side has no surname (as ns.SameName).
 local function memberOf(idx, name)
     local l = name:lower()
     local m = idx.low[l]
@@ -63,9 +55,7 @@ local function buildKey(roster)
         tostring(ns.IsOfficerView()), tostring(keeper), tostring(ns.Get("sync.versionCheck")) }, "|")
 end
 
--- Every row: the version rows (ns.VersionRows) with online (from the roster; in the raid and the own: true),
--- class, mods (ns.VersionModuleKeys), word (the language), fold, order; then the members without a hello
--- ({ none = true, verdict = "kein Amisia?" may be said }), the online ones first.
+-- Every row: the version rows with online (from the roster; raid and own: true), class, mods, word (language), fold, order; then the members without a hello ({ none = true, verdict }), online first.
 local function build()
     local roster = ns.GuildRoster and ns.GuildRoster() or nil
     local key = buildKey(roster)
@@ -154,8 +144,7 @@ local function compare(a, b)
     return a.order < b.order
 end
 
--- The rows the filter leaves, sorted, and the counts { all, amisia, online, old, none, noRaid, versions =
--- { { v, n } } most common first }.
+-- The rows the filter leaves, sorted, and the counts { all, amisia, online, old, none, noRaid, versions = { { v, n } } most common first }.
 local function shownRows(rows)
     local out = {}
     local n = { all = #rows, amisia = 0, online = 0, old = 0, none = 0, noRaid = 0 }
@@ -194,9 +183,7 @@ local function summaryText(n)
     return table.concat(parts, " · ")
 end
 
----------------------------------------------------------------------------
 -- What a row shows
----------------------------------------------------------------------------
 local MOD_NAMES = { gear = L["Ausrüstung"], dungeons = L["Dungeons & Raids"], talents = L["Talente"], quests = L["Quests##Modul"],
     characters = L["Charaktere"] }
 
@@ -330,9 +317,7 @@ local function fillRow(row, r)
     row.last:SetText(lastText(r.at))
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function setButton(b, enabled, tip)
     b:SetEnabled(enabled)
     b.tip = tip
@@ -358,7 +343,6 @@ end
 local function buildPage(parent)
     local f = W.Page(parent)
     page = f
-    -- the head row: the filters, the questions; the summary; a newer version
     f:Bands({ "row", "line", "line" })
     local names = { all = L["Alle"], online = L["Online"], old = L["Veraltet"], none = L["Ohne Amisia"] }
     local tips = { all = L["Jeder mit Amisia und die Mitglieder, von denen nichts kam."],
@@ -428,7 +412,7 @@ local function refreshLinks(f)
     end
 end
 
-local rosterAskedAt           -- when the page last asked the client for the guild roster
+local rosterAskedAt -- when the page last asked the client for the guild roster
 
 local function refresh(f)
     refreshLinks(f)
@@ -468,7 +452,7 @@ end
 ns.RegisterPanel{ key = "versions", label = L["Amisia-Versionen"], sub = L["Wer in Gilde und Raid Amisia hat, welche Version, Module und Sprache."],
     icon = "Interface\\Icons\\INV_Misc_Note_01", order = 78, group = "guild", create = buildPage, refresh = refresh }
 
--- for the tests and the snapshots: the filter and the sort ("all", "online", "old", "none"; a column key or nil)
+-- for the tests and the snapshots: the filter and the sort
 function ns.VersionsPageState(f, key, desc)
     if f then filter = f end
     if key ~= nil then
@@ -477,16 +461,13 @@ function ns.VersionsPageState(f, key, desc)
     return filter, sortKey, sortDesc
 end
 
----------------------------------------------------------------------------
 -- Following versions, roster and group, only while the page is shown (at most once a second)
----------------------------------------------------------------------------
 local function shown() return page ~= nil and page:IsVisible() and ns.CurrentPage and ns.CurrentPage() == "versions" end
 local follow = W.RefreshWhileShown(shown, 1)
 ns.Listen("SYNC_VERSIONS", follow)
 ns.Listen("SYNC_STATE", follow)
 for _, event in ipairs({ "GROUP_ROSTER_UPDATE", "ADDON_RESTRICTION_STATE_CHANGED" }) do ns.OnEvent(event, follow) end
--- the roster is built again at most every 10 s (Core/Trust.lua): a change right after a build shows after that
--- gap, so one more refresh follows then
+-- the roster is built again at most every 10 s (Core/Trust.lua): a change right after a build shows after that gap, so one more refresh follows
 local again = false
 local function onRoster()
     if not shown() then return end

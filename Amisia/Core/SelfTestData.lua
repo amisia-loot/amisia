@@ -1,19 +1,9 @@
--- /amisia selbsttest daten (en selftest data; spec 2026-11-10-quest-und-npc-scan, D-104): what THIS
--- client answers when Amisia asks for game data by id, before the quest and NPC scans rely on it.
--- NPC names by id through C_TooltipInfo.GetHyperlink and through a hidden tooltip of our own (never
--- GameTooltip) on "unit:Creature-0-0-0-0-<id>-0000000000", for NPCs this client has seen, classic
--- bosses of our data and new Forever bosses: at once, after 1 s, after 3 s or never, with the first
--- lines; ten asks in a row (refused or not). Quests by id: HaveQuestData, RequestLoadQuestByID with
--- QUEST_DATA_LOAD_RESULT, title, difficulty level, quest level, tag, the quest tooltip's lines. Quest
--- rewards by id: after the load result every reward function of the quest log in both forms (global,
--- C_QuestLog, C_QuestInfoSystem) with its values, every line of the quest tooltip and the tooltip data's
--- line types and ids, for a quest in the log, a completed one, dungeon quests, a new Forever one and one
--- whose reward item our data knows (the verdicts questReward, questXP). A model
--- frame of our own with SetCreature for a seen and an unseen creature (shown nowhere). Whether
--- vignettes, quests on the map, the dungeon journal and the flight map give anything. The report goes
--- into the self-test window and ends with a verdict per technique; the verdicts are kept in
--- AmisiaDB.probe (Collect/ScanById.lua) for the scans and the N100. Only reads, every call protected,
--- never in combat or an encounter lockdown; nothing goes to chat or other players.
+-- /amisia selbsttest daten (en selftest data; D-104, spec 2026-11-10-quest-und-npc-scan): what THIS client answers when Amisia asks for
+-- game data by id, before the quest and NPC scans rely on it. NPC names through C_TooltipInfo.GetHyperlink and a hidden tooltip of our own
+-- (never GameTooltip): at once, after 1 s, 3 s or never; ten asks in a row. Quests: HaveQuestData, RequestLoadQuestByID, QUEST_DATA_LOAD_RESULT,
+-- title, levels, tag, tooltip lines; quest rewards by id in every form (global, C_QuestLog, C_QuestInfoSystem; verdicts questReward, questXP);
+-- a model frame with SetCreature; vignettes, map quests, journal, flight map. Ends with a verdict per technique, kept in AmisiaDB.probe
+-- (Collect/ScanById.lua). Only reads, every call protected, never in combat or an encounter lockdown; nothing goes to chat.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -54,11 +44,7 @@ local function linesText(lines)
     return #parts > 0 and ('"' .. table.concat(parts, '" | "') .. '"') or L["keine Zeilen"]
 end
 
----------------------------------------------------------------------------
--- The NPCs to ask
----------------------------------------------------------------------------
--- Seen by this client: the trainers it opened (the newest first), then the vendors and mobs the collector
--- saw itself.
+-- NPCs this client has seen: the trainers it opened (newest first), then vendors and mobs the collector saw.
 local function seenNpcs(max)
     local out, have = {}, {}
     local tr = AmisiaDB and type(AmisiaDB.trainers) == "table" and AmisiaDB.trainers or {}
@@ -101,9 +87,7 @@ local function classicNpcs(max, skip)
     return out
 end
 
----------------------------------------------------------------------------
 -- Asking NPCs
----------------------------------------------------------------------------
 local ROUTES = { "info", "tip" }
 
 local function askNpc(P, e, when)
@@ -134,7 +118,6 @@ local function npcSamples(P)
     for _, id in ipairs(classic) do out[#out + 1] = { id = id, kind = "classic", info = {}, tip = {} } end
     for _, id in ipairs(DT.NEW) do out[#out + 1] = { id = id, kind = "new", info = {}, tip = {} } end
     P.npcs = out
-    -- the burst: more classic bosses not asked yet
     P.burst = { ids = classicNpcs(DT.BURST, skip), now = 0, later = 0 }
 end
 
@@ -186,9 +169,7 @@ local function sectionNpcs(P)
     add(R, "WERT", L["%d hintereinander"]:format(#b.ids), L["%d sofort mit Namen, %d nach 1 s, %d ohne Namen"]:format(b.now, b.later, #b.ids - b.later))
 end
 
----------------------------------------------------------------------------
 -- Quests
----------------------------------------------------------------------------
 local function questApi(name)
     local Q = _G.C_QuestLog
     local f = type(Q) == "table" and Q[name] or nil
@@ -238,7 +219,6 @@ local function questSamples(P)
     end
     for i = 1, math.min(2, #ids) do addQ(ids[i], L["Dungeonquest aus unseren Daten"]) end
     addQ(DT.QUEST_NEW, L["neu in Forever"])
-    -- a quest whose reward items our data knows, so the answer can be compared
     for _, qid in ipairs(ids) do
         local row = d.Q[qid]
         local gear = type(row) == "table" and row[12]
@@ -299,9 +279,7 @@ local function sectionQuests(P)
     end
 end
 
----------------------------------------------------------------------------
 -- Models
----------------------------------------------------------------------------
 local function modelStart(P)
     P.models = {}
     local seen = P.npcs[1] and P.npcs[1].kind ~= "new" and P.npcs[1].id or nil
@@ -350,9 +328,7 @@ local function sectionModels(P)
     end
 end
 
----------------------------------------------------------------------------
 -- Vignettes, quests on the map, the journal, the flight map
----------------------------------------------------------------------------
 local function currentMap()
     local f = fn("C_Map.GetBestMapForUnit")
     if not f then return nil end
@@ -425,9 +401,7 @@ local function sectionPresence(P)
     end
 end
 
----------------------------------------------------------------------------
 -- Quest rewards by id
----------------------------------------------------------------------------
 -- A reward function in one place ("global", "C_QuestLog", "C_QuestInfoSystem"), or nil.
 local function fnAt(place, name)
     local t = place == "_G" and _G or rawget(_G, place)
@@ -610,9 +584,7 @@ local function rewardVerdicts(P)
     v.questXP = (xpSeen and firstFn("GetQuestLogRewardXP")) and "ok" or "none"
 end
 
----------------------------------------------------------------------------
 -- The verdicts
----------------------------------------------------------------------------
 local VERDICT_TEXT = { ok = L["geht (sofort)"], retry = L["geht (nach einer Wartezeit)"], none = L["geht nicht"] }
 
 local function verdicts(P)
@@ -677,9 +649,7 @@ local function summary(P)
         t("npc"), t("npcNew"), t("quest"), t("questTip"), t("questReward"))
 end
 
----------------------------------------------------------------------------
 -- The run
----------------------------------------------------------------------------
 local listen = K.listener(function(_, event, qid, success)
     local P = run
     if not P or event ~= "QUEST_DATA_LOAD_RESULT" then return end
@@ -743,7 +713,6 @@ local function plan(P)
         at(t, function() for _, e in ipairs(P.npcs) do askNpc(P, e, t) end end)
     end
     at(DT.MODEL_WAIT, function() modelRead(P) end)
-    -- ten in a row after the samples: names at once, then after 1 s
     local b = P.burst
     local route = SB().Route()
     at(DT.TIMES[#DT.TIMES] + 0.2, function()

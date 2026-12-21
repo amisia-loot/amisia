@@ -1,9 +1,7 @@
--- What the quests of Dungeons & Raids and the module Quests both need (F-253, D-187): the own character as the
--- quest data reads it (ns.QuestOpts: level, faction, class, race, skill lines), the names of the races of a race
--- mask and of a skill line. It stood in Gear/Quests.lua until that went into the module Amisia_Quests: the
--- dungeon quests (Gear/Dungeons.lua, the quest givers on the map, the group's quest state) keep the faction,
--- class and race limits without that module. Without it this file also fires QUESTS_CHANGED on the quest
--- events (with it Gear/Quests.lua does, once).
+-- What the Dungeons & Raids quests and the module Quests both need (F-253, D-187): the own character as the quest data
+-- reads it (ns.QuestOpts), the names of the races of a race mask and of a skill line. The dungeon quests (Dungeons.lua,
+-- map givers, group state) keep the faction, class and race limits without that module. Without it this file also fires
+-- QUESTS_CHANGED on quest events (with it Gear/Quests.lua does, once).
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -64,9 +62,9 @@ function QF.Skills()
     return out
 end
 
--- The own character: { level, faction ("A"/"H"), class, race (id 1-8 or nil), skills ({ [skill line] = rank }
--- or nil when the client tells none) }; made once per state (QF.Bump: a quest event, a level, a skill line)
--- and again when the client tells another level (PLAYER_LEVEL_UP may come while UnitLevel still says the old).
+-- The own character: { level, faction ("A"/"H"), class, race (1-8 or nil), skills ({ [skill line] = rank } or nil) }; made once
+-- per state (QF.Bump: quest event, level, skill) and again when the client tells another level (PLAYER_LEVEL_UP may come
+-- while UnitLevel still says the old).
 local optsCache, gen, optsGen = nil, 0, nil
 function ns.QuestOpts()
     local told = tonumber(plain(UnitLevel and UnitLevel("player")))

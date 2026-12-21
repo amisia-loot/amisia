@@ -1,10 +1,7 @@
--- Amisia's modules (F-202, D-130): the settings section "Module" under "Allgemein" (one check box per
--- module: it switches the module's addon on or off for this character in the client's AddOn list and
--- asks to reload, as the language does, F-199), /amisia module (en modules: the core and every module
--- with version and state) and the note once per login when a loaded module's version is not the core's
--- or a module is not installed at all (a half update: only the folder Amisia replaced by hand). Whether
--- a module is on is the client's to keep (the AddOn list per character), never AmisiaDB's. Works with
--- any module missing: it reads the client, not the modules' code.
+-- Modules (F-202, D-130): the settings section "Module" under "Allgemein" (a check box per module switches its addon on or off for
+-- this character in the client's AddOn list and asks to reload, like the language, F-199), /amisia module (core and modules with version
+-- and state) and the note once per login when a loaded module's version is not the core's or a module is not installed (a half update).
+-- Whether a module is on is the client's to keep (AddOn list per character), never AmisiaDB's. Works with any module missing: it reads the client.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -32,14 +29,11 @@ end
 -- The shown name of a module ("Ausrüstung", "Dungeons & Raids", "Talente").
 function ns.ModuleName(key) return MODULE_NAME[key] or tostring(key) end
 
--- What the client says about a module's addon: { key, addon, here (it can load on this client: the
--- modules on WoW Forever only), installed, enabled (for this character, as the AddOn list shows
--- it), loaded (its files ran this session), version (its TOC's ## Version) }.
+-- What the client says about a module's addon: { key, addon, here (can load on this client), installed, enabled (for this character), loaded (files ran this session), version (TOC ## Version) }.
 function ns.ModuleInfo(key)
     local m = moduleOf(key)
     if not m then return nil end
     local info = { key = m.key, addon = m.addon, loaded = ns.HasModule(m.key), here = not m.forever or ns.FOREVER }
-    -- installed: DoesAddOnExist where the client has it, else GetAddOnInfo ("MISSING" for a folder that is not there)
     local installed
     local exists = _G.C_AddOns and _G.C_AddOns.DoesAddOnExist
     if type(exists) == "function" then
@@ -52,7 +46,6 @@ function ns.ModuleInfo(key)
         installed = ok and name ~= nil and reason ~= "MISSING"
     end
     info.installed = (installed or info.loaded) and true or false
-    -- the state for this character: 0 off (C_AddOns: name first; the old global: character first)
     local state
     local A = _G.C_AddOns
     if A and type(A.GetAddOnEnableState) == "function" then
@@ -75,8 +68,7 @@ function ns.ModuleInfo(key)
     return info
 end
 
--- Switches a module's addon on or off for this character (the client's AddOn list; it loads or stays
--- away after the next /reload). Returns true, or nil and the reason.
+-- Switches a module's addon on or off for this character (client AddOn list; takes effect after /reload). Returns true, or nil and the reason.
 function ns.SetModuleEnabled(key, on)
     local m = moduleOf(key)
     if not m then return nil, L["Unbekanntes Modul."] end
@@ -87,8 +79,7 @@ function ns.SetModuleEnabled(key, on)
     return true
 end
 
--- The state of a module in a word: "an", "aus", "fehlt", "nur WoW Forever"; "an nach /reload" when the
--- AddOn list says otherwise than what runs now.
+-- The state of a module in a word: "an", "aus", "fehlt", "nur WoW Forever"; "an nach /reload" when the AddOn list says otherwise than what runs.
 function ns.ModuleStateText(info)
     if not info.here then return L["nur WoW Forever"] end
     if not info.installed then return L["fehlt##Modul"] end
@@ -97,11 +88,8 @@ function ns.ModuleStateText(info)
     return word
 end
 
----------------------------------------------------------------------------
 -- The note on a half update
----------------------------------------------------------------------------
--- The lines of the note (empty: nothing to say): a loaded module of another version than the core, a
--- module that can load here but is not installed. A module switched off is no reason (a choice).
+-- The lines of the note (empty: nothing to say): a loaded module of another version than the core, a module that can load here but is not installed. A switched-off module is no reason.
 function ns.ModuleProblems()
     local out, missing = {}, {}
     for _, m in ipairs(ns.MODULE_ADDONS) do
@@ -136,9 +124,7 @@ ns.OnEvent("PLAYER_LOGIN", function()
     end)
 end)
 
----------------------------------------------------------------------------
 -- /amisia module
----------------------------------------------------------------------------
 ns.RegisterSlash("module", { en = "modules", desc = L["Kern und Module mit Version und Zustand (an, aus, fehlt)"], run = function()
     ns.msg(L["Module:"])
     local chat = DEFAULT_CHAT_FRAME
@@ -151,9 +137,7 @@ ns.RegisterSlash("module", { en = "modules", desc = L["Kern und Module mit Versi
     end
 end })
 
----------------------------------------------------------------------------
 -- The settings section "Module" (Allgemein)
----------------------------------------------------------------------------
 local ROW_H, LABEL_W = 26, 300   -- as the settings page's rows (UI/Pages/Settings.lua)
 
 local function reloadAsk(key, on)
@@ -168,7 +152,6 @@ local function clicked(key, on)
     if not ok then ns.msg(why) end
     ns.Refresh()
     local info = ok and ns.ModuleInfo(key)
-    -- back to what runs now: nothing to reload
     if info and info.enabled ~= info.loaded then reloadAsk(key, on) end
 end
 

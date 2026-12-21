@@ -1,5 +1,5 @@
--- Soft-reserves: the loaded list in three views (items, raiders, the check against the raid) and the old raids (F-318),
--- the raiders with their plus-one, name fixes with one click, the list's link, importing and clearing for officers, and the overview card.
+-- Soft-reserves: the loaded list in three views (items, raiders, check against the raid), the old raids (F-318), plus-ones,
+-- name fixes, the list's link, import and clear for officers, and the overview card.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -8,7 +8,7 @@ local W, T = ns.W, ns.Theme
 local ROWS, ROW_H = 16, 22
 local GREY, ORANGE, RED = T.GREY, T.ORANGE, "|cffff5050"
 local MAX_CHIPS, CHIP_MAX_W = 3, 100
--- the columns of a row; the list is 590 px wide (602 of the content less 12 for its scroll bar)
+-- columns of a row; the list is 590 px wide (602 less 12 for its scroll bar)
 local COL_A, COL_A_W, COL_B, COL_B_W, COL_C, COL_C_W = 6, 228, 238, 30, 272, 312
 -- the raider view takes the plus-one out of the end of the name column (F-298)
 local COL_P, COL_P_W, NAME_W = 206, 28, 194
@@ -17,12 +17,9 @@ local OLD_LINKS_W = 130
 local COLS = { { "a", COL_A, COL_A_W }, { "p", COL_P, COL_P_W }, { "b", COL_B, COL_B_W }, { "c", COL_C, COL_C_W } }
 
 local page
-local view = "items"   -- the chosen view, kept until logout
-local oldOpen = {}     -- F-318: the old raids opened or closed by a click (aside -> true|false; the newest starts open)
+local view = "items" -- the chosen view, kept until logout
+local oldOpen = {} -- F-318: old raids opened or closed by a click (aside -> true|false; the newest starts open)
 
----------------------------------------------------------------------------
--- Helpers
----------------------------------------------------------------------------
 local function plural(n, one, many) return n == 1 and one or many end
 
 local itemText, itemLink, insertLink = W.ItemText, W.ItemLink, W.InsertLink
@@ -37,8 +34,7 @@ local function set(list)
     return out
 end
 
--- What a refresh works with: the list, the roster, the check, the class of every member of the raid or group and
--- the list names outside it (none while in neither: nobody can be missing then).
+-- What a refresh works with: the list, roster, check, class of every member and the list names outside the raid (none while in neither group).
 local function context()
     local sr = AmisiaDB and AmisiaDB.softres
     local roster, label, rosterClasses = ns.SoftResRoster(true)
@@ -107,9 +103,6 @@ local function checkLine(ctx)
     return table.concat(parts, " · ")
 end
 
----------------------------------------------------------------------------
--- The rows of the three views
----------------------------------------------------------------------------
 local function itemRows(ctx, me)
     local out = {}
     for item, names in pairs(ctx.sr and ctx.sr.byItem or {}) do
@@ -144,13 +137,13 @@ local function raiderRows(ctx, me)
     return out
 end
 
--- F-318: the old raids, newest first: a head row each, under an open one its items with who reserved them.
+-- F-318: the old raids, newest first: a head row each, an open one with its items and who reserved them.
 local function oldRows(me)
     local out = {}
     for i, e in ipairs(ns.SoftResHistory()) do
         local open = oldOpen[e.aside]
         if open == nil then open = i == 1 end
-        -- who got the reserved items (the awards of that time): beside the names, and how many in the head row
+        -- who got the reserved items (the awards of that time)
         local rows, given = itemRows({ sr = e.list, absent = {} }, me), 0
         for _, row in ipairs(rows) do
             local got = ns.SoftResHistoryGot(e, row.item)
@@ -211,9 +204,6 @@ local function checkRows(ctx)
     return out
 end
 
----------------------------------------------------------------------------
--- The page
----------------------------------------------------------------------------
 
 -- Opens the page on one view ("items", "raider", "check", "old").
 function ns.ShowSoftRes(v)
@@ -239,8 +229,7 @@ local HEADS = {
     old = { L["Raid##Spalte"], "", L["Reserviert von"] },
 }
 
--- The whole text of a row's last column in lines for a tooltip (user 2026-12-20: "diese Zeilen ganz lesen"): its parts
--- (split at " · "), each in lines of at most FULL_PER names; a part in one colour keeps it on every line.
+-- The whole text of a row's last column in lines for a tooltip: its parts (split at " · "), each in lines of at most FULL_PER names; a part in one colour keeps it on every line.
 local FULL_PER = 4
 local function fullLines(text)
     local out = {}
@@ -356,7 +345,7 @@ local function fillRow(r, e)
     local head = e.kind == "oldhead"
     r.load.index = head and e.index or nil
     r.load:SetShown(head and ns.IsOfficerView() or false)
-    -- not .label: that is the link's own text (a hover over it read a string, user 2026-12-20)
+    -- not .label: that is the link's own text (a hover over it read a string)
     r.drop.index, r.drop.raidLabel = head and e.index or nil, head and e.label or nil
     r.drop:SetShown(head)
     r.drop:ClearAllPoints()
@@ -404,8 +393,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
     create = function(parent)
         local f = W.Page(parent)
         page = f
-        -- the head row: the list, import and clear on the right; then the check; then the views with
-        -- remind and post (officers) on the right
+        -- head row: the list, import and clear on the right; then the check; then the views with remind and post (officers)
         f:Bands({ "row", "line", "row" })
         f.state = W.Text(f, T.FONT.body)
         f.clear = W.Link(f, L["Löschen##Knopf"], function() ns.ClearSoftRes() end)
@@ -413,11 +401,11 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         f.take = W.Button(f, L["Liste übernehmen"], 130, function() ns.TakeSoftResOffer() end)
         W.Tooltip(f.take, L["Liste übernehmen"], L["Ersetzt deine Liste durch die neuere, die ein anderer Offizier mit dem Raid geteilt hat."])
         -- F-309: the SR round (Forever): start it (officers, the raid's lead) and its window (everyone in a round)
-        -- the start of a round green, as "Importieren" but not red (user 2026-12-15); the window a quiet link
+        -- the start green, as "Importieren" but not red; the window a quiet link
         f.round = W.Button(f, L["SR-Runde starten"], 130, function() ns.SRRound.Window.ShowStart() end, { green = true })
-        -- yellow (user 2026-12-16): the round's window a step of its own, apart from the green start
+        -- yellow: the round's window a step of its own, apart from the green start
         f.window = W.Button(f, L["SR-Fenster"], 110, function() ns.SRRound.Window.Toggle() end, { yellow = true })
-        -- while another officer's round runs, the start waits (user 2026-12-16: only who started it ends it)
+        -- while another officer's round runs, the start waits (only who started it ends it)
         W.Tooltip(f.round, L["SR-Runde starten"], function()
             local other = ns.SRRound and ns.SRRound.OtherHost()
             if other then return L["Die SR-Runde von %s läuft noch. Eine neue startet erst, wenn sie beendet ist."]:format(other) end
@@ -559,8 +547,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         end
     end }
 
--- The roster changed: the check may have changed with it. A burst of updates (a 40-man raid
--- forming) makes one refresh half a second later.
+-- The roster changed: the check may have changed with it. A burst of updates (a 40-man raid forming) makes one refresh half a second later.
 local rosterPending = false
 ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     if rosterPending then return end

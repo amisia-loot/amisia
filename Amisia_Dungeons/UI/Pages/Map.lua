@@ -1,12 +1,9 @@
--- Map page: the places of the own upgrades ("Ziele"), wishes and the next steps of the open dungeon
--- quests ("Quests") with their source, coordinates and items. By default every zone, grouped (the own
--- zone first, then by distance where it can be computed, else by name; inside a zone the nearest
--- first); the picker also offers the own zone ("Hier") and each zone alone. A click sets the target,
--- the button "Karte" shows the place on the world map; the target card names it with distance and
--- direction. The items without a place have a view of their own ("Ohne Ort") with the reason. It lists
--- what the world map pins show, by the same switches. The index of all zones is built once per change
--- of what it depends on; a refresh only picks the view, and the sorted list is kept until the target,
--- the hidden places or the player's cell change.
+-- Map page: the places of the own upgrades ("Ziele"), wishes and the next steps of open dungeon quests ("Quests") with source,
+-- coordinates and items. By default every zone, grouped (own zone first, then by distance where computable, else by name;
+-- nearest first inside); the picker also offers the own zone ("Hier") and each zone alone. A click sets the target, "Karte"
+-- shows the place on the world map; the target card names distance and direction. Items without a place have their own view
+-- ("Ohne Ort") with the reason. Lists what the world map pins show, by the same switches. The zone index is built once per
+-- change of its inputs; a refresh only picks the view, the sorted list is kept until target, hidden places or player cell change.
 local ADDON, ns = ...
 ns.Load(function()
 local W, Gear, Map, T = ns.W, ns.Gear, ns.Map, ns.Theme
@@ -80,9 +77,6 @@ local longDate = ns.LongDate
 local function plural(n, one, many) return ("%d %s"):format(n, n == 1 and one or many) end
 local function questsOn() return ns.Get("map.pinsQuests") and ns.DungeonQuestSteps ~= nil end
 
----------------------------------------------------------------------------
--- The index: every zone with its places, built per change
----------------------------------------------------------------------------
 
 local function isEntrance(key) return type(key) == "string" and (key:sub(1, 2) == "I:" or key:sub(1, 2) == "N:") end
 
@@ -124,7 +118,6 @@ local function buildIndex()
                 local sk = ("%s@%d:%d"):format(place.key, math.floor(pt.x * 200 + 0.5), math.floor(pt.y * 200 + 0.5))
                 local spot = z.byKey[sk]
                 if not spot then
-                    -- items come best first: the spots in the order of their best item
                     spot = { key = place.key, rec = place.rec, giver = place.giver, point = pt, items = {}, has = {},
                         rank = #z.spots + 1, dataName = Map.DataNamed(place) }
                     z.byKey[sk] = spot
@@ -137,7 +130,6 @@ local function buildIndex()
             end
         end
     end
-    -- the next quest steps (one place each), after the items' places
     local steps = 0
     if questsOn() then
         for _, place in ipairs(ns.DungeonQuestSteps()) do
@@ -174,9 +166,6 @@ local function currentIndex()
     return index
 end
 
----------------------------------------------------------------------------
--- The shown zone and its list
----------------------------------------------------------------------------
 
 local function inInstance()
     if not IsInInstance then return false end
@@ -229,7 +218,6 @@ local function sameTarget(s, t)
         and math.abs(s.point.y - t.y) <= 0.001
 end
 
--- hidden ones at the bottom, then by distance, then by their best item
 local function bySpot(a, b)
     if a.hidden ~= b.hidden then return b.hidden end
     if a.dist and b.dist and a.dist ~= b.dist then return a.dist < b.dist end
@@ -290,9 +278,6 @@ local function viewRows(idx, all, zone, here)
     return out
 end
 
----------------------------------------------------------------------------
--- Texts
----------------------------------------------------------------------------
 
 local function kindText(e)
     if e.step then return TEXT.step end
@@ -322,7 +307,6 @@ end
 
 local function meters(d) return L[" · %d m"]:format(math.floor(d + 0.5)) end
 
--- Whether the client holds a waypoint that is not Amisia's (Forever).
 local function foreignWaypoint()
     if not Map.ClientWaypoints() then return false end
     local t = ns.MapTarget()
@@ -331,7 +315,6 @@ local function foreignWaypoint()
     return ok and point ~= nil
 end
 
--- The player's facing in radians (counter-clockwise from north), or nil.
 local function facing()
     if not GetPlayerFacing then return nil end
     local ok, f = pcall(GetPlayerFacing)
@@ -376,9 +359,6 @@ local function fillCard(f)
     end
 end
 
----------------------------------------------------------------------------
--- The items without a place
----------------------------------------------------------------------------
 
 -- The recipe that makes an item in the profession of key ("tailoring"): skill line, spell, name.
 local function recipeOf(id, key)
@@ -394,9 +374,8 @@ local function recipeOf(id, key)
     return nil
 end
 
--- The reason of an item without a place as one line, worked out when its row first shows: the
--- profession and recipe with the guild's crafters (not in combat), the auction house, the world drop,
--- else "keine Ortsdaten" with the source.
+-- Reason of an item without a place as one line, worked out when its row first shows: profession and recipe with the guild's
+-- crafters (not in combat), auction house, world drop, else "keine Ortsdaten" with the source.
 local function npDetail(n)
     if n.detail then return n.detail end
     local rec = n.rec
@@ -452,9 +431,6 @@ local function noPlaceTooltip(self)
     GameTooltip:Show()
 end
 
----------------------------------------------------------------------------
--- Rows
----------------------------------------------------------------------------
 
 local function go(e)
     if not e or e.header then return end
@@ -478,7 +454,6 @@ local function fillRow(r, e)
     local where = Map.Coords(e.point)
     if e.dist then where = where .. meters(e.dist) end
     r.where:SetText(where)
-    -- a hidden place is grey throughout, its items without their quality colour
     if e.hidden then
         for _, fs in ipairs({ r.kind, r.src, r.where, r.items }) do fs:SetTextColor(0.56, 0.53, 0.64) end
         r.items:SetText(GREY .. (itemsText(e):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) .. "|r")
@@ -491,13 +466,9 @@ local function fillRow(r, e)
     r.items:SetText(itemsText(e))
 end
 
----------------------------------------------------------------------------
--- The page
----------------------------------------------------------------------------
 
 function Map.PageBuilds() return builds end
 
--- The chosen zone: a uiMapID, "here", or nil for every zone.
 local function chosenZone()
     local z = state().zone
     if type(z) == "number" or z == "here" then return z end
@@ -512,14 +483,12 @@ local function pickerValues(idx, hereMap, hereText, chosen)
         values[#values + 1] = { value = z.map, text = ("%s (%d)"):format(z.name, #z.spots) }
         if z.map == chosen then found = true end
     end
-    -- a chosen zone without places now: still listed, with nothing
     if type(chosen) == "number" and not found then
         values[#values + 1] = { value = chosen, text = ("%s (0)"):format(Map.ZoneName(chosen)) }
     end
     return values
 end
 
--- "2 Orte · 4 Items" of the shown places.
 local function countsText(rows)
     local n, items, seen = 0, 0, {}
     for _, s in ipairs(rows) do
@@ -563,7 +532,6 @@ local function refresh(f)
     local hereMap, hereText = hereZone()
     local all = chosen == nil
     local zone = type(chosen) == "number" and chosen or hereMap
-    -- another view starts at the top of its list
     local shownKey = tostring(noPlace) .. ":" .. tostring(all) .. ":" .. tostring(zone)
     if f.shownKey ~= shownKey then
         f.list.offset = 0
@@ -589,7 +557,6 @@ local function refresh(f)
     f.target:SetWidth(textW)
     f.targetSub:SetWidth(textW)
     local rows = noPlace and idx.nop or viewRows(idx, all, zone, hereMap)
-    -- the counts and the link to the items without a place
     if noPlace then
         f.counts:SetText(noPlaceText(idx))
         f.noPlace:Hide()
@@ -756,7 +723,6 @@ local function create(parent)
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end, fillRow, { fill = true })
-    -- the view "Ohne Ort" in the same place
     f.npHeadFrame, f.npHead = f:Columns(NP_COLS)
     f.npList = f:List(P.ROWS, P.ROW_H, function(r)
         W.Cells(r, NP_COLS)
@@ -768,7 +734,6 @@ local function create(parent)
     f.npList:Hide()
     f.empty = f:Empty(nil, f.list)
 
-    -- the target card's distance and direction follow the player while the page shows
     f.wait = 0
     f:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate Map page", function(self, elapsed)
         self.wait = (self.wait or 0) + (elapsed or 0)
@@ -801,9 +766,6 @@ function ns.ShowMap(zone)
     if ns.ShowPage then ns.ShowPage("map") end
 end
 
----------------------------------------------------------------------------
--- Changes: rebuilt while the page shows, at most once a second
----------------------------------------------------------------------------
 
 local function shown()
     return page ~= nil and page:IsShown() and ns.CurrentPage and ns.CurrentPage() == "map"
@@ -820,7 +782,6 @@ if ns.BisOnOwned then ns.BisOnOwned(schedule) end
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", function()
     if type(chosenZone()) ~= "number" then schedule() end
 end)
--- a quest taken, handed in or dropped moves the quest steps
 for _, event in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED" }) do ns.OnEvent(event, schedule) end
 
 -- Item names the client did not have at the last fill: once item data arrives the shown rows are

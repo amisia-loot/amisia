@@ -1,11 +1,6 @@
--- Feedback (tab Amisia, F-130, spec docs/specs/2026-11-05-feedback.md, D-61): a bug report or a wish
--- to the author. "Neue Meldung": the chips Bug/Wunsch, "Abschicken" (off without text and where the
--- author cannot be reached), the text field with the counter "0/500", what goes along (version, game,
--- language, class, level, the page open before; a bug the last Amisia error with "Fehler anhängen") and
--- "Deine Meldungen" (wartet, unterwegs, angekommen, nicht zugestellt with "Nochmal"). On the author's
--- characters the head row switches to "Eingang": the reports newest first (filter Offen/Erledigt/Alle),
--- a click shows the whole text and its details beside the list with "Erledigt" and "Löschen", a right
--- click also "Absender blockieren". The logic is Core/Feedback.lua; nothing here is saved but there.
+-- Feedback (tab Amisia, F-130, spec docs/specs/2026-11-05-feedback.md, D-61): a bug report or wish to the author. "Neue Meldung"
+-- (chips, text with counter, what goes along, "Deine Meldungen") and, on the author's characters, "Eingang" (reports newest
+-- first, filter, detail with "Erledigt"/"Löschen", right click "Absender blockieren"). Logic is Core/Feedback.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -15,8 +10,8 @@ local LAY = T.LAYOUT
 local GREY, ORANGE, GREEN, RED = T.GREY, T.ORANGE, T.GREEN, T.RED
 
 local page
-local view           -- "inbox" or "write" (the author's head row); others only write
-local kind = "B"     -- the chosen kind of a new report
+local view -- "inbox" or "write" (the author's head row); others only write
+local kind = "B" -- the chosen kind of a new report
 local withErr = true -- "Fehler anhängen"
 local filter = "open"
 local chosen         -- the inbox entry shown in the detail
@@ -39,9 +34,7 @@ end
 -- The first line of a text, for a list cell.
 local function firstLine(text) return (text:gsub("\n.*$", "")) end
 
----------------------------------------------------------------------------
 -- "Neue Meldung"
----------------------------------------------------------------------------
 local function currentText(f)
     return f.edit and f.edit.box:GetText() or ""
 end
@@ -74,7 +67,7 @@ local function buildOut(r)
     end, { height = T.ROW_BUTTON_H })
     W.FitChip(r.retry, S.RETRY_W)
     r.retry:SetPoint("LEFT", S.RETRY_X, 0)
-    W.RowAction(r, r.retry)   -- shown while the mouse is on the row (D-67)
+    W.RowAction(r, r.retry) -- shown while the mouse is on the row (D-67)
     W.Tooltip(r.retry, L["Nochmal"], L["Versucht die Meldung noch einmal zuzustellen, sobald der Autor online ist."])
 end
 
@@ -177,9 +170,7 @@ local function refreshWrite(c)
     updateCount(c)
 end
 
----------------------------------------------------------------------------
 -- "Eingang" (the author's characters)
----------------------------------------------------------------------------
 local function detailText(e)
     local F = Fb()
     local lines = { e.text, "", GREY .. F.MetaText(e.meta) .. "|r" }
@@ -304,11 +295,8 @@ local function refreshInbox(v)
     F.MarkSeen()
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
--- The author's head row (Eingang / Neue Meldung) or, for everyone else, "Neue Meldung" alone at the
--- page's top with its chips in the head row. Decided on each refresh (the character's name decides).
+-- The author's head row (Eingang / Neue Meldung) or, for everyone else, "Neue Meldung" alone. Decided on each refresh (the character's name decides).
 local function layout(f, author)
     if f.author == author then return end
     f.author = author

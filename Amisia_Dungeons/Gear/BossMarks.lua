@@ -1,9 +1,6 @@
--- The bosses the player wants to kill (F-294, D-220, ns.BossMarks): a right click on a boss of the instance map
--- (UI/DungeonMapView.lua, the page's and the small window's) or in the dungeon bar's boss list marks it, another one
--- takes the mark away. A marked boss carries the game's skull mark; while a dungeon has marks, "the next boss"
--- (DBar.Bosses, so the bar, the map and its status line alike) is the next marked one alive, and none once all are dead.
--- Per character in AmisiaDB.bossMarks = { v = 1, list = { [character] = { [dungeon or raid key] = { [boss key of
--- DungeonNotes.lua] = true } } } }; a mark stays until it is taken away, over runs too. Nothing is ever sent.
+-- Bosses the player wants to kill (F-294, D-220, ns.BossMarks): a right click on a boss (map or bar list) marks it,
+-- another takes the mark away. A marked boss gets the skull; while a dungeon has marks, "the next boss" (DBar.Bosses)
+-- is the next marked one alive. Stored per character in AmisiaDB.bossMarks, kept over runs, never sent.
 -- Fires "BOSS_MARKS" with the key on every change.
 local ADDON, ns = ...
 ns.Load(function()
@@ -56,14 +53,12 @@ local function own(make)
     return t.list[name], t.list, name
 end
 
--- The saved key of the i-th boss of dkey's order, nil without such a boss.
 local function keyOf(dkey, i)
     local f = R.Fact(dkey)
     local name = f and type(f.order) == "table" and f.order[i] or nil
     return name and ns.DungeonNotes.BossKey(dkey, i, name) or nil
 end
 
--- Whether the i-th boss of dkey's order is marked.
 function B.Has(dkey, i)
     local t = own()
     local set = t and dkey and t[dkey]
@@ -86,7 +81,6 @@ function B.Toggle(dkey, i)
     return on
 end
 
--- Takes all marks of dkey away.
 function B.Clear(dkey)
     local t, list, name = own()
     if not (t and dkey and t[dkey]) then return end
@@ -95,7 +89,6 @@ function B.Clear(dkey)
     ns.Fire("BOSS_MARKS", dkey)
 end
 
--- How many marked bosses of dkey's order are dead in this run, and how many are marked.
 function B.Count(dkey)
     local f = R.Fact(dkey)
     local dead, n = 0, 0

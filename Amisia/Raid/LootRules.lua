@@ -1,33 +1,9 @@
--- Amisia loot rules: the master looter's small loot goes out by fixed rules (spec
--- docs/specs/2026-10-08-loot-abend.md, part 2; DECISIONS D-37). An officer keeps an ordered list of
--- rules in the settings ("Lootregeln"); the first rule that matches an item wins:
---   q  quality up to uncommon or rare  -> bank, disenchanter or a random candidate
---   m  the learned raid materials       -> bank, disenchanter or a random candidate
---   i  a list of named items            -> bank, disenchanter or a random candidate
---   p  one named item                   -> one player
---   r  every recipe below epic          -> bank, a random candidate or one player (F-276)
--- "Zufall" (target rnd) gives the item to one of the slot's master loot candidates, picked by
--- math.random on the master looter's client (the master looter may be hit like anyone).
--- When the master looter (officer rank and officer view, master loot, a running recording) opens a
--- corpse, the rules hand the items out by GiveMasterLoot one second later ("automatisch", the
--- default) or on a click on the bar beside the loot window ("Ein Klick"). Every hand-out becomes a
--- normal award through Awards.lua with the note "Regel: <rule>", and the loot lead says in one raid
--- chat line what the rules gave. Nothing happens without rules (a fresh install has none), while
--- paused, in combat or the encounter lockdown (the run waits for ADDON_RESTRICTION_STATE_CHANGED),
--- or for an item that is soft-reserved by someone in the raid, has a loot prio, is on a raider's
--- guild wishlist, got an upgrade or wish answer, has a roll or points round, or is legendary. In a
--- points raid (DKP, EPGP) the rules that give to a player (kind p, a player's name or "Zufall") rest.
--- "Probe" in the settings section (or "/amisia regeln probe") tells what the rules would do and gives
--- nothing: for the open loot window, else for an item asked in a dialog.
---
--- Sharing between officers (Comm.lua checks the fields):
---   MR <rev> <part> <parts> <set by> <id:kind:value:target,...|->  a rule set in at most 4 parts;
---      target bank, de, rnd or a name; kind r has the value "-" (older versions refuse rnd and r)
---   MQ <rev>   "who has a newer set?" once after the login; an officer whose sent set is newer
---              answers with MR by whisper
--- A received set is only an offer: it counts once an officer takes it over ("Übernehmen").
--- Stored in AmisiaDB.lootRules = { v = 1, rev, by, at, sent, seen, list = { rule... },
--- offer = { from, rev, at, list } }.
+-- Loot rules (D-37, F-276, spec docs/specs/2026-10-08-loot-abend.md part 2): the master looter's small loot goes out by an
+-- ordered rule list (kinds q, m, i, p, r; target bank, disenchanter, random candidate or a player); the first match wins.
+-- Runs on the master looter (officer view, recording) one second after a corpse opens ("automatisch") or on a bar click;
+-- every hand-out is a normal award with the note "Regel: <rule>". Never while paused, in combat or the encounter lockdown,
+-- nor for soft-reserved, prio, wished, rolled or legendary items. Shared between officers as MR/MQ (docs/ARCHITECTURE.md);
+-- a received set is only an offer. AmisiaDB.lootRules.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -36,39 +12,39 @@ local W, T = ns.W, ns.Theme
 local MAX_RULES = 30
 local MAX_ITEMS = 50
 local MAX_PARTS = 4
-local PER_PART = 6            -- rule entries in one MR message
-local IDS_PER_ENTRY = 16      -- item ids of a list rule in one entry (a longer list takes more entries)
-local PART_BYTES = 236        -- an MR message stays below Comm.lua's 250 bytes
-local PART_WAIT = 30          -- seconds a set waits for its missing parts
-local OFFER_GAP = 30          -- a new set from one officer at most this often
-local FUTURE = 86400          -- a received revision may run this far ahead of the own clock
+local PER_PART = 6
+local IDS_PER_ENTRY = 16
+local PART_BYTES = 236
+local PART_WAIT = 30
+local OFFER_GAP = 30
+local FUTURE = 86400
 local ASK_AFTER, ASK_SPREAD = 35, 20
-local AUTO_DELAY = 1          -- seconds after the loot window opens ("automatisch")
-local ARRIVE_WAIT = 3         -- seconds a hand-out has to clear its slot; else it did not arrive
-local NEED_WAIT, NEED_TRIES = 3, 2   -- an open "Wer braucht das?" question holds the run this long
+local AUTO_DELAY = 1
+local ARRIVE_WAIT = 3
+local NEED_WAIT, NEED_TRIES = 3, 2
 local CORPSE_KEEP = 12 * 3600
 local NOTE_MARK = "Regel: "   -- l10n-ok: the fixed marker of a rule's award note (data, read on the site)
 local MASTER = (Enum and Enum.LootMethod and Enum.LootMethod.Masterlooter) or 2
 local KINDS = { q = true, m = true, i = true, p = true, r = true }
-local messages                -- the MR messages of a rule list (below, "Sharing between officers")
-local SPECIAL = { bank = true, de = true, rnd = true }   -- the targets that are no player
-local RECIPE_TO = { bank = true, rnd = true }               -- kind r: these, or a player's name
+local messages
+local SPECIAL = { bank = true, de = true, rnd = true }
+local RECIPE_TO = { bank = true, rnd = true }
 local CLASS_RECIPE = (Enum and Enum.ItemClass and Enum.ItemClass.Recipe) or 9
 
-local DB                      -- AmisiaDB
+local DB
 local lootOpen, fromItem, serial = false, false, 0
-local given, failed = {}, {}  -- loot slot -> link: handed out / left lying in this loot window
-local sentTo = {}             -- loot slot -> plan entry: given, its LOOT_SLOT_CLEARED not yet come
-local arrived = {}            -- plan entries whose slot cleared, not yet in the raid chat line
-local givenList = {}          -- the plan entries whose hand-out arrived in this loot window (the bar in automatic mode)
-local waiting                 -- { serial, manual }: a run held by combat or the lockdown
-local waitTold                -- serial of the window whose waiting was told
-local told = {}               -- raid id -> true: "Lootregeln aktiv" was said
-local incoming = {}           -- sender (lower case) -> { rev, n, parts, got, by, at }
-local offerAt = {}            -- sender (lower case) -> GetTime() of its last finished set
+local given, failed = {}, {}
+local sentTo = {}
+local arrived = {}
+local givenList = {}
+local waiting
+local waitTold
+local told = {}
+local incoming = {}
+local offerAt = {}
 local counter = 0
 -- kept on ns, so a second load of this file (the tests' /reload) shares it
-ns.lootRulesDone = ns.lootRulesDone or {}   -- corpse key -> time(): the rules ran on it
+ns.lootRulesDone = ns.lootRulesDone or {}
 
 local function msg(text) if ns.msg then ns.msg(text) end end
 local function now() return math.floor(time()) end
@@ -78,9 +54,6 @@ local function changed()
     if ns.Refresh then ns.Refresh() end
 end
 
----------------------------------------------------------------------------
--- The saved rules, checked field by field
----------------------------------------------------------------------------
 local function itemId(v)
     v = tonumber(v)
     if not v or v < 1 or v > 9999999 or v % 1 ~= 0 then return nil end
@@ -162,7 +135,6 @@ local function epoch(v, ahead)
     return v
 end
 
--- On ADDON_LOADED (and in tests): the saved rules in shape.
 function ns.LootRulesLoaded(root)
     DB = root
     local r = type(root.lootRules) == "table" and root.lootRules or {}
@@ -179,15 +151,11 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.LootRulesLoaded(AmisiaDB) end
 end)
 
--- The saved rules: { v, rev, by, at, sent, seen, list, offer }.
 function ns.LootRules()
     if not DB then return { v = 1, rev = 0, list = {} } end
     return DB.lootRules
 end
 
----------------------------------------------------------------------------
--- Words for a rule
----------------------------------------------------------------------------
 local QUALITY_WORD = { [2] = L["Selten (grün)"], [3] = L["Rar (blau)"] }
 
 local function targetWord(to)
@@ -197,7 +165,6 @@ local function targetWord(to)
     return to
 end
 
--- What a rule takes, without its target: "Qualität bis Selten", "Raidmaterialien", "3 Items".
 local function whatText(r)
     if r.k == "q" then return L["Qualität bis %s"]:format(QUALITY_WORD[r.q] or "?") end
     if r.k == "m" then return L["Raidmaterialien"] end
@@ -206,7 +173,6 @@ local function whatText(r)
     return L["%d Items"]:format(#r.items)
 end
 
--- "Qualität bis Selten -> Entzaubern"
 function ns.LootRuleLabel(r)
     return ("%s -> %s"):format(whatText(r), targetWord(r.to))
 end
@@ -227,15 +193,11 @@ local function targetName(r)
     return r.to
 end
 
--- What keeps a rule from working: the missing bank or disenchanter name; nil when nothing.
 function ns.LootRuleProblem(r)
     local _, why = targetName(r)
     return why
 end
 
----------------------------------------------------------------------------
--- Editing (officers)
----------------------------------------------------------------------------
 local function touch()
     local lr = ns.LootRules()
     lr.rev = math.max(now(), (lr.rev or 0) + 1)
@@ -255,17 +217,14 @@ local function newRuleId(lr)
     return nil
 end
 
--- The item ids in a text: links and bare numbers, in order, each once.
 function ns.LootRuleItems(text)
     local out = {}
     if type(text) ~= "string" then return out end
-    -- a link stands for its item id; colour codes and the link's name are left out
     text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[%w_]+:", ""):gsub("|r", ""):gsub("|Hitem:(%d+)[^|]*|h.-|h", " %1 ")
     for id in text:gmatch("(%d+)") do out[#out + 1] = id end
     return cleanItems(out, MAX_ITEMS + 1)
 end
 
--- Adds a rule at the end: { k, q, items, to }. Returns the rule, or nil and why.
 function ns.AddLootRule(spec)
     if not DB then return nil, L["Amisia ist noch nicht geladen."] end
     if not ns.IsOfficerView() then return nil, L["Lootregeln setzen nur Offiziere."] end
@@ -292,7 +251,6 @@ function ns.AddLootRule(spec)
     local after = {}
     for i, o in ipairs(lr.list) do after[i] = o end
     after[#after + 1] = r
-    -- with the revision and sender touch() will give the set
     if not messages(after, math.max(now(), (lr.rev or 0) + 1), me()) then
         return nil, L["Die Regel passt nicht mehr in die Nachricht an die Offiziere (höchstens %d Teile)."]:format(MAX_PARTS)
     end
@@ -315,7 +273,6 @@ function ns.RemoveLootRule(id)
     return true
 end
 
--- Moves a rule one place up (dir -1) or down (dir 1).
 function ns.MoveLootRule(id, dir)
     local list = ns.LootRules().list
     local _, i = findRule(id)
@@ -326,9 +283,7 @@ function ns.MoveLootRule(id, dir)
     return true
 end
 
----------------------------------------------------------------------------
 -- Who may apply rules, and when
----------------------------------------------------------------------------
 -- master loot, and whether this client is the master looter
 local function masterLoot()
     local _, method, partyID, raidID = ns.LootMethod()
@@ -357,16 +312,12 @@ end
 
 local restrictionOn = ns.AddOnRestricted
 
--- Combat or the addon restriction of combat or an encounter: GiveMasterLoot waits.
 local function blocked()
     if InCombatLockdown() then return true end
     local R = _G.Enum and Enum.AddOnRestrictionType or {}
     return restrictionOn(R.Combat or 0) or restrictionOn(R.Encounter or 1)
 end
 
----------------------------------------------------------------------------
--- What the rules do with an item
----------------------------------------------------------------------------
 -- Whether an item is a recipe (pattern, plans, formula ...): its item class, also uncached.
 local function isRecipe(id)
     local instant = C_Item and C_Item.GetItemInfoInstant
@@ -385,9 +336,8 @@ local function matches(r, id, q)
     return false
 end
 
--- Whether a name may be in the raid: any spelling of it (a first name alone matches every member
--- with that first name), and always while the client hides a member's name. A reservation or wish
--- by an unclear name keeps the item from the rules.
+-- Whether a name may be in the raid: any spelling (a first name alone matches every member with it), and always while
+-- the client hides a member's name. An unclear reservation or wish keeps the item from the rules.
 local function inRaid(name)
     local roster = ns.GroupRoster()
     if #roster < (tonumber(ns.Plain(GetNumGroupMembers())) or 0) then return true end
@@ -416,7 +366,6 @@ function ns.LootRuleGuard(id, q)
     for _, name in ipairs(ns.ReservedBy and ns.ReservedBy(id) or {}) do
         if inRaid(name) then return L["reserviert"] end
     end
-    -- a hard reserve of the softres.it code belongs to someone already (spec 2026-10-11, A2)
     if ns.HardReserveOf and ns.HardReserveOf(id) then return L["Hard-Reserve"] end
     if ns.LootPrioOf and ns.LootPrioOf(id) then return L["Loot-Prio"] end
     for _, w in ipairs(ns.WishersOf and ns.WishersOf(id) or {}) do
@@ -428,9 +377,8 @@ function ns.LootRuleGuard(id, q)
     return nil
 end
 
--- One item through the rules: { rule, index, name, random } when a rule gives it (random: "Zufall",
--- the run picks the name), else { why }. A quality or recipe
--- rule passes over an item the loot announcement names (a later item or player rule may take it).
+-- One item through the rules: { rule, index, name, random } when a rule gives it (random: the run picks the name), else
+-- { why }. Quality and recipe rules pass over an item the loot announcement names.
 local function decide(id, q)
     if q and q >= 5 then return { why = L["legendär"] } end
     local list = ns.LootRules().list
@@ -466,9 +414,8 @@ local function lootThreshold()
     return type(v) == "number" and v or 0
 end
 
--- Whether the rules hand an item out by themselves on this client (automatic mode, an item or
--- player rule, at or above the loot threshold): the loot announcement leaves such an item out, so
--- the raid is not asked for an item that is gone a second later.
+-- Whether the rules hand this item out by themselves here (automatic mode, item or player rule, at or above the loot
+-- threshold): the loot announcement then leaves it out.
 function ns.LootRuleTakes(id, q)
     id = tonumber(id)
     if not id or ns.Get("lootrules.mode") ~= "auto" or whyNot() then return false end
@@ -477,9 +424,8 @@ function ns.LootRuleTakes(id, q)
     return e.name ~= nil and not e.blocked and (e.rule.k == "i" or e.rule.k == "p")
 end
 
--- The items of the open loot window through the rules: { slot, link, id, q, rule, index, name, why }
--- in slot order; money, currency, quest items and items below the loot threshold (anyone loots
--- those) are left out.
+-- The open loot window's items through the rules: { slot, link, id, q, rule, index, name, why } in slot order; money,
+-- currency, quest items and items below the loot threshold are left out.
 function ns.LootRulesPlan()
     local out = {}
     local threshold = lootThreshold()
@@ -501,7 +447,6 @@ function ns.LootRulesPlan()
     return out
 end
 
--- The entries a run would hand out.
 local function actionable(plan)
     local out = {}
     for _, e in ipairs(plan) do
@@ -510,7 +455,6 @@ local function actionable(plan)
     return out
 end
 
--- The key of the corpse: its source GUID, else the sorted item ids.
 local function corpseKey(plan)
     local sourceInfo = _G.GetLootSourceInfo
     for _, e in ipairs(plan) do
@@ -540,10 +484,6 @@ local function markDone(key)
     ns.lootRulesDone[key] = t
 end
 
----------------------------------------------------------------------------
--- Handing out
----------------------------------------------------------------------------
--- "[Item] an die Bank (Name)", "[Item] zum Entzaubern (Name)", "[Item] per Zufall an Name", "[Item] an Name"
 local function givenText(e)
     if e.random then return L["%s per Zufall an %s"]:format(e.link, e.name) end
     if e.rule.to == "bank" then return ("%s %s"):format(e.link, L["an die Bank (%s)"]:format(e.name)) end
@@ -560,7 +500,6 @@ local function randomCandidate(slot)
     for i = 1, 40 do
         local c = GetMasterLootCandidate(slot, i)
         local name = ns.FullName(ns.Plain(c))
-        -- every index, like ns.LootCandidate: the list may have gaps (a raider out of range)
         if name then list[#list + 1] = { i = i, name = name } end
     end
     if #list == 0 then return nil end
@@ -568,10 +507,9 @@ local function randomCandidate(slot)
     return pick.i, pick.name
 end
 
--- The hand-outs of the run are settled: the arrived ones go into one raid chat line, only from the
--- loot lead (D-27); with timeout the ones whose slot did not clear within 3 s (all of them when the
--- window closes) are told to the master looter (bags full, out of range) and stay off the line, the
--- bar and a second try.
+-- Settles the run's hand-outs: arrived ones go into one raid chat line (loot lead only, D-27). With timeout, ones whose
+-- slot did not clear within 3 s (all when the window closes) are told to the master looter (bags full, out of range)
+-- and stay off the line, the bar and a retry.
 local function settle(timeout, all)
     if timeout then
         local t = GetTime()
@@ -594,9 +532,8 @@ local function settle(timeout, all)
     end
 end
 
--- Hands out what the rules give in the open loot window. manual: a click or a command (a corpse the
--- rules already ran on is done again; the reason is told). Returns the number given and, when
--- nothing could run, why.
+-- Hands out what the rules give in the open loot window. manual: a click or command (a corpse already run is run
+-- again). Returns the number given, and why when nothing could run.
 local function run(manual)
     local why = whyNot()
     if why then
@@ -658,7 +595,6 @@ local function run(manual)
         end
     end
     markDone(key)
-    -- the raid chat line names what arrived: when every slot cleared, at the latest after 3 s
     if n > 0 then
         local at = serial
         C_Timer.After(ARRIVE_WAIT, function()
@@ -674,7 +610,6 @@ end
 
 function ns.LootRulesRun(manual) return run(manual) end
 
--- An open "Wer braucht das?" question of an item to give: its answers may still come.
 local function needPending(todo)
     for _, e in ipairs(todo) do
         local need = ns.NeedOf and ns.NeedOf(e.id)
@@ -692,7 +627,6 @@ local function autoRun(at, tries)
     run(false)
 end
 
--- After the lockdown: the held run once more, while its loot window is still open.
 local function retry()
     C_Timer.After(0, function()
         local w = waiting
@@ -704,9 +638,6 @@ end
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", retry)
 ns.OnEvent("PLAYER_REGEN_ENABLED", retry)
 
----------------------------------------------------------------------------
--- The bar beside the loot window
----------------------------------------------------------------------------
 local bar
 
 local function countText(todo)
@@ -734,7 +665,6 @@ local function makeBar()
     f.give:SetPoint("BOTTOMRIGHT", -T.WINDOW_PAD, 10)
     f.mode = W.Text(f, T.FONT.hint, 170)
     f.mode:SetPoint("BOTTOMLEFT", T.WINDOW_PAD, 14)
-    -- the tooltip names every item and its rule
     f.hit = CreateFrame("Frame", nil, f)
     f.hit:SetPoint("TOPLEFT", f.text, "TOPLEFT")
     f.hit:SetSize(276, 16)
@@ -794,15 +724,11 @@ refreshBar = function()
     bar:Show()
 end
 
--- For the snapshots and tests: the bar (made when missing) after a refresh.
 function ns.LootRulesBar()
     refreshBar()
     return bar
 end
 
----------------------------------------------------------------------------
--- The loot window
----------------------------------------------------------------------------
 local function tellOnce()
     local s = ns.Active()
     if not s or told[s.id or s] then return end
@@ -857,9 +783,6 @@ ns.OnEvent("LOOT_CLOSED", function()
     if bar then bar:Hide() end
 end)
 
----------------------------------------------------------------------------
--- Dry run: /amisia regeln probe [item]
----------------------------------------------------------------------------
 local function probeLine(e)
     if e.name and not e.blocked and not e.done then
         return L["%s: Regel %d (%s) gibt es %s."]:format(e.link, e.index, ns.LootRuleLabel(e.rule),
@@ -874,7 +797,6 @@ local function probeLine(e)
     return L["%s: bleibt liegen, %s."]:format(e.link, e.why)
 end
 
--- Says in the own chat what the rules would do with the open loot or the given item; gives nothing.
 function ns.LootRulesProbe(rest)
     local lines = {}
     local lr = ns.LootRules()
@@ -914,12 +836,8 @@ function ns.LootRulesProbe(rest)
     return lines
 end
 
----------------------------------------------------------------------------
--- Sharing between officers: MR / MQ
----------------------------------------------------------------------------
 local function inGuild() return type(_G.IsInGuild) == "function" and ns.Plain(IsInGuild()) == true end
 
--- The rules as MR entries "id:kind:value:target"; a long item list takes several entries.
 local function entries(list)
     local out = {}
     for _, r in ipairs(list) do
@@ -979,7 +897,6 @@ local function sendRules(chan, target)
     return true
 end
 
--- "An Offiziere senden": the own set goes to the guild as an offer to the other officers.
 function ns.SendLootRules()
     if not DB then return false, L["Amisia ist noch nicht geladen."] end
     if not ns.IsOfficerView() or not ns.SelfIsOfficer() then return false, L["Lootregeln senden nur Offiziere."] end
@@ -993,7 +910,6 @@ function ns.SendLootRules()
     return true
 end
 
--- The offer against the own rules: counts of new, changed and removed rules.
 function ns.LootRulesDiff(offer)
     offer = offer or ns.LootRules().offer
     local d = { new = 0, changed = 0, removed = 0 }
@@ -1016,7 +932,6 @@ function ns.LootRulesDiff(offer)
     return d
 end
 
--- "Übernehmen": the offer becomes the own rule set.
 function ns.AcceptLootRules()
     local lr = ns.LootRules()
     local o = lr.offer
@@ -1030,7 +945,6 @@ function ns.AcceptLootRules()
     return true
 end
 
--- "Ablehnen": the offer goes; the same set is not offered again.
 function ns.DeclineLootRules()
     local lr = ns.LootRules()
     local o = lr.offer
@@ -1041,13 +955,11 @@ function ns.DeclineLootRules()
     return true
 end
 
--- The newest set this client knows of: its own, the offer, or one it declined.
 local function knownRev()
     local lr = ns.LootRules()
     return math.max(lr.rev or 0, lr.seen or 0, lr.offer and lr.offer.rev or 0)
 end
 
--- The rules of an MR set, or nil when an entry does not fit together.
 local function parseSet(set, from)
     local byId, order = {}, {}
     for i = 1, set.n do
@@ -1093,7 +1005,6 @@ ns.CommOn("MR", function(sender, f)
         local key, t = name:lower(), GetTime()
         local set = incoming[key]
         if not set or set.rev ~= rev or set.n ~= parts or t - set.at > PART_WAIT then
-            -- one new set per officer every 30 s
             if offerAt[key] and t - offerAt[key] < OFFER_GAP then return end
             set = { rev = rev, n = parts, parts = {}, got = 0, at = t }
             incoming[key] = set
@@ -1116,7 +1027,6 @@ ns.CommOn("MR", function(sender, f)
     end)
 end)
 
--- The question after the login (officers only): who has a newer sent set?
 function ns.AskLootRules()
     if not DB or not inGuild() or not ns.SelfIsOfficer() or not (ns.CommReady and ns.CommReady()) then return false end
     return ns.CommSend("MQ", { tostring(knownRev()) }, "GUILD", nil, { key = "MQ", ttl = 120, low = true }) and true or false
@@ -1132,7 +1042,6 @@ ns.CommOn("MQ", function(sender, f)
     ns.TrustWait(name, "officer", function(ok)
         if not ok then return end
         local lr = ns.LootRules()
-        -- only a set this officer sent, and only when it is newer than what the asker knows
         if lr.sent and lr.sent == lr.rev and lr.rev > asked and ns.SelfIsOfficer() then
             C_Timer.After(1 + spread(3), function() sendRules("WHISPER", sender) end)
         end
@@ -1146,19 +1055,15 @@ ns.OnEvent("PLAYER_LOGIN", function()
     C_Timer.After(ASK_AFTER + spread(ASK_SPREAD), function() ns.AskLootRules() end)
 end)
 
----------------------------------------------------------------------------
--- The editor in the settings (section "Lootregeln")
----------------------------------------------------------------------------
 local ED_W, ED_ROW = 560, 22
 local KIND_VALUES = { { "q", L["Qualität"] }, { "m", L["Raidmaterialien"] }, { "i", L["Itemliste"] }, { "p", L["Item an Spieler"] },
                       { "r", L["Rezepte"] } }
 local QUALITY_VALUES = { { 2, L["bis Ungewöhnlich"] }, { 3, L["bis Selten"] } }
 local TARGET_VALUES = { { "bank", L["Bank##Ziel"] }, { "de", L["Entzaubern"] }, { "rnd", L["Zufall"] } }
--- kind r: the bank, "Zufall" or a player (the name box shows)
 local RECIPE_TARGET_VALUES = { { "bank", L["Bank##Ziel"] }, { "rnd", L["Zufall"] }, { "name", L["Spieler"] } }
 local OLDER = L["Ältere Amisia-Versionen nehmen einen Regelsatz mit \"Zufall\" oder \"Rezepte\" nicht an: sie verwerfen das Angebot der Offiziere."]
 
-local editor   -- the frame of the custom settings item
+local editor
 
 local function ruleRow(parent)
     local r = CreateFrame("Frame", nil, parent)
@@ -1173,7 +1078,7 @@ local function ruleRow(parent)
     r.del = W.ResetButton(r, T.RESET, function(self) ns.RemoveLootRule(self:GetParent().id) end)
     r.del:SetPoint("LEFT", 470 + r.up:GetWidth() + T.CHIP_GAP + 4, 0)
     W.Tooltip(r.del, L["Regel entfernen"], nil)
-    -- "Hoch" and the red x show while the mouse is on the rule (D-67)
+    -- "Hoch" and the red x show on mouse-over (D-67).
     W.RowAction(r, r.up)
     W.RowAction(r, r.del)
     r:EnableMouse(true)
@@ -1216,7 +1121,6 @@ local function buildEditor(parent)
     f.rows = {}
     f.empty = W.Text(f, T.FONT.hint, 540, true)
     f.empty:SetText(L["Noch keine Regeln. Ohne Regeln verteilt Amisia nichts von selbst."])
-    -- the add row: kind, its value, the target, "Hinzufügen"
     f.addRow = CreateFrame("Frame", nil, f)
     f.addRow:SetSize(ED_W, T.LAYOUT.ROW_H)
     f.kind = W.Choice(f.addRow, 120, function() ns.Refresh() end)
@@ -1240,7 +1144,6 @@ local function buildEditor(parent)
     W.Tooltip(f.name, L["Spieler"], L["Der Name des Spielers, der das Item bekommt."])
     f.add = W.Button(f.addRow, L["Hinzufügen"], nil, addRule, { height = T.ROW_BUTTON_H })
     W.FitChip(f.add, 80)
-    -- sending and the offer
     f.sendRow = CreateFrame("Frame", nil, f)
     f.sendRow:SetSize(ED_W, T.LAYOUT.ROW_H)
     f.send = W.Link(f.sendRow, L["An Offiziere senden"], function()
@@ -1282,13 +1185,11 @@ local function fillEditor(f)
     else
         f.empty:Hide()
     end
-    -- the add row shows the fields of the chosen kind
     local k = f.kind.current
     f.kind:Show()
     f.add:Show()
     f.quality:SetShown(k == "q")
     f.items:SetShown(k == "i" or k == "p")
-    -- kind r has its own targets; a target the kind does not know falls back to its first one
     local values = k == "r" and RECIPE_TARGET_VALUES or TARGET_VALUES
     if f.target.choices ~= values then
         local cur, fits = f.target.current, false
@@ -1319,7 +1220,7 @@ local function fillEditor(f)
 end
 
 -- A link shift-clicked while one of the editor's boxes has the focus lands in it (a list collects).
-local probeBox   -- the box of the dialog "Probe" while it is shown
+local probeBox
 local function onInsertLink(link)
     if probeBox and probeBox:IsVisible() and probeBox:HasFocus() and ns.ItemID(link) then
         probeBox:SetText(link)
@@ -1338,15 +1239,11 @@ if type(ChatEdit_InsertLink) == "function" then
     hooksecurefunc("ChatEdit_InsertLink", ns.Perf.Wrap("Hook ChatEdit_InsertLink LootRules", onInsertLink))
 end
 
----------------------------------------------------------------------------
--- Settings and command
----------------------------------------------------------------------------
 local function setPaused(on)
     ns.Set("lootrules.paused", on and true or false)
     if refreshBar then refreshBar() end
 end
 
--- "Probe" (D-167): the open loot window at once, else a dialog for one item (link, shift-clicked, or ID).
 local function dialogBox(d) return (d.GetEditBox and d:GetEditBox()) or d.editBox or d.EditBox end
 local function probeItem(d)
     local box = dialogBox(d)
@@ -1398,6 +1295,7 @@ ns.RegisterSettings{ key = "lootrules", label = L["Lootregeln"], order = 24, gro
       tip = L["Automatisch: eine Sekunde nach dem Öffnen der Leiche, nur außerhalb von Kampf und Kampfsperre. Ein Klick: eine Leiste am Lootfenster mit dem Knopf \"Verteilen\"."] },
     { key = "lootrules.chat", type = "toggle", label = L["Eine Zeile im Raidchat"], default = true,
       tip = L["Nennt, was die Regeln verteilt haben. Nur die Lootleitung schreibt sie."] },
+    -- "Probe" (D-167): the open loot window at once, else a dialog for one item.
     { key = "lootrules.probe", type = "button", label = L["Probe"], run = probeButton,
       tip = L["Zeigt im Chat, was die Regeln verteilen würden, und verteilt nichts: das offene Lootfenster, sonst ein Item, nach dem ein Fenster fragt."] },
     { key = "lootrules.list", type = "custom", label = L["Regeln (die erste passende gilt)"],

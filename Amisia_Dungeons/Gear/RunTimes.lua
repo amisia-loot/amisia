@@ -1,25 +1,10 @@
--- The run times of dungeons and raids (F-166, D-96): a clock per run of an instance. It starts with the
--- first fight (PLAYER_REGEN_DISABLED) inside the instance while the own run of Gear/Runs.lua has no
--- boss killed yet (entering alone starts nothing: people wait at the entrance), once per run of
--- Runs.lua; each boss kill of the instance's list (ENCOUNTER_END with success, BOSS_KILL) stores its
--- split (seconds since the start, wall time: outside and logged out counts too) and the kill of the
--- last boss of the game's order (the facts' enc) ends it as finished. A run of Runs.lua that ends
--- before (the instance reset, another instance, 30 minutes outside, 12 hours) or `/amisia zeiten stop`
--- ends the clock "nicht beendet": kept in the history, never a best time. A map of several dungeons (the
--- halves of Blackrock Spire, the Scarlet Monastery's four wings; F-174, D-106): the first kill decides the
--- dungeon of the clock; once that dungeon is done, the first fight of the next entry starts the clock of
--- the next; a kill of another of them while a clock with kills runs ends it unfinished and starts the
--- other's from the first fight of this entry. Saved account-wide in
--- AmisiaDB.runTimes = { v = 1, inst = { [dungeon key] = { nm, best = run, seg = { [encounter id] =
--- { t, at, c } }, runs = { run, ... } } }, live = { [character] = { k, i, nm, at, r, s, n, x, g, v, f, rk } }, last =
--- { [character] = { r = the Runs run's at, i = its instance, k = the key of that clock } whose clock ran } }; a run = { at, t, s = { [encounter id] =
--- seconds }, n = group size, c = character, d = true when finished, x = mob experience, g = looted copper
--- (F-180, Gear/RunGains.lua; older runs have neither), v = the vendor value of the looted items (copper),
--- f = the reputation gained (F-235, D-169; older runs have neither) }; live.rk = { [NPC id] = true } the
--- rares seen dead. A fight with a critter (or another level-1 creature) as the target starts no clock
--- (F-235): the next fight does, or a target that is no critter while the fight goes on. The key is the dungeon or raid
--- key alone: this client has one difficulty per instance and the raids a fixed size (D-96).
--- Fires "RUNTIMES" (what changed) for the window (Gear/RunTimer.lua) and the part Zeiten of the pages.
+-- The run times of dungeons and raids (F-166, D-96): a clock per instance run. It starts with the first fight (PLAYER_REGEN_DISABLED)
+-- inside while the Runs.lua run has no boss kill (not on entering: people wait at the door); a fight with a critter as target starts
+-- none (F-235). Each boss kill stores a split (wall time, so outside and logged out count); the last boss of the game's order ends
+-- it finished. A run that ends earlier (reset, another instance, 30 minutes outside, 12 hours) or `/amisia zeiten stop` ends it
+-- "nicht beendet": kept, never a best time. Multi-dungeon maps (F-174, D-106): the first kill decides the clock's dungeon.
+-- Key is the dungeon or raid key alone (one difficulty, fixed raid size, D-96). Data shape of AmisiaDB.runTimes: see ARCHITECTURE.md.
+-- Fires "RUNTIMES" for RunTimer.lua and the part Zeiten.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -43,9 +28,6 @@ RT.MAX_RUNS, RT.MAX_INST, RT.AWAY, RT.MAX_LIVE = MAX_RUNS, MAX_INST, AWAY, MAX_L
 
 local function now() return time() end
 
----------------------------------------------------------------------------
--- The saved data and its cleanup
----------------------------------------------------------------------------
 local function plainName(s, max)
     return type(s) == "string" and s ~= "" and #s <= (max or 60) and not s:find("|", 1, true) and s or nil
 end
@@ -56,7 +38,6 @@ local function num(v, lo, hi)
     return v
 end
 
--- A run record checked field by field, or nil.
 local function cleanRun(r)
     if type(r) ~= "table" then return nil end
     local at, t = num(r.at, 1, 4e9), num(r.t, 0, MAX_T)
@@ -72,9 +53,7 @@ local function cleanRun(r)
         end
     end
     local size = num(r.n, 1, 40)
-    -- the mob experience and the looted money of the run (F-180, D-112): optional, older runs have none
     local x, g = num(r.x, 0, MAX_XP), num(r.g, 0, MAX_COPPER)
-    -- the items' vendor value and the reputation (F-235): optional as well
     local v, f = num(r.v, 0, MAX_COPPER), num(r.f, 0, MAX_REP)
     return { at = math.floor(at), t = t, s = s, n = size and math.floor(size) or 1, c = c, d = r.d == true or nil,
         x = x and math.floor(x) or nil, g = g and math.floor(g) or nil, v = v and math.floor(v) or nil, f = f and math.floor(f) or nil }
@@ -93,7 +72,6 @@ local function cleanSeg(seg)
     return out
 end
 
--- The newest moment an instance record holds (to keep the latest instances).
 local function lastAt(rec)
     local t = rec.best and rec.best.at or 0
     if rec.runs[1] and rec.runs[1].at > t then t = rec.runs[1].at end
@@ -140,7 +118,6 @@ function RT.Loaded()
             local i, at, r = num(l.i, 1, 1e9), num(l.at, 1, 4e9), num(l.r, 1, 4e9)
             local run = i and at and r and cleanRun({ at = at, t = 0, s = l.s, n = l.n, c = c, x = l.x, g = l.g, v = l.v, f = l.f })
             if run then
-                -- the rares seen dead in this run (F-180): NPC ids
                 local rk, nr = {}, 0
                 for npc, v in pairs(type(l.rk) == "table" and l.rk or {}) do
                     if v == true and type(npc) == "number" and npc >= 1 and npc == math.floor(npc) and nr < MAX_RARES then
@@ -182,9 +159,7 @@ end
 
 local function me() return ns.UnitFullName and ns.UnitFullName("player") or nil end
 
----------------------------------------------------------------------------
 -- Where the character is
----------------------------------------------------------------------------
 -- The instance stood in: its map id, kind ("party", "raid") and the client's name; nil outside.
 local function instanceNow()
     if type(GetInstanceInfo) ~= "function" then return nil end
@@ -197,7 +172,6 @@ local function instanceNow()
 end
 RT.InstanceNow = instanceNow
 
--- The own run of Runs.lua (read only), or nil.
 local function runsRun()
     local c = ns.BisChar and ns.BisChar()
     return c and type(c.run) == "table" and c.run or nil
@@ -237,16 +211,13 @@ function RT.Name(key)
     return f and f.name or tostring(key)
 end
 
--- The name a clock of key keeps: the client's instance name, none for a dungeon of a map of several.
 local function keptName(key, name)
     local f = ns.Runs and ns.Runs.Fact(key)
     if f and f.part then return nil end
     return name
 end
 
----------------------------------------------------------------------------
 -- Formats
----------------------------------------------------------------------------
 -- seconds as "m:ss", from an hour "h:mm:ss"
 function RT.Fmt(secs)
     secs = math.max(0, math.floor((tonumber(secs) or 0) + 0.5))
@@ -255,7 +226,6 @@ function RT.Fmt(secs)
     return ("%d:%02d"):format(m, s)
 end
 
--- a difference as "-0:12" (faster) or "+0:07" (slower); "0:00" the same
 function RT.Diff(d)
     d = tonumber(d) or 0
     d = d < 0 and -math.floor(-d + 0.5) or math.floor(d + 0.5)
@@ -263,15 +233,11 @@ function RT.Diff(d)
     return (d < 0 and "-" or "+") .. RT.Fmt(math.abs(d))
 end
 
----------------------------------------------------------------------------
--- The clock
----------------------------------------------------------------------------
 local clock = {}   -- [character] = GetTime() at the start (this session; the live display only)
 RT.lastDone = nil  -- the run just ended here: { k, run, prev (the best total before), best = true when new }
 
 local function changed(what) ns.Fire("RUNTIMES", what) end
 
--- The record of key, made on first use.
 local function instRec(t, key)
     local rec = t.inst[key]
     if not rec then
@@ -281,7 +247,6 @@ local function instRec(t, key)
     return rec
 end
 
--- The segments of a run: per boss the time from the kill before (by time) to its own.
 local function segments(s)
     local list = {}
     for enc, secs in pairs(s) do list[#list + 1] = { enc = enc, t = secs } end
@@ -298,7 +263,6 @@ local function segments(s)
 end
 RT.Segments = segments
 
--- Ends the clock of character c: finished (done) or not. Returns the run.
 local function finish(t, c, done)
     local l = t.live[c]
     if not l then return nil end
@@ -308,7 +272,6 @@ local function finish(t, c, done)
     if done then
         total = now() - l.at
     else
-        -- an unfinished run: the time up to its last kill
         for _, secs in pairs(l.s) do
             if secs > total then total = secs end
         end
@@ -334,7 +297,6 @@ local function finish(t, c, done)
     end
     table.insert(rec.runs, 1, run)
     while #rec.runs > MAX_RUNS do rec.runs[#rec.runs] = nil end
-    -- the latest 60 instances
     local keys = {}
     for k in pairs(t.inst) do keys[#keys + 1] = k end
     if #keys > MAX_INST then
@@ -370,10 +332,9 @@ end
 local entryFight    -- { entry = ns.Runs.entry, at } the first fight since the character entered (memory)
 local doneEntry     -- the entry in which a clock of a map of several dungeons ended finished (memory)
 
--- Whether the run of Runs.lua lets a clock start in inst. One dungeon on the map: the run has no kill
--- and no clock ran in it. Several (D-106): every dungeon with a kill in the run is done, the last clock
--- of the run (if any) was of a done dungeon, and that did not end in this entry (no fresh clock from
--- the trash after the last boss).
+-- Whether the run lets a clock start in inst. One dungeon on the map: the run has no kill and no clock ran in it. Several
+-- (D-106): every dungeon with a kill is done, the last clock (if any) was of a done dungeon and did not end in this entry
+-- (no fresh clock from trash after the last boss).
 local function canStart(t, c, run, inst)
     local had = t.last[c]
     local same = had and had.r == run.at and had.i == inst
@@ -389,7 +350,6 @@ local function canStart(t, c, run, inst)
     return doneEntry ~= ns.Runs.entry
 end
 
--- Starts the clock of key in instance inst at the moment at (the run of Runs.lua: run).
 local function start(t, c, key, inst, name, run, at)
     t.live[c] = { k = key, i = inst, nm = keptName(key, name or run.name), at = at, r = run.at, s = {}, n = groupSize(),
         x = 0, g = 0, v = 0, f = 0, rk = {} }
@@ -398,11 +358,8 @@ local function start(t, c, key, inst, name, run, at)
     RT.lastDone = nil
 end
 
----------------------------------------------------------------------------
--- A fight with a critter starts nothing (F-235)
----------------------------------------------------------------------------
--- The client's word for the creature type "Critter" (UnitCreatureType answers in the client's
--- language; the client has no constant for it), per language of the client.
+-- A fight with a critter starts nothing (F-235): the client's word for creature type "Critter" per client language
+-- (UnitCreatureType answers localized; there is no constant).
 local CRITTER = { enUS = "Critter", enGB = "Critter", deDE = "Kleintier", frFR = "Bestiole", esES = "Alimaña",
     esMX = "Alimaña", itIT = "Animale", ptBR = "Bicho", ruRU = "Существо", koKR = "동물", zhCN = "小动物", zhTW = "小動物" }   -- l10n-ok: the client's words
 
@@ -413,10 +370,9 @@ local function plainCall(fn, ...)
     return ns.Plain(v)
 end
 
--- Whether unit is a harmless creature, never the cause of a real fight: a critter by its creature type,
--- or a creature of level 1 (every critter is; no mob of a dungeon is) while the character is above 5. A
--- unit that does not exist, a player, a dead one (a corpse left targeted did not cause the next fight) or
--- a secret answer: not harmless (the fight counts).
+-- Whether unit is a harmless creature, never the cause of a real fight: a critter by creature type, or a level-1 creature
+-- (every critter is; no dungeon mob is) while the character is above 5. A missing unit, a player, a dead one (a targeted
+-- corpse did not cause the next fight) or a secret answer: not harmless.
 function RT.Harmless(unit)
     if plainCall(UnitExists, unit) ~= true or plainCall(UnitIsPlayer, unit) == true then return false end
     if plainCall(UnitIsDead, unit) == true then return false end
@@ -427,9 +383,8 @@ function RT.Harmless(unit)
     return lvl == 1 and own ~= nil and own > 5
 end
 
--- Whether unit is a real foe within a deferred fight: a living creature (no player) the character can
--- attack that is not harmless; inCombat: it fights as well (a name plate, a threat list). A missing or
--- secret answer is no foe: only the fight's start counts "no target" as real.
+-- Whether unit is a real foe within a deferred fight: a living non-player creature the character can attack that is not
+-- harmless; inCombat: it fights as well. A missing or secret answer is no foe: only the fight's start counts "no target" as real.
 local function realFoe(unit, inCombat)
     if plainCall(UnitExists, unit) ~= true or plainCall(UnitIsPlayer, unit) == true then return false end
     if plainCall(UnitIsDead, unit) == true or RT.Harmless(unit) then return false end
@@ -450,7 +405,6 @@ local function begin(t, c, at)
     local run = runsRun()
     if not run or run.inst ~= inst or not tonumber(run.at) then return end
     if not canStart(t, c, run, inst) then return end
-    -- the dungeon stood in (a guess in a map of several until the first kill), else the first with encounters
     local key = ns.Runs.Here and ns.Runs.Here()
     if not (key and ns.Runs.Encounters(key)) then key = keyFor(inst) end
     if not key then return end
@@ -474,9 +428,9 @@ function RT.Foe(unit, inCombat)
     return true
 end
 
--- A fight starts (PLAYER_REGEN_DISABLED): the clock of a fresh run starts (begin). A fight whose target
--- is harmless (RT.Harmless) starts nothing yet (F-235): inside an instance it waits for a real foe (a
--- name plate fighting now or later, a threat list, a new target), dated at this start.
+-- A fight starts (PLAYER_REGEN_DISABLED): the clock of a fresh run starts. A fight whose target is harmless
+-- (RT.Harmless) starts nothing yet (F-235): inside an instance it waits for a real foe (a fighting name plate, a threat
+-- list, a new target), dated at this start.
 function RT.Fight()
     local t, c = store(), me()
     if not (t and c) then return end
@@ -489,7 +443,6 @@ function RT.Fight()
     if harmless then
         if not instanceNow() then return end
         deferred = { at = now(), entry = entry }
-        -- a mob already fighting on a name plate is the real cause
         for i = 1, MAX_PLATES do
             if RT.Foe("nameplate" .. i, true) then return end
         end
@@ -498,16 +451,13 @@ function RT.Fight()
     begin(t, c, now())
 end
 
--- A boss killed (an encounter id): its split; the dungeon's final boss (Runs.Final) ends the run.
 function RT.Kill(enc)
     enc = tonumber(ns.Plain(enc))
     local t, c = store(), me()
     local l = t and c and t.live[c]
     if not (l and enc and enc >= 1) then return end
     if instanceNow() ~= l.i then return end
-    -- the key of this map whose encounters hold enc (an encounter of none: nil)
     local other = ns.Runs.KeyOfEncounter and ns.Runs.KeyOfEncounter(l.i, enc)
-    -- a kill of another key of this map (no split yet): that key
     if not next(l.s) and other and other ~= l.k then
         l.k, l.nm = other, keptName(other, l.nm)
         if t.last[c] then t.last[c].k = other end
@@ -522,7 +472,6 @@ function RT.Kill(enc)
         start(t, c, other, l.i, l.nm, run, math.max(at, l.at))
         l = t.live[c]
         changed("start")
-        -- the "end" above closed the window: the new clock shows it again
         if ns.RunTimer and ns.RunTimer.Started then ns.RunTimer.Started((select(2, instanceNow()))) end
     end
     local encs = ns.Runs.Encounters(l.k)
@@ -543,7 +492,6 @@ function RT.Kill(enc)
     end
 end
 
--- `/amisia zeiten stop`: ends the running clock without a best. Returns true when one ran.
 function RT.Stop()
     local t, c = store(), me()
     if not (t and c and t.live[c]) then return false end
@@ -567,9 +515,8 @@ function RT.Live()
     return l, math.max(0, secs)
 end
 
--- The rare mobs of key (DungeonData.lua rares, F-180), then the ones this account learned there itself
--- (Gear/RunGains.lua, F-235) that the data lacks: { { npc, name }, ... } checked, each NPC once, or an
--- empty list where neither knows one.
+-- Rare mobs of key (DungeonData.lua rares, F-180), then the ones this account learned there (RunGains.lua, F-235) that the
+-- data lacks: { { npc, name } } checked, each NPC once, or empty.
 function RT.Rares(key)
     local f = ns.Runs.Fact(key)
     local out, seen = {}, {}
@@ -601,13 +548,11 @@ function RT.IsRare(key, npc)
     return RG ~= nil and RG.IsLearned ~= nil and RG.IsLearned(key, npc)
 end
 
--- The times of key: { nm, best, seg, runs } or nil.
 function RT.Of(key)
     local t = store()
     return t and key and t.inst[key] or nil
 end
 
--- Forgets the times of key (nil: of every instance); a running clock stays.
 function RT.Clear(key)
     local t = store()
     if not t then return end
@@ -616,13 +561,8 @@ function RT.Clear(key)
     changed("clear")
 end
 
----------------------------------------------------------------------------
--- What the window and the page show
----------------------------------------------------------------------------
--- The bosses of key in the game's order against rec (a live or finished run, or nil): per boss
--- { enc, name, split (rec's), best (the best run's split), diff (split - best), seg (the best
--- segment), next = true for the first boss not killed yet that is no bonus boss, bonus = true for a bonus boss
--- (F-343) }.
+-- Bosses of key in game order against rec (a live or finished run, or nil): per boss { enc, name, split (rec's), best (best
+-- run's split), diff (split - best), seg (best segment), next (first boss not killed that is no bonus), bonus (F-343) }.
 function RT.Lines(key, rec)
     local f = ns.Runs.Fact(key)
     local encs = ns.Runs.Encounters(key)
@@ -646,13 +586,9 @@ function RT.Lines(key, rec)
     return out
 end
 
----------------------------------------------------------------------------
--- Events, settings, slash
----------------------------------------------------------------------------
 ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then RT.Loaded() end
 end)
--- after Runs.lua (loaded before) has seen the new world
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() RT.Check() end)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", function() RT.Check() end)
 -- Another copy of the dungeon noticed only within or after the entry's first fight (no target and no name plate
@@ -678,7 +614,6 @@ ns.OnEvent("ENCOUNTER_END", function(enc, _, _, _, success)
 end)
 ns.OnEvent("BOSS_KILL", function(enc) RT.Kill(enc) end)
 
--- Opens the part Zeiten of key on the page Dungeons or Raids.
 function RT.ShowPart(key)
     if not ns.ShowDungeon then return false end
     return ns.ShowDungeon(key, "times")
@@ -720,7 +655,6 @@ local function slash(rest)
         ns.RunTimer.Show(l and l.k or here)
         return
     end
-    -- outside: the instance timed last
     local t, key, at = store(), nil, 0
     for k, rec in pairs(t and t.inst or {}) do
         if lastAt(rec) > at then key, at = k, lastAt(rec) end
@@ -747,7 +681,6 @@ ns.RegisterSettings{ key = "runtimes", label = L["Lauf-Zeiten"], order = 52, gro
       tip = L["Löscht nach einer Rückfrage die Zeiten aller Dungeons und Raids: Bestzeiten, Zeiten je Boss und Verlauf. Eine laufende Uhr läuft weiter."] },
 } }
 
--- for the tests
 RT._reset = function()
     clock = {}
     RT.lastDone = nil

@@ -1,17 +1,9 @@
--- Amisia lineup, the view "Rollen" (F-165, D-95): three lists of names the raid leader keeps, each
--- with its switch: main tanks (in order), assistants, master looters (the first of the list in the
--- raid gets it) with the loot threshold. "Rollen jetzt setzen" (ns.LineupRolesSet) promotes the
--- listed assistants, marks the listed main tanks and sets master loot, for those in the raid. It only
--- adds: nobody is demoted, no mark or loot master is taken away. Only as raid leader, in a raid of
--- one's own, out of combat and the lockdown. The automatic run (roles.auto, off) does the same
--- quietly QUIET seconds after the roster changed, once per name and raid (like the automatic
--- assistant of Raid/LineupSort.lua), and says a line only when it did something.
--- Whether the client lets an addon do this is not certain (SetPartyAssignment may be protected): a
--- refused call raises no error but fires ADDON_ACTION_FORBIDDEN / ADDON_ACTION_BLOCKED with the addon
--- and the function. Such an event for Amisia that names a function of a block (or comes during a
--- block's call, or up to LATE seconds after the main tank call) marks the block refused for the
--- session: it is not tried again, the chat says it once, the view shows a grey line. Nothing is sent
--- to other clients.
+-- Amisia lineup, the view "Rollen" (F-165, D-95): lists the raid leader keeps (main tanks in order, assistants, master looters with the
+-- loot threshold). "Rollen jetzt setzen" (ns.LineupRolesSet) promotes, marks and sets master loot for those in the raid; it only adds. Raid
+-- leader only, own raid, out of combat and the lockdown. The automatic run (roles.auto, off) does the same quietly QUIET seconds after a
+-- roster change, once per name and raid. The client may protect these calls (SetPartyAssignment): a refused call raises no error but fires
+-- ADDON_ACTION_FORBIDDEN/BLOCKED. Such an event for Amisia naming a block's function (or during its call, or up to LATE seconds after the
+-- main tank call) marks the block refused for the session: not tried again, said once, grey line in the view.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -24,7 +16,6 @@ local QUIET = 2            -- the automatic run: seconds without a roster change
 local LATE = 2             -- a refusal without a function name this many seconds after the main tank call counts for it
 RO.MAX, RO.QUIET = MAX, QUIET
 RO.BLOCKS = { "assist", "tanks", "ml" }
--- the loot thresholds of the picker: uncommon, rare, epic
 RO.QUALITIES = { 2, 3, 4 }
 local DEFAULT_Q = 4
 local MASTER = (_G.Enum and Enum.LootMethod and Enum.LootMethod.Masterlooter) or 2
@@ -32,21 +23,15 @@ local MASTER = (_G.Enum and Enum.LootMethod and Enum.LootMethod.Masterlooter) or
 local function IV() return ns.LineupInv end
 local function SO() return ns.LineupSortState end
 
--- The texts said once when the client refuses a block.
 local REFUSED = {
     tanks = L["Haupttanks: Das Spiel lässt Addons das nicht setzen. Setze sie im Raidfenster von Hand."],
     assist = L["Assistenten: Das Spiel lässt Addons das nicht setzen. Befördere sie im Raidfenster von Hand."],
     ml = L["Plündermeister: Das Spiel lässt Addons das nicht setzen. Stelle die Plündermethode von Hand ein."],
 }
--- the client functions of each block, as a refusal event names them
 local FN_BLOCK = { SetPartyAssignment = "tanks", PromoteToAssistant = "assist", SetLootMethod = "ml", SetLootThreshold = "ml" }
 
----------------------------------------------------------------------------
--- The saved lists: AmisiaDB.lineup.roles = { assist = { on, list }, tanks = { on, list },
--- ml = { on, list }, q = 2/3/4, auto }
----------------------------------------------------------------------------
--- A text of names with commas: the cleaned names (one per spelling, MAX at most) and how many were
--- dropped (not a name, a double, over MAX).
+-- Saved lists: AmisiaDB.lineup.roles = { assist = { on, list }, tanks = { on, list }, ml = { on, list }, q = 2/3/4, auto }.
+-- A text of names with commas: the cleaned names (one per spelling, MAX at most) and how many were dropped.
 function RO.Parse(text)
     local out, seen, dropped = {}, {}, 0
     for part in tostring(text or ""):gmatch("[^,;\n]+") do
@@ -76,7 +61,6 @@ local function cleanList(v)
     return out
 end
 
--- Core, ADDON_LOADED (through ns.LineupLoaded): every field checked; nil when nothing is left.
 function RO.Clean(r)
     if type(r) ~= "table" then return nil end
     local out = {}
@@ -90,7 +74,6 @@ function RO.Clean(r)
     return out
 end
 
--- The lists as they are (create: made in AmisiaDB when missing); nil without a saved table.
 local function store(create)
     local d = ns.LineupStore(create)
     if not d then return nil end
@@ -102,10 +85,8 @@ local function store(create)
 end
 
 local EMPTY = RO.Clean({})
--- The lists to read (the defaults while nothing is saved): never changed by the caller.
 function RO.Get() return store(false) or EMPTY end
 
--- Sets a list from the text of its field: the count and the names dropped.
 function RO.SetList(block, text)
     local list, dropped = RO.Parse(text)
     store(true)[block].list = list
@@ -126,7 +107,6 @@ function RO.SetAuto(on)
 end
 function RO.ListText(block) return table.concat(RO.Get()[block].list, ", ") end
 
--- "Aus dem Planer": the night's tanks (role T) in a group, in group order (then list order).
 function RO.FromPlanner(night)
     local n = ns.LineupNight(night or ns.LineupTonight(), false)
     local items = {}
@@ -144,12 +124,7 @@ function RO.FromPlanner(night)
     return count
 end
 
----------------------------------------------------------------------------
--- Who may, and the raid
----------------------------------------------------------------------------
--- Why the roles cannot be set now: a code and its text, or nil. Officers only (the page), out of
--- combat and the lockdown, in a raid of one's own, its leader (an assistant cannot promote or set
--- the loot).
+-- Why the roles cannot be set now: a code and its text, or nil. Officers only, out of combat and the lockdown, own raid, its leader (an assistant cannot promote).
 function RO.Blocked()
     local REASON = IV().REASON
     if not ns.LineupAllowed() then return "officer", REASON.officer end
@@ -168,7 +143,6 @@ local tankAt               -- when the main tank call was made last
 
 function RO.Refused(block) return refused[block] == true end
 
--- Whether a block has something to do: on, names, not refused.
 local function active(cfg, b) return cfg[b].on and #cfg[b].list > 0 and not refused[b] end
 function RO.HasWork()
     local cfg = RO.Get()
@@ -176,7 +150,6 @@ function RO.HasWork()
     return false
 end
 
--- The raid: rows { i, name, sub, rank } and their names.
 local function raidRows()
     local rows = SO().Rows()
     local names = {}
@@ -191,7 +164,6 @@ local function find(rows, names, want)
     return nil
 end
 
--- Whether a raider is a main tank already: GetPartyAssignment, else the roster's role.
 local function isTank(r)
     local get = _G.GetPartyAssignment
     if type(get) == "function" then
@@ -202,8 +174,6 @@ local function isTank(r)
     return ns.Plain(role) == "MAINTANK"
 end
 
--- The loot method now: master (true/false) and the master looter's name (nil: unknown). The method
--- is an enum on new clients and the word "master" on old ones.
 local function masterNow(rows)
     local known, method, partyID, raidID = ns.LootMethod()
     if not known and type(_G.GetLootMethod) == "function" then
@@ -229,9 +199,6 @@ local function thresholdNow()
     return ok and tonumber(ns.Plain(q)) or nil
 end
 
----------------------------------------------------------------------------
--- The client calls: each returns true (called), false (an error) or nil (no such function)
----------------------------------------------------------------------------
 local function step(block, f, ...)
     if block == "tanks" then tankAt = GetTime() end
     if type(f) ~= "function" then return nil end
@@ -243,7 +210,6 @@ end
 
 local function setTank(r) return step("tanks", _G.SetPartyAssignment, "MAINTANK", "raid" .. r.i) end
 
--- The promotion of Raid/LineupSort.lua (C_PartyInfo.PromoteToAssistant, else the global).
 local function promote(name)
     local api = _G.C_PartyInfo
     if not (type(api) == "table" and type(api.PromoteToAssistant) == "function") and type(_G.PromoteToAssistant) ~= "function" then
@@ -267,8 +233,7 @@ local function setThreshold(q)
     return step("ml", _G.SetLootThreshold, q)
 end
 
--- The client refused a call of Amisia's: the block it names; without a name the block whose call
--- runs now, else the main tanks when their call was a moment ago (the one call not known to work).
+-- The client refused a call of Amisia's: the block it names; without a name the block whose call runs now, else the main tanks when their call was a moment ago.
 local function onRefused(who, what)
     if not ns.OwnAddon(ns.Plain(who)) then return end
     what = ns.Plain(what)
@@ -292,14 +257,9 @@ end
 ns.OnEvent("ADDON_ACTION_FORBIDDEN", onRefused)
 ns.OnEvent("ADDON_ACTION_BLOCKED", onRefused)
 
----------------------------------------------------------------------------
--- The run
----------------------------------------------------------------------------
--- the names of the loot toast's quality picker (the German client's: Selten green, Rar blue)
 local QUALITY_NAME = { [2] = L["Selten (grün)"], [3] = L["Rar (blau)"], [4] = L["Episch (lila)"] }
 RO.QUALITY_NAME = QUALITY_NAME
 
--- A block's counts as text: "2 befördert, 1 nicht im Raid".
 local function countText(c, done)
     local parts = {}
     if c.done > 0 then parts[#parts + 1] = done:format(c.done) end
@@ -310,8 +270,6 @@ local function countText(c, done)
     return table.concat(parts, ", ")
 end
 
--- Assistants and main tanks: the listed names in the raid who lack the role get it. fresh: only
--- these lower names (the automatic run); nil: every name.
 local function listStep(cfg, block, rows, names, fresh)
     local c = { done = 0, already = 0, absent = 0, failed = 0,
                 alreadyText = block == "assist" and L["%d schon Assistent"] or L["%d schon Haupttank"] }
@@ -341,7 +299,6 @@ local function listStep(cfg, block, rows, names, fresh)
     return c
 end
 
--- Master loot: the first listed name in the raid; not set again when he has it.
 local function mlStep(cfg, rows, names, fresh)
     if not active(cfg, "ml") then return nil end
     local want
@@ -361,7 +318,6 @@ local function mlStep(cfg, rows, names, fresh)
     if master and who and ns.SameName(who, want.name) then
         res.already = true
     elseif fresh and not fresh[want.name:lower()] then
-        -- the automatic run sets master loot only for the one who just came (or on the first run)
         return nil
     else
         local ok = setMaster(want.name)
@@ -389,8 +345,7 @@ local function mlText(res)
     return line
 end
 
--- One run. quiet: the automatic one (fresh names only, a line only when it did something).
--- Returns the chat line (nil when nothing was said) and the results per block.
+-- One run. quiet: the automatic one (fresh names only). Returns the chat line (nil when none) and the results per block.
 local function run(quiet)
     local cfg = RO.Get()
     local rows, names = raidRows()
@@ -413,14 +368,12 @@ local function run(quiet)
     cur = nil
     for _, r in ipairs(rows) do handled[r.name:lower()] = true end
     if not ok then ns.ReportError(err) end
-    -- the line
     local parts, did = {}, false
     for _, b in ipairs({ "assist", "tanks" }) do
         local c = res[b]
         if got[b] then
             ns.msg(REFUSED[b])
         elseif c and (c.done > 0 or not quiet) then
-            -- the automatic run says only what it did
             local text = quiet and (b == "assist" and L["%d befördert"] or L["%d gesetzt"]):format(c.done)
                 or countText(c, b == "assist" and L["%d befördert"] or L["%d gesetzt"])
             if c.done > 0 then did = true end
@@ -451,7 +404,6 @@ local function run(quiet)
     return line, res
 end
 
--- "Rollen jetzt setzen": true, or nil and the reason.
 function ns.LineupRolesSet()
     local _, why = RO.Blocked()
     if why then return nil, why end
@@ -460,7 +412,6 @@ function ns.LineupRolesSet()
     return true
 end
 
--- The automatic run: only with the switch, as raid leader, out of combat; once per name and raid.
 function RO.Auto()
     if not ns.HomeRaid() then
         handled = {}
@@ -481,13 +432,9 @@ local function autoLater()
     end)
 end
 ns.OnEvent("GROUP_ROSTER_UPDATE", autoLater)
--- after a fight or the lockdown the newly joined get their turn
 ns.OnEvent("PLAYER_REGEN_ENABLED", autoLater)
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", autoLater)
 
----------------------------------------------------------------------------
--- The view's grey line per block
----------------------------------------------------------------------------
 function RO.Status(block)
     if refused[block] then return REFUSED[block] end
     local cfg = RO.Get()

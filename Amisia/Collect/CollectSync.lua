@@ -1,27 +1,11 @@
--- Amisia source exchange: guild members share the collector's records (Collector.lua) quietly,
--- pulling only what they miss, in the manner of the drop exchange (DropSync.lua). Every kind
--- (q quests, s vendors, w world drops) falls into 64 buckets (id % 64). A client announces its
--- kinds to the guild (CV: per kind a checksum and a count); whoever holds another checksum asks that
--- sender for its buckets (CQ, answered by CI parts), then asks for the buckets that differ (CR, up
--- to 12 of one kind in one request, naming per bucket the own records as 4 hex each, or "*"); the
--- answer is a CK blob with only the records the asker does not hold the same. A record's checksum
--- leaves its day and own mask out, so a record seen again on another day, or held as own by one
--- client and as heard by the other, starts no exchange.
---
--- Both sides pull, neither pushes: a blob nobody asked for is dropped, a request takes its one
--- answer. Every record heard is checked like a saved one (Collector.lua's one canonical form,
--- the bucket of the request, no own mask, no day after tomorrow); one bad record drops the whole
--- blob. What is heard is kept as heard: it fills only fields the client did not see itself. Only between guild members,
--- at the lowest priority of the queue, never in an instance, a battleground, in combat, in the
--- lockdown or while a raid is synced, within fixed byte caps. No player names travel.
---
--- Collect protocol 2 (1 had no own mask in its records). A client pulls only from announcements of its own collect protocol; clients
--- before the exchange do not know CV and drop it as an unknown message (they never get the
--- whispered kinds). Since the collector's table version 3 (F-135) a quest goes out in the layout of
--- version 2 (Collector.lua: ns.CollectWire), so older clients read it unchanged and the quest's
--- turn-in NPC name and objective text never leave the client; the checksums are taken over that
--- layout (ns.CollectWireBody), so old and new clients holding the same records agree. A blob of
--- version 3 (quests in the collector's version 3 layout) is read too, its two texts left out.
+-- Source exchange: guild members share the collector's records (Collector.lua) quietly, pulling only what they miss, like DropSync.lua. Kinds
+-- q/s/w fall into 64 buckets (id % 64). CV announces (checksum and count per kind); a different checksum asks that sender for its buckets
+-- (CQ, answered by CI), then the differing buckets (CR, up to 12 of one kind, per bucket the own records as 4 hex, or "*"); the answer is a CK
+-- blob with only what the asker lacks. Checksums leave out day and own mask. Both sides pull, neither pushes: an unasked blob is dropped. Every
+-- heard record is checked like a saved one (canonical form, asked bucket, no own mask, no day after tomorrow); one bad record drops the blob;
+-- heard stays heard. Guild only, lowest queue priority, never in an instance, battleground, combat, lockdown or while a raid syncs, fixed byte caps.
+-- Collect protocol 2 (1 had no own mask): pulls only from the own protocol. Since collector version 3 (F-135) quests go out in the version 2 layout
+-- (ns.CollectWire, checksums ns.CollectWireBody), so older clients read them and the turn-in NPC name and objective never leave; version 3 blobs are read, those texts left out.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -33,18 +17,13 @@ local L = {
     every = 1800,                       -- later ones at most every 30 minutes, after new records
     tick = 5,
     ciWait = 60, crWait = 180,          -- seconds the bucket list and a blob may take (a sender answers
-                                        -- within it, or says with CW how long to wait)
     retries = 2,                        -- a pull that missed answers is tried again this often
     missMax = 2, missWait = 600,        -- after this many missed blobs a pull stops and waits
     askKeep = 600,
-    -- Throughput (2026-10-07, test_collect_flow.lua; the stub does not compress, a blob there holds
-    -- about 17 typical quests, deflate in the client several times as many): a sender sends at most
-    -- 120 parts in 10 minutes (about 29 KB, some 50 bytes a second on average, a tenth of Comm's own
-    -- 500 bytes a second) and one blob per 30 s (at most two blobs, about 9 KB, a minute to one asker:
-    -- under half of Comm's 20 KB a minute per sender at the receiver). 192 KB per session, half of it
-    -- per asker: one asker takes about 330 quests (stub) from one sender in about 40 minutes, then the
-    -- next sender; two senders bring a new member about 550 in an hour (2.9.1: 102). The blob itself stays at 20
-    -- parts and 60 records: clients of 2.9 drop bigger ones (Comm's CK part cap, checkBlob).
+    -- Throughput (2026-10-07, test_collect_flow.lua): a sender sends at most 120 parts in 10 minutes (about 29 KB, a
+    -- tenth of Comm's own rate) and one blob per 30 s (two blobs, about 9 KB a minute to one asker: under half of Comm's
+    -- 20 KB a minute per sender at the receiver). 192 KB per session, half per asker. A blob stays at 20 parts and 60
+    -- records: clients of 2.9 drop bigger ones (Comm's CK part cap, checkBlob).
     crPerHour = 90,
     serveGap = 30, partsWindow = 600, partsMax = 120,
     blobParts = 20, blobRecords = 60,
@@ -71,12 +50,9 @@ local stats = { bytes = 0, cv = 0, cq = 0, ci = 0, cr = 0, cw = 0, served = 0, b
                 missed = 0, bad = 0, unasked = 0, refused = 0, pulls = 0, capped = 0, busy = 0, other = 0 }
 local crTimes = {}
 local crFirst = {}        -- "<kind><bb>" of a request's first bucket -> when it was sent (Comm takes one per
-                          -- 60 s for the same first field and drops the rest)
 local KEY_GAP = 61
--- lower name -> when the last CQ went to that sender: Comm there takes one CQ per kind in 60 s from
--- one asker and drops the rest silently, so a pull cut off by combat or an instance and started again
--- within that minute would ask unheard and end without the announcement pulled. A sender is asked
--- again only after the gap.
+-- lower name -> when the last CQ went to that sender: Comm takes one CQ per kind in 60 s per asker and drops the rest
+-- silently, so a cut-off pull restarted within a minute would ask unheard. A sender is asked again only after the gap.
 local cqAt = {}
 local asked = {}          -- "<kind><first bb>|lower name" -> { at, kind, b (first bucket), bs = { [bucket] = true } }
 local peers = {}          -- { name, low, kinds, at, nb, retry }
@@ -88,10 +64,8 @@ local partsLog = {}
 local senderNew = {}
 local firstAt, announced, lastCV, ownAtCV, learnedAtCV, reannounced, emptyAtFirst
 local learned = 0
--- Pairs of checksums (a sender's, the own) of a bucket or a kind that were pulled once and gave
--- nothing: two clients that saw the same record with different values each keep their own, so
--- their checksums never meet; this keeps them from pulling the same records again and again.
--- Keyed by checksums only (no names), for the session.
+-- Checksum pairs (sender's, own) of a bucket or kind that were pulled once and gave nothing: two clients with the
+-- same record in different values never meet in checksums; this stops repeated pulls. Session only, no names.
 local settled, nSettled = {}, 0
 
 local function now() return GetTime() end
@@ -101,9 +75,7 @@ local function debugLine(text)
     if ns.Get("sync.debug") then DEFAULT_CHAT_FRAME:AddMessage("|cff999999" .. ns.L["Amisia Quellen: %s"]:format(text) .. "|r") end
 end
 
----------------------------------------------------------------------------
 -- When the exchange may talk
----------------------------------------------------------------------------
 local battlefield = ns.InBattlefield
 
 function ns.CollectSyncCanTalk()
@@ -121,9 +93,7 @@ function ns.CollectSyncCanTalk()
 end
 local canTalk = function() return ns.CollectSyncCanTalk() end
 
----------------------------------------------------------------------------
 -- Sending within the session's bytes and each asker's share
----------------------------------------------------------------------------
 local function askerOf(low)
     local a = askers[low]
     if not a then
@@ -145,7 +115,6 @@ end
 local function send(kind, fields, chan, target, key, low, reserve)
     local n = #"Amisia" + #tostring(ns.SYNC_PROTO) + #kind + 1 + #table.concat(fields, "\t")
     if reserve then
-        -- a CW answers a request even when the bytes are spent, within a small reserve
         if stats.bytes + n > L.sessionBytes + L.cwReserve then return false end
     elseif not afford(n, low) then
         debugLine(ns.L["Sendegrenze erreicht."])
@@ -158,9 +127,7 @@ local function send(kind, fields, chan, target, key, low, reserve)
     return true
 end
 
----------------------------------------------------------------------------
 -- The index: per kind 64 buckets with their checksums
----------------------------------------------------------------------------
 -- record string -> 4 hex of the record without its day and own mask, in the exchange's layout
 local digests, nDigests = { q = {}, s = {}, w = {} }, 0
 local function digest(kind, s)
@@ -226,9 +193,7 @@ local function kindKey(kind, theirs) return ("%s:%s:%s"):format(kind, theirs, in
 
 local function blobKey(kind, b) return ("0000-00-00:%d"):format(KIND_INDEX[kind] * 100 + b + 1) end
 
----------------------------------------------------------------------------
 -- Announcing (CV)
----------------------------------------------------------------------------
 local function sendCV()
     local ix = indexNow()
     if ix.total == 0 then return false end
@@ -237,8 +202,7 @@ local function sendCV()
     return send("CV", { tostring(ns.COLLECT_PROTO), tostring(ix.total), table.concat(list, ",") }, "GUILD", nil, "CV")
 end
 
--- The checksums of the records worked out a few per frame long before the first announcement: all at once they were a
--- hitch in the middle of the play (40 ms in the tests with a grown collection). What is missing then, indexNow adds.
+-- Checksums are worked out a few per frame well before the first announcement (all at once was a 40 ms hitch); indexNow adds what is missing.
 local WARM_AFTER, WARM_PER_FRAME = 10, 25
 local function warmDigests()
     local c = ns.CollectDB()
@@ -273,7 +237,6 @@ ns.OnEvent("PLAYER_LOGIN", setFirst)
 local function announce()
     if not firstAt and learned > 0 then setFirst() end
     if not firstAt or now() < firstAt or not canTalk() then return end
-    -- the counts, not the index: the index is built again only when something is sent
     local c = ns.CollectCounts()
     local total = c.q + c.s + c.w
     if not announced then
@@ -293,9 +256,7 @@ local function announce()
     end
 end
 
----------------------------------------------------------------------------
 -- Pulling: CQ, CI, CR and the CK blob
----------------------------------------------------------------------------
 local nextKind, nextCR, startNext
 
 local function wantsOf(kinds)
@@ -365,7 +326,6 @@ startNext = function()
 end
 
 nextKind = function()
-    -- every bucket that differed is settled now: so is the kind
     if pull.kind and pull.diff then
         local all = true
         for _, b in ipairs(pull.diff) do
@@ -376,8 +336,6 @@ nextKind = function()
     pull.wi = pull.wi + 1
     local kind = pull.wants[pull.wi]
     if not kind then
-        -- answers that did not come (a busy sender, a lost blob): the sender is asked again later,
-        -- twice at most for one announcement
         if pull.missed > 0 and pull.retry < L.retries then
             queuePeer(pull.name, pull.kinds, now(), now() + 60 + math.random() * L.pullJitter, pull.retry + 1)
         end
@@ -393,8 +351,7 @@ nextKind = function()
     cqAt[pull.low] = now()
 end
 
--- An answer that did not come (timeout, a bad blob): the next request, or after missMax misses the
--- pull stops and the sender is asked again after missWait (retries at most).
+-- An answer that did not come (timeout, bad blob): the next request, or after missMax misses the pull stops and the sender is asked again after missWait.
 local function missed()
     pull.missed = pull.missed + 1
     stats.missed = stats.missed + 1
@@ -421,11 +378,9 @@ nextCR = function()
     if #pull.crs == 0 then return nextKind() end
     if hourCount() >= L.crPerHour then
         debugLine(ns.L["Anfragen der Stunde erreicht."])
-        -- the sender waits until the oldest request of the hour frees a place
         return stopPull(true, crTimes[1] + 3600)
     end
-    -- the first bucket must not have led a request in the last minute (the sender's Comm would drop
-    -- it): another one goes first, or the request waits
+    -- the first bucket must not have led a request in the last minute (the sender's Comm would drop it): another goes first, or it waits
     local t, soonest = now(), math.huge
     for k, at in pairs(crFirst) do
         if t - at >= KEY_GAP then crFirst[k] = nil end
@@ -548,18 +503,15 @@ ns.CommOn("CW", function(sender, f, chan)
     if not name or name:lower() ~= pull.low then return end
     stats.busy = stats.busy + 1
     if pull.akey then asked[pull.akey] = nil end
-    -- a minute at least: the sender's Comm takes one question of a kind per minute
     local wait = math.max(KEY_GAP, math.min(tonumber(f[1]) or L.busyWait, 3600))
     queuePeer(pull.name, pull.kinds, now(), now() + wait + math.random() * L.pullJitter)
     pull = nil
     startNext()
 end)
 
--- A blob checked whole: { v = 2, k = kind, r = { id, record, id, record, ... } }, every record valid
--- in its canonical form (a quest in the layout of version 2; of a blob v = 3 in the collector's
--- version 3), heard (own mask 0), of no day after tomorrow and of an asked bucket, 60 at most.
--- Returns the list { { kind, id, record } } (records as the collector saves them, a quest's turn-in
--- NPC name and objective empty) or nil.
+-- A blob checked whole: { v = 2, k = kind, r = { id, record, ... } }, every record valid and canonical (quest in the
+-- version 2 layout; a v = 3 blob in version 3), heard (own mask 0), no day after tomorrow, of an asked bucket, 60 at most.
+-- Returns { { kind, id, record } } (turn-in NPC name and objective empty) or nil.
 local BLOB_KEYS = { v = true, k = true, r = true, m = true }
 local function checkBlob(tbl, ask)
     if type(tbl) ~= "table" or (tbl.v ~= ns.COLLECT_BLOB_V and tbl.v ~= 3) or tbl.k ~= ask.kind then return nil end
@@ -617,7 +569,6 @@ ns.CommOnBlob("CK", function(sender, tbl, chan, key)
         return
     end
     stats.blobs = stats.blobs + 1
-    -- every record counts against the sender's cap, a merge as much as a new one
     local take, capped = {}, false
     for _, e in ipairs(list) do
         if (senderNew[low] or 0) >= L.senderMax then
@@ -633,7 +584,6 @@ ns.CommOnBlob("CK", function(sender, tbl, chan, key)
     stats.new, stats.merged = stats.new + n.new, stats.merged + n.merged
     learned = learned + n.new + n.merged
     asked[ask.akey] = nil
-    -- a whole answer that changed nothing in a bucket settles the bucket for these two checksums
     local changed = {}
     for id in pairs(n.changed) do changed[id % L.buckets] = true end
     if not tbl.m and not capped and ask.hs then
@@ -642,7 +592,6 @@ ns.CommOnBlob("CK", function(sender, tbl, chan, key)
         end
     end
     if pull and pull.stage == "CK" and pull.akey == ask.akey then
-        -- the rest of a cut answer is asked for at once, as long as the answers bring something
         if tbl.m and n.new + n.merged > 0 then
             local bs = {}
             for b in pairs(ask.bs) do bs[#bs + 1] = b end
@@ -653,9 +602,7 @@ ns.CommOnBlob("CK", function(sender, tbl, chan, key)
     end
 end)
 
----------------------------------------------------------------------------
 -- Answering: CQ with the buckets of a kind, CR with a blob, CW when busy
----------------------------------------------------------------------------
 local function fromMember(sender, chan, fn)
     if chan ~= "WHISPER" or not AmisiaDB or not ns.Get("collect.share") then return end
     local name = ns.TrustName(sender)
@@ -734,7 +681,6 @@ ns.CommOn("CR", function(sender, f, chan)
                 if not known[known4(id, bk.dig[id])] then ids[#ids + 1] = id end
             end
         end
-        -- an asker has one request open at a time: a new one replaces what still waits for it
         for i = #serve, 1, -1 do
             if serve[i].low == low then table.remove(serve, i) end
         end
@@ -744,8 +690,7 @@ ns.CommOn("CR", function(sender, f, chan)
     end)
 end)
 
--- The records of ids as a blob; each goes as heard (own mask 0): the asker did not see it itself.
--- A quest goes in the layout of version 2, without its turn-in NPC name and objective.
+-- The records of ids as a blob, each as heard (own mask 0); a quest in the version 2 layout.
 local function wire(kind, ids)
     local c = ns.CollectDB()
     local t = { v = ns.COLLECT_BLOB_V, k = kind, r = {} }
@@ -760,8 +705,7 @@ local function wire(kind, ids)
     return t
 end
 
--- The longest front of ids that packs into one blob (maxParts, 20 at most; 60 records); a cut one
--- says so (m).
+-- The longest front of ids that packs into one blob (maxParts, 60 records); a cut one says so (m).
 local function fit(kind, ids, maxParts)
     maxParts = math.min(maxParts or L.blobParts, L.blobParts)
     local n = math.min(#ids, L.blobRecords)
@@ -816,10 +760,8 @@ local function windowFree(need)
     return L.partsWindow
 end
 
--- One blob of a waiting request when the gaps allow it, sized to what is left of the asker's share
--- and of the parts window; a cut blob says so (m) and the asker asks for the rest at once. A
--- request that cannot be answered in time gets a CW with the wait instead: once the share is
--- spent a long one, while the parts window is full the time until it has room.
+-- One blob of a waiting request when the gaps allow it, sized to the asker's remaining share and the parts window; a
+-- cut blob says so (m). A request that cannot be answered in time gets a CW with the wait (long once the share is spent).
 local function serveOne()
     if #serve == 0 or not canTalk() then return end
     local t = now()
@@ -847,7 +789,6 @@ local function serveOne()
     end
     local tbl, packed = fit(s.kind, s.ids, math.min(maxParts, room))
     if not tbl then
-        -- not even one record fits into what is left
         table.remove(serve, i)
         return sendCW(s.name, s.low, maxParts < L.blobParts and L.doneWait or L.busyWait)
     end
@@ -868,9 +809,7 @@ local function serveOne()
     partsLog[#partsLog + 1] = { t, n or parts }
 end
 
----------------------------------------------------------------------------
 -- The clock
----------------------------------------------------------------------------
 local function tick()
     if not AmisiaDB then return end
     local t = now()

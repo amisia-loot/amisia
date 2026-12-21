@@ -1,51 +1,13 @@
--- The own position in dungeons and raids (ns.PosTrack, F-290, D-218): while a map of Amisia is in view it lets the
--- client follow flight masters one after the other, reads where the client's navigation marker stands on the screen
--- for each, and hands those points to ns.PosSolve, which finds the first place; from there a filter of its own
--- follows the player and the camera from marker to marker (section "The filter").
--- The order of a session (noting what the player follows, doing to it what the client would have done meanwhile,
--- giving it back, the check for somebody else's choice) is adapted from ForeverDungeonRoutes 1.7.0, Locator.lua,
--- Copyright (c) 2026 Checkov23, licensed GPL-3.0-or-later (Amisia: GPL-3.0, LICENSE); see
--- LICENSES/THIRD-PARTY.md. Changed for Amisia (2026-12): states, rest while standing, no call in combat, the
--- priority order, the way walked made good, the smoothing and everything about reading and solving are new here.
---
--- What it lends: the player's followed target (C_SuperTrack). It goes back in the client's priority order when
--- the last viewer closes, the instance is left, the game logs out or reloads (AmisiaDB.posState keeps it over a
--- /reload in combat). One function (act) changes the client's tracking, and it does nothing in combat or the
--- lockdown (D-62); P.Tick reads nothing of it there either. A session needs a viewer (P.Want) and never switches
--- while the world map or the quest log is open (each change closes the quest details) or a tooltip shows. Client
--- frames are only read; the one call into one is SuperTrackedFrame:SetTargetAlphaForState (the client's arrow
--- hides while flight masters are followed). Every value goes through the secret check: a secret one outside a
--- fight, a missing function, flight masters never taken or no marker at all close the feature until the next login.
---
---   P.Supported()            bool, why ("client" | "api" | "data")
---   P.Want(owner, on)        a viewer opens or closes: "journal", "mini", "test" ("test" runs with dungeonmap.live
---                            off, and outdoors)
---   P.State()                "off" "idle" "acquire" "track" "lost" "combat" "yield" "paused" "closed", and why:
---                            paused "map" | "tooltip", yield "choice" | "busy", acquire and lost "nap",
---                            closed "secret" | "refused" | "marker" | "solver", idle "place" | "dead" | "anchors",
---                            off as P.Supported or "setting"
---   P.Fix()                  { x, y, z, inst (0 outdoors), t, r (yards), live, yaw (the camera's, nil when old),
---                            hx, hy (the way walked, nil unknown) } or nil; the same table every time
---   P.Tick(now)              one frame (the OnUpdate of P.frame; a test calls it)
---   P.Note()                 what the client follows now, as AmisiaDB.posState.saved: { kind (the leading one), pinType,
---                            pinID, quest, watched, waypoint, contentType, contentID, vignette; gone: a quest let go
---                            since }; nil when some of it is secret
---   P.GiveBack(saved)        follows that again; false (and no call) in combat or the lockdown
---   ns.Fire("POS_FIX", fix), ns.Fire("POS_STATE", state, why)
---
--- For the diagnostics (Gear/PosDiag.lua), nil unless set, called protected:
---   P.OnSample(t, id, x, y, zoom, kind)   every marker read that counts; x, y in pixels of a picture T.POS.REF_H high
---   P.OnEvent(t, word, a, b)  "state" state, why · "fix" the solver's fix (raw), the place taken from it or nil (it
---                             waits for another that agrees) · "none" why, markers · "refused" id · "foreign" ·
---                             "cleared" (nothing followed any more) · "outranked" · "turned" seconds,
---                             misses (the place was let go; without values: the camera turned during the search) ·
---                             "edges" share of fitting markers at the edge, free (those at the edge count no more) ·
---                             "closed" why · "lent" id · "returned" bool · "error" text
---   P.Counts()                { switches, samples, free, edge, solves, fixes, taken, refused, foreign, cleared, turned,
---                             returned, notReturned, calls, blocked }; blocked: calls held back by the combat check
---   P.Geo()                   the screen's measures of the running session (PosSolve.Geometry), or nil
---   P.Session()               { inst, anchors, rest, lent, edges (false: markers at the edge do not count) } of the
---                             running session, or nil
+-- The own position in dungeons and raids (ns.PosTrack, F-290, D-218): while an Amisia map is in view it has the client follow
+-- flight masters one after another, reads where the navigation marker stands on screen for each and hands the points to
+-- ns.PosSolve; a filter of its own then follows player and camera. Session order adapted from ForeverDungeonRoutes 1.7.0,
+-- Locator.lua, Copyright (c) 2026 Checkov23, GPL-3.0-or-later (see LICENSES/THIRD-PARTY.md).
+-- It lends the player's followed target (C_SuperTrack) and gives it back when the last viewer closes, the instance is left,
+-- on logout or reload (AmisiaDB.posState). Only act() changes tracking, never in combat or lockdown (D-62). It never switches
+-- while the world map or quest log is open or a tooltip shows. Every value goes through the secret check; a secret one
+-- outside a fight, a missing function or no marker closes the feature until the next login.
+-- API: P.Supported, P.Want(owner, on), P.State, P.Fix, P.Tick, P.Note, P.GiveBack; fires POS_FIX and POS_STATE. Diagnostics
+-- hooks (nil unless set, called protected): P.OnSample, P.OnEvent, P.Counts, P.Geo, P.Session (PosDiag.lua reads them).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -91,9 +53,6 @@ P.frame = frame
 local function count(k) counts[k] = (counts[k] or 0) + 1 end
 local function tell(word, a, b) if P.OnEvent then pcall(P.OnEvent, clock, word, a, b) end end
 
----------------------------------------------------------------------------
--- Reading the client
----------------------------------------------------------------------------
 local function secret(v)
     local f = _G.issecretvalue
     return type(f) == "function" and f(v) and true or false
@@ -126,7 +85,6 @@ local function locked()
     return ns.AddOnRestricted(0) or ns.AddOnRestricted(1) or ns.ChatLocked()
 end
 
--- The one way to change what the client follows.
 local function act(name, ...)
     if locked() then
         count("blocked")
@@ -147,9 +105,6 @@ local function shown(f)
 end
 local function mapOpen() return shown(_G.WorldMapFrame) or shown(_G.QuestLogFrame) or shown(_G.QuestLogPopupDetailFrame) end
 
----------------------------------------------------------------------------
--- The player's followed target
----------------------------------------------------------------------------
 function P.Note()
     local saved, hidden = {}, false
     local function get(name)
@@ -167,7 +122,6 @@ function P.Note()
     if not num(saved.quest) or saved.quest <= 0 then saved.quest = nil end
     if saved.waypoint ~= true then saved.waypoint = nil end
     if saved.quest then
-        -- watched: only a quest that was is let go when it no longer is
         saved.watched = ask(C_QuestLog and C_QuestLog.GetQuestWatchType, saved.quest) ~= nil or nil
     end
     return saved
@@ -196,7 +150,6 @@ local function upkeep(saved, event, quest, watched)
     end
 end
 
--- The kinds that go back: whether the client follows it already, and the call that does.
 local BACK = {
     { kind = "Quest", has = function(s) return s.quest end,
         is = function(s) return ask(api("GetSuperTrackedQuestID")) == s.quest end,
@@ -237,9 +190,7 @@ function P.GiveBack(saved)
         saved.waypoint = nil
         if saved.kind == TYPE.UserWaypoint then saved.kind = nil end
     end
-    -- the flight master first: it is ours (the player's own comes back below)
     if ask(api("GetSuperTrackedMapPin")) == TAXI then act("ClearSuperTrackedMapPin") end
-    -- a quest let go meanwhile may still stand behind it
     if saved.gone and ask(api("GetSuperTrackedQuestID")) == saved.gone then act("SetSuperTrackedQuestID", 0) end
     local top
     for _, k in ipairs(BACK) do
@@ -251,9 +202,8 @@ function P.GiveBack(saved)
     return true
 end
 
--- Whether somebody else chose what the client follows now: another map pin than the one lent (or, until the client
--- took the first, the one of the start), another quest, waypoint, content or vignette than at the start, or one of
--- them leading again after a flight master led. What only went away (a quest turned in) is nobody's choice.
+-- Whether somebody else chose what the client follows: another map pin than the one lent, another quest, waypoint,
+-- content or vignette than at the start, or one leading again after a flight master. What only went away is no choice.
 local function foreign(s)
     local now = s.now
     local kind, id = ask(api("GetSuperTrackedMapPin"))
@@ -283,7 +233,6 @@ local function foreign(s)
     return false
 end
 
--- The client's arrow: hidden while flight masters are followed, back with the opacities it had.
 local function showArrow(on)
     local f = _G.SuperTrackedFrame
     if on == (arrow == nil) or type(f) ~= "table" or type(f.SetTargetAlphaForState) ~= "function" then return end
@@ -303,9 +252,6 @@ local function showArrow(on)
     end
 end
 
----------------------------------------------------------------------------
--- States
----------------------------------------------------------------------------
 local drive   -- shows or hides the frame, below
 
 local function setState(st, w)
@@ -320,18 +266,15 @@ local function keep(s)
     AmisiaDB.posState = s and { v = 1, borrowed = s.lent, saved = s.saved } or nil
 end
 
--- Gives a session's target back if nobody chose another meanwhile. Only outside of combat.
 local function settle(s)
     local other
     if s.recover then
-        -- after a /reload: only when the flight master is still followed
         local kind, id = ask(api("GetSuperTrackedMapPin"))
         other = not (kind == TAXI and id == s.lent)
     else
         other = s.other or foreign(s)
     end
     if other then
-        -- the new choice stands; only our own flight master goes
         local kind, id = ask(api("GetSuperTrackedMapPin"))
         if kind == TAXI and (id == s.lent or s.late and s.late[id]) then act("ClearSuperTrackedMapPin") end
         count("notReturned")
@@ -346,7 +289,6 @@ local function settle(s)
     keep(nil)
 end
 
--- Ends the session. other: somebody else chose the target, it stays.
 local function stop(other)
     local s = S
     if not s then return end
@@ -404,7 +346,6 @@ end
 local function enabled() return owners.test or ns.Get("dungeonmap.live") == true end
 local function wanted() return next(owners) ~= nil end
 
--- Where the character stands: "inst" with its rectangle, "out" for the self-test outdoors, or nil and why.
 local function look()
     if place.at == clock then return place.where, place.why end
     place.at, place.where, place.why = clock, nil, "place"
@@ -424,7 +365,6 @@ local function look()
         local ok, x, y, z = pcall(UnitPosition, "player")
         x, y, z = ok and num(ns.Plain(x)) or nil, ok and num(ns.Plain(y)) or nil, ok and num(ns.Plain(z)) or 0
         if x and y then
-            -- a new test begins around where the player stands now, not where the last one stood
             if place.inst ~= 0 or not S then
                 place.inst = 0
                 place.hint = { minX = x - 200, maxX = x + 200, minY = y - 200, maxY = y + 200, x = x, y = y, z = z }
@@ -435,11 +375,8 @@ local function look()
     return place.where, place.why
 end
 
----------------------------------------------------------------------------
--- Flight masters
----------------------------------------------------------------------------
--- The flight masters for rectangle hint: own side and neutral, K.AWAY outside of it, one direction after the other,
--- the nearest of each first. The first K.ANCHORS are used, the others step in for refused ones.
+-- Flight masters for rectangle hint: own side and neutral, K.AWAY outside it, one direction after the other, nearest first.
+-- The first K.ANCHORS are used, the others replace refused ones.
 local function anchors(hint)
     local all = ns.Data("NAV_ANCHORS")
     local own = ns.OwnFaction()
@@ -467,7 +404,6 @@ local function anchors(hint)
     end
     local out = {}
     for row = 1, deepest do
-        -- three directions on each time, so that neighbours in the list lie far apart
         for i = 0, K.SECTORS - 1 do
             local node = sectors[i * 3 % K.SECTORS + 1][row]
             if node then out[#out + 1] = node end
@@ -487,7 +423,6 @@ local function begin()
     end
     local now = {}
     for k, v in pairs(saved) do now[k] = v end
-    -- a flight master left over from a session before is not the player's choice
     if leftover and saved.pinType == TAXI and saved.pinID == leftover then forget(saved, TYPE.MapPin) end
     leftover = nil
     local use = {}
@@ -503,11 +438,8 @@ local function begin()
     setState("acquire")
 end
 
----------------------------------------------------------------------------
--- The screen
----------------------------------------------------------------------------
--- The measures, read again when the window, the scale or the field of view changes (S.geo is dropped then).
--- Everything is turned into pixels of a picture K.REF_H high. nil: the client does not tell them.
+-- The screen measures, re-read when window, scale or field of view change (S.geo dropped). All in pixels of a picture
+-- K.REF_H high; nil: the client does not tell them.
 local function geometry(nav)
     if S.geo then return S.geo end
     local W = _G.WorldFrame
@@ -534,7 +466,6 @@ local function geometry(nav)
     return g
 end
 
--- Where the marker stands: x, y, or nil; false when the client has no marker.
 local function marker()
     local nav, _, hidden = ask(_G.C_Navigation.GetFrame)
     if hidden then close("secret") return nil end
@@ -558,14 +489,10 @@ local function zoomNow()
     return max(0, num(v) or 0)
 end
 
----------------------------------------------------------------------------
--- The filter: from marker to marker
----------------------------------------------------------------------------
--- The solver needs markers of one moment; a player walks and turns the camera all the time. So once a place is found
--- an extended Kalman filter carries it: nine numbers q = { x, y, z, yaw, pitch, the speeds north and west, the turning
--- rates of yaw and pitch } and how sure they are (the covariance C). Every frame moves q on by its speeds, every marker
--- read pulls it towards what explains the marker. A standing player does not move, a still camera does not turn:
--- then the markers of many frames add up. F.dt: the seconds since the last frame.
+-- The filter: the solver needs markers of one moment, but a player walks and turns. Once a place is found an extended
+-- Kalman filter carries it: q = { x, y, z, yaw, pitch, speeds north and west, turning rates } and its covariance C. Every
+-- frame moves q by its speeds, every marker read pulls it towards what explains it; standing and still, many frames add
+-- up. F.dt: seconds since the last frame.
 local N = 9
 
 local function filterStart(x, y, z, yaw, pitch, r)
@@ -579,7 +506,6 @@ local function filterStart(x, y, z, yaw, pitch, r)
     return F
 end
 
--- The player starts walking (which way is not known: ahead, about) or stops.
 local function filterWalk(F, on)
     local speed = on and (num((ask(_G.GetUnitSpeed, "player"))) or K.SPEED) or 0
     if on and speed <= 0 then speed = K.SPEED end
@@ -599,7 +525,6 @@ local function filterStep(F, dt)
     q[1], q[2] = q[1] + q[6] * dt, q[2] + q[7] * dt
     q[4], q[5] = ns.PosSolve.Wrap(q[4] + turn), q[5] + q[9] * dt
     if moving then
-        -- whoever steers with the mouse walks where the camera turns, whoever only looks around does not: half
         local c, s = cos(turn * K.STEER), sin(turn * K.STEER)
         q[6], q[7] = q[6] * c - q[7] * s, q[6] * s + q[7] * c
     end
@@ -609,7 +534,6 @@ local function filterStep(F, dt)
         for j = 1, N do ra[j] = ra[j] + dt * rb[j] end
         for i = 1, N do C[i][a] = C[i][a] + dt * C[i][b] end
     end
-    -- a camera that turned a moment ago may turn differently the next, one that stood likely stands on
     F.busy = max(abs(q[8]), abs(q[9]), F.busy * (1 - min(1, dt / K.CALM_AFTER)))
     local rate = K.TURN_CALM + K.TURN_BUSY * F.busy
     C[8][8], C[9][9] = C[8][8] + rate * rate * dt, C[9][9] + rate * rate * dt
@@ -620,7 +544,6 @@ local function filterStep(F, dt)
     end
 end
 
--- A camera that stood was turned: its rates may be anything now.
 local function filterKick(F, dt)
     local C, v = F.C, K.KICK * K.KICK
     for k = 8, 9 do
@@ -662,7 +585,6 @@ local function filterLook(F, n)
     return x, y
 end
 
--- How many times its uncertainty (squared) an offset is.
 local function odds(F, h, off, sd)
     local s = sd * sd
     for i = 1, 5 do
@@ -673,7 +595,6 @@ local function odds(F, h, off, sd)
     return off * off / s
 end
 
--- How unsure the place is: the longest radius of its ellipse in the plane.
 local function filterRadius(F)
     local a, b, c = F.C[1][1], F.C[1][2], F.C[2][2]
     return sqrt(max(0, (a + c) / 2 + sqrt((a - c) * (a - c) / 4 + b * b)))
@@ -694,7 +615,6 @@ local function filterRead(F, n, x, y, kind, dt)
         end
     end
     if abs(x - px) > K.FAR_PX or abs(y - py) > K.FAR_PX then turns = K.TURNS end
-    -- after a kick the way is far and the marker moves in a curve: several steps, each from the same start
     local q0, C0, radius = F.q0, F.C0, F.lost and filterRadius(F) or 0
     for i = 1, N do
         q0[i] = q[i]
@@ -721,7 +641,6 @@ local function filterRead(F, n, x, y, kind, dt)
     end
     local far = K.STEP_YD + K.SPEED_SD * dt + radius
     if (q[1] - q0[1]) ^ 2 + (q[2] - q0[2]) ^ 2 > far * far then
-        -- one marker never moves the place that far: it was read wrong, or the camera is not where q has it
         for i = 1, N do
             q[i] = q0[i]
             for k = 1, N do F.C[i][k] = C0[i][k] end
@@ -730,7 +649,6 @@ local function filterRead(F, n, x, y, kind, dt)
         return false
     end
     if moving then
-        -- nobody runs faster than the client says
         local speed = (num((ask(_G.GetUnitSpeed, "player"))) or K.SPEED) * 1.1
         local v = sqrt(q[6] * q[6] + q[7] * q[7])
         if v > speed and speed > 0 then q[6], q[7] = q[6] * speed / v, q[7] * speed / v end
@@ -750,7 +668,6 @@ local function filterAim(F)
     end
     if #use < 2 then return false end
     table.sort(use, function(a, b) return a.t > b.t end)
-    -- in turns: near the direction it had with a camera still turning, and every direction with one that stands
     F.aims, F.aimed = F.aims + 1, clock
     local near = F.aims % 2 == 1
     local best, yaw, pitch, rate = nil, q[4], q[5], 0
@@ -793,17 +710,13 @@ local function trust(kind, fits)
     end
 end
 
----------------------------------------------------------------------------
--- From solutions to the point
----------------------------------------------------------------------------
 local function dropMarkers()
     for _, n in ipairs(S.use) do n.t = nil end
     S.job = nil
 end
 
--- The markers young enough to count, as the solver's samples (copies: the search runs over several frames). While
--- the place is followed the way walked since a marker was read is made good: it counts as one seen from here over
--- a flight master moved by that way.
+-- Markers young enough to count, as the solver's samples (copies: the search runs over several frames). While the place is
+-- followed, the way walked since a marker was read is made good (as seen from here over a moved flight master).
 local function gather()
     local list, rows = S.list, S.rows
     for i = #list, 1, -1 do list[i] = nil end
@@ -831,7 +744,6 @@ local function solveSoon()
     if F and F.lost then F = nil end
     if S.job or clock - S.lastSolve < (F and K.CHECK or K.EVERY) then return end
     local list, free = gather()
-    -- the free ones alone once they do not go together with those at the edge
     OPTS.edges = not S.noEdges and not (free >= K.MIN_ANCHORS and S.misses % 2 == 1)
     if #list < (free >= K.MIN_FREE and K.MIN_ANCHORS or K.MIN_EDGE) then return end
     local from, prev = S.F and S.F.q or S.was, nil
@@ -867,7 +779,6 @@ local function take(f)
     local F, need = S.F, f.free >= K.MIN_FREE and not S.jobFree and 1 or 2
     if S.jobEdges then S.freeOnly = 0
     elseif S.jobFree then
-        -- a place without the markers at the edge where none was with them, twice: their rule does not hold here
         S.freeOnly = S.freeOnly + 1
         if S.freeOnly >= 2 and not S.noEdges then
             S.noEdges = true
@@ -878,7 +789,6 @@ local function take(f)
     if from then
         local d = sqrt((x - from[1]) ^ 2 + (y - from[2]) ^ 2)
         if F and not F.lost then
-            -- the height too: a lift goes without a step
             if d <= K.AGREE + 2 * (f.r + filterRadius(F)) and abs(f.z - F.q[3]) <= K.AGREE_Z then
                 S.doubt, S.checked = nil, clock
                 tell("fix", f, fix)
@@ -925,7 +835,6 @@ local function solveOn()
     if f then take(f) else tell("none", reason, S.jobN) end
 end
 
--- The filter lost the markers: the place stands where it was until the search finds it again.
 local function letGo()
     count("turned")
     tell("turned", clock - S.shown, S.F.bad)
@@ -934,11 +843,8 @@ local function letGo()
     dropMarkers()
 end
 
----------------------------------------------------------------------------
--- One flight master after the other
----------------------------------------------------------------------------
--- The flight master that tells most now: the one not read for longest, those the place puts inside the picture
--- first (a marker held at the edge tells less).
+-- The flight master that tells most now: the one not read for longest, those inside the picture first (a marker held at
+-- the edge tells less).
 local function pick()
     local best, bestScore
     local q = S.F and S.geo and S.F.q
@@ -961,7 +867,6 @@ local function switch()
     local tip = shown(_G.GameTooltip)
     if tip then
         S.tip = S.tip or clock
-        -- the marker of the one followed still tells for a while
         if clock - S.tip > K.TAKE and state ~= "track" then setState("paused", "tooltip") end
         return
     end
@@ -984,7 +889,6 @@ local function switch()
     end
 end
 
--- The client did not take flight master n: another one steps in for it.
 function refuse(n)
     count("refused")
     tell("refused", n.id)
@@ -1033,7 +937,6 @@ local function readMarker()
             if top == nil or top == TYPE.MapPin then
                 c.ok, S.led = true, true
             elseif clock - c.at >= K.TAKE then
-                -- another kind goes before a map pin here: it has to stand back while we measure
                 if foreign(S) then return yield() end
                 if S.outranked then return close("refused") end
                 S.outranked = true
@@ -1060,7 +963,6 @@ local function readMarker()
         return
     end
     if not x then
-        -- no place on the screen: the next one
         if c.frames >= K.FRAMES and clock - c.at >= K.SWITCH then c.node = nil end
         return
     end
@@ -1068,7 +970,6 @@ local function readMarker()
     if not zoom then return end
     n.zoom = zoom
     local F = S.F
-    -- still the marker of the flight master before?
     local old = false
     if c.oldX and c.frames < K.WAIT_FRAMES and not c.x then
         local toOld = max(abs(x - c.oldX), abs(y - c.oldY))
@@ -1095,7 +996,6 @@ local function readMarker()
             if F.bad >= K.BAD then filterAim(F) end
         end
     elseif c.x and (abs(x - c.x) > K.JUMP_PX or abs(y - c.y) > K.JUMP_PX) then
-        -- the camera turns, and without a place nothing tells how far
         count("turned")
         tell("turned")
         dropMarkers()
@@ -1125,7 +1025,6 @@ local function resting()
     local zoom = S and zoomNow()
     if not zoom then return true end
     if not x or abs(zoom - R.zoom) > 0.1 or abs(x - R.x) > K.REST_PX or abs(y - R.y) > K.REST_PX then
-        -- the camera turned (or a lift goes): which way is found out anew from here
         S.rest, S.stood, S.cur.node, S.lastSolve = nil, clock, nil, clock - K.CHECK
         filterKick(S.F, K.REST_LOOK)
         dropMarkers()
@@ -1147,7 +1046,6 @@ local function step()
         S.nap, S.since = nil, clock
         setState(S.lastFix and "lost" or "acquire")
     end
-    -- too long without a marker that fits, or the direction lost for longer than a quick turn takes
     if state == "track" and (clock - S.lastFix > K.LOST or S.F and S.F.lost and clock - S.F.sure > K.LOST_AIM) then
         fix.live = false
         setState("lost")
@@ -1174,7 +1072,6 @@ local function step()
             publish()
         end
     end
-    -- a camera that just turned: this marker a few frames longer, until it tells how fast
     if S.F and c.x and S.F.good < 2 and clock - c.at < K.SETTLE then return end
     if not c.node or c.x and c.frames >= K.FRAMES and clock - c.at >= K.SWITCH - 1e-4 then
         local still = min(clock - S.stood, clock - S.calm)
@@ -1188,9 +1085,6 @@ local function step()
     end
 end
 
----------------------------------------------------------------------------
--- Every frame
----------------------------------------------------------------------------
 function P.Tick(now)
     clock = now
     local dt = last and min(max(now - last, 0), 0.5) or 0
@@ -1219,7 +1113,6 @@ function P.Tick(now)
     end
     if hot then
         if S and not S.frozen then
-            -- what the markers showed belongs to the moment before the fight; the flight master stays followed
             S.frozen = true
             S.job, S.rest, S.nap = nil, nil, nil
             if fix then fix.live = false end
@@ -1238,7 +1131,6 @@ function P.Tick(now)
         end
         if not S then
             if now < waitUntil then return setState("yield", waitWhy) end
-            -- a target still on its way back, or the player's map: not now
             if pending or mapOpen() then return setState(pending and "idle" or "paused", not pending and "map" or nil) end
             begin()
             if not S then return drive() end
@@ -1249,7 +1141,6 @@ function P.Tick(now)
     if m ~= nil then moving = m == true end
     if S.frozen then
         S.frozen = nil
-        -- the fight moved the player and the camera: from the start, the old place only a hint for the search
         dropMarkers()
         S.hint = { minX = S.hint.minX, minY = S.hint.minY, maxX = S.hint.maxX, maxY = S.hint.maxY,
             x = fix and fix.x or S.hint.x, y = fix and fix.y or S.hint.y, z = fix and fix.z or S.hint.z }
@@ -1259,7 +1150,6 @@ function P.Tick(now)
     end
     if mapOpen() then
         if not S.paused then
-            -- the rest ends too: it needs the filter, and that is gone when the map closes
             S.paused, S.job, S.rest = true, nil, nil
             setState("paused", "map")
         end
@@ -1268,7 +1158,6 @@ function P.Tick(now)
         return
     elseif S.paused then
         S.paused, S.since = nil, now
-        -- the filter saw nothing meanwhile: from here anew
         if S.F then S.was, S.F = S.F.q, nil end
         dropMarkers()
         S.cur.node, S.cur.x = nil, nil
@@ -1293,7 +1182,6 @@ function P.Session()
     return { inst = S.inst, anchors = #S.use, rest = S.rest ~= nil, lent = S.lent, edges = not S.noEdges }
 end
 
--- Between two solutions the point walks on with the player.
 function P.Fix()
     if not fix or closed then return nil end
     fix.yaw, fix.hx, fix.hy = nil, nil, nil
@@ -1307,9 +1195,6 @@ function P.Fix()
     return fix
 end
 
----------------------------------------------------------------------------
--- When it runs
----------------------------------------------------------------------------
 local EVENTS = { "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LEAVING_WORLD", "SUPER_TRACKING_CHANGED",
     "QUEST_ACCEPTED", "QUEST_WATCH_LIST_CHANGED", "QUEST_TURNED_IN", "DISPLAY_SIZE_CHANGED", "UI_SCALE_CHANGED",
     "CVAR_UPDATE" }
@@ -1331,7 +1216,6 @@ end
 
 local function now() return GetTime and GetTime() or 0 end
 
--- Looks at once: a viewer came or went, the setting, another world.
 local function refresh()
     nextLook, place.at = 0, -1
     P.Tick(now())
@@ -1407,7 +1291,6 @@ end)
 
 ns.Listen("SETTING", function(path) if path == "dungeonmap.live" then refresh() end end)
 
--- For the tests: as after a login.
 function P._reset()
     stop()
     pending, closed, told, fix, leftover, waitUntil, fight = nil, nil, nil, nil, nil, 0, false

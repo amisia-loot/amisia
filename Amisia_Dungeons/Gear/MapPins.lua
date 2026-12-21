@@ -1,14 +1,10 @@
--- Amisia map pins: the places of the own upgrades ("Ziele") and wishes on the world map, on zone and
--- continent maps. They stand on Amisia's own layer: one frame of Amisia's, a child of the map canvas
--- (WorldMapFrame.ScrollContainer.Child), with Amisia's own buttons as pins. No data provider of the
--- map, no pin or pin pool of the canvas, no hook, no call of a map method that changes anything and
--- no write into any table of the map (each of those ran Amisia's code inside the map's secure
--- refresh and tainted the client's own pins after it): the layer only reads the shown map and the
--- canvas's size and scale in its own OnUpdate, which runs only while the map shows. The place pins of
--- MapPlaces.lua stand on the same layer. Pins are display only; a click sets Amisia's target. The
--- quest givers of a dungeon marked from the dungeon planner (ns.DungeonMarkPlaces) get pins with the
--- client's quest icon, and so do the next steps of the open dungeon quests (ns.DungeonQuestSteps,
--- map.pinsQuests).
+-- Amisia map pins: the places of the own upgrades ("Ziele") and wishes on the world map. They stand on Amisia's own
+-- layer: a frame child of the map canvas (WorldMapFrame.ScrollContainer.Child) with Amisia's own buttons. No data
+-- provider, pin pool, hook, map method call that changes anything or write into a map table (each ran Amisia's code
+-- inside the map's secure refresh and tainted the client's pins): the layer only reads the shown map and canvas size
+-- and scale in its own OnUpdate, which runs only while the map shows. MapPlaces.lua's pins use the same layer. Pins are
+-- display only; a click sets Amisia's target. Dungeon quest givers (ns.DungeonMarkPlaces) and next quest steps
+-- (ns.DungeonQuestSteps, map.pinsQuests) get pins with the client's quest icon.
 local ADDON, ns = ...
 ns.Load(function()
 local Gear, Map, W = ns.Gear, ns.Map, ns.W
@@ -30,9 +26,8 @@ local MAX_MARKS = 40
 local TEXT = { setTarget = L["Ziel setzen"], clearMarks = L["Markierung der Questgeber entfernen"],
     hint = L["Klick: Ziel setzen. Rechtsklick: mehr."], stepFor = L["%s (für %s)"], showPath = L["Questweg zeigen"],
     stepsOff = L["Quest-Schritte ausblenden"], turnIn = L["abgeben"] }
--- the layer's frame level above the canvas: above the map's area markers and quest areas, about
--- where its quest marks stand (the world map reserves some 300 levels for its own pin types); in the
--- layer the place pins, then the item and quest giver pins, the target on top
+-- the layer's frame level above the canvas, above area markers and quest areas (the map reserves some 300 levels for its
+-- pin types); in the layer: place pins, item and quest giver pins, the target on top
 local LAYER_LEVEL = 300
 local LEVEL = { place = 1, item = 2, target = 3 }
 -- the pins grow with the zoom like the map's own did, up to 1.6 times; 70 % on a continent
@@ -55,9 +50,6 @@ end
 
 local report = ns.ReportError
 
----------------------------------------------------------------------------
--- Which places: targets and wishes with a place on the shown map
----------------------------------------------------------------------------
 
 local function rank(e)
     return (e.wish and (1000000 + (e.prio or 0) * 100000) or 0) + (e.gain or 0)
@@ -102,7 +94,6 @@ local function wantedItems()
     end)
     return order
 end
--- For the map page: the same items, by the same switches.
 Map.WantedItems = wantedItems
 
 local rects = {}   -- [continent][zone] = { left, right, top, bottom } or false; fixed per session
@@ -284,9 +275,6 @@ function Map.PinPlaces(mapID)
     return list
 end
 
----------------------------------------------------------------------------
--- The target pins: what they do
----------------------------------------------------------------------------
 
 local function setTarget(e)
     -- a quest step: its giver or turn-in, without an item (the rewards are the dungeon quest's)
@@ -437,7 +425,6 @@ end
 -- For the map page: a place's target, menu entries and tooltip, as on the pin.
 Map.SetPlaceTarget, Map.PlaceMenu, Map.PlaceTooltip = setTarget, placeMenu, placeTooltip
 
--- The parts of a target pin, made once.
 local function setupPin(pin)
     pin.ring = pin:CreateTexture(nil, "BACKGROUND")
     pin.ring:SetSize(24, 24)
@@ -501,9 +488,6 @@ local function enter(pin)
     if not ok then report(err) end
 end
 
----------------------------------------------------------------------------
--- Amisia's layer on the world map
----------------------------------------------------------------------------
 
 -- The kinds of pins on the layer: { setup(pin), show(pin, entry) -> w, h, click(pin, button),
 -- enter(pin), list(mapID) }. MapPlaces.lua adds "place" while loading; it is drawn first.
@@ -556,7 +540,6 @@ local function pinOf(kind, i)
     return pin
 end
 
--- Hides the pins of a kind from the index from on.
 local function release(kind, from)
     local pool = pools[kind] or {}
     for i = from, #pool do
@@ -579,10 +562,8 @@ local function zoomOf()
     return math.max(0, math.min(1, z))
 end
 
--- Where the pins stand and how large: normalized x, y times the canvas's size; the canvas's scale is
--- divided out, so a pin keeps its size on screen and grows only a little as the map zooms in
--- (map.pinScale, 70 % on a continent). An entry's dx, dy (pin pixels, up is plus) move its pin off the
--- point (the dungeon quest givers, F-179).
+-- Pin place and size: normalized x, y times the canvas size, canvas scale divided out so a pin keeps its screen size
+-- (map.pinScale, 70 % on a continent). An entry's dx, dy (pin pixels, up is plus) offset it (dungeon quest givers, F-179).
 local function layout()
     local w, h, cs = canvas:GetWidth(), canvas:GetHeight(), canvas:GetScale()
     seen.w, seen.h, seen.scale = w, h, cs
@@ -628,10 +609,8 @@ local function redraw(mapID)
     end
 end
 
--- Every frame while the map shows (the layer is hidden with it, and a hidden frame gets no
--- OnUpdate): reads the shown map and the canvas. A new map, the map coming up or a change of
--- Amisia's data (at most every half second) redraws; a zoom or a new size of the canvas only moves
--- the pins.
+-- Every frame while the map shows (a hidden frame gets no OnUpdate): reads the shown map and canvas. A new map, the map
+-- coming up or changed data (at most every 0.5 s) redraws; a zoom or canvas resize only moves the pins.
 local function onUpdate()
     local id = tonumber(ns.Plain(_G.WorldMapFrame:GetMapID()))
     if id ~= seen.map or now or (due and GetTime() >= due) then

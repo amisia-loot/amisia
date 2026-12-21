@@ -1,9 +1,6 @@
--- The raid sign-up (D-42, Raid/Signup.lua) on screen: the card "Raid-Anmeldung" on the overview
--- (for everyone: the next three dates of the game calendar with the own sign-up, "noch offen"
--- where there is none) and the small window "Raid-Anmeldung" (AmisiaSignupFrame): the date, the own
--- state, the role T/H/N/F, a note of at most 40 characters and the buttons Anmelden, Vorläufig and
--- Abmelden. Raiders see only their own sign-ups (and those of their other characters); the list
--- of who signed up is the officers' lineup.
+-- The raid sign-up (D-42, Raid/Signup.lua) on screen: the overview card "Raid-Anmeldung" (next three dates of the game
+-- calendar with the own sign-up) and the small window (AmisiaSignupFrame: date, own state, role T/H/N/F, a note of at most
+-- 40 characters, buttons Anmelden, Vorläufig, Abmelden). Raiders see only their own sign-ups; who signed up is the officers' lineup.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -13,9 +10,9 @@ local PAD = T.WINDOW_PAD
 local CW = S.W - 2 * PAD
 local GREY, GREEN, ORANGE = T.GREY, T.GREEN, T.ORANGE
 
-local F               -- the window, built on first use
-local cur             -- the night chosen in the window
-local role            -- the role chosen in the window
+local F -- the window, built on first use
+local cur -- the night chosen in the window
+local role -- the role chosen in the window
 
 local STATE_COLOR = { A = GREEN, V = ORANGE, X = GREY }
 
@@ -30,9 +27,7 @@ local function termLine(t)
     return ("%s · %s"):format(ns.SignupTermText(t), colored(ns.SignupOf()[t.night]))
 end
 
----------------------------------------------------------------------------
 -- The card on the overview
----------------------------------------------------------------------------
 ns.RegisterCard{ key = "signup", order = 15, available = function() return ns.Get("signup.card") ~= false end, fill = function(c)
     c.title:SetText(L["Raid-Anmeldung"])
     if not IsInGuild() then
@@ -73,9 +68,7 @@ ns.RegisterCard{ key = "signup", order = 15, available = function() return ns.Ge
     c:SetAction2(L["Raid-Kalender"], function() ns.ShowRaidCalendar(first) end)
 end }
 
----------------------------------------------------------------------------
 -- The window
----------------------------------------------------------------------------
 local refresh
 
 local function termNow()
@@ -96,7 +89,7 @@ local function send(status)
 end
 
 local function build()
-    -- the main window's strata (it opened behind it before 2.25.1), in front when shown (D-43)
+    -- the main window's strata, in front when shown (D-43)
     F = W.Window("AmisiaSignupFrame", S.W, S.H, { title = L["Raid-Anmeldung"], strata = "FULLSCREEN",
         onShow = function(self) if self.Raise then self:Raise() end refresh() end })
     F:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
@@ -148,9 +141,8 @@ local function build()
     F.alts:SetJustifyV("TOP")
     F.calHint = W.Text(F, T.FONT.text, CW - S.CAL_W - T.LAYOUT.ITEM_GAP, true)
     F.calHint:SetText(L["Bitte auch im Kalender eintragen."])
-    -- Amisia does not open the client's calendar: ToggleCalendar from an addon runs the client's
-    -- panel manager tainted, and windows opened or closed later in the session were blocked (D-64).
-    -- The button says why and where the player opens it.
+    -- Amisia does not open the client's calendar: ToggleCalendar from an addon runs the client's panel manager tainted (D-64);
+    -- the button says why and where the player opens it.
     local function why()
         local _, reason = ns.SignupCalendarState(cur)
         return reason or L["Amisia hat dich nicht im Spielkalender eingetragen. Dort sehen es auch Spieler ohne Amisia."]
@@ -177,8 +169,7 @@ local function build()
     W.Row(F, { F.yes, F.maybe, F.no }, T.LAYOUT.ITEM_GAP, PAD, S.BOTTOM, { point = "BOTTOMLEFT" })
 end
 
--- Compact: under the note hint only what is shown follows (the other characters, the calendar
--- hint), S.GAP apart; the window ends S.BOTTOM under the buttons, so no empty band stays between.
+-- Compact: under the note hint only what is shown follows, S.GAP apart; the window ends S.BOTTOM under the buttons.
 local function layout()
     local y = S.HINT_Y + S.LINE_H
     if F.alts:IsShown() then
@@ -206,7 +197,6 @@ refresh = function()
     for _, t in ipairs(terms) do values[#values + 1] = { value = t.night, text = ns.SignupTermText(t) } end
     F.pick:SetValues(values)
     -- only once the dates are read: before, the night ns.ShowSignup(night) was given stays chosen
-    -- (as in the raid calendar window)
     if ns.SignupTerms() and not termNow() then
         local t = ns.SignupNextTerm()
         cur = t and t.night or nil
@@ -231,8 +221,7 @@ refresh = function()
     for _, a in ipairs(t and ns.SignupAlts(t.night) or {}) do alts[#alts + 1] = ("%s: %s"):format(a.name, colored(a.rec)) end
     F.alts:SetText(#alts > 0 and (L["Deine anderen Charaktere: %s"]:format(table.concat(alts, ", "))) or "")
     F.alts:SetShown(#alts > 0)
-    -- part H3: after a click whose calendar entry did not work (or with signup.calendar off) the
-    -- player does it there; while the entry runs a grey line says so
+    -- part H3: after a click whose calendar entry did not work (or with signup.calendar off) the player does it there
     local pending = t ~= nil and ns.SignupCalendarState(t.night)
     local calendar = rec ~= nil and rec.k ~= "ok" and not pending
     F.calHint:SetText(pending and (T.GREY .. L["Wird im Spielkalender eingetragen ..."] .. "|r") or L["Bitte auch im Kalender eintragen."])

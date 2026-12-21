@@ -1,15 +1,9 @@
--- Amisia lineup, part D (F-084, D-41): "Gruppen sortieren" moves every raider of the night's lineup
--- into the group of the planner with SetRaidSubgroup, or, when that group is full, swaps him with a
--- listed raider who belongs elsewhere (SwapRaidSubgroup). One step at a time, the next only when
--- the client reports the roster again (or after STEP_WAIT), at most MAX_STEPS per click. Raiders who
--- are not on the list stay where they are. Only in a raid, as leader or assistant, out of combat and
--- the lockdown; a fight stops it and the page offers "Sortieren fortsetzen". lineup.autoSort (on)
--- sorts QUIET seconds after a planned player joined, but only on the client that clicked "Alle
--- einladen" tonight (two officers do not sort against each other).
--- Automatic assistant (lineup.autoAssist, off; user 2026-10-12): as raid leader Amisia promotes
--- every raider whose guild rank is an officer rank by the roster (never what a message says; the
--- raid's spelling must be the roster's, a first name alone is not enough) once per raid, out of
--- combat and the lockdown.
+-- Amisia lineup, part D (F-084, D-41): "Gruppen sortieren" moves every raider of the night's lineup into the planner's group with
+-- SetRaidSubgroup, or swaps him with a listed raider who belongs elsewhere (SwapRaidSubgroup). One step at a time, the next when the client
+-- reports the roster again (or after STEP_WAIT), at most MAX_STEPS per click. Raid only, leader or assistant, out of combat and the lockdown;
+-- a fight stops it. lineup.autoSort sorts QUIET seconds after a planned player joined, only on the client that clicked "Alle einladen".
+-- Automatic assistant (lineup.autoAssist, off): the raid leader promotes raiders whose guild rank is an officer rank by the roster
+-- (never what a message says; the raid's spelling must be the roster's) once per raid, out of combat and the lockdown.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -28,7 +22,6 @@ local paused               -- the night whose sort a fight stopped ("Sortieren f
 
 local function IV() return ns.LineupInv end
 
--- The raid as it is: { { i = raid index, name, sub = group, rank = 0/1/2 } }; secret names skipped.
 local function rosterRows()
     local out = {}
     local n = tonumber(ns.Plain(GetNumGroupMembers())) or 0
@@ -41,8 +34,6 @@ local function rosterRows()
 end
 SO.Rows = rosterRows
 
--- The rows with their target group from the night's planner (nil: not on the list or not placed),
--- and the names in the raid that are not on the list.
 function ns.LineupSortPlan(night)
     local n = ns.LineupNight(night or ns.LineupTonight(), false)
     local rows = rosterRows()
@@ -63,10 +54,8 @@ function ns.LineupSortPlan(night)
     return rows, unlisted
 end
 
--- The next step: "set", row, group (a place is free) or "swap", row, other (the target is full; the
--- other is a listed raider who belongs elsewhere, best one who belongs where the row is now). nil
--- when nothing is left to do; the third value then counts the rows that cannot be moved (their
--- group is full of raiders who belong there or are not on the list).
+-- The next step: "set", row, group (place free) or "swap", row, other (target full; other belongs elsewhere). nil when nothing is left;
+-- the third value then counts the rows that cannot be moved.
 function SO.Next(rows)
     local count = {}
     for g = 1, 8 do count[g] = 0 end
@@ -136,8 +125,7 @@ stepNow = function()
     end
     local sig = act .. ":" .. a.name .. ":" .. (act == "set" and tostring(b) or b.name)
     if sig == sort.sig then
-        -- a roster event of something else came first: the server may not have moved him yet, and a
-        -- second swap would swap the two back; the same step again only after STEP_WAIT
+        -- a roster event of something else came first: the server may not have moved him yet, and a second swap would swap the two back
         local left = STEP_WAIT - (GetTime() - (sort.at or 0))
         if left > 0.05 then
             sort.waiting = true
@@ -167,8 +155,7 @@ stepNow = function()
     schedule(STEP_WAIT)
 end
 
--- "Gruppen sortieren" (and "Sortieren fortsetzen") for night (tonight). quiet: the automatic sort
--- (no chat line unless it fails). Returns true, or nil and the reason.
+-- "Gruppen sortieren" (and "Sortieren fortsetzen") for night. quiet: the automatic sort. Returns true, or nil and the reason.
 function ns.LineupSort(night, quiet)
     night = night or ns.LineupTonight()
     local _, text = ns.LineupLeadBlocked(true)
@@ -191,7 +178,6 @@ function ns.LineupSort(night, quiet)
     return true
 end
 
--- The client reported the roster: a sort that waits for it takes its next step.
 ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     if sort and sort.waiting then
         sort.waiting = false
@@ -199,7 +185,6 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     end
 end)
 
--- A fight stops a running sort at once ("fortsetzen" after it).
 ns.OnEvent("PLAYER_REGEN_DISABLED", function()
     if sort then
         paused = sort.night
@@ -207,7 +192,6 @@ ns.OnEvent("PLAYER_REGEN_DISABLED", function()
     end
 end)
 
--- The automatic sort: QUIET seconds after the last planned player joined.
 local autoToken = 0
 ns.Listen("LINEUP_JOINED", function(night)
     if not ns.Get("lineup.autoSort") or not ns.LineupInviteStarted(night) then return end
@@ -220,9 +204,6 @@ ns.Listen("LINEUP_JOINED", function(night)
     end)
 end)
 
----------------------------------------------------------------------------
--- The automatic assistant for officers
----------------------------------------------------------------------------
 local promoted = {}        -- [lower name] = true: promoted (or found promoted) in this raid
 local assistToken = 0
 
@@ -233,12 +214,10 @@ local function promote(name)
     if type(_G.PromoteToAssistant) == "function" then return pcall(_G.PromoteToAssistant, name) end
     return false
 end
--- F-165: the view "Rollen" (Raid/LineupRoles.lua) promotes its list through the same call
 SO.Promote = promote
 
--- An officer of the own guild under exactly this spelling (any case): true, false, or nil while the
--- roster cannot be read. The first name alone (ns.GuildMember's match when one side has no surname)
--- is no proof for a promotion: "Ida Fremd" in the raid is not the guild's "Ida" (review 2026-10-13).
+-- An officer of the own guild under exactly this spelling: true, false, or nil while the roster is unreadable. A first name alone is no proof
+-- for a promotion ("Ida Fremd" in the raid is not the guild's "Ida").
 local function officerByRoster(name)
     local m, why = ns.GuildMember(name)
     if why == "unknown" then return nil end
@@ -246,8 +225,6 @@ local function officerByRoster(name)
     return ns.IsOfficerRank(m.rank)
 end
 
--- Promotes the officers of the raid who are no assistant yet: only the raid leader, with the
--- setting, out of combat and the lockdown; once per raider and raid.
 function SO.Assist()
     if not IV().HomeRaid() then
         promoted = {}
@@ -277,7 +254,6 @@ local function assistLater()
     end)
 end
 ns.OnEvent("GROUP_ROSTER_UPDATE", assistLater)
--- after a fight or the lockdown the waiting ones get their turn
 ns.OnEvent("PLAYER_REGEN_ENABLED", assistLater)
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", assistLater)
 

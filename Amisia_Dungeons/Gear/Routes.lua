@@ -1,18 +1,9 @@
--- The own routes (F-167, D-97): numbered stops and lines drawn by hand on one map (the map shown
--- when the route was made; dungeon maps as world maps), made on the world map with the route bar of
--- Gear/RouteMap.lua, saved per account, followed stop by stop through the one target of Gear/Map.lua,
--- and shared with the own group. Here: the route being made (cur, with its undo list), the saved
--- routes (AmisiaDB.routes = { v = 1, list = { { n = name, m = map id, at = epoch, s = { { x, y, l } },
--- k = { { x1, y1, x2, y2, ... } } } } }, cleaned on load), following, sharing and the offers of others.
---
--- Sharing (D-97): RO heads a route (id, parts, bytes, map, stops, lines, name), RD carries its text in
--- pieces of 220 bytes (stops 4 characters each, labels split by "^", lines of 3 characters a point
--- split by "."); RX is one point. Only to the own group (RAID, in a party PARTY), one route per 30 s,
--- one point per 10 s, never in combat, the lockdown or a battleground. A receiver takes them only
--- from a member of its own group (the server's sender name against the roster), with "Geteilte
--- Routen annehmen dürfen" on, outside the lockdown, every field checked; one route per sender per
--- 30 s (Comm's gap), 3 offers waiting, 10 minutes, nothing saved: nothing shows before "annehmen".
--- Fires "ROUTES" (what changed) for the map layer and the bar.
+-- The own routes (F-167, D-97): numbered stops and hand-drawn lines on one map (dungeon maps as world maps), made with RouteMap.lua's
+-- bar, saved per account (AmisiaDB.routes, cleaned on load), followed stop by stop through Map.lua's one target and shared with the
+-- own group. Sharing (D-97): RO heads, RD carries text in 220-byte pieces, RX is one point; wire format: see ARCHITECTURE.md. Only
+-- to the own group, rate-limited, never in combat, lockdown or battleground. A receiver takes them only from a roster member (the
+-- server's sender name), with "Geteilte Routen annehmen dürfen" on, outside lockdown, every field checked; offers wait 10 minutes,
+-- nothing is saved before "annehmen". Fires "ROUTES".
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -35,15 +26,11 @@ R.NAME_MAX, R.LABEL_MAX, R.SHARE_GAP, R.OFFER_TTL, R.MAX_OFFERS = NAME_MAX, LABE
 
 local function changed(what) ns.Fire("ROUTES", what) end
 
----------------------------------------------------------------------------
--- Values and texts
----------------------------------------------------------------------------
 local function unit(v) return type(v) == "number" and v == v and v >= 0 and v <= 1 end
 local function round4(v) return math.floor(v * 10000 + 0.5) / 10000 end
 local function mapId(v) return type(v) == "number" and v >= 1 and v <= 999999 and v == math.floor(v) end
 local function inCombat() return InCombatLockdown ~= nil and ns.Plain(InCombatLockdown()) == true end
 
--- text cut to max bytes without splitting a character
 local function cut(text, max)
     if #text <= max then return text end
     local c = max
@@ -66,7 +53,6 @@ local function cleanText(s, max)
 end
 R.CleanText = cleanText
 
--- The client's name of a map, else "Karte <id>".
 local function zone(map)
     local api = _G.C_Map
     if type(api) == "table" and type(api.GetMapInfo) == "function" then
@@ -89,7 +75,6 @@ end
 
 local function plural(n, one, many) return (n == 1 and one or many):format(n) end
 
--- "7 Stopps", "3 Linien" or "7 Stopps, 3 Linien".
 function R.CountText(r)
     local parts = {}
     if #r.stops > 0 then parts[#parts + 1] = plural(#r.stops, L["%d Stopp"], L["%d Stopps"]) end
@@ -97,14 +82,10 @@ function R.CountText(r)
     return table.concat(parts, ", ")
 end
 
--- "Dun Morogh 45.2, 63.1"
 local function whereText(p)
     return ("%s %.1f, %.1f"):format(zone(p.map), p.x * 100, p.y * 100)
 end
 
----------------------------------------------------------------------------
--- Copies and the saved routes
----------------------------------------------------------------------------
 local function copyStops(list, max)
     local out = {}
     for _, s in ipairs(type(list) == "table" and list or {}) do
@@ -144,7 +125,6 @@ local function opsOf(r)
     return ops
 end
 
--- A saved route checked field by field, or nil.
 local function cleanSaved(e)
     if type(e) ~= "table" then return nil end
     local n, m = cleanText(e.n, NAME_MAX), tonumber(e.m)
@@ -195,7 +175,6 @@ function R.Saved()
     return t and t.list or {}
 end
 
--- The saved route of that name on that map, or nil.
 function R.SavedEntry(name, map)
     if type(name) ~= "string" then return nil end
     for _, e in ipairs(R.Saved()) do
@@ -204,7 +183,6 @@ function R.SavedEntry(name, map)
     return nil
 end
 
--- The saved routes of a map and the others, each by name.
 function R.SavedSplit(map)
     local here, other = {}, {}
     for _, e in ipairs(R.Saved()) do
@@ -216,9 +194,6 @@ function R.SavedSplit(map)
     return here, other
 end
 
----------------------------------------------------------------------------
--- The route being made
----------------------------------------------------------------------------
 local cur              -- { map, name, from (its saved name), by (who shared it), stops, lines, ops }
 local mode, tool = false, nil
 local stroke           -- the line being drawn: { x1, y1, x2, y2, ... }
@@ -306,7 +281,6 @@ function R.LineTo(x, y)
     return true
 end
 
--- Ends the line being drawn: kept with two points or more.
 function R.EndLine()
     local s = stroke
     stroke = nil
@@ -321,7 +295,6 @@ function R.EndLine()
     return true
 end
 
--- Takes back the last stop or line (or the line being drawn).
 function R.Undo()
     if stroke then
         stroke = nil
@@ -336,7 +309,6 @@ function R.Undo()
     return true
 end
 
--- Empties the route (on its map); it is no longer a saved one.
 function R.Clear()
     if not cur then return false end
     cur = newRoute(cur.map)
@@ -370,7 +342,6 @@ function R.DeleteStop(i)
     return true
 end
 
--- Moves stop i one place earlier (d = -1) or later (d = 1).
 function R.MoveStop(i, d)
     local list = cur and cur.stops
     local j = i + d
@@ -407,7 +378,6 @@ function R.Save(name)
     return true, name
 end
 
--- Shows a saved route (the route mode on).
 function R.Load(e)
     if type(e) ~= "table" or not mapId(e.m) then return nil end
     cur = { map = e.m, name = e.n, from = e.n, stops = copyStops(e.s), lines = copyLines(e.k) }
@@ -438,9 +408,6 @@ function R.ConfirmDelete(e)
     end)
 end
 
----------------------------------------------------------------------------
--- Following: the one target of Map.lua goes from stop to stop
----------------------------------------------------------------------------
 local ticker
 local own = false      -- Amisia sets or clears the target for the route itself
 
@@ -470,7 +437,6 @@ local function aim(f)
     return ok, why
 end
 
--- Clears the target when it is still the route's stop.
 local function clearOwnTarget(f)
     local t = ns.MapTarget()
     if t and t.key == keyOf(f.i) then
@@ -491,7 +457,6 @@ local function check()
     if d and d < ARRIVE then R.Next() end
 end
 
--- Follows the stops of the current route from stop 1.
 function R.Follow()
     local r = cur
     if not r or #r.stops == 0 then return nil, L["Die Route hat keine Stopps."] end
@@ -513,7 +478,6 @@ function R.Follow()
     return true
 end
 
--- The next stop; after the last one the route is done (one chat line).
 function R.Next()
     local f = following
     if not f then return nil, L["Du folgst keiner Route."] end
@@ -562,9 +526,6 @@ ns.Listen("MAP_TARGET", function()
     changed("follow")
 end)
 
----------------------------------------------------------------------------
--- The text of a shared route
----------------------------------------------------------------------------
 local ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 local VAL = {}
 for i = 1, #ALPHA do VAL[ALPHA:sub(i, i)] = i - 1 end
@@ -668,9 +629,6 @@ function R.Decode(body, map, nStops, nLines)
     return { map = map, stops = stops, lines = lines }
 end
 
----------------------------------------------------------------------------
--- Sharing
----------------------------------------------------------------------------
 local lastShare, lastPoint = nil, nil
 
 local function groupChannel()
@@ -679,7 +637,6 @@ local function groupChannel()
     return nil
 end
 
--- Why nothing may be sent now, or nil.
 local function blocked(needComm)
     if needComm and not ns.CommAvailable() then return L["Addon-Nachrichten sind nicht verfügbar."] end
     if inCombat() then return L["Nicht im Kampf."] end
@@ -721,7 +678,6 @@ function R.Share()
     return true, n
 end
 
--- "Amisia-Punkt: Dun Morogh 45.2, 63.1 (Label)"
 function R.PointText(p, label)
     local text = L["Amisia-Punkt: %s"]:format(whereText(p))
     if label then text = text .. " (" .. label .. ")" end
@@ -766,9 +722,7 @@ function R.SharePoint(p, label)
     return true, link ~= nil
 end
 
----------------------------------------------------------------------------
 -- What others share: offers, never shown or saved by themselves
----------------------------------------------------------------------------
 local offers, points, pending = {}, {}, {}
 
 local function sweep(list)
@@ -892,7 +846,6 @@ function R.Accept(o)
     return cur
 end
 
--- Drops one offer, or every route offer without one; returns how many.
 function R.Discard(o)
     if o then
         local n = (remove(offers, o) and 1 or 0) + (remove(points, o) and 1 or 0)
@@ -905,7 +858,6 @@ function R.Discard(o)
     return n
 end
 
--- Takes a shared point (the newest without one) as the target.
 function R.TakePoint(p)
     sweep(points)
     p = p or points[#points]
@@ -914,9 +866,6 @@ function R.TakePoint(p)
     return ns.MapSetPoint({ map = p.map, x = p.x, y = p.y }, p.label or L["Punkt von %s"]:format(p.from), "RP:" .. p.from:lower())
 end
 
----------------------------------------------------------------------------
--- Events, the command
----------------------------------------------------------------------------
 ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then R.Loaded() end
 end)
@@ -991,7 +940,6 @@ R.Slash = slash
 ns.RegisterSlash("route", { en = "route", args = L["[folgen | weiter | stop | annehmen | verwerfen | punkt]"],
     desc = L["Eigene Routen auf der Weltkarte: zeichnen, folgen, teilen"], run = function(rest) slash(rest) end })
 
--- for the tests
 function R._reset()
     cur, mode, tool, stroke = nil, false, nil, nil
     following = nil

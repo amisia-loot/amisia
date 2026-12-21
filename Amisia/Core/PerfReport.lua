@@ -1,22 +1,12 @@
--- /amisia leistung (en performance): Amisia measures its own CPU time and keeps the result for the
--- N100 (F-184, D-116, spec docs/specs/2026-11-12-leistung-messen.md). The timing itself is Core/Perf.lua;
--- this file is the command, the report and the saved runs. It is the last file of the TOC: its end
--- stamps the time all of Amisia's files took to load.
+-- /amisia leistung (en performance): Amisia measures its own CPU time and keeps the result for the N100 (F-184, D-116,
+-- docs/specs/2026-11-12-leistung-messen.md). Timing is Core/Perf.lua; this file is the command, report and saved runs. It is the
+-- last file of the TOC: its end stamps the time all of Amisia's files took to load.
 --
--- AmisiaDB.perf = { v = 1, arm = true or nil (measure the next login), runs = { newest first } }; a run:
--- { at = server epoch of the start, v = Amisia's version, b = client build, g = ns.GAME, kind = hand/login,
---   stop = hand/time/cap/logout, dur = seconds, fr = frames, cb = seconds in combat, where = the instance
---   types met ("none", "party", ... joined by ","), ms = Amisia's measured time (ms), n = calls,
---   sp = calls over the spike limit, kb = garbage of the measured calls (KB),
---   mem = { a0, a1 = Amisia's memory at start and end (KB, nil without the client's function),
---           l0, l1 = the Lua memory of all addons (KB) },
---   load = { files, al, pl, pew, ev = ms: the files, the login's ADDON_LOADED, PLAYER_LOGIN,
---            PLAYER_ENTERING_WORLD and other events until the first PLAYER_ENTERING_WORLD },
---   data = { { k = key, ms, kb, run = true when built during the run } },
---   rows = { { l = label, n = calls, ms = own time, inc = with the measured calls inside, max = the
---              longest own time of one call, sp = calls over the spike limit, kb = own garbage } } }
--- No names of players, characters or realms: labels are fixed words, event names, page keys and
--- "File:line" of Amisia's own code.
+-- AmisiaDB.perf = { v = 1, arm = true or nil (measure the next login), runs = { newest first } }; a run: { at, v, b = build, g = ns.GAME,
+--   kind = hand/login, stop = hand/time/cap/logout, dur, fr = frames, cb = combat seconds, where, ms = measured time, n = calls, sp = spikes,
+--   kb = garbage, mem = { a0, a1, l0, l1 }, load = { files, al, pl, pew, ev } (ms), data = { { k, ms, kb, run } },
+--   rows = { { l = label, n, ms = own time, inc, max, sp, kb } } }  (shapes in ARCHITECTURE.md)
+-- No names of players, characters or realms: labels are fixed words, event names, page keys and "File:line" of Amisia's code.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -81,11 +71,8 @@ local function noteWhere()
     cur.where[kind] = true
 end
 
----------------------------------------------------------------------------
 -- Start and stop
----------------------------------------------------------------------------
--- Starts a measurement of kind ("hand" or "login") that stops itself after seconds with reason ("time"
--- or "cap"). Returns true, or false and "running"/"noclock".
+-- Starts a measurement of kind ("hand" or "login") that stops itself after seconds with reason ("time" or "cap"). Returns true, or false and "running"/"noclock".
 function R.Start(kind, seconds, reason)
     local ok, why = P.Start()
     if not ok then return false, why end
@@ -129,8 +116,7 @@ local function dataInfo(built0)
     return out
 end
 
--- Ends the running measurement with reason, saves it (newest first, R.RUNS kept) and returns the
--- run; nil when none runs.
+-- Ends the running measurement with reason, saves it (newest first, R.RUNS kept) and returns the run; nil when none runs.
 function R.Stop(reason)
     if not cur or not P.Running() then return nil end
     noteWhere()
@@ -182,9 +168,7 @@ function R.Last()
     return s and s.runs[1] or nil
 end
 
----------------------------------------------------------------------------
 -- The report
----------------------------------------------------------------------------
 local function duration(s)
     s = math.floor((tonumber(s) or 0) + 0.5)
     if s < 60 then return L["%d s"]:format(s) end
@@ -265,11 +249,8 @@ function R.Lines(run)
     return out
 end
 
----------------------------------------------------------------------------
 -- Saved data and the command
----------------------------------------------------------------------------
--- AmisiaDB.perf shaped on ADDON_LOADED (Core.lua calls it first thing, so a measurement of the login
--- starts before the other handlers of ADDON_LOADED): runs kept as they are, cut to R.RUNS and R.ROWS.
+-- AmisiaDB.perf shaped on ADDON_LOADED (Core.lua calls it first thing, so a login measurement starts before other handlers): runs kept, cut to R.RUNS and R.ROWS.
 function ns.PerfLoaded(sv)
     local old = sv.perf
     local runs = {}

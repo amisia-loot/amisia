@@ -1,16 +1,10 @@
--- The winners of group loot as awards (F-307, D-231, spec docs/specs/2026-12-14-gruppenbeute-vergaben.md): without a
--- master looter nobody hands anything out, so the result of a roll (GROUP_ROLL of Raid/GroupRolls.lua) in the running
--- raid recording becomes an award: the winner, the item, the boss, the note "Gruppenbeute: Bedarf 87".
---
--- Every client of the raid makes the same award with the same id: "f007" and 8 hex of the checksum over the raid, the
--- item, the winner and the running number of that item for that winner. So the raid sync joins them, a deleted one
--- (a tombstone in s.gone) stays deleted, and the id alone tells an award of group loot (ns.GroupAward), also to a
--- raider who gets the awards without their notes. (The other ids begin with the time, "6..." until 2028; the first
--- four digits of one by chance are 1 in 65536.)
--- Its kind is "-": it raises no plus-one and costs no points, here and on a client of an older version. What was
--- chosen is shown all the same (ns.AwardKind: need MS, everything else OS).
--- Left out: items below ns.MIN_QUALITY, ns.IGNORE, and what the master looter over group loot won (F-301): he hands
--- it out, and that is the award.
+-- The winners of group loot as awards (F-307, D-231, docs/specs/2026-12-14-gruppenbeute-vergaben.md): without a master looter nobody
+-- hands anything out, so a roll result (GROUP_ROLL of GroupRolls.lua) in the running recording becomes an award with the note
+-- "Gruppenbeute: Bedarf 87". Every client makes the same award with the same id: "f007" + 8 hex of the checksum over raid, item,
+-- winner and the running number of that item for that winner, so the raid sync joins them, a tombstone stays deleted, and the id alone
+-- tells group loot (ns.GroupAward). Other ids begin with the time ("6..." until 2028). Kind "-": no plus-one, no points, also on older
+-- clients; what was chosen shows anyway (ns.AwardKind: need MS, else OS). Left out: items below ns.MIN_QUALITY, ns.IGNORE, and what the
+-- master looter over group loot won (F-301): he hands it out and that is the award.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -30,10 +24,8 @@ local MARK = "f007"
 
 local function enabled() return ns.Get("raidlog.groupAwards") ~= false and ns.Get("raidlog.groupRolls") ~= false end
 
--- Whether an award came out of group loot.
 function ns.GroupAward(a) return type(a) == "table" and type(a.id) == "string" and a.id:sub(1, #MARK) == MARK end
 
--- The own roll an award was made of, or nil.
 local function rollOf(s, a)
     for _, e in ipairs(type(s) == "table" and type(s.rolls) == "table" and s.rolls or {}) do
         if e.award == a.id then return e end
@@ -41,11 +33,9 @@ local function rollOf(s, a)
     return nil
 end
 
--- What the winner chose: his entry { c, r }, or nil.
 local function choice(e) return e and e.win and type(e.by) == "table" and e.by[e.win] or nil end
 
--- The kind an award shows and the site gets: its own, for group loot MS (need) or OS (the rest) by the roll or the
--- note; second: true for group loot that counts nowhere.
+-- The kind an award shows and the site gets: its own, for group loot MS (need) or OS (the rest); second: true for group loot that counts nowhere.
 function ns.AwardKind(s, a)
     local kind = a.kind or "-"
     if kind ~= "-" or not ns.GroupAward(a) or (a.to ~= nil and a.to ~= "player") then return kind, false end
@@ -56,12 +46,10 @@ function ns.AwardKind(s, a)
     if note:sub(1, #head) ~= head then return kind, true end
     local need = head .. ns.GroupRolls.ChoiceText("N")
     local rest = note:sub(#need + 1, #need + 2)
-    -- "Bedarf 87", not "Bedarf (Zweitspec) 87"
     if note:sub(1, #need) == need and rest ~= " (" then return "MS", true end
     return "OS", true
 end
 
--- " (MS)" behind a name in a text, "" without a kind.
 function ns.AwardKindText(s, a)
     local kind = ns.AwardKind(s, a)
     return kind ~= "-" and (" (" .. kind .. ")") or ""
@@ -74,7 +62,6 @@ local function quality(e)
     return ok and tonumber(ns.Plain(q)) or type(known) == "table" and tonumber(known.q) or nil
 end
 
--- The id of the award of entry e: the same on every client that saw the roll.
 local function idOf(s, e)
     local n = 0
     for _, x in ipairs(s.rolls) do
@@ -85,7 +72,6 @@ local function idOf(s, e)
     return MARK .. ns.Checksum(key):sub(9, 16)
 end
 
--- The boss of a roll: the kill of its encounter in the loot history, else what every award is asked (ns.AwardBoss).
 local function sourceOf(s, e)
     local enc = type(e.hk) == "string" and tonumber(e.hk:match("^(%d+):"))
     if enc and enc > 0 then
@@ -96,8 +82,7 @@ local function sourceOf(s, e)
     return ns.AwardBoss(s, { item = e.item, t = e.t, src = "?" }) or "?"
 end
 
--- Makes the award of entry e in raid s. Returns "done" (there is one, or there will be none), "wait" (not readable
--- yet) or "open" (no winner). last: what is missing stays missing.
+-- Makes the award of entry e in raid s. Returns "done" (there is one, or there will be none), "wait" (not readable yet) or "open" (no winner).
 local function book(s, e, last)
     if e.award or e.nb then return "done" end
     if type(e.win) ~= "string" or e.win == "" or not tonumber(e.item) then return "open" end
@@ -109,7 +94,6 @@ local function book(s, e, last)
     if ns.FindAward(s, id) then return "done" end
     local note = L["Gruppenbeute"]
     if p and p.c then note = note .. ": " .. ns.GroupRolls.ChoiceText(p.c) .. (p.r and (" " .. p.r) or "") end
-    -- quiet: no undo step, no note in the chat, no word to other loot addons
     local a = ns.AwardsQuiet(ns.AddAwardTo, s, { id = id, name = e.win, item = e.item, kind = "-", src = sourceOf(s, e), t = e.t, note = note })
     if a and s == ns.Active() and ns.SyncNote then ns.SyncNote("add", s, { a = a }) end
     return "done"
@@ -138,7 +122,6 @@ end
 
 ns.Listen("GROUP_ROLL", function(s, e)
     if s ~= ns.Active() or not e.win then return end
-    -- the master looter over group loot: his item goes on to somebody else (known only while he leads)
     local master = ns.GroupLoot and ns.GroupLoot.Master and ns.GroupLoot.Master()
     if master and ns.SameName(master, e.win) then
         if not e.award then e.nb = true end
@@ -147,8 +130,7 @@ ns.Listen("GROUP_ROLL", function(s, e)
     if enabled() then later(s, e) end
 end)
 
--- After the login: results of a raid whose award a /reload cut off, and the raids an older version recorded without
--- them (its rolls have no quality; only where nobody handed anything out).
+-- After the login: results of a raid whose award a /reload cut off, and raids an older version recorded without them (only where nobody handed anything out).
 function GA.CatchUp()
     if not enabled() then return 0 end
     local n, from = 0, time() - LIM.days * 86400

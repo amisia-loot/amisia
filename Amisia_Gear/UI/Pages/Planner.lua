@@ -1,43 +1,19 @@
--- The page "Ausrüstungsplaner" (F-149, D-77, D-80, spec docs/specs/2026-11-08-hub-reiter.md), the first
--- page of the tab Ausrüstung and the one place of the own targets (the window "Ausrüstungsziele" went
--- into it, D-80). Left a panel on the dressing room's background of the own race: at its top the own
--- name, level and the gear page's spec picker; the doll (UI/GearDoll.lua, ns.GoalsKit, T.PLANNER.DOLL):
--- the model between two columns of eight slots as on the character frame, the weapons under it, each
--- slot the target (the own pick first, D-55), with "Angelegt" what is worn, with "Wunsch" the wish, in its quality's frame
--- (green: worn), beside it a square with the enchantment on the worn item or "+" (a click lists what
--- fits with its gain); under it the switch Ziele | Angelegt | Wunsch (the wishes: per slot the first by
--- priority, else what is worn), the score ("Wertung 350 · +130" over its
--- bar, the tooltip: now, the best at the level, the six biggest stat changes) and the red button "Vorlagen"
--- (Gear/Templates.lua, F-239: fill the empty rows, a plan per level, Pre-Raid, the simulation's sets, a pasted list;
--- last "Zurücksetzen", which was the button here before).
--- Right the tabs Vorschläge | Ziele | Wunschliste, a warning while an own pick is not used,
--- "Optionen" (weapon plan, sources, play style; its tooltip: why these weights) and the search box
--- (names, or an item link or id: that item as the own pick); under them the slot's name, "Stufe [lo]
--- - [hi]", Meine Stufe | Alle (Ziele: "N/17 Ziele" over its bar and the filters); the list: icon,
--- name, "Stufe N · source", the gain, the source's symbol and the wish star; Wunschliste groups the wishes
--- by where they come from (raid, dungeon, profession, zone), the place with the most first ("Wunsch" under
--- the doll opens it). Vorschläge starts with
--- "Deine Wahl" (the own pick with its X, "Überholt ... Übernehmen", "Passt nicht zum Waffenplan") and
--- ends with "+ N weitere ohne bekannte Quelle" when scanned gear of unknown source passes the list's
--- filters (Gear/NoSource.lua, F-175, D-107): a click (the setting bis.noSource, also under "Optionen")
--- puts them into the list by gain, each with "Quelle unbekannt" and a grey "?" for its source;
--- a click on a row makes it the own pick of its slot (again: lifts it). Ziele lists the slots by
--- section; a click shows that slot's suggestions. The side bar's marks are the catalog's set
--- categories (Gear/Catalog.lua): one shows that category's sets in the list instead. State in
--- settings.bis (planSlot, planTab, planLo, planHi, planFilter, planDoll, slotFilter: "all" for the list of
--- every slot, F-252); over the list on the tab Vorschläge the class crests and "Alle Plätze" (D-190); the set category, the open
--- set and the search text only in memory. Nothing is sent.
--- F-257 (D-188): a click on the own name at the top left lists the nine classes; another class makes the page that
--- class's plan (ns.BisWithPlan: its spec, weapon plan and picks in AmisiaDB.bis.plans, no ownership): the doll wears
--- its targets, "Plan für: <Klasse> · <Spec>" leads the list's title, Ziele and Wunschliste are grey, the score, the
--- enchant squares, the stars and the row menus go. The class is kept in memory only: after /reload the own one.
--- F-277 (D-207): a guild member's gear (ns.ShowMemberGear from the members page, Gear/MemberGear.lua): the head "<Name>
--- Stufe 60 · <Spec>" in the class colour, "Stand: jetzt" or "Stand: vor 3 Std." where the switch was, the doll with the
--- member's items (the tooltip of the item string: enchantment and random suffix), the score with the member's spec
--- (or the class's first) and items; the list one row per slot (name, "Kopf · Stufe 60", the share of the score; "leer"),
--- a grey note over it while asking ("Wird geladen ...", an older Amisia, not shared, nothing yet). Ziele, Wunschliste and
--- Vorlagen grey, no spec picker, options, search, enchant squares or "Alle Plätze"; the crests, "Meine (Name)",
--- ns.ShowPlanner and the side bar's marks leave it. The member is kept in memory only (planMember).
+-- The page "Ausrüstungsplaner" (F-149, D-77, D-80, docs/specs/2026-11-08-hub-reiter.md): first page of the tab Ausrüstung and
+-- the one place of the own targets. Left a panel on the dressing room's background of the own race: own name, level, the gear
+-- page's spec picker; the doll (UI/GearDoll.lua, ns.GoalsKit) with each slot's target, "Angelegt" (worn) or "Wunsch" (wish);
+-- enchant squares; the switch Ziele | Angelegt | Wunsch; the score bar; the button "Vorlagen" (Gear/Templates.lua, F-239).
+-- Right the tabs Vorschläge | Ziele | Wunschliste, "Optionen", the search box (names, or an item link/id: that item as the own
+-- pick), the slot's level range and the list (icon, name, "Stufe N · source", gain, source symbol, wish star). Vorschläge starts
+-- with "Deine Wahl" and may end with "+ N weitere ohne bekannte Quelle" (Gear/NoSource.lua, F-175, D-107, setting bis.noSource).
+-- A row click makes the item the own pick of its slot (again: lifts it). The side bar's marks are the catalog's set categories
+-- (Gear/Catalog.lua). State in settings.bis (planSlot, planTab, planLo, planHi, planFilter, planDoll, slotFilter: "all" = every
+-- slot, F-252); the class crests and "Alle Plätze" (D-190); set category, open set and search text only in memory. Nothing is sent.
+-- F-257 (D-188): a click on the own name lists the nine classes; another class makes the page that class's plan (ns.BisWithPlan:
+-- spec, weapon plan and picks in AmisiaDB.bis.plans, no ownership); Ziele, Wunschliste, score, enchant squares, stars and row
+-- menus go. The class is kept in memory only: after /reload the own one.
+-- F-277 (D-207): a guild member's gear (ns.ShowMemberGear from the members page, Gear/MemberGear.lua): head "<Name> Stufe 60 · <Spec>",
+-- "Stand: ..." where the switch was, the doll with the member's items, score with the member's spec, one list row per slot, a grey
+-- note while asking. Ziele, Wunschliste, Vorlagen, spec picker, options, search, enchant squares and "Alle Plätze" are off. Kept in memory only (planMember).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -53,20 +29,19 @@ local GREY, GREEN = T.GREY, "|cff4fd06a"
 local NORM = { FINGER2 = "FINGER1", TRINKET2 = "TRINKET1" }
 local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
 
--- The panel's width: LEFT_RATIO of the page's width now (D-71), LEFT_MIN to LEFT_MAX; the right half
--- starts GAP after it.
+-- The panel's width: LEFT_RATIO of the page's width (D-71), LEFT_MIN to LEFT_MAX; the right half starts GAP after it.
 local function leftW()
     local w = math.floor((T.PAGE_W_NOW or T.PAGE_W) * PL.LEFT_RATIO)
     return math.max(PL.LEFT_MIN, math.min(PL.LEFT_MAX, w))
 end
 
-local setCat, openSet   -- the set category of a side bar mark (nil: the tabs) and its open set
-local query = ""        -- the search text
-local planClass         -- F-257: the class planned for, nil the own character (memory only, D-188)
+local setCat, openSet
+local query = ""
+local planClass
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local function planned() return planClass ~= nil end
-local planMember        -- F-277: the guild member shown (full name), nil the own character (memory only)
-local memberStatus      -- what MemberGear.Ask or the last MEMBER_GEAR said about planMember
+local planMember
+local memberStatus
 -- Ziele, Wunschliste and the wish star are the own character's: not in a plan, not for a member
 local function ownOnly() return planClass ~= nil or planMember ~= nil end
 local function className(class)
@@ -74,9 +49,7 @@ local function className(class)
     return type(names) == "table" and names[class] or class
 end
 
----------------------------------------------------------------------------
 -- State
----------------------------------------------------------------------------
 
 local function state() return K.state() end
 local function ownLevel() return math.max(1, math.min(tonumber(UnitLevel("player")) or 1, Gear.Cap())) end
@@ -92,8 +65,6 @@ local function filter()
     local v = state().planFilter
     return FILTER_OK[v] and v or "all"
 end
--- the doll: the targets, what is worn ("Angelegt") or the wishes ("Wunsch"); an older saved
--- planWorn is "Angelegt"
 local DOLL_MODES = { worn = true, wish = true }
 local function dollMode()
     local st = state()
@@ -106,13 +77,11 @@ local function setDollMode(m)
     ns.Refresh()
 end
 local function shownTab()
-    -- a plan has neither goals nor wishes (F-257)
     if planClass then return "suggest" end
     local t = state().planTab
     return TABS[t] and t or "suggest"
 end
 
--- The level range of the list: saved, else 1 to the own level ("Meine Stufe", follows the level).
 local function range()
     local st = state()
     local lo, hi = tonumber(st.planLo), tonumber(st.planHi)
@@ -123,7 +92,6 @@ local function range()
     return lo, hi
 end
 
--- fn run in the plan of the chosen class (at the range's top), or for the own character (F-257).
 local function inPlan(fn)
     return function(...)
         local _, hi = range()
@@ -138,7 +106,6 @@ local function setRange(lo, hi)
     ns.Refresh()
 end
 
--- The chosen slot: the saved one, else the first with an upgrade, else the first.
 local function chosenSlot(res)
     local s = state().planSlot
     if ns.BIS_SLOT_NAME[s] then return s end
@@ -148,8 +115,7 @@ local function chosenSlot(res)
     return Gear.SLOTS[1].key
 end
 
--- The slot filter over the list (F-252): "all" shows every slot's best ones by slot (settings.bis.slotFilter),
--- nil the chosen slot alone; the second ring and trinket share the first one's symbol and group.
+-- The slot filter over the list (F-252): "all" shows every slot's best ones by slot (settings.bis.slotFilter), nil the chosen slot alone; the second ring and trinket share the first one's symbol and group.
 local function allSlots() return state().slotFilter == "all" end
 local SECOND = { FINGER2 = true, TRINKET2 = true }
 
@@ -158,8 +124,7 @@ local function wished(id)
     return c ~= nil and type(c.wish) == "table" and c.wish[id] ~= nil
 end
 
--- The slot a row's item becomes the own pick of: the chosen one when it fits there (both rings,
--- both trinkets), else the item's own.
+-- The slot a row's item becomes the own pick of: the chosen one when it fits there (both rings, both trinkets), else the item's own.
 local function pickSlot(slotKey, chosen)
     if slotKey and (NORM[slotKey] or slotKey) == (NORM[chosen] or chosen) then return chosen end
     return slotKey
@@ -171,11 +136,8 @@ local function hasPicks(o)
     return type(t) == "table" and next(t) ~= nil
 end
 
----------------------------------------------------------------------------
 -- A guild member's gear (F-277)
----------------------------------------------------------------------------
 
--- the rows of the member's list: the 17 rows of the targets, then the tabard (no shirt: not shared)
 local MEMBER_SLOTS = {}
 for _, sl in ipairs(Gear.SLOTS) do MEMBER_SLOTS[#MEMBER_SLOTS + 1] = { key = sl.key, inv = sl.inv, name = sl.name } end
 MEMBER_SLOTS[#MEMBER_SLOTS + 1] = { key = "TABARD", inv = 19, name = L["Wappenrock"] }
@@ -185,7 +147,6 @@ local function memberState()
     return MG and planMember and MG.Get(planMember) or nil
 end
 
--- The state's items: { [inventory slot] = { id, str (the client's item string) } }.
 local function memberItems(s)
     local MG, out = ns.MemberGear, {}
     for inv, c in pairs(s and type(s.items) == "table" and s.items or {}) do
@@ -196,7 +157,6 @@ local function memberItems(s)
     return out
 end
 
--- The member's spec as the gear data names it, or nil.
 local function memberSpec(s)
     if not (s and s.spec) then return nil end
     for _, sp in ipairs(Gear.Specs(s.class)) do
@@ -205,7 +165,6 @@ local function memberSpec(s)
     return nil
 end
 
--- Each worn item's score with the member's spec (else the class's first) at the member's level, and their sum.
 local function memberScores(s, items)
     local out, total = {}, 0
     local sp = memberSpec(s) or Gear.Specs(s.class)[1]
@@ -223,7 +182,6 @@ local function memberScores(s, items)
     return out, total
 end
 
--- The grey line while asking, or why nothing comes; nil once the state is there.
 local function memberNote(s)
     local st, name = memberStatus, planMember
     if st == "old" then return L["%s hat eine ältere Amisia-Version."]:format(name) end
@@ -233,7 +191,6 @@ local function memberNote(s)
     return nil
 end
 
--- "Stand: jetzt" (seen under a minute ago, or read through the inspect), else "Stand: vor 3 Std.".
 local function memberAge(s)
     local seen = tonumber(s.seen) or tonumber(s.at) or 0
     if s.live or time() - seen < 60 then return L["Stand: jetzt"] end
@@ -248,7 +205,6 @@ local function itemLevelOf(id)
     return type(f) == "function" and tonumber((select(5, f(id)))) or 0
 end
 
--- The list: the note, then a row per slot (the item or "leer").
 local function memberRows(s, items)
     local rows = {}
     local note = memberNote(s)
@@ -263,11 +219,8 @@ local function memberRows(s, items)
     return rows, total
 end
 
----------------------------------------------------------------------------
 -- The rows: suggestions, wishes, search hits, sets
----------------------------------------------------------------------------
 
--- What an item brings the own character, as a row: { id, slotKey, level, owned, gain, mine, upgrade, why }.
 local function measured(id, o, slotKey)
     local gain, sk, mine = ns.BisGain(id, o)
     local owned = ns.BisOwned(id)
@@ -281,8 +234,7 @@ local function measured(id, o, slotKey)
     return e
 end
 
--- Where a source is, as a group of the wish list: { key, label, art }: the raid or dungeon, the
--- profession, else the zone (quests, vendors, rares, world drops), else the source's own text.
+-- Where a source is, as a group of the wish list: { key, label, art }: the raid or dungeon, the profession, else the zone, else the source's own text.
 local function wishPlace(rec)
     local k = rec[1]
     if k == "D" or k == "X" then
@@ -299,10 +251,7 @@ local function wishPlace(rec)
     return nil
 end
 
--- The wishes by where they come from (the own sources, else all): each place counts a wish once,
--- the places with the most open wishes first; every wish stands under the first of its places in
--- that order, a wish of unknown source under "Quelle unbekannt", the wishes you have at the end
--- under "Schon da". Rows: a head { wishHead, label, count, art }, then its wishes.
+-- The wishes by where they come from (the own sources, else all): each place counts a wish once, the places with the most open wishes first; every wish stands under the first of its places in that order, unknown source under "Quelle unbekannt", wishes you have at the end under "Schon da". Rows: a head { wishHead, label, count, art }, then its wishes.
 local function wishRows(o)
     local list = ns.Wishes()
     local count, label, art, placesOf, recOf = {}, {}, {}, {}, {}
@@ -338,7 +287,6 @@ local function wishRows(o)
         end
         local g = groups[key]
         g[#g + 1] = w
-        -- the row names the source at its group's place
         w.rec = recOf[w.id][key]
     end
     for _, w in ipairs(list) do
@@ -373,11 +321,7 @@ local function wishRows(o)
     return rows, #list
 end
 
--- The suggestions of a slot in the level range: up to the own level the slot's ranking (the own
--- sources, exclusions and play style, ns.BisRanking), above it the same calculation at the range's
--- top (ns.BisFor); with the setting bis.epicWorld both with the epic world drops (marked world, ranked
--- lower, D-59 Nachtrag); kept per slot and range until the targets or the choice change. The first one that
--- is no world drop is the slot's best on the range ("BiS" in its line, F-252).
+-- The suggestions of a slot in the level range: up to the own level the slot's ranking (own sources, exclusions, play style, ns.BisRanking), above it the same calculation at the range's top (ns.BisFor); with bis.epicWorld both with epic world drops (marked world, ranked lower, D-59); kept per slot and range until the targets or the choice change. The first non-world-drop is the slot's best on the range ("BiS", F-252).
 local memo = { rows = {} }
 local function suggestions(res, o, slot, lo, hi)
     if memo.res ~= tostring(res) then memo.res, memo.rows = tostring(res), {} end
@@ -407,7 +351,7 @@ local function suggestions(res, o, slot, lo, hi)
             end
         end
     end
-    -- an epic world drop is never the target (D-59 Nachtrag): "BiS" is the best one besides them
+    -- an epic world drop is never the target (D-59): "BiS" is the best one besides them
     for _, r in ipairs(rows) do
         if not r.world then r.best = true break end
     end
@@ -421,7 +365,6 @@ local function noSuggestion(res, slot, lo, hi)
     return L["Für diesen Slot gibt es keine Option in den Daten."]
 end
 
--- An item link or an item id typed or pasted into the search box, else nil.
 local function linkedItem(text)
     if not text:find("%S") then return nil end
     local id = ns.ItemID(text)
@@ -429,9 +372,7 @@ local function linkedItem(text)
     return id and id > 0 and id or nil
 end
 
--- The line "Deine Wahl" over the suggestions (F-112): the own pick of the slot (also one kept but not
--- used) with the hint under it: not with the weapon plan, the character cannot wear it, or overtaken
--- by the ranking's best ("Übernehmen").
+-- The line "Deine Wahl" over the suggestions (F-112): the own pick of the slot (also one kept but not used) with the hint under it: not with the weapon plan, the character cannot wear it, or overtaken by the ranking's best ("Übernehmen").
 local function pickRow(res, chosen)
     local stored = ns.BisPick(chosen)
     local e = { pickRow = true, slot = chosen, stored = stored }
@@ -454,12 +395,10 @@ local function pickRow(res, chosen)
     return e
 end
 
--- The rows the list shows now and the line over it.
 local function listRows(res, o, chosen, lo, hi)
     local rows, title = {}, nil
     local linked = linkedItem(query)
     if linked then
-        -- an item link or id: that item, a click makes it the own pick (the field "Item-Link oder ID")
         local e = measured(linked, o)
         e.linkRow = true
         rows[1] = e
@@ -499,8 +438,6 @@ local function listRows(res, o, chosen, lo, hi)
         end
         if #rows == 0 then rows[1] = { note = L["Kein Platz mit diesem Filter."] } end
     elseif allSlots() then
-        -- every slot (F-252): its head (a click shows it alone), then its best ALL_N on the level range;
-        -- a row there becomes the own pick of its group's slot
         for _, sl in ipairs(Gear.SLOTS) do
             if not SECOND[sl.key] then
                 local shown = suggestions(res, o, sl.key, lo, hi)
@@ -518,11 +455,8 @@ local function listRows(res, o, chosen, lo, hi)
         title = L["Alle Plätze"]
     else
         rows[1] = pickRow(res, chosen)
-        -- the scanned gear of unknown source that passes the same filters: by gain among the others
-        -- while the setting is on, else only counted in the last line (D-107)
         local extra = NSR and NSR.For(chosen, o, res, lo, hi, tostring(res)) or {}
         local shown = suggestions(res, o, chosen, lo, hi)
-        -- an own set with every weight 0 (F-230) ranks nothing: say so instead of a list of zeros
         local ownSet = Gear.OwnOn(o.class, o.spec, o.kind) and select(2, Gear.OwnPick(o.class, o.spec))
         if ownSet and ns.OwnWeights and ns.OwnWeights.AllZero(ownSet) then shown, extra = { { note = L["Alle Gewichte sind 0."] } }, {} end
         if #extra > 0 and NSR.On() then shown = NSR.Merge(shown, extra) end
@@ -532,8 +466,7 @@ local function listRows(res, o, chosen, lo, hi)
         if #extra > 0 then rows[#rows + 1] = { more = #extra, on = NSR.On() } end
     end
     for _, e in ipairs(rows) do
-        -- a link or id becomes the chosen slot's pick (refused with the reason when it does not fit); whether it is
-        -- the pick now is read here, in the plan's scope (a row filled later while scrolling is outside it)
+        -- a link or id becomes the chosen slot's pick (refused with the reason when it does not fit); whether it is the pick now is read here, in the plan's scope (a row filled later while scrolling is outside it)
         if e.id then
             e.pickSlot = e.linkRow and chosen or (e.allView and e.slotKey) or pickSlot(e.slotKey, chosen)
             e.ownPick = ns.BisPick(e.pickSlot) == e.id
@@ -542,11 +475,8 @@ local function listRows(res, o, chosen, lo, hi)
     return rows, title
 end
 
----------------------------------------------------------------------------
 -- A row of the list
----------------------------------------------------------------------------
 
--- A symbol of the client (def: { atlas } or { file }) on tex, shown; hidden when the client lacks it.
 local function setArt(tex, def)
     if def and def.atlas and W.HasAtlas(def.atlas) then
         tex:SetAtlas(def.atlas, false)
@@ -568,9 +498,7 @@ end
 
 local function setStar(b, on) W.WishStar(b, on) end
 
--- The gain in percent of the worn item's score; with nothing worn in the slot "neu".
 local function gainOf(e)
-    -- a plan's pick is what its rows are measured against (F-257)
     if e.owned == "worn" then return GREEN .. (planned() and L["gewählt"] or L["angelegt"]) .. "|r" end
     if e.switch then return L["Wechsel"] end
     if type(e.gain) == "number" and e.gain > 0 and not (type(e.mine) == "number" and e.mine > 0) and not planned() then
@@ -579,8 +507,7 @@ local function gainOf(e)
     return DK.pctText(e.gain, e.mine, e.upgrade)
 end
 
--- A source as the row's line names it: "<Dungeon> - <Boss>", "<Beruf> <Rang>", "Quest: <Titel>"
--- (without its level and zone), else the gear page's short text.
+-- A source as the row's line names it: "<Dungeon> - <Boss>", "<Beruf> <Rang>", "Quest: <Titel>" (without level and zone), else the gear page's short text.
 local function sourceLine(rec, e, o)
     local k = rec and rec[1]
     if k == "D" or k == "X" then
@@ -595,8 +522,7 @@ local function sourceLine(rec, e, o)
     return K.sourceText(e.id, o)
 end
 
--- The grey line under the name: "Stufe 25 · Kral der Klingenhauer - Roogug", "Stufe 32 · Schneiderei
--- 150", "Quest: Endlich frei" (a quest without the level); a wish its slot first.
+-- The grey line under the name: "Stufe 25 · Kral der Klingenhauer - Roogug", "Stufe 32 · Schneiderei 150"; a wish its slot first.
 local function subOf(e, o, rec)
     local parts = {}
     if e.slotName then parts[#parts + 1] = e.slotName end
@@ -609,16 +535,13 @@ local function subOf(e, o, rec)
         src = e.why
     else
         src = sourceLine(rec, e, o)
-        -- no source at all (D-107): said instead of one
         if not rec and (src == nil or src == "") then src = L["Quelle unbekannt"] end
     end
     if src and src ~= "" then parts[#parts + 1] = src end
-    -- the slot's best on the level range first, in gold (F-252)
     local head = e.best and (T.GOLD_TEXT .. "BiS|r" .. (#parts > 0 and (GREY .. " · |r") or "")) or ""
     return head .. GREY .. table.concat(parts, " · ") .. "|r"
 end
 
--- The symbol of a source's kind; a crafted item the profession's own icon.
 local function srcArt(rec)
     if not rec then return nil end
     if rec[1] == "C" and ns.Prof and ns.Prof.ICONS and ns.Prof.ICONS[rec[2]] then
@@ -627,9 +550,7 @@ local function srcArt(rec)
     return PL.SRC_ICONS[rec[1]]
 end
 
--- What a click on a row's source symbol opens (F-157): a dungeon or raid at the boss that drops the
--- item, a crafted item's recipe on the page Berufe, a quest's reward the quest on the page Quests
--- (F-348). Returns the action and its tooltip line, or nil.
+-- What a click on a row's source symbol opens (F-157): a dungeon or raid at the boss that drops the item, a crafted item's recipe on the page Berufe, a quest reward's quest on the page Quests (F-348). Returns the action and its tooltip line, or nil.
 local function srcAction(rec, id)
     if not (rec and id) then return nil end
     if rec[1] == "D" or rec[1] == "X" then
@@ -644,7 +565,6 @@ local function srcAction(rec, id)
             return function() ns.ShowRecipe(skill, r.spell) end, L["Klick: das Rezept unter Berufe öffnen."]
         end
     elseif rec[1] == "Q" and tonumber(rec[7]) and tonumber(rec[7]) > 0 then
-        -- F-348: the quest on the page Quests (module "Quests"); without the module what turns it on
         local qid = tonumber(rec[7])
         if ns.ShowQuest then
             return function()
@@ -674,7 +594,6 @@ local function setIcon(r, id, link)
     DK.setRing(r.frame, c[1], c[2], c[3])
 end
 
--- "Deine Wahl: <item>" with its source, or the line without a pick; the red X, "Übernehmen".
 local function fillPickRow(r, e)
     hideItemParts(r)
     if e.stored then
@@ -692,7 +611,6 @@ local function fillPickRow(r, e)
     r.sel:Show()
 end
 
--- A slot of the goals list: its target (or the worn item where the slot has none), "Kopf · source".
 local function fillGoalRow(r, e, o)
     local opt = e.opt
     if not opt then
@@ -715,8 +633,7 @@ local function fillGoalRow(r, e, o)
     if e.chosen then r.sel:Show() end
 end
 
--- A slot of a member's list (F-277): the item in its quality's ring, "Kopf · Stufe 60", its share of the score; an
--- empty slot its art and "leer".
+-- A slot of a member's list (F-277): the item in its quality's ring, "Kopf · Stufe 60", its share of the score; an empty slot its art and "leer".
 local function fillMemberRow(r, e)
     hideItemParts(r)
     if not e.id then
@@ -736,8 +653,6 @@ local function fillMemberRow(r, e)
     if e.score and e.total > 0 then r.gain:SetText(("%d %%"):format(math.floor(e.score / e.total * 100 + 0.5))) end
 end
 
--- The right end of the name and its line: before the gain (an item), before the X and "Übernehmen"
--- ("Deine Wahl") or the row's end (a head, a note).
 local function textRight(r, right)
     if r.textAt == right then return end
     r.textAt = right
@@ -773,7 +688,6 @@ local function fillRow(r, e)
         return fillGoalRow(r, e, o)
     end
     if e.slotHead then
-        -- a slot's head in the list of all slots (F-252): the slot's symbol, its name, how many
         hideItemParts(r)
         r.frame:Show()
         r.icon:SetTexture(PL.SLOT_ART[e.slotHead] or DK.QUESTION)
@@ -814,16 +728,13 @@ local function fillRow(r, e)
     local own = e.pickSlot ~= nil and e.ownPick == true
     local rec = e.rec or firstSource(e.id, o)
     local mark = rec and rec[1] == "Q" and (" " .. PL.QUEST_MARK) or ""
-    -- an epic world drop (D-59 Nachtrag): its tag after the name
     if e.world then mark = mark .. "  " .. T.ORANGE .. L["Weltdrop"] .. "|r" end
     r.name:SetText((own and DK.ownMark() or "") .. (e.piece and "  " or "") .. K.itemText(e.id) .. mark)
     r.sub:SetText(subOf(e, o, rec))
     r.gain:SetText(gainOf(e))
     setArt(r.src, srcArt(rec))
-    -- no source at all: a grey "?" where the symbol sits, nothing to click (D-107)
     r.srcQ:SetShown(rec == nil)
     setStar(r.star, wished(e.id))
-    -- the wish list is the own character's (F-257)
     r.star:SetShown(not planned())
     if own then r.sel:Show() end
 end
@@ -832,7 +743,6 @@ local function rowTip(self)
     local e = self.item
     if not e or e.note or e.header or e.wishHead or e.slotHead then return end
     if e.memberRow then
-        -- the member's item string: its enchantment and random suffix (F-277)
         if not e.str then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(e.str)
@@ -874,13 +784,11 @@ end
 local function rowClick(self, button)
     local e = self.item
     if not e or e.note or e.header or e.wishHead then return end
-    -- a member's item (F-277): Shift and Ctrl as everywhere, nothing becomes an own pick
     if e.memberRow then
         if e.id then K.modifiedClick(e.id) end
         return
     end
     if e.slotHead then
-        -- the slot alone (F-252)
         local st = state()
         st.planSlot, st.slotFilter = e.slotHead, nil
         ns.Refresh()
@@ -900,7 +808,6 @@ local function rowClick(self, button)
             return
         end
         if e.opt and K.modifiedClick(e.opt.id) then return end
-        -- a slot of the goals list: its suggestions
         local st = state()
         st.planSlot, st.planTab, st.slotFilter = e.key, "suggest", nil
         ns.Refresh()
@@ -912,7 +819,6 @@ local function rowClick(self, button)
         return
     end
     if button == "RightButton" then
-        -- the menu (wish, exclusions, compare) acts on the own character: not in a plan (F-257)
         if not planned() then W.Menu(self, K.menuEntries({ id = e.id, wished = wished(e.id) }, ns.BisOpts())) end
         return
     end
@@ -922,16 +828,13 @@ local function rowClick(self, button)
         ns.msg(e.why or L["Das kann dein Charakter nicht tragen."])
         return
     end
-    -- a click makes it the own pick of its slot, a second lifts it
     local ok, why = ns.BisSetPick(slot, (ns.BisPick(slot) ~= e.id) and e.id or nil)
     if not ok and why then ns.msg(why) end
-    -- a link or id taken: the box is free again
     if ok and e.linkRow then query = "" ns.Refresh() end
 end
 
 local function buildRow(r)
     r.sel = W.SelectBar(r)
-    -- the icon in its quality's frame
     r.frame = CreateFrame("Frame", nil, r)
     r.frame:SetSize(PL.ROW_ICON, PL.ROW_ICON)
     r.frame:SetPoint("LEFT", PL.ICON_X, 0)
@@ -939,8 +842,7 @@ local function buildRow(r)
     r.icon:SetPoint("TOPLEFT", PL.ROW_EDGE, -PL.ROW_EDGE)
     r.icon:SetPoint("BOTTOMRIGHT", -PL.ROW_EDGE, PL.ROW_EDGE)
     r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    DK.roundIcon(r.frame, PL.DOLL, r.icon)   -- the thin rounded ring of the slots (D-81 Nachtrag)
-    -- the right end: the gain, the source's symbol, the star
+    DK.roundIcon(r.frame, PL.DOLL, r.icon)
     local starX = PL.END
     local srcX = starX + PL.STAR + PL.END
     local gainX = srcX + PL.SRC + PL.END
@@ -955,7 +857,6 @@ local function buildRow(r)
     r.gain = W.Text(r, T.FONT.body, PL.GAIN_W)
     r.gain:SetPoint("RIGHT", -gainX, 0)
     r.gain:SetJustifyH("RIGHT")
-    -- the source's symbol: a click opens the dungeon at its boss or the recipe (F-157)
     r.srcBtn = CreateFrame("Button", nil, r)
     r.srcBtn:SetSize(PL.SRC, PL.SRC)
     r.srcBtn:SetPoint("RIGHT", -srcX, 0)
@@ -1000,7 +901,6 @@ local function buildRow(r)
         GameTooltip:Show()
     end)
     r.star:SetScript("OnLeave", K.hideTip)
-    -- "Deine Wahl": the red X lifts the own pick, "Übernehmen" takes the overtaking item
     r.del = W.ResetButton(r, T.RESET, inPlan(function(self)
         local e = self:GetParent().item
         if e and e.pickRow then ns.BisSetPick(e.slot, nil) end
@@ -1021,13 +921,10 @@ local function buildRow(r)
     r:SetScript("OnLeave", K.hideTip)
 end
 
----------------------------------------------------------------------------
 -- The doll's enchant squares (Gear/Enchants.lua: the worn item's enchantment and what fits it)
----------------------------------------------------------------------------
 
 local enchKey, enchBy
--- The enchantment data of every slot (ns.Enchants.ForSlot, false: none), read again only when what
--- is worn or the scores change.
+-- The enchantment data of every slot (ns.Enchants.ForSlot, false: none), read again only when what is worn or the scores change.
 local function enchAll()
     local E = ns.Enchants
     local links = { tostring(ns.BisStamp()) }
@@ -1035,7 +932,7 @@ local function enchAll()
     local k = table.concat(links, "|")
     if k == enchKey and enchBy then return enchBy end
     local by = {}
-    local o = ns.BisOpts and ns.BisOpts() or nil   -- once for all 17 slots
+    local o = ns.BisOpts and ns.BisOpts() or nil
     for _, sl in ipairs(Gear.SLOTS) do
         ns.Pause()
         local ok, v = pcall(E and E.ForSlot or function() end, sl.key, o)
@@ -1060,8 +957,7 @@ local function enchTip(self)
     GameTooltip:Show()
 end
 
--- The menu of a square: the enchantments that fit, the best first (a click sets the map target to
--- the recipe's trainer or vendor, Shift links it).
+-- The menu of a square: the enchantments that fit, the best first (a click sets the map target to the recipe's trainer or vendor, Shift links it).
 local function enchMenu(self)
     local ench = self.data
     if not ench then return end
@@ -1079,8 +975,7 @@ local function enchMenu(self)
     W.Menu(self, out)
 end
 
--- A square beside a slot of the doll (towards the model; above a weapon); not for the shirt and
--- the tabard.
+-- A square beside a slot of the doll (towards the model; above a weapon); not for shirt and tabard.
 local function decorate(b, side)
     if not ns.BIS_SLOT_NAME[b.key] then return end
     local q = CreateFrame("Button", nil, b:GetParent())
@@ -1126,23 +1021,18 @@ local function fillEnch(q, ench)
     q:Show()
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 
 local function choose(key)
-    -- a member's doll chooses nothing (F-277)
     if planMember then return end
     local st = state()
     st.planSlot, st.slotFilter = key, nil
-    -- "Klick auf einen Platz: seine Vorschläge" (the goals keep their tab: the click marks the row there)
     if st.planTab == "wish" then st.planTab = "suggest" end
     setCat, openSet, query = nil, nil, ""
     ns.Refresh()
 end
 
--- The dressing room's background of the own race in four parts over the panel (FrameXML
--- DressUpFrame), the shade over it; without the client's file only the dark ground.
+-- The dressing room's background of the own race in four parts over the panel (FrameXML DressUpFrame), the shade over it; without the client's file only the dark ground.
 local function buildPanel(f)
     local p = CreateFrame("Frame", nil, f)
     p:SetPoint("TOPLEFT", 0, 0)
@@ -1172,7 +1062,6 @@ local function buildPanel(f)
     p.shade:SetAllPoints()
     p.shade:SetColorTexture(PL.SHADE[1], PL.SHADE[2], PL.SHADE[3], PL.SHADE[4])
     p.edges = W.Border(p, T.HUB.LINE[1], T.HUB.LINE[2], T.HUB.LINE[3], T.HUB.LINE[4])
-    -- the width: the parts keep their share
     function p.SetPanelWidth(w)
         p:SetWidth(w)
         local x = math.floor(w * B.W[1] / (B.W[1] + B.W[2]) + 0.5)
@@ -1183,7 +1072,6 @@ local function buildPanel(f)
     return p
 end
 
--- The race's background: its file, else another race's (RACES in turn), else none (the ground stays).
 local function fillPanel(p)
     local race = UnitRace and select(2, UnitRace("player"))
     race = type(race) == "string" and race ~= "" and race or PL.BG.RACES[1]
@@ -1209,8 +1097,7 @@ local function fillPanel(p)
     end
 end
 
--- The score under the doll (F-111): "Wertung 350 · +130" over a bar up to "Bestes auf Stufe N"
--- with a line at "jetzt"; the tooltip: now, the best, the six biggest stat changes.
+-- The score under the doll (F-111): "Wertung 350 · +130" over a bar up to "Bestes auf Stufe N"; tooltip: now, the best, the six biggest stat changes.
 local function scoreTip(self)
     local s = self.summary
     if not s then return end
@@ -1297,9 +1184,7 @@ local function warnTip(self)
     GameTooltip:Show()
 end
 
--- The menu "Optionen": the weapon plan (ns.BisSetPlan), the gear page's source switches
--- (ns.BisOpts().sources, saved; a click turns one on or off for every target) and the play style's
--- menu (F-124).
+-- The menu "Optionen": the weapon plan (ns.BisSetPlan), the gear page's source switches (ns.BisOpts().sources, saved) and the play style's menu (F-124).
 local SRC_LABEL = { X = "Raids", D = "Dungeons", Q = "Quests", C = L["Berufe"], V = L["Händler"], P = "PvP", W = L["Welt"], A = "AH" }
 local function optionsMenu(self)
     local o = ns.BisOpts()
@@ -1319,29 +1204,24 @@ local function optionsMenu(self)
     if NSR then
         out[#out + 1] = { (NSR.On() and CHECK or "") .. L["Items ohne bekannte Quelle"], function() NSR.SetOn(not NSR.On()) end }
     end
-    -- the epic world drops in the suggestions (setting bis.epicWorld, D-59 Nachtrag)
     out[#out + 1] = { (o.worldEpic and CHECK or "") .. L["Epische Weltdrops vorschlagen"], function()
         ns.Set("bis.epicWorld", not ns.BisOpts().worldEpic)   -- l10n-ok: setting key
         if ns.Refresh then ns.Refresh() end
     end }
-    -- the play style and the own weights are the own character's: not in a plan (F-257)
     local n = ns.PlayStyle.Count()
     if not planned() then
         out[#out + 1] = { n > 0 and L["Spielstil (%d) ..."]:format(n) or L["Spielstil ..."], function() W.Menu(self, K.styleEntries(self)) end }
     end
-    -- the own weights (F-230): their window beside the planner, the suggestions stay in sight
     if ns.ShowWeights and not planned() then
         out[#out + 1] = { (Gear.OwnOn(o.class, o.spec, o.kind) and CHECK or "") .. L["Gewichte ..."], function() ns.ShowWeights() end,
             tipTitle = L["Gewichte"], tip = L["Eigene Gewichte je Spezialisierung: eintippen, einfügen oder aus einer Vorlage der Simulation übernehmen."] }
     end
-    -- each entry runs later, in the plan in scope now
     for _, e in ipairs(out) do
         if type(e[2]) == "function" then e[2] = ns.BisPlanBound(e[2]) end
     end
     W.Menu(self, out)
 end
 
--- Its tooltip: the weapon plan as the targets show it, the play style, why these weights (ns.BisWhy).
 local function optionsTip(self)
     local f = self:GetParent()
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -1355,7 +1235,6 @@ local function optionsTip(self)
     GameTooltip:Show()
 end
 
--- The spec picker: the own (with "aus den Talenten"), a plan's only its class's specs (F-257).
 local function fillSpecPicker(picker, o)
     if not planned() then return K.fillSpec(picker, o) end
     local values = {}
@@ -1364,14 +1243,12 @@ local function fillSpecPicker(picker, o)
     picker:SetValue(o.spec)
 end
 
--- Plans for class (nil: the own character, F-257).
 local function choosePlan(class)
     if class ~= planClass or planMember then setCat, openSet, query = nil, nil, "" end
     planClass, planMember, memberStatus = class, nil, nil
     ns.Refresh()
 end
 
--- The menu of the name (F-257): the own character, then the nine classes in their colours; the one shown checked.
 local function classMenu(self)
     local _, mine = UnitClass("player")
     local name = ns.Plain(UnitName("player")) or "?"
@@ -1389,18 +1266,15 @@ local function classMenu(self)
     W.Menu(self, out)
 end
 
--- the small arrow after the name (F-257: a click lists the classes)
 local function whoArrow()
     return W.HasAtlas(PL.WHO_ARROW) and ("|A:%s:%d:%d|a"):format(PL.WHO_ARROW, PL.WHO_ARROW_SIZE, PL.WHO_ARROW_SIZE)
         or ("|T%s:%d:%d|t"):format(PL.WHO_ARROW_OLD, PL.WHO_ARROW_SIZE, PL.WHO_ARROW_SIZE)
 end
 
 local function fillHead(f, o, res)
-    -- what a member's view hides (F-277)
     for _, w in ipairs({ f.spec, f.optLink, f.search }) do w:Show() end
     fillSpecPicker(f.spec, o)
-    -- the name (or the planned class) with a small arrow where the dot was: a click lists the classes (F-257);
-    -- name and picker centred in the panel's head
+    -- the name (or the planned class) with a small arrow: a click lists the classes (F-257); name and picker centred in the panel's head
     local arrow = whoArrow()
     if planned() then
         f.who:SetText(ns.ClassColored(className(planClass), planClass) .. arrow)
@@ -1445,8 +1319,7 @@ local function showParts(f, list, on)
     for _, k in ipairs(list) do f[k]:SetShown(on) end
 end
 
--- The second row: the slot's name and the level range; on the tab Ziele "N/17 Ziele" over its bar
--- and the filters Alle / Zu holen / Tasche / Ohne Verz.
+-- The second row: the slot's name and the level range; on the tab Ziele "N/17 Ziele" over its bar and the filters Alle / Zu holen / Tasche / Ohne Verz.
 local function fillRange(f, lo, hi, title, res)
     local goals = shownTab() == "goals" and not setCat and not query:find("%S")
     showParts(f, RANGE_PARTS, not goals)
@@ -1481,10 +1354,7 @@ local function fillRange(f, lo, hi, title, res)
     f:Place(2, { f.room, { f.title, gap = PL.GAP, fill = true } }, { f.lvl, f.lo, f.dash, f.hi, f.mine, f.all })
 end
 
--- The row over the list on the tab Vorschläge (not while searching or showing sets): the class crests (F-257: the own
--- class first, the one planned for in its gold frame, the others dimmed) and at its right end "Alle Plätze" (F-252: every
--- slot's best by slot; a slot is chosen on the model). The crests shrink in a narrow window. The list starts a row lower
--- while it shows. (2.122.0 had a symbol per slot here, D-186; gone with D-190.)
+-- The row over the list on the tab Vorschläge (not while searching or showing sets): the class crests (F-257: the own class first, the planned one in a gold frame, others dimmed) and at the right end "Alle Plätze" (F-252). The crests shrink in a narrow window.
 local function placeClassBar(f, on)
     f.slotAll:SetShown(on and not planMember)
     for _, b in ipairs(f.classIcons) do b:SetShown(on) end
@@ -1492,7 +1362,6 @@ local function placeClassBar(f, on)
     if on then
         f.slotAll:SetOn(allSlots())
         local _, mine = UnitClass("player")
-        -- a member's view (F-277): none framed, a click leaves it
         local shown = not planMember and (planClass or mine) or nil
         local n = #f.classIcons
         local right = (T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM
@@ -1522,7 +1391,6 @@ local function placeClassBar(f, on)
     end
 end
 
--- a level box: a whole number from 1 to the data's cap, the other end follows
 local function levelBox(f, isLo)
     return W.TimeBox(f, PL.LEVEL_W, function(text)
         local v = tonumber(text)
@@ -1547,7 +1415,6 @@ local prepareOwn = inPlan(function()
     enchAll()
 end)
 
--- The own character or a plan (F-257).
 local refreshOwn = inPlan(function(f)
     K.namesFresh()
     local o = ns.BisOpts()
@@ -1555,14 +1422,12 @@ local refreshOwn = inPlan(function(f)
     local chosen = chosenSlot(res)
     local lo, hi = range()
     local plan = planned()
-    -- what a member's view changed (F-277)
     f.memberAge:Hide()
     f.score.bar:Show()
     f.tpl:SetEnabled(true)
     f.tpl:SetAlpha(1)
     fillPanel(f.panel)
     fillHead(f, o, res)
-    -- a plan's doll wears its targets only; no switch, no score, no enchantments (they are the own character's)
     local m = plan and "plan" or dollMode()
     f.doll.noMenu = plan
     DK.fillDoll(f.doll, res, m, chosen)
@@ -1589,8 +1454,7 @@ local refreshOwn = inPlan(function(f)
     f.list:SetItems(rows)
 end)
 
--- The head of a member's view (F-277): "<Name> Stufe 60 · <Spec>" in the class colour with the arrow (the classes and
--- "Meine"), centred; the tabs Ziele and Wunschliste grey; no spec picker, options, search or warning.
+-- The head of a member's view (F-277): "<Name> Stufe 60 · <Spec>" in the class colour with the arrow, centred; the tabs Ziele and Wunschliste grey; no spec picker, options, search or warning.
 local function fillMemberHead(f, s)
     for _, w in ipairs({ f.spec, f.optLink, f.search, f.warn }) do w:Hide() end
     local text = planMember
@@ -1618,7 +1482,6 @@ local function fillMemberHead(f, s)
     f:Place(1, { f.headLeft, { f.tabSuggest, gap = PL.GAP }, f.tabGoals, f.tabWish })
 end
 
--- A guild member's gear (F-277): the doll wears it, the score is the member's, the list a row per slot.
 local function memberRefresh(f)
     K.namesFresh()
     local s = memberState()
@@ -1641,7 +1504,6 @@ local function memberRefresh(f)
     f.memberAge:SetShown(s ~= nil)
     f.tpl:SetEnabled(false)
     f.tpl:SetAlpha(PL.OFF_ALPHA)
-    -- the second row: whose gear it is
     showParts(f, RANGE_PARTS, false)
     showParts(f, GOAL_PARTS, false)
     f.title:SetText(ns.ClassColored(L["Ausrüstung von %s"]:format(planMember), s and s.class))
@@ -1657,16 +1519,13 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
     available = function() return Gear.Available() end,
     create = function(parent)
         local f = W.Page(parent)
-        -- leaving the page (another page, the window closed) leaves a member's view: back to the own character
         f:HookScript("OnHide", function() planMember, memberStatus = nil, nil end)
-        -- the panel first: the head row's name and picker and the doll draw over it
         f.panel = buildPanel(f)
         f:Bands({ "row", "row" })
         f.headLeft = CreateFrame("Frame", nil, f.panel)
         f.headLeft:SetSize(leftW(), LAY.ROW_H)
         f.headLeft:Show()
         f.who = W.Text(f.headLeft, T.FONT.title, 100)
-        -- the name with its arrow opens the classes (F-257)
         f.whoBtn = CreateFrame("Button", nil, f.headLeft)
         f.whoBtn:SetAllPoints(f.who)
         f.whoBtn:SetScript("OnClick", classMenu)
@@ -1721,7 +1580,6 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
             ns.Refresh()
         end, L["Item suchen ..."])
         W.Tooltip(f.search, L["Item suchen ..."], L["Ein Name sucht alle Items; ein Item-Link (Shift-Klick) oder eine ID: ein Klick macht es zu deiner Wahl für den gewählten Platz."])
-        -- typing searches after a short pause
         f.search:HookScript("OnTextChanged", function(self, user)
             if not user then return end
             local text = self:GetText()
@@ -1732,7 +1590,6 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
                 end
             end)
         end)
-        -- a link Shift-clicked while the box has the focus goes into it (the field "Item-Link oder ID")
         local function takeLink(link)
             if type(link) == "string" and f.search:HasFocus() then
                 f.search:SetText(link)
@@ -1749,7 +1606,6 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
             end
         end
         f.takeLink = takeLink
-        -- the second row: the slot's name (or the set category) and the level range
         f.room = CreateFrame("Frame", nil, f)
         f.room:SetSize(leftW(), 1)
         f.room:Show()
@@ -1765,7 +1621,6 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         f.mine = W.Tab(f, L["Meine Stufe"], function() setRange(1, ownLevel()) end)
         W.Tooltip(f.mine, L["Meine Stufe"], L["Stufe 1 bis deine Stufe: alles, was du jetzt tragen kannst."])
         f.all = W.Tab(f, L["Alle"], function() setRange(1, Gear.Cap()) end)
-        -- the tab Ziele: the progress over its bar of 17 parts, the filters
         f.prog = CreateFrame("Frame", nil, f)
         f.prog:SetSize(PL.PROG_W, LAY.ROW_H)
         f.prog.text = W.Text(f.prog, T.FONT.title, PL.PROG_W)
@@ -1804,13 +1659,11 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         W.Tooltip(f.fench, L["Ohne Verzauberung"], L["Angelegte Items in verzauberbaren Slots ohne Verzauberung (dieselbe Prüfung wie der Raid-Check). Nur ein Hinweis, keine Empfehlung."])
         for _, b in ipairs({ f.tabSuggest, f.tabGoals, f.tabWish, f.mine, f.all }) do W.FitChip(b) end
         for _, fs in ipairs({ f.lvl, f.dash }) do fs:SetWidth(math.ceil((fs:GetStringWidth() or 0) + 2)) end
-        -- the doll in the panel
         f.doll = DK.buildDoll(f.panel, PL.DOLL, { onChoose = choose, decorate = decorate })
         f.doll:SetPoint("TOPLEFT", PL.PAD, -PL.DOLL_Y)
         f.doll.SetDollWidth(leftW() - 2 * PL.PAD)
         f.doll.doneEdge = true
-        -- "Vorlagen" (F-239): a whole set of own picks in one go; its last entry "Zurücksetzen" (before F-239 the
-        -- button here) takes every own pick away
+        -- "Vorlagen" (F-239): a whole set of own picks in one go; its last entry "Zurücksetzen" takes every own pick away
         f.tpl = W.Button(f.panel, L["Vorlagen"], PL.RESET_W, inPlan(function(self)
             local out = ns.GearTemplates.MenuEntries()
             out[#out + 1] = { L["Zurücksetzen"], hasPicks(ns.BisOpts()) and ns.BisPlanBound(resetPicks) or nil,
@@ -1819,11 +1672,9 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         end))
         W.FitChip(f.tpl, PL.RESET_W)
         f.tpl:SetPoint("BOTTOMRIGHT", f.panel, "BOTTOMRIGHT", -PL.PAD, PL.PAD)
-        -- under the weapons the switch Ziele | Angelegt | Wunsch, at the bottom left the score
         f.showGoals = W.Tab(f.panel, L["Ziele"], function() setDollMode("goals") end)
         f.showWorn = W.Tab(f.panel, L["Angelegt"], function() setDollMode("worn") end)
         f.showWish = W.Tab(f.panel, L["Wunsch##Knopf"], function()
-            -- the wish list beside it, by where the wishes come from
             state().planTab = "wish"
             setCat, openSet, query = nil, nil, ""
             setDollMode("wish")
@@ -1836,19 +1687,15 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         W.FitChip(f.showWish)
         buildScore(f)
         f.score:SetPoint("BOTTOMLEFT", f.panel, "BOTTOMLEFT", PL.PAD, PL.PAD)
-        -- a member's view (F-277): "Stand: vor 3 Std." where the switch is
         f.memberAge = W.Text(f.panel, T.FONT.text)
         f.memberAge:SetJustifyH("CENTER")
         f.memberAge:Hide()
         W.Tooltip(f.tpl, L["Vorlagen"], function()
             return planMember and L["Nur für deinen Charakter."] or L["Alle Plätze auf einmal füllen: das Beste für eine Stufe, Pre-Raid, ein Set der Simulation oder eine eingefügte BiS-Liste. Danach kannst du jeden Platz ändern. Zuletzt: Zurücksetzen."]
         end)
-        -- the list in the right half, down to the page's bottom
         f:Footer({ { "help", help = true } })
         f.help:SetText(L["Klick auf einen Platz: seine Vorschläge. Klick auf eine Zeile: deine Wahl für den Platz, nochmal: aufheben. Stern: Wunschliste. Das Quadrat neben einem Platz: die Verzauberung."])
         f.list = W.List(f, PL.MIN_ROWS, PL.ROW_H, buildRow, fillRow)
-        -- over the list (F-257, D-190): the class crests, the own first, a click plans for that class; "Alle Plätze" at
-        -- the right end (F-252), a second click shows the chosen slot again
         f.slotAll = W.Tab(f, L["Alle Plätze"], function()
             local st = state()
             st.slotFilter = (st.slotFilter ~= "all") and "all" or nil
@@ -1881,7 +1728,6 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
             f.classIcons[#f.classIcons + 1] = b
         end
         f.slotAll:Hide()
-        -- the split follows the page's width (D-71): the panel, the doll, the right half and its list
         local function layout()
             local lw = leftW()
             f.panel.SetPanelWidth(lw)
@@ -1916,7 +1762,6 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         if planMember then return memberRefresh(f) end
         return refreshOwn(f)
     end,
-    -- the side bar's marks: the set categories with their counts on the level range, Ruf in a block of its own
     jumps = function()
         local lo, hi = range()
         local out = {}
@@ -1929,16 +1774,14 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
     jump = function(f, key)
         if not Cat.ValidCat(key) then return end
         setCat, openSet, query = key, nil, ""
-        planMember, memberStatus = nil, nil   -- the own sets (F-277)
+        planMember, memberStatus = nil, nil
         if f.search then f.search:SetText("") end
         ns.Refresh()
     end }
 
--- Opens the page: view "suggest" or "wish" (the tab), "sets" with a category of the catalog, "search"
--- with a text; slotKey: the chosen slot.
+-- Opens the page: view "suggest" or "wish" (the tab), "sets" with a catalog category, "search" with a text; slotKey: the chosen slot.
 function ns.ShowPlanner(view, arg, slotKey)
     local st = state()
-    -- opened from elsewhere (the gear page, a command, the goals): the own character (F-257, F-277)
     planClass, planMember, memberStatus = nil, nil, nil
     if view == "suggest" or view == "wish" or view == "goals" then
         st.planTab, setCat, openSet, query = view, nil, nil, ""
@@ -1951,8 +1794,7 @@ function ns.ShowPlanner(view, arg, slotKey)
     if ns.ShowPage then ns.ShowPage("planner") end
 end
 
--- Opens the page with a guild member's gear (F-277, the members page's menu): asks for it (MemberGear.Ask; online: as
--- the roster says) and shows at once what is there, else what happens ("Wird geladen ...").
+-- Opens the page with a guild member's gear (F-277, the members page's menu): asks for it (MemberGear.Ask) and shows at once what is there, else what happens ("Wird geladen ...").
 function ns.ShowMemberGear(name, online)
     local MG = ns.MemberGear
     name = ns.FullName(name)
@@ -1963,17 +1805,13 @@ function ns.ShowMemberGear(name, online)
     if ns.ShowPage then ns.ShowPage("planner") end
 end
 
--- What changes the targets, the wishes or the own items: shown at once while the page is open (the
--- own items with the next frame); item names that arrive fill the rows again (and the search's hits).
+-- What changes the targets, the wishes or the own items: shown at once while the page is open (the own items with the next frame); item names that arrive fill the rows again (and the search's hits).
 local function onPage() return ns.CurrentPage and ns.CurrentPage() == "planner" end
 ns.Listen("BIS_CHANGED", function() if onPage() then ns.Refresh() end end)
--- a plan's spec, weapon plan or picks (F-257): only this page shows them
 ns.Listen("BIS_PLAN_CHANGED", function() if onPage() then ns.Refresh() end end)
--- the planner picked in the side bar or a top tab: the own character, not a member's view left open (F-277)
 ns.Listen("PAGE_CHOSEN", function(key)
     if key == "planner" and planMember then planMember, memberStatus = nil, nil end
 end)
--- the shown member's gear came, or why not (F-277)
 ns.Listen("MEMBER_GEAR", function(name, status)
     if not (planMember and ns.SameName(name, planMember)) then return end
     memberStatus = status
@@ -1984,7 +1822,6 @@ local namesDue = false
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
     if namesDue or not onPage() or not (K.nameMissing() or query:find("%S")) then return end
     namesDue = true
-    -- a search takes the names that came in once a second (each answer would else start a full search)
     C_Timer.After(query:find("%S") and 1 or 0.3, function()
         namesDue = false
         memo.key = nil

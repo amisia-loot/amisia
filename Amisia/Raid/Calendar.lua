@@ -1,14 +1,9 @@
--- Amisia calendar reading (D-42, spec 2026-10-10 parts G and H): the guild events of the game
--- calendar and the invite list of one of them, read only. Shared by the raid lineup (part G: the
--- officer reads the sign-ups of an event), the raid sign-up (part H: the raider sees the coming
--- dates) and the calendar probe (/amisia selbsttest kalender), so all three read alike: every guild
--- event (GUILD_EVENT) counts, the raid type first (Forever offers the type "Schlachtzug" only with a
--- raid instance); GetGuildEventSelectionInfo's offsetMonths (the client's own code reads
--- offsetMonth); an event is never opened while the client's calendar window is shown (it shows every
--- opened event); the invite list is read after CALENDAR_OPEN_EVENT (CALENDAR_UPDATE_INVITE_LIST
--- counts too, the client 70338 sends only the first) and the event is closed after every read.
--- Nothing here signs up, invites, creates, changes or removes anything in the calendar; Cal.Open
--- only holds an event open for the write module (Raid/CalendarWrite.lua, part H3).
+-- Amisia calendar reading (D-42, spec 2026-10-10 parts G and H): guild events of the game calendar and the invite list of one of
+-- them, read only. Shared by the raid lineup (G), the raid sign-up (H) and the probe (/amisia selbsttest kalender). Every guild event
+-- (GUILD_EVENT) counts, the raid type first (Forever offers "Schlachtzug" only with a raid instance); GetGuildEventSelectionInfo's
+-- offsetMonths (the client's own code reads offsetMonth). An event is never opened while the client's calendar window is shown;
+-- the invite list is read after CALENDAR_OPEN_EVENT (CALENDAR_UPDATE_INVITE_LIST counts too, client 70338 sends only the first) and
+-- the event is closed after every read. Nothing here changes the calendar; Cal.Open only holds an event open for CalendarWrite.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L, N_ = ns.L, ns.N_
@@ -24,7 +19,7 @@ Cal.QUIET = 3             -- seconds after an own read in which calendar events 
 Cal.STUCK = 5             -- an open or a wait still running this long after Cal.WAIT lost its answer
 local DAY = 86400
 
--- Enum.CalendarStatus: the client's name, Amisia's code (the lineup's st) and the probe's word
+-- Enum.CalendarStatus: client name, Amisia's code (the lineup's st) and the probe's word
 Cal.STATUS = {
     [0] = { "Invited", "I", N_("eingeladen") }, [1] = { "Available", "A", N_("angemeldet") },
     [2] = { "Declined", "X", N_("abgesagt") }, [3] = { "Confirmed", "B", N_("bestätigt") },
@@ -32,10 +27,8 @@ Cal.STATUS = {
     [6] = { "Signedup", "A", N_("angemeldet") }, [7] = { "NotSignedup", "O", N_("ohne Antwort") },
     [8] = { "Tentative", "V", N_("vorläufig") },
 }
--- Enum.CalendarEventType and Enum.CalendarInviteType (client names)
 Cal.EVENT_TYPES = { [0] = "Raid", [1] = "Dungeon", [2] = "PvP", [3] = "Meeting", [4] = "Other", [5] = "HeroicDeprecated" }
 Cal.INVITE_TYPES = { [0] = "Normal", [1] = "Signup" }
--- the event types as the page shows them
 Cal.TYPE_WORD = { [0] = N_("Schlachtzug"), [1] = N_("Dungeon"), [2] = N_("PvP"), [3] = N_("Treffen"), [4] = N_("Sonstiges") }
 local WEEKDAY = { N_("So##Tag"), N_("Mo##Tag"), N_("Di##Tag"), N_("Mi##Tag"), N_("Do##Tag"), N_("Fr##Tag"), N_("Sa##Tag") }
 
@@ -47,12 +40,10 @@ local function api(name)
     return type(f) == "function" and f or nil
 end
 
--- Whether the guild events can be read (the sign-up's dates).
 function Cal.Available()
     return api("OpenCalendar") ~= nil and api("GetNumGuildEvents") ~= nil and api("GetGuildEventInfo") ~= nil
 end
 
--- Whether an event's invite list can be read too (the lineup).
 function Cal.CanReadInvites()
     if not Cal.Available() then return false end
     for _, n in ipairs({ "GetGuildEventSelectionInfo", "OpenEvent", "GetNumInvites", "EventGetInvite", "CloseEvent" }) do
@@ -69,8 +60,7 @@ function Cal.WindowShown()
     return ok and on and true or false
 end
 
--- "2026-10-11 20:00" and { year, month, day, hour, min } of a table with year, month, monthDay,
--- hour, minute; nil when one is not a plain number.
+-- "2026-10-11 20:00" and { year, month, day, hour, min } of a table with year, month, monthDay, hour, minute; nil if not plain numbers.
 function Cal.Stamp(t)
     if type(t) ~= "table" then return nil end
     local y, m, d, h, mi = plain(t.year), plain(t.month), plain(t.monthDay), plain(t.hour), plain(t.minute)
@@ -78,7 +68,6 @@ function Cal.Stamp(t)
     return ("%04d-%02d-%02d %02d:%02d"):format(y, m, d, h, mi), { year = y, month = m, day = d, hour = h, min = mi }
 end
 
--- The epoch of such a table (local time), or nil.
 function Cal.Epoch(t)
     local _, tbl = Cal.Stamp(t)
     if not tbl then return nil end
@@ -86,8 +75,7 @@ function Cal.Epoch(t)
     return ok and type(at) == "number" and at or nil
 end
 
--- The month offset of GetGuildEventSelectionInfo: offsetMonths (2026-10-10 in game), else the name
--- the client's own code reads.
+-- The month offset of GetGuildEventSelectionInfo: offsetMonths (in game), else the name the client's own code reads.
 function Cal.Offset(sel)
     return plain(sel.offsetMonths) or plain(sel.offsetMonth) or 0
 end
@@ -97,8 +85,7 @@ local function isGuildEvent(info)
     return ct == "GUILD_EVENT"
 end
 
--- The event to take from a list of { info = GetGuildEventInfo } in its order: the first guild
--- event of the raid type, else the first guild event; nil when there is none.
+-- The event to take from a list of { info = GetGuildEventInfo }: the first guild event of the raid type, else the first; nil if none.
 function Cal.PickTarget(list)
     local any
     for _, ev in ipairs(list or {}) do
@@ -111,17 +98,15 @@ function Cal.PickTarget(list)
     return any
 end
 
--- The short weekday (1 Sunday .. 7 Saturday, as date("*t").wday) in Amisia's language.
 function Cal.WeekdayShort(wday) return L[WEEKDAY[wday] or WEEKDAY[1]] end
 
--- "Fr 20:00" (the weekday short in Amisia's language).
 function Cal.When(at)
     if type(at) ~= "number" then return "?" end
     local d = date("*t", at)
     return ("%s %s"):format(L[WEEKDAY[d.wday]], date("%H:%M", at))
 end
 
--- A text of the calendar (title, note) for display: codes and bars away, cut to max bytes.
+-- A calendar text (title, note) for display: codes and bars away, cut to max bytes.
 function Cal.Clean(text, max)
     text = plain(text)
     if type(text) ~= "string" then return nil end
@@ -140,10 +125,8 @@ end
 -- a C_Calendar function or nil, and a protected call of one (its first value, nil on an error); CalendarWrite uses them
 Cal.api, Cal.call = api, call
 
--- The guild events loaded now, from tonight's raid night up to Cal.DAYS days ahead, by time:
--- { { index, id (digits), title, at, type, raid, own = status code or nil, tex = the event's
--- texture (file id, the raid's picture) or nil } }. The client lists
--- what OpenCalendar loaded; nothing is asked for here.
+-- The guild events loaded now, from tonight's raid night up to Cal.DAYS days ahead, by time: { { index, id (digits), title, at, type,
+-- raid, own = status code or nil, tex = the event's texture or nil } }. The client lists what OpenCalendar loaded; nothing is asked here.
 function Cal.Events()
     local out = {}
     local n = tonumber(plain(call("GetNumGuildEvents"))) or 0
@@ -174,19 +157,17 @@ function Cal.Events()
     return out
 end
 
--- The event to preselect in a list of Cal.Events(): the next of the raid type, else the next.
 function Cal.Next(list)
     return Cal.PickTarget(list)
 end
 
--- Enum.CalendarStatus in groups (the calendar write of part H3 and its probe): signed up (Available,
--- Confirmed, Standby, Signedup), tentative, out (Invited, Declined, Out, NotSignedup).
+-- Enum.CalendarStatus in groups: signed up (Available, Confirmed, Standby, Signedup), tentative, out (Invited, Declined, Out, NotSignedup).
 Cal.IN = { [1] = true, [3] = true, [5] = true, [6] = true }
 Cal.TENT = { [8] = true }
 Cal.OUT = { [0] = true, [2] = true, [4] = true, [7] = true }
 
--- ev (an entry of Cal.Events()) in the events loaded now, found by its id (else its time and title; the
--- index may have moved since the list was read), and its GetGuildEventSelectionInfo; nil when gone.
+-- ev (an entry of Cal.Events()) in the events loaded now, found by id (else time and title; the index may have moved), and its
+-- GetGuildEventSelectionInfo; nil when gone.
 local function findEvent(ev)
     for _, e in ipairs(Cal.Events()) do
         if (ev.id and e.id == ev.id) or (not ev.id and e.at == ev.at and e.title == ev.title) then
@@ -198,11 +179,9 @@ local function findEvent(ev)
     return nil
 end
 
--- An event of Cal.Events() as it stands now, found again by its id, with its day event (GetDayEvent,
--- read only, nothing opened): { ev, offset, day, index, status (Enum.CalendarStatus, the own),
--- signup (a guild event with sign-up), creator (true: the player created it, false: not, nil: the
--- client did not say, a write treats it as unknown), modStatus, inviteType }; nil and "gone" when it
--- is not in the calendar any more or the day event at its place is another one (its eventID).
+-- An event of Cal.Events() as it stands now, found by its id, with its day event (GetDayEvent, read only): { ev, offset, day, index,
+-- status (own), signup (guild event with sign-up), creator (nil: unknown, a write treats it so), modStatus, inviteType }; nil and "gone"
+-- when not in the calendar any more or the day event at its place is another one (eventID).
 function Cal.Target(ev)
     local now, sel = findEvent(ev)
     if not now then return nil, "gone" end
@@ -221,16 +200,13 @@ function Cal.Target(ev)
              modStatus = mod, inviteType = itype }
 end
 
----------------------------------------------------------------------------
 -- Waiting for the client: one wait at a time
----------------------------------------------------------------------------
 local held              -- the calendar probe runs (Cal.Hold)
 local waiter            -- { want = { event = true }, done = fn(gotEvent) }
 local busy = false      -- an own open is running
 local busyAt = 0        -- since when (GetTime)
 local quietUntil = 0    -- calendar events until then come from the own read
 
--- The page listens to Cal changes through ns.Listen("CALENDAR_CHANGED").
 local CHANGE = { CALENDAR_UPDATE_EVENT_LIST = true, CALENDAR_UPDATE_GUILD_EVENTS = true, CALENDAR_UPDATE_INVITE_LIST = true,
                  CALENDAR_UPDATE_EVENT = true, CALENDAR_NEW_EVENT = true, CALENDAR_EVENT_ALARM = false }
 
@@ -257,42 +233,36 @@ local function wait(want, fn)
         if finished then return end
         finished = true
         if waiter and waiter.token == token then waiter = nil end
-        -- on the next frame: the client fills its lists after the event's handlers
+        -- next frame: the client fills its lists after the event's handlers
         C_Timer.After(0, function() fn(event) end)
     end
     waiter = { want = set, done = done, token = token, at = GetTime() }
     C_Timer.After(Cal.WAIT, function() done(nil) end)
-    -- cancels the wait without calling fn
     return function()
         finished = true
         if waiter and waiter.token == token then waiter = nil end
     end
 end
 
--- An open or a wait whose answer got lost (an error in a handler after the open, a timer the client
--- dropped) must not keep the calendar busy until the next /reload: still running Cal.STUCK seconds
--- after its own time-out, it counts as over (2.25.1: the raid calendar window said "Kalender wird
--- gelesen ..." for good while every read came back "busy").
+-- An open or wait whose answer got lost (an error in a handler, a timer the client dropped) must not keep the calendar busy until
+-- /reload: still running Cal.STUCK seconds after its time-out it counts as over (2.25.1).
 local function unstick()
     local now = GetTime()
     if busy and now - busyAt > Cal.WAIT + Cal.STUCK then busy = false end
     if waiter and now - (waiter.at or 0) > Cal.WAIT + Cal.STUCK then waiter = nil end
 end
 
--- Whether an own open runs or a calendar probe holds the calendar (nothing else may open or write
--- an event then).
+-- Whether an own open runs or a calendar probe holds the calendar (nothing else may open or write an event then).
 function Cal.Busy()
     unstick()
     return busy or held or false
 end
 
--- The calendar probes (/amisia selbsttest kalender [schreiben]) open events themselves: while one
--- runs, nothing here opens one, the calendar write waits and no change is reported.
+-- The calendar probes open events themselves: while one runs, nothing here opens one, the write waits and no change is reported.
 function Cal.Hold(on) held = on and true or false end
 
--- Loads the guild events (OpenCalendar) and calls fn(list) with Cal.Events(), or fn(nil, why):
--- "off" (no calendar). A list that is loaded already comes at once (OpenCalendar still asks the
--- client for the newest state; a change comes as CALENDAR_CHANGED).
+-- Loads the guild events (OpenCalendar) and calls fn(list) with Cal.Events(), or fn(nil, why) ("off": no calendar). An already
+-- loaded list comes at once (OpenCalendar still asks for the newest state; a change comes as CALENDAR_CHANGED).
 function Cal.Load(fn)
     if not Cal.Available() then return fn(nil, "off") end
     unstick()
@@ -306,8 +276,8 @@ function Cal.Load(fn)
     pcall(C_Calendar.OpenCalendar)
 end
 
--- The invites of the event the client has open now: { { name, class, level, code, status, note } }
--- (at most Cal.MAX_INVITES; secret and empty names left out) and the count the client named.
+-- The invites of the event the client has open: { { name, class, level, code, status, note } } (at most Cal.MAX_INVITES;
+-- secret and empty names left out) and the count the client named.
 function Cal.ReadOpen()
     local out = {}
     local n = tonumber(plain(call("GetNumInvites"))) or 0
@@ -325,7 +295,6 @@ function Cal.ReadOpen()
     return out, n
 end
 
--- Whether the open event (the calendar window's) is ev: same title and start.
 local function openIs(ev)
     if not api("IsEventOpen") or call("IsEventOpen") ~= true then return false end
     local info = call("GetEventInfo")
@@ -337,8 +306,8 @@ local function close()
     pcall(C_Calendar.CloseEvent)
 end
 
--- Whether the event the client opened is ev: start and title as far as they can be read (another
--- open in between, the player's click in the calendar window or the probe's, opens another one).
+-- Whether the event the client opened is ev: start and title as far as readable (another open in between, a click in the
+-- calendar window or the probe, opens another one).
 local function openedIs(ev)
     local info = call("GetEventInfo")
     if type(info) ~= "table" then return true end
@@ -348,8 +317,7 @@ local function openedIs(ev)
     return true
 end
 
--- Whether the event the client has open now is ev, strictly, before a write: its info readable, the
--- same title and start, a guild event with sign-up (an unreadable info is not ev here).
+-- Whether the open event is ev, strictly, before a write: info readable, same title and start, a guild event with sign-up.
 function Cal.OpenIsSignup(ev)
     local info = call("GetEventInfo")
     if type(info) ~= "table" or type(ev) ~= "table" then return false end
@@ -357,10 +325,8 @@ function Cal.OpenIsSignup(ev)
     return plain(info.calendarType) == "GUILD_EVENT" and plain(info.inviteType) == 1
 end
 
--- Opens ev (an entry of Cal.Events()) and calls use() while it is open, then closes it again:
--- fn(use's result) or fn(nil, why) with why "off", "busy", "combat", "window" (the calendar window is
--- shown: never opened then), "gone", "open", "timeout", "other" (see Cal.Read). The calendar write of
--- part H3 (Raid/CalendarWrite.lua) has the event open this way for the client's buttons' calls.
+-- Opens ev (an entry of Cal.Events()) and calls use() while it is open, then closes it: fn(use's result) or fn(nil, why) with why
+-- "off", "busy", "combat", "window" (never opened then), "gone", "open", "timeout", "other" (see Cal.Read). CalendarWrite uses it.
 local function openFor(ev, use, fn)
     local now, sel = findEvent(ev)
     if not now then return fn(nil, "gone") end
@@ -397,12 +363,9 @@ function Cal.Open(ev, use, fn)
     openFor(ev, use, fn)
 end
 
--- Reads the invite list of ev (an entry of Cal.Events()): fn(invites, n) or fn(nil, why) with why
--- "off" (no calendar or a function missing), "busy", "combat", "window" (the calendar window shows
--- another event), "gone" (the event is not in the calendar any more), "open" (OpenEvent refused),
--- "timeout" (no answer within Cal.WAIT), "other" (another event came open meanwhile: not read). With
--- the window showing exactly ev, it reads what the window has open and leaves it open; else it opens
--- ev itself and always closes it again.
+-- Reads the invite list of ev: fn(invites, n) or fn(nil, why) with why "off" (no calendar or function), "busy", "combat", "window"
+-- (shows another event), "gone", "open" (OpenEvent refused), "timeout" (no answer within Cal.WAIT), "other" (another event came open).
+-- With the window showing exactly ev it reads that and leaves it open; else it opens ev and always closes it.
 function Cal.Read(ev, fn)
     if not Cal.CanReadInvites() then return fn(nil, "off") end
     unstick()
@@ -415,11 +378,8 @@ function Cal.Read(ev, fn)
     openFor(ev, Cal.ReadOpen, fn)
 end
 
----------------------------------------------------------------------------
--- A whole month (F-217, D-142): every guild event, guild announcement and own event or invite of
--- the game calendar on the month sheet of the calendar page, read only
----------------------------------------------------------------------------
--- the calendar types the sheet shows (no holidays, no raid resets: spec 2026-11-15, questions 4)
+-- A whole month (F-217, D-142): every guild event, guild announcement and own event or invite on the month sheet, read only.
+-- The sheet shows these calendar types (no holidays, no raid resets: spec 2026-11-15, question 4).
 Cal.MONTH_KINDS = { GUILD_EVENT = true, GUILD_ANNOUNCEMENT = true, PLAYER = true }
 Cal.MONTH_WAIT = 3        -- seconds to wait for the events of a month loaded with SetAbsMonth
 Cal.DAY_MAX = 20          -- events read per day
@@ -431,7 +391,6 @@ function Cal.CanReadMonth()
     return true
 end
 
--- The month the client's calendar has set (offset 0): its index y * 12 + m - 1, or nil.
 local function setMonth()
     local info = call("GetMonthInfo", 0)
     local y, m = type(info) == "table" and plain(info.year), type(info) == "table" and plain(info.month)
@@ -439,10 +398,8 @@ local function setMonth()
     return y * 12 + (m - 1), y, m
 end
 
--- The events of the month at offset (from the set month), which is y, m (and true when an event could
--- not be read: a secret value in a lockdown, the list is not whole):
--- { { id, at, night, title, kind (calendarType), type, raid, own (status code), status, by, signup,
---   creator, tex } } by time.
+-- The events of the month at offset (from the set month), which is y, m (true when an event could not be read: a secret value in a
+-- lockdown, the list is not whole): { { id, at, night, title, kind, type, raid, own, status, by, signup, creator, tex } } by time.
 function Cal.ReadMonth(offset, y, m)
     local out, partial = {}, false
     local info = call("GetMonthInfo", offset)
@@ -480,12 +437,10 @@ function Cal.ReadMonth(offset, y, m)
     return out, partial
 end
 
--- Reads the month y, m (m 1-12) of the game calendar: fn(list, partial) (Cal.ReadMonth; partial: not
--- whole, read again soon) or fn(nil, why) with why "off", "busy", "combat", "window". The set month and the ones beside it are loaded already and
--- read at once. Another one is set with SetAbsMonth, read after CALENDAR_UPDATE_EVENT_LIST (at most
--- Cal.MONTH_WAIT seconds, then what the client has), and the month set before comes back; never while
--- the client's calendar window is shown (it shows the set month), in combat or while an event is open
--- or a probe holds the calendar (their offsets count from the set month).
+-- Reads the month y, m (1-12): fn(list, partial) (partial: not whole, read again soon) or fn(nil, why) with why "off", "busy", "combat",
+-- "window". The set month and its neighbours are loaded and read at once. Another one is set with SetAbsMonth, read after
+-- CALENDAR_UPDATE_EVENT_LIST (at most Cal.MONTH_WAIT seconds), and the earlier month comes back; never while the client's calendar window is
+-- shown (it shows the set month), in combat or while an event is open or a probe holds the calendar (offsets count from the set month).
 function Cal.Month(y, m, fn)
     if not Cal.CanReadMonth() then return fn(nil, "off") end
     unstick()
@@ -498,7 +453,7 @@ function Cal.Month(y, m, fn)
     if Cal.WindowShown() then return fn(nil, "window") end
     busy, busyAt = true, GetTime()
     local function back()
-        -- the client's calendar window opened meanwhile sets its own month (its OnShow): left as it is
+        -- the client's window opened meanwhile sets its own month (OnShow): left as it is
         if not Cal.WindowShown() then pcall(C_Calendar.SetAbsMonth, cm, cy) end
         busy = false
         quietUntil = GetTime() + Cal.QUIET
@@ -514,14 +469,12 @@ function Cal.Month(y, m, fn)
         finished = true
         if waiter and waiter.token == token then waiter = nil end
         C_Timer.After(0, function()
-            -- the client's window set its own month meanwhile: nothing read
             if setMonth() ~= y * 12 + (m - 1) then
                 back()
                 return fn(nil, "window")
             end
             local list, partial = Cal.ReadMonth(0, y, m)
             back()
-            -- without the client's answer the month may still be on its way: read again soon
             fn(list, partial or event == nil)
         end)
     end
@@ -529,7 +482,6 @@ function Cal.Month(y, m, fn)
     C_Timer.After(Cal.MONTH_WAIT, done)
 end
 
--- The chat text of a reason of Cal.Read / Cal.Load.
 local WHY = {
     off = N_("Kalender nicht verfügbar."),
     busy = N_("Der Kalender wird gerade gelesen."),
@@ -542,6 +494,5 @@ local WHY = {
 }
 function Cal.Why(why) return L[WHY[why] or WHY.off] end
 
--- for the tests
 Cal._reset = function() waiter, busy, busyAt, quietUntil, held = nil, false, 0, 0, false end
 end)

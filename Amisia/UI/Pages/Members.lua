@@ -1,16 +1,9 @@
--- Mitglieder (tab Gilde, F-104, spec docs/specs/2026-10-16-gilde-mitglieder.md): one row per guild
--- member from the guild roster (Core/Trust.lua, ns.GuildRoster: rebuilt at most every 10 s, never in
--- the lockdown): the round class icon, the name in class colour over level, class and rank, the zone
--- over "online" or the time since the member was last online, the professions with their skill from
--- the recipe exchange (Gear/Crafters.lua, Cr.Professions: members with Amisia and the own characters)
--- and, for the rest, what the public or officer note names (Prof.FromNote: "Alchi 300 / Kräuter").
--- Dropdowns Klasse and Beruf, "nur online", a name search; a click on a column head sorts. The row's
--- tooltip: rank, notes (the officer note only when the client shows it), main and alts and where Amisia
--- knows them from, the item level and its age (F-210: Core/GuildChars.lua, ns.GuildCharsView: the website's
--- alt list, the members' own reports AC, the notes; alts indented under their main, the item level in a
--- column of its own);
--- a profession's tooltip: skill, recipes, how old. A click on a row: Flüstern, Einladen. Everyone sees
--- it; without a guild it says so. The filters stay in settings.window.members.
+-- Mitglieder (tab Gilde, F-104, spec docs/specs/2026-10-16-gilde-mitglieder.md): one row per guild member from the roster
+-- (Core/Trust.lua, ns.GuildRoster: rebuilt at most every 10 s, never in the lockdown): class icon, name, level, class, rank,
+-- zone or last online, professions with skill from the recipe exchange (Gear/Crafters.lua, Cr.Professions) and, for the rest,
+-- from the notes (Prof.FromNote). Filters Klasse, Beruf, "nur online", name search; a head click sorts. Tooltip: rank, notes
+-- (officer note only when the client shows it), main and alts and their source, item level and age (F-210, Core/GuildChars.lua,
+-- ns.GuildCharsView; alts indented under their main). A row click: Flüstern, Einladen. Filters stay in settings.window.members.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -18,9 +11,9 @@ local W, T = ns.W, ns.Theme
 local M = T.MEMBERS
 
 local page
-local query = ""                -- the name search (not kept)
-local last                      -- the rows of the last build (shown again in the lockdown)
-local askedAt                   -- when the page last asked the client for the roster
+local query = "" -- the name search (not kept)
+local last -- the rows of the last build (shown again in the lockdown)
+local askedAt -- when the page last asked the client for the roster
 
 local SORTS = { name = true, level = true, ilvl = true, zone = true, last = true, prof = true }
 
@@ -40,9 +33,7 @@ local function state()
     return m
 end
 
----------------------------------------------------------------------------
 -- What a row shows
----------------------------------------------------------------------------
 local classColored = ns.ClassColored
 
 -- The class's name (Amisia's for the classes it knows, else the client's), nil when unknown.
@@ -70,8 +61,7 @@ local function hoursAway(e)
     return a.y * 8760 + a.mo * 730 + a.d * 24 + a.h
 end
 
--- "zuletzt vor 2 Tagen 19 Stunden" as the client's guild window counts (the two largest units; short:
--- the largest only, for the row; the tooltip has both).
+-- "zuletzt vor 2 Tagen 19 Stunden" as the client's guild window counts (two largest units; short: the largest only).
 local UNITS = {
     { "y", L["%d Jahr##vor"], L["%d Jahren##vor"] }, { "mo", L["%d Monat##vor"], L["%d Monaten##vor"] },
     { "d", L["%d Tag##vor"], L["%d Tagen##vor"] }, { "h", L["%d Stunde##vor"], L["%d Stunden##vor"] },
@@ -102,11 +92,9 @@ ns.MembersInfoText, ns.MembersLastText = infoText, lastText
 -- A note as plain text in a tooltip (a bar would start a code).
 local function plain(s) return (tostring(s):gsub("|", "||")) end
 
----------------------------------------------------------------------------
 -- Professions
----------------------------------------------------------------------------
 local Pr = function() return ns.Prof end
-local keyOf = {}                -- skill line -> profession key (from the data, read on the page)
+local keyOf = {} -- skill line -> profession key (from the data, read on the page)
 local function profKey(skill)
     local k = keyOf[skill]
     if k == nil then
@@ -128,8 +116,7 @@ local function secondary(skill)
     return k and Pr().SECONDARY[k] or nil
 end
 
--- The professions of a member in its two lines: the main ones (the higher skill first, two at most),
--- then the secondary ones (cooking, first aid, fishing, poisons; three at most).
+-- The professions of a member in two lines: main ones (higher skill first, two at most), then secondary (three at most).
 local function profLines(list)
     local main, other = {}, {}
     for _, p in ipairs(list or {}) do
@@ -152,8 +139,7 @@ local function ageText(p)
     return L["Stand vor %d Tagen"]:format(p.age)
 end
 
--- The parts of a shared profession: "225/300", "84 Rezepte", "Stand vor 3 Tagen" (also the head of
--- the Berufe page's member mode, F-182).
+-- The parts of a shared profession: "225/300", "84 Rezepte", "Stand vor 3 Tagen" (also the head of the Berufe page's member mode, F-182).
 function ns.MembersProfParts(p)
     local skill = p.max and p.max > 0 and ("%d/%d"):format(p.rank, p.max) or tostring(p.rank)
     local recipes = p.known == 1 and L["1 Rezept"] or L["%d Rezepte"]:format(p.known or 0)
@@ -170,8 +156,7 @@ function ns.MembersProfText(p)
     return table.concat({ profName(p.skill) .. " " .. skill, recipes, age }, ", ")
 end
 
--- Whether a click on a profession box shows the member's recipes on the Berufe page (F-182): the
--- recipe exchange shared a list (not a guild note, at least one recipe) and the page is there.
+-- Whether a click on a profession box shows the member's recipes on the Berufe page (F-182): the exchange shared a list (at least one recipe) and the page is there.
 local function recipesOpen(p)
     return p ~= nil and not p.note and (p.known or 0) > 0 and type(ns.ShowMemberRecipes) == "function"
         and Pr() ~= nil and Pr().Available ~= nil and Pr().Available() and true or false
@@ -186,13 +171,10 @@ local function profRank(e, skill)
     return best
 end
 
----------------------------------------------------------------------------
 -- The rows
----------------------------------------------------------------------------
 local function inGuild() return type(_G.IsInGuild) == "function" and ns.Plain(IsInGuild()) == true end
 
--- The professions of a member: the recipe exchange's, and those its notes name that the exchange has
--- not (note = true, rank 0 when the note gives no number; Prof.FromNote).
+-- The professions of a member: the recipe exchange's, plus those its notes name that the exchange lacks (note = true, rank 0 without a number).
 local function withNotes(list, m)
     if not (Pr() and Pr().FromNote) then return list end
     local have, out = {}, nil
@@ -209,16 +191,12 @@ local function withNotes(list, m)
     return out or list
 end
 
--- The rows of the last build and what they were built from: the same roster (rebuilt at most every
--- 10 s), crafters, seen versions, alt list and data give the same rows, so a search, a filter or a
--- sort only filters them again (a build reads every note: 800 members took 23 ms).
+-- The rows of the last build and what they were built from: the same inputs give the same rows, so a search, filter or sort only filters again (a build reads every note: 800 members took 23 ms).
 local built = {}
-local gen = 0                   -- counts CRAFTERS_CHANGED and ALTS
+local gen = 0 -- counts CRAFTERS_CHANGED and ALTS
 local function bump() gen = gen + 1 end
 
--- Every member as a row: the roster's fields, the professions, whether Amisia is known to run there,
--- its main (F-210: main, mainSrc "site"/"amisia"/"note", mainHere = the main is in the guild), its alts
--- ({ name, src } by name) and its item level (il, ilAt). nil when the roster cannot be read yet.
+-- Every member as a row: roster fields, professions, whether Amisia runs there, main (F-210: main, mainSrc "site"/"amisia"/"note", mainHere), alts ({ name, src } by name), item level (il, ilAt). nil when the roster cannot be read yet.
 local function build()
     local roster = ns.GuildRoster and ns.GuildRoster()
     if not roster then return nil end
@@ -291,9 +269,7 @@ local function compare(st)
     end
 end
 
--- The rows the filters leave, sorted, and the counts { all, shown, online, amisia }. An alt stands
--- indented (depth 1) under its main when the main is shown too, else as a row of its own; the groups
--- sort by their main, the alts under it by name (F-210).
+-- The rows the filters leave, sorted, and the counts { all, shown, online, amisia }. An alt stands indented (depth 1) under its main when the main is shown too, else alone; groups sort by main, alts by name (F-210).
 local function filtered(rows, st)
     local q = ns.Fold((query or ""):match("^%s*(.-)%s*$"))
     local pass, n = {}, { all = #rows, shown = 0, online = 0, amisia = 0 }
@@ -335,9 +311,7 @@ local function filtered(rows, st)
     return out, n
 end
 
----------------------------------------------------------------------------
 -- Tooltips and the row menu
----------------------------------------------------------------------------
 local SOURCE = { site = L["Website"], amisia = "Amisia", note = L["Notiz"] }
 
 -- "iLvl 45 (heute)", "iLvl 45 (vor 3 Tagen)"
@@ -349,8 +323,7 @@ local function ilText(e)
     return L["iLvl %d (vor %d Tagen)"]:format(e.il, days)
 end
 
--- The main and alts of a row as the tooltip shows them: the main (or the alts) and where Amisia
--- knows it from ("Website", "Amisia", "Notiz").
+-- The main and alts of a row as the tooltip shows them, with their source ("Website", "Amisia", "Notiz").
 local function altLines(e, add)
     local grey = 0.6
     if e.main then
@@ -418,8 +391,7 @@ local function boxTooltip(self)
     GameTooltip:Show()
 end
 
--- Opens a whisper to name: "/w Name " in the chat line (a name with a space: the whisper itself,
--- "/w First Surname" would whisper "First").
+-- Opens a whisper to name: "/w Name " in the chat line (a name with a space: the whisper itself, as "/w First Surname" would whisper "First").
 local function whisper(name)
     local util = _G.ChatFrameUtil
     if not name:find(" ", 1, true) then
@@ -440,9 +412,7 @@ local function invite(name)
     return (pcall(fn, name))
 end
 
--- The menu of a row: "Ausrüstung ansehen" first where Amisia can show it (F-277: the module Ausrüstung on, and Amisia
--- known, a saved state or in the group, ns.MemberGear.CanView), Flüstern, and Einladen while the member is online;
--- none for the own character.
+-- The menu of a row: "Ausrüstung ansehen" first where Amisia can show it (F-277, ns.MemberGear.CanView), Flüstern, Einladen while online; none for the own character.
 function ns.MembersGearInMenu(e)
     return e ~= nil and not e.own and ns.ShowMemberGear ~= nil and ns.MemberGear ~= nil and ns.MemberGear.CanView(e.name) == true
 end
@@ -458,8 +428,7 @@ function ns.MembersMenuEntries(e)
     return out
 end
 
--- The grey lines of a profession box's tooltip that say what a click does (also for the tests): the
--- member's recipes where the exchange shared a list, else (and on a right click) the row's menu.
+-- The grey lines of a profession box's tooltip that say what a click does (also for the tests).
 function ns.MembersBoxClickLines(p, e)
     local out = {}
     local menu = #ns.MembersMenuEntries(e) > 0
@@ -485,9 +454,7 @@ local function openMenu(row)
     end
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function buildBox(r, w)
     local b = CreateFrame("Button", nil, r)
     b:SetSize(w, M.BOX_H)
@@ -518,8 +485,7 @@ local function buildBox(r, w)
     b.label:SetDrawLayer("OVERLAY", 7)
     b:SetScript("OnEnter", boxTooltip)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- a click shows the member's shared recipes (F-182), a right click (and a click on a box without a
-    -- shared list) the row's menu
+    -- a click shows the member's shared recipes (F-182), a right click (or a box without a shared list) the row's menu
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b:SetScript("OnClick", function(self, button)
         local e, p = self:GetParent().item, self.prof
@@ -576,8 +542,7 @@ local function buildRow(r)
     r.clockIcon:SetSize(M.SMALL_ICON, M.SMALL_ICON)
     r.clockIcon:SetPoint("RIGHT", r.last, "LEFT", -M.SMALL_GAP, 0)
     r.clockIcon:SetTexture(M.CLOCK_ICON)
-    -- two lines of boxes: the main professions (two, wide: their names are long), under them the
-    -- secondary ones (three)
+    -- two lines of boxes: the main professions (two, wide), under them the secondary ones (three)
     r.boxes = {}
     for line = 1, 2 do
         local n, w = line == 1 and M.MAIN_BOXES or M.BOXES, line == 1 and M.MAIN_BOX_W or M.BOX_W
@@ -725,8 +690,7 @@ local function refresh(f)
         last = nil
     end
 
-    -- a saved choice the guild no longer has (a class, a profession) goes back to "all"; the lists
-    -- are kept with the rows they come from
+    -- a saved choice the guild no longer has goes back to "all"; the lists are kept with the rows they come from
     local classes, profs
     if rows and built.rows == rows then
         built.classes = built.classes or classValues(rows)
@@ -774,13 +738,10 @@ end
 ns.RegisterPanel{ key = "members", label = L["Mitglieder"], sub = L["Die Gilde: wer online ist, wo und mit welchen Berufen."], icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", order = 65,
     group = "guild", create = buildPage, refresh = refresh }
 
----------------------------------------------------------------------------
 -- Following the roster and the crafters, only while the page is shown
----------------------------------------------------------------------------
 local function shown() return page ~= nil and page:IsVisible() and ns.CurrentPage and ns.CurrentPage() == "members" end
 
--- The roster is built again at most every 10 s (Trust.lua): a change right after a build shows
--- after that gap, so one more refresh follows then.
+-- The roster is built again at most every 10 s (Trust.lua): a change right after a build shows after that gap, so one more refresh follows.
 local again = false
 local function onRoster()
     if not shown() then return end

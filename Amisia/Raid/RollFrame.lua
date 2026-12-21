@@ -1,20 +1,9 @@
--- Amisia roll window: the running round with its rolls in winning order, a hand-out button per
--- row, stop, tie-break and close. Alt-click on an item in the loot window starts a round.
--- A hand-out is only offered once the round is over, and always asks first: while rolls come in
--- the rows re-sort, so a click could land on the row that just moved up.
--- Below the list a row enters rolls by hand (the roll chat is secret in a boss fight on Forever);
--- a finished round changed that way is announced with "Ergebnis ansagen". While the loot window has
--- something to announce, "Erneut ansagen" beside it says it again (LootAnnounce.lua, as /amisia ansage).
--- Under the item a line names everyone the item is an upgrade or a wish for (the answers to "Wer
--- braucht das?", asked by the window itself when a round starts, the guild wishes and the own
--- comparison, ns.UpgradeOf), and each row shows its roller's part of it. For green and blue items
--- bound on pickup a hint says the appearance is already granted (rolls.lookHint): a hint, no rule.
--- Above them the officers' loot prio of the item (LootPrio.lua: "Prio: 1. Anna (Tank), 2. Krieger
--- Furor" and the note, everything in its tooltip), "P1", "P2" in the rows of the listed rollers
--- (gold by name, grey by class) and, for officers, a "Prio" button that edits it.
--- In a DKP or EPGP guild the rows are bids (with the bidder's standing) or need/greed sorted by PR
--- (EP/GP beside it); the entry row then takes a bid, or need (MS) and greed (OS) without a number.
--- A row's tooltip names what its roller already got (AwardHistory.lua), for officers.
+-- Roll window (loot lead): the running round with rolls in winning order, a hand-out button per row, stop, tie-break and close;
+-- Alt-click on a loot window item starts a round. A hand-out is offered only after the round ends and always asks first (rows
+-- re-sort while rolls come in). A row enters rolls by hand (the roll chat is secret in a boss fight on Forever). Shows who the
+-- item is an upgrade or wish for (Need.lua, ns.UpgradeOf), the loot prio (LootPrio.lua) and in DKP/EPGP guilds bids or need/greed
+-- by PR. F-310: list of items still to roll.
+-- A winner's "Vergeben" always shows, other rows' on mouse-over (D-67).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -25,13 +14,13 @@ local ROW_H = 18
 local WIDTH = 452
 local PAD = T.WINDOW_PAD
 local ROW_W = WIDTH - 2 * PAD
-local PRIO_Y = -48                               -- the officers' prio under the item
-local UP_Y = -62                                 -- the upgrade line under it
-local LOOK_Y = -76                               -- the appearance hint under that, two lines
+local PRIO_Y = -48
+local UP_Y = -62
+local LOOK_Y = -76
 local LIST_TOP = 106
-local ENTRY_Y = -(LIST_TOP + ROWS * ROW_H + 4)   -- the entry row under the list
-local HINT_Y = ENTRY_Y - 24                      -- the hint under it, two lines
-local HEIGHT = -HINT_Y + 26 + 10 + 22 + 8        -- hint, gap, buttons, margin
+local ENTRY_Y = -(LIST_TOP + ROWS * ROW_H + 4)
+local HINT_Y = ENTRY_Y - 24
+local HEIGHT = -HINT_Y + 26 + 10 + 22 + 8
 local GREY = "|cff8f86a3"
 local UP_GREEN, UP_ORANGE, UP_BLUE = "|cff4fe673", "|cffff9933", "|cff66b3ff"
 local PRIO_GOLD = "|cffffb347"
@@ -40,11 +29,11 @@ local QUALITY_GREEN, QUALITY_BLUE, BIND_PICKUP = 2, 3, 1
 local LOOK_TEXT = L["Aussehen: bekommen laut Blizzard alle Berechtigten schon beim Plündern. Nicht nur fürs Aussehen würfeln."]
 
 local F, header, timer, stopBtn, againBtn, hint
-local fitTimer   -- the top right text, sized to its room (below)
+local fitTimer
 local rows = {}
-local pendRows = {}   -- F-310: the rows of "Noch zu verrollen"
-local listMode = false  -- the list shown over a finished round (the link "Noch zu verrollen")
-local PEND_KEEP = 3   -- the list is read again after this (the bags' trade lines cost a tooltip each)
+local pendRows = {}
+local listMode = false
+local PEND_KEEP = 3
 local pendCache, pendAt
 local lootOpen = false
 local entryKind = "MS"
@@ -56,7 +45,6 @@ local function classColor(class)
     return c and c.colorStr or "ffffffff"
 end
 
--- Whether an item currently lies in the open loot window.
 function ns.InLootWindow(id)
     for i = 1, (GetNumLootItems and GetNumLootItems() or 0) do
         if ns.ItemID(ns.Plain(GetLootSlotLink(i))) == id then return true end
@@ -64,9 +52,8 @@ function ns.InLootWindow(id)
     return false
 end
 
--- F-273, F-274: the open loot window. With id: how many of its slots hold that item (the copies of a
--- round, 0 while it is shut). Without: how many items at or above the loot threshold still lie there
--- (money and currency not counted), nil while it is shut.
+-- F-273, F-274: the open loot window. With id: how many slots hold that item (a round's copies, 0 while shut). Without: how
+-- many items at or above the loot threshold lie there (no money/currency), nil while shut.
 function ns.LootWindowCount(id)
     local slots = GetNumLootItems and tonumber(GetNumLootItems()) or 0
     if slots == 0 and not lootOpen then return id and 0 or nil end
@@ -91,8 +78,7 @@ function ns.LootWindowCount(id)
     return n
 end
 
--- Hands an item (by default the current round's) to a name through master loot, when the loot
--- window still holds it.
+-- Hands an item (default the current round's) to a name through master loot, when the loot window still holds it.
 function ns.AwardFromRoll(name, item, link)
     local r = ns.CurrentRoll() or ns.LastRoll()
     item = item or (r and r.item)
@@ -110,7 +96,6 @@ function ns.AwardFromRoll(name, item, link)
         ns.msg(L["Das Item liegt nicht mehr im Lootfenster."])
         return
     end
-    -- exactly one candidate must fit (ns.LootCandidate): a first name two raiders share gives nothing
     local idx, unclear = ns.LootCandidate(slot, name)
     if idx then
         GiveMasterLoot(slot, idx)
@@ -123,8 +108,7 @@ function ns.AwardFromRoll(name, item, link)
     ns.msg(L["%s ist kein Kandidat für dieses Item (zu weit weg?)."]:format(name))
 end
 
--- The row button: asks before handing out. The item travels with the question, so a round started
--- while the question is open cannot swap the item.
+-- The row button: asks before handing out. The item travels with the question, so a new round cannot swap it.
 local function confirmGive(name)
     local r = ns.CurrentRoll() or ns.LastRoll()
     if not r or not name then return end
@@ -132,17 +116,15 @@ local function confirmGive(name)
         ns.msg(L["Erst vergeben, wenn die Runde beendet ist (Stopp oder Zeit abgelaufen)."])
         return
     end
-    -- F-299: a round from the bags ends in the award dialog: it writes the award, the trade helper does the rest
     if not r.practice and ns.Active() and ns.BagHolds and not ns.InLootWindow(r.item) and ns.BagHolds(r.item) then
         ns.ShowAwardDialog(r.link or r.item, ns.Active(), name)
         return
     end
-    -- F-273: the question warns when the winner said at the start that the bags are full
     local full = ns.RollBagsFull and ns.RollBagsFull(r, name)
-    -- F-279: a practice round asks the same and hands out nothing
+    -- F-279: a practice round asks the same and hands out nothing.
     local which = r.practice and (full and "AMISIA_GIVE_PRACTICE_FULL" or "AMISIA_GIVE_PRACTICE")
         or (full and "AMISIA_GIVE_FULL" or "AMISIA_GIVE")
-    -- the question above the roll frame (its layer is higher than the dialogs')
+    -- F-299: a round from the bags ends in the award dialog, the trade helper does the rest.
     W.LiftDialog(StaticPopup_Show(which, r.link or r.name, name, { name = name, item = r.item, link = r.link }))
 end
 
@@ -197,8 +179,6 @@ StaticPopupDialogs["AMISIA_GIVE_FULL"] = {
     preferredIndex = 3,
 }
 
--- The names to pick from: the group and the running recording, plain, sorted; for a practice round
--- (F-279) its practice raiders and the player.
 local function entryNames(r)
     local set, out = {}, {}
     if r and r.practice then
@@ -217,9 +197,8 @@ local function entryNames(r)
     return out
 end
 
--- The hint line: a reason from the last entry (red), the lockdown, else the alt-click hint; in front
--- of it, while the raiders' roll windows have the round, who passed and who has not answered
--- ("passt: 3 · ohne Antwort: 5", RollWindow.lua).
+-- The hint line: a reason from the last entry (red), the lockdown, else the alt-click hint; in front, while the raiders' roll
+-- windows have the round, who passed and who has not answered (RollWindow.lua).
 local function showHint(r)
     if F.reason and F.reasonRound ~= r then F.reason = nil end
     local tally = r and ns.RollWindowTally and ns.RollWindowTally(r)
@@ -229,7 +208,6 @@ local function showHint(r)
     elseif r and r.practice then
         line = "|cffe0a344" .. L["Probe: nur bei dir, nichts geht in den Chat, nichts wird vergeben."] .. "|r"
     elseif r and r.foreign then
-        -- a round the lead started with Gargul: watched, Gargul decides (RollWatch.lua)
         line = "|cffe0a344" .. L["Gargul-Runde: Gargul sagt den Gewinner an."] .. "|r"
     elseif r and r.lockdown then
         line = "|cffe0a344" .. L["Bosskampf: Würfe im Chat nicht lesbar (%d Zeilen). Würfe von Hand eintragen."]:format(r.hidden or 0) .. "|r"
@@ -238,7 +216,6 @@ local function showHint(r)
     else
         line = GREY .. L["Alt-Klick im Lootfenster startet eine Runde."] .. "|r"
     end
-    -- F-273: what still lies in the open loot window
     local left = ns.LootWindowCount()
     if left and left > 0 then
         local word = left == 1 and L["Im Lootfenster: noch 1 Item"] or L["Im Lootfenster: noch %d Items"]:format(left)
@@ -256,12 +233,10 @@ end
 
 local refresh
 
----------------------------------------------------------------------------
 -- F-310: what can still be rolled for, and items dropped on the window
----------------------------------------------------------------------------
--- The open loot window's items at the loot threshold (each id once, with its copies), then the items in the bags that
--- still show a trade time and have a copy no award waits for (ns.BagTradeTimed, Forever); each { id, link, count,
--- src = "loot"/"bag", bag, slot, left }. Read again after PEND_KEEP seconds or on demand (fresh).
+-- The loot window's items at the loot threshold (each id once with its copies), then bag items with a trade time and a copy
+-- no award waits for (ns.BagTradeTimed, Forever); { id, link, count, src = "loot"/"bag", bag, slot, left }. Cached
+-- PEND_KEEP s or fresh on demand.
 local function pendingItems(fresh)
     local t = GetTime()
     if not fresh and pendCache and t - pendAt < PEND_KEEP then return pendCache end
@@ -296,7 +271,6 @@ local function pendingItems(fresh)
                 out[#out + 1] = at[c.id]
             end
         elseif at[c.id].src == "bag" and c.left and (not at[c.id].left or c.left < at[c.id].left) then
-            -- the copy whose trade time ends first goes first
             at[c.id].bag, at[c.id].slot, at[c.id].left = c.bag, c.slot, c.left
         end
     end
@@ -321,7 +295,6 @@ local function startPending(e)
     refresh()
 end
 
--- An item dropped on the window: a round for it (from the bags with the bags' checks), the cursor emptied.
 local function onDrop()
     local kind, id, link = GetCursorInfo()
     if kind ~= "item" then return end
@@ -329,21 +302,17 @@ local function onDrop()
     local loc = C_Cursor and C_Cursor.GetCursorItem and ns.Plain(C_Cursor.GetCursorItem()) or nil
     local bag, slot
     if ns.RollBagOf then bag, slot = ns.RollBagOf(loc) end
-    -- the client gives no place (Forever, user 2026-12-16): the locked bag slot of that item, read before the
-    -- cursor lets go of it
     if not bag and id and ns.LockedBagSlotOf then bag, slot = ns.LockedBagSlotOf(id) end
     ClearCursor()
     if not id or type(link) ~= "string" then return end
     if not ns.IsOfficerView() then
         ns.msg(L["Runden startet die Lootleitung (Offiziersansicht)."])
     elseif ns.InLootWindow(id) then
-        -- the same item lies in the open loot window: its round (with the loot window's copies)
         local ok, why = ns.StartRoll(link)
         if ok then ns.ShowRollFrame() elseif why then ns.msg(why) end
     elseif bag then
         if ns.RollFromBag then ns.RollFromBag(link, id, bag, slot) end
     else
-        -- worn, in the bank or from elsewhere: no item of the raid's loot
         ns.msg(L["Ins Roll-Fenster ziehen: Items aus deinen Taschen."])
     end
     listMode = false
@@ -357,7 +326,6 @@ local function takesDrops(f)
     end
 end
 
--- "Lootfenster", "Taschen · noch 1:12 h" for an entry of the list.
 local function pendSource(e)
     if e.src == "loot" then return L["Lootfenster"] end
     local out = L["Taschen"]
@@ -368,9 +336,7 @@ local function pendSource(e)
     return out
 end
 
--- Shows the list (rows hidden) when no round runs or listMode; returns whether it did.
 local function showPending(r)
-    -- a running round: nothing of the list (its bag reading costs a tooltip per slot)
     if r and not r.done then
         F.pendLink:Hide()
         F.pendEmpty:SetText("")
@@ -410,21 +376,16 @@ local function showPending(r)
     return true
 end
 
----------------------------------------------------------------------------
--- Upgrades and the appearance hint
----------------------------------------------------------------------------
 
 local report = ns.ReportError
 
 local function compareOn()
-    -- the upgrade comparison is the module Ausrüstung's (F-228)
     return (ns.HasModule("gear") and ns.Gear and ns.Gear.Available() and ns.Get("bis.compare") ~= false) and true or false  -- l10n-ok: setting key
 end
 
--- Asks the raid once per round who needs the item, unless it was asked in the last 30 minutes
--- (the loot announcement asks too) or this client may not ask.
+-- Asks the raid once per round who needs the item, unless asked in the last 30 minutes (the loot announcement asks too) or
+-- this client may not ask.
 local function askFor(r)
-    -- a practice round (F-279) asks nobody; a watched round of another addon neither asks twice
     if not r or r.done or r.needAsked or r.practice or not compareOn() then return end
     r.needAsked = true
     if ns.Get("need.ask") == false or not ns.NeedAsk or not ns.NeedCanAsk or not ns.NeedCanAsk() then return end
@@ -434,15 +395,14 @@ end
 
 local function pctText(e) return ns.UpgradePctText(e) end
 
--- What the round's item is for whom: { up = { { name, pct, total, alt, own } } (best first, as
--- ns.UpgradeSortValue; pct 999 = empty slot),
--- wish = { names }, need = ns.NeedOf, own = ns.UpgradeOf of this client }.
+-- What the item is for whom: { up = { { name, pct, total, alt, own } } (best first, ns.UpgradeSortValue; pct 999 = empty
+-- slot), wish = { names }, need = ns.NeedOf, own = ns.UpgradeOf of this client }.
 local function upgradeInfo(r)
     local info = { up = {}, wish = {} }
     local need = ns.NeedOf and ns.NeedOf(r.item)
     info.need = need
     local me = ns.UnitFullName("player")
-    -- the own comparison is the gear module's (Gear/Bis.lua, F-202)
+    -- The own comparison is the gear module's (F-202, F-228).
     local own = ns.UpgradeOf and ns.UpgradeOf(r.link or r.item)
     info.own = own
     for _, e in ipairs(need and need.up or {}) do
@@ -463,7 +423,6 @@ local function upgradeInfo(r)
     return info
 end
 
--- The roller's part: "+12%", "neu", "W", "ab 58" (the own row), coloured; "" when nothing is known.
 local function rollerText(info, name)
     for _, e in ipairs(info.up) do
         if ns.SameName(e.name, name) then return UP_GREEN .. pctText(e) .. "|r" end
@@ -478,8 +437,8 @@ local function rollerText(info, name)
     return ""
 end
 
--- "Upgrade für: Anna +25 %, du +12 % · Wunsch: Bob", "Für niemanden ein Upgrade (3 Antworten)",
--- "Upgrade für: warte auf Antworten" or, not asked, the own result alone.
+-- "Upgrade für: Anna +25 %, du +12 % · Wunsch: Bob", "Für niemanden ein Upgrade (3 Antworten)", "Upgrade für: warte auf
+-- Antworten" or, not asked, the own result alone.
 local function upgradeLine(info, r)
     local parts = {}
     for i, e in ipairs(info.up) do
@@ -502,13 +461,10 @@ local function upgradeLine(info, r)
     elseif need then
         return GREY .. L["Upgrade für: warte auf Antworten"] .. "|r"
     end
-    -- a practice round (F-279) asks nobody
     if r and r.practice then return GREY .. L["Für dich kein Upgrade. In der Probe wird niemand gefragt."] .. "|r" end
     return GREY .. L["Für dich kein Upgrade, die anderen wurden nicht gefragt."] .. "|r"
 end
 
--- Whether the appearance hint shows for the round's item: green or blue, bound on pickup, and in a
--- dungeon (rolls.lookHint "dungeon") or anywhere ("all").
 local function lookHint(r)
     local mode = ns.Get("rolls.lookHint") or "dungeon"
     if not r or mode == "off" then return false end
@@ -522,8 +478,6 @@ local function lookHint(r)
     return ns.Plain(kind) == "party"
 end
 
--- The upgrade line and the appearance hint of a round (nil: none); returns the upgrade info for the
--- rows, nil when switched off.
 local function showUpgrades(r)
     local info
     if r and compareOn() then
@@ -545,7 +499,6 @@ local function showUpgrades(r)
     return info
 end
 
--- The prio line of a round and the officers' button; returns whether the item has a prio.
 local function showPrio(r)
     local line = r and ns.LootPrioLine and ns.LootPrioLine(r.item)
     F.prioLine:SetText(line and (PRIO_GOLD .. line .. "|r") or "")
@@ -555,7 +508,6 @@ local function showPrio(r)
     return line ~= nil
 end
 
--- A roller's place in the prio: "P1" gold (by name), "P2" grey (by class), "" when not listed.
 local function prioMark(r, e)
     if not ns.LootPrioRank then return "" end
     local rank, how = ns.LootPrioRank(r.item, e.name, e.class)
@@ -563,21 +515,19 @@ local function prioMark(r, e)
     return (how == "name" and PRIO_GOLD or GREY) .. "P" .. rank .. "|r"
 end
 
--- The tooltip of a roller's row: the name (an alt with its main), what the player got in the last
--- four weeks (every character, MS/OS/SR) and the newest item with its day (AwardHistory.lua).
+-- A roller's row tooltip: the name (an alt with its main), what the player got in the last four weeks (every character,
+-- MS/OS/SR) and the newest item with its day (AwardHistory.lua).
 local function rowTooltip(row)
     if not row.who or not ns.AwardHistoryLines or not ns.IsOfficerView() then return end
     GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
     local main = ns.AltMain(row.who)
     GameTooltip:AddLine(row.who .. (main and L[" (Twink von %s)"]:format(main) or ""), 1, 0.82, 0)
-    -- F-273: full bags at the start of the round
     local r = ns.CurrentRoll() or ns.LastRoll()
     if ns.RollBagsFull and ns.RollBagsFull(r, row.who) then GameTooltip:AddLine(L["Taschen voll bei Rundenbeginn"], 1, 0.3, 0.3) end
     for _, line in ipairs(ns.AwardHistoryLines(row.who)) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85) end
     GameTooltip:Show()
 end
 
--- Enters the roll of the entry row; a reason stays in the hint line until the next try.
 local function addEntry()
     local e, why = ns.AddManualRoll(F.namePick:GetValue(), F.valueEdit:GetText(), entryKind)
     if e then
@@ -589,9 +539,8 @@ local function addEntry()
     refresh()
 end
 
--- The text in the top right corner (the time left, the winner, the tie): large while it fits the room
--- right of the prio button, else smaller, else only short (the winner's name without "Gewinner:").
-local TIMER_W = WIDTH - PAD - 290           -- from the prio button's right edge to the frame's margin
+-- The top right text (time left, winner, tie): large while it fits right of the prio button, else smaller, else short.
+local TIMER_W = WIDTH - PAD - 290
 local TIMER_FONTS = { T.FONT.big, "GameFontNormal", "GameFontNormalSmall" }
 fitTimer = function(full, short)
     timer:SetWidth(TIMER_W)
@@ -599,7 +548,6 @@ fitTimer = function(full, short)
         for _, font in ipairs(TIMER_FONTS) do
             timer:SetFontObject(font)
             timer:SetText(line)
-            -- the client's GetStringWidth stops at the string's own width: the unbounded one tells the truth
             local w = timer.GetUnboundedStringWidth and timer:GetUnboundedStringWidth() or timer:GetStringWidth()
             if (w or 0) <= TIMER_W then return end
         end
@@ -612,7 +560,6 @@ refresh = function()
     local r = ns.CurrentRoll() or ns.LastRoll()
     F.namePick:SetValues(entryNames(r), L["Anderer Name"])
     showHint(r)
-    -- a bid needs the number only, need and greed the chips only
     local mode = r and r.mode
     F.valueEdit:SetShown(mode ~= "pr")
     F.valueEdit:SetMaxLetters(mode == "bid" and 6 or 3)
@@ -620,7 +567,6 @@ refresh = function()
     F.osChip:SetShown(mode ~= "bid")
     if r and not r.done then listMode = false end
     if showPending(r) and r then
-        -- the list over a finished round: its buttons stay as they were, its rows wait
         return
     end
     if not r then
@@ -656,7 +602,6 @@ refresh = function()
         if i > ROWS then break end
         local row = rows[i]
         row.who = e.name
-        -- an alt names its main in grey: its plus-one is the main's
         local main = ns.AltMain(e.name)
         row.name:SetText(("|c%s%s|r"):format(classColor(e.class), e.name) .. (main and (" |cff9d9d9d(" .. main .. ")|r") or ""))
         if r.mode and ns.PointsRowText then
@@ -671,16 +616,13 @@ refresh = function()
             row.up:SetText(info and rollerText(info, e.name) or "")
         end
         row.prio:SetText(hasPrio and prioMark(r, e) or "")
-        -- F-273: a roller whose bags were full at the start: "voll" in red (a hand roll keeps "Hand")
         local full = not e.manual and ns.RollBagsFull and ns.RollBagsFull(r, e.name)
         row.hand:SetText(e.manual and L["Hand##Wurf"] or (full and (T.RED .. L["voll##Taschen"] .. "|r")) or "")
-        -- F-274: every winner of a round with copies
         local winner = r.winner == e.name or (ns.RollIsWinner and ns.RollIsWinner(r, e.name))
         row.why:SetText(winner and ("|cff4fbf7a" .. L["Gewinner"] .. "|r") or "")
         row.reason:SetText("")
         row.award:SetEnabled(r.done and true or false)
         row.award:Show()
-        -- the winner's "Vergeben" (and those of a tie) always shows, the others' under the mouse (D-67)
         local tied = false
         for _, n in ipairs(r.tie or {}) do tied = tied or n == e.name end
         W.PinRowActions(row, winner or tied)
@@ -698,7 +640,6 @@ refresh = function()
         row.prio:SetText("")
         row.hand:SetText("")
         row.why:SetText("")
-        -- the reason takes the room of the hand mark, the winner mark and the hidden button
         row.reason:SetText(e.why or "")
         row.award:Hide()
         row:Show()
@@ -707,21 +648,16 @@ refresh = function()
 end
 
 local function build()
-    -- a dialog in the client's frame without a portrait, the title in its bar; Escape leaves it open
-    -- as before (it stays through the loot), the side tab of the main window follows it
     F = W.Window("AmisiaRollFrame", WIDTH, HEIGHT, { title = "Amisia Rolls", strata = "FULLSCREEN_DIALOG",
         onShow = refresh, escape = false,
         onVisibility = function() if ns.UpdateSideTabs then ns.UpdateSideTabs() end end })
-    -- the top stays where it was before the upgrade lines made the window taller (toast above it)
     F:SetPoint("CENTER", 260, 52)
 
-    -- the item on the left, the time (it sat under the close button) on the right of the same line
     header = text(F, T.FONT.body, 220)
     header:SetPoint("TOPLEFT", PAD, -30)
     timer = text(F, T.FONT.big, TIMER_W)
     timer:SetPoint("TOPRIGHT", -PAD, -28)
     timer:SetJustifyH("RIGHT")
-    -- officers: the item's loot prio in a small dialog
     F.prioBtn = W.Button(F, "Prio", 44, function()
         local r = ns.CurrentRoll() or ns.LastRoll()
         if r and ns.ShowPrioDialog then ns.ShowPrioDialog(r.link or r.item) end
@@ -729,7 +665,6 @@ local function build()
     W.FitChip(F.prioBtn, 44)
     F.prioBtn:SetPoint("TOPLEFT", 246, -28)
     F.prioBtn:Hide()
-    -- the officers' prio, cut to the width; the tooltip holds all of it
     F.prioLine = text(F, T.FONT.text, ROW_W)
     F.prioLine:SetPoint("TOPLEFT", PAD, PRIO_Y)
     F.prioHit = CreateFrame("Frame", nil, F)
@@ -747,7 +682,6 @@ local function build()
         GameTooltip:Show()
     end)
     F.prioHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    -- who it is an upgrade for, then the appearance hint (two lines)
     F.upLine = text(F, T.FONT.text, ROW_W)
     F.upLine:SetPoint("TOPLEFT", PAD, UP_Y)
     F.lookLine = text(F, T.FONT.hint, ROW_W)
@@ -766,27 +700,22 @@ local function build()
         row.name:SetPoint("LEFT", 4, 0)
         row.kind = text(row, T.FONT.text, 44)
         row.kind:SetPoint("LEFT", 116, 0)
-        -- a roll, a bid or a standing: at most "9999", "999k" or "-9999" (ns.PointsShort)
         row.value = text(row, T.FONT.text, 28)
         row.value:SetPoint("LEFT", 162, 0)
-        -- the roller's upgrade ("+12%", "neu", "W"); in a points round the standing ("2200/1500")
         row.up = text(row, T.FONT.text, 52)
         row.up:SetPoint("LEFT", 190, 0)
-        -- the roller's place in the officers' prio ("P1")
         row.prio = text(row, T.FONT.text, 26)
         row.prio:SetPoint("LEFT", 244, 0)
         row.hand = text(row, T.FONT.hint, 28)
         row.hand:SetPoint("LEFT", 270, 0)
         row.why = text(row, T.FONT.text, 44)
         row.why:SetPoint("LEFT", 300, 0)
-        -- why a roll was not counted, on rows without a button
         row.reason = text(row, T.FONT.hint, ROW_W - 190 - 4)
         row.reason:SetPoint("LEFT", 190, 0)
         row.award = W.Button(row, L["Vergeben"], 64, function() if row.who then confirmGive(row.who) end end, { height = ROW_H })
         W.FitChip(row.award, 64)
         row.award:SetPoint("RIGHT", -2, 0)
         W.RowAction(row, row.award)
-        -- the roller's award history in the row's tooltip (officers, as on the page Statistik)
         row:EnableMouse(true)
         row:SetScript("OnEnter", rowTooltip)
         row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -794,7 +723,6 @@ local function build()
         rows[i] = row
     end
 
-    -- entry row: [Name v] [87] [MS] [OS] [Eintragen]; Enter in the number box enters too
     F.namePick = W.Picker(F, 120, function() F.valueEdit:SetFocus() end)
     F.namePick:SetPoint("TOPLEFT", PAD, ENTRY_Y)
     F.valueEdit = W.LineEdit(F, 40)
@@ -821,19 +749,17 @@ local function build()
     stopBtn = W.Button(F, L["Stopp"], 80, function() ns.StopRoll() end)
     stopBtn:SetPoint("BOTTOMLEFT", PAD, 10)
 
-    -- framed links, plainly buttons (user 2026-12-16)
     againBtn = W.FramedLink(F, L["Nochmal"], function() ns.RerollTie() end)
     againBtn:SetPoint("LEFT", stopBtn, "RIGHT", 6, 0)
 
     F.resultBtn = W.FramedLink(F, L["Ergebnis ansagen"], function() ns.AnnounceRollResult(ns.CurrentRoll() or ns.LastRoll()) end)
     F.resultBtn:SetPoint("BOTTOMRIGHT", -PAD, 10)
-    -- the open loot window once more in the raid chat (as /amisia ansage), while it has something to say
     F.announceBtn = W.FramedLink(F, L["Erneut ansagen"], function() if ns.LootAnnounceAgain then ns.LootAnnounceAgain() end end)
     F.announceBtn:SetPoint("RIGHT", F.resultBtn, "LEFT", -T.LAYOUT.ITEM_GAP, 0)
     W.Tooltip(F.announceBtn, L["Erneut ansagen"], L["Sagt die Items des offenen Lootfensters noch einmal im Schlachtzugschat an."])
     F.announceBtn:Hide()
-    -- F-310: the list "Noch zu verrollen" in the rows' place (a click starts the round), the link to it over a finished
-    -- round, and every part of the window takes an item dropped on it
+    -- F-310: the list "Noch zu verrollen" in the rows' place (a click starts the round), the link to it over a finished round;
+    -- every part of the window takes an item dropped on it
     for i = 1, ROWS do
         local row = CreateFrame("Button", nil, F)
         row:SetSize(ROW_W, ROW_H)
@@ -879,7 +805,6 @@ local function build()
     for _, row in ipairs(rows) do takesDrops(row) end
     F.pendRows = pendRows
     F.rows = rows
-    -- the parts the layout tests read
     F.header, F.timer, F.stopBtn, F.againBtn = header, timer, stopBtn, againBtn
     ns.RollFrame = F
 end
@@ -904,7 +829,6 @@ end
 ns.Listen("NEED", function() refresh() end)
 ns.Listen("LOOT_PRIO", function() refresh() end)
 ns.Listen("LOOT_WINDOW", function() pendCache = nil; refresh() end)
--- F-310: the list follows the bags (a traded or looted item) while the window shows it
 local bagDue = false
 ns.OnEvent("BAG_UPDATE_DELAYED", function()
     if bagDue or not (F and F:IsShown()) then return end
@@ -922,9 +846,8 @@ end)
 ns.OnEvent("LOOT_OPENED", function() lootOpen = true end)
 ns.OnEvent("LOOT_CLOSED", function() lootOpen = false end)
 
--- Alt-click on an item in the open loot window starts a round for it; Alt+Shift belongs to the
--- award dialog. Only in the officer view: the switch sits in an officers' section, a raider could
--- not turn it off.
+-- Alt-click on an item in the open loot window starts a round; Alt+Shift belongs to the award dialog. Officer view only: the
+-- switch is in an officers' section, a raider could not turn it off.
 if type(HandleModifiedItemClick) == "function" then
     hooksecurefunc("HandleModifiedItemClick", ns.Perf.Wrap("Hook HandleModifiedItemClick RollFrame", function(link)
         if not ns.IsOfficerView() then return end

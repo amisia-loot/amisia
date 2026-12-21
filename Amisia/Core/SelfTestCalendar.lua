@@ -1,11 +1,7 @@
--- /amisia selbsttest kalender: the in-game checks 17 to 20 of the raid lineup spec (2026-10-10,
--- part G) done by the addon itself. It reads the guild events of the game calendar (17), opens the
--- first raid event without the calendar window and reads its invite list (18), opens it once more
--- from a timer, without a key press, and watches whether the client blocks Amisia (19), and looks at
--- the names and the response time of the invites (20). The report goes into the self-test window.
--- Read-only: it never signs up, creates, changes or removes anything in the calendar; the write
--- functions the later checks 23 to 25 need are only looked up, never called. Every call is
--- protected; a missing function is FEHLT, never an error.
+-- /amisia selbsttest kalender: in-game checks 17 to 20 of the raid lineup spec (2026-10-10, part G): guild events of the game calendar
+-- (17), opens the first raid event without the calendar window and reads its invites (18), opens it again from a timer, no key press, and
+-- watches whether the client blocks Amisia (19), invite names and response time (20). Read-only: never signs up, creates, changes or
+-- removes anything; the write functions of checks 23 to 25 are only looked up. Every call protected; a missing function is FEHLT.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -25,7 +21,6 @@ local MAX_INVITES = 10
 local STALE = 60     -- a probe older than this counts as gone (a new one may start)
 local DAY = 86400
 
--- What the probe reads.
 CT.READ = {
     "C_Calendar.OpenCalendar", "C_Calendar.GetNumGuildEvents", "C_Calendar.GetGuildEventInfo",
     "C_Calendar.GetGuildEventSelectionInfo", "C_Calendar.OpenEvent", "C_Calendar.GetEventInfo", "C_Calendar.GetNumInvites",
@@ -40,8 +35,7 @@ local LIST_EVENTS = { "CALENDAR_UPDATE_EVENT_LIST", "CALENDAR_UPDATE_GUILD_EVENT
 local OPEN_EVENTS = { "CALENDAR_OPEN_EVENT", "CALENDAR_UPDATE_INVITE_LIST" }
 local BLOCK_EVENTS = { "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
 
--- the status and type tables, the time stamp, the window check, the month offset and the choice of
--- the event are the calendar module's (Raid/Calendar.lua), shared with the raid lineup and sign-up
+-- status and type tables, time stamp, window check, month offset and event choice are the calendar module's (Raid/Calendar.lua)
 local Cal = ns.Cal
 local EVENT_TYPES, INVITE_TYPES = Cal.EVENT_TYPES, Cal.INVITE_TYPES
 
@@ -62,9 +56,7 @@ local function plain(v) return not isSecret(v) and v or nil end
 local stamp = Cal.Stamp
 local calendarWindow = Cal.WindowShown
 
----------------------------------------------------------------------------
 -- The probe: one at a time, its own event frame only while it runs
----------------------------------------------------------------------------
 local run
 
 local function onEvent(_, event, ...)
@@ -88,13 +80,9 @@ local listen = K.listener(onEvent, LISTEN)
 
 local finishProbe
 
--- f protected: an error ends the probe with a FEHLER line instead of leaving it hanging.
 local safe = K.safeWith(function(P) finishProbe(P) end)
 
--- Runs action (which returns true when there is something to wait for), then waits for the events
--- in want ("any": the first of them, else all) for at most CT.WAIT seconds; then nextStep(gotAll,
--- got) on the next frame (got: event -> true). Events that come during the action count (the
--- client fires some synchronously).
+-- Runs action (true when there is something to wait for), then waits for the events in want ("any": the first, else all) at most CT.WAIT s; then nextStep(gotAll, got) next frame. Events during the action count (some fire synchronously).
 local function step(P, want, mode, action, nextStep)
     local need, got, finished = {}, {}, false
     for _, e in ipairs(want) do need[e] = true end
@@ -130,9 +118,7 @@ local function blockedLines(P, phase)
     return list
 end
 
----------------------------------------------------------------------------
 -- 17: the guild events
----------------------------------------------------------------------------
 local check18
 
 local function readList(P, cached, complete, got)
@@ -176,12 +162,8 @@ local function readList(P, cached, complete, got)
     check18(P)
 end
 
----------------------------------------------------------------------------
 -- 18 and 19: open the event, read its invite list, close it
----------------------------------------------------------------------------
--- Opens the event P.target; fromKey says whether this runs inside the key press of the command.
--- Reports the open, the answer, what the client blocked; read(R) adds the lines of what it read;
--- then CloseEvent and after(opened, called) (called: OpenEvent could be called at all).
+-- Opens the event P.target (fromKey: inside the command's key press), reports open, answer, what the client blocked; read(R) adds lines; then CloseEvent and after(opened, called).
 local function openTarget(P, fromKey, read, after)
     local R, i = P.R, P.target.index
     add(R, "WERT", L["Aufruf"], fromKey and L["aus dem Tastendruck (Befehl)"]
@@ -237,7 +219,6 @@ local function openTarget(P, fromKey, read, after)
     end)
 end
 
--- The event's head and up to MAX_INVITES invites; the names and the response time for check 20.
 local function readEvent(P)
     return function(R)
         check(R, "GetEventInfo", function()
@@ -269,7 +250,6 @@ local function readEvent(P)
             end)
         end
         if n > MAX_INVITES then add(R, "WERT", L["Weitere"], L["%d weitere nicht gezeigt"]:format(n - MAX_INVITES)) end
-        -- check 20 needs the open event: the response time is read now, written later
         if n > 0 then
             local ok, t = pcall(call, "C_Calendar.EventGetInviteResponseTime", 1)
             P.response = { ok = ok, value = t }
@@ -283,7 +263,6 @@ local function check19(P)
     P.phase = "19"
     add(R, "WERT", L["Warten"], L["%d s, dann dasselbe Öffnen aus einem C_Timer.After"]:format(CT.DELAY))
     C_Timer.After(CT.DELAY, safe(P, function()
-        -- opened meanwhile: the window reacts to every open, and 19 is "without the window"
         if calendarWindow() then
             add(R, "WERT", L["Kalenderfenster"], L["offen: 18 und 19 übersprungen (es reagiert auf jedes Öffnen). Fenster schließen und neu prüfen."])
             P.skipped = L["Kalenderfenster offen"]
@@ -306,8 +285,6 @@ check18 = function(P)
     local R = P.R
     K.section(R, L["18 Teilnehmerliste ohne Kalenderfenster"])
     P.phase = "18"
-    -- a raid-type guild event first; else any guild event (the client asks for a raid instance with
-    -- the type "Schlachtzug", which Forever may not offer before its raids open: 2026-10-10)
     P.target = Cal.PickTarget(P.events)
     if not P.target then
         add(R, "WERT", L["Ereignis"], L["kein Gildenereignis (GUILD_EVENT): eins anlegen und neu prüfen"])
@@ -329,9 +306,7 @@ check18 = function(P)
     end)
 end
 
----------------------------------------------------------------------------
 -- 20 and the end
----------------------------------------------------------------------------
 local function section20(P)
     local R = P.R
     K.section(R, L["20 Name und Zeit"])
@@ -398,7 +373,6 @@ finishProbe = function(P)
     if P.finished then return end
     P.finished = true
     P.waiter = nil
-    -- never leave an event open
     if P.open and fn("C_Calendar.CloseEvent") then pcall(C_Calendar.CloseEvent) end
     if P.started then pcall(section20, P) end
     listen(false)
@@ -410,15 +384,12 @@ finishProbe = function(P)
     ns.msg(summary(P))
 end
 
----------------------------------------------------------------------------
 -- The start (the slash command)
----------------------------------------------------------------------------
 function CT.Start()
     if run and not run.finished and GetTime() - run.at < STALE then
         ns.msg(L["Kalender-Prüfung läuft schon."])
         return
     end
-    -- the lineup reads an event right now: its open would take the probe's answer (and close it)
     if Cal.Busy() then
         ns.msg(Cal.Why("busy"))
         return
@@ -447,7 +418,6 @@ function CT.Start()
     add(R, "WERT", L["Kalenderfenster"], window == nil and L["nicht geladen"] or (window and L["offen"] or L["zu"]))
     P.started = true
     listen(true)
-    -- the lineup and the sign-up open nothing while the probe has the calendar
     Cal.Hold(true)
     ns.msg(L["Kalender-Prüfung läuft (bis etwa %d s) ..."]:format(3 * CT.WAIT + CT.DELAY))
     K.section(R, L["17 Termine lesen"])
@@ -458,7 +428,6 @@ function CT.Start()
     local okBefore, before = pcall(call, "C_Calendar.GetNumGuildEvents")
     before = okBefore and not isSecret(before) and tonumber(before) or 0
     if before > 0 then
-        -- the list is loaded already: everything up to the open of 18 runs inside the key press
         local ok, err = pcall(C_Calendar.OpenCalendar)
         if not ok then add(R, "FEHLER", "OpenCalendar", cut(tostring(err))) end
         P.fromKey = true

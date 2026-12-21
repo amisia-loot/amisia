@@ -1,13 +1,7 @@
--- The window "Raid-Notiz" (F-196, D-126, AmisiaRaidNote, tokens T.RAIDNOTE): a flat window with the
--- current raid note (Raid/RaidNote.lua's RN.Render), "von <Name>, <Uhrzeit>" under the title and the own
--- note under a line. Drag moves it, the grip at the bottom right sizes it, the lock at the top right fixes
--- both (locked, clicks go through it, only the lock and the close button take the mouse). No protected
--- frame: it opens, closes and scrolls in a fight; moving and sizing wait until after it. Escape does not
--- close it. Place and size in settings.raidNoteWindow = { point, x, y, w, h, locked }.
--- In an own party (F-213) it is the window "Gruppen-Notiz" with the party leader's note; under the note, in a
--- dungeon with the own note of the gear module (F-212, ns.DungeonNotes), "Deine Notiz zu <Dungeon>" with its boss
--- notes in place of the own note. Entering a dungeon opens it once per entry when there is a group note or an own
--- dungeon note (raidnote.dungeonOpen; not after a /reload).
+-- Window "Raid-Notiz" (F-196, D-126, AmisiaRaidNote, tokens T.RAIDNOTE): the current raid note with "von <Name>, <Uhrzeit>" and the
+-- own note under a line. Drag moves, the grip sizes, the lock fixes both (locked: clicks go through). Not a protected frame: it
+-- opens, closes and scrolls in a fight; moving and sizing wait. In an own party (F-213) it is "Gruppen-Notiz"; in a dungeon the
+-- own dungeon note (F-212, ns.DungeonNotes) shows under it. settings.raidNoteWindow = { point, x, y, w, h, locked }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -52,11 +46,10 @@ local function applyLock()
     local locked = state().locked
     F:EnableMouse(not locked)
     F.grip:SetShown(not locked)
-    F.settings:SetShown(not locked)   -- locked, clicks go through the window
+    F.settings:SetShown(not locked)
     F.lock.icon:SetTexture(locked and LOCK_TEX or OPEN_TEX)
 end
 
--- The own note of the dungeon stood in (F-212, the gear module), or nil: its key.
 local function dungeonKey()
     -- in a raid the own note stays (the cooldowns); the dungeon note only in a dungeon
     if RN.Mode() == "raid" then return nil end
@@ -66,8 +59,7 @@ local function dungeonKey()
     return NT and NT.HereKey and NT.HereKey() or nil
 end
 
--- The own dungeon note as the window shows it: its text (own, so its item links stay) with the raid marks,
--- then each boss note "Name: note".
+-- The own dungeon note as the window shows it: its text (own, so item links stay) with raid marks, then each boss note.
 local function dungeonText(k)
     local NT = ns.DungeonNotes
     if not NT then return "" end
@@ -158,7 +150,6 @@ local function buildGrip()
         sx, sy = nil, nil
         local st = state()
         st.w, st.h = math.floor(F:GetWidth() + 0.5), math.floor(F:GetHeight() + 0.5)
-        -- saved as TOPLEFT on UIParent's TOPLEFT (W.PlaceWindow puts point on the same point)
         local left, top = F:GetLeft(), F:GetTop()
         if left and top then
             F:ClearAllPoints()
@@ -168,7 +159,6 @@ local function buildGrip()
         refresh()
     end
     g:SetScript("OnMouseUp", stop)
-    -- hidden in the middle of a drag (Alt+Z, /amisia notiz): the drag ends there
     g:SetScript("OnHide", stop)
     W.Tooltip(g, L["Größe ändern"], L["Ziehen ändert die Größe des Fensters."])
     return g
@@ -180,8 +170,7 @@ local function build()
         bg = { 0, 0, 0, 0.7 }, onShow = refresh,
         onDragStop = function(f) W.SaveWindowPlace(f, state()) end })
     F:SetResizable(true)
-    -- moving waits until after a fight (the window is no protected frame, but a drag in a fight is
-    -- a click too many)
+    -- moving waits until after a fight (not a protected frame, but a drag in a fight is a click too many)
     F:SetScript("OnDragStart", function(self)
         if InCombatLockdown() or state().locked then return end
         self:StartMoving()
@@ -195,7 +184,6 @@ local function build()
     F.note = W.ScrollText(F)
     F.note:SetPoint("TOPLEFT", S.PAD, -(S.TOP + S.FROM_H))
     F.note:SetPoint("BOTTOMRIGHT", -(S.PAD + S.BAR), S.PAD + S.GRIP / 2)
-    -- the text wraps anew once the size is final (not on every step of a drag)
     F.note:HookScript("OnSizeChanged", function() if not F.grip or not F.grip:GetScript("OnUpdate") then refresh() end end)
     F.lock = W.IconButton(F, S.LOCK, { file = OPEN_TEX }, function()
         if InCombatLockdown() then return end
@@ -224,7 +212,6 @@ function RW.Toggle()
     if RW.Shown() then RW.Hide() else RW.Show() end
 end
 
--- "Fensterposition zurücksetzen" and the settings' own button: place, size and lock back.
 function ns.ResetRaidNotePosition()
     if AmisiaDB and AmisiaDB.settings then AmisiaDB.settings.raidNoteWindow = nil end
     if F and not InCombatLockdown() then
@@ -256,6 +243,5 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, reload)
     C_Timer.After(3, function() RW.OnEnter(reload) end)
 end)
 
--- for the tests
 function RW._reset() lastInst = nil end
 end)

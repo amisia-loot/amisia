@@ -1,17 +1,11 @@
--- The player tooltip's lines (F-169, D-99): a row of profession icons for a player whose professions
--- Amisia knows (the own characters, the guild's crafters of the recipe exchange, the guild notes;
--- ui.unitProfs) and the line "Gearscore 374 · Itemstufe 33" (ui.unitGear). The item level is the
--- average over the 17 gear slots without shirt and tabard (an empty slot counts 0, a two-hander
--- also for the empty off hand), for the own character the client's own number; the gear score is
--- Amisia's own: the sum over the worn items of item level times the slot's weight (UI.WEIGHT),
--- rounded. The own character at once; another player from a cache in memory (by GUID, UI.CACHE_MAX
--- players, UI.FRESH seconds) or, with ui.unitInspect, by inspecting the player under the mouse
--- through the shared helper Core/Inspect.lua; the line comes when the answer is there (nothing
--- while waiting). Items the client does not hold yet are asked for and counted when they arrive
--- (the value is provisional until then). Sends nothing; a complete reading of a guild member's item
--- level goes to AmisiaDB.guildChars for the members page (F-210, Core/GuildChars.lua). With ui.unitLang the line
--- "Spielsprache: Deutsch" for a player whose Amisia named its client's language in its hello (F-209,
--- D-134, Core/Version.lua); not for the own character.
+-- The player tooltip's lines (F-169, D-99): a row of profession icons for a player whose professions Amisia knows (own
+-- characters, guild crafters of the recipe exchange, guild notes; ui.unitProfs) and "Gearscore 374 · Itemstufe 33" (ui.unitGear).
+-- Item level: average over the 17 gear slots without shirt and tabard (an empty slot counts 0, a two-hander also for the
+-- empty off hand); the own character uses the client's number. Gear score: sum of item level times slot weight (UI.WEIGHT),
+-- rounded. Others come from a cache (by GUID, UI.CACHE_MAX, UI.FRESH) or, with ui.unitInspect, by inspecting the player under
+-- the mouse (Core/Inspect.lua); nothing shows while waiting. Items the client lacks are asked for; the value is provisional
+-- until they arrive. Sends nothing; a complete reading of a guild member goes to AmisiaDB.guildChars (F-210, Core/GuildChars.lua).
+-- ui.unitLang adds "Spielsprache: Deutsch" for a player whose hello named it (F-209, D-134, Core/Version.lua); not for the own one.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -21,18 +15,16 @@ local S = T.UNITINFO
 local UI = {}
 ns.UnitInfo = UI
 
-UI.CACHE_MAX = 200    -- players kept
-UI.FRESH = 600        -- seconds a value counts as fresh
-UI.PROV_FRESH = 30    -- seconds a provisional value (items missing) counts as fresh
-UI.RETRY = 30         -- seconds before the same player is inspected again after a request
-UI.LATE_WAIT = 10     -- seconds Amisia waits for missing items after an answer
-UI.LATE_TRIES = 5     -- reads of the missing items at most
+UI.CACHE_MAX = 200 -- players kept
+UI.FRESH = 600 -- seconds a value counts as fresh
+UI.PROV_FRESH = 30 -- seconds a provisional value (items missing) counts as fresh
+UI.RETRY = 30 -- seconds before the same player is inspected again after a request
+UI.LATE_WAIT = 10 -- seconds Amisia waits for missing items after an answer
+UI.LATE_TRIES = 5 -- reads of the missing items at most
 
--- The gear slots (inventory slots without shirt 4 and tabard 19) and their weights: the game's item
--- budget shares per slot (head, chest, legs 1; shoulder, waist, feet, hands 0.75; neck, wrist,
--- finger, back 0.5625; trinkets 0.75 as tools/build_bis.py groups them (BUDGET_SLOT: the shoulder's
--- column); ranged and relic 0.3164); weapons as slots of their own: main hand and off hand 1 each, a
--- two-hander 2 (UI.WEIGHT_2H).
+-- The gear slots (without shirt 4 and tabard 19) and their weights: the item budget share per slot (head, chest, legs 1;
+-- shoulder, waist, feet, hands 0.75; neck, wrist, finger, back 0.5625; trinkets 0.75 as tools/build_bis.py BUDGET_SLOT; ranged and
+-- relic 0.3164); main hand and off hand 1 each, a two-hander 2 (UI.WEIGHT_2H).
 UI.SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 UI.WEIGHT = { [1] = 1, [2] = 0.5625, [3] = 0.75, [5] = 1, [6] = 0.75, [7] = 1, [8] = 0.75, [9] = 0.5625, [10] = 0.75,
     [11] = 0.5625, [12] = 0.5625, [13] = 0.75, [14] = 0.75, [15] = 0.5625, [16] = 1, [17] = 1, [18] = 0.3164 }
@@ -51,11 +43,8 @@ end
 
 local function itemFn(name) return (C_Item and C_Item[name]) or _G[name] end
 
----------------------------------------------------------------------------
 -- Gear score and item level
----------------------------------------------------------------------------
--- The score of items ({ [slot] = { ilvl, q (quality), two (a two-hander) } }): { gs, ilvl, q (the
--- average quality, rounded), n (items counted) }; nil without any item.
+-- The score of items ({ [slot] = { ilvl, q (quality), two (a two-hander) } }): { gs, ilvl, q (average quality, rounded), n }; nil without any item.
 function UI.Score(items)
     local gs, sum, qs, qn, n = 0, 0, 0, 0, 0
     local mh = items[16]
@@ -120,19 +109,16 @@ function UI.Own()
     return e
 end
 
--- "Gearscore 374 · Itemstufe 33": the words grey (the line's colour), the gear score in the average
--- quality's colour (gold without one), the item level white.
+-- "Gearscore 374 · Itemstufe 33": words grey, the gear score in the average quality's colour (gold without one), the item level white.
 function UI.Text(e)
     local hex = e.q and T.QUALITY_HEX[e.q] or S.SCORE
     return L["Gearscore %s · Itemstufe %s"]:format(("|c%s%d|r"):format(hex, e.gs), ("|c%s%d|r"):format(S.ILVL, e.ilvl))
 end
 
----------------------------------------------------------------------------
 -- Other players: the cache and the inspect
----------------------------------------------------------------------------
-local cache, cacheN = {}, 0   -- guid -> { gs, ilvl, q, n, prov (items missing), at }
-local tried = {}              -- guid -> GetTime() of the last request
-local late                    -- { guid, unit, untilAt, tries } an answer with items still missing
+local cache, cacheN = {}, 0 -- guid -> { gs, ilvl, q, n, prov (items missing), at }
+local tried = {} -- guid -> GetTime() of the last request
+local late -- { guid, unit, untilAt, tries } an answer with items still missing
 local retryOn
 
 local function put(guid, e, prov)
@@ -211,8 +197,7 @@ local function readInto(guid, unit)
     return missing > 0
 end
 
--- The answer of Amisia's request: the gear read; with items missing the inspect is kept (true) and
--- read again when the client has them.
+-- The answer of Amisia's request: the gear read; with items missing the inspect is kept (true) and read again when the client has them.
 local function onGear(guid, unit)
     unit = unitOf(guid, unit)
     if not unit or not readInto(guid, unit) then return false end
@@ -239,8 +224,7 @@ end
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", onItemData)
 ns.OnEvent("ITEM_DATA_LOAD_RESULT", onItemData)
 
--- Asks the client to inspect the player under the mouse (ui.unitInspect): once per UI.RETRY, through
--- the shared helper; while it is busy again as soon as it may, as long as the tooltip shows him.
+-- Asks the client to inspect the player under the mouse (ui.unitInspect): once per UI.RETRY, through the shared helper; again as soon as it may while the tooltip shows him.
 local function ask(unit, guid)
     if not ns.Get("ui.unitInspect") then return end
     local t = tried[guid]
@@ -270,9 +254,7 @@ function UI.GearEntry(unit)
     return e
 end
 
----------------------------------------------------------------------------
 -- Professions
----------------------------------------------------------------------------
 local ownList, ownAt
 local function ownProfessions()
     if not ownAt or GetTime() - ownAt > 10 then
@@ -282,7 +264,7 @@ local function ownProfessions()
     return ownList
 end
 
-local rosterOf, byName      -- the guild roster the index was built from, lower name -> member
+local rosterOf, byName -- the guild roster the index was built from, lower name -> member
 local function member(low)
     local roster = ns.GuildRoster and ns.GuildRoster()
     if not roster then return nil end
@@ -344,16 +326,14 @@ function UI.ProfIcons(name)
     return table.concat(parts, " ")
 end
 
----------------------------------------------------------------------------
 -- The client language (F-209, D-134)
----------------------------------------------------------------------------
 -- The language of a client locale as a word ("Deutsch"), nil for one Amisia does not know.
 local LANG_WORD = {
     deDE = L["Deutsch"], enUS = L["Englisch"], enGB = L["Englisch"], frFR = L["Französisch"], esES = L["Spanisch"],
     esMX = L["Spanisch"], itIT = L["Italienisch"], ptBR = L["Portugiesisch"], ruRU = L["Russisch"], koKR = L["Koreanisch"],
     zhCN = L["Chinesisch"], zhTW = L["Chinesisch"],
 }
--- The word alone ("Französisch"), nil for an unknown one (the page Amisia-Versionen, F-237).
+-- The word alone ("Französisch"), nil for an unknown one (page Amisia-Versionen, F-237).
 function UI.LangWord(lc)
     return type(lc) == "string" and LANG_WORD[lc] or nil
 end
@@ -362,9 +342,7 @@ function UI.LangText(lc)
     return word and L["Spielsprache: %s"]:format(word) or nil
 end
 
----------------------------------------------------------------------------
 -- The tooltip
----------------------------------------------------------------------------
 local function onUnitTooltip(tip)
     if tip ~= GameTooltip or type(tip.GetUnit) ~= "function" then return end
     local gearOn, profsOn = ns.Get("ui.unitGear"), ns.FOREVER and ns.Get("ui.unitProfs")
@@ -395,7 +373,7 @@ local function safe(tip)
     local ok, err = pcall(onUnitTooltip, tip)
     if not ok then geterrorhandler()(err) end
 end
-safe = ns.Perf.Wrap("Tooltip Unit", safe)   -- /amisia leistung (F-184)
+safe = ns.Perf.Wrap("Tooltip Unit", safe) -- /amisia leistung (F-184)
 
 if type(TooltipDataProcessor) == "table" and type(TooltipDataProcessor.AddTooltipPostCall) == "function"
     and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Unit then

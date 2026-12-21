@@ -1,14 +1,11 @@
--- Long work in slices (F-335, D-247): a page whose results take longer than a frame prepares them over several frames
--- and then refreshes at once from what the results keep, so opening it does not stop the game.
---
--- The work is the same code that answers directly: it runs in a coroutine and its loops call ns.Pause(), which ends
--- the slice once BUDGET ms are used and does nothing for everyone else (a direct call runs through). So a result never
--- depends on whether it was made in slices. What the loops must keep to:
---   * no ns.Pause() inside a pcall, a sort's comparison or a gsub's function (Lua 5.1 cannot yield through them); a
---     pcall around such a loop stands between ns.Slices.Hold() and Release();
---   * a result is stored under the key it was begun with, in the table it was begun for: meanwhile the state may
---     have changed and a direct call may have made the result anew.
--- Without a clock (debugprofilestop) nothing is cut: the work runs at once, as before.
+-- Long work in slices (F-335, D-247): a page whose results take longer than a frame prepares them over several frames, then
+-- refreshes at once from what the results keep, so opening it does not stop the game.
+-- The work is the same code that answers directly: it runs in a coroutine and its loops call ns.Pause(), which ends the slice once
+-- BUDGET ms are used and does nothing for anyone else (a direct call runs through), so a result never depends on slicing. The loops must:
+--   * not call ns.Pause() inside a pcall, a sort comparison or a gsub function (Lua 5.1 cannot yield through them); a pcall around
+--     such a loop stands between ns.Slices.Hold() and Release();
+--   * store a result under the key it was begun with, in the table it was begun for (the state may change meanwhile).
+-- Without a clock (debugprofilestop) nothing is cut.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -36,8 +33,7 @@ end
 function S.Hold() held = held + 1 end
 function S.Release() held = math.max(0, held - 1) end
 
--- One slice of the job: true once its work has run through within one slice (its results are all kept, or it failed:
--- the caller then works directly and shows the error).
+-- One slice of the job: true once its work ran through within one slice (results kept, or it failed: the caller then works directly and shows the error).
 local function slice(job, since)
     job.passes = job.co and job.passes or (job.passes or 0) + 1
     if not job.co then
@@ -53,14 +49,12 @@ local function slice(job, since)
         return false
     end
     job.co = nil
-    -- cut: once more, for what changed between the slices; that pass finds nearly everything kept
     return not (job.cut or job.again) or job.passes >= S.PASSES
 end
 
--- Runs work in slices under a name: true when the first slice finished it (the caller goes on at once), else false, and
--- done() runs in a later frame. alive() (optional) false drops the job. The same name with the same id while a job
--- runs: the job goes on and runs its work once more at the end; another id takes its place. since (optional): the clock
--- when this frame's work began, so a page just built leaves its first slice less.
+-- Runs work in slices under a name: true when the first slice finished it, else false and done() runs in a later frame. alive() false drops the job.
+-- The same name with the same id while a job runs: it goes on and runs its work once more at the end; another id takes its place.
+-- since (optional): the clock when this frame's work began, so a page just built leaves its first slice less.
 function S.Run(name, id, work, done, alive, since)
     local old = jobs[name]
     if old and old.id == id then

@@ -1,7 +1,7 @@
--- IDs & Abklingzeiten (tab Charaktere, key "charlocks", F-292, D-219): above the raids and every instance an own
--- character has an ID for, one column per character (free, or locked with the bosses and the reset); as many columns as
--- fit, the arrows turn to the next ones. Below the profession cooldowns of every own character with what the recipe
--- lacks. Both are the core's data (ns.RaidIDsOwn, ns.ProfCooldowns.Own), nothing is kept here.
+-- IDs & Abklingzeiten (tab Charaktere, key "charlocks", F-292, D-219): per raid and instance with an ID one column per
+-- own character (free, or locked with bosses and reset), as many as fit, arrows turn on. Below, the profession
+-- cooldowns of every own character with what the recipe lacks. Both are the core's data (ns.RaidIDsOwn,
+-- ns.ProfCooldowns.Own); nothing is kept here.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -35,7 +35,7 @@ local function raiders()
     return out
 end
 
--- The instances: the raids that are open (Data/DungeonData.lua), then every other one with an ID, by name: { { m, name } }.
+-- The instances: the open raids (Data/DungeonData.lua), then every other one with an ID, by name: { { m, name } }.
 local function instances(chars)
     local out, seen, rest = {}, {}, {}
     local today = date("%Y-%m-%d")
@@ -58,7 +58,7 @@ local function instances(chars)
     return out
 end
 
--- The ID a row has for instance m (the one with the latest reset), nil when it is free; false when its IDs are unknown.
+-- The ID a row has for instance m (the latest reset), nil when free; false when its IDs are unknown.
 local function idOf(r, m)
     if not r.ids then return false end
     local best

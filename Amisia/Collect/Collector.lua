@@ -1,37 +1,14 @@
--- Amisia source collector: what no client table says, where an item comes from, as the player
--- meets it. Quests (giver and turn-in NPC with their places, rewards and choices, quest level, the
--- lowest player level that was offered the quest, the player's faction, a pre-quest best effort),
--- vendors (their gear, recipes and limited goods with price, stock and reputation) and the drops of
--- non-boss NPCs (gear and recipes of green or better, with the NPC's classification and place).
--- Boss loot stays with Drops.lua; the item notes (scan.sources) stay with Collect.lua.
---
--- AmisiaDB.collect = { ver = 3, q = { [questID] = record }, s = { [npcID] = record },
--- w = { [npcID] = record } }. A record is one string, the fields split by ";" and the free text last
--- (a third of the room a table takes in the saved file; the exchange sends the same string, a quest
--- in the layout of version 2, see below):
+-- Source collector: where an item comes from, as the player meets it (no client table says): quests (giver/turn-in NPC with places,
+-- rewards, levels, faction), vendors (gear, recipes, limited goods with price, stock, reputation) and drops of non-boss NPCs. Boss
+-- loot is Drops.lua; item notes (scan.sources) Collect.lua. AmisiaDB.collect = { ver = 3, q, s, w = { [id] = record } }; a record is one
+-- string, fields split by ";", free text last (the exchange sends the same string, quests in the version 2 layout; shapes in ARCHITECTURE.md):
 --   q: day;own;giver;giverPos;ender;enderPos;rewards;choices;questLevel;minPlayerLevel;faction;pre;giverName;enderName;objective;title
---   s: day;own;pos;items;name                 items "id:price:flags:rep,..." (flags L limited, x other
---                                             currency; rep "<standing 1-8>@<faction>")
---   w: day;own;class;pos;instance;items;name  items "id:count,..."; class n e r R b or empty
--- Positions "uiMapID:x:y" (x and y in hundredths of a percent, 0-10000), "uiMapID" alone, or empty.
--- NPC ids are negative for game objects (a quest from a wanted poster), 0 unknown. day: days since
--- 2026-01-01 (ns.DropsToday), the last day the record was seen or changed. own: a bit mask of the
--- fields after it (bit 0 the first) that this client saw itself; the others, if they hold anything,
--- were heard from the guild (0: all heard, as every record of an exchange blob). No player name is
--- read into a record: names come from the quest/merchant NPC unit or a looted corpse, never from
--- players. enderName is the name of the NPC that took the quest back, objective the quest's objective
--- text as the offer showed it (QUEST_DETAIL, GetObjectiveText: plain text, no "|" or control
--- characters, ";" as ",", 300 characters at most).
---
--- Version 3 (F-135) put enderName and objective before the title. The guild exchange keeps the
--- quest layout of version 2 (14 fields, no enderName, no objective; ns.CollectWire,
--- ns.CollectFromWire): an older client parses what it hears unchanged, and neither text travels
--- (one member alone could spread false texts or places).
---
--- Every record, own, saved or heard, passes the same strict check: it must parse and read back to
--- exactly the same string (one canonical form, so two clients' checksums agree). Records merge as a
--- join that gives the same result in any order (see merge): own values beat heard ones, so a guild
--- member cannot overwrite what a client saw itself.
+--   s: day;own;pos;items;name   (items "id:price:flags:rep,...")      w: day;own;class;pos;instance;items;name   (items "id:count,...")
+-- own: bit mask of the fields this client saw itself (the rest were heard from the guild, 0 = all heard). Positions "uiMapID:x:y" (x, y in
+-- hundredths of a percent). NPC ids are negative for game objects. No player name is read into a record. Version 3 (F-135) put enderName and
+-- objective before the title; the guild exchange keeps the version 2 quest layout (ns.CollectWire, ns.CollectFromWire), so neither text travels.
+-- Every record passes one strict check (parse and read back to the same string: one canonical form, so checksums agree); records merge as an
+-- order-independent join, own values beat heard ones.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -51,9 +28,7 @@ local MAX_ID = 9999999
 local int = ns.Int
 local report = ns.ReportError
 
----------------------------------------------------------------------------
 -- Fields
----------------------------------------------------------------------------
 -- A decimal integer field: "-12" or "34"; "" is not a number.
 local function num(s, lo, hi)
     if type(s) ~= "string" or not s:match("^%-?%d+$") or #s > 10 then return nil end
@@ -70,8 +45,7 @@ local function posOk(s)
     return num(s, 1, 999999) ~= nil
 end
 
--- A text as it may be stored: a clean name (Drops.lua: plain, UTF-8, no control characters or
--- bars, 48 bytes at most), without the separators of its field (sep: a Lua pattern class body).
+-- A clean stored name (Drops.lua: plain UTF-8, no control characters or bars, 48 bytes), without sep (a Lua pattern class body).
 local function clean(v, sep)
     v = ns.DropsCleanName and ns.DropsCleanName(v) or nil
     if not v then return "" end
@@ -80,10 +54,8 @@ local function clean(v, sep)
 end
 local function textOk(s, sep) return s == "" or clean(s, sep) == s end
 
--- A quest's objective text as it may be stored: the client's colour, link, texture and atlas codes
--- taken out (a link keeps its text), no "|", control characters as spaces, ";" as ",", runs of
--- spaces as one, well-formed UTF-8, 300 characters at most (cut at a whole character); "" for
--- anything else.
+-- A quest's objective text as stored: colour, link, texture, atlas codes out (a link keeps its text), no "|",
+-- control characters as spaces, ";" as ",", runs of spaces as one, valid UTF-8, 300 chars (cut at a whole character); "" otherwise.
 local OBJECTIVE_MAX = 300
 local function cleanObjective(v)
     v = ns.Plain(v)
@@ -144,9 +116,7 @@ local function capList(set, max)
     return out
 end
 
----------------------------------------------------------------------------
 -- Records: parse and format (one canonical form)
----------------------------------------------------------------------------
 -- The fields of each kind after "day;own;", in record order. Bit i-1 of own stands for field i.
 local FIELDS = {
     q = { "giver", "gpos", "ender", "epos", "rewards", "choices", "qlevel", "minlvl", "fac", "pre", "gname", "ename", "obj", "title" },
@@ -300,12 +270,8 @@ end
 -- another day, or held as heard by one and as own by the other, is the same record).
 function ns.CollectBody(s) return type(s) == "string" and s:match("^%d+;%d+;(.*)$") or s end
 
----------------------------------------------------------------------------
 -- The exchange's layout (version 2 for quests)
----------------------------------------------------------------------------
--- A quest record string of version 2 (day;own;...;giverName;title, own over those 12 fields) as one
--- of version 3: enderName and objective empty, the title's own bit moved along; nil when its day or
--- own mask cannot be read (the result still goes through CollectParse).
+-- A version 2 quest record string as version 3: enderName and objective empty, the title's own bit moved; nil when day or own mask is unreadable (the result still goes through CollectParse).
 local function questV2toV3(s)
     if type(s) ~= "string" then return nil end
     local f = split(s, 14)
@@ -341,10 +307,8 @@ function ns.CollectWireBody(kind, s)
     return table.concat(f, ";", 3, 13) .. ";" .. f[16]
 end
 
--- A record heard from the exchange (blob version v: 2 sends quests in the layout of version 2, a
--- later one in this version's) as a saved record string of this version and its parse; nil when it
--- is not valid in its canonical form. A quest's enderName and objective are always left empty: they
--- are never taken from the guild.
+-- A record heard from the exchange (blob version v: 2 sends the version 2 quest layout) as a saved record string
+-- and its parse; nil when not valid. A quest's enderName and objective are never taken from the guild.
 function ns.CollectFromWire(kind, s, v)
     if kind ~= "q" then
         local r = ns.CollectParse(kind, s)
@@ -369,15 +333,9 @@ function ns.CollectFromWire(kind, s, v)
     return F.q(r), r
 end
 
----------------------------------------------------------------------------
--- Merging: a join (the same result in any order, twice the same as once)
----------------------------------------------------------------------------
--- Per field the pair (own?, value): an own value beats a heard one; two own values, or two heard
--- ones, join as below. Heard data so only fills what the own observations left empty and never
--- replaces an own value, and an own observation replaces heard values (a lexicographic join, still
--- the same in any order). Lists are capped after the union (the smallest ids); an own list never
--- takes heard entries, so its cap keeps only own ones.
---
+-- Merging: an order-independent, idempotent join. Per field the pair (own?, value): an own value beats a heard
+-- one (heard data only fills what own observations left empty); two of a kind join as below. Lists are capped
+-- after the union (smallest ids); an own list never takes heard entries.
 -- text, id or position: the one there; of two different ones the smaller (byte order)
 local function pickText(a, b)
     if a == "" then return b end
@@ -405,8 +363,7 @@ local function unionFaction(a, b)
     local hasH = a:find("H", 1, true) or b:find("H", 1, true)
     return (hasA and "A" or "") .. (hasH and "H" or "")
 end
--- 0 is "price unknown" (a client without the merchant API answered nothing): any real price wins
--- over it, else the lower one (still commutative and idempotent: 0 is the neutral element)
+-- 0 is "price unknown" (no merchant API answered): any real price wins, else the lower (0 is the neutral element)
 local function joinPrice(a, b)
     if a == 0 then return b end
     if b == 0 then return a end
@@ -464,9 +421,7 @@ function ns.CollectMergeRecords(kind, a, b)
     return F[kind](merge(kind, ra, rb))
 end
 
----------------------------------------------------------------------------
 -- The saved table, its counts and the caps
----------------------------------------------------------------------------
 local counts, bytes = { q = 0, s = 0, w = 0 }, 0
 local gen = 0   -- raised on every change (the exchange's index keys on it)
 
@@ -474,9 +429,7 @@ local function weight(s) return #s + 16 end
 local function today() return ns.DropsToday and ns.DropsToday() or 0 end
 ns.COLLECT_VER = 3
 
--- A saved record of an older table version as one of this version: version 1 had no own mask, so
--- its records count as heard (nothing tells which of them the client saw itself); a quest of
--- version 1 or 2 gets the empty enderName and objective of version 3.
+-- A saved record of an older table version as this version: version 1 had no own mask (all heard); a quest of version 1 or 2 gets the empty enderName and objective.
 local function upgrade(kind, s, ver)
     if type(s) ~= "string" then return s end
     if ver == 1 then s = s:gsub("^(%d+;)", "%10;", 1) end
@@ -484,8 +437,7 @@ local function upgrade(kind, s, ver)
     return s
 end
 
--- A saved record whose day lies more than a day ahead (a clock that was wrong) gets tomorrow, the
--- most a put takes: a day far in the future would keep it from ever being pruned.
+-- A saved record whose day lies over a day ahead (wrong clock) gets tomorrow: a far-future day would never be pruned.
 local function clampDay(kind, s)
     local r = ns.CollectParse(kind, s)
     if not r then return nil end
@@ -537,9 +489,8 @@ function ns.CollectDB()
     return c
 end
 
--- The oldest records go (smallest day; of one day the ones only heard of before the client's own,
--- then world drops, then vendors, then quests; the highest id first) until every kind is within its cap and the bytes within the budget; a prune
--- goes down to 95 % so a full table is not sorted on every new record.
+-- The oldest records go (smallest day; within a day: only-heard before own, then world drops, vendors, quests; highest id first)
+-- until every kind is within its cap and the bytes within budget; a prune goes down to 95 % so a full table is not sorted on every record.
 local function prune(c)
     local over = bytes > L.bytes
     for _, kind in ipairs(KINDS) do
@@ -563,7 +514,6 @@ local function prune(c)
     local cap = {}
     for _, kind in ipairs(KINDS) do cap[kind] = math.floor(L[kind] * 0.95) end
     local removed = 0
-    -- per kind first (only its own records), then the bytes (any record)
     for _, e in ipairs(list) do
         if counts[e.kind] > cap[e.kind] and c[e.kind][e.id] then
             bytes = bytes - weight(c[e.kind][e.id])
@@ -591,7 +541,6 @@ end
 local function put(c, kind, id, s, quiet)
     local r = int(id, 1, MAX_ID) and ns.CollectParse(kind, s)
     if not r then return nil, "invalid" end
-    -- a day ahead is a clock a day ahead; more would pin the record against pruning
     if r.day > today() + 1 then return nil, "future" end
     local t = c[kind]
     local cur = t[id]
@@ -599,7 +548,6 @@ local function put(c, kind, id, s, quiet)
     if cur then
         out = ns.CollectMergeRecords(kind, cur, s)
         if not out then
-            -- the saved one broke after load: replaced
             out = s
         end
         if out == cur then return "same" end
@@ -616,8 +564,7 @@ local function put(c, kind, id, s, quiet)
 end
 
 -- Merges a record string into the saved table: "new", "merged", "same", or nil and the reason.
--- how: "own" marks every field that holds something as the client's own, "heard" none of them,
--- nil takes the record's own mask as it is.
+-- how: "own" marks every non-empty field as own, "heard" none, nil keeps the record's mask.
 function ns.CollectPut(kind, id, s, how)
     local c = ns.CollectDB()
     if not c or not P[kind] then return nil, "no table" end
@@ -630,8 +577,7 @@ function ns.CollectPut(kind, id, s, how)
     return res, why
 end
 
--- A list of { kind, id, s } with one prune and one change event at the end; the counts
--- { new, merged, same, refused } and the ids that changed ({ [id] = true }).
+-- A list of { kind, id, s } with one prune and one change event at the end; counts { new, merged, same, refused } and changed ids.
 function ns.CollectPutAll(list)
     local c = ns.CollectDB()
     local n = { new = 0, merged = 0, same = 0, refused = 0, changed = {} }
@@ -662,9 +608,7 @@ local function observe(kind, id, r)
     return res
 end
 
----------------------------------------------------------------------------
 -- Reading the client (every value through ns.Plain: a secret one is skipped)
----------------------------------------------------------------------------
 local function call(fn, ...)
     if type(fn) ~= "function" then return nil end
     local ok, a, b, c, d, e, f, g, h = pcall(fn, ...)
@@ -672,8 +616,7 @@ local function call(fn, ...)
     return a, b, c, d, e, f, g, h
 end
 
--- The NPC id of a GUID: Creature/Vehicle positive, GameObject negative; nil for anything else
--- (players, items, pets) or a secret value.
+-- The NPC id of a GUID: Creature/Vehicle positive, GameObject negative; nil for others or a secret value.
 local function unitId(guid)
     guid = ns.Plain(guid)
     if type(guid) ~= "string" then return nil end
@@ -716,9 +659,7 @@ end
 local CLASS_RECIPE = 9
 local function wearable(loc) return type(loc) == "string" and loc ~= "" and loc ~= "INVTYPE_NON_EQUIP_IGNORE" and loc ~= "INVTYPE_NON_EQUIP" end
 
----------------------------------------------------------------------------
 -- Quests
----------------------------------------------------------------------------
 local lastTurnIn   -- { qid, npc, at }: the quest the player just handed in, and to whom
 local lastEnder    -- { qid, npc }: who showed the completion of a quest
 
@@ -766,8 +707,7 @@ local function onDetail()
     if not qid then return end
     local r = emptyQuest()
     r.title = clean(ns.Plain((call(GetTitleText))))
-    -- the objective text only for the quests of the dungeon quest data (the quest path, F-135): the
-    -- texts are long, and every other quest's would crowd the collector's byte budget
+    -- objective text only for dungeon quest data (F-135): the texts are long and would crowd the byte budget
     local dq = ns.DUNGEON_QUESTS
     if type(dq) == "table" and type(dq.Q) == "table" and dq.Q[qid] then r.obj = cleanObjective((call(GetObjectiveText))) end
     local npc, name = npcNow()
@@ -778,7 +718,6 @@ local function onDetail()
     local level = tonumber(ns.Plain((call(UnitLevel, "player"))))
     if int(level, 1, 99) then r.minlvl = level end
     r.fac = faction()
-    -- best effort: the same NPC offers this right after taking another quest of the player
     if npc and lastTurnIn and lastTurnIn.npc == npc and lastTurnIn.qid ~= qid and GetTime() - lastTurnIn.at <= L.preWindow then
         r.pre = lastTurnIn.qid
     end
@@ -857,9 +796,7 @@ ns.OnEvent("QUEST_COMPLETE", safe(function() onEnder(true) end))
 ns.OnEvent("QUEST_ACCEPTED", safe(onAccepted))
 ns.OnEvent("QUEST_TURNED_IN", safe(onTurnedIn))
 
----------------------------------------------------------------------------
 -- Vendors
----------------------------------------------------------------------------
 local repPattern
 -- "Benötigt %s - %s" as a pattern with two captures; nil when the client has no such string.
 local function reputationPattern()
@@ -874,8 +811,7 @@ local function reputationPattern()
     return repPattern
 end
 
--- the standing 1-8 of a label; a client with gendered labels (FACTION_STANDING_LABELn_FEMALE) may
--- show either
+-- the standing 1-8 of a label; gendered labels (FACTION_STANDING_LABELn_FEMALE) may show either
 local function standingIndex(label)
     for i = 1, 8 do
         local f = _G["FACTION_STANDING_LABEL" .. i .. "_FEMALE"]
@@ -903,8 +839,7 @@ local function merchantRep(i)
     return ""
 end
 
--- Price, stock (-1 unlimited) and "another currency" of merchant slot i: C_MerchantFrame.GetItemInfo
--- (a table; Forever 1.60.1.70245 has no GetMerchantItemInfo any more), else the old global.
+-- Price, stock (-1 unlimited) and "other currency" of merchant slot i: C_MerchantFrame.GetItemInfo (a table; Forever has no GetMerchantItemInfo), else the old global.
 local function merchantInfo(i)
     local api = _G.C_MerchantFrame
     local info = type(api) == "table" and call(api.GetItemInfo, i)
@@ -941,9 +876,7 @@ local function onMerchant()
 end
 ns.OnEvent("MERCHANT_SHOW", safe(onMerchant))
 
----------------------------------------------------------------------------
 -- World drops: the non-boss corpses of a loot window (called by Collect.lua on LOOT_OPENED)
----------------------------------------------------------------------------
 local looted = {}       -- corpse GUIDs opened this session (a corpse counts once)
 local lootedN = 0
 local CLASS_LETTER = { normal = "n", trivial = "n", minus = "n", elite = "e", rare = "r", rareelite = "R", worldboss = "b" }
@@ -1005,10 +938,8 @@ function ns.CollectorFromLoot()
         local name, class = unitOfGUID(src)
         local items = {}
         for _, id in ipairs(capList(g.items, L.wItems)) do items[id] = g.items[id] end
-        -- a corpse looted before adds its items once: the count is the sum over corpses
         local c = ns.CollectDB()
         local cur = c and c.w[g.npc] and ns.CollectParse("w", c.w[g.npc])
-        -- only own counts add up: heard counts are someone else's corpses
         if cur and ns.CollectOwn("w", cur, "items") then
             for id, k in pairs(items) do items[id] = math.min(L.wCount, k + (cur.items[id] or 0)) end
         end
@@ -1019,9 +950,7 @@ function ns.CollectorFromLoot()
     end
 end
 
----------------------------------------------------------------------------
 -- Reading the records
----------------------------------------------------------------------------
 local function get(kind, id)
     local c = AmisiaDB and type(AmisiaDB.collect) == "table" and AmisiaDB.collect
     local t = c and type(c[kind]) == "table" and c[kind]
@@ -1029,11 +958,10 @@ local function get(kind, id)
 end
 function ns.CollectQuest(id) return get("q", id) end
 
--- What this client saw itself of a quest, for the three readers below: { s = the record string it was read
--- from, name, point, ender, enderPoint, objective }. Kept per quest while the string stays the same: the dungeon
--- pages ask for every quest of every chain. Only the own mask and the fields it marks are read, without the full
--- check of ns.CollectParse: every saved record passed it when it was loaded (CollectMigrate) or put (put), and
--- checking some hundred quests again was a quarter of the first opening of the dungeon page (F-335).
+-- What this client saw itself of a quest, for the three readers below: { s = record string, name, point, ender,
+-- enderPoint, objective }, cached while the string stays the same (the dungeon pages ask for every quest). Only the
+-- own mask and its fields are read, without the full ns.CollectParse (every record passed it on load or put;
+-- checking hundreds again was a quarter of the first dungeon page opening, F-335).
 local OWN_AT = { gpos = 2, epos = 4, gname = 11, ename = 12, obj = 13 }   -- places in FIELDS.q
 local ownSeen = {}
 local NONE = {}
@@ -1062,22 +990,19 @@ local function ownQuest(id)
     return e
 end
 
--- Where an observed quest starts, from this client's own observation only (fields only heard
--- from the guild left out): the giver's name, the point "uiMapID:x:y"; for places a waypoint may go to.
+-- Where an observed quest starts, from own observation only: giver name and point "uiMapID:x:y" (for waypoints).
 function ns.CollectQuestOwnStart(id)
     local e = ownQuest(id)
     return e.name, e.point
 end
 
--- Where an observed quest is handed in, from this client's own observation only: the NPC's name, the
--- point "uiMapID:x:y" (either may be nil).
+-- Where an observed quest is handed in, own observation only: NPC name, point (either may be nil).
 function ns.CollectQuestOwnEnd(id)
     local e = ownQuest(id)
     return e.ender, e.enderPoint
 end
 
--- The name of an NPC as this client saw it itself (a vendor's record first, then a looted NPC's; a
--- name only heard from the guild does not count), in the client's language; nil when none.
+-- The name of an NPC as this client saw it itself (vendor record first, then looted NPC), in the client's language; nil when none.
 function ns.CollectOwnName(npc)
     npc = tonumber(npc)
     if not npc or npc == 0 then return nil end
@@ -1093,9 +1018,7 @@ function ns.CollectQuestObjective(id)
     return ownQuest(id).objective
 end
 
----------------------------------------------------------------------------
 -- Load, settings, command
----------------------------------------------------------------------------
 ns.OnEvent("ADDON_LOADED", function(name)
     if name ~= ns.ADDON or not AmisiaDB then return end
     ns.CollectMigrate(AmisiaDB)

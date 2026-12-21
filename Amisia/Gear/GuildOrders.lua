@@ -1,27 +1,18 @@
--- Amisia guild orders (F-231, D-164, spec docs/specs/2026-11-23-gildenauftraege.md): a member asks the guild to
--- craft a recipe ("Gildenauftrag", never "Handwerksauftrag": that is the game's Merchant's Favor), a member whose
--- character knows it accepts, says it is done, and the requester closes it once received. Amisia only passes the
--- word: no gold, no trade, no mail.
---
--- The requester's client is the one source of an order: it keeps its own orders (AmisiaDB.orders.own, at most 5
--- open) and tells the guild every change as OA (GUILD, a new revision; keyed per order id, at most every 2 s),
--- once 20-60 s after the login (low) and by whisper as the answer to OQ. A crafter's step goes to the requester
--- only (OT by whisper: T accept, R give back, D done); the requester's client takes the first T of an open order
--- (the sender is the crafter), a later one gets the order's state back. The crafter needs the requester online
--- (the button is grey else). OQ: every client asks the guild once 30-60 s after the login (low); requesters with
--- orders answer by whisper (0-10 s).
---
--- Trust: only members of the own guild by the roster; the requester is the server's sender, never a field; an OA
--- changes only orders of its sender; an OT only an own order of the receiver. Caps: 5 open orders per requester,
--- 100 heard in all (the oldest heard falls), note 60 bytes without bar or control characters, count 1-20; an
--- order of a recipe the profession data lacks is dropped once that data is built (never built for it, D-28).
--- An order unchanged for 14 days closes itself; one heard that was not heard again for 14 days falls out.
---
--- Like the recipe exchange (D-12, F-035): nothing goes in the chat lockdown or a battleground; inside an instance
--- it waits until 5-15 s after the way out. Combat holds nothing back.
---
+-- Amisia guild orders (F-231, D-164, docs/specs/2026-11-23-gildenauftraege.md): a member asks the guild to craft a recipe
+-- ("Gildenauftrag", never "Handwerksauftrag": that is the game's Merchant's Favor), a member who knows it accepts, says done,
+-- and the requester closes it once received. Amisia only passes the word: no gold, trade or mail.
+-- The requester's client is the one source: it keeps its own orders (AmisiaDB.orders.own, at most 5 open) and tells the guild
+-- every change as OA (GUILD, a new revision; per order id, at most every 2 s), once 20-60 s after login (low) and by whisper
+-- as the answer to OQ. A crafter's step goes to the requester only (OT by whisper: T accept, R give back, D done); the
+-- requester takes the first T of an open order, a later one gets the order's state back. The crafter needs the requester
+-- online. OQ: every client asks the guild once 30-60 s after login (low); requesters with orders answer by whisper (0-10 s).
+-- Trust: only members of the own guild by the roster; the requester is the server's sender, never a field; an OA changes only
+-- its sender's orders; an OT only an own order of the receiver. Caps: 5 open per requester, 100 heard in all (the oldest
+-- falls), note 60 bytes without bar or control characters, count 1-20; an order of a recipe the profession data lacks is
+-- dropped once that data is built (never built for it, D-28). An order unchanged for 14 days closes; one not heard for 14 days falls out.
+-- Like the recipe exchange (D-12, F-035): nothing in the chat lockdown or a battleground; inside an instance it waits until 5-15 s after the way out. Combat holds nothing back.
 -- AmisiaDB.orders = { v = 1, own = { [id] = { rev, spell, item, n, mats, state, by, at, changed, note } },
---                     heard = { [sender] = { [id] = { rev, spell, item, n, mats, state, by, at, changed, note, seen } } } }
+-- heard = { [sender] = { [id] = { rev, spell, item, n, mats, state, by, at, changed, note, seen } } } }
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -31,28 +22,28 @@ ns.GuildOrders = GO
 
 -- the caps and times; a table so a test can lower one
 local LIM = {
-    ownMax = 5,                          -- open own orders
-    perSender = 5,                       -- open orders kept per requester
-    heardMax = 100,                      -- heard orders in all
-    nMax = 20,                           -- the count of one order
+    ownMax = 5,
+    perSender = 5,
+    heardMax = 100,
+    nMax = 20,
     noteBytes = 60,
-    days = 14,                           -- an order unchanged this long closes; a heard one not heard again falls
-    closedKeep = 3 * 86400,              -- seconds a closed own order is still told (OQ, the login)
+    days = 14,
+    closedKeep = 3 * 86400,
     revMax = 999999,
     ageMax = 99999999,
-    chatHour = 6,                        -- crafter chat lines an hour
-    gapOA = 2.1, gapOT = 3.1,            -- seconds between two own OA / OT of one order (the receivers' keyed gaps)
-    announceMin = 20, announceSpread = 40,   -- the own orders after the login
-    askMin = 30, askSpread = 30,         -- OQ after the login
-    answerJitter = 10,                   -- the whisper answer to OQ
-    answersMax = 20,                     -- names waiting for an answer
-    backGap = 30,                        -- seconds between two state whispers of one order to one crafter
-    closedMax = 5,                       -- closed own orders still told, per character (the newest)
-    askedFor = 120,                      -- seconds an own step shows "Angefragt" without an answer
-    outWait = 5, outSpread = 10,         -- seconds after leaving an instance before anything goes
-    loginLine = 90,                      -- seconds after entering the world: the login line (after the answers)
+    chatHour = 6,
+    gapOA = 2.1, gapOT = 3.1,
+    announceMin = 20, announceSpread = 40,
+    askMin = 30, askSpread = 30,
+    answerJitter = 10,
+    answersMax = 20,
+    backGap = 30,
+    closedMax = 5,
+    askedFor = 120,
+    outWait = 5, outSpread = 10,
+    loginLine = 90,
     tick = 1,
-    sweep = 60,                          -- seconds between two expiry checks
+    sweep = 60,
 }
 GO.LIM = LIM
 
@@ -73,9 +64,7 @@ end
 
 local function on() return ns.Get("orders.on") ~= false end
 
----------------------------------------------------------------------------
 -- The saved table
----------------------------------------------------------------------------
 local function store(create)
     if type(AmisiaDB) ~= "table" then return nil end
     local o = AmisiaDB.orders
@@ -92,18 +81,14 @@ GO._store = store
 
 local function myName() return ns.UnitFullName and ns.UnitFullName("player") or nil end
 
----------------------------------------------------------------------------
 -- Texts
----------------------------------------------------------------------------
--- A note as the player typed it: no codes, bars or control characters, single spaces, at most 60 bytes (never
--- inside a character); nil when nothing is left.
+-- A note as the player typed it: no codes, bars or control characters, single spaces, at most 60 bytes (never inside a character); nil when nothing is left.
 function GO.CleanNote(text)
     if type(text) ~= "string" then return nil end
     text = ns.StripCodes(text):gsub("[%c]", " "):gsub("%s+", " ")
     return ns.CleanNote(text, LIM.noteBytes)
 end
 
--- The made item of an order (the data's when built, else the message's), 0 for none.
 local function itemOf(o)
     local Pr = ns.Prof
     if Pr and ns.DataLoaded("PROFESSIONS") then
@@ -114,7 +99,6 @@ local function itemOf(o)
 end
 GO.ItemOf = itemOf
 
--- "[Mondstoff-Robe]" as a link when the client has it, else the recipe's name.
 function GO.ItemText(o)
     local item = itemOf(o)
     if item > 0 and C_Item and C_Item.GetItemInfo then
@@ -129,10 +113,8 @@ function GO.ItemText(o)
     return "[" .. (name or L["Rezept %s"]:format(tostring(o.spell))) .. "]"
 end
 
--- "4x [Mondstoff-Robe]".
 function GO.What(o) return ("%dx %s"):format(o.n or 1, GO.ItemText(o)) end
 
--- "vor 2 Std.", "vor 5 Min.", "vor 3 Tagen".
 function GO.AgeText(at)
     local s = math.max(0, now() - (tonumber(at) or now()))
     if s < 3600 then return L["vor %d Min."]:format(math.max(1, math.floor(s / 60))) end
@@ -140,9 +122,7 @@ function GO.AgeText(at)
     return L["vor %d Tagen"]:format(math.floor(s / 86400))
 end
 
----------------------------------------------------------------------------
 -- Who of the own characters knows a recipe
----------------------------------------------------------------------------
 -- The own characters of this guild (the current one first), from the account's list.
 local function ownNames()
     local me = myName()
@@ -161,7 +141,6 @@ local function ownNames()
     return out
 end
 
--- The own character of this guild that knows a recipe (from its profession window), the current one first; nil.
 function GO.Crafter(spell)
     local p = type(AmisiaDB) == "table" and AmisiaDB.prof
     local chars = type(p) == "table" and type(p.chars) == "table" and p.chars or nil
@@ -184,8 +163,7 @@ local function isOwn(name)
     return false
 end
 
--- A guild member as the roster has it: { name, class, online }; nil when not in the roster. While the roster
--- cannot be read, the name counts as online.
+-- A guild member as the roster has it: { name, class, online }; nil when not in the roster. While the roster cannot be read, the name counts as online.
 local function member(name)
     local m, why = ns.GuildMember(name)
     if m then return { name = m.name, class = m.class ~= "" and m.class or nil, online = m.online ~= false } end
@@ -193,12 +171,8 @@ local function member(name)
     return nil
 end
 
----------------------------------------------------------------------------
--- When anything may go: the feature on, messages, a guild, no lockdown; never in a battleground or inside an
--- instance, and 5 to 15 s after leaving one (as the recipe exchange, D-12)
----------------------------------------------------------------------------
--- A fraction 0 to 1 from the own name and the clock: the spreads after the login and the way out without
--- math.random (the other timers keep the random numbers they had before this file, as GuildCalls.lua)
+-- When anything may go: the feature on, messages, a guild, no lockdown; never in a battleground or inside an instance, and 5 to 15 s after leaving one (D-12)
+-- A fraction 0 to 1 from the own name and the clock: the spreads after the login and the way out without math.random (the other timers keep their random numbers, as GuildCalls.lua)
 local function spread(salt)
     local n = math.floor((GetTime() or 0) * 1000) + (salt or 0)
     local me = myName() or ""
@@ -238,21 +212,18 @@ function GO.CanTalk()
 end
 local canTalk = function() return GO.CanTalk() end
 
----------------------------------------------------------------------------
 -- The own orders
----------------------------------------------------------------------------
-local due = {}            -- [id] = true: the own order goes to the guild (OA) once it may
-local sentAt = {}         -- [id] = GetTime() of the last own OA to the guild
-local answers = {}        -- [lower name] = name: an OQ waits for its whisper answer
-local backs = {}          -- ["lower name:id"] = { to, id }: a refused step gets that order's state back
-local backAt = {}         -- ["lower name:id"] = GetTime() of the last such answer
-local askedAt = {}        -- ["lower requester:id"] = GetTime() of the own last step
-local owedOT = {}         -- ["lower requester:id"] = { to, id, act }: an own step waits
-local otAt = {}           -- ["lower requester:id"] = GetTime() of the last OT
-local asked = {}          -- ["lower requester:id"] = "T"/"R"/"D": the own last step of another's order
+local due = {}
+local sentAt = {}
+local answers = {}
+local backs = {}
+local backAt = {}
+local askedAt = {}
+local owedOT = {}
+local otAt = {}
+local asked = {}
 
--- The own orders of the logged-in character (AmisiaDB is per account: each order names its owner, so a twink
--- never sends, steps on or receives the orders of another own character).
+-- The own orders of the logged-in character (AmisiaDB is per account: each order names its owner, so a twink never sends, steps on or receives another own character's orders).
 local function ownList()
     local o = store(false)
     local me = myName()
@@ -273,7 +244,6 @@ local function openCount()
 end
 GO.OpenCount = openCount
 
--- The fields of an own order's OA.
 function GO.Fields(id, e)
     local age = math.max(0, math.min(LIM.ageMax, now() - (e.at or now())))
     return { id, tostring(e.rev), tostring(e.spell), tostring(e.n), e.mats, e.state, e.by or "-", tostring(age),
@@ -288,7 +258,6 @@ local function newId(list)
     return nil
 end
 
--- An own order changed: a new revision, to the guild once it may.
 local function bump(id, e)
     e.rev = e.rev % LIM.revMax + 1
     e.changed = now()
@@ -296,9 +265,7 @@ local function bump(id, e)
     changed()
 end
 
--- Puts up an own order. spell: a recipe of the profession data; n 1-20; mats "B"/"H"/"A"; note (cleaned, 60
--- bytes). announce: also a line in the guild chat ("Suche Hersteller: 4x [Item]", only from the player's click).
--- The id, or nil and the reason.
+-- Puts up an own order. spell: a recipe of the profession data; n 1-20; mats "B"/"H"/"A"; note (cleaned, 60 bytes). announce: also a line in the guild chat ("Suche Hersteller: 4x [Item]", only from the player's click). The id, or nil and the reason.
 function GO.Create(spell, n, mats, note, announce)
     if type(AmisiaDB) ~= "table" then return nil, L["Noch nicht geladen."] end
     if not on() then return nil, L["Gildenaufträge sind aus (Einstellungen, Gilde)."] end
@@ -357,12 +324,9 @@ local function closeOwn(id)
     return true
 end
 
--- "Zurückziehen": the own order closes (OA with X).
 function GO.Withdraw(id) return closeOwn(id) end
--- "Erhalten": the done order closes (OA with X).
 function GO.Received(id) return closeOwn(id) end
 
--- The own orders that are not closed: { { id, spell, item, n, mats, state, by, at, note } } oldest first.
 function GO.Mine()
     local out = {}
     for id, e in pairs(ownList()) do
@@ -378,16 +342,13 @@ function GO.Mine()
     return out
 end
 
--- "offen", "angenommen von Ben", "fertig: Ben".
 function GO.StateText(o)
     if o.state == "T" then return L["angenommen von %s"]:format(o.by or "?") end
     if o.state == "D" then return L["fertig: %s"]:format(o.by or "?") end
     return L["offen"]
 end
 
----------------------------------------------------------------------------
 -- A crafter's step: OT to the requester (accept, give back, done)
----------------------------------------------------------------------------
 local function heardList()
     local o = store(false)
     return o and o.heard or {}
@@ -407,7 +368,6 @@ GO.Heard = heardOrder
 local function mine(by) return by ~= nil and myName() ~= nil and ns.SameName(by, myName()) end
 GO.IsMine = mine
 
--- Why a step on another's order cannot go now (a text), or nil.
 function GO.StepBlocked(sender)
     if not on() then return L["Gildenaufträge sind aus (Einstellungen, Gilde)."] end
     local m = member(sender)
@@ -435,12 +395,10 @@ local function step(sender, id, act)
     return true
 end
 
--- "Annehmen", "Fertig", "Abgeben": true, or nil and the reason.
 function GO.Accept(sender, id) return step(sender, id, "T") end
 function GO.Done(sender, id) return step(sender, id, "D") end
 function GO.GiveBack(sender, id) return step(sender, id, "R") end
 
--- The own last step on another's order ("T", "R", "D"), nil.
 function GO.Asked(sender, id)
     local key = tostring(sender):lower() .. ":" .. tostring(id)
     if asked[key] and askedAt[key] and GetTime() - askedAt[key] > LIM.askedFor then
@@ -449,13 +407,10 @@ function GO.Asked(sender, id)
     return asked[key]
 end
 
----------------------------------------------------------------------------
 -- Others' orders
----------------------------------------------------------------------------
--- The guild's orders (heard, not closed, of members of the roster, never an own character): { { sender, class,
--- online, id, spell, item, n, mats, state, by, at, note, seen, crafter } }; crafter: the own character that knows
--- the recipe. Split in "für mich" (an own character knows it and it is open, or it is at the own character) and
--- the others; both oldest first.
+-- The guild's orders (heard, not closed, of roster members, never an own character): { { sender, class, online, id, spell,
+-- item, n, mats, state, by, at, note, seen, crafter } }; crafter: the own character that knows the recipe. Split in "für mich"
+-- (an own character knows it and it is open, or it is at the own character) and the others; both oldest first.
 function GO.Others()
     local forMe, rest = {}, {}
     local Pr = ns.Prof
@@ -483,7 +438,6 @@ function GO.Others()
     return forMe, rest
 end
 
--- How many open orders of the guild an own character can craft (the minimap tooltip, the login line).
 function GO.ForMeCount()
     local n = 0
     for name, orders in pairs(heardList()) do
@@ -496,7 +450,6 @@ function GO.ForMeCount()
     return n
 end
 
--- The minimap button's line: "Gildenaufträge für dich: 2", nil without any.
 function GO.TooltipLine()
     if not on() then return nil end
     local n = GO.ForMeCount()
@@ -504,7 +457,6 @@ function GO.TooltipLine()
     return L["Gildenaufträge für dich: %d"]:format(n)
 end
 
--- The login line: "2 Gildenaufträge kannst du herstellen.", nil without any.
 function GO.LoginLine()
     local n = GO.ForMeCount()
     if n <= 0 then return nil end
@@ -512,7 +464,6 @@ function GO.LoginLine()
     return L["%d Gildenaufträge kannst du herstellen."]:format(n)
 end
 
--- The crafter's chat line of a new order: once per order, at most 6 an hour.
 local told, chatTimes = {}, {}
 local function crafterLine(sender, id, e)
     if not ns.Get("orders.chat") then return end
@@ -554,16 +505,13 @@ local function dropOldest()
     if total >= LIM.heardMax and oldName then
         list[oldName][oldId] = nil
         if next(list[oldName]) == nil then list[oldName] = nil end
-        -- room for one more: below the cap (a lowered cap drops several)
         if total - 1 >= LIM.heardMax then return dropOldest() end
         return true
     end
     return false
 end
 
--- A member's OA (fields checked by Comm): only orders of the sender; a revision not newer is only "seen"; X
--- drops it; 5 open per sender, 100 in all (the oldest heard falls); a recipe the built profession data lacks is
--- dropped. Returns what happened: "new", "update", "seen", "closed" or nil.
+-- A member's OA (fields checked by Comm): only the sender's orders; a revision not newer is only "seen"; X drops it; 5 open per sender, 100 in all (the oldest falls); a recipe the built profession data lacks is dropped. Returns "new", "update", "seen", "closed" or nil.
 function GO.Take(sender, f)
     if not on() or type(f) ~= "table" or not validName(sender) then return nil end
     local id, r, spell, n = f[1], tonumber(f[2]), tonumber(f[3]), tonumber(f[4])
@@ -608,7 +556,6 @@ function GO.Take(sender, f)
     e.at, e.changed, e.seen, e.note = t - age, t, t, note
     orders[id] = e
     if fresh and st == "O" and GO.Crafter(spell) then crafterLine(sender, id, e) end
-    -- the own step answered: the order at the own character or at another
     local key = sender:lower() .. ":" .. id
     if asked[key] == "T" and st ~= "O" and not mine(by) then
         ns.msg(L["Schon angenommen von %s: %s."]:format(by or "?", GO.What(e)))
@@ -627,9 +574,7 @@ ns.CommOn("OA", function(sender, f, chan)
     end)
 end)
 
--- A crafter's step on an own order: only by whisper, only from a member, only an own open order; the first T
--- wins (the crafter is the sender); R and D only from that crafter. A step that does not fit gets the order's
--- state back by whisper. Returns whether the order changed.
+-- A crafter's step on an own order: only by whisper, only from a member, only an own open order; the first T wins (the crafter is the sender); R and D only from that crafter. A step that does not fit gets the order's state back by whisper. Returns whether the order changed.
 function GO.TakeStep(sender, f)
     if not on() or type(f) ~= "table" then return false end
     local id, act = f[1], f[2]
@@ -659,7 +604,6 @@ function GO.TakeStep(sender, f)
         ns.msg(L["%s: %s ist fertig."]:format(sender, GO.What(e)))
         return true
     end
-    -- R: given back, open again
     e.state, e.by = "O", nil
     bump(id, e)
     return true
@@ -674,7 +618,6 @@ ns.CommOn("OT", function(sender, f, chan)
     end)
 end)
 
--- The question after a login: answered by whisper with the own orders (open, or closed within 3 days).
 local function hasOwn()
     local t = now()
     for _, e in pairs(ownList()) do
@@ -694,11 +637,9 @@ ns.CommOn("OQ", function(sender, f, chan)
     end)
 end)
 
----------------------------------------------------------------------------
 -- The clock: what waits goes, the expiry
----------------------------------------------------------------------------
 local lastSweep = -1e9
-local askAt              -- GetTime() when the own OQ goes (once after the login, when it may)
+local askAt
 
 -- Closes own orders unchanged for 14 days, forgets closed ones after 3 days and heard ones not heard for 14.
 function GO.Sweep()
@@ -794,8 +735,7 @@ end
 GO.Tick = tick
 C_Timer.NewTicker(LIM.tick, ns.Perf.Wrap("Ticker GuildOrders", tick))
 
--- After the login (and a /reload): the own orders once to the guild (20-60 s, low), the question (30-60 s,
--- low, from the ticker once it may); the login line once per session (not after a /reload).
+-- After the login (and a /reload): the own orders once to the guild (20-60 s, low), the question (30-60 s, low, from the ticker once it may); the login line once per session (not after a /reload).
 ns.OnEvent("PLAYER_LOGIN", function()
     askAt = GetTime() + LIM.askMin + spread(3) * LIM.askSpread
     C_Timer.After(LIM.announceMin + spread(11) * LIM.announceSpread, function()
@@ -818,7 +758,6 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, isReload)
     end)
 end)
 
--- The profession data was built (the page): orders of recipes it lacks go.
 function GO.Check()
     if not ns.DataLoaded("PROFESSIONS") or not ns.Prof then return end
     local any = false
@@ -834,9 +773,7 @@ function GO.Check()
     if any then changed() end
 end
 
----------------------------------------------------------------------------
 -- /amisia auftraege
----------------------------------------------------------------------------
 function GO.PrintOwn()
     local list = GO.Mine()
     if #list == 0 then
@@ -858,9 +795,7 @@ ns.RegisterSlash("auftraege", { en = "orders", aliases = { "aufträge", "auftrag
         end
     end })
 
----------------------------------------------------------------------------
 -- On load: AmisiaDB.orders checked
----------------------------------------------------------------------------
 local function cleanEntry(e, heard)
     if type(e) ~= "table" then return nil end
     if not ns.Int(e.rev, 1, LIM.revMax) or not ns.Int(e.spell, 1) or not ns.Int(e.n, 1, LIM.nMax) then return nil end
@@ -902,7 +837,6 @@ function ns.GuildOrdersLoaded(root)
             table.insert(list[e.owner], id)
         end
     end
-    -- per character more than 5 open (or closed): the newest stay
     local function newest(lists, key)
         for _, ids in pairs(lists) do
             if #ids > LIM.ownMax then
@@ -953,9 +887,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.GuildOrdersLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
 -- Settings: the section Gildenaufträge (tab Gilde)
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "orders", label = L["Gildenaufträge"], order = 57, group = "prof", pages = { "professions" }, forever = true, items = {
     { key = "orders.on", type = "toggle", label = L["Gildenaufträge"], default = true,
       tip = L["Aufträge an die Gilde stellen und annehmen (Seite Berufe, Reiter Aufträge). Aus: Amisia sendet und nimmt keine."] },

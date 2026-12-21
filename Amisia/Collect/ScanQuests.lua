@@ -1,23 +1,10 @@
--- Amisia quest scan (/amisia scan quests, spec 2026-11-10-quest-und-npc-scan, D-104): asks the client
--- for every quest id of its own quest table (QuestV2, the list in Data/ScanLists.lua) and keeps the
--- title in the client's language, the difficulty level, the quest level where the client has one, the
--- type (Collect/QuestTags.lua's codes) and the suggested group; the objective lines of the quest
--- tooltip only where the probe (/amisia selbsttest daten) found that tooltip readable. Throttled
--- (tools.questRate per second, slower when answers time out), resumable (scan.quests.next), never in
--- combat or in an instance. It ends with one line when the first 50 ids all time out.
---
--- Where the probe found the quest log's reward functions answering by quest id (verdicts questReward,
--- questXP; spec addition 2026-11-10 "Belohnungen"), a line also holds the reward items with their
--- count, the choice items, the money and the XP (layout 2); without such a verdict the scan stays as it
--- was. A quest's XP fills AmisiaDB.questxp where it has none (Collect/QuestXP.lua). Five quests in a
--- row with the same items mean the client ignores the quest id: the run stops keeping rewards and takes
--- them out of those five lines.
---
--- AmisiaDB.scan.quests = { loc, next (index into the list), n, at, done, v (layout), list = { [questID] =
--- "title\tdifficulty level\tquest level\ttype\tgroup\tobjectives\trewards\tchoices\tmoney\txp" },
--- none = ranges of ids without an answer }; rewards "id" or "id*count" apart by ",", choices "id,id",
--- money in copper; empty fields at the end left out. tools/build_scan_archive.py keeps it in
--- tools/scan_archive.json (per language); Collect/ScanTrim.lua takes out what the archive holds.
+-- Quest scan (/amisia scan quests, D-104): asks the client for every quest id of its quest table (list in Data/ScanLists.lua) and keeps title,
+-- levels, type (QuestTags.lua), suggested group, and objective lines where the probe found the tooltip readable. Throttled (tools.questRate),
+-- resumable (scan.quests.next), never in combat or an instance; ends with one line when the first 50 ids all time out. Where the probe found the
+-- reward functions answering by id (questReward, questXP) a line also holds rewards, choices, money, XP (layout 2); XP fills AmisiaDB.questxp. Five
+-- quests in a row with the same items mean the client ignores the quest id: the run stops keeping rewards and removes them.
+-- AmisiaDB.scan.quests = { loc, next, n, at, done, v, list = { [questID] = "title\tdifficulty\tquest level\ttype\tgroup\tobjectives\trewards\tchoices\tmoney\txp" }, none };
+-- kept in tools/scan_archive.json; Collect/ScanTrim.lua trims what the archive holds.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -64,8 +51,7 @@ local function call(f, ...)
     return ns.Plain(a), ns.Plain(b)
 end
 
--- A function of the quest log in either form: the global one, else C_QuestLog's (the client of
--- 2026-11-10 has some only in one of them), else C_QuestInfoSystem's.
+-- A quest log function in either form: global, else C_QuestLog's (the client has some in only one), else C_QuestInfoSystem's.
 function QS.Fn(name)
     local f = rawget(_G, name)
     if type(f) == "function" then return f end
@@ -81,8 +67,7 @@ local function count(v)
     return v and v >= 1 and v % 1 == 0 and v or nil
 end
 
--- The item of reward i of kind ("reward", "choice"): its id (the info's sixth value, else the link's)
--- and count; nil without an id.
+-- The item of reward i of kind ("reward", "choice"): id (the info's sixth value, else the link's) and count; nil without an id.
 local function rewardItem(kind, i, qid)
     local info = QS.Fn(kind == "choice" and "GetQuestLogChoiceInfo" or "GetQuestLogRewardInfo")
     local id, n
@@ -98,8 +83,7 @@ local function rewardItem(kind, i, qid)
     return id, n or 1
 end
 
--- What the client says a loaded quest gives: { items = { { id, count } }, choices = { id }, money, xp }
--- (money and xp nil when 0 or unknown); nil when it has none of the functions.
+-- What the client says a loaded quest gives: { items = { { id, count } }, choices = { id }, money, xp } (nil when 0/unknown); nil without the functions.
 function QS.Rewards(qid)
     local numR, numC = QS.Fn("GetNumQuestLogRewards"), QS.Fn("GetNumQuestLogChoices")
     local money, xp = QS.Fn("GetQuestLogRewardMoney"), QS.Fn("GetQuestLogRewardXP")
@@ -148,7 +132,6 @@ function QS.DB()
     if not ns.Int(q.next, 1) then q.next = 1 end
     if type(q.loc) ~= "string" then q.loc = nil end
     if q.v ~= nil and not ns.Int(q.v, 1, 99) then q.v = nil end
-    -- counted once; the scan keeps it up to date, the trim sets it again
     if not ns.Int(q.n, 0) then q.n = ns.Count(q.list) end
     s.quests = q
     return q
@@ -206,8 +189,7 @@ local function withoutRewards(line)
 end
 QS.WithoutRewards = withoutRewards
 
--- The same-items check: five quests in a row with the same reward items stop the rewards of this run
--- and take them out of those lines. The quest's XP fills the quest XP store where it has none.
+-- The same-items check: five quests in a row with the same items stop this run's rewards and take them out of those lines.
 local function checkRewards(qid, r)
     if not r then return end
     if xpOn and r.xp and ns.QuestXP and not ns.QuestXP.Get(qid) and ns.Get("collect.quests") then
@@ -237,14 +219,12 @@ local function report(fmt, ...)
     if ns.Refresh then ns.Refresh() end
 end
 
--- how: "done", "instance", "stop" (by hand), "fail" (the client does not answer); fires SCAN_ENDED
--- ("quests", how) for "Alles Fehlende scannen" (F-188)
+-- how: "done", "instance", "stop", "fail" (no answer); fires SCAN_ENDED ("quests", how) for "Alles Fehlende scannen" (F-188)
 local function finish(why, how)
     running = false
     pausedIn = how == "instance" or nil
     if ticker then ticker:Cancel(); ticker = nil end
     local q = QS.DB()
-    -- the ids still waiting are asked again on the next start
     for _, p in pairs(pending) do
         if p.index and p.index < q.next then q.next = p.index end
     end
@@ -317,13 +297,11 @@ local function tick()
             end
         end
     end
-    -- the first ids of the run: none answered -> the client does not answer quest questions
     if first.probe and first.asked >= QS.FIRST and first.answered == 0 and first.done == nil then
         local open = false
         for _, p in pairs(pending) do if p.first then open = true break end end
         if not open then
             first.done = true
-            -- nothing of this run counts: the next start asks the same ids again
             q.next, q.none = first.start, first.none
             ns.msg(L["Der Client beantwortet Quest-Abfragen nicht: Quest-Scan beendet."])
             finish(nil, "fail")
@@ -375,7 +353,6 @@ ns.OnEvent("QUEST_DATA_LOAD_RESULT", function(qid, success)
     elseif pending[qid].tries >= QS.TRIES then
         settle(qid, nil)
     end
-    -- else: a placeholder title; the timeout asks again
 end)
 
 function QS.Running() return running end
@@ -400,7 +377,6 @@ function QS.Start()
     if q.loc ~= loc then q.next, q.none, q.done = 1, "", nil end
     q.loc = loc
     rewardsOn, xpOn, same = SB.Verdict("questReward") == "ok", SB.Verdict("questXP") == "ok", nil
-    -- layout 2 (2.74.1): with rewards to read, what an older scan left is asked again
     if (rewardsOn or xpOn) and q.v ~= QS.LAYOUT then
         q.list, q.none, q.next, q.done, q.n = {}, "", 1, nil, 0
         q.v = QS.LAYOUT
@@ -408,8 +384,6 @@ function QS.Start()
     if q.next > #list then q.next, q.done = 1, nil end
     pending, pendingCount, credit, timeouts = {}, 0, 0, 0
     rate = ns.Get("tools.questRate") or 20
-    -- the check "the client does not answer" only from the list's start or before any quest was stored: a
-    -- resume can begin in a long row of ids without an answer, and would fail there on every start
     first = { asked = 0, answered = 0, start = q.next, none = q.none, probe = q.next == 1 or (tonumber(q.n) or 0) == 0 }
     nextReport = (math.floor(q.next / QS.REPORT_EVERY) + 1) * QS.REPORT_EVERY
     running, pausedIn = true, nil
@@ -425,8 +399,7 @@ function QS.Stop()
     if running then finish(L["angehalten"], "stop") end
 end
 
--- Whether the scan has something to ask (F-188): not through, or through under another build or other
--- lists (SB.Stamp); a finish before stamps came counts as this build's. false without the list.
+-- Whether the scan has something to ask (F-188): not through, or through under another build or lists (SB.Stamp). false without the list.
 function QS.Open()
     local list = SB.List("Q")
     if not list or #list == 0 or not api("RequestLoadQuestByID") then return false end
@@ -442,9 +415,7 @@ function QS.StartOpen()
     return QS.Start()
 end
 
--- The progress for the tools page (F-186): { running, done, total (the quests of the list; nil
--- without it), seconds (left at the rate now), started (a run began and is not through), finished, n
--- (quests waiting in the file), pausedIn }.
+-- The progress for the tools page (F-186): { running, done, total (nil without the list), seconds, started, finished, n, pausedIn }.
 function QS.Progress()
     local q = AmisiaDB and AmisiaDB.scan and type(AmisiaDB.scan.quests) == "table" and AmisiaDB.scan.quests or nil
     local list = SB.List("Q")
@@ -452,7 +423,6 @@ function QS.Progress()
     local nxt = q and tonumber(q.next) or 1
     local p = { running = running, pausedIn = pausedIn, finished = q and q.done ~= nil or false,
                 n = q and (tonumber(q.n) or ns.Count(q.list or {})) or 0 }
-    -- a run began (it set its time on the way out) and is not through: it resumes where it was
     p.started = (nxt > 1 or (q ~= nil and q.at ~= nil)) and not p.finished
     if total then
         p.total = total

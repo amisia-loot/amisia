@@ -1,23 +1,10 @@
--- The own run of a dungeon or raid (F-146, D-72): which bosses this character killed since entering
--- a fresh instance. The kills come from the client's kill events (ENCOUNTER_END with success,
--- BOSS_KILL: the encounter's id), a boss can be marked by hand; the run ends when the instance is
--- reset (the client's message naming it), when the character enters another instance, and in a
--- dungeon when it comes back after FRESH seconds outside (the client resets an empty instance by
--- then; leaving counts from the logout too), in a raid when its raid ID ran out (the lockout keeps
--- the kills until then). Kept per character in AmisiaDB.bis.chars[name].run = { inst, name, enc =
--- { [encounter id] = true }, npc = { [NPC id] = true }, at, left, reset } (Bis.lua checks it). npc: the
--- bosses the client has no encounter of (Ruuzlu, Darkreaver; D-152), killed once the character sees the
--- corpse (the target or the mouseover dead, its NPC id in the GUID) or a loot window comes from it
--- (GetLootSourceInfo), or by hand; they count in no "n/m". The pages Dungeons and Raids show
--- it (n/m on the cards, ticks on the bosses) and refresh on "RUN". An instance map that hosts several
--- dungeons (the halves of Blackrock Spire, the Scarlet Monastery's four wings; F-174, D-106) is one run
--- with each dungeon's own encounters; run.here names the dungeon of the last kill since the character
--- entered (R.Here: sure from the first kill on, before it by the door the character came in by, run.door, else a guess).
--- A reset the client did not tell (F-254, D-182): inside a 5-player dungeon of one dungeon per map, the first
--- creature seen (target, mouseover, name plate, loot source; Creature- or Vehicle- GUID of this instance map)
--- gives the run its copy (run.zuid, the zoneUID of the GUID); a creature with another zoneUID means a new copy
--- of the dungeon: the run ends as on the reset line and a fresh one begins with that copy. R.CopyInfo for the
--- self-test.
+-- The own run of a dungeon or raid (F-146, D-72): which bosses this character killed since entering a fresh instance (ENCOUNTER_END
+-- with success, BOSS_KILL; or by hand). The run ends on the client's reset message, on entering another instance, in a dungeon
+-- after FRESH seconds outside, in a raid when its raid ID ran out. Kept per character in AmisiaDB.bis.chars[name].run (Bis.lua checks
+-- it); npc marks bosses without an encounter (D-152). Multi-dungeon maps (F-174, D-106) are one run; run.here names the dungeon of
+-- the last kill (R.Here: sure from the first kill, before it by the entry door run.door, else a guess). A reset the client did not
+-- tell (F-254, D-182): the first creature GUID's zoneUID is the run's copy (run.zuid); another zoneUID ends the run and starts a
+-- new one. R.CopyInfo is for the self-test. The pages show n/m and ticks and refresh on "RUN".
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -46,7 +33,6 @@ end
 -- (Gear/RunTimes.lua's, which loads after this file).
 local function instanceNow() return ns.RunTimes.InstanceNow() end
 
--- When the character's raid ID of instance inst runs out (Raid/RaidIDs.lua), or nil.
 local function lockEnd(inst)
     if not ns.RaidIDOf then return nil end   -- the raid module's (F-202)
     local me = ns.UnitFullName and ns.UnitFullName("player")
@@ -55,17 +41,15 @@ local function lockEnd(inst)
     return st == "locked" and type(x) == "table" and tonumber(x.r) or nil
 end
 
--- A new run of instance inst (name) in run table r.
 local function fresh(r, inst, name)
     if r.inst ~= inst then r.door = nil end
     r.inst, r.name, r.enc, r.npc, r.at, r.left, r.reset, r.here = inst, name, {}, {}, now(), nil, nil, nil
     r.zuid = nil
 end
 
--- The floors of the instances (D-72): Forever's client tables list no dungeon floors, so the
--- character learns them inside: the client's map of the place stood in and the other floors of its
--- map group. AmisiaDB.floors = { [instance map id] = { uiMapID, ... } } (top floor first), checked on
--- load (R.Migrate).
+-- Floors of the instances (D-72): Forever's client tables list no dungeon floors, so the character learns them inside
+-- (the client's map of the place and the other floors of its map group). AmisiaDB.floors = { [instance map id] = {
+-- uiMapID, ... } } (top first), checked on load (R.Migrate).
 local MAX_FLOORS = 12
 function R.Migrate(root)
     local t = type(root.floors) == "table" and root.floors or {}
@@ -88,7 +72,6 @@ local function floorsDB()
     return AmisiaDB.floors
 end
 
--- The learned floors of an instance (map id), or nil.
 function R.Floors(inst)
     local t = floorsDB()
     return t and inst and t[inst] or nil
@@ -100,7 +83,6 @@ local function call(f, ...)
     return ok and ns.Plain(v) or nil
 end
 
--- Learns the floors of instance inst from where the character stands.
 local function learnFloors(inst)
     local M, t = C_Map, floorsDB()
     if not (inst and t and M) then return end
@@ -123,7 +105,6 @@ local function learnFloors(inst)
             if not seen[m.mapID] then seen[m.mapID] = true list[#list + 1] = m.mapID end
         end
     end
-    -- the floor stood on, and the ones learned before, stay
     for _, id in ipairs({ here, unpack(t[inst] or {}) }) do
         if not seen[id] then seen[id] = true list[#list + 1] = id end
     end
@@ -139,7 +120,6 @@ local function learnFloors(inst)
     end
 end
 
--- The character's run table, made on first use (nil before the saved data is there).
 local function charRun(make)
     local c = ns.BisChar and ns.BisChar()
     if not c then return nil end
@@ -158,7 +138,6 @@ function R.KeysOf(inst)
     return out
 end
 
--- The key among keys whose encounters hold enc, or nil.
 local function keyOfEncounter(keys, enc)
     for _, k in ipairs(keys) do
         local f = R.Fact(k)
@@ -170,12 +149,10 @@ local function keyOfEncounter(keys, enc)
 end
 R.KeyOfEncounter = function(inst, enc) return keyOfEncounter(R.KeysOf(inst), enc) end
 
--- The dungeon or raid key of the instance the character stands in, whether that is sure, and the
--- keys of its map; nil outside. A map of several dungeons (D-106): the one of the last kill since the
--- character entered (sure); before it the one whose door the character walked in by (run.door, F-329: sure where the
--- wings have doors of their own, Dire Maul); else a guess, the first of them without a kill in this run (else
--- the first), with all of them as the candidates. The client names no wing: one map, one area, and
--- the sub zone's names are no table Amisia has.
+-- Dungeon or raid key of the instance stood in, whether it is sure, and its map's keys; nil outside. On a multi-dungeon
+-- map (D-106): the last kill's dungeon since entering (sure); before it the one whose door the character used (run.door,
+-- F-329: sure where wings have own doors, Dire Maul); else a guess, the first without a kill in this run, with all as
+-- candidates. The client names no wing (one map, one area, no sub zone table).
 function R.Here()
     local inst = instanceNow()
     if not inst then return nil end
@@ -199,7 +176,6 @@ function R.Here()
     return keys[1], false, keys
 end
 
--- the pages Dungeons and Raids refresh on "RUN" (not DATA_CHANGED: no other part cares)
 local function changed()
     ns.Fire("RUN")
 end
@@ -212,9 +188,9 @@ local lastInst
 -- (D-106): the copy check (F-254) asks these first, so it costs nothing outside a dungeon
 local lastKind, lastSeveral
 
--- Entering or leaving a world: a new run for another instance or after a long time outside; the
--- time it was left. login, reload: PLAYER_ENTERING_WORLD's (the character stands where it stood: the
--- dungeon of the last kill stays known); any other entry forgets it (D-106).
+-- Entering or leaving a world: a new run for another instance or after a long time outside; the time it was left. Login
+-- and reload (PLAYER_ENTERING_WORLD): the character stands where it stood, the last kill's dungeon stays known; any
+-- other entry forgets it (D-106).
 function R.Update(login, reload)
     local inst, kind, name = instanceNow()
     local entered = false
@@ -266,13 +242,11 @@ function R.Update(login, reload)
     end
 end
 
--- Leaving the world (a loading screen, the logout): the time the run's instance was left.
 function R.Leave()
     local run = charRun(false)
     if run and run.inst and not run.left then run.left = now() end
 end
 
--- A kill in the instance the character stands in (an encounter id).
 function R.Kill(enc)
     enc = tonumber(ns.Plain(enc))
     local inst = instanceNow()
@@ -280,10 +254,8 @@ function R.Kill(enc)
     local run = charRun(true)
     if not run then return end
     if run.inst ~= inst then fresh(run, inst, select(3, instanceNow())) end
-    -- a map of several dungeons: the kill tells which one the character is in (D-106)
     local keys = R.KeysOf(inst)
     local here = #keys > 1 and keyOfEncounter(keys, enc) or nil
-    -- the first kill of this entry also tells whose door the character came in by (F-330)
     if here and ns.Map and ns.Map.LearnDoor then ns.Map.LearnDoor(here) end
     local n = 0
     for _ in pairs(run.enc) do n = n + 1 end
@@ -320,7 +292,6 @@ function R.Reset(name)
     changed()
 end
 
--- The encounter ids of a dungeon in the game's order (the facts' enc), or nil without them.
 function R.Encounters(dkey)
     local f = R.Fact(dkey)
     return f and type(f.enc) == "table" and #f.enc > 0 and f.enc or nil
@@ -342,7 +313,6 @@ function R.Bonus(dkey)
     return set
 end
 
--- Whether the i-th boss of dkey's order is a bonus boss.
 function R.IsBonus(dkey, i)
     local encs = R.Encounters(dkey)
     return encs ~= nil and encs[i] ~= nil and R.Bonus(dkey)[encs[i]] == true
@@ -378,7 +348,6 @@ function R.Of(dkey)
     return run.enc, n, m
 end
 
--- The i-th boss of the game's order (the facts' order) of dungeon dkey killed in the run.
 function R.Killed(dkey, i)
     local killed = R.Of(dkey)
     local encs = R.Encounters(dkey)
@@ -401,11 +370,8 @@ function R.Mark(dkey, i, on)
     return true
 end
 
----------------------------------------------------------------------------
--- Bosses without an encounter (D-152)
----------------------------------------------------------------------------
--- Whether npc is a boss of the item data (BisData.lua: bossNames) of dungeon dkey that the game's order
--- does not hold (no encounter) and that is no rare of the dungeon.
+-- Whether npc is a boss of the item data (BisData.lua bossNames) of dkey that the game's order lacks (no encounter) and
+-- is no rare of the dungeon.
 function R.NpcBoss(dkey, npc)
     if type(npc) ~= "number" then return false end
     local f = R.Fact(dkey)
@@ -413,7 +379,6 @@ function R.NpcBoss(dkey, npc)
     for _, id in ipairs(type(f.npcs) == "table" and f.npcs or {}) do
         if id == npc then return false end
     end
-    -- a rare of the data or learned in the game (F-235) is no boss
     if ns.RunTimes and ns.RunTimes.IsRare(dkey, npc) then return false end
     local B = ns.BIS
     for _, e in ipairs(type(B) == "table" and type(B.DG) == "table" and B.DG or {}) do
@@ -422,7 +387,6 @@ function R.NpcBoss(dkey, npc)
     return false
 end
 
--- Whether boss npc (one of R.NpcBoss) of dkey is killed in the run.
 function R.NpcKilled(dkey, npc)
     local f = R.Fact(dkey)
     local run = charRun(false)
@@ -471,11 +435,8 @@ local function seenDead(npc)
 end
 R._seenDead = seenDead
 
----------------------------------------------------------------------------
--- The copy of the dungeon (F-254, D-182)
----------------------------------------------------------------------------
--- The instance map, zoneUID and server part of a creature's GUID ("Creature-0-<server>-<map>-<zoneUID>-<npc>-
--- <spawn>", also "Vehicle-"), and its NPC id; nil for anything else (players, pets, objects, a secret value).
+-- Instance map, zoneUID and server part of a creature GUID ("Creature-0-<server>-<map>-<zoneUID>-<npc>-<spawn>", also
+-- "Vehicle-") and its NPC id; nil for anything else (players, pets, objects, a secret value).
 local function copyOf(guid)
     guid = ns.Plain(guid)
     if type(guid) ~= "string" or #guid > 80 then return nil end
@@ -506,7 +467,6 @@ local function seeCopy(guid, source)
         return
     end
     if run.zuid == zuid then return end
-    -- another copy: the old run ended unseen (a reset by another member), this one starts now
     fresh(run, lastInst, select(3, instanceNow()) or run.name)
     run.zuid = zuid
     copy.resets = copy.resets + 1
@@ -514,9 +474,8 @@ local function seeCopy(guid, source)
 end
 R._seeCopy = seeCopy
 
--- For the self-test: the run's copy (zoneUID or nil), the last creature read ({ zuid, map, server, npc, source,
--- at } or nil), how many new copies ended a run since the login, and why no check runs here (nil: it runs;
--- "outside", "several", "quiet").
+-- For the self-test: the run's copy (zoneUID or nil), the last creature read ({ zuid, map, server, npc, source, at } or
+-- nil), how many new copies ended a run since login, and why no check runs here (nil: it runs; "outside", "several", "quiet").
 function R.CopyInfo()
     local run = charRun(false)
     local mine = run and lastInst and run.inst == lastInst and run.zuid or nil
@@ -532,18 +491,15 @@ function R.CopyInfo()
 end
 
 local function seeUnit(unit)
-    -- the cheap question first: UNIT_HEALTH of the target comes often in a fight
     if ns.Plain(call(UnitIsDead, unit)) ~= true then return end
     seenDead(npcOf(call(UnitGUID, unit)))
 end
 
--- A unit seen anew (target, mouseover, name plate): its copy first, then a corpse.
 local function seeNew(unit, source, dead)
     if lastKind == "party" then seeCopy(call(UnitGUID, unit), source) end
     if dead then seeUnit(unit) end
 end
 
--- A loot window: the corpses it comes from (GetLootSourceInfo: GUID, count, GUID, count, ...).
 local function seeLoot()
     if not instanceNow() or type(_G.GetLootSourceInfo) ~= "function" then return end
     local n = tonumber(ns.Plain(call(_G.GetNumLootItems))) or 0
@@ -579,7 +535,6 @@ end)
 local resetPattern
 local function resetName(text)
     if not resetPattern and type(INSTANCE_RESET_SUCCESS) == "string" then
-        -- every magic character escaped (the % of "%s" too), then the escaped "%s" as a capture
         local escaped = INSTANCE_RESET_SUCCESS:gsub("([%%%(%)%.%+%-%*%?%[%]%^%$])", "%%%1")
         resetPattern = "^" .. escaped:gsub("%%%%s", "(.+)") .. "$"
     end
@@ -591,14 +546,12 @@ ns.OnEvent("ADDON_LOADED", function(name)
 end)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function(login, reload) R.Update(login, reload) end)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", function() R.Update() end)
--- another floor of the instance
 ns.OnEvent("ZONE_CHANGED", function() learnFloors(instanceNow()) end)
 ns.OnEvent("ZONE_CHANGED_INDOORS", function() learnFloors(instanceNow()) end)
 ns.OnEvent("ENCOUNTER_END", function(enc, _, _, _, success)
     if tonumber(ns.Plain(success)) == 1 then R.Kill(enc) end
 end)
 ns.OnEvent("BOSS_KILL", function(enc) R.Kill(enc) end)
--- the raid ID the first kill made (read after UPDATE_INSTANCE_INFO): the run's kills end with it
 ns.Listen("RAIDIDS", function()
     local inst, kind = instanceNow()
     if kind ~= "raid" then return end

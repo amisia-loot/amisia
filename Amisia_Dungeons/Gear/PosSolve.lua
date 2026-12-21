@@ -1,22 +1,9 @@
--- Where the player stands, from the screen points of the client's navigation marker (ns.PosSolve, F-290, D-218).
--- Adapted from ForeverDungeonRoutes 1.7.0, Projection.lua, Copyright (c) 2026 Checkov23, licensed
--- GPL-3.0-or-later (Amisia: GPL-3.0, LICENSE); see LICENSES/THIRD-PARTY.md. Changed for Amisia (2026-12): the
--- camera, the rule for markers held at the screen's edge and the least squares fit are that file's; the screen's
--- measures come in as numbers (no client call), the tables are reused, and new are the search for a first place,
--- the check for a second place that fits as well, the uncertainty (S.Radius) and the rules a solution must meet.
---
--- Pure arithmetic: Gear/PosTrack.lua reads the client, this file only counts. World: x north, y west, z up, in
--- yards; yaw 0 looks north and grows to the west, pitch grows downwards. Screen: from the bottom left corner, y up.
---   q       { x, y, z, yaw, pitch }: the player's feet and the camera's direction. The camera stands zoom yards
---           behind the point EYE yards over the feet.
---   sample  { id, x, y, xw, yw, zw, zoom, kind, t }: the marker's centre over a place of known coordinates
---   hint    { minX, minY, maxX, maxY, x, y, z }: the instance's rectangle; x, y (its middle) and z may be missing
---   prev    the last fix (x, y, z, yaw, pitch), or nil
---   opts    { edges (default true: held markers count), maxRms 2, maxRmsEdge 1, minFree 4, minEdge 8, maxRadius 8 }
---   fix     { x, y, z, yaw, pitch, rms, n, free, r }
--- A solution with minFree free markers needs MIN_SAMPLES markers and maxRms, one with fewer needs minEdge markers
--- and maxRmsEdge; both need r <= maxRadius. Anything doubtful is nil and a word why: "few" (markers), "none" (no
--- place fits), "rms", "radius", "ambiguous" (two places fit).
+-- Where the player stands, from the screen points of the client's navigation marker (ns.PosSolve, F-290, D-218). Adapted from
+-- ForeverDungeonRoutes 1.7.0, Projection.lua, Copyright (c) 2026 Checkov23, GPL-3.0-or-later (Amisia: GPL-3.0, LICENSE; see
+-- LICENSES/THIRD-PARTY.md). New: first-place search, second-place check, uncertainty (S.Radius), solution rules.
+-- Pure arithmetic (PosTrack.lua reads the client). World: x north, y west, z up, yards; yaw 0 looks north and grows west, pitch
+-- grows downwards. Screen: from bottom left, y up. Doubtful solutions give nil and a word: "few", "none", "rms", "radius",
+-- "ambiguous". Shapes of q, sample, hint, opts, fix: see the function comments below.
 local ADDON, ns = ...
 ns.Load(function()
 local S = {}
@@ -48,7 +35,6 @@ S.clock = nil
 
 local function wrap(a) return (a + PI) % (2 * PI) - PI end
 
--- A number that is one (not NaN, not infinite).
 local function real(v) return type(v) == "number" and v == v and v < huge and v > -huge end
 
 -- The screen: w, h its size, fov the cvar cameraFov in degrees, mark the marker's size, all in the marker's units.
@@ -77,7 +63,6 @@ function S.Kind(x, y, g)
     return "free"
 end
 
--- The camera of q with its sines, into v (a reused table).
 local function look(v, x, y, z, yaw, pitch)
     v.x, v.y, v.z = x, y, z + EYE
     v.cy, v.sy, v.cp, v.sp = cos(yaw), sin(yaw), cos(pitch), sin(pitch)
@@ -155,7 +140,6 @@ local function giveBack(ws)
     if #pool < 3 then pool[#pool + 1] = ws end
 end
 
--- n markers were computed: a search in a coroutine pauses now and then.
 local function worked(ws, n)
     ws.work = ws.work + n
     if ws.work >= PULSE then
@@ -212,7 +196,6 @@ local function residuals(ws, x, y, z, yaw, pitch, use, g, prior, out)
     return n, sum
 end
 
--- The residuals with the unknown k of q moved by d.
 local function moved(ws, q, k, d, use, g, prior, out)
     return (residuals(ws, q[1] + (k == 1 and d or 0), q[2] + (k == 2 and d or 0), q[3] + (k == 3 and d or 0),
         q[4] + (k == 4 and d or 0), q[5] + (k == 5 and d or 0), use, g, prior, out))
@@ -234,7 +217,6 @@ local function slopes(ws, q, use, g, prior, r)
     end
 end
 
--- ws.A = J^T J and ws.b = J^T r over the n residuals, those beyond the cap left out.
 local function normal(ws, r, n)
     local J, A, b = ws.J, ws.A, ws.b
     for i = 1, 5 do
@@ -287,10 +269,10 @@ local function refine(ws, q, use, g, prior)
     return sum
 end
 
--- How sure q is: the root mean square rest per reading that can move at all (a held marker's fixed coordinate
--- always fits and would only flatter), and the uncertainty in the plane: SURE times the largest standard deviation,
--- the covariance being (J^T J)^-1 times the mean square rest. A handful of readings may fit well by chance, so the
--- rest is averaged with DOUBT readings of NOISE pixels; that mean square is the third value.
+-- How sure q is: the root mean square rest per reading that can move (a held marker's fixed coordinate always fits and
+-- would flatter), and the plane uncertainty: SURE times the largest standard deviation, covariance (J^T J)^-1 times the
+-- mean square rest. A few readings may fit by chance, so the rest is averaged with DOUBT readings of NOISE pixels (the
+-- third value).
 local function judge(ws, q, use, g)
     local r = ws.r
     local n = residuals(ws, q[1], q[2], q[3], q[4], q[5], use, g, nil, r)
@@ -325,7 +307,6 @@ local function judge(ws, q, use, g)
     return rms, SURE * sqrt(top), var
 end
 
--- Whether s has every number the arithmetic needs.
 local function usable(s)
     return type(s) == "table" and real(s.x) and real(s.y) and real(s.xw) and real(s.yw) and real(s.zw)
         and (s.zoom == nil or real(s.zoom))
@@ -421,7 +402,6 @@ local function solveNow(ws, samples, g, hint, prev, opts)
         return false
     end
 
-    -- q as a fix, or nil and why not
     local function accept(q)
         if not within(q, hint) then return nil, "none" end
         local rms, r, var = judge(ws, q, use, g)
@@ -431,7 +411,6 @@ local function solveNow(ws, samples, g, hint, prev, opts)
         return { x = q[1], y = q[2], z = q[3], yaw = wrap(q[4]), pitch = q[5], rms = rms, n = #use, free = free, r = r }
     end
 
-    -- from the last fix: the player walked a little, the camera may have turned
     if prev and real(prev.x) and real(prev.y) and real(prev.z) and real(prev.yaw) and real(prev.pitch) then
         local function warm(q)
             refine(ws, q, use, g, prev)
@@ -448,7 +427,6 @@ local function solveNow(ws, samples, g, hint, prev, opts)
         end
     end
 
-    -- from nothing: every direction from the middle of the instance, then the fits compared
     if not (hint and hint.minX and hint.maxX and hint.minY and hint.maxY) then return nil, "none" end
     local found = ws.found
     for i = #found, 1, -1 do found[i] = nil end
@@ -493,7 +471,6 @@ local function solveNow(ws, samples, g, hint, prev, opts)
     return fix
 end
 
--- The place the samples show, now (without a pause): fix, or nil and why.
 function S.Solve(samples, g, hint, prev, opts)
     local ws = borrow()
     ws.work, ws.async = 0, nil
@@ -540,6 +517,5 @@ function S.Step(job, budgetMs)
     end
 end
 
--- An angle brought into -pi .. pi.
 S.Wrap = wrap
 end)

@@ -1,5 +1,4 @@
--- About: the version, how many run Amisia (the page Amisia-Versionen has the list, F-237), and every command,
--- generated from the registry.
+-- About: the version, how many run Amisia (list on the page Amisia-Versionen, F-237) and every command from the registry.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -24,11 +23,10 @@ end
 ns.RegisterPanel{ key = "about", label = L["Über und Befehle"], sub = L["Version, Befehle und Selbsttest."], icon = "Interface\\Icons\\INV_Misc_QuestionMark", order = 910, group = "amisia",
     create = function(parent)
         local f = W.Page(parent)
-        -- the head row: the version and the self-test; the line under it, a newer version; then how many
-        -- run Amisia with the link to the page Amisia-Versionen; the commands down to the page's end
+        -- head row: version and self-test; a newer version; how many run Amisia; the commands down to the page's end
         f:Bands({ "row", "line", "line", "row" })
         f.head = W.Text(f, T.FONT.title)
-        -- the in-game self-test: a report of the client to copy into a chat with the developers
+        -- the in-game self-test: a client report to copy into a chat with the developers
         f.selfTest = W.Button(f, L["Selbsttest"], 110, function() if ns.ShowSelfTest then ns.ShowSelfTest() end end)
         W.FitChip(f.selfTest, 110)
         f.selfTest.tip = L["Prüft Namen, Sperren, Gildenränge, Atlanten, Vorlagen und Client-Funktionen und zeigt einen Bericht zum Kopieren. Sendet nichts."]
@@ -46,7 +44,6 @@ ns.RegisterPanel{ key = "about", label = L["Über und Befehle"], sub = L["Versio
         W.FitChip(f.versions)
         W.Tooltip(f.versions, L["Amisia-Versionen"], L["Wer in Gilde und Raid Amisia hat, mit Version, Modulen und Sprache (Reiter Gilde)."])
         f:Place(4, { { f.seen, fill = true } }, { f.versions })
-        -- the commands, down to the page's end
         f.cmdTitle = W.Text(f, T.FONT.title, 300)
         f.cmdTitle:SetPoint("TOPLEFT", T.LAYOUT.TEXT_X, f.top - 2)
         f.cmdTitle:SetText(L["Befehle"])
@@ -77,7 +74,7 @@ ns.RegisterPanel{ key = "about", label = L["Über und Befehle"], sub = L["Versio
         f.text:SetText(table.concat(ns.SlashHelpLines(ns.IsOfficerView()), "\n"))
     end }
 
--- New versions or a new sync state: the page builds again, at most once a second, only while shown.
+-- New versions or sync state: rebuild at most once a second, only while shown.
 local function soon()
     if not page or not page:IsShown() or ns.CurrentPage() ~= "about" or refreshPending then return end
     refreshPending = true

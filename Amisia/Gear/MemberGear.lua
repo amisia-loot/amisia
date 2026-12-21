@@ -1,18 +1,16 @@
--- Amisia member gear (F-277, spec docs/specs/2026-12-06-ausruestung-von-mitgliedern.md, DECISIONS D-207): the worn
--- gear of a guild member, for the gear planner's view of that member (Amisia_Gear, Planner.lua).
--- Asking (MG.Ask): a member with Amisia gets AR by whisper and answers with the blob AG (his 18 worn slots, level,
--- class, spec, the time of that state), with AT N (nothing newer than the state the asker has) or AT X (he does
--- not share, setting members.shareGear). Nothing goes to the whole guild. A member without Amisia who stands in
--- the own group in inspect range is read through the client's inspect (Core/Inspect.lua), never saved.
--- Answering: only guild members (the roster), one answer per asker in ANSWER_GAP, ANSWER_MAX in 10 minutes in all,
--- never in combat (the answer waits); a blob nobody asked for, or from another sender, is dropped. Every field is
--- checked: known slots, item strings of numbers, level 1-60, a known class, a spec of that class.
--- Saved: AmisiaDB.memberGear = { v = 1, own = { hash (worn slots, level, spec), at }, chars = { [full name] = { at,
--- seen, lvl, class, spec, items = { [slot] = "id[:enchant[:suffix[:unique]]]" } } } }; at most MAX_CHARS, each
--- KEEP_DAYS after it was seen.
--- Fires MEMBER_GEAR (name, status): "ok", "same", "private", "old" (no answer: an older Amisia), "none" (offline
--- without a saved state, or neither Amisia nor near), "inspect" (read through the inspect); an inspect without its
--- answer ends in "saved" or "none".
+-- Amisia member gear (F-277, docs/specs/2026-12-06-ausruestung-von-mitgliedern.md, D-207): the worn gear of a guild
+-- member, for the gear planner's view of that member (Amisia_Gear, Planner.lua).
+-- Asking (MG.Ask): a member with Amisia gets AR by whisper and answers with the blob AG (18 worn slots, level, class, spec,
+-- time of that state), with AT N (nothing newer than the asker's state) or AT X (not shared, setting members.shareGear).
+-- Nothing goes to the whole guild. A member without Amisia in the own group in inspect range is read through the client's
+-- inspect (Core/Inspect.lua), never saved.
+-- Answering: only guild members (the roster), one answer per asker in ANSWER_GAP, ANSWER_MAX in 10 minutes in all, never in
+-- combat (the answer waits); a blob nobody asked for or from another sender is dropped. Every field is checked: known slots,
+-- item strings of numbers, level 1-60, a known class, a spec of that class.
+-- Saved: AmisiaDB.memberGear = { v = 1, own = { hash (worn slots, level, spec), at }, chars = { [full name] = { at, seen, lvl,
+-- class, spec, items = { [slot] = "id[:enchant[:suffix[:unique]]]" } } } }; at most MAX_CHARS, each KEEP_DAYS after seen.
+-- Fires MEMBER_GEAR (name, status): "ok", "same", "private", "old" (no answer: an older Amisia), "none" (offline without a
+-- saved state, or neither Amisia nor near), "inspect"; an inspect without its answer ends in "saved" or "none".
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -20,7 +18,6 @@ local L = ns.L
 local MG = {}
 ns.MemberGear = MG
 
--- the worn slots shared: head to tabard, without the shirt (4)
 MG.SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }
 local IS_SLOT = {}
 for _, s in ipairs(MG.SLOTS) do IS_SLOT[s] = true end
@@ -47,9 +44,7 @@ local function db()
     return d
 end
 
----------------------------------------------------------------------------
 -- Item strings
----------------------------------------------------------------------------
 -- "id[:enchant[:suffix[:unique]]]" of an item link or item string, trailing zeros dropped; nil without an item.
 function MG.Compact(link)
     link = ns.Plain(link)
@@ -60,7 +55,6 @@ function MG.Compact(link)
     for v in (body .. ":"):gmatch("([^:]*):") do f[#f + 1] = v end
     local id = tonumber(f[1])
     if not id or id <= 0 then return nil end
-    -- item:id:enchant:gem1:gem2:gem3:gem4:suffix:unique
     local parts = { tostring(id), tostring(tonumber(f[2]) or 0), tostring(tonumber(f[7]) or 0), tostring(tonumber(f[8]) or 0) }
     while #parts > 1 and parts[#parts] == "0" do parts[#parts] = nil end
     return table.concat(parts, ":")
@@ -80,14 +74,12 @@ local function okCompact(s)
 end
 MG.OkCompact = okCompact
 
--- The client's item string of a compact one ("item:id:enchant:::::suffix:unique").
 function MG.ItemString(c)
     local id, e, s, u = c:match("^(%d+):?(%-?%d*):?(%-?%d*):?(%-?%d*)$")
     if not id then return nil end
     return ("item:%s:%s:::::%s:%s"):format(id, e ~= "" and e or "0", s ~= "" and s or "0", u ~= "" and u or "0")
 end
 
--- The item link of a compact string as the client knows it (nil while it loads; the item id then).
 function MG.Link(c)
     local str = MG.ItemString(c)
     if not str then return nil end
@@ -95,16 +87,13 @@ function MG.Link(c)
     return ok and ns.Plain(link) or nil
 end
 
----------------------------------------------------------------------------
 -- The own state
----------------------------------------------------------------------------
 local function ownSpec()
     local c = ns.BisChar and ns.BisChar()
     return c and type(c.spec) == "string" and c.spec or nil
 end
 
--- The own worn slots now and their hash (with the level and the spec); the time of the state stays while the hash
--- does.
+-- The own worn slots now and their hash (with level and spec); the time of the state stays while the hash does.
 local function ownState()
     local lvl, spec = tonumber(ns.Plain(UnitLevel("player"))) or 0, ownSpec()
     local items, keys = {}, { "l=" .. lvl, "s=" .. (spec or "") }
@@ -128,9 +117,7 @@ end
 MG.Own = ownState
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", function() C_Timer.After(1, function() pcall(ownState) end) end)
 
----------------------------------------------------------------------------
 -- Checking a state from another client
----------------------------------------------------------------------------
 local function okSpec(class, spec)
     if spec == nil then return true end
     if type(spec) ~= "string" or #spec > 24 or not spec:match("^[%w_]+$") then return false end
@@ -143,7 +130,6 @@ local function okSpec(class, spec)
     return true
 end
 
--- A state from a blob in shape, or nil.
 local function shape(t)
     if type(t) ~= "table" then return nil end
     local at, lvl, class = tonumber(t.at), tonumber(t.l), t.c
@@ -167,9 +153,7 @@ local function shape(t)
 end
 MG.Shape = shape
 
----------------------------------------------------------------------------
 -- Reading
----------------------------------------------------------------------------
 local live = {}   -- [lower name] = a state read through the inspect (this session only)
 
 -- The known state of a member: { name, at, seen, lvl, class, spec, items, live }, or nil.
@@ -184,7 +168,6 @@ function MG.Get(name)
     return { name = name, at = s.at, seen = s.seen, lvl = s.lvl, class = s.class, spec = s.spec, items = s.items }
 end
 
--- Whether Amisia knows the member to have Amisia (a hello) or he is in the own group.
 local function hasAmisia(name)
     local seen = AmisiaDB and type(AmisiaDB.sync) == "table" and AmisiaDB.sync.seen
     if type(seen) ~= "table" then return false end
@@ -195,7 +178,6 @@ local function hasAmisia(name)
     return false
 end
 
--- The unit of name in the own group, or nil.
 local function groupUnit(name)
     local prefix, n = "party", 4
     if IsInRaid and IsInRaid() then prefix, n = "raid", 40 end
@@ -219,7 +201,6 @@ local function save(name, s)
     if not d then return end
     s.seen = time()
     d.chars[name] = { at = s.at, seen = s.seen, lvl = s.lvl, class = s.class, spec = s.spec, items = s.items }
-    -- at most MAX_CHARS: the oldest seen go first
     local list = {}
     for n, e in pairs(d.chars) do list[#list + 1] = { n, tonumber(e.seen) or 0 } end
     if #list > MAX_CHARS then
@@ -228,9 +209,7 @@ local function save(name, s)
     end
 end
 
----------------------------------------------------------------------------
 -- Asking
----------------------------------------------------------------------------
 local pending = {}   -- [lower name] = { name, nonce, at }
 local askedAt = {}   -- [lower name] = GetTime() of the last AR
 local outcome = {}   -- [lower name] = the last MEMBER_GEAR status of that name (this session only)
@@ -258,7 +237,6 @@ local function inspect(name, unit)
         fire(name, "inspect")
     end, "membergear") and true or false
     if ok then
-        -- no answer within the inspect's own wait: what is saved, else nothing
         inspecting[low] = token
         C_Timer.After((tonumber(ns.Inspect.WAIT) or 4) + 1, function()
             if inspecting[low] ~= token then return end
@@ -269,9 +247,7 @@ local function inspect(name, unit)
     return ok
 end
 
--- Asks for the gear of name (online: whether the roster says so). Returns what happens: "asked" (AR went),
--- "inspect", "wait" (the AR within ASK_GAP still awaits its answer), "private" or "old" (the answer to that AR
--- within ASK_GAP), "saved" (the saved state stands), "none".
+-- Asks for the gear of name (online: whether the roster says so). Returns "asked" (AR went), "inspect", "wait" (the AR within ASK_GAP still awaits its answer), "private" or "old" (the answer to that AR), "saved" (the saved state stands), "none".
 function MG.Ask(name, online)
     name = ns.FullName(name)
     if not name then return "none" end
@@ -336,9 +312,7 @@ ns.CommOnBlob("AG", function(sender, tbl, chan, key)
     fire(p.name, "ok")
 end)
 
----------------------------------------------------------------------------
 -- Answering
----------------------------------------------------------------------------
 local answered, answers = {}, {}   -- [lower asker] = GetTime(); list of GetTime() of the answers
 
 local function canTalk() return not (InCombatLockdown and InCombatLockdown()) end
@@ -371,9 +345,7 @@ ns.CommOn("AR", function(sender, f, chan)
     end)
 end)
 
----------------------------------------------------------------------------
 -- The saved states: guild members only, KEEP_DAYS, MAX_CHARS
----------------------------------------------------------------------------
 function ns.MemberGearLoaded()
     local d = db()
     if not d then return end
@@ -390,7 +362,6 @@ function ns.MemberGearLoaded()
             end
         end
     end
-    -- at most MAX_CHARS: the oldest seen go first
     if n > MAX_CHARS then
         local list = {}
         for name, s in pairs(out) do list[#list + 1] = { name, s.seen } end

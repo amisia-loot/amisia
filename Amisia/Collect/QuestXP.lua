@@ -1,16 +1,10 @@
--- Amisia quest XP: what a quest is worth in experience, as this client saw it. No client table
--- names a quest's XP (QuestXP has the XP per quest level and difficulty step, the step of a quest
--- comes from the server) and the open quest data has none, so the client's own answers are kept:
--- the quest window (GetRewardXP on QUEST_DETAIL and QUEST_COMPLETE), the turn-in (QUEST_TURNED_IN
--- carries the XP) and the quest log (GetQuestLogRewardXP for a quest in it).
---
--- AmisiaDB.questxp = { [questID] = { xp, player level } }: the highest value seen and the level it
--- was seen at (a quest pays less to a player far above it, so the highest is the nearest to its
--- full value). Own data only; nothing of it is sent to the guild. Zero (the level cap) is not kept.
---
--- The level scaling is the classic client's: full XP up to five levels above the quest, then 20 %
--- less per level, 10 % from ten levels above, rounded to 5, 10, 25 or 50. Whether Forever does
--- exactly this is not checked: a scaled value is an estimate.
+-- Quest XP as this client saw it: no client table names a quest's XP and the open quest data has none, so
+-- the client's own answers are kept: quest window (GetRewardXP), turn-in (QUEST_TURNED_IN), quest log
+-- (GetQuestLogRewardXP).
+-- AmisiaDB.questxp = { [questID] = { xp, player level } }: the highest value seen (a quest pays less to a
+-- player far above it) and its level. Own data only, never sent. Zero (level cap) is not kept.
+-- Level scaling is the classic client's (full up to 5 levels above, then 20 % less per level, 10 % from
+-- ten above, rounded to 5/10/25/50); not checked on Forever, so a scaled value is an estimate.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -102,10 +96,9 @@ local function logXP(qid)
     return nil
 end
 
--- A quest's XP for a player of level p (default the own level), with q its quest level (0 or nil
--- unknown): value, how, seenLevel. how: "log" (the quest log says so now), "seen" (seen at this
--- value for this level), "scaled" (worked out from another level by the quest level: an estimate),
--- "other" (seen at another level, the quest level is unknown: the value as seen). nil when never seen.
+-- A quest's XP for a player of level p (default own), q = quest level (0/nil unknown): value, how, seenLevel.
+-- how: "log" (log says so now), "seen" (seen at this level), "scaled" (estimate from another level),
+-- "other" (seen at another level, quest level unknown). nil when never seen.
 local function recording() return AmisiaDB ~= nil and ns.Get("collect.quests") end
 
 function QX.For(qid, q, p)
@@ -116,7 +109,6 @@ function QX.For(qid, q, p)
     if p == me then
         local xp = logXP(qid)
         if xp then
-            -- kept only while the quests are recorded (the switch collect.quests)
             if recording() then QX.Record(qid, xp, me) end
             return xp, "log", me
         end
@@ -132,9 +124,7 @@ function QX.For(qid, q, p)
     return v, "scaled", seen
 end
 
----------------------------------------------------------------------------
 -- The recorder
----------------------------------------------------------------------------
 
 -- The quest window: the quest shown and its XP for the player now.
 local function onWindow()

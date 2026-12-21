@@ -1,15 +1,12 @@
--- Character names. WoW Forever names are "First Surname" (one space, the surname may hold a
--- dash). Everything that compares names goes through FullName and SameName, and the export writes
--- "_" for the space (no WoW name holds an underscore), so its fields stay space-separated.
+-- Character names. WoW Forever names are "First Surname" (one space, the surname may hold a dash). Everything that compares
+-- names goes through FullName and SameName; the export writes "_" for the space (no WoW name holds one), so fields stay space-separated.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
--- One spelling of a name: trimmed, single spaces, and the surname added when it comes separately
--- (UnitName's second value). A dash stays: it belongs to the surname.
+-- One spelling of a name: trimmed, single spaces, the surname added when it comes separately (UnitName's second value). A dash stays.
 function ns.FullName(name, surname)
     if type(name) ~= "string" then return nil end
-    -- trimmed in linear time ("^%s*(.-)%s*$" is quadratic on a long run of spaces in a pasted name)
     local first = name:find("%S")
     name = (first and name:match(".*%S", first) or ""):gsub("%s+", " ")
     if type(surname) == "string" and surname ~= "" and not name:find(" ", 1, true) then
@@ -24,8 +21,7 @@ function ns.UnitFullName(unit)
     return ns.FullName(name, second)
 end
 
--- Whether two spellings mean the same character. A side without surname (a client that leaves it
--- out in one place) matches on the first name.
+-- Whether two spellings mean the same character. A side without surname matches on the first name.
 function ns.SameName(a, b)
     a, b = ns.FullName(a), ns.FullName(b)
     if not a or not b then return false end
@@ -50,11 +46,9 @@ function ns.AddName(out, name)
     out[#out + 1] = name
 end
 
--- The group, read once per frame (every addon message, roll line and roll window refresh asks for
--- it, often once per name): list = the plain names in roster order (secret ones left out), class[i]
--- = the plain class token of list[i]; low[lower name] = its first spelling. Read again in the next
--- frame, when the member count changes, and on GROUP_ROSTER_UPDATE, the lockdown changing and an
--- encounter (names turn secret or plain).
+-- The group, read once per frame (every addon message, roll line and roll window refresh asks): list = plain names in roster order
+-- (secret ones left out), class[i] = class token of list[i]; low[lower name] = its first spelling. Read again next frame, when the member
+-- count changes, on GROUP_ROSTER_UPDATE, lockdown changes and encounters (names turn secret or plain).
 local groupAt, groupCount, groupIdx
 local function groupIndex()
     local t, count = GetTime(), GetNumGroupMembers() or 0
@@ -76,9 +70,7 @@ end
 -- read only: callers must not change it
 ns.GroupIndex = groupIndex
 
--- The first names of the group index idx, made when a lookup needs them (a name the group does
--- not hold as it is): first[lower first name] = { n = names carrying it, d = different spellings,
--- m = the first of them, k = its index in list, [1..d] = those spellings in lower case }.
+-- The first names of the group index idx, made when a lookup needs them: first[lower first name] = { n = names carrying it, d = different spellings, m = the first, k = its index in list, [1..d] = spellings in lower case }.
 local function groupFirst(idx)
     idx = idx or groupIndex()
     local first = idx.first
@@ -129,9 +121,7 @@ local function firstNameCount(name, roster)
     return n
 end
 
--- ns.SameName within a group: a match on the first name alone (one side without surname) holds
--- only when no more than one name of roster carries that first name. "Vulo" on a list is no one
--- when "Vulo Sturmwind" and "Vulo Eisherz" are both in the raid.
+-- ns.SameName within a group: a first-name-only match holds only when at most one name of roster carries that first name ("Vulo" is no one when "Vulo Sturmwind" and "Vulo Eisherz" are both in the raid).
 function ns.SameNameIn(a, b, roster)
     a, b = ns.FullName(a), ns.FullName(b)
     if not a or not b then return false end
@@ -150,8 +140,7 @@ function ns.SameNameInGroup(a, b)
     return (e and e.n or 0) <= 1
 end
 
--- Whether a name is in the own group (ns.SameNameIn over the group): the same spelling, else the
--- one name of the group with its first name when one side has no surname.
+-- Whether a name is in the own group: the same spelling, else the one group name with its first name when one side has no surname.
 function ns.InMyGroup(name)
     local idx = groupIndex()
     if #idx.list == 0 then return false end
@@ -174,7 +163,6 @@ function ns.InGroup(name)
     local e = groupFirst(idx)[low:match("^(%S+)")]
     if not e then return false end
     local f, spaced = low:match("^(%S+)"), low:find(" ", 1, true)
-    -- the names with this first name, in roster order (the first at e.k)
     local seen = 0
     for k = e.k, #idx.list do
         local n = idx.list[k]
@@ -188,16 +176,14 @@ function ns.InGroup(name)
     return false
 end
 
--- A value as it is, or nil when the client marks it secret (chat and unit names in a boss fight
--- on the Forever client). A secret value is never compared, only skipped.
+-- A value as it is, or nil when the client marks it secret (chat and unit names in a boss fight on Forever). A secret value is never compared, only skipped.
 function ns.Plain(v)
     local secret = _G.issecretvalue
     if type(secret) == "function" and secret(v) then return nil end
     return v
 end
 
--- The group's loot method as C_PartyInfo.GetLootMethod tells it: true, method, partyID, raidID (a
--- secret value counts as unknown: nil); false when the client cannot tell.
+-- The group's loot method (C_PartyInfo.GetLootMethod): true, method, partyID, raidID (a secret value counts as unknown: nil); false when the client cannot tell.
 function ns.LootMethod()
     local info = _G.C_PartyInfo
     if type(info) ~= "table" or type(info.GetLootMethod) ~= "function" then return false end
@@ -212,8 +198,7 @@ function ns.HomeRaid()
     return IsInRaid() and true or false
 end
 
--- Whether this client is in a home group (a party or raid of its own, not a finder or battleground
--- group); the routes' PARTY messages go only there (D-97).
+-- Whether this client is in a home group (party or raid of its own, not a finder or battleground group); the routes' PARTY messages go only there (D-97).
 function ns.HomeGroup()
     if type(_G.IsInGroup) ~= "function" then return false end
     if _G.LE_PARTY_CATEGORY_HOME then return IsInGroup(LE_PARTY_CATEGORY_HOME) and true or false end
@@ -245,15 +230,13 @@ function ns.OwnFaction()
     return f == "Alliance" and "A" or f == "Horde" and "H" or nil
 end
 
--- The realm's clock in epoch seconds (the same on every client of the raid), else the own clock:
--- times that other clients or the site compare (costs, corrections, prio edits).
+-- The realm's clock in epoch seconds (same on every client of the raid), else the own clock: for times other clients or the site compare.
 function ns.ServerTime()
     local t = type(GetServerTime) == "function" and tonumber(ns.Plain(GetServerTime())) or nil
     return math.floor(t or time())
 end
 
--- A text for a search: lower case, the German capitals folded too (lower() leaves the bytes of
--- Ä, Ö and Ü as they are). nil and other values give "".
+-- A text for a search: lower case, German capitals folded too (lower() leaves Ä, Ö, Ü bytes as they are). nil and other values give "".
 local FOLD = { ["Ä"] = "ä", ["Ö"] = "ö", ["Ü"] = "ü" } -- l10n-ok: case folding, not text
 function ns.Fold(s)
     if type(s) ~= "string" then return "" end

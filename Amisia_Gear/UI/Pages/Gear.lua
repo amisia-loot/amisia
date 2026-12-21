@@ -1,47 +1,39 @@
--- Gear page: the best items of the own character per slot ("Ziele") with the
--- three options of a slot, the buttons to wish or exclude and the explained score; what a place
--- still offers ("Hier"); the own wishlist with its text for the website ("Wunschliste"); the guild
--- wishes pasted from the website ("Gilde", import for officers); the search over every item of the
--- gear data in the head row (F-263: a text in the box shows its hits instead of the view, best gain
--- first, with source, map button and wish button; a link or an id that one item). Plus the overview card. The dungeon
--- planner is a page of its own (Pages/Dungeons.lua) and draws with the helpers this file hands over
--- in ns.GearPageKit.
--- Everything shown comes from the caches of Bis.lua; a refresh never computes the targets again
--- unless something they depend on changed.
+-- Gear page: the best items of the own character per slot ("Ziele") with the three options of a slot, wish/exclude buttons
+-- and the explained score; what a place still offers ("Hier"); the own wishlist with its website text ("Wunschliste"); the
+-- guild wishes pasted from the website ("Gilde"); the search over every gear item in the head row (F-263: a text shows its
+-- hits instead of the view; a link or id one item). Plus the overview card. The dungeon planner is a page of its own
+-- (Pages/Dungeons.lua) and draws with the helpers handed over in ns.GearPageKit. Everything shown comes from Bis.lua's caches;
+-- a refresh never recomputes the targets unless something they depend on changed.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 local Gear = ns.Gear
 local GREY = T.GREY
--- the item rows' helpers the dungeon pages share are the core's (UI/ItemKit.lua, F-228)
 local K = ns.ItemKit
 local CHECK = K.CHECK
 local ROW_H = 24
 local GOAL_ROWS, HERE_ROWS, WISH_ROWS, GUILD_ROWS = 11, 14, 12, 11
-local OPT_SRC_W = 174   -- the source cell of an option
+local OPT_SRC_W = 174
 local PRIO_TEXT = { [3] = L["hoch"], [2] = L["mittel"], [1] = L["niedrig"] }
 local PRIO_NEXT = { [3] = 2, [2] = 1, [1] = 3 }
 local PRIO_TIP = { [3] = L[" (hoch)"], [1] = L[" (niedrig)"] }
 local OWNED_TEXT = K.OWNED_TEXT
 -- a saved "dungeons" (the planner's view before its own page) is no view any more: "goals" is shown
 local VIEWS = { goals = true, here = true, wish = true, guild = true, sim = true }
--- the source chips: key, label, width
 local CHIPS = { { "X", "Raids", 48 }, { "Q", "Quests", 50 }, { "D", "Dungeons", 64 }, { "C", L["Berufe: alle"], 86 },
                 { "V", L["Händler"], 56 }, { "W", L["Welt"], 40 }, { "A", "AH", 32 }, { "P", "PvP", 36 } }
 
-local groupOnly          -- the guild view's "Nur Gruppe"; nil: on while in a raid
-local exportOpen = false -- the wishlist shows the text for the website instead of the list
+local groupOnly
+local exportOpen = false
 local exportText = ""
-local query = ""         -- the head row's search (F-263); not saved: a text in the box shows its hits
-local page               -- the page's frame, for the search box
-local guildResult        -- what the last import said
-local scrolledTo         -- the slot the targets list was last scrolled to
-local placeGone          -- the saved place of "Hier" was not in the data
+local query = ""
+local page
+local guildResult
+local scrolledTo
+local placeGone
 
----------------------------------------------------------------------------
 -- Helpers
----------------------------------------------------------------------------
 
 local state, cached, itemText, linkText, linkOf, pctText = K.state, K.cached, K.itemText, K.linkText, K.linkOf, K.pctText
 local marks, gainText, modifiedClick, itemTooltip, hideTip, say, col =
@@ -51,10 +43,8 @@ local function firstSource(id, o)
     return Gear.Sources(id, o)[1] or Gear.Sources(id)[1]
 end
 
--- pick: the BiS pick of the option (its source text stands in when the data knows none)
 local function sourceText(id, o, pick)
     local c = cached()
-    -- with the options (their play style) and without them, each its own text
     local key = (o and "o" or "-") .. id
     local t = c.src[key]
     if t == nil then
@@ -66,7 +56,6 @@ local function sourceText(id, o, pick)
     return t
 end
 
--- The source text in a cell w wide; one that does not fit goes without its zones instead of being cut off.
 local function setSource(fs, w, id, o, pick)
     fs:SetText(sourceText(id, o, pick))
     local full = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
@@ -74,9 +63,7 @@ local function setSource(fs, w, id, o, pick)
     if rec then fs:SetText(Gear.SourceShort(id, rec, true)) end
 end
 
--- What the planner did with an option, as short grey notes: a BiS pick, the set it belongs to,
--- computed stats, an effect the scoring does not count, the best seen random suffix, moved ahead
--- for its effort.
+-- What the planner did with an option, as short grey notes: a BiS pick, its set, computed stats, an effect the scoring does not count, the best seen random suffix, moved ahead for its effort.
 local function noteParts(e)
     local out = {}
     if e.outside then out[#out + 1] = L["außerhalb deines Spielstils"] end
@@ -86,7 +73,6 @@ local function noteParts(e)
     if Gear.EffectText(e.id or e[1]) then out[#out + 1] = L["Effekt nicht gewertet"] end
     if e.suffix then out[#out + 1] = L["bester gesehener Bonus"] end
     if e.easier then out[#out + 1] = L["leichter zu bekommen"] end
-    -- the reputation the item asks for, red while the own standing is too low (F-124)
     local rep, low = ns.PlayStyle.RepText(e.id or e[1])
     if rep then out[#out + 1] = low and ("|cffd04040" .. rep .. "|r") or rep end
     return out
@@ -108,13 +94,10 @@ end
 
 local insertLink = W.InsertLink
 
----------------------------------------------------------------------------
 -- Map: the button before a source and the menu entries, only for items with a place
----------------------------------------------------------------------------
 
 local MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
 
--- Whether an item has a place on the map (with the page's filters), kept until the state changes.
 local function hasPlace(id)
     if not id or not ns.HasData("MAP") or not ns.MapItemPlaces then return false end
     local c = cached()
@@ -127,7 +110,6 @@ local function hasPlace(id)
     return v
 end
 
--- The source key of a record, when it has a place (else the nearest of all sources is taken).
 local function placeKey(rec)
     local key = rec and ns.MapKeyOf and ns.MapKeyOf(rec)
     if key and ns.MapPoints and #ns.MapPoints(key) > 0 then return key end
@@ -165,7 +147,6 @@ local function mapTip(self)
     GameTooltip:Show()
 end
 
--- A 16 px map button at x in its row.
 local function mapButton(parent, x)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(16, 16)
@@ -184,7 +165,6 @@ local function mapButton(parent, x)
     return b
 end
 
--- Shows the button for an item with a place (rows are pooled: every field is set again).
 local function setMapButton(b, id, rec, hide)
     if id and not hide and hasPlace(id) then
         b.id, b.key = id, placeKey(rec)
@@ -195,7 +175,6 @@ local function setMapButton(b, id, rec, hide)
     end
 end
 
--- "Wegpunkt setzen" and "Auf der Karte zeigen", for an item with a place.
 local function mapEntries(out, id, key)
     if not hasPlace(id) then return end
     out[#out + 1] = { L["Wegpunkt setzen"], function() setTarget(id, key) end }
@@ -208,7 +187,6 @@ end
 
 local lift = W.LiftDialog
 
--- Every place key the data knows (raids, dungeons, zones), per data set.
 local knownFor, known
 local function placeKnown(place)
     local d = ns.Data("GEAR")
@@ -239,7 +217,6 @@ end
 
 local function setView(v)
     state().view = v
-    -- a view tab ends the search
     ns.GearSearchClear()
     guildResult = nil
     if v ~= "wish" then exportOpen = false end
@@ -248,9 +225,7 @@ end
 
 local longDate = ns.LongDate
 
----------------------------------------------------------------------------
 -- Head: spec, views, counts, source chips
----------------------------------------------------------------------------
 
 local function counts(o, res)
     local parts = { L["Level %d"]:format(o.level), upgradesText(res.upgrades or 0) }
@@ -267,9 +242,7 @@ local function counts(o, res)
     return table.concat(parts, " · ")
 end
 
----------------------------------------------------------------------------
 -- The play style (F-124): a chip with a menu of the five switches, here and in the goals window
----------------------------------------------------------------------------
 
 local PS = ns.PlayStyle
 local STYLE_HIDDEN_LINES = 10
@@ -281,7 +254,6 @@ local function styleEntries(owner)
         out[#out + 1] = { (on and (CHECK .. " ") or "     ") .. (on and PS.LABEL[k] or (GREY .. PS.LABEL[k] .. "|r")),
             function()
                 PS.Toggle(k)
-                -- open again: several switches in a row
                 W.Menu(owner, styleEntries(owner))
             end, tip = PS.TIP[k], tipTitle = PS.LABEL[k] }
     end
@@ -343,7 +315,6 @@ end
 local chipsFor, chipsCache
 local function chipSet()
     local set = CHIPS
-    -- the raids chip shows once the data has raids; looked up once per data set
     local d = ns.Data("GEAR")
     if chipsFor == d then return chipsCache end
     local raids = false
@@ -359,7 +330,6 @@ local function chipSet()
     return out
 end
 
--- The chip "Berufe": mine (the default, F-336), all, off.
 local function profClick()
     local src = ns.BisOpts().sources
     if not src.C then
@@ -374,10 +344,7 @@ local function profClick()
     ns.Fire("BIS_CHANGED")
 end
 
--- The spec picker of the head row (here and on the dungeons page): a change is ns.BisSetSpec, so
--- both pages show the same spec. With all (the journals' pickers, F-271) it has "Alle" on top: the
--- boss loot of every class and spec, kept on the page as parent.lootSpec = nil (the default); a spec
--- sets parent.lootSpec, the loot then only what that spec can use.
+-- The spec picker of the head row (here and on the dungeons page): a change is ns.BisSetSpec, so both pages show the same spec. With all (the journals' pickers, F-271) it has "Alle" on top: the boss loot of every class and spec, kept as parent.lootSpec = nil; a spec sets parent.lootSpec, the loot then only what that spec can use.
 local function specPicker(parent, all)
     return W.Picker(parent, 180, function(v)
         if all then parent.lootSpec = v ~= "*" or nil end
@@ -386,8 +353,7 @@ local function specPicker(parent, all)
     end)
 end
 
--- The spec: chosen, or guessed from the talents; with all (true: "Alle" chosen, false: a spec) the
--- "Alle" entry on top.
+-- The spec: chosen, or guessed from the talents; with all (true: "Alle" chosen, false: a spec) the "Alle" entry on top.
 local function fillSpec(picker, o, all)
     local values = {}
     if all ~= nil then values[1] = { value = "*", text = L["Alle"] } end
@@ -399,8 +365,7 @@ local function fillSpec(picker, o, all)
     if o.guessed then picker.label:SetText(picker.label:GetText() .. " " .. GREY .. L["(geraten)"] .. "|r") end
 end
 
--- The head row's left side: the spec, the views (the guild view only where it shows) and the search box
--- filling the room up to the table's button (F-263).
+-- The head row's left side: the spec, the views (the guild view only where it shows) and the search box filling the room up to the table's button (F-263).
 local function headLeft(f)
     local left = { f.spec, f.views.goals, f.views.here, f.views.wish }
     if f.views.guild:IsShown() then left[#left + 1] = f.views.guild end
@@ -413,7 +378,6 @@ local function fillHead(f, o, res, v)
     for k, chip in pairs(f.views) do chip:SetOn(k == v) end
     if guildVisible() then f.views.guild:Show() else f.views.guild:Hide() end
     f.views.wish.label:SetText(L["Wunschliste (%d)"]:format(wishCount()))
-    -- the new label (a large count, the English text) widens the chip and moves the guild chip
     W.FitChip(f.views.wish)
     if Gear.Available() then f.open:Show() else f.open:Hide() end
     f:Place(1, headLeft(f), { f.open })
@@ -421,8 +385,7 @@ local function fillHead(f, o, res, v)
     f.counts:SetText(counts(o, res))
     if ns.BisExcludeCount() > 0 then f.reset:Show() else f.reset:Hide() end
     fillStyle(f.style)
-    -- the weapon plan of the own character (tab Ziele) beside Spielstil: the source chips' row has no room
-    -- for it once the Raids chip shows (2.133.6)
+    -- the weapon plan of the own character (tab Ziele) beside Spielstil: the source chips' row has no room for it once the Raids chip shows
     if v == "goals" then
         local plans = {}
         for _, k in ipairs(ns.BIS_PLAN_ORDER) do plans[#plans + 1] = { value = k, text = L["Waffen: %s"]:format(ns.BIS_PLANS[k]) } end
@@ -433,7 +396,6 @@ local function fillHead(f, o, res, v)
         f.plan:Hide()
     end
     f:Place(2, { { f.counts, fill = true } }, { f.plan, f.style, f.reset }, { shown = true })
-    -- the source chips, in a row
     local shown, row = {}, {}
     for _, def in ipairs(chipSet()) do
         local chip = f.src[def[1]]
@@ -450,9 +412,7 @@ local function fillHead(f, o, res, v)
     f:Place(3, row, {}, { shown = true })
 end
 
----------------------------------------------------------------------------
 -- Ziele: the slots, the details of one, the explanation
----------------------------------------------------------------------------
 
 local function selectedSlot()
     local slot = state().slot
@@ -482,7 +442,6 @@ local function menuEntries(e, o)
     else
         out[#out + 1] = { L["Auf die Wunschliste"], function() say(ns.WishAdd(id)) end }
     end
-    -- a row of its own place (Hier) keeps the menu on that place
     mapEntries(out, id, placeKey(e.rec))
     out[#out + 1] = { L["Link in den Chat"], function() insertLink(linkOf(id)) end }
     return out
@@ -509,8 +468,6 @@ local function fillGoalRow(r, e)
     if e.key == selectedSlot() then r.sel:Show() else r.sel:Hide() end
 end
 
--- the list is 590 wide (12 px for its scroll bar): the source gives them, the gain moves left; the
--- slot names in gold
 local GOAL_COLS = { { "slot", 4, 66, "Slot", font = T.FONT.head }, { "worn", 74, 156, L["Angelegt"] },
     { "best", 234, 186, L["Bestes"] }, { "src", 424, 114, L["Quelle"] }, { "gain", 542, 44, L["Zuwachs"], justify = "RIGHT" } }
 
@@ -532,11 +489,8 @@ local function buildGoals(f)
         end)
         r:SetScript("OnLeave", hideTip)
     end, fillGoalRow)
-    -- 11 of 17 slots (18 + 264 = 282 of the view's 406)
 
-    -- the page Ausrüstungsplaner on its tab Ziele (D-80), why the weights are as they are
-    -- (tooltip), and the simulation of another class or level: 20 high, between the list (it ends
-    -- at -282) and the first option (-302), from the right edge; the title takes the rest
+    -- the page Ausrüstungsplaner on its tab Ziele (D-80), why the weights are as they are (tooltip), and the simulation of another class or level
     G.big = W.Button(G, L["Ausrüstungsplaner"], 110, function() if ns.ShowPlanner then ns.ShowPlanner("goals") end end,
         { height = T.ROW_BUTTON_H })
     W.FitChip(G.big, 110)
@@ -561,7 +515,6 @@ local function buildGoals(f)
         b:SetPoint("TOPLEFT", 0, -302 - (i - 1) * 26)
         b:SetPoint("TOPRIGHT", 0, -302 - (i - 1) * 26)
         W.Flat(b, 1, 1, 1, 0.04)
-        -- lights up as the recipe list's rows do
         b.hover = b:CreateTexture(nil, "HIGHLIGHT")
         b.hover:SetAllPoints()
         if W.HasAtlas("Professions_Recipe_Hover") then
@@ -572,7 +525,6 @@ local function buildGoals(f)
         end
         b.rank = col(b, 4, 12, nil, T.FONT.head)
         b.name = col(b, 20, 212, nil, T.FONT.text)
-        -- the map button sits in the 18 px before the source
         b.map = mapButton(b, 236)
         b.src = col(b, 254, OPT_SRC_W, nil, T.FONT.text)
         b.gain = col(b, 432, 46, nil, T.FONT.text)
@@ -587,7 +539,6 @@ local function buildGoals(f)
         end)
         W.FitChip(b.ex, 36)
         W.Row(b, { b.wish, b.ex }, T.CHIP_GAP, 0, 0, { right = true, point = "RIGHT" })
-        -- shown while the mouse is on the option (D-67)
         W.RowAction(b, b.wish)
         W.RowAction(b, b.ex)
         W.Tooltip(b.ex, L["Ausschließen"], L["Das Item nicht mehr vorschlagen; die nächste Option rückt auf. Rechtsklick auf die Zeile: Boss oder Ort ausschließen."])
@@ -610,7 +561,6 @@ local function buildGoals(f)
     G.explain:SetHeight(24)
     G.explain:SetJustifyV("TOP")
     G.explain:SetMaxLines(2)
-    -- the explanation in full on hover: option 1 against 2 and against what is worn
     G.explainHit = CreateFrame("Frame", nil, G)
     G.explainHit:SetPoint("TOPLEFT", G.explain, "TOPLEFT")
     G.explainHit:SetPoint("BOTTOMRIGHT", G.explain, "BOTTOMRIGHT")
@@ -651,7 +601,6 @@ local function compareLines(o, list, wornLink)
             for i = 1, math.min(4, #cmp.lines) do lines[#lines + 1] = "  " .. cmp.lines[i] end
         end
     end
-    -- the exact change on the own values (D-54; BisExplainModel leaves out a simulation)
     if not first.worn and ns.BisExplainModel then
         local m = ns.BisExplainModel(first.id, o)
         for i, line in ipairs(m) do lines[#lines + 1] = (i == 1 and "" or "  ") .. line end
@@ -660,7 +609,6 @@ local function compareLines(o, list, wornLink)
     return lines
 end
 
--- The explanation of an option as one text, kept until the state changes.
 local function explainText(o, res, slotKey, e)
     local c = cached()
     local key = slotKey .. "|" .. (e and e.id or 0)
@@ -691,7 +639,6 @@ local function explainText(o, res, slotKey, e)
             end
             local parts = {}
             for i = 2, #lines do
-                -- the pick's note is a sentence of its own (BisExplain's last line)
                 if not (e.pick and lines[i] == ns.BisPickText(e.pick)) then parts[#parts + 1] = lines[i] end
             end
             out[#out + 1] = lead .. ": " .. table.concat(parts, ", ") .. "."
@@ -719,7 +666,6 @@ end
 local function fillGoals(G, o, res)
     local items = goalItems(res, o)
     local slot = selectedSlot()
-    -- a slot chosen from outside (the toast) is scrolled into view once
     if scrolledTo ~= slot then
         scrolledTo = slot
         for i, e in ipairs(items) do
@@ -763,9 +709,7 @@ local function fillGoals(G, o, res)
     G.explainHit.lines = compareLines(o, list, wornLink)
 end
 
----------------------------------------------------------------------------
 -- Hier: a place and what it still offers
----------------------------------------------------------------------------
 
 local function bossText(rec)
     if not rec then return "" end
@@ -775,7 +719,6 @@ end
 
 local function fillHereRow(r, e)
     r.boss:SetText(bossText(e.rec))
-    -- an entrance means nothing inside the instance
     setMapButton(r.map, e.id, e.rec, inInstance())
     r.name:SetText(marks(e) .. itemText(e.id))
     r.slot:SetText(ns.BIS_SLOT_NAME[e.slotKey] or "")
@@ -788,13 +731,10 @@ local function fillHereRow(r, e)
     end
 end
 
--- the list is 590 wide (12 px for its scroll bar): the gain gives 6, the button moves left; the
--- boss cell starts after the map button (cx)
 local HERE_COLS = { { "boss", 4, 146, "Boss", cx = 22, cw = 128 }, { "name", 154, 216, "Item" }, { "slot", 374, 76, "Slot" },
     { "gain", 454, 50, L["Zuwachs"], justify = "RIGHT" } }
 
 local function buildHere(f)
-    -- the place, the list, what the place offers in the footer
     local Hh = W.Page(f, { view = true })
     Hh:Bands({ "row" })
     Hh.pick = W.Picker(Hh, 240, function(v)
@@ -839,8 +779,7 @@ local function fillHere(Hh, o)
         values[#values + 1] = { value = p.key, text = p.text }
         if p.key == chosen then found = true end
     end
-    -- a saved place the data no longer has (another data set, a rebuilt one): the own place again,
-    -- said until another place is picked
+    -- a saved place the data no longer has (another data set, a rebuilt one): the own place again, said until another place is picked
     if chosen ~= nil and not found then
         chosen = nil
         state().place = nil
@@ -864,9 +803,7 @@ local function fillHere(Hh, o)
     Hh.hint:SetText(hint)
 end
 
----------------------------------------------------------------------------
 -- Suche (F-263): every item of the gear data whose name holds the text, the best gain first
----------------------------------------------------------------------------
 
 -- An item link or an id in the box: that one item (as the planner's search takes it).
 local function linkedItem(text)
@@ -889,7 +826,6 @@ end
 local function fillSearchRow(r, e)
     r.name:SetText(marks(e) .. itemText(e.id))
     r.slot:SetText(ns.BIS_SLOT_NAME[e.slotKey] or "")
-    -- the source only for the rows shown (a search has up to 200 hits)
     if e.rec == nil then e.rec = firstSource(e.id, ns.BisOpts()) or false end
     local src = e.rec and sourceText(e.id, ns.BisOpts()) or ""
     r.src:SetText(src ~= "" and src or (GREY .. L["unbekannt"] .. "|r"))
@@ -903,7 +839,6 @@ local function fillSearchRow(r, e)
     end
 end
 
--- the list is 590 wide (12 px for its scroll bar); the source cell after the map button
 local SEARCH_COLS = { { "name", 4, 200, "Item" }, { "slot", 208, 70, "Slot" },
     { "src", 282, 150, L["Quelle"], cx = 300, cw = 132 }, { "gain", 436, 56, L["Zuwachs"], justify = "RIGHT" } }
 
@@ -968,7 +903,6 @@ local function fillSearch(S, o)
     S.hint:SetText(hint .. " · " .. L["Escape oder ein Reiter: zurück"])
 end
 
--- The page with text in its search box (the snapshots), and the search ended (ns.ShowGear opens a view).
 function ns.ShowGearSearch(text)
     query = tostring(text or "")
     if page and page.search then page.search:SetText(query) end
@@ -979,9 +913,7 @@ function ns.GearSearchClear()
     if page and page.search then page.search:SetText(""); page.search:ClearFocus() end
 end
 
----------------------------------------------------------------------------
 -- Wunschliste: the own wishes and their text for the website
----------------------------------------------------------------------------
 
 local function fillWishRow(r, e)
     r.name:SetText(itemText(e.id))
@@ -1006,13 +938,10 @@ local function setExport(V, text)
     V.area.box:SetText(exportText)
 end
 
--- the list is 590 wide (12 px for its scroll bar): the source gives them, what follows moves left;
--- the source cell after the map button, the priority a chip
 local WISH_COLS = { { "name", 4, 216, "Item" }, { "slot", 224, 76, "Slot" }, { "src", 304, 154, L["Quelle"], cx = 322, cw = 136 },
     { "prio", 462, 58, L["Priorität"], cell = false }, { "state", 524, 44, "" } }
 
 local function buildWish(f)
-    -- the wishes (or their text for the website), the buttons in the bottom row, the hint in the footer
     local V = W.Page(f, { view = true })
     V:Footer({ { "hint", lines = 2 } })
     V.headFrame, V.head = V:Columns(WISH_COLS)
@@ -1086,7 +1015,6 @@ local function fillWish(V)
         V.area:Show()
         V.areaHint:Show()
         V.web:SetText(L["Zur Liste"])
-        -- the text follows the list unless the box is in use
         if not V.area.box:HasFocus() then
             local text = ns.WishExportText()
             if text ~= exportText then setExport(V, text) end
@@ -1112,9 +1040,7 @@ local function fillWish(V)
     end
 end
 
----------------------------------------------------------------------------
 -- Gilde: the website's wishlist in the game
----------------------------------------------------------------------------
 
 local function onlyGroup()
     if groupOnly ~= nil then return groupOnly end
@@ -1130,7 +1056,6 @@ local function guildItems(only)
     local roster = ns.GroupRoster()
     local key = table.concat({ tostring(g.list), tostring(g.at), tostring(only), table.concat(roster, ",") }, "|")
     if key == guildKey then return guildList end
-    -- the class of everyone in the raid, for the colours
     local classes = {}
     if IsInRaid() then
         for i = 1, GetNumGroupMembers() or 0 do
@@ -1169,11 +1094,9 @@ local function guildItems(only)
     return out
 end
 
--- the list is 590 wide (12 px for its scroll bar), the wishers give them
 local GUILD_COLS = { { "name", 4, 256, "Item" }, { "who", 264, 322, L["Wünschende"] } }
 
 local function buildGuild(f)
-    -- the list's state with "Nur Gruppe", the wishes; officers paste the website's text under it
     local U = W.Page(f, { view = true })
     U:Bands({ "row" })
     U.info = W.Text(U, T.FONT.text)
@@ -1195,7 +1118,6 @@ local function buildGuild(f)
     end)
     U.area = W.EditArea(U)
     U.importBtn = W.Button(U, L["Importieren"], 100, function()
-        -- the website's text: the wishes, the alts and the loot prio (any of them)
         local text, ok = ns.ImportSiteText(U.area.box:GetText())
         if ok then
             U.area.box:SetText("")
@@ -1210,7 +1132,6 @@ local function buildGuild(f)
     W.FitChip(U.importBtn, 100)
     W.FitChip(U.clearBtn)
     U.hint = W.Text(U, T.FONT.hint)
-    -- the import, clear and what the last import said in the bottom row; the box between it and the list
     U.bottomList = { U.importBtn, U.clearBtn, { U.hint, fill = true } }
     U:BottomRow(U.bottomList)
     U.area:SetPoint("TOPLEFT", U.list, "BOTTOMLEFT", 0, -T.LAYOUT.GAP)
@@ -1243,13 +1164,10 @@ local function fillGuild(U)
         U.area:Hide(); U.importBtn:Hide(); U.clearBtn:Hide()
         U.hint:SetText(age or "")
     end
-    -- raiders: the hint alone in the bottom row
     U:BottomRow(U.bottomList, nil, { shown = true })
 end
 
----------------------------------------------------------------------------
 -- Simulation: the best items of any class, spec and level (ns.BisFor), without ownership
----------------------------------------------------------------------------
 
 local SIM_ROWS = 11
 
@@ -1290,7 +1208,6 @@ local SIM_COLS = { { "slot", 4, 66, "Slot", font = T.FONT.head }, { "best", 74, 
     { "src", 328, 200, L["Quelle"] }, { "score", 532, 54, L["Wertung"], justify = "RIGHT" } }
 
 local function buildSim(f)
-    -- the simulated character with the way back, the list, what the weights mean in the footer
     local S = W.Page(f, { view = true })
     S:Bands({ "row" })
     S.class = W.Picker(S, 118, function(v)
@@ -1348,7 +1265,6 @@ local function fillSim(S)
     for _, k in ipairs(ns.BIS_PLAN_ORDER) do plans[#plans + 1] = { value = k, text = L["Waffen: %s"]:format(ns.BIS_PLANS[k]) } end
     S.plan:SetValues(plans)
     S.plan:SetValue(sim.plan)
-    -- the result, kept until anything the gear page depends on changes
     local c = cached()
     local key = table.concat({ sim.class, tostring(sim.spec), sim.level, sim.plan }, "|")
     if c.simKey ~= key then
@@ -1366,28 +1282,22 @@ local function fillSim(S)
     S.info:SetText(GREY .. L["Ohne Besitz und Zuwachs, mit deinen Quellen."] .. " " .. table.concat(lines, " ") .. "|r")
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 
--- What the dungeons page (Pages/Dungeons.lua, loaded after this file) draws with: the same cache,
--- item texts, marks, tooltips, clicks and menus as the gear page, and its spec picker.
+-- What the dungeons page (Pages/Dungeons.lua, loaded after this file) draws with: the same cache, item texts, marks, tooltips, clicks and menus as the gear page, and its spec picker.
 ns.GearPageKit = {
     state = state, cached = cached, itemText = itemText, marks = marks, gainText = gainText,
     itemTooltip = itemTooltip, hideTip = hideTip, modifiedClick = modifiedClick, menuEntries = menuEntries,
     say = say, col = col, specPicker = specPicker, fillSpec = fillSpec, styleChip = styleChip, fillStyle = fillStyle,
     styleEntries = styleEntries,
     noOptionText = noOptionText,
-    -- for the window "Ausrüstungsziele": the source text, the map button, the link and whether a shown
-    -- row had no item name yet
     sourceText = sourceText, mapButton = mapButton, setMapButton = setMapButton, linkOf = linkOf, pctText = pctText,
     OWNED_TEXT = OWNED_TEXT,
     nameMissing = K.nameMissing,
     namesFresh = K.namesFresh,
 }
 
--- The note of a wish (the wish list's row menu "Notiz ..."): the box shows the note, Enter or "Speichern"
--- keeps it (as `/amisia wunsch <Link> <Notiz>`), an empty box clears it.
+-- The note of a wish (the wish list's row menu "Notiz ..."): the box shows the note, Enter or "Speichern" keeps it (as `/amisia wunsch <Link> <Notiz>`), an empty box clears it.
 local function noteBox(d) return (d.GetEditBox and d:GetEditBox()) or d.editBox or d.EditBox end
 local function saveWishNote(d, id)
     local box = noteBox(d)
@@ -1434,11 +1344,9 @@ StaticPopupDialogs["AMISIA_BIS_CLEAR_EX"] = {
 
 ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Item je Platz und woher du es bekommst."], icon = "Interface\\Icons\\INV_Chest_Chain_05", order = 50, group = "gear",
     available = function() return Gear.Available() end,
-    prepare = function() ns.BisTargets() end,   -- in slices first (D-247)
+    prepare = function() ns.BisTargets() end,
     create = function(parent)
         local f = W.Page(parent)
-        -- the head row: spec, views, the table; the counts with the reset of exclusions; the source
-        -- chips with the weapon plan; the views under them
         f:Bands({ "row", "line", "row" })
         f.spec = specPicker(f)
         f.views = {}
@@ -1450,17 +1358,14 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
         W.Tooltip(f.views.here, L["Hier"], L["Items aus der Zone oder dem Dungeon, in dem du gerade bist."])
         W.Tooltip(f.views.wish, L["Wunschliste"], L["Die Items, die du dir gemerkt hast."])
         W.Tooltip(f.views.guild, L["Gilde"], L["Die Wunschlisten deiner Gilde von der Website."])
-        -- 64 wide: the tooltip says what the table is
         f.open = W.Link(f, L["Tabelle"], function() ns.ToggleGearFrame() end)
         W.Tooltip(f.open, L["Ausrüstungstabelle"], L["Die besten Items aller Levelbereiche für jede Spezialisierung."])
         f.headRow = { f.spec, f.views.goals, f.views.here, f.views.wish, f.views.guild }
-        -- the search over all items (F-263) takes the room between the views and the table
         f.search = W.SearchBox(f, 120, function(text)
             query = text or ""
             ns.Refresh()
         end, L["Alle Items suchen ..."])
         W.Tooltip(f.search, L["Alle Items suchen ..."], L["Sucht alle Items aus Dungeons, Raids, Quests, Händlern und Berufen, mit Quelle und Zuwachs für dich; ein Item-Link (Shift-Klick) oder eine ID zeigt genau dieses Item. Escape oder ein Reiter: zurück."])
-        -- typing searches after a short pause
         f.search:HookScript("OnTextChanged", function(self, user)
             if not user then return end
             local text = self:GetText()
@@ -1487,7 +1392,6 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
                 end
             end)
         end
-        -- a link Shift-clicked while the box has the focus goes into it
         local function takeLink(link)
             if type(link) == "string" and f.search:HasFocus() then
                 f.search:SetText(link)
@@ -1506,12 +1410,10 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
         f.takeLink = takeLink
         f:Place(1, headLeft(f), { f.open })
         f.counts = W.Text(f, T.FONT.hint)
-        -- a row button (20 high): it stands in the counts' line, between the bands around it
         f.reset = W.Link(f, L["zurücksetzen"], function() lift(StaticPopup_Show("AMISIA_BIS_CLEAR_EX")) end)
         W.FitChip(f.reset)
         f.style = styleChip(f)
         f:Place(2, { { f.counts, fill = true } }, { f.style, f.reset })
-        -- the weapon plan of the own character, beside Spielstil (fillHead places it)
         f.plan = W.Picker(f, 132, function(v) say(ns.BisSetPlan(v)) end)
         f.src = {}
         for _, def in ipairs(CHIPS) do
@@ -1525,7 +1427,6 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
                     ns.Fire("BIS_CHANGED")
                 end
             end)
-            -- as wide as given, wider where the text (English) needs it
             W.FitChip(f.src[key], def[3])
         end
         f.goals = buildGoals(f)
@@ -1564,8 +1465,7 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
         end
     end }
 
--- A wish, an exclusion, the spec or the guild list changed: show it at once (a click's answer).
--- The raid journal shows the gear page's spec picker and item texts, so it is one of them.
+-- A wish, an exclusion, the spec or the guild list changed: show it at once (a click's answer). The raid journal shows the gear page's spec picker and item texts, so it is one of them.
 local function onGearPage()
     local cur = ns.CurrentPage and ns.CurrentPage()
     return cur == "gear" or cur == "dungeons" or cur == "raidjournal" or cur == "overview"
@@ -1574,7 +1474,6 @@ local function refreshShown() if onGearPage() then ns.Refresh() end end
 -- the own items changed: with the next frame (a bag sort or a gear set swap changes many in one frame)
 local function refreshOwned() if onGearPage() then ns.RefreshSoon() end end
 ns.Listen("BIS_CHANGED", refreshShown)
--- a new or cleared list: what the last import said is over (an import sets its result afterwards)
 ns.Listen("GUILD_WISHES", function()
     guildResult = nil
     refreshShown()
@@ -1582,10 +1481,8 @@ end)
 ns.Listen("ALTS", refreshShown)
 ns.BisOnOwned(refreshOwned)
 
--- Item names the client did not have at the last refresh: the core fills the shown rows again once
--- item data arrives (UI/ItemKit.lua); the wishlist (sorted by name) and the guild list are built again.
+-- Item names the client did not have at the last refresh: the core fills the shown rows again once item data arrives (UI/ItemKit.lua); the wishlist (sorted by name) and the guild list are built again.
 for _, key in ipairs({ "gear", "overview" }) do K.WatchNames(key) end
--- the search finds an item only once its name came: the names that arrive fill it again once a second
 local namesDue = false
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
     if namesDue or not searching() or not (ns.CurrentPage and ns.CurrentPage() == "gear") then return end
@@ -1600,9 +1497,7 @@ ns.Listen("ITEM_NAMES", function()
     guildKey = nil
 end)
 
----------------------------------------------------------------------------
 -- The overview card
----------------------------------------------------------------------------
 
 local function bestUpgrade(res)
     local best
@@ -1634,10 +1529,8 @@ end, fill = function(c)
     else
         local best = bestUpgrade(res)
         local text = best and L["Bestes: %s (+%d)"]:format(itemText(best.id), math.floor(best.gain + 0.5)) or L["Kein Upgrade in den Daten."]
-        -- the dungeon planner's recommendation, from its cache when nothing changed
         local nextE = ns.DungeonNext and ns.DungeonNext()
         if nextE then text = text .. "\n" .. L["Nächster Dungeon: %s"]:format(nextE.name) end
-        -- two lines at most: a long item name would wrap the text into the button
         c.line2:SetMaxLines(2)
         c.line2:SetText(text)
     end

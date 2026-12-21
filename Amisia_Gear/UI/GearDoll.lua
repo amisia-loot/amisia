@@ -1,10 +1,8 @@
--- The doll and the goals' parts of the page "Ausrüstungsplaner" (Pages/Planner.lua, F-149, D-77, D-80;
--- until 2.64.0 the window "Ausrüstungsziele"): the own character as a DressUpModel between the slot
--- columns as on the character frame (drag turns, the wheel zooms, a right click resets; without the
--- model's methods the slots alone and "Modell nicht verfügbar"), the weapons under it, each slot the
--- target (ns.BisTargets: the own pick first, D-55), the own wish or what is worn in its quality's frame; the slots
--- of the goals list by section with the targets got, the raid check's enchant test, the weapon plan's
--- text. Everything comes from ns.BisTargets; nothing is sent or saved here.
+-- The doll and the goals' parts of the page "Ausrüstungsplaner" (Pages/Planner.lua, F-149, D-77, D-80): the own character as a
+-- DressUpModel between the slot columns (drag turns, wheel zooms, right click resets; without the model's methods the slots
+-- alone and "Modell nicht verfügbar"), weapons under it, each slot showing the target (ns.BisTargets: the own pick first,
+-- D-55), the wish or what is worn in its quality's frame; the goals list by section, the raid check's enchant test, the weapon
+-- plan's text. Everything comes from ns.BisTargets; nothing is sent or saved here.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,7 +14,6 @@ local GREY, GREEN = T.GREY, "|cff4fd06a"
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local DOT = "Interface\\AddOns\\Amisia\\Media\\Icons\\dot"
 local GOLD = T.GOLD
--- the goals list's sections: armour, jewellery, weapons (the 17 rows of Gear.SLOTS)
 local SECTIONS = {
     { key = "armor", label = L["Rüstung"], slots = { "HEAD", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET" } },
     { key = "jewel", label = L["Schmuck##Abschnitt"], slots = { "NECK", "FINGER1", "FINGER2", "TRINKET1", "TRINKET2" } },
@@ -24,12 +21,9 @@ local SECTIONS = {
 }
 local INV = {}
 for _, sl in ipairs(Gear.SLOTS) do INV[sl.key] = sl.inv end
--- the shirt and the tabard: what is worn, no targets
 INV.SHIRT, INV.TABARD = 4, 19
 
----------------------------------------------------------------------------
 -- Items: what a slot shows (its target or what is worn), icons, quality colours, tooltips
----------------------------------------------------------------------------
 
 local function wornLink(key)
     local link = GetInventoryItemLink and INV[key] and ns.Plain(GetInventoryItemLink("player", INV[key]))
@@ -48,7 +42,6 @@ local function qualityOf(id, link)
     return tonumber(q)
 end
 
--- The empty slot's art of the character frame: the client's own (GetInventorySlotInfo), else ours.
 local function slotArt(key)
     local f = _G.GetInventorySlotInfo
     if type(f) == "function" then
@@ -58,9 +51,7 @@ local function slotArt(key)
     return PL.SLOT_ART[key]
 end
 
--- The wishes the doll wears ("Wunsch"): per slot the first wish by priority, then the newest (rings
--- and trinkets fill their second row too); a two-hander keeps the off hand free and gives way to an
--- off hand wished higher. { [slotKey] = id, OFFHAND = false (kept free) }.
+-- The wishes the doll wears ("Wunsch"): per slot the first wish by priority, then the newest (rings and trinkets fill their second row too); a two-hander keeps the off hand free and gives way to a higher wished off hand. { [slotKey] = id, OFFHAND = false (kept free) }.
 local SECOND = { FINGER1 = "FINGER2", TRINKET1 = "TRINKET2" }
 local function wishSlots()
     local c = ns.BisChar()
@@ -93,7 +84,6 @@ end
 -- What a slot of the doll shows: { id, link (worn), target (an option of the targets), wish } or nil.
 local function shownItem(res, key, m, wishes)
     local target = res[key] and res[key][1]
-    -- the plan of another class (F-257): only its targets, nothing of what the own character wears
     if m == "plan" then return target and { id = target.id, target = target } or nil end
     local link = wornLink(key)
     if m == "goals" and target then return { id = target.id, target = target } end
@@ -112,7 +102,6 @@ local function tooltipFor(owner, item, key)
         GameTooltip:Show()
         return
     end
-    -- a guild member's item (F-277): the item string with its enchantment and random suffix
     if item.str then
         GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(item.str)
@@ -128,18 +117,14 @@ local function tooltipFor(owner, item, key)
     K.itemTooltip(owner, item.id)
 end
 
----------------------------------------------------------------------------
 -- The doll: slot buttons, the model
----------------------------------------------------------------------------
 
--- A slot of the doll d in the sizes of profile P: a click chooses it (d.onChoose; the shirt and the
--- tabard have no targets and are not chosen), right click the gear page's menu of its target.
+-- A slot of the doll d in the sizes of profile P: a click chooses it (d.onChoose; shirt and tabard have no targets), right click opens the gear page's menu of its target.
 local function slotButton(parent, key, P, d)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(P.SLOT, P.SLOT)
     b.key = key
-    -- the slot (D-81 Nachtrag): a dark rounded ground, the icon with rounded corners (the client's
-    -- mask texture over Amisia's own slot_mask), a thin rounded ring in the item's colour over it
+    -- the slot (D-81): a dark rounded ground, the icon with rounded corners (the client's mask texture over Amisia's slot_mask), a thin rounded ring in the item's colour over it
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
     b.bg:SetTexture(P.SLOT_MASK)
@@ -175,7 +160,6 @@ local function slotButton(parent, key, P, d)
     b:SetScript("OnClick", function(self, button)
         local item = self.item
         if button == "RightButton" then
-            -- the menu acts on the own character: not on a plan's doll (F-257)
             if item and item.target and not d.noMenu then W.Menu(self, K.menuEntries(item.target, ns.BisOpts())) end
             return
         end
@@ -187,8 +171,7 @@ local function slotButton(parent, key, P, d)
     return b
 end
 
--- Rounds an icon on frame f (D-81 Nachtrag): the icon (and the extra textures) under Amisia's
--- rounded mask, a thin rounded ring over them (f.ring; colour it with ringColor). P: SLOT_RING, SLOT_MASK.
+-- Rounds an icon on frame f (D-81): the icon (and extra textures) under Amisia's rounded mask, a thin ring over them (f.ring; colour it with ringColor). P: SLOT_RING, SLOT_MASK.
 local function roundIcon(f, P, ...)
     if f.CreateMaskTexture then
         local mask = f:CreateMaskTexture()
@@ -203,7 +186,6 @@ local function roundIcon(f, P, ...)
     return f.ring
 end
 
--- The ring's colour (b.ringColor for the tests).
 local function setRing(b, r, g, bl)
     b.ringColor = { r, g, bl, 1 }
     b.ring:SetVertexColor(r, g, bl, 1)
@@ -233,7 +215,6 @@ local function fillSlot(b, item, chosen, stateColor)
     end
 end
 
--- The model: a DressUpModel with SetUnit, Undress and TryOn, or nil (the client has none).
 local function makeModel(parent)
     local ok, m = pcall(CreateFrame, "DressUpModel", nil, parent)
     if not ok or not m then return nil end
@@ -270,9 +251,8 @@ local function rotate(self)
     self.rot = (self.dragRot or 0) + (x - self.dragX) / (scale ~= 0 and scale or 1) * self.P.ROTATE
     call(self, "SetRotation", self.rot)
 end
-rotate = ns.Perf.Wrap("OnUpdate GearDoll rotate", rotate)   -- /amisia leistung (F-184)
+rotate = ns.Perf.Wrap("OnUpdate GearDoll rotate", rotate)
 
--- drag turns, the wheel zooms, a right click resets
 local function wireModel(m, P)
     m.P = P
     m:EnableMouse(true)
@@ -289,7 +269,6 @@ local function wireModel(m, P)
         self.dragX = nil
         self:SetScript("OnUpdate", nil)
     end)
-    -- hidden while dragged (Escape, another page): no mouse-up comes, the turn ends here
     m:HookScript("OnHide", function(self)
         self.dragX = nil
         self:SetScript("OnUpdate", nil)
@@ -301,10 +280,7 @@ local function wireModel(m, P)
     resetView(m)
 end
 
--- The doll in the sizes of profile P (T.PLANNER.DOLL): the slot columns P.LEFT and P.RIGHT beside
--- the model, P.BOTTOM_ROW under it, the model on an inset between them; the caller places it.
--- opts.onChoose(key): a slot's click; opts.decorate(button, side): dresses each slot ("left", "right",
--- "bottom": the enchant squares). d.SetDollWidth(w): the width (it follows the page, D-71).
+-- The doll in the sizes of profile P (T.PLANNER.DOLL): slot columns P.LEFT and P.RIGHT beside the model, P.BOTTOM_ROW under it; the caller places it. opts.onChoose(key): a slot's click; opts.decorate(button, side): dresses each slot ("left", "right", "bottom"). d.SetDollWidth(w): the width (follows the page, D-71).
 local function buildDoll(parent, P, opts)
     opts = opts or {}
     local d = CreateFrame("Frame", nil, parent)
@@ -326,7 +302,6 @@ local function buildDoll(parent, P, opts)
             if opts.decorate then opts.decorate(b, part[1]) end
         end
     end
-    -- the model between the columns, on an inset
     local mx = P.SLOT + P.MODEL_GAP
     d.inset = W.Inset(d)
     d.inset:SetPoint("TOPLEFT", mx, 0)
@@ -342,7 +317,6 @@ local function buildDoll(parent, P, opts)
     d.noModel:SetJustifyH("CENTER")
     d.noModel:SetText(L["Modell nicht verfügbar"])
     if d.model then d.noModel:Hide() end
-    -- the right column at the edge, the weapons centred, the model between
     function d.SetDollWidth(w)
         d.dollW = w
         d:SetWidth(w)
@@ -355,23 +329,19 @@ local function buildDoll(parent, P, opts)
     return d
 end
 
--- the hand a weapon is tried on in (the client's dressing room passes it, so two weapons show in
--- both hands); the ranged slot first, then the hands
+-- the hand a weapon is tried on in (the client's dressing room passes it, so two weapons show in both hands); the ranged slot first, then the hands
 local HAND = { MAINHAND = "MAINHANDSLOT", OFFHAND = "SECONDARYHANDSLOT", RANGED = "RANGEDSLOT" }
 local TRY_ORDER = {}
 for _, sl in ipairs(Gear.SLOTS) do if sl.key == "RANGED" then table.insert(TRY_ORDER, 1, sl) end end
 for _, sl in ipairs(Gear.SLOTS) do if sl.key ~= "RANGED" then TRY_ORDER[#TRY_ORDER + 1] = sl end end
 
--- TryOn with the hand; a client that refuses the second argument gets the link alone.
 local function tryOn(model, link, hand)
     if type(model.TryOn) ~= "function" then return end
     if hand and pcall(model.TryOn, model, link, hand) then return end
     pcall(model.TryOn, model, link)
 end
 
--- Dresses the model for the mode: what is worn ("worn"), or undressed with the targets ("goals") or
--- the wishes ("wish"), the worn item where a slot has none. Only when what it wears changes (every
--- item answer dressing it anew made it flicker).
+-- Dresses the model for the mode: what is worn ("worn"), or undressed with the targets ("goals") or the wishes ("wish"), the worn item where a slot has none. Only when what it wears changes (every item answer dressing it anew made it flicker).
 local function dress(d, res, m)
     local model = d.model
     if not model then return end
@@ -402,9 +372,7 @@ local function dress(d, res, m)
     end
 end
 
--- Fills the doll's slots for the mode (goals, worn or wish): the chosen one gold, the state dot (green
--- worn, yellow in bag or bank); a slot whose target is worn a green frame. With the wishes the dot
--- and the frame are the wish's own. Returns the progress (ns.BisProgress).
+-- Fills the doll's slots for the mode (goals, worn or wish): the chosen one gold, the state dot (green worn, yellow in bag or bank); a slot whose target is worn a green frame. With wishes the dot and frame are the wish's own. Returns the progress (ns.BisProgress).
 local function fillDoll(d, res, m, chosen)
     local p = ns.BisProgress(res)
     local wishes = m == "wish" and wishSlots() or nil
@@ -433,8 +401,7 @@ local function fillDoll(d, res, m, chosen)
     return p
 end
 
--- A guild member's gear (F-277, Gear/MemberGear.lua): items = { [inventory slot] = { id, str (item string) } }. The
--- slots show them (the tooltip the item string's), the model wears them; nothing chosen, no dots.
+-- A guild member's gear (F-277, Gear/MemberGear.lua): items = { [inventory slot] = { id, str } }. The slots show them (tooltip: the item string's), the model wears them; nothing chosen, no dots.
 local function fillMember(d, items)
     for key, b in pairs(d.slots) do
         local it = INV[key] and items[INV[key]]
@@ -469,12 +436,9 @@ local function dressMember(d, items)
     end
 end
 
----------------------------------------------------------------------------
 -- The goals list: the slots by section (F-113)
----------------------------------------------------------------------------
 
--- The worn items without a permanent enchant in the raid check's enchanted slots, as a set of slot
--- keys; read again only when what is worn changes.
+-- The worn items without a permanent enchant in the raid check's enchanted slots, as a set of slot keys; read again only when what is worn changes.
 local enchKey, enchSet
 local function unenchanted()
     local links = {}
@@ -502,9 +466,7 @@ local function passes(f, key, p, ench)
     return true
 end
 
--- The rows of the goals list: a head per section with the targets got (over every slot of the
--- section), then the slots the filter lets through; a section without one is left out. A slot row:
--- { key, name, opt (the target), plan, wornLink, status }.
+-- The rows of the goals list: a head per section with the targets got, then the slots the filter lets through; a section without one is left out. A slot row: { key, name, opt (the target), plan, wornLink, status }.
 local function goalItems(res, p, f, ench)
     local out = {}
     for _, sec in ipairs(SECTIONS) do
@@ -524,9 +486,7 @@ local function goalItems(res, p, f, ench)
     return out
 end
 
----------------------------------------------------------------------------
 -- Texts
----------------------------------------------------------------------------
 
 local function pctText(gain, mine, up)
     if type(gain) ~= "number" then return "" end
@@ -537,12 +497,10 @@ end
 
 local OWN_MARK, WISH_STAR = "|A:auctionhouse-icon-favorite:12:12|a ", "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12:12|t "
 local function ownMark()
-    -- the auction house's favourite star; without that atlas the raid star
     if W.HasAtlas("auctionhouse-icon-favorite") then return OWN_MARK end
     return WISH_STAR
 end
 
--- "Ausdauer +5, Stärke +4" of a set bonus (false: a bonus the score does not count).
 local function bonusText(stats)
     if not stats then return L["nicht gewertet"] end
     local parts = {}
@@ -569,7 +527,6 @@ local function setTip(owner, s)
     GameTooltip:Show()
 end
 
--- "Waffen: Waffe und Schild": the weapon plan, "auto" as the targets show it.
 local function planText(o, res)
     local plan = o.plan or "auto"
     if plan == "auto" then

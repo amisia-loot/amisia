@@ -1,30 +1,11 @@
--- Quest items to clear away (F-173, D-105, spec docs/specs/2026-11-10-questgegenstaende.md): which quest
--- items in the bags (item class Quest, or the client's quest mark on the bag slot; never equipment, keys
--- or another class) are no longer needed, in three groups of certainty:
---   safe ("sicher überflüssig"): the item starts a quest (the client's quest mark of the bag slot, or the
---     client table by Data/QuestItemData.lua kind S) that this character has completed, or Amisia saw on
---     this account that the item belongs to a quest (required at its turn-in, or an item objective of it
---     in the quest log matched to the bag item) that is completed; and no other known quest that is not
---     completed uses it. Only these can be deleted, one stack per click.
---   likely ("wahrscheinlich überflüssig"): every quest the data links (AllTheThings, or the author's own
---     links in the data file) is completed or not one the character can get (faction, class, race of
---     Data/QuestData.lua).
---   unclear ("unklar"): no quest known, or a linked quest neither completed nor in the log.
--- Not offered at all ("wird gebraucht"): a linked quest is in the log, or the item starts a quest the
--- character has not done. A repeatable quest never counts as completed; completion is only the client's
--- flag, read once the client has answered (the first QUEST_LOG_UPDATE of the session). Nothing is sent;
--- heard data cannot make a link sure (there is none: the links are this client's or the data's).
---
--- Deleting (QI.Delete) runs only inside a click: never in combat or the lockdown, never while the cursor
--- holds something or a bank, mail, merchant, trade or guild bank window is open; the bag slot that holds
--- the item now is picked up, the cursor must hold exactly that item (GetCursorInfo), then
--- DeleteCursorItem; anything unexpected clears the cursor and says one line. A refusal of the client
--- (ADDON_ACTION_FORBIDDEN / ADDON_ACTION_BLOCKED naming Amisia during the delete) turns deleting off for
--- the session. The bag update must show the stack gone (QI.pending), else the chat says so.
---
--- AmisiaDB.questItems = { v = 1, links = { [item] = "q1,q2" }, keep = { [item] = true } }: the own links
--- (tools/build_questitems.py joins them into tools/quest_item_archive.json and the data as kind O) and the
--- items marked "Behalten".
+-- Quest items to clear away (F-173, D-105, docs/specs/2026-11-10-questgegenstaende.md): which bag quest items are no longer
+-- needed, in groups "safe" (starts a quest this character completed, or belongs to a completed one, and no uncompleted known
+-- quest uses it; only these can be deleted, one stack per click), "likely" (every linked quest done or not takeable), "unclear".
+-- "wird gebraucht": a linked quest is in the log or the item starts a quest not done. Completion is the client's flag after the
+-- first QUEST_LOG_UPDATE; a repeatable quest never counts. Nothing is sent.
+-- Deleting (QI.Delete) runs only inside a click: never in combat or lockdown, with something on the cursor or a bank, mail, merchant,
+-- trade or guild bank window open. The cursor must hold exactly the picked item (GetCursorInfo) before DeleteCursorItem; a client
+-- refusal (ADDON_ACTION_FORBIDDEN/_BLOCKED) turns deleting off for the session. Data shape of AmisiaDB.questItems: see ARCHITECTURE.md.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -48,9 +29,6 @@ local int = ns.Int
 local report = ns.ReportError
 local function plain(v) return ns.Plain(v) end
 
----------------------------------------------------------------------------
--- The saved key
----------------------------------------------------------------------------
 
 local function cleanList(s)
     if type(s) ~= "string" or not s:match("^%d+[,%d]*$") or s:find(",,", 1, true) or s:sub(-1) == "," then return nil end
@@ -136,7 +114,6 @@ function QI.Kept(item)
     return d ~= nil and d.keep[item] == true
 end
 
--- "Behalten" (on true) or "Nicht mehr behalten".
 function QI.SetKeep(item, on)
     local d = db()
     if not d or not int(item, 1, MAX_ID) then return false end
@@ -152,9 +129,6 @@ function QI.SetKeep(item, on)
     return true
 end
 
----------------------------------------------------------------------------
--- What the client says
----------------------------------------------------------------------------
 
 local function call(fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -254,9 +228,6 @@ function QI.BagItems()
     return list
 end
 
----------------------------------------------------------------------------
--- The quests
----------------------------------------------------------------------------
 
 local ready = false     -- the client answered the quest log once this session (QUEST_LOG_UPDATE)
 function QI.Ready() return ready end
@@ -321,9 +292,6 @@ function QI.QuestName(q)
     return L["Quest %d"]:format(q)
 end
 
----------------------------------------------------------------------------
--- The links of an item
----------------------------------------------------------------------------
 
 -- { { q, kind = S/O/D, src = "client" (sure: the client's start quest), "own" (sure: this account
 -- saw it), "data" } } of item id; start: the quest the bag slot's mark names.
@@ -333,7 +301,6 @@ function QI.Links(id, start)
         if not int(q, 1, MAX_ID) then return end
         local have = seen[q]
         if have then
-            -- a sure source wins over the data
             if have.src == "data" and src ~= "data" then have.kind, have.src = kind, src end
             return
         end
@@ -357,9 +324,8 @@ function QI.Links(id, start)
     return out
 end
 
--- The group of a bag item e (QI.BagItems' entry, or { id } for the tooltip): group, reason key, the
--- quest the reason names, its state. Groups: "keep", "needed", "safe", "likely", "unclear". Reasons:
--- start, seen, data, notmine, away, none, wait, log, startopen.
+-- Group of a bag item e (QI.BagItems entry, or { id } for the tooltip): group, reason key, the quest the reason names, its state.
+-- Groups: "keep", "needed", "safe", "likely", "unclear". Reasons: start, seen, data, notmine, away, none, wait, log, startopen.
 function QI.Classify(e)
     local id = e.id
     if QI.Kept(id) then return "keep", "keep" end
@@ -402,7 +368,6 @@ end
 local STATE_TEXT = { done = L["abgeschlossen"], log = L["im Log"], away = L["nicht im Log"], notmine = L["nicht für dich"] }
 QI.STATE_TEXT = STATE_TEXT
 
--- The reason in words.
 function QI.ReasonText(reason, q)
     local name = q and QI.QuestName(q)
     if reason == "start" then return L["startet die Quest %s (abgeschlossen)"]:format(name) end
@@ -434,7 +399,6 @@ function QI.Scan()
     return out
 end
 
--- How many sure items wait (the page Quests' link): 0 in combat.
 function QI.SafeCount()
     local s = QI.Scan()
     return s and #s.safe or 0
@@ -445,9 +409,6 @@ function QI.Blocked()
     return ns.ChatLocked ~= nil and ns.ChatLocked()
 end
 
----------------------------------------------------------------------------
--- Own links: the turn-in dialog and the quest log's item objectives
----------------------------------------------------------------------------
 
 local function itemOf(link)
     link = plain(link)
@@ -548,9 +509,6 @@ local function onLogUpdate()
     end)
 end
 
----------------------------------------------------------------------------
--- Deleting
----------------------------------------------------------------------------
 
 local refused = false        -- the client refused an addon's delete this session
 local deleting               -- GetTime() of the last delete call
@@ -597,7 +555,6 @@ local function setRefused()
     changed()
 end
 
--- Why nothing can be deleted now (a chat line), or nil.
 function QI.WhyNot()
     if refused then return REFUSED_TEXT end
     if not QI.CanDeleteAtAll() then return L["Dieser Client bietet Addons kein Löschen an."] end
@@ -608,7 +565,6 @@ function QI.WhyNot()
     return nil
 end
 
--- The bag entry of item id now (a fresh scan), classified.
 local function fresh(id)
     for _, e in ipairs(QI.BagItems()) do
         if e.id == id then
@@ -749,9 +705,6 @@ end
 ns.OnEvent("ADDON_ACTION_FORBIDDEN", onRefused)
 ns.OnEvent("ADDON_ACTION_BLOCKED", onRefused)
 
----------------------------------------------------------------------------
--- The item tooltip: one line for a quest item
----------------------------------------------------------------------------
 
 local TIP_GREY = { 0.56, 0.53, 0.64 }
 local TIP_GREEN, TIP_YELLOW = "|cff4fbf7a", "|cffffd100"
@@ -785,9 +738,6 @@ ns.OnItemTooltip("questitems", function(tip, _, id)
     return true
 end)
 
----------------------------------------------------------------------------
--- Events and the command
----------------------------------------------------------------------------
 
 local function safe(fn)
     return function(...)

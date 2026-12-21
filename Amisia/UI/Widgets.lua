@@ -1,8 +1,6 @@
--- Amisia widgets: the building blocks the pages share, in the look of Forever's own windows (the
--- profession window): the client's general templates (Blizzard_SharedXML, always loaded) where it
--- has one, the client's atlases where Amisia draws itself. When a template or an atlas is missing
--- (a patch renamed it), each widget falls back to the flat look of before (dark, gold) and stays
--- usable; nothing is reported.
+-- Amisia widgets shared by the pages, in the look of Forever's own windows: the client's templates (Blizzard_SharedXML) where
+-- there is one, its atlases where Amisia draws itself. When a template or atlas is missing (a patch renamed it) each widget
+-- falls back to the flat dark/gold look and stays usable; nothing is reported.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,7 +14,6 @@ W.BG = T.BG
 W.TITLE_H = T.TITLE_H
 local GOLD = W.GOLD
 
--- the atlas exists in this client
 local function hasAtlas(name)
     return C_Texture ~= nil and C_Texture.GetAtlasInfo ~= nil and C_Texture.GetAtlasInfo(name) ~= nil
 end
@@ -33,8 +30,7 @@ function W.WishStar(b, on)
     b.on = on
 end
 
--- A frame that inherits a template of the client, or nil. probe(frame) checks the parts the caller
--- needs: a client that only logs an unknown template would hand back a bare frame.
+-- A frame that inherits a client template, or nil. probe(frame) checks the parts the caller needs: a client that only logs an unknown template would hand back a bare frame.
 local function inherit(kind, name, parent, template, probe)
     local ok, f = pcall(CreateFrame, kind, name, parent, template)
     if not ok or not f then return nil end
@@ -54,23 +50,15 @@ function W.Text(parent, template, width, wrap)
     return fs
 end
 
----------------------------------------------------------------------------
--- Layout helpers: rows, columns and grids of frames, and chips sized to their text
----------------------------------------------------------------------------
+-- Layout helpers: rows, columns, grids of frames, chips sized to their text
 
--- An entry of W.Row or W.Column: a frame, or { frame, gap = px before it (instead of the row's),
--- y = its own offset across a row (a label beside a field sits lower), right = in a column, its
--- right edge that far from the parent's (it spans the width) }.
+-- An entry of W.Row or W.Column: a frame, or { frame, gap = px before it, y = own offset across a row, right = in a column, its right edge that far from the parent's }.
 local function rowEntry(e)
     if type(e) == "table" and e[1] ~= nil and type(e[1]) == "table" then return e[1], e.gap, e.y, e.right end
     return e, nil, nil, nil
 end
 
--- Places items (listed left to right) in a row in parent: the first with its point (opts.point,
--- "TOPLEFT") at x, y, each next gap px after the one before, every one at its own width. With
--- opts.right the row hangs from the parent's right edge instead (point "TOPRIGHT"): the last item x px
--- from that edge, the others to its left. Hidden items are passed over with opts.shown (a row whose
--- parts come and go). Returns how far the row reaches from where it starts (x plus its width).
+-- Places items left to right in a row in parent: the first with opts.point at x, y, each next gap px after the one before. opts.right hangs the row from the right edge ("TOPRIGHT"). opts.shown skips hidden items. Returns how far the row reaches (x plus its width).
 function W.Row(parent, items, gap, x, y, opts)
     local right = opts and opts.right
     local point = opts and opts.point or (right and "TOPRIGHT" or "TOPLEFT")
@@ -82,8 +70,7 @@ function W.Row(parent, items, gap, x, y, opts)
     for i = first, last, step do
         local f, own, ownY = rowEntry(items[i])
         if f and not (onlyShown and not f:IsShown()) then
-            -- the gap that belongs between two items stands before the right one of them; two text
-            -- tabs keep at least their own gap (D-67), whatever a chip row asked for
+            -- the gap between two items stands before the right one; two text tabs keep at least their own gap (D-67)
             if placed then
                 local g = (right and pendingGap or own) or gap or 0
                 if f.isTab and prev and prev.isTab and g < T.TAB_GAP then g = T.TAB_GAP end
@@ -101,10 +88,7 @@ function W.Row(parent, items, gap, x, y, opts)
     return at
 end
 
--- Stacks items top to bottom in parent from y (a SetPoint offset, 0 or below): each at x (TOPLEFT),
--- gap px under the one before, at its own height. opts.right: every item's right edge that far from
--- the parent's (they span the width; an entry's own right wins); opts.shown: hidden items are passed
--- over. Returns the offset below the last placed item (y when none was placed).
+-- Stacks items top to bottom from y (a SetPoint offset, 0 or below): each at x, gap px under the one before. opts.right: every item spans the width (an entry's own right wins); opts.shown skips hidden ones. Returns the offset below the last item.
 function W.Column(parent, items, gap, x, y, opts)
     local onlyShown = opts and opts.shown
     local at, placed = y or 0, false
@@ -123,8 +107,7 @@ function W.Column(parent, items, gap, x, y, opts)
     return at
 end
 
--- Places items in a grid of cols columns from x, y (TOPLEFT): cells as large as the first item,
--- gapX and gapY between them, row by row. Returns the offset below the last row.
+-- Places items in a grid of cols columns from x, y: cells as large as the first item, gapX/gapY between. Returns the offset below the last row.
 function W.Grid(parent, items, cols, gapX, gapY, x, y)
     local first = items[1]
     if not first then return y or 0 end
@@ -137,8 +120,7 @@ function W.Grid(parent, items, cols, gapX, gapY, x, y)
     return (y or 0) - math.ceil(#items / cols) * (h + gapY) + gapY
 end
 
--- Sizes a chip or a red button to its text and the padding on both sides (pad, else the theme's),
--- at least minW wide and at most maxW (both optional). Returns the width.
+-- Sizes a chip or red button to its text plus padding (pad, else the theme's), within minW..maxW (optional). Returns the width.
 function W.FitChip(b, minW, maxW, pad)
     -- a text tab is as wide as its word (D-67): no minimum, its own cap unless one is given
     if b.isTab then
@@ -183,8 +165,7 @@ function W.SetBorderColor(edges, r, g, b, a)
     for _, e in ipairs(edges) do e:SetColorTexture(r, g, b, a) end
 end
 
--- The input border of the client's edit boxes (InputBoxTemplate: common-search-border-left,
--- -middle, -right) on frame f, all inside its bounds; the flat field of before without the atlases.
+-- The input border of the client's edit boxes (InputBoxTemplate atlases) on frame f, inside its bounds; the flat field without the atlases.
 local function fieldBorder(f)
     if not hasAtlas("common-search-border-left") then
         W.Flat(f, 0, 0, 0, 0.5)
@@ -208,10 +189,7 @@ local function fieldBorder(f)
     f.Left, f.Middle, f.Right = l, m, r
 end
 
--- The red button of the profession window (SharedButtonSmallTemplate: 128-RedButton in three
--- slices that follow the height). The template sets OnMouseDown/Up, OnShow, OnEnable/Disable and
--- OnSizeChanged itself: callers only set OnClick (and a tooltip). opts.height: 20 for buttons in
--- rows. Without the template the client's old panel button.
+-- The red button of the profession window (SharedButtonSmallTemplate; slices follow the height). The template sets its own mouse, show, enable and size scripts: callers only set OnClick (and a tooltip). opts.height: 20 for buttons in rows. Without the template the client's old panel button.
 function W.Button(parent, label, width, onClick, opts)
     local b = inherit("Button", nil, parent, "SharedButtonSmallTemplate", function(f) return f.Left and f.Right and f.Center end)
         or inherit("Button", nil, parent, "UIPanelButtonTemplate")
@@ -229,8 +207,7 @@ function W.Button(parent, label, width, onClick, opts)
     return b
 end
 
--- The client's red button in another colour c ({ r, g, b }): its slices grey, then tinted c; the template sets them again on a
--- press and on enable, so the tint follows. Not one of the red buttons of D-67 (b.isGreen, b.tint).
+-- The red button in another colour c ({ r, g, b }): slices grey, then tinted; the template resets them on press and enable, so the tint follows. Not one of D-67's red buttons (b.isGreen, b.tint).
 function W.TintButton(b, c)
     b.isGreen, b.tint = true, c
     local function tint()
@@ -250,13 +227,12 @@ function W.TintButton(b, c)
     return b
 end
 
--- The client's red button turned green (the start of something, as "SR-Runde starten").
+-- The red button turned green (the start of something, as "SR-Runde starten").
 function W.GreenButton(b)
     return W.TintButton(b, T.GREEN_BUTTON)
 end
 
--- The client's small reset button (UIResetButtonTemplate: the red circle with the gold x), for
--- "back to the default" and "remove this". Without the template or its atlas a small red button.
+-- The client's small reset button (UIResetButtonTemplate) for "back to the default" and "remove this"; a small red button without the template.
 function W.ResetButton(parent, size, onClick)
     size = size or T.RESET
     local b = hasAtlas("auctionhouse-ui-filter-redx") and CreateFrame("Button", nil, parent)
@@ -277,16 +253,11 @@ function W.ResetButton(parent, size, onClick)
     return b
 end
 
--- A quiet text tab (D-67) with the chip's interface (SetOn, on, label, dim, SetOver, UpdateChip), so a
--- page swaps W.Chip for W.Tab and keeps its logic: views and filters as gold words, the chosen one white
--- over a thin gold line (as the client's settings tabs). opts.check: an on/off filter with the client's
--- small check box (MinimalCheckboxTemplate, not clickable itself) before its word instead of the line.
--- Its width follows its word (W.FitChip ignores a minimum for tabs and sets a cap).
+-- A quiet text tab (D-67) with the chip's interface (SetOn, on, label, dim, SetOver, UpdateChip), so a page swaps W.Chip for W.Tab: gold words, the chosen one white over a thin gold line. opts.check: an on/off filter with the client's small check box. Width follows the word (W.FitChip sets a cap).
 function W.Tab(parent, label, onClick, opts)
     local b = CreateFrame("Button", nil, parent)
     b.isTab = true
-    -- the width a chip was given is no limit for a word: a tab is as wide as its word (a cap only
-    -- through W.FitChip's maxW)
+    -- a chip's width is no limit for a word (a cap only through W.FitChip's maxW)
     b:SetHeight(T.CHIP_H)
     local x = T.TAB_PAD
     if opts and opts.check then
@@ -320,7 +291,7 @@ function W.Tab(parent, label, onClick, opts)
         local before = self:GetWidth()
         self:SetWidth(w)
         self.line:SetWidth(math.max(1, math.min(self.label:GetStringWidth() or 0, w - self.textX - T.TAB_PAD)))
-        -- a new word (a count) changes the width: the row it sits in places its items again
+        -- a new word changes the width: the row places its items again
         if self.replace and before and math.abs(before - w) > 0.5 then self.replace() end
         return w
     end
@@ -379,11 +350,8 @@ function W.Tab(parent, label, onClick, opts)
     return b
 end
 
--- A quiet action (D-67): a gold word that lights up under the mouse, for every action of a view but
--- its one red button ("Warum?", "Alle auf Karte", "Öffnen" on a card). The text tab's look without a
--- chosen state; label, SetText, Click, Enable/Disable as a button.
+-- A quiet action (D-67): a gold word that lights up under the mouse, for every action of a view but its one red button. Label, SetText, Click, Enable/Disable as a button.
 function W.Link(parent, label, onClick)
-    -- as wide as its word
     local b = W.Tab(parent, label, onClick)
     b.isLink = true
     b:SetOn(false)
@@ -391,9 +359,7 @@ function W.Link(parent, label, onClick)
     return b
 end
 
--- A link that shows it is a button (user 2026-12-16, the SR and roll windows): W.Link's gold word in a dark field with a
--- thin gold frame (T.FRAMED), the frame bright under the mouse, the word a pixel lower while pressed; SetOn(true)
--- fills it (a view that is shown, as "Raider"). Not a red button of D-67.
+-- A link that shows it is a button, the SR and roll windows: W.Link's word in a dark field with a thin gold frame (T.FRAMED), bright under the mouse; SetOn(true) fills it (a shown view). Not a red button of D-67.
 function W.FramedLink(parent, label, onClick)
     local F = T.FRAMED
     local b = W.Tab(parent, label, onClick)
@@ -439,8 +405,7 @@ function W.FramedLink(parent, label, onClick)
     return b
 end
 
--- The quiet link "Einstellungen" of a floating window (D-123, D-166): opens the settings at its section
--- (ns.ShowSettingsSection); the tooltip names the section, read when shown (the language may change).
+-- The quiet link "Einstellungen" of a floating window (D-123, D-166): opens the settings at its section (ns.ShowSettingsSection); the tooltip names the section.
 function W.SettingsLink(parent, section)
     local b = W.Link(parent, L["Einstellungen"], function()
         if ns.ShowSettingsSection then ns.ShowSettingsSection(section) end
@@ -458,9 +423,7 @@ function W.TabCheck(parent, label, onClick)
     return W.Tab(parent, label, onClick, { check = true })
 end
 
--- A small icon button of the client, without a red ground (D-67): art.atlas (with the client's
--- additive highlight, as UIPanelIconDropdownButtonTemplate) or art.file (a texture). Without either
--- the fallback text in gold, so the button stays usable after a patch renamed the art.
+-- A small icon button of the client without a red ground (D-67): art.atlas (with additive highlight) or art.file; without either the fallback text in gold.
 function W.IconButton(parent, size, art, onClick, fallback)
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(size, size)
@@ -493,15 +456,12 @@ function W.IconButton(parent, size, art, onClick, fallback)
     return b
 end
 
--- Row actions (D-67): a button of a list row ("Karte", "Wunsch", "Entfernen") shows only while the
--- mouse is on its row, so a list reads as text and the action is there where you point. Only the
--- alpha follows the mouse: the fill code shows and hides the button as before, and a button at
--- alpha 0 is never clicked by chance, because the mouse is on its row as soon as it is on the button.
--- row.actionsPinned (W.PinRowActions) keeps them visible, as for the chosen row. One driver checks
--- the shown rows a few times a second; rows need no mouse scripts of their own.
+-- Row actions (D-67): a list row's button ("Karte", "Wunsch", "Entfernen") shows only while the mouse is on its row. Only the alpha
+-- follows the mouse (the fill code shows and hides the button as before); a button at alpha 0 is never clicked by chance because the
+-- mouse is on its row as soon as it is on the button. row.actionsPinned (W.PinRowActions) keeps them visible. One driver checks the shown rows a few times a second.
 local actionRows = setmetatable({}, { __mode = "k" })
 local actionDriver
-local shownActionRows = {}   -- rows with actions that are shown now (OnShow/OnHide also follow a parent)
+local shownActionRows = {} -- rows with actions that are shown now (OnShow/OnHide also follow a parent)
 local function syncActions(row)
     local on = row.actionsPinned or (row.IsMouseOver ~= nil and row:IsMouseOver()) or false
     if row.actionsOn == on then return end
@@ -512,7 +472,7 @@ function W.RowAction(row, btn)
     if not row.rowActions then
         row.rowActions = {}
         actionRows[row] = true
-        -- the driver ticks only while one of them is shown (before, every 0.05 s for the whole session)
+        -- the driver ticks only while one of them is shown
         row:HookScript("OnShow", function(self)
             shownActionRows[self] = true
             if actionDriver then actionDriver:Show() end
@@ -553,11 +513,7 @@ function W.PinRowActions(row, on)
     if row.rowActions then syncActions(row) end
 end
 
--- A toggle chip in the classic look of the window: the client's small red button
--- (SharedButtonSmallTemplate, as "Pausieren" and the profession window's "Erstellen"). On: the
--- button as it is, gold text. Off: the same button darkened, grey text. Press, hover and disabled
--- as the template shows them (its scripts are hooked, never replaced). Without the template the
--- flat chip of before (gold frame).
+-- A toggle chip in the classic look: the client's small red button (SharedButtonSmallTemplate). On: as it is, gold text. Off: darkened, grey text. Its scripts are hooked, never replaced. Flat gold-frame chip without the template.
 local CHIP_OFF = T.CHIP_OFF
 function W.Chip(parent, label, width, onClick)
     local b = inherit("Button", nil, parent, "SharedButtonSmallTemplate", function(f) return f.Left and f.Right and f.Center end)
@@ -609,11 +565,8 @@ function W.Chip(parent, label, width, onClick)
     return b
 end
 
--- A value field to choose from (the client's dropdown, D-67).
+-- A value field to choose from (the client's dropdown, D-67): values = { { value, text }, ... }; c.current holds the chosen value; c:Cycle() picks the next (tests and keys).
 function W.Choice(parent, width, onChange)
-    -- a value to choose (D-67): the client's dropdown field (W.Picker) instead of a red button that
-    -- went to the next value on each click. values = { { value, text }, ... } as before; c.current
-    -- holds the chosen value; c:Cycle() picks the next one (as a click did, for tests and keys).
     local c
     c = W.Picker(parent, width or T.CHOICE_W, function(v)
         c:SetValue(v)
@@ -639,10 +592,7 @@ function W.Choice(parent, width, onChange)
     return c
 end
 
--- An atlas drawn as three pieces across holder: the left and right cap (cap px of the atlas at
--- its own size) stay as they are, the middle stretches. For the client's fixed-width bars that
--- have to fill a wider place without bending their round ends. Returns the three textures, or nil
--- without the atlas data (the caller keeps its fallback).
+-- An atlas drawn as three pieces across holder: left and right cap (cap px at the atlas's own size) stay, the middle stretches. Returns the three textures, or nil without the atlas data (the caller keeps its fallback).
 function W.SlicedAtlas(holder, layer, sublevel, atlas, cap, height)
     if not (C_Texture and C_Texture.GetAtlasInfo) then return nil end
     local ok, info = pcall(C_Texture.GetAtlasInfo, atlas)
@@ -669,9 +619,7 @@ function W.SlicedAtlas(holder, layer, sublevel, atlas, cap, height)
     return parts
 end
 
--- A progress bar in the look of the profession window's skill bar (T.PROGRESS: width, height, the
--- fill's inset and colour; without the atlas a dark flat ground). bar:SetValue(f) fills it to f (0 to
--- 1; nil or below 0 empty); bar.value keeps it.
+-- A progress bar in the look of the profession window's skill bar (T.PROGRESS); bar:SetValue(f) fills it to f (0..1; nil or below 0 empty); bar.value keeps it.
 function W.ProgressBar(parent, width)
     local P = T.PROGRESS
     local bar = CreateFrame("Frame", nil, parent)
@@ -696,9 +644,7 @@ function W.ProgressBar(parent, width)
     return bar
 end
 
--- The empty state of a page: the addon's emblem faint, a title and a line of help, centred in
--- the place the list would fill. e:Set(title, text) fills it (e:SetText and e:GetText: the line of
--- help alone); Show/Hide as any frame. Pages place it with p:Empty (W.Page).
+-- The empty state of a page: the emblem faint, a title and a line of help, centred where the list would be. e:Set(title, text); e:SetText / e:GetText: the help line alone. Pages place it with p:Empty (W.Page).
 W.EMBLEM = "Interface\\AddOns\\Amisia\\Media\\Icons\\Amisia"
 -- a white disc with soft edges (the client's round portrait mask), tinted for a round ground
 W.DISC = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
@@ -731,9 +677,7 @@ function W.EmptyState(parent, width)
     return e
 end
 
--- The client's dropdown arrow button (the WowStyle1 dropdown of Blizzard_Menu): a dark square with
--- a gold bevel and a gold triangle pointing down. One atlas per state, as the client picks them
--- (GetWowStyle1ArrowButtonState); turned for left and right, then without the drop shadow.
+-- The client's dropdown arrow button (WowStyle1 dropdown of Blizzard_Menu): one atlas per state as the client picks them (GetWowStyle1ArrowButtonState); turned for left and right, then without the drop shadow.
 local ARROW = {
     shadow = { normal = "common-dropdown-a-button", hover = "common-dropdown-a-button-hover",
                pressed = "common-dropdown-a-button-pressed", pressedhover = "common-dropdown-a-button-pressedhover",
@@ -744,8 +688,7 @@ local ARROW = {
              open = "common-dropdown-a-button-open-shadowless", disabled = "common-dropdown-a-button-disabled-shadowless" },
 }
 local TURN = { down = 0, right = math.pi / 2, up = math.pi, left = -math.pi / 2 }
--- Without Forever's dropdown atlases (TBC, Era: D-57) the client's page and scroll arrows, one texture
--- per direction and state (-Up, -Down, -Disabled), never turned.
+-- Without Forever's dropdown atlases (TBC, Era: D-57): the client's page and scroll arrows, one texture per direction and state, never turned.
 local CLASSIC_ARROW = {
     left = "Interface\\Buttons\\UI-SpellbookIcon-PrevPage", right = "Interface\\Buttons\\UI-SpellbookIcon-NextPage",
     up = "Interface\\ChatFrame\\UI-ChatIcon-ScrollUp", down = "Interface\\ChatFrame\\UI-ChatIcon-ScrollDown",
@@ -766,8 +709,7 @@ local function arrowState(b)
     return set.normal
 end
 
--- A square arrow button (size px, 22 by default) pointing dir ("down", "up", "left", "right").
--- b:UpdateArrow() shows the state again (after an owner opened or closed what the button opens).
+-- A square arrow button (size px, 22 by default) pointing dir ("down", "up", "left", "right"). b:UpdateArrow() shows the state again.
 function W.ArrowButton(parent, dir, size, onClick)
     local b = CreateFrame("Button", nil, parent)
     size = size or T.ARROW
@@ -790,9 +732,7 @@ function W.ArrowButton(parent, dir, size, onClick)
         b.glow:SetTexture("Interface\\Buttons\\UI-Common-MouseHilight")
         b.glow:SetBlendMode("ADD")
     end
-    -- the shadowed atlas carries its drop shadow below and to the right of the square: the client
-    -- draws it at its own size, its right edge one over the box and 3 px down (WowStyle1Dropdown,
-    -- a 25 px box). Here the same, scaled to the button; the flat atlases fill the button.
+    -- the shadowed atlas carries its drop shadow below and right of the square: the client draws it at its own size (WowStyle1Dropdown, a 25 px box); the same here, scaled; the flat atlases fill the button
     local fit
     if b.arrowSet == ARROW.shadow and C_Texture and C_Texture.GetAtlasInfo then
         local ok, info = pcall(C_Texture.GetAtlasInfo, ARROW.shadow.normal)
@@ -831,8 +771,7 @@ function W.ArrowButton(parent, dir, size, onClick)
 end
 
 -- On a template button the tooltip is hooked, so the template's own hover look stays.
--- The round class icon on a texture: the client's class circles, the class's part of them; hidden
--- for no class.
+-- The round class icon on a texture: the client's class circles; hidden for no class.
 function W.SetClassIcon(tex, class)
     local tc = class and (type(_G.CLASS_ICON_TCOORDS) == "table" and _G.CLASS_ICON_TCOORDS[class] or T.CLASS_ICON.COORDS[class])
     if tc then
@@ -844,8 +783,7 @@ function W.SetClassIcon(tex, class)
     end
 end
 
--- text may be a function(frame) that returns the text when the tooltip shows. A chip of the
--- template and a picker keep their own hover scripts (hooked, never replaced).
+-- text may be a function(frame) returning the text when the tooltip shows. A chip of the template and a picker keep their own hover scripts (hooked, never replaced).
 function W.Tooltip(frame, title, text)
     local set = (frame.styled or frame.arrow) and frame.HookScript and frame.HookScript or frame.SetScript
     set(frame, "OnEnter", function(self)
@@ -863,8 +801,7 @@ function W.Tooltip(frame, title, text)
     end)
 end
 
--- A page's rebuild after changes while it shows (shown()), at most once per gap seconds: the function
--- the page's listeners call.
+-- A page's rebuild after changes while it shows (shown()), at most once per gap seconds.
 function W.RefreshWhileShown(shown, gap)
     local due, lastAt = false, nil
     return function()
@@ -881,8 +818,7 @@ function W.RefreshWhileShown(shown, gap)
     end
 end
 
--- Item names the client did not have at a page's last fill (missing()): the shown page again once
--- the answers are in, once for a burst of them.
+-- Item names the client lacked at a page's last fill (missing()): the shown page again once the answers are in, once per burst.
 function W.RefreshOnItemNames(missing, shown)
     local due = false
     ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
@@ -922,10 +858,7 @@ function W.InsertLink(link)
     end
 end
 
--- The client's minimal check box (MinimalCheckboxTemplate, as the add-on list's force-load box).
--- A CheckButton turns itself over before OnClick runs; OnClick only reads the state. The field
--- checked mirrors it. The template's textures keep the atlas size (30 x 29), so they are pinned
--- to the 18 x 18 button. Without the template the gold square of before.
+-- The client's minimal check box (MinimalCheckboxTemplate). A CheckButton turns itself over before OnClick runs; OnClick only reads the state, the field checked mirrors it. Its textures keep the atlas size (30 x 29): pinned to 18 x 18. Gold square without the template.
 function W.Toggle(parent, onChange)
     local b = inherit("CheckButton", nil, parent, "MinimalCheckboxTemplate", function(f) return f.SetChecked and f.GetChecked end)
     if b then
@@ -970,8 +903,7 @@ function W.Toggle(parent, onChange)
     return b
 end
 
--- A number with arrow buttons left and right, as the profession window's count field; shift steps
--- ten times as far, the mouse wheel steps too. The value sits in a field with the input border.
+-- A number with arrow buttons left and right as the profession window's count field; shift steps ten times as far, the wheel steps too.
 function W.Stepper(parent, width, onChange)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(width or T.STEPPER_W, T.FIELD_H)
@@ -1010,9 +942,7 @@ function W.Stepper(parent, width, onChange)
     return f
 end
 
--- Enter or leaving box e hands its text to onCommit once. With restore, Escape puts back what the
--- box held when it took the focus, without a commit. hook: the focus scripts are added to the
--- template's (a search box shows its clear button and hint through them) instead of replacing them.
+-- Enter or leaving box e hands its text to onCommit once. With restore, Escape puts back what the box held at focus, without a commit. hook: the focus scripts are added to the template's (a search box shows its clear button and hint through them).
 local function wireCommit(e, onCommit, restore, hook)
     local function commit(self)
         if self.committing then return end
@@ -1052,9 +982,7 @@ local function wireCommit(e, onCommit, restore, hook)
     return commit
 end
 
--- A one-line edit box with the client's input border (InputBoxTemplate); its left edge, which the
--- template puts 5 px outside the box, and the text stay inside the box. Without the template the
--- dark field of before.
+-- A one-line edit box with the client's input border (InputBoxTemplate); its left edge, which the template puts 5 px outside, and the text stay inside the box. Flat dark field without the template.
 local function editBox(parent, width, justify, onCommit, restore)
     local e = inherit("EditBox", nil, parent, "InputBoxTemplate", function(f) return f.Left end)
     if e then
@@ -1085,9 +1013,7 @@ function W.LineEdit(parent, width, onCommit)
     return editBox(parent, width or T.LINE_W, "LEFT", onCommit, true)
 end
 
--- A stepper whose number can also be typed (F-215): W.Stepper's arrows and mouse wheel, its field a centred
--- box for digits only (as many as the maximum has). Enter or leaving the box takes the number, held to
--- min..max (a step of 1); an empty or unreadable box and Escape put the old number back.
+-- A stepper whose number can also be typed (F-215): W.Stepper's arrows and wheel, a centred digits-only field; Enter or leaving takes the number held to min..max; an empty or unreadable box and Escape put the old number back.
 function W.NumberStepper(parent, width, onChange)
     local f = W.Stepper(parent, width, onChange)
     f.value:Hide()
@@ -1119,12 +1045,7 @@ function W.NumberStepper(parent, width, onChange)
     return f
 end
 
--- The client's search box (SearchBoxTemplate: magnifying glass, clear button, a grey hint while
--- empty; hint defaults to the client's word for search). It commits like W.LineEdit: Enter or
--- leaving the box once, Escape restores. The template's focus and text scripts stay (hooked); its
--- Enter and Escape only drop the focus, so the box's own take their place (a hook would come too
--- late for Escape to restore without a commit). The clear button commits the empty text when the
--- box did not have the focus. Without the template a line edit with the hint.
+-- The client's search box (SearchBoxTemplate), committing like W.LineEdit. The template's focus and text scripts stay (hooked); its Enter and Escape only drop the focus, so the box's own take their place (a hook would come too late for Escape to restore without a commit). The clear button commits the empty text when the box lacked the focus.
 function W.SearchBox(parent, width, onCommit, hint)
     hint = hint or SEARCH or L["Suchen"]
     local e = inherit("EditBox", nil, parent, "SearchBoxTemplate", function(f) return f.Left and f.Instructions and f.clearButton end)
@@ -1154,10 +1075,7 @@ function W.SearchBox(parent, width, onCommit, hint)
     return e
 end
 
--- Forever's inset (common-insideframe, as the profession window's detail field and the character
--- frame have it): a bevelled frame without a ground of its own, the window's shows through.
--- inset.fill(atlas) or inset.fill(r, g, b, a) puts a ground under it. Without the atlas a thin
--- gold frame. kind makes it another frame type ("Button" for an inset that takes clicks).
+-- Forever's inset (common-insideframe): a bevelled frame without a ground of its own. inset.fill(atlas) or inset.fill(r, g, b, a) puts a ground under it. Thin gold frame without the atlas. kind: another frame type ("Button" for clicks).
 function W.Inset(parent, kind)
     local f = CreateFrame(kind or "Frame", nil, parent)
     if hasAtlas("common-insideframe") then
@@ -1184,8 +1102,7 @@ function W.Inset(parent, kind)
     return f
 end
 
--- The glow of a chosen row (the recipe list's Professions_Recipe_Active), stretched over the row,
--- hidden; the gold area of before when the atlas is missing, so a choice stays visible.
+-- The glow of a chosen row (Professions_Recipe_Active), stretched over the row, hidden; a gold area without the atlas so a choice stays visible.
 function W.SelectBar(row)
     if hasAtlas("Professions_Recipe_Active") then
         local t = row:CreateTexture(nil, "OVERLAY", nil, 2)
@@ -1199,16 +1116,8 @@ function W.SelectBar(row)
     return t
 end
 
--- A bar of the auction house's category list (AuctionCategoryButtonTemplate as the client's
--- AuctionHouseFilterButton_SetUp dresses it): the dark bar with the thin bronze rim
--- (auctionhouse-nav-button) and the bright gold rim when chosen (-select, added light); no blue glow
--- on hover (the client's -highlight, user 2026-10-17: "dieses blaue weglassen"), the name turns white
--- instead; sub: the indented bar of a sub-category (-secondary). The template itself is not used: it
--- lives in the auction house's addon, loaded only at the auction house. Returns nil when the client
--- lacks one of the two atlases (the caller keeps its own look), else the art:
--- bar:Fit(h) sizes it to a row h high (T.NAVBAR: the art hangs from the bar's top, TEX_H / BAR_H of
--- its height), bar:SetSelected(on) shows the chosen rim; bar.normal, bar.sel, bar.hover (an empty
--- texture, kept so callers may show or hide it).
+-- A bar of the auction house's category list (the dark bar with a thin bronze rim, bright gold rim when chosen; no blue hover glow, the name turns white; sub: indented sub-category). The client's AuctionCategoryButtonTemplate lives in the auction house's addon, loaded only there, so it is not used. Returns nil when an atlas is missing, else the art:
+-- bar:Fit(h) sizes it to a row h high (T.NAVBAR), bar:SetSelected(on) shows the chosen rim; bar.normal, bar.sel, bar.hover (an empty texture callers may show or hide).
 function W.NavBar(b, sub)
     local N = T.NAVBAR
     local base = sub and "auctionhouse-nav-button-secondary" or "auctionhouse-nav-button"
@@ -1238,9 +1147,7 @@ function W.NavBar(b, sub)
     return bar
 end
 
--- A thin gold line fading to both ends (the page head, D-69): two halves with the client's gradient,
--- alpha at the middle; without SetGradient (an old client) one even line at half that. A frame 1 high:
--- the caller anchors its left and right.
+-- A thin gold line fading to both ends (the page head, D-69): two halves with the client's gradient; one even line at half alpha without SetGradient (old client). A frame 1 high; the caller anchors left and right.
 function W.GoldRule(parent, alpha)
     local r = CreateFrame("Frame", nil, parent)
     r:SetHeight(1)
@@ -1262,10 +1169,7 @@ function W.GoldRule(parent, alpha)
     return r
 end
 
--- Gives the portrait's model the creature npc: the model frame is shown FIRST. A creature given to a
--- hidden model frame is lost on the Forever client (seen 2026-11-11: the round portraits stayed black
--- while the header image, which shows its model first, drew the same boss). True when the client took it.
--- Only a client without SetPortraitTextureFromCreatureDisplayID draws the model (D-193).
+-- Gives the portrait's model the creature npc: the model frame is shown FIRST. A creature given to a hidden model frame is lost on the Forever client. True when the client took it. Only a client without SetPortraitTextureFromCreatureDisplayID draws the model (D-193).
 local function loadPortrait(p, npc)
     local m = p.model
     p.loading = true
@@ -1276,19 +1180,9 @@ local function loadPortrait(p, npc)
     return ok
 end
 
--- The round picture of a creature (D-193): the client paints it as for a unit frame from the creature's
--- display id (SetPortraitTextureFromCreatureDisplayID), a round picture that never leaves the ring, where
--- the old model frame drew its square over it. The display id is read off a model frame of our own: given
--- the creature (SetCreature works for creatures never seen, D-104), GetDisplayInfo names it, at once or once
--- the creature's data has arrived (OnModelLoaded, else asked again every PROBE_STEP s, PROBE_TRIES times).
--- DISPLAY keeps per NPC what was learned this session (false: the client named none: the skull), WAITING
--- the portraits that wait for an NPC's id, PROBES the idle model frames, LOG what was learned in order
--- (npc, id, tries, again: a probe used before; /amisia selbsttest "Bossbilder").
--- A probe goes back to PROBES only when ClearModel leaves it without a display id: the client keeps the
--- last creature's id after ClearModel, and a probe given a creature not loaded yet then named the old one
--- (2.125.2: Onyxia showed an orc of a dungeon opened before).
--- RETRY per NPC the client named none for: { n = times, at = GetTime() of the last } (asked again, D-222).
--- LATER per such NPC the portraits that ask again when its time comes.
+-- The round picture of a creature (D-193): painted as for a unit frame from the creature's display id (SetPortraitTextureFromCreatureDisplayID). The id is read off a model frame of our own: GetDisplayInfo names it at once or once the creature's data has arrived (OnModelLoaded, else asked again every PROBE_STEP s, PROBE_TRIES times).
+-- DISPLAY: per NPC what was learned this session (false: none named, the skull); WAITING: portraits waiting for an id; PROBES: idle model frames; LOG: what was learned (/amisia selbsttest "Bossbilder"); RETRY: per NPC with no id { n, at } (asked again, D-222); LATER: portraits that ask again when due.
+-- A probe goes back to PROBES only when ClearModel leaves it without a display id: the client keeps the last creature's id after ClearModel (2.125.2: Onyxia showed another creature's orc).
 local DISPLAY, WAITING, PROBES, LOG, RETRY, LATER = {}, {}, {}, {}, {}, {}
 local setFace
 
@@ -1302,8 +1196,7 @@ local function displayOf(pr)
     return id and id > 0 and id or nil
 end
 
--- The NPC whose picture portrait npc shows (D-222): the data's stand-in (DungeonData `faces`: another creature of
--- the boss's encounter where the client knows no creature of its NPC, Council of Thorns), else npc itself.
+-- The NPC whose picture portrait npc shows (D-222): the data's stand-in (DungeonData `faces`) where the client knows no creature of its NPC, else npc itself.
 local FACE_OF
 local function faceOf(npc)
     if not FACE_OF then
@@ -1385,8 +1278,7 @@ local function probeTick(pr, npc)
     C_Timer.After(T.DBOSS.PROBE_STEP, function() probeTick(pr, npc) end)
 end
 
--- A model frame to read display ids from: 1 px, shown just outside the screen (a shown frame, as the
--- portraits learned on 2026-11-11), nil on a client without one.
+-- A model frame to read display ids from: 1 px, shown just outside the screen (a shown frame), nil on a client without one.
 local function newProbe()
     local ok, m = pcall(CreateFrame, "PlayerModel", nil, UIParent)
     if not (ok and m and type(m.SetCreature) == "function" and type(m.GetDisplayInfo) == "function") then return nil end
@@ -1418,17 +1310,14 @@ function W.PortraitLog()
     return LOG
 end
 
--- True when the client named no display id for npc, but it may be asked again: RETRY_AFTER s have passed since
--- and it was asked fewer than RETRY_MAX times (2.137.0: Valdrus Schwarzdorn kept the skull for the whole session
--- after one probe that ran out, while the client knew his name).
+-- True when the client named no display id for npc but it may be asked again: RETRY_AFTER s passed and fewer than RETRY_MAX asks.
 local function askAgain(npc)
     local r = RETRY[npc]
     if DISPLAY[npc] ~= false or not r or r.n >= T.DBOSS.RETRY_MAX then return false end
     return (GetTime and GetTime() or 0) - r.at >= T.DBOSS.RETRY_AFTER
 end
 
--- Portrait p with a picture shows npc's picture (or its stand-in's, faceOf), the skull while its id is asked
--- for or without one.
+-- Portrait p with a picture shows npc's picture (or its stand-in's, faceOf), the skull while its id is asked for or without one.
 function setFace(p, npc)
     p.npc = npc
     local who = faceOf(npc)
@@ -1451,11 +1340,7 @@ function setFace(p, npc)
     if who and LATER[who] then LATER[who][p] = true end
 end
 
--- A creature's round portrait size px square on parent (the bosses of the pages Dungeons and Raids,
--- F-154, and the window "Lauf-Zeiten", F-180; tokens T.DBOSS): a black disc, the creature's round
--- picture over it (D-193; the client's skull while it has none), on a frame above the gold ring
--- (W.DimPortrait turns it grey). A client without the pictures draws the creature's model instead, as
--- large as fits inside the circle (a model draws over its parent's textures and is never cut round).
+-- A creature's round portrait size px square on parent (bosses of the Dungeons and Raids pages, F-154, and "Lauf-Zeiten", F-180; tokens T.DBOSS): black disc, round picture (D-193; the skull while none), a frame above the gold ring (W.DimPortrait turns it grey). Without the pictures the model is drawn, sized to fit the circle (a model draws over its parent's textures and is never cut round).
 function W.Portrait(parent, size)
     local BV = T.DBOSS
     local p = CreateFrame("Frame", nil, parent)
@@ -1487,9 +1372,7 @@ function W.Portrait(parent, size)
             m:SetPoint("BOTTOMRIGHT", -inset, inset)
             m:Hide()
             p.model = m
-            -- the client forgets a model's creature and camera while the frame is hidden: when the portrait
-            -- comes back on screen (the page opens again, the list scrolls) it is given again, and the
-            -- portrait camera is set again once the model's data has arrived (a creature never seen loads late)
+            -- the client forgets a model's creature and camera while the frame is hidden: when the portrait is shown again it is given again, and the camera set once the model's data has arrived
             m:SetScript("OnShow", function() if p.npc and not p.loading then loadPortrait(p, p.npc) end end)
             m:SetScript("OnModelLoaded", function(self)
                 if p.npc and self.SetPortraitZoom then pcall(self.SetPortraitZoom, self, BV.ZOOM) end
@@ -1506,8 +1389,7 @@ function W.Portrait(parent, size)
     return p
 end
 
--- The portrait p shows NPC npc (its round picture; without pictures its model, zoomed to head and
--- shoulders), else the skull.
+-- Portrait p shows NPC npc (its round picture; without pictures its model zoomed to head and shoulders), else the skull.
 function W.SetPortrait(p, npc)
     if p.face then return setFace(p, npc) end
     local m = p.model
@@ -1526,11 +1408,7 @@ function W.SetPortrait(p, npc)
     p.skull:Show()
 end
 
--- Steps portrait p back (on: a grey ring, the picture and the skull grey at DIM_ALPHA, a model at DIM_ALPHA
--- over the black disc) or shows it in full (off: the gold ring). A model is dimmed by the frame's alpha
--- only: a veil over it and the model's own SetDesaturation left the circles black on the Forever client
--- (seen 2026-11-11 in the window "Lauf-Zeiten", while the same portraits drew on the page Dungeons); a
--- client that ignores the alpha just shows the model in full. p.dim keeps the state.
+-- Steps portrait p back (on: a grey ring, picture and skull grey at DIM_ALPHA, a model at DIM_ALPHA over the black disc) or shows it in full. A model is dimmed by the frame's alpha only: a veil or SetDesaturation left the circles black on the Forever client. p.dim keeps the state.
 function W.DimPortrait(p, on)
     on = on and true or false
     local alpha = on and T.DBOSS.DIM_ALPHA or 1
@@ -1544,10 +1422,7 @@ function W.DimPortrait(p, on)
     p.dim = on
 end
 
--- A section header as in the profession window's recipe list (ListHeaderVisualTemplate with
--- ListHeaderCodeTemplate): gold text on the dark bar, 25 high, a minus to collapse when
--- collapsible. A click turns the state and hands it to onToggle(collapsed); h:SetCollapsed(on)
--- shows a state. The click goes through the template's click handler, so its scripts stay.
+-- A section header as in the profession window's recipe list (ListHeaderVisualTemplate): gold text on the dark bar, 25 high, a minus to collapse when collapsible. A click turns the state and hands it to onToggle(collapsed); h:SetCollapsed(on) shows a state. The click goes through the template's click handler, so its scripts stay.
 function W.SectionHeader(parent, label, collapsible, onToggle)
     local h = inherit("Button", nil, parent, "ListHeaderVisualTemplate, ListHeaderCodeTemplate",
         function(f) return f.ButtonText and f.SetClickHandler and f.SetHeaderText end)
@@ -1561,8 +1436,7 @@ function W.SectionHeader(parent, label, collapsible, onToggle)
         h:SetHeaderText(label or "")
         if h.SetTitleColor and NORMAL_FONT_COLOR then h:SetTitleColor(false, NORMAL_FONT_COLOR) end
         if not collapsible then
-            -- a plain bar: no hover glow, and the template's OnEnter/OnLeave must not reach the shared
-            -- tooltip (it hides whatever another frame shows there)
+            -- a plain bar: no hover glow, and the template's OnEnter/OnLeave must not reach the shared tooltip (it hides whatever another frame shows there)
             if h.CollapseButton then h.CollapseButton:Hide() end
             h:EnableMouse(false)
             h:SetScript("OnEnter", function() end)
@@ -1591,10 +1465,7 @@ function W.SectionHeader(parent, label, collapsible, onToggle)
     return h
 end
 
--- The client's thin scroll bar (MinimalScrollBar, 8 px) 4 px to the right of scroll frame sf, as a
--- child of parent; ScrollUtil ties them together (it sets the scroll frame's OnVerticalScroll,
--- OnScrollRangeChanged and OnMouseWheel). Hidden while everything fits. Without the bar the mouse
--- wheel scrolls on its own; returns the bar or nil.
+-- The client's thin scroll bar (MinimalScrollBar, 8 px) 4 px right of scroll frame sf, a child of parent; ScrollUtil ties them together (it sets the scroll frame's OnVerticalScroll, OnScrollRangeChanged, OnMouseWheel). Hidden while everything fits. Without the bar the wheel scrolls on its own; returns the bar or nil.
 function W.Scroll(sf, parent)
     parent = parent or sf:GetParent()
     local bar = ScrollUtil and ScrollUtil.InitScrollFrameWithScrollBar
@@ -1616,8 +1487,7 @@ function W.Scroll(sf, parent)
     return nil
 end
 
--- A multi-line edit box in a scroll frame, on an inset with a dark ground; the thin bar at the
--- right edge.
+-- A multi-line edit box in a scroll frame, on an inset with a dark ground; the thin bar at the right edge.
 function W.EditArea(parent)
     local bg = W.Inset(parent)
     bg.fill(0, 0, 0, 0.35)
@@ -1651,8 +1521,7 @@ function W.EditArea(parent)
     return bg
 end
 
--- A window f at its saved place st ({ point, x, y } on UIParent), else at the place ... (SetPoint's
--- arguments).
+-- A window f at its saved place st ({ point, x, y } on UIParent), else at the place given (SetPoint's arguments).
 function W.PlaceWindow(f, st, ...)
     f:ClearAllPoints()
     if st and type(st.point) == "string" and tonumber(st.x) and tonumber(st.y) then
@@ -1671,8 +1540,7 @@ function W.SaveWindowPlace(f, st)
     end
 end
 
--- A StaticPopup d over the main window: the dialog strata is below the main window's, so it is lifted
--- (not hidden behind).
+-- A StaticPopup d over the main window: the dialog strata is below the main window's, so it is lifted.
 function W.LiftDialog(d)
     if d and d.SetFrameStrata then
         d:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -1718,10 +1586,7 @@ function W.ScrollText(parent)
     return sf
 end
 
--- A list with a fixed number of visible rows; the mouse wheel scrolls. build(row, i) makes a row's
--- parts once, fill(row, item, index) shows an item in it. Rows change their shade faintly and
--- light up as the recipe list's do. f.bar: the thin scroll bar outside the list on the right
--- (4 px off, 8 wide), hidden while all items fit; opts.bar = false for a list that never scrolls.
+-- A list with a fixed number of visible rows; the wheel scrolls. build(row, i) makes a row's parts once, fill(row, item, index) shows an item. f.bar: the thin scroll bar outside on the right, hidden while all items fit; opts.bar = false for a list that never scrolls.
 function W.List(parent, rowCount, rowHeight, build, fill, opts)
     local f = CreateFrame("Frame", nil, parent)
     f.rows, f.items, f.offset, f.rowCount = {}, {}, 0, 0
@@ -1737,8 +1602,7 @@ function W.List(parent, rowCount, rowHeight, build, fill, opts)
         bar:SetScrollPercentage(span > 0 and self.offset / span or 0, true)
         self.syncing = false
     end
-    -- More rows can be added later (Grow); Fit sets how many show (the main window's height, D-68):
-    -- rows past it stay built but hidden.
+    -- More rows can be added later (Grow); Fit sets how many show (the main window's height, D-68): rows past it stay built but hidden.
     function f:Grow(n)
         for i = #self.rows + 1, n do
             local r = CreateFrame("Button", nil, self)
@@ -1823,10 +1687,7 @@ function W.List(parent, rowCount, rowHeight, build, fill, opts)
     return f
 end
 
--- The lists that fill their page down to its lower end (Scaffold:List with fill, the dungeon page's
--- detail): owner the page part they sit on (its Bottom() and offsetY), top where the list starts on
--- it, at least min rows of rowH. W.FitLists fits them all again after
--- the main window's height changed (T.PAGE_H, D-68); weak, a list gone with its page drops out.
+-- The lists that fill their page down to its lower end (Scaffold:List with fill): owner the page part they sit on, top where the list starts, at least min rows of rowH. W.FitLists fits them again after the main window's height changed (D-68); weak, a list gone with its page drops out.
 local fillers = setmetatable({}, { __mode = "k" })
 
 local function fitRows(e)
@@ -1846,13 +1707,9 @@ function W.FitLists()
     for list, e in pairs(fillers) do list:Fit(fitRows(e)) end
 end
 
--- What follows the main window's width (D-71): the pages' bands (placed again, their filling item
--- takes the new room) and the parts that asked with W.FollowWidth(owner, fn) (fn() after the change).
--- Weak keys, but the values reach their keys (no ephemerons in Lua 5.1): pages live as long as the
--- window does, so they stay; each band holds only its latest items.
+-- What follows the main window's width (D-71): the pages' bands (placed again) and parts that asked with W.FollowWidth(owner, fn). Weak keys, but values reach their keys (no ephemerons in Lua 5.1): pages live as long as the window, each band holds only its latest items.
 local widthFollowers = setmetatable({}, { __mode = "k" })
--- The bands of the main window's pages (placed with width nil: the page's width now, T.PAGE_W_NOW)
--- with how to place them again (placeIn below)
+-- The bands of the main window's pages (placed with width nil: the page's width now, T.PAGE_W_NOW) with how to place them again (placeIn below)
 local placedBands = setmetatable({}, { __mode = "k" })
 
 function W.FollowWidth(owner, fn)
@@ -1864,9 +1721,7 @@ function W.FitWidths()
     for _, fn in pairs(widthFollowers) do fn() end
 end
 
--- An overview card: an inset with a gold title, two lines and at most two actions as quiet links (the
--- second right of the first, c:SetAction2; c:SetAction(nil) hides both); a click on the card runs the
--- first (D-67).
+-- An overview card: an inset with a gold title, two lines and at most two actions as quiet links (c:SetAction2; c:SetAction(nil) hides both); a click on the card runs the first (D-67).
 function W.Card(parent, width, height)
     local C = T.CARD
     local c = W.Inset(parent)
@@ -1890,8 +1745,7 @@ function W.Card(parent, width, height)
     c.glow:SetColorTexture(1, 1, 1, C.HOVER_ALPHA)
     c.glow:Hide()
     if c.EnableMouse then c:EnableMouse(true) end
-    -- c.tip: lines of a tooltip over the card ({ title, line, ... } or a function returning them), set by a
-    -- card's fill; the overview clears it before each fill
+    -- c.tip: lines of a tooltip over the card ({ title, line, ... } or a function), set by a card's fill; the overview clears it before each fill
     c:SetScript("OnEnter", function(self)
         if self.button:IsShown() then self.glow:Show() end
         local tip = type(self.tip) == "function" and self.tip() or self.tip
@@ -1937,8 +1791,7 @@ function W.Card(parent, width, height)
     return c
 end
 
--- The ground of the client's menus (MenuStyle1Mixin: common-dropdown-bg 10 px wider and 3 px
--- higher than the menu, alpha 0.925) on frame f; the dark field with a gold frame without it.
+-- The ground of the client's menus (MenuStyle1Mixin: common-dropdown-bg) on frame f; a dark field with a gold frame without it.
 local function menuGround(f)
     if hasAtlas("common-dropdown-bg") then
         f.bg = f:CreateTexture(nil, "BACKGROUND")
@@ -1953,17 +1806,14 @@ local function menuGround(f)
     end
 end
 
--- The frame level for a panel that opens from widget w: above the window w lives in (its top
--- frame under UIParent), whose client frame lies at 500 and its title and close button at 510.
+-- The frame level for a panel that opens from widget w: above the window w lives in (its top frame under UIParent), whose client frame lies at 500 and its title and close button at 510.
 local function levelAbove(w)
     local top = w
     while top:GetParent() and top:GetParent() ~= UIParent do top = top:GetParent() end
     return math.min(9000, math.max(top:GetFrameLevel() or 1, w:GetFrameLevel() or 1) + 520), top
 end
 
--- A small popup menu under owner; a click runs the entry and closes it. Leaving it for two seconds
--- or Escape closes it too. entries: { text, fn, tip = "...", tipTitle = "..." }; without fn a line
--- only (grey, no click), with head = true a gold head line. opts.width: wider than T.MENU.W.
+-- A small popup menu under owner; a click runs the entry and closes it; leaving it for two seconds or Escape closes it too. entries: { text, fn, tip = "...", tipTitle = "..." }; without fn a grey line, head = true a gold head line. opts.width: wider than T.MENU.W.
 local menu
 function W.Menu(owner, entries, opts)
     local M = T.MENU
@@ -2045,11 +1895,7 @@ function W.Menu(owner, entries, opts)
     return menu
 end
 
--- A pick from a list. The widget shows the current text; a click opens the shared panel under it
--- with a filter box and a scrolling list. values = { { value = x, text = "..." } }, onPick(value,
--- isFree). An optional last entry (freeText, "Anderer Name") takes the filter text as a value of
--- its own. Enter in the filter picks the single match, or the typed text when nothing matches and
--- free text is allowed. Escape, a pick or a second click on the widget close the panel.
+-- A pick from a list: the widget shows the current text; a click opens the shared panel under it with a filter box and a scrolling list. values = { { value = x, text = "..." } }, onPick(value, isFree). An optional last entry (freeText, "Anderer Name") takes the filter text as a value. Enter in the filter picks the single match, or the typed text when nothing matches and free text is allowed. Escape, a pick or a second click on the widget close the panel.
 local picker
 local PICK_ROWS, PICK_ROW_H = T.PICKER.ROWS, T.PICKER.ROW_H
 
@@ -2137,8 +1983,7 @@ local function pickerPanel()
         if not keep then self.list.offset = 0 end
         self.list:SetItems(shown)
     end
-    -- closes when the mouse stays away for two seconds without the filter in use, or when the
-    -- widget it belongs to disappears
+    -- closes when the mouse stays away for two seconds without the filter in use, or when the widget disappears
     picker:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate Picker", function(self, elapsed)
         local owner = self.owner
         if owner and not owner:IsVisible() then self:Hide() return end
@@ -2161,7 +2006,6 @@ end
 function W.Picker(parent, width, onPick)
     local p = CreateFrame("Button", nil, parent)
     p:SetSize(width or T.LINE_W, T.FIELD_H)
-    -- the field looks like every edit box: the client's input border
     fieldBorder(p)
     local hl = p:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
@@ -2187,8 +2031,7 @@ function W.Picker(parent, width, onPick)
     p:HookScript("OnDisable", function() p.arrow:Disable() end)
     p.onPick = onPick
     p.values = {}
-    -- the list to pick from; freeText names the optional free-text entry at its end. A page
-    -- refresh hands the same list again: the open panel keeps its filter and scroll position.
+    -- the list to pick from; a page refresh hands the same list again: the open panel keeps its filter and scroll position
     function p:SetValues(values, freeText)
         values = values or {}
         local same = freeText == self.freeText and #values == #self.values
@@ -2240,9 +2083,7 @@ function W.Picker(parent, width, onPick)
     return p
 end
 
--- The left metal of window F where the client's portrait window has it (T.METAL_LEFT). The layouts without a
--- portrait set it further in, each by its own amount, and the ground showed left of it (users 2026-12-15 and
--- 2026-12-18). Run again after every SetBorder.
+-- The left metal of window F where the client's portrait window has it (T.METAL_LEFT). Layouts without a portrait set it further in, each by its own amount, and the ground showed left of it. Run again after every SetBorder.
 function W.SeatMetal(F)
     local nine = F.NineSlice
     if not (nine and nine.ClearAllPoints) then return end
@@ -2263,9 +2104,7 @@ function W.TwoButtonBorder(F)
     W.SeatMetal(F)
 end
 
----------------------------------------------------------------------------
 -- The grip (F-322, D-242): every window is sized at its lower right corner
----------------------------------------------------------------------------
 -- The saved size of the window `name`: settings.windowSize[name] = { s = scale } or { w, h }.
 local function savedSize(name, make)
     local st = name and AmisiaDB and AmisiaDB.settings
@@ -2302,11 +2141,8 @@ function W.ScaleSetting(path)
         set = function(s) ns.Set(path, math.floor(s * 100 + 0.5)) end }
 end
 
--- Gives window F its grip. R, the window's opts.resize:
---   nil                                   the whole window is scaled (a fixed layout: questions, small tools)
---   { min =, max =, get =, set = }        scaled, the scale kept by the window (a setting of its own)
---   { minW, minH, maxW, maxH, fit = fn }  sized; fn(F, w, h) lays its content out for the size
--- The top left corner stays; a right click gives the window its own size back. done(F) saves the window's place.
+-- Gives window F its grip. R, the window's opts.resize: nil = the whole window is scaled (fixed layout); { min, max, get, set } = scaled, the
+-- scale kept by the window; { minW, minH, maxW, maxH, fit = fn } = sized, fn(F, w, h) lays the content out. The top left corner stays; a right click resets. done(F) saves the place.
 local function addGrip(F, name, R, done)
     local G = T.GRIP
     R = R or {}
@@ -2397,7 +2233,7 @@ local function addGrip(F, name, R, done)
         end
         if done then done(F) end
     end)
-    g:SetScript("OnHide", stop)   -- the window closed mid-drag: no mouse up comes
+    g:SetScript("OnHide", stop) -- the window closed mid-drag: no mouse up comes
     W.Tooltip(g, L["Größe ändern"], sized and L["Ziehen: das Fenster breiter oder schmaler, höher oder niedriger. Rechtsklick: ursprüngliche Größe."]
         or L["Ziehen: das ganze Fenster kleiner oder größer. Rechtsklick: ursprüngliche Größe."])
 
@@ -2413,30 +2249,24 @@ local function addGrip(F, name, R, done)
     elseif st and tonumber(st.s) then
         setScale(st.s)
     end
-    if sized then g.limits, g.SizeTo = R, setSize end   -- for the layout rules and tests
+    if sized then g.limits, g.SizeTo = R, setSize end -- for the layout rules and tests
     F.grip = g
     return g
 end
 
--- A window in the look of Forever's own (PortraitFrameTemplate: the metal frame, the title bar
--- with the gold title in the middle and the red close button, the portrait at the top left).
--- opts: portrait (a texture; none makes a dialog without one, title over the whole bar), title,
--- strata, background (an atlas stretched over the ground, or the template's rock), onShow,
--- onVisibility (runs on show and hide), onDragStop, resize (its grip, addGrip above; false: none or its own), escape (false: Escape does not close it). The
--- close button hides the window directly: the
--- template's goes through HideUIPanel, which is blocked in combat for an addon's button. Without
--- the template the flat window of before, with the same fields and methods.
+-- A window in the look of Forever's own (PortraitFrameTemplate: metal frame, title bar, red close button, portrait at the top left).
+-- opts: portrait (a texture; none makes a dialog without one), title, strata, background (an atlas, or the template's rock), onShow, onVisibility,
+-- onDragStop, resize (its grip, addGrip above; false: none or its own), escape (false: Escape does not close it). The close button hides the window
+-- directly: the template's goes through HideUIPanel, which is blocked in combat for an addon's button. Flat window without the template.
 function W.Window(name, width, height, opts)
     opts = opts or {}
-    -- opts.flat: the flat window on every client (the main window's hub, D-73), its ground opts.bg and its
-    -- edge opts.edge ({ r, g, b, a })
+    -- opts.flat: the flat window on every client (the main window's hub, D-73), ground opts.bg, edge opts.edge ({ r, g, b, a })
     local F = not opts.flat and inherit("Frame", name, UIParent, "PortraitFrameTemplate",
         function(f) return f.TitleContainer and f.TitleContainer.TitleText and f.CloseButton and f.SetTitle end)
     if F then
         if opts.portrait then
             F:SetPortraitToAsset(opts.portrait)
-            -- a black disc under the portrait: an icon with a see-through ground sits on black, not on
-            -- the window behind it
+            -- a black disc under the portrait: an icon with a see-through ground sits on black, not on the window behind it
             local p = F.PortraitContainer and F.PortraitContainer.portrait or F.portrait
             if p then
                 F.portraitBack = (F.PortraitContainer or F):CreateTexture(nil, "OVERLAY", nil, -8)
@@ -2450,8 +2280,7 @@ function W.Window(name, width, height, opts)
             if F.SetTitleOffsets then F:SetTitleOffsets(0, 0) end
             W.SeatMetal(F)
         end
-        -- the shade under the title bar starts where the ground does; the template's starts 4 px later and leaves a
-        -- lighter strip at the left edge (user 2026-12-18)
+        -- the shade under the title bar starts where the ground does; the template's starts 4 px later and leaves a lighter strip at the left edge
         if F.TopTileStreaks and F.TopTileStreaks.SetPoint then
             F.TopTileStreaks:SetPoint("TOPLEFT", F, "TOPLEFT", T.GROUND_LEFT, -21)
         end
@@ -2500,8 +2329,7 @@ function W.Window(name, width, height, opts)
     F:SetMovable(true)
     F:EnableMouse(true)
     F:RegisterForDrag("LeftButton")
-    -- a window holding a protected button (the quest start item's) is protected itself: in combat it
-    -- may not start or stop moving; a drag begun before the fight ends when the fight is over
+    -- a window holding a protected button (the quest start item's) is protected itself: in combat it may not start or stop moving; a drag begun before the fight ends when the fight is over
     F:SetScript("OnDragStart", function(self)
         if W.CombatLocked(self) then return end
         self:StartMoving()
@@ -2524,11 +2352,9 @@ function W.Window(name, width, height, opts)
         F:HookScript("OnShow", opts.onVisibility)
         F:HookScript("OnHide", opts.onVisibility)
     end
-    -- Escape closes it, unless opts.escape is false (a window that stays through Escape)
     if name and UISpecialFrames and opts.escape ~= false then tinsert(UISpecialFrames, name) end
     F.baseStrata = F:GetFrameStrata()
-    -- a window that opens comes to the front of its layer, never behind one shown earlier (after opts.onShow,
-    -- whose SetScript would drop an earlier hook)
+    -- a window that opens comes to the front of its layer, never behind one shown earlier (after opts.onShow, whose SetScript would drop an earlier hook)
     F:HookScript("OnShow", function(self)
         if self.Raise and not W.CombatLocked(self) then self:Raise() end
     end)
@@ -2537,9 +2363,7 @@ function W.Window(name, width, height, opts)
     return F
 end
 
--- The minimize button of window F (D-71, D-84): the client's (UIPanelHideButtonNoScripts, the red "-"), left of the
--- close button, the frame's corner art for two buttons as the client's own minimizable windows; without the template
--- the old client's smaller-window button. In the flat window of the old clients centred on the close button.
+-- The minimize button of window F (D-71, D-84): the client's red "-" (UIPanelHideButtonNoScripts) left of the close button, with the corner art for two buttons; the old client's smaller-window button without the template.
 function W.MinButton(F, onClick)
     local M = T.MAIN
     local modern = F.NineSlice ~= nil
@@ -2566,10 +2390,7 @@ function W.MinButton(F, onClick)
     return b
 end
 
--- The bar window F folds to (D-71, F-323): in the tooltip's frame at the window's top right corner, the logo, o.title
--- and the line bar.page. bar:Fold() hides the window and shows it; a click (bar:Open()) runs o.back(right, top), the
--- bar's corner on the screen, which places and shows the window; a drag moves it, its x closes it (o.closeTip).
--- o.width: wider than T.MAIN.MINI.W; o.moved(right, top) after a drag.
+-- The bar window F folds to (D-71, F-323): in the tooltip's frame at the window's top right corner, logo, o.title and bar.page. bar:Fold() hides the window and shows it; a click (bar:Open()) runs o.back(right, top); a drag moves it, its x closes it (o.closeTip). o.width: wider than T.MAIN.MINI.W; o.moved(right, top) after a drag.
 function W.MiniBar(F, name, o)
     local B = T.MAIN.MINI
     local ok, bar = pcall(CreateFrame, "Button", name, UIParent, "TooltipBackdropTemplate")
@@ -2652,10 +2473,7 @@ function W.MiniBar(F, name, o)
     return bar
 end
 
--- F-208 (D-133): a window that opens while the main window is on the screen stands over it, so it is
--- seen at once: one below or level with the main window's strata takes that strata and comes to its
--- top (Raise); one above stays where it is. When the main window hides, the windows it lifted go back
--- to their own strata.
+-- F-208 (D-133): a window that opens while the main window is on the screen stands over it: one below or level with the main window's strata takes that strata and comes to its top (Raise); one above stays. When the main window hides the windows it lifted go back to their own strata.
 -- Whether f is a protected frame (a secure button on it or under it) while combat locks such frames.
 function W.CombatLocked(f)
     if not (type(InCombatLockdown) == "function" and InCombatLockdown()) then return false end
@@ -2705,12 +2523,7 @@ function W.BackFromMain()
     end
 end
 
----------------------------------------------------------------------------
--- A question before something that cannot be taken back (the calendar write probe): a small window
--- in the look of the others with the text and two red buttons, "okLabel" and "Abbrechen" (or cancelLabel). onOk runs
--- inside the click on the first; Abbrechen, the close button and Escape run onCancel. One at a time:
--- a new question replaces an open one (its onCancel runs).
----------------------------------------------------------------------------
+-- A question before something that cannot be taken back (the calendar write probe): a small window with the text and two red buttons, "okLabel" and "Abbrechen". onOk runs inside the click on the first; Abbrechen, the close button and Escape run onCancel. One at a time: a new question replaces an open one (its onCancel runs).
 local confirm
 function W.Confirm(title, text, okLabel, onOk, onCancel, cancelLabel)
     local C = T.CONFIRM
@@ -2753,10 +2566,7 @@ function W.Confirm(title, text, okLabel, onOk, onCancel, cancelLabel)
     return confirm
 end
 
----------------------------------------------------------------------------
--- A link to copy (D-108): the client opens no browser, so the link stands in a field, marked for
--- Ctrl+C; typing puts it back. Enter and Escape close the window. One at a time.
----------------------------------------------------------------------------
+-- A link to copy (D-108): the client opens no browser, so the link stands in a field marked for Ctrl+C; typing puts it back. Enter and Escape close it. One at a time.
 local linkWin
 function W.ShowLink(title, url)
     local C = T.LINKWIN
@@ -2788,47 +2598,16 @@ function W.ShowLink(title, url)
     return linkWin
 end
 
----------------------------------------------------------------------------
 -- The page scaffold
----------------------------------------------------------------------------
--- W.Page(parent) makes a page (it fills the content inset, 602 x 478) whose shared parts are all
--- placed by ns.Theme.LAYOUT, so every page has its head row, column heads, empty state and footer
--- in the same places. Its methods, each usable once or again on a refresh:
---   p:Bands(spec)            the bands at the top, top to bottom: "row" (controls, ROW_H), "line"
---                            (text, LINE_H; { "line", lines = 2 } for two) or "header" (a section
---                            header, W.SectionHeader, T.HEADER_H). The first band of a page
---                            is its head row. p.bands[i]; returns the content top (p.top, a y offset).
---   p:Place(i, left, right, opts)  controls and texts in band i, each centred on it: left from the
---                            left edge, right up to the right edge (both listed left to right). The
---                            gap: T.CHIP_GAP between two chips, ITEM_GAP else, { frame, gap = n } its
---                            own before it; a text keeps TEXT_X from the page's edge; { fs, fill = true }
---                            takes the room the others leave. opts.shown passes over hidden items.
---   p:Line(i, fs)            a hint line filling band i (a new font string without fs); returns it.
---   p:Columns(cols, opts)    the column heads at the content top (opts.top), as wide as the list
---                            (opts.width, else the page less the scroll bar's room). cols: { { key,
---                            x, w, label, justify = "RIGHT" } }; opts.sort(key) makes them buttons.
---                            Returns the frame and { key = head }. W.Cells(row, cols) makes a list
---                            row's cells at the same places.
---   p:List(rows, rowH, build, fill, opts)  a W.List under the column heads (or at opts.top), as
---                            wide as they are (opts.width).
---   p:Detail(opts)           the inset beside a split list (SPLIT_X, opts.top, opts.height): icon,
---                            title (on d.head, which takes the mouse), sub line (opts.sub), scrolling
---                            body; d:Buttons(list) puts red buttons at its bottom right.
---   p:Empty(width, anchor)   the empty state, centred over anchor (the last list, else the content).
---   p:Footer(spec)           the lines at the bottom, listed top to bottom: { "hint", "data" } makes
---                            p.hint over p.data; { "hint", lines = 2 } a hint of two lines;
---                            { "hint", help = true } an explanation the window's "?" shows instead
---                            (D-67; not on a page of its own width, a side window has no "?").
---   p:BottomRow(left, right) a row of controls right above the footer (at the bottom without one).
---   p:Bottom()               the content's lower end, as a BOTTOM offset (above the bottom row and
---                            the footer, GAP apart).
--- W.Page(parent, { view = true }) is a view inside a page (its views switch with chips): it starts
--- at the page's content top (opts.top) and has the same methods; its bands are not the head row,
--- unless opts.head (a view filling the page, as the officer and raider halves of a page).
--- W.Page(parent, { width = n }) is a page n wide (a side window built with the scaffold, as the big
--- talent window); without it a page is T.PAGE_W wide.
--- Every part carries layoutRole (and the band it sits in, layoutBand); tools/ui_layout.py checks
--- the pages by them (rule "grid").
+-- W.Page(parent) makes a page (602 x 478 content inset) whose shared parts are placed by ns.Theme.LAYOUT, so every page has its head row, column heads, empty state and footer in the same places. Methods (usable again on a refresh):
+-- p:Bands(spec): bands at the top ("row" controls ROW_H, "line" text LINE_H or { "line", lines = 2 }, "header" W.SectionHeader); the first is the head row; returns p.top.
+-- p:Place(i, left, right, opts): controls and texts in band i, centred; gap T.CHIP_GAP between chips, ITEM_GAP else, { frame, gap = n } own; { fs, fill = true } takes the room the others leave; opts.shown skips hidden.
+-- p:Line(i, fs): a hint line filling band i. p:Columns(cols, opts): column heads { { key, x, w, label, justify } } at opts.top, opts.width wide; opts.sort(key) makes buttons; W.Cells(row, cols) makes a row's cells.
+-- p:List(rows, rowH, build, fill, opts): a W.List under the column heads. p:Detail(opts): the inset beside a split list (SPLIT_X; icon, title on d.head, sub line, scrolling body; d:Buttons(list)).
+-- p:Empty(width, anchor): the empty state. p:Footer(spec): lines at the bottom { "hint", "data" }, { "hint", lines = 2 }, { "hint", help = true } (shown by the window's "?" instead, D-67; not on a page of its own width).
+-- p:BottomRow(left, right): controls right above the footer. p:Bottom(): the content's lower end as a BOTTOM offset.
+-- W.Page(parent, { view = true }) is a view inside a page (same methods; its bands are not the head row unless opts.head). { width = n }: a page n wide (a side window); else T.PAGE_W.
+-- Every part carries layoutRole (and layoutBand); tools/ui_layout.py checks the pages by them (rule "grid").
 local LAY = T.LAYOUT
 local Scaffold = {}
 
@@ -2863,7 +2642,6 @@ local function placeIn(band, width, left, right, opts, role)
     local fixed = width
     width = width or T.PAGE_W_NOW or T.PAGE_W
     local R, Lf = bandItems(right, onlyShown), bandItems(left, onlyShown)
-    -- the right side, from the edge leftwards
     local at = 0
     for k = #R, 1, -1 do
         local it = R[k]
@@ -2874,7 +2652,6 @@ local function placeIn(band, width, left, right, opts, role)
         if k > 1 then at = at + gapOf(R[k - 1], it) end
     end
     local rightUsed = #R > 0 and (at + LAY.ITEM_GAP) or 0
-    -- the left side; a filling item takes what the others leave
     local used, fillItem = 0, nil
     for k, it in ipairs(Lf) do
         if k == 1 and isText(it.f) then used = LAY.TEXT_X end
@@ -2895,8 +2672,7 @@ local function placeIn(band, width, left, right, opts, role)
     end
     for _, it in ipairs(R) do it.f.layoutRole, it.f.layoutBand = role, band end
     for _, it in ipairs(Lf) do it.f.layoutRole, it.f.layoutBand = role, band end
-    -- a text tab that changes its width later (W.Tab:Fit) places this band again, and so does a new
-    -- width of the main window's page
+    -- a text tab that changes its width later (W.Tab:Fit) places this band again, and so does a new width of the main window's page
     local function again() placeIn(band, fixed, left, right, opts, role) end
     if not fixed then placedBands[band] = again end
     for _, it in ipairs(R) do if it.f.isTab then it.f.replace = again end end
@@ -2950,8 +2726,7 @@ function Scaffold:Line(i, fs)
     return fs
 end
 
--- A list row's cells (font strings, T.FONT.text unless a column says font) at the columns' places;
--- a column with cell = false gets none. row[key] is the cell.
+-- A list row's cells (font strings, T.FONT.text unless a column says font) at the columns' places; a column with cell = false gets none. row[key] is the cell.
 function W.Cells(row, cols)
     for _, c in ipairs(cols) do
         if c.cell ~= false then
@@ -3009,9 +2784,7 @@ end
 function Scaffold:List(rows, rowH, build, fill, opts)
     opts = opts or {}
     local top = opts.top or self.listTop or self.top or 0
-    -- opts.fill: as many rows as fit down to the content's lower end (p:Bottom()), at least rows; the
-    -- room the footer's explanations left when they moved behind the "i" (D-67) goes to the list, and
-    -- it follows the main window's height (W.FillTo, D-68)
+    -- opts.fill: as many rows as fit down to the content's lower end (p:Bottom()), at least rows; room the footer's explanations left when moved behind the "?" goes to the list (W.FillTo, D-68)
     local fillTo = opts.fill and not self.pageW
     local list = W.List(self, rows, rowH, build, fill, opts)
     if fillTo then W.FillTo(list, self, top, rows, rowH) end
@@ -3070,13 +2843,11 @@ function Scaffold:Footer(spec)
         local h = LAY.LINE_H * lines
         local fs = self[name] or W.Text(foot, T.FONT.hint, nil, lines > 1)
         if help then
-            -- an explanation (D-67): not drawn; the window's "?" shows it (W.HelpLines). The page
-            -- keeps writing it as before.
+            -- an explanation (D-67): not drawn; the window's "?" shows it (W.HelpLines)
             fs:ClearAllPoints()
             fs:Hide()
             if not fs.isHelp then
-                -- a page that shows or hides the line (a view without it) now switches it in the "i"
-                -- only: the line itself stays hidden and unanchored
+                -- a page that shows or hides the line now switches it in the "?" only: the line itself stays hidden and unanchored
                 fs.isHelp = true
                 fs.Show = function(line) line.helpOff = nil end
                 fs.Hide = function(line) line.helpOff = true end
@@ -3142,8 +2913,7 @@ function Scaffold:Detail(opts)
     d:SetPoint("TOPLEFT", LAY.SPLIT_X, top)
     d:SetPoint("TOPRIGHT", 0, top)
     d:SetHeight(opts.height or 200)
-    -- opts.follow: a list beside it whose height it keeps, also when the list fits the main window's
-    -- height again (W.FitLists, D-68)
+    -- opts.follow: a list beside it whose height it keeps, also when the list fits the main window's height again (W.FitLists, D-68)
     if opts.follow then
         local list, fit = opts.follow, opts.follow.Fit
         d:SetHeight(list:GetHeight())

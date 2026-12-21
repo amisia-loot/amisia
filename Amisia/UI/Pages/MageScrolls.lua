@@ -1,17 +1,13 @@
--- The page "Schriftrollen" (under Ausrüstung, for mages; others open it with /amisia schriftrollen):
--- WoW Forever's mage scrolls and the Comprehension skill ("Arkanes Verständnis"). Three views: the
--- untranslated scrolls per tier in the colour the own rank gives them (count in the bags), the
--- scrolls deciphering can give, and the library (the charm and the spells around it, the books a
--- librarian takes, the Friend of the Library quests). The chosen entry in the detail field, with a
--- waypoint where a place is known (the librarian, an own drop position). The rules live in
--- Gear/MageScrolls.lua.
+-- The page "Schriftrollen" (under Ausrüstung, for mages; others via /amisia schriftrollen): WoW Forever's mage scrolls and
+-- the Comprehension skill. Views: untranslated scrolls per tier, what deciphering can give, and the library; the chosen
+-- entry in the detail field with a waypoint where a place is known. Rules live in Gear/MageScrolls.lua.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, MS, T = ns.W, ns.MageScrolls, ns.Theme
 local GREY, GREEN, LABEL = T.GREY, T.GREEN, T.LABEL
 local ICON = "Interface\\Icons\\INV_Scroll_03"
--- rows of 22 from the head row to the footer (two hint lines and the data line): 26 + 18 x 22 = 422 of 426
+-- rows of 22 from the head row to the footer: 26 + 18 x 22 = 422 of 426
 local ROWS, ROW_H = 18, 22
 local QUALITY = T.QUALITY_HEX
 local COLORS = { orange = "ffff8040", yellow = "ffffff00", green = "ff40bf40", grey = "ff808080", red = "ffff2020", none = "ffffffff" }
@@ -20,8 +16,8 @@ local COLOR_WORD = { orange = ns.N_("orange"), yellow = ns.N_("gelb"), green = n
 local VIEWS = { { "scrolls", ns.N_("Schriftrollen") }, { "results", ns.N_("Ergebnisse") }, { "library", ns.N_("Bibliothek") } }
 
 local page
-local view = "scrolls"   -- kept until logout
-local chosen = {}        -- view -> key of the chosen entry
+local view = "scrolls" -- kept until logout
+local chosen = {} -- view -> key of the chosen entry
 local nameMissing = false
 
 local function color(c, text) return ("|c%s%s|r"):format(c, text) end
@@ -57,9 +53,6 @@ local function knownText(spell)
     return ""
 end
 
----------------------------------------------------------------------------
--- The entries of a view
----------------------------------------------------------------------------
 local function entries(v)
     local out = {}
     if v == "scrolls" then
@@ -130,9 +123,6 @@ local function fillRow(r, e)
     end
 end
 
----------------------------------------------------------------------------
--- The detail field
----------------------------------------------------------------------------
 local function scrollDetail(s)
     local lines, rank = {}, MS.Rank()
     local t = MS.Tier(s.tier)
@@ -257,9 +247,6 @@ local function showDetail(f, e)
     if d.point then d.go:Enable() else d.go:Disable() end
 end
 
----------------------------------------------------------------------------
--- Build and refresh
----------------------------------------------------------------------------
 local function refresh(f)
     f.view:SetValue(view)
     local rank, max = MS.Rank()
@@ -326,7 +313,6 @@ end
 local function create(parent)
     local f = W.Page(parent)
     page = f
-    -- the head row: the view and its counts, the own rank at the right
     local top = f:Bands({ "row" })
     f.view = W.Choice(f, 120, function(v)
         view = v
@@ -340,7 +326,6 @@ local function create(parent)
     f.rank = W.Text(f, T.FONT.head, 230)
     f.rank:SetJustifyH("RIGHT")
     f:Place(1, { f.view, { f.counts, fill = true } }, { f.rank })
-    -- the hint takes two lines when it needs them, the data line under it
     f:Footer({ { "hint", lines = 2, help = true }, { "data", help = true } })
 
     f.list = f:List(ROWS, ROW_H, function(r)
@@ -355,7 +340,6 @@ local function create(parent)
         r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end, fillRow, { fill = true, top = top, width = T.LAYOUT.SPLIT_LIST_W })
 
-    -- the chosen entry in the inset beside the list, as high as the list
     local d = f:Detail({ top = top, follow = f.list })
     f.detail = d
     d.go = W.Button(d, L["Wegpunkt"], 70, function()

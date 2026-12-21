@@ -1,12 +1,9 @@
--- The card "Upgrades: <Slot>" beside the character window (F-125, D-56): a right-click on a slot of
--- the game's character window shows the best items of that slot for the own character, with the own
--- source chips and play style (ns.BisRanking). A click on a row sets the map target, Ctrl the try-on,
--- Shift the chat link, the right button the menu of the targets; "Im Ausrüstungsplaner" opens
--- the planner page on the slot (D-80). Escape or a second right-click closes it.
---
--- Amisia only hooks the game's slot buttons (HookScript after the game's own click, which uses an
--- item with a use effect): on such an item a plain right-click is left to the game, Alt + right-click
--- opens the card on every slot. Nothing is equipped, nothing is sent. Setting bis.slotClick.
+-- The card "Upgrades: <Slot>" beside the character window (F-125, D-56): a right-click on a slot of the game's character
+-- window shows the best items of that slot for the own character with the own source chips and play style (ns.BisRanking).
+-- A row click sets the map target, Ctrl the try-on, Shift the chat link, the right button the menu of the targets;
+-- "Im Ausrüstungsplaner" opens the planner on the slot (D-80). Escape or a second right-click closes it.
+-- Amisia only hooks the game's slot buttons (HookScript after the game's own click, which uses an item with a use effect): on
+-- such an item a plain right-click is left to the game, Alt + right-click opens the card on every slot. Nothing is equipped or sent. Setting bis.slotClick.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,7 +13,6 @@ local Gear = ns.Gear
 local C = T.SLOTCARD
 local GREY, GREEN = T.GREY, "|cff4fd06a"
 local QUESTION = 134400
--- the game's slot buttons by inventory slot (PaperDollItemSlotButton)
 local BUTTONS = {
     [1] = "CharacterHeadSlot", [2] = "CharacterNeckSlot", [3] = "CharacterShoulderSlot", [15] = "CharacterBackSlot",
     [5] = "CharacterChestSlot", [9] = "CharacterWristSlot", [10] = "CharacterHandsSlot", [6] = "CharacterWaistSlot",
@@ -28,7 +24,7 @@ local SLOT_OF_INV = {}
 for _, sl in ipairs(Gear.SLOTS) do SLOT_OF_INV[sl.inv] = sl end
 
 local card
-local hooked = {}   -- [button] = true
+local hooked = {}
 
 local function K() return ns.GearPageKit end
 
@@ -57,7 +53,6 @@ local function fillRow(r, e, o)
         return
     end
     r.icon:SetTexture(ns.Gear.Icon(e.id) or QUESTION)
-    -- an epic world drop (D-59 Nachtrag): its tag after the name, as in the planner
     r.name:SetText((e.own and (T.GOLD_TEXT .. "* |r") or "") .. K().itemText(e.id)
         .. (e.world and ("  " .. T.ORANGE .. L["Weltdrop"] .. "|r") or ""))
     r.src:SetText(e.owned and K().OWNED_TEXT[e.owned] or K().sourceText(e.id, o, e.pick))
@@ -75,13 +70,11 @@ local function rowClick(self, button)
         return
     end
     if K().modifiedClick(e.id) then return end
-    -- the waypoint to its source: the map is the module Dungeons & Raids' (F-228)
     if not ns.MapSetTarget then return end
     local ok, why = ns.MapSetTarget(e.id)
     if not ok and why then ns.msg(why) end
 end
 
--- The planner on the card's slot (its suggestions, D-80); the card closes.
 local function openGoals()
     if ns.ShowPlanner then ns.ShowPlanner("suggest", nil, card.slot) end
     card:Hide()
@@ -100,7 +93,6 @@ local function build()
     card.title:SetPoint("TOPLEFT", C.PAD, -C.PAD)
     card.close = W.ResetButton(card, C.CLOSE, function() card:Hide() end)
     card.close:SetPoint("TOPRIGHT", -C.PAD / 2, -C.PAD / 2)
-    -- the enchantment of the worn item (F-128): a click opens the goals window on the slot
     card.ench = CreateFrame("Button", nil, card)
     card.ench:SetSize(C.W - 2 * C.PAD, C.ENCH_H)
     card.ench.text = W.Text(card.ench, T.FONT.hint, C.W - 2 * C.PAD)
@@ -208,13 +200,11 @@ end
 local function onSlotClick(self, button)
     if button ~= "RightButton" or not ns.Get("bis.slotClick") then return end   -- l10n-ok: setting key
     if CursorHasItem and CursorHasItem() then return end
-    -- Shift + right-click socketing and Ctrl + right-click stay the game's
     if (IsShiftKeyDown and IsShiftKeyDown()) or (IsControlKeyDown and IsControlKeyDown()) then return end
     local inv = self.GetID and self:GetID()
     local sl = SLOT_OF_INV[inv]
     if not sl then return end
     local alt = IsAltKeyDown and IsAltKeyDown()
-    -- the game used an item with a use effect: only Alt opens the card there
     if not alt and hasUse(inv) then return end
     ns.ShowSlotCard(sl.key, self)
 end
@@ -232,7 +222,6 @@ local function tipLine(self)
     GameTooltip:Show()
 end
 
--- Hooks the game's slot buttons once they exist; the count of those found (the self-test reads it).
 function ns.SlotCardHook()
     local n = 0
     for _, name in pairs(BUTTONS) do
@@ -246,8 +235,7 @@ function ns.SlotCardHook()
             end
         end
     end
-    -- the game calls the slot's OnEnter directly when a modifier changes (Alt: the item flyout); the
-    -- tooltip it builds then has no line of the hook above
+    -- the game calls the slot's OnEnter directly when a modifier changes (Alt: the item flyout); the tooltip it builds then has no line of the hook above
     if not hooked.onEnter and type(_G.PaperDollItemSlotButton_OnEnter) == "function" and hooksecurefunc then
         hooked.onEnter = true
         hooksecurefunc("PaperDollItemSlotButton_OnEnter", ns.Perf.Wrap("Hook PaperDollItemSlotButton_OnEnter", tipLine))
@@ -256,7 +244,6 @@ function ns.SlotCardHook()
 end
 
 ns.OnEvent("PLAYER_LOGIN", function() ns.SlotCardHook() end)
--- once per frame: a gear set swap changes up to 19 slots in one frame
 local fillDue = false
 local function fillSoon()
     if fillDue then return end

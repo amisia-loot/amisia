@@ -1,20 +1,12 @@
--- Amisia group loot roll log: who chose Need, Greed, Disenchant or Pass on a group loot item, the
--- numbers and who won. START_LOOT_ROLL opens an entry (the item from GetLootRollItemLink), the roll
--- lines of CHAT_MSG_LOOT ("X has selected Need for: [item]", "Need Roll - 87 for [item] by X",
--- "X won: [item]", built from the client's own LOOT_ROLL_* texts) fill it, LOOT_ROLLS_COMPLETE closes
--- it. Where the client has C_LootHistory (Forever: the roll list of the loot history frame),
--- LOOT_HISTORY_UPDATE_DROP reads the whole drop at once; a name or value that is secret (a boss
--- fight on Forever) is never stored: the drop is read again every few seconds until it is readable
--- (at most READ_FOR seconds).
--- The entries go into the running raid recording (s.rolls), else into a dungeon run of the instance
--- (AmisiaDB.groupRolls.runs; outside an instance: of the zone). Caps: MAX_ITEMS per raid or run,
--- MAX_PLAYERS per item, MAX_RUNS runs.
---
--- Every result fires GROUP_ROLL (container, entry): Raid/GroupAwards.lua makes the winner of a raid an award.
---
--- entry = { item, q = quality, t, roll = rollID, handle = lootHandle, hk = "encounter:lootListKey", done, win = name,
---           all = everyone passed, wait = a secret value waits, by = { [name] = { c = N|O|T|G|D|P, r = number, cls } } }
--- run   = { id, zone, instanceID, start, last, rolls = { entry ... } }
+-- Amisia group loot roll log: who chose Need, Greed, Disenchant or Pass on a group loot item, the numbers and who won.
+-- START_LOOT_ROLL opens an entry, the roll lines of CHAT_MSG_LOOT (built from the client's LOOT_ROLL_* texts) fill it,
+-- LOOT_ROLLS_COMPLETE closes it. With C_LootHistory (Forever) LOOT_HISTORY_UPDATE_DROP reads the whole drop at once; a secret name or
+-- value (boss fight on Forever) is never stored: the drop is read again every few seconds (at most READ_FOR) until readable.
+-- Entries go into the running raid recording (s.rolls), else a dungeon run of the instance (AmisiaDB.groupRolls.runs; outside an
+-- instance of the zone). Caps: MAX_ITEMS per raid or run, MAX_PLAYERS per item, MAX_RUNS runs. Every result fires GROUP_ROLL
+-- (container, entry): GroupAwards.lua makes the winner of a raid an award.
+-- entry = { item, q, t, roll = rollID, handle, hk = "encounter:lootListKey", done, win, all = everyone passed, wait = a secret value waits,
+-- by = { [name] = { c = N|O|T|G|D|P, r = number, cls } } }; run = { id, zone, instanceID, start, last, rolls = { entry ... } }
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -30,7 +22,6 @@ local MATCH_FOR = 15 * 60     -- seconds: a chat line belongs to an entry of its
 local READ_EVERY = 2          -- seconds between reads of a history drop that still waits
 local READ_FOR = 300          -- seconds a history drop is read again at most
 
--- Enum.EncounterLootDropRollState -> choice (4 NoRoll: not chosen yet)
 local STATE = { [0] = "N", [1] = "O", [2] = "T", [3] = "G", [5] = "P" }
 local CHOICE_TEXT = { N = ns.N_("Bedarf"), O = ns.N_("Bedarf (Zweitspec)"), T = ns.N_("Transmog"), G = ns.N_("Gier"),
     D = ns.N_("Entzaubern"), P = ns.N_("Passen") }
@@ -39,9 +30,6 @@ function GR.ChoiceText(c) return L[CHOICE_TEXT[c] or "?"] end
 
 local plainNumber, plainText = ns.PlainNumber, ns.PlainText
 
----------------------------------------------------------------------------
--- Where the entries go
----------------------------------------------------------------------------
 local function store()
     if not AmisiaDB then return nil end
     local g = AmisiaDB.groupRolls
@@ -52,7 +40,6 @@ local function store()
     return g
 end
 
--- The dungeon runs, oldest first.
 function GR.Runs()
     local g = store()
     return g and g.runs or {}
@@ -68,7 +55,6 @@ local function place()
     return name or "?", id or 0
 end
 
--- The raid recording or the run of this place, made when create; nil when the log is off.
 local function container(create)
     if not ns.Get("raidlog.groupRolls") then return nil end
     local s = ns.Active and ns.Active()
@@ -103,7 +89,6 @@ local function newEntry(c, item, link)
     return add(c, { item = item, q = link and ns.LinkQuality(link) or nil, t = time(), by = {} })
 end
 
--- The entries of a raid or run, newest first.
 function GR.Entries(c)
     local out = {}
     local list = type(c) == "table" and type(c.rolls) == "table" and c.rolls or {}
@@ -126,8 +111,7 @@ local function count(by)
     return n
 end
 
--- The key of name in by: the same spelling, else the one key ns.SameName matches ("Anna" and "Anna
--- Sturmwind": the chat line and the loot history spell a name differently); nil for none or two.
+-- The key of name in by: the same spelling, else the one key ns.SameName matches (chat line and loot history spell a name differently); nil for none or two.
 local function keyIn(by, name)
     if by[name] then return name end
     local hit
@@ -141,8 +125,7 @@ local function keyIn(by, name)
 end
 GR._keyIn = keyIn
 
--- Notes a choice (and number) of name; an entry full of names takes no new one. One player is one
--- row, under the fullest spelling heard.
+-- Notes a choice (and number) of name; an entry full of names takes no new one. One player is one row, under the fullest spelling heard.
 local function note(c, e, name, choice, roll, cls)
     local k = keyIn(e.by, name)
     if k and k ~= name and name:find(" ", 1, true) and not k:find(" ", 1, true) then
@@ -168,9 +151,6 @@ local function finish(c, e, winner)
     ns.Fire("GROUP_ROLL", c, e)
 end
 
----------------------------------------------------------------------------
--- START_LOOT_ROLL, LOOT_ROLLS_COMPLETE, LOOT_ITEM_ROLL_WON
----------------------------------------------------------------------------
 local function itemOf(link)
     link = plainText(link)
     return link and tonumber(link:match("item:(%d+)")) or nil
@@ -202,7 +182,6 @@ local function onComplete(handle)
     if ns.Refresh then ns.Refresh() end
 end
 
--- The entry of a roll of this moment by the client's roll id, or nil (the log is off, nothing read).
 function GR.EntryOf(rollID)
     local c = container(false)
     for i = #(c and c.rolls or {}), 1, -1 do
@@ -212,12 +191,8 @@ function GR.EntryOf(rollID)
     return nil
 end
 
----------------------------------------------------------------------------
--- The roll lines of CHAT_MSG_LOOT
----------------------------------------------------------------------------
--- { global, kind, choice, fields }: fields names the matcher's captures in order (name, link, roll);
--- "self" lines are the player's own. Most specific first: a plain line would also take a longer one,
--- and "%s passed on: %s" the line "Everyone passed on: [item]".
+-- The roll lines of CHAT_MSG_LOOT: { global, kind, choice, fields } (fields names the matcher's captures in order; "self" lines are
+-- the player's own). Most specific first: a plain line would also take a longer one ("%s passed on: %s" vs "Everyone passed on: [item]").
 local LINES = {
     { "LOOT_ROLL_WON_NO_SPAM_NEED", "won", "N", { "name", "roll", "link" } },
     { "LOOT_ROLL_WON_NO_SPAM_GREED", "won", "G", { "name", "roll", "link" } },
@@ -259,7 +234,6 @@ local function getMatchers()
     return matchers
 end
 
--- A roll line as { kind, choice, name, item, roll }, or nil.
 function GR.ParseLine(text)
     if type(text) ~= "string" or not text:find("item:", 1, true) then return nil end
     for _, m in ipairs(getMatchers()) do
@@ -276,9 +250,8 @@ function GR.ParseLine(text)
     return nil
 end
 
--- The entry a chat line of item belongs to: open entries first (choices and numbers: the newest
--- without that name's choice; a winner: the oldest without a winner), else for a choice the newest
--- young entry still without that name. nil: make a new one (fresh) or drop the line (false).
+-- The entry a chat line of item belongs to: open entries first (choices: the newest without that name's choice; a winner: the oldest
+-- without one), else for a choice the newest young entry without that name. nil: make a new one (fresh) or drop the line (false).
 local function entryFor(c, item, kind, name)
     local t = time()
     local open, recent = {}, {}
@@ -327,9 +300,6 @@ local function onChat(text)
     if ns.Refresh then ns.Refresh() end
 end
 
----------------------------------------------------------------------------
--- C_LootHistory (Forever)
----------------------------------------------------------------------------
 local pending = {}   -- "enc:key" -> { enc, key, since }
 local reading = false
 
@@ -350,7 +320,6 @@ local function readDrop(enc, key)
         if x.hk == hk then e = x end
     end
     if not e then
-        -- the entry START_LOOT_ROLL opened for this item, while no history drop has it yet
         for i = #c.rolls, 1, -1 do
             local x = c.rolls[i]
             if x.item == item and not x.hk and not x.done and time() - x.t <= MATCH_FOR then e = x break end
@@ -377,7 +346,6 @@ local function readDrop(enc, key)
     local w = type(info.winner) == "table" and info.winner or nil
     local winner = w and plainText(w.playerName)
     if w and type(w.playerName) ~= "nil" and not winner then complete = false end
-    -- the result: closed only once every value was read (a waiting entry is read again)
     if all == true then e.all = true elseif winner then e.win = keyIn(e.by, ns.FullName(winner)) or ns.FullName(winner) end
     if complete and (e.all or e.win) then e.done = true end
     e.wait = (not complete) or nil
@@ -419,7 +387,6 @@ local function onHistory(enc, key)
     end
 end
 
--- the own win (the client's toast): the winner and the number
 local function onWon(link, _, rollType, roll)
     local item = itemOf(link)
     local c = item and container(false)
@@ -444,11 +411,8 @@ ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
     end
 end)
 
----------------------------------------------------------------------------
--- The export: one R line per entry of a raid
----------------------------------------------------------------------------
--- R <itemID> <epoch> <W|A|O> <winner|-> <name>:<N|O|T|G|D|P|?>[:<roll>] ...
--- W: a winner, A: everyone passed, O: open (no result seen). Inside the S..E block of the raid.
+-- The export: one R line per entry of a raid, inside its S..E block:
+-- R <itemID> <epoch> <W|A|O> <winner|-> <name>:<N|O|T|G|D|P|?>[:<roll>] ... (W winner, A everyone passed, O open)
 function ns.GroupRollLines(s, lines, used)
     local list = type(s.rolls) == "table" and s.rolls or {}
     for _, e in ipairs(list) do

@@ -9,7 +9,7 @@ local W, T = ns.W, ns.Theme
 local GOLD = W.GOLD
 local W_WIDTH, W_HEIGHT = 820, 640
 local PORTRAIT = "Interface\\AddOns\\Amisia\\Media\\Icons\\Amisia"
--- the class row starts right of the portrait (it reaches x 57, y -55), the spec chips 26 px after it
+-- the class row starts right of the portrait, the spec chips 26 px after it
 local CLASS_X, SPEC_X = 64, 408
 local ROW_H = 26
 local SLOT_W = 92
@@ -64,8 +64,7 @@ function Gear.ColumnOf(level)
     return #Gear.COLUMNS
 end
 
--- The level a column is planned for: its upper end, but in the column the player is in, the
--- player's own level, so nothing shows that needs a level (or a quest) they have not reached yet.
+-- The level a column is planned for: its upper end, but in the player's own column the player's level, so nothing shows that needs a level they lack.
 function Gear.ColumnLevel(col, class)
     local lo, hi = Gear.COLUMNS[col][1], Gear.COLUMNS[col][2]
     local my = UnitLevel and UnitLevel("player") or 0
@@ -103,9 +102,7 @@ local function coloredName(id)
     return ("|c%s%s|r"):format(QUALITY[q] or QUALITY[1], name or Gear.ScanName(id) or (row and row.name) or ("Item " .. id))
 end
 
----------------------------------------------------------------------------
 -- Widgets (Widgets.lua loads before this file)
----------------------------------------------------------------------------
 
 local text, flat, border, setBorderColor = W.Text, W.Flat, W.Border, W.SetBorderColor
 
@@ -120,12 +117,9 @@ local function qualityRGB(q)
     return tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255
 end
 
----------------------------------------------------------------------------
 -- Tooltip
----------------------------------------------------------------------------
 
--- pick: the BiS pick the option is (Gear.Best's e.pick), shown with its note; its source stands in
--- when the data knows none.
+-- pick: the BiS pick the option is (Gear.Best's e.pick), shown with its note; its source stands in when the data knows none.
 local function showItemTooltip(owner, id, score, extra, pick)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local _, link = itemInfo(id)
@@ -171,19 +165,15 @@ local function itemClick(id)
     return false
 end
 
----------------------------------------------------------------------------
 -- Computing
----------------------------------------------------------------------------
 
--- One column through ns.BisFor (Bis.lua): the same calculation as the simulation, with the
--- table's faction and source switches.
+-- One column through ns.BisFor (Bis.lua): the simulation's calculation with the table's faction and source switches.
 local function bestOf(col)
     local o = opts(col)
     return ns.BisFor(o.class, o.spec, o.level, o)
 end
 
--- What the results were computed for: the BiS stamp (gear, talents, settings, item data) and the
--- window's choices. A reopen or a click that changes none of them computes nothing.
+-- What the results were computed for: the BiS stamp (gear, talents, settings, item data) and the window's choices. A reopen or click that changes none computes nothing.
 local computedKey
 local function computeKey()
     local g = settings()
@@ -220,9 +210,7 @@ local function equippedScore(slot, col)
     return Gear.ScoreLink(link, slot.key, opts(col)), link
 end
 
----------------------------------------------------------------------------
 -- Overview
----------------------------------------------------------------------------
 
 local function buildOverview(parent)
     local f = CreateFrame("Frame", nil, parent)
@@ -239,7 +227,6 @@ local function buildOverview(parent)
         h.label:SetJustifyH("CENTER")
         local lo, hi = Gear.COLUMNS[c][1], Gear.COLUMNS[c][2]
         h.label:SetText(lo == hi and tostring(lo) or (lo .. "-" .. hi))
-        -- the own level range glows like a chosen row of the recipe list
         h.mark = W.SelectBar(h)
         local hl = h:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
@@ -282,7 +269,6 @@ local function buildOverview(parent)
             b.up:SetPoint("TOPRIGHT", 2, 2)
             b.up:SetColorTexture(0.3, 0.9, 0.4, 1)
             b.up:Hide()
-            -- the own character has it (worn, bags or bank)
             b.own = b:CreateTexture(nil, "OVERLAY")
             b.own:SetSize(11, 11)
             b.own:SetPoint("TOPLEFT", -2, 2)
@@ -329,7 +315,6 @@ local function fillOverview()
     for c, h in ipairs(colHeads) do
         if c == myCol and g.class == myClass then h.mark:Show() else h.mark:Hide() end
     end
-    -- the own play style (F-124) keeps the upgrade dot off items it leaves out
     local own = g.class == myClass and ns.PlayStyle and ns.PlayStyle.Count() > 0 and ns.BisOpts() or nil
     for r, slot in ipairs(Gear.SLOTS) do
         for c, b in ipairs(cells[r]) do
@@ -350,7 +335,6 @@ local function fillOverview()
                 local row = Gear.Item(e[1])
                 b.lvl:SetText(row and row[4] > 0 and row[4] or "")
                 b.empty:Hide()
-                -- only upgrades over what the player wears, in the player's own range
                 local mine, link = nil, nil
                 if c == myCol then mine, link = equippedScore(slot, c) end
                 if mine and own and ns.PlayStyle.Blocks(e[1], own) then mine = nil end
@@ -375,9 +359,7 @@ local function fillOverview()
     end
 end
 
----------------------------------------------------------------------------
 -- List of one range
----------------------------------------------------------------------------
 
 local LIST_W = 540
 
@@ -499,7 +481,6 @@ local function fillList()
             if mine and link and ns.ItemID(link) ~= e[1] then
                 local gain = e[2] - mine
                 b.score:SetText(gain >= 1 and ("|cff4fd06a+%d|r"):format(math.floor(gain + 0.5)) or ("%.0f"):format(e[2]))
-                -- a percentage only means something when the worn item scores at all
                 b.note = L["Angelegt: %.0f, dieses Item: %.0f%s"]:format(mine, e[2],
                     mine >= 20 and ("  (%+d %%)"):format(math.floor(gain / mine * 100 + 0.5)) or "")
             else
@@ -519,7 +500,6 @@ local function fillList()
         end
     end
 
-    -- alternatives for the selected slot
     local slotName
     for _, s in ipairs(Gear.SLOTS) do if s.key == selSlot then slotName = s.name end end
     altPanel.title:SetText(L["Alternativen: %s"]:format(slotName or ""))
@@ -551,9 +531,7 @@ local function fillList()
     end
 end
 
----------------------------------------------------------------------------
 -- Frame
----------------------------------------------------------------------------
 
 local function updateControls()
     local g = settings()
@@ -616,8 +594,7 @@ local function updateStatus()
     if not res then statusText:SetText("") end
 end
 
--- recompute: false keeps the results; otherwise they are computed when their key changed (force:
--- always).
+-- recompute: false keeps the results; otherwise computed when their key changed (force: always).
 function ns.GearRefresh(recompute, force)
     if not F or not F:IsShown() then return end
     if recompute ~= false then compute(force) end
@@ -650,16 +627,13 @@ Gear.OnData(function()
 end)
 
 local function build()
-    -- the client's portrait frame with the Amisia portrait and the profession ground; the strata of
-    -- the main window (FULLSCREEN), below roll and soft-reserve windows (FULLSCREEN_DIALOG). The
-    -- side tab of the main window follows it.
+    -- the client's portrait frame with the Amisia portrait and the profession ground; the strata of the main window (FULLSCREEN), below roll and soft-reserve windows (FULLSCREEN_DIALOG). The side tab follows it.
     F = W.Window("AmisiaGearFrame", W_WIDTH, W_HEIGHT, { portrait = PORTRAIT, strata = "FULLSCREEN",
         background = "Profession-Background-Overview",
         onShow = function() ns.GearRefresh(true) end,
         onVisibility = function() if ns.UpdateSideTabs then ns.UpdateSideTabs() end end })
     F:SetPoint("CENTER")
 
-    -- class row, right of the portrait
     for i, token in ipairs(ns.GEAR_WEIGHTS.order) do
         local b = CreateFrame("Button", nil, F)
         b:SetSize(30, 30)
@@ -682,7 +656,6 @@ local function build()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         classButtons[token] = b
     end
-    -- spec chips (placed in updateControls)
     for i = 1, 4 do
         local b = W.Tab(F, "", nil)   -- the specs as text tabs (D-67)
         b:SetScript("OnClick", function(self)
@@ -695,14 +668,12 @@ local function build()
     -- second row: weighting, faction, sources
     -- weighting and faction switch on a click: quiet links naming the value (D-67)
     kindButton = W.Link(F, "", function()
-        -- round through the weightings; "Eigene" only where the shown spec has a chosen own set (F-230)
         local g = settings()
         local spec = g.specs[g.class] or (Gear.Specs(g.class)[1] or {}).key
         ns.Set("bis.kind", ns.NextKind(ns.Get("bis.kind"), Gear.OwnPick(g.class, spec) ~= nil))   -- l10n-ok: setting key
         ns.GearRefresh(true)
     end)
     kindButton:SetPoint("TOPLEFT", 14, -82)
-    -- the chip's own hover look stays
     kindButton:SetScript("OnEnter", function(self)
         self:SetOver(true)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -752,7 +723,6 @@ local function build()
         ns.GearRefresh(true)
     end)
     viewButtons.list:SetPoint("LEFT", viewButtons.overview, "RIGHT", T.TAB_GAP, 0)
-    -- the column steps: the client's dropdown button turned left and right
     F.prevCol = ns.W.ArrowButton(F, "left", 22, function()
         local g = settings()
         g.col = math.max(1, g.col - 1)
@@ -794,7 +764,6 @@ local function build()
     statusText = text(F, T.FONT.hint, W_WIDTH - 28)
     statusText:SetPoint("BOTTOMLEFT", 14, 10)
 
-    -- the parts the layout tests read
     F.classButtons, F.specButtons, F.filterButtons = classButtons, specButtons, filterButtons
     F.kindButton, F.factionButton, F.viewButtons, F.mine = kindButton, factionButton, viewButtons, mine
     F.raidHint = raidHint
@@ -811,7 +780,6 @@ end
 
 function ns.ToggleGearFrame()
     if not Gear.Available() then
-        -- the data files load only in WoW Forever (TOC load condition)
         ns.msg(L["Die Ausrüstungstabelle ist nicht verfügbar."])
         return
     end
@@ -839,7 +807,6 @@ function ns.GearDebug(arg)
     end
     table.sort(parts)
     ns.msg(("%d: %s"):format(id, table.concat(parts, " ")))
-    -- what the client itself answered, so a stat name the planner does not know shows up
     local raw = C_Item.GetItemStats(arg:find("item:") and arg or ("item:" .. id))
     if raw then
         local rawParts = {}

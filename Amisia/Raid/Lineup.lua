@@ -1,20 +1,13 @@
--- Amisia lineup (Raid-Aufstellung, D-41): an officer pastes the sign-up list of a raid night (the
--- block #AMISIA-RAID, plain "Name Rolle" lines, the text of a sign-up bot or the JSON of one of its events,
--- F-223), Amisia matches every
--- name against the guild roster (then the group and the friend list), guesses missing roles,
--- divides the sign-ups into groups by simple rules, keeps what the officer holds in place, and puts
--- the bench on the evening's bench (ns.BenchAdd). Saved per raid night in AmisiaDB.lineup.
--- Inviting (part C, Raid/LineupInvite.lua) and sorting the groups in the game (part D,
--- Raid/LineupSort.lua) are files of their own (F-084); nothing here invites, sorts or sends.
--- Parts G and H (D-42): the invite list of a guild event of the game calendar (Raid/Calendar.lua,
--- read only) and the sign-ups raiders send from Amisia (Raid/Signup.lua) join the same night. One
--- row per name with the marks of its sources (L list, K calendar, A Amisia); the status is the
--- player's newest statement (Amisia's click time, the time Amisia saw the calendar status change; a
--- pasted list is older than both; Amisia wins within 2 minutes of the calendar); what the officer
--- did by hand (group, hold, bench, role) stays.
---
--- The pasted text is untrusted: colour codes and bars stripped, each line cut to 200 bytes, at most
--- 2000 lines read and 80 sign-ups taken, names without digits or control characters, 48 at most.
+-- Amisia lineup (Raid-Aufstellung, D-41): an officer pastes the sign-up list of a raid night (block #AMISIA-RAID, plain "Name Rolle"
+-- lines, a sign-up bot's text or the JSON of its event, F-223). Amisia matches every name against the guild roster (then group and friend
+-- list), guesses missing roles, divides the sign-ups into groups by simple rules, keeps what the officer holds in place and puts the bench
+-- on the evening's bench (ns.BenchAdd). Saved per night in AmisiaDB.lineup. Inviting (LineupInvite.lua) and sorting (LineupSort.lua) are
+-- files of their own (F-084); nothing here invites, sorts or sends. Parts G and H (D-42): the invite list of a guild calendar event
+-- (Calendar.lua) and the sign-ups raiders send (Signup.lua) join the same night. One row per name with source marks (L list, K calendar,
+-- A Amisia); the status is the player's newest statement (Amisia wins within 2 minutes of the calendar; a pasted list is older than
+-- both); what the officer did by hand (group, hold, bench, role) stays.
+-- The pasted text is untrusted: colour codes and bars stripped, each line cut to 200 bytes, at most 2000 lines read and 80 sign-ups
+-- taken, names without digits or control characters, 48 at most.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -35,11 +28,9 @@ local MAX_SETS = 12         -- saved templates (F-161)
 local SET_NAME_MAX = 30     -- bytes of a template's name
 ns.LINEUP_MAX_SETS = MAX_SETS
 local DAYS_AHEAD = 14       -- sign-ups from Amisia: tonight up to this many days ahead
--- statuses (st, d, ks): A signed up, B confirmed, V tentative, E standby, X declined or absent,
--- I invited, O no answer, G no longer in the calendar; Amisia's own: A, V, X
+-- statuses (st, d, ks): A signed up, B confirmed, V tentative, E standby, X declined or absent, I invited, O no answer, G no longer in the calendar; Amisia's own: A, V, X
 local CODES = { A = true, B = true, V = true, E = true, X = true, I = true, O = true, G = true }
 local OWN = { A = true, V = true, X = true }
--- these are not placed (shown grey at the bottom), unless the officer holds the player
 local OUT = { X = true, I = true, O = true, G = true }
 local SOURCES = { "L", "K", "A" }
 
@@ -47,19 +38,14 @@ ns.LINEUP_ROLES = { "T", "H", "M", "R" }
 local IS_ROLE = { T = true, H = true, M = true, R = true }
 local CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true, MAGE = true,
                   WARLOCK = true, DRUID = true }
--- a role from the class when the list names none (the spec, part A step 4); shown grey with "?"
 local GUESS = { WARRIOR = "M", ROGUE = "M", HUNTER = "R", MAGE = "R", WARLOCK = "R", PRIEST = "H", PALADIN = "H",
                 SHAMAN = "H", DRUID = "H" }
 ns.LINEUP_GUESS = GUESS
 ns.LINEUP_CLASSES = CLASSES
--- "DPS" in a list: melee or ranged by the class
 local DPS_ROLE = { WARRIOR = "M", ROGUE = "M", PALADIN = "M", SHAMAN = "M", DRUID = "M", HUNTER = "R", MAGE = "R",
                    WARLOCK = "R", PRIEST = "R" }
 
----------------------------------------------------------------------------
--- Words of a sign-up list (German and English, lower case, umlauts folded by norm)
----------------------------------------------------------------------------
--- the spelling Amisia compares: lower case, umlauts and their two-letter forms as the plain vowel
+-- Words of a sign-up list (German and English, lower case, umlauts folded by norm): the spelling Amisia compares
 local function norm(s)
     s = ns.Fold(s)
     s = s:gsub("\195\164", "a"):gsub("\195\182", "o"):gsub("\195\188", "u"):gsub("\195\159", "ss")
@@ -71,7 +57,6 @@ local WORDS = {}
 local function words(kind, value, list)
     for w in list:gmatch("%S+") do WORDS[norm(w)] = { kind = kind, v = value } end
 end
--- roles, specs that name a role, and their plurals
 words("role", "T", "tank tanks maintank offtank mt ot schutz prot protection")
 words("role", "H", "heiler heilerin heal heals healer healers heilung holy heilig resto restoration disc disziplin wiederherstellung") -- l10n-ok: list words the parser reads
 words("role", "M", "nahkampf nahkämpfer nahkaempfer melee melees mdps furor fury arms waffen enh enhancement verstärkung vergelter retri retribution feral wildheit") -- l10n-ok: list words the parser reads
@@ -99,23 +84,19 @@ for w in ("datum date zeit time uhrzeit uhr leader leitung raidleiter raidleader
 
 local function stripCodes(s) return ns.StripCodes(s, " ") end
 
--- A name of the block: "_" is the space; no digits, no control characters, not too long.
 local function cleanName(raw)
     local name = ns.FullName((tostring(raw or ""):gsub("_", " ")))
     if not name or #name > NAME_MAX or name:find("[%d%c|]") then return nil end
     return name
 end
--- F-165: the lists of the view "Rollen" (Raid/LineupRoles.lua) clean their names the same way
 ns.LineupCleanName = cleanName
 
--- A word of a name: letters (the bytes of umlauts and accents too), a dash or an apostrophe inside.
 local function nameWord(w)
     return #w <= NAME_MAX and w:find("^[%a\195-\197][%a\128-\197%-']*$") ~= nil and not w:find("%-%-")
 end
 
 local function keyword(w) return WORDS[norm(w)] end
 
--- What a heading or a keyword sets on a section or an entry.
 local function applyWord(e, kw)
     if kw.kind == "role" then e.r = e.r or kw.v
     elseif kw.kind == "class" then e.c = e.c or kw.v
@@ -126,8 +107,7 @@ local function applyWord(e, kw)
     end
 end
 
--- One line of text as a list of words: the bot's decorations gone (emoji, markdown, numbering,
--- times, mentions), parentheses kept only when they hold keywords ("Vulo (Tank)").
+-- One line of text as a list of words: the bot's decorations gone (emoji, markdown, numbering, times, mentions), parentheses kept only when they hold keywords.
 local function lineWords(s)
     s = s:gsub("%b()", function(x)
         local inner, all = x:sub(2, -2), true
@@ -139,7 +119,6 @@ local function lineWords(s)
         return (all and n > 0) and (" " .. inner .. " ") or " "
     end)
     s = s:gsub("%b[]", " "):gsub("%b{}", " ")
-    -- a separator ends a name ("Kim - Schurke", "Bob, Nahkampf"): it stays as the word ","
     s = s:gsub("[%(%)%[%]{}\"<>@]", " "):gsub("[,;/+=:!?]", " , "):gsub("%s%-+%s", " , ")
     local out = {}
     for w in s:gmatch("%S+") do
@@ -154,7 +133,6 @@ local function lineWords(s)
     return out
 end
 
--- Text decorations a sign-up bot or Discord adds, away; emoji codes become their word.
 local function cleanLine(raw)
     local s = stripCodes(raw:sub(1, MAX_LINE))
     s = s:gsub("<t:%-?%d+:?%a?>", " ")              -- timestamps
@@ -168,9 +146,8 @@ local function cleanLine(raw)
     return s
 end
 
--- The words of one sign-up: leading keywords (an emoji class), then the name (one or two words),
--- then keywords. A class word as the second word is kept twice: as the surname (n) and as the
--- class of the first name alone (n1, c1); the match decides. nil when it is no sign-up.
+-- The words of one sign-up: leading keywords, then the name (one or two words), then keywords. A class word as the second word is kept twice:
+-- as surname (n) and as class of the first name alone (n1, c1); the match decides. nil when no sign-up.
 local function parseWords(ws)
     local e = {}
     local i = 1
@@ -198,7 +175,6 @@ local function parseWords(ws)
         local kw = ws[k] ~= "," and keyword(ws[k])
         if kw then applyWord(e, kw) elseif ws[k] ~= "," then extra = extra + 1 end
     end
-    -- three or more words that are no keywords: a sentence or a heading, not a sign-up
     if #nameWords + extra >= 3 then return nil end
     local name = table.concat(nameWords, " ")
     if #name > NAME_MAX then return nil end
@@ -207,7 +183,6 @@ local function parseWords(ws)
     return e
 end
 
--- The section a heading opens: { r, c, d, b, a, m }; nil when the words are no heading.
 local function headingOf(ws)
     if #ws == 0 then return nil end
     local sec, any = {}, false
@@ -223,7 +198,6 @@ local function headingOf(ws)
 end
 
 local function blankEntry(e, sec)
-    -- the section's defaults where the line says nothing
     if sec then
         e.r = e.r or sec.r
         e.c = e.c or sec.c
@@ -237,10 +211,9 @@ local function blankEntry(e, sec)
 end
 
 -- Reads the block of the website or one written by hand:
---   #AMISIA-RAID 1 forever <yyyy-mm-dd> [<title ...>]
---   S <name with _> <T/H/M/R/-> [<class token or ->] [<B bench / ? maybe / ->] [<group 1-8 or ->]
---   #END
--- The group (pg) is what ns.LineupExport writes; the site's blocks have none.
+-- #AMISIA-RAID 1 forever <yyyy-mm-dd> [<title ...>]
+-- S <name with _> <T/H/M/R/-> [<class token or ->] [<B bench / ? maybe / ->] [<group 1-8 or ->]
+-- #END   (the group pg is what ns.LineupExport writes; the site's blocks have none)
 local function parseBlock(text)
     local res = { list = {}, skipped = 0, block = true }
     local head, read = false, 0
@@ -280,15 +253,12 @@ local function parseBlock(text)
     return res
 end
 
--- The sign-ups of a pasted event of the sign-up bot (its JSON, F-223, D-148; ns.CalBot.Read): each
--- { name, className, specName, roleName, status }. The name is read like a line of the bot's text
--- (parseWords); role, class and state come from the bot's own fields where the list knows the word
--- (its role first, then the class, then the spec). The bot's "class" also names the state (absence,
--- tentative, bench, late), "queued" is its waiting list. The night is the event's.
+-- The sign-ups of a pasted bot event (JSON, F-223, D-148; ns.CalBot.Read): each { name, className, specName, roleName, status }. The name is read
+-- like a line of the bot's text; role, class and state come from the bot's fields where the list knows the word (role first, then class, then
+-- spec). The bot's "class" also names the state (absence, tentative, bench, late), "queued" is its waiting list. The night is the event's.
 local BOT_WORD = { absence = "absent", queued = "bench", tentative = "tentative", late = "late" }
--- A template whose "classes" are the roles (Forever's "wowforever": Tank, Melee, Ranged, Healer; seen on a real
--- event 2026-11-29) names the class only through the spec: a spec of one class gives it. Protection, Holy and
--- Restoration belong to two classes each (the bot numbers the second: "Holy1") and give the role only.
+-- A template whose "classes" are roles (Forever's "wowforever": Tank, Melee, Ranged, Healer) names the class only through the spec: a spec of one
+-- class gives it. Protection, Holy and Restoration belong to two classes each (the bot numbers the second: "Holy1") and give the role only.
 local BOT_SPEC_CLASS = {}
 for class, specs in pairs({
     WARRIOR = "arms fury", PALADIN = "retribution", DRUID = "balance feral guardian", ROGUE = "assassination combat subtlety",
@@ -297,17 +267,14 @@ for class, specs in pairs({
 }) do
     for w in specs:gmatch("%S+") do BOT_SPEC_CLASS[w] = class end
 end
--- One sign-up (or slot of a raid plan) of the bot as an entry, or nil: the name read like a line of the
--- bot's text, then role, class and state from its fields.
+-- One sign-up (or raid plan slot) of the bot as an entry, or nil: name read like a line of the bot's text, then role, class and state from its fields.
 local function botEntry(su)
     local e
     if type(su) == "table" and type(su.name) == "string" then
-        -- a Discord name with a dot inside ("mal.within") is two words, as one with "_" is
         local ws = lineWords(cleanLine((su.name:gsub("(%w)%.(%w)", "%1 %2"))))
         e = parseWords(ws)
         if not e then
-            -- the field holds a name and nothing else: one that is a role, class or heading word
-            -- ("Holy", "Hunt", "Info") or has three words is still a name (its first two words)
+            -- the field holds a name and nothing else: a role, class or heading word ("Holy", "Hunt", "Info") or three words is still a name (first two words)
             local nameWords = {}
             for _, w in ipairs(ws) do
                 if w ~= "," and #nameWords < 2 then
@@ -323,7 +290,6 @@ local function botEntry(su)
     for _, key in ipairs({ "roleName", "className", "specName", "status" }) do
         local v = su[key]
         if type(v) == "string" and #v <= 40 then
-            -- "Holy1", "Protection1": the bot numbers specs of the same name
             for w in cleanLine(v):gsub("%d+", " "):gmatch("%S+") do
                 local kw = keyword(BOT_WORD[w:lower()] or w)
                 if kw then applyWord(e, kw) end
@@ -353,11 +319,9 @@ local function parseBot(data)
     return res
 end
 
--- The bot's raid plan (its composition of an event, F-282, D-213; ns.CalBot.ReadPlan): each slot a sign-up as
--- above (name, className, specName), in its group (groupNumber 1-8, the group the night's planner takes as the
--- block's, F-161); a slot of a group the plan calls bench ("Bench") goes on the bench. Slots in the order of
--- group and slot; a group past 8 stays unplaced. The plan names no date and no title of the raid (its title is
--- the tool's): the night is the one shown.
+-- The bot's raid plan (F-282, D-213; ns.CalBot.ReadPlan): each slot a sign-up as above, in its group (groupNumber 1-8, taken as the block's, F-161);
+-- a slot of a group the plan calls "Bench" goes on the bench. Order: group and slot; a group past 8 stays unplaced. The plan names no date or title:
+-- the night is the one shown.
 local function parsePlan(data)
     local res = { list = {}, skipped = 0, bot = true, plan = true }
     local benchGroup = {}
@@ -400,10 +364,8 @@ local function parsePlan(data)
     return res
 end
 
--- Reads a pasted list: the block, the JSON of a sign-up bot's event, else plain lines and a bot's
--- text. Returns { list = { entry },
--- date (block), title (block), skipped, over (sign-ups past 80), block } or nil and the reason.
--- An entry: { n = name, r, c, b, a (absent), m (maybe), n1/c1 (the name without a surname that is a
+-- Reads a pasted list: the block, a bot event's JSON, else plain lines and a bot's text. Returns { list = { entry }, date, title, skipped,
+-- over (sign-ups past 80), block } or nil and the reason. Entry: { n, r, c, b, a (absent), m (maybe), n1/c1 (the name without a surname that is a
 -- class word) }. A name written twice counts once (the first line).
 function ns.ParseLineup(text)
     if type(text) ~= "string" then return nil, L["Kein Name erkannt."] end
@@ -440,7 +402,6 @@ function ns.ParseLineup(text)
                 if h then
                     sec = h
                 elseif #ws > 0 then
-                    -- "Tanks: Vulo, Anna": a heading with its names on one line
                     local left, rest = s:match("^%s*([^:]-)%s*:%s*(.-)%s*$")
                     local lh = left and headingOf(lineWords(left))
                     if lh then
@@ -455,7 +416,6 @@ function ns.ParseLineup(text)
             end
         end
     end
-    -- doubles: the first line counts; at most 80 sign-ups
     local out, seen = {}, {}
     res.over = 0
     for _, e in ipairs(res.list) do
@@ -475,11 +435,7 @@ function ns.ParseLineup(text)
     return res
 end
 
----------------------------------------------------------------------------
--- Matching against the guild, the group and the friend list
----------------------------------------------------------------------------
--- Whether a and b (both normed) differ in one letter: one missing, one too many, one other, or two
--- neighbours swapped.
+-- Matching against the guild, the group and the friend list: whether a and b (both normed) differ in one letter (missing, extra, other, or two neighbours swapped).
 local function oneOff(a, b)
     local la, lb = #a, #b
     if a == b or math.abs(la - lb) > 1 then return false end
@@ -496,7 +452,6 @@ local function oneOff(a, b)
         return j == i + 1 and a:byte(i) == b:byte(j) and a:byte(j) == b:byte(i)
     end
     if la < lb then a, b, lb = b, a, la end
-    -- a is one longer: some byte of a left out gives b
     local i = 1
     while i <= lb and a:byte(i) == b:byte(i) do i = i + 1 end
     return a:sub(i + 1) == b:sub(i)
@@ -504,8 +459,7 @@ end
 
 local function firstOf(name) return name:match("^(%S+)") or name end
 
--- Everyone Amisia can tell apart: { people = { { name, class, online, level, guild } }, full = {},
--- first = {}, guild = bool (the guild roster was readable) }.
+-- Everyone Amisia can tell apart: { people = { { name, class, online, level, guild } }, full = {}, first = {}, guild = bool (guild roster readable) }.
 local function knownPeople()
     local k = { people = {}, full = {}, first = {}, lower = {}, guild = false }
     local function add(name, class, online, level, guild)
@@ -532,7 +486,6 @@ local function knownPeople()
         k.guild = true
         for _, m in ipairs(g) do add(m.name, m.class, m.online, m.level, true) end
     end
-    -- oneself: online, also without a guild (the bench check of a single officer)
     local _, myClass = UnitClass("player")
     add(ns.UnitFullName("player"), ns.Plain(myClass) or "", true, tonumber(ns.Plain(UnitLevel("player"))), not k.guild)
     for _, r in ipairs(ns.BenchGroupRows and (ns.BenchGroupRows()) or {}) do add(r.name, r.class, r.online, nil, false) end
@@ -550,8 +503,7 @@ local function names(list)
     return out
 end
 
--- The match of one list name: status (nil found, "l" likely, "a" ambiguous, "u" unknown, "g"
--- guest), the person (found, likely), the options (ambiguous).
+-- The match of one list name: status (nil found, "l" likely, "a" ambiguous, "u" unknown, "g" guest), the person (found, likely), the options (ambiguous).
 local function matchName(k, name, oneWordOnly)
     local key = norm(name)
     local hit = k.full[key]
@@ -566,7 +518,6 @@ local function matchName(k, name, oneWordOnly)
         if firsts and #firsts == 1 then return "l", firsts[1] end
         if firsts and #firsts > 1 then return "a", nil, names(firsts) end
     end
-    -- one letter off: the whole name, or the first name for a list name without surname
     local found = {}
     local single = not name:find(" ", 1, true)
     for _, p in ipairs(k.people) do
@@ -594,21 +545,17 @@ local function matchEntry(k, e)
     e.n1, e.c1 = nil, nil
     e.x, e.o = x, nil
     if p then
-        -- the list's spelling is kept only when it is more than another case
         if p.name:lower() ~= listName:lower() then e.n, e.s = p.name, listName else e.n, e.s = p.name, nil end
         if p.class then e.c = p.class end
     else
         e.n, e.s = fix or listName, fix and listName or nil
         if x == "a" then e.o = opts end
     end
-    -- a fix remembered earlier counts as confirmed
     if fix and x == "l" then e.x = nil end
 end
 
----------------------------------------------------------------------------
--- Storage: AmisiaDB.lineup = { v = 1, nights = { [yyyy-mm-dd] = { at, by, title, size, list } },
--- sets = { { name, at, by, size, list } } (the saved templates, F-161), roles (the view "Rollen", F-165) }
----------------------------------------------------------------------------
+-- Storage: AmisiaDB.lineup = { v = 1, nights = { [yyyy-mm-dd] = { at, by, title, size, list } }, sets = { { name, at, by, size, list } } (templates, F-161),
+-- roles (the view "Rollen", F-165) }
 local function db(create)
     local DB = AmisiaDB
     if type(DB) ~= "table" then return nil end
@@ -624,7 +571,6 @@ ns.LineupStore = db
 local function tonight() return ns.NightOf(time()) end
 ns.LineupTonight = tonight
 
--- The nights, newest first.
 function ns.LineupNights()
     local d = db(false)
     local out = {}
@@ -644,8 +590,7 @@ function ns.LineupNight(night, create)
     if not d then return nil end
     local n = d.nights[night]
     if not n and create then
-        -- a night older than the 8 kept would be trimmed at once: refused, so no caller reports a
-        -- list taken that is already gone (audit 2026-11-07)
+        -- a night older than the 8 kept would be trimmed at once: refused, so no caller reports a list taken that is already gone
         local all = ns.LineupNights()
         if #all >= MAX_NIGHTS and night < all[MAX_NIGHTS] then
             return nil, L["Nur die neuesten %d Nächte werden gespeichert; diese ist älter."]:format(MAX_NIGHTS)
@@ -657,10 +602,7 @@ function ns.LineupNight(night, create)
     return n
 end
 
----------------------------------------------------------------------------
--- Sources and the valid statement (parts G and H)
----------------------------------------------------------------------------
--- The source marks of an entry in the order L, K, A; an entry without marks came from a list.
+-- Sources and the valid statement (parts G and H): the source marks of an entry in the order L, K, A; none: came from a list.
 local function sourcesOf(e) return e.f or "L" end
 local function hasSrc(e, src) return sourcesOf(e):find(src, 1, true) ~= nil end
 local function withSrc(f, src, on)
@@ -673,9 +615,8 @@ local function withSrc(f, src, on)
 end
 ns.LineupHasSource = hasSrc
 
--- The player's valid statement: status, time (nil: none known), source. The pasted list counts as
--- older than every statement of the calendar or Amisia; a calendar status seen first (kt 0, no
--- change seen) is older than any Amisia click; within SAME_CLICK of each other Amisia counts.
+-- The player's valid statement: status, time (nil: none known), source. A pasted list is older than every calendar or Amisia statement; a
+-- calendar status seen first (kt 0) is older than any Amisia click; within SAME_CLICK of each other Amisia counts.
 local function statementOf(e)
     local st, t, src
     if e.d then st, t, src = e.d, -1, "L" end
@@ -690,9 +631,8 @@ local function statementOf(e)
     return st, t, src
 end
 
--- Applies the valid statement to e: st and t, maybe (V), not placed (X, I, O, G: out of the group,
--- unless held), standby (E: on the bench when not in a group). notify: a placed player who signs
--- off gets the officer one chat line.
+-- Applies the valid statement to e: st and t, maybe (V), not placed (X, I, O, G: out of the group unless held), standby (E: bench when not in a
+-- group). notify: a placed player who signs off gets the officer one chat line.
 local function settle(e, notify)
     local st, t = statementOf(e)
     if not st then return end
@@ -748,7 +688,6 @@ local function cleanEntry(e)
         end
         if #o > 0 then out.o = o end
     end
-    -- the sources and statements of parts G and H
     if type(e.f) == "string" then
         local f = withSrc(e.f, "", false)
         if f ~= "" then out.f = f end
@@ -761,13 +700,11 @@ local function cleanEntry(e)
     if OWN[e.as] then out.as, out.ag, out.au = e.as, posNum(e.ag) or 0, posNum(e.au) end
     if IS_ROLE[e.ar] then out.ar = e.ar end
     if IS_ROLE[e.lr] then out.lr = e.lr end
-    -- placed and benched exclude each other; the absent are neither
     if out.a then out.g, out.b, out.v, out.k = nil, nil, nil, nil end
     if out.b or out.v then out.g = nil end
     return out
 end
 
--- The calendar event of a night: { id (digits), at (epoch), title (40), read (epoch), lost }.
 local function cleanCal(c)
     if type(c) ~= "table" or not posNum(c.at) then return nil end
     local id = type(c.id) == "string" and #c.id <= 20 and c.id:match("^%d+$") and c.id or nil
@@ -775,8 +712,7 @@ local function cleanCal(c)
              read = posNum(c.read), lost = c.lost == true or nil }
 end
 
--- The names the officer removed: { [lower name] = { t = when, k = the calendar status then, u = the
--- sender's clock time of the last Amisia click then } }.
+-- The names the officer removed: { [lower name] = { t = when, k = the calendar status then, u = the sender's clock time of the last Amisia click then } }.
 local function cleanGone(g)
     if type(g) ~= "table" then return nil end
     local list = {}
@@ -791,20 +727,17 @@ local function cleanGone(g)
     return next(out) and out or nil
 end
 
--- A template entry: who stands where, nothing of a night's statements.
 local SET_FIELDS = { "n", "r", "c", "g", "b", "k", "q" }
 local function setEntry(e)
     local c = cleanEntry(e)
     if not c or c.a then return nil end
     local out = {}
     for _, f in ipairs(SET_FIELDS) do out[f] = c[f] end
-    -- the overflow bench is a bench in a template
     if c.v then out.b = true end
     return out
 end
 
--- The saved templates (F-161): { { name (30), at, by, size, list = { setEntry } } }, 12 at most, one
--- per name (the first), 80 names each.
+-- The saved templates (F-161): { { name (30), at, by, size, list = { setEntry } } }, 12 at most, one per name (the first), 80 names each.
 local function cleanSets(sets)
     local out, seen = {}, {}
     for _, s in ipairs(type(sets) == "table" and sets or {}) do
@@ -828,7 +761,6 @@ local function cleanSets(sets)
     return #out > 0 and out or nil
 end
 
--- Core, ADDON_LOADED: every field checked, 8 nights (the newest), 80 names per night.
 function ns.LineupLoaded(root)
     if type(root) ~= "table" or root.lineup == nil then return end
     local d = root.lineup
@@ -853,7 +785,6 @@ function ns.LineupLoaded(root)
                               cal = cleanCal(n.cal), gone = cleanGone(n.gone) }
         end
     end
-    -- F-165: the lists of the view "Rollen" (Raid/LineupRoles.lua, loaded by now)
     local roles = ns.LineupRoles and ns.LineupRoles.Clean(d.roles) or nil
     root.lineup = { v = 1, nights = nights, sets = cleanSets(d.sets), roles = roles }
     local all = {}
@@ -866,12 +797,10 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.LineupLoaded(AmisiaDB) end
 end)
 
--- every edit is saved at once; the page refreshes on LINEUP
 local function changed()
     ns.Fire("LINEUP")
 end
 
--- The role this player had in the newest other night where the list or an officer gave it.
 local function lastRole(name, except)
     local d = db(false)
     if not d then return nil end
@@ -887,8 +816,7 @@ local function lastRole(name, except)
     return nil
 end
 
--- The role (part H, rule 5): set by the officer, else the Amisia sign-up's, else the list's, else
--- the last lineup's, else from the class (guessed, "?"). The calendar names none.
+-- The role (part H, rule 5): set by the officer, else the Amisia sign-up's, else the list's, else the last lineup's, else from the class (guessed, "?"). The calendar names none.
 local function settleRole(e, except)
     if e.h and e.r then e.q = nil return end
     e.h = nil
@@ -904,7 +832,6 @@ local function settleRole(e, except)
     end
 end
 
--- The words of the summary line for the chat.
 local function summary(list, over, guildOk)
     local c = { found = 0, l = 0, a = 0, u = 0, g = 0, absent = 0 }
     for _, e in ipairs(list) do
@@ -915,7 +842,6 @@ local function summary(list, over, guildOk)
             c[key] = c[key] + 1
         end
     end
-    -- the absent are matched too (shown grey), but not counted as sign-ups
     local parts = { L["Aufstellung: %d Anmeldungen, %d gefunden"]:format(#list - c.absent, c.found) }
     if c.l > 0 then parts[#parts + 1] = L["%d vermutlich"]:format(c.l) end
     if c.a > 0 then parts[#parts + 1] = L["%d nicht eindeutig"]:format(c.a) end
@@ -928,9 +854,8 @@ local function summary(list, over, guildOk)
     return text, c
 end
 
--- A night whose groups came from outside (an exported block, a template, the raid): the size grows
--- to the highest group named (grow), then whoever is past the size or the sixth of a group is not
--- placed.
+-- A night whose groups came from outside (exported block, template, the raid): the size grows to the highest group named (grow), then whoever is
+-- past the size or the sixth of a group is not placed.
 local function fitGroups(n, grow)
     local top = 0
     for _, e in ipairs(n.list) do
@@ -955,9 +880,8 @@ local function fitGroups(n, grow)
     end
 end
 
--- Takes a pasted list into a night (the block's date, else night, else tonight): parse, match,
--- roles. A night that had a list keeps the groups, holds and the bench of the names that stay.
--- Returns the night key and the chat line, or nil and the reason (nothing is changed then).
+-- Takes a pasted list into a night (the block's date, else night, else tonight): parse, match, roles. A night that had a list keeps groups,
+-- holds and bench of the names that stay. Returns the night key and the chat line, or nil and the reason (nothing changed then).
 function ns.SetLineupText(text, night)
     local res, why = ns.ParseLineup(text)
     if not res then return nil, why end
@@ -973,21 +897,18 @@ function ns.SetLineupText(text, night)
     for _, e in ipairs(res.list) do
         matchEntry(k, e)
         local low = e.n:lower()
-        -- two sign-ups that match the same character (an alias, a first name, another spelling)
-        -- make one row, the first; its role from the second when it had none (audit 2026-11-07)
+        -- two sign-ups that match the same character make one row, the first; its role from the second when it had none
         local first = taken[low]
         if first then
             if not first.lr and IS_ROLE[e.r] and not first.h and not first.ar then
                 first.r, first.lr, first.q = e.r, e.r, nil
             end
         else
-            -- the list's statement: absent, maybe or signed up; its role
             e.f, e.lr = "L", e.r
             e.d = e.a and "X" or (e.m and "V") or "A"
             local was = before[low]
             if was then
                 kept[low] = true
-                -- what the calendar and Amisia said, the note and the officer's role stay
                 for _, fld in ipairs({ "ks", "kt", "as", "ag", "au", "ar", "w", "h" }) do e[fld] = was[fld] end
                 if was.h then e.r = was.r end
                 e.f = withSrc(sourcesOf(was), "L", true)
@@ -997,7 +918,6 @@ function ns.SetLineupText(text, night)
             end
             settle(e)
             settleRole(e, night)
-            -- the group an exported block names (F-161) goes before the one of the night
             if e.pg and not e.b then
                 e.g, e.v, grouped = e.pg, nil, true
             end
@@ -1009,7 +929,6 @@ function ns.SetLineupText(text, night)
         end
     end
     local pasted = #list
-    -- rows of the calendar or Amisia the new list does not name stay, without the list's mark
     for _, was in ipairs(old and old.list or {}) do
         local low = was.n:lower()
         if not kept[low] and (hasSrc(was, "K") or hasSrc(was, "A")) and #list < MAX_SIGNUPS then
@@ -1029,13 +948,11 @@ function ns.SetLineupText(text, night)
     return night, line
 end
 
--- The block of the site in the shared paste (ns.ImportSiteText): the officers only.
 function ns.LineupImport(blockText)
     if not ns.LineupAllowed() then return nil, L["Die Aufstellung ist nur für Offiziere."] end
     return ns.SetLineupText(blockText)
 end
 
--- Rematches the names that are not found yet (the guild roster came, a fix was remembered).
 function ns.LineupRematch(night)
     local n = ns.LineupNight(night, false)
     if not n then return nil end
@@ -1057,19 +974,13 @@ function ns.LineupRematch(night)
     return line
 end
 
----------------------------------------------------------------------------
--- Who may: officer view and officer rank by the guild roster (rank flag 22, D-18), or the author's
--- character (ns.SelfMayOfficer, D-92)
----------------------------------------------------------------------------
+-- Who may: officer view and officer rank by the guild roster (rank flag 22, D-18), or the author's character (ns.SelfMayOfficer, D-92)
 function ns.LineupAllowed()
     return ns.IsOfficerView() and ns.SelfMayOfficer(true) or false
 end
 
----------------------------------------------------------------------------
--- What the page shows of an entry (not saved): class, level, online, alt online, placeable
----------------------------------------------------------------------------
--- { [lower name] = { class, level, online, guild } } of the guild, the group and friends.
--- Kept for the frame it was built in: the invite run and the page ask several times per roster event.
+-- What the page shows of an entry (not saved): class, level, online, alt online, placeable: { [lower name] = { class, level, online, guild } } of guild, group
+-- and friends. Kept for the frame it was built in: the invite run and the page ask several times per roster event.
 local peopleAt, peopleK
 function ns.LineupPeople()
     local now = GetTime()
@@ -1077,16 +988,14 @@ function ns.LineupPeople()
     return peopleK.lower, peopleK.guild
 end
 
--- Whether an entry can go into a group: not absent, a guest (not in the guild) only with
--- lineup.guests. Unclear and unknown names are placed (the planner works without a guild roster);
--- the page shows their state in colour until the officer clears them up.
+-- Whether an entry can go into a group: not absent, a guest (not in the guild) only with lineup.guests. Unclear and unknown names are placed (the planner
+-- works without a guild roster); the page shows their state in colour.
 function ns.LineupPlaceable(e)
     if e.a then return false end
     if e.x == "g" then return ns.Get("lineup.guests") == true end
     return true
 end
 
--- The one alt of this player that is online while e is offline (alt list of the site), else nil.
 function ns.LineupAltOnline(e, people, list)
     people = people or (ns.LineupPeople())
     local me = people[e.n:lower()]
@@ -1107,9 +1016,6 @@ function ns.LineupAltOnline(e, people, list)
     return hit
 end
 
----------------------------------------------------------------------------
--- Edits of a night (every one saved at once)
----------------------------------------------------------------------------
 local function entry(night, i)
     local n = ns.LineupNight(night, false)
     local e = n and n.list[i]
@@ -1128,12 +1034,10 @@ local function groups(n)
 end
 ns.LineupGroups = groups
 
--- Swaps the places of two entries (group, bench, not placed).
 function ns.LineupSwap(night, i, j)
     local a, n = entry(night, i)
     local b = n and n.list[j]
     if not a or not b or i == j or a.a or b.a then return false end
-    -- a guest goes into a group only with "Gäste einladen", as with ns.LineupMove (D-41)
     if (b.g and not ns.LineupPlaceable(a)) or (a.g and not ns.LineupPlaceable(b)) then
         return false, L["Gäste nur mit der Einstellung \"Gäste einladen\"."]
     end
@@ -1144,8 +1048,7 @@ function ns.LineupSwap(night, i, j)
     return true
 end
 
--- Moves an entry into group g (1-8), onto the bench ("bench") or out of both (nil). A full group
--- refuses (nil and the reason).
+-- Moves an entry into group g (1-8), onto the bench ("bench") or out of both (nil). A full group refuses (nil and the reason).
 function ns.LineupMove(night, i, g)
     local e, n = entry(night, i)
     if not e or e.a then return nil end
@@ -1167,7 +1070,6 @@ end
 function ns.LineupSetRole(night, i, r)
     local e = entry(night, i)
     if not e or not IS_ROLE[r] then return false end
-    -- a role by hand stays over the sign-up's and the list's (part H, rule 5)
     e.r, e.q, e.h = r, nil, true
     changed()
     return true
@@ -1185,8 +1087,7 @@ function ns.LineupRemove(night, i)
     local e, n = entry(night, i)
     if not e then return false end
     table.remove(n.list, i)
-    -- remembered: a statement of the calendar or Amisia from before brings the name back only when
-    -- it is new (a new click, another calendar status)
+    -- remembered: a statement of the calendar or Amisia from before brings the name back only when it is new (a new click, another calendar status)
     n.gone = n.gone or {}
     n.gone[e.n:lower()] = { t = math.floor(time()), k = e.ks, u = e.au }
     n.gone = cleanGone(n.gone)
@@ -1194,7 +1095,6 @@ function ns.LineupRemove(night, i)
     return true
 end
 
--- Remembers "list name -> real name" for the next lists (shared with the soft-reserves).
 local function remember(from, to)
     if type(from) ~= "string" or type(to) ~= "string" or from:lower() == to:lower() or not AmisiaDB then return end
     AmisiaDB.srAliases = type(AmisiaDB.srAliases) == "table" and AmisiaDB.srAliases or {}
@@ -1204,9 +1104,8 @@ local function remember(from, to)
     AmisiaDB.srAliases[from:lower()] = to
 end
 
--- An unclear entry becomes name: a likely one confirmed, an ambiguous one chosen, an unknown one
--- typed. The list's spelling is remembered for the next lists (not for a choice between two
--- members of one first name: that may be the other one next week).
+-- An unclear entry becomes name: a likely one confirmed, an ambiguous one chosen, an unknown one typed. The list's spelling is remembered for the
+-- next lists (not for a choice between two members of one first name).
 function ns.LineupConfirm(night, i, name)
     local e, n = entry(night, i)
     if not e then return nil end
@@ -1220,7 +1119,6 @@ function ns.LineupConfirm(night, i, name)
     local k = knownPeople()
     local p = k.lower[name:lower()]
     if was == "u" and not p then
-        -- a typed name nobody knows: taken as written, still unknown
         e.n, e.s = name, listName ~= name and listName or nil
         if listName ~= name then remember(listName, name) end
         changed()
@@ -1238,7 +1136,6 @@ function ns.LineupConfirm(night, i, name)
     return true
 end
 
--- Puts the online alt in the place of the offline character (a suggestion only, by a click).
 function ns.LineupSwapAlt(night, i, alt)
     local e, n = entry(night, i)
     alt = cleanName(alt)
@@ -1259,7 +1156,6 @@ function ns.LineupSwapAlt(night, i, alt)
     return true
 end
 
--- Copies the lineup of an older night as the start of night (only into an empty night).
 function ns.LineupCopy(from, night)
     local src = ns.LineupNight(from, false)
     night = night or tonight()
@@ -1274,7 +1170,6 @@ function ns.LineupCopy(from, night)
         local c = cleanEntry(e)
         if c and not c.a then
             c.v, c.m = nil, nil
-            -- the copy is a start of its own: no sources, statements or notes of the old night
             for _, fld in ipairs({ "f", "st", "t", "w", "d", "ks", "kt", "as", "ag", "au", "ar", "lr" }) do c[fld] = nil end
             dst.list[#dst.list + 1] = c
         end
@@ -1284,11 +1179,8 @@ function ns.LineupCopy(from, night)
     return #dst.list
 end
 
----------------------------------------------------------------------------
--- F-161 (D-91): a player by hand, the groups of the raid, templates, clear, the block to copy
----------------------------------------------------------------------------
--- A new entry of a known name at the end of n.list: the class and the guest mark from the roster,
--- the role as every entry gets it. Returns the entry and its index, or nil and the reason.
+-- F-161 (D-91): a new entry of a known name at the end of n.list: class and guest mark from the roster, the role as every entry gets it.
+-- Returns the entry and its index, or nil and the reason.
 local function addEntry(n, night, k, name, class)
     name = cleanName(name)
     if not name then return nil, L["Name fehlt."] end
@@ -1307,8 +1199,7 @@ local function addEntry(n, night, k, name, class)
     return c, #n.list
 end
 
--- Adds a player by hand (the planner's player list): not placed yet. Returns the index of the entry
--- (the one that was there when the name is on the list already), or nil and the reason.
+-- Adds a player by hand (the planner's player list): not placed yet. Returns the entry's index (the existing one when on the list), or nil and the reason.
 function ns.LineupAdd(night, name, class)
     if not AmisiaDB then return nil, L["Amisia ist noch nicht geladen."] end
     name = cleanName(name)
@@ -1325,12 +1216,10 @@ function ns.LineupAdd(night, name, class)
     return i
 end
 
--- Puts a plan over a night: plan = { { n, c, r, q, g, b, k } }. Who is named gets the plan's place
--- (a group with room, the bench, else none); who is missing on the list joins it; who is on the
--- list but not in the plan loses the group (the bench stays). The statements, sources and notes of
--- the night stay. An absent player stays out unless the plan holds him or opts.force (the raid: he
--- is there, so he is held). opts.same(e, p): another test than the same spelling. Returns the
--- numbers placed, added, left out (past 80 names) and absent, or nil and the reason.
+-- Puts a plan over a night: plan = { { n, c, r, q, g, b, k } }. Who is named gets the plan's place (a group with room, the bench, else none); who is
+-- missing on the list joins it; who is listed but not in the plan loses the group (the bench stays). Statements, sources and notes stay. An absent
+-- player stays out unless the plan holds him or opts.force (the raid). opts.same(e, p): another test than the same spelling. Returns the numbers
+-- placed, added, left out (past 80 names) and absent, or nil and the reason.
 local function applyPlan(night, plan, opts)
     if not AmisiaDB then return nil, L["Amisia ist noch nicht geladen."] end
     night = night or tonight()
@@ -1367,7 +1256,6 @@ local function applyPlan(night, plan, opts)
         end
         if e and not used[e] then
             used[e] = true
-            -- the plan's role only where the night knows none (a guess is none)
             if IS_ROLE[p.r] and not p.q and not e.h and (e.q or not e.r) then e.r, e.q = p.r, nil end
             if e.a and (opts.force or p.k) then e.a, e.k = nil, true end
             if e.a then
@@ -1375,7 +1263,6 @@ local function applyPlan(night, plan, opts)
             elseif p.b then
                 e.b, e.k = true, nil
             elseif not opts.force and not ns.LineupPlaceable(e) then
-                -- a guest goes into a group only with "Gäste einladen" (D-41); in the raid he is there
                 e.b = nil
             else
                 local g = tonumber(p.g)
@@ -1394,8 +1281,7 @@ local function applyPlan(night, plan, opts)
     return placed, added, over, absent
 end
 
--- The raid as the planner reads it: { { name, sub, class, online } }; secret values skipped. Empty
--- outside a raid.
+-- The raid as the planner reads it: { { name, sub, class, online } }; secret values skipped. Empty outside a raid.
 function ns.LineupRaidRows()
     local out = {}
     if not ns.HomeRaid() then return out end
@@ -1409,7 +1295,6 @@ function ns.LineupRaidRows()
     return out
 end
 
--- Takes the groups of the raid into the night: every raider into the group he stands in.
 function ns.LineupFromRaid(night)
     local rows = ns.LineupRaidRows()
     if #rows == 0 then return nil, L["Nur im Raid."] end
@@ -1439,7 +1324,6 @@ local function setIndex(list, name)
     return nil
 end
 
--- The saved templates by name: { { name, at, by, size, count } }.
 function ns.LineupSets()
     local out = {}
     for _, s in ipairs(sets(false) or {}) do
@@ -1449,8 +1333,7 @@ function ns.LineupSets()
     return out
 end
 
--- Saves the night's lineup as a template (the same name: replaced). Returns the number of players
--- kept, or nil and the reason.
+-- Saves the night's lineup as a template (same name: replaced). Returns the number of players kept, or nil and the reason.
 function ns.LineupSaveSet(night, name)
     if not AmisiaDB then return nil, L["Amisia ist noch nicht geladen."] end
     name = (type(name) == "string" and ns.CleanNote(stripCodes(name), SET_NAME_MAX) or ""):match("^%s*(.-)%s*$")
@@ -1472,7 +1355,6 @@ function ns.LineupSaveSet(night, name)
     return #list
 end
 
--- Loads a template into the night (applyPlan). Returns placed, added, left out, absent.
 function ns.LineupLoadSet(name, night)
     local all = sets(false)
     local i = type(name) == "string" and setIndex(all, name)
@@ -1489,7 +1371,6 @@ function ns.LineupDeleteSet(name)
     return true
 end
 
--- Takes everyone out of the groups and off the bench (the list stays). Returns how many moved.
 function ns.LineupClear(night)
     local n = ns.LineupNight(night, false)
     local moved = 0
@@ -1501,8 +1382,7 @@ function ns.LineupClear(night)
     return moved
 end
 
--- Empties the night's list: every name goes, the remembered removals too (a pasted list that went wrong
--- starts again; the calendar's and Amisia's sign-ups come back with the next match). Returns how many went.
+-- Empties the night's list: every name goes, the remembered removals too (calendar and Amisia sign-ups come back with the next match). Returns how many went.
 function ns.LineupEmpty(night)
     local n = ns.LineupNight(night, false)
     local count = n and #n.list or 0
@@ -1512,8 +1392,7 @@ function ns.LineupEmpty(night)
     return count
 end
 
--- The night as the block "Einfügen" reads (#AMISIA-RAID, with the groups), or nil when it is empty.
--- The absent are left out; a guessed role is "-".
+-- The night as the block "Einfügen" reads (#AMISIA-RAID, with groups), or nil when empty. The absent are left out; a guessed role is "-".
 function ns.LineupExport(night)
     night = night or tonight()
     local n = ns.LineupNight(night, false)
@@ -1537,14 +1416,11 @@ function ns.LineupExport(night)
     return table.concat(out, "\n")
 end
 
----------------------------------------------------------------------------
--- Automatisch einteilen (the spec, part B): simple rules one can follow
----------------------------------------------------------------------------
+-- Automatisch einteilen (spec part B): simple rules one can follow
 local function roleOf(e) return e.r or "R" end
 
--- Divides the night's sign-ups into groups. Held entries stay; the bench chosen by the list or an
--- officer stays; the rest is placed anew. Returns the number placed and the number benched as
--- overflow.
+-- Divides the night's sign-ups into groups. Held entries stay; the bench chosen by the list or an officer stays; the rest is placed anew.
+-- Returns the number placed and the number benched as overflow.
 function ns.LineupAutoAssign(night)
     local n = ns.LineupNight(night, false)
     if not n then return 0, 0 end
@@ -1562,7 +1438,6 @@ function ns.LineupAutoAssign(night)
         if e.c == "SHAMAN" or e.c == "WARRIOR" then b.totem = true end
     end
     local function free(g) return box[g].n < GROUP_SIZE end
-    -- held entries first, where they are (a held entry outside the raid size loses its group)
     local pool = {}
     for _, e in ipairs(n.list) do
         if e.a then
@@ -1576,7 +1451,6 @@ function ns.LineupAutoAssign(night)
             if ns.LineupPlaceable(e) then pool[#pool + 1] = e end
         end
     end
-    -- more sign-ups than places: tanks, then healers until every group has one, then the list's order
     local places = 0
     for g = 1, G do places = places + GROUP_SIZE - box[g].n end
     local chosen, rest = {}, {}
@@ -1608,7 +1482,6 @@ function ns.LineupAutoAssign(night)
     end
     local by = { T = {}, H = {}, M = {}, R = {} }
     for _, e in ipairs(chosen) do table.insert(by[roleOf(e)], e) end
-    -- 1. tanks: one per group from group 1; more tanks count with the melee
     local tankGroups = {}
     for g = 1, G do if box[g].T > 0 then tankGroups[g] = true end end
     local extraTanks = {}
@@ -1623,7 +1496,6 @@ function ns.LineupAutoAssign(night)
         end
         if not placed then extraTanks[#extraTanks + 1] = e end
     end
-    -- the melee groups: the tank groups, then the next ones, as many as the melee fill (4 per group)
     local meleeCount = #by.M + #extraTanks
     local meleeGroups, mg = {}, 0
     for g = 1, G do
@@ -1649,7 +1521,6 @@ function ns.LineupAutoAssign(night)
             put(table.remove(healers, bi), g)
         end
     end
-    -- the healers left go to the tank groups, then wherever there is room
     local function fill(list, order)
         local left = {}
         for _, e in ipairs(list) do
@@ -1673,7 +1544,6 @@ function ns.LineupAutoAssign(night)
     end
     local spill = {}
     for _, e in ipairs(fill(healers, tankOrder)) do spill[#spill + 1] = e end
-    -- 3. melee: a warrior or a shaman in every melee group first (when there are enough), then the rest
     local melee = {}
     for _, e in ipairs(extraTanks) do melee[#melee + 1] = e end
     for _, e in ipairs(by.M) do melee[#melee + 1] = e end
@@ -1688,9 +1558,7 @@ function ns.LineupAutoAssign(night)
         end
     end
     for _, e in ipairs(fill(melee, meleeOrder)) do spill[#spill + 1] = e end
-    -- 4. ranged together in the other groups
     for _, e in ipairs(fill(by.R, rangedOrder)) do spill[#spill + 1] = e end
-    -- 5. what is left fills the next free place
     local over = 0
     for _, e in ipairs(fill(spill, allOrder)) do
         e.v = true
@@ -1706,8 +1574,7 @@ function ns.LineupAutoAssign(night)
     return placed, over
 end
 
--- Counts of a night: T, H, M, R (sign-ups not on the bench, not absent), bench, absent, placed,
--- open (not placed, not on the bench), groups without a healer (with someone in them).
+-- Counts of a night: T, H, M, R (sign-ups not benched, not absent), bench, absent, placed, open (not placed, not benched), groups without a healer.
 function ns.LineupCounts(night)
     local n = ns.LineupNight(night, false)
     local c = { T = 0, H = 0, M = 0, R = 0, bench = 0, absent = 0, placed = 0, open = 0, noHealer = {} }
@@ -1736,9 +1603,6 @@ function ns.LineupCounts(night)
     return c
 end
 
----------------------------------------------------------------------------
--- Parts G and H: the calendar's invite list and the sign-ups from Amisia
----------------------------------------------------------------------------
 local function findEntry(n, low)
     for i, e in ipairs(n.list) do
         if e.n:lower() == low then return e, i end
@@ -1746,7 +1610,6 @@ local function findEntry(n, low)
     return nil
 end
 
--- The nights a sign-up from Amisia may be for: tonight up to DAYS_AHEAD days ahead.
 local function signupNight(night)
     if type(night) ~= "string" or not night:match("^%d%d%d%d%-%d%d%-%d%d$") then return false end
     local now = time()
@@ -1754,17 +1617,14 @@ local function signupNight(night)
 end
 ns.LineupSignupNight = signupNight
 
--- One sign-up from Amisia (part H): name (the sender, never a field of the message) for night with
--- rec = { s = "A"/"V"/"X", r = role or nil, c = class token or nil, t = epoch of the click, w = note }.
--- A newer click replaces the older one; one older than the last removal by the officer is ignored.
--- A night without a lineup is made. notify: the officer's chat line when a placed player signs
--- off. Returns whether the lineup changed.
+-- One sign-up from Amisia (part H): name (the sender, never a message field) for night with rec = { s = "A"/"V"/"X", r, c, t = epoch of the click, w = note }.
+-- A newer click replaces the older; one older than the officer's last removal is ignored. A night without a lineup is made. notify: the officer's
+-- chat line when a placed player signs off. Returns whether the lineup changed.
 function ns.LineupSignup(night, name, rec, notify)
     name = cleanName(name)
     if not name or type(rec) ~= "table" or not OWN[rec.s] or not signupNight(night) then return false end
-    -- raw: the click's time by the sender's clock, which orders the sender's own clicks (a re-send
-    -- carries the first click's time); t: the same, never later than now, for the comparison with
-    -- the calendar (a clock ahead counts as now)
+    -- raw: the click's time by the sender's clock, which orders its own clicks (a re-send carries the first click's time); t: the same, never later
+    -- than now, for the comparison with the calendar (a clock ahead counts as now)
     local raw = posNum(rec.t)
     if not raw then return false end
     local t = math.min(raw, math.floor(time()))
@@ -1776,8 +1636,7 @@ function ns.LineupSignup(night, name, rec, notify)
         if gone and (t <= gone.t or (gone.u and raw <= gone.u)) then return false end
         if n and #n.list >= MAX_SIGNUPS then return false end
         if not n then
-            -- a sign-up never pushes tonight's or a coming night's lineup out of the 8 kept: it
-            -- makes a night only while there is room or the oldest kept night is over
+            -- a sign-up never pushes tonight's or a coming night's lineup out of the 8 kept: it makes a night only while there is room or the oldest kept night is over
             local all = ns.LineupNights()
             if #all >= MAX_NIGHTS and all[#all] >= tonight() then return false end
             n = ns.LineupNight(night, true)
@@ -1792,7 +1651,6 @@ function ns.LineupSignup(night, name, rec, notify)
     e.as, e.ag, e.au, e.ar = rec.s, t, raw, IS_ROLE[rec.r] and rec.r or nil
     e.w = type(rec.w) == "string" and ns.CleanNote(stripCodes(rec.w), 40) or nil
     if CLASSES[rec.c] and not e.c then e.c = rec.c end
-    -- the sender is a guild member by the roster: the name is no longer unknown
     if e.x == "u" then e.x = nil end
     settle(e, notify)
     settleRole(e, night)
@@ -1800,17 +1658,14 @@ function ns.LineupSignup(night, name, rec, notify)
     return true
 end
 
--- The valid status and role of an entry built outside the lineup (the raid calendar window, part I,
--- Raid/RaidCalendar.lua) by the same rules as a lineup row: e = { n, c, ks, kt (calendar), as, ag,
--- ar, w (Amisia) }; sets e.st, e.t, e.a, e.r and e.q (no chat line, nothing saved). One function
--- for both, so the window and the officer's lineup never disagree.
+-- The valid status and role of an entry built outside the lineup (raid calendar window, part I, RaidCalendar.lua) by the same rules as a lineup row:
+-- e = { n, c, ks, kt, as, ag, ar, w }; sets e.st, e.t, e.a, e.r, e.q (no chat line, nothing saved). One function, so window and lineup never disagree.
 function ns.LineupResolve(e, night)
     settle(e)
     settleRole(e, night)
     return e
 end
 
--- Every night (tonight on) in which name signed up through Amisia.
 function ns.LineupSignupNights(name)
     local out, low = {}, type(name) == "string" and name:lower() or ""
     local d = db(false)
@@ -1823,24 +1678,19 @@ function ns.LineupSignupNights(name)
     return out
 end
 
--- The title of a calendar event as the night keeps it.
 local function calTitle(t)
     return ns.CleanNote(stripCodes(t or ""), 40)
 end
 
--- Whether calendar event e is the night's event c: by its id, else (an event without one) by time
--- and title, as Raid/Calendar.lua finds it again.
+-- Whether calendar event e is the night's event c: by id, else (no id) by time and title, as Calendar.lua finds it again.
 local function sameEvent(c, e)
     if c.id or e.id then return c.id == e.id end
     return c.at == e.at and c.title == calTitle(e.title)
 end
 
--- The invite list of a calendar event (part G, Raid/Calendar.lua) into the night of the event: ev
--- of ns.Cal.Events(), invites of ns.Cal.ReadOpen(). Each name through the same match as a list; a
--- name already there gets the calendar's mark; the status follows the newest statement. Another
--- event of the same night replaces the calendar's rows; who left the calendar and came only from it
--- stays grey "nicht mehr im Kalender". quiet: no chat summary (a re-read). Returns the night and the
--- chat line.
+-- The invite list of a calendar event (part G): ev of ns.Cal.Events(), invites of ns.Cal.ReadOpen(), into the event's night. Each name through the
+-- same match as a list; a name already there gets the calendar's mark; the status follows the newest statement. Another event of the same night
+-- replaces the calendar's rows; who left the calendar and came only from it stays grey "nicht mehr im Kalender". quiet: no chat summary.
 function ns.LineupCalendar(ev, invites, quiet)
     local night = ev.night or ns.NightOf(ev.at)
     local n, full = ns.LineupNight(night, true)
@@ -1879,8 +1729,7 @@ function ns.LineupCalendar(ev, invites, quiet)
                 if not (gone and gone.k == code) and #n.list < MAX_SIGNUPS then
                     e = { n = name, c = CLASSES[inv.class] and inv.class or nil, f = "K" }
                     matchEntry(k, e)
-                    -- the calendar's spelling is the game's: a name the roster lacks is a guest
-                    -- (no roster yet: taken as it is)
+                    -- the calendar's spelling is the game's: a name the roster lacks is a guest (no roster yet: taken as it is)
                     if e.x == "u" then e.x = k.guild and "g" or nil end
                     local other = findEntry(n, e.n:lower())
                     if other then
@@ -1894,7 +1743,6 @@ function ns.LineupCalendar(ev, invites, quiet)
                 seen[e.n:lower()] = true
                 e.f = withSrc(sourcesOf(e), "K", true)
                 if e.ks ~= code then
-                    -- first seen: older than any Amisia click; a change: the time Amisia saw it
                     e.kt = e.ks and now or 0
                     e.ks = code
                 end
@@ -1904,7 +1752,6 @@ function ns.LineupCalendar(ev, invites, quiet)
             end
         end
     end
-    -- the calendar's rows that are not in it any more
     for _, e in ipairs(n.list) do
         if hasSrc(e, "K") and not seen[e.n:lower()] then
             if sourcesOf(e) == "K" then
@@ -1924,8 +1771,7 @@ function ns.LineupCalendar(ev, invites, quiet)
     return night, line
 end
 
--- "Übernehmen" of an event (the page): reads its invite list into its night. fn(night, line) or
--- fn(nil, the reason's text).
+-- "Übernehmen" of an event (the page): reads its invite list into its night. fn(night, line) or fn(nil, the reason's text).
 function ns.LineupReadCalendar(ev, fn)
     if not ns.LineupAllowed() then return fn(nil, L["Die Aufstellung ist nur für Offiziere."]) end
     ns.Cal.Read(ev, function(invites, why)
@@ -1934,14 +1780,12 @@ function ns.LineupReadCalendar(ev, fn)
     end)
 end
 
--- Reads the calendar event of night again (the page is open and the calendar changed): the event by
--- its id (without one: time and title); one that is gone or moved to another night is marked lost (the rows stay, the mark turns
--- grey). fn(ok, why) when given. Returns false when the night has no event.
+-- Reads the calendar event of night again (page open, calendar changed): the event by id (else time and title); one gone or moved to another night
+-- is marked lost (rows stay, the mark turns grey). fn(ok, why) when given. Returns false when the night has no event.
 function ns.LineupCalendarAgain(night, fn)
     local n = ns.LineupNight(night, false)
     if not n or not n.cal or not ns.LineupAllowed() then return false end
-    -- the client's list as it is (no OpenCalendar: its answer would count as the next change);
-    -- loaded first only when it is empty
+    -- the client's list as it is (no OpenCalendar: its answer would count as the next change); loaded first only when empty.
     -- fresh: the list was just loaded (an empty one is real, not "not loaded yet")
     local function go(list, fresh)
         local ev
@@ -1967,7 +1811,6 @@ function ns.LineupCalendarAgain(night, fn)
     return true
 end
 
--- How many rows of a night carry each source mark: { L, K, A }.
 function ns.LineupSources(night)
     local n = ns.LineupNight(night, false)
     local c = { L = 0, K = 0, A = 0 }
@@ -1979,12 +1822,8 @@ function ns.LineupSources(night)
     return c
 end
 
----------------------------------------------------------------------------
--- Teil E: the bench of the evening through ns.BenchAdd
----------------------------------------------------------------------------
--- Puts "Ersatz" and the overflow that are online on tonight's bench, with the note "Aufstellung".
--- Not: the absent, the offline, unclear names, guests without lineup.guests. Returns the names
--- added and the number left out, or nil and the reason.
+-- Teil E: the bench of the evening through ns.BenchAdd: puts "Ersatz" and the overflow that are online on tonight's bench with the note "Aufstellung".
+-- Not: the absent, the offline, unclear names, guests without lineup.guests. Returns the names added and the number left out, or nil and the reason.
 function ns.LineupBench(night)
     night = night or tonight()
     if night ~= tonight() then return nil, L["Die Ersatzbank gilt nur für heute."] end
@@ -2017,7 +1856,6 @@ local function benchMessage(added, left)
 end
 ns.LineupBenchMessage = benchMessage
 
--- "Ersatz automatisch eintragen, sobald die Aufnahme läuft" (off by default).
 ns.Listen("RECORDING", function(s)
     if not s or not ns.Get("lineup.autoBench") or not ns.LineupAllowed() then return end
     local n = ns.LineupNight(tonight(), false)
@@ -2026,9 +1864,6 @@ ns.Listen("RECORDING", function(s)
     if added and #added > 0 then ns.msg(benchMessage(added, left)) end
 end)
 
----------------------------------------------------------------------------
--- Settings and /amisia aufstellung
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "lineup", label = L["Raid-Aufstellung"], order = 30, group = "raid", pages = { "lineup" }, officer = true,
     available = function() return ns.LineupAllowed() end, items = {
     { key = "lineup.size", type = "choice", label = L["Raidgröße"], default = 40,
@@ -2040,14 +1875,12 @@ ns.RegisterSettings{ key = "lineup", label = L["Raid-Aufstellung"], order = 30, 
       tip = L["Trägt \"Ersatz\" und Überzählige von heute, die online sind, auf die Ersatzbank ein."] },
     { key = "lineup.signups", type = "toggle", label = L["Anmeldungen aus Amisia annehmen"], default = true,
       tip = L["Raider mit Amisia melden sich im Spiel an (Rolle und Notiz); ihre Anmeldungen stehen in der Aufstellung der Nacht mit der Quelle \"Amisia\"."] },
-    -- parts C and D (F-084, Raid/LineupInvite.lua, Raid/LineupSort.lua)
     { key = "lineup.whisper", type = "toggle", label = L["Einladung flüstern"], default = false,
       tip = L["Jeder Eingeladene bekommt einmal pro Abend: \"Amisia: Einladung zum Raid (Gruppe 3). Bitte annehmen.\" Der Text ist fest, nur die Gruppe ändert sich."] },
     { key = "lineup.autoSort", type = "toggle", label = L["Automatisch sortieren, wenn jemand beitritt"], default = true,
       tip = L["Nach \"Alle einladen\" schiebt Amisia jeden, der beitritt, nach 2 Sekunden Ruhe in seine Gruppe aus dem Planer (nur dein Client, nur als Leiter oder Assistent, nicht im Kampf)."] },
     { key = "lineup.inv", type = "toggle", label = L["Einladen auf Flüstern \"inv\""], default = false,
       tip = L["Flüstert dir ein Gildenmitglied eines der Stichwörter (Standard \"inv\" oder \"invite\"), lädt Amisia es ein: nur wenn eine Aufnahme läuft oder heute eine Aufstellung steht, nur als Leiter oder Assistent (oder allein), nicht im Kampf. Gäste der Aufstellung nur mit \"Gäste einladen\". Höchstens einmal in 30 Sekunden pro Spieler."] },
-    -- F-163 (D-93): the words of the whisper invite, and the rank "Gilde einladen" goes down to
     { key = "lineup.invWords", type = "text", label = L["Stichwörter zum Einladen"], default = "inv, invite",
       validate = function(v) return ns.LineupInvWordsCheck(v) end,
       invalid = L["Höchstens 5 Wörter, mit Komma getrennt, je 2 bis 12 Buchstaben oder Ziffern."],
@@ -2059,7 +1892,6 @@ ns.RegisterSettings{ key = "lineup", label = L["Raid-Aufstellung"], order = 30, 
       tip = L["Bist du Schlachtzugsleiter, macht Amisia jedes Gildenmitglied mit Offiziersrang (laut Gildenliste), das beitritt, einmal pro Raid zum Assistenten. Nicht im Kampf."] },
 }}
 
--- the sub-words of /amisia aufstellung: invite all, sort the groups (F-084)
 local SUB_INVITE = { einladen = true, invite = true } -- l10n-ok: typed sub-words
 local SUB_SORT = { sortieren = true, sort = true } -- l10n-ok: typed sub-words
 
@@ -2084,7 +1916,6 @@ ns.RegisterSlash("aufstellung", { en = "lineup", officer = true, args = L["[einl
         if ns.ShowLineup then ns.ShowLineup() end
     end })
 
--- for the tests
 ns._lineup = { oneOff = oneOff, norm = norm, cleanLine = cleanLine, lineWords = lineWords, MAX_SIGNUPS = MAX_SIGNUPS,
                MAX_NIGHTS = MAX_NIGHTS, statementOf = statementOf, SAME_CLICK = SAME_CLICK }
 end)

@@ -1,11 +1,9 @@
--- Quests page: every quest of the world for the own character (Quests.lua) - in the log, open to take,
--- locked with the reason, done - with search, the zone pick and the filters behind "Filter". On top the box
--- "Was jetzt?" (F-353): the quests ready to hand in, the log, the quests to take near the player. The list:
--- "Im Log" first, then "Verfügbar in <Zone>" (the player's zone), then the other zones; each row with level,
--- title and chain progress, status, XP, the rewards' icons (an upgrade framed green), the arrow (waypoint to
--- the quest giver) and the diamond (world map). A click on a quest opens its view (F-349): the quest path with
--- every step of the open pre-quests and the quest (Gear/QuestSteps.lua), the next step with "Hinführen", the
--- rewards and what the quest needs.
+-- Quests page: every quest of the world for the own character (Quests.lua) - in the log, open, locked with reason, done - with
+-- search, zone pick and the filters behind "Filter". On top the box "Was jetzt?" (F-353): quests ready to hand in, the log, quests
+-- to take near the player. The list: "Im Log" first, then "Verfügbar in <Zone>", then other zones; each row with level, title and
+-- chain progress, status, XP, reward icons (an upgrade framed green), the arrow (waypoint to the giver) and the diamond (world
+-- map). A click opens the quest view (F-349): the quest path with every step of the open pre-quests and the quest
+-- (Gear/QuestSteps.lua), the next step with "Hinführen", the rewards and what the quest needs.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -32,11 +30,9 @@ local HELP = L["Hier findest du jede Quest für deine Figur: was als Nächstes d
 local page
 local nameMissing = false
 
--- The window state in settings.questsPage (Quests.PageState): search, zone ("all", "here" or a
--- uiMapID), show (the statuses of the menu "Filter"), chains, upgrades, mine, collapsed (the zone heads folded,
--- Quests.LOG_GROUP the head "Im Log"), helpSeen (the first-open help line was shown, F-353); the quest view
--- (F-349): open (the quest shown), openItem (the reward the gear planner came from), openPre (the done
--- pre-quests unfolded), openNeeds (what the quest needs unfolded).
+-- Window state in settings.questsPage (Quests.PageState): search, zone ("all", "here" or a uiMapID), show (statuses of the "Filter"
+-- menu), chains, upgrades, mine, collapsed (folded zone heads, Quests.LOG_GROUP the head "Im Log"), helpSeen (F-353); quest view
+-- (F-349): open (the quest shown), openItem (the reward the planner came from), openPre (done pre-quests unfolded), openNeeds.
 local function state()
     local q = Q.PageState()
     if type(q.show) ~= "table" then q.show = { open = true, active = true, locked = false, done = false } end
@@ -77,9 +73,6 @@ local function markText(e)
     return c .. e.mark .. "|r"
 end
 
----------------------------------------------------------------------------
--- Rows: the list with the opened quests' chains and rewards
----------------------------------------------------------------------------
 
 local function filterOf(s)
     local zone = s.zone
@@ -209,7 +202,6 @@ local function say(ok, why)
     if not ok and why then ns.msg(why) end
 end
 
--- Opens the quest view of qid (item: the reward to mark); nil closes it.
 local function openQuest(qid, item)
     local s = state()
     s.open, s.openItem, s.openPre = qid, item, nil
@@ -229,7 +221,6 @@ local function onRowClick(self, button)
     end
 end
 
--- The point a quest starts at, the nearest (for the diamond); nil without one.
 local function startPoint(qid)
     local r, points = Q.Start(qid)
     local Map = ns.Map
@@ -248,9 +239,6 @@ local function goQuest(qid, open)
     say(ok, why)
 end
 
----------------------------------------------------------------------------
--- The page
----------------------------------------------------------------------------
 
 local function zoneValues(counts, s)
     local here = Q.HereZone()
@@ -287,9 +275,6 @@ local function countsText(counts)
     return L["%d im Log · %d annehmbar · %d gesperrt · %d erledigt"]:format(counts.active, counts.open, counts.locked, counts.done)
 end
 
----------------------------------------------------------------------------
--- The quest view (F-349): head, next step, the path's steps, rewards, needs
----------------------------------------------------------------------------
 
 local VT = {
     back = L["< Alle Quests"], next = L["Nächster Schritt: %s"], go = L["Hinführen"],
@@ -530,7 +515,6 @@ local function fillViewRow(r, e)
     end
 end
 
--- The facts line under the title: "Stufe 26 · Donnerfels · nur Horde · Reihe 2/3".
 local function factsText(info, path)
     local r = info.rec
     local parts = {}
@@ -566,13 +550,9 @@ local function refreshView(f, qid)
     return true
 end
 
----------------------------------------------------------------------------
--- The box "Was jetzt?" (F-353) and the menu "Filter"
----------------------------------------------------------------------------
 
 local NEAR_N = P.NEAR_COLS * P.NEAR_ROWS
 
--- Only the quests in the log: the statuses to "Im Log" alone.
 local function showLog()
     local s = state()
     s.show = { open = false, active = true, locked = false, done = false }
@@ -699,7 +679,6 @@ local function refreshList(f, s)
     refreshBox(f)
     local safe = ns.QuestItems and ns.QuestItems.SafeCount() or 0
     f.clean:SetText(safe > 0 and L["Aufräumen (%d)"]:format(safe) or L["Aufräumen"])
-    -- every filter, the statuses too: a change starts the list at the top
     local key = table.concat({ tostring(s.zone), s.search, tostring(s.chains), tostring(s.upgrades), tostring(s.mine),
         tostring(s.show.open), tostring(s.show.active), tostring(s.show.locked), tostring(s.show.done) }, "|")
     if key ~= f.listKey then f.list.offset = 0 end
@@ -772,18 +751,15 @@ local function create(parent)
         state().search = (text or ""):match("^%s*(.-)%s*$") or ""
         ns.Refresh()
     end, L["Quest, Questgeber, Zone"])
-    -- F-173: the window "Questgegenstände aufräumen", with the count of the sure ones
     f.clean = W.Link(f, L["Aufräumen"], function()
         if ns.QuestItemsWindow then ns.QuestItemsWindow.Toggle() end
     end)
     W.Tooltip(f.clean, L["Questgegenstände aufräumen"], L["Welche Questgegenstände in deinen Taschen du nicht mehr brauchst. Die Zahl: so viele sind sicher überflüssig."])
-    -- F-353: the statuses and filters behind "Filter" (the client's menu with check marks)
     f.filter = W.Link(f, L["Filter"], filterMenu)
     W.Tooltip(f.filter, L["Filter"], L["Welche Quests die Liste zeigt: Annehmbar, Im Log, Gesperrt, Erledigt, Reihen, Upgrades, Nur für mich."])
     f:Place(1, { f.zone, f.search }, { f.filter, f.clean })
     f:Footer({ { "hint", help = true }, { "data", help = true } })
     f.hint:SetText(HINT)
-    -- the help line of the first open: seen once the page was hidden after it showed
     f:HookScript("OnHide", function()
         if f.helpShown and AmisiaDB and AmisiaDB.settings then
             state().helpSeen = true
@@ -793,7 +769,6 @@ local function create(parent)
 
     local LV = W.Page(f, { view = true })
     f.listView = LV
-    -- the box "Was jetzt?", the counts (or the help), the columns, the list
     LV:Bands({ { "line", lines = P.BOX_LINES }, "line" })
     createBox(f, LV)
     f.counts = LV:Line(2)
@@ -858,7 +833,6 @@ local function create(parent)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end, fillRow, { fill = true })
     f.empty = LV:Empty()
-    -- under the empty state's help; a child of the list it stands over (the list holds it)
     f.reset = W.Link(f.list, L["Filter zurücksetzen"], resetFilters)
     W.FitChip(f.reset)
     f.reset:SetPoint("TOP", f.empty.text, "BOTTOM", 0, -T.EMPTY.BUTTON_GAP)
@@ -868,9 +842,8 @@ local function create(parent)
     return f
 end
 
--- Opens the page at the view of quest qid (F-348, F-349: a click on a quest source in the gear planner;
--- item: the reward the planner came from, marked). The list's filters stay as they are. false and why
--- when it cannot.
+-- Opens the page at the view of quest qid (F-348, F-349: a click on a quest source in the gear planner; item: the reward the
+-- planner came from, marked). Filters stay. false and why when it cannot.
 function ns.ShowQuest(qid, item)
     qid = tonumber(qid)
     if not (qid and AmisiaDB and AmisiaDB.settings) then return false end
@@ -888,12 +861,8 @@ end
 ns.RegisterPanel{ key = "quests", label = "Quests", sub = L["Deine Quests mit dem nächsten Schritt und der Belohnung."], icon = ICON, order = 54, group = "dungeons",
     available = function() return ns.Get("quests.enabled") ~= false end,
     create = create, refresh = refresh,
-    -- the parsed quests and the list, made in slices first (D-247)
     prepare = function() rowsOf(state()) end }
 
----------------------------------------------------------------------------
--- Changes: rebuilt while the page shows, at most once a second
----------------------------------------------------------------------------
 
 local function shown()
     return page ~= nil and page:IsShown() and ns.CurrentPage and ns.CurrentPage() == "quests"
@@ -912,7 +881,6 @@ local function viewing()
 end
 ns.OnEvent("QUEST_LOG_UPDATE", schedule)
 ns.OnEvent("BAG_UPDATE_DELAYED", function() if viewing() then schedule() end end)
--- the player's zone: "Verfügbar in <Zone>" and the quests nearby (F-353)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", schedule)
 
 -- Item names the client did not have at the last fill: the rows again once the answers are in.

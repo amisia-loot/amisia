@@ -1,11 +1,8 @@
--- Amisia mage scrolls: WoW Forever's Comprehension ("Arkanes Verständnis"), the mage's skill line
--- for deciphering untranslated scrolls, read for the scrolls page. MageScrollData.lua
--- (tools/build_magescrolls.py, client tables and AllTheThings) gives the scrolls with the rank they
--- need and their tier, the skill-up steps of each tier, the scrolls deciphering can give, the
--- Comprehension Charm and its spell, Study and Research, the library books and their librarians.
--- The client tells the own rank (C_SkillInfo, else the profession list), what is in the bags, which
--- book quests are turned in (C_QuestLog) and which spells are known (IsPlayerSpell); names and
--- texts come from the client in its language, the data's English is the fallback.
+-- Amisia mage scrolls: WoW Forever's Comprehension ("Arkanes Verständnis"), the mage's skill line for deciphering
+-- untranslated scrolls, read for the scrolls page. MageScrollData.lua (tools/build_magescrolls.py, client tables and
+-- AllTheThings) gives the scrolls with rank and tier, the skill-up steps, deciphering results, the Comprehension Charm,
+-- Study and Research, the library books and librarians. The client tells the own rank (C_SkillInfo, else the profession
+-- list), the bags, turned-in book quests (C_QuestLog) and known spells (IsPlayerSpell); names come from the client, the data's English is the fallback.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -44,14 +41,11 @@ function MS.IsMage()
     return ns.Plain(cls) == "MAGE"
 end
 
--- Whether the page shows: for mages, for others once opened by command.
 function MS.Shown() return MS.Available() and (MS.IsMage() or MS.opened) end
 
 function MS.Data() return data() end
 
----------------------------------------------------------------------------
 -- The own rank
----------------------------------------------------------------------------
 -- The Comprehension rank and its maximum, or nil when the client does not tell it (not learnt).
 function MS.Rank()
     local d = data()
@@ -69,9 +63,7 @@ function MS.Rank()
     return nil
 end
 
----------------------------------------------------------------------------
 -- Scrolls, tiers, results
----------------------------------------------------------------------------
 function MS.Tiers()
     local out = {}
     for i, t in ipairs(data() and data().tiers or {}) do
@@ -108,8 +100,7 @@ function MS.Abilities()
     return out
 end
 
--- The colour of a scroll for a rank, as the client's recipe list: red (rank too low), orange,
--- yellow (from the tier's yellow step), green (half way to grey), grey; "none" without a rank.
+-- The colour of a scroll for a rank, as the client's recipe list: red (rank too low), orange, yellow (from the tier's yellow step), green (half way to grey), grey; "none" without a rank.
 function MS.Color(scroll, rank)
     if not rank then return "none" end
     if rank < (scroll.rank or 0) then return "red" end
@@ -127,7 +118,6 @@ function MS.Count(item)
     return tonumber(ns.Plain(call(f, item, true))) or 0
 end
 
--- Whether the character knows a spell: true/false from the client, nil without a way to ask.
 function MS.Known(spell)
     if not spell or spell == 0 then return nil end
     if type(_G.IsPlayerSpell) == "function" then return ns.Plain(call(_G.IsPlayerSpell, spell)) == true end
@@ -137,7 +127,6 @@ function MS.Known(spell)
     return nil
 end
 
--- Name of an item from the client (and its quality), else fallback; asks the client to load it.
 local asked = {}
 function MS.ItemName(id, fallback)
     local f = C_Item and C_Item.GetItemInfo
@@ -151,15 +140,12 @@ function MS.ItemName(id, fallback)
     return fallback or ("Item " .. tostring(id)), nil, false
 end
 
----------------------------------------------------------------------------
 -- The library: books, the Friend quests, the librarian
----------------------------------------------------------------------------
 local myFaction = ns.OwnFaction
 
 local doneMemo = {}
 function MS._resetQuests() doneMemo = {} end
 
--- Whether a quest is turned in: true/false, nil when the client cannot tell.
 function MS.QuestDone(q)
     local v = doneMemo[q]
     if v ~= nil then return v end
@@ -217,17 +203,13 @@ function MS.Librarian()
     return first
 end
 
----------------------------------------------------------------------------
 -- Sources of a scroll
----------------------------------------------------------------------------
 local function zoneName(map)
     if ns.Prof and ns.Prof.ZoneName then return ns.Prof.ZoneName(map) end
     return nil
 end
 
--- Lines { kind = "W"|"S"|"D"|"?", text, point } for a scroll: the data's world drop, Study (a library
--- makes a bundle of scrolls), and what the source collector saw (a place this client saw itself is
--- a waypoint, a place heard from the guild only text).
+-- Lines { kind = "W"|"S"|"D"|"?", text, point } for a scroll: the data's world drop, Study (a library makes a bundle of scrolls), and what the source collector saw (a place this client saw itself is a waypoint, a place heard from the guild only text).
 function MS.Sources(scroll)
     local out = {}
     if scroll.world then out[#out + 1] = { kind = "W", text = L["Weltdrop (nur Magier finden sie)"] } end
@@ -253,7 +235,6 @@ function MS.Sources(scroll)
     return out
 end
 
--- The zones a book lies in, by name.
 function MS.BookZones(b)
     local names = {}
     for _, m in ipairs(b.maps or {}) do names[#names + 1] = zoneName(m) or ("Zone " .. tostring(m)) end

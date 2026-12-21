@@ -1,13 +1,8 @@
--- Profession trainers read in the game (F-155, D-86, spec docs/specs/2026-11-08-lehrer-lesen.md): when
--- the player opens a trainer (of a profession or a class), Amisia reads quietly every offer that is a
--- recipe of the profession data: the skill it needs, its price and the level, with the trainer (NPC id,
--- the client's name, where the player stood). The trainer window's filters are set to show everything
--- for the read and set back at once. Nothing is learned, bought or sent.
---
--- AmisiaDB.trainers = { [npc] = { t = time(), n = "Name", p = "map:x:y", s = { [spell] = "rank:copper:level" } } }
--- tools/build_professions.py joins it into tools/trainer_archive.json and the profession data (learn
--- rank, the trainer token N<npc>, L the learning costs, TD the readings it holds); a reading the data
--- holds is dropped here once the data is in use (no load at login, D-28).
+-- Profession trainers read in the game (F-155, D-86, docs/specs/2026-11-08-lehrer-lesen.md): on opening a trainer Amisia
+-- quietly reads every offer that is a recipe of the profession data (skill, price, level, trainer NPC and place), with the
+-- trainer window's filters set to "everything" and restored at once. Nothing is learned, bought or sent.
+-- AmisiaDB.trainers = { [npc] = { t, n, p = "map:x:y", s = { [spell] = "rank:copper:level" } } }; tools/build_professions.py
+-- joins it into the data; readings the data holds are dropped once the data is in use (no load at login, D-28).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -43,11 +38,8 @@ local function store(create)
     return type(AmisiaDB.trainers) == "table" and AmisiaDB.trainers or nil
 end
 
----------------------------------------------------------------------------
--- The readings by recipe
----------------------------------------------------------------------------
-local index          -- [spell] = { rank, cost, level, npc, name, pos, t } the newest reading
-local indexData      -- the data the index was trimmed against
+local index
+local indexData
 
 -- Drops the readings the profession data already holds (TD: [npc] = the reading's time it took).
 local function trimArchived(d)
@@ -82,13 +74,11 @@ local function build()
     end
 end
 
--- The newest own reading of a recipe: { rank, cost, level, npc, name, pos, t }, or nil.
 function Tr.Of(spell)
     if not index or (ns.DataLoaded("PROFESSIONS") and ns.Data("PROFESSIONS") ~= indexData) then build() end
     return index[tonumber(spell)]
 end
 
--- How many trainers and offers the own readings hold (those not yet in the data).
 function Tr.Counts()
     local t, o = 0, 0
     for _, e in pairs(store(false) or {}) do
@@ -102,11 +92,7 @@ end
 
 function Tr._reset() index, indexData = nil, nil end
 
----------------------------------------------------------------------------
--- Reading a trainer
----------------------------------------------------------------------------
--- The recipes of the data by the item they make and by the client's spell name, built when a trainer
--- is read (never at login).
+-- The recipes of the data by the item they make and by the client's spell name, built when a trainer is read (never at login).
 local byItem, byName, matchData
 local function matchIndex()
     local d = ns.Data("PROFESSIONS")
@@ -127,8 +113,7 @@ local function matchIndex()
     end
 end
 
--- The recipe of offer i: by the item it makes (one recipe, else the one of that name), else by name
--- when exactly one recipe has it; nil otherwise.
+-- The recipe of offer i: by the item it makes, else by name when exactly one recipe has it; nil otherwise.
 local function recipeOf(i, name)
     local item = ns.ItemID(ns.Plain(call(GetTrainerServiceItemLink, i)) or "")
     local list = item and byItem[item]
@@ -144,7 +129,6 @@ local function recipeOf(i, name)
     return nil
 end
 
--- Where the player stands (the trainer's place, near enough): "map:x:y", or nil.
 local function here()
     local map = int((call(C_Map and C_Map.GetBestMapForUnit, "player")), 1, 999999)
     if not map then return nil end
@@ -157,7 +141,6 @@ local function here()
     return ("%d:%d:%d"):format(map, math.floor(x * 10000 + 0.5), math.floor(y * 10000 + 0.5))
 end
 
--- Keeps the newest MAX_TRAINERS trainers.
 local function cap(s)
     local list = {}
     for npc, e in pairs(s) do list[#list + 1] = { npc = npc, t = type(e) == "table" and tonumber(e.t) or 0 } end
@@ -166,13 +149,11 @@ local function cap(s)
     for i = Tr.MAX_TRAINERS + 1, #list do s[list[i].npc] = nil end
 end
 
--- Reads the open trainer; returns how many offers it took (nil when it read nothing at all).
 function Tr.Read()
     if InCombatLockdown and InCombatLockdown() then return nil end
     if not Pr.Available() or type(GetNumTrainerServices) ~= "function" then return nil end
     local npc = ns.NpcID(ns.Plain(UnitGUID and UnitGUID("npc")))
     if not npc then return nil end
-    -- every offer: the filters on for the read, then as they were
     local changed = {}
     if type(GetTrainerServiceTypeFilter) == "function" and type(SetTrainerServiceTypeFilter) == "function" then
         for _, k in ipairs(FILTERS) do
@@ -225,18 +206,12 @@ local function readLater()
     pending = true
     C_Timer.After(READ_DELAY, function()
         pending = false
-        -- the offers may come a moment after the window: once more after a second
         if Tr.Read() == nil then C_Timer.After(RETRY_DELAY, function() Tr.Read() end) end
     end)
 end
 ns.OnEvent("TRAINER_SHOW", readLater)
 
----------------------------------------------------------------------------
--- Saved data
----------------------------------------------------------------------------
--- Called on ADDON_LOADED: AmisiaDB.trainers checked field by field (NPC ids, time, name and place
--- without codes, offers "rank:copper:level" of positive spell ids, at most MAX_OFFERS each, the newest
--- MAX_TRAINERS trainers).
+-- Called on ADDON_LOADED: AmisiaDB.trainers checked field by field, at most MAX_OFFERS per trainer, the newest MAX_TRAINERS trainers.
 function ns.TrainersLoaded(root)
     if type(root) ~= "table" or root.trainers == nil then return end
     if type(root.trainers) ~= "table" then

@@ -1,12 +1,10 @@
--- The window "Questgegenstände aufräumen" (F-173, D-105, AmisiaQuestItems, tokens T.QUESTITEMS): the quest
--- items in the bags (Gear/QuestItems.lua) in the groups "Sicher überflüssig", "Wahrscheinlich
--- überflüssig", "Unklar" and "Behalten", each row with the item's icon, name and count over the reason in
--- words; the item's tooltip on hover (the bag slot's), a right click "Behalten" / "Nicht mehr behalten".
--- Only the rows of "sicher" have the link "Löschen" (QI.AskDelete: the question unless
--- quests.itemNoAsk); the red head button "Nächsten sicheren löschen (N)" walks them one per click. A
--- stack being deleted keeps its row ("wird gelöscht ...") until the bag update shows it gone. In combat
--- and the lockdown only "Im Kampf nicht verfügbar". Movable, its place in settings.questItemsWindow
--- (reset with the other windows); /amisia questgegenstaende (en questitems) and the page Quests open it.
+-- The window "Questgegenstände aufräumen" (F-173, D-105, AmisiaQuestItems, T.QUESTITEMS): the bag quest items
+-- (Gear/QuestItems.lua) in the groups "Sicher überflüssig", "Wahrscheinlich überflüssig", "Unklar" and "Behalten", each row
+-- with icon, name and count over the reason; the bag slot's tooltip on hover, right click "Behalten" / "Nicht mehr behalten".
+-- Only "sicher" rows have "Löschen" (QI.AskDelete: a question unless quests.itemNoAsk); the red head button "Nächsten
+-- sicheren löschen (N)" walks them one per click. A stack being deleted keeps its row ("wird gelöscht ...") until the bag
+-- update shows it gone. In combat and lockdown only "Im Kampf nicht verfügbar". Movable (settings.questItemsWindow); opened
+-- by /amisia questgegenstaende (en questitems) and the page Quests.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L

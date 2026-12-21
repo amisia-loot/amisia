@@ -1,25 +1,11 @@
--- Amisia drop exchange: guild members share their drop records (Drops.lua) quietly, pulling only
--- what they miss. A client announces what it holds to the guild (DV: per week of the last four a
--- checksum and a count); whoever hears a different week asks that one sender (DQ), gets its buckets
--- (DI: day and instance with checksum and count), and asks for the buckets that differ (DR, up to 12
--- buckets in one request, naming per bucket the ids it already has with a digest of their items);
--- the answer is a DK blob with only the missing or different records (a big answer in two halves).
--- Both sides pull, neither pushes: a blob nobody asked for is dropped, and a request takes exactly
--- its one answer. A busy sender says so (DW) and the asker tries another sender or comes back later.
--- Everything goes at the lowest priority of the queue, only between guild members, never in an
--- instance, in combat, in the lockdown or while a raid is synced, within fixed caps. Records are
--- merged (Drops.lua), never overwritten; no names are sent or stored but the bosses' and
--- instances'.
---
--- Who shares (F-189, D-121): the members this client heard announce (DV) or that asked it, with what
--- they announced and the state of the comparison, in memory for the session only (40 at most, never
--- saved or sent: D-25); "Jetzt abgleichen" announces now (at most once a minute) and pulls the
--- members waiting, and says after a short while who answered and how many kills came. The protocol
--- is unchanged.
---
--- Drop protocol 2 (1 checked ids only; 2 adds the items to the checksums, groups buckets in one
--- request and answers busy with DW): clients of protocol 1 and 2 ignore each other's DV, so they
--- never pull from each other.
+-- Drop exchange: guild members share drop records (Drops.lua) quietly, pulling only what they miss. DV announces (per week of the last four
+-- checksum and count); a different week asks that sender (DQ), gets its buckets (DI), asks for the differing ones (DR, up to 12, per bucket the ids it
+-- has with an items digest); the answer is a DK blob with only the missing or different records (a big one in two halves). Both sides pull,
+-- neither pushes: an unasked blob is dropped, a request takes one answer. A busy sender says DW. Lowest queue priority, guild only, never in an
+-- instance, combat, lockdown or while a raid syncs, fixed caps. Records merge (Drops.lua), never overwrite; only boss and instance names travel.
+-- Who shares (F-189, D-121): members heard announcing or asking, in memory for the session only (40 at most, never saved or sent: D-25); "Jetzt
+-- abgleichen" announces now (once a minute at most), pulls the waiting members and reports who answered. Drop protocol 2 (1 checked ids only):
+-- protocol 1 and 2 ignore each other's DV.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -73,10 +59,9 @@ local members = {}        -- lower name -> { name, low, at (DV heard), total, ne
 local manual              -- the run of "Jetzt abgleichen": { at, learned, answered = { [low] = true }, slash, done, n, kills }
 local manualAt
 local learned = 0         -- records new to this client from the exchange this session
--- lower name -> when the last DQ or DR went to that sender. Its Comm takes one DQ per week and one DR
--- per first bucket in 60 s from one asker and drops the rest silently; a pull cut off by combat or an
--- instance and started again within that minute would ask unheard, wait out its answer and end with
--- the announcement never pulled. So a sender is asked again only after the gap.
+-- lower name -> when the last DQ or DR went to that sender. Its Comm takes one DQ per week and one DR per first bucket
+-- in 60 s per asker and drops the rest silently, so a cut-off pull restarted within a minute would ask unheard.
+-- A sender is asked again only after the gap.
 local keyedAt = {}
 local KEY_GAP = 61
 
@@ -93,9 +78,7 @@ local function debugLine(text)
     if ns.Get("sync.debug") then DEFAULT_CHAT_FRAME:AddMessage("|cff999999" .. ns.L["Amisia Drops: %s"]:format(text) .. "|r") end
 end
 
----------------------------------------------------------------------------
 -- When the exchange may talk
----------------------------------------------------------------------------
 local function raidSynced()
     local s = ns.Active and ns.Active()
     return s ~= nil and ns.RaidSyncReady() and true or false
@@ -103,9 +86,7 @@ end
 
 local battlefield = ns.InBattlefield
 
--- Sharing on, the message layer there, in a guild, outside instances and battlegrounds, out of
--- combat, no lockdown, no raid recording with sync. Returns nil, or why not: "off", "comm",
--- "guild", "instance", "combat", "lockdown", "raid", "battlefield".
+-- Sharing on, message layer there, in a guild, outside instances and battlegrounds, out of combat, no lockdown, no raid recording with sync. Returns nil, or why not: "off", "comm", "guild", "instance", "combat", "lockdown", "raid", "battlefield".
 function ns.DropSyncBlocked()
     if not AmisiaDB or not ns.Get("drops.share") then return "off" end
     if not ns.CommAvailable() or not ns.CommPacking() then return "comm" end
@@ -124,9 +105,7 @@ end
 function ns.DropSyncCanTalk() return ns.DropSyncBlocked() == nil end
 local canTalk = function() return ns.DropSyncCanTalk() end
 
----------------------------------------------------------------------------
 -- Sending, within the session's bytes and each asker's share of them
----------------------------------------------------------------------------
 local function askerOf(low)
     local a = askers[low]
     if not a then
@@ -162,13 +141,10 @@ local function send(kind, fields, chan, target, key, low, sent)
     return true
 end
 
----------------------------------------------------------------------------
 -- Who shares (F-189): the members heard or asking, in memory only
----------------------------------------------------------------------------
 local function changed() ns.FireSoon("DROPSYNC_CHANGED") end
 
--- The entry of a verified member (the server's sender, the roster's spelling); a new one past the cap
--- pushes out the one seen longest ago.
+-- The entry of a verified member (the server's sender, the roster's spelling); a new one past the cap pushes out the one seen longest ago.
 local function memberOf(name)
     local low = name:lower()
     local e = members[low]
@@ -193,9 +169,7 @@ local function answered(low)
     if manual and not manual.done then manual.answered[low] = true end
 end
 
----------------------------------------------------------------------------
 -- Buckets (day and instance) and weeks of the own records
----------------------------------------------------------------------------
 local index
 local dropGen = 0         -- bumped by every change of the records
 ns.Listen("DROPS_CHANGED", function() index, dropGen = nil, dropGen + 1 end)
@@ -215,10 +189,9 @@ local function digest(r)
 end
 
 -- { today, buckets = { [key] = { key, day, inst, ids (sorted), dig = { [id] = digest }, hash, w } },
---   weeks = { [0..3] = { n, hash, list } }, total, newest }. A bucket's checksum covers its ids and
--- the digests of their items, so two clients with the same kills but other items pull too.
--- The checksum of a bucket or a week, kept with its text: after a change only the buckets that differ are
--- worked out again (with 4000 records all of them were a hitch after every answer of the guild, D-246).
+--   weeks = { [0..3] = { n, hash, list } }, total, newest }. A bucket's checksum covers its ids and their item digests,
+-- so clients with the same kills but other items pull too. Checksums are kept with their text: after a change only
+-- differing buckets are worked out again (with 4000 records all of them were a hitch after every answer, D-246).
 local sums = {}           -- bucket key or week -> { text, checksum }
 local function sumOf(key, text, fresh)
     local c = sums[key]
@@ -227,8 +200,7 @@ local function sumOf(key, text, fresh)
     return c[2]
 end
 
--- pause (optional, called with the number of records just worked on) lets the caller spread the work over
--- frames; the records are listed first, so a change while it waits cannot break the walk over them.
+-- pause (optional, called with the number of records just worked on) lets the caller spread the work over frames; records are listed first, so a change while it waits cannot break the walk.
 local function build(today, pause)
     local d = ns.DropsDB()
     local ids, recs = {}, {}
@@ -236,7 +208,6 @@ local function build(today, pause)
         local n = #ids + 1
         ids[n], recs[n] = id, r
     end
-    -- days[day][inst] = the bucket: its key is put together once, not per record
     local days, buckets, total, newest = {}, {}, 0, nil
     for i, id in ipairs(ids) do
         local r = recs[i]
@@ -293,8 +264,7 @@ local function indexNow()
     return index
 end
 
--- The index worked out a few records per frame long before the first announcement; after a change meanwhile it
--- starts again a little later (the records' checksums worked out so far are kept).
+-- The index is worked out a few records per frame well before the first announcement; a change meanwhile restarts it a little later (checksums done so far are kept).
 local WARM_AFTER, WARM_AGAIN, WARM_PER_FRAME = 14, 5, 40
 local function warmIndex()
     if index or not AmisiaDB or not ns.Get("drops.share") then return end
@@ -326,9 +296,7 @@ local function warmIndex()
 end
 ns.OnEvent("PLAYER_LOGIN", function() C_Timer.After(WARM_AFTER, warmIndex) end)
 
----------------------------------------------------------------------------
 -- Announcing (DV)
----------------------------------------------------------------------------
 local function sendDV()
     local ix = indexNow()
     if ix.total == 0 then return false end
@@ -338,8 +306,7 @@ local function sendDV()
         nil, function() dvSentAt = now(); changed() end)
 end
 
--- The first announcement after the login: 60 to 180 s, spread by the random client id (no draw
--- from math.random, which would shift every other random delay).
+-- The first announcement after login: 60 to 180 s, spread by the random client id (no math.random draw, which would shift other random delays).
 local function setFirst()
     if firstAt then return end
     local d = ns.DropsDB()
@@ -348,10 +315,8 @@ local function setFirst()
 end
 ns.OnEvent("PLAYER_LOGIN", setFirst)
 
--- The first DV at its time when there is something to offer; a client that had nothing then
--- announces as soon as it has records and its pull is done (so the guild can pull from it too).
--- Later DVs at most every 30 minutes: after new own records, and once in a session after records
--- learned from the guild.
+-- The first DV at its time when there is something to offer; a client with nothing then announces as soon as it has
+-- records and its pull is done. Later DVs at most every 30 minutes: after new own records, and once per session after learned ones.
 -- Whether there is a record of the last four weeks (indexNow's total > 0), without building the index.
 local function anyRecent()
     local today = ns.DropsToday()
@@ -365,8 +330,6 @@ local function anyRecent()
 end
 
 local function announce()
-    -- a client that learned records before its login was seen (a /reload keeps no login) still
-    -- announces them
     if not firstAt and learned > 0 then setFirst() end
     if not firstAt or now() < firstAt or not canTalk() then return end
     if not announced then
@@ -386,9 +349,7 @@ local function announce()
     end
 end
 
----------------------------------------------------------------------------
 -- Pulling: DQ, DI, DR, and the DK blob
----------------------------------------------------------------------------
 local nextWeek, nextDR, startNext
 
 -- The weeks an announcement holds that differ from the own.
@@ -408,10 +369,8 @@ local function heldBy(weeks)
     return n
 end
 
--- A full list loses the announcement worth least: one that holds nothing this client lacks, else
--- the one with the fewest records, the oldest of those. (Dropping the oldest would let a burst of
--- half-pulled announcements push out the senders that hold everything; those announce once, so a
--- client could stay short for the session.)
+-- A full list loses the announcement worth least: one holding nothing this client lacks, else the fewest records, the
+-- oldest of those. (Dropping the oldest would let half-pulled bursts push out the senders that hold everything.)
 local function evictPeer()
     local worst, worstUseless, worstN
     for i, p in ipairs(peers) do
@@ -433,16 +392,14 @@ local function queuePeer(name, weeks, at, nb, busy)
     while #peers > L.peersMax do evictPeer() end
 end
 
--- Stops the pull; a peer that was cut off by the conditions (not by silence) waits again; with nb
--- until then (the hourly cap: "Jetzt abgleichen" keeps that wait like a busy sender's).
+-- Stops the pull; a peer cut off by the conditions (not by silence) waits again; with nb until then (the hourly cap).
 local function stopPull(again, nb)
     if pull and again then queuePeer(pull.name, pull.weeks, pull.at, nb or now(), nb ~= nil) end
     if pull then changed() end
     pull = nil
 end
 
--- The next pull: a random one of the senders heard that may be asked now (so the listeners of one
--- announcement spread over the senders that hold the same).
+-- The next pull: a random sender heard that may be asked now (so listeners of one announcement spread over senders holding the same).
 startNext = function()
     if pull or not canTalk() then return end
     local t, ready = now(), {}
@@ -466,7 +423,6 @@ startNext = function()
             changed()
             return nextWeek()
         end
-        -- nothing to pull: what the member announced is here already (for the list "Wer teilt")
         local e = members[p.low]
         if e then e.coveredAt = t end
     end
@@ -476,7 +432,6 @@ nextWeek = function()
     pull.wi = pull.wi + 1
     local w = pull.wants[pull.wi]
     if not w then
-        -- every week asked: the member is pulled (for the list "Wer teilt")
         local e = members[pull.low]
         if e then e.pulledAt = now() end
         pull = nil
@@ -500,10 +455,8 @@ local function hourCount()
     return #keep
 end
 
--- The known field of a bucket in a request: the own ids with their digests (16 at most), or "*" for
--- a bucket without own records or with more than 16 of them (a whole bucket at most once a week).
--- Returns the field, the known ids { [id] = digest } and whether it asks a big bucket whole (marked
--- in d.star only once the request is sent).
+-- The known field of a bucket in a request: own ids with digests (16 at most), or "*" for a bucket without own
+-- records or with more than 16 (a whole bucket at most once a week). Returns the field, known ids { [id] = digest }, and whether it asks a big bucket whole.
 local function knownField(key, b)
     if not b or #b.ids == 0 then return "*", {} end
     local d = ns.DropsDB()
@@ -522,13 +475,11 @@ local function knownField(key, b)
     return table.concat(parts, ","), known
 end
 
--- The next request: as many waiting buckets as fit one message, 12 and (by the sender's counts) 100
--- records at most.
+-- The next request: as many waiting buckets as fit one message, 12 and 100 records (sender's counts) at most.
 nextDR = function()
     if #pull.drs == 0 then return nextWeek() end
     if hourCount() >= L.drPerHour then
         debugLine(ns.L["30 Anfragen in der Stunde erreicht."])
-        -- the sender waits until the oldest request of the hour frees a place
         return stopPull(true, drTimes[1] + 3600)
     end
     local ix = indexNow()
@@ -575,7 +526,6 @@ ns.CommOn("DV", function(sender, f, chan)
             stats.refused = stats.refused + 1
             return
         end
-        -- what the member announced, for the list "Wer teilt": numbers checked (Comm checked the form)
         local e = memberOf(name)
         e.at, e.weeks = now(), weeks
         e.total = int(tonumber(f[2]), 0, 999999) and tonumber(f[2]) or nil
@@ -605,7 +555,6 @@ ns.CommOn("DI", function(sender, f, chan)
         pull.got = pull.got + 1
     end
     if pull.got < n then return end
-    -- every bucket of the sender that is missing here or differs
     local ix, today, drs = indexNow(), ns.DropsToday(), {}
     for p = 1, n do
         if pull.parts[p] ~= "-" then
@@ -622,9 +571,6 @@ ns.CommOn("DI", function(sender, f, chan)
             end
         end
     end
-    -- in a random order: the listeners of one sender pull other buckets first, so what they
-    -- announce next differs and they can pull from each other (in the sender's order they all
-    -- held the same first buckets, and the guild waited half an hour for the next announcements)
     for j = #drs, 2, -1 do
         local k = math.random(j)
         drs[j], drs[k] = drs[k], drs[j]
@@ -648,10 +594,9 @@ ns.CommOn("DW", function(sender, f, chan)
     startNext()
 end)
 
--- A blob checked whole: { v = 1, m = 1 when a second half follows, r = { { h, npc, inst, diff, day,
--- o, enc, { id, n, ... }, src } }, n = { [npc] = name }, z = { [inst] = { kind, name } }, e = { [enc]
--- = name } }; every record of a bucket of the request, not more per bucket than the sender counted
--- there. Returns the records and the names, or nil.
+-- A blob checked whole: { v = 1, m = 1 when a second half follows, r = { { h, npc, inst, diff, day, o, enc, { id, n, ... }, src } },
+-- n = { [npc] = name }, z = { [inst] = { kind, name } }, e = { [enc] = name } }; every record of a bucket of the request, not
+-- more per bucket than the sender counted. Returns the records and the names, or nil.
 local function size(t)
     local n = 0
     for _ in pairs(t) do n = n + 1 end
@@ -710,11 +655,9 @@ local function checkBlob(tbl, ask)
     return out, names, zones, encs
 end
 
--- Rules for what an answer may bring: only records of the asked buckets; a record the request named
--- as known with the same digest is dropped (the sender had to leave it out); at most as many
--- records per request as the sender counted (300 at most), and per session at most 600 new records
--- of one origin and 1500 from one sender. The items of a heard record never go beyond the caps of
--- Drops.lua (16 items, 20 each), whatever the blob says.
+-- Rules for an answer: only records of the asked buckets; a record the request named as known with the same digest is
+-- dropped; at most as many records per request as the sender counted (300), per session 600 new per origin and 1500 per
+-- sender. A heard record's items never exceed the Drops.lua caps (16 items, 20 each).
 ns.CommOnBlob("DK", function(sender, tbl, chan, key)
     if chan ~= "WHISPER" then
         stats.bad = stats.bad + 1
@@ -725,7 +668,6 @@ ns.CommOnBlob("DK", function(sender, tbl, chan, key)
     local akey = low and (key .. "|" .. low)
     local ask = akey and asked[akey]
     if not ask or now() - ask.at > L.askKeep then
-        -- nobody asked for this, or its answer came already: nothing is pushed into the records
         stats.unasked = stats.unasked + 1
         debugLine(ns.L["Drop-Daten ohne Anfrage verworfen."])
         return
@@ -767,7 +709,6 @@ ns.CommOnBlob("DK", function(sender, tbl, chan, key)
     changed()
     ns.DropsLearnNames(names, zones, encs)
     if d then d.heard = time() end
-    -- a request takes its one answer: one blob, or the two halves of a big one
     ask.blobs = ask.blobs + 1
     local done = tbl.m == nil or ask.blobs >= 2
     if done then asked[akey] = nil end
@@ -776,9 +717,7 @@ ns.CommOnBlob("DK", function(sender, tbl, chan, key)
     end
 end)
 
----------------------------------------------------------------------------
 -- Answering: DQ with the buckets of a week, DR with a blob of the missing records, DW when busy
----------------------------------------------------------------------------
 -- fn(name) for a member asking by whisper while the exchange may talk.
 local function fromMember(sender, chan, fn)
     if chan ~= "WHISPER" or not AmisiaDB or not ns.Get("drops.share") then return end
@@ -802,8 +741,7 @@ local function fromMember(sender, chan, fn)
     end)
 end
 
--- Askers served at once: those seen within two minutes or with a request waiting. Another one is
--- busy-waited (DW) while two are being served.
+-- Askers served at once: seen within two minutes or with a request waiting. Another is busy-waited (DW) while two are served.
 local function busyFor(low)
     local t, active = now(), {}
     for x, a in pairs(askers) do
@@ -861,7 +799,6 @@ ns.CommOn("DR", function(sender, f, chan)
                 if f[i + 1] ~= "*" then
                     for e in (f[i + 1] .. ","):gmatch("([^,]*),") do known[e:sub(1, 8):lower()] = e:sub(9, 12):lower() end
                 end
-                -- what the asker lacks, or holds with other items
                 for _, id in ipairs(b.ids) do
                     if known[id] ~= b.dig[id] then ids[#ids + 1] = id end
                 end
@@ -883,8 +820,7 @@ end)
 
 local sortedKeys = ns.SortedKeys
 
--- The blob of records ids: the records, and the names of their bosses and instances; m = 1 when a
--- second half follows.
+-- The blob of records ids: records and their bosses' and instances' names; m = 1 when a second half follows.
 local function wire(ids, more)
     local d = ns.DropsDB()
     local t = { v = 1, r = {}, n = {}, z = {}, e = {}, m = more and 1 or nil }
@@ -952,8 +888,7 @@ local function nextServe()
     return best and best.i
 end
 
--- One blob of a waiting request, when the gaps allow it. An answer too big for one blob goes in two
--- halves (by id), one blob at a time; what does not fit a half is left for a later request.
+-- One blob of a waiting request, when the gaps allow it. A too big answer goes in two halves (by id), one blob at a time; what does not fit is left for a later request.
 local function serveOne()
     if #serve == 0 or not canTalk() then return end
     local t = now()
@@ -996,7 +931,6 @@ local function serveOne()
     if e then e.gave = e.gave + #tbl.r end
     changed()
     if more then
-        -- the second half: the ids after the first half
         local rest = {}
         for j = math.ceil(#s.ids / 2) + 1, #s.ids do rest[#rest + 1] = s.ids[j] end
         s.ids, s.rest, s.at = rest, true, t
@@ -1005,9 +939,7 @@ local function serveOne()
     end
 end
 
----------------------------------------------------------------------------
 -- "Jetzt abgleichen" (F-189, D-121): announce now and pull the members waiting
----------------------------------------------------------------------------
 -- The last announcement: queued, gone, or a manual run without one.
 local function lastSent()
     local t = -math.huge
@@ -1017,9 +949,7 @@ local function lastSent()
     return t
 end
 
--- Whether "Jetzt abgleichen" may start: true, or false and why: "running", a reason of
--- ns.DropSyncBlocked, "wait" with the seconds left (a minute after the last announcement, the gap
--- every receiver keeps for DV anyway), "nothing" (no kill of four weeks to announce, nobody waiting).
+-- Whether "Jetzt abgleichen" may start: true, or false and why: "running", a ns.DropSyncBlocked reason, "wait" with seconds left (a minute after the last announcement), "nothing".
 function ns.DropSyncCanSync()
     if manual and not manual.done then return false, "running" end
     local why = ns.DropSyncBlocked()
@@ -1030,8 +960,7 @@ function ns.DropSyncCanSync()
     return true
 end
 
--- Announces this client now (one DV to the guild, as the automatic one) and pulls the members heard
--- that wait for their spread (a busy sender's wait stays); the guild's normal exchange does the rest.
+-- Announces now (one DV, as the automatic one) and pulls the members heard that wait for their spread (a busy sender's wait stays). slash: say the result in chat. Returns true, or false and why.
 -- slash: say the result in the chat. Returns true, or false and why (as ns.DropSyncCanSync).
 function ns.DropSyncNow(slash)
     local ok, why, wait = ns.DropSyncCanSync()
@@ -1063,8 +992,7 @@ function ns.DropSyncResultText()
         plural(manual.kills, ns.L["%d neuer Kill"], ns.L["%d neue Kills"]))
 end
 
--- The run ends 45 s after the click once no pull runs and no request waits for its blob, after three
--- minutes at the latest; what arrived is its result.
+-- Ends 45 s after the click once no pull runs and no request waits, after three minutes at the latest; what arrived is its result.
 local function manualTick()
     if not manual or manual.done then return end
     local age = now() - manual.at
@@ -1100,13 +1028,10 @@ local function sameWeeks(weeks, ix)
     return true
 end
 
--- The state of the comparison with one member, from what the protocol told: "pulling", "equal", "got"
--- (pulled after its announcement), "nothing" (pulled, nothing new), "more"/"other" (holds other kills,
--- waits to be pulled; more: announced more than this client holds), "later" (other kills, not
--- waiting: cut off or kept too long), "gave" (it pulled from this client), "less" (lacks some of the
--- own: what it announced was found here already, or differs only where it has none), "asks" (asked
--- without an announcement heard). Records are merged and never taken back, so what a member
--- announced and this client pulled or found here stays covered until its next announcement.
+-- The comparison state with one member: "pulling", "equal", "got" (pulled after its announcement), "nothing" (pulled, nothing new),
+-- "more"/"other" (holds other kills, waits to be pulled; more: announced more than held), "later" (other kills, not waiting),
+-- "gave" (it pulled from us), "less" (lacks some of ours), "asks" (asked without an announcement). Records are never taken back,
+-- so what a member announced and was pulled or found here stays covered until its next announcement.
 local function stateOf(e, ix, queued)
     if pull and pull.low == e.low then return "pulling" end
     if not e.weeks then return e.gave > 0 and "gave" or "asks" end
@@ -1120,9 +1045,7 @@ local function stateOf(e, ix, queued)
     return e.gave > 0 and "gave" or "less"
 end
 
--- The list "Wer teilt" (F-189): every member heard or asking this session, the last seen first:
--- { name, heard (seconds since its announcement, or nil), asked (seconds since its last request, or
--- nil), seen, total, newest, got, gave, state }.
+-- The list "Wer teilt" (F-189): members heard or asking this session, last seen first: { name, heard, asked (seconds, or nil), seen, total, newest, got, gave, state }.
 function ns.DropSyncMembers()
     local ix, t, queued, out = indexNow(), now(), {}, {}
     for _, p in ipairs(peers) do queued[p.low] = true end
@@ -1147,9 +1070,7 @@ function ns.DropSyncInfo()
     return { members = n, announced = went and now() - went or nil, manual = ns.DropSyncResultText() }
 end
 
----------------------------------------------------------------------------
 -- The clock
----------------------------------------------------------------------------
 local function tick()
     if not AmisiaDB then return end
     local t = now()
@@ -1159,7 +1080,6 @@ local function tick()
         if pull.stage == "DK" then
             nextDR()
         else
-            -- the sender went quiet
             pull = nil
         end
     end

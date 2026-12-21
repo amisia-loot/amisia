@@ -1,15 +1,10 @@
--- Amisia quest tracker: every quest of the world (QuestData.lua, built by tools/build_quests.py)
--- for the own character - done, in the log, open to take now or locked and why (faction, race,
--- class, level, a missing pre-quest, a profession, an alternative already done) - with its chain and
--- progress, its gear rewards with the upgrade mark (ns.UpgradeOf), grouped by zone, searchable, and
--- the quest giver's waypoint (the data's place, else what this client saw itself through the
--- collector; what was only heard from the guild sets no waypoint).
---
--- The data file holds one string per quest; it is parsed the first time anything asks
--- (ns.QuestIndex) into one small array per quest (lists stay strings) and kept until a /reload. The
--- list keeps one status letter per quest; the full state with its reasons is made only for the
--- quests shown. The switch quests.enabled turns the page off; off at login, the data is dropped at
--- once so its strings are collected.
+-- Amisia quest tracker: every quest of the world (QuestData.lua, tools/build_quests.py) for the own character - done, in the
+-- log, open or locked and why (faction, race, class, level, missing pre-quest, profession, alternative done) - with chain and
+-- progress, gear rewards with the upgrade mark (ns.UpgradeOf), grouped by zone, searchable, and the giver's waypoint (the data's
+-- place, else what this client saw through the collector; only guild-heard places set no waypoint).
+-- The data file holds one string per quest; it is parsed on first ask (ns.QuestIndex) into one small array per quest (lists stay
+-- strings) and kept until /reload. The list keeps one status letter per quest; the full state with reasons is made only for
+-- shown quests. quests.enabled turns the page off; off at login, the data is dropped so its strings are collected.
 local ADDON, ns = ...
 ns.Load(function()
 local Gear = ns.Gear
@@ -42,15 +37,11 @@ local report = ns.ReportError
 
 local function plain(v) return ns.Plain and ns.Plain(v) or v end
 
----------------------------------------------------------------------------
--- The data, parsed on demand
----------------------------------------------------------------------------
 
 local index, indexData
 local dropped = false   -- the data went at login (switch off)
 local gen = 0           -- bumped by everything that changes a state (quest events, level, skills)
 
--- "a;b;c" into its fields, empty ones kept
 local function fields(s)
     local out, pos = {}, 1
     while true do
@@ -64,14 +55,12 @@ local function fields(s)
     end
 end
 
--- a list field ("5", "5,7" or "") as it is kept: the string, false when empty; nil when broken
 local function listField(s)
     if s == "" then return false end
     if not s:match("^%d+[%d,]*$") or s:find(",,", 1, true) or s:sub(-1) == "," then return nil end
     return s
 end
 
--- the ids of a kept list field, as an iterator
 local function eachId(v)
     if not v then return function() return nil end end
     local it = v:gmatch("%d+")
@@ -81,7 +70,6 @@ local function eachId(v)
     end
 end
 
--- One record of the data as an array (see ID..FLAGS), or nil when it does not parse.
 local function parse(qid, s)
     if type(s) ~= "string" then return nil end
     local f = fields(s)
@@ -121,7 +109,6 @@ function ns.QuestIndex()
     for i, r in ipairs(list) do
         if i % 100 == 0 then ns.Pause() end
         for p in eachId(r[PRE]) do
-            -- a quest listing itself is no follow-up of itself
             if byId[p] and p ~= r[ID] then
                 local have = nxt[p]
                 if have == nil then
@@ -134,13 +121,11 @@ function ns.QuestIndex()
             end
         end
     end
-    -- made in slices: a direct call may have made it meanwhile
     if index and indexData == d then return index end
     index, indexData = { byId = byId, list = list, next = nxt, count = #list, npcName = {}, npcPts = {}, data = d }, d
     return index
 end
 
--- The follow-up quests of a quest as a list.
 local function nextOf(idx, qid)
     local v = idx.next[qid]
     if v == nil then return {} end
@@ -152,10 +137,9 @@ function Q.Next(qid)
     return idx and nextOf(idx, qid) or {}
 end
 
--- A record with named fields (for the tooltip and the tests): id, zone, name, min, fac, classes,
--- races, skill, giver, points, start, pre, alt, rewards (lists), need (how many of pre, nil for all),
--- breadcrumb, repeatable, classic. Before the index exists only this one quest is parsed: an item's tooltip
--- asks for one, and all 4580 at once were a hitch of 45 ms (D-246).
+-- A record with named fields (tooltip and tests): id, zone, name, min, fac, classes, races, skill, giver, points, start, pre,
+-- alt, rewards (lists), need (how many of pre, nil for all), breadcrumb, repeatable, classic. Before the index exists only this
+-- one quest is parsed: an item's tooltip asks for one, and all 4580 at once were a 45 ms hitch (D-246).
 function Q.Record(qid)
     if not enabled() then return nil end
     local d = ns.Data("QUEST_DATA")
@@ -175,7 +159,6 @@ function Q.Record(qid)
         repeatable = flags:find("R", 1, true) ~= nil, classic = flags:find("C", 1, true) ~= nil }
 end
 
--- The quest giver of the data: name (English) and points text, each or nil.
 local function npc(idx, id)
     if not id or id == 0 then return nil, nil end
     local name = idx.npcName[id]
@@ -183,16 +166,12 @@ local function npc(idx, id)
         local s = type(idx.data.N) == "table" and idx.data.N[id]
         local n, pts = nil, nil
         if type(s) == "string" then n, pts = s:match("^(.-);(.*)$") end
-        -- the name the NPC scan found in the client's language (D-104) before the data's English one
         name = (n and ns.ScannedNpcName and ns.ScannedNpcName(id)) or n or false
         idx.npcName[id], idx.npcPts[id] = name, (pts and pts ~= "") and pts or false
     end
     return name or nil, idx.npcPts[id] or nil
 end
 
----------------------------------------------------------------------------
--- The character
----------------------------------------------------------------------------
 
 -- Which skill lines there are, as one string ("" for none, false without the client's list): the
 -- states read only that (limits), not the ranks.
@@ -203,11 +182,7 @@ local function skillSet(sk)
     table.sort(ids)
     return table.concat(ids, ",")
 end
--- the own character: ns.QuestOpts of Gear/QuestFacts.lua (Dungeons & Raids)
 
----------------------------------------------------------------------------
--- Done and in the log
----------------------------------------------------------------------------
 
 local doneSet, doneGen, doneMemo = nil, nil, {}
 local activeMemo = {}
@@ -269,7 +244,6 @@ local function isActive(qid)
     return v
 end
 
--- A quest counts as done for the quests after it when it or one of its alternatives is done.
 local function satisfied(idx, qid)
     if isDone(qid) then return true end
     local r = idx.byId[qid]
@@ -279,12 +253,8 @@ local function satisfied(idx, qid)
     return false
 end
 
----------------------------------------------------------------------------
--- Titles and names
----------------------------------------------------------------------------
 
 local titles = {}
--- The client's title (German where it has the quest loaded), else the data's English name.
 function Q.Title(qid)
     local t = titles[qid]
     if t then return t end
@@ -313,7 +283,6 @@ local function mapInfo(z)
     return ok and type(info) == "table" and info or nil
 end
 
--- The zone a quest is listed under: a sub zone (Northshire) counts as the zone above it.
 function Q.DisplayZone(z)
     if not z or z == 0 then return 0 end
     local d = displayZones[z]
@@ -330,7 +299,6 @@ function Q.DisplayZone(z)
     return d
 end
 
--- The zone's name: the client's, else the data's English one; "Ohne Zone" for 0.
 function Q.ZoneName(z)
     if not z or z == 0 then return L["Ohne Zone"] end
     local n = zoneNames[z]
@@ -345,9 +313,6 @@ function Q.ZoneName(z)
     return n
 end
 
----------------------------------------------------------------------------
--- State of a quest
----------------------------------------------------------------------------
 
 local function hasBit(mask, i) return math.floor(mask / 2 ^ (i - 1)) % 2 == 1 end
 
@@ -359,7 +324,6 @@ local classText = QF.ClassText
 Q.RaceText = raceText
 Q.SkillName = QF.SkillName
 
--- Whether the own character can take a quest at all (faction, race, class).
 local function forMe(r, o)
     if r[FAC] ~= "" and o.faction and r[FAC] ~= o.faction then return false end
     if r[RACES] > 0 and o.race and not hasBit(r[RACES], o.race) then return false end
@@ -369,9 +333,9 @@ end
 
 local function isBreadcrumb(r) return r[FLAGS]:find("B", 1, true) ~= nil end
 
--- The limits of a quest for the options: the number of reasons, whether it is another faction's,
--- race's or class's, the note on a profession the client cannot check. With add, every reason goes
--- to add(kind, text); without, nothing is made (the list asks this for every quest).
+-- The limits of a quest for the options: number of reasons, whether it is another faction's, race's or class's, the note on
+-- a profession the client cannot check. With add every reason goes to add(kind, text); without, nothing is made (the list
+-- asks this for every quest).
 local function limits(idx, r, o, add)
     local n, foreign, note = 0, false, nil
     if r[FAC] ~= "" and o.faction and r[FAC] ~= o.faction then
@@ -393,9 +357,9 @@ local function limits(idx, r, o, add)
             break
         end
     end
-    -- the pre-quests: those the own character can take (another faction's, race's or class's variant
-    -- of a step does not count), not the quest itself, a breadcrumb only where any one of the list
-    -- will do (a breadcrumb is a way to the quest, never a must); all of them, or NEED of them
+    -- the pre-quests: those the character can take (another faction's, race's or class's variant of a step does not count),
+    -- not the quest itself, a breadcrumb only where any one of the list will do (a way to the quest, never a must); all of
+    -- them, or NEED of them
     local need = r[NEED]
     local first, more, have, cand = nil, 0, 0, 0
     for p in eachId(r[PRE]) do
@@ -422,7 +386,6 @@ local function limits(idx, r, o, add)
             add("pre", L["Vorquest fehlt: %s"]:format(Q.Title(first)) .. rest)
         end
     end
-    -- a breadcrumb leads to a quest: taken or done, the way there is gone
     if isBreadcrumb(r) and not isDone(r[ID]) then
         for _, nq in ipairs(nextOf(idx, r[ID])) do
             local d = isDone(nq)
@@ -453,7 +416,6 @@ end
 
 local codeCache, codeGen = {}, nil   -- qid -> status letter (a, o, l, d), "F" appended for foreign
 
--- The status of a quest without making anything: "done", "active", "open" or "locked", and foreign.
 local function statusOf(idx, r)
     if codeGen ~= gen then codeCache, codeGen = {}, gen end
     local qid = r[ID]
@@ -469,12 +431,10 @@ end
 
 local stateCache, stateGen = {}, nil
 
--- The state of a quest for the own character: { qid, title, status ("done", "active", "open",
--- "locked"), reasons = { { kind, text } } (kind faction, race, class, alt, pre, follow (a breadcrumb
--- whose follow-up is taken or done), level, skill),
--- foreign (another faction's, race's or class's: never for this character), note (a profession the
--- client cannot check), rec (Q.Record) }. nil for a quest the data does not know. Kept per state;
--- made only for the quests asked for (the shown rows, a tooltip).
+-- State of a quest for the own character: { qid, title, status ("done", "active", "open", "locked"), reasons = { { kind, text
+-- } } (kind faction, race, class, alt, pre, follow (a breadcrumb whose follow-up is taken or done), level, skill), foreign
+-- (another faction's, race's or class's: never for this character), note (a profession the client cannot check), rec
+-- (Q.Record) }. nil for an unknown quest. Cached per state, made only for quests asked for (shown rows, a tooltip).
 function ns.QuestState(qid)
     local idx = ns.QuestIndex()
     local r = idx and idx.byId[qid]
@@ -492,7 +452,6 @@ function ns.QuestState(qid)
     return info
 end
 
--- The text of a state: "im Log", "annehmbar", "erledigt" or the first reason (+n).
 function Q.StatusText(info)
     if info.status ~= "locked" then return Q.STATUS_TEXT[info.status] end
     local first = info.reasons[1] and info.reasons[1].text or L["gesperrt"]
@@ -500,15 +459,12 @@ function Q.StatusText(info)
     return first
 end
 
----------------------------------------------------------------------------
--- Chains
----------------------------------------------------------------------------
 
 local chainCache, chainGen = {}, nil
 
--- The chain of a quest: its pre-quests (all levels, root first), the quest, the quests after it the
--- own character can take (breadth first), at most MAX_CHAIN: { ids, pos (of the quest), done, total };
--- nil for a quest without pre-quests and follow-ups. An alternative already done stands for its pair.
+-- The chain of a quest: its pre-quests (all levels, root first), the quest, and the quests after it the character can take
+-- (breadth first), at most MAX_CHAIN: { ids, pos, done, total }; nil without pre-quests and follow-ups. A done alternative
+-- stands for its pair.
 function ns.QuestChain(qid)
     local idx = ns.QuestIndex()
     local r = idx and idx.byId[qid]
@@ -527,7 +483,6 @@ function ns.QuestChain(qid)
             if pr and not seen[p] and forMe(pr, o) and #before < room then
                 seen[p] = true
                 walk(p, depth + 1)
-                -- its own pre-quests may have filled the last places
                 if #before < room then before[#before + 1] = p end
             end
         end
@@ -564,22 +519,17 @@ function ns.QuestChain(qid)
     return c
 end
 
--- "3/7"
 function Q.ChainText(c)
     if not c then return "" end
     return ("%d/%d"):format(c.done, c.total)
 end
 
----------------------------------------------------------------------------
--- Rewards
----------------------------------------------------------------------------
 
 local rewardCache, rewardStamp = {}, nil
 local NO_REWARDS = { list = {} }
 
--- The gear rewards of a quest with the comparison with the worn gear: { list = { { id, gain, up,
--- later, mark } } (upgrades first, then by gain), best (the largest upgrade or nil) }. Kept until
--- Bis.lua's stamp changes; an item whose stats are not loaded yet is asked again next time.
+-- Gear rewards of a quest compared with the worn gear: { list = { { id, gain, up, later, mark } } (upgrades first, then by
+-- gain), best (largest upgrade or nil) }. Cached until Bis.lua's stamp changes; an item with unloaded stats is asked again.
 function ns.QuestRewards(qid)
     local idx = ns.QuestIndex()
     local r = idx and idx.byId[qid]
@@ -615,9 +565,6 @@ function ns.QuestRewards(qid)
     return out
 end
 
----------------------------------------------------------------------------
--- Where a quest starts
----------------------------------------------------------------------------
 
 -- The start of a quest: the record, the points text (the data's: the quest's own, else its giver's;
 -- else what this client saw itself), the giver's name (data, else the own observation).
@@ -650,7 +597,6 @@ function ns.QuestStartText(qid)
     return giver and L["%s (Ort unbekannt)"]:format(giver) or ""
 end
 
--- Sets the map target to where a quest starts (the nearest point). true, or nil and why.
 function ns.QuestWaypoint(qid)
     qid = tonumber(qid)
     local r, points, giver = startOf(qid)
@@ -679,7 +625,6 @@ function Q.Satisfied(qid)
 end
 function Q.IsActive(qid) return isActive(qid) end
 
--- Whether a quest has a place a waypoint can go to (for the page's button).
 function Q.HasPlace(qid)
     local r, points = startOf(qid)
     if not r or r[START] == "X" then return false end
@@ -687,9 +632,6 @@ function Q.HasPlace(qid)
     return Map and Map.ParsePoints and #Map.ParsePoints(points) > 0 or false
 end
 
----------------------------------------------------------------------------
--- The list
----------------------------------------------------------------------------
 
 local lower = ns.Fold
 
@@ -706,20 +648,15 @@ local listKey, listRows, listCounts
 -- the key of the group "Im Log" in ns.QuestList's rows and in the page's collapsed (filter.logFirst)
 Q.LOG_GROUP = "log"
 
--- The state's generation: it changes with every quest event, the level and the skills (the page's caches).
 function Q.Gen() return gen end
 
--- The quests for a filter: { zone (uiMapID or nil for all), search, show = { open, active, locked,
--- done }, chains, upgrades, mine (default true: leave out what the own character can never take),
--- collapsed = { [zone] = true } }. Returns rows and counts. Rows: { kind = "zone", zone, name, n,
--- collapsed } and { kind = "quest", qid, zone }; zones by name ("Ohne Zone" last), in a zone
--- in the log first, then open, locked, done, each by level and title. counts: { open, active,
--- locked, done, total } of the quests that pass everything but the status (with upgrades on, only
--- the statuses shown), zones = { { zone, name,
--- n } } (the zones with quests for the own character, for the picker). Kept until anything changes.
--- filter.logFirst (the page, F-353): the quests in the log of every zone first under one head (zone
--- Q.LOG_GROUP, name "Im Log"), then the zone filter.here (a uiMapID: the player's, "Verfügbar in <Zone>"),
--- then the other zones by name; collapsed[Q.LOG_GROUP] folds the log's head.
+-- Quests for a filter: { zone (uiMapID or nil), search, show = { open, active, locked, done }, chains, upgrades, mine (default
+-- true: omit what the character can never take), collapsed = { [zone] = true } }. Returns rows and counts. Rows: { kind =
+-- "zone", zone, name, n, collapsed } and { kind = "quest", qid, zone }; zones by name ("Ohne Zone" last), inside a zone log
+-- first, then open, locked, done, each by level and title. counts: { open, active, locked, done, total } of quests passing all
+-- but the status (with upgrades on, only the shown statuses), zones = { { zone, name, n } } for the picker. Cached.
+-- filter.logFirst (the page, F-353): log quests of every zone first under one head (zone Q.LOG_GROUP, "Im Log"), then
+-- filter.here (a uiMapID: the player's, "Verfügbar in <Zone>"), then the other zones by name; collapsed[Q.LOG_GROUP] folds it.
 function ns.QuestList(filter)
     filter = filter or {}
     local idx, why = ns.QuestIndex()
@@ -774,7 +711,6 @@ function ns.QuestList(filter)
         if a.name ~= b.name then return a.name < b.name end
         return a.zone < b.zone
     end
-    -- with logFirst: the player's zone before the others
     local function groupOrder(a, b)
         if here and (a.zone == here) ~= (b.zone == here) then return a.zone == here end
         return zoneOrder(a, b)
@@ -791,7 +727,6 @@ function ns.QuestList(filter)
     for _, z in ipairs(zoneList) do
         ns.Pause()
         local list = byZone[z.zone]
-        -- the sort keys once per quest, not per comparison
         local rank, min, title = {}, {}, {}
         for _, e in ipairs(list) do
             local r = idx.byId[e.qid]
@@ -814,12 +749,10 @@ function ns.QuestList(filter)
     return rows, counts
 end
 
--- The zone of the player for the picker ("Hier"): uiMapID or nil.
 function Q.HereZone()
     if IsInInstance and plain(IsInInstance()) then return nil end
     local map = C_Map and C_Map.GetBestMapForUnit and tonumber(plain(C_Map.GetBestMapForUnit("player")))
     if not map or map <= 0 then return nil end
-    -- up to the zone (a sub zone counts as its zone, as in the list)
     for _ = 1, 5 do
         local info = mapInfo(map)
         local kind = info and tonumber(plain(info.mapType))
@@ -830,15 +763,11 @@ function Q.HereZone()
     return Q.DisplayZone(map)
 end
 
----------------------------------------------------------------------------
--- "Was jetzt?" (the page's box, F-353)
----------------------------------------------------------------------------
 
 local NEAR_MAX, NEAR_BELOW = 5, 8   -- the box's quests at most; how far below the own level they may be
 local logGen, logList               -- the quests in the log, kept per state
 local nearKey, nearList, nearLo, nearHi
 
--- The quests in the log (by level and title), kept per state.
 local function logQuests(idx)
     if logGen == gen and logList then return logList end
     local out = {}
@@ -855,16 +784,15 @@ local function logQuests(idx)
     return out
 end
 
--- The player's place, coarse (a tenth of a map): the key the nearby quests are kept by.
 local function placeKey()
     local me = ns.Map and ns.Map.PlayerPosition and ns.Map.PlayerPosition()
     if not me then return "none", nil end
     return ("%s:%d:%d"):format(tostring(me.map), math.floor((me.x or 0) * 10), math.floor((me.y or 0) * 10)), me
 end
 
--- The open quests for the own character near the player: at most NEAR_MAX, nearest first (the start's point
--- on the same continent), then the higher level; only levels from NEAR_BELOW below the own level up to it.
--- Without a position: those of the player's zone (Q.HereZone) by level. Kept per state, level and place.
+-- Open quests for the own character near the player: at most NEAR_MAX, nearest first (the start's point on the same continent),
+-- then the higher level; from NEAR_BELOW below the own level up to it. Without a position: the player's zone (Q.HereZone) by
+-- level. Cached per state, level and place.
 local function nearQuests(idx)
     local o = ns.QuestOpts()
     local pk, me = placeKey()
@@ -911,10 +839,8 @@ local function nearQuests(idx)
     return out, l, h
 end
 
--- What comes next for the own character: { ready = { qid } (in the log and ready to hand in), log = { qid }
--- (every quest in the log), near = { { qid, yards, min } }, lo, hi (the levels of near) }; nil and why without
--- quest data. Cheap per call: the log and the nearby quests are kept, only the log's quests are asked
--- whether they are ready.
+-- What comes next for the own character: { ready = { qid }, log = { qid }, near = { { qid, yards, min } }, lo, hi (levels of near)
+-- }; nil and why without quest data. Cheap per call: log and nearby quests are kept, only the log's quests are asked if ready.
 function Q.WhatNow()
     local idx, why = ns.QuestIndex()
     if not idx then return nil, why end
@@ -930,16 +856,12 @@ function Q.WhatNow()
     return { ready = ready, log = log, near = near, lo = lo, hi = hi }
 end
 
----------------------------------------------------------------------------
--- Changes, switch, command
----------------------------------------------------------------------------
 
 local function bump()
     gen = gen + 1
     ns.Fire("QUESTS_CHANGED")
 end
 
--- Test hook: forget everything parsed and kept.
 function Q._reset()
     QF.Bump()
     index, indexData = nil, nil
@@ -951,14 +873,12 @@ end
 
 ns.OnEvent("QUEST_TURNED_IN", function(qid)
     qid = tonumber(plain(qid))
-    -- every turn-in is kept; isDone leaves out the repeatable ones
     if qid then turnedIn[qid] = true end
     bump()
 end)
 ns.OnEvent("QUEST_ACCEPTED", bump)
 ns.OnEvent("QUEST_REMOVED", bump)
 ns.OnEvent("PLAYER_LEVEL_UP", bump)
--- every skill-up (weapon skills too) fires this: a new state only when a skill line came or went
 local lastSkillSet
 ns.OnEvent("SKILL_LINES_CHANGED", function()
     local set = skillSet(QF.Skills())
@@ -968,7 +888,6 @@ ns.OnEvent("SKILL_LINES_CHANGED", function()
 end)
 ns.OnEvent("PLAYER_ENTERING_WORLD", bump)
 
--- At login (and a /reload): with the switch off the strings go, nothing refers to them any more.
 function Q.OnLoaded(name)
     if name ~= ns.ADDON then return end
     if not enabled() and ns.HasData("QUEST_DATA") then
@@ -989,9 +908,9 @@ ns.RegisterSettings{ key = "quests", label = "Quests", order = 49, group = "dung
       end },
 } }
 
--- The page's window state: settings.questsPage (search, zone, show, chains, upgrades, mine,
--- collapsed, expanded; helpSeen: the first-open help line was shown, F-353). Until 2.5 it shared settings.quests with the switch quests.enabled; the
--- first call moves it out once; only those keys, the switches of the section stay.
+-- The page's window state: settings.questsPage (search, zone, show, chains, upgrades, mine, collapsed, expanded; helpSeen: the
+-- first-open help line was shown, F-353). It once shared settings.quests with the switch quests.enabled; the first call moves
+-- it out, only those keys.
 local PAGE_KEYS = { search = true, zone = true, show = true, chains = true, upgrades = true, mine = true,
     collapsed = true, expanded = true }
 function Q.PageState()
@@ -1012,7 +931,6 @@ function Q.PageState()
     return s.questsPage
 end
 
--- A text for why there is no list: nil when there is one.
 function Q.WhyText(why)
     if why == "off" then return L["Die Quest-Seite ist aus (Einstellungen, Quests)."] end
     if why == "reload" then return L["Die Questdaten werden nach /reload geladen."] end

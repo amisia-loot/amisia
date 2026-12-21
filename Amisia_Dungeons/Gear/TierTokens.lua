@@ -1,6 +1,5 @@
--- The raids' set tokens (F-295, D-221): which set pieces "Verderbter Helm der Schildwache" stands for, for which class
--- and spec, from the generated Data/TierTokens.lua. The boss's loot (Gear/Dungeons.lua, UI/Pages/Dungeons.lua) lists them
--- under the token.
+-- Raid set tokens (F-295, D-221): which set pieces a token like "Verderbter Helm der Schildwache" stands for, for which class
+-- and spec, from the generated Data/TierTokens.lua. Boss loot (Gear/Dungeons.lua, UI/Pages/Dungeons.lua) lists them under it.
 local ADDON, ns = ...
 ns.Load(function()
 local TT = {}

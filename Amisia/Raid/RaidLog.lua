@@ -1,31 +1,27 @@
--- Amisia raid log: the boss attempts of the running recording from the client's encounter events
--- (ENCOUNTER_START, ENCOUNTER_END, BOSS_KILL), with who stood in the instance at a kill. Without
--- those events a dead world boss whose corpse is looted counts as a kill, and officers can enter
--- a kill by hand. No combat log: neither client gives addons a usable one.
--- On Forever the raid roster may be secret during and right after a boss fight, so the names of
--- a kill are read once the encounter restriction has lifted (with a fallback to the roster
--- snapshots of the recording after 60 s).
+-- Raid log: the running recording's boss attempts from ENCOUNTER_START/END and BOSS_KILL, with who stood in the instance at a
+-- kill. Without those events a looted dead world boss counts as a kill; officers can enter one by hand. No combat log. On
+-- Forever the roster may be secret during and after a boss fight, so kill names are read once the encounter restriction lifted
+-- (fallback to the roster snapshots after 60 s).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
 local RESTRICTION_ENCOUNTER = 1   -- Enum.AddOnRestrictionType.Encounter
-local SAME_FIGHT = 120            -- seconds: two kill events of one encounter this close are one kill
-local LOOT_WINDOW = 600           -- seconds between a kill and the loot window of its corpse
-local READ_FOR = 60               -- seconds to wait for a readable roster after a kill
+local SAME_FIGHT = 120
+local LOOT_WINDOW = 600
+local READ_FOR = 60
 local READ_FIRST = 1
 local READ_EVERY = 2
-local PULL_STALE = 15 * 60        -- an open attempt older than this is dropped on load (no fight running)
-local PULL_DEAD = 2 * 3600        -- an open attempt older than this is always dropped on load
+local PULL_STALE = 15 * 60
+local PULL_DEAD = 2 * 3600
 local TRACE_MAX = 20
 local MAX_WHO = 40
 
-local trace = {}      -- the last encounter events, only in memory, for /amisia log ereignisse
-local waiting = {}    -- kills waiting for their names: { s, k, giveUp = GetTime() }
+local trace = {}
+local waiting = {}
 local polling = false
 local poll
 
--- A value as a number, a non-empty string, else nil (secret ones too). GroupRolls uses them.
 local function plainNumber(v) return tonumber(ns.Plain(v)) end
 local function plainText(v)
     v = ns.Plain(v)
@@ -45,7 +41,6 @@ function ns.EncounterTrace()
     return out
 end
 
--- The running recording while boss fights are tracked, else nil.
 local function recording()
     local s = ns.Active and ns.Active()
     if not s or not ns.Get("raidlog.track") then return nil end
@@ -53,7 +48,6 @@ local function recording()
     return s
 end
 
--- Attempts by end, then by start.
 local function byEnd(a, b)
     if a.t ~= b.t then return a.t < b.t end
     return (a.start or a.t) < (b.start or b.t)
@@ -66,16 +60,12 @@ local function insert(s, k)
     sortKills(s)
 end
 
--- A kill header of s was added or changed ("kill+") or deleted ("kill-"): the sync hears of it.
 local function synced(s, op, k)
     if ns.SyncNote then ns.SyncNote(op, s, { enc = k.enc, t = k.t, k = k }) end
 end
 
----------------------------------------------------------------------------
 -- Who was there
----------------------------------------------------------------------------
--- The raiders online in the recorder's zone as sorted full names (the rule of the roster snapshot);
--- nil while a name, a zone or an online flag of the roster is secret.
+-- The raiders online in the recorder's zone as sorted full names; nil while a name, zone or online flag is secret.
 local function readPresent()
     local rows, me, here = {}, ns.UnitFullName("player"), nil
     for i = 1, GetNumGroupMembers() or 0 do
@@ -104,7 +94,6 @@ local function readPresent()
     return out
 end
 
--- The raiders of the minute snapshots seen between from and to.
 local function membersAt(s, from, to)
     local out = {}
     for name, m in pairs(s.members or {}) do
@@ -115,13 +104,11 @@ local function membersAt(s, from, to)
     return out
 end
 
--- readPresent that never fails: a roster read that errors counts as unreadable (nil).
 local function presentSafe()
     local ok, p = pcall(readPresent)
     return ok and p or nil
 end
 
--- The head count at the end of an attempt: readable raiders in the zone, else the snapshots.
 local function countNow(s, start)
     local p = presentSafe()
     if p then return #p end
@@ -144,9 +131,7 @@ local function tryRead()
     local now, keep, changed = GetTime(), {}, false
     for _, w in ipairs(waiting) do
         if not w.k.wait then
-            -- read already, or deleted
         elseif w.s ~= ns.Active() then
-            -- the recording ended: the snapshots stand in
             fallback(w.s, w.k)
             changed = true
         elseif names then
@@ -179,14 +164,11 @@ local function waitFor(s, k)
     poll(READ_FIRST)
 end
 
--- The restriction changed: the state is only final after the dispatch.
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
     if #waiting > 0 then C_Timer.After(0, tryRead) end
 end)
 
----------------------------------------------------------------------------
 -- Boss attempts from the encounter events
----------------------------------------------------------------------------
 -- A kill of the same encounter within 120 s of t.
 local function sameKill(s, enc, t)
     for _, k in ipairs(s.kills) do
@@ -195,8 +177,7 @@ local function sameKill(s, enc, t)
     return nil
 end
 
--- A loot window kill the event at t stands for: looted at most 10 minutes before t, and not before
--- the start of the attempt when that is known.
+-- A loot window kill the event at t stands for: looted at most 10 minutes before t, and not before the attempt's start.
 local function lootKillBefore(s, t, start)
     local found
     for _, k in ipairs(s.kills) do
@@ -218,7 +199,6 @@ ns.OnEvent("ENCOUNTER_START", function(enc, name, diff, size)
         tostring(diff or "?"), s and "" or L[" (nicht aufgezeichnet)"])))
     if s then s.encSeen = true end
     if not s or not enc then return end
-    -- an open attempt of another encounter never saw its end
     s.pull = { enc = enc, name = ns.CleanNote(name) or ("Boss " .. enc), start = time(), size = size or 0, diff = diff or 0 }
     ns.Fire("DATA_CHANGED")
 end)
@@ -240,7 +220,6 @@ ns.OnEvent("ENCOUNTER_END", function(enc, name, diff, size, success)
     if success == 1 then
         local k = sameKill(s, enc, t)
         if k then
-            -- BOSS_KILL came first: this event completes it; a second END adds nothing
             if k.src == "kill" then
                 k.src, k.size, k.diff = "enc", size, diff
                 if start then k.start = start end
@@ -251,7 +230,6 @@ ns.OnEvent("ENCOUNTER_END", function(enc, name, diff, size, success)
         end
         k = lootKillBefore(s, t, start)
         if k then
-            -- the corpse was looted before the event arrived: the event names the fight
             k.enc, k.name, k.src, k.size, k.diff = enc, name, "enc", size, diff
             if start then k.start = math.min(start, k.t) end
             sortKills(s)
@@ -267,7 +245,6 @@ ns.OnEvent("ENCOUNTER_END", function(enc, name, diff, size, success)
         synced(s, "kill+", k)
         return
     else
-        -- the same wipe twice (a second handler, a repeated event)
         for _, x in ipairs(s.kills) do
             if not x.ok and x.enc == enc and math.abs(x.t - t) <= 2 then return end
         end
@@ -308,14 +285,12 @@ ns.OnEvent("BOSS_KILL", function(enc, name)
     synced(s, "kill+", k)
 end)
 
----------------------------------------------------------------------------
 -- The loot window fallback: a dead world boss whose corpse is looted
----------------------------------------------------------------------------
--- Runs after Core's own LOOT_OPENED handler, so s.drops already holds this window.
+-- Runs after Core's LOOT_OPENED handler, so s.drops already holds this window.
 ns.OnEvent("LOOT_OPENED", function()
     local s = recording()
-    -- s.encSeen: this recording saw an encounter event, so the client reports its fights; the loot
-    -- of a fight can come from a differently named creature much later, so no loot window kills
+    -- s.encSeen: this recording saw an encounter event, so the client reports its fights; loot can come from a differently
+    -- named creature much later, so no loot window kills.
     if not s or not ns.Get("raidlog.lootKills") or s.encSeen then return end
     if type(UnitIsDead) ~= "function" or type(UnitClassification) ~= "function" or type(UnitGUID) ~= "function" then return end
     if ns.Plain(UnitIsDead("target")) ~= true then return end
@@ -329,7 +304,6 @@ ns.OnEvent("LOOT_OPENED", function()
     local low = name:lower()
     for _, k in ipairs(s.kills) do
         if k.ok then
-            -- the same boss, or a kill shortly before (a fight's name differs from the creature's)
             if type(k.name) == "string" and k.name:lower() == low then return end
             if k.t <= d.t + 5 and d.t - k.t <= LOOT_WINDOW then return end
         end
@@ -342,9 +316,7 @@ ns.OnEvent("LOOT_OPENED", function()
     synced(s, "kill+", k)
 end)
 
----------------------------------------------------------------------------
 -- The raid log of a raid
----------------------------------------------------------------------------
 -- The attempts of a raid sorted by end (a copy of the list, not of the entries).
 function ns.Kills(s)
     local out = {}
@@ -359,7 +331,6 @@ local function bossKey(k)
 end
 ns.BossKey = bossKey
 
--- Kills, wipes and the number of different bosses killed.
 function ns.KillCount(s)
     local kills, wipes, bosses, seen = 0, 0, 0, {}
     for _, k in ipairs((s and s.kills) or {}) do
@@ -377,7 +348,6 @@ function ns.KillCount(s)
     return kills, wipes, bosses
 end
 
--- A kill or wipe by hand: { name, ok, t, start, enc }. Works on old raids too and never moves s.last.
 function ns.AddKill(s, spec)
     if type(s) ~= "table" then return nil, L["Kein Raid."] end
     spec = type(spec) == "table" and spec or {}
@@ -415,8 +385,7 @@ function ns.DeleteKill(s, k)
     return nil
 end
 
--- The kill whose loot is handed out at t (F-304): the last one at most 10 minutes before, unless the raid
--- pulled a boss again since.
+-- The kill whose loot is handed out at t (F-304): the last one at most 10 minutes before, unless the raid pulled a boss since.
 function ns.KillBefore(s, t)
     local found
     for _, k in ipairs(ns.Kills(s)) do
@@ -425,8 +394,8 @@ function ns.KillBefore(s, t)
     return found
 end
 
--- The kill a loot source belongs to: a kill of that name, else the last kill at most 10 minutes
--- before the first loot window of that source. t (optional): the time of the hand-out.
+-- The kill a loot source belongs to: a kill of that name, else the last kill at most 10 minutes before the source's first
+-- loot window. t (optional): the hand-out time.
 function ns.KillFor(s, srcName, t)
     if type(s) ~= "table" or type(srcName) ~= "string" or srcName == "" then return nil end
     local low = srcName:lower()
@@ -443,7 +412,6 @@ function ns.KillFor(s, srcName, t)
             if not drop then
                 drop = d
             elseif t then
-                -- the window opened last before the hand-out
                 if d.t <= t and (drop.t > t or d.t > drop.t) then drop = d end
             elseif d.t < drop.t then
                 drop = d
@@ -458,8 +426,7 @@ function ns.KillFor(s, srcName, t)
     return found
 end
 
--- On load: an open attempt of an earlier session is dropped when it is old, and a kill that still
--- waited for its names (a /reload right after it) takes the roster snapshots.
+-- On load: an old open attempt is dropped, and a kill still waiting for names (a /reload right after) takes the roster snapshots.
 function ns.RaidLogLoaded()
     local api = _G.C_InstanceEncounter
     local inFight = false
@@ -479,15 +446,12 @@ function ns.RaidLogLoaded()
         end
         for _, k in ipairs(s.kills) do
             if k.wait then fallback(s, k) end
-            -- a recording from before s.encSeen existed
             if k.src == "enc" or k.src == "kill" then s.encSeen = true end
         end
     end
 end
 
----------------------------------------------------------------------------
 -- Settings and commands
----------------------------------------------------------------------------
 -- GroupRolls.lua adds its item to this section.
 ns.RaidLogSettings = { key = "raidlog", label = L["Raid-Log"], order = 11, group = "raid", pages = { "raidlog" }, items = {
     { key = "raidlog.track", type = "toggle", label = L["Bosskämpfe aufzeichnen"], default = true,
@@ -497,7 +461,6 @@ ns.RaidLogSettings = { key = "raidlog", label = L["Raid-Log"], order = 11, group
 }}
 ns.RegisterSettings(ns.RaidLogSettings)
 
--- The running recording, else the newest raid.
 local function newestRaid()
     local s = ns.Active and ns.Active()
     if s then return s end

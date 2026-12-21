@@ -1,13 +1,9 @@
--- Raids page (tab Dungeons & Raids, right after the page Dungeons; F-122): two views as on the page
--- Dungeons (F-143). The start: every raid at any level as a row of the table by size (F-148, D-74:
--- picture, name, size, when it opens, zone, keys, waypoint; the line under the name with its value for
--- the own character and the own raid ID); a click opens the detail: a link back to the table, the
--- chosen one's image with its boss model, its bosses with their loot, the waypoint to its entrance. The
--- values come from Gear/Dungeons.lua (ns.RaidList, ns.RaidNext); the table, the image and the boss list
--- are the page Dungeons' (ns.DungeonJournalKit), the item texts and the spec picker the gear page's
--- (ns.GearPageKit). The chosen raid stays in settings.bis.raid, the view only in memory (the first open
--- of a session shows the table). Key "raidjournal": the officers' page "raids" (the recorded raids, tab
--- Raid) has the key "raids".
+-- Raids page (tab Dungeons & Raids, after the page Dungeons; F-122): two views as on the page Dungeons (F-143). Start: every
+-- raid as a row of the table by size (F-148, D-74: picture, name, size, when it opens, zone, keys, waypoint; under the name its
+-- value for the character and the own raid ID); a click opens the detail: link back, image with boss model, bosses with loot,
+-- waypoint to the entrance. Values come from Gear/Dungeons.lua (ns.RaidList, ns.RaidNext); table, image and boss list are the
+-- page Dungeons' (ns.DungeonJournalKit), item texts and spec picker the gear page's (ns.GearPageKit). The chosen raid stays in
+-- settings.bis.raid, the view only in memory. Key "raidjournal"; the officers' page "raids" (tab Raid) has the key "raids".
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -19,19 +15,16 @@ local ICON = "Interface\\Icons\\INV_Misc_Head_Dragon_Black"
 -- at least 5 rows of the chosen one under its image (they fill the page down to its bottom)
 local DETAIL_ROWS = 5
 local state, say = K.state, K.say
--- item names that arrive late fill the rows again (UI/ItemKit.lua)
 K.WatchNames("raidjournal")
 local signed = J.signed
 
 local page
 
--- "ab 09.12." before the opening day, "ab Stufe 60" below the level cap, else "passt".
 local function fitText(e)
     if e.fit == "later" or e.fit == "fit" or e.fit == "easy" then return ns.Dungeons.FitText(e) end
     return L["ab Stufe %d"]:format(e.min or ns.Gear.Cap())
 end
 
--- The own raid ID of a raid: "locked" and the ID, or nil.
 local function ownID(e)
     if not ns.RaidIDOf or not (e.inst and ns.UnitFullName) then return nil end   -- the raid module's (F-202)
     local me = ns.UnitFullName("player")
@@ -66,7 +59,6 @@ local function sizeGroup(e)
     return "S" .. e.size, RTEXT.group:format(e.size), e.size, SIZE_COLOR[e.size]
 end
 
--- A raid's size in its colour, "-" without one.
 local function sizeCell(e)
     if not e.size then return GREY .. "-|r" end
     local c = SIZE_COLOR[e.size]
@@ -109,12 +101,10 @@ local function placeHead(B, detail)
 end
 
 local function create(parent)
-    -- the head row: the spec (the gear page's), in the detail the link back to the cards before it;
-    -- the next raid, why and the cards (start); the image and the bosses (detail); the hint behind
-    -- the "i"
+    -- the head row: the spec (gear page's), in the detail the link back before it; the next raid, why and the cards (start); the
+    -- image and the bosses (detail); the hint behind the "i"
     local B = W.Page(parent)
     page = B
-    -- the head row, the filter row (D-72), the next raid, why
     B:Bands({ "row", "row", "row", { "line", lines = 2 } })
     B.back = W.Link(B, L["< Alle Raids"], function()
         view = "start"
@@ -189,7 +179,6 @@ local function create(parent)
     end)
     W.Tooltip(B.way, L["Wegpunkt zum Eingang"], L["Setzt das Kartenziel auf den nächsten Eingang des gewählten Raids."])
     W.Row(B, { B.way }, 0, 0, tabTop - 1, { right = true })
-    -- the run (D-72) at the right end of the header's line
     JP.BuildRun(B)
     -- the times (F-166): the list where the others are, "Zeiten löschen" in the header's line
     JP.BuildTimes(B, headerTop - T.HEADER_H - G.GAP)
@@ -199,17 +188,14 @@ local function create(parent)
     B.detail = J.buildDetail(B, DETAIL_ROWS, headerTop - T.HEADER_H - G.GAP)
     B.detail:SetPoint("TOPLEFT", 0, headerTop - T.HEADER_H - G.GAP)
     B.detail:SetPoint("TOPRIGHT", -T.SCROLL_ROOM, headerTop - T.HEADER_H - G.GAP)
-    -- the bosses and the chosen one's loot (F-154), the map, the keys
     J.buildBossView(B, headerTop - T.HEADER_H - G.GAP)
     JP.BuildMap(B, headerTop - T.HEADER_H - G.GAP)
     JP.BuildAccess(B, headerTop - T.HEADER_H - G.GAP)
-    -- the own note (F-212)
     JP.BuildNote(B, headerTop - T.HEADER_H - G.GAP)
     B.startParts = { B.next, B.why, B.table, B.table.head }
     for _, f in ipairs(B.filterParts) do B.startParts[#B.startParts + 1] = f end
     B.detailParts = { B.back, B.header, B.way }
     for _, k in ipairs(B.partKeys) do B.detailParts[#B.detailParts + 1] = B.parts[k] end
-    -- shown by the part (refresh): the list, the bosses, the map, the keys, the run
     B.partViews = { B.detail, B.bossView, B.mapView, B.accessView, B.runBar, B.resetRun, B.timesView, B.clearTimes, B.noteView }
     return B
 end
@@ -217,7 +203,6 @@ end
 local function refresh(B)
     K.namesFresh()
     if B.spec and ns.GearPageKit then ns.GearPageKit.fillSpec(B.spec, ns.ItemOpts(), not B.lootSpec) end
-    -- in a raid (its first show there, or entered while open): its detail (D-72)
     local here = J.newHere(B, true)
     if here then
         state().raid = here
@@ -232,7 +217,6 @@ local function refresh(B)
         B.next:SetText(why or ns.Dungeons.NO_DATA)
         B.why:SetText("")
     end
-    -- the chosen raid: the saved one, else the recommended, else the first
     local key, e = state().raid, nil
     for _, x in ipairs(list) do
         if x.key == key then e = x end
@@ -244,7 +228,6 @@ local function refresh(B)
     B.table:SetEntries(filtered, B.chosen, nextE and nextE.key or nil)
     B.entry = e
     local detail = view == "detail" and e ~= nil
-    -- back on the start: the chosen row in view
     if not detail and B.wasDetail and B.chosen then B.table:RowOf(B.chosen) end
     B.wasDetail = detail
     for _, f in ipairs(B.startParts) do f:SetShown(not detail) end
@@ -324,14 +307,10 @@ local function refresh(B)
     B.hint:SetText(hint .. " " .. J.bossHint .. " " .. J.itemHint)
 end
 
----------------------------------------------------------------------------
--- The page
----------------------------------------------------------------------------
 
--- Opens the page Raids with that raid chosen (the search, a click on its entrance on the world
--- map through ns.ShowDungeon). While the world map shows, the window stays under it (F-011).
--- part: the part to show ("bosses" for ns.ShowDungeonItem, F-157), else the last one.
--- Returns true when the window shows.
+-- Opens the page Raids with that raid chosen (search, a click on its entrance through ns.ShowDungeon). While the world map
+-- shows, the window stays under it (F-011). part: "bosses" for ns.ShowDungeonItem (F-157), else the last one. Returns true
+-- when the window shows.
 function ns.ShowRaid(key, part)
     if type(key) ~= "string" then return false end
     J.holdHere(true)   -- asked for: no jump to the raid stood in (D-72)
@@ -350,16 +329,13 @@ end
 ns.RegisterPanel{ key = "raidjournal", label = "Raids", sub = L["Bosse und Beute der Raids, mit deinen Upgrades."], icon = ICON, order = 52, group = "dungeons",
     available = function() return ns.Gear.Available() end,
     create = create, refresh = refresh,
-    -- the raids' values, made in slices first (D-247)
     prepare = function()
         ns.RaidList()
         ns.Dungeons.OtherSideStarts()
     end,
-    -- the raid sizes of the table in the side bar while the start shows (D-74)
     jumps = function(B) return B.table and B.table:IsShown() and B.table.groups or {} end,
     jump = function(B, key) if B.table then B.table:JumpTo(key) end end }
 
--- the own raid IDs were read again: the cards' ID
 ns.Listen("RAIDIDS", function()
     if page and page:IsShown() and ns.RefreshSoon then ns.RefreshSoon() end
 end)

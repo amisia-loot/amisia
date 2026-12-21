@@ -1,11 +1,8 @@
--- The own notes of dungeons and raids (F-212, D-137, ns.DungeonNotes, spec docs/specs/2026-11-15-dungeon-notiz.md):
--- per dungeon or raid key a text (N.MAX_TEXT bytes) and per boss a line (N.MAX_BOSS bytes), account-wide in
--- AmisiaDB.dungeonNotes = { v = 1, list = { [dkey] = { text, at, boss = { [boss key] = text } } } }. A boss's
--- key is its encounter id as a string, or "n:" and its folded name when the facts know no encounter. Item
--- links stay; every other code, texture and control character goes (N.Clean). Nothing is ever sent.
--- Once per entry into an instance with a note (not after a /reload) a chat line with its first line and
--- the link [Notiz] (dungeonbar.noteChat); the link opens the part Notiz of the page Dungeons or Raids.
--- Fires "DUNGEON_NOTES" on every change (the pages and the dungeon bar refresh; a typed text half a second later).
+-- Own notes of dungeons and raids (F-212, D-137, ns.DungeonNotes, docs/specs/2026-11-15-dungeon-notiz.md): per dungeon or
+-- raid key a text (N.MAX_TEXT bytes) and per boss a line (N.MAX_BOSS), account-wide in AmisiaDB.dungeonNotes = { v = 1,
+-- list = { [dkey] = { text, at, boss = { [boss key] = text } } } }. Boss key: encounter id as string, else "n:" + folded
+-- name. Item links stay, other codes are stripped (N.Clean). Never sent. Once per entry (not after /reload) a chat line
+-- with the first line and a [Notiz] link (dungeonbar.noteChat). Fires "DUNGEON_NOTES" on every change.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -23,17 +20,13 @@ local LINK_COLOUR = "|cff4fb8ff"
 
 local function now() return time() end
 
----------------------------------------------------------------------------
 -- Cleaning
----------------------------------------------------------------------------
 -- An item link the client writes: colour (|cff...... or |cnIQ4:), |Hitem:...|h[Name]|h|r.
 local ITEM_LINK = "|c[^|]*|Hitem:[^|]+|h%[[^|%]]*%]|h|r"
 
--- Cuts s to max bytes without leaving half a UTF-8 letter.
 local function cutBytes(s, max)
     if #s <= max then return s end
     s = s:sub(1, max)
-    -- a lead byte without all its continuation bytes at the end goes
     local i = #s
     while i > 0 and s:byte(i) >= 128 and s:byte(i) < 192 do i = i - 1 end
     if i > 0 and s:byte(i) >= 192 then
@@ -49,7 +42,6 @@ function N.Clean(s, max, oneLine)
     if type(s) ~= "string" then return "" end
     s = s:gsub("\r\n?", "\n"):gsub("[%z\1-\9\11-\31\127]", "")
     if oneLine then s = s:gsub("\n", " ") end
-    -- the links aside (as \1n\2), every other bar away, the links back
     local links = {}
     s = s:gsub(ITEM_LINK, function(l)
         links[#links + 1] = l
@@ -80,9 +72,6 @@ function N.Clean(s, max, oneLine)
     return (table.concat(out):match("^(.-)%s*$"))
 end
 
----------------------------------------------------------------------------
--- The saved notes
----------------------------------------------------------------------------
 local function validKey(k) return type(k) == "string" and #k >= 1 and #k <= 40 and k:find("^[%w_:%-]+$") ~= nil end
 local function validBossKey(k)
     return type(k) == "string" and #k <= 64 and (k:find("^%d+$") ~= nil or k:find("^n:[^|%c]+$") ~= nil)
@@ -135,19 +124,16 @@ local function entry(dkey)
     return t and validKey(dkey) and t.list[dkey] or nil
 end
 
--- The note of dkey ("" without one).
 function N.Get(dkey)
     local e = entry(dkey)
     return e and e.text or ""
 end
 
--- The note of boss key bkey of dkey ("" without one).
 function N.Boss(dkey, bkey)
     local e = entry(dkey)
     return e and type(e.boss) == "table" and e.boss[bkey] or ""
 end
 
--- Whether dkey has a note or a boss note.
 function N.Has(dkey)
     local e = entry(dkey)
     return e ~= nil and (e.text ~= "" or next(e.boss or {}) ~= nil)
@@ -161,7 +147,6 @@ function N.BossKey(dkey, i, name)
     return "n:" .. (k ~= "" and k or tostring(i))
 end
 
--- Drops an entry without text; keeps at most MAX_NOTES (the oldest goes); fires.
 local function changed(t, dkey, soon)
     local e = t.list[dkey]
     if e and e.text == "" and next(e.boss) == nil then t.list[dkey] = nil end
@@ -192,12 +177,10 @@ function N.Set(dkey, text)
     if (e and e.text or "") == text then return text end
     e = ensure(t, dkey)
     e.text, e.at = text, now()
-    -- typed letter by letter: the others hear of it once a moment later
     changed(t, dkey, true)
     return text
 end
 
--- Sets the note of boss key bkey of dkey (one line, cleaned); "" deletes it.
 function N.SetBoss(dkey, bkey, text)
     local t = store()
     if not (t and validKey(dkey) and validBossKey(bkey)) then return nil end
@@ -214,7 +197,6 @@ function N.SetBoss(dkey, bkey, text)
     return text
 end
 
--- Deletes the note of dkey with its boss notes.
 function N.Clear(dkey)
     local t = store()
     if not (t and t.list[dkey]) then return end
@@ -263,7 +245,6 @@ function N.FirstLine(dkey, max)
     return ""
 end
 
--- Up to n lines of the note of dkey for a tooltip (then "...", the boss notes counted).
 function N.Preview(dkey, n)
     local out = {}
     local lines = {}
@@ -277,7 +258,6 @@ function N.Preview(dkey, n)
     return out
 end
 
--- The tooltip lines of the note of dkey (GameTooltip is open): a head and the preview.
 function N.AddTooltip(dkey)
     if not N.Has(dkey) then return end
     GameTooltip:AddLine(" ")
@@ -285,9 +265,7 @@ function N.AddTooltip(dkey)
     for _, line in ipairs(N.Preview(dkey, 3)) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
 end
 
----------------------------------------------------------------------------
 -- The chat line on entering, the link
----------------------------------------------------------------------------
 -- The key with a note among the instance stood in (sure) or its candidates, or nil.
 function N.HereKey()
     local k, sure, keys = R.Here()
@@ -326,7 +304,6 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, reload)
     C_Timer.After(N.CHAT_DELAY, function() N.Announce(reload) end)
 end)
 
--- A click on [Notiz]: the part Notiz of the page Dungeons or Raids.
 function N.OnLink(_, link)
     if type(link) ~= "string" or link:sub(1, #LINK) ~= LINK then return end
     local dkey = link:sub(#LINK + 1)
@@ -344,6 +321,5 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then N.Loaded() end
 end)
 
--- for the tests
 function N._reset() announced = nil end
 end)

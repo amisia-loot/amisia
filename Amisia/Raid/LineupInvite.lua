@@ -1,26 +1,16 @@
--- Amisia lineup, part C (F-084, D-41): "Alle einladen" invites the placed players of a raid night
--- who are online and not in the group yet, from a timer, one every GAP seconds (InviteUnit works
--- from a timer, check 11 of the spec, 2026-10-12). Alone or in a party Amisia invites the first
--- ones up to five in the group, converts the group into a raid as soon as the first has joined and
--- invites the rest. The status of every name comes from the client's system messages (read through
--- its templates, never German text) and the group roster: geplant, eingeladen, im Raid, abgelehnt,
--- keine Antwort (90 s), schon in Gruppe, offline, unbekannt. "Nochmal einladen" invites the declined,
--- the unanswered and those in another group again, once per click; at most three invites per name
--- and night. Optional, off by default: a whisper with a fixed text to each invited player, once per
--- name and night. Guests only with lineup.guests. Never in combat, the lockdown or a battleground;
--- in a group only as leader or assistant (a party: the leader); only for tonight's night.
--- Invite on whisper (lineup.inv, off by default; user 2026-10-12): a whisper "inv" or "invite" (the
--- whole text, any case) from a guild member (by the roster; a guest of tonight's lineup only with
--- lineup.guests) is invited while a recording runs or tonight has a lineup, by the same engine; one
--- per sender every INV_GAP seconds, INV_PER_MIN a minute (members only); lines only in the own chat,
--- for a stranger one per STRANGER_GAP. A whisper never converts a party into a raid (a full party:
--- a line) and does nothing in a party instance.
--- The words are the setting lineup.invWords since F-163 (default "inv, invite", D-93).
--- "Gilde einladen" (F-163, D-93): every guild member of a rank down to the chosen one (lineup.inviteRank)
--- who is online and not in the group, through the same run, gap, tries and checks as "Alle einladen";
--- also on a night without a lineup. Names it invites that are not placed carry by = "guild" (whisper
--- invites by = "inv") and the page lists them with their status.
--- The states live in memory only (D-41: never saved); a /reload rebuilds them from the roster.
+-- Amisia lineup, part C (F-084, D-41): "Alle einladen" invites the placed players of a night who are online and not in the group, from a
+-- timer, one every GAP seconds (InviteUnit works from a timer, spec check 11). Alone or in a party it invites up to five, converts to a
+-- raid once the first joined, then invites the rest. Status per name comes from the client's system messages (via its templates, never
+-- German text) and the roster: geplant, eingeladen, im Raid, abgelehnt, keine Antwort (90 s), schon in Gruppe, offline, unbekannt.
+-- "Nochmal einladen" re-invites the declined, unanswered and those in another group, once per click; at most three invites per name and
+-- night. Optional, off by default: a fixed whisper to each invited player, once per name and night. Guests only with lineup.guests.
+-- Never in combat, the lockdown or a battleground; in a group only as leader or assistant (party: the leader); tonight's night only.
+-- Invite on whisper (lineup.inv, off by default): "inv"/"invite" (setting lineup.invWords, F-163, D-93) from a guild member (by roster;
+-- a guest of tonight's lineup only with lineup.guests) is invited while a recording runs or tonight has a lineup, by the same engine; one
+-- per sender every INV_GAP seconds, INV_PER_MIN a minute (members only); lines only in the own chat, for a stranger one per STRANGER_GAP.
+-- A whisper never converts a party into a raid (a full party: a line) and does nothing in a party instance.
+-- "Gilde einladen" (F-163, D-93): every online guild member of a rank down to lineup.inviteRank not in the group, through the same run;
+-- also without a lineup. Unplaced names carry by = "guild" (whisper: "inv") and the page lists them. States live in memory only (D-41).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -36,13 +26,11 @@ local INV_PER_MIN = 10     -- and this many a minute in all (members only: check
 local STRANGER_GAP = 300   -- a non-member: one line in the own chat per sender in this many seconds
 local INV_WORDS_MAX = 5     -- words of lineup.invWords
 local INV_WORD_MIN, INV_WORD_LEN = 2, 12   -- letters or digits of one word
--- the system messages the status reads: template global -> status (nil: no name in it)
 local MESSAGES = {
     { "ERR_INVITE_PLAYER_S", "I" }, { "ERR_DECLINE_GROUP_S", "D" }, { "ERR_ALREADY_IN_GROUP_S", "G" },
     { "ERR_BAD_PLAYER_NAME_S", "U" }, { "ERR_JOINED_GROUP_S", "R" }, { "ERR_RAID_MEMBER_ADDED_S", "R" },
 }
--- statuses: P geplant, I eingeladen, R im Raid, D abgelehnt, N keine Antwort, G schon in Gruppe,
--- O offline, U unbekannt (the server found nobody, or the name is unclear in the lineup)
+-- statuses: P geplant, I eingeladen, R im Raid, D abgelehnt, N keine Antwort, G schon in Gruppe, O offline, U unbekannt (server found nobody, or name unclear)
 local AGAIN = { D = true, N = true, G = true }
 
 local IV = {}
@@ -72,9 +60,6 @@ local function rec(night, name, create)
     return r
 end
 
----------------------------------------------------------------------------
--- Who may, and when
----------------------------------------------------------------------------
 local restrictionOn = ns.AddOnRestricted
 
 local homeRaid = ns.HomeRaid
@@ -90,7 +75,6 @@ local function battleground()
     return kind == "pvp" or kind == "arena"
 end
 
--- Combat or the lockdown of a boss fight: "combat", "lock" or nil.
 function IV.Fight()
     if InCombatLockdown() or restrictionOn(0) then return "combat" end
     if ns.ChatLocked() or restrictionOn(1) then return "lock" end
@@ -104,8 +88,7 @@ local REASON = {
 }
 IV.REASON = REASON
 
--- Why the lead's tools (invite, convert, sort) are off now: a code and its text, or nil. needRaid:
--- sorting needs a raid. In a raid the leader or an assistant; in a party only the leader.
+-- Why the lead's tools (invite, convert, sort) are off now: a code and its text, or nil. needRaid: sorting needs a raid. In a raid the leader or an assistant; in a party only the leader.
 function ns.LineupLeadBlocked(needRaid)
     local why
     if not ns.LineupAllowed() then
@@ -122,8 +105,7 @@ function ns.LineupLeadBlocked(needRaid)
     return nil
 end
 
--- Why the invite buttons of night are off: ns.LineupLeadBlocked, else "night" for any night but
--- tonight's (review 2026-10-13: next week's lineup is not invited now).
+-- Why the invite buttons of night are off: ns.LineupLeadBlocked, else "night" for any night but tonight's.
 function ns.LineupInviteBlocked(night)
     local why, text = ns.LineupLeadBlocked()
     if why then return why, text end
@@ -131,9 +113,6 @@ function ns.LineupInviteBlocked(night)
     return nil
 end
 
----------------------------------------------------------------------------
--- The statuses: the roster and the guild say who is in the raid and who is online
----------------------------------------------------------------------------
 local function groupSet()
     local out = {}
     for _, n in ipairs(ns.GroupRoster()) do out[n:lower()] = n end
@@ -157,7 +136,6 @@ end
 
 local function isMe(name) return ns.SameName(name, ns.UnitFullName("player")) end
 
--- The placed players of a night (in a group, not absent, not on the bench), group by group.
 local function placed(n)
     local out = {}
     for i, e in ipairs(n and n.list or {}) do
@@ -170,10 +148,8 @@ local function placed(n)
     return out
 end
 
--- Brings the statuses of night up to date: in the group "im Raid" (one who left: "geplant"),
--- offline "offline" (online again: "geplant", marked back), an unclear name "unbekannt". Returns
--- the names that just joined and fires LINEUP_JOINED for them itself: the page's refresh reads the
--- roster too and may see a join before the roster event does (review 2026-10-13).
+-- Brings the statuses of night up to date: in the group "im Raid" (left: "geplant"), offline "offline" (online again: "geplant"), an unclear name "unbekannt".
+-- Returns the names that just joined and fires LINEUP_JOINED itself: the page's refresh reads the roster too and may see a join before the roster event.
 local function sync(night)
     -- in the lockdown the roster's names are secret: nobody would seem in the raid
     if IV.Fight() == "lock" then return {} end
@@ -186,13 +162,11 @@ local function sync(night)
         local r = rec(night, e.n, true)
         local p = people[e.n:lower()]
         if isMe(e.n) or inSet(group, e.n) then
-            -- joined: new in the roster (the system message may have said "im Raid" first)
             if not r.inGroup and not isMe(e.n) then joined[#joined + 1] = e.n end
             r.st, r.back, r.inGroup = "R", nil, true
         elseif r.st == "R" then
             r.st, r.inGroup = "P", nil
         elseif e.x and e.x ~= "g" then
-            -- an unclear name is not invited until the officer clears it up
             if r.st == "P" or r.st == "O" then r.st, r.unclear = "U", true end
         elseif r.unclear then
             r.st, r.unclear = "P", nil
@@ -202,7 +176,6 @@ local function sync(night)
             r.st, r.back = "P", true
         end
     end
-    -- whisper and guild invites of tonight that are not placed on the lineup (by "inv" / "guild")
     local isPlaced = {}
     for _, it in ipairs(placed(n)) do isPlaced[it.e.n:lower()] = true end
     for low, r in pairs(nights[night] or {}) do
@@ -213,7 +186,6 @@ local function sync(night)
                     joined[#joined + 1] = r.n
                 end
             elseif r.inGroup then
-                -- left the group again
                 r.st, r.inGroup = "P", nil
             end
         end
@@ -222,20 +194,17 @@ local function sync(night)
     return joined
 end
 
--- The statuses of night for the page: { [lower name] = { n, st, at, tries, back } } (a copy is not
--- needed: the page only reads).
+-- The statuses of night for the page: { [lower name] = { n, st, at, tries, back } } (no copy: the page only reads).
 function ns.LineupInviteStates(night)
     night = night or tonight()
     sync(night)
     return nights[night] or {}
 end
 
--- Whether this client clicked "Alle einladen" for night in this session (auto sort follows it).
 function ns.LineupInviteStarted(night) return started[night or tonight()] == true end
 
 function ns.LineupInviteRunning() return run ~= nil and not run.quiet end
 
--- What the buttons count: those to invite now, those for "Nochmal einladen".
 function ns.LineupInviteCounts(night)
     night = night or tonight()
     sync(night)
@@ -253,9 +222,6 @@ function ns.LineupInviteCounts(night)
     return c
 end
 
----------------------------------------------------------------------------
--- The run: one invite every GAP seconds, the raid after the first join
----------------------------------------------------------------------------
 local function pending()
     local c = 0
     for _, r in pairs(nights[run and run.night or tonight()] or {}) do
@@ -309,7 +275,6 @@ local function invite(night, name, group)
     -- counted only once the client took the invite: a failed call used up none of the three tries
     r.tries = r.tries + 1
     watchAnswers()
-    -- the optional whisper: a fixed text, only the group changes; once per name and night
     if ns.Get("lineup.whisper") and not r.whispered and group then
         r.whispered = true
         ns.Say(L["Amisia: Einladung zum Raid (Gruppe %d). Bitte annehmen."]:format(group), "WHISPER", name, { ttl = 30 })
@@ -339,8 +304,7 @@ local function finish(why)
     changed()
 end
 
--- The places left now: in a raid up to 40, in a party or alone up to five (with the invites that
--- wait for an answer).
+-- The places left now: in a raid up to 40, in a party or alone up to five (with the invites waiting for an answer).
 local function members()
     local n = tonumber(ns.Plain(GetNumGroupMembers())) or 0
     return math.max(n, 1)
@@ -350,15 +314,13 @@ step = function()
     if not run then return end
     local why, text = ns.LineupLeadBlocked()
     if why then return finish(text) end
-    -- never faster than one invite every GAP seconds (a roster update calls early)
     local wait = run.lastAt and (GAP - (GetTime() - run.lastAt)) or 0
     if wait > 0.001 then return schedule(wait) end
     local count = members()
     if not homeRaid() then
         local need = count + pending() + #run.queue > PARTY
-        -- a whisper run (quiet) never makes a raid: only the officer's click does (review 2026-10-13)
+        -- a whisper run (quiet) never makes a raid: only the officer's click does
         if need and count >= 2 and not run.quiet then
-            -- the first has joined: the group becomes a raid (the leader only)
             if not UnitIsGroupLeader("player") then return finish(REASON.lead) end
             if not run.converting then
                 run.converting = GetTime()
@@ -371,7 +333,6 @@ step = function()
             return schedule(1)
         end
         if count + pending() >= PARTY then
-            -- the party is full of invites: wait for an answer
             if #run.queue == 0 then return finish() end
             if run.quiet then
                 ns.msg(L["Einladen auf Flüstern: Gruppe voll, erst in einen Raid umwandeln."])
@@ -382,7 +343,6 @@ step = function()
     elseif count + pending() >= RAID_MAX then
         return finish(L["der Raid ist voll"])
     end
-    -- the next name that may still be invited
     local item
     while #run.queue > 0 do
         local it = table.remove(run.queue, 1)
@@ -392,7 +352,6 @@ step = function()
             break
         end
     end
-    -- nobody left: the run ends, the answers still come in
     if not item then return finish() end
     if invite(run.night, item.n, item.g) then run.sent = run.sent + 1 end
     run.lastAt = GetTime()
@@ -414,8 +373,7 @@ local function enqueue(night, items, quiet)
     return true
 end
 
--- The names a click invites: "all" those planned and online, "again" the declined, unanswered and
--- those in another group; under three invites each; guests only with lineup.guests.
+-- The names a click invites: "all" those planned and online, "again" the declined, unanswered and those in another group; under three invites each; guests only with lineup.guests.
 local function pick(night, which)
     sync(night)
     local items = {}
@@ -431,8 +389,7 @@ local function pick(night, which)
     return items
 end
 
--- "Alle einladen" (which "all") and "Nochmal einladen" (which "again") for night (tonight). Returns
--- the number queued, or nil and the reason (also said in the chat by the caller).
+-- "Alle einladen" (which "all") and "Nochmal einladen" ("again") for night (tonight). Returns the number queued, or nil and the reason (the caller says it in chat).
 function ns.LineupInvite(night, which)
     night = night or tonight()
     local _, text = ns.LineupInviteBlocked(night)
@@ -448,7 +405,6 @@ end
 
 function ns.LineupInviteAll(night) return ns.LineupInvite(night, "all") end
 
--- One name by its row's chip (a click): counts as an invite of that name.
 function ns.LineupInviteOne(night, name)
     night = night or tonight()
     local _, text = ns.LineupInviteBlocked(night)
@@ -469,10 +425,7 @@ function ns.LineupInviteOne(night, name)
     return nil
 end
 
----------------------------------------------------------------------------
--- "Gilde einladen" (F-163, D-93): the guild down to a rank, through the same run
----------------------------------------------------------------------------
--- The text of a rank for the setting and the page: its name, the lowest one "(alle)".
+-- "Gilde einladen" (F-163, D-93): the guild down to a rank, through the same run. The text of a rank for the setting and the page: its name, the lowest "(alle)".
 function ns.LineupRankText(v)
     v = tonumber(v) or 10
     local ranks = ns.RankList and ns.RankList() or nil
@@ -483,9 +436,8 @@ function ns.LineupRankText(v)
     return L["Rang %d"]:format(v)
 end
 
--- The guild members a click on "Gilde einladen" would invite for night: rank order rank or higher (1
--- is the guild master), online, not in the group, not the player, under three invites, no invite
--- waiting. { { n = name, g = group on the lineup or nil } }, or nil and the reason.
+-- The guild members a click on "Gilde einladen" would invite for night: rank order rank or higher (1 is the guild master), online, not in the
+-- group, not the player, under three invites, none waiting. { { n, g (group on the lineup or nil) } }, or nil and the reason.
 function ns.LineupGuildTargets(night, rank)
     night = night or tonight()
     rank = tonumber(rank) or tonumber(ns.Get("lineup.inviteRank")) or 10
@@ -509,8 +461,7 @@ function ns.LineupGuildTargets(night, rank)
     return out
 end
 
--- "Gilde einladen": the targets of ns.LineupGuildTargets into the run (the gap, the conversion into a
--- raid, the combat and lead checks of "Alle einladen"). Returns the number queued, or nil and the reason.
+-- "Gilde einladen": the targets of ns.LineupGuildTargets into the run (same gap, raid conversion, combat and lead checks). Returns the number queued, or nil and the reason.
 function ns.LineupInviteGuild(night, rank)
     night = night or tonight()
     local _, text = ns.LineupInviteBlocked(night)
@@ -522,7 +473,6 @@ function ns.LineupInviteGuild(night, rank)
     if #items == 0 then return nil, L["Niemand einzuladen"] end
     for _, it in ipairs(items) do
         local r = rec(night, it.n, true)
-        -- not placed on the lineup: the page lists it among the guild's invites
         if not it.g and not r.by then r.by = "guild" end
     end
     started[night] = true
@@ -530,8 +480,7 @@ function ns.LineupInviteGuild(night, rank)
     return #items
 end
 
--- The invites of night that are not placed on its lineup (by whisper "inv" or "Gilde einladen") and
--- not in the group: { rec } sorted by name, for the page.
+-- The invites of night that are not placed on its lineup (whisper "inv" or "Gilde einladen") and not in the group: { rec } sorted by name, for the page.
 function ns.LineupInviteExtra(night)
     night = night or tonight()
     sync(night)
@@ -545,11 +494,8 @@ function ns.LineupInviteExtra(night)
     return out
 end
 
----------------------------------------------------------------------------
--- The answers: system messages (read through the client's templates) and the roster
----------------------------------------------------------------------------
--- The record a captured name means: the same spelling, else a first name only one tracked name
--- of the night carries; the own realm's ending dropped.
+-- The answers: system messages (via the client's templates) and the roster. The record a captured name means: the same spelling, else a first
+-- name only one tracked name of the night carries; the own realm's ending dropped.
 local function recByMessage(night, raw)
     local t = nights[night]
     local name = ns.TemplateName(raw)
@@ -575,7 +521,6 @@ local function recByMessage(night, raw)
     return r
 end
 
--- the patterns of the templates, made once per template text
 local patterns = {}
 local function pattern(global)
     local t = ns.Plain(rawget(_G, global))
@@ -596,13 +541,10 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
     if not nights[night] then return end
     local full = pattern("ERR_GROUP_FULL")
     if full and text:find(full) then
-        -- the newest invite did not go out: back to "geplant", the invite not counted; only within
-        -- FULL_PIN seconds of Amisia's invite (later it answers the officer's own invite, review
-        -- 2026-10-13)
+        -- the newest invite did not go out: back to "geplant", not counted; only within FULL_PIN seconds of Amisia's invite (later it answers the officer's own invite)
         local r = lastInvited
         if r and r.st == "I" and lastInvitedAt and GetTime() - lastInvitedAt < FULL_PIN then
             r.st, r.tries = "P", math.max(0, r.tries - 1)
-            -- the run stops: a full raid (or a party that is no raid yet) takes nobody more
             if run then finish(L["die Gruppe ist voll"]) end
             changed()
         end
@@ -617,7 +559,6 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
                 if m[2] == "I" then
                     if r.st == "I" then r.at = GetTime() end
                 elseif m[2] == "R" or r.st == "I" then
-                    -- an answer only to a waiting invite; a join always
                     r.st = m[2]
                 end
                 changed()
@@ -632,14 +573,12 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     if not nights[night] then return end
     local joined = sync(night)
     if #joined > 0 then changed() end
-    -- the run waits for a join or the raid: go on now
     if run and (run.converting or pending() > 0) then
         if run.converting and homeRaid() then run.converting = nil end
         schedule(0.2)
     end
 end)
 
--- A fight starts: a run stops (no invite, no convert in combat); a new click goes on.
 ns.OnEvent("PLAYER_REGEN_DISABLED", function()
     if run then finish(REASON.combat) end
     changed()
@@ -647,14 +586,10 @@ end)
 ns.OnEvent("PLAYER_REGEN_ENABLED", changed)
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function() C_Timer.After(0, changed) end)
 
----------------------------------------------------------------------------
--- Invite on whisper "inv"
----------------------------------------------------------------------------
 local invLast, invTimes, strangerSaid = {}, {}, {}
 
--- The words of lineup.invWords checked (F-163): a comma separated list of at most INV_WORDS_MAX words,
--- each INV_WORD_MIN to INV_WORD_LEN letters or digits; returns the list written again ("inv, invite",
--- lower case, each word once) and a set of the words, or nil when the text does not pass.
+-- The words of lineup.invWords checked (F-163): a comma separated list of at most INV_WORDS_MAX words, each INV_WORD_MIN to INV_WORD_LEN letters or
+-- digits; returns the list written again ("inv, invite", lower case, each once) and a set of the words, or nil when the text does not pass.
 function ns.LineupInvWordsCheck(text)
     if type(text) ~= "string" then return nil end
     local list, set = {}, {}
@@ -672,7 +607,6 @@ function ns.LineupInvWordsCheck(text)
     return table.concat(list, ", "), set
 end
 
--- The set of the words a whisper invite takes now (the setting, else its default).
 local wordsText, wordsSet
 local function invWords()
     local text = ns.Get("lineup.invWords")
@@ -701,7 +635,6 @@ local function invGate(key)
     return true
 end
 
--- A guest of tonight's lineup (x "g"): invited on a whisper only with lineup.guests.
 local function lineupGuest(night, name)
     if not ns.Get("lineup.guests") then return nil end
     local n = ns.LineupNight(night, false)
@@ -711,7 +644,6 @@ local function lineupGuest(night, name)
     return nil
 end
 
--- Whether a whisper invite may run now: the setting, the officer, a night that is on.
 local function invOn()
     if not ns.Get("lineup.inv") or not ns.LineupAllowed() then return false end
     if ns.Active and ns.Active() then return true end
@@ -719,8 +651,7 @@ local function invOn()
     return n ~= nil and #n.list > 0
 end
 
--- A party that is no raid and has no place left (with the invites out and queued): a whisper
--- invite never converts it (review 2026-10-13).
+-- A party that is no raid and has no place left (with invites out and queued): a whisper invite never converts it.
 local function partyFull()
     if homeRaid() then return false end
     local queued = run and #run.queue or 0
@@ -756,8 +687,7 @@ local function invTake(night, name)
     end
 end
 
--- The whisper itself: the whole text one of the words of lineup.invWords (default "inv" or "invite");
--- secret whispers (the lockdown) are skipped.
+-- The whisper itself: the whole text is one of the words of lineup.invWords; secret whispers (the lockdown) are skipped.
 function IV.Whisper(text, sender)
     text, sender = ns.Plain(text), ns.Plain(sender)
     if type(text) ~= "string" or type(sender) ~= "string" or sender == "" then return end
@@ -770,16 +700,14 @@ function IV.Whisper(text, sender)
     ns.TrustWait(name, "member", function(member)
         -- the roster may have taken a while: the setting and the night again
         if not invOn() then return end
-        -- a member under exactly this spelling, invited as the roster writes it: a first name alone
-        -- (ns.GuildMember's match when one side has no surname) is the one ns.TrustName found unclear
-        -- (review 2026-10-13)
+        -- a member under exactly this spelling, invited as the roster writes it: a first name alone (ns.GuildMember's match when one side has no surname) is the one ns.TrustName found unclear
         local m = member and ns.GuildMember(name) or nil
         local who = m and m.name:lower() == name:lower() and m.name or nil
         if not who then
             local guest = lineupGuest(night, name)
             who = guest and guest.n
         end
-        -- the limits only after the roster: strangers never use up the members' (review 2026-10-13)
+        -- the limits only after the roster: strangers never use up the members'
         if who then
             if invGate(who:lower()) then invTake(night, who) end
             return
@@ -795,7 +723,6 @@ function IV.Whisper(text, sender)
 end
 ns.OnEvent("CHAT_MSG_WHISPER", function(text, sender) IV.Whisper(text, sender) end)
 
--- for the tests and the scene
 IV._reset = function()
     nights, started, run, lastInvited, lastInvitedAt = {}, {}, nil, nil, nil
     invLast, invTimes, strangerSaid = {}, {}, {}

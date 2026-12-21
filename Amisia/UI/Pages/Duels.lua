@@ -1,15 +1,7 @@
--- Duelle (tab PvP, F-106, spec docs/specs/2026-10-16-duelle.md): the duels Core/Duels.lua recorded.
--- Three views: Verlauf (time, winner, loser with class icon, class colour, class and specialisation,
--- Sieg/Flucht, place), Rangliste (rank, class icon and player, class and specialisation, games,
--- wins-losses, win rate; a click on a head sorts) and Klassen (per class games, players, wins-losses,
--- win rate and the share of known classes, the tooltip per specialisation; "Nach Spezialisierung"
--- counts class and tree apart; with a class chosen: that class against each). A name's tooltip: the
--- lines of UI/DuelInfo.lua (class, specialisation, record, you against him, streak, rivals). The
--- head: the views, "Nach Spezialisierung", "Turnier starten/beenden", "Nur Turnier", the class and
--- time pickers, the name search and "Klassen suchen (N)" (one /who per click). A click on a name
--- filters on that player (the footer: his record and streak), a right click whispers; a click on a
--- class row chooses the class. View, class, time, sort, spec and "Nur Turnier" stay in
--- settings.window.duels.
+-- Duelle (tab PvP, F-106, spec docs/specs/2026-10-16-duelle.md): the duels Core/Duels.lua recorded. Views: Verlauf, Rangliste
+-- (a click on a head sorts) and Klassen (per class; "Nach Spezialisierung" splits class and tree). Name tooltips: UI/DuelInfo.lua.
+-- A click on a name filters on that player, a right click whispers; "Klassen suchen (N)" is one /who per click.
+-- View, class, time, sort, spec and "Nur Turnier" stay in settings.window.duels.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -18,8 +10,8 @@ local S = T.DUELS
 local GREY, ORANGE = T.GREY, T.ORANGE
 
 local page
-local query = ""        -- the name search (not kept)
-local player            -- the player a click chose (exactly that name; the search shows it)
+local query = "" -- the name search (not kept)
+local player -- the player a click chose (exactly that name; the search shows it)
 
 local VIEWS = { hist = true, board = true, classes = true }
 local SORTS = { name = true, games = true, wins = true, rate = true }
@@ -79,10 +71,7 @@ local function whisperMenu(owner, name)
                     { L["Nur seine Duelle"], function() choosePlayer(name) end } })
 end
 
----------------------------------------------------------------------------
--- Verlauf
----------------------------------------------------------------------------
--- A player's tooltip: the lines of UI/DuelInfo.lua (over every duel).
+-- A player's tooltip: the lines of UI/DuelInfo.lua.
 local function playerTooltip(owner, name)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     ns.DuelInfo.AddLines(GameTooltip, name)
@@ -159,9 +148,6 @@ local function fillHist(row, r)
     row.z:SetText(zoneOnly(r.z) or (GREY .. "-|r"))
 end
 
----------------------------------------------------------------------------
--- Rangliste
----------------------------------------------------------------------------
 local function boardTooltip(self)
     local e = self.item
     if not e then return end
@@ -198,9 +184,6 @@ local function fillBoard(row, e)
     row.rate:SetText(ranked and pct(e.r, e.g) or (GREY .. pct(e.r, e.g) .. "|r"))
 end
 
----------------------------------------------------------------------------
--- Klassen
----------------------------------------------------------------------------
 local function classTooltip(self)
     local e = self.item
     if not e then return end
@@ -250,9 +233,6 @@ local function fillClass(row, e)
     row.rate:SetText(pct(e.r, e.w + e.l))
 end
 
----------------------------------------------------------------------------
--- The page
----------------------------------------------------------------------------
 local function classValues()
     local out = { { value = "all", text = L["Alle Klassen"] } }
     local list = {}
@@ -322,7 +302,6 @@ local function build(parent)
     f:Place(2, { f.class, f.range, f.search }, { f.who })
     f:Footer({ "data" })
 
-    -- Verlauf
     f.histView = W.Page(f, { view = true, top = top })
     local _, hh = f.histView:Columns(S.HIST_COLS)
     hh.t:SetText(L["Zeit"])
@@ -331,7 +310,6 @@ local function build(parent)
     hh.k:SetText(L["Ergebnis"])
     hh.z:SetText(L["Ort##Duell"])
     f.histList = f.histView:List(S.HIST_ROWS, S.HIST_ROW_H, buildHist, fillHist)
-    -- Rangliste
     f.boardView = W.Page(f, { view = true, top = top })
     local heads = { rank = "#", name = L["Spieler"], class = L["Klasse"], games = L["Spiele"], wins = L["S - N"], rate = L["Siegrate"] }
     local cols = {}
@@ -347,7 +325,6 @@ local function build(parent)
         W.Tooltip(bh[key], heads[key], L["Klicken sortiert, ein zweiter Klick dreht die Reihenfolge um."])
     end
     f.boardList = f.boardView:List(S.ROWS, S.ROW_H, buildBoard, fillBoard)
-    -- Klassen
     f.classView = W.Page(f, { view = true, top = top })
     local _, ch = f.classView:Columns(S.CLASS_COLS)
     f.classHeads = ch

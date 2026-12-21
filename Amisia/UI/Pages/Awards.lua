@@ -1,5 +1,5 @@
--- Awards: every hand-out of a raid for officers, to look through, change, delete and take back;
--- raiders see their own items. Changes apply on the click and land on the undo stack.
+-- Awards: every hand-out of a raid for officers to look through, change, delete and take back; raiders see their own items.
+-- Changes apply on the click and land on the undo stack.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -20,13 +20,11 @@ local MAX_SUGGEST = 3
 local TO_TEXT = { bank = "Bank", de = L["Entzaubern"] }
 
 local page
-local chosenRaid        -- session id, "all", or nil for the default
-local chosenId          -- id of the award in the edit panel
+local chosenRaid -- session id, "all", or nil for the default
+local chosenId -- id of the award in the edit panel
 local query = ""
 
----------------------------------------------------------------------------
 -- Helpers
----------------------------------------------------------------------------
 local byId, ordered = ns.RaidById, ns.RaidsNewestFirst
 
 -- "02.10." (English "Oct 2") from a raid's "2026-10-02".
@@ -50,8 +48,7 @@ end
 
 local itemText, itemLink, insertLink = W.ItemText, W.ItemLink, W.InsertLink
 
--- The member record of a name: the exact spelling, else the same character by ns.SameName.
--- known is true only for the exact (case-insensitive) spelling.
+-- The member record of a name: the exact spelling, else the same character by ns.SameName; known only for the exact (case-insensitive) spelling.
 local function memberOf(s, name)
     local lower = tostring(name or ""):lower()
     for key, m in pairs(s.members or {}) do
@@ -92,8 +89,7 @@ local function kindText(s, a)
     return group and (GREY .. kind .. "|r") or kind
 end
 
--- The rows of the list: { s, a } for every living award of the chosen raid, or of all raids
--- newest first, that the search leaves.
+-- The rows of the list: { s, a } for every living award of the chosen raid (or all raids) the search leaves, newest first.
 local function entries()
     local s, all = chosen()
     local raids = all and ordered() or { s }
@@ -108,8 +104,7 @@ local function entries()
     return out, all
 end
 
--- Names to pick a winner from: the raid's members, in the recording also the group, merged by
--- ns.SameName and sorted.
+-- Names to pick a winner from: the raid's members (in the recording also the group), merged by ns.SameName, sorted.
 local function winnerNames(s)
     local out = {}
     local function add(name) ns.AddName(out, name) end
@@ -154,10 +149,8 @@ local function edit(fields)
     ns.Refresh()
 end
 
--- A note typed into the edit panel but not committed yet belongs to the award it was typed for:
--- before another award is chosen it is committed (keep) or, before a deletion, thrown away.
--- The note and the cost box alike: a click on a row does not take an edit box's focus, so what was typed
--- would else be saved on the award chosen next.
+-- A note typed into the edit panel but not committed belongs to the award it was typed for: committed (keep) before another is chosen, or thrown away before a deletion.
+-- The cost box alike: a click on a row does not take an edit box's focus, so the text would else land on the next award.
 local function settleNote(O, keep)
     local E = O and O.edit
     if not E then return end
@@ -173,16 +166,14 @@ local function settleNote(O, keep)
     end
 end
 
----------------------------------------------------------------------------
 -- Officer view
----------------------------------------------------------------------------
 -- the columns of the officer's list (590 wide, its bar beside it)
 local OFFICER_COLS = { { "time", 6, 44, L["Zeit"] }, { "itemText", 52, 200, "Item" }, { "name", 256, 140, L["Gewinner"] },
     { "kind", 400, 30, L["Art"] }, { "plus", 434, 24, "+1" }, { "src", 462, 124, L["Quelle"] } }
 
 local function buildOfficer(parent)
     local O = W.Page(parent, { view = true, top = 0, head = true })
-    -- the head row: raid and search, add and undo at the right; under it the counts and the sync state
+    -- head row: raid and search, add and undo at the right; under it the counts and the sync state
     O:Bands({ "row", "line" })
     O.raid = W.Picker(O, 210, function(v)
         settleNote(O, true)
@@ -222,8 +213,7 @@ local function buildOfficer(parent)
     W.FitChip(O.undo)
     O:Place(1, { O.raid, O.search }, { O.add, O.undo })
 
-    -- the counts on the left (up to 330 px), the sync state right-aligned in the space the counts
-    -- leave (fillSync sizes it), with its details as tooltip
+    -- the counts on the left (up to 330 px), the sync state right-aligned in the rest (fillSync sizes it), details as tooltip
     O.head = W.Text(O, T.FONT.hint, 330)
     O.sync = W.Text(O, T.FONT.hint, 260)
     O.sync:SetJustifyH("RIGHT")
@@ -296,7 +286,7 @@ local function buildOfficer(parent)
     end)
     O.empty = O:Empty()
 
-    -- the edit panel under the list, over the full width again (past the list's bar)
+    -- the edit panel under the list, full width again (past the list's bar)
     local E = CreateFrame("Frame", nil, O)
     E:SetPoint("TOPLEFT", O.list, "BOTTOMLEFT", 0, -6)
     E:SetPoint("TOPRIGHT", O.list, "BOTTOMRIGHT", 12, -6)
@@ -306,8 +296,7 @@ local function buildOfficer(parent)
     local lab = W.Text(E, T.FONT.text, 60)
     lab:SetPoint("TOPLEFT", 6, -26)
     lab:SetText(L["Gewinner"])
-    -- another player for a player's award asks first (the item may already be traded); the same
-    -- player again, or a receiver for the bank or the disenchanter, changes at once
+    -- another player for a player's award asks first (the item may already be traded); the same player again, or a receiver for the bank or disenchanter, changes at once
     E.winner = W.Picker(E, 150, function(v)
         local s, a = editTarget()
         if not s then return end
@@ -413,8 +402,7 @@ local function buildOfficer(parent)
     E:Hide()
     O.edit = E
 
-    -- the conflict bar: in place of the name hint, also while no award is chosen; an inset with a
-    -- gold ground that takes the click
+    -- the conflict bar: in place of the name hint, also while no award is chosen; a gold inset that takes the click
     local B = W.Inset(O, "Button")
     B.fill(GOLD[1], GOLD[2], GOLD[3], 0.16)
     B:SetSize(602, 40)
@@ -468,8 +456,7 @@ local function cutText(t, n)
     return table.concat(out)
 end
 
--- What a change does, in words: "an Vulo (OS)", "an die Bank", "Notiz ..." (f: the fields, a: the
--- award for what f leaves out). With short, a note is cut to 20 characters.
+-- What a change does, in words: "an Vulo (OS)", "an die Bank", "Notiz ..." (f: the fields, a: the award for what f leaves out). With short, a note is cut to 20 characters.
 local function changeText(a, f, short)
     local parts = {}
     if f.name ~= nil or f.kind ~= nil or f.to ~= nil then
@@ -540,8 +527,7 @@ local SYNC_COLOR = { green = { 0.31, 0.82, 0.42 }, gold = { GOLD[1], GOLD[2], GO
 
 -- The sync line of the head: the state of the chosen raid ("Alle Raids": none).
 local function fillSync(O, s, all)
-    -- the counts keep what they need (at most 330 px, measured at full width); the sync line and
-    -- its hit frame take the rest of the 590 px line after a 12 px gap
+    -- the counts keep what they need (at most 330 px, measured at full width); the sync line and its hit frame take the rest of the 590 px after a 12 px gap
     O.head:SetWidth(330)
     -- rounded up, so the counts never lose their last letter
     local hw = math.min(330, math.ceil(O.head:GetStringWidth() or 0))
@@ -688,12 +674,10 @@ local function refreshOfficer(O)
     else
         parts = { L["Noch kein Raid aufgezeichnet."] }
     end
-    -- conflicts of the running raid while another raid (or all) is shown: a gold mark right after
-    -- the count, so it is not cut off
+    -- conflicts of the running raid while another raid (or all) is shown: a gold mark right after the count, so it is not cut off
     local act = ns.Active()
     local actConflicts = (act and act ~= s and ns.SyncConflicts) and #ns.SyncConflicts(act) or 0
-    -- awarded items in the own bags while the page shows the awards: how many, in front
-    -- (a link that opens "Noch zu übergeben")
+    -- awarded items in the own bags while the page shows the awards: a link in front opens "Noch zu übergeben"
     local open = ns.HandoverEntries and #ns.HandoverEntries() or 0
     if open > 0 then O.handover:SetText(L["%d zu übergeben"]:format(open)) end
     W.FitChip(O.handover)
@@ -716,11 +700,8 @@ local function refreshOfficer(O)
     end
 end
 
----------------------------------------------------------------------------
 -- Raider view
----------------------------------------------------------------------------
--- My items of every saved raid: the loot lines with my name and my own awards, one row per
--- item and raid, newest raid first.
+-- My items of every saved raid: the loot lines with my name and my own awards, one row per item and raid, newest raid first.
 local function myItems()
     local me = ns.UnitFullName("player")
     local out = {}
@@ -789,7 +770,7 @@ local function raiderWinner(s, a)
     return ("|c%s%s|r"):format(classColor((memberOf(s, name))), name)
 end
 
-local chosenAll   -- session id of the raid in "Alle Vergaben"
+local chosenAll -- session id of the raid in "Alle Vergaben"
 
 local ALL_COLS = { { "time", 6, 54, L["Zeit"] }, { "itemText", 64, 226, "Item" }, { "name", 294, 176, L["Gewinner"] },
     { "kind", 474, 46, L["Art"] }, { "plus", 524, 36, "+1" } }
@@ -861,7 +842,7 @@ end
 
 local function buildRaider(parent)
     local R = W.Page(parent, { view = true, top = 0, head = true })
-    -- the head row: what is shown, and the chips to switch (once the loot lead sent a raid)
+    -- head row: what is shown, and the chips to switch (once the loot lead sent a raid)
     R:Bands({ "row" })
     R.title = W.Text(R, T.FONT.title, 160)
     R.title:SetText(L["Deine Items"])
@@ -938,16 +919,13 @@ local function refreshRaider(R)
     R.handover:SetShown(open > 0)
 end
 
----------------------------------------------------------------------------
--- Noch zu übergeben: awarded items that still lie in the own bags (Handover.lua, D-39), shortest
--- time first. The page shows this view first while it has entries; "Zu den Vergaben" puts it away
--- until a new entry comes, the link "%d zu übergeben" in the page's head, the card's second link or
--- /amisia uebergabe.
----------------------------------------------------------------------------
+-- Noch zu übergeben: awarded items still in the own bags (Handover.lua, D-39), shortest time first. Shown first while it has
+-- entries; "Zu den Vergaben" puts it away until a new entry comes. Opened by the head link "%d zu übergeben", the card's second
+-- link or /amisia uebergabe.
 local HANDOVER_COLS = { { "itemText", 6, 224, "Item" }, { "to", 234, 150, L["An##Übergabe"] }, { "left", 388, 100, L["Restzeit"] },
     { "by", 492, 92, L["Vergabe von"] } }
-local handoverMode       -- true: shown, false: put away, nil: shown while it has entries
-local handoverSeen = {}  -- the keys of the list when it was put away
+local handoverMode -- true: shown, false: put away, nil: shown while it has entries
+local handoverSeen = {} -- the keys of the list when it was put away
 
 local function buildHandover(parent)
     local H = W.Page(parent, { view = true, top = 0, head = true })
@@ -1016,9 +994,7 @@ local function fillHandover(H, list)
     H.empty:SetShown(#list == 0)
 end
 
----------------------------------------------------------------------------
 -- The page, the card and the commands
----------------------------------------------------------------------------
 
 -- Opens the page on "Noch zu übergeben" (/amisia uebergabe).
 function ns.ShowHandover()
@@ -1068,8 +1044,7 @@ ns.RegisterPanel{ key = "awards", label = L["Vergaben"], sub = L["Wer welches It
         end
     end }
 
--- A new sync state: the page (or the overview with its card) builds again, at most once a second,
--- only while shown. Snapshots fire DATA_CHANGED themselves.
+-- A new sync state: the page (or the overview with its card) builds again, at most once a second, only while shown. Snapshots fire DATA_CHANGED themselves.
 local syncPending, syncAt
 ns.Listen("SYNC_STATE", function()
     if syncPending then return end

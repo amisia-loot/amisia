@@ -1,23 +1,18 @@
--- Guild bank: four views behind the chips at the top.
---   Bestand   the learned raid materials with their last count, and a small editor (officers: take
---             a material out per row, add one by link)
---   Bedarf    the needs the officers set (minimum and target) against the last count, coloured by
---             the shortfall, with the pledges; officers set needs, everybody pledges ("Spenden
---             zusagen") or takes a pledge back
---   Protokoll the saved guild bank log (BankLog.lua) with filters by tab, kind and a search; the entries
---             the guild's officers shared (BankShare.lua) among the own, "gemeldet von" in each tooltip
---   Text      the shortfalls as text for the guild chat or Discord, to copy
+-- Guild bank: four views behind the chips at the top. Bestand: learned raid materials with their last count and a small
+-- editor (officers). Bedarf: needs (minimum, target) against the last count with the pledges; officers set needs, everybody
+-- pledges ("Spenden zusagen") or takes one back. Protokoll: the saved bank log (BankLog.lua) with filters and the entries
+-- officers shared (BankShare.lua), "gemeldet von" in each tooltip. Text: the shortfalls as text for the guild chat or Discord.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 
-local box   -- the link box of the editor, for the shift-click hook below
-local BANK_ROWS = 17      -- 26 (chips) + 62 (state, editor) + 17 * 22 = 462 of 478 px
--- the log: 17 rows of 22 under the filters, the line of the guild's sharing and the column heads (64 + 374 of the view's 452)
+local box -- the link box of the editor, for the shift-click hook below
+local BANK_ROWS = 17 -- 26 (chips) + 62 (state, editor) + 17 * 22 = 462 of 478 px
+-- the log: 17 rows of 22 under the filters, the sharing line and the column heads (64 + 374 of the view's 452)
 local NEED_ROWS, PLEDGE_ROWS, LOG_ROWS = 8, 7, 17
 local VIEWS = { bestand = true, bedarf = true, log = true, text = true }
-local view                -- the chosen view; nil: by the officer view
+local view -- the chosen view; nil: by the officer view
 
 local function shownView()
     if view then return view end
@@ -37,11 +32,8 @@ end
 
 local LEVEL_COLOR = { low = T.RED, target = T.ORANGE, ok = T.GREEN, unknown = T.GREY }
 
----------------------------------------------------------------------------
 -- Bestand: the counted materials and the editor
----------------------------------------------------------------------------
 local function buildStock(f)
-    -- the count's state (two lines), the editor (officers), the list
     local S = W.Page(f, { view = true })
     f.stock = S
     S:Bands({ { "line", lines = 2 }, "row" })
@@ -82,7 +74,7 @@ local function buildStock(f)
         -- as wide as its word needs ("Entfernen", "Remove"); the count stays 10 px to its left
         W.FitChip(r.remove, 46)
         r.count:SetPoint("RIGHT", r.remove, "LEFT", -10, 0)
-        W.RowAction(r, r.remove)   -- shown while the mouse is on the row (D-67)
+        W.RowAction(r, r.remove) -- shown while the mouse is on the row (D-67)
         W.Tooltip(r.remove, L["Entfernen"], L["Nimmt das Material aus der Liste. Amisia lernt es dann nicht wieder; /amisia mats add <Link> holt es zurück."])
     end, function(r, e)
         r.name:SetText(ns.ItemName(e.id) .. (e.manual and (" " .. T.GREY .. L["(von Hand)"] .. "|r") or ""))
@@ -133,9 +125,7 @@ local function refreshStock(f, on)
     f.list:SetItems(items)
 end
 
----------------------------------------------------------------------------
 -- Bedarf: needs, shortfalls, pledges
----------------------------------------------------------------------------
 -- column x positions of the needs rows and their heads (right edges of the numbers)
 local COL = { name = 6, have = 262, min = 322, target = 382, short = 442, pledged = 512 }
 local NUM_W = 56
@@ -152,11 +142,9 @@ local function pickNeed(N, id)
 end
 
 local function buildNeeds(f)
-    -- the state, the officers' editor, the pledge line, the needs, the pledges
     local N = W.Page(f, { view = true })
     N:Bands({ "line", "row", "row" })
     N.state = N:Line(1)
-    -- the officers' editor: material, minimum, target
     N.pick = W.Picker(N, 190, function(v) pickNeed(N, v) end)
     N.minLabel = W.Text(N, T.FONT.text)
     N.minLabel:SetText(L["Min."])
@@ -235,7 +223,7 @@ local function buildNeeds(f)
             if not ok then ns.msg(why) end
             ns.Refresh()
         end)
-        W.RowAction(r, r.remove)   -- shown while the mouse is on the row (D-67)
+        W.RowAction(r, r.remove) -- shown while the mouse is on the row (D-67)
         r.remove:SetPoint("RIGHT", -4, 0)
         W.Tooltip(r.remove, L["Bedarf herausnehmen"], L["Nimmt den Bedarf dieses Materials aus der Liste der Gilde."])
         r:SetScript("OnClick", function(self) if self.item then pickNeed(N, self.item.id) end end)
@@ -333,16 +321,13 @@ local function refreshNeeds(f, on)
     end
 end
 
----------------------------------------------------------------------------
 -- Protokoll: the saved guild bank log
----------------------------------------------------------------------------
 local logFilter = { tab = "all", kind = "all", q = "" }
 
 local LOG_COLS = { { "when", 6, 84, L["Zeit"], font = T.FONT.hint }, { "text", 94, 384, L["Eintrag"] },
     { "tab", 482, 102, "Tab", justify = "RIGHT", font = T.FONT.hint } }
 
 local function buildLog(f)
-    -- the filters, the log
     local G = W.Page(f, { view = true })
     G:Bands({ "row", "line" })
     G.tab = W.Choice(G, 120, function(v)
@@ -362,8 +347,7 @@ local function buildLog(f)
     end, L["Name oder Gegenstand"])
     G.state = W.Text(G, T.FONT.hint)
     G:Place(1, { G.tab, G.kind, G.search, { G.state, fill = true } })
-    -- the sharing with the guild (BankShare.lua): who sent the last entries, or that it is off; the link "Jetzt
-    -- abgleichen" asks the officers at once (the question after the login, D-167), once a minute
+    -- the sharing with the guild (BankShare.lua): who sent the last entries, or that it is off; "Jetzt abgleichen" asks the officers at once (D-167), once a minute
     G.share = W.Text(G, T.FONT.hint)
     G.shareNow = W.Link(G, L["Jetzt abgleichen"], function()
         local ok, why, left = ns.AskBankShare(true)
@@ -446,13 +430,10 @@ local function refreshLog(f, on)
     end
 end
 
----------------------------------------------------------------------------
 -- Text: the shortfalls to copy
----------------------------------------------------------------------------
 local copyText = ""
 
 local function buildText(f)
-    -- the text down to the footer with its hint
     local X = W.Page(f, { view = true })
     X:Footer({ "hint" })
     X.area = W.ReadOnlyArea(X, function() return copyText end)
@@ -472,13 +453,10 @@ local function refreshText(f, on)
     X.area.box:SetCursorPosition(0)
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 ns.RegisterPanel{ key = "bank", label = L["Gildenbank"], sub = L["Bestand, Bedarf und Verlauf der Gildenbank."], icon = "Interface\\Icons\\INV_Misc_Coin_02", order = 70, group = "guild",
     create = function(parent)
         local f = W.Page(parent)
-        -- the head row: the four views; each view below is a view of the scaffold
         f:Bands({ "row" })
         f.views = {}
         f.views.bestand = W.Tab(f, L["Bestand"], function() setView("bestand") end)
@@ -508,8 +486,7 @@ ns.RegisterPanel{ key = "bank", label = L["Gildenbank"], sub = L["Bestand, Bedar
         refreshText(f, v == "text")
     end }
 
--- A link shift-clicked into the chat lands in the box while it has the focus. The client calls
--- ChatFrameUtil.InsertLink; ChatEdit_InsertLink is its deprecated alias with a hook of its own.
+-- A link shift-clicked into the chat lands in the box while it has the focus. The client calls ChatFrameUtil.InsertLink; ChatEdit_InsertLink is its deprecated alias with a hook of its own.
 local function onInsertLink(link)
     if box and box:HasFocus() and ns.ItemID(link) then box:SetText(link) end
 end

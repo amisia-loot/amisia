@@ -1,24 +1,18 @@
--- Gilden-Warteschlange (F-227, D-155, ns.GuildQueue, spec docs/specs/2026-11-19-gilden-warteschlange.md; all three
--- clients): who of the guild waits for a battleground right now. The own queues come from the client
--- (UPDATE_BATTLEFIELD_STATUS, GetBattlefieldStatus per slot); each battleground goes as its number (battlegroundID,
--- which the client gives its own name: C_PvP.GetBattlegroundInfo on Forever, the returns of GetBattlegroundInfo on
--- TBC and Era), so German and English clients mean the same one; a name the client gives no number is passed over.
--- The own state goes to the guild as QW (fields "1", then up to 6 "<id>:<W|P|J|L>:<seconds>"): 2 s after a change
--- (10.5 s after the last plain one), at once when a queue pops, is joined (a hook on AcceptBattlefieldPort, before
--- the loading screen) or declined (1.1 s after the last such one), every 75 s while something is in it, once empty
--- when nothing is any more (also when bgqueue.share is switched off). Never in a battleground (the waiting QW
--- dropped) or in the chat lockdown and a boss fight's restriction (it goes once they are over; combat holds
--- nothing back), never without a guild.
--- The others' states only from members by the roster (class from it, not from the message), in memory only, 60 at
--- most, dropped 180 s after their last QW or when the client says they went offline; a popped one shows until its
--- port runs out (+3 s, 150 s without a time), "Beigetreten" 10 s, "Abgelehnt" 5 s.
--- The window "Gilden-Warteschlange" (AmisiaGuildQueue, tokens T.BGQUEUE): opens by itself while the own queue runs
--- (bgqueue.window; bgqueue.onlyOthers: only while someone of the guild is in a queue too), closes when it ends or in
--- a battleground; "/amisia warteschlange" opens it without an own queue too (view only). A bar per battleground
--- (the own first, then by members waiting, then by name) with the battleground's mark (the icon of its Mark of
--- Honor) and the own wait ("4:12 / 6:00", the client's estimate grey), under it the members in their class colour
--- (popped first, then the longest waiting, then by name). Folds to its title bar, movable, its place in
--- settings.bgQueueWindow, its settings behind the gear in the title bar; repainted every second while it shows.
+-- Gilden-Warteschlange (F-227, D-155, ns.GuildQueue, docs/specs/2026-11-19-gilden-warteschlange.md; all three clients): who of the
+-- guild waits for a battleground. Own queues come from UPDATE_BATTLEFIELD_STATUS / GetBattlefieldStatus; each battleground goes as its
+-- number (battlegroundID: C_PvP.GetBattlegroundInfo on Forever, GetBattlegroundInfo returns on TBC/Era) so German and English clients
+-- agree; a name without a number is passed over. The own state goes to the guild as QW (field "1", then up to 6 "<id>:<W|P|J|L>:<seconds>"):
+-- 2 s after a change (10.5 s after the last plain one), at once when a queue pops, is joined (hook on AcceptBattlefieldPort, before the
+-- loading screen) or declined, every 75 s while something is queued, once empty at the end (also when bgqueue.share goes off). Never in a
+-- battleground, the chat lockdown or a boss fight's restriction (it goes after; combat holds nothing back), never without a guild.
+-- Others' states only from members by the roster (class from it, not the message), in memory only, 60 at most, dropped 180 s after the last
+-- QW or when the client says they went offline; a popped one shows until its port runs out (+3 s, 150 s without a time), "Beigetreten"
+-- 10 s, "Abgelehnt" 5 s.
+-- Window "Gilden-Warteschlange" (AmisiaGuildQueue, T.BGQUEUE): opens itself while the own queue runs (bgqueue.window; bgqueue.onlyOthers:
+-- only while someone of the guild queues too), closes at the end or in a battleground; "/amisia warteschlange" opens it view only. A bar
+-- per battleground (own first, then by members waiting, then name) with its mark (Mark of Honor icon) and the own wait ("4:12 / 6:00"),
+-- under it the members in class colour (popped first, then longest waiting). Folds to its title bar, movable (settings.bgQueueWindow),
+-- settings behind the gear; repainted every second while shown.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -57,20 +51,15 @@ local function clamp(v, lo, hi)
     return math.max(lo, math.min(hi, v))
 end
 
--- pcall of a client function that may be missing: ok and its returns, false without it.
 local function call(fn, ...)
     if type(fn) ~= "function" then return false end
     return pcall(fn, ...)
 end
 
--- Whether this client is in a battleground (or an arena): nothing is sent there, the window is closed.
 local function inBattleground()
     return ns.InPvPInstance() or ns.InBattlefield()
 end
 
----------------------------------------------------------------------------
--- The client's battlegrounds: name <-> number
----------------------------------------------------------------------------
 local byName, byId = {}, {}   -- [lower name] = id; [id] = the client's name
 local builtAt
 
@@ -107,7 +96,6 @@ function GQ.Rebuild()
     end
 end
 
--- The number of a battleground by its name in this client's language, nil for a name the client gives none.
 function GQ.IdOf(name)
     name = ns.Plain(name)
     if type(name) ~= "string" or name == "" then return nil end
@@ -120,8 +108,7 @@ function GQ.IdOf(name)
     return id
 end
 
--- The battlegrounds' marks: the icon of each one's Mark of Honor (the client's own item), by battlegroundID;
--- another battleground the client's PvP banner.
+-- The battlegrounds' marks: the icon of each one's Mark of Honor, by battlegroundID; another battleground the client's PvP banner.
 local MARK_ITEM = { [1] = 20560, [2] = 20558, [3] = 20559 }   -- Alterac Valley, Warsong Gulch, Arathi Basin
 local MARK_OTHER = "Interface\\Icons\\INV_BannerPVP_02"
 function GQ.Icon(id)
@@ -134,17 +121,13 @@ function GQ.Icon(id)
     return icon
 end
 
--- A battleground's name in this client's language ("Schlachtfeld 7" for a number it does not know).
 function GQ.Name(id)
     if not builtAt then GQ.Rebuild() end
     return byId[id] or L["Schlachtfeld %d"]:format(id)
 end
 
----------------------------------------------------------------------------
--- The own queues
----------------------------------------------------------------------------
--- { { id, slot, state = "W" waiting | "P" popped | "A" inside, wait = s, est = s (0 unknown), left = s } } by
--- slot, each battleground once, unknown names and arenas left out.
+-- The own queues: { { id, slot, state = "W" waiting | "P" popped | "A" inside, wait, est (0 unknown), left } } by slot, each battleground once,
+-- unknown names and arenas left out.
 function GQ.ReadOwn()
     local out, seen = {}, {}
     local okM, max = call(rawget(_G, "GetMaxBattlefieldID"))
@@ -154,7 +137,6 @@ function GQ.ReadOwn()
     for i = 1, max do
         local ok, st, mapName, teamSize = call(status, i)
         st = ok and ns.Plain(st) or nil
-        -- an arena (a team size, TBC) is passed over: only battlegrounds
         if (num(teamSize) or 0) > 0 then st = nil end
         if st == "queued" or st == "confirm" or st == "active" then
             local id = GQ.IdOf(mapName)
@@ -185,18 +167,15 @@ local function readOwn()
     local seen = {}
     for _, e in ipairs(own) do
         seen[e.id] = e.state
-        -- popped and now inside without the hook: joined
         if ownState[e.id] == "P" and e.state == "A" and not news[e.id] then news[e.id] = { s = "J", at = now() } end
     end
     for id, was in pairs(ownState) do
-        -- popped and gone without a click on "Betreten": declined or run out
         if was == "P" and not seen[id] and not news[id] then news[id] = { s = "L", at = now() } end
     end
     ownState = seen
     return own
 end
 
--- Whether the own queue holds the battleground id (waiting or popped).
 local function ownWaits(id)
     local s = ownState[id]
     return s == "W" or s == "P"
@@ -210,16 +189,12 @@ function GQ.OwnWaiting()
 end
 function GQ.Own() return own end
 
----------------------------------------------------------------------------
--- Sending
----------------------------------------------------------------------------
 local lastSig = ""          -- the state the guild has from this client ("" nothing)
 local lastSentAt = -1e9     -- GetTime() of the last QW
 local lastPlainAt, lastNewsAt = -1e9, -1e9
 local changeSeenAt          -- GetTime() a change of the state was first seen
 
--- The entries to send: J and L first, then the popped, then the waiting; at most 6 (3 waiting, 2 popped).
--- { { id, s, sec } } and their signature (without the seconds).
+-- The entries to send: J and L first, then popped, then waiting; at most 6 (3 waiting, 2 popped). { { id, s, sec } } and their signature (without seconds).
 local function entries()
     local list = {}
     if not share() then return list, "" end
@@ -227,8 +202,7 @@ local function entries()
     local used, nWait, nPop = {}, 0, 0
     for id, x in pairs(news) do
         local keep = t - x.at <= NEWS_KEEP
-        -- a join stays the state while the client still shows the port or the inside (one not sent before the
-        -- battleground never goes after it); a decline goes once
+        -- a join stays the state while the client still shows the port or the inside (one not sent before the battleground never goes after it); a decline goes once
         if x.s == "J" and not (ownState[id] == "P" or ownState[id] == "A") then keep = false end
         if x.s == "L" and x.sent then keep = false end
         if ownState[id] == "W" then keep = false end
@@ -264,7 +238,6 @@ local function hasNews(list)
     return false
 end
 
--- Whether a P, J or L of list is not in the state the guild has (it goes at once).
 local function freshNews(list)
     local had = {}
     for part in lastSig:gmatch("[^,]+") do had[part] = true end
@@ -274,22 +247,19 @@ local function freshNews(list)
     return false
 end
 
--- Combat holds nothing back (F-227): only a battleground, the chat lockdown and the encounter
--- restriction of a boss fight do.
+-- Combat holds nothing back (F-227): only a battleground, the chat lockdown and the boss fight's encounter restriction do.
 local function heldBack()
     if not ns.CommAvailable() or not ns.InGuild() or inBattleground() then return true end
     if ns.CommHeld() or ns.ChatLocked() or ns.AddOnRestricted(1) then return true end
     return false
 end
 
--- The fields of a QW for list.
 function GQ.Fields(list)
     local fields = { "1" }
     for _, e in ipairs(list) do fields[#fields + 1] = ("%d:%s:%d"):format(e.id, e.s, e.sec) end
     return fields
 end
 
--- Sends the own state when it is due. true when a QW went.
 local function update()
     if inBattleground() then
         ns.CommCancel("QW")
@@ -326,9 +296,6 @@ local function update()
 end
 GQ.Update = update
 
----------------------------------------------------------------------------
--- The others' states
----------------------------------------------------------------------------
 local mates = {}             -- [lower name] = { name, class, heard, entries = { [id] = { s, sec, at, ends } } }
 local soundAt = -1e9
 
@@ -376,7 +343,6 @@ local function take(name, f)
             end
         end
     end
-    -- a join or decline shown keeps its time when the next message leaves it out
     for id, e in pairs(was) do
         if (e.s == "J" or e.s == "L") and not list[id] and e.ends > t then list[id] = e end
     end
@@ -412,8 +378,7 @@ local function drop(low)
     end
 end
 
--- Another's state ran out: the whole 180 s after its last QW, a popped one after its port, a join or decline
--- after its time; a member the roster says is offline.
+-- Another's state ran out: 180 s after its last QW, a popped one after its port, a join or decline after its time; or the roster says offline.
 local function expire(t)
     for low, m in pairs(mates) do
         local gm = ns.GuildMember(m.name)
@@ -435,7 +400,6 @@ local function expire(t)
 end
 
 function GQ.Get(name) return mates[tostring(name or ""):lower()] end
--- The members in a queue (waiting or popped).
 function GQ.Count()
     local n = 0
     for _, m in pairs(mates) do
@@ -446,7 +410,6 @@ function GQ.Count()
     return n
 end
 
--- The client's "<name> ist jetzt offline." of a guild member: its state goes.
 local offPattern, offFrom
 ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
     text = ns.Plain(text)
@@ -458,15 +421,11 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
     if not name then return end
     local low = name:lower()
     if mates[low] then return drop(low) end
-    -- the line may name the first name only
     for k, m in pairs(mates) do
         if m.name:match("^(%S+)"):lower() == low then drop(k) end
     end
 end)
 
----------------------------------------------------------------------------
--- What the window shows
----------------------------------------------------------------------------
 local function clock(s)
     s = math.max(0, math.floor(s))
     return ("%d:%02d"):format(math.floor(s / 60), s % 60)
@@ -475,8 +434,7 @@ GQ.Clock = clock
 
 local RANK = { P = 1, J = 2, L = 3, W = 4 }
 
--- The rows: { kind = "bar", id, left, right, mine } per battleground, { kind = "mate", left, right } per member
--- under it, { kind = "foot", left } when nobody of the guild waits.
+-- The rows: { kind = "bar", id, left, right, mine } per battleground, { kind = "mate", left, right } per member, { kind = "foot", left } when nobody waits.
 function GQ.Rows()
     local t = now()
     local bars = {}
@@ -535,9 +493,6 @@ function GQ.Title()
     return L["Gilden-Warteschlange (%d)"]:format(GQ.Count())
 end
 
----------------------------------------------------------------------------
--- The window
----------------------------------------------------------------------------
 local F
 local manual                -- opened by the command (also without an own queue)
 local dismissed             -- the own queues' signature when the player closed the window
@@ -568,7 +523,6 @@ local function buildRow()
     local r = CreateFrame("Frame", nil, F)
     r:SetSize(S.W - 2 * S.PAD, S.ROW_H)
     r.ground = W.Flat(r, 1, 1, 1, S.BAR_SHADE)
-    -- the own bar's gold edge at its left
     r.mine = r:CreateTexture(nil, "ARTWORK")
     r.mine:SetColorTexture(W.GOLD[1], W.GOLD[2], W.GOLD[3], 1)
     r.mine:SetPoint("TOPLEFT")
@@ -595,10 +549,8 @@ local function fillRow(r, row)
     if bar then r.icon:SetTexture(GQ.Icon(row.id)) end
     r.left:SetFontObject(bar and T.FONT.head or foot and T.FONT.hint or T.FONT.text)
     r.left:ClearAllPoints()
-    -- a bar's name after its mark, a member's under the name (the mark's room), the footer at the edge
     local indent = bar and (S.ICON_X + S.ICON + S.ICON_GAP) or row.kind == "mate" and S.INDENT or 0
     r.left:SetPoint("LEFT", r, "LEFT", indent, 0)
-    -- the footer has no right text: the whole row is its own
     r.left:SetWidth(S.W - 2 * S.PAD - indent - (foot and 0 or S.RIGHT_W))
     r.left:SetText(row.left or "")
     r.right:SetFontObject(bar and T.FONT.body or T.FONT.text)
@@ -608,7 +560,6 @@ local function fillRow(r, row)
     r:Show()
 end
 
--- A frame's anchors, to set them back later.
 local function pointsOf(fr)
     local out = {}
     for i = 1, (fr.GetNumPoints and fr:GetNumPoints() or 0) do out[i] = { fr:GetPoint(i) } end
@@ -619,9 +570,8 @@ local function setPoints(fr, pts)
     for _, p in ipairs(pts) do fr:SetPoint(unpack(p)) end
 end
 
--- Folded, the bar's parts: the title FOLD_TEXT_X from the left, left-aligned, up to the "-"; the "-" and the x
--- inside the bar, centred in its height, FOLD_PAD from the right edge. Open: where the client's frame put them
--- (kept at the first fold).
+-- Folded, the bar's parts: the title FOLD_TEXT_X from the left, left-aligned, up to the "-"; the "-" and the x inside the bar, centred,
+-- FOLD_PAD from the right edge. Open: where the client's frame put them (kept at the first fold).
 local function foldParts(on)
     local close, min, title = F.CloseButton, F.minBtn, F.TitleContainer
     local text = title and title.TitleText
@@ -650,14 +600,13 @@ local function foldParts(on)
         setPoints(title, keep.title)
         setPoints(text, keep.text)
         if text.SetJustifyH then text:SetJustifyH(keep.justify) end
-        -- the title ends before the gear (the window is narrow; D-166 Nachtrag 2026-12-05)
+        -- the title ends before the gear (the window is narrow; D-166 Nachtrag)
         if F.settings then text:SetPoint("RIGHT", F.settings, "LEFT", -S.GEAR_GAP, 0) end
     end
 end
 
--- Folded, the client's window frame cannot shrink to its title bar: its corners are higher than FOLD_H and
--- the side edges turn over, far above and below the bar. So the folded window lies on a slim ground of its
--- own (the tooltip's, as the layer window's bar), the frame comes back when it opens.
+-- Folded, the client's window frame cannot shrink to its title bar (its corners are higher than FOLD_H, the side edges turn over far
+-- above and below). So the folded window lies on a slim ground of its own (the tooltip's); the frame comes back when it opens.
 local function foldLook(on)
     foldParts(on)
     if F.grip then F.grip:SetShown(not on) end
@@ -679,8 +628,8 @@ local function foldLook(on)
     end
 end
 
--- Open, the window's height at least its frame's corners on each side (a corner's height less what it stands
--- out over the window's edge), never under MIN_H: lower, the client's frame turns its side edges over (2026-12-09).
+-- Open, the height is at least the frame's corners on each side (less what a corner stands out), never under MIN_H: lower, the client's
+-- frame turns its side edges over.
 local function frameMinH()
     local h = S.MIN_H
     local nine = F.NineSlice
@@ -731,7 +680,6 @@ local function refresh()
         r.right:SetText("")
     end
     local bottom = W.Column(F, items, 0, S.PAD, -S.TOP, { right = S.PAD })
-    -- bottom is the offset under the last row from the window's top (it holds S.TOP already)
     F:SetHeight(math.max(-bottom + S.BOTTOM, frameMinH()))
 end
 GQ.Refresh = refresh
@@ -740,8 +688,7 @@ local function place()
     if F then W.PlaceWindow(F, state(), "TOP", UIParent, "TOP", S.EDGE_X, -140) end
 end
 
--- The client's red "-" (as the layer window's) left of the close button; without the template the old
--- client's smaller-window button. A click folds the window to its title bar or opens it again.
+-- The client's red "-" (as the layer window's) left of the close button; without the template the old client's smaller-window button. A click folds or opens.
 local function buildMinButton()
     local modern = F.NineSlice ~= nil
     local ok, b = pcall(CreateFrame, "Button", nil, F, "UIPanelHideButtonNoScripts")
@@ -774,8 +721,7 @@ local function build()
         onDragStop = function(f) W.SaveWindowPlace(f, state()) end })
     F.rows = {}
     F.minBtn = buildMinButton()
-    -- the way to its switches (D-166, Nachtrag 2026-12-05): the gear in the title bar left of the "-", the section
-    -- "Gilden-Warteschlange" (no link row under the rows: the window stays small)
+    -- the way to its switches (D-166 Nachtrag): the gear in the title bar left of the "-", the section "Gilden-Warteschlange"
     F.settings = W.IconButton(F, S.GEAR, { atlas = "questlog-icon-setting" }, function()
         if ns.ShowSettingsSection then ns.ShowSettingsSection("bgqueue") end
     end, "*")
@@ -786,7 +732,6 @@ local function build()
         end
     end)
     F:HookScript("OnHide", function()
-        -- closed by the player (the x, Escape): it stays closed while these own queues run
         if not hiding then
             manual = nil
             dismissed = ownSig()
@@ -802,7 +747,6 @@ function GQ.Fold(on)
     refresh()
 end
 
--- Whether the window should show now by itself or by the command.
 function GQ.ShouldShow()
     if inBattleground() then return false end
     if manual then return true end
@@ -829,7 +773,6 @@ end
 
 function GQ.Shown() return F ~= nil and F:IsShown() end
 
--- /amisia warteschlange: opens the window (also without an own queue) or closes it.
 function GQ.Toggle()
     if GQ.Shown() then
         F:Hide()
@@ -850,9 +793,6 @@ function ns.ResetGuildQueuePosition()
     place()
 end
 
----------------------------------------------------------------------------
--- Events and the clock
----------------------------------------------------------------------------
 local function step()
     readOwn()
     update()
@@ -879,7 +819,6 @@ local function onPort(slot, accept)
     local id = GQ.IdOf(mapName)
     if not id then return end
     news[id] = { s = accept and "J" or "L", at = now() }
-    -- the client's status may still say "confirm": the join is the state from now on
     if not update() then
         C_Timer.After(NEWS_GAP, function() update() end)
     end
@@ -901,16 +840,12 @@ end
 C_Timer.NewTicker(TICK, ns.Perf.Wrap("Ticker GuildQueue", tick))
 GQ.Tick = tick
 
--- for the tests
 function GQ._reset()
     mates, news, own, ownState = {}, {}, {}, {}
     lastSig, lastSentAt, lastPlainAt, lastNewsAt, changeSeenAt = "", -1e9, -1e9, -1e9, nil
     manual, dismissed = nil, nil
 end
 
----------------------------------------------------------------------------
--- Command and settings
----------------------------------------------------------------------------
 ns.RegisterSlash("warteschlange", { en = "queue", desc = L["Gilden-Warteschlange für Schlachtfelder: das Fenster zeigen oder schließen"],
     run = function() GQ.Toggle() end })
 

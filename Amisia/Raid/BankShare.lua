@@ -1,61 +1,38 @@
--- Amisia guild bank sharing (F-238, D-171, spec docs/specs/2026-11-26-gildenbank-abgleich.md): the guild bank
--- log (BankLog.lua, AmisiaDB.bankLog) and the last raid-material count (Record.lua, AmisiaDB.bank) reach every
--- Amisia user of the guild.
---
--- Who sends: only an officer (the officer rank of Trust.lua, as the bank needs' GN), checked by every receiver
--- from its own guild roster (ns.TrustWait "officer"); the client cannot tell which ranks may view another rank's
--- tab (GetGuildBankTabPermissions answers only for the rank GuildControlSetRank chose, the guild control UI's own
--- shared choice; D-171). Who receives: everybody of the guild with bank.share on (and, for the log, bank.log).
---
--- Messages (Comm.lua checks their fields; GUILD and WHISPER only, never raid, party or instance chat; the queue of
--- Comm.lua holds them in the chat lockdown and sends nothing in a battleground):
---   BE <batch> <part> <parts> <base> <flag> <entry>...   log entries of one read, in parts (one message holds as
---        many as fit 250 bytes); base the sender's realm clock (GetServerTime), flag "M" when the sender has more
---        for this asker, else "-"; an entry "<tab>:<kind>:<item>:<count>:<tab1tab2>:<age>:<width>:<name>" with
---        item, count, age (base - hi) and width (hi - lo) in base 36, the kind one letter (KIND_CODE)
---   BQ <ask> <count at> [<keep from> <entries> <oldest> <first day> <days> <counts> [<cursor>]]   "?" to the guild after the
---        login: who has entries or a count I lack ("?C": only a count, the asker keeps no log); "L", "C" or "LC" by
---        whisper to the one chosen: send me the log entries, the count. With "?", "L" and "LC" the asker's horizon:
---        keep from (its bank.logDays on the realm clock: it drops anything older), entries (how many it keeps; at
---        most ns.BANK_LOG_CAP), oldest (its oldest entry's end, 0 none), and its entries per day of the realm clock
---        from first day back over days (two base-36 digits a day, newest first, zeros at the end left out, "-" none);
---        a pull ("L", "LC") repeats the summary of its first round and adds the cursor: "<realm time>:<n>", the
---        oldest end received from this officer in this transfer and how many entries of that end, or "-" (the first
---        round); the officer sends only what lies after it, so no round sends an entry twice
---   BH <entries> <count at>   an officer's whispered answer to "?": how many entries it would send, the time of
---        its count (0 none)
---   BC <at> <part> <parts> <by> <tabs> <filled> <total> <id:count,...>   a material count (ids and counts in
---        base 36), after an own count to the guild, by whisper when pulled
--- Times on the wire are the realm's clock (ns.ServerTime), so two PCs with clocks apart still match; every
--- client keeps its own clock in AmisiaDB (the difference is added on the way out and taken off on the way in).
--- Received entries are a read of the sender: BankLog.lua's one-to-one match, the overlap, the narrowing, the cap
--- and bank.logDays hold for them; a new one keeps the sender as r ("gemeldet von" on the Bank page). An entry
--- named "?" (a row the client gave without a name, BankLog.lua: a deleted character, or older versions' twins) is never sent,
--- does not count in the per-day summary, and is left out when received (the rest of the message holds).
+-- Amisia guild bank sharing (F-238, D-171, docs/specs/2026-11-26-gildenbank-abgleich.md): the guild bank log (BankLog.lua) and the
+-- last raid-material count (Record.lua) reach every Amisia user of the guild. Only an officer sends (Trust.lua rank, checked by
+-- every receiver from its own roster via ns.TrustWait "officer"; the client cannot tell which ranks may view a tab, D-171).
+-- Receivers: everybody with bank.share on (and bank.log for the log).
+-- Messages (Comm.lua checks fields; GUILD and WHISPER only; its queue holds them in the chat lockdown and in battlegrounds):
+-- BE <batch> <part> <parts> <base> <flag> <entry>...  log entries of one read in parts of up to 250 bytes; base = sender's realm
+-- clock, flag "M" = more for this asker; entry "<tab>:<kind>:<item>:<count>:<tab1tab2>:<age>:<width>:<name>", numbers base 36
+-- BQ <ask> <count at> [<keep from> <entries> <oldest> <first day> <days> <counts> [<cursor>]]  "?" to the guild after login ("?C":
+-- count only); "L"/"C"/"LC" by whisper to the chosen officer. Carries the asker's horizon and per-day counts; a pull repeats the
+-- first round's summary and adds the cursor "<realm time>:<n>" (oldest end received, entries of that end) so no round sends an entry twice
+-- BH <entries> <count at>  an officer's whispered offer answering "?"
+-- BC <at> <part> <parts> <by> <tabs> <filled> <total> <id:count,...>  a material count (base 36), to the guild after an own count,
+-- by whisper when pulled
+-- Wire times are the realm clock (ns.ServerTime; each client keeps its own offset in AmisiaDB). Received entries are a read of the
+-- sender (BankLog.lua's matching, cap and logDays hold); a new one keeps the sender as r. A "?" entry is never sent, not counted
+-- in the summary and left out when received.
 local ADDON, ns = ...
 ns.Load(function()
 local DELTA_CAP = 120         -- entries one read sends to the guild at most (the newest)
 local ANSWER_CAP = 100        -- entries one pulled answer sends at most (the rest on the next round)
 local ANSWER_PARTS = 14       -- parts of one pulled answer at most: 14 * 250 bytes, at most four rounds a minute
-                              -- (PULL_PACE), stay clearly below Comm's 20480 bytes a minute from one sender at the
-                              -- receiver (room for the officer's own guild broadcast)
+                              -- (PULL_PACE) stay clearly below Comm's 20480 bytes a minute from one sender (room for the officer's guild broadcast)
 local MAX_PARTS = 40          -- parts of one batch
 local MAX_COUNT_PARTS = 5
 local PER_COUNT_PART = 16     -- materials in one BC part (16 * 12 bytes + the head stay below 250)
--- pulls per transfer: a pull carries a cursor (the oldest entry received in this transfer), so no round sends an
--- entry twice; 1000 entries (the log's cap) with names of about 15 bytes fill 15 answers of 14 parts, three to spare
--- (18 * 14 parts stay within one asker's budget, PARTS_PER_ASKER)
+-- pulls per transfer: the cursor stops a round sending an entry twice; 1000 entries with ~15-byte names fill 15 answers of 14 parts,
+-- three to spare (18 * 14 parts fit one asker's budget, PARTS_PER_ASKER)
 local MAX_ROUNDS = 18          -- rounds from one officer
 local MAX_TOTAL = 2 * MAX_ROUNDS  -- rounds of one question over all officers it moves on to
 local DRY_ROUNDS = 2          -- rounds in a row that add nothing end a transfer (the asker had them all), not
-                              -- counted while the cursor walks through a day the asker holds at least as many of
 local BARREN_FOR = 6 * 3600   -- seconds an officer whose last transfer added nothing is not pulled again while
-                              -- its offer stays the same (windows of old entries filed under other days)
 local ASK_AFTER, ASK_SPREAD = 40, 30   -- the question after the login
 local ASK_GAP = 60            -- seconds between two questions of this client (the login's, the page's link)
 local ASK_TTL = 120           -- seconds a question or a pull waits in the own queue before it falls
 local OFFER_WAIT = 12         -- seconds the asker collects the offers (BH), counted from the moment the "?" went
-                              -- out (more than the receivers' gap of BQ, so the first pull never falls to it)
 local PULL_WAIT = 60          -- seconds a pulled answer may take, from the moment the pull went, before the next offer
 local NEXT_ROUND = 12         -- seconds between an answer and the next round of one transfer
 local PULL_PACE = 15          -- seconds between two pulls of one transfer at least (four rounds a minute)
@@ -64,7 +41,6 @@ local TRUST_WAIT = 60         -- seconds more a batch waits while its sender can
 local OPEN_PER_SENDER, OPEN_ALL = 2, 6  -- open batches (and held counts); one of OPEN_ALL kept for the officer pulled
 local REJECT_FOR = 30         -- seconds a sender that is no officer is not heard (its batches hold no slot)
 local MISSED_ASK, MISSED_SPREAD = 5, 30  -- seconds after the lockdown (and up to 30 more, spread by name) before a
-                              -- question for what fell while it lasted (a whole raid leaves it at once)
 local ANSWER_WINDOW = 600     -- the parts this client sends as an officer's answers, per ten minutes:
 local PARTS_PER_ASKER = 260   -- to one asker at most one whole transfer (MAX_ROUNDS answers and the count)
 local PARTS_ALL = 780         -- to everybody together (three whole transfers)
@@ -89,28 +65,23 @@ local ITEM_KIND = { deposit = true, withdraw = true, move = true }
 
 local DB
 local batchSeq = math.floor((GetTime() or 0) * 10) % 65536
--- raw sender (lower case) -> { [batch] = { n, parts, got, at, more, chan, trust (nil: being checked, true, false), name } }
 local open = {}
 local counts = {}             -- raw sender (lower case) -> { at, n, parts, got, t, trust, name, f }
 local answered = {}           -- { t = GetTime(), n = parts } of the pulled answers given (all askers)
 local served = {}             -- asker (lower case) -> { at = GetTime() of the first answer, n = parts } in the window
 local offered = {}            -- asker (lower case) -> GetTime() of the offer (BH) or the last answer to it
--- asker (lower case) -> { list, pos, low, lowN }: what it lacked at the first pull after the offer (frozen copies,
--- newest first), how many of them went, and the cursor the asker holds after them; the later rounds go on by
--- position, so a log that changes meanwhile (an own read narrowing an entry) skips nothing. Dropped with a new
--- question, the last answer, or once the offer is no longer valid.
+-- asker (lower case) -> { list, pos, low, lowN }: what it lacked at its first pull (frozen copies, newest first), how many went, and its
+-- cursor after them; later rounds go by position, so a log that changes meanwhile skips nothing. Dropped on a new question,
+-- the last answer or when the offer expires.
 local snaps = {}
 local checking = {}           -- raw sender (lower case) -> true while its one ns.TrustWait runs
 local rejected = {}           -- raw sender (lower case) -> GetTime() until which its BE and BC are dropped
 local missed = false          -- a guild batch or count fell while its sender could not be checked (the lockdown)
 local offers                  -- the asker's offers: { [name] = { n, c } } while collecting
--- the transfer in progress: name (the officer pulled), countName (the one asked for the count, its answer awaited
--- until countUntil), at (a token while
--- the answer is awaited), tried = { [name] = true }, ask (the question's token), summary (the fields of the first
--- pull from name, the same in every round), low/lowN (the cursor: the oldest realm time received from name and how
--- many entries of that time), dry (rounds in a row that added nothing), added (entries this transfer added),
--- theirs (summary read back), perDay (entries received from name per realm day), rounds (pulls of name), total
--- (pulls of the question), lastAt (GetTime() of the last pull), manual (the Bank page's link: barren is ignored)
+-- the transfer in progress: name (officer pulled), countName/countUntil (count asked of, answer awaited), at (token while awaiting),
+-- tried, ask (question token), summary (first pull's fields, same every round), low/lowN (cursor), dry (rounds adding nothing),
+-- added, theirs (summary read back), perDay (entries received per realm day), rounds, total, lastAt, manual (the Bank page's link:
+-- barren is ignored)
 local pull = { rounds = 0, total = 0 }
 local barren = {}             -- officer (lower case) -> { t = GetTime(), n = its offer } when a transfer added nothing
 local countTimer = 0
@@ -118,9 +89,8 @@ local askToken = 0
 local askedAt                 -- GetTime() of the last question to the guild
 
 local function now() return math.floor(time()) end
--- The difference of the realm clock to the own, held steady (GetServerTime and time() tick apart, so the plain
--- difference wobbles by a second): the realm times of the own entries are the same in every round of a transfer,
--- which the cursor of a pull compares exactly.
+-- The realm-clock offset, held steady (GetServerTime and time() tick apart, so the plain difference wobbles by a second): own
+-- entries' realm times stay the same in every round, which the cursor compares exactly.
 local skewAt
 local function skew()
     local d = ns.ServerTime() - now()
@@ -137,8 +107,7 @@ local function logOn() return shareOn() and ns.Get("bank.log") ~= false end
 local function ready() return DB ~= nil and inGuild() and ns.CommReady and ns.CommReady() and shareOn() end
 local function changed() if ns.Refresh then ns.Refresh() end end
 
--- Runs fn when the own character is an officer. When the roster is not built yet (just logged in, or the
--- lockdown before the first build), it waits for it (ns.TrustWait on the own name) instead of dropping.
+-- Runs fn when the own character is an officer; while the roster is not built yet it waits (ns.TrustWait on the own name).
 local function asOfficer(fn)
     if ns.SelfIsOfficer(true) then return fn() end
     if ns.GuildRoster() ~= nil then return false end
@@ -146,9 +115,8 @@ local function asOfficer(fn)
     return true
 end
 
--- The name to check a sender of shared bank data by: its roster or group name, else, while the roster
--- cannot be read (the lockdown, not loaded yet), the raw sender without the own realm (ns.TrustWait waits
--- for the roster with it); nil for a sender the readable roster does not know.
+-- The name to check a sender of shared bank data by: its roster or group name, else (roster unreadable: lockdown, not loaded)
+-- the raw sender without the own realm; nil for a sender the readable roster does not know.
 local function senderName(sender)
     local name = ns.TrustName(sender)
     if name then return name end
@@ -180,19 +148,14 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.BankShareLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
--- Entries on the wire
----------------------------------------------------------------------------
--- A name on the wire: no control characters or bars, 1-48 bytes (BankLog.lua cuts read names at 48 bytes
--- on a character's boundary); never "?", the name of a row the client gave without one (BankLog.lua: it takes
--- the name when a later read has it, older versions' twins are dropped).
+-- Entries on the wire: a name has no control characters or bars, 1-48 bytes (BankLog.lua cuts at 48 on a character boundary), never "?".
 local function cleanName(n)
     if type(n) ~= "string" then return nil end
     n = n:gsub("[%c|]", "")
     if n == "" or #n > 48 or n == "?" then return nil end
     return n
 end
--- Whether an own entry may go to the guild (and counts in the summary of what this client holds).
+-- Whether an own entry may go to the guild (and counts in the summary).
 local function shareable(e) return e.n ~= "?" end
 
 local function encode(e, base)
@@ -208,8 +171,7 @@ local function encode(e, base)
     return ("%d:%s:%s:%s:%s:%s:%s:%s"):format(e.k, code, b36(e.i or 0), b36(e.c or 0), ab, b36(base - hi), b36(hi - lo), name)
 end
 
--- One entry of a BE back as a row on the own clock, or nil when a field is off; false for an entry named "?"
--- (left out: the rest of the message holds).
+-- One BE entry back as a row on the own clock, or nil when a field is off; false for an entry named "?" (left out, the rest holds).
 local function decode(text, base)
     local k, code, i, c, ab, age, width, name = text:match("^(%d):(%l):([0-9a-z]+):([0-9a-z]+):(%d*):([0-9a-z]+):([0-9a-z]+):(.+)$")
     k = tonumber(k)
@@ -239,8 +201,7 @@ local function decode(text, base)
     return e
 end
 
--- Newest first, and always in the same order (a pull's cursor skips the first entries of one time): by the end,
--- the read, the start, then the fields.
+-- Newest first and always in the same order (a pull's cursor skips the first entries of one time): end, read, start, fields.
 local function newestFirst(a, b)
     if a.hi ~= b.hi then return a.hi > b.hi end
     if (a.s or 0) ~= (b.s or 0) then return (a.s or 0) > (b.s or 0) end
@@ -254,9 +215,8 @@ local function newestFirst(a, b)
     return (a.b or 0) < (b.b or 0)
 end
 
--- Sends entries (newest first) as one batch in at most maxParts parts (MAX_PARTS); more: the sender has more for
--- this asker. Returns whether it went, the parts sent and how many entries of list it covers (the ones that went
--- and the ones before them that cannot go on the wire; 0 when it did not go).
+-- Sends entries (newest first) as one batch in at most maxParts parts; more: the sender has more for this asker. Returns whether
+-- it went, the parts sent and how many entries of list it covers (0 when it did not go).
 local function sendBatch(list, chan, target, more, maxParts)
     local base = ns.ServerTime()
     local fields, at = {}, {}
@@ -267,7 +227,6 @@ local function sendBatch(list, chan, target, more, maxParts)
     if #fields == 0 then return false, 0, 0 end
     batchSeq = batchSeq % 65535 + 1
     local batch = ("%04x"):format(batchSeq)
-    -- pack: the head "1BE\t<batch>\t<part>\t<parts>\t<base>\t<flag>" takes at most 4 + 5 + 3 + 3 + 11 + 2 bytes
     local parts, cur, size, last = {}, {}, 0, {}
     local room = ns.COMM_MAX_TEXT - 30
     for n, f in ipairs(fields) do
@@ -298,8 +257,7 @@ local function sendBatch(list, chan, target, more, maxParts)
     return true, #parts, covers
 end
 
--- After an own read (BankLog.lua): the entries that were new go to the guild (once the roster tells the
--- own rank, when it is not built yet).
+-- After an own read (BankLog.lua): the new entries go to the guild (once the roster tells the own rank).
 function ns.BankShareRead(list)
     if not ready() or not logOn() or type(list) ~= "table" or #list == 0 then return false end
     local out = {}
@@ -314,9 +272,6 @@ function ns.BankShareRead(list)
     end) and true or false
 end
 
----------------------------------------------------------------------------
--- Receiving entries and counts
----------------------------------------------------------------------------
 local function openCount()
     local n = 0
     for _, sets in pairs(open) do for _ in pairs(sets) do n = n + 1 end end
@@ -329,15 +284,15 @@ local function countsHeld()
     return n
 end
 
--- Whether name is the officer whose answer this client awaits now (the log or the count): only its whisper is held
--- while the roster cannot be read, and one open slot stays free for it.
+-- Whether name is the officer whose answer this client awaits (log or count): only its whisper is held while the roster is
+-- unreadable, and one open slot stays free for it.
 local function fromPulled(name)
     if pull.at and pull.name and ns.SameName(pull.name, name) then return true end
     return pull.countName ~= nil and (pull.countUntil or 0) > GetTime() and ns.SameName(pull.countName, name) or false
 end
 
--- A guild batch or count fell undecided (its sender could not be checked in time: a lockdown longer than
--- Trust.lua's wait): one question to the guild once the lockdown is over brings it (ns.AskBankShare, its gap).
+-- A guild batch or count fell undecided (its sender could not be checked in time: lockdown longer than Trust.lua's wait): one
+-- question to the guild after the lockdown brings it (ns.AskBankShare, its gap).
 local function noteMissed()
     if missed then return end
     missed = true
@@ -360,7 +315,6 @@ function ns.BankShareAskMissed()
 end
 
 ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
-    -- read the state after the dispatch (it is not final during it)
     C_Timer.After(0, function()
         if missed and inGuild() and not ns.ChatLocked() then
             C_Timer.After(MISSED_ASK + ns.Spread(MISSED_SPREAD, me()), function() if missed and not ns.ChatLocked() then ns.BankShareAskMissed() end end)
@@ -371,7 +325,6 @@ end)
 local function sweep(t)
     for key, sets in pairs(open) do
         for id, set in pairs(sets) do
-            -- a batch whose sender is still being checked waits as long as the check may take
             if t - set.at > PART_WAIT + (set.trust == nil and TRUST_WAIT or 0) then
                 sets[id] = nil
                 if set.trust == nil and set.chan == "GUILD" then noteMissed() end
@@ -390,8 +343,7 @@ end
 
 local askAgain
 
--- The cursor of a pulled transfer after an answer: the oldest realm time received from the officer and how many
--- entries of that time; whether it moved (an answer that does not move it would come again).
+-- The cursor of a pulled transfer after an answer (oldest realm time received, entries of that time); whether it moved.
 local function advance(rows)
     local low, lowN = pull.low, pull.lowN or 0
     for _, e in ipairs(rows) do
@@ -411,9 +363,8 @@ local function advance(rows)
     return moved
 end
 
--- Whether the cursor still lies in a day the asker's own summary (of the first round) holds at least as many
--- entries of as came from the officer for it so far: the officer walks through entries the asker had already,
--- the ones it lacks of that day may still come (a round adding nothing there is no dry round).
+-- Whether the cursor lies in a day where the asker's own summary holds at least as many entries as came from the officer so far:
+-- the officer walks through entries the asker had; the ones it lacks may still come (a round adding nothing there is no dry round).
 local function inKnownDay()
     if not pull.low or not pull.theirs then return false end
     local day = dayOf(pull.low)
@@ -429,8 +380,8 @@ local function finishBatch(name, set)
     local added = ns.MergeBankLogRead(rows, RECV_SLACK, name)
     DB.bankLog.got = { by = name, at = now(), n = #added }
     changed()
-    -- a pulled transfer (only a whispered batch answers it; the same officer's guild broadcast does not): the
-    -- next round while the sender has more and the cursor moved, until two rounds in a row brought nothing kept
+    -- a pulled transfer (only a whispered batch answers it, not the officer's guild broadcast): next round while the sender has more
+    -- and the cursor moved, until two rounds in a row kept nothing
     if set.chan == "WHISPER" and pull.name and ns.SameName(pull.name, name) then
         pull.at = nil
         local moved = advance(rows)
@@ -442,7 +393,6 @@ local function finishBatch(name, set)
         end
         if set.more and moved and pull.dry < DRY_ROUNDS and pull.rounds < MAX_ROUNDS and pull.total < MAX_TOTAL then
             local token = pull.ask
-            -- at most four rounds a minute (the receiver's bytes a minute from one sender)
             local wait = math.max(NEXT_ROUND, PULL_PACE - (GetTime() - (pull.lastAt or 0)))
             C_Timer.After(wait, function() if pull.ask == token then askAgain(name) end end)
         else
@@ -456,7 +406,6 @@ local function finishBatch(name, set)
     end
 end
 
--- A batch is complete and its sender a checked officer: merged once.
 local function tryFinish(key, batch, set)
     if set.trust ~= true or set.got < set.n or not open[key] or open[key][batch] ~= set then return end
     open[key][batch] = nil
@@ -464,10 +413,7 @@ local function tryFinish(key, batch, set)
     if logOn() then finishBatch(set.name, set) end
 end
 
----------------------------------------------------------------------------
--- The count
----------------------------------------------------------------------------
--- Sends the own count in at most maxParts parts (none when it needs more). Returns whether it went and the parts.
+-- The count: sends the own count in at most maxParts parts (none when it needs more). Returns whether it went and the parts.
 local function sendCount(chan, target, maxParts)
     local bank = DB and DB.bank
     if type(bank) ~= "table" or type(bank.counts) ~= "table" or not tonumber(bank.at) then return false, 0 end
@@ -497,7 +443,6 @@ local function sendCount(chan, target, maxParts)
     return true, parts
 end
 
--- After an own count (Record.lua): the count goes to the guild once the counting is over.
 function ns.BankShareCounted()
     countTimer = countTimer + 1
     local mine = countTimer
@@ -509,7 +454,7 @@ function ns.BankShareCounted()
     end)
 end
 
--- A complete count of a checked officer: taken when it is newer than the own.
+-- A complete count of a checked officer: taken when newer than the own.
 local function finishCount(key, set)
     if set.trust ~= true or set.got < set.n or counts[key] ~= set then return end
     counts[key] = nil
@@ -524,13 +469,9 @@ local function finishCount(key, set)
     changed()
 end
 
----------------------------------------------------------------------------
--- Checking a sender: once at a time per raw sender, for all it holds open
----------------------------------------------------------------------------
--- The verdict on a raw sender for everything it holds open (batches and its count). An officer's are finished;
--- a sender that is no officer loses them at once (they hold no slot) and is not heard for REJECT_FOR; a check
--- that could not decide (the roster stayed unreadable past Trust.lua's wait, its waiting list was full) drops
--- them too, and a guild one is asked for again once the lockdown is over.
+-- The verdict on a raw sender for everything it holds open (batches and count), one check at a time per sender. An officer's are
+-- finished; a non-officer loses them at once and is not heard for REJECT_FOR; an undecided check (roster unreadable past
+-- Trust.lua's wait, waiting list full) drops them too, and a guild one is asked for again after the lockdown.
 local function settle(key, sender, name, ok)
     checking[key] = nil
     if ok then
@@ -561,17 +502,16 @@ local function settle(key, sender, name, ok)
     end
 end
 
--- Starts the one check of a raw sender (ns.TrustWait "officer"; Trust.lua's 20 waiting checks are shared with
--- the raid sync, the roll window and the bank needs, so a sender never holds more than one of them).
+-- Starts the one check of a raw sender (ns.TrustWait "officer"; Trust.lua's 20 waiting checks are shared with the raid sync, roll window
+-- and bank needs, so a sender never holds more than one).
 local function check(key, sender, name)
     if checking[key] then return end
     checking[key] = true
     ns.TrustWait(name, "officer", function(ok) settle(key, sender, name, ok) end)
 end
 
--- Whether a message of sender may be held: not a sender rejected a moment ago; while the roster cannot be read
--- (the lockdown, not loaded yet) only the guild channel (the server lets only members send there) and the
--- whisper of the officer this client pulls.
+-- Whether a message of sender may be held: not rejected a moment ago; while the roster is unreadable only the guild channel
+-- (only members send there) and the whisper of the officer this client pulls.
 local function hearable(key, name, chan, t)
     if rejected[key] and rejected[key] > t then return false end
     if chan == "WHISPER" and ns.IsVerifiedMember(name) == nil and not fromPulled(name) then return false end
@@ -593,8 +533,7 @@ ns.CommOn("BE", function(sender, f, chan)
         if e == nil then return end
         if e then rows[#rows + 1] = e end
     end
-    -- the parts of a batch are held under the raw sender while it is checked (the roster may be unreadable for a
-    -- while: the lockdown, not loaded yet)
+    -- the parts of a batch are held under the raw sender while it is checked
     open[key] = open[key] or {}
     local set = open[key][batch]
     if set and (set.n ~= parts or set.chan ~= chan) then return end
@@ -637,8 +576,7 @@ ns.CommOn("BC", function(sender, f, chan)
     local localAt = at - skew()
     local bank = DB.bank
     if type(bank) == "table" and (tonumber(bank.at) or 0) >= localAt then return end
-    -- one count held per sender (a newer one replaces it), at most OPEN_ALL senders' (one kept for the officer
-    -- pulled); the sender's one check covers it
+    -- one count held per sender (a newer replaces it), at most OPEN_ALL senders' (one kept for the officer pulled)
     local set = counts[key]
     if not set or set.at ~= at or set.n ~= parts or set.chan ~= chan then
         if not set then
@@ -657,18 +595,14 @@ ns.CommOn("BC", function(sender, f, chan)
     if set.trust == nil then check(key, sender, name) else finishCount(key, set) end
 end)
 
----------------------------------------------------------------------------
--- What a client holds, what another lacks
----------------------------------------------------------------------------
 local function pair36(n)
     n = math.max(0, math.min(1295, n))
     local hi, lo = math.floor(n / 36), n % 36
     return DIGITS:sub(hi + 1, hi + 1) .. DIGITS:sub(lo + 1, lo + 1)
 end
 
--- The own horizon and the own entries per day as the fields of a BQ after ask and count time (realm clock):
--- keep from, entries, oldest, first day, days, counts. As many days as the message has room for (at most
--- MAX_DAYS, back to the own horizon); fixed: the size of the head.
+-- The own horizon and entries per day as the fields of a BQ (realm clock): keep from, entries, oldest, first day, days, counts.
+-- As many days as the message has room for (at most MAX_DAYS, back to the own horizon).
 local function summaryFields(fixed)
     local d = skew()
     local list = ns.BankLog().list
@@ -676,8 +610,7 @@ local function summaryFields(fixed)
     local per, oldest = {}, nil
     for _, e in ipairs(list) do
         local hi = e.hi + d
-        -- a "?" entry does not count for its day: an officer holding its named twin sends that, which takes
-        -- the "?" entry's place (BankLog.lua)
+        -- a "?" entry does not count for its day: an officer holding its named twin sends that (BankLog.lua)
         if shareable(e) then
             local day = dayOf(hi)
             per[day] = (per[day] or 0) + 1
@@ -701,8 +634,7 @@ local function summaryFields(fixed)
     return out
 end
 
--- The asker's summary of a BQ (realm clock): { keep, n, oldest, first, days, counts = { [day] = n } }; nil
--- when the BQ carries none or a field is off.
+-- The asker's summary of a BQ: { keep, n, oldest, first, days, counts = { [day] = n } }; nil when absent or a field is off.
 local function readSummary(f)
     if #f < 8 then return nil end
     local out = { keep = tonumber(f[3]), n = tonumber(f[4]), oldest = tonumber(f[5]), first = tonumber(f[6]),
@@ -718,13 +650,10 @@ local function readSummary(f)
     return out
 end
 
--- The own entries another client lacks by its summary (realm days): the entries of each day where this
--- client has more than the asker and also more over that day and its two neighbours (an entry whose window
--- lies on the other side of midnight on one of the two counts there); the entries of days newer than its
--- summary; the ones older than its summary when they are older than its oldest entry. Never what the asker
--- would drop at once: older than its horizon, or beyond its newest ns.BANK_LOG_CAP. Days go newest first;
--- a day goes whole while the asker has room (its entries on newer days and that day, and what the days
--- before are expected to add: this client's count less the asker's), none once it has no room left.
+-- The own entries another client lacks by its summary (realm days): each day where this client has more than the asker and also
+-- more over that day and its two neighbours (windows cross midnight); days newer than its summary; ones older than its summary
+-- when older than its oldest entry. Never what the asker would drop at once (beyond its horizon or ns.BANK_LOG_CAP). Newest day
+-- first; a day goes whole while the asker has room (its entries on newer days and that day plus what older days should add), else none.
 local function lacking(theirs)
     local d = skew()
     local first, last = theirs.first, theirs.first - theirs.days + 1
@@ -787,11 +716,11 @@ local function readCursor(v)
     return tonumber(hi), tonumber(n)
 end
 
--- The end of an entry as the wire carries it: base - floor(base - hi) with base a whole second (encode).
+-- The end of an entry as the wire carries it: base - floor(base - hi), base a whole second (encode).
 local function wireEnd(e) return math.ceil(e.hi + skew()) end
 
--- Where the entries of a list (newest first, newestFirst) after a pull's cursor start: the first older than its
--- time, or of that time the one after the first n (the asker has them from an earlier round of this transfer).
+-- Where the entries of a list (newest first) after a pull's cursor start: the first older than its time, or of that time the one
+-- after the first n (the asker has them from an earlier round).
 local function cursorStart(list, low, lowN)
     if not low then return 1 end
     local same = 0
@@ -806,15 +735,14 @@ local function cursorStart(list, low, lowN)
     return #list + 1
 end
 
--- The entries of list from index i on (at most n).
 local function slice(list, i, n)
     local out = {}
     for j = i, math.min(#list, i + n - 1) do out[#out + 1] = list[j] end
     return out
 end
 
--- A frozen copy of the entries an asker lacks (the snapshot of its transfer): an own read changing an entry
--- meanwhile changes neither the order nor the ends the cursor counts.
+-- A frozen copy of the entries an asker lacks (its transfer's snapshot): an own read changing an entry meanwhile changes neither
+-- order nor the ends the cursor counts.
 local function freeze(list)
     local out = {}
     for i, e in ipairs(list) do
@@ -825,19 +753,14 @@ local function freeze(list)
     return out
 end
 
----------------------------------------------------------------------------
--- The question after the login and the pulls
----------------------------------------------------------------------------
--- A question or a pull. With the log asked for ("?", "L", "LC") the own horizon and per-day counts go with it
--- (a pull: summary, the fields its first round sent, and the cursor); "?" of a client keeping no log (bank.log
--- off) is "?C", a question for the count alone. sent: called once the message really went (it may wait in the
--- own queue behind other messages). Returns whether it was queued and the summary fields sent.
+-- A question or a pull. With the log asked for ("?", "L", "LC") the own horizon and per-day counts go with it (a pull: the summary,
+-- the first round's fields and the cursor); a client keeping no log (bank.log off) asks "?C". sent: called once the message really
+-- went. Returns whether it was queued and the summary fields sent.
 local function sendAsk(ask, chan, target, sent, summary, cursor)
     if ask == "?" and not logOn() then ask = "?C" end
     local fields = { ask, tostring(shareOn() and ownCountAt() or 0) }
     local isPull = ask:sub(1, 1) ~= "?"
     if ask == "?" or ask:find("L", 1, true) then
-        -- a pull keeps room for a count time of 10 digits and the cursor (the summary stays for every round)
         summary = summary or summaryFields(isPull and (#ask + 10 + 17) or (#fields[1] + #fields[2]))
         for _, v in ipairs(summary) do fields[#fields + 1] = v end
         if isPull then fields[#fields + 1] = cursor or "-" end
@@ -868,8 +791,8 @@ end
 
 local decide
 
--- The question again while moving on to an officer whose offer is about to run out (OFFER_VALID at the officer):
--- the offers are collected afresh, the officers tried and the rounds of the question stay.
+-- The question again while moving on to an officer whose offer is about to run out (OFFER_VALID): offers are collected afresh, the
+-- officers tried and the rounds stay.
 local function renew()
     local token = pull.ask
     local left = askedAt and ASK_GAP - (GetTime() - askedAt) or 0
@@ -888,8 +811,8 @@ local function renew()
     end)
 end
 
--- Pulls the log from name (a whisper "L"); PULL_WAIT after the pull went without an answer (or when it never
--- went) the next offer is tried. A new officer starts a new cursor and summary, and its own MAX_ROUNDS.
+-- Pulls the log from name (whisper "L"); PULL_WAIT after the pull without an answer the next offer is tried. A new officer starts
+-- a new cursor, summary and its own MAX_ROUNDS.
 local function pullFrom(name)
     local token = {}
     if not (pull.name and ns.SameName(pull.name, name)) then
@@ -949,10 +872,9 @@ decide = function()
     if logName then pullFrom(logName) end
 end
 
--- "Who has entries or a count I lack?" to the guild (after the login; also from the Bank page's link "Jetzt
--- abgleichen", once in ASK_GAP). The offers are collected for OFFER_WAIT from the moment the question went out.
--- manual: the link (an officer barren from an earlier transfer is pulled anyway).
--- Returns true, or false and the reason: "off" (no guild, no bank, sharing off) or "wait" with the seconds left.
+-- "Who has entries or a count I lack?" to the guild (after login; also the Bank page's link "Jetzt abgleichen", once in ASK_GAP).
+-- Offers are collected for OFFER_WAIT. manual: the link (a barren officer is pulled anyway). Returns true, or false and the reason:
+-- "off" (no guild, no bank, sharing off) or "wait" with the seconds left.
 function ns.AskBankShare(manual)
     if not ready() or not hasBank() then return false, "off" end
     if askedAt and GetTime() - askedAt < ASK_GAP then return false, "wait", math.ceil(ASK_GAP - (GetTime() - askedAt)) end
@@ -960,7 +882,7 @@ function ns.AskBankShare(manual)
     askToken = askToken + 1
     local mine = askToken
     offers = {}
-    -- a new question ends the transfer before (its next round and its timeouts check these tokens)
+    -- a new question ends the transfer before (its next round and timeouts check these tokens)
     pull = { rounds = 0, total = 0, tried = {}, ask = mine, manual = manual and true or nil }
     local ok = sendAsk("?", "GUILD", nil, function()
         C_Timer.After(OFFER_WAIT, function() if mine == askToken then decide() end end)
@@ -968,17 +890,15 @@ function ns.AskBankShare(manual)
     return ok and true or false, not ok and "off" or nil
 end
 
--- The Bank page's link: whether a question can go now (in a guild with a bank and sharing on), and the
--- seconds until the next one may.
+-- The Bank page's link: whether a question can go now, and the seconds until the next one may.
 function ns.BankShareCanAsk()
     if not ready() or not hasBank() then return false, 0 end
     local left = askedAt and math.max(0, math.ceil(ASK_GAP - (GetTime() - askedAt))) or 0
     return true, left
 end
 
--- The budget of an officer's answers, in parts sent: at most PARTS_PER_ASKER to one asker in ANSWER_WINDOW (one
--- whole transfer, its rounds and the count, counted from its first answer) and PARTS_ALL to everybody together.
--- Returns the parts this asker may still get.
+-- The budget of an officer's answers, in parts sent: at most PARTS_PER_ASKER to one asker in ANSWER_WINDOW (a whole transfer and
+-- its count) and PARTS_ALL to everybody. Returns the parts this asker may still get.
 local function partsLeft(key)
     local t, keep, all = GetTime(), {}, 0
     for _, a in ipairs(answered) do
@@ -989,7 +909,6 @@ local function partsLeft(key)
     end
     answered = keep
     for k, s in pairs(served) do if t - s.at >= ANSWER_WINDOW then served[k] = nil end end
-    -- offers no longer valid, and the snapshots of their transfers
     for k, at in pairs(offered) do if t - at >= OFFER_VALID then offered[k] = nil end end
     for k in pairs(snaps) do if not offered[k] then snaps[k] = nil end end
     return math.max(0, math.min(PARTS_ALL - all, PARTS_PER_ASKER - (served[key] and served[key].n or 0)))
@@ -1015,7 +934,6 @@ ns.CommOn("BQ", function(sender, f, chan)
         return
     end
     local key = name:lower()
-    -- a new question: a new offer, a new transfer
     if question then snaps[key] = nil end
     -- a pull is answered only after an own offer to this asker (its question came first)
     if not question and not (offered[key] and GetTime() - offered[key] < OFFER_VALID) then return end
@@ -1026,7 +944,6 @@ ns.CommOn("BQ", function(sender, f, chan)
     end
     ns.TrustWait(name, "member", function(ok)
         if not ok or not ready() or not ns.SelfIsOfficer(true) then return end
-        -- an asker whose budget is used up gets neither an offer nor an answer
         local left = partsLeft(key)
         if left <= 0 then return end
         local function lacks() return (theirs and logOn()) and lacking(theirs) or {} end
@@ -1071,7 +988,6 @@ ns.CommOn("BQ", function(sender, f, chan)
                     math.min(ANSWER_PARTS, left - used))
                 used = used + n
                 if snap and went then
-                    -- the cursor the asker holds after this answer (the entries that went on the wire)
                     snap.low, snap.lowN = low, lowN or 0
                     for j = start, start + covers - 1 do
                         local e = list[j]
@@ -1111,7 +1027,6 @@ ns.OnEvent("PLAYER_LOGIN", function()
     C_Timer.After(ASK_AFTER + ns.Spread(ASK_SPREAD, me()), function() ns.AskBankShare() end)
 end)
 
--- The Bank page: the last entries heard from the guild ({ by, at, n } or nil), and whether sharing is on.
 function ns.BankShareState()
     local log = ns.BankLog()
     return log.got, shareOn()

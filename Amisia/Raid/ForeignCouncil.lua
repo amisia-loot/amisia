@@ -1,22 +1,17 @@
--- Amisia and the sessions of the loot council addon over its addon messages (F-281, spec
--- docs/specs/2026-12-08-probe-und-fremde-loot-addons.md, parts D and E; DECISIONS D-209). Its format: a
--- command and a list of arguments, packed by ForeignWire.lua (text serializer, raw deflate, the channel
--- encoding, cut into parts of 255 bytes). Its lead is whoever it computes itself: the master looter, without
--- master loot the group leader (ns.IsLootBossName says the same).
--- As a raider (D): from that lead, "mldb" (buttons, timeout), "lootTable" and "reroll" (the items, each a
--- session; isRoll: a /roll 1-100), "awarded" (session, winner) and "session_end"; each item becomes a row of
--- the roll window (RollWindow.lua) with the lead's buttons and Passen; a click sends "response" (session,
--- { response = index | "PASS" }), a roll also "roll" (name, value, sessions), the end of the time "TIMEOUT";
--- "lootAck" tells the lead this client has the items (its council sees it as installed).
--- As the lead (E), only as master looter or leader: an own round sends "mldb" and a "lootTable" of one item
--- (a roll round: isRoll; a need/greed round: the buttons Bedarf and Gier), its end "session_end", the award of
--- its item a "history" entry; their "response" (pass, need, greed) and "roll" come back into the round.
--- Never its version check, never "StartHandleLoot" (its raiders would pass on group loot), never a council.
+-- Amisia and the sessions of the loot council addon over its addon messages (F-281, docs/specs/2026-12-08-probe-und-fremde-loot-addons.md
+-- parts D and E; D-209). Format: a command and an argument list packed by ForeignWire.lua. Its lead is whoever it computes itself:
+-- the master looter, without master loot the group leader (ns.IsLootBossName says the same).
+-- As a raider (D): from the lead "mldb" (buttons, timeout), "lootTable" and "reroll" (items, each a session; isRoll: a /roll 1-100),
+-- "awarded" and "session_end"; each item becomes a row of the roll window (RollWindow.lua) with the lead's buttons and Passen. A click
+-- sends "response" (session, { response = index | "PASS" }), a roll also "roll", the end of the time "TIMEOUT"; "lootAck" tells the lead
+-- this client has the items.
+-- As the lead (E), only as master looter or leader: an own round sends "mldb" and a "lootTable" of one item (roll round: isRoll;
+-- need/greed: the buttons Bedarf and Gier), its end "session_end", the award a "history" entry; their "response" and "roll" come back
+-- into the round. Never its version check, never "StartHandleLoot" (its raiders would pass on group loot), never a council.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
--- its prefix and its folder (C_AddOns.IsAddOnLoaded: the lead's own copy sends itself); D-05 exception, D-209
 local PREFIX, ADDON_NAME = "RCLC", "RCLootCouncil"
 local MAX_JOIN = 20
 local MAX_ITEMS = 10           -- items read from one loot table
@@ -71,7 +66,6 @@ local function send(command, data, chan, target)
     return ns.CommSendForeign(PREFIX, parts, chan, target, { ttl = 30 })
 end
 
--- The sender in its group spelling when it is the lead of the group (master looter, else leader); nil otherwise.
 local function lootBoss(sender)
     if not IsInGroup() or inPvP() then return nil end
     local name = ns.TrustName and ns.TrustName(sender) or ns.FullName(sender)
@@ -80,8 +74,7 @@ local function lootBoss(sender)
     return name
 end
 
--- A value of a mldb table under its plain or its short key ("|8" buttons, "|11" responses, "|12" timeout,
--- "|14" default, "|5" numButtons, "|15" text).
+-- A value of a mldb table under its plain or short key ("|8" buttons, "|11" responses, "|12" timeout, "|14" default, "|5" numButtons, "|15" text).
 local SHORT = { buttons = "|8", responses = "|11", timeout = "|12", default = "|14", numButtons = "|5", text = "|15" }
 local function field(t, key)
     if type(t) ~= "table" then return nil end
@@ -90,10 +83,7 @@ local function field(t, key)
     return v
 end
 
----------------------------------------------------------------------------
--- As a raider
----------------------------------------------------------------------------
--- The default buttons when the lead's mldb leaves them unchanged.
+-- As a raider: the default buttons when the lead's mldb leaves them unchanged.
 local function defaultLabels() return { L["Bedarf"], L["Gier"], L["Kleines Upgrade"] } end
 
 local function readMldb(m, name)
@@ -113,7 +103,6 @@ local function readMldb(m, name)
         for i = #labels, n + 1, -1 do labels[i] = nil end
     end
     local timeout = tonumber(field(m, "timeout"))
-    -- amisia: the lead is an Amisia lead whose raiders with Amisia have the round from WS already
     mldbOf[name:lower()] = { labels = labels, timeout = timeout and math.max(5, math.min(120, math.floor(timeout))) or nil,
                              amisia = m.amisia and true or nil }
 end
@@ -131,7 +120,6 @@ end
 
 local showItem
 
--- The next item of lead name's session the window could not show yet (after an answer).
 local function showNext(name)
     local p = pendingOf[name:lower()]
     local e = p and table.remove(p.items, 1)
@@ -139,7 +127,6 @@ local function showNext(name)
     showItem(name, p.sender, e, p.arrived)
 end
 
--- One item of the lead's table as a row of the roll window.
 showItem = function(name, sender, e, arrived)
     local lead = mldbOf[name:lower()] or { labels = defaultLabels() }
     local labels = {}
@@ -171,8 +158,7 @@ showItem = function(name, sender, e, arrived)
     end
     local r = ns.RollWindowForeign and ns.RollWindowForeign(s, name, sender, arrived)
     if r and not r.councilAnswered then
-        -- no answer before the time ends: the lead sees "TIMEOUT", as from its own window; never for a row
-        -- the window had to let go (it could not be answered), for an older session or an older clock
+        -- no answer before the time ends: the lead sees "TIMEOUT", as from its own window; never for a row the window had to let go, an older session or an older clock
         local low, clock = name:lower(), {}
         local session = sessionOf[low]
         r.councilClock = clock
@@ -220,7 +206,6 @@ local function onTable(list, name, sender, reroll)
             if not e.link then return false end
         end
         sendLootAck(items)
-        -- the first sessions on top: shown last, as the window puts a new row first
         for i = math.min(#items, SHOWN), 1, -1 do showItem(name, sender, items[i], arrived) end
         if #items > SHOWN then
             ns.msg(L["%s hat %d Items zur Wahl gestellt; das Würfel-Fenster zeigt die ersten %d, die übrigen beantwortest du nach diesen."]:format(name, #items, SHOWN))
@@ -244,9 +229,6 @@ local function onTable(list, name, sender, reroll)
     end, ITEM_WAIT * 2)
 end
 
----------------------------------------------------------------------------
--- As the lead
----------------------------------------------------------------------------
 local NEED_COLOR, GREED_COLOR = { 0, 1, 0, 1 }, { 1, 0.5, 0, 1 }
 
 local function mldbOfRound(r)
@@ -277,7 +259,6 @@ end
 
 -- Rolls.lua: an own round started (never a practice or watched round). A bid round does not go out.
 function ns.CouncilRoundStarted(r)
-    -- a tie-break is only for the tied: the other addon would open it for everyone
     if r.mode == "bid" or r.only or not leading() then return end
     local str = type(r.link) == "string" and r.link:match("|Hitem:([^|]+)|h")
     if not str then return end
@@ -315,7 +296,6 @@ function ns.CouncilAwarded(a)
         id = ("%d-%s"):format(t, a.id) } })
 end
 
--- A raider's answer to the own round: a pass, need or greed (a need/greed round), a roll (a roll round).
 local function onAnswer(command, data, name, sender)
     local r = ns.CurrentRoll and ns.CurrentRoll()
     if not r or r.done or not r.councilSent then return end
@@ -332,7 +312,6 @@ local function onAnswer(command, data, name, sender)
         end
         if ns.OnRollChanged then ns.OnRollChanged(r) end
     elseif command == "roll" and not r.mode then
-        -- "-": the raider passed in its roll window
         if data[2] == "-" then
             r.passed = r.passed or {}
             r.passed[name] = true
@@ -344,7 +323,6 @@ local function onAnswer(command, data, name, sender)
     end
 end
 
--- A raider's request for the own lead data: answered again, at most every REQUEST_GAP seconds.
 local function onRequest(command)
     local r = ns.CurrentRoll and ns.CurrentRoll()
     if not r or r.done or not r.councilSent then return end
@@ -358,9 +336,6 @@ local function onRequest(command)
     end
 end
 
----------------------------------------------------------------------------
--- Incoming
----------------------------------------------------------------------------
 local LEAD_ONLY = { mldb = true, lootTable = true, reroll = true, awarded = true, session_end = true }
 
 local function handler(text, chan, sender)
@@ -393,7 +368,6 @@ local function handler(text, chan, sender)
         end
         return
     end
-    -- answers and requests to the own lead: from a member of the own group
     if command == "response" or command == "roll" or command == "MLdb_request" or command == "council_request" then
         if not IsInGroup() or inPvP() then return end
         local name = ns.TrustName and ns.TrustName(sender) or ns.FullName(sender)

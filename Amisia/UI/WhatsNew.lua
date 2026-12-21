@@ -1,36 +1,32 @@
--- "Neu in Amisia X.Y.Z" (F-236, D-168, spec docs/specs/2026-11-25-was-ist-neu.md): after an update, once, a
--- small window with the news of the versions since the one this account saw last (AmisiaDB.seenVersion); the
--- texts come from Data/WhatsNew.lua, which tools/build_whatsnew.py writes at the release from docs/FEATURES.md
--- (German titles) and CHANGELOG.md (English summaries). A first install shows nothing; an install from before
--- the key shows the running version's news. Never in combat or a boss fight: it waits until both are over.
--- Off with ui.whatsNew; the About page's link "Neuigkeiten" and /amisia neu (en "news") open it any time.
+-- "Neu in Amisia X.Y.Z" (F-236, D-168, spec docs/specs/2026-11-25-was-ist-neu.md): after an update, once, a small window with
+-- the news since the version this account saw last (AmisiaDB.seenVersion); texts from Data/WhatsNew.lua (tools/build_whatsnew.py,
+-- from docs/FEATURES.md and CHANGELOG.md). A first install shows nothing; never in combat or a boss fight (it waits).
+-- Off with ui.whatsNew; the About link "Neuigkeiten" and /amisia neu open it any time.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 
-local SHOW_AFTER = 6   -- seconds after entering the world (the login's chat lines first)
+local SHOW_AFTER = 6 -- seconds after entering the world (the login's chat lines first)
 
 local DB
 local F
-local since          -- after the load: the version to show the news after; false: the running one's only
-local waiting        -- the window waits for the end of combat or a boss fight
+local since -- after the load: the version to show the news after; false: the running one's only
+local waiting -- the window waits for the end of combat or a boss fight
 
 local function isVersion(v)
     return type(v) == "string" and #v <= 20 and v:match("^%d+%.%d+%.%d+$") ~= nil
 end
 
--- Whether this client loads the part an item is about (its fourth field, tools/build_whatsnew.py WHERE): "all"
--- (or none) every client, "forever" the core on Forever, a module key Forever with that module loaded.
+-- Whether this client loads the part an item is about (its fourth field, tools/build_whatsnew.py WHERE): "all" or none, "forever", or a module key.
 local function loaded(where)
     if where == nil or where == "all" then return true end
     if not ns.FOREVER then return false end
     return where == "forever" or ns.HasModule(where)
 end
 
--- The items of the versions after `after` (nil: every version in the file; false: the running version's only)
--- up to the running one, newest version first: { { v = "2.110.0", list = { text, ... } }, ... }. Items of a part
--- this client does not load are left out, a version left without items too.
+-- The items of the versions after `after` (nil: every version; false: the running one's only) up to the running one, newest first:
+-- { { v = "2.110.0", list = { text, ... } }, ... }. Items of a part this client does not load, and empty versions, are left out.
 function ns.WhatsNewItems(after)
     local data = ns.Data and ns.Data("WHATSNEW")
     local out = {}
@@ -149,8 +145,7 @@ function ns.WhatsNewLoaded(root)
     since = nil
     if not isVersion(ns.VERSION) then return end
     if not seen then
-        -- a first install learns the version and shows nothing; an install from before this key (2.109.0 and
-        -- older) shows the running version's news
+        -- a first install learns the version and shows nothing; an install from before this key shows the running version's news
         if ns.NEW_INSTALL then markSeen() else since = false end
     elseif ns.CompareVersion(seen, ns.VERSION) < 0 then
         since = seen

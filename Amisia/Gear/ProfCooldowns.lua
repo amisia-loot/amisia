@@ -1,35 +1,28 @@
--- Amisia profession cooldowns (F-232, D-163, spec docs/specs/2026-11-23-berufs-abklingzeiten.md): which own
--- characters and which guild members can use a recipe with a long cooldown (transmutes, Mooncloth) right now.
---
+-- Amisia profession cooldowns (F-232, D-163, docs/specs/2026-11-23-berufs-abklingzeiten.md): which own characters and guild
+-- members can use a recipe with a long cooldown (transmutes, Mooncloth) right now.
 -- The recipes with a cooldown come from the data (ns.PROF_COOLDOWNS, CD of ProfessionData outside its lazy table:
--- "category:hours", so nothing here builds the profession data, D-28). A cooldown is shown from one hour on
--- (F-248; before 20 hours); recipes of one category (310: all transmutes) form one line. The remaining time is the client's
--- (C_Spell.GetSpellCooldown, else GetSpellCooldown, else with the profession window open
--- C_TradeSkillUI.GetRecipeCooldown), read at the login, on opening the profession window and after crafting one;
--- it is kept as an epoch "ready from" per character. After crafting without any answer of the client the data's
--- hours count. What the client cannot say keeps the last reading.
---
--- The message PC goes to the guild 60 to 180 s after the login and after an own change (at most once a minute):
--- "1", then up to 10 entries "<character>:<spell>=<seconds>[,...]" of the own characters of this guild (as AC),
--- the seconds left, never a time of day (the receiver counts with its own clock). Only lines from 20 hours on go
--- out (F-248): a receiver before 2.119.0 drops the whole message for a shorter one; a transmute line names a
--- recipe of its category from 20 hours on (the line is the same). Never in the lockdown or a
--- battleground, nothing inside an instance: it waits and goes 5 to 15 s after the way out (as the crafter
--- exchange). A receiver keeps only members' messages, only characters of the roster, a character's own report
--- over another sender's; a spell outside the data, a time out of 0-400000 s, more than 4 cooldowns of one
--- character or 10 characters drop the whole message.
---
--- AmisiaDB.prof.cd = { [own character] = { realm, faction = "A"/"H", guid, seen = epoch of the last reading,
--- [spell] = ready-from epoch } }: another GUID under the same name (a new character) starts the entry afresh; an entry
--- not read for 30 days whose lines are all ready goes at the load check, the 50 newest by seen stay (D-197).
+-- "category:hours", so nothing here builds the profession data, D-28). Shown from one hour on (F-248); recipes of one
+-- category (310: all transmutes) form one line. The remaining time is the client's (C_Spell.GetSpellCooldown, else
+-- GetSpellCooldown, else with the profession window open C_TradeSkillUI.GetRecipeCooldown), read at login, on opening the
+-- window and after crafting; kept as an epoch "ready from" per character. After crafting without any client answer the
+-- data's hours count. What the client cannot say keeps the last reading.
+-- The message PC goes to the guild 60 to 180 s after login and after an own change (at most once a minute): "1", then up to
+-- 10 entries "<character>:<spell>=<seconds>[,...]" of the own characters of this guild (as AC), the seconds left, never a time
+-- of day. Only lines from 20 hours on go out (F-248): a receiver before 2.119.0 drops the whole message for a shorter one; a
+-- transmute line names a recipe of its category from 20 hours on. Never in the lockdown or a battleground, nothing inside an
+-- instance (waits, goes 5 to 15 s after the way out, as the crafter exchange). A receiver keeps only members' messages, only
+-- roster characters, a character's own report over another sender's; a spell outside the data, a time outside 0-400000 s,
+-- more than 4 cooldowns of one character or 10 characters drop the whole message.
+-- AmisiaDB.prof.cd = { [own character] = { realm, faction = "A"/"H", guid, seen = epoch of the last reading, [spell] =
+-- ready-from epoch } }: another GUID under the same name starts the entry afresh; an entry unread for 30 days with all lines
+-- ready goes at the load check, the 50 newest stay (D-197).
 -- AmisiaDB.prof.cdHeard = { [name] = { by = sender, at = epoch heard, [spell] = ready-from epoch } } (7 days, 300 names)
--- AmisiaDB.prof.cdMute = { ["<own character>|<line>"] = true }: lines whose alert and login line are off (F-241,
--- D-175; 200 at most). An own line that gets ready while playing says so in the chat, the played character's
--- with a banner and a sound (prof.cdAlert, prof.cdSound); nothing that got ready before the addon loaded.
--- F-258 (D-191): Dedicated Study, Forever's legacy talent of the professions, is a line too (a cooldown spell that is no
--- recipe, "category:hours:s" in the data, known by IsPlayerSpell), never sent to the guild and dropped when heard; the
--- own lines name what their recipe lacks (ns.PROF_CD_REAGENTS against the bags and bank, an alt's as it saved them) on
--- the tab, in the alert and in the login line.
+-- AmisiaDB.prof.cdMute = { ["<own character>|<line>"] = true }: lines whose alert and login line are off (F-241, D-175; 200
+-- at most). An own line that gets ready while playing says so in the chat, the played character's with a banner and sound
+-- (prof.cdAlert, prof.cdSound); nothing that got ready before the addon loaded.
+-- F-258 (D-191): Dedicated Study, Forever's legacy profession talent, is a line too (a cooldown spell that is no recipe,
+-- "category:hours:s", known by IsPlayerSpell), never sent to the guild and dropped when heard; the own lines name what their
+-- recipe lacks (ns.PROF_CD_REAGENTS against bags and bank, an alt's as saved) on the tab, in the alert and the login line.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -39,29 +32,28 @@ ns.ProfCooldowns = PC
 
 -- the caps and times; a table so a test can lower one
 local LIM = {
-    minHours = 1,                       -- shown from this cooldown on (F-248: before 20)
-    sendHours = 20,                     -- sent from this cooldown on: older receivers drop a message with a shorter one
-    secMax = 400000,                    -- seconds a message may name
-    charsMax = 10, perChar = 4,         -- characters of one PC, cooldowns of one character
-    heardMax = 300, heardDays = 7,      -- names heard, days a name is kept without a new message
-    ownMax = 50,                        -- own characters kept (the newest by seen)
-    ownDays = 30,                       -- an own character not read this long, all its lines ready, goes (D-197)
-    firstMin = 60, firstSpread = 120,   -- the first PC 60 to 180 s after the login
-    changeGap = 65,                     -- after an own change at most once a minute (the receivers' gap is 60 s;
+    minHours = 1,
+    sendHours = 20,
+    secMax = 400000,
+    charsMax = 10, perChar = 4,
+    heardMax = 300, heardDays = 7,
+    ownMax = 50,
+    ownDays = 30,
+    firstMin = 60, firstSpread = 120,
+    changeGap = 65,  -- after an own change at most once a minute (the receivers' gap is 60 s;
                                         -- the margin covers the time a low message waits in the queue)
-    outWait = 5, outSpread = 10,        -- seconds after leaving an instance before PC goes
+    outWait = 5, outSpread = 10,
     tick = 5,
-    readDelay = 0.5,                    -- after a cast or the profession window
-    loginRead = 3, loginLine = 10,      -- seconds after entering the world: the first reading, the chat line
-    gcd = 2,                            -- a cooldown this short is the global one: ready
-    early = 300,                        -- a "ready" of the client this many seconds before the stored ready-from
+    readDelay = 0.5,
+    loginRead = 3, loginLine = 10,
+    gcd = 2,
+    early = 300,
                                         -- is not believed (a cooldown never ends early)
     tipKeep = 10,
-    muteMax = 200,                      -- lines switched off (F-241)
+    muteMax = 200,
 }
 PC.LIM = LIM
 
--- the line names of categories the locale knows; any other line is named after its recipe
 local CATEGORY_NAME = { [310] = L["Transmutation"] }
 
 local function now() return math.floor(time()) end
@@ -77,19 +69,16 @@ local function cleanText(v, max)
     return type(v) == "string" and v ~= "" and #v <= max and not v:find("[%c|]") and v or nil
 end
 
-local rev = 0   -- counts the changes; the tooltip cache follows it
+local rev = 0
 local function changed()
     rev = rev + 1
     ns.FireSoon("PROF_COOLDOWNS")
 end
 
----------------------------------------------------------------------------
 -- The data: which recipes have a cooldown, its category and length
----------------------------------------------------------------------------
 local function cdData() return type(ns.PROF_COOLDOWNS) == "table" and ns.PROF_COOLDOWNS or nil end
 
--- The category (0 none) and the hours of a recipe's cooldown, nil for a recipe without one; third, true for a
--- cooldown spell that is no recipe (F-258, Dedicated Study: "category:hours:s"), shown but never sent.
+-- The category (0 none) and hours of a recipe's cooldown, nil without one; third, true for a cooldown spell that is no recipe (F-258, Dedicated Study: "category:hours:s"), shown but never sent.
 function PC.Info(spell)
     local d = cdData()
     local v = d and type(spell) == "number" and d[spell]
@@ -104,21 +93,18 @@ function PC.Info(spell)
     return tonumber(c), tonumber(h), own
 end
 
--- F-258: whether a cooldown stays with the own characters (no recipe, nothing the guild could ask for).
 function PC.SelfOnly(spell)
     local _, _, own = PC.Info(spell)
     return own == true
 end
 
--- The line a recipe belongs to ("c310" a category, "s18560" a recipe of its own), nil when its cooldown is
--- shorter than an hour or it has none.
+-- The line a recipe belongs to ("c310" a category, "s18560" a recipe of its own), nil when its cooldown is shorter than an hour or none.
 function PC.Group(spell)
     local c, h = PC.Info(spell)
     if not c or h < LIM.minHours then return nil end
     return c > 0 and ("c" .. c) or ("s" .. spell)
 end
 
--- Every recipe of the data shown here, by line: { [group] = { spell, ... } } (spells sorted).
 local groupsCache, groupsOf
 local function groups()
     local d = cdData()
@@ -145,20 +131,17 @@ local function spellName(spell)
 end
 PC.SpellName = spellName
 
--- The name of a line: "Transmutation" for the transmutes, else the recipe's name from the client.
 function PC.Label(spell)
     local c = PC.Info(spell)
     return c and CATEGORY_NAME[c] or spellName(spell)
 end
 
----------------------------------------------------------------------------
 -- The saved tables
----------------------------------------------------------------------------
 local function profRoot(create)
     if type(AmisiaDB) ~= "table" then return nil end
     if type(AmisiaDB.prof) ~= "table" then
         if not create then return nil end
-        AmisiaDB.prof = { chars = {} }   -- the shape Professions expects (it never replaces a prof table)
+        AmisiaDB.prof = { chars = {} }
     end
     return AmisiaDB.prof
 end
@@ -199,7 +182,6 @@ local function myGuid()
     return validGuid(ns.Plain(call(_G.UnitGUID, "player")))
 end
 
--- The spells of an entry ({ [spell] = epoch, ... } beside its other keys), by line: { [group] = spell }.
 local function entryGroups(e)
     local out = {}
     for spell, at in pairs(e) do
@@ -209,9 +191,7 @@ local function entryGroups(e)
     return out
 end
 
----------------------------------------------------------------------------
 -- Reading the own cooldowns
----------------------------------------------------------------------------
 -- Whether the profession window shows the own profession.
 local function windowOwn()
     local T = _G.C_TradeSkillUI
@@ -226,21 +206,17 @@ end
 PC._windowOwn = windowOwn
 
 local function fromStartDuration(start, duration, enabled)
-    -- enabled 0 / false: the spell is active and its cooldown not begun; start and duration say nothing then
     enabled = ns.Plain(enabled)
     if enabled == 0 or enabled == false then return nil end
     start, duration = tonumber(ns.Plain(start)), tonumber(ns.Plain(duration))
     if not start or not duration then return nil end
     if duration <= LIM.gcd or start == 0 then return 0 end
-    -- a cooldown begun before the computer started: the client's start has wrapped past 2^32 ms
     if start > GetTime() then start = start - 4294967.296 end
-    -- a start before the computer's uptime can come out odd: never more than the whole cooldown
     local left = math.min(start + duration - GetTime(), duration)
     return left > 0 and math.ceil(left) or 0
 end
 
--- The seconds left of a recipe's cooldown as the client tells them (0 ready), nil when it says nothing.
--- Which way answered: "spell", "old" or "window".
+-- The seconds left of a recipe's cooldown as the client tells them (0 ready), nil when it says nothing. Which way answered: "spell", "old" or "window".
 function PC.Remaining(spell)
     local api = _G.C_Spell
     if type(api) == "table" and type(api.GetSpellCooldown) == "function" then
@@ -263,7 +239,6 @@ function PC.Remaining(spell)
     return nil
 end
 
--- The skill lines the spell book lists now (nil when it lists none: a client without the functions, or too early).
 local function bookSkills()
     local Pr = ns.Prof
     if not (Pr and Pr.Own) then return nil end
@@ -274,13 +249,11 @@ local function bookSkills()
     return any and out or nil
 end
 
--- Whether the own character knows a recipe: true (a profession window read lists it, or the client says so),
--- false (the client says no and no reading lists it), nil (nothing to say).
+-- Whether the own character knows a recipe: true (a profession window read lists it, or the client says so), false (the client says no and no reading lists it), nil (nothing to say).
 local function knows(spell)
     local p = profRoot(false)
     local c = p and type(p.chars) == "table" and p.chars[myName() or "?"]
     if type(c) == "table" then
-        -- a profession dropped since its window was read: its reading no longer counts (verlernt)
         local book = bookSkills()
         for skill, s in pairs(c) do
             if type(s) == "table" and type(s.known) == "table" and s.known[spell] and (not book or book[skill]) then
@@ -295,20 +268,16 @@ local function knows(spell)
 end
 PC._knows = knows
 
--- Reads the own character's cooldowns into AmisiaDB.prof.cd. trigger: the recipe just crafted (it becomes its
--- line's recipe; without an answer of the client the data's hours count). Returns whether anything changed
--- by more than a minute (a line came, went or moved).
+-- Reads the own character's cooldowns into AmisiaDB.prof.cd. trigger: the recipe just crafted (it becomes its line's recipe; without a client answer the data's hours count). Returns whether anything changed by more than a minute.
 function PC.ReadOwn(trigger)
     local me = myName()
     if not me or type(AmisiaDB) ~= "table" then return false end
-    -- the store is made only for a line to keep (a client without the functions stores nothing)
     local store = ownStore(false)
     local e = store and type(store[me]) == "table" and store[me] or {}
     local t, any = now(), false
     local guid = myGuid()
     if guid and e.guid and e.guid ~= guid then
-        -- D-197: the same name, another character (deleted and made again, renamed onto it): nothing of the old
-        -- one's lines or switched-off alerts counts
+        -- D-197: the same name, another character (deleted and made again, renamed onto it): nothing of the old one's lines or switched-off alerts counts
         if next(entryGroups(e)) ~= nil then any = true end
         e = { realm = e.realm, faction = e.faction }
         local p = profRoot(false)
@@ -327,7 +296,6 @@ function PC.ReadOwn(trigger)
     local stored = entryGroups(e)
     local tg = trigger and PC.Group(trigger)
     for g, spells in pairs(groups()) do
-        -- the line's recipes the character knows; the crafted one always
         local known, no = {}, true
         for _, spell in ipairs(spells) do
             local k = spell == trigger or knows(spell)
@@ -346,8 +314,7 @@ function PC.ReadOwn(trigger)
                 local _, h = PC.Info(trigger)
                 left = (h or 0) * 3600
             end
-            -- a "ready" long before the stored ready-from is a passing answer of the client (a cooldown never ends
-            -- early): it counts only for the line just cast
+            -- a "ready" long before the stored ready-from is a passing client answer (a cooldown never ends early): it counts only for the line just cast
             local was = old and e[old]
             if left == 0 and tg ~= g and whole(was) and was > t + LIM.early then left = nil end
             if left ~= nil then
@@ -358,7 +325,6 @@ function PC.ReadOwn(trigger)
                 e[spell] = at
             end
         elseif no and old then
-            -- verlernt: no reading lists it and the client says no
             e[old] = nil
             any = true
         end
@@ -374,14 +340,11 @@ function PC.ReadOwn(trigger)
     return any
 end
 
----------------------------------------------------------------------------
 -- The views: own characters, the guild, the item tooltip
----------------------------------------------------------------------------
 -- The state of one line: seconds left (0 ready) from a ready-from epoch.
 local function leftOf(at) return math.max(0, (at or 0) - now()) end
 PC.LeftOf = leftOf
 
--- "bereit" (green) or "in 14 Std. 20 Min.".
 function PC.TimeText(at)
     local left = leftOf(at)
     if left <= 0 then return "|cff4fbf7a" .. L["bereit"] .. "|r" end
@@ -404,9 +367,7 @@ local function lineSort(a, b)
     return a.spell < b.spell
 end
 
--- The own characters of this realm and faction with their lines: { { name, current, lines = { { group, spell,
--- label, at } } } }, the current character first, then by name; characters without a line left out. all: those of
--- other realms and the other faction too (the page "IDs & Abklingzeiten", F-292).
+-- The own characters of this realm and faction with their lines: { { name, current, lines = { { group, spell, label, at } } } }, the current first, then by name; without a line left out. all: other realms and the other faction too (F-292).
 function PC.Own(all)
     local store = ownStore(false)
     local out = {}
@@ -431,7 +392,6 @@ function PC.Own(all)
     return out
 end
 
--- The ready lines of the own characters: { { label, name, group, spell } } (the login line and the chat's answer).
 function PC.OwnReady()
     local out = {}
     for _, c in ipairs(PC.Own()) do
@@ -442,9 +402,7 @@ function PC.OwnReady()
     return out
 end
 
----------------------------------------------------------------------------
 -- F-258 (D-191): the materials an own character lacks for a line's recipe
----------------------------------------------------------------------------
 -- The reagents of a cooldown recipe (ns.PROF_CD_REAGENTS, outside the lazy data): { { item, n } }, nil without.
 function PC.Reagents(spell)
     local d = type(ns.PROF_CD_REAGENTS) == "table" and ns.PROF_CD_REAGENTS[spell]
@@ -454,8 +412,7 @@ function PC.Reagents(spell)
     return #out > 0 and out or nil
 end
 
--- How many of an item an own character holds, bags and bank: the played one from the client, another one from
--- what it saved (prof.bags, ProfRoute.lua; an item it counts but has none of: 0); nil when that is unknown.
+-- How many of an item an own character holds, bags and bank: the played one from the client, another from what it saved (prof.bags, ProfRoute.lua); nil when unknown.
 local function holds(name, item)
     if name == myName() then
         local R = ns.ProfRoute
@@ -474,8 +431,7 @@ local function holds(name, item)
     return nil
 end
 
--- What an own character lacks for a recipe: { { item, need, have } } (empty: nothing), nil when its reagents or
--- the character's counts are unknown.
+-- What an own character lacks for a recipe: { { item, need, have } } (empty: nothing), nil when its reagents or counts are unknown.
 function PC.Missing(name, spell)
     local list = PC.Reagents(spell)
     if not list then return nil end
@@ -496,7 +452,6 @@ local function itemName(id)
 end
 PC.ItemName = itemName
 
--- "Es fehlt: 1× Arkanitkristall, 2× Mondstoff" (what is short), nil when nothing is missing or it is unknown.
 function PC.MissingText(name, spell)
     local m = PC.Missing(name, spell)
     if not m or #m == 0 then return nil end
@@ -505,7 +460,6 @@ function PC.MissingText(name, spell)
     return L["Es fehlt: %s"]:format(table.concat(parts, ", "))
 end
 
--- The names of the reagents asked of the client early, so the login line names them.
 local function loadReagentNames()
     local api = _G.C_Item
     if type(api) ~= "table" or type(api.RequestLoadItemDataByID) ~= "function" then return end
@@ -520,9 +474,7 @@ local function loadReagentNames()
     end
 end
 
----------------------------------------------------------------------------
 -- F-241 (D-175): a line switched off, the next line, the alert when a line gets ready
----------------------------------------------------------------------------
 local function muteStore(create)
     local p = profRoot(create)
     if not p then return nil end
@@ -534,7 +486,6 @@ local function muteStore(create)
 end
 local function muteKey(name, group) return tostring(name) .. "|" .. tostring(group) end
 
--- Whether the alert (and the login line) of one own line is switched off.
 function PC.Muted(name, group)
     local m = muteStore(false)
     return m ~= nil and m[muteKey(name, group)] == true
@@ -549,8 +500,7 @@ function PC.SetMuted(name, group, off)
     return true
 end
 
--- The own line with the shortest time left that is not ready yet (switched-off lines left out):
--- { label, name, group, at }, nil when none runs.
+-- The own line with the shortest time left that is not ready yet (switched-off lines left out): { label, name, group, at }, nil when none runs.
 function PC.Next()
     local best
     for _, c in ipairs(PC.Own()) do
@@ -563,14 +513,12 @@ function PC.Next()
     return best
 end
 
--- "Als Nächstes: Mondstoff (Kim) in 3 Std. 12 Min.", nil when none runs.
 function PC.NextText()
     local n = PC.Next()
     return n and L["Als Nächstes: %s (%s) %s"]:format(n.label, n.name, PC.TimeText(n.at)) or nil
 end
 
--- Only what gets ready after the addon loaded is announced (the login line says the rest); each ready-from
--- once (in memory only). In a fight, a boss encounter or the chat lockdown it waits.
+-- Only what gets ready after the addon loaded is announced (the login line says the rest); each ready-from once (in memory only). In a fight, a boss encounter or the chat lockdown it waits.
 local loadedAt = now()
 local alerted = {}
 local function busy()
@@ -596,8 +544,7 @@ local function banner(text)
     pcall(add, frame, text, info)
 end
 
--- Every tick: the own lines whose ready-from has passed since the last look. The played character gets the chat
--- line, a banner and the sound; another own character the chat line only.
+-- Every tick: the own lines whose ready-from has passed since the last look. The played character gets chat line, banner and sound; another own character the chat line only.
 function PC.CheckAlerts()
     local t, due = now(), {}
     for _, c in ipairs(PC.Own()) do
@@ -639,9 +586,7 @@ local function isOwn(name)
     return false
 end
 
--- The guild's lines: { { group, label, rows = { { name, class, online, spell, at } } } } by label; per line
--- the ready ones first, then online first, then by time left and name. Only names of the roster, never an own
--- character, nothing older than 7 days.
+-- The guild's lines: { { group, label, rows = { { name, class, online, spell, at } } } } by label; per line the ready first, then online first, then by time left and name. Roster names only, never an own character, nothing older than 7 days.
 function PC.Guild()
     local heard = heardStore(false)
     local out, byGroup = {}, {}
@@ -676,8 +621,7 @@ function PC.Guild()
     return out
 end
 
--- The item -> line map of the recipes with a cooldown (what they make). Builds the profession data only out of
--- combat (as the crafters' line); kept while the data stays.
+-- The item -> line map of the recipes with a cooldown (what they make). Builds the profession data only out of combat; kept while the data stays.
 local itemMap, itemMapOf
 local function itemsOf()
     local d = ns.Data and ns.DataLoaded and ns.HasData("PROFESSIONS") and ns.Data("PROFESSIONS") or nil
@@ -694,14 +638,13 @@ local function itemsOf()
     return out
 end
 
--- The item tooltip's line "Bereit in der Gilde: Ben, Clara" for an item a recipe with a cooldown makes, when
--- someone of the guild is ready (nil else).
+-- The item tooltip's line "Bereit in der Gilde: Ben, Clara" for an item a recipe with a cooldown makes, when someone of the guild is ready (nil else).
 local tipCache, tipRev = {}, -1
 function PC.TooltipLine(item)
     item = tonumber(item)
     if not item or not cdData() then return nil end
     local heard = AmisiaDB and type(AmisiaDB.prof) == "table" and AmisiaDB.prof.cdHeard
-    if type(heard) ~= "table" or next(heard) == nil then return nil end   -- no data built for nothing to say
+    if type(heard) ~= "table" or next(heard) == nil then return nil end
     if tipRev ~= rev then tipCache, tipRev = {}, rev end
     local hit = tipCache[item]
     if hit and GetTime() - hit.at < LIM.tipKeep then return hit.line or nil end
@@ -744,10 +687,9 @@ ns.OnEvent("ADDON_LOADED", function(name)
     end)
 end)
 
--- F-248: the recipe a line goes out with: itself from 20 hours on, else a recipe of its line from 20 hours on (a short
--- transmute's line is the transmute line), nil for a line under 20 hours (an older receiver would drop the message).
+-- F-248: the recipe a line goes out with: itself from 20 hours on, else a recipe of its line from 20 hours on (a short transmute's line is the transmute line), nil for a line under 20 hours (an older receiver would drop the message).
 local function sendSpell(g, spell)
-    if PC.SelfOnly(spell) then return nil end   -- F-258: Dedicated Study stays home
+    if PC.SelfOnly(spell) then return nil end
     local _, h = PC.Info(spell)
     if h and h >= LIM.sendHours then return spell end
     for _, other in ipairs(groups()[g] or {}) do
@@ -758,18 +700,13 @@ local function sendSpell(g, spell)
 end
 PC._sendSpell = sendSpell
 
----------------------------------------------------------------------------
 -- The message PC
----------------------------------------------------------------------------
--- The fields of the own PC: "1", then "<character>:<spell>=<seconds>,..." of the own characters of this guild
--- (as AC: the main first), at most 10, each with at most 4 lines; what does not fit 250 bytes is left out. nil
--- without a line.
+-- The fields of the own PC: "1", then "<character>:<spell>=<seconds>,..." of the own characters of this guild (as AC: the main first), at most 10 with 4 lines each; what does not fit 250 bytes is left out. nil without a line.
 function PC.Fields()
     local store = ownStore(false)
     if not store or not ns.GuildCharsOwn then return nil end
     local list = ns.GuildCharsOwn()
     local me = myName()
-    -- the current character even before its account entry names the guild
     local names, seen = {}, {}
     for _, c in ipairs(list) do
         names[#names + 1] = c.name
@@ -806,8 +743,7 @@ function PC.Fields()
     return fields
 end
 
--- When PC may go: sharing on, messages, a guild, no lockdown; never inside an instance or a battleground, and
--- 5 to 15 s after leaving one (as the crafter exchange).
+-- When PC may go: sharing on, messages, a guild, no lockdown; never inside an instance or a battleground, and 5 to 15 s after leaving one (as the crafter exchange).
 local function inside()
     if type(IsInInstance) == "function" and ns.Plain((IsInInstance())) == true then return true end
     local _, kind = GetInstanceInfo()
@@ -841,7 +777,6 @@ end
 local canTalk = function() return PC.CanTalk() end
 
 local dueAt, sentAt = nil, nil
--- An own change: PC goes once the first one went, at most once a minute.
 function PC.Changed()
     if not sentAt then return end
     local at = math.max(GetTime(), sentAt + LIM.changeGap)
@@ -857,7 +792,6 @@ local function trySend()
     return ns.CommSend("PC", fields, "GUILD", nil, { low = true, when = canTalk, key = "PC:GUILD" }) and true or false
 end
 
--- A name as the guild roster spells it, nil when it is not in the roster.
 local function rosterName(n)
     local m = ns.GuildMember and ns.GuildMember(n)
     return m and m.name or nil
@@ -874,9 +808,7 @@ local function trimHeard(list)
     for i = LIM.heardMax + 1, #all do list[all[i].name] = nil end
 end
 
--- A member's PC: every field checked first (a spell outside the data, a time out of bounds, more than 4 lines
--- of a character, a line twice: the whole message goes); then each character the roster names, never an own
--- one, a character's own report over another sender's. Returns how many characters were taken.
+-- A member's PC: every field checked first (a spell outside the data, a time out of bounds, more than 4 lines of a character, a line twice: the whole message goes); then each roster character, never an own one, a character's own report over another sender's. Returns how many characters were taken.
 function PC.Take(sender, f)
     if type(f) ~= "table" or f[1] ~= "1" or #f < 2 or #f > LIM.charsMax + 1 then return 0 end
     local parsed = {}
@@ -911,8 +843,7 @@ function PC.Take(sender, f)
                 list[name] = e
                 took = took + 1
             else
-                -- the character's own report stays first, but a cooldown only moves later by a craft: a line
-                -- another sender (its twin account) knows to end later is newer and replaces that line
+                -- the character's own report stays first, but a cooldown only moves later by a craft: a line another sender (its twin account) knows to end later is newer and replaces that line
                 local was = {}
                 for spell in pairs(old) do
                     local g = type(spell) == "number" and PC.Group(spell)
@@ -942,7 +873,6 @@ function PC.Take(sender, f)
     return took
 end
 
--- Only by GUILD, only from a member of the own guild.
 ns.CommOn("PC", function(sender, f, chan)
     if chan ~= "GUILD" then return end
     local name = ns.TrustName(sender)
@@ -952,9 +882,7 @@ ns.CommOn("PC", function(sender, f, chan)
     end)
 end)
 
----------------------------------------------------------------------------
 -- Events: the readings, the first PC, the login line
----------------------------------------------------------------------------
 local readDue = false
 local function readSoon(trigger)
     if readDue and not trigger then return end
@@ -971,15 +899,12 @@ ns.OnEvent("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
     spell = tonumber(ns.Plain(spell))
     if spell and PC.Group(spell) then readSoon(spell) end
 end)
--- a new reading of the profession window may drop an unlearned recipe's line
 ns.Listen("PROF_CHANGED", function() readSoon() end)
 
--- The chat line of the login: the own ready lines, once per session.
 function PC.LoginLine()
     local parts = {}
     for _, r in ipairs(PC.OwnReady()) do
         if not PC.Muted(r.name, r.group) then
-            -- F-258: what that character lacks for it
             local miss = PC.MissingText(r.name, r.spell)
             parts[#parts + 1] = miss and ("%s (%s; %s)"):format(r.label, r.name, miss) or ("%s (%s)"):format(r.label, r.name)
         end
@@ -996,7 +921,6 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, isReload)
         PC.ReadOwn()
         loadReagentNames()
     end)
-    -- the line once per login: a /reload says nothing again
     if ns.Plain(isReload) == true then return end
     C_Timer.After(LIM.loginLine, function()
         if not ns.Get("prof.cdLogin") then return end
@@ -1012,14 +936,12 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function()
     dueAt = GetTime() + LIM.firstMin + math.random() * LIM.firstSpread
 end)
 
--- the first PC and every one after a change go from here, once they may (PC.CanTalk)
--- and the alerts of F-241
+-- the first PC and every one after a change go from here, once they may (PC.CanTalk), and the alerts of F-241
 C_Timer.NewTicker(LIM.tick, ns.Perf.Wrap("Ticker ProfCooldowns", function()
     trySend()
     PC.CheckAlerts()
 end))
 
--- /amisia abklingzeiten: the tab Abklingzeiten; without the page the own lines in the chat.
 function PC.PrintOwn()
     local own = PC.Own()
     if #own == 0 then
@@ -1044,9 +966,7 @@ ns.RegisterSlash("abklingzeiten", { en = "cooldowns", aliases = { "abklingzeit",
         end
     end })
 
----------------------------------------------------------------------------
 -- On load: both tables checked
----------------------------------------------------------------------------
 local function checkSpells(e)
     local seen = {}
     for k, v in pairs(e) do
@@ -1071,7 +991,6 @@ function ns.ProfCooldownsLoaded(root)
                     e.realm = cleanText(e.realm, 64)
                     e.faction = (e.faction == "A" or e.faction == "H") and e.faction or nil
                     e.guid = validGuid(e.guid)
-                    -- D-197: an entry of an older version (no seen) ages from now on; none from the future
                     e.seen = whole(e.seen) and math.min(e.seen, t) or t
                     for k in pairs(e) do
                         if type(k) ~= "number" and k ~= "realm" and k ~= "faction" and k ~= "guid" and k ~= "seen" then
@@ -1090,7 +1009,6 @@ function ns.ProfCooldownsLoaded(root)
                 end
             end
             if #keep > LIM.ownMax then
-                -- the newest by their last reading stay, the played character always
                 table.sort(keep, function(a, b)
                     if (a == me) ~= (b == me) then return a == me end
                     local sa, sb = p.cd[a].seen, p.cd[b].seen

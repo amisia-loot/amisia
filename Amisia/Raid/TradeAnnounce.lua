@@ -1,20 +1,16 @@
--- Trades said in the group chat (F-300, D-225): after a finished trade with someone of the group one
--- line for what went over and one for what came back (items from trade.sayQuality on, gold, the
--- enchantment of the seventh slot). Off, only as loot lead (the default) or always
--- (trade.announce); enchantments always with trade.sayEnchant. What the slots held is read when a
--- side accepts: the client takes both acceptances back on every change, so the last reading is what
--- was traded. Said only on the client's "trade complete"; a secret message (a boss fight) or a
--- partner outside the group says nothing.
+-- Trades said in the group chat (F-300, D-225): after a finished trade with a group member one line for what went over and one
+-- for what came back (trade.announce, trade.sayQuality, trade.sayEnchant). The slots are read when a side accepts (the client
+-- takes acceptances back on every change). Said only on "trade complete"; a secret message or a partner outside the group
+-- says nothing.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local MAX_SLOTS, ENCHANT_SLOT = 6, 7     -- MAX_TRADABLE_ITEMS, TRADE_ENCHANT_SLOT
-local LATE = 2                           -- s after the trade window closed its message still counts
+local MAX_SLOTS, ENCHANT_SLOT = 6, 7
+local LATE = 2
 
-local cur                                -- { partner, give, get, closed }
+local cur
 
--- "5g 20s" in plain letters (the chat takes no coin icons); nil for nothing.
 local function money(copper)
     copper = tonumber(copper) or 0
     if copper <= 0 then return nil end
@@ -31,7 +27,6 @@ local function call(fn, i)
     return fn(i)
 end
 
--- What one side put in: { items = { { text, n, q } }, money, enchant }. own: the player's side.
 local function read(own)
     local info = own and _G.GetTradePlayerItemInfo or _G.GetTradeTargetItemInfo
     local links = own and _G.GetTradePlayerItemLink or _G.GetTradeTargetItemLink
@@ -42,7 +37,6 @@ local function read(own)
         name = ns.Plain(name)
         if type(name) ~= "string" or name == "" then return nil end
         local link = ns.Plain(call(links, i))
-        -- the target's side names "usable" before the enchantment
         local enchant = a
         if not own then enchant = b end
         return type(link) == "string" and link or ("[" .. name .. "]"), tonumber(ns.Plain(count)) or 1,
@@ -57,7 +51,6 @@ local function read(own)
     return out
 end
 
--- The parts of one line. all: the setting of the trades covers this one; else only the enchantment.
 local function parts(side, enchant, all, keys)
     local out = {}
     if all and ns.Get(keys.items) then

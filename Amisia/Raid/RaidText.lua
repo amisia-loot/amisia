@@ -1,14 +1,11 @@
--- Amisia raid text: a summary of one raid as Discord Markdown (date, raid, bosses with their times,
--- attendance, late, bench, loot per boss with winner and MS/OS/SR, bank and disenchant), in the
--- client's language, cut into parts Discord accepts. Pure computation: no frames, no chat.
+-- Raid text: a summary of one raid as Discord Markdown in the client's language, cut into parts Discord accepts. Pure: no frames, no chat.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local LIMIT = 1900   -- characters per part; Discord takes 2000
+local LIMIT = 1900
 local WEEKDAYS = { L["Sonntag"], L["Montag"], L["Dienstag"], L["Mittwoch"], L["Donnerstag"], L["Freitag"], L["Samstag"] }
 
--- Characters of a UTF-8 text (continuation bytes do not count).
 local function chars(text)
     local n = 0
     for _ in tostring(text or ""):gmatch("[^\128-\191]") do n = n + 1 end
@@ -16,7 +13,6 @@ local function chars(text)
 end
 ns.TextLength = chars
 
--- The first n characters of a UTF-8 text.
 local function cutChars(text, n)
     local count, i = 0, 1
     while i <= #text do
@@ -30,12 +26,10 @@ local function cutChars(text, n)
     return text
 end
 
--- A zero-width space (UTF-8): after an "@" it keeps Discord from reading a mention.
 local ZWSP = "\226\128\139"
 
--- Markdown characters of Discord get a backslash, so a name or an item shows as it is; "<" too
--- and every "@" a zero-width space, so text raiders typed never mentions anyone (@everyone, @here,
--- <@id>, <@&role>, <#channel>).
+-- Discord Markdown characters get a backslash and "<" too; every "@" gets a zero-width space, so typed text never mentions
+-- anyone (@everyone, @here, <@id>, <@&role>, <#channel>).
 function ns.DiscordEscape(text)
     local out = tostring(text or ""):gsub("[\\%*_~`|<>#%[%]]", "\\%0")
     return (out:gsub("@", "@" .. ZWSP))
@@ -44,14 +38,12 @@ local esc = ns.DiscordEscape
 
 local function hm(t) return date("%H:%M", t or 0) end
 
--- "3:12" from seconds.
 local function fightLength(sec)
     sec = math.max(0, math.floor(sec or 0))
     return ("%d:%02d"):format(math.floor(sec / 60), sec % 60)
 end
 ns.FightLength = fightLength
 
--- The length of a fight, only when the encounter events gave its start.
 local function lengthOf(k)
     if k and k.src == "enc" and k.start and k.t and k.t > k.start then return k.t - k.start end
     return nil
@@ -66,9 +58,8 @@ local function itemName(id)
     return name
 end
 
--- The bosses of a raid in order: one entry per kill with the wipes of that boss before it, and with
--- withWipes one entry per boss that was only wiped on (at its last wipe).
--- { t, name, kill = k|nil, wipes = n }
+-- The bosses of a raid in order: one entry per kill with the wipes of that boss before it; with withWipes one entry per
+-- boss only wiped on (at its last wipe). { t, name, kill = k|nil, wipes = n }
 function ns.BossRuns(s, withWipes)
     local out, pending = {}, {}
     for _, k in ipairs(ns.Kills(s)) do
@@ -78,7 +69,6 @@ function ns.BossRuns(s, withWipes)
             if p then
                 pending[key] = nil
             else
-                -- a kill without an encounter id (loot window, by hand) takes the wipes of its name
                 local low = tostring(k.name or ""):lower()
                 for pk, x in pairs(pending) do
                     if tostring(x.name or ""):lower() == low then
@@ -108,9 +98,7 @@ end
 local function wipeText(n) return n == 1 and L["1 Wipe"] or L["%d Wipes"]:format(n) end
 ns.WipeText = wipeText
 
----------------------------------------------------------------------------
 -- The sections
----------------------------------------------------------------------------
 -- "2026-10-02" -> weekday, "02.10.2026", "02.10." (English: "Oct 2, 2026", "Oct 2")
 local function nightWords(s)
     local y, m, d = tostring(s.date or ""):match("^(%d+)-(%d+)-(%d+)$")
@@ -123,7 +111,6 @@ end
 local function headSection(s, bosses, wipes)
     local out = {}
     local head = ns.Get("discord.head")
-    -- the officer's own line stays as typed: a mention or Markdown of their own must work
     if type(head) == "string" and head ~= "" then out[#out + 1] = head end
     local wd, full = nightWords(s)
     out[#out + 1] = L["**%s** · %s, %s · %s bis %s"]:format(esc(s.zone or "?"), wd, full, hm(s.firstScan or s.start),
@@ -214,7 +201,6 @@ local function lootSection(s)
         if #de > 0 then out[#out + 1] = { head = L["Entzaubert: "], items = de } end
         return out
     end
-    -- group loot: no hand-outs, what the raiders looted
     local items = {}
     for i, l in ipairs(s.items or {}) do items[i] = l end
     if #items == 0 then return nil end
@@ -264,24 +250,21 @@ local function peopleSection(s)
     return #out > 0 and out or nil
 end
 
----------------------------------------------------------------------------
 -- Parts
----------------------------------------------------------------------------
--- A line of a section: a string, a heading { text, heading = true } that stays with what follows
--- it, or a list { head, items } that is wrapped at its items when it does not fit.
+-- A line of a section: a string, a heading { text, heading = true } that stays with what follows, or a list { head, items }
+-- wrapped at its items when too long.
 local function lineText(l)
     if type(l) == "string" then return l end
     if l.items then return l.head .. table.concat(l.items, ", ") end
     return l.text
 end
 
--- Sections (lists of lines, a blank line between two) into parts of at most LIMIT characters: a
--- section that does not fit the current part any more starts the next one; a list line that does
--- not fit is wrapped at its items (each piece with its head); headings at the end of a part move
--- along into the next, so no part holds headings only. Every part from the second starts with
--- headFor(n). Only a single line longer than a whole part (never seen in practice) is cut.
+-- Sections (lists of lines, a blank line between) into parts of at most LIMIT characters: a section that does not fit starts
+-- the next part; a long list line wraps at its items (each piece with its head); headings at the end of a part move to the
+-- next, so no part holds headings only. Parts from the second start with headFor(n). Only a single line longer than a part
+-- is cut.
 local function split(sections, headFor)
-    local parts, cur, len = {}, {}, 0   -- cur: { { text, heading } }
+    local parts, cur, len = {}, {}, 0
     local function push(text, heading)
         len = len + (#cur > 0 and 1 or 0) + chars(text)
         cur[#cur + 1] = { text = text, heading = heading }
@@ -292,11 +275,9 @@ local function split(sections, headFor)
         end
         return false
     end
-    -- the room for one more line, with the line break and the blank line before it
     local function room(blank)
         return LIMIT - len - (#cur > 0 and 1 or 0) - (blank and 1 or 0)
     end
-    -- only called with a body in cur
     local function newPart()
         local carry = {}
         while #cur > 0 and (cur[#cur].heading or cur[#cur].text == "") do table.insert(carry, 1, table.remove(cur)) end
@@ -357,8 +338,7 @@ local function split(sections, headFor)
     return parts
 end
 
--- The Discord text of raid s: a list of parts of at most 1900 characters, and the characters of the
--- whole text.
+-- The Discord text of raid s: a list of parts of at most 1900 characters, and the whole text's characters.
 function ns.RaidSummary(s)
     if type(s) ~= "table" then return {}, 0 end
     local _, wipes, bosses = ns.KillCount(s)
@@ -381,9 +361,6 @@ function ns.RaidSummary(s)
     return split(sections, function(n) return L["**%s, %s (Teil %d)**"]:format(zone, short, n) end), total
 end
 
----------------------------------------------------------------------------
--- Settings and /amisia discord
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "discord", label = L["Discord-Text"], order = 13, group = "raid", pages = { "raidlog" }, officer = true, items = {
     { key = "discord.wipes", type = "toggle", label = L["Wipes im Discord-Text"], default = true, officer = true, tip = L["Der Discord-Text nennt auch die Versuche ohne Kill."] },
     { key = "discord.loot", type = "toggle", label = L["Loot im Discord-Text"], default = true, officer = true, tip = L["Der Discord-Text listet die vergebenen Items mit ihren Empfängern."] },

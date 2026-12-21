@@ -1,17 +1,12 @@
--- Duels (F-106, spec docs/specs/2026-10-16-duelle.md, D-52): every duel the game announces in the
--- system chat, the own ones and (duels.nearby) those of other players nearby: "X has defeated Y in a
--- duel" (K, knockout) and "Y has fled from X in a duel" (F, retreat), read through the client's
--- templates DUEL_WINNER_KNOCKOUT / DUEL_WINNER_RETREAT, with the time and the own zone. The classes of
--- the players come from what the client knows anyway (the own character, the group, target, mouseover,
--- name plates with duels.plates, the guild roster, the friend list) and from /who on the player's
--- click ("Klassen suchen": the zone first, then one unknown name per click, every 5 s at most).
--- The specialisation (the talent tree with the most points) of the own character from its talents,
--- of the others (duels.inspect) by inspecting them while they stand near: one NotifyInspect every
--- 2 s, out of combat, never while the inspect window is open, each name once a session.
--- A simple tournament mode marks the duels between "Turnier starten" and "beenden". Nothing is sent.
--- Saved: AmisiaDB.duels { v = 1, list = { "<epoch>\t<winner>\t<loser>\t<zone nr>\t<K/F>[\t<tournament>]" },
--- zones = { names }, cls = { [name] = class token }, spec = { [name] = tree 1-3 },
--- tour = { n = last tournament, on = its start } }.
+-- Duels (F-106, D-52, docs/specs/2026-10-16-duelle.md): every duel the game announces in system chat, own and (duels.nearby)
+-- nearby players': "X has defeated Y in a duel" (K) and "Y has fled from X in a duel" (F), read through the client's templates
+-- DUEL_WINNER_KNOCKOUT / DUEL_WINNER_RETREAT, with time and own zone. Classes come from what the client knows (own character,
+-- group, target, mouseover, name plates with duels.plates, guild roster, friend list) and /who on the player's click ("Klassen
+-- suchen": the zone first, then one unknown name per click, every 5 s). Specialisation (tree with most points): own from its
+-- talents, others (duels.inspect) by inspecting near ones, one NotifyInspect per 2 s, out of combat, window closed, each name
+-- once a session. A simple tournament mode marks duels between "Turnier starten" and "beenden". Nothing is sent.
+-- Saved: AmisiaDB.duels { v = 1, list = { "<epoch>\t<winner>\t<loser>\t<zone nr>\t<K/F>[\t<tournament>]" }, zones = { names },
+-- cls = { [name] = class token }, spec = { [name] = tree 1-3 }, tour = { n = last tournament, on = its start } }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -37,9 +32,7 @@ local CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, P
                   MAGE = true, WARLOCK = true, DRUID = true }
 D.CLASSES = CLASSES
 
----------------------------------------------------------------------------
 -- Saved data
----------------------------------------------------------------------------
 local int = ns.Int
 
 -- A name or zone as plain text (no codes, no tab, no bar), nil when empty or too long.
@@ -54,8 +47,7 @@ local LINE = "^(%d+)\t([^\t]+)\t([^\t]+)\t(%d+)\t([KF])\t?(%d*)$"
 
 local function db() return AmisiaDB and type(AmisiaDB.duels) == "table" and AmisiaDB.duels or nil end
 
--- Shapes AmisiaDB.duels: bad lines dropped, older than D.DAYS dropped, the newest D.MAX kept in time
--- order, the zones packed to those in use, classes only for names in the list. Twice changes nothing.
+-- Shapes AmisiaDB.duels: bad lines dropped, older than D.DAYS dropped, the newest D.MAX kept in order, zones packed, classes only for names in the list. Idempotent.
 function ns.DuelsLoaded(root, now)
     now = now or time()
     local d = type(root.duels) == "table" and root.duels or {}
@@ -112,9 +104,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     end
 end)
 
----------------------------------------------------------------------------
 -- The rows in memory (built on first use, dropped on a change)
----------------------------------------------------------------------------
 local rowsCache     -- every duel, newest first: { t, w, l, z, k, n }
 local players       -- lower name -> the name as recorded
 local unknown       -- lower names without a class
@@ -163,11 +153,9 @@ function D.Changed(classOnly)
     ns.Fire("DUELS")
 end
 
--- A name as recorded learned its class or tree (d.cls, d.spec): the rows and the numbers in memory
--- take it over instead of being built again (that reads every duel line, and a mouseover learns a
--- class right before its tooltip asks for the numbers). The same as D.Changed(true) then a build:
--- a row's wc/lc and ws/ls are d.cls/d.spec of its names; a player's c and s those of his newest
--- row, whose spelling is the entry's name.
+-- A name learned its class or tree (d.cls, d.spec): rows and numbers in memory take it over instead of being rebuilt (that reads every duel
+-- line, and a mouseover learns a class right before its tooltip asks). Same as D.Changed(true) then a build: a row's wc/lc and ws/ls
+-- are d.cls/d.spec of its names; a player's c and s those of his newest row.
 local function patchLearned(rec)
     local d = db()
     if not d or not rowsCache then
@@ -202,8 +190,7 @@ local function confirmClear()
         end)
 end
 
--- Every duel, newest first: { t, w, l, z = zone text or nil, k = "K"/"F", n = tournament or nil, wc, lc,
--- ws, ls = the talent tree (1-3) or nil }.
+-- Every duel, newest first: { t, w, l, z = zone text or nil, k = "K"/"F", n = tournament or nil, wc, lc, ws, ls = tree (1-3) or nil }.
 function D.All()
     if rowsCache then return rowsCache end
     local d = db()
@@ -248,30 +235,24 @@ function D.TreeName(class, tree)
     return name ~= "?" and name or nil
 end
 
--- The players key (lower name) of a name: its own; for a first name alone the one full name of the
--- duels with it; for a full name the first name a duel message gave alone. nil for a name of no duel.
+-- The players key (lower name) of a name: its own; for a first name alone the one full name of the duels with it; for a full name the first name a duel message gave alone. nil for no duel.
 local function keyOf(name)
     if type(name) ~= "string" then return nil end
-    -- built again after D.Changed (an inspect queued before "Alle Duelle löschen" still asks)
     index()
     local low = name:lower()
     if players[low] then return low end
-    -- a first name alone (a client that gives no surname): the one full name with it
     if not low:find(" ", 1, true) and firsts[low] then return firsts[low] end
     low = low:match("^(%S+) ")
     return low and players[low] and low or nil
 end
 
----------------------------------------------------------------------------
 -- Classes
----------------------------------------------------------------------------
 -- A name of the duels learns its class (a valid token, only when it has none). True when it did.
 function D.Learn(name, token)
     token = ns.Plain(token)
     name = ns.Plain(name)
     if type(name) ~= "string" or not CLASSES[token] then return false end
     index()
-    -- a duel message without the surname: the first name of a full name
     local low = keyOf(name)
     if not low or not unknown[low] then return false end
     local d = db()
@@ -285,8 +266,7 @@ end
 
 local consider   -- puts a unit into the inspect queue (below)
 
--- A unit's player and class, learned when the name is one of the duels without a class; with
--- duels.inspect a duellist whose tree is not read yet goes into the inspect queue.
+-- A unit's player and class, learned when the name is one of the duels without a class; with duels.inspect a duellist with no tree yet goes into the inspect queue.
 local function learnUnit(unit)
     local inspect = ns.Get("duels.inspect")
     if nUnknown == 0 and players and not inspect then return false end
@@ -318,8 +298,7 @@ local function tokenOfName(text)
 end
 
 local filledAt
--- The classes the client knows anyway: the group's units, the guild roster, the friend list, the
--- own character. At most every FILL_GAP seconds unless forced; nothing when every class is known.
+-- The classes the client knows anyway: group units, guild roster, friend list, own character. At most every FILL_GAP s unless forced; nothing when every class is known.
 function D.FillKnown(force)
     index()
     if nUnknown == 0 then return 0 end
@@ -360,9 +339,7 @@ local function learnPlates()
     end
 end
 
----------------------------------------------------------------------------
 -- Specialisations: the talent tree with the most points
----------------------------------------------------------------------------
 -- The tree with the most points (the first of equal ones), nil without points.
 local function dominant(pts)
     if type(pts) ~= "table" then return nil end
@@ -388,8 +365,7 @@ function D.LearnSpec(name, tree)
 end
 
 local ownAt
--- The own character's tree from its talents, when it is one of the duels (at most every FILL_GAP
--- seconds unless forced).
+-- The own character's tree from its talents, when it is one of the duels (at most every FILL_GAP s unless forced).
 function D.LearnOwnSpec(force)
     if not force and ownAt and GetTime() - ownAt < FILL_GAP then return false end
     ownAt = GetTime()
@@ -401,11 +377,9 @@ function D.LearnOwnSpec(force)
     return D.LearnSpec(me, dominant(ns.Talents.LiveTrees()))
 end
 
--- The others by inspecting them (duels.inspect): a unit of a duellist (target, mouseover, a name
--- plate) whose tree was not read this session waits in the queue; one request every INSPECT_GAP
--- seconds through the shared helper Core/Inspect.lua (out of combat, outside the lockdown, never while
--- the inspect window is open, one at a time; another inspect request in between makes Amisia drop its
--- answer); the answer for that character reads the trees.
+-- The others by inspecting them (duels.inspect): a duellist's unit (target, mouseover, name plate) whose tree was not read this
+-- session waits in the queue; one request per INSPECT_GAP s through Core/Inspect.lua (out of combat, outside the lockdown, window
+-- closed, one at a time; another inspect in between drops the answer); the answer for that character reads the trees.
 local queue = {}        -- { unit, low, at } oldest first
 local inspectAt         -- GetTime() of the last request of the duels
 local readAt = {}       -- lower name -> GetTime() its tree was read this session
@@ -510,9 +484,7 @@ ns.OnEvent("NAME_PLATE_UNIT_ADDED", function(unit)
     if ns.Get("duels.plates") and type(unit) == "string" then learnUnit(unit) end
 end)
 
----------------------------------------------------------------------------
 -- Recording
----------------------------------------------------------------------------
 local compiled = {}
 -- A client template as a pattern and the order of its two names ("%2$s ... %1$s": the loser first).
 local function compile(global)
@@ -581,7 +553,6 @@ function D.Record(w, l, k)
             zoneNr[z] = nr
         end
     end
-    -- a name keeps the spelling it was first recorded with
     w, l = players[w:lower()] or w, players[l:lower()] or l
     local tour = d.tour.on and d.tour.n or nil
     d.list[#d.list + 1] = ("%d\t%s\t%s\t%d\t%s"):format(time(), w, l, nr, k) .. (tour and ("\t" .. tour) or "")
@@ -594,7 +565,6 @@ function D.Record(w, l, k)
         D.Changed(true)
     end
     index()
-    -- what the client knows now: the two are in sight
     learnUnit("target")
     learnUnit("mouseover")
     learnPlates()
@@ -609,9 +579,7 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
     if w then D.Record(w, l, k) end
 end)
 
----------------------------------------------------------------------------
 -- /who on the player's click
----------------------------------------------------------------------------
 local whoAt         -- GetTime() of the last /who
 local pending       -- { at, q, before } the /who that waits for its answer
 local asked = {}    -- lower name or "z:<zone>" -> GetTime() when asked
@@ -628,10 +596,9 @@ local function whoListShown()
     return false
 end
 
--- What the player does while Amisia's question waits: his own /who (or the list's refresh). The answer
--- to such a question is his. Amisia never closes the client's who list: HideUIPanel from an addon runs
--- the client's panel manager tainted, and every window opened or closed later in the session was
--- blocked (D-64). The list the answer opens stays open; once it closes, SetWhoToUi goes back.
+-- What the player does while Amisia's question waits: his own /who (or the list's refresh); the answer is his. Amisia never closes the
+-- client's who list: HideUIPanel from an addon runs the panel manager tainted and every window opened or closed later was blocked
+-- (D-64). The list the answer opens stays open; once it closes, SetWhoToUi goes back.
 local ownWho                -- Amisia's own SendWho runs
 local whoHook               -- the SendWho Amisia hooked (the client's, wrapped)
 local whoHooked = {}        -- the frames whose OnHide Amisia follows
@@ -642,8 +609,6 @@ local function followWho(f)
         hooksecurefunc(f, "SendWho", ns.Perf.Wrap("Hook SendWho", function() if not ownWho and pending then pending.foreign = true end end))
         whoHook = f.SendWho
     end
-    -- the list the answer opened: once the player closes it, SetWhoToUi goes back (a C function, no
-    -- Lua state of the client is written)
     for _, name in ipairs({ "LFGParentFrame", "WhoFrame" }) do
         local fr = _G[name]
         if type(fr) == "table" and not whoHooked[fr] and type(fr.HookScript) == "function" then
@@ -686,7 +651,6 @@ local function nextQuery()
         for _, name in ipairs({ r.w, r.l }) do
             local low = name:lower()
             if unknown[low] and (not asked[low] or now - asked[low] > ASK_AGAIN) and not name:find('"', 1, true) then
-                -- the first name only: the who list matches parts of names, a surname may not be searched
                 return ('%s"%s"'):format(tag("WHO_TAG_NAME", "n-"), name:match("^(%S+)")), low
             end
         end
@@ -748,9 +712,7 @@ ns.OnEvent("WHO_LIST_UPDATE", function()
         local got = pending.before - nUnknown
         local q, foreign = pending.q, pending.foreign
         pending = nil
-        -- the client's who list may open itself on the answer: it stays (see above)
         restoreWhoUi()
-        -- the player sent his own /who meanwhile: the answer is his, no message of Amisia
         if foreign then
             ns.Fire("DUELS")
             return
@@ -760,9 +722,7 @@ ns.OnEvent("WHO_LIST_UPDATE", function()
     end
 end)
 
----------------------------------------------------------------------------
 -- Tournament
----------------------------------------------------------------------------
 -- { n = the last tournament (0: none yet), on = its start while it runs }
 function D.Tour()
     local d = db()
@@ -786,13 +746,10 @@ function D.TourStop()
     return true
 end
 
----------------------------------------------------------------------------
 -- What the page shows
----------------------------------------------------------------------------
 local function matches(name, q) return q == "" or ns.Fold(name):find(q, 1, true) ~= nil end
 
--- The epoch from which a time range counts: "day" since midnight, "week" the last 7 days, "month" the
--- last 30; nil for "all" (or anything else).
+-- The epoch from which a time range counts: "day" since midnight, "week" last 7 days, "month" last 30; nil for "all".
 function D.Since(range, now)
     now = now or time()
     if range == "day" then
@@ -827,9 +784,7 @@ end
 
 local function rate(w, g) return g > 0 and w / g or 0 end
 
--- The numbers of every player over rows (newest first): lower name -> { name, c, s, g, w, l, r,
--- streak = wins (> 0) or losses (< 0) in a row up to the newest duel, best = the longest run of
--- wins, foes = { [lower name] = { name, w, l } } }.
+-- The numbers of every player over rows (newest first): lower name -> { name, c, s, g, w, l, r, streak = wins (> 0) or losses (< 0) in a row, best = longest win run, foes = { [lower name] = { name, w, l } } }.
 function D.Stats(rows)
     local by = {}
     local function entry(name, c, t)
@@ -844,7 +799,6 @@ function D.Stats(rows)
     local function side(e, won, other)
         e.g = e.g + 1
         if won then e.w = e.w + 1 else e.l = e.l + 1 end
-        -- newest first: the streak grows while the results stay the same
         if e.open then
             if e.streak == 0 or (e.streak > 0) == won then
                 e.streak = e.streak + (won and 1 or -1)
@@ -863,7 +817,6 @@ function D.Stats(rows)
         side(entry(r.w, r.wc, r.ws), true, r.l)
         side(entry(r.l, r.lc, r.ls), false, r.w)
     end
-    -- the longest run of wins, oldest first
     for i = #rows, 1, -1 do
         local r = rows[i]
         local w, l = by[r.w:lower()], by[r.l:lower()]
@@ -878,9 +831,7 @@ function D.Stats(rows)
     return by
 end
 
--- A player's numbers over every duel (D.Stats of D.All, kept until the next change), found by his
--- name as recorded or as a unit gives it (a full name for a duel message's first name). nil for a
--- player of no duel.
+-- A player's numbers over every duel (D.Stats of D.All, kept until the next change), by name as recorded or as a unit gives it (a full name for a first name). nil for no duel.
 function D.PlayerStats(name)
     if type(name) ~= "string" then return nil end
     index()
@@ -890,8 +841,7 @@ function D.PlayerStats(name)
     return statsCache[players[low]:lower()]
 end
 
--- The foe who beat e most often (more defeats than wins against him) and the one e beat most often
--- (more wins than defeats): { name, w, l } or nil each.
+-- The foe who beat e most often (more defeats than wins) and the one e beat most often: { name, w, l } or nil each.
 function D.Rivals(e)
     local nemesis, favourite
     for _, f in pairs(e and e.foes or {}) do
@@ -903,9 +853,7 @@ function D.Rivals(e)
     return nemesis, favourite
 end
 
--- The leaderboard of rows: { name, c, s = tree, g, w, l, r }, those matching query and class; sorted by
--- sort ("rate": the win rate of the players with D.MIN_GAMES duels first, then the rest by games;
--- "games", "wins", "name"), desc turns it round.
+-- The leaderboard of rows: { name, c, s = tree, g, w, l, r } matching query and class; sorted by sort ("rate": win rate of players with D.MIN_GAMES duels first, then by games; "games", "wins", "name"), desc reverses.
 function D.Board(rows, opts)
     opts = opts or {}
     local q = ns.Fold((opts.query or ""):match("^%s*(.-)%s*$"))
@@ -955,16 +903,13 @@ function D.Board(rows, opts)
     return keep
 end
 
--- The classes of rows (bySpec: per class and talent tree, t = the tree; sides without a known tree
--- left out). Without a class: per class the sides it played { c, g, p = players, w, l, r,
--- specs = { [tree] = { g, w, l } } for the sides with a known tree }, by win rate; with one: how
--- that class did against each class (a mirror duel counts once, won and lost). Also { known sides,
--- all sides } for the coverage.
+-- The classes of rows (bySpec: per class and tree, t = the tree; sides without a known tree left out). Without a class: per class the sides it played
+-- { c, g, p = players, w, l, r, specs = { [tree] = { g, w, l } } } by win rate; with one: how that class did against each class (a mirror duel counts
+-- once, won and lost). Also { known sides, all sides } for the coverage.
 function D.ClassTable(rows, class, bySpec)
     class = class ~= "all" and class or nil
     local by, out = {}, {}
     local known, sides = 0, 0
-    -- a side counts with its class, by specialisation only with its tree too
     local function keyOfSide(c, t)
         if not c or (bySpec and not t) then return nil end
         return bySpec and (c .. t) or c
@@ -1039,9 +984,7 @@ function D.ClassTable(rows, class, bySpec)
     return out, known, sides
 end
 
----------------------------------------------------------------------------
 -- Settings and the command
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "duels", label = L["Duelle"], order = 69, group = "guild", pages = { "duels" }, items = {
     { key = "duels.record", type = "toggle", label = L["Duelle mitschreiben"], default = true,
       tip = L["Amisia schreibt jedes Duell mit, das das Spiel im Chat meldet: Sieger, Verlierer, Zeit und Ort."] },

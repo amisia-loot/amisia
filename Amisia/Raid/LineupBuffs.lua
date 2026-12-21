@@ -1,21 +1,16 @@
--- The buffs of the lineup (F-224, D-149, spec docs/specs/2026-11-17-raid-buffs-im-planer.md): what the classes
--- of the planner can bring, per entry of Data/RaidBuffData.lua (the gear module, Forever only, built from the
--- client tables by tools/build_raidbuffs.py). ns.LineupBuffs(night) counts who stands in a group (nobody
--- placed: everyone of the night who is neither absent nor on the bench) and gives each entry its state:
--- "have" (a placed class brings it baseline, with the count), "talent" (only a talent of a placed class with a
--- fitting role could), "missing"; a group-scope entry its groups. Nothing is saved, sent or inspected: the
--- class of an entry is all it knows. On TBC Anniversary and Classic Era the data is not there and the
--- feature is absent (ns.LineupBuffsAvailable). The page Aufstellung shows it (UI/Pages/Lineup.lua).
+-- The buffs of the lineup (F-224, D-149, docs/specs/2026-11-17-raid-buffs-im-planer.md): what the planner's classes can bring, per entry of
+-- Data/RaidBuffData.lua (gear module, Forever only, built by tools/build_raidbuffs.py). ns.LineupBuffs(night) counts who stands in a group
+-- (nobody placed: everyone of the night neither absent nor benched) and gives each entry a state: "have" (a placed class brings it
+-- baseline, with the count), "talent" (only a talent of a placed class with a fitting role could), "missing"; a group-scope entry its
+-- groups. Nothing is saved, sent or inspected. On TBC Anniversary and Era the data is absent (ns.LineupBuffsAvailable). Shown by UI/Pages/Lineup.lua.
 local ADDON, ns = ...
 ns.Load(function()
 
 local KEY = "RAIDBUFFS"
--- the positions of an entry of the data
 local E_KEY, E_BLOCK, E_SCOPE, E_SPELL, E_ICON, E_ROLES, E_CLASSES = 1, 2, 3, 4, 5, 6, 7
 
 ns.LINEUP_BUFF_BLOCKS = { "buff", "boss", "util" }
 
--- Whether the planner shows the buffs: the data is there (Forever, the gear module loaded) and holds entries.
 function ns.LineupBuffsAvailable()
     return ns.HasData(KEY) and (ns.DataSize(KEY) or 1) > 0 or false
 end
@@ -29,7 +24,6 @@ local function clientCall(space, fn, ...)
     return nil
 end
 
--- The client's name and icon of a spell (the client's language); nil when the client knows no such spell.
 function ns.LineupBuffSpell(spell, icon)
     local name = clientCall("C_Spell", "GetSpellName", spell)
     if name == nil and type(_G.GetSpellInfo) == "function" then
@@ -52,12 +46,9 @@ local function counts(e)
     return not e.a and not e.b and not e.v
 end
 
--- The state of every entry for the night (nil: the feature is absent). Returns
---   { all = counted every sign-up (nobody placed), counted = players counted, noClass = of them without a
---     class, entries = { { key, block, scope, spell, name, icon, roles, classes = { { class, talent } },
---     state = "have"/"talent"/"missing", count, groups = { g, ... } (group scope, placed only),
---     who = { { n, c, g, talent } } } } in the data's order, missing = the entries of state "missing" }
--- An entry the client knows no spell of is left out (a new build that took it away).
+-- The state of every entry for the night (nil: feature absent). Returns { all, counted, noClass, entries = { { key, block, scope, spell, name,
+-- icon, roles, classes = { { class, talent } }, state, count, groups (group scope, placed only), who = { { n, c, g, talent } } } } in the
+-- data's order, missing = the entries of state "missing" }. An entry the client knows no spell of is left out (a build took it away).
 function ns.LineupBuffs(night)
     if not ns.LineupBuffsAvailable() then return nil end
     local data = ns.Data(KEY)

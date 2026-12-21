@@ -1,21 +1,13 @@
--- Amisia "Alles Fehlende scannen" (F-188, D-120, spec 2026-11-13-alles-scannen): one queue over the
--- scans of the tools page. It runs, one after the other, what is still open: the gear scan (the list
--- of the gear planner), the quest scan, phase A of the NPC scan, and at the end the items without an
--- answer ("Offene wiederholen"). What is open each scan says itself (ns.ScanGearOpen, QS.Open,
--- NS_.Open): not through, or through under another client build or other shipped lists (SB.Stamp).
--- Phase B of the NPC scan (the search for new NPCs by number, hours) is never part of it.
---
--- While the queue is on, a scan that an instance stopped goes on by itself a few seconds after the
--- character is out (PLAYER_ENTERING_WORLD, ZONE_CHANGED_NEW_AREA), and a step that cannot start in
--- combat or the lockdown starts after it (PLAYER_REGEN_ENABLED, ENCOUNTER_END,
--- ADDON_RESTRICTION_STATE_CHANGED); never inside an instance. It follows the scans' own ends (the
--- internal event SCAN_ENDED, fired by Scan.lua, ScanQuests.lua, ScanNpcs.lua) and has no per-frame
--- work. A scan stopped by hand ("Anhalten", /amisia scan stop) ends the queue. The queue lives for
--- the session only: after /reload or a login the tools page offers it again with what is still open.
---
--- After a new client build (newer than the one the shipped lists come from, while the scans last
--- finished under another one) one chat line at login tells expert-mode users there is something new
--- to scan (setting tools.scanNotice); nothing starts by itself.
+-- "Alles Fehlende scannen" (F-188, D-120): one queue over the scans of the tools page. Runs in turn what is
+-- still open: gear scan, quest scan, NPC scan phase A, and last the items without an answer ("Offene wiederholen").
+-- Each scan says itself what is open (ns.ScanGearOpen, QS.Open, NS_.Open): not through, or through under another
+-- build or shipped lists (SB.Stamp). NPC phase B (hours) is never part of it.
+-- While on, a scan an instance stopped goes on a few seconds after leaving it (PLAYER_ENTERING_WORLD,
+-- ZONE_CHANGED_NEW_AREA); a step blocked by combat or lockdown starts after it (PLAYER_REGEN_ENABLED,
+-- ENCOUNTER_END, ADDON_RESTRICTION_STATE_CHANGED); never inside an instance. It follows SCAN_ENDED (fired by
+-- Scan.lua, ScanQuests.lua, ScanNpcs.lua), no per-frame work. A scan stopped by hand ends the queue. Session only.
+-- After a new client build, one login chat line tells expert-mode users there is something to scan
+-- (tools.scanNotice); nothing starts by itself.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -40,11 +32,9 @@ local function refresh() if ns.Refresh then ns.Refresh() end end
 
 local function scanDB() return AmisiaDB and type(AmisiaDB.scan) == "table" and AmisiaDB.scan or nil end
 
----------------------------------------------------------------------------
 -- What is open
----------------------------------------------------------------------------
--- The gear scan: open while its list never went through under this build, these lists and these ids
--- the gear data asks for beyond its items (SB.GearStamp).
+-- The gear scan: open while its list never went through under this build, these lists and the ids the gear
+-- data asks for beyond its items (SB.GearStamp).
 function ns.ScanGearOpen()
     if not (C_Item and C_Item.RequestLoadItemDataByID) or not ns.HasData("GEAR") then return false end
     local s = scanDB()
@@ -104,9 +94,7 @@ local function names(keys)
     return table.concat(out, ", ")
 end
 
----------------------------------------------------------------------------
 -- The queue
----------------------------------------------------------------------------
 local go
 
 local function later(seconds)
@@ -130,7 +118,6 @@ go = function()
     while steps[1] do
         local key = steps[1]
         if RUNNING[key]() then
-            -- started by hand in its row meanwhile: its end moves the queue on
             wait = nil
             refresh()
             return
@@ -167,7 +154,6 @@ function SA.Start()
     if busy() then return nil, L["Erst den laufenden Scan anhalten (/amisia scan stop)."] end
     local open = SA.Open()
     if #open == 0 then return nil, L["Nichts offen."] end
-    -- the gear scan may leave items without an answer: they are asked again at the end
     if open[1] == "gear" and open[#open] ~= "retry" then open[#open + 1] = "retry" end
     active, steps, wait = true, open, nil
     ns.msg(L["Alles Fehlende scannen: %s, nacheinander. In Instanzen und im Kampf wartet es und geht danach von selbst weiter."]:format(names(open)))
@@ -175,8 +161,7 @@ function SA.Start()
     return true
 end
 
--- Ends the queue (the scan that runs stays as it is: /amisia scan stop stops it too). Returns whether
--- it was on.
+-- Ends the queue (a running scan stays; /amisia scan stop stops it too). Returns whether it was on.
 function SA.Stop()
     if not active then return false end
     active, steps, wait = nil, nil, nil
@@ -188,8 +173,7 @@ end
 
 function SA.Active() return active and true or false end
 
--- The queue for the tools page: { active, current, after = { keys }, running, wait, open = { keys } }
--- (open only while it is off).
+-- The queue for the tools page: { active, current, after = { keys }, running, wait, open = { keys } } (open only while off).
 function SA.State()
     if not active then return { active = false, open = SA.Open() } end
     local after = {}
@@ -231,22 +215,18 @@ end
 ns.Listen("SCAN_ENDED", function(run, how)
     if not active then return end
     if how == "stop" then
-        -- stopped by hand: nothing starts again against the player's will
         SA.Stop()
         return
     end
     if run ~= steps[1] then
-        -- another scan ended (a step waited for it)
         if wait == "busy" then later(SA.NEXT) end
         return
     end
     if how == "instance" then
-        -- out of the instance it goes on (PLAYER_ENTERING_WORLD)
         wait = "instance"
         refresh()
         return
     end
-    -- through, or the client refused: the next step
     table.remove(steps, 1)
     wait = nil
     later(SA.NEXT)
@@ -272,9 +252,7 @@ function SA.Command(rest)
     if not ok and why then ns.msg(why) end
 end
 
----------------------------------------------------------------------------
 -- A new client build
----------------------------------------------------------------------------
 -- The stamps of the finished scans (gear list, quests, NPC phase A).
 local function stamps()
     local s, out = scanDB(), {}

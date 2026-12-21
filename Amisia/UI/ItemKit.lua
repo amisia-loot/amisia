@@ -1,10 +1,7 @@
--- The item rows' helpers that the gear page (module Ausrüstung) and the pages of the module
--- Dungeons & Raids share (F-228, D-158): item names in their quality colour, the item tooltip, the
--- modified click (link, dressing room), the marks owned and wished, the gain text, the page state
--- settings.bis, a memo per BiS state, columns and the chat answer of an action. Without the module
--- Ausrüstung there is no BiS state: the memo then lives until the next reload of the data. Item names
--- the client did not have yet fill the shown rows once item data arrives (ns.ItemKit.WatchNames for
--- the pages that show them).
+-- Item row helpers shared by the gear page and the Dungeons & Raids pages (F-228, D-158): names in quality colour,
+-- tooltip, modified click, owned/wished marks, gain text, the BiS page state (settings.bis), a memo per BiS state.
+-- Without the module Ausrüstung the memo lives until the next data reload. Names the client lacks fill in
+-- once item data arrives (ns.ItemKit.WatchNames).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -22,15 +19,14 @@ ns.ItemKit = K
 K.CHECK, K.STAR = CHECK, STAR
 K.OWNED_TEXT = { worn = L["angelegt"], bag = L["in der Tasche, nicht angelegt"], bank = L["in der Bank, nicht angelegt"] }
 
--- The window state of the gear and dungeon pages in settings.bis (view, slot, place, sources).
+-- Window state of the gear and dungeon pages in settings.bis.
 function K.state()
     local s = AmisiaDB.settings
     s.bis = type(s.bis) == "table" and s.bis or {}
     return s.bis
 end
 
--- The options the item values are for: the module Ausrüstung's (ns.BisOpts: spec, sources, play style,
--- exclusions); without it the own class, level and faction with every source and no spec (F-228).
+-- The options the item values are for: ns.BisOpts of the module Ausrüstung; without it own class, level, faction, every source (F-228).
 local ALL_SOURCES = { X = true, Q = true, D = true, C = true, V = true, W = true, A = true, P = true }
 function ns.ItemOpts()
     if ns.BisOpts then return ns.BisOpts() end
@@ -42,9 +38,7 @@ function ns.ItemOpts()
     }
 end
 
--- What a refresh keeps until the BiS state changes (the module Ausrüstung's ns.BisStamp): source
--- texts, explanations, places. Without that module until the next DATA_CHANGED (drops, quests), so the
--- dungeon pages' lists keyed by their tables do not pile up.
+-- What a refresh keeps until the BiS state changes (ns.BisStamp). Without the module until the next DATA_CHANGED, so lists keyed by tables do not pile up.
 local memo = { stamp = -1 }
 local dataGen = 0
 ns.Listen("DATA_CHANGED", function() dataGen = dataGen + 1 end)
@@ -54,7 +48,7 @@ function K.cached()
     return memo
 end
 
-local nameMissing = false   -- a shown row had no item name yet ("Item 12345")
+local nameMissing = false -- a shown row had no item name yet
 function K.nameMissing() return nameMissing end
 -- a refresh starts with no missing item name; GET_ITEM_INFO_RECEIVED fills its rows again
 function K.namesFresh() nameMissing = false end
@@ -81,8 +75,7 @@ function K.linkOf(id)
     return link or ("item:" .. id)
 end
 
--- A gain as percent of what is worn; a tiny worn score (starter items) gives thousands, shown as ">999 %"
--- so the column does not cut it.
+-- A gain as percent of what is worn; capped as ">999 %" so the column does not cut it.
 function K.pctText(gain, mine)
     local pct = math.floor(gain / mine * 100 + 0.5)
     if pct > 999 then return ">999 %" end
@@ -100,8 +93,7 @@ function K.gainText(e)
     return (e.upgrade and GREEN or GREY) .. ("%+d"):format(math.floor(e.gain + 0.5)) .. "|r"
 end
 
--- Shift or Ctrl on an item: the client's modified click (link into the chat, dressing room, as the
--- player's key bindings say); Ctrl the client does not take opens the dressing room itself.
+-- Shift or Ctrl on an item: the client's modified click (link, dressing room); a Ctrl it does not take opens the dressing room itself.
 function K.modifiedClick(id)
     if not id then return false end
     local ctrl = IsControlKeyDown and IsControlKeyDown() or false
@@ -112,8 +104,8 @@ function K.modifiedClick(id)
     return true
 end
 
--- An item's tooltip at owner; true when Amisia wrote it from its scan (with the sources), the client having nothing yet.
--- Once the item is loaded, the owner's OnEnter builds the whole tooltip again, with the lines the page adds (F-334).
+-- An item's tooltip at owner; true when Amisia wrote it from its scan because the client has nothing yet.
+-- Once the item loads, the owner's OnEnter rebuilds the tooltip with the page's lines (F-334).
 function K.itemTooltip(owner, id)
     if not id then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
@@ -143,25 +135,21 @@ function K.col(parent, x, w, label, template)
     return fs
 end
 
--- The menu of an item row when the module Ausrüstung is not there: only the link (its pages add
--- wish, exclude and the map, ns.GearPageKit.menuEntries).
+-- Item row menu without the module Ausrüstung: only the link.
 function K.menuEntries(e)
     local id = e and e.id
     if not id then return {} end
     return { { L["Link in den Chat"], function() W.InsertLink(K.linkOf(id)) end } }
 end
 
----------------------------------------------------------------------------
 -- Item names that arrive late
----------------------------------------------------------------------------
--- The pages whose rows show item names (their key: true); ITEM_NAMES fires before the refresh, so a
--- page can drop what it built from the names (the gear page's wishlist sorted by name).
+-- Pages whose rows show item names (key: true); ITEM_NAMES fires before the refresh so a page can drop name-sorted data.
 local watched = {}
 function K.WatchNames(page) watched[page] = true end
 
 local namesDue = false
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
-    -- success false: the server cannot describe it, its name never comes (a refresh would ask again, in a loop)
+    -- success false: the server cannot describe it, a refresh would ask again in a loop
     if not nameMissing or namesDue or ns.Plain(success) == false then return end
     namesDue = true
     C_Timer.After(0.3, function()
@@ -173,12 +161,8 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
     end)
 end)
 
----------------------------------------------------------------------------
--- F-245 (D-176): "Ausziehen" in the client's dressing room (DressUpFrame, Forever's mainline one: the
--- player actor of its ModelScene; an older client's DressUpModel). The button sits above "Zurücksetzen" (in
--- the row it would cover the link button of the narrow window); a click undresses the try-on model, the
--- client's own "Zurücksetzen" dresses it again. Nothing else of the frame is touched.
----------------------------------------------------------------------------
+-- F-245 (D-176): "Ausziehen" in the client's dressing room (DressUpFrame; older clients DressUpModel). Sits above
+-- "Zurücksetzen" (the row would cover the link button of the narrow window); touches nothing else of the frame.
 local function undressModel()
     local f = _G.DressUpFrame
     local scene = f and f.ModelScene

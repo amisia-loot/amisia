@@ -1,19 +1,13 @@
--- Amisia: who of the guild holds the reagents that bind when picked up (F-242, D-177, spec
--- docs/specs/2026-11-28-gebundene-materialien.md). Demonic Runes, Blood of Heroes, Ogre Tannin ... cannot be bought or
--- mailed: whoever holds them has to craft with them himself. Which reagents bind, the data says (ns.PROF_BOP, the
--- reagents of ProfessionData with ItemSparse.Bonding 1, outside the lazy table so nothing here builds the profession
--- data, D-28).
---
--- The own count: the current character live (Route.Have: bags, and the bank once it was seen), the other own
--- characters of this guild from AmisiaDB.prof.bags (F-159, saved on logout and at the bank). The message PB goes to
--- the guild 60 to 180 s after the login when there is something to say (or the last one said something), and after
--- an own change at most every 5 minutes: "1", then up to 10 entries "<character>:<item>=<count>[,...]" (no entry:
--- nothing held any more). Never in the lockdown or a battleground, nothing inside an instance (5 to 15 s after the
--- way out), sharing off (prof.bopShare) sends nothing. A receiver keeps only members' messages, only names of the
--- roster, never an own character; an item outside the data's list, a count out of 1-999, more than 7 items of one
--- character or 10 characters drop the whole message. Each message replaces what that sender said before; a
--- character's own report is not replaced by another sender's.
---
+-- Amisia: who of the guild holds the reagents that bind when picked up (F-242, D-177, docs/specs/2026-11-28-gebundene-materialien.md).
+-- Demonic Runes, Blood of Heroes, Ogre Tannin ... cannot be bought or mailed: whoever holds them must craft with them
+-- himself. The data says which bind (ns.PROF_BOP, ItemSparse.Bonding 1, outside the lazy table so nothing here builds the profession data, D-28).
+-- The own count: the current character live (Route.Have: bags, and the bank once seen), the other own characters of this
+-- guild from AmisiaDB.prof.bags (F-159). The message PB goes to the guild 60 to 180 s after login when there is something to
+-- say (or the last one said something), and after an own change at most every 5 minutes: "1", then up to 10 entries
+-- "<character>:<item>=<count>[,...]" (no entry: nothing held any more). Never in the lockdown or a battleground, nothing
+-- inside an instance (5 to 15 s after the way out), sharing off (prof.bopShare) sends nothing. A receiver keeps only members'
+-- messages, only roster names, never an own character; an item outside the data's list, a count outside 1-999, more than 7
+-- items of one character or 10 characters drop the whole message. A message replaces what that sender said before; a character's own report is not replaced by another sender's.
 -- AmisiaDB.prof.bopHeard = { [name] = { by = sender, at = epoch heard, [item] = count } } (14 days, 300 names)
 -- AmisiaDB.prof.bopSent = true while the last PB named something (the next login then says it again, or "nothing")
 local ADDON, ns = ...
@@ -45,13 +39,11 @@ local function changed()
     ns.FireSoon("PROF_BOUND")
 end
 
--- Whether a reagent binds when picked up.
 function B.IsBound(item)
     local l = list()
     return l ~= nil and l[tonumber(item) or 0] == true
 end
 
--- The bound reagents, sorted.
 function B.Items()
     local out = {}
     for item in pairs(list() or {}) do out[#out + 1] = item end
@@ -82,11 +74,8 @@ local function myName()
     return validName(n) and n or nil
 end
 
----------------------------------------------------------------------------
 -- The own counts
----------------------------------------------------------------------------
--- The own characters of this guild with the bound reagents they hold: { { name, current, items = { [item] = n } } },
--- the current character first; characters holding none left out.
+-- The own characters of this guild with the bound reagents they hold: { { name, current, items = { [item] = n } } }, the current first; characters holding none left out.
 function B.Own()
     local out = {}
     local items = B.Items()
@@ -127,11 +116,8 @@ function B.Own()
     return out
 end
 
----------------------------------------------------------------------------
 -- The message PB
----------------------------------------------------------------------------
--- The fields of the own PB: "1", then "<character>:<item>=<n>,..." (at most 10, 7 items each, what does not fit
--- 250 bytes left out); just "1" when nothing is held.
+-- The fields of the own PB: "1", then "<character>:<item>=<n>,..." (at most 10, 7 items each, what does not fit 250 bytes left out); just "1" when nothing is held.
 function B.Fields()
     local fields = { "1" }
     local size = #tostring(ns.SYNC_PROTO) + 2 + 1 + 1
@@ -216,7 +202,6 @@ function B.Take(sender, f)
             end
         end
     end
-    -- what this sender said before and does not say any more: gone
     local dropped = false
     for name, e in pairs(heard) do
         if not kept[name] and type(e) == "table" and type(e.by) == "string" and ns.SameName(e.by, sender) then
@@ -278,14 +263,12 @@ local function trySend()
     local fields = B.Fields()
     local text = table.concat(fields, "\t")
     local p = profRoot(false)
-    -- nothing to say and nothing said last time: silent; the same as last time: silent
     if #fields < 2 and not (p and p.bopSent) then quietAt = GetTime() return false end
     if text == sentText then quietAt = GetTime() return false end
     if not ns.CommSend("PB", fields, "GUILD", nil, { low = true, when = canTalk, key = "PB:GUILD" }) then
         dueAt = GetTime() + LIM.changeGap   -- the queue refused it: try again later
         return false
     end
-    -- counted as said only once the queue took it
     sentAt, sentText = GetTime(), text
     local pr = profRoot(true)
     if pr then pr.bopSent = #fields >= 2 or nil end
@@ -314,11 +297,8 @@ ns.OnEvent("BAG_UPDATE_DELAYED", function() B.Changed() end)
 ns.OnEvent("BANKFRAME_CLOSED", function() B.Changed() end)
 C_Timer.NewTicker(LIM.tick, ns.Perf.Wrap("Ticker ProfBound", function() trySend() end))
 
----------------------------------------------------------------------------
 -- The views
----------------------------------------------------------------------------
--- Who holds a bound reagent: { { name, n, own, online, away, class } }: the own other characters first, then the
--- guild (roster names only, 14 days), online first, then the larger count, then the name.
+-- Who holds a bound reagent: { { name, n, own, online, away, class } }: the own other characters first, then the guild (roster names only, 14 days), online first, then the larger count, then the name.
 function B.Holders(item)
     item = tonumber(item)
     local out = {}
@@ -349,8 +329,7 @@ function B.Holders(item)
     return out
 end
 
--- "Kim 2 (Twink), Anna 3, Bob 1": own characters grey, online green, away orange; at most max, then "+n".
--- named: own characters to leave out ({ [name] = true }).
+-- "Kim 2 (Twink), Anna 3, Bob 1": own characters grey, online green, away orange; at most max, then "+n". named: own characters to leave out ({ [name] = true }).
 function B.Text(item, max, color, named)
     local T = ns.Theme
     local parts = {}
@@ -381,7 +360,6 @@ function B.Text(item, max, color, named)
     return table.concat(parts, ", ")
 end
 
--- The recipe's bound reagents with their holders: { { item, text } } (only those somebody holds).
 function B.ForReagents(reagents)
     local out = {}
     for _, g in ipairs(reagents or {}) do
@@ -394,7 +372,6 @@ function B.ForReagents(reagents)
     return out
 end
 
--- The item tooltip's line: "Gebunden in der Gilde: Anna 3, Bob 1", kept 10 s per item.
 local tipCache, tipRev, tipOwn = {}, -1, nil
 function B.TooltipLine(item)
     item = tonumber(item)
@@ -422,9 +399,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     end)
 end)
 
----------------------------------------------------------------------------
 -- On load: the heard table checked
----------------------------------------------------------------------------
 function ns.ProfBoundLoaded(root)
     local p = type(root) == "table" and root.prof
     if type(p) ~= "table" then return end

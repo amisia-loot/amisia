@@ -1,8 +1,7 @@
--- The quest path of any quest (F-349, D-255): its open pre-quests and itself, each as steps - take
--- it, what it asks (kill, bring, use, explore, carry along) with where, hand it in - with the state
--- the client knows (done, in the log, the log's objectives with their counts) and the next step. The
--- goals, finishers and places come from QUEST_DATA's tables S, M, O and I (tools/build_quests.py); the
--- page Quests shows the path (UI/Pages/Quests.lua), the dungeon quests' cards read the goals.
+-- The quest path of any quest (F-349, D-255): its open pre-quests and itself as steps - take it, what it asks (kill, bring, use,
+-- explore, carry along) with where, hand it in - with the client's state (done, in the log, objective counts) and the next step.
+-- Goals, finishers and places come from QUEST_DATA's tables S, M, O, I (tools/build_quests.py); the page Quests shows the path
+-- (UI/Pages/Quests.lua), the dungeon quests' cards read the goals.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -34,9 +33,6 @@ QS.TEXT = {
 }
 local T = QS.TEXT
 
----------------------------------------------------------------------------
--- The data: goals, NPCs, objects, items
----------------------------------------------------------------------------
 
 -- the module's data as it is (QS.Goals and the dungeon cards need no parsed quest index)
 local function data()
@@ -49,9 +45,8 @@ local function zoneName(map) return Q.ZoneName(map) end
 
 local thingMemo, memoData = {}, nil
 
--- An NPC ("n") or object ("o") of the data: { kind, id, name, points (Map.ParsePoints), inside
--- (uiMapID of the instance it only stands in) }, or nil. NPCs: the goals' table M, else the givers'
--- N; the name the NPC scan found in the client's language first (D-104).
+-- An NPC ("n") or object ("o") of the data: { kind, id, name, points (Map.ParsePoints), inside (uiMapID of the instance it only
+-- stands in) }, or nil. NPCs: the goals' table M, else the givers' N; the name the NPC scan found in the client's language first (D-104).
 local function thing(kind, id)
     local d = data()
     if not d or not id then return nil end
@@ -79,7 +74,6 @@ local function thing(kind, id)
 end
 QS.Thing = thing
 
--- An item's name: the client's, else the data's English one.
 local function itemName(id)
     local name = plain(call(C_Item and C_Item.GetItemInfo, id))
     if type(name) == "string" and name ~= "" then return name end
@@ -90,7 +84,6 @@ local function itemName(id)
 end
 QS.ItemName = itemName
 
--- Who drops an item and what holds it: a list of things.
 local function sourcesOf(id)
     local d = data()
     local s = d and type(d.I) == "table" and d.I[id]
@@ -102,9 +95,8 @@ local function sourcesOf(id)
     return out
 end
 
--- The goals of a quest: { ender = thing or nil, list = { { kind = "kill" | "item" | "object" |
--- "explore" | "carry", id, thing (kill, object), from (item, carry: the droppers), point (explore) } } },
--- or nil when the data has none.
+-- Goals of a quest: { ender = thing or nil, list = { { kind = "kill"|"item"|"object"|"explore"|"carry", id, thing (kill, object),
+-- from (item, carry: the droppers), point (explore) } } }, or nil when the data has none.
 local KIND = { k = "kill", i = "item", o = "object", e = "explore", s = "carry" }
 function QS.Goals(qid)
     local d = data()
@@ -136,9 +128,6 @@ function QS.Goals(qid)
     return out
 end
 
----------------------------------------------------------------------------
--- Places as text
----------------------------------------------------------------------------
 
 local function nearest(points)
     if #points == 0 then return nil end
@@ -185,9 +174,6 @@ local function names(things)
     return table.concat(out, ", ")
 end
 
----------------------------------------------------------------------------
--- The client's state of a quest in the log
----------------------------------------------------------------------------
 
 -- Whether a quest in the log is ready to hand in: C_QuestLog.IsComplete where the client has it, else the
 -- quest log's own "complete" (as the dungeon quests do, Amisia_Dungeons/Gear/Dungeons.lua).
@@ -223,14 +209,9 @@ local function bagCount(id)
     return tonumber(plain(call(f, id))) or 0
 end
 
----------------------------------------------------------------------------
--- The steps of one quest
----------------------------------------------------------------------------
 
--- the client's objective types for each goal kind
 local LOG_TYPE = { kill = "monster", item = "item", object = "object", explore = "event" }
 
--- A goal as a step: { kind, text, where, point, points, done, progress }.
 local function goalStep(g, qid, active, doneQuest)
     local st = { kind = g.kind, qid = qid }
     if g.kind == "kill" or g.kind == "object" then
@@ -280,7 +261,6 @@ function QS.QuestSteps(qid, target)
     local ready = active and isReady(qid)
     local out = { qid = qid, title = info.title, info = info, status = done and "done" or info.status, ready = ready, steps = {} }
     local steps = out.steps
-    -- take it
     local _, points, giver = Q.Start(qid)
     local take = { kind = "accept", qid = qid, done = done or active }
     if (info.rec or {}).start == "X" then
@@ -363,14 +343,10 @@ function QS.GoalLines(qid)
     return out
 end
 
----------------------------------------------------------------------------
--- The path: the open pre-quests (root first) and the quest
----------------------------------------------------------------------------
 
--- The quests to do before qid and qid itself, root first: { { qid, done, optional (a breadcrumb, or what
--- only a breadcrumb needs), oneOf (the list it is one of, need) } }. Every quest stands once. A pre-quest group
--- "n of" asks for no more once n are done; else for n of them: those in the log first, then those open to
--- take, then the rest. A done pre-quest is kept (folded on the page) and not walked further.
+-- The quests to do before qid and qid itself, root first: { { qid, done, optional (a breadcrumb or what only it needs), oneOf (the
+-- list it is one of, need) } }. Every quest stands once. A pre-quest group "n of" asks for no more once n are done; else for n:
+-- those in the log first, then open ones, then the rest. A done pre-quest is kept (folded on the page), not walked further.
 local STATUS_PICK = { active = 1, open = 2, locked = 3 }
 local function walk(qid)
     local out, seen = {}, { [qid] = true }
@@ -428,10 +404,9 @@ local function walk(qid)
     return out
 end
 
--- The quest path of qid: { target = qid, quests = { QS.QuestSteps + no (1..), optional, oneOf, target },
--- doneBefore (done pre-quests, folded), cut (earlier ones left out), next (the first open step of a
--- quest that is not optional, with .quest), done, total (the quests that count) }. nil for a quest the
--- data does not know.
+-- Quest path of qid: { target = qid, quests = { QS.QuestSteps + no (1..), optional, oneOf, target }, doneBefore (done pre-quests,
+-- folded), cut (earlier ones left out), next (first open step of a non-optional quest, with .quest), done, total }. nil for an
+-- unknown quest.
 function QS.Path(qid)
     qid = tonumber(qid)
     if not (qid and ns.QuestState(qid)) then return nil end
@@ -485,14 +460,12 @@ function QS.Path(qid)
     return path
 end
 
--- Sets the map target to a step's place: true, or nil and why.
 function QS.Go(st)
     if not (st and st.point) then return nil, L["Für diesen Schritt kennt Amisia keinen Ort."] end
     if not ns.MapSetPoint then return nil, L["Keine Kartendaten für diesen Client."] end
     return ns.MapSetPoint(st.point, st.label or st.text, st.key)
 end
 
--- Sets the target and opens the world map there.
 function QS.ShowOnMap(st)
     local ok, why = QS.Go(st)
     if not ok then return nil, why end

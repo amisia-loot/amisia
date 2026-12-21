@@ -1,21 +1,14 @@
--- Amisia sync: the running raid kept by one client, the keeper (the loot lead with officer rank),
--- who sends it after every change as one whole snapshot with a revision and a checksum. The public
--- part (awards without notes, tombstones, the keeper's plus-one) goes to the raid, the officer part
--- (notes, first winners, the bench, kill headers) by whisper to every verified officer. Followers
--- compare the keeper's state (ST) with their own and ask (RQ) when it differs. Only verified
--- officers of the own guild in the own group count as keepers; what a message says about its
--- sender is never trusted. Nothing is merged step by step: a snapshot is checked whole and then
--- replaces the raid's awards (officers: also the bench; kills are only added).
--- Every snapshot carries the keeper's term and revision; (term, rev) orders them. A client that
--- becomes keeper first asks the raid for anything newer (gathers), adopts the newest state and
--- starts the next term above everything seen. Followers never take an older snapshot: they tell
--- the sender (NW), who gathers again. A keeper's own changes stay in a journal until a later
--- keeper's snapshot shows (by its lineage) that it has them; what it lacks goes as wishes.
+-- Raid sync: the running raid is kept by one client, the keeper (loot lead with officer rank), who sends it after every change as
+-- one whole snapshot with a revision and checksum: public part (awards, tombstones, plus-one) to the raid, officer part (notes,
+-- first winners, bench, kill headers) by whisper to verified officers. Followers compare (ST) and ask (RQ). Only verified officers
+-- of the own guild in the own group count as keepers; a message's claim about its sender is never trusted. A snapshot is checked
+-- whole and replaces the raid's awards. (term, rev) orders snapshots; a new keeper first gathers the newest state; followers never
+-- take an older one (NW). A keeper's own changes stay in a journal and go as wishes. Wire format: docs/ARCHITECTURE.md.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local CLAIM_KEEP = 900        -- seconds a claim of the keeper role holds (outside the lockdown)
+local CLAIM_KEEP = 900
 local ST_EVERY = 240          -- the keeper's only repetition in the raid
 local TICK_EVERY = 5
 local SEND_AFTER, SEND_LATEST = 3, 10
@@ -23,8 +16,8 @@ local RQ_SPREAD = 2.75        -- a request goes 0 to 3 s after the reason (the q
 local SP_FRESH = 15           -- a snapshot of this revision arrived this recently: no request
 local SO_WAIT = 20            -- seconds an officer waits for the officer part before asking
 local TAKEOVER_WAIT = 10      -- seconds a new keeper gathers (longer while the lockdown holds the queue)
-local GATHER_GAP = 20         -- seconds between two gatherings of one keeper
-local NOTICE_GAP = 20         -- seconds between two notices of a newer state to the keeper
+local GATHER_GAP = 20
+local NOTICE_GAP = 20
 local RAIDER_TERM_STEP = 8    -- a raider's notice lifts the term by at most this much
 local ANSWERS_MAX, ANSWER_WINDOW = 6, 60
 local DATA_TTL = 1800         -- snapshots wait out a boss fight in the queue
@@ -46,22 +39,22 @@ local keptKey             -- the raid key this client last kept (for the hand-ov
 local claiming, claimKey = false, nil
 local lastST
 local takeover            -- { key, token, deadline, cands, best }: a new keeper gathers newer states
-local lastGather = {}     -- key -> GetTime() of the last gathering
-local gatherDue = {}      -- key -> true: a newer state was heard of, gather again when allowed
-local noticed = {}        -- key -> GetTime() of the last notice of a newer state
+local lastGather = {}
+local gatherDue = {}
+local noticed = {}
 local sendFirst, sendToken
-local lastSent = {}       -- key -> revision this client sent last
+local lastSent = {}
 local pend = {}           -- key -> { sp, so, from, sender, token }: an officer waits for both parts
-local lastSP = {}         -- key -> { r, at }: the last snapshot of the keeper that arrived
+local lastSP = {}
 local badRev = {}         -- key -> revision of a refused snapshot (never asked for again)
-local rqBusy = {}         -- key -> true while a request waits for its random delay
-local lostAsked = {}      -- key -> own revision a lost set was asked for
+local rqBusy = {}
+local lostAsked = {}
 local warnedSize = false
 local ticker
 local stats = { applied = 0, refused = 0, wishes = 0, taken = 0, conflicts = 0 }
 
 -- wishes: changes of officers that do not keep the raid
-local OP_TTL = 1800           -- a wish waits out a boss fight in the queue
+local OP_TTL = 1800
 local RETRY_AFTER, MAX_TRIES = 30, 5
 local MAX_PENDING, MAX_CONFLICTS = 200, 20
 local FIELDS = { "name", "kind", "note", "to" }
@@ -70,7 +63,7 @@ local answered = {}       -- "sender:opid" -> { kind, fields }: the keeper's ans
 local answeredCount = 0
 local deniedSaid = {}     -- key -> true: "takes no changes" was said for this raid
 local fullSaid = {}       -- key -> true: "too many waiting changes" was said for this raid
-local flush               -- forward: sends the waiting wishes of the running raid
+local flush
 
 local function now() return GetTime() end
 local function me() return ns.UnitFullName("player") end
@@ -84,9 +77,6 @@ local function debugOnce(reason, text)
     DEFAULT_CHAT_FRAME:AddMessage("|cff999999Amisia Sync: " .. text .. "|r")
 end
 
----------------------------------------------------------------------------
--- The raid key and the running raid
----------------------------------------------------------------------------
 -- The key of a raid on every client: raid night and instance ("2026-10-05:409"), not s.id.
 function ns.RaidKey(s)
     if type(s) ~= "table" or type(s.date) ~= "string" then return nil end
@@ -102,8 +92,7 @@ local function running()
     return s, ns.RaidKey(s)
 end
 
--- The raid a snapshot of key is for: the running recording, else the newest raid with that key
--- within record.resumeHours. Never a new raid.
+-- The raid a snapshot of key is for: the running recording, else the newest raid with that key within record.resumeHours; never a new raid.
 local function sessionFor(key)
     local s, k = running()
     if s and k == key then return s end
@@ -120,15 +109,11 @@ end
 
 local function ready() return ns.RaidSyncReady() and ns.CommPacking() end
 
--- Officer view and officer rank: this client takes the officer part.
 local function officerSelf() return ns.IsOfficerView() and ns.SelfIsOfficer() end
 
----------------------------------------------------------------------------
 -- Keeper choice: the same order on every client
----------------------------------------------------------------------------
 local MASTER = (Enum and Enum.LootMethod and Enum.LootMethod.Masterlooter) or 2
 
--- The master looter as this client sees him, or nil.
 local function masterLooter()
     local _, method, partyID, raidID = ns.LootMethod()
     if method ~= MASTER then return nil end
@@ -169,7 +154,6 @@ local function selfClaims()
     return (ns.IsLootLead() and ns.SelfIsOfficer(true)) and true or false
 end
 
--- A claim of name counts as fresh again (any keeper traffic of his).
 local function touchClaim(name)
     local c = type(name) == "string" and claims[name:lower()]
     if c then c.at = now() end
@@ -191,7 +175,6 @@ local function candidates(key)
     return out
 end
 
--- The keeper of key and his rank, or nil.
 local function elect(key)
     local ml = masterLooter()
     local best, bestRank
@@ -202,12 +185,9 @@ local function elect(key)
     return best, bestRank
 end
 
----------------------------------------------------------------------------
 -- Terms, revisions and the lineage
----------------------------------------------------------------------------
 local function whole(v, hi) return type(v) == "number" and v == math.floor(v) and v >= 0 and v <= hi end
 
--- The keeper term and the revision of the state of s (0 without one).
 local function termOf(s)
     local sync = type(s) == "table" and type(s.sync) == "table" and s.sync or nil
     return sync and whole(sync.term, MAX_TERM) and sync.term or 0
@@ -216,13 +196,11 @@ local function revOf(s)
     local sync = type(s) == "table" and type(s.sync) == "table" and s.sync or nil
     return sync and whole(sync.rev, MAX_REV) and sync.rev or 0
 end
--- Whether the own state was taken without the officer part (s.sync.pub, see apply).
 local function pubOnly(s) return type(s) == "table" and type(s.sync) == "table" and s.sync.pub == true end
--- The revision a new keeper gathers against: one below the own when that lacks the officer part,
--- so an officer holding the same revision whole sends it.
+-- The revision a new keeper gathers against: one below the own when that lacks the officer part, so an officer holding the
+-- same revision whole sends it.
 local function gatherRev(s) return pubOnly(s) and math.max(0, revOf(s) - 1) or revOf(s) end
 
--- (e1, r1) against (e2, r2): -1 older, 0 the same, 1 newer.
 local function order(e1, r1, e2, r2)
     if e1 ~= e2 then return e1 < e2 and -1 or 1 end
     if r1 ~= r2 then return r1 < r2 and -1 or 1 end
@@ -235,9 +213,9 @@ local function noteSeen(key, e, r, name)
     if not cur or order(e, r, cur.e, cur.r) > 0 then seen[key] = { e = e, r = r, name = name } end
 end
 
--- The lineage of a state: lower keeper name -> { term, rev }, the newest term of that keeper the
--- state descends from and the revision it has of it. A keeper's state always holds its own earlier
--- changes and its revisions only rise, so one entry per keeper tells everything it contains.
+-- The lineage of a state: lower keeper name -> { term, rev }, the newest term of that keeper it descends from and its
+-- revision of it. A keeper's state always holds its own earlier changes and revisions only rise, so one entry per keeper
+-- tells everything it contains.
 local function lineage(s)
     if type(s.sync.lin) ~= "table" then s.sync.lin = {} end
     return s.sync.lin
@@ -248,14 +226,12 @@ local function linOk(name, v)
         and whole(v[2], MAX_REV)
 end
 
--- Puts (term e, revision r) of keeper name into lin when it is newer than what lin has.
 local function linNote(lin, name, e, r)
     local low = tostring(name):lower()
     local cur = lin[low]
     if not linOk(low, cur) or order(e, r, cur[1], cur[2]) > 0 then lin[low] = { e, r } end
 end
 
--- The lineage as it goes over the wire: { term, keeper, rev }, the newest terms first, 16 keepers.
 local function linWire(lin)
     local out = {}
     for name, v in pairs(type(lin) == "table" and lin or {}) do
@@ -275,21 +251,16 @@ local function linFrom(l)
     return out
 end
 
--- The keeper marks its own term in the lineage of its state.
 local function stamp(s)
     linNote(lineage(s), me(), termOf(s), revOf(s))
 end
 
--- Whether lineage lin contains a journal entry of this client: a later own term, or the same
--- term up to the entry's revision.
 local function included(lin, e)
     local v = type(lin) == "table" and lin[me():lower()]
     if not linOk("x", v) or not whole(e.term, MAX_TERM) or not whole(e.rev, MAX_REV) then return false end
     return v[1] > e.term or (v[1] == e.term and v[2] >= e.rev)
 end
 
--- The raid day of a date as the earliest and latest time a snapshot may name (the day minus one,
--- plus two days), or nil.
 local function dayRange(date)
     local y, mo, d = tostring(date or ""):match("^(%d+)%-(%d+)%-(%d+)$")
     if not y then return nil end
@@ -298,23 +269,17 @@ local function dayRange(date)
     return day - 86400, day + 3 * 86400
 end
 
----------------------------------------------------------------------------
--- The snapshot
----------------------------------------------------------------------------
 local function num(v) return tonumber(v) or 0 end
--- free text of the own data for a snapshot: no bars or control characters, at most max bytes
 local function plainText(v, max)
     v = tostring(v or "?"):gsub("[%c|]", "")
     if #v > max then v = v:sub(1, max) end
     return v ~= "" and v or "?"
 end
 
--- The snapshot of raid s: the public part sp and the officer part so (see the design for the
--- positional fields). sp.h is the checksum over both.
+-- The snapshot of raid s: public part sp and officer part so (positional fields: see the design). sp.h is the checksum over both.
 function ns.SyncBuild(s)
     local key = ns.RaidKey(s)
     local sync = type(s.sync) == "table" and s.sync or {}
-    -- whole seconds, as the export writes them
     local function sec(v) return math.floor(num(v)) end
     local t0 = sec(s.start)
     local a, g, n = {}, {}, {}
@@ -332,9 +297,8 @@ function ns.SyncBuild(s)
         extra(x)
     end
     local plus, count = { s = ns.PlusScope and ns.PlusScope() or "raid", n = {} }, 0
-    -- one line per player under the main and under every linked alt, so a raider without the alt
-    -- list finds the number under the name it plays now. Under the cap every player's main comes
-    -- first, then the names that won, then the other linked alts (each pass in plus order).
+    -- one line per player under the main and every linked alt, so a raider without the alt list finds the number under the name
+    -- he plays now. Under the cap each player's main first, then the names that won, then the other linked alts.
     local function put(name, c)
         if count < MAX_PLUS and plus.n[name] == nil then
             plus.n[name] = c
@@ -353,7 +317,6 @@ function ns.SyncBuild(s)
             for _, name in ipairs(others) do put(name, e.n) end
         end
     end
-    -- the bench as Bench.lua keeps it: at most 40, the earliest first
     local b, benched = {}, {}
     for name, e in pairs(type(s.bench) == "table" and s.bench or {}) do
         if type(e) == "table" then benched[#benched + 1] = { name = name, e = e, t = sec(e.t ~= nil and e.t or s.start) } end
@@ -366,8 +329,8 @@ function ns.SyncBuild(s)
         local e = benched[i].e
         b[benched[i].name] = { benched[i].t, e.class or "", e.self and 1 or 0, e.by or "-", e.note or "" }
     end
-    -- kill headers within the raid's days; above 400 the oldest wipes stay out (every recorder
-    -- reads its boss fights itself, the site joins them), then the oldest kills
+    -- kill headers within the raid's days; above 400 the oldest wipes stay out (every recorder reads its fights itself, the site
+    -- joins them), then the oldest kills
     local lo, hi = dayRange(s.date)
     local x = {}
     for _, k in ipairs(ns.Kills and ns.Kills(s) or {}) do
@@ -400,8 +363,8 @@ local function row(tag, r, last)
     return table.concat(parts, "\t")
 end
 
--- The checksum of a snapshot: a fixed text of the awards and tombstones (by id, with note, first
--- winner and "by hand" of the officer part), the bench (by name) and the kill headers.
+-- The checksum of a snapshot: a fixed text of the awards and tombstones (by id, with note, first winner and "by hand" of the
+-- officer part), the bench (by name) and the kill headers.
 function ns.SyncHashOf(sp, so)
     local n = so and so.n or {}
     local lines = {}
@@ -425,9 +388,6 @@ function ns.SyncHashOf(sp, so)
     return ns.Checksum(table.concat(lines, "\n"))
 end
 
----------------------------------------------------------------------------
--- Checking a snapshot: whole or not at all
----------------------------------------------------------------------------
 local function text(v, max) return type(v) == "string" and #v <= max and not v:find("[%c|]") end
 local function nameOk(v) return text(v, 48) and ns.FullName(v) ~= nil end
 local function int(v, lo, hi) return type(v) == "number" and v == math.floor(v) and v >= lo and v <= hi end
@@ -435,7 +395,6 @@ local function idOk(v) return type(v) == "string" and #v == 12 and v:match("^%x+
 local function noteOk(v, max) return v == "" or (type(v) == "string" and ns.CleanNote(v, max) == v) end
 local function flag(v) return v == 0 or v == 1 end
 
--- A list 1..n (n <= max) of a table, else nil.
 local function isList(v, max)
     if type(v) ~= "table" then return nil end
     local n = 0
@@ -468,8 +427,8 @@ local WHY_TEXT = {
 }
 local function whyText(why) return WHY_TEXT[why] or tostring(why) end
 
--- true, or nil and the reason. so may be nil (a raider checks the public part alone); with so the
--- checksum is checked too. s: the raid it is for (its key must match).
+-- true, or nil and the reason. so may be nil (a raider checks the public part alone); with so the checksum is checked too. s:
+-- the raid it is for (its key must match).
 function ns.SyncCheck(sp, so, s)
     if type(sp) ~= "table" then return nil, "Daten" end
     local key = sp.k
@@ -539,9 +498,7 @@ function ns.SyncCheck(sp, so, s)
     return true
 end
 
----------------------------------------------------------------------------
 -- Applying a snapshot: new tables first, then the swap; s and its lists keep their identity
----------------------------------------------------------------------------
 local function sameKill(k, r)
     if (k.ok and 1 or 0) ~= r[5] then return false end
     if r[1] ~= 0 then
@@ -557,7 +514,6 @@ local function fill(list, items)
     for i, v in ipairs(items) do list[i] = v end
 end
 
--- Puts own entries the snapshot does not know into a list by their time, without moving the rest.
 local function insertByTime(out, x)
     local pos = #out + 1
     for j, o in ipairs(out) do
@@ -566,18 +522,16 @@ local function insertByTime(out, x)
     table.insert(out, pos, x)
 end
 
-local relayer, firstWishes   -- forward: the own waiting wishes on a new snapshot
-local journalToWishes        -- forward: a former keeper's changes the new state lacks
+local relayer, firstWishes
+local journalToWishes
 
 local function apply(s, sp, so, from)
     local t0 = sp.t0
     local n = so and so.n or {}
-    -- the first snapshot of this raid, or of a new keeper
     local first = type(s.sync) ~= "table" or not s.sync.keeper or not ns.SameName(s.sync.keeper, from)
     local known = {}
     for _, r in ipairs(sp.a) do known[r[1]] = true end
     for _, r in ipairs(sp.g) do known[r[1]] = true end
-    -- the swap: the award tables of the same id keep their identity
     local pool = {}
     for _, x in ipairs(s.awards or {}) do if x.id then pool[x.id] = x end end
     for _, x in ipairs(s.gone or {}) do if x.id then pool[x.id] = x end end
@@ -588,9 +542,8 @@ local function apply(s, sp, so, from)
             x.orig = e[2] ~= "" and e[2] or nil
             x.manual = e[3] == 1 or nil
         elseif not so and pool[x.id] then
-            -- the public part alone knows no officer fields: what this client holds stays (an
-            -- officer in the raider view would else lose them and send them lost as the next
-            -- keeper; audit 2026-11-07)
+            -- the public part alone knows no officer fields: what this client holds stays (an officer in the raider view would else
+            -- lose them and send them lost as the next keeper; audit 2026-11-07)
             local old = pool[x.id]
             x.note, x.orig, x.manual = old.note, old.orig, old.manual
         end
@@ -608,14 +561,12 @@ local function apply(s, sp, so, from)
         extra(x)
         newG[#newG + 1] = x
     end
-    -- what only this client has stays (an award made by hand before a keeper was there)
     for _, x in ipairs(s.awards or {}) do
         if not known[x.id] then insertByTime(newA, x) end
     end
     for _, x in ipairs(s.gone or {}) do
         if not known[x.id] then newG[#newG + 1] = x end
     end
-    -- the own entries the first snapshot does not have go to the keeper as wishes
     local ownA, ownB = {}, {}
     if first then
         for _, x in ipairs(s.awards or {}) do
@@ -651,7 +602,6 @@ local function apply(s, sp, so, from)
                 if sameKill(k, r) then found = true break end
             end
             if not found then
-                -- without who was there: every recorder reads that itself, the site joins them
                 addKills[#addKills + 1] = { enc = r[1], name = r[2], start = r[3], t = r[4], ok = r[5] == 1, size = r[6], diff = r[7],
                                             src = r[8], n = r[9], who = {} }
             end
@@ -689,14 +639,12 @@ local function apply(s, sp, so, from)
     s.sync = type(s.sync) == "table" and s.sync or {}
     s.sync.key, s.sync.rev, s.sync.hash, s.sync.keeper, s.sync.at, s.sync.plus = sp.k, sp.r, sp.h, from, time(), plus
     s.sync.term = sp.e
-    -- a state taken without the officer part: the checksum is the keeper's, but this client lacks
-    -- the officer fields (officer view: asked for again; a new keeper gathers them first)
+    -- a state taken without the officer part: the checksum is the keeper's, but this client lacks the officer fields (officer
+    -- view: asked for again; a new keeper gathers them first)
     s.sync.pub = (not so) or nil
     if so then s.sync.lin = linFrom(so.l) end
     stats.applied = stats.applied + 1
-    -- a former keeper: its changes the new keeper's state lacks go to him as wishes
     if role ~= "keeper" and so then journalToWishes(s) end
-    -- what this officer did and the keeper has not confirmed yet stays visible on top
     relayer(s)
     if first then firstWishes(s, ownA, ownB) end
     if role == "follower" then flush() end
@@ -704,9 +652,6 @@ local function apply(s, sp, so, from)
     ns.Fire("SYNC_STATE")
 end
 
----------------------------------------------------------------------------
--- Sending
----------------------------------------------------------------------------
 local function stFields(s, key, claim)
     local sync = s and type(s.sync) == "table" and s.sync or nil
     local flags = "-"
@@ -727,8 +672,6 @@ local function sendST(s, key, claim, target)
     if claim then lastST = now() end
 end
 
--- The snapshot of s into the raid, the officer part to every officer client of the group, then
--- the keeper's state.
 local function broadcast(s)
     local key = ns.RaidKey(s)
     if not key or not ready() then return end
@@ -736,7 +679,7 @@ local function broadcast(s)
     stamp(s)
     local sp, so = ns.SyncBuild(s)
     s.sync.key, s.sync.hash, s.sync.keeper, s.sync.at = key, sp.h, me(), time()
-    s.sync.pub = nil   -- the keeper's own state is the raid's
+    s.sync.pub = nil
     local ok, why = ns.CommSendBlob("SP", key, sp, "RAID", nil, { key = "SP:" .. key, ttl = DATA_TTL })
     if not ok then
         if why == L["Daten zu groß."] and not warnedSize then   -- Comm's reason (translated)
@@ -769,12 +712,9 @@ local function schedule(s, soon)
     end)
 end
 
----------------------------------------------------------------------------
--- Roles: keeper, follower; taking over and handing over
----------------------------------------------------------------------------
 local update
-local adopt, onOP   -- forward: the new keeper's own wishes; a wish at the keeper
-local replayOwn     -- forward: an own journal entry on an adopted state
+local adopt, onOP
+local replayOwn
 
 local function journal(s)
     if type(s.sync.mine) ~= "table" then s.sync.mine = {} end
@@ -794,7 +734,6 @@ local function finishTakeover()
     local old = journal(s)
     local own = lineage(s)[me():lower()]
     local ownRev = revOf(s)
-    -- the newest state gathered, when it is newer than the own: taken like a follower takes it
     local best, from = t and t.key == key and t.best, nil
     if best and order(best.sp.e, best.sp.r, termOf(s), gatherRev(s)) > 0 and ns.SyncCheck(best.sp, best.so, s) then
         apply(s, best.sp, best.so, best.from)
@@ -802,7 +741,6 @@ local function finishTakeover()
     end
     local replay = {}
     if from then
-        -- own changes the adopted state lacks are made again on it; the rest it has
         local lin = lineage(s)
         s.sync.mine = {}
         for _, e in ipairs(old) do
@@ -810,28 +748,26 @@ local function finishTakeover()
         end
         if linOk("x", own) then linNote(lin, me(), own[1], own[2]) end
     end
-    -- the term and the revision carry on above everything seen (the revision also above the
-    -- own), so no follower takes the new state for old
+    -- the term and revision carry on above everything seen (the revision also above the own), so no follower takes the new state
+    -- for old
     local sn = seen[key]
     s.sync.term = math.min(MAX_TERM, math.max(termOf(s), sn and sn.e or 0) + 1)
     s.sync.rev = math.min(MAX_REV, math.max(revOf(s), ownRev, sn and sn.r or 0) + 1)
     s.sync.keeper = me()
     stamp(s)
-    -- what this client changed as a follower holds now: its wishes are the keeper's own changes
     adopt(s)
     for _, e in ipairs(replay) do replayOwn(s, key, e, from) end
     sendToken, sendFirst = nil, nil
     broadcast(s)
-    -- wishes of other officers that came while taking over
     local list = deferred
     deferred = {}
     for _, d in ipairs(list) do onOP(d[1], d[2], d[3], d[4]) end
 end
 
--- A new keeper gathers first: it asks the raid (and by whisper every officer it knows and the old
--- keeper) for any state newer than its own, waits 10 s (in the lockdown until 10 s after it), takes
--- the newest it got and only then sends its own, one term above everything seen. So a keeper that
--- missed changes (a relog, a lost connection, a keeper change) never sends an older raid over them.
+-- A new keeper gathers first: it asks the raid (and by whisper every officer it knows and the old keeper) for any state newer
+-- than its own, waits 10 s (in the lockdown until 10 s after it), takes the newest and only then sends its own, one term
+-- above everything seen. So a keeper that missed changes (relog, lost connection, keeper change) never sends an older raid
+-- over them.
 local function beginKeeper(s, key, old)
     keptKey = key
     lastGather[key], gatherDue[key] = now(), nil
@@ -849,8 +785,6 @@ local function beginKeeper(s, key, old)
     whisper(old)
     for _, name in pairs(officers) do whisper(name) end
     whisper(seen[key] and seen[key].name)
-    -- every officer asked by whisper answers (his state, or a notice that he has nothing newer):
-    -- when all did, the gathering ends early
     takeover.asked = asked
     local function wait()
         if not takeover or takeover.token ~= token then return end
@@ -858,11 +792,11 @@ local function beginKeeper(s, key, old)
         if now() >= takeover.deadline then return finishTakeover() end
         C_Timer.After(1, wait)
     end
-    wait = ns.Perf.Wrap("Timer Sync takeover", wait)   -- re-arms itself: /amisia leistung (F-184)
+    -- re-arms itself: /amisia leistung (F-184)
+    wait = ns.Perf.Wrap("Timer Sync takeover", wait)
     C_Timer.After(1, wait)
 end
 
--- An asked officer answered the gathering; the last answer ends it.
 local function gatherAnswered(name)
     local t = takeover
     if not t or not t.asked or not t.asked[name:lower()] then return end
@@ -870,7 +804,6 @@ local function gatherAnswered(name)
     if next(t.asked) == nil then finishTakeover() end
 end
 
--- A newer state was heard of while keeping: gather again (at most every 20 s).
 local function regather()
     local s, key = running()
     if role ~= "keeper" or not s or key ~= roleKey or takeover or not gatherDue[key] then return end
@@ -883,8 +816,8 @@ local function regather()
     beginKeeper(s, key, nil)
 end
 
--- A state of key (term e, revision r) from name: a keeper that is behind gathers again. Officers
--- count with their term; a raider's notice lifts the term by at most 8.
+-- A state of key (term e, revision r) from name: a keeper that is behind gathers again. Officers count with their term; a
+-- raider's notice lifts the term by at most 8.
 local function heardNewer(key, e, r, name, officer)
     local s, k = running()
     if role ~= "keeper" or not s or k ~= key or roleKey ~= key then return end
@@ -936,12 +869,10 @@ update = function()
     if newRole == "keeper" and (oldRole ~= "keeper" or key ~= oldKey) then
         beginKeeper(s, key, oldKey == key and oldKeeper or nil)
     end
-    -- a keeper now (or another one): the waiting wishes go to him
     if newRole == "follower" then flush() end
     ns.Fire("SYNC_STATE")
 end
 
--- The keeper of the running raid (nil: none, or no recording).
 function ns.SyncKeeperName()
     local _, key = running()
     if not key or key ~= roleKey then return nil end
@@ -956,14 +887,10 @@ function ns.SyncStats()
     return out
 end
 
----------------------------------------------------------------------------
--- Changes of the keeper: Awards.lua, Bench.lua and RaidLog.lua report every change here
----------------------------------------------------------------------------
--- op: "add" (info.a), "edit" (info.id, info.fields, info.was), "delete", "restore" (info.id),
--- "rename" (info.from, info.to, info.ids), "bench+" (info.name, info.e), "bench-" (info.name),
--- "kill+" (info.k), "kill-" (info.k). On the keeper a change of the running raid counts the
--- award's revision (a.v) and the raid's (rev) and plans a snapshot; on an officer that does not
--- keep the raid (or takes it over right now) it becomes a wish to the keeper.
+-- Changes of the keeper: Awards.lua, Bench.lua and RaidLog.lua report every change here. op: "add" (info.a), "edit" (info.id,
+-- info.fields, info.was), "delete", "restore" (info.id), "rename" (info.from, info.to, info.ids), "bench+" (info.name, info.e),
+-- "bench-" (info.name), "kill+"/"kill-" (info.k). On the keeper a change of the running raid counts the award's revision (a.v)
+-- and the raid's (rev) and plans a snapshot; on an officer that does not keep the raid it becomes a wish to the keeper.
 local wishFrom, wishesOf, remember
 function ns.SyncNote(op, s, info)
     if ns.AwardsIsQuiet and ns.AwardsIsQuiet() then return end
@@ -976,7 +903,6 @@ function ns.SyncNote(op, s, info)
         return
     end
     s.sync = type(s.sync) == "table" and s.sync or {}
-    -- the change as a wish for the journal, on the award's revision before it
     local ws = wishesOf(s, op, info)
     local bases = {}
     for i, w in ipairs(ws) do
@@ -998,13 +924,10 @@ function ns.SyncNote(op, s, info)
     schedule(s)
 end
 
----------------------------------------------------------------------------
 -- Wishes: an officer's change goes to the keeper, who decides and sends the result
----------------------------------------------------------------------------
--- A wish waits in s.sync.pending as { opid, op, base, t, tries, at, to }: op is the change in the
--- own form ({ op = "add", id, a } | { op = "edit", id, fields, was } | { op = "delete", id, was } |
--- { op = "restore", id, fields } | { op = "bench+", name, e } | { op = "bench-", name } |
--- { op = "kill+" | "kill-", k }), base the award's revision it was made on, at and to when and to
+-- A wish waits in s.sync.pending as { opid, op, base, t, tries, at, to }: op is the change in the own form ({ op = "add", id,
+-- a } | { op = "edit", id, fields, was } | { op = "delete", id, was } | { op = "restore", id, fields } | { op = "bench+", name,
+-- e } | { op = "bench-", name } | { op = "kill+"|"kill-", k }), base the award's revision it was made on, at/to when and to
 -- whom it went last. fields and was hold name, kind, note and to (false: no value).
 local function copy(t)
     local c = {}
@@ -1014,8 +937,8 @@ end
 
 local serverTime = ns.ServerTime
 
--- A wish id: the time and a running number (no draw from math.random, whose sequence the award
--- ids use). Unique per client; the keeper keeps answers per sender and id.
+-- A wish id: the time and a running number (no math.random, whose sequence the award ids use). Unique per client; the keeper
+-- keeps answers per sender and id.
 local opSeq
 local function newOpid(s)
     opSeq = (opSeq or math.floor(now() * 1000)) % 65536 + 1
@@ -1031,7 +954,6 @@ end
 
 local function syncOf(s)
     if type(s.sync) ~= "table" then s.sync = {} end
-    -- a table without its key is dropped on load
     s.sync.key = s.sync.key or ns.RaidKey(s)
     return s.sync
 end
@@ -1047,7 +969,6 @@ local function awardCopy(a)
              to = a.to or "player", note = a.note, orig = a.orig, manual = a.manual and true or nil }
 end
 
--- name, kind, note and to of an award (false: no value)
 local function fieldsOf(a)
     local out = {}
     for _, k in ipairs(FIELDS) do
@@ -1061,7 +982,6 @@ local function norm(v)
     return tostring(v)
 end
 
--- fields for ns.EditAward: no value means an empty note
 local function editFields(f)
     local out = {}
     for k, v in pairs(type(f) == "table" and f or {}) do
@@ -1074,7 +994,6 @@ local function editFields(f)
     return out
 end
 
--- Whether a waiting wish touches award id.
 local function waitingFor(s, id)
     local list = type(s) == "table" and type(s.sync) == "table" and type(s.sync.pending) == "table" and s.sync.pending or {}
     for _, p in ipairs(list) do
@@ -1083,7 +1002,6 @@ local function waitingFor(s, id)
     return false
 end
 
--- The wish as it goes over the wire (positional award, fields as strings).
 local function wire(key, p)
     local o = p.op
     local t = { k = key, o = p.opid, b = num(p.base), op = o.op, id = o.id }
@@ -1123,9 +1041,8 @@ local function sendWish(key, p)
     end
 end
 
--- Sends the waiting wishes of the running raid to the keeper: unsent ones and those of an earlier
--- keeper at once, others again 30 s after the last try (5 tries; force starts them anew). In the
--- lockdown the queue holds them and no tries are used up.
+-- Sends the waiting wishes of the running raid to the keeper: unsent ones and those of an earlier keeper at once, others
+-- again 30 s after the last try (5 tries; force starts anew). In the lockdown the queue holds them and no tries are used up.
 -- A waiting wish as this client wrote it (the saved file may have been edited by hand).
 local NEEDS = { add = "a", ["bench+"] = "e", ["kill+"] = "k", ["kill-"] = "k" }
 local function wellFormed(p)
@@ -1154,7 +1071,6 @@ flush = function(force)
     end
 end
 
--- An unsent wish of the same award or bench name takes a new change in (nothing went yet).
 local function merge(list, s, w)
     for i = #list, 1, -1 do
         local p = list[i]
@@ -1163,7 +1079,6 @@ local function merge(list, s, w)
             if num(p.tries) > 0 then return false end
             if o.op == "add" then
                 local a, _, gone = ns.FindAward(s, w.id)
-                -- the keeper never knew it: an addition taken back goes nowhere
                 if w.op == "delete" or gone or not a then
                     table.remove(list, i)
                     return true
@@ -1189,7 +1104,6 @@ local function merge(list, s, w)
     return false
 end
 
--- Puts a wish into the waiting list and sends it (base: the award's revision, unless given).
 local function queueWish(s, key, w, base, noMerge)
     local list = pendingOf(s)
     stats.wishes = stats.wishes + 1
@@ -1199,7 +1113,6 @@ local function queueWish(s, key, w, base, noMerge)
         while #list > MAX_PENDING do
             local old = table.remove(list, 1)
             if role == "follower" and keeperName then
-                -- the oldest goes once more, without waiting for an answer
                 sendWish(key, old)
             elseif not fullSaid[key] then
                 fullSaid[key] = true
@@ -1246,13 +1159,12 @@ wishesOf = function(s, op, info)
     return { w }
 end
 
--- A change of this officer as wishes to the keeper.
 wishFrom = function(s, key, op, info)
     for _, w in ipairs(wishesOf(s, op, info)) do queueWish(s, key, w) end
 end
 
--- A change of this keeper into its journal: the wish it would be, the award's revision before it,
--- and the term and revision of the state that holds it first.
+-- A change of this keeper into its journal: the wish it would be, the award's revision before it, and the term and revision of
+-- the state that holds it first.
 remember = function(s, w, base)
     if type(w) ~= "table" then return end
     local list = journal(s)
@@ -1260,8 +1172,8 @@ remember = function(s, w, base)
     while #list > MAX_JOURNAL do table.remove(list, 1) end
 end
 
--- A former keeper's journal on the state of the new keeper: what its lineage holds is done, the
--- rest goes to the new keeper as wishes (edits and deletions too, on their old revision).
+-- A former keeper's journal on the new keeper's state: what its lineage holds is done, the rest goes to the new keeper as
+-- wishes (edits and deletions too, on their old revision).
 journalToWishes = function(s)
     local list = type(s.sync) == "table" and s.sync.mine
     if type(list) ~= "table" or #list == 0 then return end
@@ -1280,7 +1192,6 @@ journalToWishes = function(s)
     while #wishes > MAX_PENDING do table.remove(wishes, 1) end
 end
 
--- One own wish on the own state (quietly: no undo step, no new wish).
 local function localApply(s, o)
     if o.op == "add" then
         if not ns.FindAward(s, o.id) then
@@ -1304,8 +1215,7 @@ local function localApply(s, o)
     end
 end
 
--- The own waiting wishes on top of a new snapshot, so the page shows what this officer did until
--- the keeper confirms or refuses it.
+-- The own waiting wishes on top of a new snapshot, so the page shows what this officer did until the keeper confirms or refuses.
 relayer = function(s)
     local list = type(s.sync) == "table" and s.sync.pending
     if type(list) ~= "table" or #list == 0 then return end
@@ -1319,9 +1229,8 @@ relayer = function(s)
     end)
 end
 
--- The first snapshot of a raid or of a new keeper: every own living award it knows neither as an
--- award nor as a tombstone, and every own bench entry it lacks, goes to the keeper as a wish
--- (unless one waits for it already). Nothing an officer entered before a keeper was there is lost.
+-- The first snapshot of a raid or of a new keeper: every own living award it knows neither as award nor tombstone, and every
+-- own bench entry it lacks, goes to the keeper as a wish (unless one waits). Nothing entered before a keeper was there is lost.
 firstWishes = function(s, ownA, ownB)
     if role ~= "follower" or not ns.IsOfficerView() or not ready() then return end
     local cur, key = running()
@@ -1341,7 +1250,6 @@ firstWishes = function(s, ownA, ownB)
     end
 end
 
--- A new keeper's own wishes are the keeper's changes now: the awards count them, nothing waits.
 adopt = function(s)
     local list = type(s.sync) == "table" and s.sync.pending
     if type(list) ~= "table" or #list == 0 then return end
@@ -1353,11 +1261,8 @@ adopt = function(s)
     s.sync.pending = {}
 end
 
----------------------------------------------------------------------------
 -- The keeper takes a wish: checked whole, applied with the book's own functions, quietly
----------------------------------------------------------------------------
--- A time of a wish: whole seconds within the raid's days, as SyncCheck wants every time of a
--- snapshot (a wish the keeper takes is in its next snapshot).
+-- A time of a wish: whole seconds within the raid's days, as SyncCheck wants every snapshot time.
 local function timeOk(v, s)
     local lo, hi = dayRange(s.date)
     return lo ~= nil and int(v, lo, hi)
@@ -1373,7 +1278,6 @@ local function parseAward(r, s)
              orig = r[9] ~= "" and r[9] or nil, manual = r[10] == 1 or nil }
 end
 
--- fields of a wish: only name, kind, note and to, each checked; nil when anything does not fit
 local function parseFields(f)
     if type(f) ~= "table" then return nil end
     local out = {}
@@ -1394,7 +1298,6 @@ local function parseFields(f)
     return out
 end
 
--- what the officer saw: only compared, never stored
 local function parseWas(w)
     local out = {}
     if type(w) ~= "table" then return out end
@@ -1404,8 +1307,8 @@ local function parseWas(w)
     return out
 end
 
--- A conflict: the award changed since the officer's revision, and a field of the wish was changed
--- to something else than both what the officer saw and what he wants.
+-- A conflict: the award changed since the officer's revision, and a field of the wish was changed to something else than both
+-- what the officer saw and what he wants.
 local function conflicting(a, base, fields, was)
     if base >= num(a.v) then return false end
     for k, mine in pairs(fields) do
@@ -1415,7 +1318,6 @@ local function conflicting(a, base, fields, was)
     return false
 end
 
--- Whether the award differs from what the officer saw.
 local function touched(a, was)
     for _, k in ipairs(FIELDS) do
         if was[k] ~= nil and norm(a[k]) ~= norm(was[k]) then return true end
@@ -1423,7 +1325,6 @@ local function touched(a, was)
     return false
 end
 
--- Applies the fields quietly: true when something changed, nil when the book refused them.
 local function editQuiet(s, a, fields)
     local before = fieldsOf(a)
     local x = ns.AwardsQuiet(ns.EditAward, s, a.id, editFields(fields))
@@ -1451,7 +1352,6 @@ local function take(s, name, w)
         local x = parseAward(w.a, s)
         if not x then return "BAD", 0 end
         local a = ns.FindAward(s, x.id)
-        -- a double (a retry, or an addition the keeper has already): confirmed
         if a then return "OK", num(a.v) end
         a = ns.AwardsQuiet(ns.AddAwardTo, s, { id = x.id, name = x.name, item = x.item, kind = x.kind, src = x.src, t = x.t, to = x.to,
                                                note = x.note, manual = x.manual })
@@ -1481,7 +1381,6 @@ local function take(s, name, w)
             jw = { op = "edit", id = a.id, fields = copy(fields), was = before }
         elseif op == "delete" then
             if gone then return "OK", num(a.v) end
-            -- the keeper changed the award since: deleting it would lose that
             if base < num(a.v) and touched(a, was) then return "CONFLICT", num(a.v) end
             ns.AwardsQuiet(ns.DeleteAward, s, a.id)
             changed = true
@@ -1507,7 +1406,6 @@ local function take(s, name, w)
         local entry = ns.AwardsQuiet(ns.BenchAdd, s, w.n, { note = e[5] ~= "" and e[5] or nil, class = e[2] ~= "" and e[2] or nil,
                                                             self = e[3] == 1 })
         if not entry then return "BAD", 0 end
-        -- who put him there: the officer's entry, not the keeper
         if e[3] ~= 1 then entry.by = e[4] ~= "-" and e[4] or name end
         changed = true
         jw = { op = "bench+", name = w.n, e = { t = math.floor(num(entry.t)), class = entry.class or "", self = entry.self and true or nil,
@@ -1521,8 +1419,7 @@ local function take(s, name, w)
         end
     elseif op == "kill+" or op == "kill-" then
         local r = w.x
-        -- the times as a snapshot checks them: a kill outside the raid's days would make every
-        -- following snapshot invalid
+        -- the times as a snapshot checks them: a kill outside the raid's days would make every following snapshot invalid
         if type(r) ~= "table" or not int(r[1], 0, 99999999) or not text(r[2], 80) or r[2] == "" or not timeOk(r[3], s)
             or not timeOk(r[4], s) or not flag(r[5]) then
             return "BAD", 0
@@ -1549,7 +1446,6 @@ local function take(s, name, w)
             sync.by = type(sync.by) == "table" and sync.by or {}
             sync.by[id] = name
         end
-        -- the keeper's journal: a taken wish is a change of this keeper's state now
         stamp(s)
         remember(s, jw, jbase)
         stats.taken = stats.taken + 1
@@ -1559,14 +1455,12 @@ local function take(s, name, w)
     return "OK", num(a and a.v)
 end
 
--- A wish at the keeper. Only from a verified officer of the guild in the group (checked by the
--- caller: guild member in the group; here: officer rank). Not keeping the running raid: no
--- answer, the officer tries again or sends it to the keeper he finds.
+-- A wish at the keeper. Only from a verified officer of the guild in the group (caller checks guild member in the group; here:
+-- officer rank). Not keeping the running raid: no answer, the officer tries again or finds the keeper.
 onOP = function(name, sender, w, key)
     local s, k = running()
     if role ~= "keeper" or not s or roleKey ~= k then return end
     if takeover then
-        -- the old keeper's snapshot comes first; the wishes after it
         if #deferred < MAX_PENDING then deferred[#deferred + 1] = { name, sender, w, key } end
         return
     end
@@ -1582,7 +1476,6 @@ onOP = function(name, sender, w, key)
     if key ~= k then return reply("NO", { key, opid, "NORAID", "0" }) end
     local done = answered[memo]
     if done then
-        -- the answer got lost: the same answer again, the wish is not applied twice
         ns.CommSend(done[1], done[2], "WHISPER", sender, { ttl = OP_TTL })
         return
     end
@@ -1599,9 +1492,6 @@ onOP = function(name, sender, w, key)
     end
 end
 
----------------------------------------------------------------------------
--- The officer's side: answers, conflicts and resolving them
----------------------------------------------------------------------------
 local function findPending(s, opid)
     local list = type(s.sync) == "table" and s.sync.pending
     if type(list) ~= "table" then return nil end
@@ -1635,11 +1525,10 @@ local function addConflict(s, p, by, why, rev)
     end
 end
 
--- An own journal entry the adopted state lacks: taken again like a wish (on its old revision), a
--- conflict with the adopted state is kept as a conflict of this client.
+-- An own journal entry the adopted state lacks: taken again like a wish (on its old revision); a conflict with the adopted
+-- state is kept as a conflict of this client.
 replayOwn = function(s, key, e, by)
     local p = { opid = idOk(e.opid) and e.opid or newOpid(s), op = e.op, base = num(e.base) }
-    -- the journal lives in the saved file: an entry that is not as this client wrote it is dropped
     if not wellFormed(p) then return end
     local ok, verdict, rev = pcall(function() return take(s, me(), wire(key, p)) end)
     if not ok then
@@ -1649,12 +1538,10 @@ replayOwn = function(s, key, e, by)
     if verdict == "CONFLICT" or verdict == "GONE" then addConflict(s, p, by or me(), verdict, tonumber(rev) or 0) end
 end
 
--- Whether a waiting wish was sent to name (or name keeps the raid now).
 local function wishKeeper(p, name)
     return (p.to and ns.SameName(p.to, name)) or (keeperName ~= nil and ns.SameName(keeperName, name))
 end
 
--- The waiting wishes of raid s (nil: the running raid): count, and how many gave up (5 tries).
 function ns.SyncPendingCount(s)
     s = s or ns.Active()
     local list = type(s) == "table" and type(s.sync) == "table" and type(s.sync.pending) == "table" and s.sync.pending or {}
@@ -1665,17 +1552,15 @@ function ns.SyncPendingCount(s)
     return #list, stuck
 end
 
--- Whether a wish for award id of raid s waits for the keeper.
 function ns.SyncWaiting(s, id) return waitingFor(s, id) end
 
--- The conflicts of raid s (oldest first).
 function ns.SyncConflicts(s)
     return type(s) == "table" and type(s.sync) == "table" and type(s.sync.conflicts) == "table" and s.sync.conflicts or {}
 end
 
--- Resolves a conflict: take sends the own change again on the keeper's current revision (it wins,
--- unless the keeper changed the award once more); otherwise the conflict is dropped and the
--- keeper's state stays. A change of an award the keeper deleted restores it with the change.
+-- Resolves a conflict: take sends the own change again on the keeper's current revision (it wins unless the keeper changed the
+-- award once more); otherwise the conflict is dropped and the keeper's state stays. A change of an award the keeper deleted
+-- restores it with the change.
 function ns.SyncResolve(s, opid, takeIt)
     local list = ns.SyncConflicts(s)
     local c, idx
@@ -1694,7 +1579,6 @@ function ns.SyncResolve(s, opid, takeIt)
             if gone then
                 w = { op = "restore", id = o.id, fields = copy(o.fields) }
             elseif c.why == "GONE" then
-                -- only this client has it: the whole award goes once more, with the change
                 ns.AwardsQuiet(ns.EditAward, s, o.id, editFields(o.fields))
                 w = { op = "add", id = o.id, a = awardCopy(a) }
             else
@@ -1707,7 +1591,6 @@ function ns.SyncResolve(s, opid, takeIt)
         end
         table.remove(list, idx)
         if role == "keeper" and roleKey == key and not takeover then
-            -- a conflict of the keeper itself (an own change on an adopted state): taken at once
             take(s, me(), wire(key, { opid = newOpid(s), op = w, base = math.max(num(c.rev), num(a.v)) }))
         else
             if w.op ~= "add" then ns.AwardsQuiet(localApply, s, w) end
@@ -1721,11 +1604,9 @@ function ns.SyncResolve(s, opid, takeIt)
     return true
 end
 
----------------------------------------------------------------------------
 -- Following
----------------------------------------------------------------------------
--- Asks the keeper for the snapshot after 0 to 3 s; want: the revision announced (no request when
--- a snapshot of it arrived in the last 15 s, or when it was refused).
+-- Asks the keeper for the snapshot after 0 to 3 s; want: the revision announced (no request when a snapshot of it arrived in
+-- the last 15 s, or when it was refused).
 local function request(key, part, target, want)
     if rqBusy[key] then return end
     rqBusy[key] = true
@@ -1735,8 +1616,7 @@ local function request(key, part, target, want)
         if want and badRev[key] == want then return end
         local l = lastSP[key]
         if want and l and l.r >= want and now() - l.at < SP_FRESH then return end
-        -- the keeper's snapshot is coming in right now (its state came first): it is not asked
-        -- for again; a set that gets lost asks by itself
+        -- the keeper's snapshot is coming in right now (its state came first): not asked for again; a set that gets lost asks by itself
         if want and ns.CommIncoming and ns.CommIncoming(target, "SP", key) then return end
         local s = sessionFor(key)
         ns.CommSend("RQ", { key, tostring(math.floor(num(s and type(s.sync) == "table" and s.sync.rev))), part }, "WHISPER", target,
@@ -1744,13 +1624,12 @@ local function request(key, part, target, want)
     end)
 end
 
--- Whether this client holds a state of s at all (a follower without one takes any snapshot).
 local function hasState(s)
     return type(s.sync) == "table" and type(s.sync.rev) == "number"
 end
 
--- The keeper sent an older state than this client holds: tell him (NW), at most every 20 s, so he
--- gathers the newer one instead of sending the older over it.
+-- The keeper sent an older state than this client holds: tell him (NW), at most every 20 s, so he gathers the newer one
+-- instead of sending the older over it.
 local function notice(s, key, target)
     local t = now()
     if noticed[key] and t - noticed[key] < NOTICE_GAP then return end
@@ -1771,14 +1650,13 @@ local function compare(s, key, e, rev, hash, sender)
     end
 end
 
--- Whether name may send the snapshot of key: the keeper by the choice.
 local function fromKeeper(name, key)
     local k = elect(key)
     return k ~= nil and ns.SameName(k, name) and not ns.SameName(k, me())
 end
 
--- 1: the snapshot is newer than the own state (or the same with another checksum: the keeper
--- wins), 0: the same, -1: older (never taken).
+-- 1: the snapshot is newer than the own state (or the same with another checksum: the keeper wins), 0: the same, -1: older
+-- (never taken).
 local function newer(s, sp)
     if not hasState(s) then return 1 end
     local o = order(sp.e, sp.r, termOf(s), revOf(s))
@@ -1808,8 +1686,8 @@ local function combine(s, sp, so, from, sender)
     done(sp.k)
 end
 
--- A part of a state gathered by this new keeper: both parts of a responder, checked whole; the
--- newest above the own state is kept for the end of the gathering.
+-- A part of a state gathered by this new keeper: both parts of a responder, checked whole; the newest above the own state is
+-- kept for the end of the gathering.
 local function gatherPart(name, part, tbl)
     local t = takeover
     local low = name:lower()
@@ -1856,10 +1734,8 @@ local function onSP(name, sender, sp)
         end
         local token = {}
         pend[key] = { sp = sp, from = name, token = token }
-        -- the officer part did not come (the keeper did not know this client): ask for it
         C_Timer.After(SO_WAIT, function()
             local q = pend[key]
-            -- an officer part on its way is not asked for again (the answer would replace it)
             if q and q.token == token and q.sp and not q.so and ready() and not (ns.CommIncoming and ns.CommIncoming(sender, "SO", key)) then
                 ns.CommSend("RQ", { key, tostring(math.floor(num(type(s.sync) == "table" and s.sync.rev))), "O" }, "WHISPER", sender,
                     { key = "RQ:" .. key })
@@ -1882,23 +1758,20 @@ local function onSO(name, sender, so, key)
         pend[key] = nil
         return combine(s, p.sp, so, name, sender)
     end
-    -- a late officer part of an older revision never pushes out a newer public part that waits for
-    -- its own (its timer asks for that one; audit 2026-11-07)
+    -- a late officer part of an older revision never pushes out a newer public part that waits for its own (its timer asks for
+    -- that one; audit 2026-11-07)
     if p and p.sp and ns.SameName(p.from, name) and type(p.sp.r) == "number" and type(so.r) == "number" and p.sp.r > so.r then
         return
     end
     pend[key] = { so = so, from = name }
 end
 
----------------------------------------------------------------------------
 -- Messages
----------------------------------------------------------------------------
 ns.CommOn("ST", function(sender, f)
     if not ready() then return end
     local name = ns.TrustName(sender)
     if not name then return end
     local key, rev, hash, flags = f[1], tonumber(f[2]), f[3], f[4]
-    -- the term (a fifth field; 0 when it is missing or not a number in range)
     local e = tonumber(f[5])
     if not whole(e, MAX_TERM) then e = 0 end
     ns.TrustWait(name, "officer", function(ok)
@@ -1911,7 +1784,6 @@ ns.CommOn("ST", function(sender, f)
         end
         noteSeen(key, e, rev, name)
         update()
-        -- a keeper behind another officer's state gathers it first
         heardNewer(key, e, rev, name, true)
         local s, k = running()
         if not s or k ~= key or role ~= "follower" or not keeperName or not ns.SameName(keeperName, name) then return end
@@ -1919,7 +1791,6 @@ ns.CommOn("ST", function(sender, f)
     end)
 end)
 
--- A follower holds a newer state than this keeper sent: gather it.
 ns.CommOn("NW", function(sender, f, chan)
     if not ready() or chan ~= "WHISPER" then return end
     local name = ns.TrustName(sender)
@@ -1929,7 +1800,6 @@ ns.CommOn("NW", function(sender, f, chan)
         if not ok or not ns.InMyGroup(name) or not ready() then return end
         local officer = ns.IsVerifiedOfficer(name) == true
         heardNewer(key, e, rev, name, officer)
-        -- the answer of an asked officer that has nothing newer
         local s = sessionFor(key)
         if officer and takeover and takeover.key == key and s and whole(e, MAX_TERM) and whole(rev, MAX_REV)
             and order(e, rev, termOf(s), gatherRev(s)) <= 0 then
@@ -1938,15 +1808,15 @@ ns.CommOn("NW", function(sender, f, chan)
     end)
 end)
 
--- Every verified officer that says hello gets the officer part; a hello without "L" ends a claim;
--- the keeper tells a new raid member his state.
+-- Every verified officer that says hello gets the officer part; a hello without "L" ends a claim; the keeper tells a new
+-- raid member his state.
+-- F-202: an officer without the raid module takes no officer part.
 ns.CommOn("HI", function(sender, f, chan, raw)
     if not ns.CommAvailable() then return end
     local name = ns.TrustName(sender)
     if not name then return end
     ns.TrustWait(name, "member", function(ok)
         if not ok then return end
-        -- an officer without the raid module (5th field without "r", F-202) takes no officer part
         local noRaid = type(f[5]) == "string" and f[5]:match("^%l*$") and not f[5]:find("r", 1, true)
         if ns.IsVerifiedOfficer(name) == true and tostring(raw):sub(1, 1) == tostring(ns.SYNC_PROTO) and not noRaid then officers[name:lower()] = name end
         if not tostring(f[3]):find("L", 1, true) and claims[name:lower()] then
@@ -1960,11 +1830,11 @@ ns.CommOn("HI", function(sender, f, chan, raw)
     end)
 end)
 
--- Whether one more whispered answer fits the window (ANSWERS_MAX per ANSWER_WINDOW s); counts it.
--- (A do block: the main chunk is at Lua's 200 locals.)
+-- Whether one more whispered answer fits the window (ANSWERS_MAX per ANSWER_WINDOW s); counts it. (A do block: the main
+-- chunk is at Lua's 200 locals.)
 local rateOk
 do
-    local answers = {}    -- GetTime() of the answers to requests in the last minute
+    local answers = {}
     function rateOk()
         local t, recent = now(), {}
         for _, at in ipairs(answers) do
@@ -1982,14 +1852,12 @@ local function answer(name, sender, key, part)
     if not s or type(s.sync) ~= "table" then return end
     local keeper = role == "keeper" and roleKey == key
     if not keeper then
-        -- the new keeper asks the old one while taking over
         local k = elect(key)
         if not (k and ns.SameName(k, name)) then return end
     end
     local officer = ns.IsVerifiedOfficer(name) == true
     if officer then officers[name:lower()] = name end
     if not rateOk() then
-        -- more requests than answers: one snapshot into the raid for everyone
         if keeper then schedule(s) end
         return
     end
@@ -2003,17 +1871,16 @@ local function answer(name, sender, key, part)
     end
 end
 
--- A new keeper gathers: an officer with a newer state than the asker's (term e, revision r) sends
--- it whole by whisper; the others stay quiet.
+-- A new keeper gathers: an officer with a newer state than the asker's (term e, revision r) sends it whole by whisper; the
+-- others stay quiet.
 local function answerGather(name, sender, key, e, r)
     local s = sessionFor(key)
     if not s or not officerSelf() or ns.SameName(name, me()) or not whole(e, MAX_TERM) or not whole(r, MAX_REV) then return end
     officers[name:lower()] = name
-    -- a state taken without the officer part is offered too when it is newer than asked: its
-    -- public changes would else be lost; a new keeper that lacks only the officer part asks one
-    -- revision lower (gatherRev), so the same revision held whole comes (review 2026-11-07)
+    -- a state taken without the officer part is offered too when newer than asked: its public changes would else be lost; a new
+    -- keeper that lacks only the officer part asks one revision lower (gatherRev), so the same revision held whole comes (review
+    -- 2026-11-07)
     if not hasState(s) or order(termOf(s), revOf(s), e, r) <= 0 then
-        -- nothing newer here: said, so the new keeper need not wait for this client
         local sync = type(s.sync) == "table" and s.sync or {}
         ns.CommSend("NW", { key, tostring(revOf(s)), isHash(sync.hash) and sync.hash or ZERO, tostring(termOf(s)) }, "WHISPER", sender,
             { key = "NWG:" .. key })
@@ -2058,8 +1925,8 @@ ns.CommOnBlob("SO", function(sender, tbl, chan, key)
     end)
 end)
 
--- A wish: by whisper, from a member of the guild in the group (the rank is checked by the keeper,
--- who answers DENIED without it). Guests outside the guild get no answer.
+-- A wish: by whisper, from a guild member in the group (the keeper checks the rank and answers DENIED without it). Guests
+-- outside the guild get no answer.
 ns.CommOnBlob("OP", function(sender, tbl, chan, key)
     if not ready() or chan ~= "WHISPER" then return end
     local name = ns.TrustName(sender)
@@ -2093,7 +1960,6 @@ ns.CommOn("NO", function(sender, f)
     local why = f[3]
     if why == "CONFLICT" or why == "GONE" then
         addConflict(s, p, name, why, tonumber(f[4]) or 0)
-        -- the own state goes back to the keeper's: the next snapshot is taken even of the same revision
         s.sync.hash = nil
         request(f[1], officerSelf() and "PO" or "P", sender, nil)
     elseif why == "DENIED" then
@@ -2108,7 +1974,6 @@ ns.CommOn("NO", function(sender, f)
     ns.Fire("SYNC_STATE")
 end)
 
--- A part set of the keeper expired: ask once more (once per own revision).
 ns.Listen("COMM_BLOB_LOST", function(sender, art, key)
     if (art ~= "SP" and art ~= "SO") or not ready() then return end
     local name = ns.TrustName(sender)
@@ -2120,11 +1985,7 @@ ns.Listen("COMM_BLOB_LOST", function(sender, art, key)
     request(key, officerSelf() and "PO" or "P", sender, nil)
 end)
 
----------------------------------------------------------------------------
--- The recording, the ticker and the group
----------------------------------------------------------------------------
 local function tick()
-    -- the lockdown holds every keeper's state in its queue: the claims stay fresh through it
     if ns.CommHeld() then
         for _, c in pairs(claims) do c.at = now() end
     end
@@ -2135,7 +1996,6 @@ local function tick()
     flush()
 end
 
--- Start or resume (s): claim again; end (nil, old): a last snapshot when something changed.
 ns.Listen("RECORDING", function(s, old)
     if s then
         if not ticker then ticker = C_Timer.NewTicker(TICK_EVERY, ns.Perf.Wrap("Ticker Sync", tick)) end
@@ -2158,17 +2018,15 @@ end
 
 ns.Listen("SETTING", function(path)
     if type(path) == "string" and (path:find("^sync%.") or path:find("^need%.") or path == "loot.lead" or path == "ui.view") then update() end
-    -- back in the officer view with a state taken without the officer part: asked for at once
-    -- (the keeper repeats its state only every 4 minutes)
+    -- back in the officer view with a state taken without the officer part: asked for at once (the keeper repeats its state only
+    -- every 4 minutes)
     if path == "ui.view" and role == "follower" and keeperName and officerSelf() then
         local s, key = running()
         if s and key == roleKey and pubOnly(s) then request(key, "PO", keeperName, nil) end
     end
 end)
 
----------------------------------------------------------------------------
 -- State for the pages and the command
----------------------------------------------------------------------------
 -- Verified officers of the group with Amisia (without this client).
 local function officerCount()
     local n = 0
@@ -2187,8 +2045,6 @@ end
 
 local function plural(n, one, many) return ("%d %s"):format(n, n == 1 and one or many) end
 
--- The sync state of raid s (nil: the running raid) for a page: text, colour ("green", "gold",
--- "grey") and the lines of its tooltip.
 function ns.SyncStatus(s)
     local cur = running()
     s = s or cur
@@ -2232,8 +2088,8 @@ function ns.SyncStatus(s)
     return L["Sync: Hüter %s · Stand %d · vor %s"]:format(keeper, num(sync.rev), ago(sync.at)), "grey", tip
 end
 
--- "/amisia sync jetzt": the keeper sends the snapshot at once; a follower sends his waiting
--- wishes again and asks the keeper. Returns "keeper" | "follower", or nil and the reason.
+-- "/amisia sync jetzt": the keeper sends the snapshot at once; a follower sends his waiting wishes again and asks the keeper.
+-- Returns "keeper" | "follower", or nil and the reason.
 function ns.SyncNow()
     if not ready() then return nil, L["Der Raid-Abgleich ist aus."] end
     local s, key = running()
@@ -2254,15 +2110,14 @@ function ns.SyncNow()
     return nil, L["Kein Hüter im Raid."]
 end
 
--- Whether "Jetzt abgleichen" can do something for raid s (the page Vergaben's sync line): the officer
--- view, the raid sync on and s the running recording.
+-- Whether "Jetzt abgleichen" can do something for raid s (page Vergaben's sync line): officer view, raid sync on, s the
+-- running recording.
 function ns.SyncNowPossible(s)
     local cur = running()
     return ns.IsOfficerView() and ready() and cur ~= nil and cur == s or false
 end
 
--- "/amisia sync jetzt" and the link "Jetzt abgleichen" of the page Vergaben (D-167): ns.SyncNow and
--- what it did, in the chat.
+-- "/amisia sync jetzt" and the page Vergaben link "Jetzt abgleichen" (D-167): ns.SyncNow and what it did, in the chat.
 function ns.SyncNowSay()
     if not ns.IsOfficerView() then
         ns.msg(L["Nur in der Offiziersansicht."])
@@ -2280,9 +2135,6 @@ function ns.SyncNowSay()
 end
 ns.RegisterSyncCommand("jetzt", function() ns.SyncNowSay() end)   -- l10n-ok: sub-word, English "now" in Comm.lua
 
----------------------------------------------------------------------------
--- Settings
----------------------------------------------------------------------------
 do
     local items = ns.SYNC_SETTINGS.items
     local at = 2
@@ -2296,7 +2148,6 @@ do
     end
     table.insert(items, before, { key = "sync.notify", type = "toggle", label = L["Hüterwechsel und Konflikte im Chat melden"], default = true,
         officer = true, tip = L["Sagt dir im Chat, wenn ein anderer Client die Aufnahme des Raids führt (Hüter) oder zwei Stände sich widersprechen."] })
-    -- the order of the section
     local ORDER = { "sync.enabled", "sync.raiderAwards", "sync.versionCheck", "sync.outdatedWarn", "sync.notify",
                     "sync.officerRanks", "sync.debug" }
     local rank = {}
@@ -2310,10 +2161,6 @@ do
     ns.RegisterSettings(ns.SYNC_SETTINGS)
 end
 
----------------------------------------------------------------------------
--- The command
----------------------------------------------------------------------------
--- "/amisia sync": the state in the chat.
 ns.RegisterSyncCommand("", function()
     local status, _, tip = ns.SyncStatus()
     ns.msg(status)
@@ -2330,8 +2177,8 @@ ns.RegisterSyncCommand("aus", function()   -- l10n-ok: sub-word, English "off" i
     ns.msg(L["Raid-Abgleich aus."])
 end)
 
--- "/amisia sync selbsttest": packs the snapshot of the running or newest raid, unpacks it again
--- and compares; says the size and the parts (checks the client's pack functions in the game).
+-- "/amisia sync selbsttest": packs the running or newest raid's snapshot, unpacks and compares; says size and parts (checks
+-- the client's pack functions in game).
 ns.RegisterSyncCommand("selbsttest", function()
     if not ns.Get("ui.expert") then
         ns.msg(L["Nur im Expertenmodus."])

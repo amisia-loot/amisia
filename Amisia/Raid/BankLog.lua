@@ -1,35 +1,18 @@
--- Amisia guild bank log: when the guild bank opens, the transaction log of every tab the character
--- may view and the money log are read one after another (QueryGuildBankLog, then
--- GUILDBANKLOG_UPDATE or a short wait) and merged into AmisiaDB.bankLog; the Bank page shows it with
--- filters, the export carries the new entries as BT lines.
---
--- The client gives every entry's time only relative to now: years, months, days and hours ago (the
--- money log the same). An entry read at time R with h hours ago lies in (R - (h+1) h, R - h h];
--- months count as 30 days and years as 365, and an entry older than a month gets three days of
--- slack either way. Each saved entry keeps that window as lo..hi.
---
--- The dedupe rule: an entry of a new read is one already saved when tab, kind, name, item, count
--- (copper for money) and the tabs of a move are the same and the time windows overlap (a minute of
--- slack for the clock). Matching is one to one within a read: two equal deposits in the same hour
--- stay two entries, because both are in every read. A match narrows the saved window to the
--- overlap. Limits: an entry that left the client's short log (the server keeps the newest few per
--- tab) while an identical one came in within the same hour is taken for the old one; a changed
--- character name counts as another name; month-old entries read for the first time match with
--- three days of slack.
---
--- Names: on an early read the client may not have the players' names yet (nil or "", the name its
--- own log shows as UNKNOWN; a deleted character's entries come the same way, the game cannot tell
--- them apart). A tab with such a row is left out at first and asked once more after a short wait
--- (RETRY); rows still without a name after that second query are saved as "?" (the game shows
--- UNKNOWN for them too). When the bank closes before the second query, they are left out (the names
--- were most likely still loading). A "?" entry and a named one of the same tab, kind, item, count and
--- move tabs match regardless of the name, both ways (a named row gives a saved "?" its name; a "?"
--- row matches a saved named entry), so a later read with the name brings no twin. On load a "?"
--- entry with such a named twin is dropped (the twins older versions saved; one to one, the slack of a
--- guild read; once per saved log, bankLog.named); a "?" without one stays. "?" entries never go to
--- the guild (BankShare.lua).
---
--- Kept: entries younger than bank.logDays (90 by default), at most 1000 (the oldest go first).
+-- Amisia guild bank log: when the guild bank opens, the transaction log of every viewable tab and the money log are read one
+-- after another (QueryGuildBankLog, then GUILDBANKLOG_UPDATE or a short wait) and merged into AmisiaDB.bankLog; the Bank page
+-- shows it, the export carries the new entries as BT lines.
+-- Times: the client gives only "h hours / days / months / years ago" (months 30 days, years 365). An entry read at R with h hours
+-- ago lies in (R-(h+1)h, R-h h]; one older than a month gets three days of slack. Each entry keeps that window as lo..hi.
+-- Dedupe: a read entry is a saved one when tab, kind, name, item, count (copper for money) and move tabs match and the windows
+-- overlap (a minute of slack). Matching is one to one within a read (two equal deposits stay two); a match narrows the saved
+-- window. Limits: an entry that left the client's short log while an identical one came in within the hour is taken for the old
+-- one; a renamed character is another name.
+-- Names: early on the client may not have the players' names (nil, "", UNKNOWN; a deleted character's rows too). A tab with such
+-- a row is left out and asked once more after RETRY; rows still nameless then are saved as "?"; if the bank closes before the
+-- second query they are left out. A "?" entry and a named one of the same tab, kind, item, count and move tabs match both ways
+-- (the named row gives a saved "?" its name), so a later read brings no twin. On load a "?" with a named twin is dropped once
+-- (bankLog.named). "?" entries never go to the guild (BankShare.lua).
+-- Kept: entries younger than bank.logDays (90), at most 1000 (the oldest go first).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -37,17 +20,16 @@ local L = ns.L
 local CAP = 1000
 local HOUR, DAY = 3600, 86400
 local SLACK = 60              -- seconds of clock slack when two windows are compared
-local FUZZ = 3 * DAY          -- either way, for entries older than a month
+local FUZZ = 3 * DAY
 local WAIT = 3                -- seconds a tab's log may take to answer
-local RETRY = 1.5             -- seconds before a tab with rows lacking a name is asked once more
-local NONAME = "?"            -- the name older versions saved for a row the client gave without one
+local RETRY = 1.5
+local NONAME = "?"
 local TWIN_SLACK = 120        -- seconds two windows may miss each other when a "?" entry meets its named twin
 local MONEY = 0               -- the money log's tab in the saved entries
 
 local DB
--- { queue = { tabs }, cur, readAt, added, new = { the new entries }, retried = { [tab] = true } (to be asked once
--- more for rows without a name), pause (the tab waiting for that second query), again = { [tab] = true } (the
--- second query went: rows still without a name are kept as "?") }
+-- { queue = { tabs }, cur, readAt, added, new = { new entries }, retried = { [tab] }, pause (tab waiting for the second query),
+-- again = { [tab] } (second query went: nameless rows are kept as "?") }
 local reading
 local openNow = false
 local token = 0
@@ -62,11 +44,9 @@ local function log()
     return DB.bankLog
 end
 
--- { list = { entry }, tabs = { [tab] = name }, at = last read, by = who read, got = { by, at } the last
--- entries heard from the guild (BankShare.lua), named = true once the "?" twins of older versions are
--- dropped }. An entry: { k = tab (0 money), y = kind, n = name,
--- i = itemID (0 money), c = count or copper, a, b = the tabs of a move, lo, hi = the time window,
--- s = when it was first saved, r = who reported it when it came from the guild (nil: an own read) }.
+-- { list = { entry }, tabs = { [tab] = name }, at, by, got = { by, at } (last entries heard from the guild, BankShare.lua),
+-- named = true once old "?" twins are dropped }. Entry: { k = tab (0 money), y = kind, n = name, i = itemID (0 money),
+-- c = count or copper, a, b = tabs of a move, lo, hi = time window, s = first saved, r = reporter (nil: own read) }.
 function ns.BankLog() return log() end
 
 -- The fields an entry is matched by; loose: without the name (a "?" entry meets its named twin).
@@ -79,15 +59,12 @@ local function valid(e)
         and type(e.i) == "number" and type(e.c) == "number" and type(e.lo) == "number" and type(e.hi) == "number" and e.lo <= e.hi
 end
 
--- The oldest end of a window kept (bank.logDays).
 local function keepFrom() return now() - (tonumber(ns.Get("bank.logDays")) or 90) * DAY end
 
--- What this client keeps (BankShare.lua asks only for that): the oldest end of a window kept (own clock)
--- and the most entries kept.
+-- What this client keeps (BankShare.lua asks only for that): the oldest window end (own clock) and the entry cap.
 ns.BANK_LOG_CAP = CAP
 function ns.BankLogKeepFrom() return keepFrom() end
 
--- By age (bank.logDays) and size (the newest 1000).
 local function prune()
     if not DB then return end
     local limit = keepFrom()
@@ -105,10 +82,8 @@ local function prune()
     DB.bankLog.list = keep
 end
 
--- A "?" entry (saved by an older version from a row read before the client had the name) whose named
--- twin is saved too: the same tab, kind, item, count and move tabs, the windows overlapping (TWIN_SLACK).
--- One "?" per named entry; the named one keeps the overlap. A "?" without a twin stays. Run once per saved
--- log (bankLog.named).
+-- A "?" entry (saved by an older version) whose named twin is saved too (same tab, kind, item, count, move tabs, windows
+-- overlapping by TWIN_SLACK) is dropped, one per named entry; the named one keeps the overlap. Run once per saved log.
 local function dropNamelessTwins()
     local named, loose = {}, false
     for _, e in ipairs(DB.bankLog.list) do
@@ -153,8 +128,7 @@ function ns.BankLogLoaded(root)
                      at = tonumber(b.at), by = type(b.by) == "string" and b.by or nil, got = got,
                      named = b.named == true or nil }
     prune()
-    -- once: since this version a "?" entry and its named twin match in the merge (no new twins), and a named
-    -- entry that took one twin must not take another on the next load
+    -- once: a "?" entry and its named twin now match in the merge, and a named entry that took one twin must not take another
     if not root.bankLog.named then
         dropNamelessTwins()
         root.bankLog.named = true
@@ -165,15 +139,11 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.BankLogLoaded(AmisiaDB) end
 end)
 
--- One read into the saved log: rows with their time windows lo..hi (local clock). Matching is one to
--- one within the read (two equal entries of the read stay two); a match narrows the saved window to
--- the overlap; slack: seconds two windows may miss each other (SLACK for the own reads). by: who
--- reported the read (nil for an own read, a name for one heard from the guild, BankShare.lua), kept
--- on the new entries as r. Returns the new entries that are still kept after prune() (bank.logDays and
--- the cap of 1000): an entry pruned at once is no new entry (BankShare.lua's rounds stop on none).
+-- One read into the saved log: rows with windows lo..hi (local clock), matched one to one; a match narrows the saved window.
+-- slack: seconds two windows may miss each other. by: reporter (nil for an own read, a name for a guild read), kept as r.
+-- Returns the new entries still kept after prune(); one pruned at once is no new entry (BankShare.lua's rounds stop on none).
 local function mergeWindows(rows, at, slack, by)
-    -- bySig: the saved entries by their fields; nameless: the "?" entries by their fields without the name;
-    -- loose: all entries by their fields without the name (for a "?" row)
+    -- bySig: saved entries by their fields; nameless: "?" entries without the name; loose: all entries without the name (for a "?" row)
     local bySig, nameless, loose = {}, {}, {}
     for _, e in ipairs(DB.bankLog.list) do
         local k = sig(e)
@@ -205,11 +175,9 @@ local function mergeWindows(rows, at, slack, by)
             local e = { k = r.k, y = r.y, n = r.n, i = r.i or 0, c = r.c or 0, a = r.a, b = r.b }
             local best = closest(bySig[sig(e)], lo, hi, used)
             if not best and e.n ~= NONAME then
-                -- a saved "?" entry: the named row gives it its name
                 best = closest(nameless[sig(e, true)], lo, hi, used)
                 if best then best.n = e.n end
             elseif not best then
-                -- a "?" row (no name even after the second query): a saved named entry is the same one
                 best = closest(loose[sig(e, true)], lo, hi, used)
             end
             if best then
@@ -234,8 +202,7 @@ local function mergeWindows(rows, at, slack, by)
     return added
 end
 
--- The rows of one read made at readAt (k, y, n, i, c, a, b, ago = hours ago, fuzzy = older than a
--- month) as windows.
+-- The rows of one read made at readAt (k, y, n, i, c, a, b, ago = hours, fuzzy = older than a month) as windows.
 local function windows(rows, readAt)
     local out = {}
     for _, r in ipairs(rows) do
@@ -248,8 +215,7 @@ local function windows(rows, readAt)
     return out
 end
 
--- Merges the rows of one read made at readAt: { k, y, n, i, c, a, b, ago = hours ago, fuzzy = older
--- than a month }. Returns how many entries are new (and the new entries).
+-- Merges the rows of one read made at readAt (row fields as above). Returns how many entries are new (and the new entries).
 function ns.MergeBankLog(rows, readAt)
     if not DB then return 0, {} end
     readAt = math.floor(tonumber(readAt) or now())
@@ -257,19 +223,15 @@ function ns.MergeBankLog(rows, readAt)
     return #added, added
 end
 
--- Merges the entries of a read another client reported (BankShare.lua): rows with lo..hi on the own
--- clock, checked by the caller; slack in seconds; by the reporting name. Returns the new entries.
+-- Merges the entries of a read another client reported (BankShare.lua): rows with lo..hi on the own clock, checked by the caller.
+-- Returns the new entries.
 function ns.MergeBankLogRead(rows, slack, by)
     if not DB then return {} end
     return mergeWindows(rows, now(), tonumber(slack) or SLACK, by)
 end
 
----------------------------------------------------------------------------
--- Reading the client's logs
----------------------------------------------------------------------------
 local function plain(v) return ns.Plain and ns.Plain(v) or v end
--- At most max bytes of s, never inside a character of several bytes (UTF-8): a lead byte whose
--- character the cut would split goes with its continuation bytes.
+-- At most max bytes of s, never inside a UTF-8 character.
 local function cutUtf8(s, max)
     if #s <= max then return s end
     s = s:sub(1, max)
@@ -283,8 +245,7 @@ local function cutUtf8(s, max)
     return s
 end
 
--- A name as the client gives it, or nil when it gives none yet (nil, "", secret, its UNKNOWNOBJECT or
--- UNKNOWN: the names arrive a moment after the log; a deleted character's entries look the same).
+-- A name as the client gives it, or nil when none yet (nil, "", secret, UNKNOWNOBJECT, UNKNOWN: names arrive a moment after the log).
 local function cleanName(n)
     n = plain(n)
     if type(n) ~= "string" then return nil end
@@ -303,8 +264,8 @@ local function agoHours(y, m, d, h)
     return ((y * 365 + m * 30 + d) * 24 + h), (y > 0 or m > 0)
 end
 
--- The rows of one tab's log (or the money log) as the client has them now, and how many rows came
--- without a name: left out, or kept as "?" with keepNameless (after the second query).
+-- The rows of one tab's log (or the money log) as the client has them now, and how many came nameless: left out, or kept as "?"
+-- with keepNameless (after the second query).
 local function readTab(tab, keepNameless)
     local rows, nameless = {}, 0
     if tab == moneyTab() then
@@ -359,8 +320,7 @@ local function finish()
     DB.bankLog.at, DB.bankLog.by = r.readAt, ns.UnitFullName("player") or "?"
     if r.added > 0 then
         msg(L["Gildenbank-Protokoll: %d neue Einträge (%d gespeichert)."]:format(r.added, #DB.bankLog.list))
-        -- the new entries of this read go to the guild (BankShare.lua: officers, bank.share), only those still kept
-        -- (a later tab's merge may have pruned an earlier tab's new entry: the cap of 1000)
+        -- the new entries still kept go to the guild (BankShare.lua: officers, bank.share); a later tab's merge may have pruned an earlier one
         local kept, new = {}, {}
         for _, e in ipairs(DB.bankLog.list) do kept[e] = true end
         for _, e in ipairs(r.new) do if kept[e] then new[#new + 1] = e end end
@@ -371,9 +331,8 @@ end
 
 local nextTab, query
 
--- The current tab answered (or the wait is over): read it, then ask for the next one. Rows without a
--- name: the tab is asked once more after RETRY (the bank still open); after that second query they are
--- kept as "?"; when the bank closed before it, they are left out.
+-- The current tab answered (or the wait is over): read it, ask for the next. Nameless rows: the tab is asked again after RETRY
+-- (bank still open), then kept as "?"; left out if the bank closed first.
 local function readCurrent()
     local r = reading
     if not r or not r.cur or r.pause then return end
@@ -402,7 +361,6 @@ local function readCurrent()
     nextTab()
 end
 
--- Asks for one tab's log; its answer (GUILDBANKLOG_UPDATE) or the end of WAIT reads it.
 query = function(r, tab)
     token = token + 1
     local mine = token
@@ -436,7 +394,6 @@ local function start()
             if type(name) == "string" and name ~= "" then DB.bankLog.tabs[tab] = cleanName(name) end
         end
     end
-    -- the money log needs no tab of its own
     queue[#queue + 1] = moneyTab()
     reading = { queue = queue, readAt = now(), added = 0, new = {}, retried = {}, again = {} }
     nextTab()
@@ -445,14 +402,12 @@ end
 local function opened()
     if openNow then return end
     openNow = true
-    -- the tab list arrives with the bank; a moment later it is there
     C_Timer.After(0.5, start)
 end
 
 local function closed()
     openNow = false
     if reading then
-        -- what came in so far is kept; the rest waits for the next visit
         reading.queue = {}
         reading.pause = nil
         if reading.cur then readCurrent() else finish() end
@@ -470,7 +425,7 @@ end)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() if openNow then closed() end end)
 ns.OnEvent("GUILDBANKLOG_UPDATE", function()
     if reading and reading.cur then
-        -- the answer is here; read it in the next frame (several events may come at once)
+        -- the answer is here; read it next frame (several events may come at once)
         local r, tab = reading, reading.cur
         C_Timer.After(0.1, function()
             if reading == r and r.cur == tab then readCurrent() end
@@ -478,11 +433,8 @@ ns.OnEvent("GUILDBANKLOG_UPDATE", function()
     end
 end)
 
----------------------------------------------------------------------------
--- The page and the export
----------------------------------------------------------------------------
--- The saved entries, newest first. filter: tab (a number, 0 the money log), kind ("deposit",
--- "withdraw", "move" for items, "money" for the money log), q (part of a name or an item name).
+-- The page and the export: the saved entries, newest first. filter: tab (0 = money log), kind ("deposit", "withdraw", "move",
+-- "money"), q (part of a name or item name).
 function ns.BankLogEntries(filter)
     filter = filter or {}
     local q = type(filter.q) == "string" and filter.q:lower():match("^%s*(.-)%s*$") or ""
@@ -507,7 +459,6 @@ function ns.BankLogEntries(filter)
     return out
 end
 
--- "12g 3s 4c" from copper.
 function ns.FmtCopper(c)
     c = math.floor(tonumber(c) or 0)
     local g, s, k = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
@@ -531,7 +482,6 @@ local KIND_TEXT = {
 }
 function ns.BankLogKindText(kind) return KIND_TEXT[kind] or kind end
 
--- One entry as a line: "Name legt ein: Item x20 (Tab)".
 function ns.BankLogText(e)
     local what
     if e.k == MONEY then
@@ -545,7 +495,7 @@ function ns.BankLogText(e)
     return ("%s %s: %s"):format(e.n, ns.BankLogKindText(e.y), what)
 end
 
--- The entries no export carried yet (x marks the exported ones), oldest first.
+-- The entries no export carried yet (x marks exported ones), oldest first.
 function ns.BankLogPending()
     local out = {}
     for _, e in ipairs(log().list) do

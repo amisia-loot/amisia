@@ -1,15 +1,8 @@
--- Amisia award dialog: one item, one raid, a winner from a list of names, the kind and a note.
--- Opened by Alt+Shift-click on an item link, by the awards page and by /amisia award without an
--- item. Nothing is ever awarded without it. With the item in the open loot window and master loot
--- possible, "Vergeben" hands it out through master loot and the confirmation writes the award;
--- otherwise "Eintragen" writes it directly as a manual award into the chosen raid.
---
--- On the Forever client names can be secret during a boss fight; every name goes through
--- ns.Plain and a secret one is left out of the list.
---
--- In a DKP or EPGP guild a row under the note takes the award's cost (DKP spent or GP charged),
--- filled with the bid or the cost of the item's points round, else the GP formula (PointsRounds.lua);
--- the rows below move down by PTS_DY. Rolling guilds see the dialog as before.
+-- Amisia award dialog: one item, one raid, a winner from a list of names, the kind and a note. Opened by
+-- Alt+Shift-click on an item link, the awards page and /amisia award. With the item in the open loot window
+-- and master loot possible, "Vergeben" hands it out through master loot; otherwise "Eintragen" writes a manual award.
+-- Names can be secret in a boss fight: every name goes through ns.Plain, a secret one is left out.
+-- DKP/EPGP guilds get a cost row under the note (PointsRounds.lua); the rows below move down by PTS_DY.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -17,9 +10,9 @@ local W, T = ns.W, ns.Theme
 
 local KINDS = { "MS", "OS", "SR", "-" }
 local PREFILL = 10 * 60      -- a finished round this recent fills the winner in
-local WIDTH, HEIGHT = 392, 268   -- 356 between the margins (T.WINDOW_PAD)
+local WIDTH, HEIGHT = 392, 268
 local ASK_W = 60
-local PTS_Y, PTS_DY = -120, 26          -- the cost row and how far it moves the rows under it
+local PTS_Y, PTS_DY = -120, 26
 
 local GetItemInfo = C_Item.GetItemInfo
 local GetItemInfoInstant = C_Item.GetItemInfoInstant
@@ -30,18 +23,15 @@ local pointsOn             -- forward
 local st = {}                -- s, item, link, winner, kind, note, pts, ptsTyped
 local lootOpen = false
 
----------------------------------------------------------------------------
 -- Helpers
----------------------------------------------------------------------------
 local function shortDate(iso)
     local y, m, d = tostring(iso or ""):match("^(%d+)%-(%d+)%-(%d+)$")
     if not d then return tostring(iso or "?") end
     return ns.FmtDay(time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }))
 end
 
--- The loot slot of the item in the open loot window, when master loot has candidates for it. Only
--- for the running recording: the confirmed hand-out is written there, so for another raid (or with
--- the recording stopped) the dialog enters the award directly instead.
+-- The loot slot of the item in the open loot window, when master loot has candidates for it. Only for the
+-- running recording; for another raid the dialog enters the award directly.
 local function lootSlot(item)
     if not item or not st.s or st.s ~= ns.Active() or not lootOpen or type(GiveMasterLoot) ~= "function" or type(GetMasterLootCandidate) ~= "function" then return nil end
     for i = 1, (GetNumLootItems and GetNumLootItems() or 0) do
@@ -52,17 +42,14 @@ local function lootSlot(item)
     return nil
 end
 
--- The candidate index of a name for a loot slot: exactly one candidate fits, else nil (and true
--- when several fit). ns.LootCandidate, the rule the loot rules use too.
+-- The candidate index of a name for a loot slot: exactly one fits, else nil (true when several fit).
 local function candidate(slot, name)
     if not slot then return nil end
     return ns.LootCandidate(slot, name)
 end
 
--- The names to pick from: the raid's members, in the recording the group too, and the master
--- loot candidates of the slot; secret values skipped, spellings of one character merged. Who wished
--- for the item on the website's list comes first (GuildWishes.lua, wishes.award), then who
--- answered upgrade or wish to "Wer braucht das?" (Need.lua).
+-- The names to pick from: raid members (in the recording the group and the slot's candidates too), secret ones
+-- skipped, spellings of one character merged. Wishers (GuildWishes.lua) first, then "Wer braucht das?" answers (Need.lua).
 local function names(s, slot, item)
     local out = {}
     local function add(name) ns.AddName(out, name) end
@@ -72,9 +59,7 @@ local function names(s, slot, item)
     end
     if slot then
         for i = 1, 40 do
-            -- the end of the list is the first nil; a secret name is skipped, the rest still come.
-            -- The raw answer is never compared, not even with nil (it may be secret in a boss fight):
-            -- ns.Plain and type() only
+            -- the end of the list is the first nil; the raw answer may be secret in a boss fight, so only ns.Plain and type()
             local c = GetMasterLootCandidate(slot, i)
             local plain = ns.Plain(c)
             if plain ~= nil then
@@ -90,22 +75,18 @@ local function names(s, slot, item)
         values = {}
         for _, n in ipairs(out) do values[#values + 1] = { value = n, text = n } end
     end
-    -- who answered "Wer braucht das?" with an upgrade or a wish comes right after the wishers
     if ns.NeedAwardValues then values = ns.NeedAwardValues(item, values) end
-    -- the players of the officers' prio list (LootPrio.lua) before everyone, in their order
+    -- the officers' prio list (LootPrio.lua) before everyone
     if ns.LootPrioAwardValues then values = ns.LootPrioAwardValues(item, values) end
     return values
 end
 
--- The source of an item in raid s: what the raid itself knows (ns.AwardBoss: the loot window it was seen in, the
--- boss that drops it, the last kill), in the running recording else the current target (as /amisia award does),
--- else unknown.
+-- The source of an item in raid s: what the raid knows (ns.AwardBoss), in the running recording else the current target.
 local function sourceOf(s, item)
     return ns.AwardBoss(s, { item = item, t = time() }) or (s == ns.Active() and ns.LootSourceName(0)) or "?"
 end
 
--- The newest finished round for the item with a winner, no older than PREFILL (ns.RoundsOf: also
--- one that ended before rounds of other items).
+-- The newest finished round for the item with a winner, no older than PREFILL.
 local function roundFor(item)
     for _, r in ipairs(ns.RoundsOf and ns.RoundsOf(item) or {}) do
         if r.done and r.winner and (time() - (r.started or 0)) <= PREFILL then return r end
@@ -124,8 +105,7 @@ local function itemLabel()
     return st.link or ("Item " .. tostring(st.item))
 end
 
--- Whether the dialog's raid was recorded with DKP or EPGP (the cost row shows): a raid that rolled
--- takes no cost afterwards.
+-- Whether the dialog's raid was recorded with DKP or EPGP (the cost row shows).
 pointsOn = function()
     return ns.PointsSession ~= nil and ns.PointsSession(st.s) ~= nil
 end
@@ -140,11 +120,8 @@ local function defaultCost()
     return ns.PointsDefaultCost(st.item, st.winner, st.kind ~= "-" and st.kind or "MS", st.s)
 end
 
----------------------------------------------------------------------------
--- Writing
----------------------------------------------------------------------------
--- Hands the item to a name through master loot and gives the kind and the note to the waiting
--- hand-out; true when the hand-out is on its way.
+-- Hands the item to a name through master loot and gives the kind and note to the waiting hand-out;
+-- true when the hand-out is on its way.
 local function giveML(slot, name, kind, note)
     local before = ns.PendingAward(slot)
     ns.AwardFromRoll(name, st.item, st.link)
@@ -157,7 +134,7 @@ local function giveML(slot, name, kind, note)
     return false
 end
 
--- Whether raid s still exists: the recording or a saved raid (it may be deleted while the dialog is open).
+-- Whether raid s still exists (it may be deleted while the dialog is open).
 local function alive(s)
     if not s then return false end
     if s == ns.Active() then return true end
@@ -167,7 +144,7 @@ local function alive(s)
     return false
 end
 
--- Writes the award directly into the chosen raid, as a manual entry.
+-- Writes the award directly into the chosen raid as a manual entry.
 local function direct(name, to, hint)
     if not alive(st.s) then
         ns.msg(L["Der Raid wurde inzwischen gelöscht."])
@@ -193,7 +170,7 @@ local function direct(name, to, hint)
     return true
 end
 
--- The note and the cost as they stand in the boxes, also when typed without Enter.
+-- note and cost as typed, also without Enter
 local function takeNote()
     st.note = ns.CleanNote(D.note:GetText())
     if D.pts:IsShown() then
@@ -202,9 +179,8 @@ local function takeNote()
     end
 end
 
--- Several candidates fit the name: nothing is given and nothing is written (a direct entry here
--- and then a give through the client's master loot menu, whose hook records too, made two awards);
--- the dialog stays open, the master looter gives it through the client's menu, Amisia records that.
+-- Several candidates fit the name: nothing is given or written (a direct entry plus the client's master loot menu,
+-- whose hook records too, made two awards). The master looter gives it through the menu, Amisia records that.
 local function unclearName(name)
     ns.msg(L["%s ist unter den Kandidaten für %s nicht eindeutig. Gib es über das Plündermeister-Menü des Spiels, Amisia zeichnet die Vergabe dann auf."]:format(name, itemLabel()))
 end
@@ -234,8 +210,7 @@ local function give()
     if done then D:Hide() end
 end
 
--- Bank or disenchant: master loot to the configured character when it is a candidate, else a
--- direct entry with the receiver "-". true when the award is written or on its way.
+-- Bank or disenchant: master loot to the configured character when it is a candidate, else a direct entry with receiver "-".
 local function special(to)
     local who = ns.Get(to == "bank" and "awards.bankName" or "awards.deName")
     local slot = lootSlot(st.item)
@@ -260,9 +235,6 @@ local function giveTo(to)
     if special(to) then D:Hide() end
 end
 
----------------------------------------------------------------------------
--- The window
----------------------------------------------------------------------------
 local refresh
 
 local function setItem(x)
@@ -275,7 +247,6 @@ local function setItem(x)
     end
     st.item, st.link = id, link
     st.ptsTyped = nil
-    -- the round's winner and his kind, when a finished round for this item is recent
     local r = roundFor(id)
     if r then
         -- F-274: a round with copies offers the first winner who has no copy yet
@@ -288,8 +259,7 @@ end
 
 local PAD = T.WINDOW_PAD
 local function build()
-    -- a dialog in the client's frame without a portrait, the title in its bar; everything below
-    -- starts at y -32, under the bar
+    -- a dialog in the client's frame without a portrait; everything below starts at y -32, under the title bar
     D = W.Window("AmisiaAwardDialog", WIDTH, HEIGHT, { title = L["Vergabe"], strata = "FULLSCREEN_DIALOG" })
     D:SetPoint("CENTER", 0, 120)
     D:SetScript("OnHide", function() st = {} end)
@@ -317,7 +287,6 @@ local function build()
     lab:SetPoint("TOPLEFT", PAD, -66)
     lab:SetText(L["Gewinner"])
     D.winner = W.Picker(D, 136, function(v)
-        -- a typed name is cleaned like an edit on the page does it
         st.winner = ns.FullName(v)
         refresh()
     end)
@@ -347,7 +316,6 @@ local function build()
     end)
     D.note:SetPoint("LEFT", noteLab, "RIGHT", 4, 0)
 
-    -- DKP or EPGP: the cost of the award
     D.ptsLabel = W.Text(D, T.FONT.text, 56)
     D.ptsLabel:SetPoint("TOPLEFT", PAD, PTS_Y - 4)
     D.pts = W.LineEdit(D, 80, function(text)
@@ -364,10 +332,8 @@ local function build()
 
     D.roll = W.Text(D, T.FONT.text, 356)
     D.roll:SetPoint("TOPLEFT", PAD, -120)
-    -- the officers' prio and note (LootPrio.lua), cut to the width
     D.prio = W.Text(D, T.FONT.text, 356)
     D.prio:SetPoint("TOPLEFT", PAD, -140)
-    -- "Upgrade für:" from the raiders' answers (Need.lua), cut to the width, every answer as tooltip
     D.need = W.Text(D, T.FONT.text, 356)
     D.need:SetPoint("TOPLEFT", PAD, -160)
     D.needHit = CreateFrame("Frame", nil, D)
@@ -395,7 +361,6 @@ local function build()
     D.hint:SetHeight(40)
     D.hint:SetJustifyV("TOP")
 
-    -- 90 + 60 + 90 + 86 and the gaps fit the 356 px between the margins
     D.give = W.Button(D, L["Vergeben"], 90, give)
     D.give:SetPoint("BOTTOMLEFT", PAD, 12)
     D.bank = W.Link(D, "Bank", function() giveTo("bank") end)
@@ -423,7 +388,7 @@ local function place(dy)
     at(D.hint, "TOPLEFT", PAD, -180)
 end
 
--- The cost row: shown for DKP and EPGP, filled with the default until an officer types a number.
+-- The cost row: DKP and EPGP only, filled with the default until an officer types a number.
 local function showPoints()
     local on = pointsOn()
     place(on and PTS_DY or 0)
@@ -466,7 +431,6 @@ refresh = function()
     D.winner:SetValue(st.winner)
     for _, k in ipairs(KINDS) do D.kinds[k]:SetOn(st.kind == k) end
     if not D.note:HasFocus() then D.note:SetText(st.note or "") end
-    -- the round's result
     local r = st.item and roundFor(st.item)
     if r and r.mode and ns.PointsResultText then
         local e = r.rolls[r.winner]
@@ -479,9 +443,7 @@ refresh = function()
         D.roll:SetText(st.item and L["Kein Roll-Ergebnis für dieses Item."] or "")
     end
     D.prio:SetText(st.item and ns.LootPrioLine and ns.LootPrioLine(st.item) or "")
-    -- who needs it: the answers, else "Fragen" while nothing was asked
     local needText = st.item and ns.NeedText and ns.NeedText(st.item)
-    -- the button only where asking works (loot lead, own raid, officer rank, messages on)
     local canAsk = st.item ~= nil and ns.NeedCanAsk ~= nil and needText == nil and ns.NeedCanAsk() and true or false
     if needText then
         D.need:SetText(L["Upgrade für: %s"]:format(needText))
@@ -491,7 +453,6 @@ refresh = function()
     D.need:SetWidth(canAsk and (356 - ASK_W - 6) or 356)
     D.needHit:SetWidth(canAsk and (356 - ASK_W - 6) or 356)
     if canAsk then D.ask:Show() else D.ask:Hide() end
-    -- the way the hand-out goes
     if not st.item then
         D.hint:SetText(L["Item-Link per Shift-Klick einfügen oder Item-ID eingeben."])
     elseif slot then
@@ -505,8 +466,7 @@ refresh = function()
     D.de:SetEnabled(st.item ~= nil)
 end
 
--- Opens the dialog for an item link or id (nil: the item is entered in the dialog) in raid s
--- (nil: the running recording, else the newest raid). winner: the name chosen already.
+-- Opens the dialog for an item link or id (nil: entered in the dialog) in raid s (nil: running recording, else newest). winner: preselected.
 function ns.ShowAwardDialog(item, s, winner)
     s = s or ns.NewestRaid()
     if not s then
@@ -537,7 +497,6 @@ StaticPopupDialogs["AMISIA_DISENCHANT"] = {
             ns.msg(L["Keine laufende Aufnahme: zum Entzaubern geben geht nur im Raid."])
             return
         end
-        -- the dialog's own way without its window
         if D and D:IsShown() then D:Hide() end
         st = { s = data.s }
         setItem(data.link)
@@ -552,8 +511,7 @@ StaticPopupDialogs["AMISIA_DISENCHANT"] = {
     preferredIndex = 3,
 }
 
--- Asks, then gives an item of the loot window or the bags to the disenchanter of the settings (F-299),
--- as "Entzaubern" in the dialog does.
+-- Asks, then gives an item of the loot window or bags to the disenchanter of the settings (F-299).
 function ns.DisenchantItem(link)
     if not ns.ItemID(link) then return end
     local s = ns.Active()
@@ -577,14 +535,11 @@ ns.OnEvent("LOOT_CLOSED", function()
     lootOpen = false
     refresh()
 end)
--- answers to "Wer braucht das?" arrive
 ns.Listen("NEED", function() if refresh then refresh() end end)
 ns.Listen("LOOT_PRIO", function() if refresh then refresh() end end)
 
--- A link shift-clicked into the chat lands in the item box of an open dialog without an item. The
--- client calls ChatFrameUtil.InsertLink. ChatEdit_InsertLink is its deprecated alias, defined only
--- with the client's deprecation fallbacks switched on and bound to the unhooked function, so it
--- gets a hook of its own for callers that still use it.
+-- A link shift-clicked into the chat lands in the item box of an open dialog: hook ChatFrameUtil.InsertLink and the
+-- deprecated alias ChatEdit_InsertLink (bound to the unhooked function, so it needs its own hook).
 local function onInsertLink(link)
     if D and D:IsShown() and not st.item and ns.ItemID(link) and setItem(link) then refresh() end
 end
@@ -595,7 +550,6 @@ if type(ChatEdit_InsertLink) == "function" then
     hooksecurefunc("ChatEdit_InsertLink", ns.Perf.Wrap("Hook ChatEdit_InsertLink AwardDialog", onInsertLink))
 end
 
--- Alt+Shift-click on an item link opens the dialog, in the officer view and with awards.modClick.
 if type(HandleModifiedItemClick) == "function" then
     hooksecurefunc("HandleModifiedItemClick", ns.Perf.Wrap("Hook HandleModifiedItemClick AwardDialog", function(link)
         if not (IsAltKeyDown() and IsShiftKeyDown()) then return end

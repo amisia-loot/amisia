@@ -1,11 +1,8 @@
--- Punkte: the DKP or EPGP standings (Raid/Points.lua). Officers see every main with the history of
--- the chosen one and book a correction with a reason; a raider sees the own row, the whole list only
--- when the website shows it (pub). The view "Einfügen" takes the website's text (the points block
--- with the wishes, alts and prio, Alts.lua ns.ImportSiteText); officers remove the stored standing
--- there ("Punkte entfernen", after a question, 2.27.4) and the twink list ("Twinks löschen", D-167).
--- While the guild rolls, officers see a hint how to switch and raiders do not see the page at all.
--- Officers switch the running raid in or out of the count with the chip "Zählt für Punkte" at the
--- head row's right (as /amisia punkteraid, D-167).
+-- Punkte: the DKP or EPGP standings (Raid/Points.lua). Officers see every main with history and book a correction with a
+-- reason; a raider sees the own row, the list only when the website shows it (pub). View "Einfügen" takes the website's
+-- text (Alts.lua ns.ImportSiteText); officers remove the stored standing ("Punkte entfernen", 2.27.4) and the twink list
+-- ("Twinks löschen", D-167). While the guild rolls, officers see a hint and raiders no page. "Zählt für Punkte" switches
+-- the running raid (as /amisia punkteraid, D-167).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -14,9 +11,9 @@ local W, T = ns.W, ns.Theme
 local ROWS, ROW_H = 8, 20
 local HISTORY_MAX = 60
 
-local view = "list"            -- "list" or "paste"
-local chosen                   -- lower name of the main in the detail
-local pool = "E"               -- EPGP: a correction of EP or GP
+local view = "list" -- "list" or "paste"
+local chosen -- lower name of the main in the detail
+local pool = "E" -- EPGP: a correction of EP or GP
 
 -- The columns: key, x, width. They end at 576 of the 590 the list has.
 local COLS = {
@@ -52,9 +49,7 @@ local function historyText(e, sys)
     return table.concat(lines, "\n")
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 local function book(f)
     local name = f.who:GetValue()
     local n = tonumber((tostring(f.amount:GetText() or ""):gsub("^%+", "")))
@@ -73,7 +68,6 @@ end
 local function build_page(parent)
     local f = W.Page(parent)
 
-    -- the head row: the two views; under it the system and the site's state
     local top = f:Bands({ "row", "line" })
     f.view = {
         list = W.Tab(f, L["Stand##Punkte"], function() view = "list" ns.Refresh() end),
@@ -81,7 +75,6 @@ local function build_page(parent)
     }
     W.FitChip(f.view.list, 70)
     W.FitChip(f.view.paste, 70)
-    -- officers: whether the running raid counts for points
     f.counts = W.TabCheck(f, L["Zählt für Punkte"], function()
         if not ns.IsOfficerView() then return end
         ns.PointsRaidSwitch(not ns.PointsRaidCounts())
@@ -91,9 +84,7 @@ local function build_page(parent)
     f.counts:Hide()
     f:Place(1, { f.view.list, f.view.paste }, { f.counts })
     f.info = f:Line(2)
-    -- the footer: what the last correction did
     f:Footer({ "status" })
-    -- while the guild rolls: what to do instead of the list
     f.empty = f:Empty(520)
 
     f.headFrame, f.heads = f:Columns(COLS)
@@ -133,7 +124,6 @@ local function build_page(parent)
     W.FitChip(f.book, 70)
     W.Tooltip(f.book, L["Buchen"], L["Name, Betrag (mit Minus zum Abziehen) und ein Grund. Die Korrektur geht mit dem nächsten Export auf die Website."])
 
-    -- the website's text
     f.paste = W.EditArea(f)
     f.import = W.Button(f, L["Importieren"], 100, function()
         local text, ok = ns.ImportSiteText(f.paste.box:GetText() or "")
@@ -145,11 +135,9 @@ local function build_page(parent)
         ns.Refresh()
     end)
     W.FitChip(f.import, 100)
-    -- officers: the stored standing removed, after the question (ns.AskClearPoints)
     f.clear = W.Link(f, L["Punkte entfernen"], function() ns.AskClearPoints() end)
     W.FitChip(f.clear)
     W.Tooltip(f.clear, L["Punkte entfernen"], L["Löscht den eingefügten Stand der Website und die Korrekturen aus dem Spiel, nach einer Frage. Die Website behält ihren Stand."])
-    -- officers: the twink list of the website, after a question (ns.AskClearAlts)
     f.clearAlts = W.Link(f, L["Twinks löschen"], function() ns.AskClearAlts() end)
     W.FitChip(f.clearAlts)
     W.Tooltip(f.clearAlts, L["Twinks löschen"], L["Löscht die eingefügte Twink-Liste der Website aus dem Spiel, nach einer Frage. Die Website behält ihre Liste."])
@@ -159,7 +147,6 @@ local function build_page(parent)
     f.paste:SetPoint("TOPLEFT", 0, top)
     f.paste:SetPoint("BOTTOMRIGHT", 0, f:Bottom())
 
-    -- the chosen player's history under the list, down to the bottom row
     f.detail = W.ScrollText(f)
     f.detail:SetPoint("TOPLEFT", f.list, "BOTTOMLEFT", T.LAYOUT.TEXT_X, -2 * T.LAYOUT.GAP)
     f.detail:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.SCROLL_ROOM, f:Bottom())
@@ -193,11 +180,9 @@ local function refresh(f)
     setShown({ f.headFrame, f.list, f.detail }, listOn)
     setShown({ f.adjLabel, f.who, f.amount, f.reason, f.book, f.status }, listOn and officer)
     f.pool:SetShown(listOn and officer and sys == "epgp")
-    -- the bottom row holds what is shown: the correction (officers) or the import (paste)
     f:BottomRow(f.bottomList, nil, { shown = true })
     f.empty:SetShown(rolling and not paste)
 
-    -- the line under the chips: system, the site's block and what is live
     local info = ns.PointsInfo()
     local parts = { ns.PointsSystemName(sys) }
     if sys == "dkp" then
@@ -257,7 +242,6 @@ end
 -- Opens the page, in a view ("list" or "paste") when given.
 function ns.ShowPoints(which)
     if which == "list" or which == "paste" then view = which end
-    -- showing the page refreshes it
     ns.ShowPage("points")
 end
 

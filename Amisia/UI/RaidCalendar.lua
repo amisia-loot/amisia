@@ -1,22 +1,11 @@
--- The raid calendar window (part I, D-43; logic in Raid/RaidCalendar.lua): "Raid-Kalender"
--- (AmisiaRaidCalendarFrame) for everyone in the guild, in the profession window's look (2.25.1).
--- Left, in an inset with the recipe list's ground, the guild's dates of the next 14 days: the day
--- large, the time, the title and the own state as a coloured badge; the chosen date has the recipe
--- list's selection glow. Right, in an inset, the chosen date: its head (the event's icon, the title
--- large and gold, the date line, a badge per role with the group finder's role icon counting those
--- signed up, the totals per status), the column heads (Rolle, Name, Stufe, Quelle, Notiz) and the
--- participants under a section bar per group ("Angemeldet / Bestätigt", "Vorläufig", "Ersatz",
--- "Abgemeldet", "Ohne Antwort", the count in each), each row the role icon (desaturated and "?" when
--- guessed), the class icon, the name in its class colour, the level, the source marks (K calendar,
--- A Amisia) and the note (cut; whole in the tooltip). At the bottom the state of the calendar read
--- ("Kalender gelesen 21:37" or why not), "Im Kalender zeigen" (the main window's calendar page at
--- that date, 2.27.4), "Anmelden ..." / "Ändern ..." (the sign-up window at that date) and, for
--- officers, "Zur Aufstellung". Opened by the card's "Kalender", the sign-up window's
--- "Kalender" and /amisia kalender (en calendar). It stands in the main window's strata (FULLSCREEN,
--- over the world map like it) and comes to the front when shown or clicked (D-43). Draggable, the
--- place is kept (AmisiaDB.settings.calendarWindow), Escape closes it. While it is open the chosen
--- date is read again after a change in the calendar (at most every 5 s) and every 30 s. Nothing
--- here writes into the calendar.
+-- The raid calendar window (part I, D-43; logic in Raid/RaidCalendar.lua): "Raid-Kalender" (AmisiaRaidCalendarFrame) for
+-- everyone in the guild, in the profession window's look. Left: the guild's dates of the next 14 days (day, time, title, own
+-- state badge). Right: the chosen date with head (icon, title, role badges, totals), column heads (Rolle, Name, Stufe, Quelle,
+-- Notiz) and participants under a section bar per group; role icon desaturated and "?" when guessed, source marks K calendar /
+-- A Amisia. Bottom: calendar read state, "Im Kalender zeigen", "Anmelden ..." / "Ändern ...", for officers "Zur Aufstellung".
+-- Opened by the card's "Kalender", the sign-up window and /amisia kalender. Stands in the main window's strata and comes to the
+-- front when shown or clicked (D-43). Place kept (AmisiaDB.settings.calendarWindow); the chosen date is read again after a
+-- calendar change (at most every 5 s) and every 30 s. Nothing here writes into the calendar.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -28,9 +17,9 @@ local YELLOW = "|cffffd100"
 local WHITE = "|cffffffff"
 local RC = ns.RaidCal
 
-local F            -- the window, built on first use
-local cur          -- the night shown
-local ticker       -- the poll while the window is open
+local F -- the window, built on first use
+local cur -- the night shown
+local ticker -- the poll while the window is open
 
 local ROLES = { "T", "H", "M", "R" }
 local ROLE_SHORT = { T = L["T##Rolle"], H = L["H##Rolle"], M = L["N##Rolle"], R = L["F##Rolle"] }
@@ -54,8 +43,7 @@ local GROUP_WORD = { ["in"] = L["angemeldet"], maybe = L["vorläufig"], bench = 
 local SRC_COLOR = { K = "|cff8fb3ff", A = T.GOLD_TEXT }
 local SRC_WORD = { K = L["K##Quelle"], A = L["A##Quelle"] }
 local SRC_NAME = { K = L["Kalender"], A = L["Amisia"] }
--- the event type's picture, as the client's calendar shows it (Blizzard_Calendar's
--- CALENDAR_EVENTTYPE_TEXTURES) when the event carries no picture of its own
+-- the event type's picture as the client's calendar shows it (CALENDAR_EVENTTYPE_TEXTURES) when the event has none
 local TYPE_TEXTURE = { [0] = "Interface\\LFGFrame\\LFGIcon-Raid", [1] = "Interface\\LFGFrame\\LFGIcon-Dungeon",
                        [2] = "Interface\\Calendar\\UI-Calendar-Event-PVP", [3] = "Interface\\Calendar\\MeetingIcon",
                        [4] = "Interface\\Calendar\\UI-Calendar-Event-Other" }
@@ -108,9 +96,7 @@ local function termNow()
     return nil
 end
 
----------------------------------------------------------------------------
 -- The place (AmisiaDB.settings.calendarWindow)
----------------------------------------------------------------------------
 local function windowState()
     if not AmisiaDB then return nil end
     AmisiaDB.settings = AmisiaDB.settings or {}
@@ -130,25 +116,18 @@ function ns.ResetRaidCalendarPosition()
     place()
 end
 
----------------------------------------------------------------------------
 -- Reading the chosen date (the window and the calendar page each have a reader)
----------------------------------------------------------------------------
--- A reader of the chosen date: opts.shown() whether its view is shown, opts.term() the chosen date
--- (an entry of ns.SignupTerms()) or nil, opts.refresh() draws the view again. reader.Read(force)
--- reads the chosen date's event now (force) or when its last read is older than RELOAD_GAP; the
--- calendar busy with another reader (the lineup page, the probe, a sign-up's calendar entry): once
--- more a moment later. A date without an event id is read too (Cal.Read finds it by its time and
--- title; until 2.25.1 it was never read and the line said "Kalender wird gelesen ..." for good).
--- reader.OnChange() reads again after a change in the calendar, at most every RELOAD_GAP seconds;
--- reader.Status(t) is the line about the read; reader.Reset() forgets a busy calendar (a new date).
+-- A reader of the chosen date: opts.shown() whether its view is shown, opts.term() the chosen date (an entry of
+-- ns.SignupTerms()) or nil, opts.refresh() draws the view. reader.Read(force) reads now (force) or when the last read is
+-- older than RELOAD_GAP; a calendar busy with another reader is tried once more a moment later. A date without an event
+-- id is read too (Cal.Read finds it by time and title). reader.OnChange() reads again after a calendar change, at most every
+-- RELOAD_GAP seconds; reader.Status(t) is the line about the read; reader.Reset() forgets a busy calendar (a new date).
 local function Reader(opts)
     local rd = {}
     local lastRead, pending = 0, false
-    local reading            -- { night, at }: a read of this view runs (its answer not yet back)
-    local busySince          -- { night, at }: the calendar answered "busy" since then, without a break
-    local retrying           -- a read again after RC.BUSY_RETRY is scheduled (one per reader: the poll
-                             -- and the calendar's changes read too, and each busy answer starting its
-                             -- own retry would multiply the reads while the calendar stays busy)
+    local reading -- { night, at }: a read of this view runs (its answer not yet back)
+    local busySince -- { night, at }: the calendar answered "busy" since then, without a break
+    local retrying -- a read again after RC.BUSY_RETRY is scheduled (one per reader: else each busy answer would start its own retry and multiply the reads)
 
     function rd.Read(force)
         if not opts.shown() then return end
@@ -190,8 +169,7 @@ local function Reader(opts)
 
     function rd.Reset() busySince = nil end
 
-    -- "Kalender gelesen 19:42", the reason of a failed read, or that it is being read. A calendar busy
-    -- with another reader for longer than RC.BUSY_SHOW seconds says so (the read is tried again).
+    -- "Kalender gelesen 19:42", the reason of a failed read, or that it is being read. A calendar busy with another reader for longer than RC.BUSY_SHOW seconds says so.
     function rd.Status(t)
         if not t then return "" end
         if not ns.Cal.CanReadInvites() then return L["Nur Anmeldungen aus Amisia (Teilnehmerliste des Kalenders nicht lesbar)."] end
@@ -223,9 +201,7 @@ local function choose(night)
     reader.Read(false)
 end
 
----------------------------------------------------------------------------
 -- The dates (left)
----------------------------------------------------------------------------
 -- A small badge: the text in a colour on a faint ground of the same colour.
 local function badge(parent)
     local b = CreateFrame("Frame", nil, parent)
@@ -288,9 +264,7 @@ local function fillDate(r, t)
     if t.night == cur then r.sel:Show() else r.sel:Hide() end
 end
 
----------------------------------------------------------------------------
 -- The participants (right)
----------------------------------------------------------------------------
 local function tooltip(owner, e)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:AddLine(classColored(e.n, e.c), 1, 0.82, 0)
@@ -310,9 +284,8 @@ end
 local COL = {}
 for _, c in ipairs(R.COLS) do COL[c[1]] = c end
 
--- A participant row (the window's list and the calendar page's): spec = { COLS, CELL_ICON,
--- ROLE_LETTER_X } of the theme (T.RAIDCAL or T.CALPAGE); the columns r and class are needed, level,
--- src and note are shown when the spec has them.
+-- A participant row (the window's list and the calendar page's): spec = { COLS, CELL_ICON, ROLE_LETTER_X } of the theme
+-- (T.RAIDCAL or T.CALPAGE); columns r and class are needed, level, src and note are shown when the spec has them.
 local function buildRow(r, spec)
     spec = spec or R
     local col = {}
@@ -336,9 +309,8 @@ local function buildRow(r, spec)
     r.classIcon = r:CreateTexture(nil, "ARTWORK")
     r.classIcon:SetSize(spec.CELL_ICON, spec.CELL_ICON)
     r.classIcon:SetPoint("LEFT", col.class[2], 0)
-    -- a group's head fills the row: the client's section bar in the window; a flat one-line bar in a
-    -- small font where the row is narrow (spec.COMPACT_HEAD: the calendar page; the client's bar
-    -- has a large font that wrapped "Angemeldet / Bestätigt 2" over the next row in the game)
+    -- a group's head fills the row: the client's section bar in the window; a flat one-line bar in a small font where the row
+    -- is narrow (spec.COMPACT_HEAD: the client's bar has a large font that wrapped over the next row in the game)
     if spec.COMPACT_HEAD then
         local bar = CreateFrame("Frame", nil, r)
         bar:SetAllPoints()
@@ -416,9 +388,7 @@ local function roleBadge(parent, role)
     return b
 end
 
----------------------------------------------------------------------------
 -- The window
----------------------------------------------------------------------------
 local RIGHT_INNER = R.RIGHT_W - R.TITLE_X - R.PAD
 
 local function build()
@@ -431,8 +401,7 @@ local function build()
             if ticker then ticker:Cancel() ticker = nil end
             if self:IsShown() then ticker = C_Timer.NewTicker(RC.POLL, ns.Perf.Wrap("Ticker RaidCalendar", function() reader.Read(true) end)) end
         end })
-    -- a click anywhere on it brings it to the front (the client raises a top-level frame on a click;
-    -- this does it for frames that take the click themselves too)
+    -- a click anywhere brings it to the front (also for frames that take the click themselves)
     F:HookScript("OnMouseDown", function(self) if self.Raise then self:Raise() end end)
 
     -- left: the dates in an inset with the recipe list's ground
@@ -520,8 +489,7 @@ local function build()
     place()
 end
 
--- The bottom row: the status left, the buttons right (Zur Aufstellung only for officers;
--- Im Kalender zeigen with a chosen date).
+-- The bottom row: the status left, the buttons right (Zur Aufstellung only for officers; Im Kalender zeigen with a chosen date).
 local function bottomRow(officer, dated)
     F.signup:Show()
     F.lineup:SetShown(officer)
@@ -611,8 +579,7 @@ refresh = function()
     bottomRow(t ~= nil and ns.LineupAllowed ~= nil and ns.LineupAllowed() or false, t ~= nil)
 end
 
--- Opens the window at night (default: the next date) in front of the other windows; the dates are
--- read first when they are not.
+-- Opens the window at night (default: the next date) in front of the other windows; the dates are read first when they are not.
 function ns.ShowRaidCalendar(night)
     if not F then build() end
     if night and night ~= cur then
@@ -646,8 +613,7 @@ ns.RegisterSlash("kalender", { en = "calendar", desc = L["Raid-Kalender: die Ter
     ns.ShowRaidCalendar()
 end })
 
--- What the calendar page (UI/Pages/Calendar.lua) shares with this window: the reader of a chosen
--- date, the participant row, the own state of a date and its day text, the role icons.
+-- What the calendar page (UI/Pages/Calendar.lua) shares with this window: the reader, the participant row, the own state of a date and its day text, the role icons.
 ns.RaidCalView = { Reader = Reader, BuildRow = buildRow, FillRow = fillRow, Tooltip = tooltip, OwnState = ownState,
     DayText = dayText, RGB = RGB, CODE_COLOR = CODE_COLOR, GROUP_COLOR = GROUP_COLOR, GROUP_WORD = GROUP_WORD,
     TYPE_TEXTURE = TYPE_TEXTURE }

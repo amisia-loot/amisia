@@ -1,10 +1,8 @@
--- Amisia scans by id (spec 2026-11-10-quest-und-npc-scan, D-104): what the quest scan
--- (ScanQuests.lua), the NPC scan (ScanNpcs.lua) and the data probe (Core/SelfTestData.lua,
--- /amisia selbsttest daten) share: the lines of a hyperlink tooltip read without showing anything
--- (C_TooltipInfo.GetHyperlink, or a hidden tooltip of our own: never GameTooltip), when a scan must
--- wait (combat, an encounter lockdown, an instance), the client's language and build, the probe's
--- verdicts (AmisiaDB.probe), ranges of ids as text, and the generated id lists (Data/ScanLists.lua).
--- Only reads: nothing is sent to chat or other players.
+-- Scans by id (D-104), shared by the quest scan (ScanQuests.lua), NPC scan (ScanNpcs.lua) and the data probe
+-- (Core/SelfTestData.lua): hyperlink tooltip lines read without showing anything (C_TooltipInfo.GetHyperlink or
+-- our own hidden tooltip, never GameTooltip), when a scan must wait (combat, encounter lockdown, instance),
+-- client language and build, probe verdicts (AmisiaDB.probe), id ranges as text, the generated id lists
+-- (Data/ScanLists.lua). Only reads: nothing is sent.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -29,9 +27,7 @@ local function clean(v)
 end
 SB.Clean = clean
 
----------------------------------------------------------------------------
 -- Tooltip lines
----------------------------------------------------------------------------
 local TIP_NAME = "AmisiaIdTip"
 local tip
 
@@ -43,9 +39,8 @@ function SB.Tip()
     return tip
 end
 
--- The left texts of the own tooltip after SetHyperlink(link): a list (an unreadable line is ""), nil and
--- the number of secret lines; or nil and why ("missing": no tooltip, "error": the client raised,
--- "secret": every line secret). max: lines read at most (default SB.MAX_LINES).
+-- The left texts of the own tooltip after SetHyperlink(link): a list ("" for an unreadable line), nil and the
+-- number of secret lines; or nil and why ("missing", "error", "secret": every line secret). max: default SB.MAX_LINES.
 function SB.TipLines(link, max)
     local t = SB.Tip()
     if not t or type(t.SetHyperlink) ~= "function" then return nil, "missing" end
@@ -72,8 +67,7 @@ function SB.TipLines(link, max)
     return out, nil, secret
 end
 
--- The left texts of C_TooltipInfo.GetHyperlink(link), as TipLines; the fourth value is the client's
--- line data (data.lines, for the probe's types and ids).
+-- The left texts of C_TooltipInfo.GetHyperlink(link), as TipLines; 4th value: the client's line data (data.lines).
 function SB.InfoLines(link, max)
     local api = _G.C_TooltipInfo
     local f = type(api) == "table" and api.GetHyperlink
@@ -112,19 +106,16 @@ function SB.Route()
     return (type(api) == "table" and type(api.GetHyperlink) == "function") and "info" or "tip"
 end
 
--- Whether a tooltip line is the unit's level line ("Stufe ?? (Elite)"): it starts as the client's
--- TOOLTIP_UNIT_LEVEL does before its number.
+-- Whether a tooltip line is the unit's level line ("Stufe ?? (Elite)").
 local function levelLine(s)
     if type(s) ~= "string" or s == "" then return false end
     local tpl = rawget(_G, "TOOLTIP_UNIT_LEVEL")
     local head = type(tpl) == "string" and tpl:match("^(.-)%%") or nil
-    -- (head may be nil: no ipairs over a list with a hole)
     if type(head) == "string" and head ~= "" and s:sub(1, #head) == head then return true end
     return s:sub(1, 6) == "Stufe " or s:sub(1, 6) == "Level "   -- l10n-ok: the client's own words, compared, never shown
 end
 
--- s cut to at most n bytes without splitting a UTF-8 character (a cut inside "ü" left a lone lead
--- byte in the SavedVariables, which the builders could not read; found 2026-11-10).
+-- s cut to n bytes without splitting a UTF-8 character (a cut inside "ü" left a lone lead byte the builders could not read).
 function SB.Cut(s, n)
     if type(s) ~= "string" or #s <= n then return s end
     s = s:sub(1, n)
@@ -145,11 +136,9 @@ local function field(s)
     return s
 end
 
--- An NPC from tooltip lines (as the client of 2026-11-10 writes them: name, a title line where the
--- NPC has one, "Stufe ?? (Elite)", the kind of creature): the name, the title (the second line when
--- it is in angle brackets or the level line follows it), the rank in the level line's brackets
--- ("Elite", "Rar", "Boss"; the client's word) and the kind ("Humanoid"). nil for no name or the
--- client's "unknown".
+-- An NPC from tooltip lines (name, optional title line, "Stufe ?? (Elite)", kind): the name, the title (second line
+-- in angle brackets or before the level line), the rank in the level line's brackets (the client's word) and the
+-- kind ("Humanoid"). nil for no name or the client's "unknown".
 function SB.NpcFrom(lines)
     if type(lines) ~= "table" then return nil end
     local name = lines[1]
@@ -170,17 +159,13 @@ function SB.NpcFrom(lines)
     if at then
         rank = field(lines[at]:match("%(([^()]*)%)%s*$"))
         local k = lines[at + 1]
-        -- the kind is one or two plain words; another addon's line ("NpcID") or a number is none
         if type(k) == "string" and not k:find("[%d:]") and #k <= 30 then kind = field(k) end
     end
     return name, sub, rank, kind
 end
 
----------------------------------------------------------------------------
 -- When a scan waits, the client
----------------------------------------------------------------------------
--- Why nothing may be asked now, or nil: combat, the encounter lockdown (values may be secret) and,
--- with inInstance, any instance (tooltip data is restricted there).
+-- Why nothing may be asked now, or nil: combat, encounter lockdown (values may be secret), and with inInstance any instance.
 function SB.Blocked(inInstance)
     if InCombatLockdown() then return L["im Kampf"] end
     if ns.AddOnRestricted and (ns.AddOnRestricted(0) or ns.AddOnRestricted(1)) then return L["Kampfsperre"] end
@@ -215,15 +200,13 @@ function SB.ListsClient()
     return type(d) == "table" and type(d.client) == "string" and d.client or nil
 end
 
--- What a finished scan is stamped with (F-188, D-120): the client build and the lists' build,
--- "1.60.1.70938/1.60.1.70938". Another stamp means the scan may find something new again.
+-- A finished scan's stamp (F-188, D-120): client build/lists' build; another stamp means it may find something new.
 function SB.Stamp()
     return SB.Build() .. "/" .. (SB.ListsClient() or "-")
 end
 
--- The gear scan's stamp: the stamp above and, when the gear data names ids no scan has seen yet (its M,
--- counted in the lists' gm "<count>.<sum>"), that count: another list of them asks the gear list again,
--- so items the server reveals later are found without a new client build (D-120).
+-- The gear scan's stamp: the stamp above plus, when the gear data names ids no scan has seen (lists' gm "<count>.<sum>"),
+-- that count, so items the server reveals later are found without a new build (D-120).
 function SB.GearStamp()
     local d = ns.Data("SCAN_LISTS")
     local gm = type(d) == "table" and type(d.gm) == "string" and d.gm ~= "" and d.gm or nil
@@ -239,10 +222,8 @@ function SB.Duration(seconds)
     return L["%d h %02d min"]:format(math.floor(m / 60), m % 60)
 end
 
----------------------------------------------------------------------------
--- The probe's verdicts: AmisiaDB.probe = { v = 1, build, at, npc, npcNew, route, burst, quest,
--- questTip, questReward, questXP, model, ... } (Core/SelfTestData.lua writes it; a mini-probe of the NPC scan may write npc)
----------------------------------------------------------------------------
+-- The probe's verdicts: AmisiaDB.probe = { v = 1, build, at, npc, npcNew, route, burst, quest, questTip,
+-- questReward, questXP, model, ... } (written by Core/SelfTestData.lua; the NPC scan's mini-probe may write npc)
 local PROBE_KEYS = { npc = "v", npcNew = "v", quest = "v", questTip = "v", questReward = "v", questXP = "v", model = "v",
                      vignette = "v", questMap = "v",
                      journal = "v", taxi = "v", route = "r", burst = "n", src = "s" }
@@ -293,9 +274,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then SB.ProbeLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
--- Ids as text: ranges "a-b,c,d-e" (decimal; unsorted pieces allowed, the reader sorts and joins)
----------------------------------------------------------------------------
+-- Ids as text: ranges "a-b,c,d-e" (unsorted pieces allowed, the reader sorts and joins)
 -- The ranges of a text: { { a, b }, ... } sorted and joined.
 function SB.ParseRanges(text)
     local out = {}
@@ -348,9 +327,7 @@ function SB.RangesCount(text)
     return n
 end
 
----------------------------------------------------------------------------
 -- The generated lists (Data/ScanLists.lua, tools/build_scan_lists.py)
----------------------------------------------------------------------------
 local function b36(s) return tonumber(s, 36) end
 
 -- The ids of a "<step>.<length>" range list (base 36, steps from the end of the previous range).
@@ -376,8 +353,7 @@ function SB.ExpandSteps(text)
     return out
 end
 
--- The list of key ("Q" every quest of the client, "NA" the NPCs our data names), as an array; nil
--- without the data.
+-- The list of key ("Q" every quest, "NA" the NPCs our data names), as an array; nil without the data.
 local lists = {}
 function SB.List(key)
     if lists[key] then return lists[key] end
@@ -404,15 +380,12 @@ end
 -- Forgets the expanded lists (a test puts other data in place).
 function SB.Reset() lists = {} end
 
----------------------------------------------------------------------------
 -- One id scan at a time (quests or NPCs; the item scan has its own)
----------------------------------------------------------------------------
 local busy
 function SB.Busy() return busy end
 function SB.SetBusy(who) busy = who end
 
--- The scanned names for the client's language (Data/ScanNames.lua): a quest's title or an NPC's
--- name, or nil.
+-- The scanned names for the client's language (Data/ScanNames.lua): a quest title or NPC name, or nil.
 local function names()
     local d = ns.Data("SCAN_NAMES")
     local part = type(d) == "table" and type(d.L) == "table" and d.L[SB.Locale()] or nil
@@ -431,16 +404,14 @@ function ns.ScannedNpcName(npc)
     return type(t) == "string" and t ~= "" and t or nil
 end
 
--- The name to show for an NPC of our data (F-269): the client's own in the player's language (the NPC
--- scan), else the data's name; a data name "NPC 123" stands for NPC 123.
+-- The name to show for an NPC (F-269): the client's own in the player's language, else the data's; "NPC 123" stands for NPC 123.
 function ns.NpcName(name, npc)
     if type(npc) ~= "number" and type(name) == "string" then npc = tonumber(name:match("^NPC (%d+)$")) end
     return npc and ns.ScannedNpcName(npc) or name
 end
 
--- The rank ("Elite", "Boss"; the client's word) and kind ("Humanoid") of a boss or rare the NPC scan
--- read (F-250, the boss view's head): the shipped data's (SCAN_NAMES R, "rank/kind"), else the own scan's
--- line not yet trimmed; each nil where the tooltip had none.
+-- Rank and kind of a boss or rare the NPC scan read (F-250): shipped data (SCAN_NAMES R, "rank/kind"), else the own
+-- untrimmed scan line; each nil where the tooltip had none.
 function ns.ScannedNpcInfo(npc)
     local p = names()
     local t = p and type(p.R) == "table" and p.R[npc]

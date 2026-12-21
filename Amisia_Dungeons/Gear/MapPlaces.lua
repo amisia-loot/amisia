@@ -1,25 +1,19 @@
--- Amisia's places on the world map (F-105): the entrances of the dungeons and raids, the flight
--- masters of the own faction and the neutral ones, the zeppelin towers and ship docks, from the
--- generated MapData.lua (P with the entrance keys, F, T). The pins stand on Amisia's own layer of the
--- world map with the target pins (MapPins.lua): Amisia's own buttons, nothing of the map canvas. A
--- click on an entrance opens that dungeon on the page Dungeons, shift sets the target; a click on a
--- flight master or a dock sets the target. A dock's tooltip names per destination its departure time
--- (F-267, Map.DockTimes of TransportTimes.lua) and counts on once a second.
---
--- And the entrances Amisia learns (AmisiaDB.entrances): the last place outdoors, at most 20 s
--- before the loading screen into a dungeon or raid, by the instance's id (GetInstanceInfo); the N100
--- takes them into tools/entrance_archive.json and the shipped data with the next build.py data
--- (D-50). Nothing is sent to anybody.
+-- Amisia's places on the world map (F-105): dungeon and raid entrances, flight masters (own faction and neutral),
+-- zeppelin towers and ship docks, from the generated MapData.lua (P entrance keys, F, T). Pins stand on the layer of
+-- MapPins.lua. A click on an entrance opens that dungeon on the page, shift sets the target; a flight master or dock
+-- click sets the target. A dock tooltip names per destination its departure time (F-267, TransportTimes.lua), counting
+-- on once a second.
+-- Also the entrances Amisia learns (AmisiaDB.entrances): the last outdoor place at most 20 s before the loading screen
+-- into an instance, by instance id; the N100 takes them into tools/entrance_archive.json with the next build.py data
+-- (D-50). Never sent.
 local ADDON, ns = ...
 ns.Load(function()
 local Map, W = ns.Map, ns.W
 local L = ns.L
 
 local MAX_PLACES = 60
--- the client's dungeon and raid marks (plain icons where the client lacks them); the flight master,
--- ship and zeppelin art in Media/Icons/place_*.tga (Amisia's own, tools/make_place_icons.py): the
--- flight master's winged boot, the ship in its faction's colour, the zeppelin seen from above (twice
--- as wide as high)
+-- the client's dungeon and raid marks (plain icons where missing); flight master, ship and zeppelin art in
+-- Media/Icons/place_*.tga (tools/make_place_icons.py)
 local MEDIA = "Interface\\AddOns\\Amisia\\Media\\Icons\\"
 local ICON = {
     party = { atlas = "Dungeon", file = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01", w = 24, h = 24 },
@@ -45,9 +39,6 @@ local CONTINENT = MAP_TYPE and MAP_TYPE.Continent or 2
 
 local report = ns.ReportError
 
----------------------------------------------------------------------------
--- The places of the data
----------------------------------------------------------------------------
 
 local built = {}    -- data table -> { entrances, flights, docks }
 
@@ -142,10 +133,8 @@ function Map.SideOk(side, mine)
     return side ~= "A" and side ~= "H" or not mine or side == mine
 end
 
----------------------------------------------------------------------------
 -- The client's own pins: where its map already shows entrances or flight points, Amisia leaves
 -- that kind out (no doubled pins)
----------------------------------------------------------------------------
 
 -- kind -> the client's function, its data provider and the template of the pins it puts on the map
 local CLIENT = {
@@ -179,10 +168,9 @@ local function clientPins(kind)
     return n
 end
 
--- Whether the client's own map shows that kind on the shown map: pins of its template stand there
--- (2026-10-16: Forever's C_TaxiMap returns 36 nodes and the provider is on the map, yet the world map
--- shows no flight points, so the function and the provider alone mean nothing). Also the count of
--- the client's function (nil without it), whether the provider is there and the pins counted.
+-- Whether the client's own map shows that kind on the shown map: its template's pins stand there (2026-10-16: Forever's
+-- C_TaxiMap returns 36 nodes and the provider is on the map, yet no flight points show, so the function alone means
+-- nothing). Also the function's count (nil without it), whether the provider is there and the pins counted.
 function Map.ClientPlaces(kind, mapID)
     local c = CLIENT[kind]
     if not c then return false, nil, false, 0 end
@@ -202,15 +190,11 @@ local function clientShows(kind, mapID)
     return (Map.ClientPlaces(kind, mapID))
 end
 
----------------------------------------------------------------------------
--- The pins of a map
----------------------------------------------------------------------------
 
 local function near(a, b) return math.abs(a.x - b.x) < 0.01 and math.abs(a.y - b.y) < 0.01 end
 
--- The place pins of a map: { kind, place, point, x, y, continent }, entrances first, then docks,
--- then flight masters, at most MAX_PLACES; one point of an entrance is left out where another of
--- the same entrance stands (its zone and its own outdoor map on the continent).
+-- Place pins of a map: { kind, place, point, x, y, continent }: entrances, docks, flight masters, at most MAX_PLACES; an
+-- entrance point is left out where another of the same entrance stands.
 local function buildPins(mapID)
     local kind = Map.MapKindOf and Map.MapKindOf(mapID)
     if kind ~= ZONE and kind ~= CONTINENT then return {} end
@@ -278,15 +262,11 @@ ns.Listen("SETTING", function(path)
     if type(path) == "string" and path:sub(1, 4) == "map." then version = version + 1 end   -- l10n-ok: setting key prefix
 end)
 
--- Test hook: forget what was built.
 function Map._resetPlaces()
     built, cache, cacheStamp = {}, {}, nil
     version = version + 1
 end
 
----------------------------------------------------------------------------
--- Texts
----------------------------------------------------------------------------
 
 local function factName(f)
     return ns.Dungeons and ns.Dungeons.Name(f) or f.name or f.key
@@ -301,7 +281,6 @@ local function rangeOf(f)
     return nil
 end
 
--- "öffnet am 09.12." for a fact that opens later, else nil.
 local function opensText(f)
     local y, m, d = tostring(f.from or ""):match("^(%d+)%-(%d+)%-(%d+)$")
     if not y or not date then return nil end
@@ -343,7 +322,6 @@ function Map.DockLines(dock)
     return out
 end
 
--- The label of a place as a target.
 local function labelOf(e)
     local p = e.place
     if e.kind == "entrance" then return L["%s (Eingang)"]:format(factName(p.facts[1])) end
@@ -397,9 +375,6 @@ local function tooltip(owner, e)
     GameTooltip:Show()
 end
 
----------------------------------------------------------------------------
--- Clicks
----------------------------------------------------------------------------
 
 -- Opens a dungeon on the page Dungeons (the world map stays open in front, F-011); in combat, when
 -- the window does not come up, a line in the chat. Returns true when the window shows.
@@ -446,9 +421,6 @@ local function click(self, button)
     end
 end
 
----------------------------------------------------------------------------
--- The pin: one of Amisia's own buttons on its layer of the world map (MapPins.lua)
----------------------------------------------------------------------------
 
 local function iconOf(e)
     if e.kind == "entrance" then return ICON[e.place.raid and "raid" or "party"] end
@@ -459,7 +431,6 @@ local function iconOf(e)
     return ICON.flight
 end
 
--- The parts of a place pin, made once.
 local function setupPin(pin)
     pin.icon = pin:CreateTexture(nil, "ARTWORK")
     pin.icon:SetPoint("CENTER")
@@ -476,14 +447,12 @@ local function showPin(pin, entry)
         pin.icon:SetTexCoord(0, 1, 0, 1)
         for _, t in ipairs(pin.edges) do t:Hide() end
     elseif icon.atlas then
-        -- an icon of the client's icon set in a gold frame
         pin.icon:SetTexture(icon.file)
         pin.icon:SetSize(icon.w - 2, icon.h - 2)
         pin.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         W.SetBorderColor(pin.edges, GOLD[1], GOLD[2], GOLD[3], 1)
         for _, t in ipairs(pin.edges) do t:Show() end
     else
-        -- the place art brings its own outline
         pin.icon:SetTexture(icon.file)
         pin.icon:SetSize(icon.w, icon.h)
         pin.icon:SetTexCoord(0, 1, 0, 1)
@@ -518,9 +487,6 @@ if Map.RegisterPinKind then
     Map.RegisterPinKind("place", { setup = setupPin, show = showPin, click = click, enter = enter, list = Map.PlacePins })
 end
 
----------------------------------------------------------------------------
--- Learned entrances (AmisiaDB.entrances)
----------------------------------------------------------------------------
 
 local LEARN_MAX = 60       -- instances kept (the newest)
 local LEARN_AGE = 20       -- seconds between the last place outdoors and the loading screen
@@ -539,10 +505,9 @@ local function cleanName(n)
     return n:sub(1, 60)
 end
 
--- Checks AmisiaDB.entrances on ADDON_LOADED: { v = 1, list = { [instance id] = { m = uiMapID,
--- x, y (0-10000), t = epoch, n = the client's instance name (60 bytes, no codes), k = party/raid } } },
--- at most 60 (the newest); doors = { [dungeon key] = { m, x, y, t } }, the doors of wings learned at their first kill
--- (Map.LearnDoor). Running it twice changes nothing.
+-- Checks AmisiaDB.entrances on ADDON_LOADED: { v = 1, list = { [instance id] = { m = uiMapID, x, y (0-10000), t = epoch,
+-- n = instance name (60 bytes, no codes), k = party/raid } } }, at most 60 (newest); doors = { [dungeon key] = { m, x, y,
+-- t } } of wings learned at their first kill (Map.LearnDoor). Idempotent.
 function ns.EntrancesLoaded(root)
     local e = type(root.entrances) == "table" and root.entrances or {}
     root.entrances = e
@@ -561,7 +526,6 @@ function ns.EntrancesLoaded(root)
     local out = {}
     for i = 1, math.min(#keep, LEARN_MAX) do out[keep[i][1]] = keep[i][2] end
     e.list = out
-    -- the learned doors of wings (F-330)
     local doors, n = {}, 0
     for k, r in pairs(type(e.doors) == "table" and e.doors or {}) do
         if type(k) == "string" and #k <= 40 and k:find("^[%w_%-]+$") and type(r) == "table" and int(r.m, 1) and int(r.x, 0, 10000)
@@ -620,10 +584,10 @@ local function doorsOf(f)
     return d and { { map = d.m, x = d.x / 10000, y = d.y / 10000 } } or nil
 end
 
--- Right after entering instance map inst: the key of the wing whose own door is the nearest to where the player came from,
--- nil when that is not clear (F-329). Asked by Runs.Update, before Map.LearnEntrance takes the place. Clear is: right at
--- the door (DOOR_AT yards), the next known one DOOR_BESIDE farther (the Monastery's doors stand in one hall); or, with
--- every wing's door known, the nearest within DOOR_FAR (beyond it a teleport from elsewhere), the next DOOR_CLEAR farther.
+-- Right after entering instance map inst: the key of the wing whose door is nearest to where the player came from, nil if
+-- unclear (F-329). Asked by Runs.Update before Map.LearnEntrance. Clear: right at the door (DOOR_AT yards) with the next
+-- known one DOOR_BESIDE farther; or, with every wing's door known, the nearest within DOOR_FAR (beyond: a teleport) and
+-- the next DOOR_CLEAR farther.
 local DOOR_AT, DOOR_BESIDE, DOOR_FAR, DOOR_CLEAR = 10, 8, 1000, 60
 function Map.WingDoor(inst)
     local from = walkedInFrom()
@@ -667,9 +631,8 @@ function Map.LearnDoor(key)
     return e.doors[key]
 end
 
--- After a loading screen inside a dungeon or raid: the last place outdoors becomes its entrance
--- when it is at most 20 s old and no summon or group finder teleport brought the player in.
--- Returns the record or nil.
+-- After a loading screen into a dungeon or raid: the last outdoor place becomes its entrance when at most 20 s old and
+-- no summon or group finder teleport brought the player in. Returns the record or nil.
 function Map.LearnEntrance()
     local sample = walkedInFrom()
     last = nil

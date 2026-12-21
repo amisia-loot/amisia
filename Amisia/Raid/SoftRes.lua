@@ -1,13 +1,12 @@
--- Amisia soft-reserves: a pasted list (softres.it CSV or "Name [item]" lines), shown in item
--- tooltips and on the loot window, and ranked first in roll rounds.
+-- Soft-reserves (F-107): a pasted list (softres.it CSV, code or "Name [item]" lines), shown in item tooltips and on the loot window, and ranked first in roll rounds.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
 local GetItemInfo = C_Item.GetItemInfo
 
-local marks = {}       -- loot element -> "SR" font string
-local nameLines = {}   -- element of the scrolling loot window -> the line with the reservers' names
+local marks = {}
+local nameLines = {}
 
 local function shortName(name)
     name = ns.FullName(name)
@@ -15,10 +14,9 @@ local function shortName(name)
     return name:sub(1, 1):upper() .. name:sub(2)
 end
 
--- The rows of a CSV text as { fields, raw = the row as written }: double quotes may hold the delimiter,
--- a doubled quote and line breaks (a raider's note of several lines is one row). A quote closes only before
--- a delimiter, a line end or the end: a stray one is plain text and takes no other raider's row with it.
--- Every step is a find of the client and stray quotes are counted, so a crafted text stays linear.
+-- The rows of a CSV text as { fields, raw }: double quotes may hold the delimiter, a doubled quote and line breaks. A quote
+-- closes only before a delimiter, line end or the end; a stray one is plain text. Every step is a find and stray quotes are
+-- counted, so a crafted text stays linear.
 local MAX_FIELD, MAX_STRAY = 2000, 100
 local function csvRows(text, delim)
     local rows, row, from, pos, n, stray = {}, {}, 1, 1, #text, 0
@@ -70,8 +68,8 @@ local function csvRows(text, delim)
     return rows
 end
 
--- The lines of a pasted list, each cut to MAX_LINE bytes and trimmed in linear time ("^%s*(.-)%s*$" is
--- quadratic on a long run of spaces: one crafted line of 100 KB froze the client for a minute).
+-- The lines of a pasted list, each cut to MAX_LINE bytes and trimmed in linear time ("^%s*(.-)%s*$" is quadratic on long
+-- space runs: one crafted 100 KB line froze the client for a minute).
 local MAX_LINE = 2000
 local function splitLines(text)
     local out = {}
@@ -95,14 +93,10 @@ local function aliased(name)
     return name
 end
 
----------------------------------------------------------------------------
--- The softres.it code (its "Gargul" export, spec docs/specs/2026-10-11-softres-gargul.md, A2):
--- Base64 of zlib-packed JSON, unpacked only with the client's C_EncodingUtil. The text is untrusted
--- (D-26): every step under pcall, every field checked and capped, unknown fields passed over.
----------------------------------------------------------------------------
--- DecompressString has no output limit: zlib packs at most 1032:1, so the code's length is the only
--- bound before the client allocates. 24 KB of Base64 are 18 KB packed, at most about 19 MB unpacked
--- (a raid of 40 with notes is under 7 KB); MAX_JSON is checked only after unpacking.
+-- The softres.it code (its "Gargul" export, spec docs/specs/2026-10-11-softres-gargul.md A2): Base64 of zlib-packed JSON,
+-- unpacked only with the client's C_EncodingUtil. The text is untrusted (D-26): every step under pcall, every field checked
+-- and capped. DecompressString has no output limit (zlib packs at most 1032:1), so the code's length is the only bound before
+-- the client allocates: 24 KB of Base64 is at most about 19 MB unpacked; MAX_JSON is checked only after unpacking.
 local MAX_CODE = 24576        -- characters of a pasted code
 local MAX_JSON = 262144       -- bytes unpacked
 local MAX_DEPTH = 20          -- nesting of the JSON (the code has 5); the client's reader is not asked deeper
@@ -112,16 +106,13 @@ local MAX_NAME, MAX_NOTE = 48, 60
 local MAX_ITEM = 9999999      -- the highest item id a list keeps, as the shared list takes it
 local ZLIB = 1                -- Enum.CompressionMethod.Zlib (in game 2026-10-11)
 
--- s without the spaces around it, in linear time ("^%s*(.-)%s*$" is quadratic on a long run of
--- spaces inside s, and a code can unpack to 256 KB of them).
 local function trim(s)
     local first = s:find("%S")
     if not first then return "" end
     return s:match(".*%S", first)
 end
 
--- s without colour codes, bars and control characters, trimmed, at most max characters (UTF-8 kept
--- whole); nil when nothing is left.
+-- s without colour codes, bars and control characters, trimmed, at most max characters (UTF-8 kept whole); nil when empty.
 local function cleanText(s, max)
     if type(s) ~= "string" then return nil end
     s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("%c", " ")
@@ -136,7 +127,6 @@ local function cleanText(s, max)
     return s ~= "" and s or nil
 end
 
--- Whether json nests deeper than max (strings left out): checked before the client's reader.
 local function tooDeep(json, max)
     local bare = json:gsub("\\.", ""):gsub('"[^"]*"', "")
     local depth = 0
@@ -153,8 +143,8 @@ end
 -- the calendar reads a pasted event of the sign-up bot with the same bound (Raid/CalendarBot.lua, F-223)
 ns.JsonTooDeep = tooDeep
 
--- A name of the code without its "-Realm". A Forever surname may hold a dash ("Anna Stein-Herz"):
--- with a surname only the own realm or a second dash in the surname is taken for the realm.
+-- A name of the code without its "-Realm". A Forever surname may hold a dash ("Anna Stein-Herz"): with a surname only the own
+-- realm or a second dash is taken for the realm.
 local function dropRealm(s)
     local base, tail = s:match("^(.-)%-([^%-]*)$")
     if not base then return s end
@@ -168,7 +158,6 @@ local function dropRealm(s)
     return s
 end
 
--- A name of the code: cleaned, "-Realm" dropped, no digits or separators.
 local function codeName(s)
     s = cleanText(s, MAX_NAME)
     s = s and dropRealm(s)
@@ -184,7 +173,6 @@ local function codeItem(v)
     return v
 end
 
--- A class as a list writes it ("Priest", "Death Knight", "PRIEST") as the client's token, or nil.
 local CLASS_TOKENS = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true,
                        MAGE = true, WARLOCK = true, DRUID = true, DEATHKNIGHT = true, MONK = true, DEMONHUNTER = true,
                        EVOKER = true }
@@ -194,14 +182,11 @@ function ns.SoftResClassToken(s)
     return CLASS_TOKENS[t] and t or nil
 end
 
--- A class token as the client names it ("Priester"), else the token.
 function ns.SoftResClassName(token)
     local names = _G.LOCALIZED_CLASS_NAMES_MALE
     return type(names) == "table" and names[token] or token
 end
 
--- "Klasse passt nicht: softres Magier, im Raid Priester" for a finding of check.class; short (the
--- import preview's row): "Klasse: softres Magier, im Raid Priester".
 function ns.SoftResClassText(f, short)
     return (short and L["Klasse: softres %s, im Raid %s"] or L["Klasse passt nicht: softres %s, im Raid %s"])
         :format(ns.SoftResClassName(f.want), ns.SoftResClassName(f.have))
@@ -209,14 +194,12 @@ end
 
 ns.SoftResClean = function(s, max) return cleanText(s, max) end
 
--- A list's class as written, kept only when it names a class ("Priest", "Death Knight").
 local function listClass(s)
     s = cleanText(s, 20)
     return s and ns.SoftResClassToken(s) and s or nil
 end
 
--- The pasted text as a code, or nil: one word of Base64 characters (line breaks around and inside it
--- dropped), at least 24 long. "Anna 18814" or a CSV never is one.
+-- The pasted text as a code, or nil: one Base64 word (line breaks dropped), at least 24 long. "Anna 18814" or a CSV never is one.
 function ns.SoftResCode(text)
     if type(text) ~= "string" then return nil end
     local code = trim(text):gsub("[\r\n]+", "")
@@ -224,8 +207,6 @@ function ns.SoftResCode(text)
     return code
 end
 
--- Unpacks a code: the JSON as a table, or nil and why ("api" the client lacks a function, "big",
--- "broken").
 function ns.DecodeSoftResCode(code)
     local E = _G.C_EncodingUtil
     if type(E) ~= "table" or type(E.DecodeBase64) ~= "function" or type(E.DecompressString) ~= "function"
@@ -254,7 +235,6 @@ local CODE_ERRORS = {
 }
 function ns.SoftResCodeError(why) return why and CODE_ERRORS[why] or nil end
 
--- What a list says about a raider besides his items, kept under his name: the first entry of each wins.
 local function keepDetails(extra, key, class, note, plus)
     extra.classes[key] = extra.classes[key] or listClass(class)
     extra.notes[key] = extra.notes[key] or cleanText(note, MAX_NOTE)
@@ -262,8 +242,6 @@ local function keepDetails(extra, key, class, note, plus)
     if plus and plus >= 1 and plus % 1 == 0 and plus <= 99 then extra.plus[key] = extra.plus[key] or plus end
 end
 
--- The reservations of a code through add(item, name); fills extra (notes, classes, the softres +1,
--- hard reserves, bonus rolls counted, the softres id and its last change) or sets extra.err.
 local function readCode(code, add, extra, count, bad)
     local data, why = ns.DecodeSoftResCode(code)
     if not data then extra.err = why return end
@@ -298,16 +276,14 @@ local function readCode(code, add, extra, count, bad)
     -- "updated_at" since the site's rework (seen 2026-12-13), "updatedAt" before
     local updated = tonumber(meta.updated_at) or tonumber(meta.updatedAt)
     extra.updated = (updated and updated >= 0 and updated < 4e9) and math.floor(updated) or nil
-    -- the raid's "hide reserves": the list is nobody's but the loot lead's
     extra.hidden = (meta.hidden == true or meta.hidden == 1) or nil
     if count() == 0 and extra.hardCount == 0 and #bad == 0 then extra.err = "empty" end
 end
 
--- The columns of a CSV's first row: { item, name, class, note, plus } as indexes, or nil when the text is
--- no CSV, or "columns" when it is one without the item id or the name. softres.it's exports (2026-12-13):
--- "Item,ItemId,From,Name,...,Class,Spec,Note,Date,Plus" (its CSV raw), "Item Name,Item ID,From,Raider
--- Name,Raider Class,..." (its CSV window, columns by choice), "Player,Class,...,Item,From,..." with the id
--- under "Item" (LootReserve) and "ItemId,Name,Class,Note" (Weakaura).
+-- The columns of a CSV's first row: { item, name, class, note, plus } as indexes, or nil when no CSV, or "columns" without item
+-- id or name. softres.it exports (2026-12-13): "Item,ItemId,From,Name,...,Class,Spec,Note,Date,Plus" (CSV raw), "Item
+-- Name,Item ID,From,Raider Name,Raider Class,..." (CSV window), "Player,Class,...,Item,From,..." with the id under "Item"
+-- (LootReserve) and "ItemId,Name,Class,Note" (Weakaura).
 local function csvColumns(head)
     if not head or #head < 2 then return nil end
     local cols = {}
@@ -323,7 +299,6 @@ local function csvColumns(head)
              plus = cols.plus, strict = not cols.itemid }
 end
 
--- The delimiter the first line of text uses most: comma, semicolon or tab.
 local function delimOf(text)
     local line = text:match("[^\r\n]+") or ""
     local best, most = ",", 0
@@ -334,21 +309,17 @@ local function delimOf(text)
     return best
 end
 
--- Returns byItem { [itemID] = { names } }, the number of distinct reservations (name and item),
--- the unrecognised lines (of a code: the names it could not take), times { [itemID] = { [name] = n } }
--- for names that reserved an item more than once, the number of all reservations (doubles included),
--- renamed { [fixed] = listName } for names a remembered fix changed and extra { src =
--- "csv"|"lines"|"code", notes, classes, plus (softres +1, a hint only, D-22) }; a code adds hard {
--- [itemID] = { to, note } }, hardCount, bonus, sid, updated, hidden (D-223), or err ("api", "big",
--- "broken", "empty", "columns") and nothing else.
+-- Returns byItem { [itemID] = { names } }, the number of distinct reservations, unrecognised lines (of a code: names it could
+-- not take), times { [itemID] = { [name] = n } } for repeated reservations, the number of all reservations, renamed {
+-- [fixed] = listName } and extra { src = "csv"|"lines"|"code", notes, classes, plus (softres +1, a hint only, D-22) }; a code adds
+-- hard { [itemID] = { to, note } }, hardCount, bonus, sid, updated, hidden (D-223), or err ("api", "big", "broken", "empty",
+-- "columns") and nothing else.
 function ns.ParseSoftRes(text)
     local byItem, sets, bad, count, times, total, renamed = {}, {}, {}, 0, {}, 0, {}
     local extra = { src = "lines", notes = {}, classes = {}, plus = {} }
-    local spelled = {}   -- lower name -> the first spelling: "firez jr" and "Firez Jr" are one raider
-    -- adds a reservation; the name it is kept under, or false
+    local spelled = {}
     local function add(item, name)
         if not item or not name then return false end
-        -- what the raid can be sent (F-107): item ids 1-9999999, names without digits or separators
         if item < 1 or item > MAX_ITEM or item % 1 ~= 0 or #name > MAX_NAME or name:find("[%d,;:=|%c]") then return false end
         -- every kind of list keeps to the code's cap: the saved list must stay loadable (D-151)
         if total >= MAX_RESERVES then return false end
@@ -371,12 +342,10 @@ function ns.ParseSoftRes(text)
         end
         return name
     end
-    -- a name of a CSV or a line: "-Realm" dropped as in a code
     local function listName(s)
         s = ns.FullName(s)
         return s and shortName(dropRealm(s)) or nil
     end
-    -- the byte order mark a saved CSV starts with
     if type(text) == "string" then text = text:gsub("^\239\187\191", ""):gsub("^[ \r\n]+", "") end
     local code = ns.SoftResCode(text)
     if code then
@@ -413,7 +382,6 @@ function ns.ParseSoftRes(text)
         end
     else
         for _, line in ipairs(splitLines(text)) do
-            -- "Name [Item-Link]" or "Name 32235"; the name may hold a space (Forever surnames)
             local item = ns.ItemID(line)
             local name
             if item then
@@ -432,9 +400,6 @@ function ns.ParseSoftRes(text)
     return byItem, count, bad, times, total, renamed, extra
 end
 
--- Stores a pasted list. Returns the number of reservations (doubles included), the bad lines, and
--- for a text that cannot be read or holds no reservation the reason as text (then nothing is stored: the
--- loaded list stays), and extra (ns.ParseSoftRes).
 function ns.SetSoftRes(text)
     local byItem, _, bad, times, total, renamed, extra = ns.ParseSoftRes(text)
     if extra.err then return 0, {}, ns.SoftResCodeError(extra.err), extra end
@@ -463,14 +428,12 @@ local function nameMap(t, ok)
     return out
 end
 
--- The list of 1.5 gets the fields of data model 2, a list of 2.25 those of data model 3 (the code's
--- notes, classes, softres +1 and hard reserves, empty); called by Core on ADDON_LOADED. The doubles
--- of 1.5 were merged already and count once. Running it again changes nothing.
+-- The list of 1.5 gets the fields of data model 2, one of 2.25 those of data model 3; called by Core on ADDON_LOADED. Idempotent.
 function ns.MigrateSoftRes(DB)
     if type(DB) ~= "table" then return end
     DB.srAliases = type(DB.srAliases) == "table" and DB.srAliases or {}
-    -- the old raids (F-318): the lists of raids gone by, newest first, MAX_HISTORY at most; the one place of before
-    -- (softresOld, D-236) goes into it
+    -- the old raids (F-318): lists of raids gone by, newest first, MAX_HISTORY at most; the single place of before (softresOld,
+    -- D-236) goes into it
     local hist = {}
     local function keepOld(e)
         if type(e) == "table" and type(e.list) == "table" and type(e.list.byItem) == "table" and #hist < 10 then
@@ -507,16 +470,12 @@ function ns.MigrateSoftRes(DB)
     end
     sr.hard = hard
     sr.hidden = sr.hidden == true or nil
-    -- since 2.41 (F-107): the import time and, for a list another officer shared, his name
     if type(sr.at) ~= "number" or sr.at < 0 or sr.at ~= math.floor(sr.at) then sr.at = nil end
     if type(sr.from) ~= "string" or sr.from == "" then sr.from = nil end
     if type(sr.hash) ~= "string" or not sr.hash:match("^%x+$") or #sr.hash ~= 16 then sr.hash = nil end
-    -- the live copy of another loot lead's running round (SoftResRound.lua): true or nothing
     if sr.live ~= true then sr.live = nil end
-    -- F-318: whether the list was in a raid (then it goes to the old raids once the group is left) and the raid's name
     if sr.used ~= true then sr.used = nil end
     if type(sr.raid) ~= "string" or sr.raid == "" then sr.raid = nil end
-    -- since F-309: the SR round this list belongs to (SoftResRound.lua); a damaged one goes, the list stays
     local r = sr.round
     if r ~= nil then
         local function num(v) return type(v) == "number" and v >= 1 and v == math.floor(v) end
@@ -525,7 +484,7 @@ function ns.MigrateSoftRes(DB)
         else
             r.dup, r.hidden, r.open, r.over = r.dup == true or nil, r.hidden == true or nil, r.open == true or nil, nil
             if not num(r.ends) then r.ends = nil end
-            -- the host's own items of the round (F-311): item ids, each once
+            -- F-311: the host's own items of the round.
             local extra, seen = {}, {}
             for _, id in ipairs(type(r.extra) == "table" and r.extra or {}) do
                 if num(id) and id <= 9999999 and not seen[id] then seen[id] = true; extra[#extra + 1] = id end
@@ -540,14 +499,12 @@ function ns.MigrateSoftRes(DB)
     end
 end
 
--- The items a drop stands for besides itself (D-223): the other faction's twin of a boss's head (a list
--- holds both, one of them drops) and, for a raid's set token, its set pieces (who reserved the helm means
--- the token; known while the module Dungeons & Raids is on).
-local TWINS = { [18422] = 18423, [18423] = 18422, [19002] = 19003, [19003] = 19002 }   -- heads of Onyxia, Nefarian
--- Whose quest each head starts: a list shows a character only its own faction's (F-337).
+-- The items a drop stands for besides itself (D-223): the other faction's twin of a boss's head, and for a raid's set token
+-- its set pieces (known while the module Dungeons & Raids is on).
+local TWINS = { [18422] = 18423, [18423] = 18422, [19002] = 19003, [19003] = 19002 }
+-- F-337: a list shows a character only its own faction's boss head.
 local HEAD_SIDE = { [18422] = "H", [18423] = "A", [19002] = "H", [19003] = "A" }
 
--- Whether item is the other faction's boss head (false while the own faction is unknown).
 function ns.OtherSideHead(item)
     local side = HEAD_SIDE[tonumber(item) or 0]
     if not side then return false end
@@ -562,7 +519,6 @@ local function linkedItems(id)
     return out
 end
 
--- The hard reserve of an item from the loaded code ({ to, note }), or nil.
 function ns.HardReserveOf(item)
     local sr = AmisiaDB and AmisiaDB.softres
     local hard, id = sr and sr.hard, tonumber(item)
@@ -573,7 +529,6 @@ function ns.HardReserveOf(item)
     return nil
 end
 
--- "HR: Gilde (Bank)" for an item with a hard reserve, else nil.
 function ns.HardReserveText(item)
     local h = ns.HardReserveOf(item)
     if not h then return nil end
@@ -583,16 +538,12 @@ function ns.HardReserveText(item)
     return text
 end
 
--- How often name (as in the list) reserved item.
 local function timesOf(sr, item, name)
     local t = sr and sr.times and sr.times[item]
     return (t and tonumber(t[name])) or 1
 end
 ns.SoftResTimes = timesOf
 
----------------------------------------------------------------------------
--- Check against the raid
----------------------------------------------------------------------------
 local function sortedKeys(set)
     local out = {}
     for k in pairs(set) do out[#out + 1] = k end
@@ -600,10 +551,9 @@ local function sortedKeys(set)
     return out
 end
 
--- Who to check against: the raid, else the running recording or the newest raid. Returns the
--- names, a label ("Raid (25)", "letzter Raid, 02.10.") and their classes ({ [lower name] = token },
--- as far as known), or {}, nil and {}. group: a group that is no raid counts before the recordings ("Gruppe (3)", an SR
--- round runs there too); the import and "/amisia sr pruefen" leave it out, their lists are for a raid to come.
+-- Who to check against: the raid, else the running recording or the newest raid. Returns the names, a label ("Raid (25)",
+-- "letzter Raid, 02.10.") and their classes ({ [lower name] = token }), or {}, nil and {}. group: a non-raid group counts
+-- before the recordings (an SR round runs there too); the import and "/amisia sr pruefen" leave it out.
 function ns.SoftResRoster(group)
     if IsInRaid() then
         local set, classes, n = {}, {}, GetNumGroupMembers() or 0
@@ -642,7 +592,6 @@ function ns.SoftResRoster(group)
     return sortedKeys(s.members or {}), L["letzter Raid, %s"]:format(ns.FmtDay(s.start or time())), classes
 end
 
--- Edit distance of two strings (bytes).
 local function distance(a, b)
     if a == b then return 0 end
     local la, lb = #a, #b
@@ -662,10 +611,9 @@ end
 
 local function firstName(name) return (name:match("^(%S+)") or name):lower() end
 
--- The loaded list (or sr, e.g. a preview from ns.ParseSoftRes) against roster and its classes
--- (both default ns.SoftResRoster()). Pure: no frames, no chat. nil without a list.
--- match: list name -> the raider it was matched to (exact or one by ns.SameName); class: { name,
--- raider, want, have } for a match whose class on the list is another than in the raid (tokens).
+-- The loaded list (or sr, e.g. a preview) against roster and classes (default ns.SoftResRoster()). Pure. nil without a list.
+-- match: list name -> the matched raider (exact or ns.SameName); class: { name, raider, want, have } where the list's class
+-- differs from the raid's.
 function ns.SoftResCheck(sr, roster, classes)
     sr = sr or (AmisiaDB and AmisiaDB.softres)
     if type(sr) ~= "table" then return nil end
@@ -678,7 +626,6 @@ function ns.SoftResCheck(sr, roster, classes)
     local function wants(name) return ns.SoftResClassToken(listClasses[name]) end
     local out = { roster = #roster, reservers = 0, ok = {}, missing = {}, absent = {}, unclear = {}, over = {}, multi = {},
                   match = {}, class = {} }
-    -- every list name with its sum of reservations
     local sums, multi = {}, {}
     for item, names in pairs(sr.byItem or {}) do
         for _, name in ipairs(names) do
@@ -691,7 +638,7 @@ function ns.SoftResCheck(sr, roster, classes)
     out.reservers = #listNames
     local exact = {}
     for _, r in ipairs(roster) do exact[r:lower()] = r end
-    local found, lost = {}, {}   -- roster name -> true; list names not in the raid
+    local found, lost = {}, {}
     for _, name in ipairs(listNames) do
         local hit = exact[name:lower()]
         if hit then
@@ -718,7 +665,6 @@ function ns.SoftResCheck(sr, roster, classes)
             end
         end
     end
-    -- F-309: who said "nothing" in the SR round counts as done
     local none = type(sr.round) == "table" and type(sr.round.none) == "table" and sr.round.none or {}
     local function wantsNone(r)
         for n in pairs(none) do if ns.SameNameIn(n, r, roster) then return true end end
@@ -728,7 +674,6 @@ function ns.SoftResCheck(sr, roster, classes)
         if found[r] or (next(none) and wantsNone(r)) then out.ok[#out.ok + 1] = r else out.missing[#out.missing + 1] = r end
     end
     table.sort(out.ok); table.sort(out.missing)
-    -- a matched name whose class on the list is another than the raider's
     for _, name in ipairs(listNames) do
         local r = out.match[name]
         local want, have = wants(name), r and classes[r:lower()]
@@ -736,8 +681,7 @@ function ns.SoftResCheck(sr, roster, classes)
             out.class[#out.class + 1] = { name = name, raider = r, want = want, have = have }
         end
     end
-    -- names not in the raid: suggestions among the raiders without a reservation; the same class
-    -- allows one letter more and comes first
+    -- names not in the raid: suggestions among raiders without a reservation; the same class allows one letter more and comes first
     local done = {}
     for _, u in ipairs(out.unclear) do done[u.name] = true end
     for _, name in ipairs(lost) do
@@ -776,8 +720,8 @@ function ns.SoftResCheck(sr, roster, classes)
     return out
 end
 
--- The reservations of a name (over ns.SameNameIn with roster, default the group): { { item, n } },
--- by item name. A bare first name on the list counts only while one raider carries it.
+-- The reservations of a name (ns.SameNameIn with roster, default the group): { { item, n } }, by item name. A bare first name
+-- counts only while one raider carries it.
 function ns.ReservesOf(name, roster)
     local sr = AmisiaDB and AmisiaDB.softres
     roster = roster or ns.GroupRoster()
@@ -800,8 +744,6 @@ function ns.ReservesOf(name, roster)
     return out
 end
 
--- Renames a name of the loaded list everywhere (a typo, a missing surname). remember: the fix also
--- holds for every later list. Returns the number of items changed; 0 when from is not in the list.
 function ns.RenameReserve(from, to, remember)
     local sr = AmisiaDB and AmisiaDB.softres
     to = ns.FullName(to)
@@ -816,7 +758,6 @@ function ns.RenameReserve(from, to, remember)
         end
         if at then
             n = n + 1
-            -- the spellings as the list holds them; "vulo" finds "Vulo"
             local old = names[at]
             listName = listName or old
             local count = timesOf(sr, item, old)
@@ -859,7 +800,6 @@ function ns.RenameReserve(from, to, remember)
         sr.renamed[k] = nil
     end
     if listName ~= to then sr.renamed[to] = sr.renamed[to] or listName end
-    -- the code's note, class and softres +1 of the name go with it (what the new name has stays)
     for _, field in ipairs({ "notes", "classes", "plus" }) do
         local t = sr[field]
         if type(t) == "table" then
@@ -882,8 +822,6 @@ function ns.RenameReserve(from, to, remember)
     return n
 end
 
--- A suggestion clicked in the import preview: the loaded list is renamed when it holds the name,
--- and the fix is remembered for the pasted text and coming lists either way (AmisiaDB.srAliases).
 function ns.RememberSoftResName(from, to)
     if type(from) ~= "string" or type(to) ~= "string" or from == to or not AmisiaDB then return end
     if ns.RenameReserve(from, to, true) == 0 then
@@ -894,8 +832,6 @@ function ns.RememberSoftResName(from, to)
     if ns.Refresh then ns.Refresh() end
 end
 
--- After an import by the window or "/amisia sr <code>": the list goes to the group (part A, F-107)
--- and, in a raid with softres.announce, into the raid chat (F-108). Returns whether it was shared.
 function ns.SoftResAfterImport()
     local shared = ns.SoftResShareNow and ns.SoftResShareNow() or false
     if IsInRaid() and ns.IsOfficerView() and ns.Get("softres.announce") then ns.AnnounceSoftRes() end
@@ -912,7 +848,6 @@ function ns.ClearSoftRes()
     if ns.Refresh then ns.Refresh() end
 end
 
--- Who reserved an item, or one it stands for (linkedItems): the names, sorted, and { [name] = how often }.
 function ns.ReservedBy(item)
     local sr = AmisiaDB and AmisiaDB.softres
     local id, by = tonumber(item), sr and sr.byItem
@@ -928,8 +863,6 @@ function ns.ReservedBy(item)
     return out, n
 end
 
--- Who the list names are, as a function name -> { name (the raider's, the list's when he is not there), me,
--- here (in the group; true for all when alone), class }: the raider's class, else the list's.
 local function reserverLookup()
     local sr = AmisiaDB and AmisiaDB.softres
     local idx, me = ns.GroupIndex(), ns.UnitFullName("player")
@@ -944,7 +877,7 @@ local function reserverLookup()
                     e.name, e.here, e.class = raider, true, idx.class[k] or e.class
                     break
                 elseif ns.SameName(name, raider) then
-                    e.here = true   -- one of several with this first name: there, but nobody knows which
+                    e.here = true
                 end
             end
         end
@@ -952,21 +885,19 @@ local function reserverLookup()
     end
 end
 
--- text in the colour of the reserver e: oneself green, who is not in the group grey, else the class.
 local function reserverColored(text, e)
     if e.me then return "|cff4fbf7a" .. text .. "|r" end
     if not e.here then return "|cff8f86a3" .. text .. "|r" end
     return ns.ClassColored(text, e.class)
 end
 
--- The reservers of an item for a display: { { name (the raider's name, the list's when he is not there),
--- n, me, here (in the group; true for all when alone), class } }, oneself first, then the group, then those
--- not there, each by name. A bare first name is a raider's only while one in the group carries it.
+-- The reservers of an item for display: { { name, n, me, here, class } }, oneself first, then the group, then those not there,
+-- each by name. A bare first name is a raider's only while one in the group carries it.
 function ns.Reservers(item)
     local names, n = ns.ReservedBy(item)
     if #names == 0 then return {} end
     local lookup = reserverLookup()
-    local out, at = {}, {}   -- at: raider -> his entry ("Firez" and "Firez Jr" on the list may be one)
+    local out, at = {}, {}
     for _, name in ipairs(names) do
         local e = lookup(name)
         e.n = n[name]
@@ -986,8 +917,6 @@ function ns.Reservers(item)
     return out
 end
 
--- The reservers as one coloured line for the loot window and the roll frames: "HR: Gilde", "du x2, Anna
--- Stein, Bob" in class colours, those not in the group grey; nil for an item nobody reserved.
 function ns.ReserversLine(item)
     local parts = {}
     local hard = ns.HardReserveText(item)
@@ -1000,7 +929,6 @@ function ns.ReserversLine(item)
     return #parts > 0 and table.concat(parts, ", ") or nil
 end
 
--- "05.10." from the list's "2026-10-05".
 function ns.SoftResShortDate(iso)
     local y, m, d = tostring(iso or ""):match("^(%d+)%-(%d+)%-(%d+)$")
     if not d then return tostring(iso or "?") end
@@ -1009,17 +937,13 @@ end
 
 -- ns.SoftResAge (whole days since the list was loaded) is the core's (Core/Registry.lua, F-202).
 
----------------------------------------------------------------------------
--- Tooltip
----------------------------------------------------------------------------
--- The group as plain names (secret ones left out), or nil when alone.
 local function groupNames() return IsInGroup() and ns.GroupRoster() or nil end
 
-local OUTSIDE_NAMES = 3   -- reservers not in the group the tooltip names
+local OUTSIDE_NAMES = 3
 
--- "Reserviert: Fraktur, du x2 (+1 außerhalb: Anna)": in a group (softres.tooltipGroup) the reservers
--- from it, the others counted and the first ones named behind them. The names in the colours of the
--- loot window (reserverColored), a note and the softres +1 in the colour of the line.
+-- "Reserviert: Fraktur, du x2 (+1 außerhalb: Anna)": in a group (softres.tooltipGroup) the reservers from it, the others
+-- counted and the first named behind. Names in loot window colours (reserverColored), a note and the softres +1 in the
+-- line's colour.
 function ns.SoftResTooltipText(id)
     local sr = AmisiaDB and AmisiaDB.softres
     local names, count = ns.ReservedBy(id)
@@ -1073,12 +997,10 @@ ns.OnItemTooltip("softres", function(tip, _, id)
     return true
 end)
 
----------------------------------------------------------------------------
 -- Loot window marks
----------------------------------------------------------------------------
--- The reservers' names at the foot of an element of the scrolling loot window (softres.lootNames, F-297):
--- under the item's name, which starts 12 px down and has two lines at most, so a two-line name leaves room
--- for the small font of the quality text only. text nil: no line.
+-- The reservers' names at the foot of a scrolling loot window element (softres.lootNames, F-297): under the item's name,
+-- which starts 12 px down with two lines at most, so a two-line name leaves room for the small quality font only. text nil:
+-- no line.
 local function nameLine(btn, text)
     local fs = nameLines[btn]
     if not text then
@@ -1100,13 +1022,12 @@ local function nameLine(btn, text)
     fs:Show()
 end
 
--- btn: an element of the scrolling loot window; the mark sits on its icon button, btn.Item. The
--- classic loot window (Era, TBC Anniversary) passes its LootButton itself as icon.
+-- btn: a scrolling loot window element; the mark sits on its icon button, btn.Item. The classic loot window (Era, TBC
+-- Anniversary) passes its LootButton itself as icon.
 local function markButton(btn, slot, icon)
     -- a secret link (the loot window in a boss fight on Forever) is never read: no mark then
     local link = slot and GetLootSlotLink and ns.Plain(GetLootSlotLink(slot))
     local id = link and ns.ItemID(link)
-    -- an element without an icon (an emptied slot) and the classic window's buttons get no names
     if not icon and type(btn.Item) == "table" then
         nameLine(btn, id and ns.Get("softres.lootNames") and ns.ReserversLine(id) or nil)
     end
@@ -1116,12 +1037,10 @@ local function markButton(btn, slot, icon)
     end
     icon = icon or btn.Item
     if type(icon) ~= "table" or type(icon.CreateFontString) ~= "function" then return end
-    -- a hard reserve (from a softres.it code) is "HR", before a soft reserve
     local hard = id and ns.HardReserveOf(id) ~= nil
     local reserved = hard or (id and #ns.ReservedBy(id) > 0)
     local mark = marks[btn]
     if reserved and not mark then
-        -- on the item icon, top left (the quality text sits at the element's top right)
         mark = icon:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         mark:SetPoint("TOPLEFT", icon, "TOPLEFT", 1, -1)
         mark:SetTextColor(0.89, 0.72, 0.34)
@@ -1133,23 +1052,20 @@ local function markButton(btn, slot, icon)
     end
 end
 
--- For tests: the names line a loot element shows, or nil.
 function ns.SoftResNamesShown(btn)
     local fs = nameLines[btn]
     return fs and fs:IsShown() and fs:GetText() or nil
 end
 
--- For tests and the window: the SR of a loot element, and whether it is visible.
 function ns.SoftResMark(btn) return marks[btn] end
 function ns.SoftResMarkShown(btn)
     local m = marks[btn]
     return (m and m:IsShown()) and true or false
 end
 
--- The classic loot window (Era, TBC Anniversary): LootButton1..LOOTFRAME_NUMBUTTONS, paged; with
--- more items than buttons the last one makes room for the page arrows. index's slot as the client's
--- LootFrame_UpdateButton counts it. Only our own font string on the button, read from a hook: the
--- buttons' scripts are never touched (no taint on looting).
+-- The classic loot window (Era, TBC Anniversary): LootButton1..LOOTFRAME_NUMBUTTONS, paged; with more items than buttons the
+-- last makes room for the page arrows. Only our own font string on the button, read from a hook: the buttons' scripts are
+-- never touched (no taint on looting).
 local function markClassic(index)
     local frame = _G.LootFrame
     local per = tonumber(_G.LOOTFRAME_NUMBUTTONS)
@@ -1162,7 +1078,6 @@ local function markClassic(index)
     markButton(btn, per * ((tonumber(frame.page) or 1) - 1) + index, btn)
 end
 
--- Marks every element the loot window shows now.
 function ns.MarkSoftResLoot()
     local box = LootFrame and LootFrame.ScrollBox
     if box and box.ForEachFrame then
@@ -1173,8 +1088,8 @@ function ns.MarkSoftResLoot()
     for i = 1, tonumber(_G.LOOTFRAME_NUMBUTTONS) or 0 do markClassic(i) end
 end
 
--- The loot window is a scroll box that hands its element frames to other slots while it scrolls:
--- every element it sets up is marked again (the client's initialised-frame callback).
+-- The loot window is a scroll box that hands its element frames to other slots while scrolling: every element it sets up is
+-- marked again (the client's initialised-frame callback).
 local scrollHooked
 local function onLootElement(_, frame)
     if type(frame) ~= "table" or type(frame.GetSlotIndex) ~= "function" then return end
@@ -1191,8 +1106,6 @@ local function hookLootScroll()
 end
 hookLootScroll()
 
--- The classic loot window sets up each button in LootFrame_UpdateButton (every page turn, every
--- open): each one is marked again right after it.
 local classicHooked
 local function hookLootButtons()
     if classicHooked or type(_G.LootFrame_UpdateButton) ~= "function" then return end
@@ -1211,15 +1124,10 @@ ns.OnEvent("LOOT_OPENED", function()
 end)
 ns.OnEvent("LOOT_SLOT_CLEARED", function() C_Timer.After(0, ns.MarkSoftResLoot) end)
 
----------------------------------------------------------------------------
--- Chat: reminders, the raid summary and !sr for raiders without the addon
----------------------------------------------------------------------------
-local REPLY_LINES = 3     -- lines of one answer
+local REPLY_LINES = 3
 local SUMMARY_LINES = 2
 local REMIND_TEXT = L["Amisia: Du hast für heute noch nichts reserviert."]
 
--- Lines of head and parts (ns.ChatLines) within maxLines: the parts that do not fit become
--- "und n weitere" at the end of the last part kept. suffix goes after the last part.
 local function cappedLines(head, parts, maxLines, sep, suffix, moreText)
     suffix = suffix or ""
     moreText = moreText or L["und %d weitere"]
@@ -1243,7 +1151,6 @@ local function cappedLines(head, parts, maxLines, sep, suffix, moreText)
     return { lines[1] }
 end
 
--- The raw name of a raid member as the roster gives it, for whispers.
 local function rawRosterName(name)
     for i = 1, GetNumGroupMembers() or 0 do
         local raw = ns.Plain((GetRaidRosterInfo(i)))
@@ -1252,8 +1159,6 @@ local function rawRosterName(name)
     return name
 end
 
--- Raid members without a reservation who were not reminded for this list yet; never oneself.
--- check: a ns.SoftResCheck of the list against the raid, when the caller has one already.
 function ns.SoftResReminders(check)
     local sr = AmisiaDB and AmisiaDB.softres
     if not sr or not IsInRaid() then return {} end
@@ -1268,9 +1173,8 @@ end
 
 local LOCKED = L["Chat ist gerade gesperrt (Bosskampf). Nach dem Kampf erneut."]
 
--- Whispers everyone of ns.SoftResReminders() once (ttl 120) and marks them. Returns the number,
--- and the reason when nothing could be sent. Never in the chat lockdown: a whisper queued there
--- may run out unsent, and the raider would count as reminded.
+-- Whispers everyone of ns.SoftResReminders() once (ttl 120) and marks them. Returns the number, and the reason when nothing
+-- was sent. Never in the chat lockdown: a whisper queued there may run out unsent and the raider would count as reminded.
 function ns.SendSoftResReminders()
     local sr = AmisiaDB and AmisiaDB.softres
     if not sr then return 0 end
@@ -1289,7 +1193,6 @@ function ns.SendSoftResReminders()
     return n
 end
 
--- Asks before whispering (officers, in a raid). The dialog is lifted above the main window.
 function ns.ConfirmSoftResReminders()
     if not ns.IsOfficerView() then ns.msg(L["Erinnern nur in der Offiziersansicht."]) return end
     if not (AmisiaDB and AmisiaDB.softres) then ns.msg(L["Keine Soft-Reserves geladen."]) return end
@@ -1315,8 +1218,6 @@ StaticPopupDialogs["AMISIA_SR_REMIND"] = {
     preferredIndex = 3,
 }
 
--- "Soft-Reserves: 22 von 25 haben reserviert. Ohne Reserve: ..." in the raid chat, two lines at
--- most. Returns the number of lines, or nil and the reason.
 function ns.PostSoftResSummary()
     local sr = AmisiaDB and AmisiaDB.softres
     if not sr then return nil, L["Keine Soft-Reserves geladen."] end
@@ -1333,8 +1234,8 @@ function ns.PostSoftResSummary()
     return #lines
 end
 
--- The address of the loaded list on softres.it (F-298), or nil: only its code names the raid, and
--- the id is letters, digits, "-" and "_" only (a shared list's too).
+-- The loaded list's address on softres.it (F-298), or nil: only its code names the raid, and the id is letters, digits, "-"
+-- and "_" only (a shared list's too).
 function ns.SoftResLink()
     local sr = AmisiaDB and AmisiaDB.softres
     local sid = sr and sr.sid
@@ -1342,7 +1243,6 @@ function ns.SoftResLink()
     return "https://softres.it/raid/" .. sid
 end
 
--- Says that address in the raid chat (officers, in a raid). Returns true, or nil and the reason.
 function ns.PostSoftResLink()
     if not ns.IsOfficerView() then return nil, L["Ansagen nur in der Offiziersansicht."] end
     if not (AmisiaDB and AmisiaDB.softres) then return nil, L["Keine Soft-Reserves geladen."] end
@@ -1353,7 +1253,6 @@ function ns.PostSoftResLink()
     return state and true or nil, why
 end
 
--- The check as lines for one's own chat (/amisia sr pruefen).
 function ns.SoftResCheckLines()
     local sr = AmisiaDB and AmisiaDB.softres
     if not sr then return { L["Keine Soft-Reserves geladen."] } end
@@ -1374,8 +1273,6 @@ function ns.SoftResCheckLines()
     return out
 end
 
--- !sr answers ------------------------------------------------------------
--- A link to put into the chat: the client's link when it knows the item, else the name in brackets.
 local function chatLink(id)
     local _, link = GetItemInfo(id)
     if type(link) == "string" and link:find("|Hitem:", 1, true) then return link end
@@ -1395,7 +1292,6 @@ local function reserversText(item)
     return table.concat(parts, ", ")
 end
 
--- The answer to "!sr" (rest empty) or "!sr <link or part of a name>" as chat lines.
 local function answer(sr, sender, rest)
     local age = ns.SoftResAge(sr) or 0
     local suffix = age > (tonumber(ns.Get("softres.warnDays")) or 7) and L[" (Liste ist %d Tage alt)"]:format(age) or ""
@@ -1411,7 +1307,6 @@ local function answer(sr, sender, rest)
         end
         return cappedLines(L["Amisia: Deine Reservierungen (Liste vom %s): "]:format(when), parts, REPLY_LINES, ", ", suffix)
     end
-    -- a raid whose reserves are hidden on softres.it: everyone learns his own only
     if sr.hidden then return { L["Amisia: Die Reservierungen sind verdeckt. '!sr' zeigt dir deine."] } end
     local id = ns.ItemID(rest)
     if id then
@@ -1437,10 +1332,9 @@ local function answer(sr, sender, rest)
     return cappedLines("Amisia: ", parts, REPLY_LINES, "; ", suffix)
 end
 
--- The raid chat lines after an import (F-108): how many reserved and how to ask, then the hard
--- reserves with their links ("[Name]" while the client does not know an item). english: the fixed
--- English text for raiders with another addon or client (rolls.announceEnglish, as the roll
--- announcement), else the client's language. At most 1 + 3 lines.
+-- The raid chat lines after an import (F-108): how many reserved and how to ask, then the hard reserves with links ("[Name]"
+-- until the client knows the item). english: the fixed English text for raiders with another addon or client
+-- (rolls.announceEnglish), else the client's language. At most 1 + 3 lines.
 function ns.SoftResAnnounceLines(sr, english)
     sr = sr or (AmisiaDB and AmisiaDB.softres)
     if not sr then return {} end
@@ -1484,11 +1378,10 @@ function ns.SoftResAnnounceLines(sr, english)
     return lines
 end
 
-local announceGen = 0   -- the newest announcement waiting for its item links
+local announceGen = 0
 
--- Says the lines of ns.SoftResAnnounceLines in the raid (officers, in a raid): waits up to 5 s for
--- the links of the hard reserves, then the lines go through the chat queue (held in the lockdown,
--- dropped after 120 s). Returns true, or nil and the reason.
+-- Says the lines of ns.SoftResAnnounceLines in the raid (officers, in a raid): waits up to 5 s for the hard reserves' links,
+-- then the chat queue (held in the lockdown, dropped after 120 s). Returns true, or nil and the reason.
 function ns.AnnounceSoftRes()
     local sr = AmisiaDB and AmisiaDB.softres
     if not ns.IsOfficerView() then return nil, L["Ansagen nur in der Offiziersansicht."] end
@@ -1524,8 +1417,6 @@ end
 
 local inGroup = ns.InGroup
 
--- sender is the raw text the client gave (already plain); the answer goes back to it by whisper.
--- who is its name in the group (Chat.lua), the name matched against the soft-reserves.
 local function onSoftResCommand(sender, rest, chan, who)
     -- F-309: "!sr [Item]" and "!sr weg [Item]" reserve while the own SR round is open (whispers only)
     if chan == "WHISPER" and ns.SRRound and ns.SRRound.Chat(sender, rest, who) then return end
@@ -1533,7 +1424,6 @@ local function onSoftResCommand(sender, rest, chan, who)
     if not sr or not ns.Get("softres.chat") or not ns.IsLootLead() then return end
     local name = ns.FullName(who or sender)
     if not name or not inGroup(name) then return end
-    -- one answer per sender every 15 s, 20 a minute (Chat.lua)
     if not ns.ReplyGate("sr", name:lower()) then return end
     for _, line in ipairs(answer(sr, name, rest or "")) do
         ns.Say(line, "WHISPER", sender, { ttl = 120 })
@@ -1543,12 +1433,8 @@ end
 ns.RegisterChatCommand("sr", onSoftResCommand)
 ns.RegisterChatCommand("softres", onSoftResCommand)
 
----------------------------------------------------------------------------
--- The import preview (the window is UI/SoftResImport.lua)
----------------------------------------------------------------------------
 local function plural(n, one, many) return n == 1 and one or many end
 
--- The findings of check c against the raid, added to parts.
 local function checkParts(parts, c)
     if #c.missing > 0 then parts[#parts + 1] = L["%d ohne Reserve"]:format(#c.missing) end
     if #c.absent > 0 then parts[#parts + 1] = L["%d nicht im Raid"]:format(#c.absent) end
@@ -1557,8 +1443,6 @@ local function checkParts(parts, c)
     if #c.over > 0 then parts[#parts + 1] = L["%d zu viel"]:format(#c.over) end
 end
 
--- The preview line for a pasted text: parsed with the remembered fixes and checked against
--- ns.SoftResRoster(); nothing is stored. "" for an empty text.
 function ns.SoftResPreviewText(text)
     if not (text or ""):find("%S") then return "" end
     local byItem, _, bad, times, total, _, extra = ns.ParseSoftRes(text)
@@ -1568,7 +1452,6 @@ function ns.SoftResPreviewText(text)
     local head = L["%d Raider, %d %s"]:format(c.reservers, total, plural(total, L["Reservierung"], L["Reservierungen"]))
     local parts = {}
     if extra.src == "code" then
-        -- the code: what it holds, then the check against the raid as for a CSV
         head = L["Gargul-Code erkannt: %d %s, %d %s"]:format(total, plural(total, L["Reservierung"], L["Reservierungen"]),
             extra.hardCount, plural(extra.hardCount, L["Hard-Reserve"], L["Hard-Reserves"]))
         local loaded = AmisiaDB and AmisiaDB.softres
@@ -1594,13 +1477,10 @@ function ns.SoftResPreviewText(text)
     return head .. " · " .. table.concat(parts, " · ")
 end
 
--- The preview of the import window (F-108): the pasted text, or the loaded list when text is nil.
--- Pure apart from reading the raid; nothing is stored. Returns nil for an empty text, else
--- { err, head (ns.SoftResPreviewText), label (the roster's), raid (IsInRaid), same (the text is the
---   loaded list), missing = { { name, class } }, hard = { { item, to, note } }, reservers,
---   rows = { { name, class, items = { { item, n } }, n, status, tone, suggest, sort } } }:
--- tone "unclear"/"class" (orange), "over" (red), "renamed" (gold), "absent" (grey) or nil; rows with
--- a finding first, then those in the raid, then those not in it, each by name.
+-- The import window's preview (F-108): the pasted text, or the loaded list when text is nil. Pure apart from reading the raid.
+-- nil for an empty text, else { err, head, label, raid (IsInRaid), same (text is the loaded list), missing, hard, reservers,
+-- rows = { { name, class, items, n, status, tone, suggest, sort } } }: tone "unclear"/"class" (orange), "over" (red),
+-- "renamed" (gold), "absent" (grey) or nil; rows with a finding first, then those in the raid, then those not, each by name.
 function ns.SoftResPreview(text)
     local loaded = AmisiaDB and AmisiaDB.softres
     local list, head
@@ -1625,7 +1505,6 @@ function ns.SoftResPreview(text)
         out.hard[#out.hard + 1] = { item = id, to = h.to or "", note = h.note or "", sort = ns.ItemName(id) }
     end
     table.sort(out.hard, function(a, b) if a.sort ~= b.sort then return a.sort < b.sort end return a.item < b.item end)
-    -- the findings per name, the strongest kept
     local found = {}
     local function note(name, status, tone, rank, suggest)
         local f = found[name]
@@ -1644,7 +1523,6 @@ function ns.SoftResPreview(text)
         absent[name] = true
         if label then note(name, L["nicht im Raid"], "absent", 5) end
     end
-    -- the rows: every list name with its items
     local rows = {}
     for item, names in pairs(list.byItem or {}) do
         for _, name in ipairs(names) do
@@ -1676,7 +1554,6 @@ function ns.SoftResPreview(text)
 end
 
 
--- softres.remindText: no escape codes or line breaks, at most 120 characters (UTF-8 kept whole).
 local function cleanRemindText(v)
     v = tostring(v or ""):gsub("|", ""):gsub("[\r\n]+", " ")
     v = v:match("^%s*(.-)%s*$")
@@ -1722,8 +1599,6 @@ ns.RegisterSettings{ key = "softres", label = L["Soft-Reserves"], order = 27, gr
               end)
       end, tip = L["Vergisst nach einer Rückfrage, welche Namen einer Liste du welchem Raider zugeordnet hast. Auch: /amisia sr vergessen [Name]"] },
 }}
--- Forgets the remembered name fixes (AmisiaDB.srAliases): all of them, or the ones of name (as
--- written in a list or as fixed). The loaded list stays as it is. Returns the number forgotten.
 function ns.ForgetSoftResAliases(name)
     local aliases = AmisiaDB and AmisiaDB.srAliases
     if type(aliases) ~= "table" then return 0 end
@@ -1739,7 +1614,6 @@ function ns.ForgetSoftResAliases(name)
     return n
 end
 
--- The remembered fix for a list name, or nil.
 function ns.SoftResAlias(listName)
     local aliases = AmisiaDB and AmisiaDB.srAliases
     local to = type(aliases) == "table" and type(listName) == "string" and aliases[listName:lower()]
@@ -1761,8 +1635,6 @@ end
 local SUBWORDS = { pruefen = "check", ["prüfen"] = "check", check = "check", erinnern = "remind", remind = "remind",   -- l10n-ok: typed sub-words, both languages work
                    posten = "post", post = "post", vergessen = "forget", forget = "forget", fenster = "window", window = "window" }
 local SR_ARGS = ns.FOREVER and L["[fenster|pruefen|erinnern|posten|vergessen [Name]]"] or L["[pruefen|erinnern|posten|vergessen [Name]]"]
--- "/amisia sr <code>": a softres.it code straight from the chat line (officers; the chat line takes
--- 255 characters, a longer code goes into the import window).
 local function codeCommand(code)
     if not ns.IsOfficerView() then ns.msg(L["Importieren nur in der Offiziersansicht."]) return end
     local count, bad, err, extra = ns.SetSoftRes(code)
@@ -1784,7 +1656,6 @@ ns.RegisterSlash("sr", { args = SR_ARGS, desc = L["Soft-Reserves anzeigen"], run
         return
     end
     if sub == "window" then
-        -- F-309: the SR window (Forever)
         if ns.SRRound and ns.SRRound.Window then ns.SRRound.Window.Toggle() else ns.msg(L["Das SR-Fenster gibt es nur auf WoW Forever."]) end
     elseif sub == "forget" then
         forgetCommand(tail)
@@ -1804,14 +1675,11 @@ ns.RegisterSlash("sr", { args = SR_ARGS, desc = L["Soft-Reserves anzeigen"], run
     end
 end })
 
----------------------------------------------------------------------------
--- A fresh list for every raid (user 2026-12-16: "dass die SR-Liste dann an dem Tag immer frisch ist"): a list counts
--- LIST_HOURS after its import or its round's start (a raid over midnight keeps it, the next day starts empty).
--- The old raids (F-318, spec 2026-12-17-alte-raids): a list that was in a raid goes to softresHistory once its round is
--- over and the group was left (OUT_GRACE), an expired one too; nothing reads it there any more (tooltips, loot window,
--- rolls), the page shows it under "Alte Raids" and an officer loads it again. An own running SR round ends by itself after
--- 12 h and is never set aside.
----------------------------------------------------------------------------
+-- A fresh list for every raid (2026-12-16): a list counts LIST_HOURS after its import or its round's start (a raid over
+-- midnight keeps it, the next day starts empty). Old raids (F-318, spec 2026-12-17-alte-raids): a list that was in a raid
+-- goes to softresHistory once its round is over and the group was left (OUT_GRACE), an expired one too; nothing reads it
+-- there (tooltips, loot window, rolls), the page shows it under "Alte Raids" and an officer loads it again. An own running SR
+-- round ends by itself after 12 h and is never set aside.
 local LIST_HOURS, MAX_HISTORY, OUT_GRACE = 14, 10, 120
 ns.SOFTRES_LIST_HOURS = LIST_HOURS
 
@@ -1822,13 +1690,11 @@ function ns.SoftResExpired(sr, now)
     return sr.date ~= date("%Y-%m-%d")
 end
 
--- The old raids, newest first (the page's "Alte Raids").
 function ns.SoftResHistory()
     local h = AmisiaDB and AmisiaDB.softresHistory
     return type(h) == "table" and h or {}
 end
 
--- The raid a list belongs to: its round's, the live round's, the recorded raid's.
 local function raidOf(sr)
     local R = ns.SRRound
     if sr.round and sr.round.key and R then return R.RaidName(sr.round.key) end
@@ -1838,14 +1704,12 @@ local function raidOf(sr)
     return s and s.zone or nil
 end
 
--- Moves the current list to the old raids. Returns true.
 function ns.SoftResArchive()
     local sr = AmisiaDB and AmisiaDB.softres
     if type(sr) ~= "table" then return false end
     sr.raid = sr.raid or raidOf(sr)
     local list = {}
     for _, e in ipairs(ns.SoftResHistory()) do
-        -- the same round, kept again after joining once more: the newer copy stays
         if not (e.list.at and e.list.at == sr.at and e.from == sr.from) then list[#list + 1] = e end
     end
     table.insert(list, 1, { date = sr.date or date("%Y-%m-%d"), aside = ns.ServerTime(), raid = sr.raid,
@@ -1859,22 +1723,19 @@ function ns.SoftResArchive()
     return true
 end
 
--- Sets an expired list aside; true when it did.
 function ns.SoftResExpireCheck()
     local sr = AmisiaDB and AmisiaDB.softres
     if not ns.SoftResExpired(sr) then return false end
     return ns.SoftResArchive()
 end
 
--- Loads an old raid (i, 1 the newest) again as the current list, as of now (it counts LIST_HOURS from here); a current
--- list goes to the old raids for it. Returns true.
 function ns.SoftResRestoreOld(i)
     local h = ns.SoftResHistory()
     local e = h[tonumber(i) or 1]
     if type(e) ~= "table" or type(e.list) ~= "table" then return false end
     table.remove(h, tonumber(i) or 1)
-    -- an own SR round ends first, as for an import: the raid's windows close (review 2026-12-20: it went aside unended,
-    -- the raiders kept reserving into nothing)
+    -- an own SR round ends first, as for an import: the raid's windows close (review 2026-12-20: it went aside unended and raiders
+    -- kept reserving into nothing)
     if ns.SRRound then ns.SRRound.Finish() end
     if AmisiaDB.softres then ns.SoftResArchive() end
     local sr = e.list
@@ -1889,7 +1750,6 @@ function ns.SoftResRestoreOld(i)
     return true
 end
 
--- Removes one old raid (i, 1 the newest). Returns true.
 function ns.SoftResHistoryRemove(i)
     local h = ns.SoftResHistory()
     if not h[tonumber(i) or 0] then return false end
@@ -1898,8 +1758,8 @@ function ns.SoftResHistoryRemove(i)
     return true
 end
 
--- Who got an item of an old raid: the living awards of the item between the list's start (an hour before) and the
--- time it was set aside; the names, newest first (F-318: "Bekommen").
+-- Who got an item of an old raid: the living awards of the item between the list's start (an hour before) and the time it was
+-- set aside; names, newest first (F-318: "Bekommen").
 function ns.SoftResHistoryGot(e, item)
     local out = {}
     if type(e) ~= "table" or not ns.AwardsOfItem then return out end
@@ -1911,8 +1771,6 @@ function ns.SoftResHistoryGot(e, item)
     return out
 end
 
--- In a raid (or with a round's list in a group) the list is "used"; outside any group for OUT_GRACE, with no own round
--- running, a used list goes to the old raids.
 local outSince
 function ns.SoftResHistoryCheck()
     local sr = AmisiaDB and AmisiaDB.softres

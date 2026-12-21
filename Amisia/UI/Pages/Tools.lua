@@ -1,18 +1,14 @@
--- Tools (expert mode): one row per task that gathers data for the N100's builds (F-186, D-118): the
--- item scan ("Ausrüstung"), the quest and NPC scans by id (D-104) and the item collector, each with its
--- state in plain words, a progress bar while the total is known, and only the actions that fit the
--- state; a line "Nächster Schritt" when there is something to do. Above the rows "Alles Fehlende scannen"
--- (F-188, D-120): what is open, or the queue's plan while it runs, and its link. Under it the guild's drop data:
--- kills own and heard, when this client last announced and last received kills, the list per instance and
--- boss with the rates, the sharing switch, "Wer teilt" (F-189, D-121: the members heard this session, in
--- place of the list), "Jetzt abgleichen" and the text "Drops für die Website" (in place of the list).
+-- Tools (expert mode): one row per data-gathering task for the N100's builds (F-186, D-118): the item scan, the quest and NPC
+-- scans by id (D-104) and the item collector, each with state, progress bar and the actions that fit; "Nächster Schritt"
+-- when something is to do; "Alles Fehlende scannen" (F-188, D-120) above. Under it the guild's drop data: kills, last
+-- announce/receive, list per instance and boss, the sharing switch, "Wer teilt" (F-189, D-121), "Jetzt abgleichen" and
+-- the text "Drops für die Website".
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 local page
--- what stands under the drop controls: "list" (per instance and boss), "who" (Wer teilt, F-189) or
--- "export" (the text Drops für die Website)
+-- under the drop controls: "list" (per instance and boss), "who" (Wer teilt, F-189) or "export" (Drops für die Website)
 local dropView = "list"
 local exportText = ""
 
@@ -64,8 +60,7 @@ local function memberState(m)
     return L["fragt bei dir an"]
 end
 
--- The rows of "Wer teilt": the name in its class colour (from the guild roster), when it was heard and
--- the kills it announced, the comparison on the right.
+-- The rows of "Wer teilt": name in class colour (guild roster), when heard, kills announced, the comparison at the right.
 local function memberItems()
     local class = {}
     for _, g in ipairs(ns.GuildRoster() or {}) do
@@ -106,8 +101,7 @@ local function syncTooltip(b)
 end
 
 local function buildDrops(f)
-    -- the guild's drop data under its section header: the state, sharing, "Wer teilt", "Jetzt abgleichen"
-    -- and the text for the website, the list (or the members, or the text) down to the footer
+    -- the guild's drop data under its section header
     local D = W.Page(f, { view = true })
     local top = D:Bands({ "header", { "line", lines = 2 }, "row" })
     D.head = W.SectionHeader(D, L["Drop-Daten"], false)
@@ -181,8 +175,7 @@ local function buildDrops(f)
     return D
 end
 
--- The exchange in one sentence: sharing off; the manual run ("Abgleich läuft ..." and its result); else
--- when this client last announced itself and last received kills.
+-- The exchange in one sentence: sharing off; the manual run and its result; else when this client last announced and last received kills.
 local function exchangeText(heardAt)
     if not ns.Get("drops.share") then return L["Teilen ist aus: Amisia tauscht keine Drop-Daten mit der Gilde."] end
     local info = ns.DropSyncInfo()
@@ -191,9 +184,7 @@ local function exchangeText(heardAt)
         .. L[", zuletzt Kills empfangen %s."]:format(heardAt and ns.FmtDayTime(heardAt) or L["noch nie"])
 end
 
--- The parts of the exchange (F-189), also once a second while the page shows and something waits: the
--- state line, the links "Wer teilt (n)" and "Jetzt abgleichen", and the members in place of the list.
--- The counts of the records come from the last full refresh (D.status; DROPS_CHANGED refreshes it).
+-- The parts of the exchange (F-189), also once a second while the page shows and something waits. The record counts come from the last full refresh (D.status; DROPS_CHANGED refreshes it).
 local function fillExchange(D)
     local s = D.status or ns.DropsStatus()
     if s.kills == 0 then
@@ -253,8 +244,7 @@ local function fillDrops(D)
     end
 end
 
--- Whether the exchange part changes by itself while the page shows: a manual run waits for answers, the
--- link waits for its minute, or the members are shown (their ages).
+-- Whether the exchange part changes by itself while the page shows: a manual run waits, the link waits for its minute, or the members show (their ages).
 local function exchangeTicks()
     if dropView == "who" then return true end
     local info = ns.DropSyncInfo()
@@ -263,13 +253,11 @@ local function exchangeTicks()
     return why == "wait"
 end
 
----------------------------------------------------------------------------
 -- The scan rows (F-186)
----------------------------------------------------------------------------
 local SCAN_ROWS = { "gear", "quests", "npcs", "collect" }
 local ROW_NAME = { gear = L["Ausrüstung"], quests = L["Quests"], npcs = L["NPCs"], collect = L["Sammler"] }
 local ACTIONS = { "resume", "start", "retry", "stop", "toggle" }
-local TICK = 1   -- seconds between two updates of the rows while a scan runs and the page shows
+local TICK = 1 -- seconds between two updates of the rows while a scan runs and the page shows
 
 local function percent(p) return math.floor(100 * p.done / p.total) end
 local function dur(seconds) return ns.ScanById.Duration(seconds) end
@@ -288,15 +276,13 @@ local function inInstance()
     return kind ~= nil and kind ~= "none"
 end
 
--- What a finished or idle scan holds: n lines wait in the file for the N100's build, or (none left)
--- everything was taken over (D-34: the addon trims what the build has); never ran: "Noch nicht gelaufen".
+-- What a finished or idle scan holds: n lines wait in the file for the N100's build, or everything was taken over (D-34); never ran: "Noch nicht gelaufen".
 local WAITING = {
     gear = { L["%d neue Items warten auf die Übernahme."], L["Fertig: %d neue Items warten auf die Übernahme."] },
     quests = { L["%d neue Quests warten auf die Übernahme."], L["Fertig: %d neue Quests warten auf die Übernahme."] },
     npcs = { L["%d neue Namen warten auf die Übernahme."], L["Fertig: %d neue Namen warten auf die Übernahme."] },
 }
--- Whether a scan is open again although its last run went through: a newer client build or other shipped
--- lists (ScanAll's own test, D-120); the row says so, as the line "Noch offen" above it does.
+-- Whether a scan is open again although its last run went through: a newer client build or other shipped lists (ScanAll's own test, D-120).
 local OPEN_AGAIN = {
     gear = function() return ns.ScanGearOpen and ns.ScanGearOpen() end,
     quests = function() return ns.QuestScan and ns.QuestScan.Open and ns.QuestScan.Open() end,
@@ -375,7 +361,7 @@ local function npcRow()
         m.resume = not p.running
     else
         m.state = waiting("npcs", p.n, p.finished, p.doneA)
-        -- a finished NPC scan has nothing left to ask (a start would only say its state)
+        -- a finished NPC scan has nothing left to ask
         m.start = not p.finished
     end
     return m
@@ -395,10 +381,8 @@ end
 
 local MODELS = { gear = gearRow, quests = questRow, npcs = npcRow, collect = collectRow }
 
--- The line "Nächster Schritt" (D-118), the first that fits: a scan stopped by an instance; new entries
--- of this session not yet written (SavedVariables are written at logout and /reload); items without an
--- answer to ask again. Nothing while a scan runs, else nil. While "Alles Fehlende scannen" is on, only
--- what it waits for: it goes on by itself (F-188).
+-- The line "Nächster Schritt" (D-118), the first that fits: a scan stopped by an instance; new entries not yet written (SavedVariables are written at logout and /reload); items to ask again.
+-- Nothing while a scan runs; with "Alles Fehlende scannen" on, only what it waits for (F-188).
 local function nextStep()
     if runningScan() then return nil end
     local SA = ns.ScanAll
@@ -474,8 +458,7 @@ local function fillScanRow(f, r, busy)
     end
 end
 
--- The band of "Alles Fehlende scannen" (F-188): the plan or what is open, and one quiet link: start
--- (greyed while a scan runs by hand), "Anhalten" while the queue is on, none with nothing open.
+-- The band of "Alles Fehlende scannen" (F-188): the plan or what is open, one quiet link (start, "Anhalten" while the queue is on).
 local function fillAll(f, busy)
     local SA, a = ns.ScanAll, f.all
     if not SA then return end
@@ -533,7 +516,6 @@ local function buildAll(f)
 end
 
 local function buildScans(f)
-    -- "Alles Fehlende scannen", four rows of controls (one per task) and the line "Nächster Schritt"
     f:Bands({ "row", "row", "row", "row", "row", "line" })
     buildAll(f)
     f.rows, f.rowByKey = {}, {}
@@ -546,8 +528,7 @@ local function buildScans(f)
         end
     end
     f.next = f:Line(6)
-    -- while a scan runs and the page shows: the rows' texts and bars once a second, nothing rebuilt; the
-    -- drop exchange's line, links and members likewise while they change by themselves (F-189)
+    -- while a scan runs and the page shows: rows' texts and bars once a second, nothing rebuilt; the drop exchange likewise (F-189)
     local since = 0
     f.ticker = CreateFrame("Frame", nil, f)
     f.ticker:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate Tools scans", function(_, elapsed)
@@ -573,8 +554,7 @@ ns.RegisterPanel{ key = "tools", label = L["Werkzeuge"], sub = L["Scans für die
         fillDrops(f.drops)
     end }
 
--- The text "Drops für die Website" (/amisia drops export): the tools page with the text marked.
--- The page is part of expert mode; without it the command says where the text is.
+-- The text "Drops für die Website" (/amisia drops export): the tools page with the text marked; without expert mode the command says where the text is.
 function ns.ShowDropsExport()
     ns.ShowPage("tools")
     if ns.CurrentPage() ~= "tools" or not page then
@@ -588,8 +568,7 @@ function ns.ShowDropsExport()
     page.drops.area.box:HighlightText()
 end
 
--- New or merged records, and the exchange's own changes (a member heard, a pull, a blob, the manual
--- run; F-189): the page shows them, at most once a second and only while shown.
+-- New or merged records and the exchange's own changes (F-189): the page shows them, at most once a second and only while shown.
 local refreshPending, refreshAt = false, nil
 local function refreshSoon()
     if not page or not page:IsShown() or ns.CurrentPage() ~= "tools" or refreshPending then return end

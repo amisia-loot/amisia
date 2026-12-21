@@ -1,14 +1,10 @@
--- One inspect request at a time for every part of Amisia (F-169, D-99): the duellists' specialisation
--- (Core/Duels.lua, F-114) and the gear score in the player tooltip (UI/UnitInfo.lua) ask through here.
--- A request goes only out of combat, outside the encounter lockdown, never while the client's own
--- inspect window is open, only for a unit the client lets inspect (CanInspect, and in inspect range
--- where the client tells it), at most one at a time and at least In.GAP seconds after the last one.
--- An answer later than In.WAIT seconds is no longer awaited; another inspect request in between (the
--- player's own, another addon's) makes Amisia drop its answer. INSPECT_READY of the asked character
--- runs the asker's onReady(guid, unit, tag); afterwards the inspect is cleared (ClearInspectPlayer,
--- never while the inspect window is open) unless onReady returns true, then the asker clears it
--- with In.Clear when it is done. Reads and sends nothing else; the talent reader of an answer is
--- Gear/Talents.lua (T.InspectTrees).
+-- One inspect request at a time for every part (F-169, D-99): duellists' specialisation (Core/Duels.lua, F-114) and
+-- the gear score in the player tooltip (UI/UnitInfo.lua) ask here. A request goes only out of combat and the encounter
+-- lockdown, never while the client's inspect window is open, only for a unit CanInspect allows (and in range where the
+-- client tells it), one at a time, at least In.GAP s apart. An answer later than In.WAIT s is dropped, as is one after
+-- another inspect request (the player's, another addon's). INSPECT_READY runs onReady(guid, unit, tag); then the inspect
+-- is cleared (never with the window open) unless onReady returns true: the asker then clears it with In.Clear.
+-- Talent reader of an answer: Gear/Talents.lua (T.InspectTrees).
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -54,8 +50,7 @@ function In.Wait()
     return math.max(0, w)
 end
 
--- Whether unit may be inspected: the client's CanInspect and, where the client tells it, the
--- inspect range (CheckInteractDistance index 1).
+-- Whether unit may be inspected: CanInspect and, where the client tells it, inspect range (CheckInteractDistance index 1).
 function In.CanInspect(unit)
     if type(_G.CanInspect) == "function" then
         local ok, can = pcall(_G.CanInspect, unit)
@@ -69,9 +64,8 @@ function In.CanInspect(unit)
     return true
 end
 
--- Asks the client to inspect unit (of guid); onReady(guid, unit, tag) runs on its answer. true when
--- the request went out; false and why ("api", "combat", "window", "lockdown", "busy", "unit", "error")
--- otherwise.
+-- Asks the client to inspect unit (of guid); onReady(guid, unit, tag) runs on its answer. true when sent; else false and why
+-- ("api", "combat", "window", "lockdown", "busy", "unit", "error").
 function In.Request(unit, guid, onReady, tag)
     if type(_G.NotifyInspect) ~= "function" then return false, "api" end
     local why = In.Blocked()

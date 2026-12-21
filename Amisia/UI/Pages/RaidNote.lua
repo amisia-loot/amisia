@@ -1,12 +1,8 @@
--- Raid-Notiz (F-196, D-126, Raid/RaidNote.lua): the raid note to write and send, its templates and the
--- own note. Officers, the raid leader and assistants (guild members in the own raid) edit and send it;
--- officers (and the author's character) also write it and its templates outside a raid, sending waits
--- for the raid (RN.CanEdit). Everyone else sees the note received there, read only and grey. The own note below is everyone's and never
--- travels. The head row: the template picker, the name field, "Speichern", "Löschen"; at the right
--- "Fenster zeigen". Over the note's field the eight raid marks (F-198): a click puts "{totenkopf}" ...
--- (the client's language) at the cursor of the field written in last (the own note for who may not
--- send). Under the note's field the counter and the red "An Raid senden". In an own party (F-213) the page is the
--- group note's: its leader writes and sends ("An Gruppe senden", 1000 bytes, 20 lines), the others see it read only.
+-- Raid-Notiz (F-196, D-126, Raid/RaidNote.lua): write and send the raid note, its templates, the own note. Officers, the
+-- raid leader and assistants edit and send it (RN.CanEdit; officers also write outside a raid, sending waits for the
+-- raid); everyone else sees the received note read only. The own note never travels. Raid marks (F-198) insert
+-- "{totenkopf}" etc. in the client's language at the cursor of the field written in last. In an own party (F-213)
+-- the page is the group note (leader sends "An Gruppe senden", 1000 bytes, 20 lines).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,7 +12,7 @@ local LAY = T.LAYOUT
 local RN = ns.RaidNote
 
 local GREY, ORANGE = "|cff8f86a3", "|cffe0a344"
-local chosen          -- the template picked in this session
+local chosen -- the template picked in this session
 
 local function mayEdit() return (RN.CanEdit()) end
 
@@ -65,8 +61,7 @@ local function send(f)
     ns.Refresh()
 end
 
--- the raid marks of the row, as the client's raid menu lists them (skull first); the word is the one
--- RN.Render reads in the client's language
+-- the raid marks of the row as the client's raid menu lists them (skull first); the word is the one RN.Render reads
 local MARK_ROW = {
     { 8, L["Totenkopf"], L["totenkopf##Markierung"] }, { 7, L["Kreuz"], L["kreuz##Markierung"] },
     { 6, L["Quadrat"], L["quadrat##Markierung"] }, { 5, L["Mond"], L["mond##Markierung"] },
@@ -122,7 +117,6 @@ ns.RegisterPanel{ key = "raidnote", label = L["Raid- und Gruppen-Notiz"], sub = 
         for _, b in ipairs({ f.save, f.del, f.show }) do W.FitChip(b) end
         f:Place(1, { f.sets, f.name, f.save, f.del }, { f.show })
         f.status = f:Line(2)
-        -- the raid marks (F-198)
         f.markLabel = W.Text(f, T.FONT.hint)
         f.markLabel:SetText(L["Markierung einfügen:"])
         f.marks = {}
@@ -193,7 +187,6 @@ ns.RegisterPanel{ key = "raidnote", label = L["Raid- und Gruppen-Notiz"], sub = 
         local inParty = party()
         f.readOnly = not may
         f.note:SetLocked(not may)
-        -- the templates
         local values = {}
         for _, s in ipairs(RN.Sets()) do values[#values + 1] = { value = s.name, text = s.name } end
         if chosen and not RN.SetText(chosen) then chosen = nil end
@@ -201,7 +194,6 @@ ns.RegisterPanel{ key = "raidnote", label = L["Raid- und Gruppen-Notiz"], sub = 
         f.sets:SetValue(chosen or "")
         for _, w in ipairs({ f.sets, f.name, f.save, f.del }) do w:SetShown(may) end
         f.del:SetEnabled(chosen ~= nil)
-        -- the note's field: the own draft, or the received note read only
         local box = f.note.box
         if not box:HasFocus() then
             if may then

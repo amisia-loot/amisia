@@ -1,8 +1,6 @@
--- The abilities of a dungeon or raid boss (F-352, D-256): the spells Data/BossSpellData.lua names per NPC (the most
--- important first, at most five), each with the client's own name, icon and description in its language
--- (C_Spell; the data's icon where the client has none yet). A spell whose data the client has not loaded yet is asked
--- for once (C_Spell.RequestLoadSpellData); its answer (SPELL_DATA_LOAD_RESULT) fires BOSS_SPELLS_LOADED, and the page
--- that shows it fills again.
+-- Boss abilities (F-352, D-256): the spells Data/BossSpellData.lua names per NPC (important first, at most five)
+-- with the client's name, icon and text (C_Spell). Unloaded spell data is requested once; SPELL_DATA_LOAD_RESULT
+-- fires BOSS_SPELLS_LOADED so the page fills again.
 --
 --   ns.BossSpells.Of(npc) -> { { id, icon, name, text, loading } } (empty without data)
 --   ns.BossSpells.Has(npc) -> whether the data names spells for it

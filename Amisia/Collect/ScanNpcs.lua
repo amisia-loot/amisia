@@ -1,17 +1,11 @@
--- Amisia NPC scan (/amisia scan npcs, spec 2026-11-10-quest-und-npc-scan, D-104): the names of NPCs by
--- their id, read from the tooltip of a creature link ("unit:Creature-0-0-0-0-<id>-0000000000") in the
--- client's language. Phase A asks for every NPC our data names (the list NA of Data/ScanLists.lua:
--- bosses, quest givers, vendors, rares, ...); phase B walks the id ranges where Forever's new NPCs live
--- (NB), to find the ids of NPCs we know only by name; it says up front how long it takes and asks
--- (W.Confirm). Only where the client answers: the probe's verdict (AmisiaDB.probe.npc), else a
--- mini-probe on three known ids first; without an answer it ends with one line. Throttled hard
--- (tools.npcRate per second, slower when known NPCs come back empty), one more ask after 1 s when no
--- name came, resumable, never in combat or in an instance.
---
--- AmisiaDB.scan.npcs = { loc, a (next index of NA), b (next id of phase B), n, at, doneA, doneB,
--- list = { [npcID] = "name\ttitle\trank\tkind" }, empty = ranges of ids that gave no name, v = 2 }.
--- tools/build_scan_archive.py keeps it in tools/scan_archive.json (per language);
--- Collect/ScanTrim.lua takes out what the archive holds.
+-- NPC scan (/amisia scan npcs, D-104): NPC names by id from the tooltip of a creature link, in the client's
+-- language. Phase A asks every NPC our data names (list NA of Data/ScanLists.lua); phase B walks the id ranges
+-- of Forever's new NPCs (NB), says up front how long it takes and asks (W.Confirm). Only where the client
+-- answers: probe verdict (AmisiaDB.probe.npc), else a mini-probe on three known ids. Throttled (tools.npcRate
+-- per second, slower when known NPCs come back empty), one more ask after 1 s, resumable, never in combat or an instance.
+-- AmisiaDB.scan.npcs = { loc, a (next NA index), b (next phase B id), n, at, doneA, doneB,
+-- list = { [npcID] = "name\ttitle\trank\tkind" }, empty = id ranges without a name, v = 2 }.
+-- Kept in tools/scan_archive.json (build_scan_archive.py); Collect/ScanTrim.lua trims what the archive holds.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -49,13 +43,10 @@ function NS_.DB()
     if not ns.Int(q.a, 1) then q.a = 1 end
     if q.b ~= nil and not ns.Int(q.b, 1) then q.b = nil end
     if type(q.loc) ~= "string" then q.loc = nil end
-    -- layout 2 (2.74.1): a line also holds the title without brackets, the rank and the kind; what
-    -- an older scan left is asked again
     if q.v ~= NS_.LAYOUT then
         q.list, q.empty, q.a, q.b, q.doneA, q.doneB, q.n = {}, "", 1, nil, nil, nil, 0
         q.v = NS_.LAYOUT
     end
-    -- counted once; the scan keeps it up to date, the trim sets it again
     if not ns.Int(q.n, 0) then q.n = ns.Count(q.list) end
     s.npcs = q
     return q
@@ -69,15 +60,13 @@ end
 
 local function settingRate() return ns.Get("tools.npcRate") or 5 end
 
--- how: "done" (the phase is through), "instance", "stop" (by hand); fires SCAN_ENDED ("npcs", how,
--- the phase) for "Alles Fehlende scannen" (F-188)
+-- how: "done", "instance", "stop"; fires SCAN_ENDED ("npcs", how, phase) for "Alles Fehlende scannen" (F-188)
 local function finish(why, how)
     local was = running
     running = nil
     pausedIn = how == "instance" or nil
     if ticker then ticker:Cancel(); ticker = nil end
     local q = NS_.DB()
-    -- the ids waiting for their second ask are asked again on the next start
     for id, w in pairs(waiting) do
         if was == "A" and w.index and w.index < q.a then q.a = w.index end
         if was == "B" and q.b and id < q.b then q.b = id end
@@ -104,8 +93,7 @@ local function store(id, name, sub, rank, kind)
     q.list[id] = table.concat(f, "\t")
 end
 
--- An id without a name after the second ask: remembered as empty; in phase A, known NPCs empty in a
--- row slow the scan down and are asked once more.
+-- An id without a name after the second ask is remembered as empty; in phase A, known NPCs empty in a row slow the scan and are asked once more.
 local function empty(id, phase)
     local q = NS_.DB()
     q.empty = SB.AddToRanges(q.empty, id)
@@ -179,7 +167,6 @@ local function tick()
     local q = NS_.DB()
     local t = now()
     credit = credit + rate / 10
-    -- second asks first, in id order (the empty ranges stay joined)
     local due = {}
     for id, w in pairs(waiting) do
         if t >= w.at then due[#due + 1] = id end
@@ -204,8 +191,6 @@ local function tick()
                 waiting[id] = { at = t + NS_.RETRY, index = (running == "A" and not repeated) and q.a - 1 or nil }
             end
         end
-        -- one status line per REPORT_EVERY ids taken, not per id number: the ranges of phase B lie far
-        -- apart, and a line owed per 2000 numbers of the gap came out as one line per id
         sinceReport = sinceReport + 1
         if sinceReport >= NS_.REPORT_EVERY[running] then
             sinceReport = 0
@@ -244,8 +229,7 @@ local function startPhase(phase)
     if ns.Refresh then ns.Refresh() end
 end
 
--- The mini-probe: three NPCs of the list, asked at once and again after 1 and 3 s. done(true) when
--- one of them gave a name.
+-- The mini-probe: three list NPCs asked at once and after 1 and 3 s. done(true) when one gave a name.
 function NS_.MiniProbe(done)
     local list = SB.List("NA") or {}
     local ids = {}
@@ -346,10 +330,8 @@ end
 
 function NS_.Running() return running end
 
--- The progress for the tools page (F-186): { running ("A", "B", "mini" or nil), phase (the phase
--- running or next: "A", "B", nil when both are through), done, total (the ids of that phase; nil
--- without the lists), seconds (left at the rate), started (a phase began and is not through), doneA,
--- finished (both phases), n (names waiting in the file), none (the client gives no names), pausedIn }.
+-- The progress for the tools page (F-186): { running, phase (running or next, nil when both through), done, total,
+-- seconds, started, doneA, finished, n (names waiting in the file), none (client gives no names), pausedIn }.
 function NS_.Progress()
     local q = AmisiaDB and AmisiaDB.scan and type(AmisiaDB.scan.npcs) == "table" and AmisiaDB.scan.npcs or nil
     local p = { running = running, pausedIn = pausedIn, none = SB.Verdict("npc") == "none",
@@ -385,10 +367,8 @@ function NS_.Stop()
     end
 end
 
--- Whether phase A has something to ask (F-188): not through, or through under another build or other
--- lists (SB.Stamp); a finish before stamps came counts as this build's. Phase B, the search for new
--- NPCs by number, is never "missing": it stays the row's own choice after its question. false
--- without the list or when the client gives no names.
+-- Whether phase A has something to ask (F-188): not through, or through under another build or lists (SB.Stamp).
+-- Phase B is never "missing". false without the list or when the client gives no names.
 function NS_.Open()
     local list = SB.List("NA")
     if not list or #list == 0 or SB.Verdict("npc") == "none" then return false end
@@ -397,8 +377,7 @@ function NS_.Open()
     return q.stamp ~= nil and q.stamp ~= SB.Stamp()
 end
 
--- Starts what NS_.Open found (phase A only, never the question for B): phase A through under another
--- build asks its list again.
+-- Starts what NS_.Open found (phase A only): through under another build asks its list again.
 function NS_.StartOpen()
     if not NS_.Open() then return nil, L["Die bekannten NPCs sind schon gescannt."] end
     local q = NS_.DB()

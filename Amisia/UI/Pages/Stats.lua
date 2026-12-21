@@ -1,8 +1,6 @@
--- Statistik: loot and attendance per player from the saved raids (Raid/Stats.lua), every
--- character of a player together. Officers see every player; a raider sees the own row, as on the
--- page Vergaben. The hall of fame is for everyone. Sortable columns, the range (4 weeks, phase,
--- all), class and role, a row's tooltip with the split per character, the weeks of the chosen player;
--- "CSV" (officers, F-264) shows the players as shown as CSV to copy into a spreadsheet.
+-- Statistik: loot and attendance per player from the saved raids (Raid/Stats.lua), all characters of a player together.
+-- Officers see every player, a raider the own row (as on Vergaben); the hall of fame is for everyone. "CSV" (officers,
+-- F-264) shows the players as CSV to copy.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -12,13 +10,13 @@ local WEEK = 7 * 86400
 local DOT = "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:10:10:0:0|t"
 local MAX_DOTS = 12
 
-local view = "players"          -- "players" or "fame"
-local range = "all"             -- "4w", "phase", "all"
+local view = "players" -- "players" or "fame"
+local range = "all" -- "4w", "phase", "all"
 local classPick, rolePick = "all", "all"
 local sortCol, sortDesc = "items", true
-local chosen                    -- key of the player in the detail
-local wanted                    -- a player name to choose at the next refresh (ns.ShowStats, the search)
-local showCsv = false           -- the players as CSV to copy instead of the list (F-264, officers)
+local chosen -- key of the player in the detail
+local wanted -- a player name to choose at the next refresh (ns.ShowStats, the search)
+local showCsv = false -- the players as CSV to copy instead of the list (F-264, officers)
 local csvText = ""
 
 -- The columns: key, x, width, head text. They end at 558 of the 590 the list has.
@@ -62,11 +60,9 @@ end
 
 local function plural(n, one, many) return n == 1 and one or many end
 
--- The statistics of a range without filters, kept until the raids change: an award, a sync, a
--- deleted raid (DATA_CHANGED), the alt list (ALTS), a recording starting or ending (RECORDING), a raid
--- more or less, a roster snapshot or a new raider, kill or award of the running raid, the hour (the
--- weeks and the 4 weeks count from now). A sort, a row, the class or the role builds nothing.
-local cache = {}        -- range -> { stamp, res }
+-- Statistics of a range without filters, kept until the raids change (DATA_CHANGED, ALTS, RECORDING, a roster snapshot,
+-- a kill or award of the running raid, the hour). A sort, a row, the class or the role builds nothing.
+local cache = {} -- range -> { stamp, res }
 local function invalidate() cache = {} end
 ns.Listen("DATA_CHANGED", invalidate)
 ns.Listen("ALTS", invalidate)
@@ -90,8 +86,7 @@ local function statsOf(r)
     return e.res
 end
 
--- The statistics as the page shows them: the range and the filters (officers), sorted. The players
--- shown are res.all through the class and role test of ns.StatsBuild.
+-- The statistics as shown: range and filters (officers), sorted; the players shown are res.all through ns.StatsBuild's class and role test.
 local function build()
     local officer = ns.IsOfficerView()
     local class = officer and classPick ~= "all" and classPick or nil
@@ -154,14 +149,12 @@ local function fameText(res)
     return table.concat(lines, "\n")
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 
 local function build_page(parent)
     local f = W.Page(parent)
 
-    -- the head row: view chips left, range chips right; under it class and role (officers) and the counts
+    -- head row: view chips left, range chips right; under it class and role (officers) and the counts
     f:Bands({ "row", "row" })
     f.view = {
         players = W.Tab(f, L["Spieler"], function() view = "players" ns.Refresh() end),
@@ -183,7 +176,7 @@ local function build_page(parent)
     f.role:SetValues({ { value = "all", text = L["Alle Rollen"] }, { value = "dps", text = ROLE_TEXT.dps },
                        { value = "unknown", text = ROLE_TEXT.unknown } })
     f.info = W.Text(f, T.FONT.hint)
-    -- the players shown as CSV (F-264): an addon writes no file, the text is copied from a box
+    -- the players as CSV (F-264): an addon writes no file, the text is copied from a box
     f.csv = W.Link(f, "CSV", function()
         showCsv = not showCsv
         ns.Refresh()
@@ -241,19 +234,16 @@ local function build_page(parent)
     f.empty = f:Empty()
     f.empty:Set(L["Noch kein Raid aufgezeichnet"], L["Noch keine Raids aufgezeichnet. Die Statistik füllt sich mit jedem Raid, den Amisia aufzeichnet."])
 
-    -- the chosen player under the list: characters and items per week
     local G = T.LAYOUT
     f.detail = W.ScrollText(f)
     f.detail:SetPoint("TOPLEFT", f.list, "BOTTOMLEFT", G.TEXT_X, -2 * G.GAP)
     f.detail:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.SCROLL_ROOM, f:Bottom())
 
-    -- the hall of fame, from the content top
     f.fame = W.ScrollText(f)
     f.fame:SetPoint("TOPLEFT", G.TEXT_X, f.top)
     f.fame:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.SCROLL_ROOM, f:Bottom())
     f.fame:Hide()
 
-    -- the CSV box in the list's place, from the column heads down
     f.csvArea = W.ReadOnlyArea(f, function() return csvText end)
     f.csvArea:SetPoint("TOPLEFT", 0, f.top)
     f.csvArea:SetPoint("BOTTOMRIGHT", 0, f:Bottom())
@@ -270,7 +260,6 @@ local function refresh(f)
     f.range.phase:SetOn(range == "phase")
     f.range.all:SetOn(range == "all")
 
-    -- the classes there are, for the picker
     local classes, seen = { { value = "all", text = L["Alle Klassen"] } }, {}
     for _, p in ipairs(res.all) do
         if p.class and not seen[p.class] then
@@ -341,7 +330,6 @@ local function refresh(f)
         end
         wanted = nil
     end
-    -- the chosen player, else the first row
     local pick
     for _, p in ipairs(rows) do
         if p.key == chosen then pick = p end
@@ -356,8 +344,7 @@ local function refresh(f)
 end
 
 -- Opens the page, in a view ("players" or "fame") when given, "csv" the players as CSV (officers, F-264);
--- with name the players' view with that player chosen (every range, class and role, so the row is there
--- when the view shows it).
+-- with name the players' view with that player chosen (every range, class and role, so the row is there).
 function ns.ShowStats(which, name)
     if which == "players" or which == "fame" then view = which end
     showCsv = which == "csv"
@@ -365,7 +352,6 @@ function ns.ShowStats(which, name)
     if type(name) == "string" and name ~= "" then
         view, range, classPick, rolePick, wanted = "players", "all", "all", "all", name
     end
-    -- showing the page refreshes it
     ns.ShowPage("stats")
 end
 

@@ -1,27 +1,14 @@
--- Aufstellung (officers only, D-41): the sign-up list of a raid night in two views, the match
--- against the guild ("Abgleich": found, likely, ambiguous, unknown, guest, with one click to fix)
--- and the planner ("Planer": the groups of the raid size, not placed, bench; click a name, then
--- another or a free place to swap or move, or drag; right click for role, bench, hold, remove), the
--- paste field and the calendar view ("Kalender": the guild events of the next 14 days, the next of
--- the raid type chosen, "Übernehmen" reads its invite list into the event's night, D-42). Each row
--- carries the marks of its sources (L list, K calendar, A Amisia) and the valid status; while the
--- page is open a change in the calendar reads the night's event again (at most every 5 s). The
--- logic lives in Raid/Lineup.lua and Raid/Calendar.lua; this page only shows it. With raid IDs known
--- (Raid/RaidIDs.lua, F-099) the match view marks each name "ID" for the instance chosen beside the
--- views: green free, red locked, grey unknown; its tooltip names the bosses, the reset and the free
--- alts of the player's main. The view "Einladen" (F-084, Raid/LineupInvite.lua) lists the placed
--- players with their invite status and tries, "Alle einladen" and "Nochmal einladen (N)" (the
--- reason on the button when it may not: combat, no lead); the planner has "Gruppen sortieren"
--- (Raid/LineupSort.lua, "Sortieren fortsetzen" after a fight).
--- F-161 (D-91): the planner also opens on a night without a list; "Spieler" swaps the two lists under
--- the groups for the player list (the raid or the guild, online only, a class, a search; a click
--- chooses a name, the next click on a place puts it there; a name not on the list joins it then);
--- the view "Vorlagen" (the saved templates: load, save under a name, delete); "Mehr": the groups of
--- the raid, clear the groups, the night as the block to copy (the view "export").
--- F-165 (D-95): the view "Rollen" (the link "Rollen" in the head row; Raid/LineupRoles.lua): main tanks, assistants and master looters as
--- lists of names with their switches, the loot threshold, "Automatisch setzen"; "Rollen jetzt setzen".
--- F-207: while a name is dragged in the planner, a gold frame marks the place under the cursor and a
--- box beside the cursor names the player and where the drop puts them.
+-- Aufstellung (officers only, D-41): the sign-up list of a raid night in views. "Abgleich": the match against the guild with one-click
+-- fixes; "Planer": groups of the raid size, not placed, bench (click a name then another or a free place to swap or move, drag, right
+-- click for role, bench, hold, remove); paste field; "Kalender": guild events of the next 14 days, "Übernehmen" reads the invite list
+-- into the night (D-42). Rows carry source marks (L list, K calendar, A Amisia) and the valid status; a calendar change reads the
+-- night again (at most every 5 s). Logic: Raid/Lineup.lua and Raid/Calendar.lua. Raid IDs (Raid/RaidIDs.lua, F-099): the match view
+-- marks "ID" for the instance chosen beside the views. "Einladen" (F-084, Raid/LineupInvite.lua): invite status and tries; the planner
+-- has "Gruppen sortieren" (Raid/LineupSort.lua).
+-- F-161 (D-91): the planner also opens on a night without a list; "Spieler" swaps the two lists for the player list (raid or guild,
+-- filters; a click chooses a name, the next click on a place puts it there); "Vorlagen" (saved templates); "Mehr": groups of the raid,
+-- clear the groups, the night as the block to copy ("export"). F-165 (D-95): "Rollen" (Raid/LineupRoles.lua): main tanks, assistants,
+-- master looters, loot threshold. F-207: while dragging, a gold frame marks the place under the cursor and a box names the drop.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -42,7 +29,7 @@ local MATCH_ROWS, MATCH_ROW_H = 15, 22
 local MATCH_COLS = { { "r", 6, 26 }, { "src", 34, 30 }, { "name", 66, 148 }, { "state", 216, 100 }, { "level", 318, 30 },
                      { "online", 352, 48 }, { "id", 402, 20 }, { "act", 424, 166 } }
 local ACT_X, MAX_CHIPS, CHIP_MAX_W = 424, 3, 90
-local ALT_TEXT_MAX = 90    -- the alt's text before its chip "tauschen"
+local ALT_TEXT_MAX = 90 -- the alt's text before its chip "tauschen"
 -- the calendar view: one row per guild event
 local CAL_ROWS, CAL_ROW_H = 15, 22
 local CAL_COLS = { { "when", 6, 120 }, { "title", 130, 230 }, { "kind", 364, 90 }, { "own", 458, 130 } }
@@ -62,24 +49,22 @@ local SET_ROWS, SET_ROW_H, SET_NAME_W = 15, 22, 170
 local ROLE_LABEL_W, ROLE_EDIT_W, ROLE_PICK_W = 168, 250, 130
 local SET_COLS = { { "name", 6, 220 }, { "size", 230, 50, justify = "RIGHT" }, { "count", 290, 60, justify = "RIGHT" },
                    { "at", 366, 80 }, { "by", 450, 140 } }
-local RELOAD_GAP = 5       -- the calendar is read again at most this often while the page is open
-local POLL = 30            -- and every this many seconds (the client does not tell every change)
+local RELOAD_GAP = 5 -- the calendar is read again at most this often while the page is open
+local POLL = 30 -- and every this many seconds (the client does not tell every change)
 
 local page
-local view = "match"      -- "match", "planner", "invite", "roles", "paste", "calendar", "sets" or "export"
-local night               -- the night shown (nil: tonight)
--- the entry a click chose (swap and move), by its lower-case name: a list index would point at
--- another player once the list changes between the two clicks (a sync, a sign-up, a removal)
+local view = "match" -- "match", "planner", "invite", "roles", "paste", "calendar", "sets" or "export"
+local night -- the night shown (nil: tonight)
+-- the entry a click chose (swap and move), by its lower-case name: a list index would point at another player once the list changes between the two clicks
 local selName
-local calList             -- the guild events of the calendar view (ns.Cal.Events()), nil while read
-local calPick             -- the id (else the index) of the event chosen in the calendar view
--- a name of the player list that is chosen but not on the list yet: { n, c }; selName is its
--- lower-case name meanwhile
+local calList -- the guild events of the calendar view (ns.Cal.Events()), nil while read
+local calPick -- the id (else the index) of the event chosen in the calendar view
+-- a name of the player list that is chosen but not on the list yet: { n, c }; selName is its lower-case name meanwhile
 local pending
 -- the player list: shown instead of the two lists, its source ("raid" or "guild") and filters
 local grid = { on = false, src = "guild", online = true, class = "all", search = "", byClass = false }
-local setPick             -- the template chosen in the view "Vorlagen" (its lower-case name)
-local exportText          -- the block of the view "export"
+local setPick -- the template chosen in the view "Vorlagen" (its lower-case name)
+local exportText -- the block of the view "export"
 
 local function curNight() return night or ns.LineupTonight() end
 
@@ -150,7 +135,7 @@ local INVITE = {
     D = RED .. L["abgelehnt"] .. "|r", N = ORANGE .. L["keine Antwort"] .. "|r", G = ORANGE .. L["schon in Gruppe"] .. "|r",
     O = GREY .. L["offline"] .. "|r", U = RED .. L["unbekannt"] .. "|r",
 }
--- a row only from a pasted list shows the match as before; one with the calendar or Amisia its status
+-- a row only from a pasted list shows the match; one with the calendar or Amisia its status
 local function fromList(e) return not ns.LineupHasSource(e, "K") and not ns.LineupHasSource(e, "A") end
 local function stateText(e)
     if fromList(e) or not e.st then
@@ -180,7 +165,7 @@ local function sourceText(e, lost)
 end
 
 -- "Discord: angemeldet" when the pasted list says something else than the valid status
-local SAME = { B = "A" }   -- "bestätigt" is "angemeldet" for the list
+local SAME = { B = "A" } -- "bestätigt" is "angemeldet" for the list
 local function listHint(e)
     if not e.d or not e.st or e.d == (SAME[e.st] or e.st) or fromList(e) then return nil end
     return GREY .. L["Discord: %s"]:format(STATUS_PLAIN[e.d] or "?") .. "|r"
@@ -195,9 +180,7 @@ local function nightLabel(key, n)
     return ("%s (%d)"):format(day, count)
 end
 
----------------------------------------------------------------------------
 -- Clicks: choose, swap, move; the right-click menu
----------------------------------------------------------------------------
 local function say(ok, why) if not ok and why then ns.msg(why) end end
 
 -- target: { i = entry } or { g = group } (a free place) or { to = "open" / "bench" } (a list head)
@@ -335,11 +318,10 @@ local function targetUnder()
     end
 end
 
--- While a name is dragged (F-207, tokens T.LINEUP_DRAG): the dragged button keeps the mouse, so the
--- places do not light up by themselves. A gold frame lies on the place under the cursor, and a small
--- box beside the cursor shows the name and where it goes ("Gruppe 3", "Tauschen mit Bob", "Ersatz",
--- "Nicht eingeteilt"). Both are built on the first drag and hidden when it ends.
-local dragFx      -- { mark, ghost } while built
+-- While a name is dragged (F-207, tokens T.LINEUP_DRAG): the dragged button keeps the mouse, so the places do not light up by
+-- themselves. A gold frame lies on the place under the cursor and a box beside the cursor shows the name and where it goes
+-- ("Gruppe 3", "Tauschen mit Bob", "Ersatz"). Both are built on the first drag and hidden when it ends.
+local dragFx -- { mark, ghost } while built
 
 -- What a drop on target does, as words; nil: nothing (the dragged name itself).
 local function whereText(target, from)
@@ -448,8 +430,7 @@ ns._lineupDrop = function(from, frame)
     end
 end
 
--- A frame that takes clicks (left: choose/act, right: menu) and drags; target(frame) says what it is.
--- menuOnly: a row of the match view (no choosing there, only the menu).
+-- A frame that takes clicks (left: choose/act, right: menu) and drags; target(frame) says what it is. menuOnly: a row of the match view (no choosing, only the menu).
 local function wire(f, target, menuOnly)
     f:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     if not menuOnly then f:RegisterForDrag("LeftButton") end
@@ -479,9 +460,7 @@ local function wire(f, target, menuOnly)
     if not menuOnly then dropTargets[#dropTargets + 1] = { frame = f, target = target } end
 end
 
----------------------------------------------------------------------------
 -- The planner
----------------------------------------------------------------------------
 local function buildGroups(f, top)
     f.groups = {}
     for g = 1, 8 do
@@ -593,17 +572,13 @@ local function sideHeads(f, top)
     return top - T.LAYOUT.COLHEAD_H
 end
 
----------------------------------------------------------------------------
 -- The player list of the planner (F-161)
----------------------------------------------------------------------------
 local function className(token)
     local names = _G.LOCALIZED_CLASS_NAMES_MALE
     return type(names) == "table" and type(names[token]) == "string" and names[token] or token
 end
 
--- The players of the chosen source that pass the filters, by name (with "nach Klasse", F-194: by the
--- class's name first, players without a known class last): { name, low, class, online,
--- i = the index on the night's list (nil: not on it) }.
+-- The players of the chosen source that pass the filters, by name (with "nach Klasse", F-194: by class name first, unknown class last): { name, low, class, online, i = index on the night's list (nil: not on it) }.
 local function gridPlayers(list)
     local index = {}
     for i, e in ipairs(list or {}) do index[e.n:lower()] = i end
@@ -729,9 +704,7 @@ local function fillGridRow(row, item)
     end
 end
 
----------------------------------------------------------------------------
 -- The view "Vorlagen" (F-161)
----------------------------------------------------------------------------
 local function setChosen()
     for _, s in ipairs(ns.LineupSets()) do
         if s.name:lower() == setPick then return s end
@@ -812,9 +785,7 @@ local function fillSet(row, s)
     row.sel:SetShown(s.name:lower() == setPick)
 end
 
----------------------------------------------------------------------------
 -- The match view
----------------------------------------------------------------------------
 local function buildMatch(row)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     W.Cells(row, MATCH_COLS)
@@ -917,9 +888,7 @@ local function fillMatch(row, it)
     end
 end
 
----------------------------------------------------------------------------
 -- The invite view
----------------------------------------------------------------------------
 local function buildInv(row)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     W.Cells(row, INV_COLS)
@@ -930,7 +899,7 @@ local function buildInv(row)
         say(ok, why)
         ns.Refresh()
     end)
-    W.RowAction(row, row.chip)   -- shown while the mouse is on the row (D-67)
+    W.RowAction(row, row.chip) -- shown while the mouse is on the row (D-67)
     row.chip:SetPoint("LEFT", INV_ACT_X, 0)
     row.chip:SetOn(false)
     W.FitChip(row.chip, 70, INV_CHIP_MAX)
@@ -983,12 +952,9 @@ local function fillInv(row, it)
     row.chip:SetShown(can)
 end
 
----------------------------------------------------------------------------
--- The buffs of the lineup (F-224, D-149, Raid/LineupBuffs.lua): "Buffs" beside "Spieler" shows three blocks
--- under the groups in place of the lists (grid.buffs, for the session like grid.on; the two exclude each
--- other); the line "Es fehlt" under them is always there while the data is (Forever). One table: the
--- page's create holds 60 upvalues at most.
----------------------------------------------------------------------------
+-- The buffs of the lineup (F-224, D-149, Raid/LineupBuffs.lua): "Buffs" beside "Spieler" shows three blocks under the groups in
+-- place of the lists (grid.buffs; excludes "Spieler"); the line "Es fehlt" is always there while the data is (Forever). One table:
+-- the page's create holds 60 upvalues at most.
 local BV = { blocks = {}, rows = {} }
 BV.TITLE = { buff = L["Buffs"], boss = L["Auf dem Boss"], util = L["Nützliches"] }
 BV.ROLE = { T = L["Tank"], H = L["Heiler"], M = L["Nahkampf"], R = L["Fernkampf"] }
@@ -1065,8 +1031,7 @@ function BV.FillRow(row, it)
     row.name:SetText(it.name)
 end
 
--- The blocks with their heads in the planner P (the place of the two lists from top), the line "Es fehlt"
--- and the grey note under them (at lineTop).
+-- The blocks with their heads in the planner P (the place of the two lists from top), the line "Es fehlt" and the grey note under them (at lineTop).
 function BV.Build(P, top, lineTop, open)
     local B = T.LINEUP_BUFFS
     for i, key in ipairs(ns.LINEUP_BUFF_BLOCKS or {}) do
@@ -1121,8 +1086,7 @@ function BV.Fill(key, shown, on)
     if r.counted > 0 then BV.line.text:SetText(BV.MissingText(r)) end
     BV.note:SetText(r.counted == 0 and L["Noch niemand eingeteilt"] or r.noClass > 0 and L["%d ohne Klasse"]:format(r.noClass) or "")
     if not on then return end
-    -- what is missing first, then what needs a talent, then what is there (each in the data's order): a
-    -- block shows six of up to 26 rows
+    -- what is missing first, then what needs a talent, then what is there (each in the data's order): a block shows six of up to 26 rows
     for key2, b in pairs(BV.blocks) do
         local items = {}
         for i, it in ipairs(r.entries) do
@@ -1136,9 +1100,7 @@ function BV.Fill(key, shown, on)
     end
 end
 
----------------------------------------------------------------------------
 -- The page
----------------------------------------------------------------------------
 -- the snapshots: the player list on or off (the buffs off), the buffs on or off
 ns._lineupPlayers = function(on)
     grid.on = on and true or false
@@ -1149,8 +1111,7 @@ ns._lineupBuffs = function(on)
     if on then grid.on = false end
 end
 
--- Opens the page (the officers only), in a view when given ("match", "planner", "paste", "invite",
--- "sets", "export").
+-- Opens the page (officers only), in a view when given ("match", "planner", "paste", "invite", "sets", "export").
 function ns.ShowLineup(which, key)
     if which == "match" or which == "planner" or which == "paste" or which == "invite" or which == "sets" or which == "roles" then view = which end
     if which == "export" then
@@ -1163,9 +1124,7 @@ function ns.ShowLineup(which, key)
     ns.ShowPage("lineup")
 end
 
----------------------------------------------------------------------------
 -- The calendar view: the guild events of the next 14 days, "Übernehmen"
----------------------------------------------------------------------------
 local function calChosen()
     for _, ev in ipairs(calList or {}) do
         if (ev.id or ev.index) == calPick then return ev end
@@ -1226,8 +1185,7 @@ local function fillCal(row, ev)
     row.sel:SetShown((ev.id or ev.index) == calPick)
 end
 
--- Reads the shown night's event again while the page is open: after a change in the calendar (at
--- most every RELOAD_GAP seconds) and every POLL seconds.
+-- Reads the shown night's event again while the page is open: after a calendar change (at most every RELOAD_GAP seconds) and every POLL seconds.
 local lastReload = 0
 local reloadPending = false
 local function pageOpen()
@@ -1273,9 +1231,7 @@ local function previousNight()
     return nil
 end
 
----------------------------------------------------------------------------
 -- The parts of F-161 (functions of their own: the page's create holds 60 upvalues at most)
----------------------------------------------------------------------------
 -- "Vorlagen" and "Mehr" of the head row.
 local function buildTools(f)
     -- F-161: the templates, and what else fills or empties the groups
@@ -1460,9 +1416,7 @@ local function buildGridAndSets(f, top, sideTop)
     f.export:SetPoint("BOTTOMRIGHT", 0, f:Bottom())
 end
 
--- The view "Rollen" (F-165, D-95, Raid/LineupRoles.lua): per list its switch, its name, the field
--- and its grey line; "Aus dem Planer" beside the main tanks, the threshold beside the master looters;
--- the automatic switch; the red "Rollen jetzt setzen" sits in the views' band.
+-- The view "Rollen" (F-165, D-95, Raid/LineupRoles.lua): per list its switch, name, field and grey line; "Aus dem Planer" beside the main tanks, the threshold beside the master looters; the red "Rollen jetzt setzen" sits in the views' band.
 local ROLE_BLOCKS = {
     { "tanks", L["Haupttanks, in Reihenfolge"], L["Die Haupttanks des Raids, in dieser Reihenfolge gesetzt. Namen mit Komma getrennt, höchstens 10."] },
     { "assist", L["Assistenten"], L["Wer im Raid Assistent wird. Namen mit Komma getrennt, höchstens 10."] },
@@ -1537,8 +1491,7 @@ local function buildRoles(f, top)
     W.Tooltip(f.rolesBtn, L["Rollen jetzt setzen"], L["Befördert die Assistenten, setzt die Haupttanks und den Plündermeister der Listen, die im Raid sind. Nimmt niemandem etwas weg. Nur als Raidleiter, nicht im Kampf."])
 end
 
--- The view "Rollen" on a refresh: the switches, the fields (not while one is typed in), the grey
--- lines, the button with the reason when it may not.
+-- The view "Rollen" on a refresh: switches, fields (not while one is typed in), grey lines, the button with the reason when it may not.
 local function fillRoles(f, shown)
     f.roles:SetShown(shown)
     f.rolesBtn:SetShown(shown)
@@ -1568,8 +1521,7 @@ ns.RegisterPanel{ key = "lineup", label = L["Aufstellung"], sub = L["Wer zum Rai
         page = f
         dropTargets = {}
         f.people = {}
-        -- head row: the night on the left, paste and auto-assign on the right; the counts; the
-        -- views with the view's action on the right
+        -- head row: the night on the left, paste and auto-assign on the right; the counts; the views with the view's action on the right
         local top = f:Bands({ "row", "line", "line", "row" })
         f.night = W.Picker(f, 150, function(v)
             night, selName = v, nil
@@ -1721,8 +1673,7 @@ ns.RegisterPanel{ key = "lineup", label = L["Aufstellung"], sub = L["Wer zum Rai
         return f
     end,
     refresh = function(f)
-        -- the officer takes the sign-ups of the own characters of this account (no message);
-        -- a change fires LINEUP and so one more refresh
+        -- the officer takes the sign-ups of the own characters of this account (no message); a change fires LINEUP and so one more refresh
         if ns.SignupTakeOwn then ns.SignupTakeOwn() end
         local key = curNight()
         local n = ns.LineupNight(key, false)
@@ -1749,8 +1700,7 @@ ns.RegisterPanel{ key = "lineup", label = L["Aufstellung"], sub = L["Wer zum Rai
         local setsView, export = view == "sets", view == "export"
         local other = paste or calendar or setsView or export or view == "roles"
         local shown = view
-        -- the planner's player list: on a night without a list it opens by itself (there is nothing
-        -- else to show) and stays until "Spieler" is clicked off
+        -- the planner's player list: on a night without a list it opens by itself and stays until "Spieler" is clicked off
         -- F-224: "Buffs" shows its blocks there instead (Forever only)
         local buffsOn = shown == "planner" and grid.buffs and ns.LineupBuffsAvailable and ns.LineupBuffsAvailable() or false
         if shown == "planner" and not has and not buffsOn then grid.on = true end

@@ -12,7 +12,7 @@ local COLS = { { "when", 6, 92, L["Wann"] }, { "who", 102, 130, L["Spieler"] }, 
 local QUALITIES = { { 3, L["Selten und besser"] }, { 4, L["Episch und besser"] }, { 5, L["Legendär"] } }
 local MODE_TEXT = { raid = L["in Raids"], dungeon = L["in Raids und Dungeons"], always = L["überall"] }
 
-local search, minQ = "", 3   -- kept until logout
+local search, minQ = "", 3 -- kept until logout
 local showCsv = false
 local csvText = ""
 

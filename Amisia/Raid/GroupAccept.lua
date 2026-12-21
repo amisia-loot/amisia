@@ -1,10 +1,7 @@
--- Accept group invites from the guild and from friends (F-163, D-93; every player, off by default):
--- on the client's PARTY_INVITE_REQUEST Amisia accepts (AcceptGroup) when the sender is a member of
--- the own guild by the roster (the same spelling; a name of another realm is nobody of ours) or on
--- the own friend list (ns.BenchFriendRows), closes the client's invite window (StaticPopup
--- "PARTY_INVITE") and says one line in the own chat. Anyone else's invite stays the client's own
--- question; a secret or unreadable sender does nothing. While the roster is not read yet the answer
--- waits for it (ns.TrustWait, 60 s at most). Sends nothing.
+-- Accept group invites from the guild and from friends (F-163, D-93; every player, off by default): on PARTY_INVITE_REQUEST Amisia
+-- accepts (AcceptGroup) when the sender is in the own guild by the roster (a name of another realm is nobody of ours) or on the own
+-- friend list (ns.BenchFriendRows), closes the invite popup (StaticPopup "PARTY_INVITE") and says one chat line. Any other invite stays
+-- the client's question; a secret or unreadable sender does nothing. While the roster is unread the answer waits (ns.TrustWait, 60 s).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,7 +13,6 @@ ns.GroupAccept = GA
 
 local lastName, lastAt     -- the last invite answered (the client may fire the event twice)
 
--- The name the guild and the friend list would write: the own realm's ending dropped, one spelling.
 local function nameOf(raw)
     raw = ns.Plain(raw)
     if type(raw) ~= "string" or raw == "" then return nil end
@@ -42,7 +38,6 @@ local function hidePopup()
     if type(hide) == "function" then pcall(hide, "PARTY_INVITE") end
 end
 
--- Accepts the invite now; why = "guild" or "friend". Returns true when the client took it.
 local function accept(name, why)
     if not ns.Get("invites.accept") then return false end
     if IsInGroup() then return false end
@@ -56,7 +51,6 @@ local function accept(name, why)
     return true
 end
 
--- The invite of raw (the event's first value): accepted from a guild member or a friend.
 function GA.Request(raw)
     if not ns.Get("invites.accept") then return end
     local name = nameOf(raw)
@@ -79,13 +73,11 @@ ns.OnEvent("PARTY_INVITE_REQUEST", function(name) GA.Request(name) end)
 ns.RegisterSettings{ key = "invites", label = L["Einladungen und Online-Meldung"], order = 62, group = "guild", items = {
     { key = "invites.accept", type = "toggle", label = L["Einladungen von Gilde und Freunden annehmen"], default = false,
       tip = L["Lädt dich ein Mitglied deiner Gilde oder jemand von deiner Freundesliste in eine Gruppe ein, nimmt Amisia sofort an und sagt es in deinem Chat. Einladungen von anderen fragt das Spiel wie immer."] },
-    -- F-197: the link behind "ist jetzt online" (Raid/OnlineInvite.lua)
     { key = "invites.onlineLink", type = "toggle", label = L["[Einladen] bei \"ist jetzt online\""], default = true,
       tip = L["Kommt jemand aus Gilde oder Freundesliste online, steht hinter der Zeile im Chat ein [Einladen]; ein Klick lädt ihn ein. Nicht, wenn er schon in deiner Gruppe ist oder du in der Gruppe nicht einladen darfst."] },
     { key = "invites.onlineClass", type = "toggle", label = L["Name bei \"ist jetzt online\" in Klassenfarbe"], default = true,
       tip = L["Der Name in der Zeile \"ist jetzt online\" steht in der Farbe seiner Klasse, für Gilde und Freundesliste."] },
 }}
 
--- for the tests
 GA._reset = function() lastName, lastAt = nil, nil end
 end)

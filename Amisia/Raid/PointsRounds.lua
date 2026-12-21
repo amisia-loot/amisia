@@ -1,25 +1,19 @@
--- Amisia points rounds: in a DKP guild a round of the roll window takes bids ("!bid 50"), in an EPGP
--- guild (and for DKP with fixed prices) the raiders say need or greed and the window sorts them by
--- PR (or the DKP standing). Rolls.lua keeps the round, its timer, its announcements and the hand-out;
--- this file adds what differs: the round's mode and costs, the chat words, checking a bid, the order
--- and its ties, and the cost an award takes over. A round started for a tie-break is always a roll.
---
--- Round fields: mode "bid"|"pr", sys, seal, min, step, cost (MS), costOS, st (the standings when the
--- round starts, lower main -> entry); entries: bid { name, value, kind = "BID", bal, t, class, manual },
--- need/greed { name, kind = "MS"|"OS", value, a, b, pr, low, t, class, manual }.
--- Only the client that runs the round reads the chat; every chat text is untrusted.
+-- Points rounds: in a DKP guild a roll window round takes bids ("!bid 50"); in EPGP (and DKP with fixed prices) raiders say
+-- need or greed and the window sorts by PR. Rolls.lua keeps the round, timer and hand-out; this file adds the round's mode and
+-- costs, chat words, bid checks, order and the cost an award takes over. A tie-break round is always a roll. Only the
+-- client that runs the round reads the chat; chat text is untrusted. Round fields: mode "bid"|"pr", sys, seal, min, step,
+-- cost, costOS, st (standings at start).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local KEEP = 10 * 60          -- a finished round names the cost of an award for this long
+local KEEP = 10 * 60
 local MAX_IGNORED = 40
 local GREY = "|cff8f86a3"
-local notePaid                -- (Bids below) the won rounds already paid when a round starts
+local notePaid
 
--- The system and parameters of a new round: the settings', but an officer's running raid keeps the
--- system it was recorded with (a roll raid keeps rolling after a switch to DKP or EPGP; a raid
--- switched between DKP and EPGP keeps its own system and parameters).
+-- The system and parameters of a new round: the settings', but an officer's running raid keeps the system it was
+-- recorded with.
 local function roundCfg()
     local cfg = ns.PointsConfig()
     local s = ns.Active and ns.Active()
@@ -33,7 +27,6 @@ local function roundCfg()
     return c
 end
 
--- "bid", "pr" or nil (rolling) for a new round.
 function ns.PointsRoundMode()
     local cfg = roundCfg()
     if cfg.sys == "dkp" then return cfg.mode == "fixed" and "pr" or "bid" end
@@ -46,10 +39,8 @@ local function changed(r)
     if ns.CurrentPage and ns.CurrentPage() == "rolls" and ns.Refresh then ns.Refresh() end
 end
 
--- The system and parameters a round runs with, as ns.PointsOf and ns.PointsStandings take them.
 local function cfgOf(r) return { sys = r.sys, base = r.base, minep = r.minep } end
 
--- The standing of a name as the round froze it: { name, a, b, pr, low }.
 local function standing(r, name)
     local main = ns.MainOf(name) or name
     local e = ns.PointsEntryOf(r.st, main)
@@ -60,7 +51,6 @@ local function standing(r, name)
     return e
 end
 
--- Fills a new round of mode in (Rolls.lua calls it before the first announcement).
 function ns.PointsRoundStart(r, mode)
     local cfg = roundCfg()
     r.mode, r.sys = mode, cfg.sys
@@ -78,7 +68,6 @@ end
 
 local function costText(n) return n and tostring(n) or "?" end
 
--- The first line of a round.
 function ns.PointsRoundAnnounce(r, seconds)
     local me = ns.UnitFullName("player") or "?"
     if r.mode == "bid" then
@@ -95,7 +84,6 @@ function ns.PointsRoundAnnounce(r, seconds)
         costText(r.cost), costText(r.costOS), seconds)
 end
 
--- The hint line of the roll window for a points round.
 function ns.PointsRoundHint(r)
     if r.mode == "bid" then
         return L["Gebote: !bid <Zahl> · mindestens %d · %s · höchstens der eigene Stand"]:format(r.min,
@@ -107,9 +95,6 @@ function ns.PointsRoundHint(r)
     return L["!need oder !greed · Preis %s DKP, Offspec %s · sortiert nach Stand"]:format(costText(r.cost), costText(r.costOS))
 end
 
----------------------------------------------------------------------------
--- Bids
----------------------------------------------------------------------------
 local function keyIn(r, name)
     if r.rolls[name] then return name end
     local roster = r.roster or ns.GroupRoster()
@@ -124,8 +109,8 @@ local function nextSeq(r)
     return r.seq
 end
 
--- The cost the item of finished round x carries since it went to its winner's main in the running
--- recording after the round ended, or nil while it is not paid.
+-- The cost the item of finished round x carries once it went to its winner's main in the running recording after the
+-- round ended; nil while unpaid.
 local function paid(x)
     local s = ns.Active and ns.Active()
     if not s or type(s.awards) ~= "table" then return nil end
@@ -139,7 +124,6 @@ local function paid(x)
     return nil
 end
 
--- The finished bid rounds (up to KEEP ago) with a winner, other than r.
 local function wonRounds(r)
     local out = {}
     for _, x in ipairs(ns.RollHistory and ns.RollHistory() or {}) do
@@ -150,10 +134,9 @@ local function wonRounds(r)
     return out
 end
 
--- A won round's key in paidBefore: plain, so it survives the save over a /reload (F-273).
+-- A won round's key in paidBefore: plain, so it survives /reload (F-273).
 local function paidKey(x) return tostring(x.started) .. ":" .. tostring(x.item) end
 
--- At the start of round r: the won rounds already paid, whose cost the frozen standings hold.
 notePaid = function(r)
     r.paidBefore = {}
     for _, x in ipairs(wonRounds(r)) do
@@ -161,9 +144,8 @@ notePaid = function(r)
     end
 end
 
--- What name may bid at most: the standing the round froze, less what the main won in other rounds
--- and the frozen standing does not hold yet (the bid while not paid, the cost once paid since).
--- Returns the cap, the standing and what is owed.
+-- What name may bid at most: the frozen standing less what the main won in other rounds and the standing does not hold
+-- yet. Returns the cap, the standing and what is owed.
 local function bidCap(r, name, st)
     local bal, due = tonumber(st.a) or 0, 0
     for _, x in ipairs(wonRounds(r)) do
@@ -183,9 +165,8 @@ local function highest(r)
     return best
 end
 
--- Checks and takes a bid: chan "WHISPER", "RAID", "PARTY" (nil and manual for one entered by hand,
--- which skips the channel and the step: the order of bids typed later is not known).
--- Returns the entry or nil and why.
+-- Checks and takes a bid: chan "WHISPER", "RAID", "PARTY" (nil and manual for a hand entry, which skips the channel and
+-- step check). Returns the entry or nil and why.
 function ns.PointsTakeBid(r, name, class, amount, chan, manual)
     if not r or r.mode ~= "bid" then return nil, L["Keine Gebotsrunde."] end
     if r.done and not manual then return nil, L["Die Runde ist vorbei."] end
@@ -219,7 +200,6 @@ function ns.PointsTakeBid(r, name, class, amount, chan, manual)
     return e
 end
 
--- Need ("MS") or greed ("OS") of a name; kind nil takes the entry out (pass).
 function ns.PointsTakeNeed(r, name, class, kind, manual)
     if not r or r.mode ~= "pr" then return nil, L["Keine Bedarfsrunde."] end
     if r.done and not manual then return nil, L["Die Runde ist vorbei."] end
@@ -253,15 +233,11 @@ function ns.PointsTakeNeed(r, name, class, kind, manual)
     return e
 end
 
--- Rolls.lua's entry row: a bid or need/greed typed by the loot master.
 function ns.PointsManualEntry(r, key, class, value, kind)
     if r.mode == "bid" then return ns.PointsTakeBid(r, key, class, tonumber(value), nil, true) end
     return ns.PointsTakeNeed(r, key, class, kind == "OS" and "OS" or "MS", true)
 end
 
----------------------------------------------------------------------------
--- The order
----------------------------------------------------------------------------
 local function before(r, x, y)
     if r.mode == "bid" then
         if x.value ~= y.value then return x.value > y.value end
@@ -278,7 +254,6 @@ local function before(r, x, y)
     return x.t < y.t
 end
 
--- Entries in winning order; each gets .rank (MS/OS) and .tieKey (equal keys: a tie).
 function ns.PointsRanking(r)
     local list = {}
     for _, name in ipairs(r.order) do
@@ -296,7 +271,6 @@ function ns.PointsRanking(r)
     return list
 end
 
--- The standing text of the result line: "60 DKP", "PR 2,50, Bedarf", "300 DKP, Bedarf".
 function ns.PointsResultText(r, top)
     if r.mode == "bid" then return L["%d DKP"]:format(top.value) end
     local word = top.kind == "MS" and L["Bedarf"] or L["Gier"]
@@ -304,7 +278,6 @@ function ns.PointsResultText(r, top)
     return L["Stand %d, %s"]:format(top.a, word)
 end
 
--- A standing as short as the roll window's cell needs it: from 10000 on in thousands ("12k").
 function ns.PointsShort(n)
     n = tonumber(n) or 0
     if math.abs(n) >= 10000 then return ("%dk"):format(n >= 0 and math.floor(n / 1000) or -math.floor(-n / 1000)) end
@@ -313,7 +286,6 @@ end
 
 local short = ns.PointsShort
 
--- The roll window's cells of an entry: kind, value, the grey standing.
 function ns.PointsRowText(r, e)
     if r.mode == "bid" then
         return L["Gebot"], short(e.value), GREY .. short(e.bal) .. "|r"
@@ -325,8 +297,8 @@ function ns.PointsRowText(r, e)
     return word, short(e.a), ""
 end
 
--- The points round of an item an award to name belongs to (running, or finished up to KEEP ago;
--- ns.RoundsOf): the newest one name won, else the newest one name took part in, else the newest.
+-- The points round of an item an award to name belongs to (running, or finished up to KEEP ago; ns.RoundsOf): the newest
+-- name won, else took part in, else the newest.
 local function roundOf(item, name)
     local first, entered
     for _, r in ipairs(ns.RoundsOf and ns.RoundsOf(item) or {}) do
@@ -343,8 +315,8 @@ local function roundOf(item, name)
 end
 ns.PointsRoundOf = roundOf
 
--- The cost an award to name takes over from the item's points round: the bid, or the round's cost
--- of the said kind; nil without such a round or entry.
+-- The cost an award to name takes over from the item's points round: the bid or the round's cost of that kind; nil
+-- without one.
 function ns.PointsCostFor(item, name, kind)
     local r = roundOf(tonumber(item) or ns.ItemID(item), name)
     if not r or not name then return nil end
@@ -356,8 +328,8 @@ function ns.PointsCostFor(item, name, kind)
     return r.cost
 end
 
--- The award dialog's amount for an item, a winner and a kind: the round's, else the formula's
--- (DKP bids: the round's only), in the system of raid s when it has one; nil when nothing is known.
+-- The award dialog's amount for an item, winner and kind: the round's, else the formula's (DKP bids: the round's only), in
+-- the system of raid s; nil when unknown.
 function ns.PointsDefaultCost(item, name, kind, s)
     local r = roundOf(tonumber(item) or ns.ItemID(item), name)
     if r and name and keyIn(r, name) then
@@ -375,12 +347,8 @@ function ns.PointsDefaultCost(item, name, kind, s)
     return ns.PointsItemCost(item, kind or "MS", cfg)
 end
 
----------------------------------------------------------------------------
--- The chat
----------------------------------------------------------------------------
--- Whether name is in the group, its class and its group spelling: the same spelling, else the one
--- member a first name alone means (ns.SameNameIn: "Kim" is nobody while "Kim" and "Kim Eisherz"
--- are both in the raid, never the first of them).
+-- Whether name is in the group, its class and group spelling: the same spelling, else the one member a first name alone
+-- means (ns.SameNameIn: "Kim" is nobody while "Kim" and "Kim Eisherz" are both in the raid).
 local function groupClass(name)
     local members = {}
     for i = 1, GetNumGroupMembers() or 0 do
@@ -410,8 +378,7 @@ end
 
 local CHANNELS = { WHISPER = true, RAID = true, PARTY = true }
 
--- who: the sender's group spelling when the caller knows it (the roll window's WA, Trust.lua), else
--- the sender as the chat gives it.
+-- who: the sender's group spelling when the caller knows it (roll window WA, Trust.lua), else the chat's sender.
 local function onBid(sender, rest, chan, who)
     local r = ns.CurrentRoll and ns.CurrentRoll()
     if not r or r.done or r.mode ~= "bid" or not CHANNELS[chan] then return end
@@ -425,7 +392,6 @@ local function onBid(sender, rest, chan, who)
     if not e then
         ignore(r, full, n, why, sender)
     elseif r.seal then
-        -- a quiet confirmation, at most one per bidder every few seconds (Chat.lua)
         if ns.ReplyGate("bidok", full:lower()) then
             ns.Say(L["Amisia: Gebot %d angenommen."]:format(e.value), "WHISPER", sender, { ttl = 30 })
         end
@@ -449,9 +415,8 @@ local function needWord(kind)
     end
 end
 
--- The same handlers for an answer from the roll window (RollWindow.lua, an addon whisper): it counts
--- exactly like the whispered word. sender gets the reply; who (optional) is its group spelling, the
--- name the entry is for (an addon sender may carry a realm ending).
+-- The same handlers for a roll window answer (RollWindow.lua, an addon whisper), counted like the whispered word. sender
+-- gets the reply; who (optional) is the entry's group spelling (an addon sender may carry a realm ending).
 local WORDS = { bid = onBid, need = needWord("MS"), greed = needWord("OS"), pass = needWord(nil) }
 function ns.PointsChatWord(word, sender, rest, chan, who)
     local fn = WORDS[word]

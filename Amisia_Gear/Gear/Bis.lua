@@ -1,8 +1,7 @@
--- Amisia best items for the own character: the three best options per slot from
--- the loaded data set (Gear.lua scores them with Amisia's own weights), held against what the
--- character wears, carries and keeps in the bank; exclusions by item, boss and place; what a place
--- still offers. Everything per character in AmisiaDB.bis. Nothing here reads combat data: only the
--- item stats the client shows in every tooltip, the own bags, bank, talents and professions.
+-- Amisia best items for the own character: the three best options per slot from the loaded data (Gear.lua scores them
+-- with Amisia's weights), held against what the character wears, carries and banks; exclusions by item, boss and place;
+-- what a place still offers. Everything per character in AmisiaDB.bis. Reads no combat data, only tooltip item stats,
+-- own bags, bank, talents and professions.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -18,32 +17,28 @@ end
 local MAX_WISH, NOTE_MAX = 50, 40
 ns.BIS_MAX_WISH = MAX_WISH
 ns.BIS_NOTE_MAX = NOTE_MAX
-local PICK_SPECS = 8          -- own picks (F-112): spec tables kept per character
+local PICK_SPECS = 8
 -- the rows of the targets (Gear.SLOTS): the keys an own pick may have
 local PICK_SLOT = {}
 for _, sl in ipairs(Gear.SLOTS) do PICK_SLOT[sl.key] = true end
--- Weapon plans: auto (the larger sum of a two-hander and main hand plus off hand), only a
--- two-hander, two weapons, weapon and shield (or a held item).
+-- Weapon plans: auto (the larger sum of a two-hander and main plus off hand), only a two-hander, two weapons, weapon and shield (or a held item).
 ns.BIS_PLANS = { auto = L["automatisch"], ["2H"] = L["Zweihand"], DW = L["zwei Waffen"], SHIELD = L["Waffe und Schild"] }
 ns.BIS_PLAN_ORDER = { "auto", "2H", "DW", "SHIELD" }
 
-local stamp = 0          -- bumped by everything that changes a result; part of every cache key
--- bumped (with stamp) by what changes Gear.Best's lists: data, item stats and suffixes, settings,
--- talents, BiS changes; not by ownership, which only the targets' annotations read
+local stamp = 0
+-- bumped (with stamp) by what changes Gear.Best's lists: data, item stats and suffixes, settings, talents, BiS changes; not ownership
 local scoreStamp = 0
 local function bump() stamp = stamp + 1 end
 local function bumpAll() stamp = stamp + 1; scoreStamp = scoreStamp + 1 end
 ns.BisBump = bumpAll
--- a change of the results only (the character sheet of Gear/Model.lua): Gear.Best's lists stay
+-- a change of the results only (Gear/Model.lua's sheet): Gear.Best's lists stay
 ns.BisBumpResults = bump
 -- The state counter: a page keeps what it showed until this changes.
 function ns.BisStamp() return stamp end
--- only what changes scores (data, talents, settings; not what is owned): for results without ownership
+-- only what changes scores (not what is owned): for results without ownership
 function ns.BisScoreStamp() return scoreStamp end
 
----------------------------------------------------------------------------
 -- Saved data and its move
----------------------------------------------------------------------------
 
 local function numKey(k)
     local n = tonumber(k)
@@ -81,29 +76,23 @@ local function cleanWish(e)
     return e
 end
 
--- The own run of a dungeon (Runs.lua, D-72): { inst, name, enc = { [encounter id] = true }, at,
--- left, reset }; anything else falls away.
+-- The own run of a dungeon (Runs.lua, D-72): { inst, name, enc = { [encounter id] = true }, at, left, reset }; else it falls away.
 local function cleanRun(r)
     if type(r) ~= "table" or not numKey(r.inst) then return nil end
     r.enc = fixSet(r.enc, numKey, trueVal)
-    -- the bosses without an encounter killed in the run (Runs.lua, D-152)
     r.npc = fixSet(r.npc, numKey, trueVal)
     r.at = tonumber(r.at)
     r.left = tonumber(r.left)
     r.reset = tonumber(r.reset)
-    -- the copy of the dungeon (Runs.lua, F-254): a zoneUID, else gone
     r.zuid = tonumber(r.zuid)
     if r.zuid and (r.zuid < 1 or r.zuid > 2147483647 or r.zuid ~= math.floor(r.zuid)) then r.zuid = nil end
     if r.name ~= nil and type(r.name) ~= "string" then r.name = nil end
-    -- the dungeon of the last kill in a map of several (Runs.lua, D-106): a key, else gone
     if not (type(r.here) == "string" and #r.here <= 40 and r.here:match("^[%w_%-]+$")) then r.here = nil end
-    -- the one whose door the character came in by (F-329)
     if not (type(r.door) == "string" and #r.door <= 40 and r.door:match("^[%w_%-]+$")) then r.door = nil end
     return r
 end
 
--- The own picks (F-112, D-55): { [spec] = { [slot of Gear.SLOTS] = item id } }; an empty spec table falls away,
--- at most PICK_SPECS specs; nil when none is left.
+-- The own picks (F-112, D-55): { [spec] = { [slot of Gear.SLOTS] = item id } }; an empty spec table falls away, at most PICK_SPECS specs; nil when none is left.
 local function cleanPicks(pick)
     if pick == nil then return nil end
     pick = fixSet(pick, function(k) return (type(k) == "string" and k:find("^%a+$")) and k or nil end, function(t)
@@ -121,7 +110,6 @@ end
 local function cleanChar(c)
     c.run = cleanRun(c.run)
     c.wish = fixSet(c.wish, numKey, cleanWish)
-    -- more than 50: the oldest go
     local list = {}
     for id in pairs(c.wish) do list[#list + 1] = id end
     if #list > MAX_WISH then
@@ -142,13 +130,11 @@ local function cleanChar(c)
     c.bankAt = tonumber(c.bankAt)
     if c.spec ~= nil and type(c.spec) ~= "string" then c.spec = nil end
     if c.class ~= nil and type(c.class) ~= "string" then c.class = nil end
-    -- the weapon plan: auto | 2H | DW | SHIELD
     if c.plan ~= nil and not ns.BIS_PLANS[c.plan] then c.plan = "auto" end
     c.pick = cleanPicks(c.pick)
 end
 
--- The plans of other classes (F-257, D-188): { [CLASS] = { spec, plan, pick } } for every character of the
--- account; an unknown class, a spec that is no word, a plan Amisia does not know go, the picks as above.
+-- The plans of other classes (F-257, D-188): { [CLASS] = { spec, plan, pick } } for every character of the account; unknown entries go.
 local PLAN_CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true,
     MAGE = true, WARLOCK = true, DRUID = true }
 local function cleanPlans(plans)
@@ -162,8 +148,7 @@ local function cleanPlans(plans)
     end)
 end
 
--- Settings of the TBC data that WoW Forever has no use for: the content phase, and the source
--- switches for heroic dungeons (H) and reputation (F).
+-- Settings of the TBC data Forever has no use for: the content phase, and the source switches for heroic dungeons (H) and reputation (F).
 local function dropTbcSettings(root)
     local s = type(root.settings) == "table" and root.settings
     local bis = s and type(s.bis) == "table" and s.bis
@@ -175,9 +160,7 @@ local function dropTbcSettings(root)
     end
 end
 
--- Called on ADDON_LOADED (and whenever the table is missing): the shape of AmisiaDB.bis, checked
--- entries, wishes capped at 50; the guild wishes without numeric keys fall away, and so does a
--- guild list for another game. Running it twice changes nothing.
+-- Called on ADDON_LOADED (and whenever the table is missing): the shape of AmisiaDB.bis, checked entries, wishes capped at 50; guild wishes without numeric keys and a guild list for another game fall away. Idempotent.
 function ns.BisMigrate(root)
     dropTbcSettings(root)
     local b = type(root.bis) == "table" and root.bis or {}
@@ -219,16 +202,12 @@ local function hasSpec(class, key)
     return false
 end
 
----------------------------------------------------------------------------
 -- The plan of another class (F-257, D-188): the planner shows and keeps it in a scope of its own
----------------------------------------------------------------------------
 
--- While the planner works for another class (ns.BisWithPlan) these name it and its level; everything else (tooltips,
--- the loot notice, the gear page) runs outside and sees the own character.
+-- While the planner works for another class (ns.BisWithPlan) these name it and its level; everything else (tooltips, loot notice, gear page) runs outside and sees the own character.
 local planFor, planLevel
 
--- The entry of the plan in scope ({ spec, plan, pick } in AmisiaDB.bis.plans, made when create), else the own
--- character's (ns.BisChar).
+-- The entry of the plan in scope ({ spec, plan, pick } in AmisiaDB.bis.plans, made when create), else the own character's (ns.BisChar).
 local function planEntry(create)
     if not planFor then return ns.BisChar() end
     local b = db()
@@ -244,8 +223,7 @@ end
 
 local function pack(...) return { n = select("#", ...), ... } end
 
--- Runs fn(...) for the plan of class at level (nil, or the own class: the own character) and returns what it
--- returns; an error goes on after the scope is closed.
+-- Runs fn(...) for the plan of class at level (nil or the own class: the own character) and returns its result; an error goes on after the scope is closed.
 function ns.BisWithPlan(class, level, fn, ...)
     local _, own = UnitClass("player")
     if not PLAN_CLASSES[class] or class == own then class = nil end
@@ -262,7 +240,7 @@ function ns.BisWithPlan(class, level, fn, ...)
     return unpack(r, 2, r.n)
 end
 
--- fn bound to the plan in scope now (a menu entry, a question answered later); fn itself without one.
+-- fn bound to the plan in scope now (a menu entry, a late answer); fn itself without one.
 function ns.BisPlanBound(fn)
     local class, level = planFor, planLevel
     if not class then return fn end
@@ -273,8 +251,7 @@ end
 function ns.BisPlanClass() return planFor end
 function ns.BisPlanEntry() return planEntry() end
 
--- A change of the own spec, plan or picks (BIS_CHANGED); in a plan's scope only the planner hears it
--- (BIS_PLAN_CHANGED), the own targets stay.
+-- A change of the own spec, plan or picks (BIS_CHANGED); in a plan's scope only the planner hears it (BIS_PLAN_CHANGED).
 local function planChanged(kind)
     if planFor then
         bump()
@@ -291,9 +268,8 @@ local function pickFor()
     return class, math.max(1, math.min(tonumber(UnitLevel("player")) or 1, Gear.Cap()))
 end
 
--- The entry of the logged-in character, made on first use; its spec starts as the Forever planner's
--- choice for the class, when there is one. Unchecked: the check would build the weights at every alt's
--- first login (D-28); ns.BisSpec passes over a spec the weights do not have.
+-- The entry of the logged-in character, made on first use; its spec starts as the Forever planner's choice for the class.
+-- Unchecked: the check would build the weights at every alt's first login (D-28); ns.BisSpec passes over a spec the weights lack.
 function ns.BisChar()
     local b = db()
     if not b then return nil end
@@ -310,12 +286,9 @@ function ns.BisChar()
     return c
 end
 
----------------------------------------------------------------------------
 -- Spec: chosen, else guessed from the talent trees
----------------------------------------------------------------------------
 
--- Talent tree -> spec keys of the weights, the first that exists wins (a discipline priest falls
--- back to holy where the weights have no discipline; demonology plays like destruction here).
+-- Talent tree -> spec keys of the weights, the first that exists wins (discipline falls back to holy; demonology plays like destruction).
 local TREE = {
     WARRIOR = { { "dps" }, { "dps" }, { "tank" } },
     PALADIN = { { "holy" }, { "tank" }, { "ret" } },
@@ -328,8 +301,7 @@ local TREE = {
     DRUID = { { "balance" }, { "feral" }, { "resto" } },
 }
 
--- Points spent in a talent tree: C_SpecializationInfo.GetSpecializationInfo (7th return), else the
--- compatibility GetTalentTabInfo (5th); nil when the client tells nothing.
+-- Points spent in a talent tree: C_SpecializationInfo.GetSpecializationInfo (7th return), else GetTalentTabInfo (5th); nil when the client tells nothing.
 local function treePoints(i)
     local info = _G.C_SpecializationInfo
     local fn = type(info) == "table" and info.GetSpecializationInfo
@@ -346,7 +318,7 @@ local function treePoints(i)
     return nil
 end
 
-local guess, guessClass   -- cached guess (false: none), for the class it was made for
+local guess, guessClass
 local function guessSpec(class)
     local best, bestPts = nil, 0
     for i, keys in ipairs(TREE[class] or {}) do
@@ -365,7 +337,7 @@ end
 -- The spec in use and whether it is guessed.
 function ns.BisSpec()
     if planFor then
-        -- a plan: its chosen spec, else the class's first (nothing to guess from)
+        -- a plan: its chosen spec, else the class's first
         local e = planEntry()
         if e and e.spec and hasSpec(planFor, e.spec) then return e.spec, false end
         local first = Gear.Specs(planFor)[1]
@@ -397,15 +369,13 @@ function ns.BisSetPlan(plan)
     return true
 end
 
----------------------------------------------------------------------------
 -- Own professions
----------------------------------------------------------------------------
 
 local PROF_BY_NAME, PROF_ID = Gear.PROF_BY_NAME, Gear.PROF_ID
 local PROF_BY_ID = {}
 for k, v in pairs(PROF_ID) do PROF_BY_ID[v] = k end
 
-local skills   -- cached { tailoring = 375, [197] = 375 }, false when the client cannot tell
+local skills
 local function addSkill(out, key, rank)
     rank = tonumber(rank) or 0
     if not key then return end
@@ -413,10 +383,9 @@ local function addSkill(out, key, rank)
     out[PROF_ID[key]] = out[key]
 end
 
--- The own professions with skill, or nil when the client offers no skill list or tells no line yet (the
--- chip "nur meine" then has no use). C_SkillInfo gives a table per line (SkillLineAttributes). While a
--- section of the skill window is folded its lines are missing: then also what the character's profession
--- windows showed (else not: that keeps a profession unlearned since).
+-- The own professions with skill, or nil when the client offers no skill list or no line yet (the chip "nur meine" is then of no use).
+-- C_SkillInfo gives a table per line. While a skill window section is folded its lines are missing: then also what the
+-- profession windows showed (else not: that keeps an unlearned profession).
 function ns.BisSkills()
     if skills ~= nil then return skills or nil end
     local out, lines, folded = {}, Gear.SkillLines()
@@ -434,8 +403,7 @@ function ns.BisSkills()
     return skills or nil
 end
 
--- The own professions for a plan up to a level: above the own one the skill still rises, so a profession the
--- character has counts in full (F-336).
+-- The own professions for a plan up to a level: above the own one the skill still rises, so a profession the character has counts in full (F-336).
 function ns.BisSkillsAt(o, level)
     if type(o.skills) ~= "table" or (level or 0) <= (o.level or 1) then return o.skills end
     local out = {}
@@ -443,13 +411,9 @@ function ns.BisSkillsAt(o, level)
     return out
 end
 
----------------------------------------------------------------------------
--- Options
----------------------------------------------------------------------------
 
--- The source switches of the page (window state settings.bis.sources): everything but random world
--- drops, the auction house and PvP vendors. settings.bis.srcRule 2: the world drops were switched
--- off once for the realistic sources (D-59); the player may switch them on again.
+-- The source switches of the page (settings.bis.sources): everything but random world drops, the auction house and PvP
+-- vendors. settings.bis.srcRule 2: the world drops were switched off once for the realistic sources (D-59).
 local function sourceState()
     local s = AmisiaDB and AmisiaDB.settings
     if not s then return { X = true, D = true, V = true, C = true, W = false, Q = true } end
@@ -472,18 +436,14 @@ local function scoringOpts(o)
     return o
 end
 
--- set below (it needs the item rows): the own picks of the spec the options use, and those they
--- keep but do not use (code "plan": not with the weapon plan; "class", "slot": not wearable now)
+-- set below (needs the item rows): the own picks of the spec the options use, and those kept but unused (code "plan", "class", "slot")
 local ownPicks
 
--- The options of the own character: class, spec (guessed), weighting kind, faction (A/H), level up
--- to the data's cap, source switches, professions ("all"/"mine") with the own skills, the
--- exclusions, the weapon plan, the scoring switches, (bis.hitCap) the hit still useful per row and
--- the own picks of the spec (own = { [slot] = id } in use, ownUnused = { [slot] = code }).
+-- The options of the own character: class, spec (guessed), weighting kind, faction (A/H), level up to the data's cap,
+-- source switches, professions ("all"/"mine") with own skills, exclusions, weapon plan, scoring switches, bis.hitCap, the own picks (own = { [slot] = id }, ownUnused = { [slot] = code }).
 function ns.BisOpts()
     if planFor then
-        -- a plan (F-257): its class, spec, weapon plan and picks at the plan's level, the own faction and source
-        -- switches, every profession; no ownership, exclusions, play style or hit cap (they are the own character's)
+        -- a plan (F-257): its class, spec, weapon plan and picks at the plan's level, the own faction and source switches, every profession; no ownership, exclusions, play style or hit cap
         local e = planEntry()
         local o = { class = planFor, spec = (ns.BisSpec()), guessed = false, kind = ns.Get("bis.kind") or "Speedrun",   -- l10n-ok: setting key
             faction = ns.OwnFaction(), level = planLevel, sources = sourceState(), prof = "all", plan = e and e.plan or "auto",
@@ -506,20 +466,17 @@ function ns.BisOpts()
         plan = c and c.plan or "auto",
     }
     scoringOpts(o)
-    -- the epic world drops in the suggestions (D-59 Nachtrag): only the own options, never a target
+    -- the epic world drops in the suggestions (D-59): only the own options, never a target
     o.worldEpic = ns.Get("bis.epicWorld") ~= false   -- l10n-ok: setting key
     o.cap = ns.BisHitCaps and ns.BisHitCaps(o) or nil
     o.own, o.ownUnused = ownPicks(c, o)
-    -- the play style (F-124): only the own options carry it
     o.style = ns.PlayStyle and ns.PlayStyle.Context(o) or nil
     return o
 end
 
--- The same calculation for any class, spec and level (the simulation, the planner table, the
--- catalog's level sets): no ownership, no exclusions unless opts.exclude, both factions unless
--- opts.faction, the own source switches unless opts.sources, no play style unless opts.style (a
--- ns.PlayStyle.Context), the epic world drops apart only with opts.worldEpic (res.world, the planner's
--- suggestions above the own level). Returns Gear.Best's result.
+-- The same calculation for any class, spec and level (simulation, planner table, catalog level sets): no ownership, no
+-- exclusions unless opts.exclude, both factions unless opts.faction, own sources unless opts.sources, no play style unless
+-- opts.style, epic world drops apart only with opts.worldEpic (res.world). Returns Gear.Best's result.
 function ns.BisFor(class, spec, level, opts)
     opts = opts or {}
     local o = {
@@ -557,11 +514,9 @@ local function capKey(cap)
     return table.concat(out, ",")
 end
 
--- The own professions of an option set as part of a cache key.
 function ns.BisSkillsKey(o) return sortedKeys(o.skills) end
 
--- Everything a result depends on, as one string; st is the counter in it (default the stamp).
--- noOwn: without the own picks (Gear.Best does not read them)
+-- Everything a result depends on, as one string; st is the counter in it (default the stamp). noOwn: without the own picks.
 local function optsKey(o, st, noOwn)
     local ex = o.exclude or {}
     return table.concat({ tostring(ns.Data("GEAR")), tostring(ns.BIS), st or stamp, tostring(o.class), tostring(o.spec), tostring(o.level),
@@ -571,11 +526,9 @@ local function optsKey(o, st, noOwn)
         ns.PlayStyle and ns.PlayStyle.Key(o.style) or "", tostring(o.worldEpic) }, "|")
 end
 
----------------------------------------------------------------------------
 -- Ownership: worn (live), bags (scanned after bag changes), bank (while open, else the client's count)
----------------------------------------------------------------------------
 
-local wornCache   -- { links = { [inv] = link }, ids = { [id] = inv } }, nil = read again
+local wornCache
 local planWornKey, planWornCache
 local function worn()
     if planFor then
@@ -613,7 +566,6 @@ local function worn()
 end
 
 local ownListeners = {}
--- fn() runs after the own items changed (worn, bags, bank).
 function ns.BisOnOwned(fn) ownListeners[#ownListeners + 1] = fn end
 local function ownedChanged()
     bump()
@@ -623,8 +575,7 @@ local function ownedChanged()
     end
 end
 
--- Whether the client counts more of an item with the bank than without: kept until the bags, the bank or the
--- worn items change (a loot page asks for hundreds of items at every refresh), at most BANK_KEEP seconds.
+-- Whether the client counts more of an item with the bank than without: kept until bags, bank or worn items change (a loot page asks for hundreds of items per refresh), at most BANK_KEEP seconds.
 local BANK_KEEP = 10
 local inBank, inBankAt = {}, 0
 local function dropInBank() inBank = {} end
@@ -648,12 +599,10 @@ local function bankCounted(id)
     return v
 end
 
--- "worn", "bag", "bank" or nil.
 function ns.BisOwned(item)
     local id = tonumber(item) or ns.ItemID(item)
     if not id then return nil end
     if worn().ids[id] then return "worn" end
-    -- a plan has no bags: its picks are what it "wears"
     if planFor then return nil end
     local c = ns.BisChar()
     if c and c.bag[id] then return "bag" end
@@ -685,7 +634,6 @@ local function readContainers(bags, c)
     return out
 end
 
--- Stores the ids seen now (time of the sighting); what is gone falls away. True when the set changed.
 local function applySeen(seen, set)
     local t, changed = time(), false
     for id in pairs(seen) do
@@ -713,7 +661,6 @@ local function scanBags()
 end
 ns.BisScanBags = scanBags
 
--- Bag events come in bursts: one scan a second at most.
 local function scheduleBags()
     if bagPending then return end
     bagPending = true
@@ -742,11 +689,9 @@ ns.OnEvent("BANKFRAME_CLOSED", function() bankOpen = false end)
 ns.OnEvent("PLAYERBANKSLOTS_CHANGED", scheduleBank)
 ns.OnEvent("BAG_UPDATE_DELAYED", function()
     scheduleBags()
-    -- Forever's bank tabs are bags: their changes come as bag updates
     if bankOpen then scheduleBank() end
 end)
--- The worn items are read anew at once; the listeners run once at the next frame (a gear set swap
--- fires one event per slot in the same frame).
+-- Worn items are read anew at once; listeners run once at the next frame (a gear set swap fires one event per slot).
 local equipDue = false
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", function()
     wornCache = nil
@@ -764,15 +709,13 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function()
     scheduleBags()
 end)
 
----------------------------------------------------------------------------
 -- Scoring one item against what is worn
----------------------------------------------------------------------------
 
 local SLOT_OF = Gear.CAP_ROW
 local KIND_OF = Gear.GROUP_PLACE
 local SLOT_NAME = {}
 local SLOT_INV = {}
-local SECOND_ROW_OF = { FINGER1 = "FINGER2", TRINKET1 = "TRINKET2" }   -- the rows one group fills twice
+local SECOND_ROW_OF = { FINGER1 = "FINGER2", TRINKET1 = "TRINKET2" }
 for _, sl in ipairs(Gear.SLOTS) do SLOT_NAME[sl.key], SLOT_INV[sl.key] = sl.name, sl.inv end
 ns.BIS_SLOT_NAME = SLOT_NAME
 
@@ -783,7 +726,7 @@ end
 
 -- Scores of what is worn, per slot, for one weighting: kept until the gear or the weighting changes.
 local ctxCache, ctxKey
-local planScore   -- set below: the score of a plan's pick in its row (F-257)
+local planScore
 local function context(o)
     local key = table.concat({ tostring(ns.Data("GEAR")), stamp, tostring(o.class), tostring(o.spec), tostring(o.kind), tostring(o.level),
         capKey(o.cap), tostring(planFor) }, "|")
@@ -794,7 +737,6 @@ local function context(o)
         local link = w.links[sl.inv]
         local v = 0
         if link then
-            -- a plan's pick by the data's stats (the client may not have the item yet)
             if planFor then v = planScore(sl.key, ns.ItemID(link), o) else v = Gear.ScoreLink(link, sl.key, o) end
             if not v then v, partial = 0, true end
         end
@@ -808,13 +750,11 @@ local function context(o)
     return ctx
 end
 
--- The hit cap: hit rating counts up to this much hit in percent against a target two levels
--- higher (Classic's 6 % for weapons and spells, to be confirmed in game).
+-- The hit cap: hit rating counts up to this much hit in percent against a target two levels higher (Classic's 6 % for weapons and spells, to be confirmed in game).
 local HIT_CAP, SPELL_HIT_CAP = 6, 6
 local CR_HIT_MELEE, CR_HIT_SPELL = 6, 8
 
--- The weighting after now in the switches' round: Speedrun, Hardcore, Raid, Eigene (only with an own set,
--- withOwn), Speedrun again (F-225, F-230).
+-- The weighting after now in the switches' round: Speedrun, Hardcore, Raid, Eigene (only with an own set, withOwn), Speedrun again (F-225, F-230).
 function ns.NextKind(now, withOwn)
     if now == "Speedrun" then return "Hardcore" end   -- l10n-ok: setting key
     if now == "Hardcore" then return "Raid" end   -- l10n-ok: setting key
@@ -822,8 +762,7 @@ function ns.NextKind(now, withOwn)
     return "Speedrun"   -- l10n-ok: setting key
 end
 
--- The caps of the options (weapons, spells): with the weighting "Raid" in force (Gear.RaidOn) what a
--- raid boss lets miss (F-225), else the two above.
+-- The caps of the options (weapons, spells): with the weighting "Raid" in force (Gear.RaidOn) what a raid boss lets miss (F-225), else the two above.
 function ns.BisHitCap(o)
     local r = o and Gear.RaidOn(o.class, o.spec, o.kind, o.level) and Gear.RaidModel() or nil
     if r then return r.meleeMiss or HIT_CAP, r.spellMiss or SPELL_HIT_CAP end
@@ -837,8 +776,7 @@ local function plainNumber(f, ...)
     return v
 end
 
--- The own hit in percent from the character sheet: melee/ranged and spell; nil where the client
--- has no API for it.
+-- The own hit in percent from the character sheet: melee/ranged and spell; nil where the client has no API.
 function ns.BisOwnHit()
     local melee = plainNumber(GetCombatRatingBonus, CR_HIT_MELEE)
     local spell = plainNumber(GetCombatRatingBonus, CR_HIT_SPELL)
@@ -848,9 +786,7 @@ function ns.BisOwnHit()
 end
 
 local capCache, capKeyOf
--- The hit still useful per row (bis.hitCap): the cap minus the own hit without the item worn in
--- that row, { [row] = { HIT = %, SHIT = % } }; nil when the switch is off or the client cannot say
--- (hit then counts without a cap).
+-- The hit still useful per row (bis.hitCap): the cap minus the own hit without the item worn in that row, { [row] = { HIT = %, SHIT = % } }; nil when off or unknown (hit then counts without a cap).
 function ns.BisHitCaps(o)
     if not ns.Get("bis.hitCap") then return nil end   -- l10n-ok: setting key
     local melee, spell = ns.BisOwnHit()
@@ -864,8 +800,7 @@ function ns.BisHitCaps(o)
     for _, sl in ipairs(Gear.SLOTS) do
         local link = w.links[sl.inv]
         local s = link and Gear.ReadStats(link) or {}
-        -- worn hit converted as Gear.lua's terms do: generic hit at the melee rate for the melee
-        -- side and at the spell rate for the spell side
+        -- worn hit converted as Gear.lua's terms do: generic hit at the melee rate for the melee side, at the spell rate for the spell side
         local m = ((s.HIT or 0) + (s.MHIT or 0)) * Gear.RatingPerPoint("HIT", o.level)
         local sp = ((s.HIT or 0) + (s.SHIT or 0)) * Gear.RatingPerPoint("SHIT", o.level)
         caps[sl.key] = { HIT = melee and math.max(0, hitCap - (melee - m)) or nil,
@@ -875,8 +810,7 @@ function ns.BisHitCaps(o)
     return caps
 end
 
--- The worn scores per slot for the options, as a copy: { slot = { [slotKey] = score }, two = a
--- two-hander is worn }. The dungeon chain equips items on it virtually.
+-- The worn scores per slot for the options, as a copy: { slot = { [slotKey] = score }, two = a two-hander is worn }. The dungeon chain equips items on it virtually.
 function ns.BisWornScores(o)
     local ctx = context(o or ns.BisOpts())
     local slot = {}
@@ -888,11 +822,9 @@ end
 local function minTotal() return tonumber(ns.Get("bis.minTotal")) or 0.3 end   -- l10n-ok: setting key
 local function isUpTotal(total) return type(total) == "number" and total > 0.05 and total >= minTotal() - 1e-9 end
 
-local ownSize   -- defined with the model below
+local ownSize
 
--- Whether a gain (score points of the own spec) is worth calling an upgrade: at least bis.minTotal
--- percent of the spec's whole output (Gear/Model.lua); without the model more than a point and two
--- percent of the worn item's score.
+-- Whether a gain (score points of the own spec) is worth calling an upgrade: at least bis.minTotal percent of the spec's whole output (Gear/Model.lua); without the model more than a point and two percent of the worn item's score.
 function ns.BisIsUpgrade(gain, mine)
     if type(gain) ~= "number" then return false end
     local size = ownSize and ownSize()
@@ -900,13 +832,11 @@ function ns.BisIsUpgrade(gain, mine)
     return gain > math.max(1, math.abs(mine or 0) * 2 / 100)
 end
 
--- The weaker of two rows (the first on a tie).
 local function weakerOf(ctx, a, b)
     return (ctx.slot[a] or 0) <= (ctx.slot[b] or 0) and a or b
 end
 
--- gain, mine, switch, against for an item of a group scored score, in the row slotKey; against
--- lists the rows compared with (the weaker ring or trinket, both hands for a two-hander).
+-- gain, mine, switch, against for an item of a group scored score, in the row slotKey; against lists the rows compared with (the weaker ring or trinket, both hands for a two-hander).
 local function gainFor(slotKey, group, id, score, ctx)
     local mine, against
     if slotKey == "FINGER1" or slotKey == "FINGER2" then
@@ -945,22 +875,16 @@ function ns.BisGroup(id)
     return loc and Gear.GROUP[loc] or nil
 end
 
----------------------------------------------------------------------------
--- Own picks (F-112, D-55): per spec and row the item the player chose as the row's target. It
--- takes option 1 of its row wherever a target is used and beats a BiS pick; the tooltip's
--- "Upgrade für dich" still compares the score with what is worn. Amisia never changes a pick by
--- itself and never sends one.
----------------------------------------------------------------------------
+-- Own picks (F-112, D-55): per spec and row the item the player chose as the row's target. It takes option 1 of its
+-- row wherever a target is used and beats a BiS pick; the tooltip's "Upgrade für dich" still compares with what is worn.
+-- Amisia never changes or sends a pick by itself.
 
--- the groups a row takes (an armour row: its own group)
 local PICK_FIT = { MAINHAND = { ["2H"] = true, ["1H"] = true, MH = true }, OFFHAND = { ["1H"] = true, OHW = true, SHIELD = true, HELD = true },
     FINGER1 = { FINGER = true }, FINGER2 = { FINGER = true }, TRINKET1 = { TRINKET = true }, TRINKET2 = { TRINKET = true },
     RANGED = { RANGED = true } }
 local PICK_TWIN = { FINGER1 = "FINGER2", FINGER2 = "FINGER1", TRINKET1 = "TRINKET2", TRINKET2 = "TRINKET1" }
 
--- Whether an item may be the own pick of a row for the options: true, or nil, the reason (German)
--- and a code ("slot", "noitem", "notgear", "class"). An item the data does not list counts by the
--- client's item type.
+-- Whether an item may be the own pick of a row for the options: true, or nil, the reason (German) and a code ("slot", "noitem", "notgear", "class"). An item the data does not list counts by the client's item type.
 local function pickFits(slotKey, id, o)
     if not PICK_SLOT[slotKey] then return nil, L["Unbekannter Slot."], "slot" end
     local loc, classID, sub, row = rowType(id)
@@ -976,9 +900,8 @@ local function pickFits(slotKey, id, o)
     return true
 end
 
--- The own picks the options use: those that fit their row and the weapon plan (a two-hander in
--- the weapon hand only with "auto" or "2H", and the shield hand then has none; a one-hander not
--- with "2H"; an off-hand weapon not with "SHIELD", a shield or held item not with "DW").
+-- The own picks the options use: those that fit their row and the weapon plan (a two-hander in the weapon hand only with
+-- "auto" or "2H", then the shield hand has none; a one-hander not with "2H"; an off-hand weapon not with "SHIELD", a shield or held item not with "DW").
 ownPicks = function(c, o)
     local stored = c and type(c.pick) == "table" and o.spec and c.pick[o.spec]
     if type(stored) ~= "table" or not next(stored) or not Gear.Available() then return nil, nil end
@@ -1002,8 +925,7 @@ ownPicks = function(c, o)
     return next(used) and used or nil, next(unused) and unused or nil
 end
 
--- The own pick of a row for a spec (default the one in use), also one the options do not use; nil
--- without.
+-- The own pick of a row for a spec (default the one in use), also one the options do not use; nil without.
 function ns.BisPick(slotKey, spec)
     local c = planEntry()
     spec = spec or ns.BisSpec()
@@ -1011,9 +933,8 @@ function ns.BisPick(slotKey, spec)
     return type(t) == "table" and t[slotKey] or nil
 end
 
--- Makes item (an id, a link or a number as text) the own pick of a row for the spec in use; nil
--- lifts it. true, or nil and the reason (German): the item must fit the row and the character
--- must be able to wear it. A ring or trinket is the pick of one of its two rows only.
+-- Makes item (id, link or number text) the own pick of a row for the spec in use; nil lifts it. true, or nil and the
+-- reason (German): the item must fit the row and the character must be able to wear it. A ring or trinket is the pick of one of its two rows only.
 function ns.BisSetPick(slotKey, item)
     local c = planEntry(true)
     if not c then return nil, L["Amisia ist noch nicht geladen."] end
@@ -1046,10 +967,9 @@ function ns.BisSetPick(slotKey, item)
     return true
 end
 
--- Whether item id may be the own pick of a row for the spec in use (F-239): what ns.BisSetPick checks, at the own
--- level (a pick the character cannot wear yet would go unused, ownPicks), and the weapon plan as ownPicks applies
--- it; mh: the group of the weapon hand's item beside it (a two-hander leaves no shield hand). true, or nil and the
--- reason (German).
+-- Whether item id may be the own pick of a row for the spec in use (F-239): what ns.BisSetPick checks, at the own level
+-- (a pick the character cannot wear yet would go unused), and the weapon plan as ownPicks applies it; mh: the group of
+-- the weapon hand's item beside it. true, or nil and the reason (German).
 function ns.BisCanPick(slotKey, id, mh)
     local class, level = pickFor()
     local ok, why = pickFits(slotKey, id, { class = class, spec = ns.BisSpec(), level = level })
@@ -1068,11 +988,10 @@ function ns.BisCanPick(slotKey, id, mh)
     return true
 end
 
--- Sets several own picks of the spec in use at once (F-239, the planner's templates): map { [slotKey] = id }.
--- replace: the rows the map leaves out lose their pick too; else only rows without a pick take one. Every item
--- is checked by ns.BisCanPick; the same ring or trinket twice only once (as ns.BisSetPick). Nothing changes when
--- nothing fits (then no BIS_CHANGED). Returns the count set and { { slot, id, why } } of the refused, or nil and
--- the reason.
+-- Sets several own picks of the spec in use at once (F-239, the planner's templates): map { [slotKey] = id }. replace:
+-- rows the map leaves out lose their pick too; else only rows without a pick take one. Every item is checked by
+-- ns.BisCanPick; the same ring or trinket twice only once. Nothing changes when nothing fits (no BIS_CHANGED). Returns
+-- the count set and { { slot, id, why } } of the refused, or nil and the reason.
 function ns.BisSetPicks(map, replace)
     local c = planEntry(true)
     if not c then return nil, L["Amisia ist noch nicht geladen."] end
@@ -1106,22 +1025,19 @@ function ns.BisSetPicks(map, replace)
     return n, refused
 end
 
--- The ids of the own picks the options use, as a set (empty without).
 function ns.BisOwnPickSet(o)
     local out = {}
     for _, id in pairs((o or ns.BisOpts()).own or {}) do out[id] = true end
     return out
 end
 
--- Whether an item is an own pick of its rows, and whether an own pick other than it is worn in a
--- row it is compared against (then nothing else is an upgrade there, as with a worn BiS pick).
+-- Whether an item is an own pick of its rows, and whether another own pick is worn in a row it is compared against (then nothing else is an upgrade there, as with a worn BiS pick).
 local function ownState(o, id, slotKey, against)
     local own = o.own
     if type(own) ~= "table" then return false, false end
     local second = SECOND_ROW_OF[slotKey]
     local mine = own[slotKey] == id or (second ~= nil and own[second] == id) or (slotKey == "MAINHAND" and own.OFFHAND == id)
-    -- suppressed only where an own pick is worn in the compared slot itself, whichever ring or
-    -- trinket row it was stored for
+    -- suppressed only where an own pick is worn in the compared slot itself, whichever ring or trinket row it was stored for
     local links, ownWorn = worn().links, false
     local picked = {}
     for _, p in pairs(own) do picked[p] = true end
@@ -1140,11 +1056,9 @@ function ns.BisPickText(p)
     return L["BiS-Empfehlung"] .. note .. src
 end
 
--- BiS picks for the own character (Gear.PicksFor with the options' plan and exclusions; none with
--- o.picks == false): the pick an item is in its rows (slotKey, and the second ring or trinket row),
--- and whether a pick other than the item is worn in a row it is compared against. A pick is the
--- slot's target: the pick itself counts as an upgrade until it is worn, and while a pick is worn
--- nothing else is an upgrade for that row (gain at most 0).
+-- BiS picks for the own character (Gear.PicksFor with the options' plan and exclusions; none with o.picks == false): the
+-- pick an item is in its rows (slotKey and the second ring or trinket row), and whether another pick is worn in a row it
+-- is compared against. A pick is the slot's target: it counts as an upgrade until worn, and while one is worn nothing else is an upgrade there (gain at most 0).
 local function pickState(o, id, slotKey, against)
     if o.picks == false or not o.class then return nil, false end
     local picks = Gear.PicksFor(o.class, o.spec, o.level, o.plan, o.exclude)
@@ -1162,8 +1076,7 @@ local function pickState(o, id, slotKey, against)
     return pick, pickWorn
 end
 
--- Everything about one item for the own character: { id, s, w, kind, group, slotKey, score, gain,
--- mine, switch, pick, pickWorn } or { reason, code }.
+-- Everything about one item for the own character: { id, s, w, kind, group, slotKey, score, gain, mine, switch, pick, pickWorn } or { reason, code }.
 local function evaluate(item, o)
     if not Gear.Available() then return { reason = L["Für diesen Client gibt es keine Ausrüstungsdaten."], code = "nodata" } end
     local id = tonumber(item) or ns.ItemID(item)
@@ -1177,7 +1090,7 @@ local function evaluate(item, o)
     if row and (row[8] or 0) > 0 and not Gear.HasClassBit(row[8], o.class) then return cannot end
     local s
     if type(item) == "string" and item:find("item:", 1, true) then s = Gear.ReadStats(item) end
-    local plain = not s   -- the item's own stats, not a link's with its suffix
+    local plain = not s
     if not s then
         local failed
         s, failed = Gear.Stats(id)
@@ -1197,9 +1110,8 @@ local function evaluate(item, o)
         switch = switch, row = row, against = against, cap = cap, pick = pick, pickWorn = pickWorn, own = own, ownWorn = ownWorn }
 end
 
--- What an item (id or link; a link counts its random suffix) brings the own character:
--- gain, slotKey, mine, score; or nil, reason (German), code ("switch" with the slot as 4th value,
--- "nodata", "noitem", "notgear", "class", "loading", "nostats", "noweights").
+-- What an item (id or link; a link counts its random suffix) brings the own character: gain, slotKey, mine, score; or
+-- nil, reason (German), code ("switch" with the slot as 4th value, "nodata", "noitem", "notgear", "class", "loading", "nostats", "noweights").
 function ns.BisGain(item, opts)
     local ev = evaluate(item, opts)
     if ev.reason then return nil, ev.reason, ev.code end
@@ -1209,14 +1121,11 @@ function ns.BisGain(item, opts)
     return ev.gain, ev.slotKey, ev.mine, ev.score
 end
 
----------------------------------------------------------------------------
 -- The model: the change in percent of the spec's whole output (Gear/Model.lua, D-54)
----------------------------------------------------------------------------
 
 local ROLE_WORD = { dps = L["Schaden"], heal = L["Heilung"], tank = L["Überleben"] }
 
--- The own state per spec, kept until the gear, the level, the sheet or the options change:
--- { p, st, approx, worn (Model.WornItems), w (the bracket's weights), size }.
+-- The own state per spec, kept until the gear, level, sheet or options change: { p, st, approx, worn (Model.WornItems), w (the bracket's weights), size }.
 local ownCache = {}
 local function ownKey(o)
     return table.concat({ tostring(worn()), tostring(o.level), ns.Model.SheetCount(), tostring(o.plan), tostring(o.kind),
@@ -1231,7 +1140,7 @@ local function ownOf(o, specKey)
     if Gear.OwnOn(o.class, specKey, o.kind) then return nil end
     local p = Model.Params(o.class, specKey)
     if not p then return nil end
-    Model.Sheet()   -- reads the sheet when it is due (and bumps the stamp then)
+    Model.Sheet()
     local key = ownKey(o)
     local c = ownCache[specKey]
     if c and c.key == key then return c end
@@ -1256,8 +1165,7 @@ ownSize = function()
     return sizeValue
 end
 
--- Set bonuses an exchange breaks and completes: two lists of { stats } (bonuses without stats are
--- not counted).
+-- Set bonuses an exchange breaks and completes: two lists of { stats } (bonuses without stats are not counted).
 local function setSwap(outIds, inId)
     local before = {}
     for id in pairs(worn().ids) do
@@ -1287,8 +1195,7 @@ local function setSwap(outIds, inId)
     return lost, won
 end
 
--- The model's change for an evaluated item in spec specKey: Model.Change's result and the own
--- state (ownOf), or nil.
+-- The model's change for an evaluated item in spec specKey: Model.Change's result and the own state (ownOf), or nil.
 local function modelChange(ev, o, specKey)
     local c = ownOf(o, specKey)
     if not c then return nil end
@@ -1312,10 +1219,8 @@ local function modelChange(ev, o, specKey)
     return ns.Model.Change(o.class, c.p, o.kind, c.st, outItems, inItems, c.w), c
 end
 
--- What it brings when the stats outS leave a worn item and inS come (an enchantment, F-128): the
--- model's change in percent of the whole output (nil without the model) and the change of the
--- weighted score (for the order without the model). place: "2H", "MH", "OH", "RANGED" or nil, where
--- weapon damage goes.
+-- What it brings when the stats outS leave a worn item and inS come (an enchantment, F-128): the model's change in
+-- percent of the whole output (nil without the model) and the change of the weighted score. place: "2H", "MH", "OH", "RANGED" or nil, where weapon damage goes.
 function ns.BisStatsChange(outS, inS, place, opts)
     local o = opts or ns.BisOpts()
     local w = o.class and Gear.Weights(o.class, o.spec, o.kind, o.level)
@@ -1332,7 +1237,6 @@ end
 -- "+1,6 %", "-0,4 %", "+12 %": the core's, with the upgrade texts every part shows (Core/Core.lua)
 local pctText = ns.UpgradePct
 
--- The spec of an upgrade as the tooltip names it: "Verstärkung" or "Verstärkung, geraten".
 local function specText(u)
     local sp = Gear.SpecInfo(u.class, u.spec)
     local name = sp and L[sp.name] or tostring(u.spec)
@@ -1350,14 +1254,10 @@ local function laterLevel(item)
     return nil
 end
 
--- The one comparison with the worn gear every display uses (tooltip, roll frames, quest rewards,
--- the roll window, the answers to "Wer braucht das?"): { gain, pct, mine, score, slotKey, up,
--- against = { worn links }, weaker, later } or nil, reason (German), code as ns.BisGain ("switch"
--- with the slot as 4th value). pct is the gain in percent of the worn score, nil for an empty slot;
--- weaker says a ring or trinket is compared with the weaker of the two worn; later is the level the
--- item needs when it is above the own (then it is no upgrade yet); pick is the BiS pick when the item
--- is one (then it is an upgrade until worn), pickWorn says a pick is worn in the compared row (then
--- nothing else is an upgrade there).
+-- The one comparison with the worn gear every display uses (tooltip, roll frames, quest rewards, roll window, "Wer braucht das?"):
+-- { gain, pct, mine, score, slotKey, up, against = { worn links }, weaker, later, pick, pickWorn } or nil, reason (German), code as ns.BisGain.
+-- pct: gain in percent of the worn score, nil for an empty slot; weaker: a ring or trinket compared with the weaker of the two worn;
+-- later: the level the item needs when above the own (then no upgrade yet); pick: the item is the BiS pick (an upgrade until worn); pickWorn: a pick is worn in the compared row.
 function ns.UpgradeOf(item, opts)
     local o = opts or ns.BisOpts()
     local ev = evaluate(item, o)
@@ -1405,8 +1305,7 @@ function ns.UpgradeOthers(item, opts)
     return out
 end
 
--- The short text of a comparison for an item mark: "+12%", "neu" (an empty slot), "ab 62" (a level
--- above the own) or "-8%"; nil when there is nothing to say.
+-- The short text of a comparison for an item mark: "+12%", "neu" (empty slot), "ab 62" (level above the own) or "-8%"; nil when nothing to say.
 function ns.UpgradeShort(u)
     if type(u) ~= "table" or type(u.gain) ~= "number" then return nil end
     if u.later then return u.gain > 0 and L["ab %d"]:format(u.later) or nil end
@@ -1416,9 +1315,7 @@ function ns.UpgradeShort(u)
     return nil
 end
 
--- The model's answer for an item on the own values (D-54): "Gesamt: +1,6 % Schaden (deine Werte vom
--- Charakterbogen)", then the main values with what the exchange moves ("Angriffskraft: 300 -> 310");
--- {} without the model.
+-- The model's answer for an item on the own values (D-54): "Gesamt: +1,6 % Schaden (deine Werte vom Charakterbogen)", then the main values with what the exchange moves ("Angriffskraft: 300 -> 310"); {} without the model.
 function ns.BisExplainModel(item, opts)
     local o = opts or ns.BisOpts()
     -- the sheet is the own character's: not for the simulation of another class or level
@@ -1436,8 +1333,7 @@ function ns.BisExplainModel(item, opts)
     return lines
 end
 
--- The score of an item explained as German lines: what it scores against what is worn, then every
--- part ("30 Stärke x 2,0 = 60").
+-- The score of an item explained as German lines: what it scores against what is worn, then every part ("30 Stärke x 2,0 = 60").
 function ns.BisExplain(item, opts)
     local o = opts or ns.BisOpts()
     local ev = evaluate(item, o)
@@ -1463,10 +1359,8 @@ function ns.BisExplain(item, opts)
     return lines
 end
 
--- The parts of a score by key (the stats of an item for the options), and the evaluation. item is
--- an id, a link or an option of ns.BisTargets / Gear.Best ({ id = ..., suffix = ..., setb = ... }
--- or { id, score, suffix = ..., setb = ... }): an option counts the random suffix and the share of
--- the set bonus its ranking counted.
+-- The parts of a score by key (the item's stats for the options), and the evaluation. item: an id, a link or an option of
+-- ns.BisTargets / Gear.Best ({ id, score, suffix, setb }): an option counts the random suffix and the share of the set bonus its ranking counted.
 local function partsOf(item, o)
     local opt = type(item) == "table" and item or nil
     local ev = evaluate(opt and (opt.id or opt[1]) or item, o)
@@ -1491,9 +1385,8 @@ local function partsOf(item, o)
     return by, ev
 end
 
--- a against b (ids, links or options of ns.BisTargets, see partsOf): { lines = { "+24 Stärke
--- (+48)", ... } largest first, diff = score of a minus b, text = "Option 1 liegt 21 vorn, vor allem
--- durch Stärke." } or nil, reason. names (optional): { "Option 1", "Option 2" } for the sentence.
+-- a against b (ids, links or options, see partsOf): { lines = { "+24 Stärke (+48)", ... } largest first, diff = score a minus b,
+-- text = "Option 1 liegt 21 vorn, vor allem durch Stärke." } or nil, reason. names (optional): { "Option 1", "Option 2" } for the sentence.
 function ns.BisCompare(a, b, opts, names)
     local o = opts or ns.BisOpts()
     local pa, ea = partsOf(a, o)
@@ -1513,7 +1406,6 @@ function ns.BisCompare(a, b, opts, names)
             if k == "SPEED" then
                 amount = ("%s s"):format(Gear.Num(((x and x.value) or 0) - ((y and y.value) or 0), 1))
             elseif p.amount and p.amount:find("%%") then
-                -- a rating part: its percent is points / weight
                 local function pct(q) return (q and q.weight ~= 0) and q.points / q.weight or 0 end
                 local d = pct(x) - pct(y)
                 amount = ("%s%s %%"):format(d >= 0 and "+" or "", Gear.Num(d, 1))
@@ -1549,8 +1441,7 @@ function ns.BisCompare(a, b, opts, names)
     return { lines = lines, diff = diff, text = text }
 end
 
--- Why the weights are as they are: the spec's reason, its unit and the reference character of the
--- bracket ("Bezug Level 30: 410 Angriffskraft, 22 Waffen-DPS, 14 % Krit").
+-- Why the weights are as they are: the spec's reason, its unit and the bracket's reference character ("Bezug Level 30: 410 Angriffskraft, 22 Waffen-DPS, 14 % Krit").
 local REF_LABEL = { AP = L["Angriffskraft"], wDPS = L["Waffen-DPS"], crit = L["% Krit"], SP = L["Zauberschaden"],
     HEAL = L["Heilung"], mana = "Mana", HP = L["Gesundheit"], armor = L["Rüstung"], avoid = L["% Vermeidung"],
     spell = L["Grundschaden des Bezugszaubers"] }
@@ -1579,8 +1470,7 @@ function ns.BisWhy(o)
         if o.level <= upper then idx = i break end
     end
     local ref = type(sp.ref) == "table" and sp.ref[idx or #brackets]
-    -- the weighting "Raid" (F-225): what it assumes, with its own reference character; where it has no
-    -- numbers of its own, that it reads Speedrun
+    -- the weighting "Raid" (F-225): what it assumes, with its own reference character; where it has no numbers of its own, that it reads Speedrun
     if o.kind == "Raid" and not sp.all then
         local r = Gear.RaidModel()
         if r and Gear.RaidOn(o.class, o.spec, o.kind, o.level) then
@@ -1611,9 +1501,7 @@ function ns.BisWhy(o)
     return lines
 end
 
----------------------------------------------------------------------------
 -- Targets: the best three per slot
----------------------------------------------------------------------------
 
 local function emptyResult()
     local r = { plan = "1H", missing = 0, total = 0, upgrades = 0, mine = {}, state = {} }
@@ -1623,10 +1511,7 @@ end
 
 local function wishOf(c, id) return c and c.wish[id] ~= nil or false end
 
--- An option for an own pick: the entry of the slot's ranking when it is there (with its random
--- suffix and set share), else scored now as Gear.Best scores a row (the best seen suffix; an item
--- the data does not list counts with the client's stats, unknown = true); loading while the client
--- has no stats yet.
+-- An option for an own pick: the entry of the slot's ranking when there (with random suffix and set share), else scored now as Gear.Best scores a row (best seen suffix; an item the data does not list counts with the client's stats, unknown = true); loading while the client has no stats yet.
 local function ownEntry(slotKey, id, o, list)
     for _, e in ipairs(list or {}) do
         if e[1] == id then
@@ -1687,10 +1572,9 @@ local function front(e, list)
     return out
 end
 
--- Gear.Best's lists with the own picks of the options first in their rows (D-55): { [slot] = list,
--- plan = "2H"/"1H", rank = { [slot] = the slot's ranking without the own pick (both rings or both
--- trinkets: the one list) } }. A two-hand pick makes the plan two-hand, a one-hand or off-hand pick
--- one-hand; Gear.Best's lists are never changed.
+-- Gear.Best's lists with the own picks of the options first in their rows (D-55): { [slot] = list, plan = "2H"/"1H",
+-- rank = { [slot] = the slot's ranking without the own pick (both rings or trinkets: one list) } }. A two-hand pick makes
+-- the plan two-hand, a one-hand or off-hand pick one-hand; Gear.Best's lists are never changed.
 local function applyOwn(best, o)
     local own = o.own
     local two = best.plan == "2H"
@@ -1715,16 +1599,13 @@ local function applyOwn(best, o)
             out[k] = front(markOwn(ownEntry(k, id, o, out.rank[k]), o), out[k])
         end
     end
-    -- the same weapon in both hands only when it is the pick of both
     if own.MAINHAND and own.OFFHAND ~= own.MAINHAND then out.OFFHAND = without(out.OFFHAND, own.MAINHAND) end
-    -- two rings and two trinkets: one list; an item is the target of one row only
     for _, pair in ipairs({ { "FINGER1", "FINGER2" }, { "TRINKET1", "TRINKET2" } }) do
         local a, b = pair[1], pair[2]
         local pa, pb = own[a], own[b]
         if pa or pb then
             local full = best[a] or {}
             local rowA = pa and front(markOwn(ownEntry(a, pa, o, full), o), without(full, pb)) or without(best[a], pb)
-            -- from the whole list: the top item a pick displaced from the first row stays a target
             local rowB = without(full, rowA[1] and rowA[1][1], pa)
             if pb then rowB = front(markOwn(ownEntry(b, pb, o, full), o), rowB) end
             out[a], out[b] = rowA, rowB
@@ -1734,12 +1615,11 @@ local function applyOwn(best, o)
 end
 
 local targetKey, targetRes
-local bestKey, bestRes, bestWaits   -- Gear.Best's result, kept while the options and the scoreStamp stay
-local targetOwnStamp   -- the stamp at which targetRes was made with the own options, else nil
--- Per slot up to three options { id, score, gain, mine, owned, wished, worn, upgrade, switch },
--- best first; r.state[slot] "done" (option 1 worn), "bag"/"bank" (option 1 owned, not worn),
--- "switch", "upgrade", "none" or nil (no option); r.mine[slot] the worn score; r.upgrades; the
--- weapon plan as Gear.Best has it. Kept until anything it depends on changes.
+local bestKey, bestRes, bestWaits
+local targetOwnStamp
+-- Per slot up to three options { id, score, gain, mine, owned, wished, worn, upgrade, switch }, best first; r.state[slot]
+-- "done" (option 1 worn), "bag"/"bank" (option 1 owned, not worn), "switch", "upgrade", "none" or nil; r.mine[slot] the worn score;
+-- r.upgrades; the weapon plan as Gear.Best has it. Kept until anything it depends on changes.
 local function targetsOf(opts)
     if not Gear.Available() then return emptyResult() end
     local o = opts or ns.BisOpts()
@@ -1751,8 +1631,7 @@ local function targetsOf(opts)
     end
     -- made in slices (ns.Pause in Gear.Best), the state may change meanwhile: the result is that of now
     local began = stamp
-    -- read only below: the annotations go into new tables. Kept only when no item was still
-    -- waiting for its stats (the client may have them by the next call).
+    -- read only below: the annotations go into new tables. Kept only when no item still waited for its stats.
     local bkey = optsKey(o, scoreStamp, true)
     local best = bestRes
     if bkey ~= bestKey or bestWaits ~= Gear.StatsWaits() then
@@ -1766,9 +1645,7 @@ local function targetsOf(opts)
     r.plan, r.missing, r.total = lists.plan, best.missing, best.total
     r.twoHandScore, r.oneHandScore = best.twoHandScore, best.oneHandScore
     r.dwScore, r.shieldScore, r.planWanted, r.sets = best.dwScore, best.shieldScore, best.planWanted, best.sets
-    -- the own picks in use and those kept but not used (F-112), each slot's ranking (ns.BisRanking)
     r.own, r.ownUnused, r.rank = o.own, o.ownUnused, lists.rank
-    -- the epic world drops of each row by the weapon plan in use, for the ranking only (D-59 Nachtrag)
     if best.world then
         r.world = {}
         for _, sl in ipairs(Gear.SLOTS) do r.world[sl.key] = Gear.WorldList(best, sl.key, lists.plan) end
@@ -1784,7 +1661,6 @@ local function targetsOf(opts)
             local gain, mine, switch = gainFor(sl.key, group, id, score, ctx)
             local owned = ns.BisOwned(id)
             local src = list[i]
-            -- a BiS pick and an own pick are the row's target: an upgrade until worn
             out[i] = { id = id, score = score, gain = gain, mine = mine, owned = owned, worn = owned == "worn",
                 wished = wishOf(c, id), switch = switch or nil,
                 upgrade = (not switch and owned ~= "worn" and (src.pick ~= nil or src.own or ns.BisIsUpgrade(gain, mine))) or false,
@@ -1792,7 +1668,6 @@ local function targetsOf(opts)
                 effort = src.effort, pick = src.pick, own = src.own or nil, unknown = src.unknown, loading = src.loading,
                 outside = src.outside }
         end
-        -- a BiS pick or own pick worn in the row: it is the target, nothing else is an upgrade there
         if out[1] and (out[1].pick or out[1].own) and out[1].worn then
             for i = 2, #out do out[i].upgrade = false end
         end
@@ -1810,12 +1685,10 @@ local function targetsOf(opts)
         r.state[sl.key] = state
     end
     targetKey, targetRes = key, r
-    -- a plan's targets are never the own ones the tooltips ask for (ns.BisTargetsCached)
     targetOwnStamp = (not opts and not planFor) and began or nil
     return r
 end
 
--- A plan (F-257) keeps its targets in caches of its own: the own ones stay for the tooltips and the gear page.
 local planCache = {}
 function ns.BisTargets(opts)
     if not planFor then return targetsOf(opts) end
@@ -1831,9 +1704,8 @@ function ns.BisTargets(opts)
 end
 
 local hiddenKey, hiddenRes
--- What the play style keeps out of the own targets (F-124): { n, list = { { id, slot, why } } }, the
--- items among the first three options of each row without the play style that it leaves out (why:
--- the keys of the switches, ns.PlayStyle.WhyText). Kept until the options or the scores change.
+-- What the play style keeps out of the own targets (F-124): { n, list = { { id, slot, why } } }: the items among the
+-- first three options of each row without the play style that it leaves out (why: switch keys, ns.PlayStyle.WhyText). Kept until options or scores change.
 function ns.BisStyleHidden(o)
     o = o or ns.BisOpts()
     local none = { n = 0, list = {} }
@@ -1863,17 +1735,14 @@ function ns.BisStyleHidden(o)
     return out
 end
 
--- The targets of the own character when they are at hand for the current state, else nil; never
--- computes them.
+-- The targets of the own character when at hand for the current state, else nil; never computes them.
 function ns.BisTargetsCached()
     if targetOwnStamp ~= nil and targetOwnStamp == stamp then return targetRes end
     return nil
 end
 
--- How far the targets are got (F-113), kept with the result: { slot = { [slotKey] = "done" (the
--- target worn, or a worn item the target does not beat), "bag" (the target in bag or bank, not
--- worn), "todo" (a target still to get), "none" (no target) }, done, bag, todo, none, total }. The
--- shield hand beside a planned two-hander is done once the two-hander is worn.
+-- How far the targets are got (F-113), kept with the result: { slot = { [slotKey] = "done" (target worn, or a worn item
+-- it does not beat), "bag" (target in bag or bank), "todo", "none" }, done, bag, todo, none, total }. The shield hand beside a planned two-hander is done once the two-hander is worn.
 function ns.BisProgress(res)
     res = res or ns.BisTargets()
     if res.progress then return res.progress end
@@ -1902,12 +1771,10 @@ function ns.BisProgress(res)
     return p
 end
 
--- The ranking of a row for the own character (F-112): the best n (10) items of Gear.Best's list for
--- the row, with the own sources and exclusions and without the own pick moved ahead, best first:
--- { { id, score, gain, mine, owned, worn, upgrade, switch, own (the own pick), pick, suffix, setb, world } },
--- and how many the list holds. Both rings (both trinkets) share one list. With the setting
--- bis.epicWorld the epic world drops stand in it, marked world, ranked by score x
--- Gear.WORLD_EPIC_FACTOR (their score and gain stay the real ones; D-59 Nachtrag). Kept with the targets.
+-- The ranking of a row for the own character (F-112): the best n (10) items of Gear.Best's list for the row, with own
+-- sources and exclusions and without the own pick moved ahead, best first: { { id, score, gain, mine, owned, worn, upgrade,
+-- switch, own, pick, suffix, setb, world } } and how many the list holds. Both rings (trinkets) share one list. With
+-- bis.epicWorld the epic world drops stand in it, marked world, ranked by score x Gear.WORLD_EPIC_FACTOR (D-59). Kept with the targets.
 function ns.BisRanking(slotKey, n)
     n = n or 10
     local res = ns.BisTargets()
@@ -1935,9 +1802,8 @@ function ns.BisRanking(slotKey, n)
     return out, #list
 end
 
--- "Bestes auf Stufe N" (F-111): the simulation's result for the class, spec, weighting, level and
--- weapon plan with every source on, no exclusions and no own picks (both factions, all professions),
--- as the sum of option 1 per row. Kept until the scores change.
+-- "Bestes auf Stufe N" (F-111): the simulation's result for the class, spec, weighting, level and weapon plan with every
+-- source on, no exclusions and no own picks, as the sum of option 1 per row. Kept until the scores change.
 local ALL_SOURCES = { X = true, Q = true, D = true, C = true, V = true, W = true, A = true, P = true }
 local bestSumKey, bestSum
 local function bestAt(o)
@@ -1951,16 +1817,13 @@ local function bestAt(o)
         local e = b[sl.key] and b[sl.key][1]
         if e then total = total + e[2] end
     end
-    -- kept only when no item was still waiting for its stats
     if Gear.StatsWaits() == w0 then bestSumKey, bestSum = key, total end
     return total
 end
 
--- The score head of the goals window (F-111, D-11: Amisia's own score): { score (the sum of the
--- rows' scores with the targets: a target that is no upgrade and no pick leaves the worn item;
--- a two-hander counts once), now (the worn ones), gain, best (bestAt), level, stats = { { key,
--- label, points, value, pct, rating, text, up } } the changes targets against worn by weight, fx
--- (targets with an equip effect the score does not count) }. Kept with the targets.
+-- The score head of the goals window (F-111, D-11): { score (sum of the rows' scores with the targets: a target that is no
+-- upgrade and no pick leaves the worn item; a two-hander counts once), now, gain, best, level, stats = { { key, label,
+-- points, value, pct, rating, text, up } } (targets against worn, by weight), fx (targets with an equip effect the score does not count) }. Kept with the targets.
 function ns.BisSummary(res, o)
     res = res or ns.BisTargets()
     if res.summary then return res.summary end
@@ -1971,8 +1834,7 @@ function ns.BisSummary(res, o)
     local links = worn().links
     local adds, drops = {}, {}
     local mainFellBack = false
-    -- each row's worn item and score; a ring or trinket target worn in the other slot of its pair
-    -- is that row's item, the other worn one belongs to the other row
+    -- each row's worn item and score; a ring or trinket target worn in the other slot of its pair is that row's item
     local rowCur, rowLink = {}, {}
     for _, sl in ipairs(Gear.SLOTS) do rowCur[sl.key], rowLink[sl.key] = ctx.slot[sl.key] or 0, links[sl.inv] end
     for _, pair in ipairs({ { "FINGER1", "FINGER2" }, { "TRINKET1", "TRINKET2" } }) do
@@ -1998,7 +1860,6 @@ function ns.BisSummary(res, o)
                 out.score = out.score + first.score
                 adds[#adds + 1] = first
                 if rowLink[k] then drops[#drops + 1] = rowLink[k] end
-                -- a two-hander puts the worn shield hand away too
                 if k == "MAINHAND" and res.plan == "2H" and links[17] then drops[#drops + 1] = links[17] end
             end
         elseif k == "OFFHAND" and res.plan == "2H" then
@@ -2010,7 +1871,6 @@ function ns.BisSummary(res, o)
     end
     out.gain = out.score - out.now
     out.best = bestAt(o)
-    -- the changes: every part of the targets less every part of the worn items they replace
     local diff = {}
     local function addParts(item, sign)
         local by, ev = partsOf(item, o)
@@ -2052,16 +1912,13 @@ function ns.BisSummary(res, o)
     return out
 end
 
--- The hint under a worn own pick (F-112): the best item of the row's ranking when it beats the pick
--- by at least bis.minGain percent: { id, pct, gain } or nil. Amisia never takes it over by itself.
+-- The hint under a worn own pick (F-112): the best item of the row's ranking when it beats the pick by bis.minGain percent: { id, pct, gain } or nil. Never taken over by itself.
 function ns.BisOvertaken(slotKey)
     local res = ns.BisTargets()
     local first = res[slotKey] and res[slotKey][1]
     if not (first and first.own and first.worn) then return nil end
-    -- against the pick's own score (a ring's gain would be held against the weaker worn ring)
     local base = first.score or 0
     for _, e in ipairs((ns.BisRanking(slotKey, 10))) do
-        -- an epic world drop is no target to take over (D-59)
         if e.id ~= first.id and not e.worn and not e.world then
             local gain = (e.score or 0) - base
             if ns.BisIsUpgrade(gain, base) then
@@ -2073,12 +1930,9 @@ function ns.BisOvertaken(slotKey)
     return nil
 end
 
----------------------------------------------------------------------------
 -- Exclusions
----------------------------------------------------------------------------
 
--- kind "item" (id or link), "boss" (name as in the source) or "place" ("I:<instance>", "Z:<map>",
--- "N:<name>"). on false lifts it. true or nil, reason.
+-- kind "item" (id or link), "boss" (name as in the source) or "place" ("I:<instance>", "Z:<map>", "N:<name>"). on false lifts it. true or nil, reason.
 function ns.BisExclude(kind, key, on)
     local c = ns.BisChar()
     if not c then return nil, L["Amisia ist noch nicht geladen."] end
@@ -2102,7 +1956,6 @@ function ns.BisExclude(kind, key, on)
     return true
 end
 
--- Lifts every exclusion; returns how many there were.
 function ns.BisClearExcludes()
     local c = ns.BisChar()
     if not c then return 0 end
@@ -2114,7 +1967,6 @@ function ns.BisClearExcludes()
     return n
 end
 
--- How many exclusions there are.
 function ns.BisExcludeCount()
     local c = ns.BisChar()
     local n = 0
@@ -2124,12 +1976,9 @@ function ns.BisExcludeCount()
     return n
 end
 
----------------------------------------------------------------------------
 -- Here: what a place still offers
----------------------------------------------------------------------------
 
--- The player's place: in an instance its id and name; outside the map and its parents up to the
--- continent.
+-- The player's place: in an instance its id and name; outside the map and its parents up to the continent.
 local function currentPlace()
     local name, itype, _, _, _, _, _, instID = GetInstanceInfo()
     name, itype, instID = ns.Plain(name), ns.Plain(itype), ns.Plain(instID)
@@ -2155,7 +2004,6 @@ end
 ns.BisCurrentPlace = currentPlace
 
 local placesCache, placesFor
--- The raids and dungeons of the data for the place picker: { { key, text, raid } }, raids first.
 function ns.BisPlaces()
     local d = ns.Data("GEAR")
     if not d then return {} end
@@ -2190,15 +2038,13 @@ local function placeFor(key)
 end
 
 local hereKey, herePlace, hereList
--- place, list: the place (current, or placeKey from the picker) and its items that are upgrades or
--- wishes for the options, { id, rec, score, gain, mine, owned, wished, upgrade, switch }, by gain
--- with owned items at the bottom. place.loading counts items still waiting for their stats.
+-- place, list: the place (current, or placeKey from the picker) and its items that are upgrades or wishes, { id, rec,
+-- score, gain, mine, owned, wished, upgrade, switch }, by gain with owned items last. place.loading counts items waiting for stats.
 function ns.BisHere(placeKey, opts)
     local place = placeKey and placeFor(placeKey) or currentPlace()
     if not place or not Gear.Available() then return place, {} end
     local o = opts or ns.BisOpts()
     if not o.class then return place, {} end
-    -- a place picked by hand needs no zone switch (F-124): it would leave nothing there
     if placeKey and o.style and o.style.on.zone then
         local copy = Gear.Copy(o)
         copy.style = ns.PlayStyle.Without(o.style, "zone")
@@ -2207,7 +2053,6 @@ function ns.BisHere(placeKey, opts)
     local key = optsKey(o) .. "|" .. place.key
     if key == hereKey then return herePlace, hereList end
     local d = ns.Data("GEAR")
-    -- the sources at this place first, then the items that have one
     local at = {}
     for n, rec in ipairs(d.S) do
         local p = Gear.PlaceOf(rec)
@@ -2223,7 +2068,6 @@ function ns.BisHere(placeKey, opts)
                 local rec = at[row[i]]
                 if rec and Gear.SourceOk(rec, o, row) then hit = rec break end
             end
-            -- the reputation of "Jetzt holbar" (F-124)
             if hit and o.style and not ns.PlayStyle.ItemOk(id, o.style) then hit = nil end
             if hit and not exItem[id] then
                 if (row[4] or 0) <= o.level then
@@ -2231,8 +2075,7 @@ function ns.BisHere(placeKey, opts)
                     if ev.code == "loading" then loading = loading + 1 end
                     if not ev.reason then
                         local wished = wishOf(c, id)
-                        -- an own pick is the row's target (D-55): one not worn counts, while one is
-                        -- worn nothing else does
+                        -- an own pick is the row's target (D-55): one not worn counts, while one is worn nothing else does
                         local up = not ev.switch and not ev.ownWorn
                             and ((ev.own and not worn().ids[id]) or ns.BisIsUpgrade(ev.gain, ev.mine))
                         if up or wished then
@@ -2256,16 +2099,13 @@ function ns.BisHere(placeKey, opts)
     return place, list
 end
 
----------------------------------------------------------------------------
 -- What changes a result
----------------------------------------------------------------------------
 
 local function talentsChanged() guess = nil; bumpAll() end
 ns.OnEvent("CHARACTER_POINTS_CHANGED", talentsChanged)
 ns.OnEvent("PLAYER_TALENT_UPDATE", talentsChanged)
 ns.OnEvent("ACTIVE_TALENT_GROUP_CHANGED", talentsChanged)
 ns.OnEvent("PLAYER_LEVEL_UP", bump)
--- every skill-up (weapon skills too) fires this: a new result only when a profession's rank changed
 local function sameSkills(a, b)
     if type(a) ~= "table" or type(b) ~= "table" then return a == b end
     for k, v in pairs(a) do if b[k] ~= v then return false end end
@@ -2277,43 +2117,36 @@ ns.OnEvent("SKILL_LINES_CHANGED", function()
     skills = nil
     if old == nil or not sameSkills(old, ns.BisSkills() or false) then bump() end
 end)
--- the window sizes and other ui.* settings change no result (each Ctrl + wheel notch over the goals
--- window is one); an own pick changes no score, only the targets (D-55)
+-- the window sizes and other ui.* settings change no result; an own pick changes no score, only the targets (D-55)
 ns.Listen("SETTING", function(path)
     if type(path) == "string" and path:find("^ui%.") then return end
     bumpAll()
 end)
 ns.Listen("BIS_CHANGED", function(kind)
     guess = nil
-    -- an own pick or the play style changes no score, only which items count
     if kind == "pick" or kind == "style" then bump() else bumpAll() end
 end)
 Gear.OnData(bumpAll)
--- a suffix the collector adds changes Gear.Best's lists (the targets pick it up with the next stamp)
 local suffixNoted = Gear.SuffixNoted
 function Gear.SuffixNoted(id)
     suffixNoted(id)
     scoreStamp = scoreStamp + 1
 end
 
----------------------------------------------------------------------------
 -- Tooltip line
----------------------------------------------------------------------------
 
 local TIP_GREEN = { 0.31, 0.82, 0.42 }
 local TIP_GREY = { 0.56, 0.53, 0.64 }
 local TIP_ORANGE = { 1, 0.6, 0.2 }
-local TIP_PARTS = 4             -- explanation lines on Shift
-local TIP_CACHE_MAX = 200       -- links kept per state
-local WARM_GAP = 2              -- seconds between two deferred target computations
+local TIP_PARTS = 4
+local TIP_CACHE_MAX = 200
+local WARM_GAP = 2
 
--- The rows an item of a group competes for in the targets.
 local RANK_SLOTS = { FINGER = { "FINGER1", "FINGER2" }, TRINKET = { "TRINKET1", "TRINKET2" },
     ["2H"] = { "MAINHAND" }, ["1H"] = { "MAINHAND", "OFFHAND" }, MH = { "MAINHAND" }, OHW = { "OFFHAND" },
     SHIELD = { "OFFHAND" }, HELD = { "OFFHAND" } }
 
--- The targets are never computed inside a hover: when they are missing, once after it (at most
--- every WARM_GAP seconds), so the next hover has them.
+-- The targets are never computed inside a hover: when missing, once after it (at most every WARM_GAP seconds), so the next hover has them.
 local warmPending, warmAt = false, nil
 local function warmTargets()
     if warmPending then return end
@@ -2329,7 +2162,6 @@ local function warmTargets()
     end)
 end
 
--- Rank (1-3) and row of an item among the cached targets.
 local function targetRank(res, id, group)
     for _, slotKey in ipairs(RANK_SLOTS[group] or { SLOT_OF[group] }) do
         for i, e in ipairs(res[slotKey] or {}) do
@@ -2339,9 +2171,8 @@ local function targetRank(res, id, group)
     return nil
 end
 
--- The line (and on Shift the explanation) for one link: { { text, color }, ... }, plus whether it
--- was made without the targets and whether it may be kept (not while stats are still loading).
--- "statt Helm B", "statt Ring (schwächerer Ring)", "statt Axt + Schild": what an item is compared with.
+-- The line (and on Shift the explanation) for one link: { { text, color }, ... }, plus whether it was made without the
+-- targets and whether it may be kept (not while stats load). "statt Helm B", "statt Ring (schwächerer Ring)", "statt Axt + Schild": what an item is compared with.
 local function againstText(u)
     local names = {}
     for _, link in ipairs(u.against) do
@@ -2355,15 +2186,13 @@ local function againstText(u)
     return text
 end
 
--- The enchantment on a worn item as its tooltip names it ("Rüstung +10"), or nil.
 local enchantCache = {}
 local function enchantOf(link)
     if type(link) ~= "string" or not link:find("item:%d+:%d") then return nil end
     local v = enchantCache[link]
     if v ~= nil then return v or nil end
     v = false
-    -- the client's template with its magic characters escaped (a locale's "(", "-" or "." would
-    -- else break the match)
+    -- the client's template with its magic characters escaped (a locale's "(", "-" or "." would break the match)
     local pattern = ns.TemplatePattern(ENCHANTED_TOOLTIP_LINE)
     local ok, tip = pcall(function() return C_TooltipInfo and C_TooltipInfo.GetHyperlink and C_TooltipInfo.GetHyperlink(link) end)
     if pattern and ok and type(tip) == "table" then
@@ -2376,18 +2205,15 @@ local function enchantOf(link)
     enchantCache[link] = v
     return v or nil
 end
--- Test hook: the enchantment reader.
 ns._bis = { enchantOf = enchantOf }
 
--- The parts of the change on Shift: "Schaden +2,0 %, Überleben -0,4 %" or, for a tank, "Überleben +1,1
--- %, Bedrohung +0,3 %".
+-- The parts of the change on Shift: "Schaden +2,0 %, Überleben -0,4 %", for a tank "Überleben +1,1 %, Bedrohung +0,3 %".
 local function partsText(u)
     if u.threat then return L["Überleben %s, Bedrohung %s"]:format(pctText(u.main), pctText(u.threat)) end
     if u.surv then return ("%s %s, %s %s"):format(ROLE_WORD[u.role] or L["Schaden"], pctText(u.main), L["Überleben"], pctText(u.surv)) end
     return nil
 end
 
--- The values the change moves, "Angriffskraft 512 -> 522", from the model (at most TIP_PARTS).
 local function valueLines(link, max)
     local o = ns.BisOpts()
     local ev = evaluate(link, o)
@@ -2412,10 +2238,9 @@ local function tipLines(link, id, shift)
     local compare = ns.Get("bis.compare") ~= false   -- l10n-ok: setting key
     local c = ns.BisChar()
     local isWorn = worn().ids[id] ~= nil
-    -- a BiS pick is the slot's target: an upgrade until worn; while one is worn nothing else is
     local up = not isWorn and u.better
     local text, color, noTargets = nil, TIP_GREY, false
-    local vs = up               -- the worn item goes under an upgrade or a "Kein Upgrade" line
+    local vs = up
     local points = math.floor(gain + 0.5)
     local slotName = SLOT_NAME[slotKey] or ""
     local spec = u.spec and specText(u)
@@ -2486,13 +2311,11 @@ local function tipLines(link, id, shift)
     return out, noTargets, true
 end
 
--- Lines per link and Shift state, kept until anything changes (the stamp); an entry made without
--- the targets is made again once they are there.
+-- Lines per link and Shift state, kept until anything changes (the stamp); an entry made without the targets is remade once they are there.
 local tipCache, tipCacheStamp, tipCacheN = {}, nil, 0
-local placeOnly = {}            -- the place line alone (upgrade line off), per text
+local placeOnly = {}
 
--- On Shift the place of the item (Map.lua's "Fundort" line, cached there per item and state), or
--- nil; an error goes to the error handler and leaves the other lines.
+-- On Shift the place of the item (Map.lua's "Fundort" line, cached there), or nil; an error goes to the error handler and leaves the other lines.
 local function placeLine(id, shift)
     if not shift or not ns.MapTooltipLine then return nil end
     local ok, line = pcall(ns.MapTooltipLine, id)
@@ -2503,8 +2326,7 @@ local function placeLine(id, shift)
     return line
 end
 
--- Whether the client's item type alone says an item is no gear (as evaluate's "notgear"), without
--- building the gear data: not when the client does not know it or a BiS pick has its row (ns.BIS.PI).
+-- Whether the client's item type alone says an item is no gear (as evaluate's "notgear"), without building the gear data: not when the client does not know it or a BiS pick has its row (ns.BIS.PI).
 local function notGear(id)
     local B = ns.BIS
     if type(B) == "table" and type(B.PI) == "table" and B.PI[id] then return false end
@@ -2549,7 +2371,6 @@ function ns.BisTooltipLines(link)
         end
     end
     if not place then return e.lines end
-    -- the place goes under the lines, kept with them until it changes
     if e.place ~= place then
         local full = {}
         for i, l in ipairs(e.lines) do full[i] = l end
@@ -2566,9 +2387,7 @@ ns.OnItemTooltip("bis", function(tip, link)   -- l10n-ok: command word / interna
     return true
 end)
 
----------------------------------------------------------------------------
 -- Wishlist
----------------------------------------------------------------------------
 
 local PRIO_TEXT = { [3] = L["hoch"], [2] = L["mittel"], [1] = L["niedrig"] }
 ns.BIS_PRIO_TEXT = PRIO_TEXT
@@ -2585,8 +2404,7 @@ local function itemName(id, link)
     return name or ("Item " .. id)
 end
 
--- Whether the own class can wear an item, by its type alone (at the data's level cap, so plate
--- for a level 30 warrior counts). Unknown to the client: no item.
+-- Whether the own class can wear an item, by its type alone (at the data's level cap, so plate for a level 30 warrior counts). Unknown to the client: no item.
 local function wearable(id)
     local _, _, _, instLoc = itemInstant(id)
     if instLoc == nil and not Gear.Item(id) then return nil, L["Kein Item."] end
@@ -2600,8 +2418,6 @@ local function wearable(id)
     return true
 end
 
--- Adds a wish (id or link) or changes its priority (3 high, 2 medium, 1 low) and note.
--- Returns the entry, or nil and the reason.
 function ns.WishAdd(item, prio, note)
     local c = ns.BisChar()
     if not c then return nil, L["Amisia ist noch nicht geladen."] end
@@ -2643,8 +2459,7 @@ function ns.WishSetPrio(item, prio)
     return e
 end
 
--- The wishes { id, e, owned, slot (German), src (best source, short), name, excluded }, by priority,
--- then name.
+-- The wishes { id, e, owned, slot (German), src (best source, short), name, excluded }, by priority, then name.
 function ns.Wishes()
     local c = ns.BisChar()
     local out = {}
@@ -2658,7 +2473,6 @@ function ns.Wishes()
         if o then
             local rec = Gear.Sources(id, o)[1] or Gear.Sources(id)[1]
             src = rec and Gear.SourceShort(id, rec) or nil
-            -- a wish of unknown source (an item of the planner's "ohne bekannte Quelle", D-107)
             if not src and ns.GearNoSource and ns.GearNoSource.Unknown(id) then src = L["Quelle unbekannt"] end
         end
         out[#out + 1] = { id = id, e = e, owned = ns.BisOwned(id), slot = slotKey and SLOT_NAME[slotKey] or nil, slotKey = slotKey,
@@ -2672,9 +2486,7 @@ function ns.Wishes()
     return out
 end
 
--- The wishes as text for the website's wishlist tab: "#AMISIA 2 <name>", one WL line per wish
--- (priority down, then item id; the note is the last field and may hold spaces), "#END". Not part of
--- the raid export.
+-- The wishes as text for the website's wishlist tab: "#AMISIA 2 <name>", one WL line per wish (priority down, then item id; the note is last and may hold spaces), "#END". Not part of the raid export.
 function ns.WishExportText()
     local c = ns.BisChar()
     local name = ns.ExportName(ns.UnitFullName("player") or "?")
@@ -2688,7 +2500,6 @@ function ns.WishExportText()
     end)
     for _, id in ipairs(ids) do
         local e = c.wish[id]
-        -- WL <itemID> <prio 1-3> <epoch> <name> [<note>]
         local note = tostring(e.note or ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
         lines[#lines + 1] = ("WL %d %d %d %s%s"):format(id, clampPrio(e.prio), tonumber(e.t) or 0, name, note ~= "" and (" " .. note) or "")
     end
@@ -2696,7 +2507,6 @@ function ns.WishExportText()
     return table.concat(lines, "\n")
 end
 
--- Self clean-up (bis.wishAutoRemove): a wish that is worn, in the bags or in the bank goes.
 local function cleanWishes()
     if not ns.Get("bis.wishAutoRemove") then return end   -- l10n-ok: setting key
     local c = ns.BisChar()
@@ -2715,7 +2525,6 @@ local function cleanWishes()
 end
 ns.BisOnOwned(cleanWishes)
 
--- The own loot line ("You receive loot: ...") takes a wish off at once and reads the bags.
 ns.OnEvent("CHAT_MSG_LOOT", function(text)
     text = ns.Plain(text)
     if type(text) ~= "string" then return end
@@ -2727,21 +2536,18 @@ ns.OnEvent("CHAT_MSG_LOOT", function(text)
         ns.msg(L["%s von deiner Wunschliste genommen, du hast das Item."]:format(itemName(id)))
         ns.Fire("BIS_CHANGED")
     end
-    -- gear read at once; herbs and ore wait for the next bag update
     if c and keepId(id, c) then scanBags() end
 end)
 
----------------------------------------------------------------------------
 -- Toast: a wish or an upgrade drops
----------------------------------------------------------------------------
 
 local TOAST_SECONDS, TOAST_MAX, TOAST_AGAIN = 8, 3, 120
 local TOAST_Y = -60
 local QUALITY = ns.Theme.QUALITY_HEX
 local GOLD = { 0.89, 0.72, 0.34 }
 local toastFrame, current
-local waiting = {}        -- toasts after the shown one, oldest first
-local lastToast = {}      -- item id -> time of its last toast
+local waiting = {}
+local lastToast = {}
 local token = 0
 
 local showNext
@@ -2757,9 +2563,7 @@ local function closeToast()
 end
 
 local function buildToast()
-    -- the client's tooltip ground and border (TooltipBackdropTemplate); the flat ground with a gold
-    -- frame of before when the template is missing or lacks its NineSlice. Made without a name so a
-    -- rejected try leaves no frame under it; the name is set after the probe.
+    -- the client's tooltip ground and border (TooltipBackdropTemplate); the flat ground with a gold frame when the template lacks its NineSlice. Made without a name so a rejected try leaves no frame; the name is set after the probe.
     local ok, f = pcall(CreateFrame, "Button", nil, UIParent, "TooltipBackdropTemplate")
     if ok and f and not f.NineSlice then
         f:Hide()
@@ -2783,10 +2587,8 @@ local function buildToast()
         end
     end
     f:SetSize(320, 58)
-    -- high up, 60-118 px below the top: clear of the award dialog and the roll window (from about
-    -- 124 px down on the smallest screen) and above the client's error line (122 px down)
+    -- high up, 60-118 px below the top: clear of the award dialog and roll window (from about 124 px down on the smallest screen) and above the client's error line (122 px down)
     f:SetPoint("TOP", UIParent, "TOP", 0, TOAST_Y)
-    -- above the main window and the roll windows; only the mouse, never the keyboard
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
@@ -2821,8 +2623,7 @@ local function buildToast()
     f:SetScript("OnClick", function(self, button)
         if button == "RightButton" then closeToast() return end
         if self.link and IsShiftKeyDown and IsShiftKeyDown() then
-            -- into the open chat box, else a chat box opened with it (a modified click only
-            -- inserts into one that is open)
+            -- into the open chat box, else a chat box opened with it (a modified click only inserts into one that is open)
             local util = type(ChatFrameUtil) == "table" and ChatFrameUtil or {}
             local insert = util.InsertLink
             if not (type(insert) == "function" and insert(self.link)) then
@@ -2892,8 +2693,7 @@ showNext = function()
     if entry then show(entry) end
 end
 
--- Shows a toast for an item: why "wish", "plan" (an own pick of the planner) or "upgrade", the link (for the name and the shift-click)
--- and where it was seen. One at a time; at most three at once, the oldest waiting one goes.
+-- Shows a toast for an item: why "wish", "plan" (an own planner pick) or "upgrade", the link (for the name and shift-click) and where it was seen. One at a time; at most three at once, the oldest waiting one goes.
 function ns.BisToast(id, why, link, src)
     id = tonumber(id) or ns.ItemID(id)
     if not id then return end
@@ -2913,7 +2713,6 @@ function ns.BisToast(id, why, link, src)
     showNext()
 end
 
--- Test and page hook: the shown toast's item and the waiting ones.
 function ns.BisToastState()
     local q = {}
     for i, e in ipairs(waiting) do q[i] = e.id end
@@ -2932,8 +2731,7 @@ local function inPvP()
     return kind == "pvp" or kind == "arena"
 end
 
--- Whether an item is an own pick of the planner the own character uses (spec in use, fits its row
--- and the weapon plan). Only the stored picks of the spec are looked at; the fit only on a match.
+-- Whether an item is an own pick of the planner the own character uses (spec in use, fits its row and the weapon plan). Only the stored picks of the spec are looked at; the fit only on a match.
 local function planned(c, id)
     if type(c.pick) ~= "table" then return false end
     local spec = ns.BisSpec()
@@ -2953,10 +2751,8 @@ local function planned(c, id)
     return false
 end
 
--- One item seen dropping: a toast when it is a wish, else when it is an own pick of the planner
--- ("plan", with the wish's sound, without bis.toastUpgrade), else when it is an upgrade
--- (bis.toastUpgrade); never for an owned item, never twice in two minutes, never in battlegrounds
--- and arenas.
+-- One item seen dropping: a toast when it is a wish, else an own planner pick ("plan", with the wish's sound, without
+-- bis.toastUpgrade), else an upgrade (bis.toastUpgrade); never for an owned item, never twice in two minutes, never in battlegrounds and arenas.
 local function consider(link, src)
     link = ns.Plain(link)
     local id = ns.ItemID(link)
@@ -2979,7 +2775,6 @@ local function consider(link, src)
     ns.BisToast(id, why, link, src)
 end
 
--- Every trigger runs protected: an error goes to the error handler, never into the client's event.
 local function guarded(fn)
     return function(...)
         if not ns.Get("bis.toast") or inPvP() then return end   -- l10n-ok: setting key
@@ -3014,13 +2809,11 @@ ns.OnEvent("START_LOOT_ROLL", guarded(function(rollID)
     if ok then consider(plainString(link), L["Würfeln"]) end
 end))
 
--- item links in a chat line: coloured links, as the client sends them
 local function eachLink(text, fn)
     for link in text:gmatch("|c%x%x%x%x%x%x%x%x|Hitem:.-|h|r") do fn(link) end
 end
 
--- The loot lead's announcement: a numbered item line in the raid chat ("1. [Item] SR: ..."), or a
--- raid warning with an item link (a roll start). Secret text (a boss fight on Forever) is skipped.
+-- The loot lead's announcement: a numbered item line in the raid chat ("1. [Item] SR: ..."), or a raid warning with an item link (a roll start). Secret text (a boss fight on Forever) is skipped.
 local function onRaidChat(text)
     if ns.ChatLocked() then return end
     text = plainString(text)
@@ -3035,18 +2828,13 @@ ns.OnEvent("CHAT_MSG_RAID_WARNING", guarded(function(text)
     if text then eachLink(text, function(link) consider(link, L["Ansage"]) end) end
 end))
 
----------------------------------------------------------------------------
 -- Page, settings, commands
----------------------------------------------------------------------------
 
 local VIEW_OF = { goals = "goals", ziele = "goals", here = "here", hier = "here", wish = "wish", wunsch = "wish",
     wunschliste = "wish", guild = "guild", gilde = "guild", dungeons = "dungeons", dungeon = "dungeons", sim = "sim",
     simulation = "sim" }
 
--- Opens the gear page in a view ("goals", "here", "wish", "guild" or the German words) with a slot
--- chosen. The page reads settings.bis.view, settings.bis.slot and settings.bis.place; "here" starts
--- at the player's own place again. "dungeons" (a view until the planner got its own page) opens the
--- dungeons page.
+-- Opens the gear page in a view ("goals", "here", "wish", "guild" or the German words) with a slot chosen (settings.bis.view/slot/place); "here" starts at the player's own place again. "dungeons" opens the dungeons page.
 function ns.ShowGear(view, slotKey)
     local v = VIEW_OF[tostring(view or ""):lower()]
     if v == "dungeons" then
@@ -3060,7 +2848,6 @@ function ns.ShowGear(view, slotKey)
         if v == "here" then s.bis.place = nil end
         if slotKey then s.bis.slot = slotKey end
     end
-    -- a view asked for ends the page's search (F-263)
     if ns.GearSearchClear then ns.GearSearchClear() end
     if ns.ShowPage then ns.ShowPage("gear") end
 end
@@ -3131,7 +2918,6 @@ ns.RegisterSettings{ key = "bis", label = L["Ausrüstung und Wünsche"], order =
       tip = L["Ein Rechtsklick auf einen Slot im Charakterfenster zeigt die besten Items für diesen Slot (bei Items mit Benutzen-Effekt Alt+Rechtsklick)."] },
 }}
 
--- The item at the start of a command (a link, else an item id) and the rest.
 local function splitItem(rest)
     local s, e = rest:find("|c%x%x%x%x%x%x%x%x|Hitem:.-|h|r")
     if not s then s, e = rest:find("|Hitem:.-|h.-|h") end
@@ -3184,7 +2970,6 @@ ns.RegisterSlash("wunsch", { en = "wish", args = L["[<Link> [hoch|mittel|niedrig
 local PLAN_WORD = { auto = "auto", ["2h"] = "2H", zweihand = "2H", dw = "DW", zwei = "DW", schild = "SHIELD",
     shield = "SHIELD" }
 
--- /amisia bis vergleich <Link> <Link>: the two items against each other in the own chat.
 function ns.BisCompareReport(arg)
     local a, rest = splitItem(tostring(arg or ""))
     local b = rest and splitItem(rest)
@@ -3205,7 +2990,6 @@ function ns.BisCompareReport(arg)
     for i = 1, math.min(6, #cmp.lines) do ns.msg("  " .. cmp.lines[i]) end
 end
 
--- /amisia bis gewichte: the weights of the own spec at the own level with their reason.
 function ns.BisWeightsReport()
     if not Gear.Available() then
         ns.msg(L["Für diesen Client gibt es keine Ausrüstungsdaten."])
@@ -3219,7 +3003,6 @@ function ns.BisWeightsReport()
     end
     for _, line in ipairs(ns.BisWhy(o)) do ns.msg(line) end
     local parts = {}
-    -- own weights: BisWhy named them per point already
     if w.own then w = {} end
     for k, v in pairs(w) do
         if type(v) == "number" and v ~= 0 and not k:find("^SPDREF_") and k ~= "OHDPS" then

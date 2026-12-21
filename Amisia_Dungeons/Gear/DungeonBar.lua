@@ -1,34 +1,10 @@
--- The dungeon bar (F-168, D-98, AmisiaDungeonBar, tokens T.DUNGEONBAR): a small movable bar that shows
--- itself inside a dungeon the facts know (ns.Runs.Here; in a raid only with dungeonbar.raids) and hides
--- again on leaving. One row: the instance's name (the drag handle) and the segments, each only
--- when it has something to show and its setting is on:
---   "Bosse 2/5"   the bosses of the game's order (Runs.lua: the kills of the own run), a list with a
---                 tick on the killed ones and the next one in gold; a click opens the page on that boss
---                 (ns.ShowDungeonBoss), a right click marks it as one to kill (BossMarks.lua, F-294): its skull, and
---                 "next" is the next marked one
---   "Quests 3"    the dungeon's quests the character has or can still get (ns.DungeonQuests,
---                 D.QuestState), the ready ones counted in green; a click on one opens its quest path
---                 in the quest journal (ns.ShowDungeonQuest), as the journal's own click does
---   "Zeit 12:40"  while the run's clock runs (RunTimes.lua): shows or hides the window "Lauf-Zeiten"
---   "Route 3/7"   while an own route is followed (Routes.lua): the stops, "Weiter" and "Folgen beenden";
---                 a right click goes on to the next stop
---   "Notiz"       while the dungeon has an own note (DungeonNotes.lua, F-212): the note and the boss
---                 notes, wrapped over the list's width; a right click opens the part Notiz of the page.
---                 The boss list shows a boss's note grey under it.
---   "Karte"       where the instance has a map: shows or hides the small dungeon map (DungeonMapWindow.lua, F-291);
---                 a right click opens the part Karte of the page
--- In a map of several dungeons (the Scarlet Monastery's four wings, the halves of Blackrock Spire; F-174,
--- D-106) the bar names the client's instance and lists the bosses and quests of all of them until the
--- first kill tells which one the character is in; from then on that one, with its own name.
--- The lists are the bar's own small panel (AmisiaDungeonBarList) under it, closed by a second click,
--- Escape and leaving the instance. The close circle hides the bar until the next entry, "Dungeon-Leiste
--- zeigen" in the minimap menu, "Leiste zeigen" on the page Dungeons or `/amisia leiste`. A view on other
--- modules: no data of its own, nothing sent. A plain frame without
--- protected calls, built the first time it shows (also in a fight after a /reload). Its place in
--- settings.dungeonBar, reset by "Fensterposition zurücksetzen".
--- With another addon loaded that shows a dungeon's bosses and run time itself (DBar.OtherAddon, F-205,
--- D-131) and dungeonbar.others on, "Bosse" and "Zeit" give way and the window "Lauf-Zeiten" does not
--- open by itself (DBar.Yield); quests and route stay, the clock still measures.
+-- The dungeon bar (F-168, D-98, AmisiaDungeonBar, T.DUNGEONBAR): a small movable bar inside a dungeon the facts know (ns.Runs.Here;
+-- raids only with dungeonbar.raids). The instance name (drag handle) plus segments, each only when it has something to show: Bosse
+-- (click opens the boss, right click marks it, BossMarks.lua), Quests (ns.DungeonQuests), Zeit (RunTimes.lua), Route (Routes.lua),
+-- Notiz (DungeonNotes.lua, F-212), Karte (DungeonMapWindow.lua, F-291). On a multi-dungeon map (F-174, D-106) it lists all dungeons
+-- until the first kill. Lists are its own panel (AmisiaDungeonBarList). A view on other modules: no data, nothing sent. Plain frame,
+-- no protected calls, built on first show, also in a fight. Place in settings.dungeonBar. With another bosses/time addon loaded
+-- and dungeonbar.others on, "Bosse" and "Zeit" give way (DBar.OtherAddon, DBar.Yield; F-205, D-131).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -51,14 +27,10 @@ local open           -- the segment whose list shows
 local override       -- { entry = R.entry, show = true/false }: the close circle or /amisia leiste for this entry
 local dirty = false
 
----------------------------------------------------------------------------
--- What the bar shows (each a view on another module)
----------------------------------------------------------------------------
 local function isRaid(k) return ns.Dungeons ~= nil and ns.Dungeons.IsRaid(k) and true or false end
 
--- The key of the instance stood in (Runs.lua's), whether it is sure, and the keys of its map; nil
--- outside or in an instance the facts lack. While a map of several dungeons does not tell which one
--- (no kill since entering, D-106), a running clock's key of the same map stands in for the guess.
+-- Key of the instance stood in (Runs.lua's), whether it is sure, and its map's keys; nil outside. Before the first
+-- kill in a multi-dungeon map (D-106) a running clock's key of the same map stands in.
 function DBar.Here()
     local k, sure, keys = R.Here()
     if not k then return nil end
@@ -76,10 +48,8 @@ local function shownKeys(k)
     return { k }
 end
 
--- The bosses of k in the game's order: { { i, name, killed, marked, next, bonus } }, killed count, total; nil
--- without an order. A boss counts as killed only when the facts know its encounter. The next one is the first alive;
--- with marks (F-294) the first marked one alive, none once all the marked ones are dead. A bonus boss (F-343) counts
--- in neither number and is the next one only when marked.
+-- Bosses of k in game order: { { i, name, killed, marked, next, bonus } }, killed, total; nil without an order.
+-- Next = first alive, or first marked alive with marks (F-294). A bonus boss (F-343) is uncounted, next only if marked.
 function DBar.Bosses(k)
     local f = R.Fact(k)
     local order = f and type(f.order) == "table" and #f.order > 0 and f.order or nil
@@ -100,9 +70,8 @@ function DBar.Bosses(k)
     return out, n, m
 end
 
--- The quests of dungeon k the character has or can still get (not done, not gone): { { q, state } },
--- ready ones first, then those in the log, open, locked; the count of ready ones. Raids: none (their
--- page has no quest journal).
+-- Quests of dungeon k the character has or can still get: { { q, state } }, ready ones first, then log, open, locked;
+-- plus the ready count. Raids: none.
 local RANK = { ready = 1, active = 2, open = 3, locked = 4 }
 function DBar.Quests(k)
     if not k or isRaid(k) or not ns.DungeonQuests then return {}, 0 end
@@ -130,7 +99,6 @@ function DBar.Quests(k)
     return out, ready
 end
 
--- The running clock in k's instance: the seconds so far and the clock's key, or nil.
 function DBar.Clock(k)
     local RT = ns.RunTimes
     if not RT then return nil end
@@ -148,11 +116,8 @@ function DBar.Route()
     return f.i, #f.stops, f
 end
 
----------------------------------------------------------------------------
--- Another addon that shows bosses and time (F-205, D-131)
----------------------------------------------------------------------------
--- Their folder names in lower case; a loaded addon whose folder starts with one counts. The only place
--- that names them (D-05, exception of 2026-11-14); the game's texts say "ein anderes Addon".
+-- Another addon that shows bosses and time (F-205, D-131): folder names in lower case, a prefix match counts. The only
+-- place that names them (D-05, exception of 2026-11-14); game texts say "ein anderes Addon".
 local OTHER_DUNGEON_ADDONS = { "foreverdungeonjournal", "fojjicore" }
 local other          -- the folder of a loaded one, false for none, nil: not looked yet
 
@@ -173,7 +138,6 @@ local function findOther()
     return false
 end
 
--- The folder of a loaded addon that shows a dungeon's bosses and time itself, or nil.
 function DBar.OtherAddon()
     if other == nil then other = findOther() end
     return other or nil
@@ -184,9 +148,6 @@ function DBar.Yield()
     return ns.Get("dungeonbar.others") ~= false and DBar.OtherAddon() ~= nil
 end
 
----------------------------------------------------------------------------
--- The place
----------------------------------------------------------------------------
 local function windowState()
     if not AmisiaDB then return nil end
     AmisiaDB.settings = AmisiaDB.settings or {}
@@ -204,9 +165,6 @@ function ns.ResetDungeonBarPosition()
     place()
 end
 
----------------------------------------------------------------------------
--- The list under the bar
----------------------------------------------------------------------------
 local function listRow(i)
     local r = CreateFrame("Button", nil, list)
     r:SetHeight(S.ROW_H)
@@ -240,21 +198,18 @@ local function buildList()
     list.rows = {}
     list:Hide()
     list:SetScript("OnHide", function() open = nil end)
-    -- Escape closes the list (not the bar)
     if UISpecialFrames then tinsert(UISpecialFrames, "AmisiaDungeonBarList") end
     return list
 end
 
 local function say(ok, why) if not ok and why then ns.msg(why) end end
 
--- The entries of a segment's list: { text, note, run = fn(button) }.
 local entriesOf = {}
 function entriesOf.bosses(k)
     local out = {}
     local keys = shownKeys(k)
     for _, sk in ipairs(keys) do
         if #keys > 1 then
-            -- a candidate of a map of several (D-106): its name as a head
             local f = R.Fact(sk)
             out[#out + 1] = { text = GOLD .. (f and ns.Dungeons.Name(f) or sk) .. "|r", note = "", head = sk }
         end
@@ -271,7 +226,6 @@ function entriesOf.bosses(k)
         else
             full[#full + 1] = DBar.BossEntry(b.key, b)
             marked = marked or b.marked
-            -- its own note grey under it (F-212)
             local t = NT and NT.Boss(b.key, NT.BossKey(b.key, b.i, b.name)) or ""
             if t ~= "" then
                 for _, line in ipairs(DBar.Wrap(t, S.LIST_W - 2 * S.PAD - 4 - S.NOTE_INDENT)) do
@@ -288,7 +242,6 @@ function entriesOf.bosses(k)
     return full
 end
 
--- The list entry of boss b (DBar.Bosses) of key k.
 function DBar.BossEntry(k, b)
     local i = b.i
     local name = ("%d. %s"):format(i, b.name)
@@ -298,7 +251,6 @@ function DBar.BossEntry(k, b)
     elseif b.next then
         text, note = GOLD .. name .. "|r", L["als Nächstes"]
     elseif b.bonus then
-        -- a bonus boss (F-343): the clear does not need it
         text, note = name, GREY .. L["Bonus-Boss"] .. "|r"
     else
         text, note = name, ""
@@ -451,7 +403,6 @@ local function fillList()
     list:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -S.LIST_GAP)
 end
 
--- Opens the list of segment which, or closes it when it shows already (a second click).
 function DBar.Toggle(which)
     if not (bar and bar:IsShown() and entriesOf[which]) then return false end
     buildList()
@@ -476,9 +427,6 @@ local function closeList()
     open = nil
 end
 
----------------------------------------------------------------------------
--- The bar
----------------------------------------------------------------------------
 local TIPS = {
     bosses = { L["Bosse##Leiste"], L["Die Bosse dieses Dungeons in der Reihenfolge des Spiels; ein Klick auf einen öffnet ihn auf der Seite, ein Rechtsklick markiert ihn als Ziel."] },
     quests = { L["Quests##Leiste"], L["Die Quests dieses Dungeons, die du hast oder noch bekommen kannst; grün: fertig zum Abgeben. Ein Klick auf eine öffnet ihren Weg im Quest-Journal."] ..
@@ -510,7 +458,6 @@ local function clicked(which, button)
         return
     end
     if which == "note" and button == "RightButton" then
-        -- the first of the shown keys with a note
         local k = key
         for _, sk in ipairs(shownKeys(key)) do
             if ns.DungeonNotes and ns.DungeonNotes.Has(sk) then k = sk break end
@@ -536,11 +483,9 @@ local function build()
     bar:SetFrameStrata("MEDIUM")
     bar:SetClampedToScreen(true)
     bar:SetMovable(true)
-    -- its ground takes the clicks, so none falls through to the world under it
     bar:EnableMouse(true)
     W.Flat(bar, 0, 0, 0, S.SHADE)
     W.Border(bar, T.GOLD[1], T.GOLD[2], T.GOLD[3], 0.5)
-    -- the name: the drag handle
     local h = CreateFrame("Frame", nil, bar)
     h:SetHeight(T.CHIP_H)
     h:EnableMouse(true)
@@ -571,7 +516,6 @@ local function build()
     bar.close:SetPoint("RIGHT", -S.PAD, 0)
     bar.close:Show()
     W.Tooltip(bar.close, L["Leiste schließen"], L["Bis zum nächsten Dungeon oder \"/amisia leiste\"."])
-    -- the clock and the quest log, a few times a second while the bar shows
     local acc = 0
     bar:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate DungeonBar", function(_, elapsed)
         acc = acc + (elapsed or 0)
@@ -582,7 +526,6 @@ local function build()
         elseif bar.seg.time:IsShown() then
             local secs = DBar.Clock(key)
             if secs then
-                -- the bar is laid out again only when the clock's text changed its width
                 local fs = bar.seg.time
                 local w0 = fs.GetStringWidth and fs:GetStringWidth()
                 fs:SetText(L["Zeit %s"]:format(ns.RunTimes.Fmt(secs)))
@@ -600,14 +543,12 @@ DBar.Build = build
 
 local function on(s) return ns.Get("dungeonbar." .. s) ~= false end
 
--- The segments' words for key k: { bosses = text or nil, ... }.
 function DBar.Texts(k)
     local out = {}
     local yield = DBar.Yield()
     if on("bosses") and not yield then
         local keys = shownKeys(k)
         if #keys > 1 then
-            -- not known yet which dungeon of the map (D-106): how many bosses the candidates have
             local m = 0
             for _, sk in ipairs(keys) do
                 local _, _, mm = DBar.Bosses(sk)
@@ -669,15 +610,12 @@ function DBar.Refresh()
         end
     end
     layout()
-    -- an open list follows; one whose segment went closes
     if open then
         if texts[open] then fillList() else closeList() end
     end
 end
 
----------------------------------------------------------------------------
 -- Showing and hiding
----------------------------------------------------------------------------
 -- Whether the bar shows in k now: the close circle or /amisia leiste for this entry, else the settings.
 local function wanted(k)
     if not k then return false end
@@ -701,7 +639,6 @@ function DBar.Update()
     key, cands = k, c
     DBar.Refresh()
     if not bar:IsShown() then
-        -- at its saved place (a frame moved within the session stands there already)
         place()
         bar:Show()
     end
@@ -709,11 +646,9 @@ end
 
 function DBar.Shown() return bar ~= nil and bar:IsShown() and key or nil end
 
--- The close circle: hidden until the next entry or /amisia leiste.
 function DBar.Close()
     override = { entry = R.entry, show = false }
     DBar.Update()
-    -- the page Dungeons offers "Leiste zeigen" now
     if ns.CurrentPage and ns.CurrentPage() == "dungeons" and ns.Refresh then ns.Refresh() end
 end
 
@@ -745,7 +680,6 @@ end
 
 local function soon() dirty = true end
 
--- each loading screen looks for the other addons again (one loaded on demand since)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() other = nil; DBar.Update() end)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", function() DBar.Update() end)
 ns.Listen("RUN", function() if bar then DBar.Update() end end)
@@ -756,7 +690,6 @@ ns.Listen("RUNTIMES", function(what)
 end)
 ns.Listen("ROUTES", function(what) if key and what == "follow" then DBar.Refresh() end end)
 ns.Listen("GROUP_QUESTS", function() if key then dirty = true end end)
--- at once: the list answers the click
 ns.Listen("BOSS_MARKS", function() if key then DBar.Refresh() end end)
 ns.Listen("DUNGEON_NOTES", function() if key then dirty = true end end)
 for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP" }) do
@@ -790,7 +723,6 @@ ns.RegisterSettings{ key = "dungeonbar", label = L["Dungeon-Leiste"], order = 53
       tip = L["Ist ein anderes Addon geladen, das die Bosse und die Zeit eines Dungeons selbst zeigt, lässt Amisia \"Bosse\" und \"Zeit\" in der Leiste weg und öffnet das Fenster \"Lauf-Zeiten\" nicht von selbst. Gemessen wird weiter, die Zeiten stehen auf der Seite."] },
 } }
 
--- for the tests
 function DBar._reset()
     override, open, dirty, cands, other = nil, nil, false, nil, nil
     if list then list:Hide() end

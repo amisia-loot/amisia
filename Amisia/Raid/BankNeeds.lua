@@ -1,39 +1,32 @@
--- Amisia guild bank needs: officers set a minimum stock per material (and an optional target), the
--- list goes to the guild by addon message and only a list from a verified officer counts; members
--- pledge donations ("Spenden zusagen"), the pledges reach every Amisia client of the guild and
--- expire after some days. The shortfalls (the last guild bank count against the needs) feed the
--- Bank page, a text for the chat or Discord and the BQ and BP lines of the export.
---
--- Why addon messages and not a pasted text block: the needs change often and members have to see
--- them without anybody pasting anything; the trust rules of the sync (Trust.lua: the sender as the
--- server names it, its rank from the guild roster) already decide who is an officer.
---
+-- Amisia guild bank needs: officers set a minimum stock per material (and an optional target); the list goes to the guild by
+-- addon message and only a verified officer's list counts (Trust.lua: sender and rank from the roster). Members pledge
+-- donations ("Spenden zusagen"); pledges reach every client and expire after some days. Shortfalls (the last guild bank count
+-- against the needs) feed the Bank page, a chat/Discord text and the BQ and BP export lines. Addon messages, not a pasted block,
+-- because needs change often and members must see them without anybody pasting.
 -- Messages (Comm.lua checks their fields):
---   GN <rev> <part> <parts> <set by> <id:min:target,...|->  the list of an officer, in parts of 8
---   GQ <rev>                     "who has a newer list?" (after the login); officers answer GN by
---                                whisper, members answer an asking officer with their own pledges
---   GP <itemID> <count> <epoch>  a pledge (count 0 takes it back), first-hand only
--- Stored in AmisiaDB.bankNeeds = { rev, by, list = { [id] = { min, target } } } and
--- AmisiaDB.bankPledges = { { name, item, count, t } }.
+-- GN <rev> <part> <parts> <set by> <id:min:target,...|->  an officer's list, in parts of 8
+-- GQ <rev>   "who has a newer list?" after login; officers answer GN by whisper, members answer an asking officer with pledges
+-- GP <itemID> <count> <epoch>  a pledge (count 0 takes it back), first-hand only
+-- Stored in AmisiaDB.bankNeeds = { rev, by, list = { [id] = { min, target } } } and AmisiaDB.bankPledges = { { name, item, count, t } }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local MAX_NEEDS = 40          -- materials with a need at most (the size of the material list)
-local PER_PART = 8            -- needs in one GN message (8 * 19 bytes + the head stay below 250; 40 / 8 = 5 parts, as Comm.lua allows)
+local MAX_NEEDS = 40
+local PER_PART = 8  -- needs in one GN message (8 * 19 bytes + head stay below 250; 5 parts as Comm.lua allows)
 local MAX_COUNT = 99999
 local MAX_PLEDGES = 200
-local PER_NAME = MAX_NEEDS    -- pledges of one name at most (one per needed material)
-local LINE_GAP = 60           -- seconds between two chat lines about the pledges of one name
+local PER_NAME = MAX_NEEDS
+local LINE_GAP = 60
 local FUTURE = 86400          -- a received revision may run this far ahead of the own clock
-local SEND_AFTER = 2          -- seconds a change waits, so several changes go out as one list
-local ASK_AFTER, ASK_SPREAD = 25, 20   -- the question after the login
-local PART_WAIT = 30          -- seconds a list waits for its missing parts
+local SEND_AFTER = 2
+local ASK_AFTER, ASK_SPREAD = 25, 20
+local PART_WAIT = 30
 
 local DB
 local sendPending = false
-local incoming = {}           -- sender (lower case) -> { rev, n, parts, at }
-local lineAt = {}             -- pledger (lower case) -> GetTime() of the last chat line about it
+local incoming = {}
+local lineAt = {}
 
 local function msg(text) if ns.msg then ns.msg(text) end end
 local function now() return math.floor(time()) end
@@ -55,15 +48,11 @@ local function changed()
     if ns.Refresh then ns.Refresh() end
 end
 
----------------------------------------------------------------------------
--- The saved list
----------------------------------------------------------------------------
 local function needs()
     if not DB then return { rev = 0, list = {} } end
     return DB.bankNeeds
 end
 
--- { rev, by, list = { [itemID] = { min, target } } }; an empty list before anything was set.
 function ns.BankNeeds() return needs() end
 
 local function cleanList(list)
@@ -81,14 +70,11 @@ local function cleanList(list)
     return out
 end
 
--- Drops pledges that ran out (pledgeDays), are broken or name a material without a need (once a list
--- is known); keeps
--- PER_NAME per name and MAX_PLEDGES in all (above that the oldest of the name with the most go, so
--- one name never pushes out the pledges of the others).
+-- Drops pledges that ran out (pledgeDays), are broken, or name a material without a need (once a list is known); keeps PER_NAME per
+-- name and MAX_PLEDGES in all (the oldest of the name with the most go, so one name never pushes out the others).
 local function prunePledges()
     if not DB then return end
     local keep, limit = {}, now() - pledgeDays() * 86400
-    -- (before any list arrived nothing is dropped for its material)
     local n = DB.bankNeeds
     local list = type(n) == "table" and (tonumber(n.rev) or 0) > 0 and n.list or nil
     for _, p in ipairs(DB.bankPledges) do
@@ -97,7 +83,6 @@ local function prunePledges()
             keep[#keep + 1] = p
         end
     end
-    -- newest first: what goes is taken from the end of a name's list
     table.sort(keep, function(a, b)
         if a.t ~= b.t then return a.t > b.t end
         if a.item ~= b.item then return a.item < b.item end
@@ -142,9 +127,6 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.BankNeedsLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
--- Sending the list
----------------------------------------------------------------------------
 local function entries()
     local ids = {}
     for id in pairs(needs().list) do ids[#ids + 1] = id end
@@ -182,8 +164,7 @@ local function scheduleSend()
     end)
 end
 
--- Sets the need of a material (an officer): min and target as counts, target 0 or nil for none;
--- 0 and 0 take the need away. Returns ok and the reason.
+-- Sets the need of a material (an officer): min and target as counts, target 0 or nil for none; 0 and 0 remove it. Returns ok, reason.
 function ns.SetBankNeed(id, min, target)
     if not DB then return false, L["Amisia ist noch nicht geladen."] end
     if not ns.IsOfficerView() then return false, L["Den Bedarf der Gildenbank setzen nur Offiziere."] end
@@ -214,9 +195,6 @@ function ns.SetBankNeed(id, min, target)
     return true
 end
 
----------------------------------------------------------------------------
--- Receiving a list
----------------------------------------------------------------------------
 local function parseEntries(text, into)
     if text == "-" then return true end
     for e in (text .. ","):gmatch("([^,]*),") do
@@ -271,17 +249,13 @@ ns.CommOn("GN", function(sender, f)
     end)
 end)
 
----------------------------------------------------------------------------
--- Pledges
----------------------------------------------------------------------------
 local function findPledge(name, id)
     for i, p in ipairs(DB.bankPledges) do
         if p.item == id and ns.SameName(p.name, name) then return p, i end
     end
 end
 
--- Stores a pledge (count 0 removes it); t decides between two of the same name and item. Returns
--- true when something changed.
+-- Stores a pledge (count 0 removes it); t decides between two of the same name and item. Returns true when something changed.
 local function storePledge(name, id, n, t)
     local p, i = findPledge(name, id)
     if p and t < (p.t or 0) then return false end
@@ -300,7 +274,6 @@ local function storePledge(name, id, n, t)
     return true
 end
 
--- The active pledges: { name, item, count, t, expires }, by material, then oldest first.
 function ns.BankPledgeList()
     if not DB then return {} end
     prunePledges()
@@ -321,7 +294,7 @@ local function sendPledge(p, chan, target)
         { key = "GP:" .. p.item .. ":" .. tostring(target or ""), ttl = 300, low = chan == "WHISPER" or nil })
 end
 
--- The own pledge for a needed material: n pieces, 0 takes it back. Returns ok and the reason.
+-- The own pledge for a needed material: n pieces, 0 takes it back. Returns ok, reason.
 function ns.PledgeBankNeed(id, n)
     if not DB then return false, L["Amisia ist noch nicht geladen."] end
     id, n = itemId(id), count(n)
@@ -334,7 +307,7 @@ function ns.PledgeBankNeed(id, n)
     return true
 end
 
--- An officer ticks a pledge off (the donation came in, or it will not): on this client only.
+-- An officer ticks a pledge off (donation came in, or will not): on this client only.
 function ns.RemovePledge(name, id)
     if not DB then return false end
     local p, i = findPledge(name, tonumber(id))
@@ -355,8 +328,7 @@ ns.CommOn("GP", function(sender, f)
     if not id or not n or not t then return end
     t = math.min(t, now())
     if n > 0 and t < now() - pledgeDays() * 86400 then return end
-    -- only for a material with a need (a pledge for anything else would push out real ones); before any
-    -- list arrived it is kept, as prunePledges keeps it
+    -- only for a material with a need (else a pledge would push out real ones); before any list arrived it is kept, as prunePledges keeps it
     if n > 0 and (needs().rev or 0) > 0 and not needs().list[id] then return end
     ns.TrustWait(name, "member", function(ok)
         if not ok then return end
@@ -365,7 +337,6 @@ ns.CommOn("GP", function(sender, f)
         if not storePledge(name, id, n, t) then return end
         changed()
         if n > 0 and had ~= n and ns.IsOfficerView() then
-            -- one line per pledger and minute
             local low, at = name:lower(), GetTime()
             if not lineAt[low] or at - lineAt[low] >= LINE_GAP then
                 lineAt[low] = at
@@ -375,16 +346,12 @@ ns.CommOn("GP", function(sender, f)
     end)
 end)
 
----------------------------------------------------------------------------
--- The question after the login
----------------------------------------------------------------------------
 function ns.AskBankNeeds()
     if not DB or not inGuild() or not (ns.CommReady and ns.CommReady()) then return false end
     return ns.CommSend("GQ", { tostring(needs().rev or 0) }, "GUILD", nil, { key = "GQ", ttl = 120, low = true }) and true or false
 end
 
--- A delay of 0 to n seconds that differs per character (from its name), so the clients of a guild
--- do not all ask or answer at once; no random numbers (the other parts' jitter keeps its sequence).
+-- A delay of 0 to n seconds that differs per character (from its name), so a guild does not all ask or answer at once; no random numbers.
 local function spread(n) return ns.Spread(n, me()) end
 
 ns.CommOn("GQ", function(sender, f)
@@ -394,7 +361,6 @@ ns.CommOn("GQ", function(sender, f)
     local asked = tonumber(f[1]) or 0
     ns.TrustWait(name, "member", function(ok)
         if not ok then return end
-        -- an officer with a newer list answers with it
         local n = needs()
         -- (an empty list too: a member who missed the clearing still holds the old one)
         if (n.rev or 0) > asked and ns.SelfIsOfficer(true) then
@@ -418,13 +384,8 @@ ns.OnEvent("PLAYER_LOGIN", function()
     C_Timer.After(ASK_AFTER + spread(ASK_SPREAD), function() ns.AskBankNeeds() end)
 end)
 
----------------------------------------------------------------------------
--- Shortfalls and the copy text
----------------------------------------------------------------------------
--- The needed materials against the last guild bank count: { id, min, target, have (nil: not
--- counted), short (missing to the minimum, else to the target), level ("low" below the minimum,
--- "target" below the target, "ok", "unknown" without a count), pledged }; in the order of the
--- material list, then by name.
+-- Shortfalls: the needed materials against the last guild bank count: { id, min, target, have (nil: not counted), short, level
+-- ("low", "target", "ok", "unknown"), pledged }; in material-list order, then by name.
 function ns.BankNeedList()
     local out = {}
     if not DB then return out end
@@ -455,7 +416,6 @@ function ns.BankNeedList()
     return out
 end
 
--- The shortfalls as plain text for the guild chat or Discord, one material per line.
 function ns.BankNeedText()
     local lines = {}
     local bank = DB and DB.bank
@@ -480,7 +440,6 @@ function ns.BankNeedText()
     return table.concat(lines, "\n")
 end
 
--- Whether the needs or pledges changed since the last export that carried them.
 function ns.BankNeedsPending()
     if not DB then return false end
     local mark = DB.exportedNeeds or 0
@@ -490,9 +449,6 @@ function ns.BankNeedsPending()
 end
 
 function ns.MarkBankNeedsExported()
-    -- the revision may run ahead of the clock (several changes in one second)
     if DB then DB.exportedNeeds = math.max(now(), needs().rev or 0) end
 end
--- The setting bank.pledgeDays (how long a pledge counts, on this client) is in the "bank" section
--- of Core.lua.
 end)

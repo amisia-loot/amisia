@@ -1,14 +1,11 @@
--- Amisia trade helper (DECISIONS D-39, spec docs/specs/2026-10-08-loot-abend.md, Teil 1): only for
--- the exceptions of master loot (D-27): an item awarded to someone else (a player, the bank, the
--- disenchanter) that still lies in the own bags and can still be traded. The list "Noch zu
--- übergeben" (Vergaben page, /amisia uebergabe) shows each such copy with its time left, read from
--- the client's tooltip line TradeTimeRemaining (type 36; "Handelszeit unbekannt" without it). Own
--- chat warnings with a sound at 30 and 10 minutes left. When the receiver trades with this
--- character, a small window beside the trade window offers "Amisia: N Items einlegen": a click (a
--- hardware event, never in combat) puts the items into free trade slots; "Handeln" stays the
--- player's. After the trade the copies that left the bags are marked handed over (AmisiaDB.handover,
--- only on this client). Copies are followed by their item GUID (a move between bags keeps the entry),
--- else by item id. Nothing is sent, nothing is automatic, nothing replaces master loot.
+-- Amisia trade helper (D-39, docs/specs/2026-10-08-loot-abend.md, Teil 1): only for the exceptions of master loot (D-27): an item
+-- awarded to someone else (player, bank, disenchanter) that still lies in the own bags and can be traded. The list "Noch zu übergeben"
+-- (Vergaben page, /amisia uebergabe) shows each copy with its time left, read from the tooltip line TradeTimeRemaining (type 36;
+-- "Handelszeit unbekannt" without it). Chat warnings with a sound at 30 and 10 minutes. When the receiver trades with this character, a
+-- small window beside the trade window offers "Amisia: N Items einlegen": a click (hardware event, never in combat) puts the items into
+-- free trade slots; "Handeln" stays the player's. After the trade the copies that left the bags are marked handed over
+-- (AmisiaDB.handover, this client only). Copies are followed by item GUID (a bag move keeps the entry), else by item id. Nothing is
+-- sent, nothing automatic, nothing replaces master loot.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -43,11 +40,6 @@ local function enabled() return ns.Get("trade.enabled") ~= false end
 
 local report = ns.ReportError
 
----------------------------------------------------------------------------
--- The time left: the tooltip line TradeTimeRemaining
----------------------------------------------------------------------------
--- Seconds of one unit word of a duration ("Std.", "Min.", "Sek.", "hours", "min", "sec", "Tage"),
--- nil for any other word.
 local function unitSeconds(u)
     u = (u or ""):lower():gsub("[%p]", "")
     if u == "" then return nil end
@@ -58,8 +50,7 @@ local function unitSeconds(u)
     return nil
 end
 
--- Seconds of a duration as the client writes it in German or English ("1 Std. 59 Min.", "59 Min.",
--- "1 hour 12 minutes", "45 sec", "1:12"); nil when it holds none.
+-- Seconds of a duration as the client writes it in German or English ("1 Std. 59 Min.", "1 hour 12 minutes", "45 sec", "1:12"); nil when none.
 function ns.HandoverParseDuration(text)
     text = ns.Plain(text)
     if type(text) ~= "string" then return nil end
@@ -77,8 +68,7 @@ function ns.HandoverParseDuration(text)
     return any and total or nil
 end
 
--- The duration part of the tooltip line: the %s of the client's BIND_TRADE_TIME_REMAINING; the
--- whole line when the template does not fit (another client, a changed text).
+-- The duration part of the tooltip line: the %s of BIND_TRADE_TIME_REMAINING; the whole line when the template does not fit (another client).
 local template = { src = nil, pat = nil }
 local function durationText(line)
     local tpl = ns.Plain(_G.BIND_TRADE_TIME_REMAINING)
@@ -105,8 +95,7 @@ local function lineType()
     return (type(e) == "table" and tonumber(e.TradeTimeRemaining)) or LINE_TRADE
 end
 
--- The trade time of the item in bag, slot: seconds (nil when unknown) and whether the tooltip has
--- the line at all.
+-- The trade time of the item in bag, slot: seconds (nil when unknown) and whether the tooltip has the line at all.
 local function tradeLeft(bag, slot)
     local api = _G.C_TooltipInfo
     if type(api) ~= "table" or type(api.GetBagItem) ~= "function" then return nil, false, false end
@@ -118,13 +107,9 @@ local function tradeLeft(bag, slot)
             return ns.HandoverParseLine(line.leftText), true, true
         end
     end
-    -- the lines were read and the trade line is not among them
     return nil, false, true
 end
 
----------------------------------------------------------------------------
--- The bags
----------------------------------------------------------------------------
 local function location(bag, slot)
     local IL = _G.ItemLocation
     if type(IL) ~= "table" or type(IL.CreateFromBagAndSlot) ~= "function" then return nil end
@@ -132,8 +117,7 @@ local function location(bag, slot)
     return ok and loc or nil
 end
 
--- The item GUID in bag, slot (nil without the API, for a secret value or an empty slot) and whether
--- the client says it is bound (nil when it cannot tell).
+-- The item GUID in bag, slot (nil without the API, for a secret value or an empty slot) and whether the client says it is bound (nil: cannot tell).
 local function guidAt(bag, slot)
     local loc = location(bag, slot)
     local api = _G.C_Item
@@ -168,13 +152,11 @@ local function lockedAt(bag, slot)
     return info ~= nil and ns.Plain(info.isLocked) == true
 end
 
--- The stack size in bag, slot (1 when the client does not tell).
 local function stackAt(bag, slot)
     local info = slotInfo(bag, slot)
     return info and tonumber(ns.Plain(info.stackCount)) or 1
 end
 
--- Every bag slot (bags 0 to NUM_BAG_SLOTS) for a generic for: bag, slot, the item id there or nil.
 local function eachSlot()
     local last, bag, slot, n = tonumber(_G.NUM_BAG_SLOTS) or 4, 0, 0, nil
     return function()
@@ -187,11 +169,10 @@ local function eachSlot()
     end
 end
 
--- The bag and slot of item id that the cursor holds (its slot is locked while it hangs there), nil when none: the
--- roll window's drop (F-310) when the client gives no place for the cursor's item (user 2026-12-16).
+-- The bag and slot of item id that the cursor holds (its slot is locked while it hangs there), nil when none: the roll window's drop
+-- (F-310) when the client gives no place for the cursor's item.
 function ns.LockedBagSlotOf(id)
     if not (id and C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then return nil end
-    -- only one locked copy says which: two (one in an open trade, say) leave it open
     local fb, fs
     for bag, slot, at in eachSlot() do
         if at == id and lockedAt(bag, slot) then
@@ -202,10 +183,8 @@ function ns.LockedBagSlotOf(id)
     return fb, fs
 end
 
--- Every copy in the bags (0 to NUM_BAG_SLOTS) of the item ids in want: { bag, slot, id, link, guid,
--- left, line, tradeable, readAt }. A copy is tradeable with the trade time line (and time left), or
--- without it unless the client says it is bound (then the time is unknown); a bound copy without the
--- line is not.
+-- Every copy in the bags of the item ids in want: { bag, slot, id, link, guid, left, line, tradeable, readAt }. Tradeable with the trade
+-- time line (and time left), or without it unless the client says it is bound (time unknown); a bound copy without the line is not.
 local function bagCopies(want)
     local out = {}
     if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then return out end
@@ -223,9 +202,8 @@ local function bagCopies(want)
     return out
 end
 
--- The items in the bags that still show a trade time (looted bound, tradeable for a while: the raid's drops), green and
--- better, each { bag, slot, id, link, left = seconds or nil } (the roll window's list "Noch zu verrollen", F-310).
--- An item without the trade line (bound on equip) is not among them: in the bags it looks like any own item.
+-- The items in the bags that still show a trade time (looted bound: the raid's drops), green and better, each { bag, slot, id, link,
+-- left } (the roll window's list "Noch zu verrollen", F-310). An item without the trade line (BoE) is not among them.
 function ns.BagTradeTimed()
     local out = {}
     if not (C_Container and C_Container.GetContainerNumSlots and C_Container.GetContainerItemID) then return out end
@@ -252,17 +230,13 @@ function ns.BagTradeable(bag, slot)
     return (line and not (left and left <= 0)) or (not line and bound ~= true) or false
 end
 
----------------------------------------------------------------------------
--- The awards: which copies belong to whom
----------------------------------------------------------------------------
 local function saved()
     if not AmisiaDB then return nil end
     if type(AmisiaDB.handover) ~= "table" then AmisiaDB.handover = {} end
     return AmisiaDB.handover
 end
 
--- On ADDON_LOADED (and in tests): the marks checked field by field, older than 3 days dropped, at
--- most 200 (the newest kept).
+-- On ADDON_LOADED (and in tests): marks checked field by field, older than 3 days dropped, at most 200 (the newest kept).
 function ns.HandoverLoaded(root)
     if type(root) ~= "table" then return end
     local src = type(root.handover) == "table" and root.handover or {}
@@ -285,8 +259,7 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.HandoverLoaded(AmisiaDB) end
 end)
 
--- The receiver of an award: the player, or the bank or disenchant character (the award's name, else
--- the one of the settings); nil when nobody is named.
+-- The receiver of an award: the player, or the bank or disenchant character (the award's name, else the settings'); nil when nobody is named.
 local function receiverOf(a)
     if a.to == "bank" or a.to == "de" then
         local n = (type(a.name) == "string" and a.name ~= "-") and a.name
@@ -309,7 +282,6 @@ local function keyOf(s, a)
     return rk .. "/" .. a.id
 end
 
--- Whether the award of key is marked handed over on this client.
 local function handed(key)
     local db = AmisiaDB and type(AmisiaDB.handover) == "table" and AmisiaDB.handover
     return db and db[key] ~= nil or false
@@ -320,7 +292,6 @@ function ns.HandedOver(s, a)
     return key and handed(key) or false
 end
 
--- The living awards of the last two hours (and a bit): { key, s, a, item, to, by }.
 local function recentAwards(t)
     local out = {}
     local act = ns.Active and ns.Active()
@@ -341,8 +312,7 @@ local function recentAwards(t)
     return out
 end
 
--- How many loot lines of the raid show name receiving item from time from on (master loot straight
--- to the receiver: that copy never was in these bags).
+-- How many loot lines of the raid show name receiving item from time from on (master loot straight to the receiver: that copy never was in these bags).
 local function lootLines(s, name, item, from)
     local n = 0
     for _, list in ipairs({ s.items or {}, s.loot or {} }) do
@@ -353,8 +323,8 @@ local function lootLines(s, name, item, from)
     return n
 end
 
--- The open awards: to someone else, not marked, not run out, not delivered by a loot line; and per
--- item how many recent awards are this character's own (their copies are not handed over).
+-- The open awards: to someone else, not marked, not run out, not delivered by a loot line; and per item how many recent awards are this
+-- character's own (their copies are not handed over).
 local function openAwards(t)
     local my = me()
     local open, mine = {}, {}
@@ -362,7 +332,6 @@ local function openAwards(t)
     for _, c in ipairs(recentAwards(t)) do
         if c.to and my and ns.SameName(c.to, my) then
             mine[c.item] = (mine[c.item] or 0) + 1
-        -- group loot lies in its winner's bags already (F-307)
         elseif c.to and not handed(c.key) and not expired[c.key] and not ns.GroupAward(c.a) then
             local g = c.s.id .. "\t" .. c.item .. "\t" .. c.to:lower()
             groups[g] = groups[g] or {}
@@ -370,7 +339,6 @@ local function openAwards(t)
         end
     end
     for _, list in pairs(groups) do
-        -- the first n awards of a receiver and item came by master loot (n loot lines)
         local first = list[1]
         local n = lootLines(first.s, first.to, first.item, first.t - LOOT_SLACK)
         for i, c in ipairs(list) do
@@ -381,15 +349,13 @@ local function openAwards(t)
     return open, mine
 end
 
--- The seconds a copy has left now (nil: unknown).
 local function leftOf(copy)
     if not copy or not copy.left then return nil end
     return copy.left - (now() - copy.readAt)
 end
 
--- Gives every open award a tradeable copy: the one its GUID was given before, else (oldest award
--- first) a free copy with the least time left. The copies of the own awards stay out (as many as
--- the own awards of that item).
+-- Gives every open award a tradeable copy: the one its GUID was given before, else (oldest award first) a free copy with the least
+-- time left. The copies of the own awards stay out (as many as the own awards of that item).
 local function assign(open, mine, copies)
     local byItem = {}
     for _, c in ipairs(copies) do
@@ -410,7 +376,6 @@ local function assign(open, mine, copies)
     end
     for _, item in ipairs(items) do
         local pool, list = byItem[item] or {}, items[item]
-        -- a copy that cannot be traded any more ends its award (told once, below)
         local budget = 0
         for _, c in ipairs(pool) do if c.tradeable then budget = budget + 1 end end
         budget = budget - (mine[item] or 0)
@@ -464,9 +429,6 @@ local function toText(e)
     return e.to
 end
 
----------------------------------------------------------------------------
--- The scan: the list, the warnings, the end of the trade time
----------------------------------------------------------------------------
 local refreshHelper
 
 local function warn(e)
@@ -528,8 +490,6 @@ local function scan()
                     listed[e.key] = true
                 end
             end
-            -- an entry of the last scan whose copy is still here but can no longer be traded ran out
-            -- (a copy that left the bags just leaves the list)
             for _, b in ipairs(before) do
                 if not listed[b.key] and not expired[b.key] and not handed(b.key) then
                     for _, c in ipairs(copies) do
@@ -544,7 +504,6 @@ local function scan()
             end
         end
     end
-    -- shortest time first; an unknown time after the known ones, oldest award first
     table.sort(out, function(x, y)
         local lx, ly = x.left or math.huge, y.left or math.huge
         if lx ~= ly then return lx < ly end
@@ -572,15 +531,13 @@ local function queueScan()
     end)
 end
 
--- The open hand-overs (a fresh scan), shortest time first. Tests and the page.
 function ns.HandoverList()
     scan()
     return entries
 end
 
--- How many copies a round from the bags has (ItemClicks.lua): the tradeable ones less those awarded to
--- someone, at least 1 (an award of the own may mean a copy worn long ago); 0 when every copy waits for
--- someone else's trade. A stack is one copy.
+-- How many copies a round from the bags has (ItemClicks.lua): the tradeable ones less those awarded to someone, at least 1 (an award of
+-- the own may mean a copy worn long ago); 0 when every copy waits for someone else's trade. A stack is one copy.
 function ns.BagRollCopies(id)
     local n, stack = 0, false
     for _, c in ipairs(bagCopies({ [id] = true })) do
@@ -589,7 +546,6 @@ function ns.BagRollCopies(id)
             stack = stack or c.count > 1
         end
     end
-    -- only while the trade helper runs are handed over items known
     local waits = 0
     for _, e in ipairs(enabled() and ns.HandoverList() or {}) do
         if e.item == id then waits = waits + 1 end
@@ -602,8 +558,8 @@ function ns.BagRollCopies(id)
     return math.max(1, n - taken)
 end
 
--- The copies of an item in the bags that no award or hand-over waits for (the roll window's list, F-310): unlike
--- ns.BagRollCopies never at least 1, so an item given away from the bags drops out of the list. A stack counts once.
+-- The copies of an item in the bags that no award or hand-over waits for (roll window list, F-310): unlike ns.BagRollCopies never at least 1,
+-- so an item given away from the bags drops out. A stack counts once.
 function ns.BagFreeCopies(id)
     local n, stack = 0, false
     for _, c in ipairs(bagCopies({ [id] = true })) do
@@ -624,7 +580,6 @@ function ns.BagFreeCopies(id)
     return math.max(0, n - math.max(taken, waits))
 end
 
--- Whether a tradeable copy of an item lies in the bags (the hand-out after a round, RollFrame.lua).
 function ns.BagHolds(id)
     for _, c in ipairs(bagCopies({ [id] = true })) do
         if c.tradeable then return true end
@@ -632,17 +587,14 @@ function ns.BagHolds(id)
     return false
 end
 
--- The open hand-overs of the last scan (the page; the bags and the clock scan again).
 function ns.HandoverEntries() return entries end
 
--- The seconds entry e has left now; nil when the time is unknown.
 function ns.HandoverLeft(e)
     if not e then return nil end
     if e.copy and e.copy.left then return leftOf(e.copy) end
     return e.left
 end
 
--- The time left as the list shows it: "noch 1:12 h", "noch 25 min", "Handelszeit unbekannt".
 function ns.HandoverLeftText(e)
     local left = ns.HandoverLeft(e)
     if not left then return L["Handelszeit unbekannt"] end
@@ -664,9 +616,6 @@ ns.Listen("SETTING", function(path)
     if type(path) == "string" and path:find("^trade%.") then queueScan() end
 end)
 
----------------------------------------------------------------------------
--- The trade window
----------------------------------------------------------------------------
 local function partnerName()
     if type(UnitName) ~= "function" then return nil end
     local n, second = UnitName("NPC")
@@ -687,7 +636,6 @@ local function forPartner(partner)
     return out
 end
 
--- The entries for the partner whose copy is not in the trade yet.
 local function waiting(partner)
     local out = {}
     for _, e in ipairs(forPartner(partner)) do
@@ -702,8 +650,7 @@ local function tradeLink(i)
     return type(link) == "string" and link or nil
 end
 
--- The first trade slot that is empty and not taken by this click: the slots answer only after the
--- server (TRADE_PLAYER_ITEM_CHANGED), so a slot just filled still reads empty.
+-- The first trade slot that is empty and not taken by this click: slots answer only after the server (TRADE_PLAYER_ITEM_CHANGED), so a just filled slot reads empty.
 local function freeTradeSlot(taken)
     for i = 1, MAX_SLOTS do
         if not taken[i] and not tradeLink(i) then return i end
@@ -715,8 +662,7 @@ local function cursorHolds()
     return type(CursorHasItem) == "function" and ns.Plain(CursorHasItem()) and true or false
 end
 
--- Where the copy of e lies now: its GUID's place (the bags may have changed since the scan), else
--- the scanned place when the item there is still that item.
+-- Where the copy of e lies now: its GUID's place (the bags may have changed), else the scanned place when the item there is still that item.
 local function locate(e)
     local c = e.copy
     if c.guid then
@@ -731,15 +677,14 @@ local function locate(e)
     return nil
 end
 
--- What the check after the trade needs of an entry's copy (at TRADE_SHOW and when Amisia puts it in).
 local function tradeCopy(e, bag, slot, count)
     local c = e.copy
     return { guid = c.guid, item = e.item, bag = bag or c.bag, slot = slot or c.slot,
              count = count or c.count or 1, to = e.to, a = e.a }
 end
 
--- The click on "Amisia: N Items einlegen": the partner's items one after another into free trade
--- slots. Never in combat; nothing while the cursor holds something. Of a stack only one goes in.
+-- The click on "Amisia: N Items einlegen": the partner's items one after another into free trade slots. Never in combat; nothing while the cursor
+-- holds something. Of a stack only one goes in.
 local function insert()
     if not trade or not trade.partner then return end
     if InCombatLockdown and InCombatLockdown() then
@@ -764,11 +709,9 @@ local function insert()
             else
                 C_Container.PickupContainerItem(bag, bslot)
             end
-            -- the client did not hand it over (a locked slot): not put in, the next one
             if cursorHolds() then
                 ClickTradeButton(slot)
                 if cursorHolds() then
-                    -- the trade window did not take it: back into the bag, stop
                     if type(ClearCursor) == "function" then ClearCursor() end
                     break
                 end
@@ -847,7 +790,6 @@ refreshHelper = function()
     helper:Show()
 end
 
--- The item ids in the own trade slots now (for the check after the trade).
 local function snapshotSlots()
     if not trade then return end
     local ids = {}
@@ -863,7 +805,6 @@ ns.OnEvent("TRADE_SHOW", function()
     if not enabled() then return end
     local ok, err = pcall(scan)
     if not ok then report(err) end
-    -- the copies in the bags now: what is missing after the trade left with it
     trade.copies = {}
     for _, e in ipairs(entries) do trade.copies[e.key] = tradeCopy(e) end
     refreshHelper()
@@ -878,8 +819,8 @@ ns.OnEvent("TRADE_ACCEPT_UPDATE", function()
     snapshotSlots()
 end)
 
--- "Handel abgeschlossen" ("done") or "Handel abgebrochen" ("cancelled"): the message type's name where
--- the client gives it, else the text; nil for any other message and for a secret value.
+-- "Handel abgeschlossen" ("done") or "Handel abgebrochen" ("cancelled"): the message type's name where the client gives it, else the text;
+-- nil for any other message and for a secret value.
 function ns.TradeResult(kind, text)
     local name
     if type(GetGameMessageInfo) == "function" and ns.Plain(kind) ~= nil then
@@ -895,28 +836,24 @@ function ns.TradeResult(kind, text)
     return nil
 end
 
--- A secret message tells nothing: the bags decide after the trade.
 ns.OnEvent("UI_INFO_MESSAGE", function(kind, text)
     if not trade then return end
     local result = ns.TradeResult(kind, text)
     if result == "done" then trade.done = true elseif result == "cancelled" then trade.cancelled = true end
 end)
 
--- After the trade: the copies that left the bags (as many of an item as the trade held) went with
--- it. Copies of one item cannot be told apart, so they fill the partner's awards of that item first
--- (marked handed over; an award whose copy went instead keeps the partner's copy that stayed); a
--- copy beyond them went to someone else than its award says: a hint, the award stays as it is.
+-- After the trade: the copies that left the bags (as many of an item as the trade held) went with it. Copies of one item cannot be told
+-- apart, so they fill the partner's awards of that item first (marked handed over; an award whose copy went instead keeps the partner's
+-- copy that stayed); a copy beyond them went to someone else than its award says: a hint, the award stays.
 local function verify(tr)
     if not tr.copies or not tr.partner then return end
     local roster = ns.GroupRoster()
-    -- how many of each item the trade held: its slots, at least the copies Amisia put in
     local inTrade, put = {}, {}
     for _, id in ipairs(tr.slots or {}) do inTrade[id] = (inTrade[id] or 0) + 1 end
     for key, c in pairs(tr.copies) do
         if tr.inserted[key] then put[c.item] = (put[c.item] or 0) + 1 end
     end
     for id, k in pairs(put) do inTrade[id] = math.max(inTrade[id] or 0, k) end
-    -- the bags now: per GUID (else place and item) the stack size
     local present = {}
     for bag, slot, id in eachSlot() do
         if id then
@@ -941,7 +878,6 @@ local function verify(tr)
     local any = false
     for _, item in ipairs(items) do
         local group = byItem[item]
-        -- the copies that went: the partner's own first; the partner's awards: those whose copy went first
         local went, awards = {}, {}
         for _, x in ipairs(group) do if x.gone and x.partner then went[#went + 1] = x end end
         for _, x in ipairs(group) do if x.gone and not x.partner then went[#went + 1] = x end end
@@ -953,7 +889,6 @@ local function verify(tr)
                 if db then db[aw.key] = { t = time(), to = tr.partner, g = x.c.guid } end
                 tracked[aw.key] = nil
                 if aw ~= x then
-                    -- x's copy went for the partner's award: x's award takes the copy that stayed
                     tracked[x.key] = aw.c.guid
                 end
                 ns.msg(L["Übergeben: %s an %s."]:format(itemLink({ item = item, copy = {} }), tr.partner))
@@ -983,9 +918,6 @@ ns.OnEvent("TRADE_CLOSED", function()
     end)
 end)
 
----------------------------------------------------------------------------
--- Settings and the command
----------------------------------------------------------------------------
 ns.RegisterSettings{ key = "trade", label = L["Handel-Helfer"], order = 29, group = "raid", pages = { "awards" }, items = {
     { key = "trade.enabled", type = "toggle", label = L["Vergebene Items in deinen Taschen verfolgen"], default = true,
       tip = L["Liegt ein Item, das an jemand anderen vergeben ist, noch handelbar in deinen Taschen, steht es auf der Seite Vergaben unter \"Noch zu übergeben\". Eingelegt wird nur per Knopf am Handelsfenster, nie im Kampf; \"Handeln\" drückst du selbst."] },
@@ -993,7 +925,6 @@ ns.RegisterSettings{ key = "trade", label = L["Handel-Helfer"], order = 29, grou
       values = { { "both", L["bei 30 und 10 Minuten"] }, { "ten", L["nur bei 10 Minuten"] }, { "off", L["aus##Warnungen"] } },
       tip = L["Nur in deinem Chat. Ohne Handelszeit im Tooltip des Items gibt es keine Warnung."] },
     { key = "trade.sound", type = "toggle", label = L["Ton bei einer Warnung"], default = true, tip = L["Spielt einen Ton zu den Warnungen bei 30 und 10 Minuten Restzeit."] },
-    -- F-300: the trades said in the group chat (TradeAnnounce.lua)
     { key = "trade.announce", type = "choice", label = L["Handel im Gruppenchat ansagen"], default = "lead",
       values = { { "lead", L["nur als Lootleitung"] }, { "all", L["immer##Handel"] }, { "off", L["aus##Handel"] } },
       tip = L["Nach einem abgeschlossenen Handel mit jemandem aus der Gruppe sagt eine Zeile, was gegeben und was erhalten wurde. Sagt ein anderes Loot-Addon deine Handel schon an, hier ausschalten."] },

@@ -23,9 +23,8 @@ local function selectedCount()
     return n
 end
 
--- Fills the export box. latestOnly: the newest session. Otherwise the selected sessions, or without
--- a selection every session that is new or changed since its last export. What the box shows counts
--- as exported from then on.
+-- Fills the export box. latestOnly: the newest session; else the selected ones, or every session new or changed since its last export.
+-- What the box shows counts as exported from then on.
 function ns.ShowExport(latestOnly)
     ns.ShowPage("export")
     -- hidden from raiders: nothing is shown, so nothing counts as exported
@@ -41,9 +40,9 @@ function ns.ShowExport(latestOnly)
         onlyNew = true
     end
     if #list == 0 then
-        -- the bank count, the needs and pledges, the bank log (BankPending also covers the last two)
+        -- the bank count, needs and pledges, the bank log (BankPending also covers the last two)
         local bankOnly = onlyNew and ns.BankPending() or (not onlyNew and (ns.Bank() or ns.BankPending()))
-        -- the loot prio edited in game goes to the site on its own too
+        -- the loot prio edited in game goes to the site too
         local prioOnly = ns.LootPrioPending and ns.LootPrioPending() > 0
         if not bankOnly and not prioOnly then
             setExport("")
@@ -67,11 +66,11 @@ function ns.ShowExport(latestOnly)
     ns.Refresh()
 end
 
--- In the tab Raid after the Raid-Archiv it exports from (the bank and the loot prio come along).
+-- In the tab Raid after the Raid-Archiv: exports from it (bank and loot prio come along).
 ns.RegisterPanel{ key = "export", label = "Export", sub = L["Raids und Gildendaten als Text für die Website."], icon = "Interface\\Icons\\INV_Scroll_05", order = 36, group = "raid", officer = true,
     create = function(parent)
         local f = W.Page(parent)
-        -- the head row: what to export, and how much is new; under it what the text is for
+        -- head row: what to export and how much is new
         local top = f:Bands({ "row", "line" })
         local newBtn = W.Button(f, L["Neue und geänderte"], 150, function()
             wipe(ns.RaidSelection)
@@ -99,7 +98,7 @@ ns.RegisterPanel{ key = "export", label = "Export", sub = L["Raids und Gildendat
         area = W.ReadOnlyArea(f, function() return exportText end)
         area:SetPoint("TOPLEFT", 0, top)
         area:SetPoint("BOTTOMRIGHT", 0, f:Bottom())
-        -- over the empty box (in front of it), clicks go through to the box
+        -- over the empty box; clicks go through to the box
         f.empty = f:Empty(nil, area)
         f.empty:SetFrameLevel((area:GetFrameLevel() or 0) + 5)
         f.empty:Set(L["Noch kein Exporttext"], L["\"Neue und geänderte\" füllt das Feld mit allem, was seit dem letzten Export neu ist (Raids, Gildenbank, Loot-Prio); \"Angekreuzte\" mit den Raids, die im Raid-Archiv angekreuzt sind."])

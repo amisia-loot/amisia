@@ -1,7 +1,6 @@
--- Amisia gear planner: the best item per slot a class can get by a given level, from quests,
--- dungeons, crafting, vendors, rare mobs, world drops and the auction house. GearData.lua lists the
--- items and where they come from (tools/build_gear.py), GearWeights.lua the stat weights per class,
--- spec and level. The stats themselves come from the client, because Forever changed many items.
+-- Amisia gear planner: the best item per slot a class can get by a given level, from quests, dungeons, crafting, vendors,
+-- rare mobs, world drops and the auction house. GearData.lua lists the items and sources (tools/build_gear.py), GearWeights.lua
+-- the stat weights per class, spec and level. The stats come from the client, because Forever changed many items.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -9,15 +8,13 @@ local L = ns.L
 local Gear = {}
 ns.Gear = Gear
 
--- A flat copy of a table (the options, before one field changes).
 function Gear.Copy(t)
     local out = {}
     for k, v in pairs(t) do out[k] = v end
     return out
 end
 
--- Hooks OnShow of the client's group loot (roll) frames with fn, each frame once, now and again on
--- PLAYER_ENTERING_WORLD (the frames may come later).
+-- Hooks OnShow of the client's group loot (roll) frames with fn, each frame once, now and again on PLAYER_ENTERING_WORLD (frames may come later).
 function Gear.HookRollFrames(fn)
     local hooked = setmetatable({}, { __mode = "k" })
     local function hook()
@@ -33,14 +30,12 @@ function Gear.HookRollFrames(fn)
     ns.OnEvent("PLAYER_ENTERING_WORLD", hook)
 end
 
--- Level ranges of the overview. An item counts for a range when its level is at most the upper end,
--- and it is scored with the weights of the bracket that upper end lies in.
+-- Level ranges of the overview. An item counts for a range when its level is at most the upper end, scored with the weights of the bracket that end lies in.
 Gear.COLUMNS = {
     { 1, 9 }, { 10, 14 }, { 15, 19 }, { 20, 24 }, { 25, 29 }, { 30, 34 },
     { 35, 39 }, { 40, 44 }, { 45, 49 }, { 50, 54 }, { 55, 59 }, { 60, 60 },
 }
 
--- Rows of the table. inv is the inventory slot of the equipped item.
 Gear.SLOTS = {
     { key = "HEAD", name = L["Kopf"], inv = 1 },
     { key = "NECK", name = L["Hals"], inv = 2 },
@@ -61,7 +56,6 @@ Gear.SLOTS = {
     { key = "RANGED", name = L["Distanz"], inv = 18 },
 }
 
--- equip location (without INVTYPE_) -> the group of rows it competes for
 local GROUP = {
     HEAD = "HEAD", NECK = "NECK", SHOULDER = "SHOULDER", CLOAK = "BACK", CHEST = "CHEST", ROBE = "CHEST",
     WRIST = "WRIST", HAND = "HANDS", WAIST = "WAIST", LEGS = "LEGS", FEET = "FEET", FINGER = "FINGER",
@@ -71,9 +65,8 @@ local GROUP = {
 }
 Gear.GROUP = GROUP
 
--- Who may wear what, from which level (Classic rules: mail for hunters and shamans and plate for
--- warriors and paladins from 40, dual wield for rogues from 10, for warriors and hunters from 20).
--- Armour subclasses: 1 cloth, 2 leather, 3 mail, 4 plate, 6 shield, 7 libram, 8 idol, 9 totem.
+-- Who may wear what, from which level (Classic rules: mail for hunters/shamans and plate for warriors/paladins from 40,
+-- dual wield for rogues from 10, warriors and hunters from 20). Armour subclasses: 1 cloth, 2 leather, 3 mail, 4 plate, 6 shield, 7 libram, 8 idol, 9 totem.
 local ARMOR = {
     WARRIOR = { [1] = 1, [2] = 1, [3] = 1, [4] = 40, [6] = 1 },
     PALADIN = { [1] = 1, [2] = 1, [3] = 1, [4] = 40, [6] = 1, [7] = 1 },
@@ -85,10 +78,9 @@ local ARMOR = {
     WARLOCK = { [1] = 1 },
     DRUID = { [1] = 1, [2] = 1, [8] = 1 },
 }
--- Weapon subclasses: 0 axe, 1 two-hand axe, 2 bow, 3 gun, 4 mace, 5 two-hand mace, 6 polearm, 7 sword,
--- 8 two-hand sword, 10 staff, 13 fist weapon, 15 dagger, 16 thrown, 18 crossbow, 19 wand.
--- The number is the level the class learns the weapon at; Forever teaches druids polearms from 20 and
--- rogues one-hand axes (SkillRaceClassInfo skill 229, SkillLineAbility spell 196).
+-- Weapon subclasses: 0 axe, 1 2h axe, 2 bow, 3 gun, 4 mace, 5 2h mace, 6 polearm, 7 sword, 8 2h sword, 10 staff, 13 fist,
+-- 15 dagger, 16 thrown, 18 crossbow, 19 wand. The number is the level the class learns it at; Forever teaches druids
+-- polearms from 20 and rogues one-hand axes (SkillRaceClassInfo skill 229, SkillLineAbility spell 196).
 local WEAPON = {
     WARRIOR = { [0] = 1, [1] = 1, [2] = 1, [3] = 1, [4] = 1, [5] = 1, [6] = 1, [7] = 1, [8] = 1, [10] = 1, [13] = 1, [15] = 1, [16] = 1, [18] = 1 },
     PALADIN = { [0] = 1, [1] = 1, [4] = 1, [5] = 1, [6] = 1, [7] = 1, [8] = 1 },
@@ -102,9 +94,7 @@ local WEAPON = {
 }
 local DUAL_WIELD = { ROGUE = 10, WARRIOR = 20, HUNTER = 20 }
 local RELIC = { [7] = "PALADIN", [8] = "DRUID", [9] = "SHAMAN" }
--- Index of the first source number in an item row.
 Gear.FIRST_SOURCE = 11
--- Class bits (1 << (classID - 1)), used by class quests and the item rows' class masks
 local CLASS_BIT = { WARRIOR = 1, PALADIN = 2, HUNTER = 4, ROGUE = 8, PRIEST = 16, SHAMAN = 64, MAGE = 128, WARLOCK = 256, DRUID = 1024 }
 Gear.CLASS_BIT = CLASS_BIT
 
@@ -113,11 +103,8 @@ Gear.CLASS_NAMES = {
     SHAMAN = L["Schamane"], MAGE = L["Magier"], WARLOCK = L["Hexenmeister"], DRUID = L["Druide"],
 }
 
----------------------------------------------------------------------------
 -- Stats
----------------------------------------------------------------------------
 
--- C_Item.GetItemStats keys -> scoring keys
 local STAT = {
     ITEM_MOD_STRENGTH_SHORT = "STR", ITEM_MOD_AGILITY_SHORT = "AGI", ITEM_MOD_STAMINA_SHORT = "STA",
     ITEM_MOD_INTELLECT_SHORT = "INT", ITEM_MOD_SPIRIT_SHORT = "SPI",
@@ -143,8 +130,7 @@ local STAT = {
     ITEM_MOD_RESILIENCE_RATING_SHORT = "RES", ITEM_MOD_SPELL_PENETRATION_SHORT = "SPEN",
     EMPTY_SOCKET_RED = "SOCK", EMPTY_SOCKET_YELLOW = "SOCK", EMPTY_SOCKET_BLUE = "SOCK", EMPTY_SOCKET_META = "META",
 }
--- Some clients answer GetItemStats without "_SHORT" for ratings and spell power (Classic engines
--- do), so both spellings map to the same key.
+-- Some clients answer GetItemStats without "_SHORT" for ratings and spell power (Classic engines do), so both spellings map to one key.
 do
     local long = {}
     for k, v in pairs(STAT) do
@@ -155,11 +141,8 @@ do
 end
 Gear.STAT = STAT
 
--- The stat key of a stat name of the data (the client's key without ITEM_MOD_ and _SHORT, or the
--- long spelling), or nil.
 function Gear.StatKey(k) return STAT["ITEM_MOD_" .. k] or STAT[k] end
 
--- Adds a stat text of the data ("STRENGTH=5;RESISTANCE0_NAME=40") to s and returns s.
 local function parseStats(s, text)
     for k, v in text:gmatch("([%w_]+)=([^;]+)") do
         local key = STAT["ITEM_MOD_" .. k] or STAT[k]
@@ -169,11 +152,9 @@ local function parseStats(s, text)
     return s
 end
 
--- Rating needed for 1 % (1 skill point for defence) at level 60. Forever's ratings come from TBC:
--- Lionheart Helm's Classic 2 % crit became 28 crit rating. Below 60 a point of rating is worth
--- more, on TBC's curve (level - 8) / 52; Forever ends at 60, so higher levels count as 60.
--- GearWeights.lua carries the values the build used (corrected by in-game measurements once
--- known); these are the defaults without it.
+-- Rating needed for 1 % (1 skill point for defence) at level 60. Forever's ratings come from TBC (Lionheart Helm's 2 %
+-- crit became 28 rating). Below 60 a point is worth more, on TBC's curve (level - 8) / 52; Forever ends at 60, so higher levels count as 60.
+-- GearWeights.lua carries the values the build used; these are the defaults without it.
 local RATING_60 = { HIT = 10, SHIT = 8, CRIT = 14, HASTE = 10, EXP = 10, DODGE = 12, PARRY = 15, BLOCK = 5, DEF = 1.5 }
 
 local function rating60(kind)
@@ -189,8 +170,7 @@ local function ratingPerPoint(kind, level)
 end
 Gear.RatingPerPoint = ratingPerPoint
 
--- The client's stats of an item (C_Item.GetItemStats), turned into scoring keys, plus the weapon
--- speed and the classes the item is limited to (both only appear in the tooltip).
+-- The client's stats of an item (C_Item.GetItemStats) as scoring keys, plus the weapon speed and the classes the item is limited to (both only in the tooltip).
 function Gear.ReadStats(item)
     local link = type(item) == "number" and ("item:" .. item) or item
     local raw = C_Item.GetItemStats(link)
@@ -203,7 +183,6 @@ function Gear.ReadStats(item)
     local id = type(item) == "number" and item or ns.ItemID(item)
     local row = id and Gear.Item(id)
     if row then
-        -- the generated data knows class limits and weapon speed, which saves a tooltip per item
         if (row[9] or 0) > 0 and s.DPS then s.SPEED = row[9] end
         return s
     end
@@ -218,7 +197,6 @@ function Gear.ReadStats(item)
             end
             local left = line.leftText
             if classesPrefix and classesPrefix ~= "" and type(left) == "string" and left:sub(1, #classesPrefix) == classesPrefix then
-                -- the class names may come coloured
                 local names = left:sub(#classesPrefix + 1):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
                 s.CLASSES = Gear.ParseClasses(names)
             end
@@ -227,14 +205,12 @@ function Gear.ReadStats(item)
     return s
 end
 
--- Data/GearNoSource.lua once built and of the same build (Gear/NoSource.lua builds it; nothing here does).
 local function noSource()
     local N = ns.GearNoSource
     return N and N.Data(false) or nil
 end
 
--- Stats the item scan saw, as GearData.lua keeps them: "STRENGTH=5;RESISTANCE0_NAME=40" (the client's
--- keys without ITEM_MOD_ and _SHORT; STAT knows the long spelling too).
+-- Stats the item scan saw, as GearData.lua keeps them: "STRENGTH=5;RESISTANCE0_NAME=40" (client keys without ITEM_MOD_ and _SHORT).
 function Gear.ScannedStats(id)
     local d = ns.Data("GEAR")
     local text = d and d.ST and d.ST[id]
@@ -249,7 +225,6 @@ function Gear.ScannedStats(id)
     return s
 end
 
--- "Krieger, Paladin" -> { WARRIOR = true, PALADIN = true } with the client's own class names.
 local classByName
 function Gear.ParseClasses(text)
     if not classByName then
@@ -267,7 +242,6 @@ function Gear.ParseClasses(text)
     return next(out) and out or nil
 end
 
--- German names of the scored stats, for the explanation of a score.
 Gear.STAT_LABELS = {
     STR = L["Stärke"], AGI = L["Beweglichkeit"], STA = L["Ausdauer"], INT = L["Intelligenz"], SPI = L["Willenskraft"],
     AP = L["Angriffskraft"], RAP = L["Distanzangriffskraft"], FAP = L["Angriffskraft (Gestalt)"], SPD = L["Zauberschaden"],
@@ -281,13 +255,11 @@ Gear.STAT_LABELS = {
     RES = L["Abhärtungswertung"], SPEN = L["Zauberdurchschlag"], SETB = L["Setbonus"],
 }
 
--- A number in the language's form: whole numbers plain, otherwise one decimal ("2,5" / "2.5").
 local deNum = ns.Num
 Gear.Num = deNum
 
--- Every term of a score: add(key, value, weight, rating kind or nil). The score is their sum, so
--- Gear.Score and Gear.ScoreParts can never disagree. tools/build_bis.py has the same function
--- (terms/score); tools/tests/test_score_parity.py holds the two equal.
+-- Every term of a score: add(key, value, weight, rating kind or nil). The score is their sum, so Gear.Score and
+-- Gear.ScoreParts cannot disagree. tools/build_bis.py has the same function; tools/tests/test_score_parity.py holds them equal.
 local PLAIN_TERMS = { "STR", "AGI", "STA", "INT", "SPI", "HP5", "MP5", "AP", "RAP", "ARMOR", "BLOCKVAL" }
 local SCHOOL_TERMS = { "SP_ARCANE", "SP_FIRE", "SP_NATURE", "SP_FROST", "SP_SHADOW", "SP_HOLY" }
 local function terms(s, w, level, kind, class, add)
@@ -296,17 +268,14 @@ local function terms(s, w, level, kind, class, add)
         if s[k] then add(k, s[k], W(k)) end
     end
     if class == "DRUID" then add("FAP", s.FAP, W("AP")) end
-    -- spell power works for damage and healing; the older stats for one of them
     add("SPP", s.SPP, W("SP") + W("HEAL"))
     add("SPD", s.SPD, W("SP"))
     add("HEAL", s.HEAL, W("HEAL"))
     for _, school in ipairs(SCHOOL_TERMS) do
         if s[school] then add(school, s[school], W(school)) end
     end
-    -- ratings in percent at this level. Forever's hit, crit and haste work for weapons and spells
-    -- alike; the melee and spell kinds count for their own side only. Generic hit is two parts:
-    -- the melee part (melee rate, melee room) and the spell part HITSP (spell rate, spell room), so
-    -- the hit cap limits a caster's generic hit as much as its spell hit.
+    -- ratings in percent at this level. Forever's hit, crit and haste work for weapons and spells alike; the melee and spell
+    -- kinds count for their own side only. Generic hit has a melee part (melee rate and room) and a spell part HITSP, so the hit cap limits a caster's generic hit as much as its spell hit.
     local critW = W("CRIT") + W("SCRIT")
     add("HIT", s.HIT, W("HIT"), "HIT")
     add("HITSP", s.HIT, W("SHIT"), "SHIT")
@@ -315,7 +284,6 @@ local function terms(s, w, level, kind, class, add)
     add("CRIT", s.CRIT, critW, "CRIT")
     add("MCRIT", s.MCRIT, W("CRIT"), "CRIT")
     add("SCRIT", s.SCRIT, W("SCRIT"), "CRIT")
-    -- without a haste weight four fifths of the crit weight
     local hasteW = w.HASTE or 0.8 * critW
     add("HASTE", s.HASTE, hasteW, "HASTE")
     add("SHASTE", s.SHASTE, hasteW, "HASTE")
@@ -324,7 +292,6 @@ local function terms(s, w, level, kind, class, add)
     add("PARRY", s.PARRY, W("PARRY"), "PARRY")
     add("BLOCK", s.BLOCK, W("BLOCK"), "BLOCK")
     add("DEF", s.DEF, W("DEF"), "DEF")
-    -- a gem per socket (a rare gem of the main stat), the meta gem; the socket bonus is not counted
     add("SOCK", s.SOCK, W("GEM"))
     add("META", s.META, W("META"))
     add("RES", s.RES, W("RES"))
@@ -335,22 +302,16 @@ local function terms(s, w, level, kind, class, add)
             add("DPS", s.DPS, W("RDPS"))
             spd = "SPD_RANGED"
         else
-            -- an off-hand weapon hits for half its damage, and wielding two adds a miss chance to
-            -- both hands (about a fifth); both land on the off hand, so main hands stay comparable.
-            -- OHDPS is that factor (0.25 unless the weights say otherwise).
+            -- an off-hand weapon hits for half its damage, and wielding two adds about a fifth miss chance to both hands; both land on the off hand, so main hands stay comparable. OHDPS is that factor (0.25 unless the weights say otherwise).
             add("DPS", s.DPS, W("DPS") * (kind == "OH" and (w.OHDPS or 0.25) or 1))
             spd = "SPD_" .. kind
         end
-        -- weapon speed counts in seconds above the slot's reference speed (SPDREF_*)
         if s.SPEED then add("SPEED", s.SPEED - (w["SPDREF_" .. kind] or 0), W(spd)) end
     end
-    -- a set's bonus, which the set plan puts on the piece that completes a threshold
     if s.SETB then add("SETB", s.SETB, 1) end
 end
 
--- How much of a rating term counts under the hit cap: cap = { HIT = the melee and ranged hit
--- still useful in percent, SHIT = the spell hit } (nil or a missing side: everything counts). The
--- melee terms (HIT, MHIT) take the melee room, the spell terms (SHIT, HITSP) the spell room.
+-- How much of a rating term counts under the hit cap: cap = { HIT = melee and ranged hit still useful in percent, SHIT = spell hit } (nil or missing side: everything counts). Melee terms (HIT, MHIT) take the melee room, spell terms (SHIT, HITSP) the spell room.
 local function capped(key, converted, cap)
     if not cap then return converted end
     local room
@@ -360,8 +321,7 @@ local function capped(key, converted, cap)
     return math.max(0, math.min(converted, room))
 end
 
--- Score of a stat table for one weight set at one level. kind is the weapon's place: "2H", "MH",
--- "OH" or "RANGED"; nil for everything else. cap (optional): the hit still useful, see capped().
+-- Score of a stat table for one weight set at one level. kind is the weapon's place: "2H", "MH", "OH", "RANGED"; nil otherwise. cap (optional): the hit still useful, see capped().
 function Gear.Score(s, w, level, kind, class, cap)
     local score = 0
     terms(s, w, level, kind, class, function(key, value, weight, rating)
@@ -376,13 +336,12 @@ function Gear.Score(s, w, level, kind, class, cap)
     return score
 end
 
--- Gear.Score of a stats table that stays as it is (Gear.Stats', never one changed afterwards), kept as long as the
--- table and the weights live: a score depends on nothing else but the level, the class and the weapon's place. So a
--- change of the worn items, the bags or the kills scores no item again (F-335). An item with hit rating under a cap
--- depends on what is worn and is scored each time.
+-- Gear.Score of a stats table that stays as it is (Gear.Stats', never changed afterwards), kept as long as the table and
+-- weights live: a score depends only on level, class and the weapon's place, so a change of worn items, bags or kills
+-- scores no item again (F-335). An item with hit rating under a cap depends on what is worn and is scored each time.
 do
     local weak = { __mode = "k" }
-    local kept = setmetatable({}, weak)   -- [weights] = { [class|level|kind] = { [stats] = score } }
+    local kept = setmetatable({}, weak)
     function Gear.ScoreKept(s, w, level, kind, class, cap)
         if cap and (s.HIT or s.MHIT or s.SHIT) then return Gear.Score(s, w, level, kind, class, cap) end
         local byW = kept[w]
@@ -399,10 +358,8 @@ do
     end
 end
 
--- The same score in parts: { { key, label, amount (text), value, weight, points }, ... } with the
--- largest part first and parts without points left out. Ratings show as percent with the rating
--- in brackets ("1,2 % (26)"), defence as skill points; weight is then per percent or point. Hit
--- over the cap is a part of its own with 0 points (over = true), so the parts still sum up.
+-- The same score in parts: { { key, label, amount (text), value, weight, points }, ... } largest first, parts without
+-- points left out. Ratings show as percent with the rating in brackets ("1,2 % (26)"), defence as skill points. Hit over the cap is a part of its own with 0 points (over = true), so the parts still sum up.
 function Gear.ScoreParts(s, w, level, kind, class, cap)
     local parts = {}
     terms(s, w, level, kind, class, function(key, value, weight, rating)
@@ -437,8 +394,6 @@ function Gear.ScoreParts(s, w, level, kind, class, cap)
     return parts
 end
 
--- One part as text: "30 Stärke x 2,0 = 60", "Waffentempo 3,6 s: +12", "Setbonus: +18",
--- "0,8 % Trefferwertung über der Grenze: 0".
 function Gear.PartText(p)
     if p.over then return ("%s %s: 0"):format(p.amount, p.label) end
     if p.key == "SPEED" then return ("%s %s: %+d"):format(p.label, p.amount, math.floor(p.points + 0.5)) end
@@ -448,8 +403,7 @@ function Gear.PartText(p)
     return ("%s %s x %s = %s"):format(p.amount, p.label, wt, deNum(p.points))
 end
 
--- What one point of score is worth: the weights' unit when it weighs 1, else the first of attack
--- power, spell damage, healing and stamina that does; nil when none fits.
+-- What one point of score is worth: the weights' unit when it weighs 1, else the first of attack power, spell damage, healing and stamina that does; nil when none fits.
 local UNIT_LABELS = { AP = L["Angriffskraft"], SP = L["Zauberschaden"], HEAL = L["Heilung"], STA = L["Ausdauer"] }
 Gear.UNIT_LABELS = UNIT_LABELS
 function Gear.Unit(w)
@@ -461,7 +415,6 @@ function Gear.Unit(w)
     return nil
 end
 
--- "+14 Punkte, so viel wie 14 Angriffskraft", or "+14 Punkte" without a unit.
 function Gear.UnitText(points, w)
     local n = math.floor(points + 0.5)
     local unit = Gear.Unit(w)
@@ -469,23 +422,19 @@ function Gear.UnitText(points, w)
     return L["%+d Punkte"]:format(n)
 end
 
----------------------------------------------------------------------------
 -- Items
----------------------------------------------------------------------------
 
 local function data() return ns.Data("GEAR") end
 function Gear.Available() return ns.HasData("GEAR") and ns.HasData("GEAR_WEIGHTS") end
 
--- The level cap of the loaded data set.
 function Gear.Cap()
     local d = data()
     return d and d.cap or 60
 end
 
--- The item's row: equip location, class, subclass, level, quality, bind, item level, class mask
--- (0 = every class), weapon speed, profession needed to wear it (Gear.WearProf), sources...
--- A BiS pick GearData.lua does not list has its row in ns.BIS.PI (no sources, plus name); an item of
--- Data/GearNoSource.lua its row there once the planner built that file (Gear/NoSource.lua, D-107).
+-- The item's row: equip location, class, subclass, level, quality, bind, item level, class mask (0 = every class), weapon
+-- speed, profession needed to wear it (Gear.WearProf), sources... A BiS pick GearData.lua does not list has its row in
+-- ns.BIS.PI (no sources, plus name); an item of Data/GearNoSource.lua its row there once the planner built that file (D-107).
 function Gear.Item(id)
     local d = data()
     local row = d and d.I[id]
@@ -497,8 +446,7 @@ function Gear.Item(id)
     return n and type(n.I) == "table" and n.I[id] or nil
 end
 
--- The name and icon the scan saw for an item only the server describes (GearData N and IC, D-59):
--- what stands in while the client has nothing. The name is the German client's, so only there.
+-- The name and icon the scan saw for an item only the server describes (GearData N and IC, D-59): what stands in while the client has nothing. The name is the German client's, so only there.
 local function scanField(key, id)
     local d = ns.HasData("GEAR") and ns.Data("GEAR")
     local v = d and type(d[key]) == "table" and d[key][id] or nil
@@ -514,8 +462,7 @@ end
 
 function Gear.ScanIcon(id) return scanField("IC", id) end
 
--- An item's icon: the client's, else the scan's, else nil. The client gives its question mark (134400) for an item it
--- has not loaded yet: that is no answer, the scan often knows the icon (F-332).
+-- An item's icon: the client's, else the scan's, else nil. The client gives its question mark (134400) for an unloaded item: that is no answer, the scan often knows the icon (F-332).
 local QUESTION_ICON = 134400
 function Gear.Icon(id)
     if not id then return nil end
@@ -528,17 +475,14 @@ end
 local QUALITY_RGB = { [0] = { 0.62, 0.62, 0.62 }, { 1, 1, 1 }, { 0.12, 1, 0 }, { 0, 0.44, 0.87 }, { 0.64, 0.21, 0.93 },
     { 1, 0.5, 0 } }
 
--- Whether the client's item table lacks the item (only the server describes it, D-59). A plain cache
--- miss (GetItemInfo nil until the server answers) is no such item: GetItemInfoInstant reads the
--- client's own table and knows it at once.
+-- Whether the client's item table lacks the item (only the server describes it, D-59). A plain cache miss (GetItemInfo nil until the server answers) is no such item: GetItemInfoInstant reads the client's own table.
 local function clientLacks(id)
     if not C_Item then return true end
     if C_Item.GetItemInfoInstant then return C_Item.GetItemInfoInstant(id) == nil end
     return not (C_Item.GetItemInfo and C_Item.GetItemInfo(id))
 end
 
--- The tooltip waiting for its item's info: shown again once it arrived, while its owner still holds it
--- (the client rebuilds a tooltip for a loaded item and drops the lines added to it).
+-- The tooltip waiting for its item's info: shown again once it arrived, while its owner still holds it (the client rebuilds a tooltip for a loaded item and drops added lines).
 local waiting
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(itemID, success)
     local w = waiting
@@ -550,8 +494,7 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(itemID, success)
     end)
 end)
 
--- Whether the client put nothing into the tooltip: an item it has not loaded leaves it without lines, or hides it and
--- takes its owner away (lines added then never show, F-334), or says only "Retrieving item information".
+-- Whether the client put nothing into the tooltip: an unloaded item leaves it without lines, or hides it and takes its owner away (added lines never show, F-334), or says only "Retrieving item information".
 local function tipEmpty(tt, owner)
     if owner and tt.IsOwned and not tt:IsOwned(owner) then return true end
     local n = tt.NumLines and ns.Plain(tt:NumLines())
@@ -561,10 +504,8 @@ local function tipEmpty(tt, owner)
     return line ~= nil and line ~= false and ns.Plain(line:GetText()) == _G.RETRIEVING_ITEM_INFO
 end
 
--- A tooltip for an item the client cannot describe (not in its item table) or has not loaded yet and left empty: the
--- name in its quality's colour, slot, item level, required level, the scanned stats, its sources and a grey note.
--- Leaves a tooltip the client filled alone; true when it wrote one. Owner and again (optional) show the tooltip anew
--- once the item info arrives.
+-- A tooltip for an item the client cannot describe (not in its item table) or has not loaded yet and left empty: name in quality colour, slot, item level, required level, scanned stats, sources and a grey note.
+-- Leaves a tooltip the client filled alone; true when it wrote one. Owner and again (optional) show the tooltip anew once the item info arrives.
 function Gear.ScanTooltip(tt, id, owner, again)
     if not (tt and id) then return false end
     local lacks = clientLacks(id)
@@ -573,7 +514,6 @@ function Gear.ScanTooltip(tt, id, owner, again)
     if not lacks and (loaded or not owner or not tipEmpty(tt, owner)) then return false end
     local row = Gear.Item(id)
     if not row then return false end
-    -- the client may have hidden the tooltip and dropped its owner: without one nothing shows
     if owner and tt.SetOwner then tt:SetOwner(owner, "ANCHOR_RIGHT") end
     tt:ClearLines()
     local c = QUALITY_RGB[row[5] or 1] or QUALITY_RGB[1]
@@ -596,7 +536,6 @@ function Gear.ScanTooltip(tt, id, owner, again)
     return true
 end
 
--- Whether a class (and spec) can wear the item at a level, by item type alone.
 function Gear.Usable(class, row, level, spec)
     local loc, classID, sub = row[1], row[2], row[3]
     local group = GROUP[loc]
@@ -615,17 +554,13 @@ function Gear.Usable(class, row, level, spec)
     return false
 end
 
--- Whether a class dual wields at a level (spec is kept for the callers; no Forever spec adds it).
 function Gear.CanDualWield(class, level, spec)
     return DUAL_WIELD[class] ~= nil and level >= DUAL_WIELD[class]
 end
 
--- The client's skill lines without the headers (the core's, Gear/Professions.lua, F-228).
 function Gear.SkillLines() return ns.SkillLines() end
 
--- Professions by the client's skill names (German and English, lower case; Juwelenschleifen is an
--- older German name of jewelcrafting) and their skill line ids,
--- as the Forever client and the data's "profession needed to wear it" field give them.
+-- Professions by the client's skill names (German and English, lower case; Juwelenschleifen is an older German name) and their skill line ids, as the Forever client and the data's "profession needed to wear it" field give them.
 Gear.PROF_BY_NAME = {
     schneiderei = "tailoring", tailoring = "tailoring", lederverarbeitung = "leatherworking", leatherworking = "leatherworking",
     schmiedekunst = "blacksmithing", blacksmithing = "blacksmithing", ingenieurskunst = "engineering", engineering = "engineering",
@@ -635,31 +570,25 @@ Gear.PROF_BY_NAME = {
 Gear.PROF_ID = { tailoring = 197, leatherworking = 165, blacksmithing = 164, engineering = 202, jewelcrafting = 755,
     alchemy = 171, enchanting = 333 }
 
--- The profession an item needs to be worn: skill line and rank (always 0, any rank), or nil.
--- Field 10 of a row is 0 or the skill line.
+-- The profession an item needs to be worn: skill line and rank (always 0, any rank), or nil. Field 10 of a row is 0 or the skill line.
 function Gear.WearProf(row)
     local p = row and row[10]
     if type(p) == "number" and p > 0 then return p, 0 end
     return nil
 end
 
--- The source record by number: kind first, then fields as described in GearData.lua.
 function Gear.Source(n)
     local d = data()
     return d and d.S[n]
 end
 
--- Order sources are listed in: a raid where it is one, then what every character can count on.
 local KIND_ORDER = { X = 0, Q = 1, D = 2, C = 3, V = 4, R = 5, W = 6, A = 7, P = 8 }
 Gear.KIND_ORDER = KIND_ORDER
--- Filter group per source kind: rare mobs and world drops share one switch (Gear.FilterKey).
 Gear.FILTER_OF = { X = "X", Q = "Q", D = "D", C = "C", V = "V", R = "W", W = "W", A = "A", P = "P" }
 
--- Realistic sources (D-59): a fixed source can be planned for (a quest, a boss, a recipe, a vendor,
--- a PvP rank, a named rare mob); a random world drop cannot ("expect random items, never a given
--- one"). Rare mobs count without the world drop switch, a world drop only with it and never an epic
--- one; the auction house only for an item with a fixed source, or a non-epic world drop with the
--- switch on.
+-- Realistic sources (D-59): a fixed source can be planned for (quest, boss, recipe, vendor, PvP rank, named rare mob); a
+-- random world drop cannot. Rare mobs count without the world drop switch, a world drop only with it and never an epic
+-- one; the auction house only for an item with a fixed source, or a non-epic world drop with the switch on.
 local FIXED = { X = true, Q = true, D = true, C = true, V = true, P = true, R = true }
 function Gear.HasFixedSource(row)
     if not row then return false end
@@ -670,14 +599,12 @@ function Gear.HasFixedSource(row)
     return false
 end
 
--- Whether an item may come from other players (the AH chip, the play style "Kaufbar") with the
--- source switches: it has a fixed source, or it is a non-epic world drop and world drops are on.
+-- Whether an item may come from other players (the AH chip, the play style "Kaufbar"): it has a fixed source, or it is a non-epic world drop and world drops are on.
 function Gear.BuyRealistic(row, sources)
     if Gear.HasFixedSource(row) then return true end
     return (sources and sources.W) and (row and (row[5] or 0) < 4) or false
 end
 
--- The filter switch a source belongs to.
 function Gear.FilterKey(rec)
     local k = rec[1]
     return Gear.FILTER_OF[k] or k
@@ -692,14 +619,11 @@ local function sourceFaction(rec)
     return f
 end
 
--- The place a source is at, for "here" and for excluding a place: "I:<instance id>" for raids and
--- dungeons ("N:<name>" for dungeon records without one), "Z:<zone>" for quests, vendors, rare
--- mobs and world drops with a zone; nil for crafting and the auction house.
+-- The place a source is at, for "here" and for excluding a place: "I:<instance id>" for raids and dungeons ("N:<name>" for dungeon records without one), "Z:<zone>" for quests, vendors, rare mobs and world drops with a zone; nil for crafting and the auction house.
 function Gear.PlaceOf(rec)
     local k, z = rec[1], nil
     if k == "X" or k == "D" then
         local inst = k == "X" and rec[4] or rec[5]
-        -- Forever data built before the game field held a zone there, no instance id
         local d = data()
         if k == "D" and d and not d.game then inst = nil end
         if type(inst) == "number" and inst > 0 then return "I:" .. inst end
@@ -712,24 +636,19 @@ function Gear.PlaceOf(rec)
     return nil
 end
 
--- Whether one source passes the filters: kind switched on, faction and class fit, and neither its
--- boss nor its place is excluded
--- (opts.exclude = { boss = { [name] = true }, place = { [Gear.PlaceOf key] = true } }). With
--- opts.prof "mine" and the own professions in opts.skills ({ tailoring = 375, ... }), a crafted
--- item that binds on pickup (row given) counts only with that profession and skill.
+-- Whether one source passes the filters: kind switched on, faction and class fit, neither its boss nor its place excluded
+-- (opts.exclude = { boss = { [name] = true }, place = { [Gear.PlaceOf key] = true } }). With opts.prof "mine" and the own
+-- professions in opts.skills ({ tailoring = 375, ... }), a crafted item that binds on pickup (row given) counts only with that profession and skill.
 local function sourceOk(rec, opts, row, worldEpic)
     if not rec then return false end
     local kind = rec[1]
     if worldEpic then
-        -- an epic world drop for the suggestions only (Gear.WorldEpicOk): no switch, no epic rule
         if kind ~= "W" then return false end
     else
-        -- a named rare mob is a fixed source: no switch (D-59)
         if kind ~= "R" and not opts.sources[Gear.FilterKey(rec)] then return false end
         if kind == "W" and row and (row[5] or 0) >= 4 then return false end
         if kind == "A" and row and not Gear.BuyRealistic(row, opts.sources) then return false end
     end
-    -- the play style of the own options (Gear/PlayStyle.lua, F-124; the module Ausrüstung's, F-228)
     if opts.style and ns.PlayStyle and not ns.PlayStyle.RecOk(rec, row, opts.style) then return false end
     if rec[1] == "C" and row and row[6] == 1 and opts.prof == "mine" and type(opts.skills) == "table" then
         if (opts.skills[rec[2]] or 0) < (rec[3] or 0) then return false end
@@ -752,21 +671,17 @@ end
 
 function Gear.SourceOk(rec, opts, row) return sourceOk(rec, opts, row, false) end
 
--- Epic world drops in the planner's suggestions (D-59 Nachtrag 2026-11-20, setting bis.epicWorld):
--- they never count for a target, but the suggestions show them, marked, ranked as if their score were
--- WORLD_EPIC_FACTOR of it (so they stand above an item you can get on purpose only when clearly better).
+-- Epic world drops in the planner's suggestions (D-59, setting bis.epicWorld): they never count for a target, but the
+-- suggestions show them, marked, ranked as if their score were WORLD_EPIC_FACTOR of it (above a deliberate item only when clearly better).
 Gear.WORLD_EPIC_FACTOR = 0.9
 
--- Whether rec makes row an epic world drop the suggestions may show: an epic item without a fixed
--- source (only W, perhaps A) whose world drop passes the other filters (play style, faction, places);
--- the world drop switch does not matter.
+-- Whether rec makes row an epic world drop the suggestions may show: an epic item without a fixed source (only W, perhaps A) whose world drop passes the other filters; the world drop switch does not matter.
 function Gear.WorldEpicOk(rec, opts, row)
     if not (rec and rec[1] == "W" and row and (row[5] or 0) >= 4) or Gear.HasFixedSource(row) then return false end
     return sourceOk(rec, opts, row, true)
 end
 
--- A vendor record with what it asks for item id (GearData.lua VP: price, standing, other costs; D-201, F-268) as
--- fields 8 to 10 of a copy; any other record, or a vendor without such data, as it is.
+-- A vendor record with what it asks for item id (GearData.lua VP: price, standing, other costs; D-201, F-268) as fields 8 to 10 of a copy; any other record, or a vendor without such data, as it is.
 function Gear.Priced(rec, id)
     if not rec or (rec[1] ~= "V" and rec[1] ~= "P") or type(rec[7]) ~= "number" then return rec end
     local d = data()
@@ -779,7 +694,6 @@ function Gear.Priced(rec, id)
     return out
 end
 
--- Whether a class bit mask includes a class.
 function Gear.HasClassBit(mask, class)
     local b = CLASS_BIT[class]
     if not b then return false end
@@ -787,7 +701,6 @@ function Gear.HasClassBit(mask, class)
     return math.floor(mask / b) % 2 == 1
 end
 
--- The sources of an item that pass the filters, best first.
 function Gear.Sources(id, opts)
     local row = Gear.Item(id)
     local out = {}
@@ -796,8 +709,7 @@ function Gear.Sources(id, opts)
         local rec = Gear.Source(row[i])
         if not opts or Gear.SourceOk(rec, opts, row) then out[#out + 1] = Gear.Priced(rec, id) end
     end
-    -- with the play style "Kaufbar" an item that does not bind on pickup is bought from other players;
-    -- with "Jetzt holbar" an item whose reputation is not reached has no source
+    -- with "Kaufbar" an item that does not bind on pickup is bought from other players; with "Jetzt holbar" an item whose reputation is not reached has no source
     local st = opts and opts.style
     if st and ns.PlayStyle then
         if not ns.PlayStyle.ItemOk(id, st) then return {} end
@@ -815,26 +727,22 @@ function Gear.Sources(id, opts)
     return out
 end
 
----------------------------------------------------------------------------
 -- Loading item data
----------------------------------------------------------------------------
 
-local stats = {}      -- id -> stat table, or false when the client has no data for it
-local memo, memoKey = {}, nil   -- id -> scores of the class, spec and weighting in memoKey
-local pending = {}    -- id -> { at = time requested, tries = n }
-local queue = {}      -- ids still to request
+local stats = {}
+local memo, memoKey = {}, nil
+local pending = {}
+local queue = {}
 local queued = {}
 local ticker
 local clock = 0
 local REQUESTS_PER_TICK, MAX_PENDING, TIMEOUT, MAX_TRIES = 15, 100, 6, 2
--- An item whose tries all timed out counts as failed, but a busy server may just have been slow:
--- once RETRY_AFTER seconds have passed it is asked again when it is needed next, up to MAX_ROUNDS
--- rounds in all (a failed answer by event is final).
+-- An item whose tries all timed out counts as failed, but a busy server may just have been slow: after RETRY_AFTER seconds it is asked again when needed, up to MAX_ROUNDS rounds in all (a failed answer by event is final).
 local RETRY_AFTER, MAX_ROUNDS = 60, 3
-local timedOut = {}   -- id -> { at = time of the last timeout, rounds = n }
+local timedOut = {}
 local CACHE_VERSION = "v3"
-local arrived = false   -- an answer came by event since the last tick
-local waits = 0         -- how often Gear.Stats answered without the item's final stats
+local arrived = false
+local waits = 0
 local listeners = {}
 
 local function now() return GetTime and GetTime() or clock end
@@ -843,7 +751,6 @@ local function cacheDB()
     if not AmisiaDB then return nil end
     local d = data()
     local build = (GetBuildInfo and select(2, GetBuildInfo())) or "?"
-    -- bump CACHE_VERSION when what is stored per item changes
     local key = CACHE_VERSION .. "/" .. (d and d.built or "?") .. "/" .. tostring(build)
     AmisiaDB.gear = AmisiaDB.gear or {}
     local g = AmisiaDB.gear
@@ -884,8 +791,7 @@ local function decode(str)
     return s
 end
 
--- Every listener throws its results away: while items come in, at most every NOTIFY_EVERY seconds (due = some wait
--- to be told), and once more when the last one is in.
+-- Every listener throws its results away: while items come in at most every NOTIFY_EVERY seconds (due = some wait to be told), and once more when the last one is in.
 local NOTIFY_EVERY = 1
 local notifyDue, notifiedAt = false, nil
 local function notify()
@@ -914,7 +820,6 @@ local function tick()
     local t = now()
     local changed = arrived
     arrived = false
-    -- answers that arrived without an event, and timeouts
     for id, p in pairs(pending) do
         if cached(id) then
             pending[id] = nil
@@ -970,19 +875,15 @@ local function onLoaded(id, success)
 end
 ns.OnEvent("ITEM_DATA_LOAD_RESULT", onLoaded)
 
--- A counter raised whenever Gear.Stats answers for an item still waiting for its stats: a result
--- made while it did not move holds only final stats (the client cannot change them any more).
+-- A counter raised whenever Gear.Stats answers for an item still waiting for its stats: a result made while it did not move holds only final stats.
 function Gear.StatsWaits() return waits end
 
--- Stats of an item, or nil while unknown (it is then requested). The second value is true for an
--- item the server never described, which is skipped rather than waited for; the stats the build
--- computed for it (Gear.ComputedStats) still count then.
+-- Stats of an item, or nil while unknown (it is then requested). The second value is true for an item the server never described, which is skipped rather than waited for; the build's Gear.ComputedStats still count then.
 function Gear.Stats(id)
     local s = stats[id]
     if s == false then
         local f = timedOut[id]
         if not (f and f.rounds < MAX_ROUNDS and now() - f.at >= RETRY_AFTER) then return Gear.ComputedStats(id), true end
-        -- timed out a while ago: asked again below
         stats[id], s = nil, nil
     end
     if s ~= nil then return s end
@@ -992,7 +893,6 @@ function Gear.Stats(id)
         stats[id] = s
         return s
     end
-    -- what the item scan saw needs no request at all
     s = Gear.ScannedStats(id)
     if s then
         stats[id] = s
@@ -1000,7 +900,6 @@ function Gear.Stats(id)
     end
     if not pending[id] and cached(id) then
         finishItem(id, Gear.ReadStats(id))
-        -- no stats: this answer is nil, the next one says failed
         if not stats[id] then waits = waits + 1 end
         return stats[id] or nil
     end
@@ -1012,15 +911,12 @@ function Gear.Stats(id)
     if not ticker and C_Timer and C_Timer.NewTicker and C_Item and C_Item.RequestLoadItemDataByID then
         ticker = C_Timer.NewTicker(0.1, ns.Perf.Wrap("Ticker Gear items", tick))
     end
-    -- meanwhile the stats the build computed from the client tables, if any (marked SC); the
-    -- client's answer replaces them when it comes
+    -- meanwhile the stats the build computed from the client tables, if any (marked SC); the client's answer replaces them
     return Gear.ComputedStats(id)
 end
 
--- Stats tools/build_bis.py computed for an item no scan has seen (ns.BIS.SC), marked SC = true;
--- nil without. They hold the allocations, the armour, a weapon's damage per second (its speed comes
--- from the item row, as for scanned stats) and the plain stats of equip effects; procs and use
--- effects are not in them (Gear.EffectText names those).
+-- Stats tools/build_bis.py computed for an item no scan has seen (ns.BIS.SC, marked SC = true); nil without. They hold
+-- allocations, armour, a weapon's damage per second and plain equip-effect stats; procs and use effects are not in them (Gear.EffectText names those).
 local computedCache, computedFor = {}, nil
 function Gear.ComputedStats(id)
     local B = ns.BIS
@@ -1036,12 +932,9 @@ function Gear.ComputedStats(id)
     return s
 end
 
--- The effects of an item the scoring does not count (ns.BIS.FX, from the client tables: use
--- effects, chances on hit, equip effects other than plain stats), as German text
--- ("Chance bei Treffer: Fireball (176 Feuerschaden)"; several joined by "; "), or nil. In English
--- the German words tools/build_bis.py composes (describe, item_effects) are put in English here; a
--- part it does not know stays as it is. The patterns match the generated German text, they are not
--- shown.
+-- The effects of an item the scoring does not count (ns.BIS.FX, from the client tables: use effects, chances on hit,
+-- equip effects other than plain stats), as German text ("Chance bei Treffer: Fireball (176 Feuerschaden)", several joined
+-- by "; "), or nil. In English the German words build_bis.py composes are put in English here; an unknown part stays. The patterns match the generated text, they are not shown.
 local FX_TRIGGER = {
     ["Benutzen"] = L["Benutzen"], ["Anlegen"] = L["Anlegen"],                 -- l10n-ok: generated data matched
     ["Chance bei Treffer"] = L["Chance bei Treffer"], ["Effekt"] = L["Effekt"], -- l10n-ok: generated data matched
@@ -1062,7 +955,6 @@ local FX_STAT = {
     ["kritische Zaubertrefferwertung"] = L["kritische Zaubertrefferwertung"],                   -- l10n-ok: generated data matched
     ["Verteidigungswertung"] = Gear.STAT_LABELS.DEF,                                            -- l10n-ok: generated data matched
 }
--- { pattern of the German part, its text with the captures in the same order }
 local FX_PART = {
     { "^(%S+) Leben entziehen$", L["%s Leben entziehen"] },          -- l10n-ok: generated data matched
     { "^(%S+) Heilung je Tick$", L["%s Heilung je Tick"] },          -- l10n-ok: generated data matched
@@ -1083,7 +975,6 @@ local function fxPart(p)
         local a, b = p:match(e[1])
         if a then return e[2]:format(a, b) end
     end
-    -- "176 Feuerschaden", "35 Schaden je Tick", "10 Feuerschaden an Angreifern"
     local n, school, rest = p:match("^(%S+) (%a*)schaden(.*)$")
     if not n then
         n, rest = p:match("^(%S+) Schaden(.*)$")    -- l10n-ok: generated data matched
@@ -1101,8 +992,7 @@ local function fxPart(p)
     return nil
 end
 
--- "Fireball (176 Feuerschaden, ...)": the spell name may hold " (" itself, so the first bracket
--- whose every part is known wins.
+-- "Fireball (176 Feuerschaden, ...)": the spell name may hold " (" itself, so the first bracket whose every part is known wins.
 local function fxRest(rest)
     rest = rest:gsub("^Zauber (%d+)", function(n) return L["Zauber %s"]:format(n) end) -- l10n-ok: generated data matched
     if rest:sub(-1) ~= ")" then return rest end
@@ -1131,7 +1021,7 @@ local function fxEnglish(text)
     return table.concat(lines, "; ")
 end
 
-local fxShown = {}   -- German text -> English text
+local fxShown = {}
 function Gear.EffectText(id)
     local B = ns.BIS
     local text = type(B) == "table" and type(B.FX) == "table" and B.FX[tonumber(id) or id]
@@ -1145,12 +1035,10 @@ function Gear.EffectText(id)
     return en
 end
 
--- The random suffixes seen on an item: { [suffix id] = stat table } from the build (ns.BIS.RP,
--- the guild's collectors) and the own collector (AmisiaDB.scan.suffix); nil when none was seen.
--- Each table holds the item's full stats with that suffix, as C_Item.GetItemStats gave them.
--- Parsed once per item and kept while the build's and the collector's tables of the item stay the
--- same tables; the collector calls Gear.SuffixNoted when it adds a suffix to the item.
-local suffixCache = {}   -- id -> { rp = table, own = table, out = result or false }
+-- The random suffixes seen on an item: { [suffix id] = stat table } from the build (ns.BIS.RP, the guild's collectors) and
+-- the own collector (AmisiaDB.scan.suffix); nil when none. Each table holds the item's full stats with that suffix.
+-- Parsed once per item and kept while the source tables stay the same; the collector calls Gear.SuffixNoted when it adds one.
+local suffixCache = {}
 function Gear.SuffixNoted(id) suffixCache[id] = nil end
 function Gear.SuffixStats(id)
     local B = ns.BIS
@@ -1179,14 +1067,12 @@ function Gear.SuffixStats(id)
     return out
 end
 
--- How many requested items are still on their way.
 function Gear.Loading()
     local n = #queue
     for _ in pairs(pending) do n = n + 1 end
     return n
 end
 
--- Test hook: run the loader once without waiting for the ticker.
 Gear._tick = tick
 function Gear._reset()
     wipe(stats); wipe(pending); wipe(queue); wipe(queued); wipe(suffixCache); wipe(timedOut)
@@ -1196,9 +1082,7 @@ function Gear._reset()
     if ticker then ticker:Cancel(); ticker = nil end
 end
 
----------------------------------------------------------------------------
 -- Picking the best items
----------------------------------------------------------------------------
 
 function Gear.Specs(class)
     local w = ns.GEAR_WEIGHTS
@@ -1212,37 +1096,29 @@ function Gear.SpecInfo(class, specKey)
     return Gear.Specs(class)[1]
 end
 
--- The constants of the weighting "Raid" (F-225, D-150: a boss fight at the level cap; level, levels,
--- meleeMiss, dwMiss, spellMiss, targetDodge, scarce), or nil with data that has none.
+-- The constants of the weighting "Raid" (F-225, D-150: a boss fight at the level cap; level, levels, meleeMiss, dwMiss, spellMiss, targetDodge, scarce), or nil with data that has none.
 function Gear.RaidModel()
     local c = ns.GEAR_WEIGHTS and ns.GEAR_WEIGHTS.model
     return type(c) == "table" and type(c.raid) == "table" and c.raid or nil
 end
 
--- Whether the weighting "Raid" has numbers of its own for a spec at a level: from the level the data
--- names, where the spec has a raid set (healers and own weights have none). Elsewhere "Raid" reads
--- Speedrun.
+-- Whether the weighting "Raid" has numbers of its own for a spec at a level: from the level the data names, where the spec has a raid set (healers and own weights have none). Elsewhere "Raid" reads Speedrun.
 function Gear.RaidOn(class, specKey, kind, level)
     if kind ~= "Raid" then return false end
     local r, sp = Gear.RaidModel(), Gear.SpecInfo(class, specKey)
     return r ~= nil and type(sp) == "table" and type(sp.Raid) == "table" and (tonumber(level) or 0) >= (r.level or 60)
 end
 
----------------------------------------------------------------------------
--- Own weights (F-230, D-161): a set of the player's, per point of a stat as the item shows it, for the
--- weighting "Eigene". Amisia_Gear/Gear/OwnWeights.lua keeps the sets (AmisiaDB.weights) and sets
--- Gear.OwnSource(class, specKey) -> name, { [key] = weight per point } of the spec's chosen set (nil: none);
--- Gear.OwnChanged() after every change. Scored linearly: no upgrade model, the hit cap still counts.
----------------------------------------------------------------------------
+-- Own weights (F-230, D-161): a set of the player's, per point of a stat as the item shows it, for the weighting "Eigene".
+-- Amisia_Gear/Gear/OwnWeights.lua keeps the sets (AmisiaDB.weights) and sets Gear.OwnSource(class, specKey) -> name, { [key] = weight per point }
+-- of the spec's chosen set (nil: none); Gear.OwnChanged() after every change. Scored linearly: no upgrade model, the hit cap still counts.
 
--- The keys of an own set: spell power and healing apart as in terms, one rating each for weapons and spells
--- (in Forever a rating point counts for both), weapon damage per second for melee and ranged.
+-- The keys of an own set: spell power and healing apart as in terms, one rating each for weapons and spells (in Forever a rating point counts for both), weapon damage per second for melee and ranged.
 Gear.OWN_KEYS = { "SP", "HEAL", "SP_ARCANE", "SP_FIRE", "SP_FROST", "SP_HOLY", "SP_NATURE", "SP_SHADOW", "STR", "AGI",
     "STA", "INT", "SPI", "MP5", "HP5", "AP", "RAP", "HIT", "CRIT", "HASTE", "EXP", "DEF", "DODGE", "PARRY", "BLOCK",
     "BLOCKVAL", "ARMOR", "SPEN", "RES", "DPS", "RDPS" }
 Gear.OWN_KEY = {}
 for _, k in ipairs(Gear.OWN_KEYS) do Gear.OWN_KEY[k] = true end
--- the German names of the own keys (what the fields and the paste preview show)
 Gear.OWN_LABELS = {
     SP = L["Zaubermacht"], HEAL = L["Heilung"], SP_ARCANE = L["Schaden (Arkan)"], SP_FIRE = L["Schaden (Feuer)"],
     SP_FROST = L["Schaden (Frost)"], SP_HOLY = L["Schaden (Heilig)"], SP_NATURE = L["Schaden (Natur)"],
@@ -1254,15 +1130,13 @@ Gear.OWN_LABELS = {
     SPEN = L["Zauberdurchschlag"], RES = L["Abhärtungswertung"], DPS = L["Waffenschaden pro Sekunde"],
     RDPS = L["Distanzwaffe: Schaden pro Sekunde"],
 }
--- the ratings among them (their internal weight is per percent, D-150's ratings; DEF per skill point)
+-- the ratings among them (their internal weight is per percent; DEF per skill point)
 local OWN_RATED = { HASTE = true, EXP = true, DEF = true, DODGE = true, PARRY = true, BLOCK = true }
 
--- Whether a spec's hit and crit are the spells' (casters and healers) or the weapons'.
 local function spellSide(model) return model == "caster" or model == "heal" end
 
--- An own set (per point) as Gear.Score's weights at a level: the ratings per percent at that level (hit and
--- crit on the spec's side), everything else as it is. Haste and expertise always stand (0 when empty), so an
--- empty field never takes terms' fallback from crit and hit. tools/build_bis.py point_weights is the same.
+-- An own set (per point) as Gear.Score's weights at a level: ratings per percent at that level (hit and crit on the spec's
+-- side), the rest as it is. Haste and expertise always stand (0 when empty), so an empty field never takes terms' fallback from crit and hit. tools/build_bis.py point_weights is the same.
 function Gear.PointWeights(pp, model, level)
     local spell = spellSide(model)
     local w = { HASTE = 0, EXP = 0 }
@@ -1283,9 +1157,7 @@ function Gear.PointWeights(pp, model, level)
     return w
 end
 
--- Amisia's weights w at a level as an own set per point ("Amisias Zahlen übernehmen"): what one point of each
--- stat is worth (a generic hit point the melee and the spell part together), rounded to 3 decimals, held to
--- -10 .. 100; zeros left out.
+-- Amisia's weights w at a level as an own set per point ("Amisias Zahlen übernehmen"): what one point of each stat is worth (a generic hit point the melee and spell part together), rounded to 3 decimals, held to -10 .. 100; zeros left out.
 local function round3(v) return math.floor(v * 1000 + 0.5) / 1000 end
 function Gear.ToPoints(w, level)
     local out = {}
@@ -1306,27 +1178,24 @@ function Gear.ToPoints(w, level)
     return out
 end
 
-Gear.ownRev = 0           -- bumped by every change of the own sets: part of the scores' memo key
-local ownCache = {}       -- "class|spec|level" -> the converted weights of the chosen set
+Gear.ownRev = 0
+local ownCache = {}
 function Gear.OwnChanged()
     Gear.ownRev = Gear.ownRev + 1
     ownCache = {}
 end
 
--- The chosen own set of a spec: name, { [key] = weight per point }; nil when it has none (or the module is off).
 function Gear.OwnPick(class, specKey)
     local src = Gear.OwnSource
     if type(src) ~= "function" then return nil end
     return src(class, specKey)
 end
 
--- Whether "Eigene" is in force for a spec: the weighting is "Eigene" and the spec has a chosen set.
 function Gear.OwnOn(class, specKey, kind)
     return kind == "Eigene" and Gear.OwnPick(class, specKey) ~= nil
 end
 
--- The weighting as the switches show it: "Speedrun", "Raid", "Eigene: Schatten (Sim)"; "Eigene" without a
--- chosen set of the spec reads Speedrun.
+-- The weighting as the switches show it: "Speedrun", "Raid", "Eigene: Schatten (Sim)"; "Eigene" without a chosen set of the spec reads Speedrun.
 function Gear.KindText(class, specKey, kind)
     if kind == "Eigene" then
         local name = Gear.OwnPick(class, specKey)
@@ -1336,9 +1205,7 @@ function Gear.KindText(class, specKey, kind)
     return tostring(kind or "Speedrun")
 end
 
--- The weight set of a spec for a level. A weighting without a set of its own for the bracket ("Raid"
--- below the level cap and for healers) reads Speedrun's; "Eigene" the spec's chosen own set, without one
--- Speedrun.
+-- The weight set of a spec for a level. A weighting without a set of its own for the bracket ("Raid" below the level cap and for healers) reads Speedrun's; "Eigene" the spec's chosen own set, without one Speedrun.
 function Gear.Weights(class, specKey, kind, level)
     local sp = Gear.SpecInfo(class, specKey)
     if not sp then return nil end
@@ -1365,19 +1232,15 @@ function Gear.Weights(class, specKey, kind, level)
     return sets[#brackets] or sp.Speedrun[#brackets]
 end
 
--- Scores are kept per class, spec and weighting (memo, declared with the loader), so a redraw only
--- scores items that are new to it.
+-- Scores are kept per class, spec and weighting (memo, declared with the loader), so a redraw only scores new items.
 local PLACE_SLOT = { MH = 1, OH = 2, ["2H"] = 3, RANGED = 4 }
--- slot group -> the row whose worn item a hit cap is reckoned against
 local CAP_ROW = { HEAD = "HEAD", NECK = "NECK", SHOULDER = "SHOULDER", BACK = "BACK", CHEST = "CHEST", WRIST = "WRIST",
     HANDS = "HANDS", WAIST = "WAIST", LEGS = "LEGS", FEET = "FEET", FINGER = "FINGER1", TRINKET = "TRINKET1",
     ["2H"] = "MAINHAND", ["1H"] = "MAINHAND", MH = "MAINHAND", OHW = "OFFHAND", SHIELD = "OFFHAND", HELD = "OFFHAND",
     RANGED = "RANGED" }
 Gear.CAP_ROW = CAP_ROW
--- slot group -> the weapon place of an item of that group by itself (Gear.Score's kind)
 Gear.GROUP_PLACE = { ["2H"] = "2H", ["1H"] = "MH", MH = "MH", OHW = "OH", RANGED = "RANGED" }
 
--- The weapon place (Gear.Score's kind) of an item of slot group group worn in slotKey, or nil.
 function Gear.WeaponPlace(slotKey, group)
     if slotKey == "MAINHAND" then return group == "2H" and "2H" or "MH" end
     if slotKey == "OFFHAND" then return (group == "1H" or group == "OHW") and "OH" or nil end
@@ -1388,7 +1251,6 @@ end
 local function hasHit(s) return s.HIT or s.MHIT or s.SHIT end
 
 local function scoreOf(kept, id, s, w, level, place, class, cap)
-    -- an item with hit rating under a cap depends on what is worn: never kept
     if cap and hasHit(s) then return Gear.Score(s, w, level, place, class, cap) end
     local byId = kept[id]
     if not byId then byId = {}; kept[id] = byId end
@@ -1401,8 +1263,7 @@ local function scoreOf(kept, id, s, w, level, place, class, cap)
     return v
 end
 
--- The effort of getting an item from its sources that pass the filters (the cheapest one), in
--- ns.BIS.EF's unit (about one dungeon run = 3); nil without data.
+-- The effort of getting an item from its sources that pass the filters (the cheapest one), in ns.BIS.EF's unit (about one dungeon run = 3); nil without data.
 local KIND_EFFORT = { V = "V", C = "C", A = "A", Q = "Q", D = "D", R = "R", W = "W", P = "P", X = "X" }
 local function sourceEffort(rec, ef)
     local k = rec[1]
@@ -1420,9 +1281,7 @@ local function sourceEffort(rec, ef)
     return key and ef[key] or nil
 end
 
--- Orders the options within tie percent of the best by effort (cheapest first), the score
--- deciding among equal efforts; an option moved ahead of a better one is marked easier. Scores
--- are never changed.
+-- Orders the options within tie percent of the best by effort (cheapest first), the score deciding among equal efforts; an option moved ahead of a better one is marked easier. Scores are never changed.
 local function effortOrder(list, tie)
     if not tie or tie <= 0 or #list < 2 then return end
     local top = list[1][2]
@@ -1443,7 +1302,6 @@ local function effortOrder(list, tie)
     for i = 1, n do
         local e = head[i]
         list[i] = e
-        -- ahead of a better option
         for j = i + 1, n do
             if head[j][2] > e[2] then e.easier = true break end
         end
@@ -1479,7 +1337,6 @@ function Gear.SetBonusesOf(sid)
     return set and setBonuses(sid, set) or {}
 end
 
--- item -> set id, for the sets of ns.BIS.SET.
 local setOfItem, setOfFor = {}, nil
 function Gear.SetOf(id)
     local B = ns.BIS
@@ -1495,23 +1352,19 @@ end
 
 local SET_SLOTS = { "HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET" }
 
--- The set plan: for up to two sets with at least two reachable pieces, k pieces of the set plus
--- the best single items elsewhere against the single picks; a set that wins takes its slots, its
--- pieces carry set = { id, name, have, total, bonus } and a share of the bonus (setb, added to
--- their score): each piece its loss against the single best of its slot plus an equal part of
--- the net gain, so the shares sum to the bonus and every piece scores above the single item it
--- displaced. ns.BisCompare counts the share as the part SETB. Linear per set (pieces sorted by
--- their loss).
+-- The set plan: for up to two sets with at least two reachable pieces, k pieces of the set plus the best single items
+-- elsewhere against the single picks; a winning set takes its slots, its pieces carry set = { id, name, have, total, bonus }
+-- and a share of the bonus (setb, added to their score): each piece its loss against the single best of its slot plus an
+-- equal part of the net gain, so the shares sum to the bonus and every piece scores above the single item it displaced.
+-- ns.BisCompare counts the share as the part SETB. Linear per set (pieces sorted by loss).
 local function setPlan(res, w, level, class)
     local B = ns.BIS
     local S = type(B) == "table" and type(B.SET) == "table" and B.SET or nil
     if not S then return end
-    -- chosen: the sets already applied; without it the second pass could take the rest of the same
-    -- set and count its bonus twice
+    -- chosen: the sets already applied; without it the second pass could take the rest of the same set and count its bonus twice
     local used, chosen = {}, {}
     for _ = 1, 2 do
         local bestSet
-        -- per free slot the first option of every set (one pass per list)
         local firstOf = {}
         for _, slot in ipairs(SET_SLOTS) do
             if not used[slot] then
@@ -1530,7 +1383,6 @@ local function setPlan(res, w, level, class)
                 for _, s in pairs(bon) do if s then scored = true break end end
             end
             if scored then
-                -- per free slot the best piece of the set among the options and its loss
                 local pieces = {}
                 for _, slot in ipairs(SET_SLOTS) do
                     if not used[slot] then
@@ -1578,13 +1430,11 @@ local function setPlan(res, w, level, class)
     end
 end
 
--- BiS picks (ns.BIS.PICK, from tools/bis_picks.json): hand-kept items the scoring alone misses
--- (procs, equip effects), each { class, spec, from, to, slot, item, note, src }. The picks of a
--- class, spec and level as { [slotKey] = pick }, for a weapon plan: a two-hand pick in the
--- MAINHAND row only with the plan "auto" or "2H" (it then drops main and off hand picks), a
--- one-hand or off-hand pick only without "2H", an off-hand weapon only without "SHIELD" and a
--- shield or held item only without "DW". Items the class cannot wear at the level and excluded
--- items (exclude.item) are left out; the source filters do not apply (a pick's source may be unknown).
+-- BiS picks (ns.BIS.PICK, from tools/bis_picks.json): hand-kept items the scoring alone misses (procs, equip effects),
+-- each { class, spec, from, to, slot, item, note, src }. The picks of a class, spec and level as { [slotKey] = pick },
+-- for a weapon plan: a two-hand pick in the MAINHAND row only with "auto" or "2H" (it drops main and off hand picks), a
+-- one-hand or off-hand pick only without "2H", an off-hand weapon only without "SHIELD", a shield or held item only without
+-- "DW". Items the class cannot wear at the level and excluded items are left out; the source filters do not apply (a pick's source may be unknown).
 function Gear.PicksFor(class, spec, level, plan, exclude)
     local B = ns.BIS
     local list = type(B) == "table" and type(B.PICK) == "table" and B.PICK or nil
@@ -1623,18 +1473,14 @@ function Gear.PicksFor(class, spec, level, plan, exclude)
 end
 
 -- Best items per slot for one level range.
--- opts: class, spec, kind ("Speedrun"/"Hardcore"/"Raid"/"Eigene"), faction ("Alliance"/"Horde" short A/H or nil),
--- sources (set of filter keys), level (upper end of the range); optional
--- exclude ({ item = {[id] = true}, boss = {[name] = true}, place = {[Gear.PlaceOf key] = true} }),
--- plan ("auto", "2H", "DW", "SHIELD"; auto picks the larger sum), suffix ("best": an item's best
--- seen random suffix counts, "base": base stats only), sets (false: no set plan), tie (percent
--- within which effort orders the options), cap ({ [row] = { HIT = %, SHIT = % } }: hit still
--- useful per row), picks (false: no BiS picks; else Gear.PicksFor's picks go first in their rows,
--- marked pick = the pick, scored as any option; a two-hand pick makes the plan "auto" two-hand, a
--- main or off-hand pick one-hand), worldEpic (true: also collect the epic world drops apart, res.world,
--- for the suggestions only; Gear.WorldList, Gear.MergeWorld).
--- Returns { [slotKey] = { {id, score, effort, suffix, sc, easier, set, pick}, ... best first }, plan =
--- "2H" or "1H", twoHandScore, oneHandScore, dwScore, shieldScore, sets, missing = n, total = n, world }.
+-- opts: class, spec, kind ("Speedrun"/"Hardcore"/"Raid"/"Eigene"), faction ("Alliance"/"Horde", A/H or nil), sources (set of
+-- filter keys), level (upper end of the range); optional exclude ({ item, boss, place }), plan ("auto", "2H", "DW", "SHIELD";
+-- auto picks the larger sum), suffix ("best": the best seen random suffix counts, "base": base stats only), sets (false: no
+-- set plan), tie (percent within which effort orders the options), cap ({ [row] = { HIT, SHIT } }), picks (false: no BiS
+-- picks; else Gear.PicksFor's picks go first in their rows, marked pick, scored as any option; a two-hand pick makes the
+-- plan "auto" two-hand, a main or off-hand pick one-hand), worldEpic (true: also collect epic world drops apart, res.world).
+-- Returns { [slotKey] = { {id, score, effort, suffix, sc, easier, set, pick}, ... best first }, plan = "2H" or "1H",
+-- twoHandScore, oneHandScore, dwScore, shieldScore, sets, missing, total, world }.
 function Gear.Best(opts)
     local d = data()
     local res = { plan = "1H", missing = 0, total = 0 }
@@ -1648,7 +1494,7 @@ function Gear.Best(opts)
     local key = class .. "/" .. tostring(opts.spec) .. "/" .. tostring(opts.kind)
         .. (opts.kind == "Eigene" and ("/" .. Gear.ownRev) or "")
     if key ~= memoKey then memo, memoKey = {}, key end
-    local scores = memo   -- made in slices (ns.Pause), another spec's lists may take the memo's place meanwhile
+    local scores = memo
     local caps = opts.cap
     local useSuffix = opts.suffix ~= "base"
     local B = ns.BIS
@@ -1659,8 +1505,7 @@ function Gear.Best(opts)
         local suffix
         local variants = useSuffix and Gear.SuffixStats(id)
         if variants then
-            -- the best variant (ties: the lowest suffix id), kept with the scores unless a hit cap
-            -- makes it depend on what is worn; a new variants table (Gear.SuffixStats) is a new entry
+            -- the best variant (ties: the lowest suffix id), kept with the scores unless a hit cap makes it depend on what is worn; a new variants table (Gear.SuffixStats) is a new entry
             local byId, k, best
             local keep = not cap
             if cap then
@@ -1694,14 +1539,12 @@ function Gear.Best(opts)
         list[#list + 1] = e
     end
 
-    -- the epic world drops (opts.worldEpic, D-59 Nachtrag): kept apart, by the same groups, never in
-    -- the lists above (targets, set plan and weapon plan do not see them); res.world
+    -- the epic world drops (opts.worldEpic, D-59): kept apart, by the same groups, never in the lists above; res.world
     local world = opts.worldEpic and { ["2H"] = {}, MH = {}, OH = {}, FINGER = {}, TRINKET = {} } or nil
     if world then
         for _, sl in ipairs(Gear.SLOTS) do world[sl.key] = {} end
     end
-    -- an item's options by its group: into = the lists of the weapons, rings and trinkets, slots = the
-    -- lists of the other slots (the same table for the world drops)
+    -- an item's options by its group: into = the lists of weapons, rings and trinkets, slots = the lists of the other slots (the same table for the world drops)
     local function add(into, slots, id, s, group)
         if group == "1H" or group == "MH" then
             put(into.MH, score(id, s, "MH", group))
@@ -1747,15 +1590,13 @@ function Gear.Best(opts)
                     if Gear.WorldEpicOk(d.S[row[i]], opts, row) then epicW = true break end
                 end
             end
-            -- the play style (F-124): bought from other players, the reputation of the item
             local st = opts.style
             if st and ns.PlayStyle then
                 if not ok and not epicW and ns.PlayStyle.BuyOk(row, st, opts.sources) then ok = true end
                 if (ok or epicW) and not ns.PlayStyle.ItemOk(id, st) then ok, epicW = false, false end
             end
             if (ok or epicW) and (row[8] or 0) > 0 and not Gear.HasClassBit(row[8], class) then ok, epicW = false, false end
-            -- engineering goggles and the like only with their switch, or with the profession
-            -- itself when the own skill lines are known (opts.skills by skill line id)
+            -- engineering goggles and the like only with their switch, or with the profession itself when the own skill lines are known (opts.skills by skill line id)
             if (ok or epicW) and not opts.sources.B then
                 local line, rank = Gear.WearProf(row)
                 local have = line and opts.skills and opts.skills[line]
@@ -1780,7 +1621,6 @@ function Gear.Best(opts)
         end
     end
 
-    -- an armour piece or trinket that scores nothing for this spec is no recommendation
     for _, slot in ipairs({ "HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS", "WAIST", "LEGS", "FEET" }) do
         local kept = {}
         for _, e in ipairs(res[slot]) do if e[2] > 0 then kept[#kept + 1] = e end end
@@ -1804,7 +1644,6 @@ function Gear.Best(opts)
     for _, list in pairs(lists) do sort(list) end
     ns.Pause()
     if world then
-        -- an epic world drop that scores nothing is no suggestion; each marked world
         for k, list in pairs(world) do
             local kept = {}
             for _, e in ipairs(list) do
@@ -1818,7 +1657,6 @@ function Gear.Best(opts)
         res.world = world
     end
 
-    -- the set plan works on the best-first lists, before effort reorders a tie
     if opts.sets ~= false then setPlan(res, w, level, class) end
     local tie = tonumber(opts.tie)
     for _, sl in ipairs(Gear.SLOTS) do
@@ -1827,9 +1665,7 @@ function Gear.Best(opts)
     end
     for _, list in pairs(lists) do effortOrder(list, tie) end
 
-    -- BiS picks: first in their rows (after the set plan and the effort order, which they override)
     local picks = opts.picks ~= false and Gear.PicksFor(class, opts.spec, level, opts.plan, opts.exclude) or {}
-    -- with a play style a BiS pick counts only when its sources pass it (F-124; one of unknown source never)
     if opts.style and ns.PlayStyle then
         for k, p in pairs(picks) do
             if not ns.PlayStyle.Passes(p.item, opts) then picks[k] = nil end
@@ -1863,7 +1699,6 @@ function Gear.Best(opts)
         end
     end
 
-    -- two rings and two trinkets: the same list, the second row starts after the first pick
     for _, pair in ipairs({ { "FINGER", "FINGER1", "FINGER2" }, { "TRINKET", "TRINKET1", "TRINKET2" } }) do
         local list = lists[pair[1]]
         res[pair[2]] = list
@@ -1876,8 +1711,7 @@ function Gear.Best(opts)
         end
     end
 
-    -- weapons: a two-hander against the best main hand plus the best off hand; the plan says which
-    -- off hands count (DW: weapons, SHIELD: shields and held items) or forces the two-hander
+    -- weapons: a two-hander against the best main hand plus the best off hand; the plan says which off hands count (DW: weapons, SHIELD: shields and held items) or forces the two-hander
     local plan = opts.plan or "auto"
     if plan == "DW" and not dual then plan = "auto" end
     local function offList(want)
@@ -1913,7 +1747,6 @@ function Gear.Best(opts)
         res.MAINHAND = lists["2H"]
         res.OFFHAND = {}
         res.altMainhand = lists.MH
-        -- the off hands beside a one-hander, for an own pick that turns the plan (Bis.lua)
         res.altOffhand = ohAll
     else
         res.plan = "1H"
@@ -1924,10 +1757,7 @@ function Gear.Best(opts)
     return res
 end
 
--- The epic world drops of Gear.Best's result res for a row (res.world, opts.worldEpic), best first:
--- the main hand by the weapon plan in use (plan "2H"/"1H", default res.plan), the off hand none beside
--- a two-hander and only weapons (DW) or only shields and held items (SHIELD) with that plan; both rings
--- (both trinkets) one list.
+-- The epic world drops of Gear.Best's result res for a row (res.world, opts.worldEpic), best first: the main hand by the weapon plan in use (default res.plan), the off hand none beside a two-hander and only weapons (DW) or shields and held items (SHIELD); both rings (trinkets) one list.
 function Gear.WorldList(res, slotKey, plan)
     local w = res and res.world
     if not w then return {} end
@@ -1948,10 +1778,7 @@ function Gear.WorldList(res, slotKey, plan)
     return w[slotKey] or {}
 end
 
--- A row's list (best first, perhaps ordered by effort) with the epic world drops put in where their
--- lowered score (score x WORLD_EPIC_FACTOR) stands: ahead of an option only when that still beats it,
--- never ahead of a BiS pick or an own pick. Their scores are not changed; a new list, list is not
--- changed.
+-- A row's list (best first, perhaps ordered by effort) with the epic world drops put in where their lowered score (score x WORLD_EPIC_FACTOR) stands: ahead of an option only when that still beats it, never ahead of a BiS pick or own pick. Scores are not changed; a new list.
 function Gear.MergeWorld(list, worldList)
     if not worldList or #worldList == 0 then return list end
     local f = Gear.WORLD_EPIC_FACTOR
@@ -1968,7 +1795,6 @@ function Gear.MergeWorld(list, worldList)
     return out
 end
 
--- Score of an equipped item (or any link) the same way, for the upgrade mark.
 function Gear.ScoreLink(link, slotKey, opts)
     if not link then return nil end
     local s = Gear.ReadStats(link)
@@ -1980,9 +1806,7 @@ function Gear.ScoreLink(link, slotKey, opts)
     return Gear.Score(s, w, opts.level, Gear.WeaponPlace(slotKey, group), opts.class, opts.cap and opts.cap[slotKey])
 end
 
----------------------------------------------------------------------------
 -- Source text
----------------------------------------------------------------------------
 
 Gear.PROFESSIONS = {
     blacksmithing = L["Schmiedekunst"], leatherworking = L["Lederverarbeitung"], tailoring = L["Schneiderei"],
@@ -1990,9 +1814,7 @@ Gear.PROFESSIONS = {
     firstaid = L["Erste Hilfe"], jewelcrafting = L["Juwelierskunst"],
 }
 
--- The raid's or dungeon's name as the client gives it (C_Map.GetAreaInfo of its area id, localised),
--- else the source's own name. A wing that is a dungeon of its own: its part's name and the wing's, in the client's
--- language ("Düsterbruch Ost"; the module Dungeons & Raids knows them).
+-- The raid's or dungeon's name as the client gives it (C_Map.GetAreaInfo of its area id), else the source's own name. A wing that is a dungeon of its own: its part's name and the wing's, in the client's language ("Düsterbruch Ost"; the module Dungeons & Raids knows them).
 function Gear.PlaceName(rec)
     local wing = rec[1] == "D" and ns.Dungeons and ns.Dungeons.WingName and ns.Dungeons.WingName(rec[2])
     if wing then return wing end
@@ -2026,7 +1848,6 @@ end
 
 local FACTION_TAG = { A = " |cff4a8fe0[A]|r", H = " |cffd04040[H]|r" }
 
--- "5g 20s" of a price in copper with the client's coin letters (GOLD_AMOUNT_SYMBOL ...); nil for none.
 function Gear.MoneyText(copper)
     copper = tonumber(copper)
     if not copper or copper <= 0 then return nil end
@@ -2038,7 +1859,6 @@ function Gear.MoneyText(copper)
     return table.concat(out, " ")
 end
 
--- The client's name of a currency ("c") or item ("i") a vendor asks for, else "#<id>".
 local function costName(kind, id)
     local name
     if kind == "c" then
@@ -2056,8 +1876,7 @@ local function costName(kind, id)
     return type(name) == "string" and name ~= "" and name or ("#" .. id)
 end
 
--- What a vendor record asks for the item (fields 8 to 10 of Gear.Priced, D-201, F-268): "5g 20s + 12 Tarnished
--- Undermine Real, Honored" (price, the other costs, the standing it needs, 4 neutral .. 8 exalted); nil for none.
+-- What a vendor record asks for the item (fields 8 to 10 of Gear.Priced, D-201, F-268): "5g 20s + 12 Tarnished Undermine Real, Honored" (price, other costs, the standing it needs, 4 neutral .. 8 exalted); nil for none.
 function Gear.PriceText(rec)
     if not rec or (rec[1] ~= "V" and rec[1] ~= "P") then return nil end
     local cost = {}
@@ -2077,13 +1896,11 @@ function Gear.PriceText(rec)
     return #parts > 0 and table.concat(parts, ", ") or nil
 end
 
--- An NPC's name in the player's language where the NPC scan read it (F-269, ns.NpcName), else the data's.
 local function npcName(name, npc)
     if type(npc) ~= "number" or npc <= 0 then npc = nil end
     return ns.NpcName and ns.NpcName(name, npc) or name
 end
 
--- The NPC id of a raid boss of the dungeon facts by raid and boss name (order and npcs pair up), or nil.
 local function factsNpc(place, boss)
     local F = ns.DUNGEON_FACTS
     for _, e in ipairs(F and F.list or {}) do
@@ -2096,8 +1913,7 @@ local function factsNpc(place, boss)
     return nil
 end
 
--- Whether boss is a bonus boss of the raid or dungeon place (the dungeon facts' bonus: the encounter ids of the bosses a
--- clear does not need, F-343, D-250), by the English names the sources give.
+-- Whether boss is a bonus boss of the raid or dungeon place (the dungeon facts' bonus: encounter ids of bosses a clear does not need, F-343, D-250), by the English names the sources give.
 function Gear.IsBonusBoss(place, boss)
     local F = ns.DUNGEON_FACTS
     for _, e in ipairs(F and F.list or {}) do
@@ -2115,10 +1931,7 @@ function Gear.IsBonusBoss(place, boss)
     return false
 end
 
--- The boss that drops an item (F-283): the one raid or dungeon boss its sources name, in the player's
--- language where the NPC scan read it, else nil (no boss source, trash, or several bosses). With inst (an
--- instance id, the raid's instanceID) the sources of that instance come first; with only as well no other
--- instance is asked (F-304: an item of Onyxia is never General Drakkisath's). Remembered per item.
+-- The boss that drops an item (F-283): the one raid or dungeon boss its sources name, in the player's language where the NPC scan read it, else nil (no boss source, trash, or several). With inst (an instance id) that instance's sources come first; with only as well no other is asked (F-304: an item of Onyxia is never General Drakkisath's). Remembered per item.
 local bossMemo = {}
 function ns.ItemBoss(item, inst, only)
     item = tonumber(item)
@@ -2147,7 +1960,6 @@ function ns.ItemBoss(item, inst, only)
     return name
 end
 
--- One line describing a source; short drops the zone.
 function Gear.SourceText(rec, short)
     local k = rec[1]
     if k == "Q" then
@@ -2187,9 +1999,7 @@ function Gear.SourceText(rec, short)
     return tostring(k)
 end
 
--- The mobs outside instances the data saw dropping an item (its W sources with a name), each NPC once (the scan names
--- one by gender: "Matrose", "Matrosin"), grouped by zone: the number of mobs and { { name = zone or nil, mobs = { name } } },
--- the zone with the most mobs first (F-333).
+-- The mobs outside instances the data saw dropping an item (its W sources with a name), each NPC once (the scan names one by gender: "Matrose", "Matrosin"), grouped by zone: the number of mobs and { { name = zone or nil, mobs = { name } } }, the zone with the most mobs first (F-333).
 function Gear.DropPlaces(id)
     local zones, byName, seen, n = {}, {}, {}, 0
     for _, rec in ipairs(Gear.Sources(id)) do
@@ -2216,9 +2026,7 @@ function Gear.DropPlaces(id)
     return n, zones
 end
 
--- An item's source in one line, rec its first one (F-333): "Drop: 5 Gegner (Durotar, Tirisfal)" where several mobs
--- drop it, "Drop: <mob>, <zone>" for one, a rare with its zone; every other kind as SourceText's short form.
--- tight: without the zones, for a cell the line does not fit.
+-- An item's source in one line, rec its first one (F-333): "Drop: 5 Gegner (Durotar, Tirisfal)" for several mobs, "Drop: <mob>, <zone>" for one, a rare with its zone; every other kind as SourceText's short form. tight: without the zones, for a cell the line does not fit.
 local ZONES_IN_LINE = 2
 function Gear.SourceShort(id, rec, tight)
     if not rec then return "" end
@@ -2235,8 +2043,7 @@ function Gear.SourceShort(id, rec, tight)
         .. (more > 0 and (" +%d"):format(more) or ""))
 end
 
--- The sources of an item for its tooltip (F-333): those that pass opts, else all, one line each with zone, level and
--- price, SOURCE_LINES at most; the mobs that drop it last, one line per zone with MOBS_IN_LINE names.
+-- The sources of an item for its tooltip (F-333): those that pass opts, else all, one line each with zone, level and price, SOURCE_LINES at most; the mobs that drop it last, one line per zone with MOBS_IN_LINE names.
 local SOURCE_LINES, MOBS_IN_LINE = 5, 4
 function Gear.SourceLines(id, opts)
     local list = Gear.Sources(id, opts)
@@ -2268,7 +2075,6 @@ function Gear.SourceLines(id, opts)
     return out
 end
 
--- Adds SourceLines to a tooltip: "Quelle: ..." for one, a head "Quellen" over several; returns how many.
 function Gear.AddSources(tt, id, opts)
     local lines = Gear.SourceLines(id, opts)
     if #lines == 1 then

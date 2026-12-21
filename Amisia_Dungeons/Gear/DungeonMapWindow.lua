@@ -1,14 +1,9 @@
--- The small dungeon map (F-291, AmisiaDungeonMap, tokens T.DMAPWIN, ns.DungeonMapWindow): the instance map of
--- UI/DungeonMapView.lua in a window of its own beside the game, with the floor arrows, the status line and, under them,
--- the switches "Position" and "Folgen" (UI/DungeonMapPlayer.lua) and the link "Einstellungen". It shows the dungeon or
--- raid stood in (the dungeon bar's, DBar.Here), or the one the page opened it with until the next instance.
--- Opened by the segment "Karte" of the dungeon bar, "Kleine Karte" on the part Karte of the pages, "Dungeonkarte zeigen"
--- in the minimap menu, the key binding "Amisia: Dungeonkarte" (Bindings.xml, which the client reads by itself) and
--- `/amisia karte klein`; by itself on entering a dungeon only with dungeonmap.auto. It closes on leaving the instance
--- (not for a ghost on its way back). A plain frame without protected calls: it opens, moves and sizes in a fight too.
--- Escape leaves it open, as the other tool windows. Moved at its title, sized by the grip; place and size in
--- settings.dungeonMapWin = { point, x, y, w, h, asked (the question of "Position" was answered with yes) }, reset by
--- "Fensterposition zurücksetzen". Here too: the settings section "Dungeonkarte" (dungeonmap).
+-- The small dungeon map (F-291, AmisiaDungeonMap, T.DMAPWIN, ns.DungeonMapWindow): the instance map of
+-- UI/DungeonMapView.lua in its own window with floor arrows, status line and the switches "Position"/"Folgen"
+-- (UI/DungeonMapPlayer.lua). Shows the dungeon stood in (DBar.Here) or the one the page opened it with. Opened by the
+-- bar segment "Karte", the page, the minimap menu, the key binding (Bindings.xml) and `/amisia karte klein`; by itself
+-- only with dungeonmap.auto; closes on leaving the instance (not for a ghost walking back). Plain frame, no protected
+-- calls, so it works in a fight. Escape leaves it open. Place and size in settings.dungeonMapWin.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -53,9 +48,7 @@ function ns.ResetDungeonMapPosition()
     place()
 end
 
----------------------------------------------------------------------------
 -- The window
----------------------------------------------------------------------------
 -- The grip in the lower right corner: a drag sizes the window from its upper left corner.
 local function buildGrip()
     local g = W.GripButton(F)
@@ -130,9 +123,7 @@ local function fill(again)
     if again or F.map.key ~= key then V.Show(F.map, key) end
 end
 
----------------------------------------------------------------------------
 -- Opening and closing
----------------------------------------------------------------------------
 function MW.Shown() return F ~= nil and F:IsShown() and F.map.key or nil end
 
 -- Whether key has a map to show.

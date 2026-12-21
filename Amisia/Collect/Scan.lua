@@ -10,10 +10,8 @@ local MAX_TRIES = 3
 local DEFAULT_TO = 250000
 local DEFAULT_RATE = 100
 local REPORT_EVERY = 5000
--- The most ids kept to ask again. A range far above the client's items leaves hundreds of thousands of
--- ids without an answer; the saved file is Lua the client loads as one chunk, and a chunk holds at
--- most 2^18 constants: past that the client cannot read the file and every saved value of Amisia is
--- gone. What does not fit is dropped (a later scan of the range asks again).
+-- Most ids kept to ask again. The saved file is one Lua chunk with at most 2^18 constants: past that the client
+-- cannot read it and every saved Amisia value is gone. What does not fit is dropped (a later scan asks again).
 local MAX_RETRY = 20000
 ns.SCAN_MAX_RETRY = MAX_RETRY
 
@@ -54,13 +52,11 @@ local function scanDB()
     local s = AmisiaDB.scan
     s.items = s.items or {}
     s.retry = s.retry or {}
-    -- a list an earlier version let grow: cut to the room (a new table gives the memory back)
     if #s.retry > MAX_RETRY then
         local keep = {}
         for i = 1, MAX_RETRY do keep[i] = s.retry[i] end
         s.retry = keep
     end
-    -- a retry run slows the rate down until it ends; keep that instead of the setting
     if not savedRate then s.rate = ns.Get("tools.scanRate") or DEFAULT_RATE end
     s.count = s.count or 0
     return s
@@ -71,10 +67,9 @@ local function inInstance()
     return kind == "raid" or kind == "party"
 end
 
--- The client's stats of a weapon or armour piece, as "KEY=value;..." with the ITEM_MOD_ prefix cut
--- off: the gear planner's build reads them, so the planner needs no loading in game. The second
--- value: whether there is nothing more to ask (not gear, or the client gave its stats table, an empty
--- one for a shirt or a tabard); false while the client has no stats for it yet.
+-- The client's stats of a weapon or armour piece as "KEY=value;..." (ITEM_MOD_ cut off), so the planner needs no
+-- loading in game. 2nd value: nothing more to ask (not gear, or the client gave its stats table, empty for a shirt);
+-- false while the client has no stats yet.
 local function statText(id, classID)
     local getStats = C_Item.GetItemStats
     if (classID ~= 2 and classID ~= 4) or not getStats then return "", true end
@@ -105,7 +100,6 @@ local function store(id)
         (name:gsub("[\t\n]", " ")), tostring(q or 0), tostring(ilvl or 0), tostring(minLevel or 0),
         tostring(classID or ""), tostring(subclassID or ""), tostring(equipLoc or ""), tostring(icon or ""), tostring(bindType or ""),
     }
-    -- a tenth field with the stats, only for gear
     local st, settled = statText(id, tonumber(classID))
     if st ~= "" then fields[#fields + 1] = st end
     s.items[id] = table.concat(fields, "\t")
@@ -114,15 +108,12 @@ end
 ns.StoreItem = store
 ns.ScanDB = scanDB
 
--- New entries this session (F-186): the SavedVariables are written at logout and /reload only, so the
--- tools page says how many wait for that. The quest and NPC scans and the collector count here too.
+-- New entries this session (F-186): SavedVariables are written at logout and /reload only; the tools page says how many wait. Quest/NPC scans and the collector count here too.
 function ns.ScanAdded(n) added = added + (n or 1) end
 function ns.ScanAddedCount() return added end
 
--- how a run ended: "done" (everything asked), "instance" (paused by an instance), "stop" (stopped by
--- hand), nil (else). Fires SCAN_ENDED with the run ("gear", "retry", "list", "range") and how (F-188).
--- The ids a retry or range run has not finished go back to the retry list: the retry run's queue (it
--- took the list over) and the ids still waiting for an answer (asked once, never stored).
+-- how a run ended: "done", "instance" (paused), "stop" (by hand), nil. Fires SCAN_ENDED with the run ("gear",
+-- "retry", "list", "range") and how (F-188). Ids a retry or range run has not finished go back to the retry list.
 local function park(run)
     local s = scanDB()
     if run == "retry" and queue then
@@ -178,8 +169,7 @@ local function tick()
     local batch = math.max(1, math.floor(s.rate / 10))
     if queue then
         while batch > 0 and pendingCount < MAX_PENDING and #queue > 0 do
-            -- an id twice in the list (parked by two scans of one range) is asked once: a second
-            -- count would never come down and the scan would never end
+            -- an id twice in the list (parked by two scans) is asked once: a second count would never come down
             local id = table.remove(queue, 1)
             if not pending[id] then
                 send(id, 1)
@@ -191,7 +181,6 @@ local function tick()
         return
     end
     while batch > 0 and pendingCount < MAX_PENDING and s.next <= s.to do
-        -- an id the client's own data does not know needs no server request
         local exists = C_Item and C_Item.DoesItemExistByID
         if not exists or exists(s.next) then
             send(s.next, 1)
@@ -222,9 +211,8 @@ local function onResult(id, success)
     if pendingCount == 0 and ((queue and #queue == 0) or (not queue and s.next > s.to)) then finish(L["fertig"], "done") end
 end
 ns.OnEvent("ITEM_DATA_LOAD_RESULT", onResult)
--- A range whose rest lies wholly above the client's own item table (Data/ScanDone.lua cmax, plus BEYOND for
--- items newer than the table) has nothing left to find: it counts as through, so the tools page offers no
--- "Fortsetzen" of hours over ids that do not exist (the range 300000-3111111 of 2026-11-18, D-151).
+-- A range whose rest lies above the client's item table (Data/ScanDone.lua cmax, plus BEYOND) counts as through,
+-- so the tools page offers no "Fortsetzen" over ids that do not exist (D-151).
 local BEYOND = 10000
 local function closeRangeBeyond(s)
     local nxt, to = tonumber(s.next), tonumber(s.to)
@@ -237,8 +225,7 @@ local function closeRangeBeyond(s)
 end
 ns.ScanCloseRangeBeyond = function() return AmisiaDB and type(AmisiaDB.scan) == "table" and closeRangeBeyond(AmisiaDB.scan) or false end
 
--- a saved list longer than the room is cut at login, before the file is written again; a range beyond the
--- client's items is closed
+-- a saved list longer than the room is cut at login; a range beyond the client's items is closed
 ns.OnEvent("PLAYER_LOGIN", function()
     if AmisiaDB and type(AmisiaDB.scan) == "table" then
         scanDB()
@@ -255,8 +242,7 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", onResult)
 
 function ns.ScanRunning() return running end
 
--- Why no item run may start now, or nil: one runs, a scan by id runs (D-104: one scan at a time),
--- an instance.
+-- Why no item run may start now, or nil: one runs, a scan by id runs (D-104), an instance.
 local function blocked()
     if running then return L["Der Scan läuft schon. /amisia scan stop hält ihn an."] end
     if ns.ScanById and ns.ScanById.Busy() then return L["Erst den laufenden Scan anhalten (/amisia scan stop)."] end
@@ -278,7 +264,6 @@ function ns.ScanStart(from, to)
     local why = blocked()
     if why then return nil, why end
     local s = scanDB()
-    -- a resume (no start given) keeps the range's start, so its progress counts the whole range
     local first = tonumber(s.from)
     local resume = not tonumber(from) and not tonumber(to) and first and s.next and s.to and first <= s.next and s.next <= s.to
     from = tonumber(from) or s.next or 1
@@ -312,8 +297,7 @@ function ns.ScanRetry()
     return true
 end
 
--- Scans a list of ids, e.g. everything the gear planner lists plus what its sources name but no scan
--- has seen yet (items Forever only reveals later).
+-- Scans a list of ids, e.g. the gear planner's items plus what its sources name but no scan has seen.
 function ns.ScanList(ids, label, gear)
     if not request then return nil, L["Dieser Client kann keine Items nachladen."] end
     local why = blocked()
@@ -352,10 +336,8 @@ function ns.ScanStop()
     finish(L["angehalten"], "stop")
 end
 
--- The item scan's progress for the tools page (F-186): { running, kind ("range", "list", "retry"),
--- done, total (the ids this run asks: its range or its list; nil when unknown), seconds (left at the
--- rate), resumable (a range not through), finished (the last run asked everything), pausedIn, items
--- (lines waiting in the file), retry (ids to ask again) }.
+-- The item scan's progress for the tools page (F-186): { running, kind, done, total (nil when unknown), seconds,
+-- resumable, finished, pausedIn, items (lines waiting in the file), retry }.
 function ns.ScanProgress()
     local s = AmisiaDB and AmisiaDB.scan or {}
     local rate = math.max(tonumber(s.rate) or DEFAULT_RATE, 1)
@@ -369,8 +351,6 @@ function ns.ScanProgress()
         p.done = math.max(0, (listTotal or 0) - left)
         p.seconds = left / rate
     elseif running or rangeOpen then
-        -- the range asks every id from its start to its end (ids the client knows to be missing cost
-        -- no request, but a place in the batch all the same)
         p.kind, p.total = "range", to - from + 1
         p.done = math.max(0, math.min(p.total, nxt - from))
         p.seconds = (p.total - p.done) / rate
@@ -397,7 +377,6 @@ function ns.ScanCommand(rest)
     local word, arg = rest:match("^(%S*)%s*(.*)$")
     word = (word or ""):lower()
     if word == "stop" then
-        -- every scan: items, quests, NPCs; and "Alles Fehlende scannen" (first, so it starts nothing)
         if ns.ScanAll then ns.ScanAll.Stop() end
         ns.ScanStop()
         if ns.QuestScan then ns.QuestScan.Stop() end

@@ -1,7 +1,5 @@
--- What Amisia knows about a duellist, outside the duels page (F-116, F-117, F-118): the lines of a
--- player (class and specialisation, record, you against him, streak, nemesis and favourite foe) for
--- the page's tooltips; a card under the client's duel request (duels.request) with these lines for
--- the challenger; a line in the tooltip of a player of the duels (duels.tooltip). Reads only what
+-- What Amisia knows about a duellist outside the duels page (F-116..F-118): tooltip lines, the card under the
+-- client's duel request (duels.request) and a line in player tooltips (duels.tooltip). Reads only what
 -- Core/Duels.lua recorded, sends nothing.
 local ADDON, ns = ...
 ns.Load(function()
@@ -21,21 +19,19 @@ local colored = ns.ClassColored
 
 local function pct(w, g) return g > 0 and (ns.Num(w / g * 100, 1) .. " %") or "-" end
 
--- "Jäger · Treffsicherheit", "Jäger" or "unbekannt"
 function I.ClassLine(c, tree)
     if not c then return L["unbekannt"] end
     local spec = ns.Duels.TreeName(c, tree)
     return spec and (className(c) .. " · " .. spec) or className(c)
 end
 
--- "3 Siege in Folge", "2 Niederlagen in Folge"; nil below two.
 function I.StreakText(e)
     if not e or math.abs(e.streak or 0) < 2 then return nil end
     if e.streak > 0 then return L["%d Siege in Folge"]:format(e.streak) end
     return L["%d Niederlagen in Folge"]:format(-e.streak)
 end
 
--- The own character's wins and losses against e (nil when they never met or e is the own one).
+-- The own character's record against e (nil when they never met or e is the own one).
 local function againstMe(e)
     local me = ns.UnitFullName("player")
     if not e or not me or ns.SameName(e.name, me) then return nil end
@@ -45,13 +41,12 @@ local function againstMe(e)
     return f.l, f.w
 end
 
--- The colours read from the own side: green good for you, red bad for you, gold even.
+-- Colours from the own side: green good for you, red bad for you, gold even.
 local GOOD, BAD, EVEN = { 0.4, 1, 0.4 }, { 1, 0.5, 0.4 }, { 1, 0.82, 0 }
 local function tone(c) return c[1], c[2], c[3] end
 
--- The lines about a player: { text, r, g, b } each, the colours for the own character (your lead green, a foe on a
--- losing streak green, one on a winning streak red; the own lines as they are for you); you yourself as "du" where
--- you are his nemesis or favourite foe. opts.class: the class when the duels know none (from a unit).
+-- Lines about a player: { text, r, g, b }. Streak colours are as they are for you; you yourself show as "du".
+-- opts.class: the class when the duels know none (from a unit).
 function I.Lines(name, opts)
     opts = opts or {}
     local lines = {}
@@ -74,7 +69,7 @@ function I.Lines(name, opts)
     local own = me ~= nil and ns.SameName(e.name, me)
     local streak = I.StreakText(e)
     if streak then
-        -- the own streak as it is for you; another player's the other way round (his losses are good for you)
+        -- another player's streak the other way round (his losses are good for you)
         local good = (e.streak > 0) == own
         add((own and L["Serie: %s"] or L["Seine Serie: %s"]):format(streak), tone(good and GOOD or BAD))
     end
@@ -91,9 +86,7 @@ function I.AddLines(tip, name, opts)
     for _, ln in ipairs(I.Lines(name, opts)) do tip:AddLine(ln[1], ln[2], ln[3], ln[4], true) end
 end
 
----------------------------------------------------------------------------
 -- The card under a duel request
----------------------------------------------------------------------------
 local card
 
 -- The class of a player in sight (target, mouseover, a name plate), for a challenger of no duel.
@@ -139,7 +132,7 @@ local function cardTick(self, elapsed)
     self.wait = 0
     if (self.anchor and not self.anchor:IsShown()) or GetTime() - self.at > S.CARD_TIME then self:Hide() end
 end
-cardTick = ns.Perf.Wrap("OnUpdate DuelCard", cardTick)   -- /amisia leistung (F-184)
+cardTick = ns.Perf.Wrap("OnUpdate DuelCard", cardTick) -- /amisia leistung (F-184)
 
 -- Shows the card for a challenger; returns the card (nil when off or without a name).
 function I.ShowCard(name)
@@ -172,9 +165,7 @@ end
 ns.OnEvent("DUEL_REQUESTED", function(name) C_Timer.After(0, function() I.ShowCard(name) end) end)
 ns.OnEvent("DUEL_FINISHED", function() I.HideCard() end)
 
----------------------------------------------------------------------------
 -- The line in a player's tooltip
----------------------------------------------------------------------------
 -- "Duelle: 8 - 4 (66,7 %) · du 1 - 2" for a player of the duels, nil otherwise.
 function I.TooltipText(name)
     local e = ns.Duels.PlayerStats(name)

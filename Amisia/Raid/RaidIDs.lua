@@ -1,51 +1,38 @@
--- Raid IDs of mains and alts (F-099, spec docs/specs/2026-10-12-raid-check.md, part C, D-46): every
--- Amisia keeps the saved instances of each character of the account (AmisiaDB is account-wide) until
--- their reset, and tells the officers of the guild: once 60-180 s after the login (every character
--- of the account, low priority), after a new ID (the logged-in character, at most every 5 minutes)
--- and on an officer's question. An officer sees per instance who of the guild is free, locked
--- ("4/10, Reset Mi 05:00") or unknown (no Amisia), grouped by main (the site's alt list, F-028), and
--- a green or red "ID" per name on the page Aufstellung.
---
--- Messages (Core/Comm.lua):
---   IV <character> <class|-> <level> <ids|->   everyone -> GUILD (login, new ID; low) or WHISPER as the
---        answer to IQ; ids "instance:difficulty:reset epoch:killed/total", 6 at most
---   IQ -   an officer -> GUILD ("Raid-IDs abfragen", every 5 minutes at most); the answer by WHISPER
---        after 0-20 s, at most once in 10 minutes per officer
--- Trust: IV from a guild member, kept only in the officer view with the officer rank; the character
--- must stand in the guild roster; a character's own report wins over any other (D-12: one of the
--- last 7 days is never replaced by another sender's); a character the alt list gives another main
--- than the sender's is dropped, any other one of another sender shows grey "laut <sender>"; 12
--- characters per sender, 300 in all. IQ is answered only for a verified officer (rank flag 22).
+-- Raid IDs of mains and alts (F-099, spec docs/specs/2026-10-12-raid-check.md part C, D-46): every Amisia keeps the saved
+-- instances of each account character until reset and tells the guild's officers (IV after login, after a new ID, on IQ;
+-- docs/ARCHITECTURE.md). An officer sees per instance who is free, locked or unknown, grouped by main (F-028). Trust: IV from
+-- a guild member, kept only in the officer view; the character must be in the roster; own reports win (D-12); IQ is answered
+-- only for a verified officer. AmisiaDB.raidcheck = { own, heard, names, sent }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local RR = ns.RaidRead
 
-local LOGIN_AFTER, LOGIN_SPREAD = 60, 120   -- the login's report 60-180 s after the login
-local NEW_GAP = 300          -- a new ID is reported at most this often
-local ASK_GAP = 300          -- "Raid-IDs abfragen" at most this often
-local ANSWER_EVERY = 600     -- one answer per officer in this many seconds
-local ANSWER_SPREAD = 20     -- the answer waits 0 to this many seconds
+local LOGIN_AFTER, LOGIN_SPREAD = 60, 120
+local NEW_GAP = 300
+local ASK_GAP = 300
+local ANSWER_EVERY = 600
+local ANSWER_SPREAD = 20
 local ANSWER_TTL = 30
-local MAX_IDS = 6            -- IDs per character (raids first)
-local MAX_OWN = 50           -- characters of the account kept (the newest logins; as many as AmisiaDB.chars, F-292)
-local SEND_OWN = 12          -- of them the guild hears the newest (PER_SENDER is all a receiver takes)
-local OWN_DAYS = 60          -- a character of the account without a login for this long goes
+local MAX_IDS = 6
+local MAX_OWN = 50
+local SEND_OWN = 12
+local OWN_DAYS = 60
 local HEARD_DAYS = 30
 local HEARD_MAX = 300
-local PER_SENDER = 12        -- characters one sender may report
+local PER_SENDER = 12
 local SELF_WINS = 7 * 86400  -- a character's own report is not replaced by another sender's for this long
-local AHEAD = 31 * 86400     -- a reset further ahead than this drops the whole message
+local AHEAD = 31 * 86400
 local NAMES_MAX = 100
-local RESEND_EVERY = 1800    -- the login's report at most this often (a /reload sends nothing new)
+local RESEND_EVERY = 1800
 
 local DB
 local loginDone = false
-local lastNew = -1e9         -- GetTime() of the last report after a new ID
+local lastNew = -1e9
 local newPending = false
 local lastAsk = -1e9
-local answered = {}          -- [officer, lower] = GetTime() of the last answer
-local chosen                 -- the instance chosen on the page (and the lineup's "ID" marks)
+local answered = {}
+local chosen
 
 local function me() return ns.UnitFullName("player") end
 -- RAIDIDS once for a burst of reports (an IQ brings up to 12 per guild member): the pages redraw once
@@ -67,7 +54,6 @@ end
 local CLASSES = { WARRIOR = true, PALADIN = true, HUNTER = true, ROGUE = true, PRIEST = true, SHAMAN = true, MAGE = true,
                   WARLOCK = true, DRUID = true }
 
--- One ID checked: { m, d, r, k, t }, nil when broken or past its reset.
 local function cleanId(x, t)
     if type(x) ~= "table" then return nil end
     local m, d, r, k, tot = posNum(x.m, 999999), posNum(x.d, 255), posNum(x.r), posNum(x.k, 99), posNum(x.t, 99)
@@ -91,12 +77,9 @@ local function cleanRec(r, t)
     return { at = at, c = CLASSES[r.c] and r.c or nil, l = posNum(r.l, 99), ids = cleanIds(r.ids, t) }
 end
 
----------------------------------------------------------------------------
--- Saved: AmisiaDB.raidcheck = { v = 1, own = { [char] = { at, c, l, ids } }, heard = { [char] = { by,
--- at, c, l, ids } }, names = { [instance] = name }, sent = epoch of the last login report }
----------------------------------------------------------------------------
--- IDs past their reset go; own characters after 60 days without a login, the 50 newest; heard ones
--- after 30 days, the 300 newest; the instance names 100 at most.
+-- Saved: AmisiaDB.raidcheck = { v = 1, own = { [char] = { at, c, l, ids } }, heard = { [char] = { by, at, c, l, ids } },
+-- names = { [instance] = name }, sent = epoch of the last login report }. IDs past reset go; own characters after 60 days
+-- without login (50 newest); heard after 30 days (300 newest); 100 instance names.
 function ns.RaidIDsLoaded(root)
     local s = type(root.raidcheck) == "table" and root.raidcheck or {}
     local t = now()
@@ -135,16 +118,12 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.RaidIDsLoaded(AmisiaDB) end
 end)
 
----------------------------------------------------------------------------
--- The own IDs: read from the client, kept per character of the account
----------------------------------------------------------------------------
 local function idsKey(ids)
     local parts = {}
     for i, x in ipairs(ids or {}) do parts[i] = ("%d:%d:%d:%d/%d"):format(x.m, x.d, x.r, x.k, x.t) end
     return table.concat(parts, ",")
 end
 
--- The client's name of an instance (its own language), 100 at most.
 local function rememberName(m, label)
     if type(label) ~= "string" or label == "" or #label > 60 or label:find("[%c|]") then return end
     local names = DB.raidcheck.names
@@ -156,8 +135,7 @@ local function rememberName(m, label)
     names[m] = label
 end
 
--- Reads the saved instances of the logged-in character into own[me]. Returns whether its IDs
--- changed (a new ID or a new boss) and nil when nothing could be read.
+-- Reads the logged-in character's saved instances into own[me]. Returns whether its IDs changed, nil when unreadable.
 function ns.RaidIDsReadOwn()
     local name = me()
     if not DB or not name or InCombatLockdown() then return nil end
@@ -187,7 +165,6 @@ function ns.RaidIDsReadOwn()
     local _, class = UnitClass("player")
     class = ns.Plain(class)
     own[name] = { at = t, c = CLASSES[class or ""] and class or nil, l = tonumber(ns.Plain(UnitLevel("player"))), ids = ids }
-    -- the newest characters
     local list = {}
     for cn, r in pairs(own) do list[#list + 1] = { name = cn, at = r.at } end
     if #list > MAX_OWN then
@@ -195,7 +172,6 @@ function ns.RaidIDsReadOwn()
         for i = MAX_OWN + 1, #list do own[list[i].name] = nil end
     end
     ns.Fire("RAIDIDS")
-    -- a new ID or a new boss (the same IDs with a later reset is no change)
     local function shape(l)
         local parts = {}
         for i, x in ipairs(l or {}) do parts[i] = ("%d:%d:%d"):format(x.m, x.d, x.k) end
@@ -205,7 +181,6 @@ function ns.RaidIDsReadOwn()
     return old == nil and #ids > 0 or (old ~= nil and shape(old.ids) ~= shape(ids))
 end
 
--- The IV fields of a character of the account.
 local function fields(name, rec)
     local ids = idsKey(cleanIds(rec.ids, now()))
     return { name, rec.c or "-", tostring(math.max(1, math.min(rec.l or 1, 99))), ids ~= "" and ids or "-" }
@@ -221,7 +196,6 @@ local function canSend()
     return DB ~= nil and IsInGuild() and ns.Get("raidcheck.lockouts") ~= false and ns.CommReady and ns.CommReady()
 end
 
--- The newest SEND_OWN characters of the account to the guild (low priority). Returns how many were queued.
 function ns.RaidIDsSendAll(chan, target, opts)
     if not canSend() then return 0 end
     local names, own = {}, DB.raidcheck.own
@@ -240,7 +214,6 @@ function ns.RaidIDsSendAll(chan, target, opts)
     return n
 end
 
--- After a new ID: the logged-in character to the guild, at most every 5 minutes.
 local function reportNew()
     if not canSend() then return end
     local wait = NEW_GAP - (GetTime() - lastNew)
@@ -262,7 +235,6 @@ local function ask()
     if type(f) == "function" then pcall(f) end
 end
 
--- Runs fn now, or once after the fight (one waiting call per fn).
 local waiting, waitFrame = {}, nil
 local function afterCombat(fn)
     if not InCombatLockdown() then return fn() end
@@ -279,7 +251,6 @@ local function afterCombat(fn)
     waitFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 end
 
--- a change before the login's report (a boss right after a /reload): sent by the login if it sends nothing else
 local changedEarly = false
 local function readAndReport()
     local changed = ns.RaidIDsReadOwn()
@@ -287,7 +258,6 @@ local function readAndReport()
 end
 ns.OnEvent("UPDATE_INSTANCE_INFO", function() afterCombat(readAndReport) end)
 
--- A boss died: after the fight the client is asked for the IDs (UPDATE_INSTANCE_INFO follows).
 local function bossDied() C_Timer.After(5, function() afterCombat(ask) end) end
 local function askNow() afterCombat(ask) end
 ns.OnEvent("BOSS_KILL", bossDied)
@@ -295,7 +265,6 @@ ns.OnEvent("ENCOUNTER_END", function(_, _, _, _, success)
     if ns.Plain(success) == 1 then bossDied() end
 end)
 
--- A delay of 0 to n seconds that differs per character (from its name).
 local function spread(n) return ns.Spread(n, me()) end
 
 local loginSeen = false
@@ -308,11 +277,10 @@ ns.OnEvent("PLAYER_LOGIN", function()
     end)
 end)
 
--- The login's report: the IDs asked for again, then every character of the account to the guild
--- (low priority), not within 30 minutes of the last one (a /reload sends nothing new).
+-- The login's report: the IDs asked for again, then every account character to the guild (low priority), not within 30
+-- minutes of the last (a /reload sends nothing new).
 function ns.RaidIDsLogin()
     ask()
-    -- the client answers with UPDATE_INSTANCE_INFO; the report a moment later
     C_Timer.After(3, function()
         loginDone = true
         local early = ns.RaidIDsReadOwn() or changedEarly
@@ -326,9 +294,7 @@ function ns.RaidIDsLogin()
     end)
 end
 
----------------------------------------------------------------------------
 -- The officer: asking and what was heard
----------------------------------------------------------------------------
 -- "Raid-IDs abfragen": IQ to the guild, at most every 5 minutes. Returns true, or nil and why.
 function ns.RaidIDsAsk()
     if not ns.RaidCheckAllowed() then return nil, L["Der Raid-Check ist nur für Offiziere."] end
@@ -341,7 +307,6 @@ function ns.RaidIDsAsk()
     return ns.CommSend("IQ", { "-" }, "GUILD", nil, { key = "IQ", ttl = 30 }) and true or nil
 end
 
--- Seconds until "Raid-IDs abfragen" works again (0: now).
 function ns.RaidIDsAskWait() return math.max(0, math.ceil(ASK_GAP - (GetTime() - lastAsk))) end
 
 ns.CommOn("IQ", function(sender)
@@ -359,7 +324,6 @@ ns.CommOn("IQ", function(sender)
     end)
 end)
 
--- Parses the ids field: the list (past resets left out), or nil when a reset lies too far ahead.
 local function parseIds(v, t)
     local out = {}
     if v == "-" then return out end
@@ -373,7 +337,6 @@ local function parseIds(v, t)
     return out
 end
 
--- How many characters a sender reported (besides char).
 local function reportedBy(from, char)
     local n = 0
     for name, r in pairs(DB.raidcheck.heard) do
@@ -382,15 +345,12 @@ local function reportedBy(from, char)
     return n
 end
 
--- Takes one IV (the fields checked by Comm.lua). Returns whether it was kept.
 function ns.RaidIDsTake(from, f)
     if not DB then return false end
     local char = validName(f[1])
     local t = now()
     local ids = parseIds(f[4], t)
     if not char or not ids then return false end
-    -- the roster's spelling: another case or a first name alone is the same character (one record,
-    -- one keyed gap; its own report is found)
     local member = ns.GuildMember(char)
     char = member and validName(member.name)
     if not char then return false end
@@ -398,12 +358,9 @@ function ns.RaidIDsTake(from, f)
     local old = heard[char]
     local selfReport = ns.SameName(char, from)
     if not selfReport then
-        -- the alt list gives the character another main than the sender's: dropped
         if ns.AltMain and (ns.AltMain(char) or ns.AltMain(from)) and not ns.SameMain(char, from) then return false end
-        -- the character's own report of the last 7 days stays
         if old and ns.SameName(old.by, char) and t - old.at < SELF_WINS then return false end
     end
-    -- 12 characters per sender, also when it takes over records of other senders
     if not (old and ns.SameName(old.by, from)) and reportedBy(from, char) >= PER_SENDER then return false end
     if not old then
         local n = 0
@@ -424,20 +381,16 @@ ns.CommOn("IV", function(sender, f)
     end)
 end)
 
----------------------------------------------------------------------------
 -- What the officer sees
----------------------------------------------------------------------------
--- The record of a character: the own account's first, else what was heard; and whether it is the
--- character's own word ("self") or another's ("by").
--- An index of own and heard by the lower name and by the first name: one lookup per name instead of
--- a pass over all of them (the view asks for every name of the guild roster).
+-- The record of a character: the own account's first, else what was heard; and whether it is its own word ("self") or
+-- another's ("by"). An index of own and heard by lower name and first name: one lookup per name instead of a pass over all.
 local function firstOf(low) return low:match("^(%S+)") or low end
 local function nameIndex()
     local st = DB and DB.raidcheck
     local idx = {}
     for i, map in ipairs({ st and st.own or {}, st and st.heard or {} }) do
-        -- first: every record by its first name; bare: those without a surname (a name with a
-        -- surname matches only them besides its exact spelling, ns.SameName)
+        -- first: every record by first name; bare: those without a surname (a name with a surname matches only them besides its
+        -- exact spelling, ns.SameName)
         local part = { exact = {}, first = {}, bare = {} }
         for cn, r in pairs(map) do
             local low = type(cn) == "string" and cn:lower()
@@ -479,8 +432,7 @@ local function recOf(name, idx)
     return nil
 end
 
--- The name of an instance: what the own client called it, else the dungeon facts (the part of a map of
--- several dungeons: the ID is the map's, not a wing's, D-106), else "Instanz N".
+-- The name of an instance: the own client's, else the dungeon facts (the ID is the map's, not a wing's, D-106), else "Instanz N".
 function ns.RaidIDsName(m)
     local st = DB and DB.raidcheck
     if st and st.names[m] then return st.names[m] end
@@ -490,8 +442,7 @@ function ns.RaidIDsName(m)
     return L["Instanz %d"]:format(m)
 end
 
--- The state of a character for instance m: "free", "locked" or "unknown", the ID (locked), the
--- record and its source ("own", "self", "by").
+-- The state of a character for instance m: "free", "locked" or "unknown", the ID, the record and its source ("own", "self", "by").
 function ns.RaidIDOf(name, m, idx)
     local rec, src = recOf(name, idx)
     if not rec then return "unknown" end
@@ -502,7 +453,6 @@ function ns.RaidIDOf(name, m, idx)
     return "free", nil, rec, src
 end
 
--- The instances with an ID somebody known holds: { { m, name, n } }, the most IDs first.
 function ns.RaidIDsInstances()
     local st = DB and DB.raidcheck
     local count = {}
@@ -523,7 +473,6 @@ function ns.RaidIDsInstances()
     return out
 end
 
--- The instance chosen on the page (default: the one with the most IDs).
 function ns.RaidIDsChosen()
     local list = ns.RaidIDsInstances()
     for _, x in ipairs(list) do
@@ -536,12 +485,10 @@ function ns.RaidIDsChoose(m)
     ns.Fire("RAIDIDS")
 end
 
--- "4/10, Reset Mi 05:00"
 function ns.RaidIDText(x)
     return L["%d/%d, Reset %s"]:format(x.k, x.t, ns.Cal and ns.Cal.When(x.r) or date("%H:%M", x.r))
 end
 
--- The free alts of a name's main for instance m (the alt list), without the name itself.
 function ns.RaidIDFreeAlts(name, m)
     local out = {}
     local idx = nameIndex()
@@ -555,9 +502,8 @@ function ns.RaidIDFreeAlts(name, m)
     return out
 end
 
--- The rows of the view Raid-IDs for instance m: every name of the guild roster, the account and
--- what was heard, grouped by main (alts indented). opts.free: only free ones; opts.top: only the
--- highest level. { { n, alt = true for an alt, state, id, by, c, l } }
+-- The rows of the Raid-IDs view for instance m: every roster name, the account and what was heard, grouped by main (alts
+-- indented). opts.free: only free; opts.top: only the highest level. { { n, alt, state, id, by, c, l } }
 function ns.RaidIDsRows(m, opts)
     opts = opts or {}
     local people = {}
@@ -612,8 +558,8 @@ function ns.RaidIDsRows(m, opts)
     return out
 end
 
--- The own characters with their IDs that still hold: { [name] = { at, c, l, ids = { { m, d, r, k, t } } } }
--- (copies; the page "IDs & Abklingzeiten", F-292).
+-- The own characters with their still valid IDs: { [name] = { at, c, l, ids = { { m, d, r, k, t } } } } (copies; page
+-- "IDs & Abklingzeiten", F-292).
 function ns.RaidIDsOwn()
     local st = DB and DB.raidcheck
     local out, t = {}, now()
@@ -623,7 +569,6 @@ function ns.RaidIDsOwn()
     return out
 end
 
--- The own characters' IDs as chat lines (raiders see their own: /amisia raidcheck).
 function ns.RaidIDsOwnLines()
     local st = DB and DB.raidcheck
     local names = {}

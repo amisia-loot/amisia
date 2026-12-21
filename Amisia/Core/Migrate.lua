@@ -1,18 +1,14 @@
--- The version of the saved data as a whole (AmisiaDB.schema) and the ordered steps that bring an
--- older file up to it (D-48). Core runs ns.Migrate on ADDON_LOADED before the settings are checked
--- (ns.ApplySettings), so a step can move a setting to its new place before it is checked there. Only
--- these steps remove a stored key: the settings check keeps every key it does not know (a switched-off
--- module's, F-202, D-130).
--- Each step runs once, in order; a step that fails stops the chain (the next login tries again from
--- there) and is reported like any Lua error. A file saved by a newer Amisia is left as it is.
--- The parts' own marks (settings.version, awardsVersion, softres.version, the v fields) stay theirs:
--- a step here is for what crosses parts, a setting moved to another section first of all.
+-- The version of the saved data (AmisiaDB.schema) and the ordered steps that bring an older file up to it (D-48). Core runs
+-- ns.Migrate on ADDON_LOADED before the settings are checked (ns.ApplySettings), so a step can move a setting first. Only these
+-- steps remove a stored key: the settings check keeps every key it does not know (a switched-off module's, F-202, D-130).
+-- Each step runs once, in order; a failing step stops the chain (the next login retries from there) and is reported like any Lua
+-- error. A file saved by a newer Amisia is left alone. Parts' own marks (settings.version, awardsVersion, softres.version, v
+-- fields) stay theirs: a step here is for what crosses parts, first of all a setting moved to another section.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
--- Moves a stored setting from one path to another ("sync.shareUpgrades" -> "need.share"), when the
--- new place holds nothing yet; the old value goes either way. For the steps below.
+-- Moves a stored setting from one path to another ("sync.shareUpgrades" -> "need.share"), when the new place holds nothing; the old value goes either way.
 function ns.MigrateMoveSetting(db, from, to)
     local s = type(db.settings) == "table" and db.settings
     if not s then return end
@@ -25,8 +21,7 @@ function ns.MigrateMoveSetting(db, from, to)
     if s[ts][tk] == nil then s[ts][tk] = old end
 end
 
--- The keys of the dungeons of part (the facts' part: the client's name of a map of several dungeons) in
--- the facts' order and their encounters (encounter id -> key); empty without the facts (not Forever).
+-- The keys of the dungeons of part (the client's name of a map of several dungeons) in the facts' order and their encounters (encounter id -> key); empty without the facts.
 local function partKeys(part)
     local keys, byEnc = {}, {}
     local F = ns.DUNGEON_FACTS
@@ -49,8 +44,7 @@ local function runWing(run, byEnc)
     return key
 end
 
--- A copy of a saved run with only the splits of dungeon key; finished only when key's last boss is among
--- them (a run of the whole old dungeon ended at the last boss of the order).
+-- A copy of a saved run with only the splits of dungeon key; finished only when key's last boss is among them.
 local function runOf(run, key, byEnc)
     local s, last = {}, nil
     local F = ns.DUNGEON_FACTS
@@ -64,9 +58,7 @@ local function runOf(run, key, byEnc)
              x = run.x, g = run.g, v = run.v, f = run.f }, last and s[last]
 end
 
--- More of what a split dungeon's old key holds (F-328; the Scarlet Monastery was split before these existed): a note's
--- text goes to every wing (nobody knows which one it means), its boss lines and the marked bosses (keyed by encounter id) to the boss's wing,
--- the currencies seen there to the first one.
+-- More of what a split dungeon's old key holds (F-328): a note's text goes to every wing, its boss lines and marked bosses (by encounter id) to the boss's wing, the currencies seen there to the first one.
 local function splitMore(db, old, keys, byEnc)
     local notes = type(db.dungeonNotes) == "table" and type(db.dungeonNotes.list) == "table" and db.dungeonNotes.list or nil
     local note = notes and notes[old]
@@ -100,13 +92,11 @@ local function splitMore(db, old, keys, byEnc)
     end
 end
 
--- What the file saved under the old key of a dungeon that is now several (D-106: "sm", the Scarlet
--- Monastery, is four wings): the run times go to the wings (a run and the best to the wing of their last
--- kill with only that wing's splits, a best only if that wing's last boss is among them; the best time
--- per boss to the wing of the boss; a run without a kill goes), a running clock to the wing of its last
--- kill (else the first), the page's chosen dungeon and the marked quest givers to the first wing. Without
--- the facts nothing changes (an unknown key is dropped by its owner or ignored). ended: no run of the old dungeon could
--- end (its last boss is a rare one: Dire Maul), so a run in which the wing's final boss died counts as finished then.
+-- What the file saved under the old key of a now split dungeon (D-106: "sm", the Scarlet Monastery, is four wings): run times go to the
+-- wing of their last kill with only that wing's splits (a best only if that wing's last boss is among them); best time per boss to the
+-- boss's wing; a run without a kill goes; a running clock to the wing of its last kill (else the first); the chosen dungeon and
+-- marked quest givers to the first wing. Without the facts nothing changes. ended: no run of the old dungeon could end (its last
+-- boss is a rare one: Dire Maul), so a run in which the wing's final boss died counts as finished.
 function ns.MigrateSplitDungeon(db, old, part, ended)
     local keys, byEnc = partKeys(part)
     local first = keys[1]
@@ -154,14 +144,9 @@ function ns.MigrateSplitDungeon(db, old, part, ended)
     splitMore(db, old, keys, byEnc)
 end
 
--- The steps; step n brings the file from schema n - 1 to n. Never reorder, never remove one: a
--- step that is no longer needed becomes an empty function.
+-- The steps; step n brings the file from schema n - 1 to n. Never reorder or remove one: an unneeded step becomes an empty function.
 ns.MIGRATIONS = {
-    -- 1 (2.32.0): the count starts; nothing to move
     function(db) end,
-    -- 2 (2.32.0): the settings in their sections (spec 2026-10-13-einstellungen-abschnitte): "Wer braucht
-    -- das?", the plus-one rules to the roll rounds, the gear table's two into gear and wishes, the guild
-    -- wishes, the bench and the Discord text into sections of their own
     function(db)
         for _, m in ipairs({
         { "sync.shareUpgrades", "need.share" },
@@ -185,16 +170,14 @@ ns.MIGRATIONS = {
             ns.MigrateMoveSetting(db, m[1], m[2])
         end
     end,
-    -- 3 (2.65.0): the window "Ausrüstungsziele" is the page Ausrüstungsplaner (D-80): its place, its
-    -- choices and its scale go
+    -- 3 (2.65.0): the window "Ausrüstungsziele" is the page Ausrüstungsplaner (D-80): its place, choices and scale go
     function(db)
         local s = type(db.settings) == "table" and db.settings
         if not s then return end
         s.goalWindow = nil
         if type(s.ui) == "table" then s.ui.goalScale = nil end
     end,
-    -- 4 (2.67.0): flight masters, zeppelins and ships leave the world map by default (D-83): a stored
-    -- choice goes, so the new default holds; the player can switch them on again
+    -- 4 (2.67.0): flight masters, zeppelins and ships leave the world map by default (D-83): a stored choice goes, so the new default holds
     function(db)
         local m = type(db.settings) == "table" and db.settings.map
         if type(m) ~= "table" then return end
@@ -211,26 +194,21 @@ ns.MIGRATIONS = {
             ns.MigrateMoveSetting(db, m[1], m[2])
         end
     end,
-    -- 6 (2.75.0): the Scarlet Monastery is four dungeons, one per wing (F-174, D-106): what was saved
-    -- under its old key "sm" goes to the wings
+    -- 6 (2.75.0): the Scarlet Monastery is four dungeons, one per wing (F-174, D-106): what was saved under "sm" goes to the wings
     function(db) ns.MigrateSplitDungeon(db, "sm", "Scarlet Monastery") end,
-    -- 7 (2.85.1): the target window shows for the client's map pin too (F-203): the old "auto",
-    -- the default before, goes so the new default "Immer" holds; "Aus" stays
+    -- 7 (2.85.1): the target window shows for the client's map pin too (F-203): the old default "auto" goes so "Immer" holds; "Aus" stays
     function(db)
         local m = type(db.settings) == "table" and db.settings.map
         if type(m) == "table" and m.arrow == "auto" then m.arrow = nil end
     end,
-    -- 8 (F-233): the professions page's chip "Gilde" is the dropdown "Gilde" with three steps: a chip that
-    -- was on is "Kann jemand" (settings.professions.guildFilter = "has")
+    -- 8 (F-233): the professions page's chip "Gilde" is a dropdown with three steps: a chip that was on is "Kann jemand" (settings.professions.guildFilter = "has")
     function(db)
         local p = type(db.settings) == "table" and db.settings.professions
         if type(p) ~= "table" then return end
         if p.guild == true and p.guildFilter == nil then p.guildFilter = "has" end
         p.guild = nil
     end,
-    -- 9 (F-134): up to 2.107.0 the first opening of the Quests page moved every quest setting but
-    -- "enabled" into the page's state (settings.questsPage); they go back to settings.quests, a value
-    -- already there stays
+    -- 9 (F-134): until 2.107.0 the first opening of the Quests page moved every quest setting but "enabled" into settings.questsPage; they go back to settings.quests (an existing value stays)
     function(db)
         local s = type(db.settings) == "table" and db.settings
         local page = s and s.questsPage
@@ -243,18 +221,15 @@ ns.MIGRATIONS = {
             end
         end
     end,
-    -- 10 (F-246 withdrawn): 2.117.0 kept where an objective of a dungeon quest moved on
-    -- (AmisiaDB.questPlaces); the feature went again (D-178), and so do its observations
+    -- 10 (F-246 withdrawn): 2.117.0 kept where a dungeon quest's objective moved (AmisiaDB.questPlaces); the feature went (D-178), so do its observations
     function(db) db.questPlaces = nil end,
-    -- 11 (D-195): Amisia's own layer part went (the most-used layer addon does it); its settings, window
-    -- places and saved lists go with it
+    -- 11 (D-195): Amisia's own layer part went; its settings, window places and saved lists go with it
     function(db)
         for _, k in ipairs({ "layerAsked", "layerCap", "layerHelp", "layerHosts", "layerOwn", "layerSeen" }) do db[k] = nil end
         local s = type(db.settings) == "table" and db.settings
         if s then s.layer, s.layerWindow, s.layerChip, s.layerBar = nil, nil, nil, nil end
     end,
-    -- 12 (F-267, D-200): the departure times keep AmisiaDB.transports; a value of another form there goes
-    -- (Gear/TransportTimes.lua checks the rest when it loads)
+    -- 12 (F-267, D-200): departure times keep AmisiaDB.transports; a value of another form goes (Gear/TransportTimes.lua checks the rest)
     function(db)
         local t = db.transports
         if t ~= nil and (type(t) ~= "table" or (t.v ~= nil and t.v ~= 1)) then db.transports = nil end

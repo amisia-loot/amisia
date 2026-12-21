@@ -1,19 +1,11 @@
--- Amisia dungeon planner: what every dungeon and raid is worth to the own character right now - the
--- number and size of the upgrades among its bosses' drops, the expected gain of one run (gain times
--- drop chance, summed over bosses and items, without rivals in the group), the open dungeon quests
--- with their best reward, the level fit - and from that the next dungeon to run, with its reason;
--- the waypoint to an entrance. Only item stats the client shows in every tooltip and the loot
--- windows the guild counted go in, nothing from combat.
---
--- The inputs sit behind small functions on ns.Dungeons, so the build's data can take over without
--- touching the rest: Facts (ns.BIS.DG once tools/build_bis.py writes it, else the hand facts of
--- DungeonData.lua), Opts (the own character), Gain (ns.BisGain), Rate (ns.DropRate with the
--- source's chance).
---
--- On top of the values: the ranking by value, the chain (the best dungeon's upgrades equipped
--- virtually, then ranked again) and the quest list of a dungeon from DungeonQuestData.lua (built by
--- tools/build_dungeonquests.py) joined with the item data's quests: pre-quests, where a quest starts
--- (the quest giver's waypoint), level, done or in the log, rewards with the upgrade mark.
+-- Amisia dungeon planner: what every dungeon and raid is worth to the own character now - upgrades among the bosses'
+-- drops, the expected gain of one run (gain times drop chance, over bosses and items, without rivals), the open quests with
+-- their best reward, the level fit - and from that the next dungeon to run, with its reason, and the waypoint to an
+-- entrance. Only item stats every tooltip shows and loot windows the guild counted go in, nothing from combat.
+-- Inputs sit behind small functions on ns.Dungeons so the build's data can take over: Facts (ns.BIS.DG, else
+-- DungeonData.lua), Opts (own character), Gain (ns.BisGain), Rate (ns.DropRate).
+-- On top: ranking by value, the chain (best dungeon's upgrades equipped virtually, ranked again) and the quest list from
+-- DungeonQuestData.lua (tools/build_dungeonquests.py) joined with the item data's quests.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -24,17 +16,12 @@ ns.Dungeons = D
 
 local SOON = 2            -- levels below a range that still count as "bald"
 local RUNS = 2            -- runs of the usual plan: value = quests + RUNS x gain per run
--- The expected chance of an item whose source names none: one of the boss's known items of its
--- quality, but never more than one of a typical loot table's. A dungeon boss's table holds about six
--- rare items of which one drops per kill (1/6), somewhat more uncommon ones and a dozen or more epics
--- where it has any; the item data and the guild's records often know only one or two of them, and
--- "the only known item" is no 100 % chance. Never above PRIOR_MAX; the rate reads "Chance unbekannt".
+-- Expected chance of an item whose source names none: one of the boss's known items of its quality, never more than one
+-- of a typical loot table's (about six rares of which one drops per kill, 1/6). Never above PRIOR_MAX; the rate reads
+-- "Chance unbekannt".
 local PRIOR_TABLE = { [2] = 8, [3] = 6, [4] = 12 }
 local PRIOR_DEFAULT = 6
 local PRIOR_MAX = 0.5
--- An NPC known only from the guild's records (neither the facts, the item data nor the base stock
--- name it as a boss) is listed but counts for the value and the recommendation from this many kills:
--- one trash corpse with a world drop is no boss.
 local MIN_KILLS = 3
 local NO_DATA = L["Keine Dungeon-Daten."]
 local NO_HIT = L["Für dein Level hat kein Dungeon noch Upgrades für dich."]
@@ -53,15 +40,12 @@ local FIT_ORDER = { fit = 1, soon = 2 }
 
 local function lower(s) return type(s) == "string" and s:lower() or nil end
 
--- A name for matching: lower case without spaces, dots, dashes and apostrophes ("Edwin van Cleef" =
--- "Edwin VanCleef").
 local function nameKey(s)
     if type(s) ~= "string" then return nil end
     local k = s:lower():gsub("[%s%.%-'`]", "")
     return k ~= "" and k or nil
 end
 
--- The entry of key dkey in a list of facts, or nil.
 local function factIn(list, dkey)
     if type(list) ~= "table" then return nil end
     for _, e in ipairs(list) do
@@ -70,10 +54,9 @@ local function factIn(list, dkey)
     return nil
 end
 
--- The NPC id of boss name in dungeon dkey (F-170, D-100): the one the facts give its name in the game's
--- order (DungeonData.lua: npcs, one per name of order), else the build's NPC of that name (BisData.lua:
--- bossNames), else the id in the name the item data gives an NPC nobody named ("NPC 4442"); nil
--- without one. Names compare by nameKey.
+-- NPC id of boss name in dkey (F-170, D-100): the facts' NPC in game order (DungeonData.lua npcs), else the build's
+-- bossNames NPC (BisData.lua), else the id in the name the item data gives an unnamed NPC ("NPC 4442"); else nil.
+-- Names compare by nameKey.
 function D.BossNpc(dkey, name)
     local k = nameKey(name)
     if not k then return nil end
@@ -123,9 +106,6 @@ end
 
 local report = ns.ReportError
 
----------------------------------------------------------------------------
--- Inputs (the switch points for the build's data)
----------------------------------------------------------------------------
 
 -- The dungeon and raid facts: { { key, name, kind, min, max, size, inst, area, from, bosses,
 -- aliases }, ... }; bosses are names (hand facts) or NPC ids (the build). nil without any.
@@ -137,28 +117,20 @@ function D.Facts()
     return nil
 end
 
--- What the module Ausrüstung knows about an item (F-228, D-158): without it nothing is owned, nothing is
--- an upgrade, and the BiS state never changes.
 local function ownedOf(id) return ns.BisOwned and ns.BisOwned(id) or nil end
 local function isUp(gain, mine) return ns.BisIsUpgrade and ns.BisIsUpgrade(gain, mine) or false end
 local function bisStamp() return ns.BisStamp and ns.BisStamp() or 0 end
 
--- The character the values are for.
 function D.Opts() return ns.ItemOpts() end
 
--- gain, slotKey, mine of an item for the options; nil when it is no gear for them (always without the
--- module Ausrüstung).
 function D.Gain(id, o)
     if not ns.BisGain then return nil end
     return ns.BisGain(id, o)
 end
 
--- p, text, n, K, src for an item of a boss: with an NPC the guild's kills (base stock and records),
--- below five of them the community's count (F-268), with p0 as the expected chance, else p0 alone.
--- A raid's chance comes from observations only. est: p0 is the planner's prior, not the source's
--- chance - it goes into the value, the text says "Chance unbekannt" until someone counted kills.
--- Without counts and without the source's chance (a raid, or est) a Classic chance stands in as p,
--- its text "Classic: ~12 %" (src "c"); src is "g" for the guild, a community mark, "c" or nil.
+-- p, text, n, K, src for a boss item: the guild's kills (base stock, records), below five the community's count (F-268),
+-- with p0 as expected chance. A raid's chance comes from observations only. est: p0 is the planner's prior, so the text says
+-- "Chance unbekannt" until kills are counted. Without counts or source chance a Classic chance stands in (src "c"); src is "g" guild, community, "c" or nil.
 function D.Rate(boss, id, p0, raid, est)
     if boss.npc and ns.DropRate then
         local p, n, K, src = ns.DropRate(boss.npc, id, p0)
@@ -176,9 +148,6 @@ function D.Rate(boss, id, p0, raid, est)
     return p0, L["Chance %d %%"]:format(math.floor(p0 * 100 + 0.5)), 0, 0
 end
 
----------------------------------------------------------------------------
--- Small helpers
----------------------------------------------------------------------------
 
 local function itemInfo(id)
     local f = C_Item and C_Item.GetItemInfo
@@ -202,7 +171,6 @@ local function reqLevel(id)
     return req or 0
 end
 
--- The source's drop chance as 0-1: "13.9%", "13,9 %" or a number.
 local function chanceOf(rec)
     local v = rec and rec[1] == "D" and rec[4]
     if type(v) == "number" then return v > 1 and v / 100 or v end
@@ -221,8 +189,6 @@ local function questDone(qid)
     return ok and ns.Plain(done) == true
 end
 
--- Whether a quest of the quest data is no longer possible: one of the quests that exclude it (its
--- 13th field) is done.
 local function questGone(r)
     if type(r) ~= "table" or type(r[13]) ~= "table" then return false end
     for _, a in ipairs(r[13]) do
@@ -239,8 +205,6 @@ local function questActive(qid)
     return ok and ns.Plain(on) == true
 end
 
--- Whether a quest in the log has all its objectives (ready to hand in): C_QuestLog.IsComplete, else
--- the quest log's isComplete (1; -1 is failed).
 local function questReady(qid)
     if not questActive(qid) then return false end
     local Q = _G.C_QuestLog
@@ -267,20 +231,17 @@ local function titleOf(qid, name)
         title = ok and ns.Plain(title) or nil
         if type(title) == "string" and title ~= "" then return title end
     end
-    -- the title the quest scan found in the client's language (D-104), else the data's
     return (ns.ScannedQuestTitle and type(qid) == "number" and ns.ScannedQuestTitle(qid)) or name or "?"
 end
 
 local function questTitle(rec) return titleOf(rec[7], rec[2]) end
 
--- The generated quest data (DungeonQuestData.lua), or nil.
 local function questData()
     local d = ns.DUNGEON_QUESTS
     if type(d) == "table" and type(d.D) == "table" and type(d.Q) == "table" then return d end
     return nil
 end
 
--- The client's name of an area id (in its language), or nil.
 local function areaName(area)
     if type(area) ~= "number" or area <= 0 or not (C_Map and C_Map.GetAreaInfo) then return nil end
     local ok, name = pcall(C_Map.GetAreaInfo, area)
@@ -288,8 +249,6 @@ local function areaName(area)
     return type(name) == "string" and name ~= "" and name or nil
 end
 
--- The wings of an instance whose wings are dungeons of their own (F-174, D-106): the data's English
--- name -> the shown one.
 local WING = { Graveyard = L["Friedhof"], Library = L["Bibliothek"], Armory = L["Waffenkammer"], Cathedral = L["Kathedrale"],
     East = L["Ost##Flügel"], West = L["West##Flügel"], North = L["Nord##Flügel"] }
 
@@ -320,14 +279,12 @@ function D.WingName(name)
     return e and (D.Name(e):gsub(": ", " ", 1)) or nil
 end
 
--- "13-18", "60", "~22" (estimated from the items).
 function D.RangeText(e)
     if not e.min then return "" end
     local t = e.min == e.max and tostring(e.min) or (e.min .. "-" .. e.max)
     return e.est and ("~" .. t) or t
 end
 
--- "passt", "bald", "leicht", "zu hoch", "ab 09.12." for a raid not yet open.
 function D.FitText(e)
     if e.fit == "later" then
         local y, m, d = tostring(e.from or ""):match("^(%d+)%-(%d+)%-(%d+)$")
@@ -345,15 +302,11 @@ function D.Fit(level, min, max)
     return "high"
 end
 
----------------------------------------------------------------------------
--- The index: dungeon -> bosses -> items, dungeon -> quests -> items (built once per data set)
----------------------------------------------------------------------------
 
 local index, indexGear, indexFacts, indexQuests
 
--- One NPC is one boss: a second name of it (the build's bossNames call Council of Thorns "Basaltus" and Bandalar
--- "Bandalar, Summit Guardian") joins the boss of the first, and the name of the game's order (x.ordered, by
--- nameKey) wins, so the items of every name stand under the boss the Übersicht shows.
+-- One NPC is one boss: a second name of it (bossNames call Council of Thorns "Basaltus") joins the first's boss, and
+-- the game order's name (x.ordered, by nameKey) wins.
 local function addBoss(x, name, npc)
     name = name or "?"
     local l = lower(name)
@@ -374,7 +327,6 @@ local function addBoss(x, name, npc)
     return b
 end
 
--- Adds key to the list at t[k] once.
 local function addKey(t, k, key)
     local list = t[k]
     if not list then list = {}; t[k] = list end
@@ -384,9 +336,8 @@ local function addKey(t, k, key)
     list[#list + 1] = key
 end
 
--- idx.byName: dungeon name or alias (lower case) -> key; idx.parts: the client's name of an instance
--- that hosts several dungeons (the facts' "part", lower case) -> their keys; idx.instKeys: instance
--- id -> the keys the facts give it (more than one where an instance hosts several dungeons).
+-- idx.byName: dungeon name or alias (lower case) -> key; idx.parts: client name of a multi-dungeon instance (the facts'
+-- "part") -> keys; idx.instKeys: instance id -> keys.
 local function buildIndex(facts)
     local idx = { byKey = {}, byName = {}, itemTo = {}, parts = {}, instKeys = {} }
     local instKeys = idx.instKeys
@@ -545,9 +496,7 @@ local function getIndex(facts)
     return index
 end
 
--- How many items the item data knows of boss name in dungeon dkey (its dungeon sources; F-170): 0
--- for a boss without any (or an unknown dungeon). Names compare as the index does (lower case), then
--- by nameKey.
+-- How many items the item data knows of boss name in dkey (its dungeon sources; F-170); 0 for none or an unknown dungeon.
 function D.KnownLoot(dkey, name)
     local facts = D.Facts()
     if not facts or not ns.Data("GEAR") or type(name) ~= "string" then return 0 end
@@ -577,19 +526,16 @@ function D.SourceKey(rec)
     return idx.byName[lower(rec[2])] or idx.byName[lower(Gear.PlaceName(rec))]
 end
 
----------------------------------------------------------------------------
 -- Observations: which boss of which dungeon an NPC of the guild's records is
----------------------------------------------------------------------------
 
 local dropsGen, questGen, namesGen = 0, 0, 0
 ns.Listen("DROPS_CHANGED", function() dropsGen = dropsGen + 1 end)
 
 local obs, obsGen, obsIndex, obsBase, obsNameless
 
--- Names arrive from other clients without a change of the records (and without DROPS_CHANGED), and
--- a name is only ever added where none was: the observations note the NPCs and instances they found
--- nameless, and a name among them since then makes them stale (namesGen goes up, which the result
--- caches key on). Cheap: only the nameless ones are looked at.
+-- Names arrive from other clients without a change of the records (and without DROPS_CHANGED). A name is only added
+-- where none was; a name since found for a nameless NPC or instance makes the caches stale (namesGen, which result
+-- caches key on). Cheap: only nameless ones are looked at.
 local function checkNames()
     if not obs or not obsNameless then return end
     local dd = ns.DropsDB and ns.DropsDB() or nil
@@ -608,7 +554,6 @@ local function checkNames()
     end
 end
 
--- The key with the most votes (the smaller key on a tie).
 local function winner(votes)
     local best, most
     for k, n in pairs(votes) do
@@ -617,7 +562,6 @@ local function winner(votes)
     return best
 end
 
--- The one key with the most votes; nil on a tie at the top or without votes.
 local function sole(votes)
     local best, most, tie
     for k, n in pairs(votes) do
@@ -631,9 +575,8 @@ local function sole(votes)
     return best
 end
 
--- The dungeon among cands (the keys of one instance that hosts several) an NPC belongs to: the one
--- whose bosses carry its name, else the one whose items it dropped most; nil when that is not clear
--- - such an NPC stays unassigned rather than going to the first half.
+-- The dungeon among cands (keys of one multi-dungeon instance) an NPC belongs to: the one whose bosses carry its name,
+-- else the one whose items it dropped most; nil when unclear, so the NPC stays unassigned.
 local function pickPart(cands, name, items, idx)
     local l = lower(name)
     local hit, hits = nil, 0
@@ -654,14 +597,10 @@ local function pickPart(cands, name, items, idx)
     return sole(v)
 end
 
--- dungeon key -> list of { npc, name, items = set, lname of the boss it is (or nil: a boss of its
--- own), kills (records), known (a boss of the facts or the base stock) }: the NPCs of the build's
--- facts, of the base stock (ns.BIS.O) and of the records. An NPC belongs to the dungeon the facts give
--- it, else to the instance most of its records are from, else to the dungeon whose items it dropped.
--- The dungeons of an instance: the facts' (several where one instance hosts several, as the two
--- halves of Blackrock Spire), else those whose client name is the instance's "part", else the one
--- whose name it is, else the one whose records hold the dungeon's items. In an instance of several
--- dungeons an NPC goes to the one whose data lists it (pickPart), else nowhere.
+-- dungeon key -> list of { npc, name, items = set, lname (the boss it is, or nil), kills, known }: NPCs of the build's
+-- facts, base stock (ns.BIS.O) and records. An NPC belongs to the dungeon the facts give it, else the instance most of
+-- its records are from, else the dungeon whose items it dropped. Of an instance with several dungeons (Blackrock Spire
+-- halves) it goes to the one whose data lists it (pickPart), else nowhere.
 local function observations(facts, idx)
     local B = ns.BIS
     local base = type(B) == "table" and type(B.O) == "table" and B.O or nil
@@ -691,7 +630,6 @@ local function observations(facts, idx)
     local instKeys, votes = {}, {}
     for inst, list in pairs(idx.instKeys) do instKeys[inst] = list end
     for _, r in pairs(records) do
-        -- a fallback record counts for the boss of its encounter (ns.BIS.EN) where the client names one
         local bossNpc = ns.DropsBossOf and ns.DropsBossOf(r) or r.npc
         if bossNpc > 0 then
             local o = npcOf(bossNpc)
@@ -743,7 +681,6 @@ local function observations(facts, idx)
         end
         local x = key and idx.byKey[key]
         if x then
-            -- the boss of the item data: the same NPC, the same name, else the most shared items
             local lname
             for _, b in ipairs(x.order) do
                 if b.npc == npc then lname = b.lname break end
@@ -770,14 +707,9 @@ local function observations(facts, idx)
     return out
 end
 
----------------------------------------------------------------------------
--- The value of one dungeon
----------------------------------------------------------------------------
 
--- The bosses of a dungeon: the item data's (with their source records), the observed NPCs joined
--- to them or standing on their own, each with the items seen only by the guild. One standing on its
--- own that no facts or base stock name as a boss is tentative below MIN_KILLS kills: listed, not
--- counted.
+-- Bosses of a dungeon: item data's (with source records), observed NPCs joined to them or alone, each with the items
+-- only the guild saw. One that no facts or base stock name as a boss is tentative below MIN_KILLS kills: listed, not counted.
 local function bossesOf(key, x, seen)
     local out, bySrc, byNpc = {}, {}, {}
     for _, b in ipairs(x.order) do
@@ -787,7 +719,6 @@ local function bossesOf(key, x, seen)
         if b.npc then byNpc[b.npc] = byNpc[b.npc] or nb end
     end
     for _, link in ipairs(seen[key] or {}) do
-        -- the boss of the link's name (any of its names, addBoss) or of its NPC
         local nb = link.lname and bySrc[x.byL[link.lname] or false] or link.npc and byNpc[link.npc]
         if not nb then
             nb = { name = link.name, lname = lower(link.name), src = { items = {}, ids = {} }, extra = {}, kills = link.kills,
@@ -814,9 +745,7 @@ local function compute(entry, e, x, seen, o, gains, limit)
     local placeOff = exPlace["N:" .. tostring(e.name)] or (e.inst and exPlace["I:" .. e.inst]) or false
     local po = Gear.Copy(o)
     po.sources = ALL_SOURCES
-    -- the dungeon pages plan without the play style (F-124)
     po.style = nil
-    -- the own picks (D-55) are targets: they count as upgrades until worn
     local ownSet = ns.BisOwnPickSet and ns.BisOwnPickSet(o) or {}
 
     local function gainOf(id)
@@ -841,7 +770,6 @@ local function compute(entry, e, x, seen, o, gains, limit)
             for id in pairs(b.extra) do extra[#extra + 1] = id end
             table.sort(extra)
             for _, id in ipairs(extra) do all[#all + 1] = { id } end
-            -- every known item of the boss counts for the share of its quality
             local byQ = {}
             for _, a in ipairs(all) do
                 local q = quality(a[1]) or 0
@@ -906,7 +834,6 @@ local function compute(entry, e, x, seen, o, gains, limit)
                     end
                 end
             end
-            -- a quest no longer possible (another way done) counts as done here
             local done = questDone(rec[7]) or questGone(q.dq)
             quests[#quests + 1] = { qid = rec[7], title = questTitle(rec), level = rec[4], best = best, done = done, rec = rec, ups = ups }
             if best and not done then
@@ -929,9 +856,6 @@ local function compute(entry, e, x, seen, o, gains, limit)
     entry.computed = true
 end
 
----------------------------------------------------------------------------
--- The list, the next dungeon, one dungeon
----------------------------------------------------------------------------
 
 local function today()
     return ns.DropsToday and ns.DropsToday() or nil
@@ -979,12 +903,10 @@ end
 local listKey, listRes, nextKey, nextRes, nextWhy
 local infoKey, infoRes = nil, {}
 
--- Every dungeon with a level range, by level (the raids have their own list, ns.RaidList):
--- { key, name, kind, size, min, max, est, from, fit, value, once, perRun, upgrades, questUps,
---   bosses = { { npc, name, perRun, items = { { id, gain, slotKey, p, rate, n, K, owned, wished,
---   upgrade, rec } } } }, quests = { { qid, title, level, best = { id, gain, slotKey }, done } },
---   computed }. Dungeons further than two levels away keep their values nil (ns.DungeonInfo gives
--- them). Kept until anything it depends on changes; callers must not change it.
+-- Every dungeon with a level range, by level (raids: ns.RaidList): { key, name, kind, size, min, max, est, from, fit, value,
+-- once, perRun, upgrades, questUps, bosses = { { npc, name, perRun, items = { { id, gain, slotKey, p, rate, n, K, owned,
+-- wished, upgrade, rec } } } }, quests = { { qid, title, level, best, done } }, computed }. Dungeons further than two
+-- levels away keep nil values (ns.DungeonInfo gives them). Cached; callers must not change it.
 function ns.DungeonList()
     local facts = D.Facts()
     if not facts or not Gear.Available() then return {} end
@@ -1011,7 +933,6 @@ function ns.DungeonList()
         if a.max ~= b.max then return a.max < b.max end
         return a.name < b.name
     end)
-    -- made in slices: a direct call may have made the same list meanwhile, its entries are in use
     if key == listKey then return listRes end
     listKey, listRes = key, list
     return list
@@ -1025,7 +946,6 @@ local function whyOf(e)
     if e.questUps > 0 then
         parts[#parts + 1] = e.questUps == 1 and L["1 Quest mit Upgrade"] or L["%d Quests mit Upgrades"]:format(e.questUps)
     end
-    -- the focus is a boss: the item data's trash group of a dungeon is none
     local focus
     for _, b in ipairs(e.bosses) do
         if b.perRun > 0 and b.name ~= "Trash" and (not focus or b.perRun > focus.perRun) then focus = b end
@@ -1034,9 +954,8 @@ local function whyOf(e)
     return table.concat(parts, ", ")
 end
 
--- The next dungeon: the highest value among the fitting ones and those two levels ahead; entry and
--- reason ("Hall of Thanes: 4 Upgrades, 2 Quests mit Upgrades, Schwerpunkt <boss>"), or nil and
--- why not. The entry carries the reason without its name as entry.why.
+-- The next dungeon: the highest value among the fitting ones and those two levels ahead; entry and reason (entry.why
+-- holds it without the name), or nil and why not.
 function ns.DungeonNext()
     if not D.Facts() then return nil, NO_DATA end
     local list = ns.DungeonList()
@@ -1086,9 +1005,8 @@ function ns.DungeonInfo(dkey)
     return found
 end
 
--- The items that start a quest of the other faction only (start items of the quest data, field 15):
--- { [item id] = true }; Onyxia's head is two items of one name, the Horde's and the Alliance's, and the
--- game gives a character only its own (F-288). Empty without a known faction. Kept per quest data and faction.
+-- Items that start a quest of the other faction only (quest data field 15): { [item id] = true }. Onyxia's head is
+-- two items of one name and the game gives a character only its own (F-288). Empty without a known faction.
 local otherStart, otherData, otherFac = {}, nil, nil
 local function otherSideStarts()
     local d, fac = questData(), ns.OwnFaction()
@@ -1112,14 +1030,11 @@ end
 
 D.OtherSideStarts = otherSideStarts
 
--- Every item boss name (its NPC npc) of instance dkey is known to drop, for any class and spec (the
--- Übersicht's whole loot, F-269): the item data's, the ones only the guild saw and every other item the
--- drop counts know of its NPC (ns.DropItems: also materials, recipes), without grey items and the quest
--- starters of the other faction (F-288), each { id, gain,
--- slotKey, mine, p, rate, n, K, src, owned, wished, upgrade, fit, rec } as a boss's plan items (gain only
--- where the item is gear for the character; fit where the chosen spec can use it, F-271; a set token as the own
--- set piece it stands for, pieces = ns.TierTokens.Pieces, F-295); by drop chance,
--- then upgrades, wishes, quality and id. Kept per boss until the state changes.
+-- Every item boss name (NPC npc) of dkey is known to drop, for any class and spec (F-269): item data's, guild-only ones and
+-- every other item the drop counts know (ns.DropItems), without grey items and the other faction's quest starters (F-288).
+-- Each { id, gain, slotKey, mine, p, rate, n, K, src, owned, wished, upgrade, fit, rec } (gain only for gear of the
+-- character, fit where the chosen spec can use it F-271, a set token as its set piece, F-295); sorted by drop chance,
+-- upgrades, wishes, quality, id. Cached per boss.
 local lootKey, lootRes = nil, {}
 function D.BossLoot(dkey, name, npc)
     local facts = D.Facts()
@@ -1147,20 +1062,16 @@ function D.BossLoot(dkey, name, npc)
     for id in pairs(boss.extra) do extra[#extra + 1] = id end
     table.sort(extra)
     for _, id in ipairs(extra) do all[#all + 1] = { id } end
-    -- the items no gear source names: what the guild, the community or Classic saw it drop (white items,
-    -- materials, quest items, recipes; ns.DropItems)
     local listed = {}
     for _, a in ipairs(all) do listed[a[1]] = true end
     local more = {}
     for id in pairs(ns.DropItems and ns.DropItems(boss.npc or npc) or {}) do
         if not listed[id] then listed[id] = true; more[#more + 1] = id end
     end
-    -- a raid boss's set tokens and quest items: the build knows them without a count (GEAR.BL, F-289)
     local bl = ns.Data("GEAR").BL
     for _, id in ipairs(type(bl) == "table" and bl[boss.npc or npc or 0] or {}) do
         if not listed[id] then listed[id] = true; more[#more + 1] = id end
     end
-    -- what the Forever raids' loot tables name at this boss that no item table describes yet (GEAR.RB, F-319)
     local rb = ns.Data("GEAR").RB
     rb = type(rb) == "table" and type(rb[dkey]) == "table" and rb[dkey] or {}
     for bname, ids in pairs(rb) do
@@ -1195,7 +1106,6 @@ function D.BossLoot(dkey, name, npc)
     for _, a in ipairs(all) do
         local id, rec = a[1], a[2]
         local gain, slotKey, mine, score
-        -- a set token counts as the set piece of the own class and spec (F-295)
         local pieces = ns.TierTokens.Pieces(id)
         local piece = pieces and o.class and ns.TierTokens.Piece(id, o.class, o.spec) or nil
         local worn = piece and piece.id or id
@@ -1220,7 +1130,6 @@ function D.BossLoot(dkey, name, npc)
             src = src, owned = owned, wished = wished, upgrade = up, fit = fit, rec = rec, q = quality(id) or 0, pieces = pieces,
             worn = worn ~= id and worn or nil }
     end
-    -- by drop chance (F-271), the unknown ones last; at the same chance upgrades, wishes, quality
     table.sort(out, function(p, q)
         if (p.p or -1) ~= (q.p or -1) then return (p.p or -1) > (q.p or -1) end
         if p.upgrade ~= q.upgrade then return p.upgrade end
@@ -1265,7 +1174,6 @@ function D.TokenLoot(pieces, mineOnly)
     return rows
 end
 
--- Whether a fact key is a raid.
 function D.IsRaid(dkey)
     for _, e in ipairs(D.Facts() or {}) do
         if type(e) == "table" and e.key == dkey then return e.kind == "raid" end
@@ -1306,15 +1214,11 @@ function ns.RaidNext()
         best.why = whyOf(best)
         return best, best.name .. ": " .. best.why
     end
-    -- "ab 09.12." ends in its own dot: one at the end
     if later then return nil, (L["Raids öffnen %s."]:format(D.FitText(later)):gsub("%.%.$", ".")) end
     if low then return nil, L["Raids ab Stufe %d."]:format(low.min or Gear.Cap()) end
     return nil, L["Kein Raid hat noch Upgrades für dich."]
 end
 
----------------------------------------------------------------------------
--- The ranking and the chain
----------------------------------------------------------------------------
 
 -- The dungeons worth running now (fitting or two levels ahead, computed, with a value), best
 -- first; on equal value the lower one. Its first is ns.DungeonNext's entry.
@@ -1354,16 +1258,14 @@ local function vMine(v, slotKey, group)
     return v[slotKey] or 0
 end
 
--- The gain of an item scoring score against the virtual gear, as Bis.lua's gainFor counts it: rings
--- and trinkets against the weaker one, a two-hander against both hands; nil for a weapon switch.
--- The second value is what it is held against.
+-- Gain of an item scoring score against the virtual gear, as Bis.lua's gainFor counts it: rings and trinkets against the
+-- weaker one, a two-hander against both hands; nil for a weapon switch. The second value is what it is held against.
 function D.VGain(v, slotKey, group, score)
     local m = vMine(v, slotKey, group)
     if not m then return nil end
     return score - m, m
 end
 
--- Puts an item scoring score on the virtual gear (rings and trinkets replace the weaker one).
 function D.VEquip(v, slotKey, group, score)
     local function pair(a, b)
         if (v[a] or 0) <= (v[b] or 0) then v[a] = score else v[b] = score end
@@ -1379,9 +1281,8 @@ function D.VEquip(v, slotKey, group, score)
     end
 end
 
--- The value of a dungeon against the virtual gear, its upgrade count and what one would equip
--- after it: every open quest's best upgrade and every boss's biggest one. Without anything
--- equipped virtually this is the planner's own value.
+-- Value of a dungeon against the virtual gear, its upgrade count and what one would equip after it: every open quest's
+-- best upgrade and every boss's biggest one. Without virtual gear this is the planner's own value.
 local function chainValue(e, v)
     local perRun, once, ups, picks, counted = 0, 0, 0, {}, {}
     local function cand(id, slotKey, gain, mine)
@@ -1426,10 +1327,8 @@ end
 
 local chainList, chainRes = nil, {}
 
--- The chain: the best dungeon, its upgrades equipped virtually, then the best of the rest against
--- that, up to steps (5) dungeons: { { entry, value, upgrades, items = { ids equipped } } }, and the
--- reason it ends (nil when it reached steps). Step one is ns.DungeonNext's entry. Kept while the
--- list is; callers must not change it.
+-- The chain: the best dungeon, its upgrades equipped virtually, then the best of the rest against that, up to steps (5)
+-- dungeons: { { entry, value, upgrades, items } }, and why it ends (nil when it reached steps). Cached; do not change.
 function ns.DungeonChain(steps)
     steps = steps or CHAIN_STEPS
     if not D.Facts() then return {}, NO_DATA end
@@ -1475,7 +1374,6 @@ function ns.DungeonChain(steps)
     return out, why
 end
 
--- "Kette: 1. Hall of Thanes · 2. The Deadmines", or why there is none.
 function D.ChainText(chain, why)
     if #chain == 0 then return why or NO_HIT end
     local parts = {}
@@ -1483,9 +1381,6 @@ function D.ChainText(chain, why)
     return L["Kette: %s"]:format(table.concat(parts, " · "))
 end
 
----------------------------------------------------------------------------
--- The entrance
----------------------------------------------------------------------------
 
 local function factOf(key)
     for _, e in ipairs(D.Facts() or {}) do
@@ -1494,7 +1389,6 @@ local function factOf(key)
     return nil
 end
 
--- The nearest entrance of a dungeon as the map data knows it: point, map key; nil without one.
 function ns.DungeonEntrance(key)
     local e = factOf(key)
     if not e or not ns.HasData("MAP") or not ns.MapPoints then return nil end
@@ -1511,7 +1405,6 @@ function ns.DungeonEntrance(key)
     return nil
 end
 
--- Sets the map target (and the client's waypoint) to a dungeon's entrance; true, or nil and why.
 function ns.DungeonWaypoint(key)
     if not ns.HasData("MAP") then return nil, NO_MAP end
     local e = factOf(key)
@@ -1521,17 +1414,12 @@ function ns.DungeonWaypoint(key)
     return ns.MapSetPoint(point, L["%s (Eingang)"]:format(D.Name(e)), mapKey)
 end
 
----------------------------------------------------------------------------
--- The quest list of a dungeon
----------------------------------------------------------------------------
 
--- The text for a status of ns.DungeonQuests; nil when the data is there.
 function D.QuestStatusText(status)
     if status == "ok" then return nil end
     return NO_QUESTS
 end
 
--- Whether a quest of the quest data is open to the options' faction and class.
 local function questFits(r, o)
     if type(r) ~= "table" then return false end
     if (r[4] == "A" or r[4] == "H") and o.faction and r[4] ~= o.faction then return false end
@@ -1539,7 +1427,6 @@ local function questFits(r, o)
     return true
 end
 
--- The first quest that excludes a quest of the quest data and is done (its 13th field), or nil.
 local function goneBy(r)
     if type(r) ~= "table" or type(r[13]) ~= "table" then return nil end
     for _, a in ipairs(r[13]) do
@@ -1551,13 +1438,9 @@ end
 local function textOr(v) return type(v) == "string" and v ~= "" and v or nil end
 local function numOr(v) return type(v) == "number" and v or 0 end
 
--- One quest of the quest data as a node: { qid, title, minLevel, level, start, giver, points, done,
--- active, gone (no longer possible: a quest that excludes it is done), goneBy (that quest's id),
--- faction, classes, races, skill, breadcrumb, items (start items { { item id, NPC name, uiMapID,
--- dungeon key } }), object (start object), ender, enderPoints (the turn-in NPC and its points),
--- objective, dungeon, scanXP (the XP the quest scan saw), scanned (placed by the quest scan's text
--- alone, D-109) }; the item data's map points and giver stand in where the quest data has none.
--- Fields an older data file lacks stay nil (or 0).
+-- One quest of the quest data as a node: { qid, title, minLevel, level, start, giver, points, done, active, gone, goneBy,
+-- faction, classes, races, skill, breadcrumb, items, object, ender, enderPoints, objective, dungeon, scanXP, scanned
+-- (D-109) }; the item data's points and giver stand in where the quest data has none. Missing fields stay nil (or 0).
 -- The spots of field 22 (hand-kept hints, D-65) in Amisia's language: { text, ... } or nil.
 local function spotsOf(v)
     if type(v) ~= "table" then return nil end
@@ -1597,10 +1480,8 @@ local function questNode(qid, r, rec)
         n.start = mapPoints and "O" or ""
         n.faction, n.classes, n.races, n.skill = textOr(rec and rec[5]), 0, 0, 0
     end
-    -- what this client saw itself goes first (Collector.lua): the giver and where it stood, the NPC
-    -- that took the quest back and where, the objective text of the offer. Only own observations: a
-    -- giver heard from the guild could come from one member alone (the collector does not keep who
-    -- sent a heard field), and a waypoint or pin must not rest on that.
+    -- What this client saw itself goes first (Collector.lua): giver and place, turn-in NPC and place, objective text of the
+    -- offer. Own observations only: a giver heard from the guild could come from one member, so no waypoint rests on it.
     if ns.CollectQuestOwnStart then
         local giver, point = ns.CollectQuestOwnStart(qid)
         n.giver = giver or n.giver
@@ -1615,7 +1496,6 @@ local function questNode(qid, r, rec)
         elseif ender then n.ender = ender end
     end
     n.objective = ns.CollectQuestObjective and ns.CollectQuestObjective(qid) or n.objective
-    -- the scan's mark says the giver is unknown: gone once this client saw the giver itself
     if n.scanned and (n.giver or n.points) then n.scanned = nil end
     return n
 end
@@ -1645,7 +1525,6 @@ local function crumbsOf(dq, qid)
     return crumbIndex[qid]
 end
 
--- Of a "one of" list the done quest, else the first one still possible, else the first.
 local function pickOne(dq, list)
     local pick
     for _, p in ipairs(list) do
@@ -1655,15 +1534,10 @@ local function pickOne(dq, list)
     return pick
 end
 
--- The pre-quests of a quest from the root, each once: all of the "all" list, and of a "one of"
--- list (any one of them will do) the done one, else the first one still possible (marked one = true
--- when there was a choice; others = the other ids of the list that fit). A breadcrumb (a quest that
--- only leads to the next one, the 14th field) is optional (breadcrumb = true, optional = true), and
--- so is every quest only it needs (optional = true); in a "one of" list with other quests the
--- breadcrumbs stand beside the pick as optional ones. The breadcrumbs that lead to a quest (crumbsOf)
--- stand right before it, as optional steps, while they are still possible. needs: the nodes a node
--- waits for (its required pre-quests). Quests of the other faction or class fall away. A loop in the
--- data ends.
+-- Pre-quests of a quest from the root, each once: all of an "all" list; of a "one of" list the done one, else the first
+-- still possible (marked one = true when there was a choice; others = the other ids). A breadcrumb (field 14) is
+-- optional, as is every quest only it needs; breadcrumbs that lead to a quest (crumbsOf) stand right before it while
+-- possible. needs: nodes a node waits for. Quests of the other faction or class fall away. A loop in the data ends.
 local function chainOf(dq, qid, o)
     local out, seen, nodes = {}, { [qid] = true }, {}
     local function walk(id, depth, optional)
@@ -1709,7 +1583,6 @@ local function chainOf(dq, qid, o)
         if group == real then
             for _, p in ipairs(crumbs) do take(p, { breadcrumb = true }) end
         end
-        -- the breadcrumbs that lead to this quest, while they still lead somewhere (not once it is in the log)
         for _, p in ipairs(crumbsOf(dq, id) or {}) do
             local cr = dq.Q[p]
             if questFits(cr, o) and (questDone(p) or not (questGone(cr) or questActive(id))) then take(p, { breadcrumb = true }) end
@@ -1722,12 +1595,10 @@ end
 
 local questKey, questRes = nil, {}
 
--- The quests of a dungeon for the options (default the own character): list, status. status "ok"
--- (the quest data knows the dungeon), "missing" (it does not: Forever's new dungeons; only the item
--- data's quests are listed) or "nodata" (no quest data at all). Each quest: { qid, title, minLevel,
--- level, start ("I", "O", "X", ""), giver, points, done, active, gone (no longer possible), chain =
--- { pre-quest nodes, root first }, rewards = { { id, gain, slotKey, upgrade, owned } } (upgrades
--- first), best }. Open ones first, by level; done and no longer possible ones last. Kept until anything it depends on changes; callers must not change it.
+-- Quests of a dungeon for the options (default: own character): list, status ("ok", "missing" = Forever's new dungeons,
+-- only item data's quests listed, or "nodata"). Each: { qid, title, minLevel, level, start, giver, points, done, active,
+-- gone, chain = { pre-quest nodes, root first }, rewards = { { id, gain, slotKey, upgrade, owned } }, best }. Open first
+-- by level; done and gone last. Cached; callers must not change it.
 function ns.DungeonQuests(dkey)
     local facts = D.Facts()
     local dq = questData()
@@ -1785,14 +1656,12 @@ function ns.DungeonQuests(dkey)
     return out, status
 end
 
--- "20 (ab 15)" or "20".
 function D.QuestLevelText(n)
     if (n.level or 0) <= 0 then return n.minLevel and n.minLevel > 0 and L["ab %d"]:format(n.minLevel) or "" end
     if (n.minLevel or 0) > 0 and n.minLevel ~= n.level then return L["%d (ab %d)"]:format(n.level, n.minLevel) end
     return tostring(n.level)
 end
 
--- Where a quest starts, as text: "im Dungeon", "durch ein Item", "<giver>, <zone> 56, 48" or "".
 function D.QuestStartText(n)
     if n.start == "I" then return L["im Dungeon"] end
     if n.start == "X" then return L["durch ein Item"] end
@@ -1805,9 +1674,8 @@ function D.QuestStartText(n)
     return n.giver and L["%s (Ort unbekannt)"]:format(n.giver) or ""
 end
 
--- The state of a quest node for its mark: "done", "gone" (no longer possible), "ready" (in the log,
--- every objective done), "active" (in the log), "locked" (the own level is below its minimum or a
--- pre-quest is open) or "open" (can be taken).
+-- State of a quest node: "done", "gone", "ready" (in the log, all objectives done), "active", "locked" (level below
+-- minimum or a pre-quest open) or "open".
 function D.QuestState(n)
     if type(n) ~= "table" then return "open" end
     if n.done then return "done" end
@@ -1815,18 +1683,15 @@ function D.QuestState(n)
     if n.active then return questReady(n.qid) and "ready" or "active" end
     local my = tonumber(ns.Plain(UnitLevel("player"))) or 1
     if (n.minLevel or 0) > my then return "locked" end
-    -- a pre-quest it needs is open (an optional one, a breadcrumb, does not hold it back)
     for _, c in ipairs(n.needs or n.chain or {}) do
         if not c.done and not c.optional then return "locked" end
     end
     return "open"
 end
 
--- The own state of a quest of the quest data by its id alone, for what the group learns (F-178,
--- Gear/GroupQuests.lua): "done", "ready", "active", "na" (the data says this character can never take
--- it: faction, class, race; or a quest that excludes it is done), "locked" (the own level below its
--- minimum, a pre-quest of field 9 open, none of field 10 done) or "open". o: ns.QuestOpts() (faction,
--- class, race, level). A quest the data lacks reads by the client's flags alone.
+-- Own state of a quest by id alone, for what the group learns (F-178, GroupQuests.lua): "done", "ready", "active", "na"
+-- (never takeable: faction, class, race, or an excluding quest done), "locked" (level below minimum, a field 9 pre-quest
+-- open, none of field 10 done) or "open". o: ns.QuestOpts(). A quest the data lacks reads by the client's flags alone.
 local function hasRaceBit(mask, race) return math.floor(mask / 2 ^ (race - 1)) % 2 == 1 end
 function D.OwnQuestState(qid, o)
     if questDone(qid) then return "done" end
@@ -1857,9 +1722,8 @@ function D.OwnQuestState(qid, o)
     return "open"
 end
 
--- The client's marks for a quest state, as text: the yellow "!" of a quest to take (grey: not yet),
--- the "?" of one in the log (yellow: ready to hand in, grey: under way), the ready check's tick for a
--- done one and its cross for one no longer possible.
+-- Client marks for a quest state as text: yellow "!" to take (grey: not yet), "?" in the log (yellow ready, grey under
+-- way), ready check for done, cross for gone.
 local AVAILABLE, ACTIVE = "Interface\\GossipFrame\\AvailableQuestIcon", "Interface\\GossipFrame\\ActiveQuestIcon"
 local STATE_ICON = {
     open = "|T" .. AVAILABLE .. ":14:14|t",
@@ -1882,24 +1746,19 @@ function D.QuestStateArt(state)
     return a[1], a[2]
 end
 
----------------------------------------------------------------------------
 -- The quest path of a dungeon quest (F-135): its steps from the first pre-quest to the quest
----------------------------------------------------------------------------
 local MAX_STEPS = 15
 
--- "Westfall 56, 48" of the nearest of points, and that point.
 local function placeText(points)
     local p = ns.MapNearest(points)
     return ("%s %s"):format(Gear.ZoneName(p.map) or ("Zone " .. p.map), ns.Map.Coords(p)), p
 end
 
--- "bei <name>, Westfall 56, 48" (without a name "in Westfall 56, 48"), and the point.
 local function nearestText(name, points)
     local where, p = placeText(points)
     return name and L["bei %s, %s"]:format(name, where) or L["in %s"]:format(where), p
 end
 
--- The dungeon a node starts in: its own dungeon key, else the path's.
 local function nodeDungeon(n, dkey) return n.dungeon or dkey end
 
 local function dungeonName(key)
@@ -1907,10 +1766,8 @@ local function dungeonName(key)
     return e and D.Name(e) or key
 end
 
--- How a quest is taken: { kind = "npc" | "item" | "object" | "inside" | "unknown", text, point (the
--- place a waypoint may go to, or nil), label (the map target's name), items = { { id, name, from } } }.
--- inside: the giver stands in the dungeon (the waypoint goes to its entrance, else to the giver's own
--- point inside); item: a start item, where it drops (in a dungeon: its entrance).
+-- How a quest is taken: { kind = "npc"|"item"|"object"|"inside"|"unknown", text, point, label, items = { { id, name,
+-- from } } }. inside: giver in the dungeon (waypoint to the entrance, else the giver's inside point); item: a start item.
 function D.QuestAccept(n, dkey)
     local Map = ns.Map
     local points = Map and Map.ParsePoints and Map.ParsePoints(n.points) or {}
@@ -2017,16 +1874,11 @@ function D.QuestNeeds(n)
     return #parts > 0 and table.concat(parts, " · ") or nil
 end
 
--- The quest path of a dungeon quest q of ns.DungeonQuests (dkey: its dungeon): { quest = q, steps,
--- done, total, next, cut }. steps from the root to q (15 at most, the last ones; cut: how many earlier
--- ones were left out), each { node, no (1..), reqNo (its number among the required ones, nil for an
--- optional one), state, optional, breadcrumb, one (one of several will do: others = their titles,
--- oneDone = the chosen one is done, so the others are no longer needed), gone (goneBy: the title of
--- the quest whose completion closed it), accept (D.QuestAccept), turnIn (D.QuestTurnIn), needs
--- (D.QuestNeeds), objective, spots (where in the dungeon the start item can lie, hand-kept hints, D-65), scanned
--- (placed by the quest scan's text alone, D-109) }. done/total: the required steps done and in all (breadcrumbs and what
--- only they need do not count; a "one of" group counts once). next: the first required step neither
--- done nor gone.
+-- Quest path of dungeon quest q (dkey: its dungeon): { quest, steps, done, total, next, cut }. steps run root to q (last
+-- 15; cut = earlier ones left out), each { node, no, reqNo (nil if optional), state, optional, breadcrumb, one (others,
+-- oneDone), gone (goneBy), accept, turnIn, needs, objective, spots (hand-kept hints, D-65), scanned (D-109) }.
+-- done/total count required steps (breadcrumbs and what only they need do not; a "one of" group counts once).
+-- next: first required step neither done nor gone.
 function D.QuestPath(q, dkey)
     local path = { quest = q, steps = {}, done = 0, total = 0, cut = 0 }
     if type(q) ~= "table" then return path end
@@ -2069,9 +1921,8 @@ function D.QuestPath(q, dkey)
     return path
 end
 
--- Where the next step leads: point, label (the target's name); nil when Amisia knows no place. A
--- quest not yet taken: where it is taken; in the log and ready: where it is handed in; in the log and
--- not ready: the dungeon's entrance for the dungeon quest, else where it is handed in.
+-- Where the next step leads: point, label; nil when no place is known. Not taken: where it is taken; ready: where it is
+-- handed in; in the log, not ready: the dungeon's entrance for the dungeon quest, else the hand-in.
 function D.QuestStepTarget(s)
     if type(s) ~= "table" then return nil end
     local n = s.node
@@ -2102,13 +1953,11 @@ function D.QuestPathNextText(path)
     return ("%d. %s %s"):format(s.no, n.title, s.accept.text)
 end
 
--- "2/4": the required steps done and in all; "" for a quest without pre-quests.
 function D.QuestPathShort(path)
     if not path or path.total <= 1 then return "" end
     return ("%d/%d"):format(path.done, path.total)
 end
 
--- The quest path of the quest qid of a dungeon (ns.DungeonQuests), or nil.
 function ns.DungeonQuestPath(dkey, qid)
     for _, q in ipairs((ns.DungeonQuests(dkey))) do
         if q.qid == qid then return D.QuestPath(q, dkey) end
@@ -2116,10 +1965,8 @@ function ns.DungeonQuestPath(dkey, qid)
     return nil
 end
 
--- Where a quest leads now: a dungeon quest in the log that is not ready leads to its dungeon's
--- entrance; else where it starts: the quest giver (the nearest of its points; what this client saw
--- itself first), the dungeon's entrance for a giver inside (the giver's own point inside when no
--- entrance is known). point, label, map key; or nil and why.
+-- Where a quest leads now: a dungeon quest in the log, not ready, leads to its entrance; else the quest giver (nearest
+-- point; own observation first), or the entrance for a giver inside. point, label, map key; or nil and why.
 local function questGoal(qid)
     local dq = questData()
     local r = dq and qid and dq.Q[qid] or nil
@@ -2138,7 +1985,6 @@ local function questGoal(qid)
     local Map = ns.Map
     if not Map or not Map.ParsePoints then return nil, NO_MAP end
     local seenGiver, seenPoint
-    -- own observations first (see questNode)
     if ns.CollectQuestOwnStart and qid then seenGiver, seenPoint = ns.CollectQuestOwnStart(qid) end
     local map = ns.Data("MAP")
     local giver = seenGiver or (r and r[7]) or (map and map.G and qid and map.G["Q:" .. qid]) or (r and r[1]) or "?"
@@ -2157,11 +2003,9 @@ local function questGoal(qid)
     return ns.MapNearest(points), label, "Q:" .. qid
 end
 
--- Sets the map target to where a quest leads now (questGoal) and, with open, shows it on the world
--- map; what "accept" or "turnin": to where the quest is taken or handed in (as its step of the quest
--- path shows it; dkey: the path's dungeon, for a giver inside). The client's waypoint and world map
--- only where Map.ClientSafe allows (D-62; ns.MapSetPoint and ns.MapShowOnWorldMap keep it). true, or
--- nil and why.
+-- Sets the map target to where a quest leads now (questGoal) and, with open, shows it on the world map; "accept" or
+-- "turnin": where the quest is taken or handed in (dkey: the path's dungeon, for a giver inside). Client waypoint and
+-- world map only where Map.ClientSafe allows (D-62). true, or nil and why.
 function ns.DungeonQuestWaypoint(qid, open, what, dkey)
     qid = tonumber(qid)
     local point, label, key
@@ -2201,9 +2045,6 @@ function ns.DungeonPathWaypoint(path)
     return ok, why
 end
 
----------------------------------------------------------------------------
--- The next quest steps with a place, for the map page and the world map (map.pinsQuests)
----------------------------------------------------------------------------
 
 local stepsKey, stepsRes, stepsWatch, stepsGen = nil, nil, nil, 0
 
@@ -2211,14 +2052,10 @@ local function pointKey(p)
     return ("%d:%d:%d"):format(p.map, math.floor(p.x * 1000 + 0.5), math.floor(p.y * 1000 + 0.5))
 end
 
--- The places of the steps: per open dungeon quest of the dungeons that fit the own level (fit or
--- soon, as the dungeon page marks them) its next step, when that step can be taken now (its giver)
--- or is in the log and complete (where it is handed in); a step in the log and not complete, or not
--- yet open to the own level, has none. One place per step and point: { key = "Q:<step quest>", step =
--- true, qid, title (the step's quest), fors = { dungeon quest titles }, quests = { { dkey, qid } },
--- turnIn, label, giver, point, points, items (the dungeon quests' upgrade rewards: { id, gain, slot
--- }), dataName (the name shown comes from the data, not from this client) }. Watch: the steps in the
--- log whose completion changes the list.
+-- Places of the steps: per open dungeon quest of dungeons fitting the own level (fit or soon) its next step, when it
+-- can be taken now or is in the log and complete; others have none. One place per step and point: { key = "Q:<step
+-- quest>", step = true, qid, title, fors = { dungeon quest titles }, quests = { { dkey, qid } }, turnIn, label, giver,
+-- point, points, items, dataName (name from the data, not this client) }. Watch: steps in the log.
 local function buildSteps()
     local out, byKey, watch = {}, {}, {}
     for _, e in ipairs(ns.DungeonList()) do
@@ -2296,17 +2133,12 @@ function ns.DungeonQuestSteps()
     return stepsRes
 end
 
--- A number that changes with the steps' list, for the caches of the map page and the pins.
 function ns.DungeonQuestStepsStamp()
     ns.DungeonQuestSteps()
     return stepsGen
 end
 
----------------------------------------------------------------------------
--- The journal parts: the header image, the boss model, quest XP, the quest givers on the map
----------------------------------------------------------------------------
 
--- The texts of this part, in one place for the translation.
 local TEXT = {
     xpSum = L["Quest-EP offen: %s (draußen %s, im Dungeon %s)"],
     xpSumOne = L["Quest-EP offen: %s (draußen %s, im Dungeon %s), 1 Quest ohne Wert"],
@@ -2342,12 +2174,10 @@ local function journalArt(A, key)
     return hit or nil
 end
 
--- The picture of a dungeon (DungeonArt.lua, D-192): file (data id or path), kind ("n" a 4:3 loading
--- screen in a square texture, "w" a wide one, "p" a picture of the addon's folder, "b" a journal thumbnail, "l" a
--- journal lore picture) and where it came from: "own" its own loading screen, "picture" the addon's (D-230),
--- "journal" the client's journal picture (tried first
--- where the own screen is missing or only the general one), "stand" the screen of a related map,
--- "general" the general screen of its kind. nil without the art data.
+-- Picture of a dungeon (DungeonArt.lua, D-192): file, kind ("n" 4:3 loading screen in a square texture, "w" wide,
+-- "p" addon folder picture, "b" journal thumbnail, "l" journal lore picture) and source: "own" loading screen,
+-- "picture" the addon's (D-230), "journal" (tried first where the own screen is missing), "stand" a related map's
+-- screen, "general" the kind's general screen. nil without the art data.
 function D.Art(key)
     local A = ns.DUNGEON_ART
     if type(A) ~= "table" then return nil end
@@ -2368,9 +2198,8 @@ function D.Art(key)
     return a[1], a[2] == "w" and "w" or "n", src
 end
 
--- The picture's proportions as the client shows it (aspect: the whole texture, 0..1 both ways) and the
--- part of the texture that holds the picture (a 4:3 screen has the client's frame above and below, a
--- wide one empty bands, a journal picture sits in the top left corner of its texture).
+-- The picture's proportions (aspect: whole texture, 0..1 both ways) and the part of the texture holding it (a 4:3
+-- screen has frames above and below, a wide one empty bands, a journal picture sits top left).
 local ART_SHAPE = {
     n = { aspect = 4 / 3, cy = 0.5, top = 0.2, bottom = 0.8 },
     w = { aspect = 2992 / 1684, cy = 0.5, top = 0.16, bottom = 0.84 },
@@ -2379,9 +2208,6 @@ local ART_SHAPE = {
     l = { aspect = 1, cy = 0.35, top = 0, bottom = 0.849609375, left = 0, right = 0.76171875 },
 }
 
--- The texture coordinates (left, right, top, bottom) of the middle of a picture of kind for a
--- banner w x h, its proportions kept: the full width and a band of the height, or, where the
--- picture is not tall enough, the middle of the width.
 function D.ArtCoords(kind, w, h)
     local s = ART_SHAPE[kind] or ART_SHAPE.n
     local left, right = s.left or 0, s.right or 1
@@ -2411,7 +2237,6 @@ function D.ModelNpc(e, hovered)
     return best and best.npc or nil
 end
 
--- The quest level of a quest node: the quest data's, else what the collector saw; nil unknown.
 local function questLevelOf(n)
     if (n.level or 0) > 0 then return n.level end
     local r = ns.CollectQuest and n.qid and ns.CollectQuest(n.qid)
@@ -2419,9 +2244,8 @@ local function questLevelOf(n)
     return nil
 end
 
--- The XP of a quest of ns.DungeonQuests for the own level: value, how, seenLevel (QuestXP.For);
--- else the XP the quest scan saw (how "scan": at the scanning character's level, so an estimate);
--- nil when never seen.
+-- XP of a dungeon quest for the own level (QuestXP.For): value, how, seenLevel; else the quest scan's XP (how "scan",
+-- an estimate); nil when never seen.
 function D.QuestXP(n)
     if type(n) ~= "table" or not n.qid then return nil end
     if ns.QuestXP then
@@ -2432,7 +2256,6 @@ function D.QuestXP(n)
     return nil
 end
 
--- "1150", "~925" (estimated), "900 (Lvl 16)" (seen at another level), "" without a value.
 function D.XPText(value, how, seen)
     if not value then return "" end
     if how == "scaled" or how == "scan" then return TEXT.xpEst:format(value) end
@@ -2459,7 +2282,6 @@ function D.XPSum(list)
     return s
 end
 
--- "Quest-EP offen: 2050 (draußen 1150, im Dungeon 900), 1 Quest ohne Wert"; "" without open quests.
 function D.XPSumText(s)
     if not s or (s.total == 0 and s.missing == 0) then return "" end
     if s.total == 0 then return TEXT.xpNone:format(s.missing) end
@@ -2469,15 +2291,11 @@ function D.XPSumText(s)
     return TEXT.xpSumMany:format(num(s.total), num(s.outside), num(s.inside), s.missing)
 end
 
----------------------------------------------------------------------------
 -- The run planner (F-139): the level window, a quest's worth, the bosses in the game's order and
 -- the plan of a run (what to fetch before, what happens at which boss, where to hand in after)
----------------------------------------------------------------------------
 
--- The levels a quest stays coloured below the own level (D-66): the client's GetQuestGreenRange for
--- the own level where it answers, else the classic grey level of creatures, which the quest log
--- shares (GetRelativeDifficultyColor): grey once the own level is at least 5 + floor(level / 10)
--- above it (6-39), 1 + floor(level / 5) (40-59), 9 (60 and above); never up to level 5.
+-- Levels a quest stays coloured below the own level (D-66): the client's GetQuestGreenRange, else the classic grey
+-- level (grey at 5 + floor(level / 10) above at 6-39, 1 + floor(level / 5) at 40-59, 9 from 60; never up to level 5).
 local function greenRange(level, my)
     if level == my and type(_G.GetQuestGreenRange) == "function" then
         local r = tonumber(ns.Plain(_G.GetQuestGreenRange()))
@@ -2524,9 +2342,8 @@ local XP_NEED = { 400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600, 8800
     58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700, 95800, 101000, 106300, 111800, 117500, 123200, 129100,
     135100, 141200, 147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800 }
 
--- The own level after gain XP more (F-350, the quest part's XP head): { from (the own level), level, rest (the XP
--- into that level), need (what that level needs), cur, max (now), capped (at the cap already: no XP), top (the cap
--- reached by them) }. The own level's need is the client's, the next ones' the classic table's in the same proportion.
+-- Own level after gain more XP (F-350, XP head): { from, level, rest, need, cur, max, capped, top }. The own
+-- level's need is the client's, later levels' the classic table's in proportion.
 function D.XPAfter(gain)
     local cur, max, my, capped = ownXP()
     local out = { from = my, level = my, cur = cur, max = max, rest = cur, need = max, capped = capped }
@@ -2545,12 +2362,9 @@ function D.XPAfter(gain)
     return out
 end
 
--- The worth of a quest (D-66): what it brings (the XP of its open required steps in percent of a
--- level, 25 for an upgrade) over what it costs (1, plus 0.5 per zone outside the dungeon its open
--- steps lead to; the steps themselves bring their own XP). { score, pct (nil: no XP known or at the
--- cap), xp (the known XP of the open steps), gain (the best upgrade's), steps (open required ones),
--- zones, verdict = "must" | "worth" | "skip" | "later" (the own level is below its minimum) |
--- "unknown" (no XP known and no upgrade) }; nil for a done quest or one no longer possible.
+-- Worth of a quest (D-66): what it brings (XP of its open required steps in percent of a level, 25 for an upgrade)
+-- over what it costs (1, plus 0.5 per zone outside the dungeon). { score, pct, xp, gain, steps, zones, verdict =
+-- "must"|"worth"|"skip"|"later"|"unknown" }; nil for a done or gone quest.
 local WORTH = { UPGRADE = 25, ZONE = 0.5, MUST = 20, WORTH = 8 }
 D.WORTH = WORTH
 function D.QuestWorth(q, path)
@@ -2604,10 +2418,8 @@ function D.BossOrder(dkey)
     return nil
 end
 
--- The bosses of a dungeon entry (ns.DungeonInfo) in the game's order: { { name, npc, ups (upgrades
--- for the own character), b (the entry's boss) } }. The entry's bosses (not tentative ones, seen too
--- rarely to count, nor the "Trash" of the item data) sorted by the order (DungeonData.lua), the ones
--- it lacks after them in their own order; without any the order's names alone. byKey: by nameKey.
+-- Bosses of a dungeon entry (ns.DungeonInfo) in game order: { { name, npc, ups, b } }. Tentative bosses and the "Trash"
+-- of the item data are left out; ones the order lacks follow in their own order.
 function D.BossTrack(dkey, entry)
     local rank = {}
     for i, name in ipairs(D.BossOrder(dkey) or {}) do
@@ -2645,13 +2457,10 @@ function D.BossTrack(dkey, entry)
     return out, byKey
 end
 
--- The bosses of the part Übersicht (F-154, F-170): the given bosses (an entry's, those with loot for
--- the character) and every other boss of the game's order (DungeonData.lua) without loot rows, all in
--- the game's order. A given boss takes its place by its name or by its NPC (the client's "Infurnus" is
--- the item data's "Magmatus"), the others after the order's in their own order; a boss of the other
--- dungeon of the same instance (npcs false: the other half of Blackrock Spire) is added only when
--- given. { { name, npc, b } }: b the given boss, or { name, npc, items = {}, perRun = 0, known (the items
--- the item data knows of it, D.KnownLoot) } for an added one.
+-- Bosses of the part Übersicht (F-154, F-170): the given bosses plus every other boss of the game's order
+-- (DungeonData.lua) without loot rows, in game order. A boss matches by name or NPC (client "Infurnus" = data
+-- "Magmatus"); a boss of the other dungeon of the instance (npcs false) is added only when given.
+-- { { name, npc, b } }: b is the given boss, or { name, npc, items = {}, perRun = 0, known (D.KnownLoot) } for an added one.
 function D.JournalBosses(dkey, bosses)
     local F = ns.DUNGEON_FACTS
     local f = factIn(type(F) == "table" and F.list, dkey)
@@ -2725,9 +2534,8 @@ function D.JournalBosses(dkey, bosses)
     return out
 end
 
--- Whether objective text names a boss: its name as whole words (case and punctuation aside), or a long
--- name (8 letters and more) without spaces ("Edwin van Cleef" = "Edwin VanCleef"); short names inside
--- other words ("Plunder" in "plundered") do not count.
+-- Whether objective text names a boss: whole words, or a long name (8+ letters) ignoring spaces ("Edwin VanCleef");
+-- short names inside other words ("Plunder" in "plundered") do not count.
 local function words(s) return " " .. s:lower():gsub("[%p]", ""):gsub("%s+", " ") .. " " end
 local function namesBoss(objective, name)
     if type(objective) ~= "string" or type(name) ~= "string" then return false end
@@ -2784,15 +2592,10 @@ local function addOnce(list, title)
     list[#list + 1] = title
 end
 
--- The plan of a run through dungeon dkey for its quest rows ({ q, path } as the page lists them) and
--- its entry (ns.DungeonInfo): { open (open quests), xp (D.XPSum of the quests the own level reaches),
--- ups (upgrades: those quests' and the bosses'), before = zone groups of the stops outside before the
--- run ({ map, zone, stops = { { no, qid, what ("accept" | "turnin"), title, text, point, label } } };
--- a step several quests share is one stop), route (the stops in order), later = { { title, level } }
--- (the own level is too low), pending = { title } (a step in the log, its objective open, outside the
--- dungeon), unknown = { title } (no place known), bosses (D.BossTrack, each with goals and starts:
--- quest titles), other = { title } (an objective in the dungeon no boss names), after = zone groups
--- of the turn-ins after the run }.
+-- Plan of a run through dkey for its quest rows ({ q, path }) and entry (ns.DungeonInfo): { open, xp (D.XPSum), ups,
+-- before = zone groups of stops before the run ({ map, zone, stops = { { no, qid, what "accept"|"turnin", title, text,
+-- point, label } } }), route, later = { { title, level } }, pending = { title } (in the log, objective outside),
+-- unknown = { title }, bosses (D.BossTrack with goals and starts), other = { title }, after = zone groups of turn-ins }.
 function D.RunPlan(dkey, rows, entry)
     local plan = { open = 0, ups = 0, later = {}, pending = {}, unknown = {}, other = {} }
     local list, stops, afterStops, seen = {}, {}, {}, {}
@@ -2902,10 +2705,9 @@ function ns.DungeonMarked()
     return key
 end
 
--- The givers to visit for a dungeon's open quests: per open quest not in the log the first open
--- quest of its chain (the quest itself without one); a quest starting inside points to the
--- entrance (to the giver's point inside where no entrance is known), one started by an item has
--- no giver. One place per giver and point: { key, giver, label, points, quests = { titles }, inside }.
+-- Givers to visit for a dungeon's open quests: per open quest not in the log the first open quest of its chain;
+-- a quest starting inside points to the entrance (else the giver's inside point), an item-started one has no giver.
+-- One place per giver and point: { key, giver, label, points, quests = { titles }, inside }.
 local function givers(dkey)
     local Map = ns.Map
     if not Map or not Map.ParsePoints then return {} end
@@ -2981,9 +2783,7 @@ function ns.DungeonClearMarks()
     ns.Fire("MAP_MARKS")
 end
 
----------------------------------------------------------------------------
 -- What changes a result, the command
----------------------------------------------------------------------------
 
 local function questChanged() questGen = questGen + 1 end
 -- a quest seen by the collector (here or heard from the guild) can bring a giver and its place

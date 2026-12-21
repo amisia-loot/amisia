@@ -1,10 +1,8 @@
--- Übersicht (tab Charaktere, key "characters", F-292, D-219): one row per own character (Gear/Chars.lua) with its class
--- icon, name, last login and place, level, rest, item level, gold, free bag places, durability, professions and marks
--- (a raid ID, a ready cooldown, mail that expires soon). A click on a head sorts, a click on a row opens the character's
--- details (a view of this page: facts, professions, IDs, cooldowns, mail, worn gear), a right click the menu: pin on top,
--- hide, forget. Also the card "Charaktere" on the overview of the tab Raid and /amisia charaktere.
--- Page state (no settings): settings.window.chars = { sort, desc, pin = name, hidden = the hidden ones shown, who, place,
--- search = the page Gegenstände }.
+-- Übersicht (tab Charaktere, key "characters", F-292, D-219): one row per own character (Gear/Chars.lua): class icon,
+-- name, last login and place, level, rest, item level, gold, free bag places, durability, professions, marks (raid ID,
+-- ready cooldown, expiring mail). A head click sorts, a row click opens the character's details (a view of this page),
+-- a right click the menu: pin, hide, forget. Also the card "Charaktere" on the Raid overview and /amisia charaktere.
+-- Page state (no settings): settings.window.chars = { sort, desc, pin, hidden, who, place, search }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -36,9 +34,6 @@ local function state()
 end
 C.PageState = state
 
----------------------------------------------------------------------------
--- Texts of a row
----------------------------------------------------------------------------
 local function className(c)
     local names = _G.LOCALIZED_CLASS_NAMES_MALE
     return c and ((type(names) == "table" and names[c]) or (ns.Gear and ns.Gear.CLASS_NAMES and ns.Gear.CLASS_NAMES[c]) or c) or nil
@@ -54,7 +49,6 @@ local function levelText(r)
     local pct = xpPercent(r)
     return pct and ("%d %s(%d %%)|r"):format(r.level, GREY, pct) or tostring(r.level)
 end
--- "etwa 120 %" in the colour of the rested experience; long: "ausgeruht etwa 120 %"
 local function restText(r)
     local part, guess = C.Rested(r.name, r.e)
     if not part then return NONE end
@@ -67,7 +61,6 @@ local function durText(v)
     local s = v .. " %"
     return v < S.LOW and (RED .. s .. "|r") or s
 end
--- "heute, Sturmwind"
 local function placeText(r)
     local s = r.me and L["jetzt"] or C.SeenText(r.at)
     -- another account's: its name, the place stands in the tooltip and the details
@@ -76,7 +69,6 @@ local function placeText(r)
     return s
 end
 
--- The marks of a row: { { key = "lock"/"ready"/"mail", text } }.
 local function marksOf(r)
     local out = {}
     if r.ids and #r.ids > 0 then
@@ -121,9 +113,6 @@ local function profsOf(r)
     return out
 end
 
----------------------------------------------------------------------------
--- The menu, hide and forget
----------------------------------------------------------------------------
 local function forget(name)
     W.Confirm(L["Charakter vergessen"], L["%s aus der Liste löschen? Gold, Taschen, Bank und Post, die Amisia sich gemerkt hat, gehen verloren. Mit dem nächsten Login dieses Charakters steht er wieder da."]:format(name),
         L["Vergessen"], function()
@@ -143,7 +132,6 @@ local function menuOf(r)
         out[#out + 1] = { L["Als Hauptcharakter oben anheften"], function() st.pin = r.name ns.Refresh() end,
             tip = L["Steht dann immer in der ersten Zeile, egal wie die Liste sortiert ist."] }
     end
-    -- (a hidden one's count nowhere, the page does not list it)
     if r.e and (r.e.bags or r.e.bank) and not r.hidden then
         out[#out + 1] = { L["Gegenstände zeigen"], function() ns.ShowCharItems("", r.name) end }
     end
@@ -167,9 +155,6 @@ local function menuOf(r)
 end
 C.Menu = menuOf
 
----------------------------------------------------------------------------
--- The list
----------------------------------------------------------------------------
 local function value(r, key)
     if key == "last" then return r.me and math.huge or r.at or 0 end
     if key == "level" then return (r.level or 0) + (xpPercent(r) or 0) / 1000 end
@@ -181,7 +166,6 @@ local function value(r, key)
     return nil
 end
 
--- The characters in the page's order: the pinned one first, then by the chosen head (level without one), by name last.
 local function sorted()
     local st = state()
     local rows, left = C.All(st.hidden)
@@ -245,7 +229,6 @@ end
 local function buildRow(row)
     local cols = {}
     for i, c in ipairs(S.COLS) do
-        -- the name has two lines, professions and marks are symbols
         cols[i] = { c[1], c[2], c[3], justify = c.justify, cell = not (c[1] == "name" or c[1] == "profs" or c[1] == "marks") }
     end
     W.Cells(row, cols)
@@ -329,9 +312,7 @@ local function fillRow(row, r)
     row:SetAlpha(r.hidden and 0.5 or 1)
 end
 
----------------------------------------------------------------------------
 -- One character
----------------------------------------------------------------------------
 -- The facts on the left: { label, text }.
 local function facts(r)
     local e = r.e or {}
@@ -368,7 +349,6 @@ local function mailText(m)
     return ("%s%s|r: %s"):format(soon and RED or GREY, C.InText(m[1]), table.concat(parts, ", "))
 end
 
--- What stands on the right: professions, raid IDs, cooldowns, mail.
 local function doings(r)
     local out = {}
     local function head(s) out[#out + 1] = (#out > 0 and "\n" or "") .. T.GOLD_TEXT .. s .. "|r" end
@@ -469,7 +449,6 @@ local function fillDetail(d, r)
         l.value:SetText(x and x[2] or "")
     end
     d.text:SetText(doings(r))
-    -- another character's text starts at its top
     if d.shownName ~= r.name and d.text.SetVerticalScroll then d.text:SetVerticalScroll(0) end
     d.shownName = r.name
     ns.CharItems.NewLook()
@@ -497,9 +476,6 @@ local function fillDetail(d, r)
     d.wornHead:SetText(r.e and r.e.worn and L["Angelegt##Charaktere"] or (GREY .. L["Angelegt: noch nicht bekannt"] .. "|r"))
 end
 
----------------------------------------------------------------------------
--- The page
----------------------------------------------------------------------------
 local HEADS = { name = L["Name"], last = L["Zuletzt##Charaktere"], level = L["Stufe"], rest = L["Ruhe##Charaktere"], il = L["iLvl"], gold = "Gold",
     free = L["Frei##Charaktere"], dur = L["Haltb."], profs = L["Berufe##Spalte"], marks = L["Marken##Charaktere"] }
 local HEAD_TIPS = {
@@ -544,7 +520,6 @@ local function build(parent)
     local cols = {}
     for _, c in ipairs(S.COLS) do
         local w = c[3]
-        -- the head "Zuletzt" shares the name's column (its second line)
         if c[1] == "name" then
             w = c[3] / 2 - 4
             cols[#cols + 1] = { "last", c[2] + c[3] / 2, c[3] / 2, HEADS.last, justify = "RIGHT" }
@@ -600,11 +575,9 @@ ns.RegisterPanel{ key = "characters", label = L["Übersicht"], sub = L["Alle dei
 
 local function onPage(key) return page ~= nil and page:IsVisible() and ns.CurrentPage and ns.CurrentPage() == key end
 ns.Listen("CHARS_CHANGED", W.RefreshWhileShown(function() return onPage("characters") end, 1))
--- the card on the overview
 ns.Listen("CHARS_CHANGED", W.RefreshWhileShown(function()
     return ns.CurrentPage and ns.CurrentPage() == "overview" end, 1))
 W.RefreshOnItemNames(function() return missing end, function() return chosen ~= nil and onPage("characters") end)
--- a click on the page in the side bar (or the tab) goes back to the list
 ns.Listen("PAGE_CHOSEN", function(key) if key == "characters" then chosen = nil end end)
 
 -- Opens the page with a character's details (its name), without one the list.
@@ -614,9 +587,6 @@ function ns.ShowCharacter(name)
 end
 function C.Chosen() return chosen end
 
----------------------------------------------------------------------------
--- The card on the overview (tab Raid)
----------------------------------------------------------------------------
 ns.RegisterCard{ key = "characters", order = 35, available = function() return ns.Get("chars.card") ~= false and #C.All() > 0 end, fill = function(c)
     local rows = C.All()
     local ready, rested, mail = {}, {}, 0
@@ -643,13 +613,9 @@ ns.RegisterCard{ key = "characters", order = 35, available = function() return n
     c:SetAction(L["Öffnen"], function() ns.ShowCharacter() end)
 end }
 
----------------------------------------------------------------------------
--- /amisia charaktere [item]
----------------------------------------------------------------------------
 ns.RegisterSlash("charaktere", { en = "characters", aliases = { "charakter", "character", "chars" }, args = L["[Item]"], forever = true,
     desc = L["alle deine Charaktere auf einer Seite; mit einem Text: wer das Item hat"], run = function(rest)
         rest = tostring(rest or "")
-        -- a link: its name
         local text = (rest:match("|h%[(.-)%]|h") or rest):match("^%s*(.-)%s*$")
         if text ~= "" then ns.ShowCharItems(text) else ns.ShowCharacter() end
     end })

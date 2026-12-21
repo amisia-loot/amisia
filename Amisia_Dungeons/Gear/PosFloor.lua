@@ -1,10 +1,9 @@
--- From a place in the world to the instance map (ns.PosFloor, F-290): the floors of Data/DungeonMaps.lua carry their
--- place in the world, so a point in yards (x north, y west, as the game counts) becomes pixels of a floor and back, and
--- the point tells which floor it lies on. Pure arithmetic over the data, no call to the client.
---   floor  { w, h, tiles = { { fdid, x, y, w, h, ... } }, s, fx, fy, z0, z1, a }: the size and the tiles in floor pixels;
---          s pixels per yard, fx the north and fy the west of the top left corner, z0..z1 the heights (nil: no source
---          knows them), a degrees the floor is turned clockwise against north up (nil: 0). Without s no place.
---          trail { x, y, ... }: places known to lie on it (the bosses and ways of a map the game has drawn, F-321)
+-- From a world place to the instance map (ns.PosFloor, F-290): the floors of Data/DungeonMaps.lua carry their place in the
+-- world, so a point in yards (x north, y west) becomes floor pixels and back, and tells which floor it lies on. Pure
+-- arithmetic, no client call.
+--   floor  { w, h, tiles = { { fdid, x, y, w, h, ... } }, s (pixels per yard), fx (north) and fy (west) of the top left
+--          corner, z0..z1 heights (nil: unknown), a (degrees turned clockwise against north up; nil: 0) }. No s, no place.
+--          trail { x, y, ... }: places known to lie on it (bosses and ways of a drawn map, F-321)
 --   tm     { floors = { floor, ... } }: F.Map(instance map id), or the map view's table with F.Frame's fields
 local ADDON, ns = ...
 ns.Load(function()
@@ -75,9 +74,8 @@ function F.Turn(floor, yaw)
     return yaw - rad(floor.a or 0)
 end
 
--- 2 the floor's heights hold z, 1 nobody knows them, 0 they do not; nil when the point is not on the floor: outside of
--- it or with no tile under it. BARE: inside of a floor the client has no picture of, so nobody knows (F-308); a floor with a
--- trail (F-321) counts as known near it.
+-- 2 the floor's heights hold z, 1 nobody knows them, 0 they do not; nil when not on the floor (outside or no tile). BARE:
+-- inside a floor the client has no picture of, nobody knows (F-308); a floor with a trail (F-321) counts as known near it.
 local BARE = 0.5
 local function fit(floor, x, y, z)
     local px, py = F.ToFloor(floor, x, y)
@@ -97,11 +95,10 @@ local function fit(floor, x, y, z)
     end
 end
 
--- The floor a world point lies on: its index (nil: none) and the candidates (the indices of every floor with a tile
--- under it). Of several the one whose heights fit best, then the shown one, then the first. The shown floor goes only
--- when the same other one wins STREAK times in a row (no flicker in a doorway); who shows the map keeps the count in
--- memo (a table of its own; without one the map's). Third: true when another candidate fits as well as the one told, so
--- that nothing but the order of the data or the floor shown speaks for it.
+-- The floor a world point lies on: its index (nil: none) and the candidates (floors with a tile under it). Of several the
+-- one whose heights fit best, then the shown one, then the first. The shown floor goes only when the same other one wins
+-- STREAK times in a row (no flicker in a doorway); the map's viewer keeps the count in memo. Third: true when another
+-- candidate fits as well, so only data order or the shown floor speaks for the choice.
 function F.Pick(tm, x, y, z, shown, memo)
     memo = memo or tm
     local best, rank, cands, fits = nil, -1, {}, {}

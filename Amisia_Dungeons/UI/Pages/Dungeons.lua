@@ -1,19 +1,15 @@
--- Dungeons page (tab Dungeons & Raids): the dungeon planner in two views (F-143). The start: the spec
--- of the gear page in the head row with the order of the rows (by level, the ranking, the chain); the
--- next dungeon with its reason; every dungeon as a row of a table by level range (F-148, D-74:
--- picture, name, level, territory, zone, keys, quests, waypoint). A click on a row opens the detail: a
--- link back to the table, the chosen one's image with its boss model, its bosses and upgrades or its quests (F-350:
--- the XP head, "Quests abholen", the quests in groups over the whole width, a click unfolds one with its place,
--- objective, quest path (F-135), items to collect and rewards); the waypoints to its entrance and quest givers and
--- "Alle Questgeber auf der Karte"; the run planner (F-139) over the detail. The values come from Gear/Dungeons.lua; item
--- texts, marks, tooltips, clicks, menus and the cache are the gear page's (ns.GearPageKit). The state stays
--- in settings.bis (dungeon, dsort, dpart, lootSort); the view, the unfolded quest and the run planner only in memory
--- (the first open of a session shows the table, a /reload starts there again).
--- F-265: the start shows the dungeons as picture cards by default (settings.bis.dview "table": the table):
--- the picture, a wing's whole instance over its name, the level, the keys at the top right (their tooltip:
--- what a key opens, have or the next step to it; a click opens the part Zugang), the open quests ("! N")
--- at the bottom right, the currencies learned there (Gear/RunGains.lua) at the top left. The detail's head
--- row has a picker of all dungeons in three level columns (the own one orange, the open one marked).
+-- Dungeons page (tab Dungeons & Raids): the dungeon planner in two views (F-143). Start: the gear page's spec in the head row with
+-- the row order (level, ranking, chain); the next dungeon with its reason; every dungeon as a row of a table by level range (F-148,
+-- D-74: picture, name, level, territory, zone, keys, quests, waypoint). A click opens the detail: link back, image with boss
+-- model, bosses and upgrades or quests (F-350: XP head, "Quests abholen", quests in groups over the whole width, a click unfolds
+-- one with place, objective, quest path (F-135), items to collect, rewards); waypoints to the entrance and quest givers and "Alle
+-- Questgeber auf der Karte"; the run planner (F-139) over the detail. Values come from Gear/Dungeons.lua; item texts, marks,
+-- tooltips, clicks, menus and cache are the gear page's (ns.GearPageKit). State in settings.bis (dungeon, dsort, dpart, lootSort);
+-- the view, unfolded quest and run planner only in memory (a session's first open shows the table).
+-- F-265: the start shows picture cards by default (settings.bis.dview "table": the table): picture, a wing's whole instance over
+-- its name, level, keys at the top right (tooltip: what a key opens, have or next step; a click opens the part Zugang), open
+-- quests ("! N") bottom right, currencies learned there (Gear/RunGains.lua) top left. The detail's head row has a picker of all
+-- dungeons in three level columns (own orange, open one marked).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -23,9 +19,7 @@ local W, T = ns.W, ns.Theme
 local K = ns.ItemKit
 local GREY, GREEN = T.GREY, "|cff4fd06a"
 local ICON = "Interface\\Icons\\INV_Misc_Book_11"
--- the quest log's plus and minus before a boss that folds (F-144), as in the main window's side bar
 local ROW_H = 24
--- at least 5 rows of the chosen one under its image (they fill the page down to its bottom)
 local DETAIL_ROWS = 5
 local state, cached, say, col, hideTip = K.state, K.cached, K.say, K.col, K.hideTip
 local itemText, marks, gainText = K.itemText, K.marks, K.gainText
@@ -35,7 +29,6 @@ local function menuEntries(e, o)
     if GK then return GK.menuEntries(e, o) end
     return K.menuEntries(e)
 end
--- item names that arrive late fill the rows again (UI/ItemKit.lua)
 K.WatchNames("dungeons")
 local function slotName(key)
     return key and ns.BIS_SLOT_NAME and ns.BIS_SLOT_NAME[key] or nil
@@ -44,17 +37,12 @@ local JP = ns.JournalParts   -- the detail's tabs, run, map and keys (D-72)
 
 local page
 
----------------------------------------------------------------------------
--- The next dungeon, the list, the chosen one's bosses and quests
----------------------------------------------------------------------------
 
 local GOLD_TEXT = "|cffe3b857"
 local KILLED = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
--- the hints of the parts Wunschliste, Karte and Zugang (D-72)
 local WISH_HINT = L["Gewünscht und empfohlen, nach Boss. Wünsche setzt und streichst du mit Rechtsklick auf ein Item, auch hier."]
 local MAP_HINT = L["Die Karte kommt aus dem Spiel; fehlt sie dort, kann Amisia keine zeigen. Mausrad: zoomen, Ziehen: verschieben, Pfeile: Ebenen."]
 local ACCESS_HINT = L["Grün: du hast den Schlüssel. Pfeil eines Schritts: Wegpunkt dorthin, Raute: auf der Weltkarte zeigen."]
--- the texts of the journal parts (image, XP, marks, dressing room), in one place for the translation
 local DTEXT = {
     level = "Level %s · %s",
     mark = L["Alle auf Karte"],
@@ -75,7 +63,6 @@ local DTEXT = {
     xpNone = L["EP: noch nicht gesehen"],
 }
 local ART_W, ART_H = 590, 48
--- the run planner (F-139)
 local RTEXT = {
     row = L["Dein Lauf"],
     info = L["%d offene Quests · %d Halte vor dem Lauf"],
@@ -112,9 +99,8 @@ local VERDICT = { must = GREEN .. L["Muss"] .. "|r", worth = "|cffa6e28f" .. L["
 
 local function signed(x) return ("%+d"):format(math.floor(x + 0.5)) end
 
--- The dungeon list in the chosen order: "level" as the planner gives it, "value" the ranking first
--- (then the rest by level), "chain" the chain's dungeons in its order (then the rest). Rows of the
--- ranking and the chain carry their place (e.rank) and, for the chain, the chain's value.
+-- The dungeon list in the chosen order: "level" as the planner gives it, "value" the ranking first (then the rest by level), "chain"
+-- the chain's dungeons in its order (then the rest). Ranking and chain rows carry e.rank and, for the chain, its value.
 local function orderedDungeons(list, sort)
     if sort ~= "value" and sort ~= "chain" then return list, nil end
     local c = cached()
@@ -169,7 +155,6 @@ local function dungeonTip(self)
             0.85, 0.85, 0.85)
     end
     if e.computed then
-        -- the value in the order chain: the one with the earlier ones' upgrades worn (F-251: no longer in the row)
         GameTooltip:AddLine(L["%d Upgrades, je Lauf %s, Quests %s, Wert %d"]:format(e.upgrades, signed(e.perRun), signed(e.once),
             math.floor((e.chainValue or e.value) + 0.5)), 0.6, 0.6, 0.6)
     end
@@ -177,7 +162,6 @@ local function dungeonTip(self)
     GameTooltip:Show()
 end
 
--- The item's icon and quality (the client's, else the scan's or the gear data's).
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 local function itemIcon(id)
     return ns.Gear.Icon(id) or QUESTION
@@ -192,10 +176,9 @@ local function itemQuality(id)
     return tonumber(q)
 end
 
--- The rows of the chosen dungeon: a row per boss with its items below it (the boss row keeps its
--- item rows in .items, in the same order, for the folded strip). Every boss of the game's order, in
--- that order (F-170): those without loot for the character without item rows (ns.Dungeons.JournalBosses);
--- npc: the boss's NPC for the portrait.
+-- Rows of the chosen dungeon: a row per boss with its items below (the boss row keeps them in .items, same order, for the folded
+-- strip). Every boss of game order, in that order (F-170); those without loot for the character have no item rows
+-- (ns.Dungeons.JournalBosses); npc: the boss's NPC for the portrait.
 local function detailItems(e)
     local c = cached()
     c.detail = c.detail or {}
@@ -220,23 +203,19 @@ local function detailItems(e)
     return out
 end
 
--- The part Übersicht (F-154, D-85): the bosses on the left, the chosen boss's loot on the right. The
--- chosen boss per page and dungeon (raid) key, only in memory; a dungeon shown the first time starts
--- with the first boss that has an upgrade for the player (an item marked "Upgrade" in its row), else
--- the first with loot, else the first.
+-- Part Übersicht (F-154, D-85): bosses left, the chosen boss's loot right. The chosen boss is per page and key, memory only; a
+-- dungeon shown first starts with the first boss that has an upgrade for the player, else the first with loot, else the first.
 local function bossUpgrade(b)
-    -- the item's own mark (the gear data's threshold, an own pick of D-55), as its row shows it
     for _, it in ipairs(b.items or {}) do
         if it.upgrade then return true end
     end
     return false
 end
 
--- The boss rows of e on page B (n: the place in the game's order, on: the chosen one) and the chosen one.
--- An item asked for from elsewhere (F-157, the source symbol of the gear planner): { key, id, scroll };
--- a boss asked for (F-168, the dungeon bar): { key, boss = its place in the game's order }.
--- The next showing of that instance chooses the boss that drops it, scrolls its loot row into view
--- and marks it; choosing another boss or instance ends it.
+-- Boss rows of e on page B (n: place in game order, on: the chosen one) and the chosen one. An item asked for from elsewhere
+-- (F-157, the gear planner's source symbol): { key, id, scroll }; a boss asked for (F-168, the dungeon bar): { key, boss = its
+-- place in game order }. The next showing of that instance chooses the boss that drops it, scrolls its loot row into view and
+-- marks it; choosing another boss or instance ends it.
 local focus
 
 local function bossHeads(B, e)
@@ -251,7 +230,6 @@ local function bossHeads(B, e)
     if focus and focus.key == e.key and not focus.chosen then
         focus.chosen = true
         for _, h in ipairs(heads) do
-            -- a boss asked for by its place in the game's order (F-168, the dungeon bar)
             if focus.boss and (h.rank or JP.BossIndex(e.key, h.text)) == focus.boss then B.bossSel[e.key] = h.text end
             for _, row in ipairs(h.items) do
                 if row.id == focus.id then B.bossSel[e.key] = h.text end
@@ -293,7 +271,6 @@ local function wishItems(e)
     return out
 end
 
--- The bosses of e on page B (the part Übersicht; ns.Refresh and a click on a boss); nil clears the view.
 local fillBossView, lootRows
 
 -- The boss the image at the head's right shows (F-271): the one chosen in the Übersicht while its view
@@ -316,12 +293,10 @@ local function showBosses(B, e)
     end
     if focus and focus.key ~= e.key then focus = nil end
     local heads, sel = bossHeads(B, e)
-    -- another instance starts at the top
     if V.shownKey ~= e.key then V.list.offset = 0 end
     V.shownKey = e.key
     if V.shownBoss ~= (sel and (e.key .. "\0" .. sel.text)) then V.loot.offset = 0 end
     V.shownBoss = sel and (e.key .. "\0" .. sel.text) or nil
-    -- its items, then its recipes (F-250)
     local loot
     loot, V.lootItems = lootRows(B, sel)
     if focus and focus.scroll then
@@ -345,7 +320,6 @@ local function showBosses(B, e)
     fillBossView(B, sel, #heads)
 end
 
--- Chooses boss name of the shown instance on B.
 local function chooseBoss(B, name)
     local e = B.bossView.entry
     if not (e and name) then return end
@@ -396,11 +370,9 @@ local function questLevelText(q)
     return c .. text .. "|r"
 end
 
--- The cells of a detail row (the Wunschliste: a boss, its items).
 local CELLS = {
     other = { name = { 4, 220 }, slot = { 228, 62 }, gain = { 292, 40 }, rate = { 398, 188 } },
 }
--- a boss of the Wunschliste: its name, its gain per run after it
 CELLS.boss = { name = { 4, 220 }, slot = { 228, 62 }, gain = { 292, 40 }, rate = { 228, 200 } }
 local function placeCells(r, kind)
     kind = CELLS[kind] and kind or "other"
@@ -426,7 +398,6 @@ end
 local function fillDetailRow(r, e)
     placeCells(r, e.kind)
     if e.kind == "boss" then
-        -- killed in the run (D-72): the ready check's tick, the name grey
         local shown = e.shown or e.text
         local bonus = e.bonus and (" " .. GREY .. L["(Bonus-Boss)"] .. "|r") or ""
         r.name:SetText((e.killed and (KILLED .. GREY .. shown .. "|r") or (GOLD_TEXT .. shown .. "|r")) .. bonus)
@@ -438,18 +409,15 @@ local function fillDetailRow(r, e)
         r.name:SetText(marks(it) .. itemText(it.id))
         r.slot:SetText(slotName(it.slotKey) or "")
         r.gain:SetText(gainText(it))
-        -- a Classic chance grey (F-268)
         r.rate:SetText(it.src == "c" and it.rate and (GREY .. it.rate .. "|r") or it.rate or "")
     end
 end
 
--- Where a quest's XP comes from (Dungeons.QuestXP's how and seen), for the tooltip and the detail.
 local function xpSource(how, seen)
     return how == "log" and DTEXT.xpLog or how == "scaled" and DTEXT.xpScaled:format(seen)
         or how == "other" and DTEXT.xpOther:format(seen) or how == "scan" and DTEXT.xpScan or DTEXT.xpSeen:format(seen or 0)
 end
 
--- The tooltip of a quest row: title, level, state, where it starts, the chain, a hint on the click.
 local function questTip(self)
     local e = self.item
     if not e or not e.q then return end
@@ -486,7 +454,6 @@ local function questTip(self)
         end
         GameTooltip:AddLine(L["Belohnung: %s"]:format(table.concat(names, ", ")), 0.85, 0.85, 0.85, true)
     end
-    -- the worth (F-139): what it brings, what it costs
     local w = e.worth
     if w then
         local gains = {}
@@ -496,7 +463,6 @@ local function questTip(self)
         GameTooltip:AddDoubleLine(RTEXT.worthTip:format(table.concat(gains, " + ")), VERDICT[w.verdict] or "", 0.85, 0.85, 0.85, 1, 1, 1)
         GameTooltip:AddLine(RTEXT.worthCost:format(w.steps, w.zones), 0.6, 0.6, 0.6)
     end
-    -- the party's state of it (F-178)
     if ns.GroupQuests and e.dkey then
         for i, line in ipairs(ns.GroupQuests.TipLines(e.dkey, q.qid)) do
             if i == 1 then GameTooltip:AddLine(line, 1, 0.82, 0) else GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
@@ -506,9 +472,8 @@ local function questTip(self)
     GameTooltip:Show()
 end
 
--- The boss of the image: its round portrait (W.Portrait, D-193), shown while there is an NPC the client
--- can draw (its picture, the skull while it is asked for; without pictures its model, nothing when the
--- client refuses the creature).
+-- The boss of the image: its round portrait (W.Portrait, D-193), shown while the client can draw the NPC (its picture, the skull
+-- while requested; without pictures its model, nothing when the client refuses the creature).
 local function setModelNpc(a, npc)
     if npc then a.port:Show() end -- shown first: a hidden model frame loses its creature (W.Portrait)
     W.SetPortrait(a.port, npc)
@@ -545,13 +510,11 @@ local function buildArt(B, top)
     return a
 end
 
--- The list of the chosen dungeon's or raid's rows on page B (rows high): bosses with their items, or
--- quests; clicks, menus, tooltips, the hovered boss in B.art.
--- top: where the list starts on B (a SetPoint offset); the list takes the rows that fit down to B's
--- lower end, at least rows (the footer's room went to it when the hint moved behind the "i", D-67), and
--- follows the main window's height (W.FillTo, D-68).
--- What a click on an item row does (also a click on its icon in a folded boss's strip): the right
--- button the item's menu, Shift or Ctrl the client's modified click.
+-- List of the chosen dungeon's or raid's rows on page B (rows high): bosses with items, or quests; clicks, menus, tooltips, the
+-- hovered boss in B.art. top: where the list starts on B (SetPoint offset); it takes the rows that fit down to B's lower end, at
+-- least rows (the footer's room went to it when the hint moved behind the "i", D-67), and follows the window's height (W.FillTo,
+-- D-68). A click on an item row (or its icon in a folded boss's strip): right button the item's menu, Shift or Ctrl the client's
+-- modified click.
 local function itemClick(owner, e, button)
     if not (e and e.id) then return end
     if button == "RightButton" then
@@ -579,7 +542,6 @@ local function buildDetail(B, rows, top)
             local e = self.item
             if not e then return end
             if e.kind == "boss" then
-                -- the right button: killed or not (D-72)
                 if button == "RightButton" then JP.BossMenu(B, self, e) end
                 return
             end
@@ -590,7 +552,6 @@ local function buildDetail(B, rows, top)
             if e and e.id then
                 itemTip(self, e.id)
             elseif e and e.kind == "boss" then
-                -- the hovered boss in the image
                 B.art:SetModelNpc(ns.Dungeons.ModelNpc(B.entry, e.b))
             end
         end)
@@ -604,16 +565,12 @@ local function buildDetail(B, rows, top)
     return list
 end
 
----------------------------------------------------------------------------
--- The part Übersicht (F-154, D-85): the bosses with their portraits, the chosen boss's loot with icons
----------------------------------------------------------------------------
 
 local BV = T.DBOSS
 local BTEXT = {
     items = L["%d Items"], oneItem = L["1 Item"], noLoot = L["keine Beute bekannt"],
     ups = L["%d Upgrades"], oneUp = L["1 Upgrade"],
     of = L["Boss %d von %d"], killed = L["getötet"],
-    -- a bonus boss (F-343): the raid counts as cleared without it
     bonus = L["Bonus-Boss"],
     bonusTip = L["Bonus-Boss: Der Raid gilt auch ohne ihn als geschafft, die Laufzeit endet beim letzten Boss davor."],
     none = L["Für diesen Boss kennt Amisia keine Beute."],
@@ -624,22 +581,17 @@ local BTEXT = {
     wishOn = L["Von der Wunschliste nehmen"], wishOff = L["Auf die Wunschliste"],
     level = L["Stufe %s"], recipes = L["Rezepte (%d)"],
     recipesTip = L["Rezepte, die dieser Boss laut den Daten fallen lässt. Klick: auf- oder zuklappen."],
-    -- the boss's abilities over its loot (F-352, D-256)
     abilities = L["Fähigkeiten (%d)"], noAbilities = L["Noch keine Fähigkeiten bekannt."], loot = L["Beute (%d)"],
     abilitiesTip = L["Die wichtigsten Fähigkeiten dieses Bosses, Namen und Texte vom Spiel. Klick: auf- oder zuklappen."],
     recipeRank = "%s (%d)", unknown = L["Chance unbekannt"],
-    -- where a chance comes from (F-268): other players' counts in Forever, or Classic data
     community = L["Von anderen Spielern in Forever gezählt, nicht von der Gilde."],
     classic = L["Classic-Daten: in Forever kann die Chance anders sein."],
-    -- the order of the loot and the set tokens (F-295)
     byChance = L["Dropchance"], byChanceTip = L["Die höchste Dropchance oben, unbekannte Chancen am Ende."],
     byQuality = L["Qualität"], byQualityTip = L["Die beste Qualität oben, bei gleicher Qualität die höchste Dropchance."],
     token = L["Set-Marke: %s"], tokenTip = L["Klick: zeigt oder verbirgt die Set-Teile, für die diese Marke ist."],
 }
--- the separators of the boss's line ("Stufe 21 | Humanoid | Elite") and of the place line (both grey)
 local BAR, DOT = " | ", " · "
 
--- A boss's portrait and its NPC: the shared kit (UI/Widgets.lua, W.Portrait, F-180)
 local buildPortrait, setPortrait = W.Portrait, W.SetPortrait
 
 -- The grey line of a boss row's tooltip: its items and upgrades ("4 Items · 1 Upgrade"), "keine Beute
@@ -662,10 +614,9 @@ local function bossLine(h)
     return text
 end
 
--- What the data knows of a boss h of instance e (F-250, decision 4 of the spec): its level (a dungeon's
--- the high end of its range, "~" when that range is estimated from the items; a raid boss three above the
--- raid's level, the highest one players reach where the facts name none: the level the client hides behind
--- its skull, D-216), and where the NPC scan read them its kind ("Humanoid") and rank ("Elite").
+-- What the data knows of boss h of instance e (F-250): its level (a dungeon's: the range's high end, "~" when estimated from items;
+-- a raid boss three above the raid's level, or the highest level players reach: what the client hides behind its skull, D-216),
+-- and where the NPC scan read them its kind ("Humanoid") and rank ("Elite").
 local function bossFacts(e, h)
     local level
     if e and e.kind == "raid" then
@@ -680,7 +631,6 @@ local function bossFacts(e, h)
     return level, kind, rank
 end
 
--- "Stufe 21 | Humanoid | Elite", only what is known; "" without any.
 local function factsLine(e, h)
     local level, kind, rank = bossFacts(e, h)
     local parts = {}
@@ -697,7 +647,6 @@ local function fillBossRow(r, h)
     local shown = h.shown or h.text
     local name = h.killed and (KILLED .. GREY .. shown .. "|r") or ((h.on and GOLD_TEXT or "|cffffffff") .. shown .. "|r")
     r.name:SetText(GREY .. h.n .. ".|r " .. name)
-    -- the level under the name (F-250); an NPC only the guild's records know: its kills
     local e = r:GetParent().entry
     if h.b.tentative then
         r.sub:SetText(bossRate(h.b))
@@ -710,7 +659,6 @@ local function fillBossRow(r, h)
     end
 end
 
--- The chosen boss h of n in the head over its loot (nil: none, the instance's or the boss's empty text).
 fillBossView = function(B, h, n)
     local V = B.bossView
     local head = V.head
@@ -719,7 +667,6 @@ fillBossView = function(B, h, n)
         head.sorts[key]:SetShown(h ~= nil and (V.lootItems or 0) > 1)
         head.sorts[key]:SetOn((state().lootSort == "quality") == (key == "quality"))
     end
-    -- the image at the head's right: the chosen boss, else the instance's own (F-271)
     if B.art and B.art.SetModelNpc then
         B.art:SetModelNpc(ns.Dungeons.ModelNpc(V.entry or B.entry, h and { npc = h.b.npc or h.npc }))
     end
@@ -745,7 +692,6 @@ fillBossView = function(B, h, n)
     if rate ~= "" then parts[#parts + 1] = rate end
     if h.killed then parts[#parts + 1] = KILLED .. BTEXT.killed end
     local place = GREY .. table.concat(parts, DOT) .. "|r"
-    -- "Stufe 21 | Humanoid | Elite" under the name, the place under it; without facts the place moves up
     local facts = factsLine(V.entry, h)
     if facts ~= "" then
         head.sub:SetText(GREY .. facts .. "|r")
@@ -760,9 +706,8 @@ end
 
 local setWishStar = W.WishStar
 
--- The place and kind of an item from the client's own strings (F-250): "Waffenhand, Streitkolben"
--- (INVTYPE_* and the item's subclass name, C_Item.GetItemInfoInstant); the gear data's slot name where
--- the client gives none. Armour without a kind of its own (rings, necks, trinkets) only the place.
+-- Place and kind of an item from the client's strings (F-250): "Waffenhand, Streitkolben" (INVTYPE_* and the subclass name,
+-- C_Item.GetItemInfoInstant); the gear data's slot name where the client gives none. Rings, necks, trinkets: the place only.
 local function placeLine(id, slotKey)
     local f = C_Item and C_Item.GetItemInfoInstant
     local loc, sub, class, subclass
@@ -778,9 +723,8 @@ local function placeLine(id, slotKey)
     return place or kind or ""
 end
 
--- The drop chance of a loot row (F-250): "32 %" where the guild's records, the community's counts
--- (F-268) or the source give one, a grey "~12 %" for a Classic chance, "" where Amisia only
--- estimates it ("Chance unbekannt" before).
+-- Drop chance of a loot row (F-250): "32 %" where the guild's records, community counts (F-268) or the source give one, a grey
+-- "~12 %" for a Classic chance, "" where Amisia only estimates it.
 local function chanceText(it)
     if not it.p or it.rate == BTEXT.unknown then return "" end
     local pct = math.floor(it.p * 100 + 0.5)
@@ -805,7 +749,6 @@ local function bossRecipes(npc)
     return out
 end
 
--- A recipe's profession and rank ("Ingenieurskunst (150)") from the core's names (ns.Prof).
 local SKILL_KEY
 local function recipeLine(rec)
     local Pr = ns.Prof
@@ -819,20 +762,17 @@ local function recipeLine(rec)
     return (rec.rank or 0) > 0 and BTEXT.recipeRank:format(name, rec.rank) or name
 end
 
--- The rows of the loot list of boss h on page B: its items, then its recipes as a group that folds
--- (B.recipesOpen, only in memory; open at first). A boss with recipes and no items keeps one empty row
--- for the empty text over them.
+-- Rows of boss h's loot list on page B: its items, then its recipes as a group that folds (B.recipesOpen, memory only; open at
+-- first). A boss with recipes and no items keeps one empty row for the empty text over them.
 lootRows = function(B, h)
     local out = {}
     local e = B.bossView.entry
     local recipes = h and bossRecipes(h.b.npc or h.npc)
-    -- its abilities over the loot (F-352): the head folds them (B.abilitiesOpen, only in memory; open at first)
     local npc = h and (h.b.npc or h.npc)
     local real = npc and npc > 0 and h.text ~= "Trash" and not h.b.tentative and not h.tentative
     local abilities = real and e and ns.BossSpells and ns.BossSpells.Of(npc) or nil
     B.bossView.withAbilities = abilities ~= nil
     if abilities and #abilities == 0 then
-        -- none known: one grey line, the loot right under it
         out[#out + 1] = { kind = "note", text = BTEXT.noAbilities }
         abilities = nil
     elseif abilities then
@@ -855,7 +795,6 @@ lootRows = function(B, h)
             if not inGroup[it.id] and (not B.lootSpec or it.fit ~= false or it.wished) then
                 local open = it.pieces and B.tokenOpen and B.tokenOpen[it.id] or false
                 out[#out + 1] = { kind = "item", id = it.id, it = it, rec = it.rec, wished = it.wished, owned = it.owned, open = open }
-                -- a set token's pieces under it while it is open (F-295)
                 for _, x in ipairs(open and D.TokenLoot(it.pieces, B.lootSpec ~= nil) or {}) do
                     out[#out + 1] = { kind = "item", id = x.id, it = x, wished = x.wished, owned = x.owned, piece = x.piece }
                 end
@@ -882,14 +821,12 @@ lootRows = function(B, h)
     return out, items
 end
 
--- "Priester, Schatten" in the class's colour: whom a set piece is for (F-295).
 local function pieceLine(p)
     local names = ns.Gear.CLASS_NAMES or {}
     local spec = ns.TierTokens.SpecText(p)
     return ns.ClassColored(names[p.class] or p.class, p.class) .. (spec ~= "" and (GREY .. " · " .. spec .. "|r") or "")
 end
 
--- "Set-Marke: Paladin, Schurke, Priester" (F-295)
 local function tokenLine(pieces)
     local names, seen, out = ns.Gear.CLASS_NAMES or {}, {}, {}
     for _, p in ipairs(pieces) do
@@ -914,7 +851,6 @@ local function fillLootRow(r, e)
     r.sel:SetShown(item and focus ~= nil and focus.id ~= nil and focus.id == e.id)
     r.rate:SetText("")
     r.gain:SetText("")
-    -- a set token's sign; its pieces stand in from it (F-295)
     local token = item and e.it and e.it.pieces
     r.fold:SetShown(token and true or false)
     if token then r.fold:SetTexture(e.open and BV.MINUS or BV.PLUS) end
@@ -932,7 +868,6 @@ local function fillLootRow(r, e)
         return
     end
     if e.kind == "ability" then
-        -- the spell's icon in a grey ring, its name, its description in one line (the whole in the tooltip)
         local a = e.a
         r.icon:SetTexture(a.icon)
         if ns.GoalsKit and r.frame.ring then ns.GoalsKit.setRing(r.frame, BV.ABILITY_RING[1], BV.ABILITY_RING[2], BV.ABILITY_RING[3]) end
@@ -961,7 +896,6 @@ local function fillLootRow(r, e)
         return
     end
     local it = e.it
-    -- the owned mark only: the star at the row's end shows the wish
     r.name:SetText(marks({ owned = it.owned }) .. itemText(it.id))
     local place
     if e.piece then
@@ -974,12 +908,10 @@ local function fillLootRow(r, e)
     end
     r.sub:SetText(place)
     r.rate:SetText(chanceText(it))
-    -- an upgrade's gain beside the chance, green (F-250)
     r.gain:SetText(it.upgrade and gainText(it) or "")
     setWishStar(r.star, e.wished and true or false)
 end
 
--- The tooltip of a boss row: its name, what the data knows of it, its loot (items, upgrades), the hint.
 local function bossTip(B, self, h)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(h.shown or h.text, 1, 0.82, 0)
@@ -991,7 +923,6 @@ local function bossTip(B, self, h)
     GameTooltip:Show()
 end
 
--- a spell the client loaded later: the abilities fill again (F-352)
 ns.Listen("BOSS_SPELLS_LOADED", function() if ns.RefreshSoon then ns.RefreshSoon() end end)
 
 -- The view of the part Übersicht on page B at top (a SetPoint offset) down to the page's bottom:
@@ -1001,7 +932,6 @@ local function buildBossView(B, top)
     V:SetPoint("TOPLEFT", 0, top)
     V:SetPoint("BOTTOMRIGHT", 0, B:Bottom())
     B.bossView = V
-    -- the bosses: a click chooses, the right button marks killed (D-72), the mouse shows it in the image
     V.list = W.List(V, BV.MIN_ROWS, BV.ROW_H, function(r)
         r.sel = W.SelectBar(r)
         r.port = buildPortrait(r, BV.PORTRAIT)
@@ -1065,7 +995,6 @@ local function buildBossView(B, top)
     head.sub:SetPoint("TOPRIGHT", -BV.END, BV.HEAD_SUB_Y)
     head.place = W.Text(head, T.FONT.text)
     head.place:SetPoint("TOPLEFT", BV.HEAD_TEXT_X, BV.HEAD_PLACE_Y)
-    -- the order of the loot: by drop chance or by quality (F-295), kept in settings.bis.lootSort
     head.sorts = {}
     for _, d in ipairs({ { "quality", BTEXT.byQuality, BTEXT.byQualityTip }, { "chance", BTEXT.byChance, BTEXT.byChanceTip } }) do
         local chip = W.Tab(head, d[2], function()
@@ -1079,7 +1008,6 @@ local function buildBossView(B, top)
         head.sorts[#head.sorts + 1] = chip
         head.sorts[d[1]] = chip
     end
-    -- the place line ends before them (its own height: both points at its top)
     head.place:SetPoint("TOPRIGHT", head.sorts.chance, "TOPLEFT", -BV.END, BV.HEAD_PLACE_Y + BV.HEAD_H - BV.END - T.CHIP_H)
     local line = head:CreateTexture(nil, "ARTWORK")
     line:SetHeight(1)
@@ -1091,7 +1019,6 @@ local function buildBossView(B, top)
     line:SetPoint("BOTTOMLEFT", 0, 0)
     line:SetPoint("BOTTOMRIGHT", 0, 0)
     head.line = line
-    -- the whole name and line where the head cuts them
     head:EnableMouse(true)
     head:SetScript("OnEnter", function(self)
         local h = self.boss
@@ -1111,9 +1038,7 @@ local function buildBossView(B, top)
         r.icon:SetPoint("TOPLEFT", 1, -1)
         r.icon:SetPoint("BOTTOMRIGHT", -1, 1)
         r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        -- the thin rounded ring of the planner's slots (D-81 Nachtrag)
         if ns.GoalsKit then ns.GoalsKit.roundIcon(r.frame, T.PLANNER.DOLL, r.icon) end
-        -- a set token's plus or minus on the icon's lower right corner (F-295)
         local over = CreateFrame("Frame", nil, r)
         over:SetAllPoints(r.frame)
         if over.SetFrameLevel and r.frame.GetFrameLevel then over:SetFrameLevel(r.frame:GetFrameLevel() + 3) end
@@ -1145,11 +1070,9 @@ local function buildBossView(B, top)
         r.star:SetScript("OnClick", function(self)
             local e = self:GetParent().item
             if not (e and e.id) then return end
-            -- the wishlist is the module Ausrüstung's (F-228)
             if not ns.WishAdd or not ns.WishRemove then return end
             if self.on then
                 ns.WishRemove(e.id)
-                -- a set token shines for the wish on its own set piece (D-221): that one goes too
                 if e.it and e.it.worn then ns.WishRemove(e.it.worn) end
             else
                 say(ns.WishAdd(e.id))
@@ -1161,7 +1084,6 @@ local function buildBossView(B, top)
             GameTooltip:Show()
         end)
         r.star:SetScript("OnLeave", hideTip)
-        -- the head of the recipes' group: the quest log's plus or minus, "Rezepte (N)"
         r.groupBg = W.Flat(r, BV.GROUP_BG[1], BV.GROUP_BG[2], BV.GROUP_BG[3], BV.GROUP_BG[4], "BORDER")
         r.sign = r:CreateTexture(nil, "ARTWORK")
         r.sign:SetSize(BV.SIGN, BV.SIGN)
@@ -1182,13 +1104,11 @@ local function buildBossView(B, top)
                 return
             end
             if e.kind == "ability" then
-                -- Shift: the spell's link into the chat box
                 local link = IsShiftKeyDown() and C_Spell and C_Spell.GetSpellLink and C_Spell.GetSpellLink(e.a.id)
                 if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
                 return
             end
             if e.kind == "gap" or e.kind == "note" or e.kind == "loothead" then return end
-            -- a plain click on a set token shows or hides its pieces (F-295); Shift, Ctrl and the right button as on any item
             if e.it and e.it.pieces and button ~= "RightButton" and not (IsShiftKeyDown() or IsControlKeyDown()) then
                 B.tokenOpen = B.tokenOpen or {}
                 B.tokenOpen[e.id] = not e.open or nil
@@ -1251,9 +1171,6 @@ local function buildBossView(B, top)
     return V
 end
 
----------------------------------------------------------------------------
--- The run planner (F-139): the dungeon's image and the plan in an inset under it, over the detail
----------------------------------------------------------------------------
 
 local LABEL = T.LABEL
 local PTEXT = {
@@ -1267,20 +1184,17 @@ local PTEXT = {
 local P = { LINE = 12, LINE_GAP = 3, BUTTON_H = T.ROW_BUTTON_H }
 local J = T.DJOURNAL
 
--- How many lines a wrapped font string takes at width w (the client's height where it knows it).
 local function textHeight(fs, w)
     local full = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
     local lines = math.max(1, math.ceil(full / math.max(1, w)))
     return math.max(fs:GetStringHeight() or 0, lines * P.LINE)
 end
 
--- "8950" with a grouping for big numbers as the client writes them.
 local function bigNumber(v)
     local f = _G.BreakUpLargeNumbers
     return type(f) == "function" and ns.Plain(f(v)) or tostring(v)
 end
 
--- The image a of the dungeon e shown, with its name (the run planner's and the detail's).
 local function showArt(a, e)
     a:Show()
     local Dn = ns.Dungeons
@@ -1303,7 +1217,6 @@ local function buildPath(B)
     V:Bands({ "row" })
     V.back = W.Link(V, PTEXT.back, function() B:OpenPath(nil) end)
     W.FitChip(V.back)
-    -- the route's stops one after the other (F-139)
     V.map = W.Button(V, RTEXT.noRoute, nil, function()
         local route = V.plan and V.plan.route or {}
         if #route == 0 then return end
@@ -1327,7 +1240,6 @@ local function buildPath(B)
     V.art = buildArt(V, -J.ART_Y)
     V.art.title:SetWidth(320)
     V.art.info:SetWidth(320)
-    -- the plan over the whole width
     local d = W.Inset(V)
     d:SetPoint("TOPLEFT", 0, -J.CONTENT_Y)
     d:SetPoint("TOPRIGHT", 0, -J.CONTENT_Y)
@@ -1351,13 +1263,11 @@ local function buildPath(B)
     V.child:SetSize(V.bodyW, 10)
     V.scroll:SetScrollChild(V.child)
     W.Scroll(V.scroll, d)
-    -- the run planner's parts in the body (pools)
     V.runLabels, V.runLines, V.runNodes = {}, {}, {}
     V:Hide()
     return V
 end
 
--- The run planner's image: the dungeon's name, level and fit, its model.
 local function fillRunArt(V, e)
     local a = V.art
     showArt(a, e)
@@ -1378,7 +1288,6 @@ local function fillRun(B, plan)
     V.mark:SetVertexColor(1, 1, 1)
     V.title:SetText(RTEXT.row)
     V.info:SetText(RTEXT.info:format(plan.open, #plan.route))
-    -- the route button: the next stop
     if B.routeFor ~= B.pathDungeon then
         B.routeFor = B.pathDungeon
         V.routeAt = 1
@@ -1409,7 +1318,6 @@ local function fillRun(B, plan)
         if not ln then
             ln = { fs = W.Text(V.child, T.FONT.text, 100, true) }
             ln.fs:SetJustifyV("TOP")
-            -- the line's area: its "Karte" shows while the mouse is on it (D-67)
             ln.hit = CreateFrame("Frame", nil, V.child)
             ln.btn = W.Button(V.child, PTEXT.card, nil, function(self) say(ns.DungeonRouteWaypoint(self.stop)) end, { height = P.BUTTON_H })
             ln.btn:SetHeight(P.BUTTON_H)
@@ -1430,7 +1338,6 @@ local function fillRun(B, plan)
             ln.btn:ClearAllPoints()
             ln.btn:SetPoint("TOPRIGHT", 0, y + 3)
             ln.btn:Show()
-            -- the next line's button starts under this one
             h = math.max(h, P.BUTTON_H - P.LINE_GAP)
         else
             ln.btn:Hide()
@@ -1452,7 +1359,6 @@ local function fillRun(B, plan)
             end
         end
     end
-    -- before the run
     label(RTEXT.before)
     groups(plan.before)
     for _, l in ipairs(plan.later) do line(T.ORANGE .. RTEXT.later:format(l.level, l.title) .. "|r", J.STOP_X) end
@@ -1464,7 +1370,6 @@ local function fillRun(B, plan)
         line(GREY .. RTEXT.nothingBefore .. "|r", 0)
     end
     y = y - J.SECTION_GAP
-    -- in the dungeon: the bosses as a track
     label(RTEXT.inside)
     if #plan.bosses == 0 then line(GREY .. RTEXT.noBosses .. "|r", 0) end
     local prev
@@ -1500,7 +1405,6 @@ local function fillRun(B, plan)
     end
     if #plan.other > 0 then line(RTEXT.other:format(table.concat(plan.other, ", ")), 0) end
     y = y - J.SECTION_GAP
-    -- after the run
     label(RTEXT.after)
     groups(plan.after)
     if #plan.after == 0 then line(GREY .. RTEXT.nothingAfter .. "|r", 0) end
@@ -1511,11 +1415,8 @@ local function fillRun(B, plan)
     if V.scroll.UpdateScrollChildRect then V.scroll:UpdateScrollChildRect() end
 end
 
----------------------------------------------------------------------------
--- The part Quests (F-350): the XP head, "Erledigte ausblenden" and "Quests abholen", then the quests in
--- groups over the whole width; a click unfolds a quest under its row (where, what to do, the steps, what
--- to collect, the rewards, the group). What is unfolded and folded stays in memory only.
----------------------------------------------------------------------------
+-- Part Quests (F-350): XP head, "Erledigte ausblenden" and "Quests abholen", then quests in groups over the whole width; a click
+-- unfolds a quest under its row (where, what to do, steps, what to collect, rewards, group). Fold state is memory only.
 
 -- (in a block of its own: the page's file is near Lua's 200 locals; these are what the page uses)
 local Q, qopen, qscroll = T.DQUESTS, {}, nil
@@ -1535,7 +1436,6 @@ QTEXT = {
     level = L["ab Stufe %d"], pre = L["erst: %s"], gone = L["nicht mehr möglich"], locked = L["noch nicht annehmbar"],
     place = L["Ort:"], todo = L["Was zu tun ist:"], steps = L["Schritte:"], collect = L["Sammeln:"],
     reward = L["Belohnung:"], group = L["Gruppe:"], done = L["Erledigt"], optional = L["optional"],
-    -- a step's tooltip and marks (F-135)
     accept = L["Annehmen:"], turnInAt = L["Abgeben:"], needs = L["Voraussetzung:"], goal = L["Ziel:"], spots = L["Fundorte:"],
     spotsSource = L["nach Berichten von Spielern, von Amisia nicht selbst gesehen"],
     crumb = L["optional: nur Hinweis auf die nächste Quest"], alsoOk = L["eine davon reicht · auch möglich: %s"],
@@ -1558,17 +1458,13 @@ QTEXT = {
     hint = L["Klick auf eine Quest: aufklappen mit Ort, Zielen, Schritten und Belohnung. Pfeil: Wegpunkt, Raute: Weltkarte. Grün umrandet: Upgrade für dich."],
     groupHint = L["Gruppensymbol: so viele Mitglieder haben die Quest im Log (Maus auf die Zeile: wer was hat)."],
 }
--- the groups in their order; "Gesperrt" and "Erledigt" start folded (in memory only)
 local GROUPS = { "log", "open", "locked", "done" }
 local GROUP_OF = { active = "log", ready = "log", open = "open", locked = "locked", gone = "locked", done = "done" }
 local qfold = { locked = true, done = true }
--- the unfolded quest per dungeon key (its qid, or its title without one, qopen); a quest to scroll to once (qscroll,
--- ns.ShowDungeonQuest)
+-- the unfolded quest per dungeon key (qid, or title without one: qopen); a quest to scroll to once (qscroll, ns.ShowDungeonQuest)
 -- "Quests abholen": the stops of the dungeon in the order of the first click, the next one
 local fetch
--- the content of an unfolded row starts here (after the label)
 local CX = Q.INDENT + Q.LABEL_W + 6
--- the right end of the content: the arrow and the diamond keep their room
 local GO_W = 2 * Q.BTN + Q.BTN_GAP + Q.RIGHT_PAD + 6
 
 -- The state of a quest row for its mark and group: "done", "gone", else the state of its next step (the quest's own
@@ -1581,7 +1477,6 @@ local function rowState(row)
     return s and s.state or questState(q)
 end
 
--- Why a quest waits: no longer possible, the level its next step needs, the first open pre-quest of that step.
 local function lockReason(row)
     local q = row.q
     if q.gone then return QTEXT.gone end
@@ -1640,7 +1535,6 @@ local function questMarks(row)
     return GREY .. table.concat(parts, " · ") .. "|r"
 end
 
--- The number of the party's members who have quest qid of dkey in their log (F-178); nil outside a party.
 local function groupCount(dkey, qid)
     local GQ = ns.GroupQuests
     if not GQ or type(qid) ~= "number" then return nil end
@@ -1666,7 +1560,6 @@ local function goTo(go, open)
     say(ok, why)
 end
 
--- The target of a quest path's step (D.QuestStepTarget) as a row's go, or nil.
 local function stepGo(s)
     if not s or s.state == "done" or s.state == "gone" then return nil end
     local point, label = ns.Dungeons.QuestStepTarget(s)
@@ -1688,7 +1581,6 @@ local function stepFlags(s)
     return flags
 end
 
--- A text in parts of at most max characters, cut after a sentence (one row of an unfolded quest each).
 local function chunks(text, max)
     local out, cur = {}, ""
     for part in text:gmatch("[^%.!?]+[%.!?]*%s*") do
@@ -1722,7 +1614,6 @@ local function unfoldRows(row, out)
     end
     out[#out + 1] = { kind = "info", row = row, label = QTEXT.place, text = where,
         go = a.point and { point = a.point, label = a.label, key = "Q:" .. tostring(q.qid) } or nil }
-    -- what to do: the objective in parts, the module Quests' goals with their places (F-349)
     local todo = {}
     if q.objective then
         for _, t in ipairs(chunks(q.objective, Q.TEXT_MAX)) do todo[#todo + 1] = t end
@@ -1732,22 +1623,18 @@ local function unfoldRows(row, out)
         for _, t in ipairs(QS.GoalLines(q.qid)) do todo[#todo + 1] = "· " .. t end
     end
     for i, t in ipairs(todo) do out[#out + 1] = { kind = "info", row = row, label = i == 1 and QTEXT.todo or nil, text = t } end
-    -- the quest path: each pre-quest and the quest (F-135, F-349)
     for i, s in ipairs(steps) do out[#out + 1] = { kind = "step", row = row, label = i == 1 and QTEXT.steps or nil, s = s, go = stepGo(s) } end
-    -- the items to collect (the module Quests' goals)
     local goals = QS and QS.Goals and q.qid and QS.Goals(q.qid)
     local ids = {}
     for _, g in ipairs(goals and goals.list or {}) do
         if (g.kind == "item" or g.kind == "carry") and g.id and #ids < Q.COLLECT then ids[#ids + 1] = g.id end
     end
     if #ids > 0 then out[#out + 1] = { kind = "collect", row = row, label = QTEXT.collect, ids = ids } end
-    -- the rewards, two tiles in a row
     local list = q.rewards or {}
     for i = 1, #list, 2 do
         out[#out + 1] = { kind = "tiles", row = row, label = i == 1 and QTEXT.reward or nil, list = { list[i], list[i + 1] },
             several = #list > 1 }
     end
-    -- the party (F-178): each member's mark, "Teilen"
     if groupCount(dkey, q.qid) then out[#out + 1] = { kind = "party", row = row, label = QTEXT.group } end
 end
 
@@ -1765,7 +1652,6 @@ local function questList(e, rows)
         row.worth = Dn.QuestWorth(row.q, row.path)
         local list = by[row.group]
         list[#list + 1] = row
-        -- a quest asked for in a folded group: the group opens
         if scroll ~= nil and (row.qid or row.q.title) == scroll then qfold[row.group] = nil end
     end
     local items, at = {}, nil
@@ -1803,7 +1689,6 @@ local function fillHead(B, rows)
         h.count:SetText("")
         return
     end
-    -- "? EP" while no open quest has a value yet
     h.big:SetText(QTEXT.xp:format(sum.total == 0 and "?" or ((sum.est and "~" or "") .. "+" .. bigNumber(sum.total))))
     local count = #list == 1 and QTEXT.oneQuest or QTEXT.quests:format(#list)
     if sum.missing > 0 then count = count .. GREY .. " · " .. QTEXT.noXP:format(sum.missing) .. "|r" end
@@ -1883,9 +1768,9 @@ function buildHead(B, top)
     return h
 end
 
--- "Quests abholen": the waypoint to the giver of the next quest of the dungeon not taken yet (the run planner's stops
--- to take a quest: no start inside, none the own level cannot take), the nearest first in the order of the first
--- click; each click the next one, after the last the first again (the order made anew). A chat line names it.
+-- "Quests abholen": the waypoint to the giver of the dungeon's next untaken quest (the run planner's take stops: no start inside,
+-- none the level cannot take), nearest first in the order of the first click; each click the next, after the last the first
+-- again (order made anew). A chat line names it.
 local function fetchStops(e, rows)
     local plan = ns.Dungeons.RunPlan(e.key, rows, e)
     local out, idx, dist = {}, {}, {}
@@ -1980,7 +1865,6 @@ local function newTile(r)
     return b
 end
 
--- The item worn in a slot row, as text; false for an empty slot, nil when unknown (F-139).
 local INV_OF
 local function wornText(slotKey)
     if not INV_OF then
@@ -1993,7 +1877,6 @@ local function wornText(slotKey)
     return id and itemText(id) or false
 end
 
--- Under the name: "beste Wahl" (the best upgrade of several), the slot, the gain and what an upgrade replaces.
 local function fillTile(b, it, q, several)
     b.id = it.id
     b.icon:SetTexture(itemIcon(it.id))
@@ -2005,7 +1888,6 @@ local function fillTile(b, it, q, several)
     local slot = slotName(it.slotKey) or ""
     if slot ~= "" then parts[#parts + 1] = GREY .. slot .. "|r" end
     parts[#parts + 1] = it.upgrade and (GREEN .. signed(it.gain) .. "|r") or (GREY .. signed(it.gain) .. "|r")
-    -- what it replaces only for an upgrade: for any other reward "upgrade" is false, which must not read as an empty slot
     local worn
     if it.upgrade then worn = wornText(it.slotKey) end
     if worn then parts[#parts + 1] = GREY .. PTEXT.instead:format("|r" .. worn .. GREY) .. "|r"
@@ -2014,7 +1896,6 @@ local function fillTile(b, it, q, several)
     b:Show()
 end
 
--- "Teilen" in the party row of an unfolded quest (F-178): the client's quest share of the own quest, only on the click.
 local function addShare(r)
     r.share = W.Link(r, QTEXT.share, function(self)
         local e = self:GetParent().item
@@ -2042,7 +1923,6 @@ local function goTip(self)
     GameTooltip:Show()
 end
 
--- The row's tooltip: a quest's (questTip), a group's fold, an unfolded row's whole text or its step.
 local function questRowTip(self)
     local e = self.item
     if not e then return end
@@ -2086,18 +1966,15 @@ local function questRowTip(self)
     end
 end
 
--- The parts of a row (all kinds; the fill shows a kind's own).
 function buildQuestRow(r)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r.ground = W.Flat(r, Q.GROUP_BG[1], Q.GROUP_BG[2], Q.GROUP_BG[3], Q.GROUP_BG[4], "BORDER")
     r.sel = W.SelectBar(r)
-    -- a group's head
     r.fold = r:CreateTexture(nil, "ARTWORK")
     r.fold:SetSize(Q.FOLD, Q.FOLD)
     r.fold:SetPoint("LEFT", Q.FOLD_X, 0)
     r.head = W.Text(r, T.FONT.title)
     r.head:SetPoint("LEFT", Q.FOLD_X + Q.FOLD + 6, 0)
-    -- a quest: the stripe, the mark on its disc, title and marks, rewards, XP, group
     r.stripe = r:CreateTexture(nil, "ARTWORK")
     r.stripe:SetColorTexture(Q.LOG[1], Q.LOG[2], Q.LOG[3], Q.LOG[4])
     r.stripe:SetPoint("TOPLEFT")
@@ -2117,7 +1994,6 @@ function buildQuestRow(r)
     r.sub = W.Text(r, T.FONT.text)
     r.sub:SetPoint("TOPLEFT", Q.TEXT_X, Q.LINE2_Y)
     r.sub:SetPoint("TOPRIGHT", -Q.RIGHT_W, Q.LINE2_Y)
-    -- arrow and diamond at the right end (JournalParts' access rows)
     r.map = W.IconButton(r, Q.BTN, { atlas = T.DPART.ACCESS.DIAMOND, file = T.DPART.ACCESS.MAP }, function(self)
         goTo(self:GetParent().go, true)
     end, "?")
@@ -2150,7 +2026,6 @@ function buildQuestRow(r)
         b:SetPoint("RIGHT", r.xp, "LEFT", -Q.BTN_GAP - (i - 1) * (Q.ICON + Q.ICON_GAP), 0)
         r.rewards[i] = b
     end
-    -- an unfolded quest's row: the label, a text, a step (mark and two lines), items to collect, two tiles
     r.label = W.Text(r, T.FONT.text, Q.LABEL_W)
     r.label:SetPoint("TOPLEFT", Q.INDENT, Q.LINE1_Y)
     r.text = W.Text(r, T.FONT.text, nil, true)
@@ -2201,9 +2076,8 @@ function buildQuestRow(r)
     r:SetScript("OnLeave", hideTip)
 end
 
--- A quest's row: the mark of its next step's state on the disc, the stripe while in the log, the level in its
--- colour and the title, the marks; up to six rewards (an upgrade framed green), the XP, the party's count, the
--- next step's arrow and diamond.
+-- A quest's row: the next step's state mark on the disc, a stripe while in the log, level in its colour, title, marks; up to six
+-- rewards (an upgrade framed green), the XP, the party's count, the next step's arrow and diamond.
 local function fillQuestLine(r, e)
     local Dn = ns.Dungeons
     local q = e.q
@@ -2233,7 +2107,6 @@ local function fillQuestLine(r, e)
     r.sel:SetShown(qopen[e.dkey] ~= nil and qopen[e.dkey] == (e.qid or q.title))
 end
 
--- A row of an unfolded quest.
 local function fillUnfolded(r, e)
     local Dn = ns.Dungeons
     r.label:SetText(e.label and (LABEL .. e.label .. "|r") or "")
@@ -2311,7 +2184,6 @@ function fillQuestRow(r, e)
     else
         fillUnfolded(r, e)
     end
-    -- arrow and diamond: a quest's always (dim without a place), an unfolded row's with a place
     local showGo = quest or e.go ~= nil
     r.way:SetShown(showGo)
     r.map:SetShown(showGo)
@@ -2320,7 +2192,6 @@ function fillQuestRow(r, e)
     r.map:SetAlpha(a)
 end
 
--- The part's list of dungeon e (its rows of questItems): the head, the groups; returns the items.
 function fillQuests(B, e, rows)
     fillHead(B, rows)
     local items, at = questList(e, rows)
@@ -2330,9 +2201,6 @@ function fillQuests(B, e, rows)
 end
 end
 
----------------------------------------------------------------------------
--- The start view (F-148, D-74): every dungeon (or raid) as a row of a table, by level range
----------------------------------------------------------------------------
 
 local DT = T.DTABLE
 local CARD_TEXT = {
@@ -2366,11 +2234,9 @@ local SIDE_ART = {
     C = { file = "Interface\\WorldStateFrame\\CombatSwords", coords = { 0, 0.5, 0, 0.5 } },
 }
 local MAP_ART = "Interface\\WorldMap\\UI-World-Icon"
--- the sorted column's arrow after its name
 local SORT_UP, SORT_DOWN = " |TInterface\\Buttons\\Arrow-Up-Up:10:10:0:-2|t", " |TInterface\\Buttons\\Arrow-Down-Up:10:10:0:2|t"
 local function hasFile(path) return not (GetFileIDFromPath and GetFileIDFromPath(path) == nil) end
 
--- The zone of an instance's entrance (uiMapID and name) as the map data knows it; kept per key once known.
 local zoneOf = {}
 local function instanceZone(key)
     local z = zoneOf[key]
@@ -2381,7 +2247,6 @@ local function instanceZone(key)
     zoneOf[key] = z
     return z.map, z.name
 end
--- "A", "H" or "C" (contested); nil without a known entrance.
 local function instanceSide(key)
     local map = instanceZone(key)
     if not map then return nil end
@@ -2454,7 +2319,6 @@ local function buildTableRow(r, ctx)
     r.name:SetPoint("LEFT", DT.NAME_X, DT.NAME_Y)
     r.sub = W.Text(r, T.FONT.hint)
     r.sub:SetPoint("LEFT", DT.NAME_X, DT.SUB_Y)
-    -- the plaques behind the name (F-251): a dark ground, a thin edge, the word
     r.badges = {}
     for i = 1, 2 do
         local b = CreateFrame("Frame", nil, r)
@@ -2483,7 +2347,6 @@ local function buildTableRow(r, ctx)
         end
         r.cells[c.key] = cell
     end
-    -- the group row's parts
     r.groupBg = W.Flat(r, DT.GROUP_BG[1], DT.GROUP_BG[2], DT.GROUP_BG[3], DT.GROUP_BG[4], "BACKGROUND")
     r.groupEdges = W.Border(r, W.GOLD[1], W.GOLD[2], W.GOLD[3], DT.EDGE)
     r.sign = r:CreateTexture(nil, "ARTWORK")
@@ -2508,9 +2371,8 @@ local function buildTableRow(r, ctx)
             end
         end
     end
-    -- the name in the middle without a line under it, its plaques right behind it; when name and
-    -- plaques do not fit side by side, the plaques open the line under the name (its text after them)
-    -- and the name keeps its room (a name longer than the column shortens, the tooltip names it in full)
+    -- the name in the middle without a line under it, plaques right behind it; when both do not fit side by side, the plaques open
+    -- the line under the name and the name keeps its room (longer names shorten, the tooltip gives it in full)
     function r:PlaceName()
         local nameW = self.nameW or 100
         local room = 0
@@ -2574,7 +2436,6 @@ local function fillTableRow(r, it, ctx)
     if group then
         r.sign:SetTexture(it.open and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
         r.groupName:SetText(it.label)
-        -- a raid size's group in its colour (F-251), else gold
         local c = it.color or W.GOLD
         r.groupName:SetTextColor(c[1], c[2], c[3])
         r.groupCount:SetText(it.countText)
@@ -2606,7 +2467,6 @@ local function fillTableRow(r, it, ctx)
     r:PlaceName()
     r.art:SetDesaturated(dim and true or false)
     if dim then r.name:SetTextColor(0.56, 0.53, 0.64) else r.name:SetTextColor(W.GOLD[1], W.GOLD[2], W.GOLD[3]) end
-    -- the instance the character stands in and the chosen one: the brighter frame (D-72)
     local here = ctx.here ~= nil and (ctx.here == e.key or (ctx.hereSet ~= nil and ctx.hereSet[e.key] == true))
     local a = here and 1 or ctx.chosen == e.key and 0.95 or DT.EDGE
     W.SetBorderColor(r.artFrame.edges, W.GOLD[1], W.GOLD[2], W.GOLD[3], a)
@@ -2624,14 +2484,11 @@ local function fillTableRow(r, it, ctx)
     end
 end
 
--- The table on page B from top down to the page's bottom (it follows the window's height, W.FillTo,
--- and its width, W.FollowWidth): the sortable column heads, then a W.List of the group rows and the
--- instances. ctx: cols, texts, cell, tip, pick, action, group(e) -> key, label, order; sortField (the
--- settings.bis key of the column, its direction in sortField .. "Desc"), sorts[key](e) -> value,
--- grouped() whether the rows go by group (else flat in the given order).
--- tbl:SetEntries(list, chosen, recommended) shows them, tbl:RowOf(key) scrolls that instance into
--- view and returns its row, tbl:JumpTo(group) shows that group at the top, tbl.groups the groups
--- shown ({ key, label, count }), tbl:Rows() the instance rows shown.
+-- The table on page B from top to the page's bottom (follows window height, W.FillTo, and width, W.FollowWidth): sortable column
+-- heads, then a W.List of group rows and instances. ctx: cols, texts, cell, tip, pick, action, group(e) -> key, label, order;
+-- sortField (settings.bis key; direction in sortField .. "Desc"), sorts[key](e), grouped() (else flat). tbl:SetEntries(list,
+-- chosen, recommended), tbl:RowOf(key) scrolls to and returns its row, tbl:JumpTo(group), tbl.groups ({ key, label, count }),
+-- tbl:Rows().
 local function buildTable(B, top, ctx)
     ctx.shut = ctx.shut or {}
     local tbl
@@ -2655,7 +2512,6 @@ local function buildTable(B, top, ctx)
     end, { fill = true })
     tbl.head, tbl.heads, tbl.ctx = headFrame, headCells, ctx
     tbl.entries, tbl.groups = {}, {}
-    -- the columns at the list's width now
     local function layout()
         local w = (T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM
         tbl.nameW = placeCols(ctx.cols, w)
@@ -2673,7 +2529,6 @@ local function buildTable(B, top, ctx)
     end
     layout()
     W.FollowWidth(tbl, function() layout() end)
-    -- the sorted column's head white with its arrow (none while the rows keep another order)
     local function markHeads(key, desc)
         for k, b in pairs(headCells) do
             local label = k == "name" and (ctx.nameLabel or CARD_TEXT.name) or nil
@@ -2769,9 +2624,6 @@ local function buildTable(B, top, ctx)
     return tbl
 end
 
----------------------------------------------------------------------------
--- The start's filter row and the cards' run (F-146, D-72): shared with the page Raids
----------------------------------------------------------------------------
 local FTEXT = {
     search = L["Instanz, Boss, Beute, Quest"],
     all = L["Alle"], fit = L["Passend"], quests = "Quests",
@@ -2784,7 +2636,6 @@ local FTEXT = {
 local SKULL_MARK = "|T" .. SKULL .. ":12:12|t"
 local QMARK = "|TInterface\\GossipFrame\\AvailableQuestIcon:12:12|t"
 
--- The open quests of a dungeon: those to take, in the log or ready to hand in.
 local function openQuests(dkey)
     local n = 0
     for _, q in ipairs((ns.DungeonQuests(dkey))) do
@@ -2810,14 +2661,12 @@ local function questCount(dkey)
     return done, all, open
 end
 
--- The quests' cell "2 / 5" (green once all are done), "-" without any.
 local function questCell(dkey)
     local done, all = questCount(dkey)
     if all == 0 then return GREY .. "-|r" end
     return (done == all and GREEN or "") .. ("%d / %d"):format(done, all) .. (done == all and "|r" or "")
 end
 
--- The lines the table's tooltip adds to an instance's (F-251): the access, the quests.
 local function addTableTip(e)
     if not (e and e.key) then return end
     local st, item = accessOf(e.key)
@@ -2827,7 +2676,6 @@ local function addTableTip(e)
     local done, all, open = questCount(e.key)
     if all > 0 then GameTooltip:AddLine(CARD_TEXT.questsLine:format(done, all, open), 0.85, 0.85, 0.85) end
     if isNew(e.key) then GameTooltip:AddLine(CARD_TEXT.newTip, DT.NEW_TEXT[1], DT.NEW_TEXT[2], DT.NEW_TEXT[3]) end
-    -- the currencies gained there (F-265)
     local coins = ns.RunGains and ns.RunGains.Coins and ns.RunGains.Coins(e.key) or {}
     if #coins > 0 then
         local names = {}
@@ -2837,18 +2685,15 @@ local function addTableTip(e)
     GameTooltip:Show()
 end
 
--- The run's kills ("1/4" after the skull), the open quests (withQuests) and, unless noKeys, the keys.
 local function runBadge(e, withQuests, noKeys)
     local parts = {}
     local _, n, m = ns.Runs.Of(e.key)
     if n then parts[#parts + 1] = ("%s %d/%d"):format(SKULL_MARK, n, m) end
-    -- the own note (F-212)
     if ns.DungeonNotes.Has(e.key) then parts[#parts + 1] = ns.DungeonNotes.ICON end
     if withQuests then
         local q = openQuests(e.key)
         if q > 0 then parts[#parts + 1] = ("%s %d"):format(QMARK, q) end
     end
-    -- up to two keys (D-72): their icons, grey while the character lacks them
     local keys = not noKeys and JP.Keys(e.key)
     for i = 1, math.min(2, keys and #keys or 0) do
         local k = keys[i]
@@ -2889,7 +2734,6 @@ local function matches(e, q, withQuests)
     return false
 end
 
--- The entries the filter leaves (B.filter: mode "all"|"fit"|"quests", query from 2 characters).
 local function filterEntries(list, flt, withQuests)
     local q = flt.query or ""
     if flt.mode == "all" and #q < 2 then return list end
@@ -2903,17 +2747,15 @@ local function filterEntries(list, flt, withQuests)
     return out
 end
 
--- The filter row in band i of page B: the search box filling the band's left, the choice tabs and
--- "Wo bin ich" at its right. opts.quests: the choice Quests too; opts.here(key): opens that key.
--- B.filter (only in memory), B.search, B.filterTabs, B.hereLink, B.filterParts; B.emptyGrid the
--- empty state under the grid.
+-- Filter row in band i of page B: search box filling the left, choice tabs and "Wo bin ich" at the right. opts.quests: the choice
+-- Quests too; opts.here(key): opens that key. B.filter (memory only), B.search, B.filterTabs, B.hereLink, B.filterParts;
+-- B.emptyGrid the empty state under the grid.
 local function buildFilter(B, i, opts)
     B.filter = { mode = "all", query = "" }
     local function setQuery(text)
         local q = (tostring(text or ""):match("^%s*(.-)%s*$") or ""):lower()
         if q ~= B.filter.query then
             B.filter.query = q
-            -- the hits from the top: a kept scroll place would hide the first of them
             if B.table then B.table.offset = 0 end
             ns.Refresh()
         end
@@ -2946,7 +2788,6 @@ local function buildFilter(B, i, opts)
     for _, m in ipairs(modes) do B.filterParts[#B.filterParts + 1] = B.filterTabs[m[1]] end
 end
 
--- The filter row's state on the screen and the entries it leaves (the page shows its empty state).
 local function applyFilter(B, list, withQuests)
     for k, tab in pairs(B.filterTabs) do tab:SetOn(k == B.filter.mode) end
     local out = filterEntries(list, B.filter, withQuests)
@@ -2954,14 +2795,12 @@ local function applyFilter(B, list, withQuests)
     return out
 end
 
--- The instance the character stands in, once per entry (D-72, ns.Runs.entry): its key the first
--- time the page refreshes after the entry, else nil. The page opens its detail then: on its first
--- show inside, and when the character enters while it is open.
+-- The instance the character stands in, once per entry (D-72, ns.Runs.entry): its key the first time the page refreshes after the
+-- entry, else nil. The page opens its detail then (first show inside, or entering while open).
 local held = {}   -- [isRaid] = the entry a ShowDungeon/ShowRaid used up (it chose another instance)
 
--- The key stood in for the list (ns.Runs.Here) and, while a map of several dungeons does not tell
--- which one the character is in (no kill since entering, D-106), the set of all of them: each says
--- "Hier bist du".
+-- Key stood in for the list (ns.Runs.Here) and, while a multi-dungeon map does not tell which one (no kill since entering, D-106),
+-- the set of all of them: each says "Hier bist du".
 local function hereCtx(ctx)
     local k, sure, keys = ns.Runs.Here()
     ctx.here, ctx.hereSet = k, nil
@@ -2989,24 +2828,19 @@ local function dungeonTexts(e, ctx)
     local badge = runBadge(e, false, true)
     if badge ~= "" then parts[#parts + 1] = badge end
     if ctx.recommended == e.key then parts[#parts + 1] = GREEN .. CARD_TEXT.tag .. "|r" end
-    -- the currencies gained there (F-265): their icons
     for _, c in ipairs(ns.RunGains and ns.RunGains.Coins and ns.RunGains.Coins(e.key) or {}) do
         parts[#parts + 1] = ("|T%s:12:12|t"):format(c[3] or "Interface\\Icons\\INV_Misc_Coin_01")
     end
-    -- the upgrades, the gain per run and the value stand in the row's tooltip (F-251)
     return name, table.concat(parts, " · "), e.fit == "high" or e.fit == "easy" or e.fit == "later"
 end
 
--- The level range of a dungeon in tens ("Stufe 20 - 29"), for the table's groups and the side bar.
 local function levelGroup(e)
     local lo = math.floor((e.min or 0) / 10) * 10
     return "L" .. lo, CARD_TEXT.group:format(math.max(1, lo), lo + 9), lo
 end
 
----------------------------------------------------------------------------
 -- The start as cards (F-265): every dungeon as a picture card (its keys, open quests and the currencies
 -- learned there), by level range; the dungeon picker of the detail's head row
----------------------------------------------------------------------------
 local DC, DP = T.DCARD, T.DPICK
 local KTEXT = {
     cards = L["Karten"], table = L["Tabelle"],
@@ -3022,18 +2856,15 @@ local KTEXT = {
     range = L["Stufe %d bis %d"], yours = L["deine Stufe"],
     legend = L["%s: hier schon bekommen"],
 }
--- the parts of an instance of several dungeons (D-106), by the facts' English name
 local PART_NAME = { ["Scarlet Monastery"] = L["Scharlachrotes Kloster"], ["Blackrock Spire"] = L["Schwarzfelsspitze"],
     ["Dire Maul"] = L["Düsterbruch"] }
 
--- The currencies of a dungeon (data and learned, F-265): { { id, name, icon } }.
 local function coinsOf(key)
     return ns.RunGains and ns.RunGains.Coins and ns.RunGains.Coins(key) or {}
 end
 local COIN_ICON = "Interface\\Icons\\INV_Misc_Coin_01"
 local function coinIcon(c) return c[3] or COIN_ICON end
 
--- The small line over a wing's name (its whole instance, upper case) and the name under it.
 local function cardNames(e)
     local f = ns.Runs.Fact(e.key)
     local part = f and type(f.part) == "string" and f.part or nil
@@ -3057,7 +2888,6 @@ local function keyTip(owner, k, dkey)
         GameTooltip:AddLine(KTEXT.have, 0.31, 0.82, 0.42)
     else
         GameTooltip:AddLine(KTEXT.missing, 1, 0.4, 0.4)
-        -- the first open step, a quest or an action (F-266)
         local nextTitle
         for _, e in ipairs((JP.StepStates(k, dkey, false))) do
             if e.next then
@@ -3183,7 +3013,6 @@ local function newDungeonCard(V)
     return c
 end
 
--- Fills card c (cw wide) with dungeon e; ctx: here, hereSet, chosen, recommended (as the table's).
 local function fillDungeonCard(c, e, cw, ctx)
     c.item = e
     c:SetWidth(cw)
@@ -3210,7 +3039,6 @@ local function fillDungeonCard(c, e, cw, ctx)
     if badge ~= "" then line = line .. "  " .. badge end
     c.level:SetText(line)
     local textW = cw - 2 * DC.PAD
-    -- the keys at the top right (grey while missing)
     local keys = JP.Keys(e.key) or {}
     for i, kb in ipairs(c.keys) do
         local k = keys[i]
@@ -3228,7 +3056,6 @@ local function fillDungeonCard(c, e, cw, ctx)
             kb:Hide()
         end
     end
-    -- the currencies at the top left, then the plaques
     local coins = coinsOf(e.key)
     local x = DC.PAD
     for i, t in ipairs(c.coins) do
@@ -3252,7 +3079,6 @@ local function fillDungeonCard(c, e, cw, ctx)
             x = x + b:GetWidth() + DT.BADGE_GAP
         end
     end
-    -- the open quests at the bottom right
     local n = openQuests(e.key)
     c.openN = n
     if n > 0 then
@@ -3262,14 +3088,12 @@ local function fillDungeonCard(c, e, cw, ctx)
         c.quest:Hide()
     end
     for _, fs in ipairs({ c.level, c.name, c.label }) do fs:SetWidth(math.max(40, textW)) end
-    -- the instance stood in and the chosen one: the brighter frame (D-72)
     local here = ctx.here ~= nil and (ctx.here == e.key or (ctx.hereSet ~= nil and ctx.hereSet[e.key] == true))
     local a = here and 1 or ctx.chosen == e.key and 0.95 or DT.EDGE
     W.SetBorderColor(c.edges, W.GOLD[1], W.GOLD[2], W.GOLD[3], a)
     c:Show()
 end
 
--- A level range's head over its cards: its name in gold, the count at the right.
 local function newCardHead(V)
     local h = CreateFrame("Frame", nil, V.child)
     h:SetHeight(DC.HEAD_H - 4)
@@ -3281,9 +3105,9 @@ local function newCardHead(V)
     return h
 end
 
--- The cards on page B from top down to the page's bottom: a scroll frame of them, following the window's
--- width. ctx: pick(e), group(e) -> key, label, rank (levelGroup), countText(n), grouped().
--- V:SetEntries(list, chosen, recommended) shows them; V:ShowKey(key) scrolls that card into view.
+-- The cards on page B from top down to the page's bottom: a scroll frame following the window's width. ctx: pick(e), group(e) ->
+-- key, label, rank (levelGroup), countText(n), grouped(). V:SetEntries(list, chosen, recommended) shows them; V:ShowKey(key)
+-- scrolls that card into view.
 local function buildCards(B, top, ctx)
     local V = CreateFrame("ScrollFrame", nil, B)
     V:SetPoint("TOPLEFT", 0, top)
@@ -3352,7 +3176,6 @@ local function buildCards(B, top, ctx)
         self.entries = list or {}
         self:Layout()
     end
-    -- Builds the hidden cards n entries need, in slices (D-247): some 40 cards at once were half of the first opening.
     function V:Reserve(n)
         while #self.cards < n do
             local c = newDungeonCard(self)
@@ -3374,7 +3197,6 @@ local function buildCards(B, top, ctx)
     return V
 end
 
--- The level column of a dungeon in the picker (T.DPICK.RANGES by its lowest level).
 local function pickColumn(e)
     local lo = e.min or 0
     for i, r in ipairs(DP.RANGES) do
@@ -3442,7 +3264,6 @@ local function buildPickPanel()
         r:SetScript("OnLeave", hideTip)
         return r
     end
-    -- the dungeons of list in their columns; chosen the open one's key
     function panel:Fill(list, chosen)
         local level = UnitLevel and tonumber(ns.Plain(UnitLevel("player"))) or 0
         local byCol = {}
@@ -3521,7 +3342,6 @@ local function buildPickPanel()
         self:SetSize(2 * DP.PAD + DP.COLS * DP.COL_W + (DP.COLS - 1) * DP.GAP,
             2 * DP.PAD + colH + (#parts > 0 and DP.LEGEND_H or 0))
     end
-    -- closes when the field it hangs on hides, or when the mouse stays away from both for two seconds
     panel:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate DungeonPick", function(self, elapsed)
         local f = self.owner
         if f and not f:IsVisible() then self:Hide() return end
@@ -3552,7 +3372,6 @@ local function buildPick(B, onPick, list, chosen)
         panel:Fill(list(), chosen())
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 0, -2)
-        -- a main window of the panel's strata: above its frame (as W.Menu)
         local top = self
         while top:GetParent() and top:GetParent() ~= UIParent do top = top:GetParent() end
         if top ~= self and top.GetFrameStrata and top:GetFrameStrata() == "FULLSCREEN_DIALOG" then
@@ -3573,9 +3392,8 @@ end
 -- "detail" (the image, the bosses or quests); only in memory, the first open of a session starts.
 local view = "start"
 
--- The head row by the view: the start's order tabs on the right, the detail's back link on the left.
--- The head row by view: the order tabs at the start, the link back before the spec in the detail, the
--- spec alone in the journal (the link is hidden there and would leave its room empty).
+-- Head row by view: order tabs at the start, the link back before the spec in the detail, the spec alone in the journal (the
+-- link is hidden there and would leave its room empty).
 local function placeHead(B, mode)
     if B.headView == mode then return end
     B.headView = mode
@@ -3600,19 +3418,16 @@ local function placeParts(B, headerTop)
 end
 
 local function create(parent)
-    -- the head row: the spec (the gear page's) with the order chips (start) or the link back to the
-    -- cards (detail); the recommendation, why and the cards (start); the image, the bosses or quests
-    -- (detail); the hint behind the "i"
+    -- the head row: the spec (gear page's) with the order chips (start) or the link back (detail); recommendation, why and cards
+    -- (start); image, bosses or quests (detail); the hint behind the "i"
     local B = W.Page(parent)
     page = B
-    -- the head row, the filter row (D-72), the recommendation, why
     B:Bands({ "row", "row", "row", { "line", lines = 2 } })
     B.back = W.Link(B, L["< Alle Dungeons"], function()
         view = "start"
         ns.Refresh()
     end)
     W.Tooltip(B.back, L["Alle Dungeons"], L["Zurück zur Liste aller Dungeons."])
-    -- in the detail, while inside a dungeon whose bar was closed: brings the bar back (DBar.CanShow)
     B.barLink = W.Link(B, L["Leiste zeigen"], function() if ns.DungeonBar then ns.DungeonBar.Show() end end)
     W.Tooltip(B.barLink, L["Dungeon-Leiste"], L["Holt die geschlossene Leiste mit Bossen, Quests, Zeit und Route dieses Dungeons zurück."])
     W.FitChip(B.barLink)
@@ -3620,7 +3435,6 @@ local function create(parent)
     B.spec = ns.GearPageKit and ns.GearPageKit.specPicker(B, true)
     B.next = W.Text(B, T.FONT.title)
     B.why = B:Line(4)
-    -- the order of the list: by level, by value (the ranking), the chain
     B.sorts = {}
     local sortDefs = { { "level", "Level", L["Nach Level"], L["Die Dungeons nach ihrem Levelbereich."] },
         { "value", L["Wert"], L["Rangliste"], L["Die lohnendsten Dungeons für dich zuerst: offene Quests plus zwei Läufe."] },
@@ -3638,7 +3452,6 @@ local function create(parent)
     -- the spec, the order chips at the right edge (in the order of sortDefs); the recommendation
     -- under them, as wide as the page
     B.sortRow = sortRow
-    -- the start as cards or as the table (F-265, settings.bis.dview), right of the order tabs
     B.viewTabs = {}
     B.headRight = {}
     for _, x in ipairs(sortRow) do B.headRight[#B.headRight + 1] = x end
@@ -3651,7 +3464,6 @@ local function create(parent)
         B.viewTabs[d[1]] = tab
         B.headRight[#B.headRight + 1] = i == 1 and { tab, gap = 3 * T.TAB_GAP } or tab
     end
-    -- the detail's picker of all dungeons (F-265)
     B.pick = buildPick(B, function(e)
         state().dungeon = e.key
         view = "detail"
@@ -3659,7 +3471,6 @@ local function create(parent)
         ns.Refresh()
     end, function() return ns.DungeonList() end, function() return B.chosen end)
     placeHead(B, "start")
-    -- the search, the choice and "Wo bin ich" over the recommendation (D-72)
     buildFilter(B, 2, { quests = true, here = function(key) ns.ShowDungeon(key) end })
     B:Place(3, { { B.next, fill = true } })
     B:Footer({ { "hint", lines = 2, help = true } })
@@ -3693,7 +3504,6 @@ local function create(parent)
         group = levelGroup,
         countText = function(n) return n == 1 and CARD_TEXT.one or CARD_TEXT.count:format(n) end,
         grouped = function() return (state().dsort or "level") == "level" end,
-        -- a click on a column head sorts by it inside the level ranges
         onSort = function() state().dsort = "level" end,
         sortField = "dcol",
         sorts = {
@@ -3709,14 +3519,12 @@ local function create(parent)
         } }
     B.table = buildTable(B, B.top, tctx)
     B.emptyGrid = B:Empty(nil, B.table)
-    -- the cards where the table is (F-265)
     B.cards = buildCards(B, B.top, tctx)
     -- the detail: the image right under the head row, the bosses' or quests' header under it, then
     -- their list down to the page's bottom
     local G = T.LAYOUT
     local artTop = -(G.ROW_H + G.GAP)
     B.art = buildArt(B, artTop)
-    -- the tabs under the image (D-72), the part's header under them
     local tabTop = artTop - ART_H - G.GAP
     local headerTop = tabTop - G.ROW_H - G.GAP
     B.mark = W.Link(B.art, DTEXT.mark, function()
@@ -3758,7 +3566,6 @@ local function create(parent)
     -- the run (D-72): "1/4" with its bar and "Lauf zurücksetzen", only in the part Übersicht, at the
     -- right end of the header's line; the waypoint at the tabs' right end
     JP.BuildRun(B)
-    -- the times (F-166): the list where the others are, "Zeiten löschen" in the header's line
     JP.BuildTimes(B, headerTop - T.HEADER_H - G.GAP)
     B.partRow = { B.runBar, { B.resetRun, gap = G.ITEM_GAP }, { B.clearTimes, gap = G.ITEM_GAP } }
     function B:PlaceParts() placeParts(self, headerTop) end
@@ -3788,17 +3595,12 @@ local function create(parent)
     B.qlist:SetPoint("TOPLEFT", 0, listTop)
     B.qlist:SetPoint("TOPRIGHT", -T.SCROLL_ROOM, listTop)
     W.FillTo(B.qlist, B, listTop, 3, Q.ROW_H)
-    -- every quest done and hidden: one line where the list is
     B.doneEmpty = B:Empty(nil, B.qlist)
-    -- the bosses and the chosen one's loot (F-154), the instance map and the keys (D-72), where the list is
     buildBossView(B, headerTop - T.HEADER_H - G.GAP)
     JP.BuildMap(B, headerTop - T.HEADER_H - G.GAP)
     JP.BuildAccess(B, headerTop - T.HEADER_H - G.GAP)
-    -- the own note (F-212)
     JP.BuildNote(B, headerTop - T.HEADER_H - G.GAP)
-    -- the run planner over the detail (F-139); only in memory
     B.pathView = buildPath(B)
-    -- it remembers the part it was opened from (Quests, Übersicht, Karte) and goes back to it; nil closes it
     function B:OpenPath(e)
         if e and e.kind == "run" then
             self.pathFor = { dungeon = state().dungeon, key = "run", part = JP.PartOf(self, self.entry) }
@@ -3809,12 +3611,10 @@ local function create(parent)
         view = "detail"
         ns.Refresh()
     end
-    -- the parts of the start and of the detail view; the run planner covers them all (planParts)
     B.startParts = { B.next, B.why, B.table, B.table.head }
     for _, f in ipairs(B.filterParts) do B.startParts[#B.startParts + 1] = f end
     B.detailParts = { B.back, B.pick, B.art, B.header, B.way, B.detail }
     for _, k in ipairs(B.partKeys) do B.detailParts[#B.detailParts + 1] = B.parts[k] end
-    -- shown by the part (refresh): the run's parts, the bosses, the map and the keys
     B.planParts = { B.emptyGrid, B.runBar, B.resetRun, B.bossView, B.mapView, B.accessView, B.timesView, B.clearTimes, B.noteView,
         B.qhead, B.hideDone, B.fetch, B.qlist, B.doneEmpty }
     for _, f in ipairs(B.startParts) do B.planParts[#B.planParts + 1] = f end
@@ -3825,7 +3625,6 @@ local function create(parent)
     return B
 end
 
--- The image, its texts, the boss model and the mark button of the chosen dungeon e.
 local function fillArt(B, e)
     local a = B.art
     if not e then
@@ -3860,7 +3659,6 @@ end
 local function refresh(B)
     K.namesFresh()
     if B.spec and ns.GearPageKit then ns.GearPageKit.fillSpec(B.spec, ns.ItemOpts(), not B.lootSpec) end
-    -- in a dungeon (its first show there, or entered while open): its detail (D-72)
     local here = newHere(B, false)
     if here then
         state().dungeon = here
@@ -3899,14 +3697,12 @@ local function refresh(B)
     if e and not e.computed then e = ns.DungeonInfo(e.key) or e end
     B.entry = e
     local detail = view == "detail" and e ~= nil
-    -- back on the start: the chosen row in view
     if not detail and B.wasDetail and B.chosen then
         if cards then B.cards:ShowKey(B.chosen) else B.table:RowOf(B.chosen) end
     end
     B.wasDetail = detail
     if detail then fillArt(B, e) else B.art:Hide() end
     local part = JP.PartOf(B, e)
-    -- another dungeon or part starts at the top
     local detailKey = e and (e.key .. part) or nil
     if detailKey ~= B.detailKey then
         B.detail.offset = 0
@@ -3914,7 +3710,6 @@ local function refresh(B)
     end
     B.detailKey = detailKey
     local status
-    -- the run planner (F-139) of this dungeon, while it is open, in place of both views
     local pf = B.pathFor
     if pf and (not e or pf.dungeon ~= e.key or (pf.part or "quests") ~= part) then
         B.pathFor, pf = nil, nil
@@ -3942,7 +3737,6 @@ local function refresh(B)
         else
             B.pick:SetDungeon(e)
         end
-        -- the part's view (D-72): the list, the map or the keys; the tabs (Zugang only with a key)
         if detail then
             B.parts.access:SetShown(JP.Keys(e.key) ~= nil)
             B.parts.times:SetShown(ns.Runs.Encounters(e.key) ~= nil)
@@ -3977,7 +3771,6 @@ local function refresh(B)
     local allHidden = false
     if e and part == "quests" then
         local rows
-        -- the party's state of these quests: asked for while a member's is missing (F-178)
         if ns.GroupQuests then ns.GroupQuests.Look(e.key) end
         rows, status = questItems(e.key)
         B.header:SetHeaderText("Quests")
@@ -4046,20 +3839,13 @@ local function refresh(B)
     B.hint:SetText(hint)
 end
 
----------------------------------------------------------------------------
--- The page
----------------------------------------------------------------------------
 
--- Opens the page Dungeons with that dungeon or raid chosen (a click on its entrance on the world
--- map). While the world map shows, the window stays under it (F-011). Returns true when the window
--- shows.
--- part: the part to show ("times" for /amisia zeiten, F-166), else the last one.
+-- Opens the page Dungeons with that dungeon or raid chosen (click on its entrance on the world map). While the world map shows,
+-- the window stays under it (F-011). part: "times" for /amisia zeiten (F-166), else the last. Returns true when the window shows.
 function ns.ShowDungeon(key, part)
     if type(key) ~= "string" then return false end
-    -- a raid opens on the page Raids
     if ns.ShowRaid and ns.Dungeons.IsRaid(key) then return ns.ShowRaid(key, part) end
     holdHere(false)   -- asked for: no jump to the instance stood in (D-72)
-    -- the asked part, not the run planner opened from it before
     if page then page.pathFor = nil end
     state().dungeon = key
     if part then state().dpart = part end
@@ -4113,7 +3899,6 @@ function ns.ShowDungeonQuest(key, qid)
         page.pathFor = qid == "run" and { dungeon = key, key = "run", part = "quests" } or nil
         ns.Refresh()
     end
-    -- from a pin of the world map (F-179): the window stays under the map, as ns.ShowDungeon keeps it
     local main, map = _G.AmisiaFrame, _G.WorldMapFrame
     if main and map and map.IsShown and map:IsShown() and ns.MapLowerMain then
         ns.MapLowerMain(map, main)
@@ -4122,15 +3907,10 @@ function ns.ShowDungeonQuest(key, qid)
     return main ~= nil and main:IsShown() and true or false
 end
 
--- the own run changed (a kill, an entry, a reset; Gear/Runs.lua): the cards and the bosses (D-72)
 ns.Listen("RUN", function() if ns.RefreshSoon then ns.RefreshSoon() end end)
--- the own note changed (F-212): the tab, the marks in the table
 ns.Listen("DUNGEON_NOTES", function() if ns.RefreshSoon then ns.RefreshSoon() end end)
--- a member's quest state came or went (F-178)
 ns.Listen("GROUP_QUESTS", function() if ns.RefreshSoon then ns.RefreshSoon() end end)
--- a rare learned in the game (F-235, Gear/RunGains.lua): the boss lists are built anew with it
 ns.Listen("RUNTIMES", function(what)
-    -- a currency learned in a dungeon (F-265): its card and row show it
     if what == "coin" then
         if ns.RefreshSoon then ns.RefreshSoon() end
         return
@@ -4140,18 +3920,15 @@ ns.Listen("RUNTIMES", function(what)
     if ns.RefreshSoon then ns.RefreshSoon() end
 end)
 
--- the journal parts the page Raids shares (UI/Pages/RaidJournal.lua)
 ns.DungeonJournalKit = { buildArt = buildArt, fillArt = fillArt, buildDetail = buildDetail,
     buildTable = buildTable, levelText = levelText, questCell = questCell, questCount = questCount, accessOf = accessOf,
     addTableTip = addTableTip, instanceZone = instanceZone, instanceSide = instanceSide, wishItems = wishItems, WISH_HINT = WISH_HINT, MAP_HINT = MAP_HINT, ACCESS_HINT = ACCESS_HINT,
     buildFilter = buildFilter, holdHere = holdHere, hereCtx = hereCtx, applyFilter = applyFilter, runBadge = runBadge, newHere = newHere, ART_H = ART_H, itemHint = DTEXT.itemHint, bossHint = DTEXT.bossHint, signed = signed,
-    -- the bosses and the chosen one's loot (F-154)
     buildBossView = buildBossView, showBosses = showBosses, placeParts = placeParts }
 
 ns.RegisterPanel{ key = "dungeons", label = "Dungeons", sub = L["Was dir jeder Dungeon bringt: Bosse, Beute und Quests."], icon = ICON, order = 51, group = "dungeons",
     available = function() return ns.Gear.Available() end,
     create = create, prepare = prepare, refresh = refresh,
-    -- the level ranges of the table in the side bar while the start shows (D-74)
     jumps = function(B) return B.table and B.table:IsShown() and B.table.groups or {} end,
     jump = function(B, key) if B.table then B.table:JumpTo(key) end end }
 end)

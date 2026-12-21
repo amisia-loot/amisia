@@ -1,9 +1,7 @@
--- Which own character has an item (F-293, D-219): the bags, bank, mail and worn gear Gear/Chars.lua keeps, as one index
--- item -> owners for the item tooltip, the page Gegenstände and the main window's search.
---
--- The index holds every character but the played one and is built at the first question; it stays until one of them
--- changes (hidden, forgotten, its mail expires), which hardly happens while playing. The played character's own texts are
--- read beside it, each text once (PARSED): a tooltip costs two or three table lookups. Hidden characters count nowhere.
+-- Which own character has an item (F-293, D-219): bags, bank, mail and worn gear from Gear/Chars.lua as an index
+-- item -> owners, for the item tooltip, the page Gegenstände and the main window's search.
+-- The index holds every character but the played one, is built at the first question and stays until one changes;
+-- the played character's texts are read beside it, each once (PARSED). Hidden characters count nowhere.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -19,13 +17,9 @@ local LIM = {
     tipMisses = 5,        -- items in a row another addon says nothing about until Amisia's lines come back
 }
 I.LIM = LIM
--- where an item can be, in the order it is named
 local PLACES = { "bags", "bank", "mail", "worn" }
 I.PLACE_TEXT = { bags = L["Taschen##Charaktere"], bank = L["Bank##Charaktere"], mail = L["Post##Charaktere"], worn = L["angelegt##Charaktere"] }
 
----------------------------------------------------------------------------
--- The texts read: "item:count,..." -> { [item] = count }
----------------------------------------------------------------------------
 local PARSED, parsedN = {}, 0
 local EMPTY = {}
 local function parse(text)
@@ -42,7 +36,6 @@ local function parse(text)
     return t
 end
 
--- The items of an entry by place: { bags = { [item] = n }, bank, mail, worn }; mail: the letters not expired.
 local function places(e)
     local mail = C.Mail(e)
     local m = EMPTY
@@ -57,10 +50,8 @@ local function places(e)
     return { bags = parse(e.bags), bank = parse(e.bank), worn = parse(e.worn), mail = m }
 end
 
----------------------------------------------------------------------------
 -- The index
----------------------------------------------------------------------------
--- The owner record of a row for one item: { row, n, bags, bank, mail, worn } (nil: it has none).
+-- Owner record of a row for one item: { row, n, bags, bank, mail, worn } (nil: none).
 local function owner(row, at, item)
     local o
     for _, p in ipairs(PLACES) do
@@ -117,8 +108,7 @@ local function bySize(a, b)
     return a.row.name < b.row.name
 end
 
--- Who has an item: { { row (ns.Chars.All), n, bags, bank, mail, worn } }, the played character first, then the most; and
--- the sum.
+-- Who has an item: { { row (ns.Chars.All), n, bags, bank, mail, worn } }, the played character first, then the most; and the sum.
 function I.Owners(item)
     item = tonumber(item)
     local out, sum = {}, 0
@@ -132,7 +122,6 @@ function I.Owners(item)
     return out, sum
 end
 
--- "Bank 40", "Taschen 3, Bank 40": the places of an owner with their counts.
 function I.PlacesText(o)
     local parts = {}
     for _, p in ipairs(PLACES) do
@@ -141,11 +130,8 @@ function I.PlacesText(o)
     return table.concat(parts, ", ")
 end
 
----------------------------------------------------------------------------
 -- The item tooltip
----------------------------------------------------------------------------
--- The owners a tooltip names, nil when it says nothing: switched off, nobody has the item, or only the played character
--- in its bags or on its body (that one knows).
+-- Owners a tooltip names, nil when it says nothing: switched off, nobody has it, or only the played character does.
 local function tipOwners(item)
     if not ns.Get("chars.tooltip") then return nil end
     local list, sum = I.Owners(item)
@@ -154,10 +140,9 @@ local function tipOwners(item)
     return list, sum
 end
 
--- Another addon that names the owners in the item tooltip goes first (F-327, user 2026-12-19): Amisia then says nothing.
--- It is told by its lines alone, whichever addon it is: one that names an own character that has the item, with a
--- number. Most write after Amisia, so the first such tooltip shows both; AmisiaDB.chars.tipOther remembers it, also over a
--- login. Once the other says nothing for LIM.tipMisses items in a row (it was switched off), Amisia's lines come back.
+-- Another addon that names the owners in the tooltip goes first (F-327): Amisia then says nothing. It is told by its
+-- lines alone: one that names an own character with a number. AmisiaDB.chars.tipOther remembers it over a login; after
+-- LIM.tipMisses items in a row without such lines Amisia's lines come back.
 local missed, missedN = {}, 0
 local function otherShows()
     local d = AmisiaDB and AmisiaDB.chars
@@ -170,8 +155,7 @@ local function plainText(s)
     return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn.-:", ""):gsub("|r", ""):lower())
 end
 
--- Whether a line (its two sides) counts an item for one of the owners in list: the whole name anywhere (a space or "-"
--- before the surname), or the first name alone at the start, and a number beside it.
+-- Whether a line counts an item for one of the owners: the whole name anywhere, or the first name at the start, and a number beside it.
 local function countsOwner(list, left, right)
     local line = plainText(left):match("^%s*(.-)%s*$") .. " " .. plainText(right)
     if not line:find("%d") then return false end
@@ -188,7 +172,7 @@ local function countsOwner(list, left, right)
     return false
 end
 
--- Whether tip belongs to a frame of Amisia: its pages add lines of their own, which are nobody else's.
+-- Whether tip belongs to a frame of Amisia (its pages add lines of their own).
 local function onOwnFrame(tip)
     local ok, f = pcall(function() return tip.GetOwner and tip:GetOwner() end)
     f = ok and f or nil
@@ -213,7 +197,7 @@ local function heard(item, other)
     end
 end
 
--- Whether Amisia leaves the owners of item (list) to another addon in tip; looks again once every addon has written.
+-- Whether Amisia leaves the owners of item to another addon in tip; looks again once every addon has written.
 local function leftToOther(tip, item, list)
     if onOwnFrame(tip) then return otherShows() end
     local function look() return ns.ItemTooltipOthers(tip, function(a, b) return countsOwner(list, a, b) end) end
@@ -223,7 +207,6 @@ local function leftToOther(tip, item, list)
 end
 
 function I.TipShows(item) return not otherShows() and tipOwners(item) ~= nil end
--- The characters those lines (Amisia's or the other addon's) count for the item, { [name] = true }; nil without lines.
 function I.TipNames(item)
     local list = tipOwners(item)
     if not list then return nil end
@@ -248,14 +231,10 @@ ns.OnItemTooltip("characters", function(tip, _, id)
     return true
 end)
 
----------------------------------------------------------------------------
 -- Names
----------------------------------------------------------------------------
 local names = {}   -- [item] = { name, low, q, icon }: what the client (or Amisia's saved names) told once
 local asked = 0
 
--- The name, quality and symbol of an item as the client holds them now; nil before it does. ask: the client may load it
--- (LIM.names per look, I.NewLook).
 local function nameOf(item, ask)
     local e = names[item]
     if e then return e end
@@ -286,12 +265,9 @@ function I.Icon(item)
     return ok and ns.Plain(icon) or nil
 end
 
----------------------------------------------------------------------------
 -- The page's list
----------------------------------------------------------------------------
--- The items of the shown characters: opts = { text, place = "bags"/"bank"/"mail"/"worn" or nil (all), char = a name or nil
--- (all) }: { { item, name (nil: not loaded yet), q, n, owners = { { row, n, bags, ... } }, guild = count in the guild bank } },
--- by name; second: how many items still have no name.
+-- Items of the shown characters: opts = { text, place = "bags"/"bank"/"mail"/"worn" or nil, char = a name or nil }:
+-- { { item, name (nil: not loaded), q, n, owners, guild = count in the guild bank } } by name; second: items still without a name.
 function I.List(opts)
     local q = ns.SearchIndex.Norm(tostring(opts.text or ""):match("^%s*(.-)%s*$") or "")
     if #q < ns.Theme.MAIN.SEARCH_MIN then q = "" end
@@ -307,7 +283,6 @@ function I.List(opts)
         for item in pairs(m.at[p]) do add(item) end
     end
     for item in pairs(others()) do add(item) end
-    -- the guild bank as Amisia counted it last: beside the own ones, never in their sum
     local guild = EMPTY
     if not opts.char and (not opts.place or opts.place == "bank") then
         local bank = ns.BankShown()
@@ -328,7 +303,6 @@ function I.List(opts)
                     e.owners[#e.owners + 1] = o
                 end
             end
-            -- one place: the most there first (else I.Owners' order)
             if opts.place and #e.owners > 1 then
                 table.sort(e.owners, function(a, b)
                     if a[opts.place] ~= b[opts.place] then return a[opts.place] > b[opts.place] end
@@ -341,7 +315,6 @@ function I.List(opts)
         end
     end
     table.sort(out, function(a, b)
-        -- names still missing last
         if (a.low ~= nil) ~= (b.low ~= nil) then return a.low ~= nil end
         if a.low ~= b.low then return a.low < b.low end
         return a.item < b.item
@@ -349,8 +322,7 @@ function I.List(opts)
     return out, unnamed
 end
 
--- "Vulo Lager 40 (Bank), Vulo Vultrox 3 (Taschen)", the guild bank last. place: only what is there counts; whole: nothing
--- of the names' colours is left out (they stay: class colours).
+-- "Vulo Lager 40 (Bank), Vulo Vultrox 3 (Taschen)", the guild bank last. place: only what is there counts; whole: keep the name colours.
 function I.OwnersText(e, place)
     local parts = {}
     for _, o in ipairs(e.owners) do
@@ -360,7 +332,6 @@ function I.OwnersText(e, place)
         else
             local only = {}
             for _, p in ipairs(PLACES) do if o[p] then only[#only + 1] = I.PLACE_TEXT[p] end end
-            -- one place: its name is enough
             where = #only == 1 and only[1] or I.PlacesText(o)
         end
         parts[#parts + 1] = ("%s %d (%s)"):format(C.NameText(o.row), place and o[place] or o.n, where)
@@ -369,11 +340,8 @@ function I.OwnersText(e, place)
     return table.concat(parts, ", ")
 end
 
----------------------------------------------------------------------------
 -- The main window's search (UI/Search.lua): the group "Deine Charaktere"
----------------------------------------------------------------------------
--- The characters whose name holds q, then the items one of them has (names the client knows already: the search asks the
--- server for none); at most max.
+-- Characters whose name holds q, then the items one of them has (names the client knows already); at most max.
 function I.SearchHits(q, max)
     local out = {}
     for _, r in ipairs(C.All()) do

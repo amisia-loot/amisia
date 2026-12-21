@@ -1,7 +1,5 @@
--- The texts of the keys' steps (F-266, D-199): what a key opens (opens), the title of a step without a quest
--- (title) and the one line of what to do (desc), by the text keys of tools/forever_dungeon_keys.json, which
--- the generated DungeonData.lua carries. The part Zugang (UI/Pages/JournalParts.lua) shows them; a key
--- missing here shows as itself.
+-- Texts of the key steps (F-266, D-199): what a key opens, a step title and the one-line task, by the text keys
+-- of tools/forever_dungeon_keys.json. The Zugang part (UI/Pages/JournalParts.lua) shows them; a missing key shows itself.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L

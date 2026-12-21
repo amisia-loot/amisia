@@ -1,10 +1,8 @@
--- Amisia minimap button and addon compartment entry: left click opens the Amisia window, right click
--- a quick menu with the window's tabs (each opens its pages in the same menu), the target window, the raid note, the guild queue (in a guild), the dungeon bar (in a
--- dungeon while closed), the pull and break timer (leading or assisting a group), the settings and the
--- recording switch. Drag the button around the minimap; Alt + drag
--- places it anywhere on the screen (F-195, D-125: settings.minimap.x/y, the centre in the button's own
--- scale from the screen's bottom left; a plain drag puts it back on the edge); /amisia minimap hides
--- or shows it.
+-- Minimap button and addon compartment entry: left click opens the Amisia window, right click a quick menu with the window's
+-- tabs (each opens its pages in the same menu), target window, raid note, guild queue (in a guild), dungeon bar (in a dungeon while
+-- closed), pull and break timer (leading or assisting), settings and recording switch. Drag around the minimap; Alt + drag places it
+-- anywhere (F-195, D-125: settings.minimap.x/y, the centre in the button's scale from the screen's bottom left; a plain drag puts
+-- it back on the edge); /amisia minimap hides or shows it.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -17,13 +15,11 @@ local function settings()
     AmisiaDB.settings.minimap = AmisiaDB.settings.minimap or {}
     local m = AmisiaDB.settings.minimap
     m.angle = tonumber(m.angle) or DEFAULT_ANGLE
-    -- a free place only as a pair of numbers
     if type(m.x) ~= "number" or type(m.y) ~= "number" or m.x ~= m.x or m.y ~= m.y then m.x, m.y = nil, nil end
     return m
 end
 
--- The side windows a tab's menu names right after the page they go with (actions that are no page):
--- page key -> entry, or nil.
+-- The side windows a tab's menu names right after the page they go with (actions that are no page): page key -> entry, or nil.
 local function windowAfter(key)
     if key == "gear" and ns.Gear and ns.Gear.Available() and ns.ToggleGearFrame then
         return { L["Ausrüstungstabelle"], function() ns.ToggleGearFrame() end }
@@ -33,14 +29,12 @@ end
 
 local menuOwner   -- what the menu hangs on: the button, else the cursor (UIParent)
 local function openMenu(group)
-    -- the menu just closed for the click that runs this: open it again with the other entries
     ns.W.Menu(menuOwner or UIParent, ns.MinimapMenuEntries(group))
 end
 
--- The quick menu, built from the registry as the window's tabs are (ns.PANEL_GROUPS, ns.Visible:
--- the view, expert mode, data there): without group one entry per tab with a visible page (a click
--- shows that tab's pages in the same menu), then the settings and the recording switch; with group
--- the tab's visible pages in their order (a side window after its page), "Zurück".
+-- The quick menu, built from the registry as the window's tabs are (ns.PANEL_GROUPS, ns.Visible): without group one entry per tab
+-- with a visible page (a click shows its pages in the same menu), then settings and recording switch; with group the tab's visible
+-- pages in order (a side window after its page), "Zurück".
 function ns.MinimapMenuEntries(group)
     local e = {}
     if group then
@@ -78,8 +72,7 @@ function ns.MinimapMenuEntries(group)
         e[#e + 1] = { L["SR-Fenster"], function() ns.SRRound.Window.Toggle() end, tipTitle = L["SR-Fenster"],
             tip = L["Das Fenster der SR-Runde: Items reservieren und sehen, wer was will."] }
     end
-    -- F-227: the window "Gilden-Warteschlange" in a guild, also without an own queue; the tooltip counts
-    -- the members in a queue now
+    -- F-227: the window "Gilden-Warteschlange" in a guild, also without an own queue; the tooltip counts the members in a queue now
     if ns.GuildQueue and IsInGuild() then
         local n = ns.GuildQueue.Count()
         e[#e + 1] = { L["Gilden-Warteschlange"], function() ns.GuildQueue.Toggle() end, tipTitle = L["Gilden-Warteschlange"],
@@ -101,7 +94,6 @@ function ns.MinimapMenuEntries(group)
         for _, pe in ipairs(ns.PullTimerMenu()) do e[#e + 1] = pe end
     end
     e[#e + 1] = { L["Einstellungen"], function() ns.ShowPage("settings") end }
-    -- the raid recording's switch
     e[#e + 1] = { ns.IsEnabled() and L["Aufnahme pausieren"] or L["Aufnahme fortsetzen"], function() ns.SetEnabled(not ns.IsEnabled()) end }
     return e
 end
@@ -200,7 +192,6 @@ local function build()
     button:RegisterForDrag("LeftButton")
     button:SetMovable(true)
 
-    -- black under the icon (a see-through ground sits on black, not on the map)
     local bg = button:CreateTexture(nil, "BACKGROUND")
     bg:SetSize(24, 24)
     bg:SetPoint("CENTER", 0, 1)

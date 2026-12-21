@@ -1,19 +1,8 @@
--- Amisia raid note (F-196, spec docs/specs/2026-11-13-raid-notiz.md, D-126): a note for cooldowns and
--- assignments that an officer, the raid leader or an assistant (a guild member in the own raid) sends to
--- the raid. The sender announces it "NV <id> <hash> <lines>" into the raid after sending, every 240 s and
--- soon after someone joins; a client without it asks by whisper "NQ <id> <own hash>" and gets the blob
--- "RN" ({ v = 1, id, at, t }); the first send goes into the raid unasked. A note is taken only from a
--- sender allowed by the receiver's own roster, checked whole, its hash the text's. Shown in the window
--- (Raid/RaidNoteWindow.lua) with raid marks for {stern}/{star}/{rt1} ..., raid members in their class
--- colour and the own lines in gold; the text from outside is defused first (every "|" doubled).
--- Saved: AmisiaDB.raidNote = { v = 1, sets = { { name, text, at } } (30), cur = { id, at, by, text, h },
--- party = { id, at, by, text, h }, draft, own } (the own note never travels).
--- The group note (F-213, D-138, spec docs/specs/2026-11-15-gruppen-notiz.md): in an own party (not a raid) the
--- party leader sends the note (RN.PARTY_CHARS bytes, RN.PARTY_LINES lines) to the party as up to RN.PARTY_PARTS
--- control messages "TN <id> <i> <n> <hash> <piece>" (no blob: those stay the guild's, D-12); taken from the leader
--- by the receiver's own party, also outside the guild (raidnote.party), checked whole by its hash. A member who
--- joins or reloads asks "TQ <id> <hash>"; the leader sends it again (also soon after a join). Leaving the party
--- drops it. The window shows it in a party, the raid note in a raid.
+-- Raid note (F-196, D-126, spec docs/specs/2026-11-13-raid-notiz.md): a note for cooldowns and assignments that an officer, the
+-- raid leader or an assistant sends to the raid (NV/NQ/RN). Taken only from a sender the receiver's own roster allows, checked
+-- whole by hash; outside text is defused ("|" doubled). Window: Raid/RaidNoteWindow.lua. AmisiaDB.raidNote = { sets, cur, party,
+-- draft, own } (the own note never travels). Group note (F-213, D-138): in an own party the leader sends it as control messages
+-- TN/TQ (no blob, D-12); taken from the leader by the receiver's own party (raidnote.party). Wire format: docs/ARCHITECTURE.md.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -23,31 +12,28 @@ ns.RaidNote = RN
 
 RN.MAX_CHARS, RN.MAX_LINES, RN.MAX_OWN, RN.MAX_SETS, RN.MAX_SET_NAME = 4000, 120, 1000, 30, 24
 RN.PARTY_CHARS, RN.PARTY_LINES, RN.PARTY_PARTS, RN.PIECE = 1000, 20, 6, 180
-local PARTS_TTL = 30          -- seconds a group note's parts wait for the rest
-local RESEND_GAP = 10         -- the leader sends his group note again at most this often
-local TQ_GAP = 30             -- a member asks for the group note at most this often
-local NV_EVERY = 240          -- the sender repeats his announcement this often
-local NV_GAP = 10             -- and not more often than this
-local SEND_GAP = 10           -- one note per sender this often (the receivers keep the same)
-local ANSWER_EVERY = 30       -- one blob per asker and note this often
-local NOTE_TTL = 12 * 3600    -- a note older than this is no longer announced nor taken
-local NOTE_AHEAD = 300        -- nor one dated more than this ahead of the own clock
+local PARTS_TTL = 30
+local RESEND_GAP = 10
+local TQ_GAP = 30
+local NV_EVERY = 240
+local NV_GAP = 10
+local SEND_GAP = 10
+local ANSWER_EVERY = 30
+local NOTE_TTL = 12 * 3600
+local NOTE_AHEAD = 300
 
-local lastNV                  -- { id, h, t }: the last own announcement
-local lastSend = -1e9         -- GetTime() of the last own note
-local asks = {}               -- asker -> note id
-local answered = {}           -- asker -> { h, t }
-local wanted = {}             -- sender -> { id, h }: the note asked for
-local pendingShow = false     -- a new note came in a fight while the window was closed
-local lastTaken = {}          -- sender -> GetTime() of the last note taken from him
+local lastNV
+local lastSend = -1e9
+local asks = {}
+local answered = {}
+local wanted = {}
+local pendingShow = false
+local lastTaken = {}
 local stats = { sent = 0, taken = 0, refused = 0 }
 
 local function now() return GetTime() end
 local report = ns.ReportError
 
----------------------------------------------------------------------------
--- Saved data
----------------------------------------------------------------------------
 local function clip(s, max)
     if type(s) ~= "string" then return "" end
     s = s:gsub("\r\n?", "\n"):gsub("[%z\1-\9\11-\31\127]", "")
@@ -64,8 +50,8 @@ local function clip(s, max)
 end
 RN.Clip = clip
 
--- A text from the edit box as it goes out: tabs (a pasted spreadsheet) as spaces, \r and other control
--- characters out; the length is checked after this.
+-- A text from the edit box as it goes out: tabs (a pasted spreadsheet) as spaces, \\r and other control characters out; length
+-- is checked after.
 local function normal(s)
     if type(s) ~= "string" then return s end
     return clip((s:gsub("\t", " ")), math.huge)
@@ -78,8 +64,8 @@ local function lineCount(s)
 end
 RN.LineCount = lineCount
 
--- The text as the note may carry it: control characters out, at most MAX_LINES lines and MAX_CHARS bytes
--- (maxChars, maxLines: other bounds, the group note's).
+-- The text as the note may carry it: control characters out, at most MAX_LINES lines and MAX_CHARS bytes (maxChars,
+-- maxLines: the group note's bounds).
 function RN.CleanText(s, maxChars, maxLines)
     maxChars, maxLines = maxChars or RN.MAX_CHARS, maxLines or RN.MAX_LINES
     s = clip(s, maxChars)
@@ -95,7 +81,6 @@ function RN.CleanText(s, maxChars, maxLines)
     return s
 end
 
--- The text as a group note may carry it (F-213).
 function RN.CleanParty(s) return RN.CleanText(s, RN.PARTY_CHARS, RN.PARTY_LINES) end
 
 local function validCur(c)
@@ -128,14 +113,12 @@ end
 function RN.Current() local d = RN.DB() return d and d.cur end
 function RN.Party() local d = RN.DB() return d and d.party end
 
--- "raid" in an own raid, "party" in an own party of five, else nil (F-213).
 function RN.Mode()
     if ns.HomeRaid() then return "raid" end
     if ns.HomeGroup() then return "party" end
     return nil
 end
 
--- The note the window and the page show now: the group note in a party, else the raid note.
 function RN.Shown()
     if RN.Mode() == "party" then return RN.Party() end
     return RN.Current()
@@ -156,7 +139,6 @@ function RN.SetOwn(text)
     ns.Fire("RAIDNOTE", "own")
 end
 
--- The templates by name: { { name, text, at } }, sorted by name.
 function RN.Sets()
     local d = RN.DB()
     local out = {}
@@ -173,7 +155,6 @@ local function setIndex(name)
     return nil
 end
 
--- Saves text as the template name (the same name: replaced). true, or nil and the reason.
 function RN.SaveSet(name, text)
     local d = RN.DB()
     if not d then return nil, L["Amisia ist noch nicht geladen."] end
@@ -202,9 +183,7 @@ function RN.DeleteSet(name)
     return true
 end
 
----------------------------------------------------------------------------
 -- Who may send
----------------------------------------------------------------------------
 -- The raid rank of a name in the own raid: 2 leader, 1 assistant, 0 member, nil not in it.
 local function raidRank(name)
     if not ns.HomeRaid() then return nil end
@@ -218,8 +197,6 @@ end
 
 local function me() return ns.UnitFullName("player") end
 
--- Whether name leads the own party (not a raid), by the own roster (GetRaidRosterInfo: rank 2 the leader, as
--- the group index reads a party too).
 local function partyLeader(name)
     if ns.HomeRaid() or not ns.HomeGroup() or type(name) ~= "string" then return false end
     for i = 1, GetNumGroupMembers() or 0 do
@@ -253,9 +230,8 @@ function RN.CanSend()
     return true
 end
 
--- Whether this client may write the note and its templates: whoever may send, and an officer (or the
--- author's character, ns.SelfMayOfficer) anywhere, to prepare them before the raid. true, or false;
--- the second value: why it may not send now (nil when it may).
+-- Whether this client may write the note and templates: whoever may send, and an officer (or ns.SelfMayOfficer) anywhere, to
+-- prepare before the raid. true or false; the second value: why it may not send now.
 function RN.CanEdit()
     local ok, why = RN.CanSend()
     if ok then return true end
@@ -263,7 +239,6 @@ function RN.CanEdit()
     return false, why
 end
 
--- Whether sending is held now (a fight, the lockdown): the reason, or nil.
 function RN.SendHeld()
     if InCombatLockdown() then return L["Nicht im Kampf."] end
     if ns.ChatLocked and ns.ChatLocked() then return L["Nicht im Bosskampf."] end
@@ -272,9 +247,6 @@ function RN.SendHeld()
     return nil
 end
 
----------------------------------------------------------------------------
--- The text as the window shows it
----------------------------------------------------------------------------
 local MARKS = {
     stern = 1, star = 1, kreis = 2, circle = 2, diamant = 3, diamond = 3, dreieck = 4, triangle = 4,
     mond = 5, moon = 5, quadrat = 6, square = 6, kreuz = 7, cross = 7, x = 7, totenkopf = 8, skull = 8,
@@ -288,13 +260,12 @@ local function mark(word)
     return ("|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_%d:0|t"):format(i)
 end
 
--- The raid marks of an own text (its codes stay as they are: the own dungeon note's item links, F-213).
 function RN.Marks(text) return (tostring(text or ""):gsub("{(%w+)}", mark)) end
 
 local function pattern(s) return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")) end
 
--- The names to colour: { { text, class } }, the longest first (a full name before its first name; a
--- first name only when one member carries it). roster: { { name, class } }, default the own raid.
+-- The names to colour: { { text, class } }, longest first (a full name before its first name; a first name only when one
+-- member has it). roster: { { name, class } }, default the own raid.
 local function colourNames(roster)
     if not roster then
         roster = {}
@@ -320,17 +291,14 @@ local function colourNames(roster)
 end
 
 local GOLD = "|cffffd100"
--- word edges that count the bytes of UTF-8 letters as letters (a name may start or end with "Ö" or "ë")
 local WORD_START, WORD_END = "%f[%w\128-\255]", "%f[^%w\128-\255]"
 
--- The note's text for the window: defused, the marks and the names in their colours, the lines that
--- name the player in gold. opts: roster ({ { name, class } }), self (the player's name).
+-- The note's text for the window: defused, marks and names coloured, lines naming the player in gold. opts: roster, self.
 function RN.Render(text, opts)
     opts = opts or {}
     if type(text) ~= "string" or text == "" then return "" end
     local names = colourNames(opts.roster)
     local self = opts.self or me()
-    -- the gold by the first name alone only when one raid member carries it (as the colours)
     local selfFirst = self and self:match("^(%S+) ")
     if selfFirst then
         local unique = false
@@ -346,7 +314,6 @@ function RN.Render(text, opts)
         local mine = self and (plain:find(selfPat)
             or (selfFirst and plain:find(WORD_START .. pattern(selfFirst:lower()) .. WORD_END))) and true or false
         line = line:gsub("|", "||")
-        -- the names first, as placeholders, so a name inside another is not coloured twice
         local held = {}
         for _, n in ipairs(names) do
             line = line:gsub(WORD_START .. pattern(n[1]) .. WORD_END, function(hit)
@@ -364,9 +331,6 @@ function RN.Render(text, opts)
     return table.concat(lines, "\n")
 end
 
----------------------------------------------------------------------------
--- Sending
----------------------------------------------------------------------------
 local function keyOf(id) return date("%Y-%m-%d") .. ":" .. id end
 
 local function payloadOf(c) return { v = 1, id = c.id, at = c.at, t = c.text } end
@@ -385,7 +349,6 @@ local function sendNV(force)
     end
 end
 
--- Sends text to the raid as the current note. true, or nil and the reason.
 function RN.Send(text)
     local ok, why = RN.CanSend()
     if not ok then return nil, why end
@@ -435,15 +398,12 @@ local function sendNotes()
 end
 local askNote = ns.AnswerBatch(sendNotes)
 
----------------------------------------------------------------------------
 -- The group note (F-213): sending
----------------------------------------------------------------------------
 -- The text for the messages: %, |, line end and tab as %XX.
 local function encode(s) return (s:gsub("[%%|\n\t]", function(c) return ("%%%02X"):format(c:byte()) end)) end
 local function decode(s) return (s:gsub("%%(%x%x)", function(h) return string.char(tonumber(h, 16)) end)) end
 RN.Encode, RN.Decode = encode, decode
 
--- The encoded text in pieces of at most RN.PIECE bytes, never cut inside an escape or a UTF-8 letter.
 function RN.Pieces(enc)
     local out, pos = {}, 1
     while pos <= #enc do
@@ -460,10 +420,9 @@ end
 
 local lastResend = -1e9
 local resendPending = false
-local resendWanted = false    -- a join or a question waits for the next resend
-local resendLocked = false    -- a resend waits for the end of the chat lockdown
+local resendWanted = false
+local resendLocked = false
 
--- The own group note's parts to the party; true when every part was queued.
 local function sendParts(c)
     local ps = RN.Pieces(encode(c.text))
     if #ps == 0 or #ps > RN.PARTY_PARTS then return false end
@@ -475,13 +434,11 @@ local function sendParts(c)
     return all
 end
 
--- Sends text to the party as the group note. true, or nil and the reason.
 function RN.SendParty(text)
     text = normal(text)
     if RN.CleanParty(text) ~= text then
         return nil, L["Zu lang: höchstens %d Zeichen und %d Zeilen."]:format(RN.PARTY_CHARS, RN.PARTY_LINES)
     end
-    -- line ends and the characters % and | take three bytes each on the way
     if #RN.Pieces(encode(text)) > RN.PARTY_PARTS then
         return nil, L["Zu lang für eine Gruppen-Notiz: Zeilenumbrüche und Sonderzeichen zählen auf dem Weg dreifach."]
     end
@@ -498,8 +455,8 @@ function RN.SendParty(text)
     return true
 end
 
--- The leader sends his group note again (a member asked or joined), at most every RESEND_GAP s; in the chat
--- lockdown once it is over (a fight alone holds nothing: addon messages go in a fight).
+-- The leader resends his group note (a member asked or joined), at most every RESEND_GAP s; in the chat lockdown once it is
+-- over (a fight alone holds nothing: addon messages go in a fight).
 local function resend(again)
     if not again then resendWanted = true end
     if not resendWanted then return end
@@ -534,7 +491,6 @@ ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
 end)
 
 local lastAsk = -1e9
--- A member asks the party for the group note (after joining, a login or a /reload).
 local function ask()
     if RN.Mode() ~= "party" or selfLeads() or ns.Get("raidnote.party") == false then return end
     if now() - lastAsk < TQ_GAP then return end
@@ -544,11 +500,8 @@ local function ask()
 end
 RN.Ask = ask
 
----------------------------------------------------------------------------
 -- Receiving
----------------------------------------------------------------------------
--- Calls fn(true) when name may send notes to this client: a guild member in the own raid who is an
--- officer, the leader or an assistant.
+-- Calls fn(true) when name may send notes to this client: a guild member in the own raid who is an officer, leader or assistant.
 local function allowed(name, fn)
     ns.TrustWait(name, "member", function(ok)
         if not ok or not ns.InMyGroup(name) or not ns.HomeRaid() then return fn(false) end
@@ -557,7 +510,6 @@ local function allowed(name, fn)
     end)
 end
 
--- A received note checked whole: the note { id, at, by, text, h }, or nil.
 local function checkNote(tbl, name, key)
     if type(tbl) ~= "table" or tbl.v ~= 1 or type(tbl.t) ~= "string" then return nil end
     local id, at = tbl.id, tbl.at
@@ -568,7 +520,6 @@ local function checkNote(tbl, name, key)
     return { id = id, at = at, by = name, text = tbl.t, h = ns.Checksum(tbl.t) }
 end
 
--- Whether a note id (its sender's clock) is recent: not older than NOTE_TTL, not far ahead.
 function RN.Fresh(id)
     local t = ns.ServerTime()
     return type(id) == "number" and id >= t - NOTE_TTL and id <= t + NOTE_AHEAD
@@ -589,7 +540,6 @@ local function take(c)
     end
 end
 
--- Whether a note (id, by) is newer than the held one.
 local function newer(id, by)
     local c = RN.Current()
     if not c then return true end
@@ -636,11 +586,9 @@ ns.CommOnBlob("RN", function(sender, tbl, chan, key)
         if not c then stats.refused = stats.refused + 1 return end
         local want = wanted[name]
         if want and want.id == c.id then
-            -- asked for: it must be the one announced
             wanted[name] = nil
             if want.h ~= c.h then stats.refused = stats.refused + 1 return end
         elseif chan ~= "RAID" then
-            -- a whisper nobody asked for
             stats.refused = stats.refused + 1
             return
         elseif lastTaken[name] and now() - lastTaken[name] < SEND_GAP - 1 then
@@ -653,7 +601,7 @@ ns.CommOnBlob("RN", function(sender, tbl, chan, key)
 end)
 
 -- The group note (F-213): parts from the leader of the own party, put together and checked whole.
-local partial = {}            -- "<sender>:<id>:<hash>" -> { by, id, h, n, parts, got, t } (two notes of one sender may cross)
+local partial = {}
 
 local function takeParty(c)
     local d = RN.DB()
@@ -679,7 +627,6 @@ ns.CommOn("TN", function(sender, f, chan)
     local cur = RN.Party()
     if cur and cur.by == name and cur.id == id and cur.h == h then return end
     if cur and cur.by == name and cur.id > id then return end
-    -- the sets of parts: old ones go, at most two per sender
     local t, mine = now(), 0
     for k, x in pairs(partial) do
         if t - x.t > PARTS_TTL then partial[k] = nil elseif x.by == name then mine = mine + 1 end
@@ -703,7 +650,6 @@ ns.CommOn("TN", function(sender, f, chan)
         stats.refused = stats.refused + 1
         return
     end
-    -- a newer note of the same leader came first
     cur = RN.Party()
     if cur and cur.by == name and cur.id > id then return end
     takeParty({ id = id, at = id, by = name, text = text, h = h })
@@ -721,7 +667,6 @@ end)
 
 function RN.Stats() return stats end
 
--- someone joined: the next tick announces again
 local members = 0
 local wasParty = false
 ns.OnEvent("GROUP_ROSTER_UPDATE", function()
@@ -733,14 +678,12 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     local d = RN.DB()
     if mode == "party" and not wasParty then
         C_Timer.After(4, ask)
-        -- a note kept from another party (a logout in it) is not this party's
         local c = d and d.party
         if c and c.by ~= me() and not ns.InMyGroup(c.by) then
             d.party = nil
             ns.Fire("RAIDNOTE", "party")
         end
     end
-    -- a real leave (not a roster read before the group is known): the note goes
     if wasParty and not ns.HomeGroup() and d and d.party then
         d.party = nil
         partial = {}
@@ -753,11 +696,9 @@ end)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function(login, reload)
     if login or reload then C_Timer.After(5, ask) end
     wasParty = RN.Mode() == "party"
-    -- after a login or /reload the group is no newcomer
     members = GetNumGroupMembers() or 0
 end)
 
--- Opens the window now, or after the fight when one is on.
 function RN.ShowSoon()
     if not RN.Window or RN.Window.Shown() then return end
     if InCombatLockdown() then pendingShow = true else RN.Window.Show() end
@@ -775,9 +716,6 @@ C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker RaidNote", function()
     if not ok then report(err) end
 end))
 
----------------------------------------------------------------------------
--- Command and settings
----------------------------------------------------------------------------
 ns.RegisterSlash("notiz", { en = "note", desc = L["Raid- und Gruppen-Notiz: das Fenster zeigen oder schließen"],
     run = function()
         if RN.Window then RN.Window.Toggle() end

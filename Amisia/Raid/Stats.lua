@@ -1,20 +1,16 @@
--- Amisia loot statistics: per player from the saved raids and their awards, every character of a
--- player counted together (Alts.lua: an alt counts for its main, the split per character is kept).
--- Items won (MS/OS/SR), items per raid there, attendance (raids there over the raids since the
--- player was first seen; the bench counts as there, late is counted but still there), the last
--- item, bosses seen, the longest streak and items per week; the hall of fame picks the best of each.
--- Only numbers the recordings hold: no upgrade sizes, the addon does not know them for the past.
+-- Loot statistics: per player from the saved raids and awards, every character counted together (Alts.lua: an alt counts for
+-- its main). Items won, attendance (bench counts as there), last item, bosses, streak, items per week; the hall of fame picks the
+-- best of each. Only numbers the recordings hold.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
 local DAY = 86400
 local WEEK = 7 * DAY
-local WEEKS = 8           -- items per week: this many weeks back
-local RANGE_DAYS = 28     -- "letzte 4 Wochen"
-ns.STATS_RANGE_DAYS = RANGE_DAYS   -- the roll window's award history counts the same days
-local FAME_MIN_RAIDS = 3  -- best attendance needs this many raids since first seen
--- classes that only deal damage; every other class may tank or heal, so its role is unknown
+local WEEKS = 8
+local RANGE_DAYS = 28
+ns.STATS_RANGE_DAYS = RANGE_DAYS
+local FAME_MIN_RAIDS = 3
 local DPS = { MAGE = true, WARLOCK = true, ROGUE = true, HUNTER = true }
 
 function ns.StatsRole(class)
@@ -26,7 +22,6 @@ local function isPlayerAward(a)
         and ns.FullName(a.name) ~= nil
 end
 
--- The sessions oldest first (the saved list is in that order already; sorted to be sure).
 local function sessions()
     local out = {}
     for _, s in ipairs(ns.Sessions()) do
@@ -36,7 +31,6 @@ local function sessions()
     return out
 end
 
--- The phase: the raids since the newest raid instance first showed up. Returns { zone, from } or nil.
 local function phaseOf(all)
     local first = {}
     for _, s in ipairs(all) do
@@ -50,10 +44,9 @@ local function phaseOf(all)
     return best and { zone = best.zone or "?", from = best.start or 0 } or nil
 end
 
--- Builds the statistics. opts: range ("4w", "phase", "all"), class (a class token), role ("dps",
--- "unknown"), now (epoch). Returns { raids, from, phase, players, all, awards }: players filtered,
--- all unfiltered; a player is { key, name, class, role, chars, items, ms, os, sr, raids, total,
--- rate, perRaid, late, bench, last, bosses, streak, weeks }.
+-- Builds the statistics. opts: range ("4w", "phase", "all"), class (token), role ("dps", "unknown"), now (epoch). Returns {
+-- raids, from, phase, players, all, awards }: players filtered, all unfiltered; a player is { key, name, class, role, chars,
+-- items, ms, os, sr, raids, total, rate, perRaid, late, bench, last, bosses, streak, weeks }.
 function ns.StatsBuild(opts)
     opts = opts or {}
     local now = opts.now or time()
@@ -67,8 +60,7 @@ function ns.StatsBuild(opts)
     end
     local players, byKey = {}, {}
 
-    -- the player of a character name: by its main first, then by ns.SameMain. Kept per raw name for
-    -- this build (a name maps to the same player once seen; the names come back in every raid).
+    -- the player of a character name: by its main first, then ns.SameMain. Kept per raw name for this build.
     local known = {}
     local function findPlayer(name)
         name = ns.FullName(ns.Plain(name))
@@ -96,9 +88,8 @@ function ns.StatsBuild(opts)
         if p and type(raw) == "string" then known[raw] = { p, name } end
         return p, name
     end
-    -- the record of one character of p: spellings of the same character merge (the longer stays).
-    -- Kept per player and name; a merge that renames a record forgets what was kept, as the first
-    -- record matching a name may change then.
+    -- the record of one character of p: spellings of the same character merge (the longer stays). Kept per player and name; a
+    -- merge that renames a record forgets what was kept.
     local charKnown = {}
     local function charOf(p, name)
         local kept = charKnown[p]
@@ -125,11 +116,9 @@ function ns.StatsBuild(opts)
     end
     local function noteClass(p, name, class)
         if type(class) ~= "string" or class == "" or class == "UNKNOWN" then return end
-        -- the main's class wins, else the first one known
         if not p.class or ns.SameName(name, p.name) then p.class = class end
     end
 
-    -- who was there in each raid: per session, player -> "here" | "late" | "bench"
     local marks = {}
     for i, s in ipairs(all) do
         local m = {}
@@ -137,16 +126,13 @@ function ns.StatsBuild(opts)
             local p, full = playerOf(name)
             if p then
                 noteClass(p, full, mem.class)
-                -- late only when every character of the player that was there came in late
                 local was = m[p]
                 if was == "here" then
-                    -- stays punctual
                 elseif mem.late and (was == nil or was == "late") then
                     m[p] = "late"
                 else
                     m[p] = "here"
                 end
-                -- a session without its start (an old or hand-edited save) counts as the oldest
                 if (s.start or 0) >= from then charOf(p, full).raids = charOf(p, full).raids + 1 end
             end
         end
@@ -164,7 +150,6 @@ function ns.StatsBuild(opts)
     end
 
     local res = { from = from, phase = phase, awards = {}, raids = 0 }
-    -- attendance, streak and bosses over the raids in the range
     for i, s in ipairs(all) do
         local m = marks[i]
         local inRange = (s.start or 0) >= from
@@ -191,7 +176,6 @@ function ns.StatsBuild(opts)
                     local who = {}
                     for _, name in ipairs(type(k.who) == "table" and k.who or {}) do who[#who + 1] = name end
                     if #who == 0 then
-                        -- no list of who was there: the members seen before the kill
                         for name, mem in pairs(type(s.members) == "table" and s.members or {}) do
                             if (mem.first or 0) <= (k.t or 0) then who[#who + 1] = name end
                         end
@@ -206,7 +190,6 @@ function ns.StatsBuild(opts)
                 end
             end
         end
-        -- awards: items in the range, weeks over the last eight weeks whatever the range
         for _, a in ipairs(type(s.awards) == "table" and s.awards or {}) do
             if type(a) == "table" and isPlayerAward(a) then
                 local p, full = playerOf(a.name)
@@ -235,7 +218,6 @@ function ns.StatsBuild(opts)
         p.rate = p.total > 0 and p.raids / p.total or 0
         p.perRaid = p.raids > 0 and p.items / p.raids or 0
         p.role = ns.StatsRole(p.class)
-        -- the main first, then the alts by name
         table.sort(p.chars, function(x, y)
             local mx, my = ns.SameName(x.name, p.name), ns.SameName(y.name, p.name)
             if mx ~= my then return mx end
@@ -255,8 +237,8 @@ end
 local NUMERIC = { items = true, ms = true, os = true, sr = true, perRaid = true, rate = true, last = true, bosses = true,
                   streak = true, raids = true }
 
--- Sorts players by a column (name or one of NUMERIC), desc for the largest first; ties by name. A
--- player without a last item sorts after every date.
+-- Sorts players by a column (name or one of NUMERIC), desc for the largest first; ties by name. No last item sorts after
+-- every date.
 function ns.StatsSort(list, col, desc)
     if not NUMERIC[col] then col = "name" end
     table.sort(list, function(a, b)
@@ -287,18 +269,18 @@ local function best(list, value, ok)
     return top
 end
 
--- The hall of fame of a result: { { key, title, name, n, text, item } }, an entry only where
--- someone has a number above zero. Keys: items, rate, bosses, streak, wanted.
--- One CSV field: quoted when it holds a comma, a quote or a line break (quotes doubled); colour codes away.
+-- The hall of fame of a result: { { key, title, name, n, text, item } }, an entry only where someone has a number above zero.
+-- Keys: items, rate, bosses, streak, wanted. One CSV field: quoted when it holds a comma, quote or line break (quotes
+-- doubled); colour codes away.
 local function csvField(v)
     v = tostring(v == nil and "" or v):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     if v:find('[,"\r\n]') then v = '"' .. v:gsub('"', '""') .. '"' end
     return v
 end
 
--- The players (as the page shows them: range, filters, order) as CSV for a spreadsheet (F-264): a head line,
--- then one line per player with attendance first. className(class) names the class; the role is
--- "dps" or "unknown" in roleText. Numbers with a dot, dates as YYYY-MM-DD.
+-- The players (as the page shows them: range, filters, order) as CSV for a spreadsheet (F-264): a head line, then one line per
+-- player with attendance first. className(class) names the class; the role is "dps" or "unknown" in roleText. Numbers with
+-- a dot, dates as YYYY-MM-DD.
 function ns.StatsCSV(players, className, roleText)
     local head = { L["Spieler"], L["Klasse"], L["Rolle"], L["Raids da"], L["Raids gesamt"], L["Teilnahme %"], L["Bosse"],
         L["Ersatzbank"], L["Zu spät"], "Items", "MS", "OS", "SR", L["Items pro Raid"], L["Serie"], L["Letztes Item"], L["Charaktere"] }
