@@ -13,10 +13,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     "Specialisation" with the quests of your faction, what to bring and the recipes each path unlocks. Crates and writs
     explain themselves in their item tooltip.
 
-- feat(gear): the gear planner knows where 71 more items come from, from the WoWSims item database (F-346)
+- feat(gear): the gear planner knows where 180 more items come from, and has more simulation sets (F-346)
 
-    Items no other source explained now have one, above all the dungeon set pieces Deliana in Ironforge and Mokvar
-    in Orgrimmar sell. The list "without a known source" gets shorter by that much.
+    From the WoWSims item database: the dungeon set pieces Deliana in Ironforge and Mokvar in Orgrimmar sell, and the
+    set pieces of the Forever raids at the boss whose token buys them. The newer simulation also brings BiS and raid
+    sets and weight templates for most classes, and the bear's weights again.
 
 ## [v2.161.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.2) (2026-12-21)
 

@@ -120,7 +120,9 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.162.0
 - Status: gebaut
 - Prüfung: Wenn du im Ausrüstungsplaner ein Teil des Dungeon-Sets 2 (z. B. von "Battlegear of Heroism") ansiehst, dann steht als Quelle der Händler Deliana (Eisenschmiede) bzw. Mokvar (Orgrimmar).
-- Prüfung: Wenn du im Planer "ohne bekannte Quelle" einschaltest, dann sind es 71 Items weniger als vorher.
+- Prüfung: Wenn du im Planer ein Set-Teil der Forever-Raids (z. B. "Krone der Überzeugung") ansiehst, dann steht als Quelle der Boss, der seine Marke droppt (hier Onyxia).
+- Prüfung: Wenn du im Planer "ohne bekannte Quelle" einschaltest, dann sind es rund 180 Items weniger als vorher.
+- Prüfung: Wenn du als Krieger unter "Bekannte Sets" schaust, dann gibt es neben den Pre-BiS-Sets auch "Furor BiS", "Waffen BiS" und "Schutz offensiv BiS".
 - Notiz: DECISIONS D-252. Nur für Items, die keine andere Quelle erklärt, nur Phase 1.
 
 ### F-344 Neue Daten jeden Morgen auf dem eigenen PC
