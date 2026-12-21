@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.162.0",
+version="2.163.0",
 versions={
+{"2.163.0",{
+{"F-349","Questweg für jede Quest, Schritt für Schritt","Every quest step by step","dungeons"},
+{"F-348","Quest-Item im Planer öffnet seine Quest","A quest item in the gear planner opens its quest","gear"},
+{"F-347","Umbrinoth hat seine NPC-Nummer","The Barrow Deeps keep nine bosses: Darlissa is the Torment of the Sayaad","forever"},
+}},
 {"2.162.0",{
 {"F-345","Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen","Crates, crafting writs and specialisations on the professions page","forever"},
 {"F-346","Item-Quellen aus WoWSims","The gear planner knows where 180 more items come from, and has more simulation sets","gear"},
@@ -31,9 +36,6 @@ versions={
 {"F-334","Tooltip auch für noch nicht geladene Items","Items the game has not loaded yet show a tooltip too","gear"},
 {"F-332","Das richtige Symbol statt eines Fragezeichens","Items show their icon instead of a question mark","gear"},
 {"F-331","Questbelohnungen nur von der eigenen Fraktion","The gear planner suggests quest rewards of your own faction only","gear"},
-}},
-{"2.160.0",{
-{"F-179","Dungeonquest-Geber auf der Weltkarte","Amisia's pins on the world map are off until you switch them on","dungeons"},
 }},
 },
 }

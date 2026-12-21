@@ -4,7 +4,7 @@
 ## Notes: Amisia's dungeon module, WoW Forever only: what every dungeon and raid brings (bosses, loot, dungeon quests), the map with routes and pins, runs, best times and the run timer. With Amisia: Gear it also shows your upgrades per dungeon. Needs Amisia.
 ## Notes-deDE: Dungeon-Modul von Amisia, nur WoW Forever: was jeder Dungeon und Raid bringt (Bosse, Beute, Dungeon-Quests), die Karte mit Routen und Markierungen, Läufe, Bestzeiten und der Speedrun-Timer. Mit Amisia: Ausrüstung zeigt es auch deine Upgrades je Dungeon. Braucht Amisia.
 ## Author: mrvulo
-## Version: 2.162.0
+## Version: 2.163.0
 ## Category: VuloUI
 ## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Dungeons
 ## Dependencies: Amisia

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.163.0](https://github.com/amisia-loot/amisia/releases/tag/v2.163.0) (2026-12-21)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.162.0...v2.163.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(quests): every quest step by step (F-349)
 
     A click on a quest of the Quests page opens its quest path: who gives it and where, what to kill, get, use or explore
