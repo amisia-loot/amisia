@@ -11,7 +11,8 @@ The other documents: [DECISIONS.md](DECISIONS.md) (the user's decisions), `docs/
 `tools/features.py`) and `docs/specs` (a short spec before each larger feature, `README.md` says
 when and how, `TEMPLATE.md` the headings; older drafts in `docs/superpowers`). See D-35.
 
-Two parts (the site, the guild ledger on GitHub Pages, was removed on 2026-12-21, D-251):
+Two parts (the site, the guild ledger on GitHub Pages, was removed on 2026-12-21, D-251; the repository is
+`amisia-loot/amisia` since, its Pages switched off):
 
 | Part | Where | What |
 |---|---|---|

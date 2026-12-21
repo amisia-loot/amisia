@@ -5,9 +5,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
-## [v2.162.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.162.0) (2026-12-21)
+## [v2.162.0](https://github.com/amisia-loot/amisia/releases/tag/v2.162.0) (2026-12-21)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.2...v2.162.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.161.2...v2.162.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): crates, crafting writs and specialisations on the professions page (F-345)
 
@@ -23,9 +23,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     set pieces of the Forever raids at the boss whose token buys them. The newer simulation also brings BiS and raid
     sets and weight templates for most classes, and the bear's weights again.
 
-## [v2.161.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.2) (2026-12-21)
+## [v2.161.2](https://github.com/amisia-loot/amisia/releases/tag/v2.161.2) (2026-12-21)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.1...v2.161.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.161.1...v2.161.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(gear): the Barrow Deeps' last loot, items and drops seen in the game up to 2026-12-20
 
@@ -45,9 +45,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     item now replaces that group loot win, whoever records it, so the old raids and the award history no longer name
     the leader as well. Undo brings it back, and the raids of the last 30 days are mended once at your next login.
 
-## [v2.161.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.1) (2026-12-20)
+## [v2.161.1](https://github.com/amisia-loot/amisia/releases/tag/v2.161.1) (2026-12-20)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.161.0...v2.161.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.161.0...v2.161.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(raid): a click on a soft-reserve row shows the whole row (F-341)
 
@@ -81,9 +81,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Nobody can sell you such an item. Crafted items you can buy are still suggested. "Profs: all" on the gear page
     brings the others back, and a search by name still finds every item.
 
-## [v2.161.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.161.0) (2026-12-20)
+## [v2.161.0](https://github.com/amisia-loot/amisia/releases/tag/v2.161.0) (2026-12-20)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.160.0...v2.161.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.160.0...v2.161.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(gear): the gear planner suggests quest rewards of your own faction only (F-331)
 
@@ -121,18 +121,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     New boss kills and drops.
 
-## [v2.160.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.160.0) (2026-12-19)
+## [v2.160.0](https://github.com/amisia-loot/amisia/releases/tag/v2.160.0) (2026-12-19)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.159.0...v2.160.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.159.0...v2.160.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(map): Amisia's pins on the world map are off until you switch them on (F-179)
 
     This covers the dungeon quest givers, the next quest steps (the yellow "!") and the places of your upgrades and
     wishes. Switch them on in the settings under "Map and waypoint". If you set these switches yourself, your choice stays.
 
-## [v2.159.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.159.0) (2026-12-19)
+## [v2.159.0](https://github.com/amisia-loot/amisia/releases/tag/v2.159.0) (2026-12-19)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.3...v2.159.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.158.3...v2.159.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): Dire Maul is three dungeons: East, West and North (F-328)
 
@@ -164,18 +164,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     The heading and the counts stand out now; the names keep their class colours.
 
-## [v2.158.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.3) (2026-12-19)
+## [v2.158.3](https://github.com/amisia-loot/amisia/releases/tag/v2.158.3) (2026-12-19)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.2...v2.158.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.158.2...v2.158.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(scan): the save file of 2026-12-18 and the open community sources of the same day (F-249)
 
     27 more items and 7 updated ones, 38 new item sources and 38 changed ones, new quest and NPC names, 23 more boss
     kills for the drop records, and the gear weights computed again from them.
 
-## [v2.158.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.2) (2026-12-18)
+## [v2.158.2](https://github.com/amisia-loot/amisia/releases/tag/v2.158.2) (2026-12-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.1...v2.158.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.158.1...v2.158.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(rolls): in a group of five the roll window opens for whoever hands out the loot (F-326)
 
@@ -183,9 +183,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the group's master looter was not recognised. Now the group's leader, its master looter or a guild officer is
     enough, and the members need not be in the guild. Everyone in the group needs this version.
 
-## [v2.158.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.1) (2026-12-18)
+## [v2.158.1](https://github.com/amisia-loot/amisia/releases/tag/v2.158.1) (2026-12-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.158.0...v2.158.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.158.0...v2.158.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(softres): deleting the list after an SR round, or cancelling the round, removes it for everyone (F-325)
 
@@ -200,9 +200,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Without a raid to compare with, every name stood grey with that mark. The names are now plain outside a raid and a
     group. In a group that is no raid, the page compares with the group and marks only who is not in it.
 
-## [v2.158.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.158.0) (2026-12-18)
+## [v2.158.0](https://github.com/amisia-loot/amisia/releases/tag/v2.158.0) (2026-12-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.157.0...v2.158.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.157.0...v2.158.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): the SR window folds to a small bar (F-323)
 
@@ -226,9 +226,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     lists who of the group or raid can take it and why (raid leader, master looter, officer), and in grey who could but
     has no Amisia or an old one.
 
-## [v2.157.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.157.0) (2026-12-18)
+## [v2.157.0](https://github.com/amisia-loot/amisia/releases/tag/v2.157.0) (2026-12-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.156.0...v2.157.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.156.0...v2.157.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): every window can be sized at its lower right corner (F-322)
 
@@ -259,9 +259,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the bosses, the entrance, the way and doors between the parts on them. The Wailing Caverns and the new dungeons of
     Forever keep the minimap art; "Map style" brings it back everywhere.
 
-## [v2.156.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.156.0) (2026-12-18)
+## [v2.156.0](https://github.com/amisia-loot/amisia/releases/tag/v2.156.0) (2026-12-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.155.0...v2.156.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.155.0...v2.156.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(raids): every boss of the Forever raids with its loot (F-319)
 
@@ -270,9 +270,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     loot tables of LootReserve (MIT), only where none of Amisia's own sources places them; the raids' recipes stand
     under their trash. Items the client does not describe yet are asked for by the next gear scan.
 
-## [v2.155.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.155.0) (2026-12-17)
+## [v2.155.0](https://github.com/amisia-loot/amisia/releases/tag/v2.155.0) (2026-12-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.154.2...v2.155.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.154.2...v2.155.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): old raids on the Soft-Reserves page (F-318)
 
@@ -283,9 +283,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Each old raid shows who got the reserved items, can be removed after a question, and the page links to the old
     raids when no list is loaded. Logging in outside a group with your own SR round still running asks whether it ends.
 
-## [v2.154.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.2) (2026-12-17)
+## [v2.154.2](https://github.com/amisia-loot/amisia/releases/tag/v2.154.2) (2026-12-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.154.1...v2.154.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.154.1...v2.154.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(scan): the save file of 2026-12-17 with a fresh tool scan (F-249)
 
@@ -298,9 +298,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     is none) and may take the round, Amisia asks whether it goes to him. Someone joining or any other change of the
     group no longer brings the question.
 
-## [v2.154.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.1) (2026-12-17)
+## [v2.154.1](https://github.com/amisia-loot/amisia/releases/tag/v2.154.1) (2026-12-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.154.0...v2.154.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.154.0...v2.154.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(softres): hand the SR round over only by the button, and only to an officer, raid leader or master looter (F-317)
 
@@ -309,9 +309,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     five-man group's leader who is a raider is no longer offered the round.
     Raiders who join later also see a round the master looter took over.
 
-## [v2.154.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.154.0) (2026-12-16)
+## [v2.154.0](https://github.com/amisia-loot/amisia/releases/tag/v2.154.0) (2026-12-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.153.0...v2.154.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.153.0...v2.154.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): hand a running SR round over to the new loot lead (F-317)
 
@@ -320,9 +320,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     reservation, hard reserve and own item; the raiders follow him by themselves, and "!sr" to the old lead points to
     the new one.
 
-## [v2.153.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.153.0) (2026-12-16)
+## [v2.153.0](https://github.com/amisia-loot/amisia/releases/tag/v2.153.0) (2026-12-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.152.1...v2.153.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.152.1...v2.153.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(softres): findings of the code review of the SR round and the roll window (F-316)
 
@@ -340,9 +340,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the SR window, and closing the round asks to remove their reservations. While another officer's SR round is open,
     every client already knows its reservations, so a new master looter rolls with them at once.
 
-## [v2.152.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.152.1) (2026-12-16)
+## [v2.152.1](https://github.com/amisia-loot/amisia/releases/tag/v2.152.1) (2026-12-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.152.0...v2.152.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.152.0...v2.152.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - perf(softres): many raiders reserving at once see the whole list in seconds (F-315)
 
@@ -350,9 +350,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     reservation, so 15 raiders with two SRs each waited 55 seconds. Changes of one second now go out together, and a
     reservation that worked needs no answer of its own: the same raid now has everything after 2 seconds.
 
-## [v2.152.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.152.0) (2026-12-16)
+## [v2.152.0](https://github.com/amisia-loot/amisia/releases/tag/v2.152.0) (2026-12-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.151.0...v2.152.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.151.0...v2.152.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): "SR-Fenster" is a yellow button, and a second SR round waits for the running one (F-314)
 
@@ -366,9 +366,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the realm and the raid's without, the answer was dropped and the raider saw only his own reservations. The sender
     is now compared by name.
 
-## [v2.151.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.151.0) (2026-12-16)
+## [v2.151.0](https://github.com/amisia-loot/amisia/releases/tag/v2.151.0) (2026-12-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.150.0...v2.151.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.150.0...v2.151.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(rolls): Alt-click on an item in the bags starts its round again (F-299)
 
@@ -381,17 +381,17 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     When the group's leader starts a round, every member with Amisia gets the roll window with Mainspec, Offspec and
     Passen, the leader too, as in a raid. Before, the window opened only in a raid.
 
-## [v2.150.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.150.0) (2026-12-16)
+## [v2.150.0](https://github.com/amisia-loot/amisia/releases/tag/v2.150.0) (2026-12-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.149.0...v2.150.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.149.0...v2.150.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): "SR-Fenster" on the Soft-Reserves page is a green button like "SR-Runde starten" (F-312)
 
     The link that opens the SR window is now a green button, so it is found at once while a round runs.
 
-## [v2.149.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.149.0) (2026-12-16)
+## [v2.149.0](https://github.com/amisia-loot/amisia/releases/tag/v2.149.0) (2026-12-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.148.0...v2.149.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.148.0...v2.149.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): own items in the SR round for what Amisia does not know of a raid (F-311)
 
@@ -415,9 +415,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Since the window frame moved out to the edge in 2.147.0, a narrow strip of the rock background showed between
     the frame and the main window's own background; it now runs up to the frame, the head and its logo stay put.
 
-## [v2.148.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.148.0) (2026-12-15)
+## [v2.148.0](https://github.com/amisia-loot/amisia/releases/tag/v2.148.0) (2026-12-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.147.0...v2.148.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.147.0...v2.148.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(rolls): the roll window lists what is still to roll for, and takes items dragged onto it (F-310)
 
@@ -430,9 +430,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     If Gargul is loaded and also reacts to Alt-click, Alt+Shift-click or Ctrl+Shift-click, Amisia says so once per session
     in the officer view and where to turn the keys off in Gargul. "End" in the SR window is a red button now.
 
-## [v2.147.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.147.0) (2026-12-15)
+## [v2.147.0](https://github.com/amisia-loot/amisia/releases/tag/v2.147.0) (2026-12-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.146.0...v2.147.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.146.0...v2.147.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): SR rounds in a group, trash and recipes per raid, and a cancel button (F-309)
 
@@ -446,9 +446,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     and Amisia keeps the choice per raid for next week. "Raiders" at the top right of the SR window lists everyone in the
     group or raid with how many SRs they made. The grip at the bottom right sizes the window. "Close" is now "Close SRs".
 
-## [v2.146.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.146.0) (2026-12-15)
+## [v2.146.0](https://github.com/amisia-loot/amisia/releases/tag/v2.146.0) (2026-12-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.145.0...v2.146.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.145.0...v2.146.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): raiders make their soft-reserves in the game, in an SR window (F-309)
 
@@ -457,9 +457,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     their loot and reserves with one click; raiders without Amisia whisper '!sr [item]' to the loot lead. The list is then the
     normal soft-reserve list, so rolling works as before. WoW needs a full restart once for the new files.
 
-## [v2.145.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.145.0) (2026-12-15)
+## [v2.145.0](https://github.com/amisia-loot/amisia/releases/tag/v2.145.0) (2026-12-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.144.0...v2.145.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.144.0...v2.145.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(awards): the winners of group loot stand on the page Awards (F-307)
 
@@ -493,9 +493,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     more stats and damage; 182 of their 222 items changed. The planner, the tooltips and the loot lists show the new values.
     The data sources of 2026-12-15 add three Scarlet Monastery quests and more vendors and trainers with their places.
 
-## [v2.144.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.144.0) (2026-12-14)
+## [v2.144.0](https://github.com/amisia-loot/amisia/releases/tag/v2.144.0) (2026-12-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.143.1...v2.144.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.143.1...v2.144.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(characters): the characters of all your accounts in one overview (F-305)
 
@@ -509,9 +509,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The raid list and the raid's page show the temple of Barrow Deeps instead of the stand-in picture of Kalimdor. Restart WoW
     once so the client finds the new picture.
 
-## [v2.143.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.143.1) (2026-12-14)
+## [v2.143.1](https://github.com/amisia-loot/amisia/releases/tag/v2.143.1) (2026-12-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.143.0...v2.143.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.143.0...v2.143.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(awards): every award shows where the item came from (F-304)
 
@@ -519,9 +519,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     instance is no longer named. Where no boss is known, the raid's name stands there. The raid log and the Discord text
     sort their loot under the same boss.
 
-## [v2.143.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.143.0) (2026-12-14)
+## [v2.143.0](https://github.com/amisia-loot/amisia/releases/tag/v2.143.0) (2026-12-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.142.0...v2.143.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.142.0...v2.143.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(rolls): the roll window shows who leads, with even buttons (F-303)
 
@@ -534,9 +534,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The tooltip line "Reserved: ..." now shows each raider in their class colour, like the loot window: you in green,
     reservers who are not in the group in grey.
 
-## [v2.142.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.142.0) (2026-12-13)
+## [v2.142.0](https://github.com/amisia-loot/amisia/releases/tag/v2.142.0) (2026-12-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.141.1...v2.142.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.141.1...v2.142.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(loot): a master looter over group loot (F-301)
 
@@ -545,9 +545,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     and hand it out with Alt-click in the bags. A window lists who passes, your chat names who rolled anyway. Legendary items,
     recipes and quest items stay free for everyone. This replaces the test of automatic passing (F-302).
 
-## [v2.141.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.141.1) (2026-12-13)
+## [v2.141.1](https://github.com/amisia-loot/amisia/releases/tag/v2.141.1) (2026-12-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.141.0...v2.141.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.141.0...v2.141.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(loot): rounds from the bags count only copies nobody has won yet (F-299)
 
@@ -569,9 +569,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     A new character under the name of a deleted one starts without its professions, logging out right after entering an inn
     keeps the rest, and the card on the overview follows your gold.
 
-## [v2.141.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.141.0) (2026-12-13)
+## [v2.141.0](https://github.com/amisia-loot/amisia/releases/tag/v2.141.0) (2026-12-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.140.0...v2.141.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.140.0...v2.141.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(loot): a test of automatic passing on group loot rolls, the first step to a master looter over group loot (F-302)
 
@@ -579,9 +579,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     passes for you on green, blue and epic items and says whether the game took it, also in boss fights. It runs on your own
     client only and ends with a click on its button, by leaving the group or with a /reload.
 
-## [v2.140.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.140.0) (2026-12-13)
+## [v2.140.0](https://github.com/amisia-loot/amisia/releases/tag/v2.140.0) (2026-12-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.139.0...v2.140.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.139.0...v2.140.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): the raider list shows the plus-one, and a button posts the link to your list (F-298)
 
@@ -599,9 +599,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     One line says what you gave and one what you received: items, gold and enchantments. By default only as loot lead and for
     items from uncommon on, and never for a trade with someone outside the group. Settings, Trade helper.
 
-## [v2.139.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.139.0) (2026-12-13)
+## [v2.139.0](https://github.com/amisia-loot/amisia/releases/tag/v2.139.0) (2026-12-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.138.0...v2.139.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.138.0...v2.139.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(softres): the loot window and the roll frames name who reserved an item (F-297)
 
@@ -618,9 +618,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     dropped in silence, a missing column is named, and a text without any reservation no longer replaces your loaded list.
     A raid whose reserves are hidden on softres.it is not shared with the raid any more.
 
-## [v2.138.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.138.0) (2026-12-12)
+## [v2.138.0](https://github.com/amisia-loot/amisia/releases/tag/v2.138.0) (2026-12-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.3...v2.138.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.137.3...v2.138.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): your own position on the dungeon map (F-290)
 
@@ -680,9 +680,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Sendariel of the same council. A boss the client named no picture for (Valdrus Blackthorne) is asked for again
     a few seconds later instead of keeping the skull for the whole session.
 
-## [v2.137.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.137.3) (2026-12-12)
+## [v2.137.3](https://github.com/amisia-loot/amisia/releases/tag/v2.137.3) (2026-12-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.2...v2.137.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.137.2...v2.137.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(raids): Onyxia shows her whole loot, and raid bosses show their set tokens (F-289)
 
@@ -691,9 +691,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     so do the three rewards of the quest for her head. The Corrupted tokens of Onyxia and Hyjal Summit and the
     shards of Barrow Deeps now stand in their boss's loot. Includes the save data of 2026-12-12.
 
-## [v2.137.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.137.2) (2026-12-12)
+## [v2.137.2](https://github.com/amisia-loot/amisia/releases/tag/v2.137.2) (2026-12-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.1...v2.137.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.137.1...v2.137.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(raids): a boss's loot no longer lists the other faction's quest items (F-288)
 
@@ -701,9 +701,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     one the Alliance's. Amisia now shows only the one of your faction, and the same goes for other quest starters
     such as the two Crests of Lordaeron.
 
-## [v2.137.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.137.1) (2026-12-11)
+## [v2.137.1](https://github.com/amisia-loot/amisia/releases/tag/v2.137.1) (2026-12-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.137.0...v2.137.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.137.0...v2.137.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(raids): Hyjal Summit shows its own loading screen (F-287)
 
@@ -722,9 +722,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     After the gear scan of 2026-12-11 the game told Amisia slot and stats of the five Hyjal items it did not know
     yet: The Wild King now shows Sorlandris and the Darkened Apotheosis Signet, Council of Thorns five items.
 
-## [v2.137.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.137.0) (2026-12-11)
+## [v2.137.0](https://github.com/amisia-loot/amisia/releases/tag/v2.137.0) (2026-12-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.136.0...v2.137.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.136.0...v2.137.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(raids): raid bosses show level 63, a portrait and the whole loot of the new raids (F-285)
 
@@ -733,9 +733,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     newest loot data: Council of Thorns, Time-Lost Battalion and The Wild King have their loot, and old awards of
     items such as the Totem of the Undergrove show their boss.
 
-## [v2.136.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.136.0) (2026-12-10)
+## [v2.136.0](https://github.com/amisia-loot/amisia/releases/tag/v2.136.0) (2026-12-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.135.0...v2.136.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.135.0...v2.136.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(awards): the boss as an award's source (F-283)
 
@@ -748,9 +748,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The roll window keeps your number beside the winner once a round ends (" · Du: Mainspec 57"); before, the
     result replaced it, so after a short round it was gone almost at once.
 
-## [v2.135.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.135.0) (2026-12-10)
+## [v2.135.0](https://github.com/amisia-loot/amisia/releases/tag/v2.135.0) (2026-12-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.134.0...v2.135.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.134.0...v2.135.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(awards): plus-one counts off spec wins too (F-016)
 
@@ -764,9 +764,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     since the item may already have been traded. The same player again, or a receiver for bank or disenchant,
     changes without a question.
 
-## [v2.134.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.134.0) (2026-12-10)
+## [v2.134.0](https://github.com/amisia-loot/amisia/releases/tag/v2.134.0) (2026-12-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.133.6...v2.134.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.133.6...v2.134.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(lineup): paste the sign-up bot's raid plan (F-282)
 
@@ -775,9 +775,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     "Bench" go on the bench, with role and, where the spec tells it, class. Discord names with a dot are kept as
     names to match instead of being dropped.
 
-## [v2.133.6](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.133.6) (2026-12-10)
+## [v2.133.6](https://github.com/amisia-loot/amisia/releases/tag/v2.133.6) (2026-12-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.133.5...v2.133.6) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.133.5...v2.133.6) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(gear): the weapon picker stands beside Spielstil (F-249)
 
@@ -795,9 +795,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     After the gear scan the game told Amisia slot and stats of the new raid items: the loot of the Hyjal Summit and
     Barrow Deeps bosses now shows in the boss loot and in the gear planner (two items still unknown).
 
-## [v2.133.5](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.133.5) (2026-12-10)
+## [v2.133.5](https://github.com/amisia-loot/amisia/releases/tag/v2.133.5) (2026-12-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.133.4...v2.133.5) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.133.4...v2.133.5) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(raids): boss loot of Hyjal Summit and The Barrow Deeps (F-249)
 
@@ -806,9 +806,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     boss loot once you have run `/amisia scan gear` and the data has been built again with your save file. The data
     also has the newest open community sources and the save file of 9 December.
 
-## [v2.133.4](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.133.4) (2026-12-09)
+## [v2.133.4](https://github.com/amisia-loot/amisia/releases/tag/v2.133.4) (2026-12-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.133.3...v2.133.4) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.133.3...v2.133.4) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(dungeons): the dungeon map note shows inside dungeons (F-146)
 
@@ -817,9 +817,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     showed; it now shows whenever you open the map of the dungeon you stand in. A map Amisia does not know no longer
     promises to learn its floors on your next visit, which the game no longer allows.
 
-## [v2.133.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.133.3) (2026-12-09)
+## [v2.133.3](https://github.com/amisia-loot/amisia/releases/tag/v2.133.3) (2026-12-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.133.2...v2.133.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.133.2...v2.133.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(dungeons): the dungeon map says when the game hides your position (F-146)
 
@@ -828,9 +828,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     deine Position hier nicht." instead of leaving the arrow out without a word. Empty, zero, secret and failing
     positions no longer show an arrow in the wrong place.
 
-## [v2.133.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.133.2) (2026-12-09)
+## [v2.133.2](https://github.com/amisia-loot/amisia/releases/tag/v2.133.2) (2026-12-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.133.1...v2.133.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.133.1...v2.133.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(dungeons): client build 1.60.1.71346 and the save files of 2026-12-08 and 2026-12-09 (F-249)
 
@@ -845,9 +845,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     side edges stood out above the title bar and the corner behind the "-" and the x was missing. The window is
     now always as high as its frame needs.
 
-## [v2.133.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.133.1) (2026-12-08)
+## [v2.133.1](https://github.com/amisia-loot/amisia/releases/tag/v2.133.1) (2026-12-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.133.0...v2.133.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.133.0...v2.133.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(rolls): the roll frame shows the winner's name whole; practice round fixes (F-279)
 
@@ -862,9 +862,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     brings the roll window to the front and above an open main window (the game's own questions, like bind on
     pickup, stay above it), and the roll frame to the front; the question "Hand X to Y?" shows above the roll frame.
 
-## [v2.133.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.133.0) (2026-12-08)
+## [v2.133.0](https://github.com/amisia-loot/amisia/releases/tag/v2.133.0) (2026-12-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.132.0...v2.133.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.132.0...v2.133.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(rolls): practice round for the loot lead (F-279)
 
@@ -882,9 +882,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     window, and as leader or master looter your rounds open its window for its raiders, whose rolls and answers come
     back into your roll frame. Two switches under Roll-Runden, both on.
 
-## [v2.132.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.132.0) (2026-12-07)
+## [v2.132.0](https://github.com/amisia-loot/amisia/releases/tag/v2.132.0) (2026-12-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.131.3...v2.132.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.131.3...v2.132.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(map): departure times measured on the ride even while walking on deck (F-278)
 
@@ -893,9 +893,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     calculated path; standing at the dock or riding a mount along the shore measures nothing. On board the window
     shows the arrival time.
 
-## [v2.131.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.131.3) (2026-12-07)
+## [v2.131.3](https://github.com/amisia-loot/amisia/releases/tag/v2.131.3) (2026-12-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.131.2...v2.131.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.131.2...v2.131.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): departure window fits long place names and explains its times (F-267)
 
@@ -905,9 +905,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     right-click the window as it leaves. Hovering it explains the colours, "~" and "?"; on board the head names
     the destination and the row shows the arrival time.
 
-## [v2.131.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.131.2) (2026-12-07)
+## [v2.131.2](https://github.com/amisia-loot/amisia/releases/tag/v2.131.2) (2026-12-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.131.1...v2.131.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.131.1...v2.131.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-12-06 23:15
 
@@ -915,9 +915,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     newest boss kills for the drop chances, 29 more observed quests, 20 quest items and the dungeon coin also
     seen in Lower Blackrock Spire.
 
-## [v2.131.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.131.1) (2026-12-06)
+## [v2.131.1](https://github.com/amisia-loot/amisia/releases/tag/v2.131.1) (2026-12-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.131.0...v2.131.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.131.0...v2.131.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(gear): the gear planner returns from a guild member's gear to your own character (F-277)
 
@@ -1016,9 +1016,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   open, the click hit the player who moved into that row. It now looks the name up on the click and does
   nothing when the player is gone.
 
-## [v2.131.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.131.0) (2026-12-06)
+## [v2.131.0](https://github.com/amisia-loot/amisia/releases/tag/v2.131.0) (2026-12-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.130.0...v2.131.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.130.0...v2.131.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(members): view a guild member's gear in the gear planner (F-277)
 
@@ -1028,9 +1028,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   group member without Amisia is read through the game's inspect. "Meine Ausrüstung mit der Gilde teilen" in the
   settings (on) turns sharing off.
 
-## [v2.130.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.130.0) (2026-12-06)
+## [v2.130.0](https://github.com/amisia-loot/amisia/releases/tag/v2.130.0) (2026-12-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.129.1...v2.130.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.129.1...v2.130.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(dungeons): a boss's loot no longer lists grey items (F-271)
 
@@ -1069,9 +1069,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   player. Reserved, prioritised and wished items stay untouched as before. Officers on older Amisia versions drop a
   rule set that uses either.
 
-## [v2.129.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.129.1) (2026-12-06)
+## [v2.129.1](https://github.com/amisia-loot/amisia/releases/tag/v2.129.1) (2026-12-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.129.0...v2.129.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.129.0...v2.129.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(gear): sources for 434 more items: PvP rank gear, quest rewards, dungeon, rare and mob drops (F-272)
 
@@ -1085,9 +1085,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   shows only what that spec can wear and use, plus your wishes. The "Nur für dich" box is gone. The loot is sorted by
   drop chance, the highest first, unknown chances last. The portrait at the top right shows the boss you chose.
 
-## [v2.129.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.129.0) (2026-12-06)
+## [v2.129.0](https://github.com/amisia-loot/amisia/releases/tag/v2.129.0) (2026-12-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.128.1...v2.129.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.128.1...v2.129.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): dungeon maps without a visit, with the bosses and the entrance (F-270)
 
@@ -1103,18 +1103,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   the names from QuestieDB, the game shows the names your NPC scan read, and every dungeon source carries its NPC, so
   portraits stay right. Player names the collector once took for a boss are gone.
 
-## [v2.128.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.128.1) (2026-12-06)
+## [v2.128.1](https://github.com/amisia-loot/amisia/releases/tag/v2.128.1) (2026-12-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.128.0...v2.128.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.128.0...v2.128.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-12-06 00:21 and refresh the open sources (F-268)
 
   48 more guild kills sharpen the own drop chances; the community drop tables, vendor prices and timetables
   are fetched again, so some bosses list more loot and a few item sources moved.
 
-## [v2.128.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.128.0) (2026-12-05)
+## [v2.128.0](https://github.com/amisia-loot/amisia/releases/tag/v2.128.0) (2026-12-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.127.2...v2.128.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.127.2...v2.128.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(data): vendor prices, currencies and standings from open community data (F-268)
 
@@ -1134,18 +1134,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     departure is seen or a guild member shares one, the window and the dock tooltip show the time with "~" and
     "round calculated"; your own measurement or a guild member's replaces it at once.
 
-## [v2.127.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.127.2) (2026-12-05)
+## [v2.127.2](https://github.com/amisia-loot/amisia/releases/tag/v2.127.2) (2026-12-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.127.1...v2.127.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.127.1...v2.127.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(guild): guild queue gear visible, footer text not cut (F-227)
 
     The settings gear of the guild queue window now shows in its title bar (it lay under the frame's border),
     and "Nobody of the guild is waiting" uses the whole row instead of being cut off.
 
-## [v2.127.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.127.1) (2026-12-05)
+## [v2.127.1](https://github.com/amisia-loot/amisia/releases/tag/v2.127.1) (2026-12-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.127.0...v2.127.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.127.0...v2.127.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(guild): guild queue with battleground icons, narrower and tidier (F-227)
 
@@ -1153,9 +1153,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     with a gold edge and shows the estimate as a time ("0:12 / 5:30"). It is narrower, and the settings sit
     behind a gear in the title bar instead of a link row at the bottom.
 
-## [v2.127.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.127.0) (2026-12-05)
+## [v2.127.0](https://github.com/amisia-loot/amisia/releases/tag/v2.127.0) (2026-12-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.126.0...v2.127.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.126.0...v2.127.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(prof): no false "ready" for a cooldown that still runs (F-258)
 
@@ -1202,9 +1202,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     route), when you report "Leaves now" in the window's right-click menu, or from a guild member who measured
     them. /amisia departures lists your faction's routes. Three switches under Settings, Map and waypoint.
 
-## [v2.126.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.126.0) (2026-12-04)
+## [v2.126.0](https://github.com/amisia-loot/amisia/releases/tag/v2.126.0) (2026-12-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.125.3...v2.126.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.125.3...v2.126.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): dungeon cards, a dungeon picker and the currencies of each dungeon (F-265)
 
@@ -1253,9 +1253,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     All boss portraits were checked against the game's own names. Lady Illucia Barov in Scholomance was the only
     boss without a known creature and showed a skull; she now shows her own picture.
 
-## [v2.125.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.125.3) (2026-12-04)
+## [v2.125.3](https://github.com/amisia-loot/amisia/releases/tag/v2.125.3) (2026-12-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.125.2...v2.125.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.125.2...v2.125.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(dungeons): boss portraits no longer show another boss's face (F-260)
 
@@ -1263,9 +1263,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Each boss now gets its own picture. The self-test (/amisia selbsttest) lists the pictures it found under
     "Bossbilder".
 
-## [v2.125.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.125.2) (2026-12-04)
+## [v2.125.2](https://github.com/amisia-loot/amisia/releases/tag/v2.125.2) (2026-12-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.125.1...v2.125.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.125.1...v2.125.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(dungeons): clean round boss portraits everywhere (F-260)
 
@@ -1273,18 +1273,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     own round pictures, as on the target frame, inside the gold ring. Before, a square boss model spilled over the
     ring and often showed odd parts of the boss, like Onyxia's claw. A boss the game has no picture for shows the skull.
 
-## [v2.125.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.125.1) (2026-12-04)
+## [v2.125.1](https://github.com/amisia-loot/amisia/releases/tag/v2.125.1) (2026-12-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.125.0...v2.125.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.125.0...v2.125.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-12-04 14:03
 
     The latest save data is built in: 28 new item sources and 32 corrected ones, mostly vendors and the auction
     house, two more drop observations and the newest observed quests.
 
-## [v2.125.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.125.0) (2026-12-04)
+## [v2.125.0](https://github.com/amisia-loot/amisia/releases/tag/v2.125.0) (2026-12-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.124.0...v2.125.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.124.0...v2.125.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): each raid gets its own picture in the raid list (F-259)
 
@@ -1292,9 +1292,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     dungeon journal picture where the client has one, and the two new raids show a fitting loading screen until their
     own arrive with the data after their release.
 
-## [v2.124.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.124.0) (2026-12-04)
+## [v2.124.0](https://github.com/amisia-loot/amisia/releases/tag/v2.124.0) (2026-12-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.123.2...v2.124.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.123.2...v2.124.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(prof): Dedicated Study and missing materials on the profession cooldowns (F-258)
 
@@ -1302,18 +1302,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     alert. A cooldown whose recipe lacks something now names what is missing, with the count, on the tab, in its
     tooltip, in the login line and in the ready alert.
 
-## [v2.123.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.123.2) (2026-12-03)
+## [v2.123.2](https://github.com/amisia-loot/amisia/releases/tag/v2.123.2) (2026-12-03)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.123.1...v2.123.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.123.1...v2.123.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-12-03 17:18
 
     The latest save data is built in: 21 new item sources and 14 corrected ones, the guild's newest boss kills
     for the drop chances, two more observed quests and one more place on the map.
 
-## [v2.123.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.123.1) (2026-12-03)
+## [v2.123.1](https://github.com/amisia-loot/amisia/releases/tag/v2.123.1) (2026-12-03)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.123.0...v2.123.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.123.0...v2.123.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): class crests over the gear planner's list instead of the slot symbols (F-257, F-252)
 
@@ -1333,9 +1333,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     are behind, and another player's streak is called "His streak", green while he keeps losing and red while
     he keeps winning. Where you are his nemesis or favourite foe the line says "you" instead of your name.
 
-## [v2.123.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.123.0) (2026-12-02)
+## [v2.123.0](https://github.com/amisia-loot/amisia/releases/tag/v2.123.0) (2026-12-02)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.122.0...v2.123.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.122.0...v2.123.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(guildqueue): the folded guild queue bar keeps its buttons inside and its title on the left (F-227)
 
@@ -1350,9 +1350,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     that class's choice, kept for all your characters, and the model wears its targets. Goals and wish list stay
     your own and are grey meanwhile; "Mine" brings your character back.
 
-## [v2.122.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.122.0) (2026-12-02)
+## [v2.122.0](https://github.com/amisia-loot/amisia/releases/tag/v2.122.0) (2026-12-02)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.121.0...v2.122.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.121.0...v2.122.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(guildqueue): the folded guild queue window shows a clean title bar (F-227)
 
@@ -1380,9 +1380,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     are coloured (10 green, 20 blue, 40 purple), the level column shows the level, and upgrades, gain per run and
     value moved from the line under the name into the row's tooltip. "Raids open on 09.12.." lost its second dot.
 
-## [v2.121.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.121.0) (2026-12-02)
+## [v2.121.0](https://github.com/amisia-loot/amisia/releases/tag/v2.121.0) (2026-12-02)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.120.0...v2.121.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.120.0...v2.121.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): calmer boss loot with level, place and kind, chance and recipes (F-250)
 
@@ -1411,9 +1411,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     addons offer for copying, whatever word stands at their head. Amisia keeps the stats it knows, lists the
     others in the preview, and of two names for the same stat the larger number counts.
 
-## [v2.120.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.120.0) (2026-12-01)
+## [v2.120.0](https://github.com/amisia-loot/amisia/releases/tag/v2.120.0) (2026-12-01)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.119.0...v2.120.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.119.0...v2.120.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-12-01 20:51
 
@@ -1426,9 +1426,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Summit and the 8 of the Barrow Deeps, each with its NPC for the portrait. They come from the raids'
     achievements in the game client, in the achievements' order (the kill order is not known yet).
 
-## [v2.119.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.119.0) (2026-11-30)
+## [v2.119.0](https://github.com/amisia-loot/amisia/releases/tag/v2.119.0) (2026-11-30)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.118.0...v2.119.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.118.0...v2.119.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): show profession cooldowns from one hour on (F-248)
 
@@ -1436,9 +1436,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     and Mithril to Truesilver, not only those of 20 hours and more. They stay with your own characters: the guild
     still hears only the long ones, so older versions keep reading the message.
 
-## [v2.118.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.118.0) (2026-11-30)
+## [v2.118.0](https://github.com/amisia-loot/amisia/releases/tag/v2.118.0) (2026-11-30)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.117.5...v2.118.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.117.5...v2.118.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(rolls): tell the loot lead who has full bags when a round starts (F-247)
 
@@ -1446,9 +1446,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     roll window lists them as "Taschen voll", and the lead's chat warns when such a raider wins, so they can make
     room before the item is given.
 
-## [v2.117.5](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.117.5) (2026-11-30)
+## [v2.117.5](https://github.com/amisia-loot/amisia/releases/tag/v2.117.5) (2026-11-30)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.117.4...v2.117.5) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.117.4...v2.117.5) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-30 00:02
 
@@ -1459,9 +1459,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     When a player Amisia did not invite joined the swap party during a fight, the old loot method was meant to
     come back, but the game refuses that change in combat and it was lost. It now waits for the fight's end.
 
-## [v2.117.4](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.117.4) (2026-11-30)
+## [v2.117.4](https://github.com/amisia-loot/amisia/releases/tag/v2.117.4) (2026-11-30)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.117.3...v2.117.4) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.117.3...v2.117.4) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-29 23:53
 
@@ -1479,9 +1479,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     example after a list that was pasted wrong. Sign-ups from the calendar and from Amisia come back with the
     next match.
 
-## [v2.117.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.117.3) (2026-11-29)
+## [v2.117.3](https://github.com/amisia-loot/amisia/releases/tag/v2.117.3) (2026-11-29)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.117.2...v2.117.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.117.2...v2.117.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-29 19:55
 
@@ -1499,9 +1499,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The lineup and "Aus Discord ..." in the calendar now read that copy too, and a line copied before the JSON
     no longer stops it.
 
-## [v2.117.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.117.2) (2026-11-29)
+## [v2.117.2](https://github.com/amisia-loot/amisia/releases/tag/v2.117.2) (2026-11-29)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.117.1...v2.117.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.117.1...v2.117.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-29 17:47
 
@@ -1514,9 +1514,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     stand, so pasted sign-ups had a role but no class. A spec of one class only (Shadow, Balance, Combat, ...)
     now gives the class; Protection, Holy and Restoration, shared by two classes, give the role only.
 
-## [v2.117.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.117.1) (2026-11-29)
+## [v2.117.1](https://github.com/amisia-loot/amisia/releases/tag/v2.117.1) (2026-11-29)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.117.0...v2.117.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.117.0...v2.117.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - perf(core): less work in the background, in raids and during timed runs (F-184)
 
@@ -1582,9 +1582,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     are gone again, and Amisia no longer keeps where an objective of a dungeon quest moved on; what 2.117.0 kept of
     it is deleted from the saved data.
 
-## [v2.117.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.117.0) (2026-11-29)
+## [v2.117.0](https://github.com/amisia-loot/amisia/releases/tag/v2.117.0) (2026-11-29)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.116.1...v2.117.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.116.1...v2.117.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): mark dungeon quests whose objectives lie outside the instance (F-246)
 
@@ -1599,18 +1599,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The morning's save data is built in: 8 new item sources (38 changed), 3 quest items, 1 trainer and 11 boss
     kills, which also reach the drop list on the website.
 
-## [v2.116.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.116.1) (2026-11-28)
+## [v2.116.1](https://github.com/amisia-loot/amisia/releases/tag/v2.116.1) (2026-11-28)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.116.0...v2.116.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.116.0...v2.116.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-28 20:14
 
     The evening's save data is built in: 16 new item sources (15 changed), 5 quest items, 1 dungeon entrance and 8
     boss kills, which also reach the drop list on the website.
 
-## [v2.116.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.116.0) (2026-11-28)
+## [v2.116.0](https://github.com/amisia-loot/amisia/releases/tag/v2.116.0) (2026-11-28)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.115.1...v2.116.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.115.1...v2.116.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): see who in the guild holds materials that bind when picked up (F-242)
 
@@ -1634,18 +1634,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The game's dressing room gets an "Undress" button above "Reset" that takes everything off the model, so single
     pieces can be looked at on their own.
 
-## [v2.115.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.115.1) (2026-11-28)
+## [v2.115.1](https://github.com/amisia-loot/amisia/releases/tag/v2.115.1) (2026-11-28)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.115.0...v2.115.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.115.0...v2.115.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-28
 
     The newest save data is built in: 40 new item sources (74 changed), 39 NPC names, 11 quests seen, 8 quest
     items, 3 trainers and 19 boss kills, which also reach the drop list on the website.
 
-## [v2.115.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.115.0) (2026-11-28)
+## [v2.115.0](https://github.com/amisia-loot/amisia/releases/tag/v2.115.0) (2026-11-28)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.114.0...v2.115.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.114.0...v2.115.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): an alert when a profession cooldown gets ready while you play (F-241)
 
@@ -1655,9 +1655,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     lines switches its alert (and its mention in the login line) off. Two new settings under Professions turn the
     alert and the sound off.
 
-## [v2.114.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.114.0) (2026-11-28)
+## [v2.114.0](https://github.com/amisia-loot/amisia/releases/tag/v2.114.0) (2026-11-28)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.113.0...v2.114.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.113.0...v2.114.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): the search box finds bosses, dungeon quests and professions, ignores umlauts, and Enter opens the first hit (F-095)
 
@@ -1673,9 +1673,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     your bags, bank or on a twink were ignored, so the list asked for cloth you did not need. Held intermediates are
     now used first: their cloth leaves the list and they show up as a row of their own.
 
-## [v2.113.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.113.0) (2026-11-27)
+## [v2.113.0](https://github.com/amisia-loot/amisia/releases/tag/v2.113.0) (2026-11-27)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.112.0...v2.113.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.112.0...v2.113.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): new Amisia users see the guild's professions within minutes (F-240)
 
@@ -1720,9 +1720,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     have a named twin are removed once when you log in, "?" entries are no longer shared with the guild, and ones
     received from older versions are ignored.
 
-## [v2.112.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.112.0) (2026-11-27)
+## [v2.112.0](https://github.com/amisia-loot/amisia/releases/tag/v2.112.0) (2026-11-27)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.111.0...v2.112.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.111.0...v2.112.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(bank): the guild bank log and the last count reach everyone in the guild (F-238)
 
@@ -1733,9 +1733,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Settings > Guild bank > "Share the guild bank log with the guild" (on) switches it off; "Sync now" on the
     log's sharing line asks the officers at once.
 
-## [v2.111.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.111.0) (2026-11-25)
+## [v2.111.0](https://github.com/amisia-loot/amisia/releases/tag/v2.111.0) (2026-11-25)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.110.0...v2.111.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.110.0...v2.111.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(guild): a page of its own shows who runs Amisia and which version (F-237)
 
@@ -1746,9 +1746,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     online members who stayed silent). "Ask raid" and "Ask guild" moved there; the About page keeps a count and
     the link "All versions".
 
-## [v2.110.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.110.0) (2026-11-25)
+## [v2.110.0](https://github.com/amisia-loot/amisia/releases/tag/v2.110.0) (2026-11-25)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.109.0...v2.110.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.109.0...v2.110.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): the run window counts loot value and reputation and learns rares (F-235)
 
@@ -1767,9 +1767,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     About page and /amisia news show it any time; Settings > Interface "Show the news after an update" turns
     it off. A first install shows nothing.
 
-## [v2.109.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.109.0) (2026-11-24)
+## [v2.109.0](https://github.com/amisia-loot/amisia/releases/tag/v2.109.0) (2026-11-24)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.108.0...v2.109.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.108.0...v2.109.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): every feature can be reached by clicks, commands are shortcuts (F-234)
 
@@ -1797,9 +1797,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     under Camp and Merchant's Favor, and the overview has a card for each under "More". Before, both were only
     tabs inside a profession's view or a slash command.
 
-## [v2.108.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.108.0) (2026-11-24)
+## [v2.108.0](https://github.com/amisia-loot/amisia/releases/tag/v2.108.0) (2026-11-24)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.107.1...v2.108.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.107.1...v2.108.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(settings): switches are easier to find (F-200)
 
@@ -1844,9 +1844,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     The tip of "Show places on the world map" now says that it also switches the quest step pins.
 
-## [v2.107.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.107.1) (2026-11-24)
+## [v2.107.1](https://github.com/amisia-loot/amisia/releases/tag/v2.107.1) (2026-11-24)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.107.0...v2.107.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.107.0...v2.107.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): hide completed dungeon quests (F-134)
 
@@ -1862,9 +1862,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the page's own state, so a switch turned off before that visit (group sharing, the quest item tooltip, hiding
     completed dungeon quests) came back on. Only the page's own keys (search, zone, filters, open entries) move now.
 
-## [v2.107.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.107.0) (2026-11-24)
+## [v2.107.0](https://github.com/amisia-loot/amisia/releases/tag/v2.107.0) (2026-11-24)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.106.1...v2.107.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.106.1...v2.107.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): the guild's professions at a glance, recipes from a material, and a bell for a wanted recipe (F-233)
 
@@ -1901,18 +1901,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     count in the minimap button's tooltip. Optionally a line "Looking for a crafter" in the guild chat for members
     without Amisia. New settings section "Guild orders" in the Guild tab; `/amisia orders` opens the tab.
 
-## [v2.106.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.106.1) (2026-11-22)
+## [v2.106.1](https://github.com/amisia-loot/amisia/releases/tag/v2.106.1) (2026-11-22)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.106.0...v2.106.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.106.0...v2.106.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(professions): the way back from a guild member's recipes is easier to find (F-182)
 
     In a member's recipes the link back no longer hides at the right edge as "Back to members": it stands first in
     the tabs' row as "< Guild members", set apart from the tabs, with a tooltip saying where it leads.
 
-## [v2.106.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.106.0) (2026-11-22)
+## [v2.106.0](https://github.com/amisia-loot/amisia/releases/tag/v2.106.0) (2026-11-22)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.105.1...v2.106.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.105.1...v2.106.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): own stat weights per spec: type them, paste them or start from the simulation's templates (F-230)
 
@@ -1924,9 +1924,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     from the WoWSims Forever simulation's weights ("<Name> (Sim)", MIT) or from Amisia's own numbers; "Copy" gives a
     line to share.
 
-## [v2.105.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.105.1) (2026-11-22)
+## [v2.105.1](https://github.com/amisia-loot/amisia/releases/tag/v2.105.1) (2026-11-22)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.105.0...v2.105.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.105.0...v2.105.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): the gear scan also asks for the pieces of Forever's new Tier 0.5 sets (F-188)
 
@@ -1939,9 +1939,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The CurseForge file page now lists only each change's summary, without the long paragraphs and the
     internal numbers; the full notes stay in CHANGELOG.md and on GitHub.
 
-## [v2.105.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.105.0) (2026-11-21)
+## [v2.105.0](https://github.com/amisia-loot/amisia/releases/tag/v2.105.0) (2026-11-21)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.104.1...v2.105.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.104.1...v2.105.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(layer): layer swaps work again after game build 71037, with the game's hourly limit and no swap in combat (F-229)
 
@@ -1953,9 +1953,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     what happened in an event field, offers a key binding, and reads and sends the other layer addon's new "r2" mark
     (its newest users' requests were dropped before).
 
-## [v2.104.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.104.1) (2026-11-21)
+## [v2.104.1](https://github.com/amisia-loot/amisia/releases/tag/v2.104.1) (2026-11-21)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.104.0...v2.104.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.104.0...v2.104.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(modules): on a fresh install only the core is on; the three modules start switched off (F-228)
 
@@ -1967,9 +1967,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     After a new client build "Noch offen" named scans whose rows still read "Fertig: alles übernommen"; such a row
     now reads "Fertig unter älteren Daten: noch einmal scannen."
 
-## [v2.104.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.104.0) (2026-11-21)
+## [v2.104.0](https://github.com/amisia-loot/amisia/releases/tag/v2.104.0) (2026-11-21)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.103.1...v2.104.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.103.1...v2.104.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add data for client build 1.60.1.71037 and the save file of 2026-11-20 (built on main after the module split)
 
@@ -1984,18 +1984,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     professions and the guild's layer, duels and tools are always there: "Amisia: Raid" is part of Amisia now. After
     updating by hand, delete the old folder Amisia_Raid.
 
-## [v2.103.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.103.1) (2026-11-20)
+## [v2.103.1](https://github.com/amisia-loot/amisia/releases/tag/v2.103.1) (2026-11-20)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.103.0...v2.103.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.103.0...v2.103.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(gear): the Darkspear Islands quartermasters in the Barrens count as PvP vendors (F-132)
 
     Bryanna Embreeze and Creeg Bothunk sell for reputation with the battleground; their 81 items are marked PvP like
     the other battleground vendors (off in the planner by default).
 
-## [v2.103.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.103.0) (2026-11-20)
+## [v2.103.0](https://github.com/amisia-loot/amisia/releases/tag/v2.103.0) (2026-11-20)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.102.3...v2.103.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.102.3...v2.103.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(gear): item sources from foreverchanges.pro and MetaForge where no other source knew one (F-132)
 
@@ -2038,9 +2038,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     build it appears in the gear planner as a normal boss drop instead of "Quelle unbekannt". Sources learned from
     kills keep coming in as before.
 
-## [v2.102.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.102.3) (2026-11-20)
+## [v2.102.3](https://github.com/amisia-loot/amisia/releases/tag/v2.102.3) (2026-11-20)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.102.2...v2.102.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.102.2...v2.102.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): epic world drops show in the planner's suggestions, marked and ranked lower (F-149)
 
@@ -2059,9 +2059,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     On a German client an item the client does not hold yet is found at once by the name the scan saw
     (before, a search found only names the client happened to have in memory, e.g. "Hand von Edgar dem Seltsamen").
 
-## [v2.102.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.102.2) (2026-11-20)
+## [v2.102.2](https://github.com/amisia-loot/amisia/releases/tag/v2.102.2) (2026-11-20)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.102.1...v2.102.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.102.1...v2.102.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-19: new items, item sources, observed quests and quest items
 
@@ -2095,9 +2095,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     for the hourly exchange; the crafter box says "fragt nach neuer Liste: <name>" meanwhile. At most six requests a
     minute and one per member a minute, never in an instance, in a boss fight's lockdown or with sharing off.
 
-## [v2.102.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.102.1) (2026-11-19)
+## [v2.102.1](https://github.com/amisia-loot/amisia/releases/tag/v2.102.1) (2026-11-19)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.102.0...v2.102.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.102.0...v2.102.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(scan): a paused item range above the client's own items counts as through (F-186)
 
@@ -2105,9 +2105,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     numbers the client does not have (its highest is about 290000). At the next login or /reload such a range is
     closed, and the gear row offers "Starten" for the gear list again.
 
-## [v2.102.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.102.0) (2026-11-19)
+## [v2.102.0](https://github.com/amisia-loot/amisia/releases/tag/v2.102.0) (2026-11-19)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.101.1...v2.102.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.101.1...v2.102.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(guild): the guild queue shows who of the guild waits for the same battleground (F-227)
 
@@ -2117,9 +2117,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     inside a battleground; switch it off under Settings, Gilde, Gilden-Warteschlange. "/amisia warteschlange" opens
     the window at any time.
 
-## [v2.101.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.101.1) (2026-11-19)
+## [v2.101.1](https://github.com/amisia-loot/amisia/releases/tag/v2.101.1) (2026-11-19)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.101.0...v2.101.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.101.0...v2.101.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - chore(tools): the PC's export task runs its script from Syncthing, never from GitHub (D-154)
 
@@ -2171,9 +2171,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     then the rare mobs, then loot of an NPC without a name, the trash last. The NPC scan now also asks for the
     names of those unnamed NPCs ("NPC 5650"), so the page shows their names after the next scan.
 
-## [v2.101.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.101.0) (2026-11-18)
+## [v2.101.0](https://github.com/amisia-loot/amisia/releases/tag/v2.101.0) (2026-11-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.100.6...v2.101.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.100.6...v2.101.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): 699 more pieces of gear with their source, most of them loot of the level 55 to 60 dungeons (F-175)
 
@@ -2198,9 +2198,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     keep their weights. The numbers are Classic's values, not measured in Forever yet; "Warum diese Gewichte" says so.
     A level 60 character still on "Speedrun" is offered "Raid" once a session by a quiet link in the gear window.
 
-## [v2.100.6](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.100.6) (2026-11-18)
+## [v2.100.6](https://github.com/amisia-loot/amisia/releases/tag/v2.100.6) (2026-11-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.100.5...v2.100.6) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.100.5...v2.100.6) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(gear): the gear scan asks for loot the server only reveals later (F-053, F-175, F-188)
 
@@ -2210,9 +2210,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Fehlende scannen" offers it again whenever that list changes, without waiting for a new game build. After the
     next data build the items appear in the planner with their boss.
 
-## [v2.100.5](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.100.5) (2026-11-18)
+## [v2.100.5](https://github.com/amisia-loot/amisia/releases/tag/v2.100.5) (2026-11-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.100.4...v2.100.5) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.100.4...v2.100.5) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(guild): a call switched to "jetzt" no longer ends at once and loses its sign-ups (F-211)
 
@@ -2307,9 +2307,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the whole name, so "Anna Mond-Licht" and "Anna Mond-Stein" no longer block each other. A page that failed to
     build no longer reports a new error on every refresh. The raid note box in a party resets to the group note.
 
-## [v2.100.4](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.100.4) (2026-11-18)
+## [v2.100.4](https://github.com/amisia-loot/amisia/releases/tag/v2.100.4) (2026-11-18)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.100.3...v2.100.4) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.100.3...v2.100.4) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(gear): druids may use polearms from level 20 and rogues one-hand axes, as Forever teaches them (F-039)
 
@@ -2322,9 +2322,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     41 items (13 changed), 184 item sources (19 changed), 22 observed quests (14 changed), 9 quest items (2 changed)
     and 2 quest tags join the archives and the gear, dungeon quest and map data.
 
-## [v2.100.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.100.3) (2026-11-17)
+## [v2.100.3](https://github.com/amisia-loot/amisia/releases/tag/v2.100.3) (2026-11-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.100.2...v2.100.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.100.2...v2.100.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(calendar): "Bearbeiten" and "Löschen" show for your own events on Forever (F-222)
 
@@ -2334,9 +2334,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     game refuses, Amisia says so, names what the game answered and points to the game calendar. Before a delete
     Amisia now opens the event in the game first, as it does before an edit.
 
-## [v2.100.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.100.2) (2026-11-17)
+## [v2.100.2](https://github.com/amisia-loot/amisia/releases/tag/v2.100.2) (2026-11-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.100.1...v2.100.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.100.1...v2.100.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(calendar): say why an event has no "Bearbeiten" and "Löschen", find events by any form of id (F-222)
 
@@ -2346,9 +2346,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     its tooltip (and a click) says why: a function the game lacks, the event not found in the game's list, or
     what the game answered.
 
-## [v2.100.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.100.1) (2026-11-17)
+## [v2.100.1](https://github.com/amisia-loot/amisia/releases/tag/v2.100.1) (2026-11-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.100.0...v2.100.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.100.0...v2.100.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(map): places for new Forever quests and mobs from the guild's own observations
 
@@ -2357,9 +2357,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     records. 45 quests and 81 mobs and vendors get a place this way. The save file of 2026-11-17 joins the data:
     1 item, 19 item sources, 25 observed quests and 14 quest items are new.
 
-## [v2.100.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.100.0) (2026-11-17)
+## [v2.100.0](https://github.com/amisia-loot/amisia/releases/tag/v2.100.0) (2026-11-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.99.1...v2.100.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.99.1...v2.100.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(raid): the lineup planner shows which buffs the placed classes bring and which are missing (F-224)
 
@@ -2388,9 +2388,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     removes the event for the whole guild. Day and kind of an event cannot be changed, as in the game calendar.
     Neither works in combat or while the game's calendar window is open.
 
-## [v2.99.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.99.1) (2026-11-17)
+## [v2.99.1](https://github.com/amisia-loot/amisia/releases/tag/v2.99.1) (2026-11-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.99.0...v2.99.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.99.0...v2.99.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add the save file of 2026-11-16: new items, item sources, quests, quest items, trainers and kills
 
@@ -2398,9 +2398,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     (5 changed), 4 quest tags, 1 entrance, 3 trainers and 26 kills join the archives and the gear, dungeon quest,
     profession and map data.
 
-## [v2.99.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.99.0) (2026-11-16)
+## [v2.99.0](https://github.com/amisia-loot/amisia/releases/tag/v2.99.0) (2026-11-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.98.0...v2.99.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.98.0...v2.99.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(layer): layer swaps and helping now behave like the widely used layer addon (F-221)
 
@@ -2415,9 +2415,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the current state; in an instance the window says there are no layers; new commands `/amisia layer an`, `aus`
     and `status`.
 
-## [v2.98.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.98.0) (2026-11-16)
+## [v2.98.0](https://github.com/amisia-loot/amisia/releases/tag/v2.98.0) (2026-11-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.97.0...v2.98.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.97.0...v2.98.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(layer): swap layers with the users of the most widely used layer addon (F-220)
 
@@ -2429,9 +2429,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     "Fragende in der Nähe überspringen" and the bar's one-line and darkness options. `/amisia selbsttest layer`
     shows both parts of the target's GUID and whether the requests go out.
 
-## [v2.97.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.97.0) (2026-11-16)
+## [v2.97.0](https://github.com/amisia-loot/amisia/releases/tag/v2.97.0) (2026-11-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.96.0...v2.97.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.96.0...v2.97.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(calls): change your own call after sending it, calls for now on the calendar (F-219)
 
@@ -2440,9 +2440,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     "jetzt" now also stands on today's day in Gilde > Kalender, with "jetzt" instead of a time; "Zum Aufruf" on your
     own call opens its view.
 
-## [v2.96.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.96.0) (2026-11-16)
+## [v2.96.0](https://github.com/amisia-loot/amisia/releases/tag/v2.96.0) (2026-11-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.95.0...v2.96.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.95.0...v2.96.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(calendar): show the guild's calls with a time on the calendar sheet (F-218)
 
@@ -2451,9 +2451,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     page Aufrufe at that call, where you sign up. Calls for "jetzt" stay off the sheet, and no call goes into the game
     calendar.
 
-## [v2.95.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.95.0) (2026-11-16)
+## [v2.95.0](https://github.com/amisia-loot/amisia/releases/tag/v2.95.0) (2026-11-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.94.1...v2.95.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.94.1...v2.95.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(calendar): create guild events from Amisia's calendar, see every game calendar event, copy a date for Discord (F-217)
 
@@ -2464,9 +2464,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     page forward as far as the game takes new events. "Für Discord" gives the chosen date as text with Discord
     timestamps to paste into your server.
 
-## [v2.94.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.94.1) (2026-11-15)
+## [v2.94.1](https://github.com/amisia-loot/amisia/releases/tag/v2.94.1) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.94.0...v2.94.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.94.0...v2.94.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(comm): no "player not online" lines when a guild member logs off (F-216)
 
@@ -2475,9 +2475,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     to that player, sends none for two minutes (unless they come back), and keeps the server's line for its own
     messages out of the chat.
 
-## [v2.94.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.94.0) (2026-11-15)
+## [v2.94.0](https://github.com/amisia-loot/amisia/releases/tag/v2.94.0) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.93.0...v2.94.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.93.0...v2.94.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(layer): swap layers with every Amisia user in the zone, helping like a layer addon (F-216)
 
@@ -2490,9 +2490,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     layers; new commands: /amisia layer swap [B|neu], gilde, stopp, helfen, kick. Players of other layer addons are
     still reached only through the chat line "inv layer".
 
-## [v2.93.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.93.0) (2026-11-15)
+## [v2.93.0](https://github.com/amisia-loot/amisia/releases/tag/v2.93.0) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.92.0...v2.93.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.92.0...v2.93.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(guild): a call may look for a single player; type the level and roles (F-215)
 
@@ -2514,9 +2514,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     beside the item level; the line under the name now reads class and rank. The columns stand a little
     further apart.
 
-## [v2.92.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.92.0) (2026-11-15)
+## [v2.92.0](https://github.com/amisia-loot/amisia/releases/tag/v2.92.0) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.91.0...v2.92.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.91.0...v2.92.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(raid): a group note for dungeons, like the raid note (F-213)
 
@@ -2534,9 +2534,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     member whose item level Amisia does not know yet. Name, zone and the profession bars are a little
     narrower for it.
 
-## [v2.91.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.91.0) (2026-11-15)
+## [v2.91.0](https://github.com/amisia-loot/amisia/releases/tag/v2.91.0) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.90.0...v2.91.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.90.0...v2.91.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): your own note for each dungeon and raid (F-212)
 
@@ -2547,9 +2547,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     "Note": a click shows the whole note, a boss's line stands grey under it in the boss list. The note is
     yours only and never sent; the chat line can be switched off under Settings, Dungeon bar.
 
-## [v2.90.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.90.0) (2026-11-15)
+## [v2.90.0](https://github.com/amisia-loot/amisia/releases/tag/v2.90.0) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.89.2...v2.90.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.89.2...v2.90.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(map): the column of light over the map pin stands on the ground better (F-206)
 
@@ -2579,27 +2579,27 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     comes from and how old the item level is. Points, loot priority and the lineup still use only the
     website's list. The game's guild window gets a red "Amisia" button that opens the Members page.
 
-## [v2.89.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.89.2) (2026-11-15)
+## [v2.89.2](https://github.com/amisia-loot/amisia/releases/tag/v2.89.2) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.89.1...v2.89.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.89.1...v2.89.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(ui): the opacity slider in the title bar is visible (F-208)
 
     The slider lay under the window's frame art, so only its tooltip showed; it now sits over it, with
     the minimize and close buttons.
 
-## [v2.89.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.89.1) (2026-11-15)
+## [v2.89.1](https://github.com/amisia-loot/amisia/releases/tag/v2.89.1) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.89.0...v2.89.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.89.0...v2.89.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): the opacity slider also in the main window's title bar (F-208)
 
     A small "Opacity" slider now sits in the title bar left of the minimize button; it and the one in
     the settings show the same value.
 
-## [v2.89.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.89.0) (2026-11-15)
+## [v2.89.0](https://github.com/amisia-loot/amisia/releases/tag/v2.89.0) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.88.0...v2.89.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.88.0...v2.89.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(raid): the online and offline lines follow Amisia's language (F-197)
 
@@ -2637,9 +2637,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the drop puts them ("Group 3", "Swap with Bob", "Bench", "Not placed"), and the place under the
     cursor gets a gold frame. Where a name cannot go, the box says so.
 
-## [v2.88.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.88.0) (2026-11-15)
+## [v2.88.0](https://github.com/amisia-loot/amisia/releases/tag/v2.88.0) (2026-11-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.87.0...v2.88.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.87.0...v2.88.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(map): a column of light over the map pin (F-206)
 
@@ -2648,9 +2648,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     above it. It hides while the place is not on screen. Turn it off under Settings > Map and waypoint, "Column of light
     at the map pin". The new textures need one full restart of the game; /reload is not enough.
 
-## [v2.87.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.87.0) (2026-11-14)
+## [v2.87.0](https://github.com/amisia-loot/amisia/releases/tag/v2.87.0) (2026-11-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.86.0...v2.87.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.86.0...v2.87.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): bosses and time give way to other dungeon addons (F-205)
 
@@ -2659,9 +2659,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     your times are still measured. Turn it off under Settings > Dungeon bar > "Leave bosses and time to
     other addons".
 
-## [v2.86.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.86.0) (2026-11-14)
+## [v2.86.0](https://github.com/amisia-loot/amisia/releases/tag/v2.86.0) (2026-11-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.85.0...v2.86.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.85.0...v2.86.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(invites): the name in "has come online" shows in its class colour (F-197)
 
@@ -2693,9 +2693,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the note and save templates before the raid, one per boss for example; "Send to raid" stays off until you
     are in your raid. Who may not write the note sees a grey field without a cursor and the reason above it.
 
-## [v2.85.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.85.0) (2026-11-14)
+## [v2.85.0](https://github.com/amisia-loot/amisia/releases/tag/v2.85.0) (2026-11-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.84.0...v2.85.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.84.0...v2.85.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(modules): Amisia is now three addons: the core, Amisia: Raid and Amisia: Gear & Dungeons (F-202)
 
@@ -2750,9 +2750,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     cursor of the field you wrote in last, so you no longer have to type the codes; without the right to send the
     raid note the mark goes into your own note.
 
-## [v2.84.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.84.0) (2026-11-13)
+## [v2.84.0](https://github.com/amisia-loot/amisia/releases/tag/v2.84.0) (2026-11-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.83.0...v2.84.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.83.0...v2.84.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(chat): an [Invite] link behind "has come online" (F-197)
 
@@ -2781,9 +2781,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     class (classes by name, as in "All classes"), by name within a class, players without a known class last.
     Off, the list is sorted by name as before. Like "online only" it holds until the next /reload.
 
-## [v2.83.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.83.0) (2026-11-13)
+## [v2.83.0](https://github.com/amisia-loot/amisia/releases/tag/v2.83.0) (2026-11-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.82.0...v2.83.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.82.0...v2.83.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(layer): changing layers also works with players outside the guild (F-191)
 
@@ -2806,9 +2806,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     quest (they left the Quests section; what you had set stays). The window itself got a "Settings" link at the
     bottom right, and the search finds the section by "clear", "bags" or "delete" too.
 
-## [v2.82.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.82.0) (2026-11-13)
+## [v2.82.0](https://github.com/amisia-loot/amisia/releases/tag/v2.82.0) (2026-11-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.81.0...v2.82.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.81.0...v2.82.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(drops): Guild > Tools shows who shares drop data and syncs on demand (F-189)
 
@@ -2837,9 +2837,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     line at login that there is something new to scan (Settings, Tools, "Report a new game build"). The search
     for new NPCs by number stays its own choice in the NPC row.
 
-## [v2.81.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.81.0) (2026-11-13)
+## [v2.81.0](https://github.com/amisia-loot/amisia/releases/tag/v2.81.0) (2026-11-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.80.0...v2.81.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.80.0...v2.81.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(layer): the layer window is easy to find (F-185)
 
@@ -2858,9 +2858,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     names on the page any more; a finished scan whose data the last release took over says so instead of
     "0 names saved".
 
-## [v2.80.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.80.0) (2026-11-13)
+## [v2.80.0](https://github.com/amisia-loot/amisia/releases/tag/v2.80.0) (2026-11-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.79.0...v2.80.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.79.0...v2.80.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(layer): see your world layer and change it with the guild's help (F-185)
 
@@ -2874,9 +2874,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     guild chat or a whisper from a guild member) and can ask the guild chat that way ("Ask in guild
     chat"). Other layer addons keep working beside it.
 
-## [v2.79.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.79.0) (2026-11-12)
+## [v2.79.0](https://github.com/amisia-loot/amisia/releases/tag/v2.79.0) (2026-11-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.78.0...v2.79.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.78.0...v2.79.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(core): /amisia performance measures where Amisia spends its time (F-184)
 
@@ -2887,9 +2887,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     /reload, "bericht" shows the last result again. The newest five results are saved, so they can be read
     after logging out. Nothing changes in how the addon works.
 
-## [v2.78.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.78.0) (2026-11-12)
+## [v2.78.0](https://github.com/amisia-loot/amisia/releases/tag/v2.78.0) (2026-11-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.77.0...v2.78.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.77.0...v2.78.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(dungeons): the Sunken Temple is a dungeon (F-183)
 
@@ -2898,9 +2898,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     entrance pin in the Swamp of Sorrows. Inside, the dungeon bar and the run window show its bosses and
     quests like any other dungeon. Its boss loot is not listed yet: the game's item tables do not have it.
 
-## [v2.77.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.77.0) (2026-11-12)
+## [v2.77.0](https://github.com/amisia-loot/amisia/releases/tag/v2.77.0) (2026-11-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.76.2...v2.77.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.76.2...v2.77.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(guild): a click on a member's profession shows the recipes that member can craft (F-182)
 
@@ -2911,9 +2911,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     for your own characters too. A profession that only the guild note names, and a right click, still
     open the whisper and invite menu.
 
-## [v2.76.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.76.2) (2026-11-11)
+## [v2.76.2](https://github.com/amisia-loot/amisia/releases/tag/v2.76.2) (2026-11-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.76.1...v2.76.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.76.1...v2.76.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(dungeons): the run window shows the boss portraits, coin icons and a grip to make it smaller (F-180)
 
@@ -2923,9 +2923,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     numbers with the game's gold, silver and copper coins instead of letters. The grip in the lower right
     corner scales the window from 60 to 120 percent; the size is kept.
 
-## [v2.76.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.76.1) (2026-11-11)
+## [v2.76.1](https://github.com/amisia-loot/amisia/releases/tag/v2.76.1) (2026-11-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.76.0...v2.76.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.76.0...v2.76.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(dungeons): the round boss portraits show the boss's model instead of staying black (F-154, F-180)
 
@@ -2935,9 +2935,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     portrait comes back on screen, and the portrait camera is set again once the model has loaded. The
     window "Lauf-Zeiten" uses the same portraits.
 
-## [v2.76.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.76.0) (2026-11-11)
+## [v2.76.0](https://github.com/amisia-loot/amisia/releases/tag/v2.76.0) (2026-11-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.75.1...v2.76.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.75.1...v2.76.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(quests): a small window for items that start a quest (F-181)
 
@@ -2988,9 +2988,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     quest giver and place are not known yet; the quest path says so, and the tooltip marks them as taken
     from the quest scan. The faction comes from the town the text names, else both factions see the quest.
 
-## [v2.75.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.75.1) (2026-11-11)
+## [v2.75.1](https://github.com/amisia-loot/amisia/releases/tag/v2.75.1) (2026-11-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.75.0...v2.75.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.75.0...v2.75.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(scan): phase B of the NPC scan no longer prints a status line for every number (F-172)
 
@@ -3004,9 +3004,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     1077 quests of the new quest scan: 14 pieces of gear that had no known source name a quest as
     their source and show up in the gear planner's suggestions without the switch for source-less items.
 
-## [v2.75.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.75.0) (2026-11-10)
+## [v2.75.0](https://github.com/amisia-loot/amisia/releases/tag/v2.75.0) (2026-11-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.74.0...v2.75.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.74.0...v2.75.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(scan): long quest texts are no longer cut inside a letter (F-172)
 
@@ -3056,9 +3056,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   saved. The check itself now counts a model's display id and no longer reports a function as missing
   that exists under its other name.
 
-## [v2.74.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.74.0) (2026-11-10)
+## [v2.74.0](https://github.com/amisia-loot/amisia/releases/tag/v2.74.0) (2026-11-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.73.1...v2.74.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.73.1...v2.74.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(quests): clear away quest items you no longer need: sure, likely, unclear (F-173)
 
@@ -3167,9 +3167,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   minute before and when it is over. As leader or assistant; alone only for you. The status line shows
   the running timer, and its menu starts or cancels both.
 
-## [v2.73.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.73.1) (2026-11-10)
+## [v2.73.1](https://github.com/amisia-loot/amisia/releases/tag/v2.73.1) (2026-11-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.73.0...v2.73.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.73.0...v2.73.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(lineup): the author's character sees the officer pages without a rank (F-162)
 
@@ -3177,9 +3177,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   or a guild. Nothing changes for anyone else, and what other players' clients accept still depends
   on the sender's guild rank.
 
-## [v2.73.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.73.0) (2026-11-10)
+## [v2.73.0](https://github.com/amisia-loot/amisia/releases/tag/v2.73.0) (2026-11-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.72.0...v2.73.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.72.0...v2.73.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(lineup): build a raid lineup without a sign-up list (F-161)
 
@@ -3189,9 +3189,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   "More" you can take the groups of the current raid, clear the groups, or export the night as text
   that another officer pastes to get the same groups.
 
-## [v2.72.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.72.0) (2026-11-09)
+## [v2.72.0](https://github.com/amisia-loot/amisia/releases/tag/v2.72.0) (2026-11-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.71.0...v2.72.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.71.0...v2.72.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): where a reagent comes from (F-160)
 
@@ -3208,9 +3208,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   "(3)" behind its name when your bags hold enough for three, and the reagents' head says how many
   you can craft with and without the bank.
 
-## [v2.71.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.71.0) (2026-11-09)
+## [v2.71.0](https://github.com/amisia-loot/amisia/releases/tag/v2.71.0) (2026-11-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.70.0...v2.71.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.70.0...v2.71.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): move and style the item display (F-158)
 
@@ -3224,9 +3224,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   The Amisia logo at the top left of the main window no longer sits on a black disc: only a thin gold
   ring surrounds it, with the head's background behind it.
 
-## [v2.70.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.70.0) (2026-11-09)
+## [v2.70.0](https://github.com/amisia-loot/amisia/releases/tag/v2.70.0) (2026-11-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.69.0...v2.70.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.69.0...v2.70.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): the source symbol in the gear planner opens the boss or the recipe (F-157)
 
@@ -3234,9 +3234,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   drops the item, with the item's row marked. A click on a profession symbol opens the recipe on the
   Professions page. The symbol's tooltip says where a click goes.
 
-## [v2.69.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.69.0) (2026-11-08)
+## [v2.69.0](https://github.com/amisia-loot/amisia/releases/tag/v2.69.0) (2026-11-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.68.0...v2.69.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.68.0...v2.69.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): the officer view only for the guild's officers (F-156)
 
@@ -3244,9 +3244,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   Everyone else has the raider view: the switch in the menu, the setting and /amisia view officer are
   gone for them. Officers can still switch to the raider view and back.
 
-## [v2.68.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.68.0) (2026-11-08)
+## [v2.68.0](https://github.com/amisia-loot/amisia/releases/tag/v2.68.0) (2026-11-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.67.0...v2.68.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.67.0...v2.68.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): bosses with portraits, their loot with icons (F-154)
 
@@ -3276,9 +3276,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   and the head counts them. `/amisia lehrer` tells how many trainers were read. Nothing is learned,
   bought or sent; the readings go into the profession data with the next data build.
 
-## [v2.67.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.67.0) (2026-11-08)
+## [v2.67.0](https://github.com/amisia-loot/amisia/releases/tag/v2.67.0) (2026-11-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.66.0...v2.67.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.66.0...v2.67.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(map): flight masters, zeppelins and ships are off on the world map by default (F-105)
 
@@ -3290,9 +3290,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   Items and money now show only when you loot them from mobs or chests or get them for a quest.
   Purchases, sales, the mail and trades no longer show.
 
-## [v2.66.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.66.0) (2026-11-08)
+## [v2.66.0](https://github.com/amisia-loot/amisia/releases/tag/v2.66.0) (2026-11-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.65.0...v2.66.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.65.0...v2.66.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(prof): recipe view with WoW icons, favorites and a crafting list (F-151, F-153)
 
@@ -3310,9 +3310,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   game's grey marks. The item slots of the gear planner have a thin rounded frame in the item's
   quality colour instead of the thick square one, and their icons rounded corners.
 
-## [v2.65.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.65.0) (2026-11-08)
+## [v2.65.0](https://github.com/amisia-loot/amisia/releases/tag/v2.65.0) (2026-11-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.64.0...v2.65.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.64.0...v2.65.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): no extra gear window: the gear goals live in the gear planner (F-149)
 
@@ -3346,9 +3346,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   each profession the closest trainer of your faction with the zone and a map button that sets the
   waypoint.
 
-## [v2.64.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.64.0) (2026-11-08)
+## [v2.64.0](https://github.com/amisia-loot/amisia/releases/tag/v2.64.0) (2026-11-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.63.0...v2.64.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.63.0...v2.64.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): show the items you get as "+Item" near the middle of the screen (F-152)
 
@@ -3382,9 +3382,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   it your pick for the slot (click again to lift it); Reset removes all your picks after asking. The
   side bar lists raid, dungeon, PvP, crafted and world sets and reputation; a click shows them.
 
-## [v2.63.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.63.0) (2026-11-08)
+## [v2.63.0](https://github.com/amisia-loot/amisia/releases/tag/v2.63.0) (2026-11-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.62.1...v2.63.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.62.1...v2.63.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(world): dungeons and raids as a table grouped by level range (F-148)
 
@@ -3424,9 +3424,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   Each group is a gold heading with all its pages listed under it, so nothing needs to be unfolded
   any more. Every page and side window has a small game symbol in front of its name.
 
-## [v2.62.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.62.1) (2026-11-07)
+## [v2.62.1](https://github.com/amisia-loot/amisia/releases/tag/v2.62.1) (2026-11-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.62.0...v2.62.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.62.0...v2.62.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(raid): loot rules and other loot addons' roll lines read item links with the named colour form (F-074, F-092)
 
@@ -3465,9 +3465,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   calendar no longer makes the raid calendar read it more and more often, and the sign-up window keeps the
   date it was opened at.
 
-## [v2.62.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.62.0) (2026-11-07)
+## [v2.62.0](https://github.com/amisia-loot/amisia/releases/tag/v2.62.0) (2026-11-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.61.0...v2.62.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.61.0...v2.62.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): boss rows fold into one line with their loot icons (F-144)
 
@@ -3503,9 +3503,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   its right edge are gone. The window's height can be dragged at the grip in the bottom right corner (598
   to 898), long lists grow with it, and the height is kept.
 
-## [v2.61.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.61.0) (2026-11-06)
+## [v2.61.0](https://github.com/amisia-loot/amisia/releases/tag/v2.61.0) (2026-11-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.60.0...v2.61.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.60.0...v2.61.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): a tidier interface with one red button per view (F-140)
 
@@ -3520,9 +3520,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   raid calendar, soft-reserve import, setup, the officers' roll window ("Award" always shows on the winner)
   and the award dialog.
 
-## [v2.60.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.60.0) (2026-11-06)
+## [v2.60.0](https://github.com/amisia-loot/amisia/releases/tag/v2.60.0) (2026-11-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.59.0...v2.60.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.59.0...v2.60.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): a run planner in the dungeon journal (F-139)
 
@@ -3535,9 +3535,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   reward tiles name the item they replace and the best choice, and the done steps at the start of a quest
   path fold to one line.
 
-## [v2.59.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.59.0) (2026-11-06)
+## [v2.59.0](https://github.com/amisia-loot/amisia/releases/tag/v2.59.0) (2026-11-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.58.0...v2.59.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.58.0...v2.59.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): a quest journal for each dungeon (F-138)
 
@@ -3546,9 +3546,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   with its next step, the rewards as tiles with icon and gain, the XP and the quest path. Click another
   quest on the left to switch without going back; done steps of the path fold to one line.
 
-## [v2.58.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.58.0) (2026-11-06)
+## [v2.58.0](https://github.com/amisia-loot/amisia/releases/tag/v2.58.0) (2026-11-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.57.0...v2.58.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.57.0...v2.58.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): a route to the top rank with a shopping list (F-137)
 
@@ -3568,9 +3568,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   window manager tainted until /reload, and opening or closing windows later, even in combat, raised
   "blocked action" errors (SetPassThroughButtons, SetPropagateMouseClicks).
 
-## [v2.57.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.57.0) (2026-11-06)
+## [v2.57.0](https://github.com/amisia-loot/amisia/releases/tag/v2.57.0) (2026-11-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.56.0...v2.57.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.56.0...v2.57.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(professions): clearer recipe filters that explain an empty list (F-051, F-035)
 
@@ -3646,9 +3646,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   "ohne" (was "-"); the gear page's view chips, "Pausieren" and the side tabs have tooltips; an empty quest
   list no longer mentions checkboxes and offers "Filter zurücksetzen".
 
-## [v2.56.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.56.0) (2026-11-06)
+## [v2.56.0](https://github.com/amisia-loot/amisia/releases/tag/v2.56.0) (2026-11-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.55.0...v2.56.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.55.0...v2.56.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): show where a quest's start item lies inside the dungeon (F-136, D-65)
 
@@ -3657,9 +3657,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   of Lordaeron, which now also names who takes it back (Oran Snakewrithe in Undercity for the Horde, Lady Dena
   Kennedy for the Alliance).
 
-## [v2.55.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.55.0) (2026-11-06)
+## [v2.55.0](https://github.com/amisia-loot/amisia/releases/tag/v2.55.0) (2026-11-06)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.54.2...v2.55.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.54.2...v2.55.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): draw Amisia's world map pins on its own layer (D-64)
 
@@ -3681,9 +3681,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   and where they drop, and turn-in places you saw yourself. The gear data gains about 260 items and 140
   sources, the world map about 140 places (more quest givers and rare mobs).
 
-## [v2.54.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.54.2) (2026-11-05)
+## [v2.54.2](https://github.com/amisia-loot/amisia/releases/tag/v2.54.2) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.54.1...v2.54.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.54.1...v2.54.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): keep the game's waypoint and world map alone inside instances and in combat (D-62)
 
@@ -3691,18 +3691,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   objective tracker fail with "tainted by 'Amisia'". Inside instances, in combat and during boss fights
   Amisia now only changes its own target and clears the game's waypoint once you are out.
 
-## [v2.54.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.54.1) (2026-11-05)
+## [v2.54.1](https://github.com/amisia-loot/amisia/releases/tag/v2.54.1) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.54.0...v2.54.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.54.0...v2.54.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): show quest givers as a plain yellow "!" (F-134)
 
   Quest giver pins and a quest target on the world map are now just the yellow "!" without the diamond,
   the green frame and the ring; a dungeon entrance target shows the dungeon mark without a frame.
 
-## [v2.54.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.54.0) (2026-11-05)
+## [v2.54.0](https://github.com/amisia-loot/amisia/releases/tag/v2.54.0) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.53.0...v2.54.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.53.0...v2.54.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(dungeons): mark dungeon quests like the game and open the map where you need to go (F-134)
 
@@ -3710,9 +3710,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   "?" while in your log (yellow once complete), a tick when done. A click opens the world map with the
   waypoint: at the quest giver, or at the dungeon entrance once the quest is in your log.
 
-## [v2.53.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.53.0) (2026-11-05)
+## [v2.53.0](https://github.com/amisia-loot/amisia/releases/tag/v2.53.0) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.52.0...v2.53.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.52.0...v2.53.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(members): read professions from guild notes (F-133)
 
@@ -3720,18 +3720,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   for guild members without Amisia, and adds those the recipe exchange does not know; the tooltip says
   they come from the note, and the profession filter finds them.
 
-## [v2.52.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.52.0) (2026-11-05)
+## [v2.52.0](https://github.com/amisia-loot/amisia/releases/tag/v2.52.0) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.51.0...v2.52.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.51.0...v2.52.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(feedback): send bug reports and wishes to the author in game (F-130)
 
   The new page "Feedback" in the tab Amisia sends a bug or a wish of up to 500 characters to the author,
   with version, game, class and level; it waits while he is offline and shows "arrived" once he has it.
 
-## [v2.51.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.51.0) (2026-11-05)
+## [v2.51.0](https://github.com/amisia-loot/amisia/releases/tag/v2.51.0) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.50.1...v2.51.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.50.1...v2.51.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): plan only with sources you can really get (F-132, D-59)
 
@@ -3743,9 +3743,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   Items missing from the client's item table get the name and icon Amisia's scan saw and an own tooltip
   with slot, item level, stats and sources.
 
-## [v2.50.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.50.1) (2026-11-05)
+## [v2.50.1](https://github.com/amisia-loot/amisia/releases/tag/v2.50.1) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.50.0...v2.50.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.50.0...v2.50.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(duels): delete all recorded duels (F-131)
 
@@ -3753,18 +3753,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   tournaments start over. Known classes and specs stay.
 - data(scan): add 53 newly scanned items to the archive and the gear data
 
-## [v2.50.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.50.0) (2026-11-05)
+## [v2.50.0](https://github.com/amisia-loot/amisia/releases/tag/v2.50.0) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.49.2...v2.50.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.49.2...v2.50.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(goals): add level sets to the catalog (F-129)
 
   The gear goals window's catalog lists six sets, levels 1-19 up to 60, each with the best item per slot
   for your spec at the top of the range. Try a whole set on the model or pick single pieces.
 
-## [v2.49.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.49.2) (2026-11-05)
+## [v2.49.2](https://github.com/amisia-loot/amisia/releases/tag/v2.49.2) (2026-11-05)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.49.1...v2.49.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.49.1...v2.49.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(goals): stop the character model flickering (F-110)
 
@@ -3772,38 +3772,38 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
   doll changes. Gains over 999 % show as ">999 %" instead of a cut-off number.
 - fix(release): never print the CurseForge token in an error (D-58)
 
-## [v2.49.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.49.1) (2026-11-04)
+## [v2.49.1](https://github.com/amisia-loot/amisia/releases/tag/v2.49.1) (2026-11-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.49.0...v2.49.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.49.0...v2.49.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(talents): update talents, professions and enchants for client build 1.60.1.70790
 
   Rogue, warrior and shaman trees changed the most, e.g. Improved Tactical Mastery now has 3 ranks.
 
-## [v2.49.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.49.0) (2026-11-04)
+## [v2.49.0](https://github.com/amisia-loot/amisia/releases/tag/v2.49.0) (2026-11-04)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.48.2...v2.49.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.48.2...v2.49.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(release): upload the zip to CurseForge too, token only on the N100 (D-58)
 - chore(release): add CurseForge project ID 1783476 to the TOC (D-58)
 - refactor(data): drop third-party data: profession ranks from client tables, docks and flight masters by hand, own map pins (D-04)
 
-## [v2.48.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.48.2) (2026-11-03)
+## [v2.48.2](https://github.com/amisia-loot/amisia/releases/tag/v2.48.2) (2026-11-03)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.48.1...v2.48.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.48.1...v2.48.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add data for client build 1.60.1.70755 (built automatically, check green)
 
-## [v2.48.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.48.1) (2026-11-03)
+## [v2.48.1](https://github.com/amisia-loot/amisia/releases/tag/v2.48.1) (2026-11-03)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.48.0...v2.48.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.48.0...v2.48.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - chore(data): read the new _forever_ folder in tools, _classic_beta_ only as fallback
 - data(data): add data for client build 1.60.1.70707 (built automatically, check green)
 
-## [v2.48.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.48.0) (2026-10-31)
+## [v2.48.0](https://github.com/amisia-loot/amisia/releases/tag/v2.48.0) (2026-10-31)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.47.1...v2.48.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.47.1...v2.48.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(talents): spec for importing talent builds from talent calculator site links (F-127, draft)
 - feat(talents): import build links from talent calculator sites (F-127)
@@ -3811,15 +3811,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(gear): add enchant suggestions per slot in the gear goals window and slot card (F-128)
 - docs(release): mark F-127, F-128 as built in 2.48.0
 
-## [v2.47.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.47.1) (2026-10-30)
+## [v2.47.1](https://github.com/amisia-loot/amisia/releases/tag/v2.47.1) (2026-10-30)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.47.0...v2.47.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.47.0...v2.47.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(release): add separate TOCs for TBC and Era without Forever parts, TBC Anniversary loaded Gear/* despite the camelot tag (D-57)
 
-## [v2.47.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.47.0) (2026-10-25)
+## [v2.47.0](https://github.com/amisia-loot/amisia/releases/tag/v2.47.0) (2026-10-25)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.46.1...v2.47.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.46.1...v2.47.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(raid): spec F-126, raid part on TBC Anniversary and Classic Era (draft)
 - docs(raid): approve spec F-126, export, trade helper and raid-check buffs off on TBC/Era, guild stays
@@ -3827,24 +3827,24 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(raid): add the raid part on TBC Anniversary and Classic Era (F-126, D-57)
 - docs(release): mark F-126 as built in 2.47.0
 
-## [v2.46.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.46.1) (2026-10-24)
+## [v2.46.1](https://github.com/amisia-loot/amisia/releases/tag/v2.46.1) (2026-10-24)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.46.0...v2.46.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.46.0...v2.46.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(ui): name the tabs below the main window, PanelTemplates_SelectTab failed on unnamed tabs
 
-## [v2.46.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.46.0) (2026-10-24)
+## [v2.46.0](https://github.com/amisia-loot/amisia/releases/tag/v2.46.0) (2026-10-24)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.45.0...v2.46.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.45.0...v2.46.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(gear): spec for play-style filter and right-click on the character slot (F-124, F-125, draft)
 - feat(gear): add play-style filter (F-124) and right-click on the character slot (F-125)
 - data(data): add data from client build 1.60.1.70532 with reputation table, new scans in the archive
 - docs(release): mark F-124, F-125 as built in 2.46.0
 
-## [v2.45.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.45.0) (2026-10-17)
+## [v2.45.0](https://github.com/amisia-loot/amisia/releases/tag/v2.45.0) (2026-10-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.44.0...v2.45.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.44.0...v2.45.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(talents): add two plans per class (primary/secondary, F-121), TOC with category VuloUI
 - docs(gear): spec for a Raids page in the Gear tab (F-122, draft)
@@ -3853,9 +3853,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(catalog): add gear goals catalog with set categories and search over all items (F-123)
 - docs(release): mark F-121..F-123 as built in 2.45.0
 
-## [v2.44.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.44.0) (2026-10-17)
+## [v2.44.0](https://github.com/amisia-loot/amisia/releases/tag/v2.44.0) (2026-10-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.43.0...v2.44.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.43.0...v2.44.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(gear): add the "why?" check naming the goals' explanation line and /amisia bis warum, open points for the game (F-115)
 - feat(goals): add gear goals window with doll (character model, 17 slots, goals/equipped), list by armor/jewelry/weapons, "big window" button, /amisia bis gross, ui.goalScale, "character model" self-test (F-110)
@@ -3866,23 +3866,23 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - docs(goals): rename the own-pick rule to D-55 (D-54 is the exact upgrade, F-115)
 - docs(release): mark F-110..F-113 as built in 2.44.0
 
-## [v2.43.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.43.0) (2026-10-17)
+## [v2.43.0](https://github.com/amisia-loot/amisia/releases/tag/v2.43.0) (2026-10-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.42.0...v2.43.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.42.0...v2.43.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(release): adjust release notes, F-115 comes with 2.43 (2.42.0 was only duels) (F-115)
 - docs(release): mark F-115 as built in 2.43.0
 
-## [v2.42.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.42.0) (2026-10-17)
+## [v2.42.0](https://github.com/amisia-loot/amisia/releases/tag/v2.42.0) (2026-10-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.41.0...v2.42.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.41.0...v2.42.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(gear): spec for the exact upgrade per spec: character sheet values, before/after model, total percent, spec in tooltip (F-115, draft)
 - feat(duels): add class icon and spec (inspect), card on duel requests, record in player tooltip, streaks/nemesis/favorite opponent, time range, classes by spec (F-114, F-116..F-120)
 
-## [v2.41.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.41.0) (2026-10-17)
+## [v2.41.0](https://github.com/amisia-loot/amisia/releases/tag/v2.41.0) (2026-10-17)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.40.0...v2.41.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.40.0...v2.41.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(ui): drop the blue hover glow on the page list, search finds settings sections (also by tab), recipes and dungeons
 - data(data): add data for client build 1.60.1.70450 (built automatically, check green)
@@ -3897,58 +3897,58 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(softres): fix review findings: empty apply replaces nothing, delete/re-import arrive despite gap, officer keeps own list, old offer expires, invalid lists not announced, reply only for the current list, English announcement without German, button only on offer
 - docs(release): mark F-107..F-109 as built in 2.41.0
 
-## [v2.40.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.40.0) (2026-10-16)
+## [v2.40.0](https://github.com/amisia-loot/amisia/releases/tag/v2.40.0) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.39.6...v2.40.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.39.6...v2.40.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(duels): spec for duels: history, ranking, classes from the system message, class lookup by click (F-106, draft)
 - feat(duels): add PvP tab with history, ranking and classes, class lookup by click, tournament mode (F-106, D-52)
 - docs(release): mark F-106 as built in 2.40.0
 
-## [v2.39.6](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.39.6) (2026-10-16)
+## [v2.39.6](https://github.com/amisia-loot/amisia/releases/tag/v2.39.6) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.39.5...v2.39.6) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.39.5...v2.39.6) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): polish ship and zeppelin symbols: smooth edge, soft shadow, zeppelin without spikes and box shadow
 - docs(release): note F-105 in 2.39.6 (polished symbols) (F-105)
 
-## [v2.39.5](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.39.5) (2026-10-16)
+## [v2.39.5](https://github.com/amisia-loot/amisia/releases/tag/v2.39.5) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.39.4...v2.39.5) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.39.4...v2.39.5) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): remove the detached light pieces right of and below the boot, with rim, from the flight master symbol
 - feat(data): export client tables automatically: a Windows task exports after each patch, the N100 builds and checks on auto/data-<build>, publish only on request (D-51)
 - fix(map): smooth the flight master symbol with soft edges instead of jags
 - fix(map): redraw the flight master symbol as one closed shape with even dark rim, soft shadow, no blotches
 
-## [v2.39.4](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.39.4) (2026-10-16)
+## [v2.39.4](https://github.com/amisia-loot/amisia/releases/tag/v2.39.4) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.39.3...v2.39.4) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.39.3...v2.39.4) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): add data for client build 1.60.1.70425: talent trees (priest, paladin, warrior, hunter and others), professions, raid check, BiS
 
-## [v2.39.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.39.3) (2026-10-16)
+## [v2.39.3](https://github.com/amisia-loot/amisia/releases/tag/v2.39.3) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.39.2...v2.39.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.39.2...v2.39.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): remove the white stripe right of the boot from the flight master symbol
 
-## [v2.39.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.39.2) (2026-10-16)
+## [v2.39.2](https://github.com/amisia-loot/amisia/releases/tag/v2.39.2) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.39.1...v2.39.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.39.1...v2.39.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(release): note F-105 in 2.39.1 (correct symbols) (F-105)
 - fix(map): leave out own flight masters and entrances only where game pins are on the map (Forever has C_TaxiMap and providers but shows none), release says when WoW must restart
 
-## [v2.39.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.39.1) (2026-10-16)
+## [v2.39.1](https://github.com/amisia-loot/amisia/releases/tag/v2.39.1) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.39.0...v2.39.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.39.0...v2.39.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(map): use proper symbols for map places: winged boot for flight masters, ship in faction colour, zeppelin from above (Media/Icons/place_*.tga), no frame
 
-## [v2.39.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.39.0) (2026-10-16)
+## [v2.39.0](https://github.com/amisia-loot/amisia/releases/tag/v2.39.0) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.38.0...v2.39.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.38.0...v2.39.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(map): spec for places on the world map: entrances, flight masters, zeppelins, ships (F-105, draft)
 - docs(map): approve spec for places on the map (proposals 1-5), sources: third-party data, client table Map, AllTheThings, F-105 planned
@@ -3957,9 +3957,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(map): make no remembered entry after a group finder teleport (IsInLFGDungeon)
 - docs(map): mark F-105 as built in 2.39.0, third-party data also for map places (F-105, D-04)
 
-## [v2.38.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.38.0) (2026-10-16)
+## [v2.38.0](https://github.com/amisia-loot/amisia/releases/tag/v2.38.0) (2026-10-16)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.37.2...v2.38.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.37.2...v2.38.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(guild): spec for a Members page in the Guild tab (draft)
 - docs(guild): approve Members spec (all views, guild members only, alts as own row), F-104 planned
@@ -3968,29 +3968,29 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(guild): fix review findings: Cr.Own always returns the same empty list (professions cache), "just offline" under one hour, level as number so rank matches, saved class/profession without hits falls back to all, rank name as text
 - docs(release): mark F-104 as built in 2.38.0
 
-## [v2.37.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.37.2) (2026-10-15)
+## [v2.37.2](https://github.com/amisia-loot/amisia/releases/tag/v2.37.2) (2026-10-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.37.1...v2.37.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.37.1...v2.37.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(ui): remove the black background under the Amisia icon in the window portrait and minimap button (icon with transparent background)
 - feat(ui): use the new Amisia icon (A with ribbon, from the user) everywhere: window portraits, addon list and compartment, minimap button, make_icons.py builds it from tools/art/Amisia.png, drop Cinzel font
 - data(gear): use third-party data 5.6.0 as gear data source: build_gear reads the new format (dungeon registry, recipe lists) isolated, only items with Forever ID or known to the client, download into ~/addons/_cache, GearData 5520 -> 6036 items
 
-## [v2.37.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.37.1) (2026-10-15)
+## [v2.37.1](https://github.com/amisia-loot/amisia/releases/tag/v2.37.1) (2026-10-15)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.37.0...v2.37.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.37.0...v2.37.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(ui): use the Amisia icon (Amisia.tga) for the minimap button and addon compartment instead of a separate minimap icon, remove Minimap.tga
 
-## [v2.37.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.37.0) (2026-10-14)
+## [v2.37.0](https://github.com/amisia-loot/amisia/releases/tag/v2.37.0) (2026-10-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.36.0...v2.37.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.36.0...v2.37.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(settings): collapse and expand settings in the page list: click the open group to fold its sections, click Settings to fold all groups (like the auction house)
 
-## [v2.36.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.36.0) (2026-10-14)
+## [v2.36.0](https://github.com/amisia-loot/amisia/releases/tag/v2.36.0) (2026-10-14)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.35.1...v2.36.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.35.1...v2.36.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - perf(raid): cache the score for raids (122 -> 3 ms, 6 ms after a change), recompute the keeper's points and prio state only after changes (5 s tick 126 -> 2.6 ms), cache old raids' export fingerprint up to 60 s while unchanged (230 -> 0.2 ms)
 - perf(raid): read the group list once per frame instead of per name (roll row 70 -> 2.3 ms, raiders with Amisia 33 -> 0.9 ms), count plus-one once per frame (40 names 11 -> 0.5 ms), hello without rebuilding the version list (3.6 -> 0.2 ms), forget silent senders after 10 minutes
@@ -3998,51 +3998,51 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - perf(ui): cache statistics (88 -> 0.7 ms per update, rebuild 86 -> 27 ms), gear window recomputes on open only after changes (166 -> 3 ms), raid check reads once after a group wave (30 x 5 ms -> 1), window draws data changes once in the next frame
 - fix(perf): fix review findings: refresh statistics after one minute instead of one hour (raids over the 4-week limit), prepare BiS goals in combat again as before
 
-## [v2.35.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.35.1) (2026-10-13)
+## [v2.35.1](https://github.com/amisia-loot/amisia/releases/tag/v2.35.1) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.35.0...v2.35.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.35.0...v2.35.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(settings): fix 2.35 review findings: complete candidate list with secret names, reset section only for visible settings, single-word soft-reserve name without realm, export reminder at most every 10 minutes, settings checklist
 
-## [v2.35.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.35.0) (2026-10-13)
+## [v2.35.0](https://github.com/amisia-loot/amisia/releases/tag/v2.35.0) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.34.0...v2.35.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.34.0...v2.35.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - perf(raid): version list without group list per entry (23 -> 0.5 ms), cache old raids' export state for 5 s (32 -> 0.2 ms), lineup builds the player list once per frame
 
-## [v2.34.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.34.0) (2026-10-13)
+## [v2.34.0](https://github.com/amisia-loot/amisia/releases/tag/v2.34.0) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.33.0...v2.34.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.33.0...v2.34.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(raid): remind about unexported raids at the end of recording and when keeping (record.exportWarn)
 
-## [v2.33.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.33.0) (2026-10-13)
+## [v2.33.0](https://github.com/amisia-loot/amisia/releases/tag/v2.33.0) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.32.0...v2.33.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.32.0...v2.33.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(dungeons): spec for Dungeons page and settings by tabs (approved, with reset)
 - feat(settings): split settings by tabs: sections in the page list, "Settings" button per page with "Back to", reset per section and for all (D-49)
 - feat(dungeons): move the dungeon planner from the Gear page to its own page in the Gear tab (F-102, part A)
 
-## [v2.32.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.32.0) (2026-10-13)
+## [v2.32.0](https://github.com/amisia-loot/amisia/releases/tag/v2.32.0) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.31.0...v2.32.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.31.0...v2.32.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(settings): version the saved data: AmisiaDB.schema and ordered migrations (D-48), guard for window state
 - docs(settings): spec for settings in logical sections (approved)
 - refactor(settings): group settings in logical sections: who needs this?, bench, Discord text, guild wishes; plus-one into roll rounds, gear into gear and wishes; migration step 2
 
-## [v2.31.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.31.0) (2026-10-13)
+## [v2.31.0](https://github.com/amisia-loot/amisia/releases/tag/v2.31.0) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.30.1...v2.31.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.30.1...v2.31.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(release): add checks for the 2.30.1 fixes to FEATURES
 - feat(settings): add /amisia einstellungen <section> to open the named section, otherwise the search for it
 - feat(settings): add help text for every setting (62 new, German and English), test keeps it that way
 
-## [v2.30.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.30.1) (2026-10-13)
+## [v2.30.1](https://github.com/amisia-loot/amisia/releases/tag/v2.30.1) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.30.0...v2.30.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.30.0...v2.30.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(settings): spec for Dungeons page and settings by tabs with gear icon (draft)
 - fix(loot): start rounds on alt-click in the loot window only in the officer view, award dialog checks secret candidates
@@ -4055,9 +4055,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(gear): use the same threshold as the tooltip for the upgrade dot in the gear table
 - test(raid): add tests for the fixes from the 13.10. review
 
-## [v2.30.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.30.0) (2026-10-13)
+## [v2.30.0](https://github.com/amisia-loot/amisia/releases/tag/v2.30.0) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.29.0...v2.30.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.29.0...v2.30.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(comms): add game text templates as patterns for system messages in Core/Chat.lua (ns.TemplatePattern, ns.TemplateName)
 - feat(raid): add lineup: invite all, sort groups, "inv" by whisper and assist helper for officers (F-084)
@@ -4070,9 +4070,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(raid): invite only for tonight, other nights show "Only for tonight"
 - fix(raid): invite on whisper checks limits after the guild check, never converts to a raid, not in five-player instances
 
-## [v2.29.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.29.0) (2026-10-13)
+## [v2.29.0](https://github.com/amisia-loot/amisia/releases/tag/v2.29.0) (2026-10-13)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.28.0...v2.29.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.28.0...v2.29.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(raid): approve the raid-check spec with the proposals
 - feat(raid): add raid-check data: tools/build_raidcheck.py (flasks, elixirs, food, class buffs from client tables)
@@ -4086,17 +4086,17 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(raid): ready check only from the guild, one redraw per burst, name index
 - feat(ui): style the page list like the auction house category list (2.29.0)
 
-## [v2.28.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.28.0) (2026-10-12)
+## [v2.28.0](https://github.com/amisia-loot/amisia/releases/tag/v2.28.0) (2026-10-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.27.4...v2.28.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.27.4...v2.28.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(raid): spec for raid lineup: user wants parts C and D now, plus invite on whisper and auto assist
 - feat(raid): add group check /amisia selbsttest gruppe (F-097)
 - docs(raid): spec for raid check (buffs and consumables, gear) and raid IDs, not approved yet
 
-## [v2.27.4](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.27.4) (2026-10-12)
+## [v2.27.4](https://github.com/amisia-loot/amisia/releases/tag/v2.27.4) (2026-10-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.27.3...v2.27.4) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.27.3...v2.27.4) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(softres): read the slot link of the loot window's SR mark through ns.Plain, a secret link gets no mark
 - fix(ui): start another view or raid at the top of its list on the soft-reserve and awards pages
@@ -4107,9 +4107,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - chore(locale): note that 'Löschen##Knopf' was already translated
 - fix(comms): remember only a whole revision of a keeper's snapshot (a malformed one broke the next request)
 
-## [v2.27.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.27.3) (2026-10-12)
+## [v2.27.3](https://github.com/amisia-loot/amisia/releases/tag/v2.27.3) (2026-10-12)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.27.2...v2.27.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.27.2...v2.27.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(scan): ask an ID that is twice in the retry or list queue once, so the scan and its ticker end
 - fix(scan): skip secret chat text, unit names and GUIDs in the collector instead of reading them into source notes
@@ -4123,9 +4123,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(comms): translate the reason "Daten zu groß." like every other reason of CommSendBlob
 - fix(raid): open the standings view with /amisia punkte, not the last used view
 
-## [v2.27.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.27.2) (2026-10-11)
+## [v2.27.2](https://github.com/amisia-loot/amisia/releases/tag/v2.27.2) (2026-10-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.27.1...v2.27.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.27.1...v2.27.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - chore(site): add an interim Pages workflow that stages the site from the root so the Pages source can switch to GitHub Actions
 - refactor(release): move the addon to Amisia/, tests to tests/, the site to Amisia-Website/ (move only)
@@ -4137,15 +4137,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - chore(release): drop the .gitignore lines of tools/cache and the old Syncthing marker
 - data(scan): join the newest scan and collector notes from the SavedVariables
 
-## [v2.27.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.27.1) (2026-10-11)
+## [v2.27.1](https://github.com/amisia-loot/amisia/releases/tag/v2.27.1) (2026-10-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.27.0...v2.27.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.27.0...v2.27.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(calendar): show group heads as flat one-line bars in the small font, keep the day's inset clear of 'Today', put a date's time and title on one line each in the cells
 
-## [v2.27.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.27.0) (2026-10-11)
+## [v2.27.0](https://github.com/amisia-loot/amisia/releases/tag/v2.27.0) (2026-10-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.26.0...v2.27.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.26.0...v2.27.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(ui): spec for tabs at the bottom of the main window, search field top left, month calendar as a tab (approved 2026-10-11)
 - feat(ui): put tabs at the bottom of the main window instead of section bars, search field top left, calendar page as a month sheet (2.27.0, not released)
@@ -4153,35 +4153,35 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(calendar): show attendees per event instead of per night, no background reading while the window is closed (2.27.0, not released)
 - fix(ui): clear the search on a tab click, fall back to the overview without overwriting the remembered page (2.27.0, not released)
 
-## [v2.26.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.26.0) (2026-10-11)
+## [v2.26.0](https://github.com/amisia-loot/amisia/releases/tag/v2.26.0) (2026-10-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.25.2...v2.26.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.25.2...v2.26.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(softres): note the soft-reserve site CSV fix in FEATURES
 - docs(softres): spec for soft-reserve site and another addon compatibility: in-game checks, build A2 + B1 + B4 with the proposed answers
 - feat(softres): read the soft-reserve site code, rounds from another addon open the roll window, English announcement (2.26.0, not released)
 - fix(softres): fix review findings for the soft-reserve code and rounds: no freeze from a pasted code, bounded unpacking, no cut English line (2.26.0, not released)
 
-## [v2.25.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.25.2) (2026-10-11)
+## [v2.25.2](https://github.com/amisia-loot/amisia/releases/tag/v2.25.2) (2026-10-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.25.1...v2.25.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.25.1...v2.25.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(softres): read the soft-reserve site's CSV of today (name in 'Raider Name', it gave 0 reservations), spec for soft-reserve site and another addon compatibility (not approved yet)
 - fix(softres): read the soft-reserve site's CSV of today (name in 'Raider Name', it gave 0 reservations), spec for soft-reserve site and another addon compatibility (not approved yet)
 - chore(softres): revert the soft-reserve site CSV commit
 
-## [v2.25.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.25.1) (2026-10-11)
+## [v2.25.1](https://github.com/amisia-loot/amisia/releases/tag/v2.25.1) (2026-10-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.25.0...v2.25.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.25.0...v2.25.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(calendar): add calendar write probe results from the game (all writes work from timers), F-089 checked (F-089)
 - fix(professions): sort the recipe list by learn rank, then yellow, then name
 - fix(calendar): put the raid calendar above the main window in the style of the professions window, read state correct again
 - test(professions): follow the recipe order by learn rank in tests, English 'signed off' for abgemeldet everywhere
 
-## [v2.25.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.25.0) (2026-10-11)
+## [v2.25.0](https://github.com/amisia-loot/amisia/releases/tag/v2.25.0) (2026-10-11)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.24.0...v2.25.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.24.0...v2.25.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(calendar): spec for H3, part I (raid calendar window visible to the guild), polish, user decisions 2026-10-11
 - fix(raid): make the raid sign-up window more compact, card shows "Change" when a sign-up exists
@@ -4191,133 +4191,133 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(calendar): never write the calendar entry and write probe for the wrong event or next to a check
 - fix(calendar): keep the officer's state in the game calendar, no entry on past days
 
-## [v2.24.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.24.0) (2026-10-10)
+## [v2.24.0](https://github.com/amisia-loot/amisia/releases/tag/v2.24.0) (2026-10-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.23.1...v2.24.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.23.1...v2.24.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(calendar): add in-game results of calendar checks 17-20 to the spec
 - feat(calendar): read the calendar (F-086) and sign up in Amisia (F-087) in the raid lineup (D-42)
 - fix(raid): fix the check after the sign-up build (G/H), add /amisia abmelden
 - fix(raid): make the sign-up note hint say what is true: the guild can read it (AN goes to the guild channel)
 
-## [v2.23.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.23.1) (2026-10-10)
+## [v2.23.1](https://github.com/amisia-loot/amisia/releases/tag/v2.23.1) (2026-10-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.23.0...v2.23.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.23.0...v2.23.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(calendar): use any guild event in the calendar probe when none is of the raid type (that type needs a raid instance Forever may not offer yet), spec note
 
-## [v2.23.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.23.0) (2026-10-10)
+## [v2.23.0](https://github.com/amisia-loot/amisia/releases/tag/v2.23.0) (2026-10-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.22.0...v2.23.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.22.0...v2.23.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(raid): spec for raid lineup part G (calendar) and H (sign-up in Amisia), not approved yet
 - docs(raid): approve raid lineup spec G/H
 - feat(calendar): add calendar check /amisia selbsttest kalender doing checks 17 to 20 itself (F-085)
 
-## [v2.22.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.22.0) (2026-10-10)
+## [v2.22.0](https://github.com/amisia-loot/amisia/releases/tag/v2.22.0) (2026-10-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.21.0...v2.22.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.21.0...v2.22.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(raid): add raid lineup "Aufstellung" (parts A, B and E): paste the sign-up list, match against the guild, plan the groups, bench through ns.BenchAdd
 - data(scan): join the user's gear scan of build 70338 (melee computed stats proven again: Rage of the Storm 35.61 DPS at 3.3 s)
 
-## [v2.21.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.21.0) (2026-10-10)
+## [v2.21.0](https://github.com/amisia-loot/amisia/releases/tag/v2.21.0) (2026-10-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.20.0...v2.21.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.20.0...v2.21.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(raid): approve the raid lineup spec (sign-up paste, planner, invite, sort, bench) by the user
 - data(data): take the MageScrollData header from client tables 1.60.1.70338 (content unchanged)
 - feat(settings): add setup assistant "Amisia einrichten": six steps over the existing settings, one-time offer for officers
 - data(data): add data from build 1.60.1.70338 (warrior talents reworked, 29 talents changed, weapons re-timed), the pick test takes computed stats without damage while old scans fail the melee check
 
-## [v2.20.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.20.0) (2026-10-10)
+## [v2.20.0](https://github.com/amisia-loot/amisia/releases/tag/v2.20.0) (2026-10-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.19.0...v2.20.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.19.0...v2.20.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(talents): add big talent window "Talentrechner": one builder for page and window, page trees clear of the borders
 
-## [v2.19.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.19.0) (2026-10-10)
+## [v2.19.0](https://github.com/amisia-loot/amisia/releases/tag/v2.19.0) (2026-10-10)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.18.0...v2.19.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.18.0...v2.19.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(talents): use the classic three-tree look: centred head, square framed icons, rank plate, gold lines
 
-## [v2.18.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.18.0) (2026-10-09)
+## [v2.18.0](https://github.com/amisia-loot/amisia/releases/tag/v2.18.0) (2026-10-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.17.2...v2.18.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.17.2...v2.18.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(raid): note in-game check 9 (trade time constants) done
 - feat(raid): add trade helper with awarded items in own bags, "still to hand over", insert by click (F-076, F-080, D-39)
 - fix(raid): fix trade helper review: two items per click in their own slots, a refused pick-up not counted, one of a stack, same-item copies after the trade
 - fix(raid): treat an unreadable handover tooltip as not 'run out' (only a read tooltip without the trade line is)
 
-## [v2.17.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.17.2) (2026-10-09)
+## [v2.17.2](https://github.com/amisia-loot/amisia/releases/tag/v2.17.2) (2026-10-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.17.1...v2.17.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.17.1...v2.17.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(ui): put roll window content 18 px from the frame's edges (12 still touched the border), 340 wide
 
-## [v2.17.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.17.1) (2026-10-09)
+## [v2.17.1](https://github.com/amisia-loot/amisia/releases/tag/v2.17.1) (2026-10-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.17.0...v2.17.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.17.0...v2.17.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(ui): put roll window content 12 px from the frame's edges (T.WINDOW_PAD, 8 lay under the border in the game), window 330 wide, test round lasts the roll time setting
 
-## [v2.17.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.17.0) (2026-10-09)
+## [v2.17.0](https://github.com/amisia-loot/amisia/releases/tag/v2.17.0) (2026-10-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.16.0...v2.17.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.16.0...v2.17.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(awards): propose exactly one matching candidate also in the award dialog and roll window (ns.LootCandidate, shared with the loot rules)
 - feat(loot): add roll window for raiders: round of the loot lead with main spec, off spec, pass, bid or need/greed, winner at the end (WS/WE/WA)
 - fix(loot): fix roll window review: answers count with realm suffix, foreign rolls and round ends with the same first name do not count, held round expires after 5 s, bid stands
 - fix(awards): write nothing for an unclear candidate name in the award dialog (the game's master loot menu gives it and the hook records it), so no second award
 
-## [v2.16.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.16.0) (2026-10-09)
+## [v2.16.0](https://github.com/amisia-loot/amisia/releases/tag/v2.16.0) (2026-10-09)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.15.0...v2.16.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.15.0...v2.16.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(loot): approve the loot night spec: trade helper for exceptions only (D-27 note), loot rules automatic by default, no second account (D-27)
 - feat(loot): add loot rules: master looter hands out small loot by rules, automatic or one click, shared between officers (MR/MQ)
 - fix(loot): fix loot rules review: unclear names never get loot, chat line names only what arrived, announcement leaves out what a rule hands out
 
-## [v2.15.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.15.0) (2026-10-08)
+## [v2.15.0](https://github.com/amisia-loot/amisia/releases/tag/v2.15.0) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.14.0...v2.15.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.14.0...v2.15.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(awards): add award history in the tooltip (who got an item: newest three, "+N more", bank/disenchant, alt with main, deleted and undone awards left out) and what a roller got in the roll window row tooltip (last 4 weeks, MS/OS/SR, latest item), one lazy index dropped on DATA_CHANGED/ALTS/RECORDING or a new raid list (D-36, F-073)
 - docs(loot): spec for a faster loot night (loot rules, roll window for raiders, trade helper), waiting for the user's ok
 
-## [v2.14.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.14.0) (2026-10-08)
+## [v2.14.0](https://github.com/amisia-loot/amisia/releases/tag/v2.14.0) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.13.3...v2.14.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.13.3...v2.14.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(settings): add view switch in the head and /amisia ansicht, add a search on the settings page (label, tip, choices, section name, a new search starts at the top)
 
-## [v2.13.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.13.3) (2026-10-08)
+## [v2.13.3](https://github.com/amisia-loot/amisia/releases/tag/v2.13.3) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.13.2...v2.13.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.13.2...v2.13.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(ui): pull side tab icons 4 px into the tab, sharp dice (INV_Misc_Dice_01), put back the clicked settings row when the client takes the new scroll range, make the stub's textures read their points
 
-## [v2.13.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.13.2) (2026-10-08)
+## [v2.13.2](https://github.com/amisia-loot/amisia/releases/tag/v2.13.2) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.13.1...v2.13.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.13.1...v2.13.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(settings): label the data sizes in /amisia speicher as measured when built, garbage included, F-071 checked in game (F-071)
 - fix(settings): keep the changed settings row in place on screen when sections come or go above it (view, expert mode), the stub's GetPoint reads the points set
 
-## [v2.13.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.13.1) (2026-10-08)
+## [v2.13.1](https://github.com/amisia-loot/amisia/releases/tag/v2.13.1) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.13.0...v2.13.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.13.0...v2.13.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - refactor(scan): add build_scan.run_sv that runs the text of any SavedVariables file in the sandbox and returns its globals, load_sv uses it for AmisiaDB
 - docs(docs): add docs/FEATURES.md with 70 features, build.py testlist, tested F-xxx and errors, release prints the test list and warns about game errors
 - docs(docs): add specs before larger features (docs/specs README and TEMPLATE), D-35, contract test that every spec has the template headings (D-35)
 - feat(scan): extend /amisia speicher: memory before and after a full collection, built data, saved scan (F-071), F-054 checked in game (Amisia.lua 2.3 MB -> 15 KB), F-043 back to built (F-071, F-054, F-043)
 
-## [v2.13.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.13.0) (2026-10-08)
+## [v2.13.0](https://github.com/amisia-loot/amisia/releases/tag/v2.13.0) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.12.0...v2.13.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.12.0...v2.13.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - chore(data): turn off the icon lookup from a data site by default in build_scan (opt-in flag to ask), update D-03 (D-03)
 - chore(data): remove fill_quality.py, Forever takes quality from the scan and ItemSparse, one less scripted data-site fetch
@@ -4329,9 +4329,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - perf(data): strip needless blanks from lazy data texts (lua_data.compact), every lazy file rebuilt with the same tables, texts at login 1.72 -> 1.41 MB
 - docs(scan): note in the README what the trimmed SavedVariables weigh (6 KB instead of 2.4 MB)
 
-## [v2.12.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.12.0) (2026-10-08)
+## [v2.12.0](https://github.com/amisia-loot/amisia/releases/tag/v2.12.0) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.11.0...v2.12.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.11.0...v2.12.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - refactor(ui): add the page scaffold W.Page (bands, head, column heads, list, detail, empty state, bottom row, footer) with sizes from ns.Theme.LAYOUT, grid layout rule checks it
 - refactor(ui): move Rolls to W.Page: head with running round and roll window, column head, list to the footer (18 rows), empty state, alt-click hint in the footer
@@ -4359,9 +4359,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(ui): fix "1 Raid" instead of "1 Raids" in the count text (the German key was plural)
 - fix(ui): use straight quotes for the BiS pick source (curly ones may have no glyph in the game font), font guard covers „“”
 
-## [v2.11.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.11.0) (2026-10-08)
+## [v2.11.0](https://github.com/amisia-loot/amisia/releases/tag/v2.11.0) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.10.1...v2.11.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.10.1...v2.11.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - docs(points): design for DKP and EPGP as alternative to rolling
 - feat(points): add DKP and EPGP to the addon (models, standings, bids, need by PR, award costs)
@@ -4373,15 +4373,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(points): find the bid of an earlier item's round, won bids reduce the free balance, roll raids get no points afterwards
 - fix(site): import points per raid key and time, backup keeps points, viewers get only their own balances
 
-## [v2.10.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.10.1) (2026-10-08)
+## [v2.10.1](https://github.com/amisia-loot/amisia/releases/tag/v2.10.1) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.10.0...v2.10.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.10.0...v2.10.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): rebuild data from AllTheThings e9311f6 and the latest scan and collector records
 
-## [v2.10.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.10.0) (2026-10-08)
+## [v2.10.0](https://github.com/amisia-loot/amisia/releases/tag/v2.10.0) (2026-10-08)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.9.6...v2.10.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.9.6...v2.10.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(loot): add loot council: per item an officers' note and priority list (#AMISIA-LC from the site, in-game edit dialog, LC export lines) shown in roll window, award dialog, tooltip, roll frames and optionally the loot announcement, shared by the keeper (LV/LQ/LC, verified officers only)
 - feat(site): add Loot Council tab (prio and note per item, kept per game in state.lootPrio), #AMISIA-LC block in Copy for the addon, addon LC lines taken over on the Import tab, backups keep it
@@ -4402,33 +4402,33 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(loot): keep one row per player in the group roll log whatever spelling a roll line uses
 - chore(settings): make the guild bank log functions optional in the self-test, drop the unused ns.LootAnnounceAgain
 
-## [v2.9.6](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.9.6) (2026-10-07)
+## [v2.9.6](https://github.com/amisia-loot/amisia/releases/tag/v2.9.6) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.9.5...v2.9.6) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.9.5...v2.9.6) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(collect): treat a vendor price of 0 as unknown so a real price replaces it (prices recorded while the merchant API was missing stayed 0 forever)
 
-## [v2.9.5](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.9.5) (2026-10-07)
+## [v2.9.5](https://github.com/amisia-loot/amisia/releases/tag/v2.9.5) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.9.4...v2.9.5) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.9.4...v2.9.5) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(talents): use 36 px icons, frame 2 px outside the icon so its dark rim no longer covers it, less icon crop
 
-## [v2.9.4](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.9.4) (2026-10-07)
+## [v2.9.4](https://github.com/amisia-loot/amisia/releases/tag/v2.9.4) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.9.3...v2.9.4) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.9.3...v2.9.4) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(map): keep the main window open under the world map and bring it back on top when the map closes
 
-## [v2.9.3](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.9.3) (2026-10-07)
+## [v2.9.3](https://github.com/amisia-loot/amisia/releases/tag/v2.9.3) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.9.2...v2.9.3) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.9.2...v2.9.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(talents): use 34 px icons again, action bar's thin rounded frame tinted by state
 
-## [v2.9.2](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.9.2) (2026-10-07)
+## [v2.9.2](https://github.com/amisia-loot/amisia/releases/tag/v2.9.2) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.9.1...v2.9.2) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.9.1...v2.9.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - fix(quests): take quest giver waypoints and pins only from own observations: dungeon guide uses CollectQuestOwnStart, profession places from the guild without waypoint, tests first
 - fix(talents): draw nodes as the client does: 30 px icon with the action bar's rounded mask, state frame at 1.25x, room between neighbouring frames
@@ -4436,15 +4436,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - fix(collect): read merchants in the collector via C_MerchantFrame.GetItemInfo (Forever 1.60.1.70245 dropped GetMerchantItemInfo), old function as fallback, self-test: GetMerchantItemInfo optional, C_MerchantFrame.GetItemInfo required
 - fix(professions): request spell data for the storage description (C_Spell.RequestLoadSpellData), fill in on SPELL_DATA_LOAD_RESULT, "Description loading ..." until then, self-test reports "not loaded yet" as VALUE not MISSING, add SPELL_DATA_LOAD_RESULT to the event list
 
-## [v2.9.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.9.1) (2026-10-07)
+## [v2.9.1](https://github.com/amisia-loot/amisia/releases/tag/v2.9.1) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.9.0...v2.9.1) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.9.0...v2.9.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - data(data): rebuild data from the user's own client export (talents identical, profession reagents from SpellReagents), build_talents accepts the export's Index column
 
-## [v2.9.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.9.0) (2026-10-07)
+## [v2.9.0](https://github.com/amisia-loot/amisia/releases/tag/v2.9.0) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.8.0...v2.9.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.8.0...v2.9.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - feat(locale): add locales: ns.L with German keys and English for every other client locale (Locales/Locale.lua, enUS parts), ns.Num/FmtDay/FmtDate, N_ marker, English slash words (def.en, collisions are errors), run.py --locale enUS, tools/l10n.py scan/check, layout rules in deDE and enUS, build.py check runs both
 - chore(locale): add WIP l10n: partial English routing gathered from the area worktrees (SelfTest.lua mid-edit, not yet green)
@@ -4453,9 +4453,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(locale): translate gear, BiS, dungeons, map, quests, professions, talents and the collector into English
 - fix(locale): make the GuildWishes delete button use the button key, add README section on languages and CLAUDE.md note
 
-## [v2.8.0](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.8.0) (2026-10-07)
+## [v2.8.0](https://github.com/amisia-loot/amisia/releases/tag/v2.8.0) (2026-10-07)
 
-[Full Changelog](https://github.com/amisia-loot/amisia-loot.github.io/compare/v2.7.1...v2.8.0) [Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.7.1...v2.8.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - test(ui): add UI snapshots and layout rules: the stub keeps the frame tree, GetStringWidth estimates per character and font, uidump.lua hands the tree over as JSON, ui_scene.lua is the world the shots show, tools/ui_layout.py solves anchors, checks bounds, overlap, text fit, minimum widths, atlases and the page list, draws PNGs and compares layout boxes
 - refactor(ui): add UI/Theme.lua with the design tokens in one table (sizes, gaps, heights, padding, insets, fonts, colours, atlas allow-list), layout helpers W.Row, W.Column, W.Grid and W.FitChip, every page and window lays out exactly as before
@@ -4464,9 +4464,9 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - perf(data): load GearData, MapData, QuestData, ProfessionData and TalentData lazily as one long string through ns.LazyData (tools/lua_data.py lazy()), ns.Data builds on first use, ns.HasData and ns.DataSize answer without building, addon load in the stub 98 ms/8.3 MB -> 59 ms/5.7 MB, nothing built at login
 - fix(ui): end a list cell wider than its column in an ellipsis in snapshots where the client cuts it
 
-## [v2.7.1](https://github.com/amisia-loot/amisia-loot.github.io/releases/tag/v2.7.1) (2026-10-07)
+## [v2.7.1](https://github.com/amisia-loot/amisia/releases/tag/v2.7.1) (2026-10-07)
 
-[Previous Releases](https://github.com/amisia-loot/amisia-loot.github.io/releases)
+[Previous Releases](https://github.com/amisia-loot/amisia/releases)
 
 - refactor(release): move the addon into folders Core/, Raid/, Gear/, Collect/, Data/, UI/ and UI/Pages/ (git mv, TOC order unchanged), build scripts, tests, syntax.cjs and the LICENSES head on the new paths
 - refactor(release): keep the version only in the TOC, Core reads ## Version through C_AddOns.GetAddOnMetadata (fallback GetAddOnMetadata), the test stub answers from the TOC

@@ -109,7 +109,7 @@ NODE_DIRS = (os.path.expanduser('~/.local/node/bin'),)
 LUAPARSE_DIRS = (os.path.join(ROOT, 'node_modules'), os.path.expanduser('~/addons/VuloForeverUI/tools/node_modules'))
 TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
 RELEASE_SUBJECT = re.compile(r'^Amisia (\d+\.\d+\.\d+): ')
-REPO_URL = 'https://github.com/amisia-loot/amisia-loot.github.io'
+REPO_URL = 'https://github.com/amisia-loot/amisia'
 # the release zip: built by every release, uploaded to CurseForge, never committed (.gitignore; D-251)
 ZIP_REL = 'dist/Amisia.zip'
 CHANGELOG_HEAD = ('# Changelog\n\nWhat changed in each release of Amisia, in English (D-60). New notes go under the\n'

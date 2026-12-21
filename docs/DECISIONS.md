@@ -7421,6 +7421,12 @@ löscht. Die Export-Knöpfe und -Texte des Addons ("Drops für die Website", der
 Einfügen der Blöcke `#AMISIA-WL/ALTS/LC/PTS` bleiben und führen nun ins Leere; nur der Drop-Text hat mit
 `build_scan.py --drops` noch einen Leser. Ihr Format halten die Tests des Addons und die Python-Tests unten weiter fest.
 Ältere Entscheidungen zur Seite (D-17, D-33, D-58, D-119 u. a.) tragen einen Nachtrag; alte Specs bleiben als Geschichte.
+**Nachtrag 2026-12-21:** GitHub erlaubt bei einem Repository namens `<Organisation>.github.io` nicht, Pages
+abzuschalten (HTTP 422). Darum heißt das Repository jetzt `amisia-loot/amisia`; danach ist Pages abgeschaltet, und
+`amisia-loot.github.io` antwortet mit 404. GitHub leitet alte Adressen und Git-Klone auf den neuen Namen um; Code,
+Werkzeuge, ANLEITUNG.md und die Changelog-Links nennen den neuen Namen. Ein neues Repository mit dem alten Namen würde
+die Seite zurückbringen und die Umleitung brechen: nie anlegen. Nutzer (Sprachanruf): "Ich möchte es nicht mehr haben.
+Können wir das nicht irgendwie entfernen, sauber wegmachen".
 **Durchgesetzt durch:** `tools/tests/test_build_tool.py::test_release` (Zip in `dist/`, nicht committet, derselbe Pfad
 wie `tools/curseforge.py`), `tools/tests/test_build_tool.py::test_release_never_bumps_on_a_failed_check` (keine Zip
 nach einem fehlgeschlagenen Release), `tools/tests/test_build_tool.py::test_data_steps_order` (Schritt "drop archive"),

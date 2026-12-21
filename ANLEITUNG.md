@@ -24,9 +24,9 @@ GitHub landet deine Arbeit erst, wenn mrvulo sie freigegeben hat. Kaputt machen 
 ### 2. Das Repo holen
 
 1. In GitHub Desktop: **File** → **Clone repository…**
-2. Reiter **GitHub.com**, **amisia-loot/amisia-loot.github.io** auswählen.
+2. Reiter **GitHub.com**, **amisia-loot/amisia** auswählen.
 3. **Local path**: einen normalen Ordner nehmen, **nicht** den WoW-Ordner. Zum Beispiel
-   `C:\Users\<du>\Documents\GitHub\amisia-loot.github.io` (das schlägt GitHub Desktop meistens schon vor).
+   `C:\Users\<du>\Documents\GitHub\amisia` (das schlägt GitHub Desktop meistens schon vor).
 4. **Clone** klicken. Den Pfad merkst du dir, du brauchst ihn gleich.
 
 ### 3. Die Amisia-Version von CurseForge entfernen
@@ -51,7 +51,7 @@ Dafür gibt es ein fertiges Skript, das Verknüpfungen anlegt. Es kopiert nichts
 2. Diese Zeile kopieren, die **zwei Pfade anpassen** (dein Repo-Ordner aus Schritt 2 und dein WoW-Ordner)
    und mit Enter ausführen. Mit `-DryRun` am Ende zeigt das Skript nur an, was es tun würde:
    ```
-   powershell -ExecutionPolicy Bypass -File "C:\Users\<du>\Documents\GitHub\amisia-loot.github.io\tools\install_junctions.ps1" -Release "C:\Users\<du>\Documents\GitHub\amisia-loot.github.io" -WowDir "C:\Program Files (x86)\World of Warcraft" -DryRun
+   powershell -ExecutionPolicy Bypass -File "C:\Users\<du>\Documents\GitHub\amisia\tools\install_junctions.ps1" -Release "C:\Users\<du>\Documents\GitHub\amisia" -WowDir "C:\Program Files (x86)\World of Warcraft" -DryRun
    ```
 3. Sieht das gut aus: dieselbe Zeile **ohne** `-DryRun` noch einmal ausführen.
 4. WoW **komplett neu starten** (ein `/reload` reicht hier nicht).

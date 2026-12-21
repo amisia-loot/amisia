@@ -444,14 +444,14 @@ def test_no_tool_fetches_from_the_forbidden_sites():
     # the QuestieDB fetcher: the GitHub API of that one repository, one place that asks the network
     text = read(os.path.join(TOOLS, QUESTIE_FETCHER))
     for url in re.findall(r'https?://[^\s\'"\)\]]+', text):
-        assert re.match(r'^https://(api\.github\.com/repos/\{QUESTIE_REPO\}|github\.com/Questie/questiedb\b|github\.com/amisia-loot/amisia-loot\.github\.io\b)',
+        assert re.match(r'^https://(api\.github\.com/repos/\{QUESTIE_REPO\}|github\.com/Questie/questiedb\b|github\.com/amisia-loot/amisia\b)',
                         url), f'tools/{QUESTIE_FETCHER} names {url}'
     assert "QUESTIE_REPO = 'Questie/questiedb'" in text
     assert text.count('urlopen(') == 1, f'tools/{QUESTIE_FETCHER}: one place that asks the network'
     # the WoWSims fetcher: the GitHub API of that one repository, one place that asks the network, nothing it reads runs
     text = read(os.path.join(TOOLS, WOWSIMS_FETCHER))
     for url in re.findall(r'https?://[^\s\'"\)\]]+', text):
-        assert re.match(r'^https://(api\.github\.com/repos/\{WOWSIMS_REPO\}|github\.com/wowsims/forever\b|github\.com/amisia-loot/amisia-loot\.github\.io\b)',
+        assert re.match(r'^https://(api\.github\.com/repos/\{WOWSIMS_REPO\}|github\.com/wowsims/forever\b|github\.com/amisia-loot/amisia\b)',
                         url), f'tools/{WOWSIMS_FETCHER} names {url}'
     assert "WOWSIMS_REPO = 'wowsims/forever'" in text
     assert text.count('urlopen(') == 1, f'tools/{WOWSIMS_FETCHER}: one place that asks the network'

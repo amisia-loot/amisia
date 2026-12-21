@@ -49,7 +49,7 @@ ATT_REPO = 'ATTWoWAddon/AllTheThings'
 ATT_PATH = '.contrib/.db/forever'
 ATT_LICENSE = 'MIT, Copyright (c) 2026 AllTheThings WoW Addon'
 ATT_SOURCE = f'AllTheThings Forever data ({ATT_LICENSE}; see LICENSES/)'
-USER_AGENT = 'AmisiaGuildTool/1.0 (+https://github.com/amisia-loot/amisia-loot.github.io)'
+USER_AGENT = 'AmisiaGuildTool/1.0 (+https://github.com/amisia-loot/amisia)'
 
 # What refresh() keeps of the folder (paths relative to it).
 KEEP_DIRS = ('dungeons & raids/', 'zones/', 'world drops/', 'pvp/', 'crafted items/',
