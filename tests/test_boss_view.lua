@@ -11,6 +11,9 @@ local function plain(t) return (tostring(t or ""):gsub("|T.-|t", ""):gsub("|c%x%
 local T = NS.Theme
 local BV = T.DBOSS
 
+-- the bosses' abilities (F-352) stand over the loot; they are tested at the end, the loot rows first without them
+local realBossSpells = NS.BossSpells
+NS.BossSpells = nil
 NS.BIS = nil
 -- the community's counts (F-268): only Durgen's linen cloth, no gear (the whole loot lists it, F-269)
 local realChances = NS.DROP_CHANCES
@@ -358,7 +361,7 @@ F.heightDone()
 -- the other parts: Quests and Wunschliste are lists, no boss view
 ---------------------------------------------------------------------------
 D.parts.quests:Click()
-assert(D.detail:IsShown() and not V:IsShown(), "Quests: the list")
+assert(D.qlist:IsShown() and not D.detail:IsShown() and not V:IsShown(), "Quests: its own list (F-350)")
 D.parts.wish:Click()
 assert(D.detail:IsShown() and not V:IsShown(), "Wunschliste: the list")
 local wishHead
@@ -416,6 +419,31 @@ NS.ShowDungeon("thanes")
 assert(chosen(D).text == "Magmatus")
 NS.ShowRaid("barrow")
 assert(#P.bossView.list.items == 9 and P.bossView.list.items[1].text == "Chillhowl", "its bosses from the client (F-249, build 1.60.1.71427)")
+-- F-352: the abilities over the loot, a head that folds them, the loot's own head; a boss without any says so
+NS.BossSpells = realBossSpells
+NS.Refresh()
+local function kindsOf(V)
+    local out = {}
+    for _, e in ipairs(V.loot.items) do out[#out + 1] = e.kind end
+    return table.concat(out, ",")
+end
+P.bossView.list.rows[1]:Click()
+local bk = kindsOf(P.bossView)
+assert(bk:find("^abilities,ability,ability") and bk:find("loothead", 1, true), bk)
+assert(P.bossView.loot.items[1].n >= 2 and P.bossView.loot.rows[2].frame:IsShown(), "the spell's icon")
+assert(not P.bossView.none:IsShown(), "no empty text over the abilities")
+P.bossView.loot.rows[1]:Click()
+assert(kindsOf(P.bossView):find("^abilities,loothead"), "folded: " .. kindsOf(P.bossView))
+P.bossView.loot.rows[1]:Click()
+for i, h in ipairs(P.bossView.list.items) do
+    if h.text == "Sonya Darkhallow" then P.bossView.list.offset = i - 1 end
+end
+P.bossView.list:Redraw()
+assert(P.bossView.list.rows[1].item.text == "Sonya Darkhallow")
+P.bossView.list.rows[1]:Click()
+assert(kindsOf(P.bossView):find("^note,"), "none known: one line, the loot under it: " .. kindsOf(P.bossView))
+assert(not kindsOf(P.bossView):find("abilities", 1, true) and not kindsOf(P.bossView):find("loothead", 1, true))
+assert(plain(P.bossView.loot.rows[1].name:GetText()) == "Noch keine Fähigkeiten bekannt.", plain(P.bossView.loot.rows[1].name:GetText()))
 P.back:Click()
 assert(not P.bossView:IsShown(), "no boss view on the raids' table")
 

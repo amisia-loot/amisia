@@ -450,6 +450,30 @@ T.DJOURNAL = {
     PLAN_W = 96,               -- "Lauf planen" in the planner's image, left of "Alle auf Karte"
 }
 
+-- The part Quests of a dungeon (F-350, Pages/Dungeons.lua), a list over the whole width. The XP head HEAD_H high:
+-- the sum in the big font at the left over the count (COUNT_Y); at the right a block BAR_W wide: the level after
+-- the quests (line at -4), under it the bar BAR_H high at BAR_Y (the own XP OWN, the quests' XP GAIN, the ground
+-- BAR_BG, the numbers inside) and its share in the last PCT_W. The rows ROW_H high: a group's head (its ground GROUP_BG, the plus or
+-- minus FOLD square at FOLD_X); a quest: the state mark MARK square on a round disc DISC square at DISC_X, a quest
+-- in the log with a stripe STRIPE wide in LOG at the left edge, the title and the marks from TEXT_X (LINE1_Y,
+-- LINE2_Y), RIGHT_W kept free at the right for up to ICONS reward icons (ICON square, ICON_GAP apart, an upgrade's
+-- frame UP), the XP (XP_W wide in the colour XP), the group (GROUP_ICON, GROUP_W) and arrow and diamond (BTN
+-- square, BTN_GAP apart, RIGHT_PAD from the edge). An unfolded quest's rows: the label LABEL_W wide from INDENT,
+-- the content after it (a step's mark STEP square; a text in parts of TEXT_MAX characters, two lines each; up to
+-- COLLECT items to collect), reward tiles TILE_GAP apart with their icon TILE_ICON square.
+T.DQUESTS = {
+    HEAD_H = 40, COUNT_Y = -24, BAR_W = 320, PCT_W = 100, BAR_H = 14, BAR_Y = -20,
+    OWN = { 0.36, 0.05, 0.34, 1 }, GAIN = { 0.93, 0.45, 0.85, 1 }, BAR_BG = { 0, 0, 0, 0.6 },
+    ROW_H = 32, GROUP_BG = { 0, 0, 0, 0.35 }, FOLD = 14, FOLD_X = 8,
+    PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up",
+    DISC = 24, DISC_X = 8, MARK = 16, STRIPE = 3, LOG = { 0.25, 0.55, 1, 1 },
+    TEXT_X = 40, LINE1_Y = -3, LINE2_Y = -18, RIGHT_W = 270,
+    ICONS = 6, ICON = 18, ICON_GAP = 3, UP = { 0.12, 1, 0, 1 },
+    XP = "|cffff8ad8", XP_W = 52, GROUP_W = 30, GROUP_ICON = "Interface\\FriendsFrame\\UI-Toast-FriendOnlineIcon",
+    BTN = 18, BTN_GAP = 4, RIGHT_PAD = 6,
+    INDENT = 40, LABEL_W = 96, STEP = 14, TILE_GAP = 4, TILE_ICON = 24, COLLECT = 10, TEXT_MAX = 140,
+}
+
 -- The loot toast (F-152, D-79): its lines W wide in a holder H high, CENTER of the screen moved by X, Y
 -- (left of and above the character); the text in FONT at the set size (toast.size, SIZE by
 -- default, SIZE_MIN to SIZE_MAX), the icon that size + ICON_PAD square, GAP right of it the text, a
@@ -701,11 +725,19 @@ T.POS = {
 -- lacks it), its border darkened over SHADE px (SHADE_A at the edge).
 T.DMAP = {
     BOSS = 30, NEXT = 36, RIM = 2, GLOW = 3, ENTRANCE = 24, PASSAGE = 22, LABEL_GAP = 4, PLATE = { 0.05, 0.04, 0.03, 0.75 }, PLATE_PAD = 3,
-    SMALL = { BOSS = 24, NEXT = 28, ENTRANCE = 20, PASSAGE = 18 },
+    SMALL = { BOSS = 24, NEXT = 28, ENTRANCE = 20, PASSAGE = 18, BADGE = 12 },
     SPREAD = 0.95, SHIFT = 0.9, ROUNDS = 12, CLICK = 4,
     RIM_COLOR = { 0, 0, 0, 0.65 }, NEXT_COLOR = { 1, 0.82, 0 }, GLOW_A = 0.9, OVER = { 1, 0.96, 0.7 },
     DOT = 12, DOT_RIM = 2, CIRCLE = 0.22, PALE = 0.45, WEDGE = 36, GLIDE = 0.12, SNAP = 15, LOOK = 0.1,
     WANTED = 0.6, WANTED_IN = 3,
+    -- a boss's marks (F-351): its number in the game's order on a bubble BADGE px high (SMALL.BADGE in the small window;
+    -- as wide as the number with BADGE_PAD each side) at the lower right corner, BADGE_IN px in, a dark disc BADGE_BG in a
+    -- rim BADGE_EDGE BADGE_RIM px wide, the number in NUM_FONT; its level ("St. 25") LEVEL_GAP px above the mark in
+    -- NUM_FONT on a dark plate (PLATE, LEVEL_PAD round it); killed in the run the green check DONE_TEX, DONE of its size,
+    -- DONE_IN px in from its lower left corner
+    BADGE = 14, BADGE_PAD = 3, BADGE_IN = 2, BADGE_RIM = 1, BADGE_BG = { 0.06, 0.05, 0.04, 0.92 }, BADGE_EDGE = { 1, 0.82, 0 },
+    NUM_FONT = "NumberFontNormalSmall", LEVEL_GAP = 2, LEVEL_PAD = 1,
+    DONE = 0.6, DONE_IN = 3, DONE_TEX = "Interface\\RaidFrame\\ReadyCheck-Ready",
     -- the way (F-308): the whole of it WAY thick, to the next boss WAY_NEXT in gold with a dark rim and arrows
     WAY = 2, WAY_COLOR = { 0.95, 0.90, 0.75, 0.38 }, WAY_NEXT = 3, WAY_NEXT_COLOR = { 1, 0.82, 0, 0.95 }, WAY_RIM = 1,
     WAY_RIM_COLOR = { 0, 0, 0, 0.6 }, WAY_ARROW = 18, WAY_ARROW_EVERY = 110, WAY_ARROWS = 12,
@@ -780,6 +812,15 @@ T.QUESTVIEW = { ROW_H = 34, LINE_Y = { -3, -18 }, ONE_Y = -10, TEXT_X = 32, MARK
         goal = "Interface\\GossipFrame\\ActiveQuestIcon", done = "Interface\\RaidFrame\\ReadyCheck-Ready",
         no = "Interface\\RaidFrame\\ReadyCheck-NotReady" } }
 
+-- The list of the page Quests (F-353, Amisia_Quests/UI/Pages/Quests.lua): the box "Was jetzt?" in a band of
+-- BOX_LINES lines (the client's inset), its rows LINE high from PAD inside; the nearby quests in a grid of
+-- NEAR_COLS x NEAR_ROWS cells NEAR_W wide from NEAR_X; a list row's rewards: ICONS icons ICON square, ICON_GAP
+-- apart, an upgrade's frame UP; the XP in XP (the dungeon quests' pink); the arrow and the diamond BTN square,
+-- BTN_GAP apart; a group's head from GROUP_X.
+T.QUESTPAGE = { BOX_LINES = 6, PAD = 8, LINE = 20, NEAR_COLS = 3, NEAR_ROWS = 2, NEAR_W = 190, NEAR_X = 14,
+    ICONS = 3, ICON = 16, ICON_GAP = 3, UP = { 0.12, 1, 0, 1 }, XP = "|cffff8ad8", BTN = 18, BTN_GAP = 4,
+    GROUP_X = 4 }
+
 T.DUNGEONBAR = { H = 26, PAD = 6, GAP = 10, NAME_W = 130, CLOSE = 14, SHADE = 0.78, LIST_GAP = 2, LIST_W = 300, ROW_H = 18,
     ROW_NAME_W = 196, ROW_NOTE_W = 84, MAX_ROWS = 20, TICK = 0.5, NOTE_INDENT = 14 }
 
@@ -792,7 +833,8 @@ T.DUNGEONBAR = { H = 26, PAD = 6, GAP = 10, NAME_W = 130, CLOSE = 14, SHADE = 0.
 -- apart (rows LOOT_H high: the item's icon ICON square at ICON_X in its quality's rounded ring, the name
 -- over "Platz, Typ" from LOOT_TEXT_X; at the right end, END apart, the wish star STAR square, the drop
 -- chance RATE_W and an upgrade's gain GAIN_W); the boss's recipes as a group (its head with the quest
--- log's plus or minus SIGN square at SIGN_X, the label from GROUP_X on GROUP_BG). A boss the client shows
+-- log's plus or minus SIGN square at SIGN_X, the label from GROUP_X on GROUP_BG); over the loot the boss's
+-- abilities as a group the same way, each the spell's icon in an ABILITY_RING (F-352). A boss the client shows
 -- no model of: the client's skull (NO_MODEL). MIN_ROWS: rows of each list at least.
 T.DBOSS = {
     LIST_W = 212, GAP = 8, MIN_ROWS = 3,
@@ -802,6 +844,7 @@ T.DBOSS = {
     LOOT_H = 40, ICON = 32, ICON_X = 4, LOOT_TEXT_X = 44, LOOT_NAME_Y = -5, LOOT_SUB_Y = -22,
     RATE_W = 40, GAIN_W = 32, STAR = 16, END = 6,
     SIGN = 14, SIGN_X = 8, GROUP_X = 28, GROUP_BG = { 0.16, 0.1, 0.04, 0.85 },
+    ABILITY_RING = { 0.55, 0.55, 0.6 },   -- a boss's ability: the spell's icon in this ring (F-352)
     PIECE_X = 22, FOLD_OUT = 3,   -- a set token's pieces stand in by PIECE_X; its sign over the icon's corner (F-295)
     ZOOM = 0.9,                -- the model's portrait zoom (head and shoulders; only a client without pictures)
     FACE_INSET = 2,            -- the round picture inside the ring (D-193)

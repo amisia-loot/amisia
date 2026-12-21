@@ -1,9 +1,11 @@
--- The quests page (Pages/Quests.lua): the head (zone pick, search), the status and filter chips,
--- zone rows that fold, quest rows with level, status or reason, chain progress and the best
--- reward's mark, a click opening the chain and the rewards, the waypoint button, the empty texts,
--- the layout at 602 x 478 and the command.
+-- The quests page (Pages/Quests.lua): the head (zone pick, search, "Filter", "Aufräumen"), the box "Was
+-- jetzt?" (ready, log, nearby, F-353), the help line of the first open, the groups "Im Log" > "Verfügbar in
+-- <Zone>" > other zones that fold, quest rows with level, status or reason, chain progress, XP, the rewards'
+-- icons, the arrow and the diamond, the menu "Filter", a click opening the quest view (F-349), the empty
+-- texts, the layout at 602 x 478 and the command.
 local function plain(t) return (tostring(t or ""):gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
+local T = NS.Theme
 
 STUB.class, STUB.level, STUB.faction = "WARRIOR", 12, "Alliance"
 _G.UnitRace = function() return "Mensch", "Human", 1 end
@@ -48,33 +50,88 @@ local function texts()
     end
     return out
 end
+local B = f.box
+-- the menu "Filter": its shown entries, a click on the one whose word holds part
+local function menuTexts()
+    local out = {}
+    for _, b in ipairs(AmisiaMenu.buttons) do if b:IsShown() then out[#out + 1] = (b.label:GetText():gsub("|t ", "|t")) end end
+    return out
+end
+local function pick(part)
+    if not (AmisiaMenu and AmisiaMenu:IsShown() and AmisiaMenu.owner == f.filter) then f.filter:Click() end
+    for _, b in ipairs(AmisiaMenu.buttons) do
+        if b:IsShown() and has(plain(b.label:GetText()), part) then
+            b:Click()
+            return
+        end
+    end
+    error("no menu entry " .. part)
+end
+local function checked(part)
+    f.filter:Click()
+    local on
+    for _, t in ipairs(menuTexts()) do
+        if has(plain(t), part) then on = has(t, "ReadyCheck-Ready") end
+    end
+    AmisiaMenu:Hide()
+    return on
+end
 local function rowOf(part)
     for _, r in ipairs(f.list.rows) do
         if r:IsShown() and has(plain(r.title:GetText()), part) then return r end
     end
 end
 
--- defaults: open and in the log, for me; zones by name
-assert(f.show.open.on and f.show.active.on and not f.show.locked.on and not f.show.done.on and f.mine.on)
+-- defaults: open and in the log, for me; the player's zone first ("Verfügbar in"), then the others by name
+assert(checked("Annehmbar") and checked("Im Log") and not checked("Gesperrt") and not checked("Erledigt") and checked("Nur für mich"))
 local t = texts()
-assert(t[1] == "- Wald von Elwynn (1)" and t[2] == "  Kobold Camp Cleanup [0/3]", t[1] .. " / " .. tostring(t[2]))
-assert(t[3] == "- Westfall (1)" and t[4] == "  Found a Note", table.concat(t, " | "))
+assert(t[1] == "- Verfügbar in Wald von Elwynn (1)" and t[2] == "Kobold Camp Cleanup [0/3]", t[1] .. " / " .. tostring(t[2]))
+assert(t[3] == "- Westfall (1)" and t[4] == "Found a Note", table.concat(t, " | "))
+-- the first open: one line of help instead of the counts, until the page was hidden once
+local HELP = "Hier findest du jede Quest für deine Figur: was als Nächstes dran ist, was du annehmen kannst und wohin du gehst."
+assert(plain(f.counts:GetText()) == HELP and not AmisiaDB.settings.questsPage.helpSeen, plain(f.counts:GetText()))
+NS.ShowPage("raid")
+assert(AmisiaDB.settings.questsPage.helpSeen, "seen once the page was hidden")
+NS.Dispatch("quests")
 assert(plain(f.counts:GetText()) == "0 im Log · 2 annehmbar · 3 gesperrt · 0 erledigt", plain(f.counts:GetText()))
-assert(plain(rowOf("Kobold").status:GetText()) == "annehmbar" and rowOf("Kobold").go:IsShown())
-assert(not rowOf("Found a Note").go:IsShown(), "an item start has no waypoint")
+assert(plain(rowOf("Kobold").status:GetText()) == "annehmbar" and rowOf("Kobold").way:IsShown() and rowOf("Kobold").map:IsShown())
+assert(not rowOf("Found a Note").way:IsShown() and not rowOf("Found a Note").map:IsShown(), "an item start has no waypoint")
 assert(has(plain(f.data:GetText()), "06.10.2026") and has(plain(f.data:GetText()), "6 Quests"))
+-- the box: nothing ready, nothing in the log, nothing to take near a level 12 (Kobold Camp Cleanup is too low)
+assert(plain(B.title:GetText()) == "Was jetzt?" and plain(B.ready:GetText()) == "Abgabebereit: 0" and plain(B.log:GetText()) == "Im Log: 0")
+assert(not B.ready:IsEnabled() and plain(B.nearHead:GetText()) == "Keine annehmbare Quest in deiner Nähe.", plain(B.nearHead:GetText()))
+assert(not B.near[1]:IsShown())
 
--- the locked chip: the reason in the row
-f.show.locked:Click()
-assert(f.show.locked.on and AmisiaDB.settings.questsPage.show.locked)
+-- the menu "Filter": the statuses and filters with a check mark, "Filter zurücksetzen" last
+f.filter:Click()
+local mt = menuTexts()
+assert(#mt == 8 and plain(mt[1]) == "Annehmbar" and has(mt[1], "ReadyCheck-Ready") and plain(mt[3]) == "Gesperrt"
+    and not has(mt[3], "ReadyCheck") and plain(mt[8]) == "Filter zurücksetzen", table.concat(mt, " | "))
+AmisiaMenu:Hide()
+-- locked: the reason in the row
+pick("Gesperrt")
+assert(AmisiaDB.settings.questsPage.show.locked and checked("Gesperrt"))
 assert(plain(rowOf("Investigate").status:GetText()) == "Vorquest fehlt: Kobold Camp Cleanup")
 assert(plain(rowOf("Westfall Stew").level:GetText()) == "14" and plain(rowOf("Westfall Stew").status:GetText()) == "ab Level 14")
--- an empty slot: the whole output's percent (D-54)
-assert(plain(rowOf("Skirmish").reward:GetText()):find("^%+[%d,]+%%$"), "the best reward's mark: " .. plain(rowOf("Skirmish").reward:GetText()))
+-- the rewards' icons: the upgrade framed green, its tooltip the item
+local sk = rowOf("Skirmish")
+assert(sk.rw[1]:IsShown() and sk.rw[1].id == 5001 and not sk.rw[2]:IsShown(), "one reward icon")
+local edge = sk.rw[1].edges[1].color
+assert(edge[1] == T.QUESTPAGE.UP[1] and edge[2] == T.QUESTPAGE.UP[2] and edge[4] == 1, "an upgrade framed green")
+sk.rw[1]:GetScript("OnEnter")(sk.rw[1])
+GameTooltip:Hide()
+-- the XP: as seen at this level, "~" when seen at another, nothing when never
+assert(plain(sk.xp:GetText()) == "", plain(sk.xp:GetText()))
+NS.QuestXP.Record(21, 650, 12)
+NS.Refresh()
+assert(plain(rowOf("Skirmish").xp:GetText()) == "650", plain(rowOf("Skirmish").xp:GetText()))
+NS.QuestXP.Record(15, 400, 30)
+NS.Refresh()
+assert(plain(rowOf("Investigate").xp:GetText()) == "~400", plain(rowOf("Investigate").xp:GetText()))
 assert(not rowOf("Horde Thing"), "only for me")
-f.mine:Click()
-assert(plain(rowOf("Horde Thing").status:GetText()) == "nur Horde")
-f.mine:Click()
+pick("Nur für mich")
+assert(plain(rowOf("Horde Thing").status:GetText()) == "nur Horde" and not checked("Nur für mich"))
+pick("Nur für mich")
 
 -- a click opens the quest view (F-349): the whole path of the open pre-quests, then rewards and needs
 rowOf("Skirmish"):Click()
@@ -161,18 +218,47 @@ assert(#needs >= 1 and needs[1].text == "ab Stufe 5" and needs[1].ok, tostring(n
 qs0.openNeeds = nil
 -- back to the list
 D.back:Click()
-assert(not qs0.open and f.listView:IsShown() and not f.view:IsShown() and f.zone:IsShown(), "the list again")
+assert(not qs0.open and f.listView:IsShown() and not f.view:IsShown() and f.zone:IsShown() and f.filter:IsShown(), "the list again")
 
--- the waypoint button
-rowOf("Kobold").go:Click()
+-- the arrow: the waypoint to the quest giver; the diamond: that and the world map
+rowOf("Kobold").way:Click()
+assert(NS.MapTarget() and NS.MapTarget().label == "Questgeber Marshal McBride")
+NS.MapClearTarget()
+rowOf("Kobold").map:Click()
 assert(NS.MapTarget() and NS.MapTarget().label == "Questgeber Marshal McBride")
 NS.MapClearTarget()
 
 -- a zone row folds
 rowOf("Wald von Elwynn"):Click()
-assert(AmisiaDB.settings.questsPage.collapsed[1429] and plain(texts()[1]) == "+ Wald von Elwynn (3)" and not rowOf("Kobold"))
+assert(AmisiaDB.settings.questsPage.collapsed[1429] and plain(texts()[1]) == "+ Verfügbar in Wald von Elwynn (3)" and not rowOf("Kobold"))
 rowOf("Wald von Elwynn"):Click()
 assert(rowOf("Kobold"))
+
+-- in the log and ready (F-353): the group "Im Log" first, the box counts them, its links open the quest
+-- and show the log alone
+STUB.questsActive[21] = true
+local keepDone2 = C_QuestLog.IsComplete
+C_QuestLog.IsComplete = function(q) return q == 21 end
+STUB.fire("QUEST_ACCEPTED", 21)
+NS.Refresh()
+t = texts()
+assert(t[1] == "- Im Log (1)" and has(t[2], "Skirmish at Echo Ridge") and t[3] == "- Verfügbar in Wald von Elwynn (2)", table.concat(t, " | "))
+assert(plain(rowOf("Skirmish").status:GetText()) == "abgabebereit", plain(rowOf("Skirmish").status:GetText()))
+assert(plain(B.ready:GetText()) == "Abgabebereit: 1" and B.ready:IsEnabled() and plain(B.log:GetText()) == "Im Log: 1")
+rowOf("Im Log"):Click()
+assert(AmisiaDB.settings.questsPage.collapsed.log and texts()[1] == "+ Im Log (1)" and not rowOf("Skirmish"), "the log's head folds")
+B.ready:Click()
+assert(AmisiaDB.settings.questsPage.open == 21 and f.view:IsShown(), "ready: its quest view")
+f.view.back:Click()
+B.log:Click()
+qs0 = AmisiaDB.settings.questsPage
+assert(qs0.show.active and not qs0.show.open and not qs0.show.locked and not qs0.collapsed.log, "the log alone")
+t = texts()
+assert(#t == 2 and t[1] == "- Im Log (1)", table.concat(t, " | "))
+C_QuestLog.IsComplete = keepDone2
+STUB.questsActive[21] = nil
+NS.Quests._reset()
+pick("Filter zurücksetzen")
 
 -- the zone pick: here (Northshire counts as Elwynn), then one zone
 f.zone.onPick("here")
@@ -189,11 +275,11 @@ assert(#t == 3 and has(t[2], "Investigate") and has(t[3], "Skirmish"), table.con
 assert(f.search:GetText() == "echo")
 NS.Dispatch("quests nichtsdergleichen")
 assert(#texts() == 0 and f.empty:IsShown() and has(f.empty:GetText(), "Keine Quests"))
--- the filters are chips: the help says "Status einschalten", and "Filter zurücksetzen" brings
--- every zone and status back, clears the search and keeps "Nur für mich"
-assert(has(f.empty:GetText(), "weitere Status einschalten") and not has(f.empty:GetText(), "Häkchen"), f.empty:GetText())
+-- the filters are behind "Filter": the help names it, and "Filter zurücksetzen" brings every zone and
+-- status back, clears the search and keeps "Nur für mich"
+assert(has(f.empty:GetText(), "Unter \"Filter\" weitere Status einschalten") and not has(f.empty:GetText(), "Häkchen"), f.empty:GetText())
 assert(f.reset:IsShown() and f.reset:GetText() == "Filter zurücksetzen")
-f.chains:Click()
+pick("Reihen")
 f.reset:Click()
 local qs = AmisiaDB.settings.questsPage
 assert(qs.search == "" and qs.zone == "all" and not qs.chains and qs.mine and qs.show.open and qs.show.locked and qs.show.done, "reset")
@@ -201,12 +287,12 @@ assert(f.search:GetText() == "" and #texts() > 0 and not f.empty:IsShown() and n
 qs.show = { open = true, active = true, locked = false, done = false }
 NS.Dispatch("quests")
 assert(#texts() > 0 and not f.empty:IsShown())
--- a status chip starts the list at the top again, as the other filters do
+-- a status starts the list at the top again, as the other filters do
 -- (the list key: a new key sets the offset to 0; the few rows here clamp it anyway)
 local key0 = f.listKey
-f.show.locked:Click()
-assert(f.listKey ~= key0 and f.list.offset == 0, "a status chip resets the scroll offset")
-f.show.locked:Click()
+pick("Gesperrt")
+assert(f.listKey ~= key0 and f.list.offset == 0, "a status resets the scroll offset")
+pick("Gesperrt")
 
 -- F-348, F-349: ns.ShowQuest (a quest source clicked in the gear planner) opens its view, its reward marked
 NS.ShowPage("raid")
@@ -226,15 +312,22 @@ NS.Dispatch("quests")
 -- the layout
 local L = dofile(ADDON_DIR .. "/../tests/layout.lua")(f, 602, 478)
 local r1 = f.list.rows[2]
-L.row("head", f.zone, f.search)
-L.row("chips", f.show.open, f.show.active, f.show.locked, f.show.done, f.chains, f.upgrades, f.mine)
-L.row("columns", f.head.title, f.head.level, f.head.status, f.head.reward, f.head.go)
-L.row("row", r1.title, r1.level, r1.status, r1.reward, r1.go)
+L.row("head", f.zone, f.search, f.filter, f.clean)
+L.row("columns", f.head.level, f.head.title, f.head.status, f.head.xp, f.head.reward)
+L.row("row", r1.level, r1.title, r1.status, r1.xp, r1.rw[1], r1.rw[2], r1.rw[3], r1.way, r1.map)
 L.row("list", f.list, f.list.bar)
 L.inside("list bar", f.list.bar)
-L.column("page", f.zone, f.show.open, f.counts, f.head.title, f.list)
+L.column("page", f.zone, f.box, f.counts, f.head.title, f.list)
+L.inside("box", f.box)
+L.row("box head", B.title, B.ready, B.log)
+L.column("box rows", B.rows[1], B.rows[2], B.rows[3], B.rows[4])
+for i = 1, 4 do L.inside("box row " .. i, B.rows[i]) end
+L.row("nearby", B.near[1], B.near[2], B.near[3])
+L.inside("nearby 3", B.near[3])
 assert(f.hint.isHelp and f.data.isHelp)
-for _, fs in ipairs({ f.counts, f.head.reward, f.head.go }) do L.fits(fs) end
+for _, fs in ipairs({ f.counts, f.head.level, f.head.xp, f.head.reward }) do L.fits(fs) end
+f.counts:SetText(HELP)
+L.fits(f.counts)
 -- the goals as lines for the dungeon quests' cards (F-349 decision 4)
 local gl = NS.QuestSteps.GoalLines(21)
 assert(gl[1] == "Töte Kobold Vermin · Wald von Elwynn 45, 30 (+1 Ort)" and #gl == 3, tostring(gl[1]))
@@ -248,8 +341,63 @@ L.inside("view list bar", V.list.bar)
 
 V.back:Click()
 
+-- "In deiner Nähe annehmbar" (F-353): the open quests for me from 8 levels below up to mine, nearest first (the
+-- same continent), then by level, at most five; a click opens the quest view
+STUB.maps[1429].world = { 0, 0, 0, 1000, 1000 }
+STUB.maps[425].world = { 0, 400, 300, 200, 200 }
+STUB.maps[1436].world = { 0, -1000, 0, 1000, 1000 }
+STUB.maps[1411] = { name = "Durotar", mapType = 3, world = { 1, 0, 0, 1000, 1000 } }
+STUB.place.map = 1429
+STUB.map.pos = { x = 0.5, y = 0.5 }
+STUB.level = 20
+local keepData = NS.QUEST_DATA
+NS.QUEST_DATA = { built = "2026-10-06", source = "test", count = 9, Z = {}, N = {},
+    Q = {
+        [901] = "1429;Near Low;14;A;0;0;0;0;1429:5000:5100;O;;;;",     -- 10 yd, level 14
+        [902] = "1429;Near High;19;A;0;0;0;0;1429:5000:5100;O;;;;",    -- 10 yd, level 19: before Near Low
+        [903] = "1429;Far;15;A;0;0;0;0;1429:9000:9000;O;;;;",
+        [904] = "1429;Middle;16;A;0;0;0;0;1429:6000:5000;O;;;;",
+        [905] = "1436;West;17;A;0;0;0;0;1436:5000:5000;O;;;;",
+        [906] = "1411;Other Continent;18;A;0;0;0;0;1411:5000:5000;O;;;;",
+        [907] = "1429;Too Low;11;A;0;0;0;0;1429:5000:5000;O;;;;",
+        [908] = "1429;Too High;21;A;0;0;0;0;1429:5000:5000;O;;;;",
+        [909] = "1429;Horde Near;18;H;0;0;0;0;1429:5000:5000;O;;;;",
+        [910] = "1429;Sixth;12;A;0;0;0;0;1429:8000:8000;O;;;;",
+    },
+}
+NS.Quests._reset()
+NS.Dispatch("quests")
+local now = NS.Quests.WhatNow()
+local order = {}
+for _, e in ipairs(now.near) do order[#order + 1] = e.qid end
+assert(table.concat(order, ",") == "902,901,904,910,903", table.concat(order, ","))
+assert(now.lo == 12 and now.hi == 19)
+assert(plain(B.nearHead:GetText()) == "In deiner Nähe annehmbar: 5 (Stufe 12-19)", plain(B.nearHead:GetText()))
+assert(plain(B.near[1]:GetText()) == "Near High (St. 19)" and B.near[5]:IsShown() and not B.near[6]:IsShown(), plain(B.near[1]:GetText()))
+B.near[1]:GetScript("OnEnter")(B.near[1])
+GameTooltip:Hide()
+B.near[2]:Click()
+assert(AmisiaDB.settings.questsPage.open == 901 and f.view:IsShown(), "a nearby quest opens its view")
+f.view.back:Click()
+-- kept: the same state and place ask nothing again
+local parsed = 0
+local keepParse = NS.Map.ParsePoints
+NS.Map.ParsePoints = function(...) parsed = parsed + 1 return keepParse(...) end
+NS.Quests.WhatNow()
+assert(parsed == 0, "kept per state and place: " .. parsed)
+NS.Map.ParsePoints = keepParse
+-- without a position: those of the player's zone
+STUB.map.pos = nil
+NS.Quests._reset()
+now = NS.Quests.WhatNow()
+assert(#now.near == 5 and now.near[1].yards == nil, tostring(#now.near))
+NS.QUEST_DATA = keepData
+STUB.level, STUB.place.map = 12, 425
+NS.Quests._reset()
+NS.Dispatch("quests")
+
 -- the switch takes the page away
 NS.Set("quests.enabled", false); STUB.tick(0)
 assert(NS.CurrentPage() ~= "quests", "the page closes")
 NS.Set("quests.enabled", true)
-print("quests page: rows, chips, chain, waypoint, zones, search, layout")
+print("quests page: box, groups, rows, filter menu, help, chain, waypoint, zones, search, layout")

@@ -1,4 +1,4 @@
--- The reward tiles of a dungeon quest (Pages/Dungeons.lua fillRewards): a reward that is no upgrade
+-- The reward tiles of a dungeon quest (Pages/Dungeons.lua fillTile): a reward that is no upgrade
 -- says nothing about the worn item; it never reads "Platz leer" while that slot is filled. An upgrade
 -- still names what it replaces.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
@@ -35,18 +35,20 @@ NS.Gear._reset()
 NS.BisBump()
 
 AmisiaDB.settings.bis = AmisiaDB.settings.bis or {}
-AmisiaDB.settings.bis.dpart = "bosses"
+AmisiaDB.settings.bis.dpart = "quests"
 NS.ShowDungeon("deadmines")
 local B = NS.PageFrame("dungeons")
-B.plan:Click()
-local V = B.pathView
+-- unfolded (F-350): the reward tiles under the quest
 local row
-for _, r in ipairs(V.list.rows) do if r:IsShown() and r.item and r.item.qid == 600 then row = r end end
+for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.qid == 600 then row = r end end
 assert(row, "the quest row")
 row:Click()
+local tiles
+for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.kind == "tiles" then tiles = r end end
+assert(tiles, "the tiles row")
 local subs = {}
 for i = 1, 2 do
-    local b = V.rewards[i]
+    local b = tiles.tiles[i]
     assert(b and b:IsShown(), "two reward tiles")
     subs[b.id] = plain(b.sub:GetText())
 end

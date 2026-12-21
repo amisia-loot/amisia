@@ -3,6 +3,7 @@
     python3 tools/build.py data [--sv FILE] [--wago DIR] [--att DIR] [--refresh-att]
     python3 tools/build.py tables [--version V] [--tables T ...]
     python3 tools/build.py questie
+    python3 tools/build.py bossdb
     python3 tools/build.py wowsims
     python3 tools/build.py web [--site SITE] [--limit N] [--parse]
     python3 tools/build.py sources [--only NAME]
@@ -31,6 +32,10 @@ questie  downloads QuestieDB's WoW Forever data (data/Forever/*.lua, LICENSE.md,
          QuestieDB's GitHub repository, GPL-3.0, D-157) through the GitHub API into ~/addons/_cache/questiedb
          (tools/questie_data.py), one request at a time. data reads that cache only and never downloads it;
          without it the gear build has no QuestieDB sources.
+bossdb   downloads the bosses' spell sources (F-352, D-256): CMaNGOS classic-db's Full_DB dump (GPL-3.0), the
+         ScriptDevAI scripts of cmangos/mangos-classic (GPL-2.0-or-later, spell numbers only) and MyBossSuite's
+         Warcraft Logs files (GPL-3.0) through the GitHub API into ~/addons/_cache/bossdb (tools/boss_db.py), one
+         request at a time; by hand. data reads that cache only; without it the bosses have no spells.
 wowsims  downloads the WoWSims presets for WoW Forever (ui/specs/*/*/presets.ts, the classes' *_ep.ts, the gear_sets,
          proto/common.proto, the item database assets/database/db.json (F-346), LICENSE of github.com/wowsims/forever,
          MIT, F-230, F-239, D-161) through the GitHub API
@@ -290,6 +295,8 @@ def data_steps(sv=None, wago=WAGO, refresh_att=False):
         ('scan archive', 'build_scan_archive.py', ['update', '--wago', wago] + sv_args, None, None),
         # the dungeon facts first: the gear build places dungeon sources by them
         ('dungeons', 'build_dungeons.py', ['--wago', wago] + sv_args, [('LFGDungeons', 'AreaTable')], []),
+        # the bosses' spells (F-352): the dungeon facts' NPCs, the boss spell cache, the client's spell tables
+        ('boss spells', 'build_boss_spells.py', ['--wago', wago], ['SpellName', 'SpellMisc', 'SpellEffect'], 'skip'),
         ('gear', 'build_gear.py', ['--wago', wago] + sv_args + (['--refresh-att'] if refresh_att else []), None, None),
         ('map', 'build_map.py', ['--wago', wago] + sv_args, None, None),
         ('dungeon quests', 'build_dungeonquests.py', ['--wago', wago] + sv_args, None, None),
@@ -404,6 +411,12 @@ def cmd_tables(args):
 def cmd_questie(args):
     """QuestieDB's Forever data into its cache (tools/questie_data.py, D-157); data never downloads it."""
     rc, _ = run([sys.executable, os.path.join(ROOT, 'tools', 'questie_data.py')])
+    return rc
+
+
+def cmd_bossdb(args):
+    """The bosses' spell sources into their cache (tools/boss_db.py, F-352, D-256); data never downloads them."""
+    rc, _ = run([sys.executable, os.path.join(ROOT, 'tools', 'boss_db.py')])
     return rc
 
 
@@ -1037,6 +1050,8 @@ def main(argv=None):
     tb.add_argument('--locale', default=None, choices=('enUS', 'deDE'),
                     help='string columns in this language (deDE: DungeonEncounter for the boss matching of the NPC scan, D-104)')
     sub.add_parser('questie', help='download QuestieDB\'s Forever data into ~/addons/_cache/questiedb (tools/questie_data.py, D-157)')
+    sub.add_parser('bossdb', help='download the bosses\' spell sources (CMaNGOS classic-db, mangos-classic, MyBossSuite) into '
+                                  '~/addons/_cache/bossdb (tools/boss_db.py, D-256)')
     sub.add_parser('wowsims', help='download the WoWSims Forever presets into ~/addons/_cache/wowsims (tools/wowsims_weights.py, D-161)')
     wb = sub.add_parser('web', help='fetch and parse the fan sites\' item pages for the items without a source '
                                     '(tools/web_sources.py, D-157 step 2)')
@@ -1088,7 +1103,7 @@ def main(argv=None):
         os.environ['AMISIA_BUILD_VENV'] = '1'
         rest = sys.argv[1:] if argv is None else list(argv)
         os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__)] + rest)
-    return {'data': cmd_data, 'tables': cmd_tables, 'questie': cmd_questie, 'wowsims': cmd_wowsims, 'web': cmd_web, 'sources': cmd_sources, 'diff': cmd_diff, 'check': cmd_check, 'snapshots': cmd_snapshots, 'release': cmd_release,
+    return {'data': cmd_data, 'tables': cmd_tables, 'questie': cmd_questie, 'bossdb': cmd_bossdb, 'wowsims': cmd_wowsims, 'web': cmd_web, 'sources': cmd_sources, 'diff': cmd_diff, 'check': cmd_check, 'snapshots': cmd_snapshots, 'release': cmd_release,
             'github-release': cmd_github_release,
             'testlist': cmd_testlist, 'tested': cmd_tested, 'errors': cmd_errors, 'perf': cmd_perf, 'tocs': cmd_tocs,
             'whatsnew': cmd_whatsnew}[args.cmd](args)

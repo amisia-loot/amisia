@@ -19,6 +19,7 @@ Data\DungeonArt.lua
 Data\DungeonMaps.lua
 Data\NavAnchors.lua
 Data\TierTokens.lua
+Data\BossSpellData.lua
 Gear\QuestFacts.lua
 Gear\TierTokens.lua
 Gear\Dungeons.lua
@@ -37,6 +38,7 @@ Gear\Routes.lua
 Gear\RouteMap.lua
 Gear\DungeonNotes.lua
 Gear\BossMarks.lua
+Gear\BossSpells.lua
 Gear\PosSolve.lua
 Gear\PosFloor.lua
 Gear\PosTrack.lua

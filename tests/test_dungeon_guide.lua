@@ -227,25 +227,24 @@ card(1):Click()
 B.parts.quests:Click()
 assert(B.header.ButtonText:GetText() == "Quests")
 local qrow
-for _, r in ipairs(B.detail.rows) do if r.item and r.item.kind == "quest" and r.item.qid == 99001 then qrow = r end end
-assert(qrow and plain(qrow.slot:GetText()) == "18 (ab 14)" and has(plain(qrow.rate:GetText()), "Thane Giver, Westfall 56, 48"),
-    qrow and plain(qrow.rate:GetText()))
--- the mark in front (F-134): a pre-quest is open, so the grey "!"
-assert(has(qrow.name:GetText(), "AvailableQuestIcon") and has(qrow.name:GetText(), ":110:110:110|t"), qrow.name:GetText())
+for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.kind == "quest" and r.item.qid == 99001 then qrow = r end end
+-- the level in its colour before the title (F-350); its next step, the root, can be taken: "Verfügbar" and the "!"
+assert(qrow and plain(qrow.title:GetText()) == "18  " .. qrow.item.q.title, qrow and plain(qrow.title:GetText()))
+assert(qrow.item.group == "open" and has(qrow.mark.texture, "AvailableQuestIcon"), tostring(qrow.mark.texture))
 -- the quest path's progress: the root and the detour to do, then the quest (F-135)
-assert(plain(qrow.way:GetText()) == "Weg 0/3", plain(qrow.way:GetText()))
+assert(has(plain(qrow.sub:GetText()), "Teil 1 von 3") and has(plain(qrow.sub:GetText()), "Root Giver"), plain(qrow.sub:GetText()))
 WorldMapFrame:Hide()
 qrow:Click()
-assert(B.pathView:IsShown() and not B.detail:IsShown() and not B.table:IsShown() and not B.back:IsShown(), "a click on a quest opens its quest path")
+assert(qrow.sel:IsShown() and B.qlist:IsShown() and not B.pathView:IsShown(), "a click on a quest unfolds it")
 assert(NS.MapTarget() == nil and not WorldMapFrame:IsShown(), "the click itself opens no map")
--- "Nächsten Schritt auf der Karte": the giver of the first open step (the root quest)
-B.pathView.map:Click()
+-- the diamond: the giver of the first open step (the root quest) on the world map
+qrow.map:Click()
 assert(NS.MapTarget() and NS.MapTarget().label == "Questgeber Root Giver", NS.MapTarget() and NS.MapTarget().label)
 assert(WorldMapFrame:IsShown() and WorldMapFrame:GetMapID() == 1436, "the world map on the giver's zone")
 WorldMapFrame:Hide()
 NS.MapClearTarget()
-B.pathView.back:Click()
-assert(not B.pathView:IsShown() and B.detail:IsShown() and not B.table:IsShown() and B.back:IsShown(), "back to the quests of the detail view")
+qrow:Click()
+assert(not qrow.sel:IsShown() and not B.table:IsShown() and B.back:IsShown(), "folded again, the detail view")
 local Lay = dofile(ADDON_DIR .. "/../tests/layout.lua")(B, 602, 478)
 Lay.row("parts", B.parts.bosses, B.parts.map, B.parts.quests, B.parts.wish, B.way)
 B.back:Click()

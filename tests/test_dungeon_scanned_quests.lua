@@ -113,14 +113,15 @@ NS.BisBump()
 assert(questOf(95262).scanned, "and back without the observation")
 
 ---------------------------------------------------------------------------
--- the page: the row's tooltip and the quest path card
+-- the page: the row's tooltip and the unfolded quest
 ---------------------------------------------------------------------------
 AmisiaDB.settings.bis = AmisiaDB.settings.bis or {}
 AmisiaDB.settings.bis.dpart = "quests"
 NS.ShowDungeon("deadmines")
 local B = NS.PageFrame("dungeons")
 local rows = {}
-for _, r in ipairs(B.detail.rows) do if r.item and r.item.qid then rows[r.item.qid] = r end end
+B.qlist:Fit(20)
+for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.kind == "quest" and r.item.qid then rows[r.item.qid] = r end end
 assert(rows[95262] and rows[95454] and not rows[95309], "rows for the quests of the own faction")
 local tipLines, addLine0, addDouble0 = {}, GameTooltip.AddLine, GameTooltip.AddDoubleLine
 GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = t end
@@ -132,17 +133,27 @@ assert(not has(tip, L["Start: %s"]:format("")), "no empty start line: " .. tip)
 assert(has(tip, L["Nur aus dem Quest-Scan: Questgeber und Ort noch unbekannt"]), tip)
 assert(has(tip, "~6050") and has(tip, L["aus dem Quest-Scan, geschätzt"]), tip)
 rows[95262].scripts.OnLeave(rows[95262])
+-- unfolded (F-350): "Ort" says it is unknown, without an arrow; the step's tooltip names the scan and the unknown
+-- hand-in
 rows[95262]:Click()
-local V = B.pathView
-assert(V:IsShown() and V.cards[1]:IsShown())
-local c = V.cards[1]
-local texts = {}
-for _, ln in ipairs(c.lines) do if ln.value:IsShown() then texts[#texts + 1] = plain(ln.value:GetText()) end end
-local all = table.concat(texts, "\n")
-assert(has(all, L["Ort unbekannt; Amisia lernt ihn, sobald du die Quest siehst"]) and has(all, L["noch unbekannt"]), all)
-assert(has(all, L["nur aus dem Quest-Scan"]), all)
-assert(not c.lines[1].btn:IsShown(), "no map button without a place")
-V.back:Click()
+local place, step
+for _, r in ipairs(B.qlist.rows) do
+    if r:IsShown() and r.item and r.item.row and r.item.row.qid == 95262 then
+        if r.item.kind == "info" and not place then place = r end
+        if r.item.kind == "step" then step = r end
+    end
+end
+assert(has(plain(place.text:GetText()), L["Ort unbekannt; Amisia lernt ihn, sobald du die Quest siehst"]), plain(place.text:GetText()))
+assert(not place.way:IsShown(), "no arrow without a place")
+assert(has(plain(step.s2:GetText()), L["nur aus dem Quest-Scan"]) and not step.way:IsShown(), plain(step.s2:GetText()))
+tipLines = {}
+GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = t end
+GameTooltip.AddDoubleLine = function(_, l, r) tipLines[#tipLines + 1] = tostring(l) .. " | " .. tostring(r) end
+step.scripts.OnEnter(step)
+GameTooltip.AddLine, GameTooltip.AddDoubleLine = addLine0, addDouble0
+tip = table.concat(tipLines, "\n")
+assert(has(tip, L["noch unbekannt"]) and has(tip, L["nur aus dem Quest-Scan"]), tip)
+rows[95262]:Click()
 
 NS.DUNGEON_QUESTS = realQuests
 NS.BisBump()

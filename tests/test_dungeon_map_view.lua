@@ -21,8 +21,11 @@ end
 
 local thanes
 for _, e in ipairs(NS.DUNGEON_FACTS.list) do if e.key == "thanes" then thanes = e end end
-local keep = { maps = thanes.maps, enc = thanes.enc, data = NS.Data("DUNGEON_MAPS"), killed = NS.Runs.Killed, show = NS.ShowDungeonBoss }
+local keep = { maps = thanes.maps, enc = thanes.enc, lv = thanes.lv, data = NS.Data("DUNGEON_MAPS"), killed = NS.Runs.Killed, show = NS.ShowDungeonBoss }
 thanes.maps, thanes.enc = nil, { 11, 12, 13, 14 }
+-- the bosses' levels (F-351): boss 2 three above the own level 20 (orange), boss 3 a skull, boss 4 unknown
+thanes.lv = { 18, 23, -1, 0 }
+STUB.level = 20
 assert(#thanes.order >= 4)
 -- bosses 2 and 3 all but at one place, boss 4 alone, one without a name; boss 1 has no spot
 NS.DUNGEON_MAPS = { [3065] = {
@@ -75,10 +78,33 @@ assert(select(2, color(b3.port.ring)) == T.GOLD[2], "the others in the plain gol
 assert(b2:GetFrameLevel() > b3:GetFrameLevel(), "over the others")
 assert(b2.tip:find("Nächster Boss", 1, true) and not b3.tip:find("Nächster Boss", 1, true) and b3.tip:find("Classic", 1, true))
 assert(b4.tip:find("Hier begann der Kampf", 1, true) and not b4.tip:find("Classic", 1, true), "a place seen in Forever says so")
--- killed: grey, under the others, the next one moves on
+-- each boss its number in the game's order at the lower right corner, its level above it in its colour (F-351)
+local function badge(p) return p.over end
+assert(badge(b2):IsShown() and badge(b2).num:GetText() == "2" and badge(b3).num:GetText() == "3" and badge(b4).num:GetText() == "4")
+assert(badge(b2).bg:IsShown() and badge(b2).bg.points.CENTER.rel == b2 and badge(b2).bg.points.CENTER.relPoint == "BOTTOMRIGHT")
+assert(badge(b2).bg._w == S.BADGE and badge(b2).bg._h == S.BADGE, "one digit: a round bubble")
+assert(badge(b2).level:GetText() == "St. 23" and badge(b2).level:IsShown() and badge(b2).plate:IsShown())
+assert(badge(b2).level.points.BOTTOM.rel == b2 and badge(b2).level.points.BOTTOM.relPoint == "TOP", "above the portrait")
+local LV = T.GIVER_PIN.LEVEL
+assert(badge(b2).level.textColor[1] == LV.orange[1] and badge(b2).level.textColor[2] == LV.orange[2], "three above: orange")
+assert(badge(b3).level:GetText() == "St. ??" and badge(b3).level.textColor[2] == LV.red[2], "a skull boss: ?? in red")
+assert(not badge(b4).level:IsShown() and not badge(b4).plate:IsShown() and badge(b4).num:IsShown(), "an unknown level: none")
+assert(b2.tip:find("Stufe 23", 1, true) and b3.tip:find("Stufe ??", 1, true) and not b4.tip:find("Stufe", 1, true))
+assert(not badge(un):IsShown() or not badge(un).num:IsShown(), "a nameless spot: no number")
+assert(not ent.over or not ent.over:IsShown(), "the entrance: no badges")
+assert(not badge(b2).done:IsShown(), "alive: no check")
+assert(badge(b2):GetFrameLevel() > b2.port.top:GetFrameLevel(), "over the ring")
+STUB.level = 26
+V.Show(v, "thanes")
+assert(badge(b2).level.textColor[2] == LV.green[2], "three below: green")
+STUB.level = 20
+-- killed: grey, under the others, the next one moves on; the green check at the lower left corner
 KILLED = { [1] = true, [2] = true }
 V.Show(v, "thanes")
 assert(b2.killed and b2.port.dim and b2.port.face.desaturated and not b2.isNext and b2.size == S.BOSS, "killed: grey")
+assert(badge(b2).done:IsShown() and badge(b2).done.texture == S.DONE_TEX and badge(b2).done.points.CENTER.relPoint == "BOTTOMLEFT"
+    and not badge(b3).done:IsShown(), "killed: the green check")
+assert(badge(b2).num:GetText() == "2" and badge(b2).level:IsShown(), "number and level stay")
 assert(b2.tip:find("In diesem Lauf getötet", 1, true) and b3.isNext and b2:GetFrameLevel() < b4:GetFrameLevel())
 b2.scripts.OnEnter(b2)
 assert(color(b2.port.ring) == S.OVER[1], "bright under the mouse")
@@ -202,6 +228,7 @@ V.Show(m, "thanes", 2)
 assert(m.floor == 2 and v.floor == 1 and m.zoom == 1 and v.zoom == 3 and v.tileMap == m.tileMap, "two views, one map")
 V.Show(m, "thanes", 1)
 assert(mark(m, 2).size == S.SMALL.NEXT and mark(m, 4).size == S.SMALL.BOSS and mark(v, 4).size == S.BOSS)
+assert(mark(m, 3).over.bg._h == S.SMALL.BADGE and mark(m, 3).over.num:GetText() == "3", "the small map: the smaller bubble")
 -- a kill: the small one hears of it by itself
 KILLED = { [1] = true, [2] = true }
 NS.Fire("RUN")
@@ -213,6 +240,8 @@ NS.Fire("SETTING", "dungeonmap.portraits", false)
 local sk = mark(v, 2)
 assert(not sk.port:IsShown() and not sk.back:IsShown() and sk.icon:IsShown() and sk.icon.desaturated
     and sk.icon.texture:find("Skull", 1, true) and sk.size == T.DPART.MAP.SPOT)
+assert(sk.over:IsShown() and sk.over.num:GetText() == "2" and sk.over.done:IsShown() and sk.over.level:GetText() == "St. 23",
+    "the skulls keep number, level and check (F-351)")
 AmisiaDB.settings.dungeonmap = nil
 NS.Fire("SETTING", "dungeonmap.portraits", true)
 assert(mark(v, 2).port:IsShown() and not mark(v, 2).icon:IsShown())
@@ -226,7 +255,7 @@ V.SetPlayer(v, { x = 1, y = 1, r = 1 })
 assert(not v.me:IsShown(), "no point without a map")
 V.Show(v, nil)
 
-thanes.maps, thanes.enc = keep.maps, keep.enc
+thanes.maps, thanes.enc, thanes.lv = keep.maps, keep.enc, keep.lv
 NS.DUNGEON_MAPS = keep.data
 
 -- the shipped data: every instance of the facts with a map shows on every floor, its marks whole in the room and

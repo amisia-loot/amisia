@@ -1,9 +1,9 @@
 -- The run planner of the dungeon journal (F-139, Gear/Dungeons.lua and UI/Pages/Dungeons.lua): the
 -- grey level of a quest, a quest's worth ("Muss", "Lohnt", "Kann weg", "Später"), the bosses in the
 -- game's order (DungeonData.lua) with the quests there, the stops before the run by zone (the own zone
--- first) and the route button that walks them, the turn-ins after the run, the run's XP in the image,
--- the level window, "statt <worn item>" and "beste Wahl" on the reward tiles, and the done steps at
--- the path's start folded to one line.
+-- first) and the route button that walks them, the turn-ins after the run; the part Quests' XP head (F-350),
+-- a quest's worth in its tooltip, "statt <worn item>" and "beste Wahl" on the reward tiles of an unfolded quest
+-- and its done steps marked.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function plain(t) return (tostring(t or ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local realQuests = NS.DUNGEON_QUESTS
@@ -139,19 +139,6 @@ B.plan:Click()
 local V = B.pathView
 assert(V:IsShown() and not B.bossView:IsShown() and not B.table:IsShown() and not B.back:IsShown(), "the run planner from the bosses part")
 assert(V.title:GetText() == "Dein Lauf" and V.info:GetText() == "4 offene Quests · 2 Halte vor dem Lauf", V.info:GetText())
-local first = V.list.rows[1]
-assert(first.item.kind == "run" and first.sel:IsShown() and plain(first.title:GetText()) == "Dein Lauf", "the first row")
-assert(first.sub:GetText() == "4 offen · 2 Halte", first.sub:GetText())
--- the image: the run's XP and the bar, the tooltip
-assert(has(V.art.run:GetText(), "Lauf: mind. +2300 EP"), V.art.run:GetText())
-assert(V.art.bar:IsShown() and math.abs(V.art.bar.cur:GetWidth() - 20) < 0.5 and math.abs(V.art.bar.gain:GetWidth() - 46) < 0.5,
-    V.art.bar.cur:GetWidth() .. " " .. V.art.bar.gain:GetWidth())
-local tip, addLine0 = {}, GameTooltip.AddLine
-GameTooltip.AddLine = function(_, t) tip[#tip + 1] = t end
-V.art.hot.scripts.OnEnter(V.art.hot)
-GameTooltip.AddLine = addLine0
-tip = table.concat(tip, "\n")
-assert(has(tip, "Jetzt: Stufe 16, 10 %") and has(tip, "Nach dem Lauf: Stufe 16, 33 %") and has(tip, "zählen nicht: 1"), tip .. "#" .. #tip)
 -- the body: the sections, the stops with "Karte", the boss track
 local texts, buttons = {}, 0
 for _, ln in ipairs(V.runLines) do
@@ -169,7 +156,6 @@ assert(buttons == 5, "a map button per stop before and after: " .. buttons)
 local labels = {}
 for _, fs in ipairs(V.runLabels) do if fs:IsShown() then labels[#labels + 1] = plain(fs:GetText()) end end
 assert(table.concat(labels, "|") == "Vor dem Lauf|Im Dungeon|Nach dem Lauf abgeben", table.concat(labels, "|"))
-assert(not V.nextBox:IsShown() and not V.pathLabel:IsShown(), "no quest parts in the run planner")
 -- the route: stop 1, then 2, then 1 again
 WorldMapFrame:Hide()
 NS.MapClearTarget()
@@ -183,56 +169,56 @@ NS.MapClearTarget()
 assert(has(B.hint:GetText(), "die Bosse in der Reihenfolge des Spiels"), B.hint:GetText())
 
 ---------------------------------------------------------------------------
--- the quest rows: worth word and bar; the quest view: level window, rewards, the folded done steps
+-- the part Quests (F-350): the XP head instead of the run's sum in the image; a quest's worth in its tooltip;
+-- unfolded: the rewards ("beste Wahl", "statt <worn item>", "Platz leer"), the done steps marked
 ---------------------------------------------------------------------------
-local jrows = {}
-for _, r in ipairs(V.list.rows) do if r:IsShown() and r.item and r.item.qid then jrows[r.item.qid] = r end end
-assert(plain(jrows[600].gain:GetText()) == "Muss" and jrows[600].worth:IsShown(), plain(jrows[600].gain:GetText()))
-assert(plain(jrows[620].gain:GetText()) == "Kann weg" and jrows[620].worth:GetWidth() < jrows[600].worth:GetWidth())
-assert(plain(jrows[630].gain:GetText()) == "Später" and plain(jrows[610].gain:GetText()) == "?")
-assert(has(plain(jrows[600].sub:GetText()), "+"), "the upgrade's gain moved into the second line")
-tip = {}
+V.back:Click()
+assert(not V:IsShown() and B.bossView:IsShown() and not B.table:IsShown() and not B.parts.quests.on, "back to the bosses part of the detail view it came from")
+B.parts.quests:Click()
+-- every open quest's XP (2000 + 300), those without a value counted
+assert(B.qhead.big:GetText() == "+2300 EP" and has(plain(B.qhead.count:GetText()), "4 Quests · 2 ohne EP-Wert"), plain(B.qhead.count:GetText()))
+assert(B.qhead.after:GetText() == "Nach diesen Quests: Stufe 16 > Stufe 16" and B.qhead.pct:GetText() == "33 % in Stufe 16", B.qhead.pct:GetText())
+local function rowOf(qid)
+    for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.kind == "quest" and r.item.qid == qid then return r end end
+end
+assert(rowOf(600) and rowOf(620), "the quest rows")
+local tip, addLine0 = {}, GameTooltip.AddLine
 GameTooltip.AddLine = function(_, t) tip[#tip + 1] = t end
 local addDouble0 = GameTooltip.AddDoubleLine
 GameTooltip.AddDoubleLine = function(_, a, b) tip[#tip + 1] = tostring(a) .. " = " .. plain(b) end
-jrows[600].scripts.OnEnter(jrows[600])
+rowOf(600).scripts.OnEnter(rowOf(600))
 GameTooltip.AddLine, GameTooltip.AddDoubleLine = addLine0, addDouble0
 tip = table.concat(tip, "\n")
 assert(has(tip, "Lohn: 20 % einer Stufe + ein Upgrade = Muss") and has(tip, "Aufwand: 1 offene Schritte, 1 Zonen draußen"), tip)
-jrows[600]:Click()
-assert(V.title:GetText() == "Brotherhood" and V.path ~= nil and V.plan == nil, tostring(V.title:GetText()) .. " " .. tostring(V.path) .. " " .. tostring(V.plan))
-assert(V.map:GetText() == "Nächsten Schritt auf der Karte", "the button is the path's again")
-for _, ln in ipairs(V.runLines) do assert(not ln.fs:IsShown(), "the run planner's lines are gone") end
-assert(V.lvl:IsShown() and plain(V.lvl.text:GetText()) == "ab 14 · grau ab 25 (noch 9)", plain(V.lvl.text:GetText()))
-assert(V.lvl.segs[1]:IsShown() and V.lvl.segs[2]:IsShown() and V.lvl.segs[3]:IsShown(), "too low, can be taken, grey")
--- the rewards: the best of several, what it replaces
-local sub = plain(V.rewards[1].sub:GetText())
-assert(has(sub, "beste Wahl") and has(sub, "statt Old Shirt") and has(plain(V.rewards[1].text:GetText()), "Westfall Vest"), sub)
-assert(not has(plain(V.rewards[2].sub:GetText()), "beste Wahl"), "only the best")
-assert(has(plain(V.rewards[2].sub:GetText()), "Platz leer") and not has(plain(V.rewards[2].sub:GetText()), "statt"), plain(V.rewards[2].sub:GetText()))
--- the two done steps at the start: one line; a click shows them, another folds them again
-assert(V.doneLine:IsShown() and plain(V.doneLine.text:GetText()) == "Schritte 1-2 erledigt · Klick: zeigen", plain(V.doneLine.text:GetText()))
-assert(not V.cards[1]:IsShown() and not V.cards[2]:IsShown() and V.cards[3]:IsShown(), "the done cards folded")
-V.doneLine:Click()
-assert(V.cards[1]:IsShown() and V.cards[2]:IsShown() and has(plain(V.doneLine.text:GetText()), "einklappen"))
-V.doneLine:Click()
-assert(not V.cards[1]:IsShown())
--- back to the run row: the quest parts go
-first = V.list.rows[1]
-first:Click()
-assert(V.plan ~= nil and not V.lvl:IsShown() and not V.doneLine:IsShown() and not V.rewards[1]:IsShown())
+rowOf(600):Click()
+B.qlist:Fit(20)
+local tiles, steps = {}, {}
+for _, r in ipairs(B.qlist.rows) do
+    if r:IsShown() and r.item and r.item.kind == "tiles" then tiles[#tiles + 1] = r end
+    if r:IsShown() and r.item and r.item.kind == "step" then steps[#steps + 1] = plain(r.s1:GetText()) end
+end
+assert(#tiles == 1 and tiles[1].tiles[1]:IsShown() and tiles[1].tiles[2]:IsShown(), "two rewards in one row")
+local sub = plain(tiles[1].tiles[1].sub:GetText())
+assert(has(sub, "beste Wahl") and has(sub, "statt Old Shirt") and has(plain(tiles[1].tiles[1].text:GetText()), "Westfall Vest"), sub)
+assert(not has(plain(tiles[1].tiles[2].sub:GetText()), "beste Wahl"), "only the best")
+assert(has(plain(tiles[1].tiles[2].sub:GetText()), "Platz leer") and not has(plain(tiles[1].tiles[2].sub:GetText()), "statt"), plain(tiles[1].tiles[2].sub:GetText()))
+assert(table.concat(steps, "|") == "1. Root  Erledigt|2. Middle  Erledigt|3. Brotherhood", table.concat(steps, "|"))
+rowOf(600):Click()
+B.parts.bosses:Click()
+B.plan:Click()
 
 -- the layout of the journal head with the route button
 local Lay = dofile(ADDON_DIR .. "/../tests/layout.lua")(B, 602, 478)
 Lay.row("run head", V.back, V.map)
 V.back:Click()
-assert(not V:IsShown() and B.bossView:IsShown() and not B.table:IsShown() and not B.parts.quests.on, "back to the bosses part of the detail view it came from")
 
 -- at the level cap only the upgrades count
 STUB.level, STUB.xp = 60, { 0, 0 }
 NS.BisBump()
 NS.ShowDungeonQuest("deadmines", "run")
-assert(V:IsShown() and not V.art.bar:IsShown(), "no XP bar at the cap")
+assert(V:IsShown() and V.title:GetText() == "Dein Lauf", "the run planner at the cap")
+V.back:Click()
+assert(B.qhead.after:GetText() == "Höchststufe" and not B.qhead.bar:IsShown(), "no XP bar at the cap")
 
 STUB.questsDone[601], STUB.questsDone[602] = nil, nil
 STUB.worn[5] = nil
@@ -241,4 +227,4 @@ AmisiaDB.questxp = {}
 NS.DUNGEON_QUESTS = realQuests
 NS.BisBump()
 AmisiaDB.settings.bis.dpart = "bosses"
-print("run planner: worth, grey level, bosses in order, stops by zone, route, run sum, level window, rewards, folded steps")
+print("run planner: worth, grey level, bosses in order, stops by zone, route, XP head, rewards, done steps")

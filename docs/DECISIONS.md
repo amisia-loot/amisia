@@ -7561,3 +7561,30 @@ Nutzers 2026-12-21 mit Bild vom Planer).
 Frostmaw). Neue Ziele kommen mit `build.py data`.
 **Durchgesetzt durch:** `tools/tests/test_build_quests.py` (test_questie_goals, test_spots_..., test_goals_go_into_...),
 `tests/test_quests_page.lua`, `tests/test_quest_steps.lua`, `tests/test_quest_path_page.lua`.
+
+## D-256 Fähigkeiten der Bosse: Zaubernummern aus offenen Emulator- und Log-Daten, Texte vom Spiel
+
+**Datum:** 2026-12-21
+**Entscheidung:** (F-352, Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md`, Nutzer 2026-12-21: "Passt, so
+bauen", Fragen 1-3) Das Dungeon-Journal zeigt je Boss die vier bis fünf wichtigsten Fähigkeiten.
+- **Nur Nummern im Addon:** `Data/BossSpellData.lua` hält je Boss-NPC die Zaubernummern mit dem Symbol; Name und Satz liefert
+  das Spiel (`C_Spell.GetSpellName`, `GetSpellDescription`) in seiner Sprache, mit ausgefüllten Zahlen.
+- **Quellen (neu, D-04):** CMaNGOS classic-db (GPL-3.0: EventAI-Zauber im Kampf, Zauberlisten, Vorlagen-Zauber), die
+  ScriptDevAI-Skripte von cmangos/mangos-classic (GPL-2.0-or-later, unter GPL-3.0 genutzt: nur die Nummern der `SPELL_*`, die
+  die KI eines Bosses benutzt, kein Code) und MyBossSuite (GPL-3.0, nur seine Dateien aus Warcraft-Logs-Auswertungen; seine
+  aus Bossmods anderer Lizenz gemachten bleiben draußen). Geholt mit `build.py bossdb` (GitHub-API, ein Abruf nach dem
+  anderen, Cache `~/addons/_cache/bossdb`); `build.py data` liest nur den Cache. Dazu `tools/boss_spells_hand.json`: nur, was
+  der Nutzer aus dem Spiel meldet, mit Vermerk, und es geht vor.
+- **Nicht:** DBM, BigWigs, LittleWigs (keine passende Lizenz), das Addon der Vorlage ("All Rights Reserved"), Wowhead. Kein
+  Mitschreiben im Spiel: Forever hält die Zauber fremder Einheiten geheim.
+- **Auswahl:** Nur Kampfzauber, die der Forever-Client kennt; weg mit passiven, "Schießen"/"Werfen", reinen Effekten
+  (Dummy, Auslöser, Skript) und zweiten Zaubern gleichen Namens. Rangfolge: Kontrolle 3; Verlangsamen, Beschwören,
+  Rückstoß, Fläche, Lebensschwelle 2; Schaden über Zeit, direkter Schaden (auch Waffenschaden), Heilung, Wut, andere
+  Aura, in Logs gesehen 1; Gleichstand in der Reihenfolge der Quellen.
+**Grund:** Der Nutzer will im Journal jedes Dungeons und Raids die wichtigsten Fähigkeiten sehen, "aus allen Quellen, die
+möglich sind". Der Client verbindet keine Kreatur mit ihren Zaubern (keine Journal-Tabellen auf Forever).
+**Folge:** Erster Bau: 200 von 268 Bossen mit Zaubern; die klassischen Dungeons fast ganz (ohne Kresh, Old Serra'kis,
+Viscous Fallout, Grubbis, Ambassador Flamelash, Theldren), Hyjal 13/13, Tiefengrabhügel 5/9; die neuen Forever-Dungeons
+keine ("Noch keine Fähigkeiten bekannt"). Forever-Änderungen an alten Bossen kennen die Quellen nicht.
+**Durchgesetzt durch:** `tools/tests/test_build_boss_spells.py`, `tests/test_boss_spells.lua`.
+

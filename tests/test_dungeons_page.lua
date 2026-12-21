@@ -151,29 +151,30 @@ assert(has(table.concat(texts, ","), "Ambosshelm|Kopf, Cloth|20 %"), table.conca
 -- the quests part: the item data's dungeon quests joined with the quest data's
 D.parts.quests:Click()
 assert(D.header.ButtonText:GetText() == "Quests" and D.parts.quests.on)
+-- the part's own list (F-350): the groups, one row per quest, the done one folded under "Erledigt"
 local qall = {}
-for _, e in ipairs(D.detail.items) do qall[#qall + 1] = e.kind .. ":" .. (e.text or e.id or "") end
+for _, e in ipairs(D.qlist.items) do qall[#qall + 1] = e.kind .. ":" .. (e.kind == "group" and e.key or e.text or e.id or "") end
 qall = table.concat(qall, ",")
-assert(has(qall, "quest:An Ancient Grudge") and has(qall, "quest:Done Already (erledigt)"), qall)
--- one row per quest (F-135): the rewards show in the quest path's head and the tooltip
+assert(has(qall, "quest:An Ancient Grudge") and has(qall, "group:done") and not has(qall, "quest:Done Already"), qall)
+-- one row per quest (F-135): the rewards show unfolded and in the tooltip
 assert(not has(qall, "reward:") and not has(qall, "pre:"), qall)
 local grudgeRow
-for _, e in ipairs(D.detail.items) do if e.text == "An Ancient Grudge" then grudgeRow = e end end
+for _, e in ipairs(D.qlist.items) do if e.text == "An Ancient Grudge" then grudgeRow = e end end
 local hasHelm = false
 for _, it in ipairs(grudgeRow.q.rewards) do if it.id == 505 then hasHelm = true end end
 assert(hasHelm and grudgeRow.path, "the reward stays with the quest")
 assert(not has(D.hint:GetText(), "fehlen"), "the quest data knows the thanes: " .. D.hint:GetText())
--- "Erledigte ausblenden" (F-134, quests.hideDone): off at first, the chip in the header's line
+-- "Erledigte ausblenden" (F-134, quests.hideDone): off at first, the switch under the XP head (F-350)
 assert(NS.Get("quests.hideDone") == false and D.hideDone:IsShown() and not D.hideDone.on and not D.doneEmpty:IsShown(), "off at first")
 local function questTexts()
     local out = {}
-    for _, e in ipairs(D.detail.items) do out[#out + 1] = e.text end
+    for _, e in ipairs(D.qlist.items) do out[#out + 1] = e.kind == "group" and ("[" .. e.key .. "]") or e.text end
     return table.concat(out, ",")
 end
 local allBefore, hintBefore = #(NS.DungeonQuests("thanes")), D.hint:GetText()
 D.hideDone:Click()
 assert(AmisiaDB.settings.quests.hideDone == true and D.hideDone.on, "the setting is saved")
-assert(has(questTexts(), "An Ancient Grudge") and not has(questTexts(), "Done Already"), questTexts())
+assert(has(questTexts(), "An Ancient Grudge") and not has(questTexts(), "[done]"), questTexts())
 -- the counts stay over all quests
 assert(#(NS.DungeonQuests("thanes")) == allBefore and D.hint:GetText() == hintBefore, D.hint:GetText())
 assert(not D.doneEmpty:IsShown(), "an open quest is left")
@@ -192,17 +193,18 @@ for _, q in ipairs(NS.DungeonQuests("thanes")) do
 end
 STUB.fire("QUEST_TURNED_IN", 96395)
 NS.Refresh()
-assert(#D.detail.items == 0 and D.doneEmpty:IsShown() and D.doneEmpty.title:GetText() == "Alle Quests erledigt (ausgeblendet).",
+assert(#D.qlist.items == 0 and D.doneEmpty:IsShown() and D.doneEmpty.title:GetText() == "Alle Quests erledigt (ausgeblendet).",
     tostring(D.doneEmpty.title:GetText()) .. "|" .. questTexts())
 assert(not has(D.hint:GetText(), "keine Quests") and #(NS.DungeonQuests("thanes")) == allBefore, D.hint:GetText())
 -- a quest that is no longer possible is not done: it stays
 local goneQ = NS.DungeonQuests("thanes")[1]
 goneQ.done, goneQ.gone = false, true
 NS.Refresh()
-assert(#D.detail.items == 1 and D.detail.items[1].q == goneQ and not D.doneEmpty:IsShown(), questTexts())
+-- (it waits under "Gesperrt", folded)
+assert(questTexts() == "[locked]" and not D.doneEmpty:IsShown(), questTexts())
 goneQ.done, goneQ.gone = true, nil
 NS.Refresh()
-assert(#D.detail.items == 0 and D.doneEmpty:IsShown(), questTexts())
+assert(#D.qlist.items == 0 and D.doneEmpty:IsShown(), questTexts())
 -- another part: chip and line go
 D.parts.bosses:Click()
 assert(not D.hideDone:IsShown() and not D.doneEmpty:IsShown(), "only in the quest part")
@@ -210,7 +212,7 @@ D.parts.quests:Click()
 -- off again: the done ones show again, marked
 D.hideDone:Click()
 assert(AmisiaDB.settings.quests.hideDone == false and not D.hideDone.on and not D.doneEmpty:IsShown())
-assert(has(questTexts(), "Done Already (erledigt)") and has(questTexts(), "An Ancient Grudge (erledigt)"), questTexts())
+assert(questTexts() == "[done]", "the done ones under \"Erledigt\", folded: " .. questTexts())
 for _, id in ipairs(doneNow) do STUB.questsDone[id] = nil end
 STUB.fire("QUEST_REMOVED", 96395)
 NS.Refresh()
@@ -261,8 +263,10 @@ for _, view in ipairs({ "officer", "raider" }) do
     local br = V.list.rows[1]
     assert(br.item.kind == "boss" and br.item.on and br.sel:IsShown(), "the thanes' first boss has an upgrade: chosen")
     Lay.row(view .. " boss row", br.port, br.name)
-    local lr = V.loot.rows[1]
-    assert(lr:IsShown() and lr.item.kind == "item", "its loot")
+    -- its loot (under the line "Noch keine Fähigkeiten bekannt.", F-352)
+    local lr
+    for _, r in ipairs(V.loot.rows) do if not lr and r:IsShown() and r.item and r.item.kind == "item" then lr = r end end
+    assert(lr, "its loot")
     Lay.row(view .. " loot row", lr.frame, lr.name, lr.rate, lr.star)
     Lay.row(view .. " boss view", V.list, V.loot)
     Lay.inside(view .. " boss bar", V.list.bar)

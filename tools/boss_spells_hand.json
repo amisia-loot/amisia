@@ -1,0 +1,4 @@
+{
+  "_comment": "Spells of dungeon and raid bosses no open source knows (F-352, D-256), kept by hand: only what the user named from the game, each with its source note (who, when). Fields: npcs: {\"<NPC id>\": {\"name\": the boss, \"spells\": [spell ids of the WoW Forever client, the most important first], \"src\": \"user, YYYY-MM-DD\"}}. tools/build_boss_spells.py puts these before the sources' spells; a spell the client does not know is left out.",
+  "npcs": {}
+}

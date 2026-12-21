@@ -185,7 +185,7 @@ def test_check_utf8(tmp_path):
 # ---------------------------------------------------------------- data
 def test_data_steps_order():
     names = [s[0] for s in build.data_steps()]
-    assert names == ['scan archive', 'dungeons', 'gear', 'map', 'dungeon quests', 'quests', 'quest items', 'professions', 'talents',
+    assert names == ['scan archive', 'dungeons', 'boss spells', 'gear', 'map', 'dungeon quests', 'quests', 'quest items', 'professions', 'talents',
                      'mage scrolls', 'raid check', 'raid buffs', 'enchants', 'dungeon art', 'dungeon maps', 'nav anchors', 'tier tokens',
                      'drop archive', 'bis', 'scan lists']
     steps = {s[0]: s for s in build.data_steps(sv='/x/Amisia.lua', wago='/w', refresh_att=True)}

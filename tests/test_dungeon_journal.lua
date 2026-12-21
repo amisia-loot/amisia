@@ -353,10 +353,10 @@ assert(port.model.creature == 261306, "the hovered boss")
 B.art:SetModelNpc(261319)
 bossRow.scripts.OnLeave(bossRow)
 assert(port.model.creature == 261306, "back to the default")
--- the quests part: the XP column and the sum line
+-- the quests part: the XP in the row and the sum line
 B.parts.quests:Click()
 local qrow
-for _, row in ipairs(B.detail.rows) do if row.item and row.item.qid == 99001 then qrow = row end end
+for _, row in ipairs(B.qlist.rows) do if row:IsShown() and row.item and row.item.qid == 99001 then qrow = row end end
 assert(qrow and plain(qrow.xp:GetText()) == "1150", qrow and qrow.xp:GetText())
 assert(has(B.hint:GetText(), "Quest-EP offen: 2050"), B.hint:GetText())
 -- the mark button

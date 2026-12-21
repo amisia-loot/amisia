@@ -44,6 +44,7 @@ DATA_HOME = {
     'MapData.lua': 'dungeons', 'DungeonArt.lua': 'dungeons', 'DungeonMaps.lua': 'dungeons',   # F-270, D-202
     'NavAnchors.lua': 'dungeons',   # F-290, D-218
     'TierTokens.lua': 'dungeons',   # F-295, D-221
+    'BossSpellData.lua': 'dungeons',   # F-352, D-256: the bosses' spells
     'TalentData.lua': 'talents',
     'WhatsNew.lua': 'core',   # the news after an update (F-236, tools/build_whatsnew.py): every client, no camelot mark
 }

@@ -289,15 +289,45 @@ AmisiaDB.settings.bis = AmisiaDB.settings.bis or {}
 AmisiaDB.settings.bis.dpart = "quests"
 NS.ShowDungeon("deadmines")
 local B = NS.PageFrame("dungeons")
+-- the part Quests (F-350): every group unfolded, the rows in view
+B.qlist:Fit(30)
+for _ = 1, 4 do
+    for _, r in ipairs(B.qlist.rows) do
+        if r:IsShown() and r.item and r.item.kind == "group" and r.fold.texture and r.fold.texture:find("Plus") then r:Click() break end
+    end
+end
 local rows = {}
-for _, r in ipairs(B.detail.rows) do if r.item and r.item.qid then rows[r.item.qid] = r end end
+local function readRows()
+    rows = {}
+    for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.kind == "quest" and r.item.qid then rows[r.item.qid] = r end end
+end
+readRows()
 local row = rows[500]
-assert(row and row.grp:IsShown(), "the row of the quest in the own log")
-local marks = row.grp:GetText()
-assert(plain(marks) == "A# K? B? C?", plain(marks))
-assert(row.grp:GetStringWidth() <= row.grp:GetWidth(), ("four marks fit: %d of %d"):format(row.grp:GetStringWidth(), row.grp:GetWidth()))
-assert(row.rate:GetWidth() + row.grp:GetWidth() <= 188, "the start and the marks in the start's old room")
-assert(has(plain(rows[502].grp:GetText()), "B-"), "Bob can never take the warriors' quest: " .. plain(rows[502].grp:GetText()))
+-- the group symbol with the number of members who have it in their log
+local inLog = 0
+for _, m in ipairs(GQ.Members()) do
+    local st = GQ.StateOf(m, "deadmines", 500)
+    if st == "active" or st == "ready" then inLog = inLog + 1 end
+end
+assert(row and row.grp:IsShown() and row.grp.text:GetText() == tostring(inLog), "the row of the quest in the own log")
+-- unfolded: the party's row with each member's mark
+local function partyOf(qid)
+    for _, r in ipairs(B.qlist.rows) do
+        if r:IsShown() and r.item and r.item.kind == "party" and r.item.row.qid == qid then return r end
+    end
+end
+row:Click()
+readRows()
+row = rows[500]
+local party = partyOf(500)
+assert(party and plain(party.label:GetText()) == L["Gruppe:"] and plain(party.text:GetText()) == "A# K? B? C?", party and plain(party.text:GetText()))
+rows[502]:Click()
+readRows()
+row = rows[500]
+assert(has(plain(partyOf(502).text:GetText()), "B-"), "Bob can never take the warriors' quest: " .. plain(partyOf(502).text:GetText()))
+rows[500]:Click()
+readRows()
+row, party = rows[500], partyOf(500)
 -- the tooltip names the members by state and says who it can be shared with
 local tipLines, addLine0 = {}, GameTooltip.AddLine
 GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = t end
@@ -309,8 +339,8 @@ assert(has(tip, L["Gruppe:"]) and has(tip, L["Fehlt: %s"]:format(ANNA)), tip)
 assert(has(tip, L["Unbekannt (kein Amisia oder Teilen aus): %s"]:format(KAI .. ", " .. BOB .. ", " .. CID)), tip)
 assert(has(tip, L["Kannst du teilen: %s"]:format(ANNA)), tip)
 row.scripts.OnLeave(row)
--- "Teilen": only with the client's share call; it selects, pushes and puts the selection back
-assert(not row.share:IsShown(), "no share call on this client: no link, the tooltip says it")
+-- "Teilen" in the party's row: only with the client's share call; it selects, pushes and puts the selection back
+assert(not party.share:IsShown(), "no share call on this client: no link, the tooltip says it")
 local calls = {}
 C_QuestLog.GetLogIndexForQuestID = function(id) return id == 500 and 3 or nil end
 C_QuestLog.GetSelectedQuest = function() return 777 end
@@ -318,10 +348,20 @@ C_QuestLog.SetSelectedQuest = function(id) calls[#calls + 1] = "select " .. id e
 C_QuestLog.IsPushableQuest = function() return true end
 _G.QuestLogPushQuest = function() calls[#calls + 1] = "push" end
 NS.Refresh()
-assert(row.share:IsShown(), "shown (as a row action) for a quest a member lacks")
-assert(not rows[504].share:IsShown(), "not for a done one")
+party = partyOf(500)
+assert(party.share:IsShown(), "shown for a quest a member lacks")
+rows[500]:Click()
+readRows()
+rows[504]:Click()
+assert(not partyOf(504).share:IsShown(), "not for a done one")
+readRows()
+rows[504]:Click()
+readRows()
+rows[500]:Click()
+readRows()
+row, party = rows[500], partyOf(500)
 STUB.messages = {}
-row.share:Click()
+party.share:Click()
 assert(table.concat(calls, ",") == "select 500,push,select 777", table.concat(calls, ","))
 assert(has(STUB.messages[#STUB.messages], L["Quest \"%s\" mit der Gruppe geteilt."]:format(row.item.q.title)), STUB.messages[#STUB.messages])
 STUB.combat = true

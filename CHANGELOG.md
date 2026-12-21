@@ -5,6 +5,31 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(dungeons): a dungeon's quests as one clear list with XP, groups and every step (F-350)
+
+    The Quests part of a dungeon now starts with the XP of all its open quests and the level you reach after them, with
+    a bar. "Pick up quests" leads you from giver to giver, the nearest first. The quests stand in "In log", "Available",
+    "Locked" and "Done", each with its rewards, XP, how many of your group have it, an arrow and a diamond; a click
+    unfolds where it starts, what to do, its steps with the pre-quests, what to collect and the rewards.
+
+- feat(quests): the Quests page for new players: "What now?", the log first, filters in a menu (F-353)
+
+    The Quests page opens with a "What now?" box: quests ready to turn in, quests in your log, and up to five quests to
+    take near you (a click opens the quest path). The list shows your log first, then the quests of your zone, then the
+    other zones; each row has level, XP, reward icons (upgrades framed green), an arrow for the waypoint and a diamond for
+    the world map. The status filters moved into the "Filter" menu, and the first visit explains the page in one line.
+
+- feat(dungeons): bosses show their most important abilities (F-352)
+
+    Open a boss in a dungeon's or raid's journal and up to five of its abilities stand above its loot, each with the
+    game's icon, name and description in your language. The spells come from the open CMaNGOS Classic database, its
+    boss scripts and Warcraft Logs data for the Forever raids; the new Forever dungeons have none yet.
+
+- feat(dungeons): numbers, levels and kill checks on the dungeon maps (F-351)
+
+    Every boss on a dungeon or raid map carries its number in the order, its level in the colour of your level above it,
+    and a green check once it is dead in your run.
+
 ## [v2.163.0](https://github.com/amisia-loot/amisia/releases/tag/v2.163.0) (2026-12-21)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.162.0...v2.163.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

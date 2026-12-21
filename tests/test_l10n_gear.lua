@@ -234,10 +234,13 @@ NS.Quests._reset()
 NS.Dispatch("quests")
 assert(NS.CurrentPage() == "quests")
 local q = assert(NS.PageFrame("quests"))
-assert(q.show.open.label:GetText() == "Available" and q.show.active.label:GetText() == "In log" and q.mine.label:GetText() == "Only mine")
+assert(plain(q.counts:GetText()) == "Here you find every quest for your character: what comes next, what you can take and where to go.", plain(q.counts:GetText()))
+AmisiaDB.settings.questsPage.helpSeen = true
+NS.Refresh()
+assert(q.filter.label:GetText() == "Filter" and plain(q.box.title:GetText()) == "What now?" and plain(q.box.ready:GetText()) == "Ready to turn in: 0")
 assert(plain(q.counts:GetText()) == "0 in log · 1 available · 2 locked · 0 done", plain(q.counts:GetText()))
 assert(has(q.data:GetText(), "Quest data of Oct 6, 2026 · 3 quests"), q.data:GetText())
-assert(q.head.reward:GetText() == "Reward" and q.head.go:GetText() == "Waypoint")
+assert(q.head.reward:GetText() == "Reward" and q.head.xp:GetText() == "XP" and q.head.level:GetText() == "Level")
 assert(not german(shown(q)), shown(q))
 
 -- nothing the area asked for lacks its English

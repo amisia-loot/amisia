@@ -703,6 +703,12 @@ end
 
 local listKey, listRows, listCounts
 
+-- the key of the group "Im Log" in ns.QuestList's rows and in the page's collapsed (filter.logFirst)
+Q.LOG_GROUP = "log"
+
+-- The state's generation: it changes with every quest event, the level and the skills (the page's caches).
+function Q.Gen() return gen end
+
 -- The quests for a filter: { zone (uiMapID or nil for all), search, show = { open, active, locked,
 -- done }, chains, upgrades, mine (default true: leave out what the own character can never take),
 -- collapsed = { [zone] = true } }. Returns rows and counts. Rows: { kind = "zone", zone, name, n,
@@ -711,6 +717,9 @@ local listKey, listRows, listCounts
 -- locked, done, total } of the quests that pass everything but the status (with upgrades on, only
 -- the statuses shown), zones = { { zone, name,
 -- n } } (the zones with quests for the own character, for the picker). Kept until anything changes.
+-- filter.logFirst (the page, F-353): the quests in the log of every zone first under one head (zone
+-- Q.LOG_GROUP, name "Im Log"), then the zone filter.here (a uiMapID: the player's, "Verfügbar in <Zone>"),
+-- then the other zones by name; collapsed[Q.LOG_GROUP] folds the log's head.
 function ns.QuestList(filter)
     filter = filter or {}
     local idx, why = ns.QuestIndex()
@@ -724,10 +733,12 @@ function ns.QuestList(filter)
     table.sort(cparts)
     local key = table.concat({ gen, tostring(idx), filter.zone or "all", needle, show.open and 1 or 0, show.active and 1 or 0,
         show.locked and 1 or 0, show.done and 1 or 0, filter.chains and 1 or 0, filter.upgrades and 1 or 0, mine and 1 or 0,
-        table.concat(cparts, ","), filter.upgrades and tostring(ns.BisStamp and ns.BisStamp()) or "" }, "|")
+        table.concat(cparts, ","), filter.upgrades and tostring(ns.BisStamp and ns.BisStamp()) or "",
+        filter.logFirst and ("L" .. tostring(filter.here)) or "" }, "|")
     if key == listKey then return listRows, listCounts end
     local counts = { open = 0, active = 0, locked = 0, done = 0, total = 0, zones = {} }
     local byZone, zoneCount = {}, {}
+    local logFirst = filter.logFirst and true or false
     for i, r in ipairs(idx.list) do
         if i % 50 == 0 then ns.Pause() end
         local status, foreign = statusOf(idx, r)
@@ -744,8 +755,9 @@ function ns.QuestList(filter)
                 counts[status] = counts[status] + 1
                 counts.total = counts.total + 1
                 if show[status] then
-                    byZone[dz] = byZone[dz] or {}
-                    local list = byZone[dz]
+                    local gz = (logFirst and status == "active") and Q.LOG_GROUP or dz
+                    byZone[gz] = byZone[gz] or {}
+                    local list = byZone[gz]
                     list[#list + 1] = { kind = "quest", qid = qid, zone = dz }
                 end
             end
@@ -753,14 +765,28 @@ function ns.QuestList(filter)
     end
     local zoneList = {}
     for z, n in pairs(zoneCount) do counts.zones[#counts.zones + 1] = { zone = z, name = Q.ZoneName(z), n = n } end
-    for z in pairs(byZone) do zoneList[#zoneList + 1] = { zone = z, name = Q.ZoneName(z) } end
+    local here = logFirst and tonumber(filter.here) or nil
+    for z in pairs(byZone) do
+        if z ~= Q.LOG_GROUP then zoneList[#zoneList + 1] = { zone = z, name = Q.ZoneName(z) } end
+    end
     local function zoneOrder(a, b)
         if (a.zone == 0) ~= (b.zone == 0) then return b.zone == 0 end
         if a.name ~= b.name then return a.name < b.name end
         return a.zone < b.zone
     end
-    table.sort(zoneList, zoneOrder)
+    -- with logFirst: the player's zone before the others
+    local function groupOrder(a, b)
+        if here and (a.zone == here) ~= (b.zone == here) then return a.zone == here end
+        return zoneOrder(a, b)
+    end
+    table.sort(zoneList, groupOrder)
     table.sort(counts.zones, zoneOrder)
+    if here and byZone[here] then
+        for _, z in ipairs(zoneList) do
+            if z.zone == here then z.name = L["Verfügbar in %s"]:format(z.name) end
+        end
+    end
+    if byZone[Q.LOG_GROUP] then table.insert(zoneList, 1, { zone = Q.LOG_GROUP, name = L["Im Log"] }) end
     local rows = {}
     for _, z in ipairs(zoneList) do
         ns.Pause()
@@ -805,6 +831,106 @@ function Q.HereZone()
 end
 
 ---------------------------------------------------------------------------
+-- "Was jetzt?" (the page's box, F-353)
+---------------------------------------------------------------------------
+
+local NEAR_MAX, NEAR_BELOW = 5, 8   -- the box's quests at most; how far below the own level they may be
+local logGen, logList               -- the quests in the log, kept per state
+local nearKey, nearList, nearLo, nearHi
+
+-- The quests in the log (by level and title), kept per state.
+local function logQuests(idx)
+    if logGen == gen and logList then return logList end
+    local out = {}
+    for i, r in ipairs(idx.list) do
+        if i % 100 == 0 then ns.Pause() end
+        if statusOf(idx, r) == "active" then out[#out + 1] = r end
+    end
+    table.sort(out, function(a, b)
+        if a[MIN] ~= b[MIN] then return a[MIN] < b[MIN] end
+        return a[ID] < b[ID]
+    end)
+    for k, r in ipairs(out) do out[k] = r[ID] end
+    logGen, logList = gen, out
+    return out
+end
+
+-- The player's place, coarse (a tenth of a map): the key the nearby quests are kept by.
+local function placeKey()
+    local me = ns.Map and ns.Map.PlayerPosition and ns.Map.PlayerPosition()
+    if not me then return "none", nil end
+    return ("%s:%d:%d"):format(tostring(me.map), math.floor((me.x or 0) * 10), math.floor((me.y or 0) * 10)), me
+end
+
+-- The open quests for the own character near the player: at most NEAR_MAX, nearest first (the start's point
+-- on the same continent), then the higher level; only levels from NEAR_BELOW below the own level up to it.
+-- Without a position: those of the player's zone (Q.HereZone) by level. Kept per state, level and place.
+local function nearQuests(idx)
+    local o = ns.QuestOpts()
+    local pk, me = placeKey()
+    local key = table.concat({ gen, o.level, pk }, "|")
+    if key == nearKey then return nearList, nearLo, nearHi end
+    local Map = ns.Map
+    local here = not me and Q.HereZone() or nil
+    local lo = o.level - NEAR_BELOW
+    local found = {}
+    if Map and Map.ParsePoints then
+        for i, r in ipairs(idx.list) do
+            if i % 100 == 0 then ns.Pause() end
+            local min = math.max(1, r[MIN] or 0)
+            if min >= lo and min <= o.level and r[START] ~= "X" and r[START] ~= "I" then
+                local status, foreign = statusOf(idx, r)
+                if status == "open" and not foreign then
+                    local _, points = startOf(r[ID])
+                    local list = points and Map.ParsePoints(points) or {}
+                    if #list > 0 then
+                        if me then
+                            local _, d = ns.MapNearest(list)
+                            if d then found[#found + 1] = { qid = r[ID], yards = d, min = min } end
+                        elseif here and Q.DisplayZone(r[ZONE]) == here then
+                            found[#found + 1] = { qid = r[ID], min = min }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(found, function(a, b)
+        if (a.yards or 0) ~= (b.yards or 0) then return (a.yards or 0) < (b.yards or 0) end
+        if a.min ~= b.min then return a.min > b.min end
+        return a.qid < b.qid
+    end)
+    local out, l, h = {}, nil, nil
+    for k = 1, math.min(NEAR_MAX, #found) do
+        local e = found[k]
+        out[k] = e
+        l = (not l or e.min < l) and e.min or l
+        h = (not h or e.min > h) and e.min or h
+    end
+    nearKey, nearList, nearLo, nearHi = key, out, l, h
+    return out, l, h
+end
+
+-- What comes next for the own character: { ready = { qid } (in the log and ready to hand in), log = { qid }
+-- (every quest in the log), near = { { qid, yards, min } }, lo, hi (the levels of near) }; nil and why without
+-- quest data. Cheap per call: the log and the nearby quests are kept, only the log's quests are asked
+-- whether they are ready.
+function Q.WhatNow()
+    local idx, why = ns.QuestIndex()
+    if not idx then return nil, why end
+    local log = logQuests(idx)
+    local ready = {}
+    local QS = ns.QuestSteps
+    if QS and QS.IsReady then
+        for _, qid in ipairs(log) do
+            if QS.IsReady(qid) then ready[#ready + 1] = qid end
+        end
+    end
+    local near, lo, hi = nearQuests(idx)
+    return { ready = ready, log = log, near = near, lo = lo, hi = hi }
+end
+
+---------------------------------------------------------------------------
 -- Changes, switch, command
 ---------------------------------------------------------------------------
 
@@ -819,6 +945,7 @@ function Q._reset()
     index, indexData = nil, nil
     zoneNames, displayZones, titles, turnedIn = {}, {}, {}, {}
     listKey, rewardCache, rewardStamp = nil, {}, nil
+    logList, nearKey = nil, nil
     bump()
 end
 
@@ -863,7 +990,7 @@ ns.RegisterSettings{ key = "quests", label = "Quests", order = 49, group = "dung
 } }
 
 -- The page's window state: settings.questsPage (search, zone, show, chains, upgrades, mine,
--- collapsed, expanded). Until 2.5 it shared settings.quests with the switch quests.enabled; the
+-- collapsed, expanded; helpSeen: the first-open help line was shown, F-353). Until 2.5 it shared settings.quests with the switch quests.enabled; the
 -- first call moves it out once; only those keys, the switches of the section stay.
 local PAGE_KEYS = { search = true, zone = true, show = true, chains = true, upgrades = true, mine = true,
     collapsed = true, expanded = true }

@@ -1,9 +1,11 @@
--- Quests page: every quest of the world for the own character (Quests.lua) by zone - in the log,
--- open to take, locked with the reason, done - with search, the zone pick and the filter chips, the
--- chain progress and the best reward's upgrade mark per row, and a button that sets the waypoint to
--- the quest giver. A click on a quest opens its view (F-349): the quest path with every step of the open
--- pre-quests and the quest (Gear/QuestSteps.lua), the next step with "Hinführen", the rewards and what
--- the quest needs.
+-- Quests page: every quest of the world for the own character (Quests.lua) - in the log, open to take,
+-- locked with the reason, done - with search, the zone pick and the filters behind "Filter". On top the box
+-- "Was jetzt?" (F-353): the quests ready to hand in, the log, the quests to take near the player. The list:
+-- "Im Log" first, then "Verfügbar in <Zone>" (the player's zone), then the other zones; each row with level,
+-- title and chain progress, status, XP, the rewards' icons (an upgrade framed green), the arrow (waypoint to
+-- the quest giver) and the diamond (world map). A click on a quest opens its view (F-349): the quest path with
+-- every step of the open pre-quests and the quest (Gear/QuestSteps.lua), the next step with "Hinführen", the
+-- rewards and what the quest needs.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -15,22 +17,26 @@ local RED = "|cffff6040"
 local YELLOW = "|cffffd100"
 local QUALITY = T.QUALITY_HEX
 local ICON = "Interface\\Icons\\INV_Misc_Book_08"
--- rows of 24 from the column heads (90) to the footer (442): 14
-local ROWS, ROW_H = 14, 24
+-- rows of 24 from the column heads (146, under the box and the counts) to the footer (442): 11
+local ROWS, ROW_H = 11, 24
 local GAP = 1            -- seconds between two rebuilds after changes
 local STATUS_COLOR = { active = YELLOW, open = GREEN, locked = RED, done = GREY }
-local HINT = L["Klick auf eine Quest: ihr Questweg mit allen Schritten. Wegpunkt: setzt ihn auf den Questgeber."]
+local HINT = L["Klick auf eine Quest: ihr Questweg mit allen Schritten. Pfeil: Wegpunkt zum Questgeber. Raute: Weltkarte."]
 local VHINT = L["Pfeil: Wegpunkt zu diesem Schritt. Raute: Weltkarte. Haken und Zahlen kommen aus deinem Questlog."]
 local V = T.QUESTVIEW
+local P = T.QUESTPAGE
 local QS = ns.QuestSteps
+local CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:12:12|t "
+local HELP = L["Hier findest du jede Quest für deine Figur: was als Nächstes dran ist, was du annehmen kannst und wohin du gehst."]
 
 local page
 local nameMissing = false
 
 -- The window state in settings.questsPage (Quests.PageState): search, zone ("all", "here" or a
--- uiMapID), show (status chips), chains, upgrades, mine, collapsed; the quest view (F-349): open (the
--- quest shown), openItem (the reward the gear planner came from), openPre (the done pre-quests unfolded),
--- openNeeds (what the quest needs unfolded).
+-- uiMapID), show (the statuses of the menu "Filter"), chains, upgrades, mine, collapsed (the zone heads folded,
+-- Quests.LOG_GROUP the head "Im Log"), helpSeen (the first-open help line was shown, F-353); the quest view
+-- (F-349): open (the quest shown), openItem (the reward the gear planner came from), openPre (the done
+-- pre-quests unfolded), openNeeds (what the quest needs unfolded).
 local function state()
     local q = Q.PageState()
     if type(q.show) ~= "table" then q.show = { open = true, active = true, locked = false, done = false } end
@@ -78,46 +84,87 @@ end
 local function filterOf(s)
     local zone = s.zone
     if zone == "here" then zone = Q.HereZone() or -1 elseif zone == "all" then zone = nil end
+    -- "Im Log" first, then the player's zone (F-353)
     return { zone = zone, search = s.search, show = s.show, chains = s.chains, upgrades = s.upgrades, mine = s.mine,
-        collapsed = s.collapsed }
+        collapsed = s.collapsed, logFirst = true, here = Q.HereZone() }
 end
 
 local function rowsOf(s)
     return ns.QuestList(filterOf(s))
 end
 
+-- the columns of the list (590 wide, 12 px for its scroll bar): level, title, status, XP, the rewards'
+-- icons and the arrow and diamond (no text cells); a group's head starts at P.GROUP_X over the whole row
+local COLS = { { "level", 4, 30, L["Stufe"] }, { "title", 40, 214, "Quest" }, { "status", 258, 128, "Status" },
+    { "xp", 390, 50, L["EP"], justify = "RIGHT" }, { "reward", 448, 76, L["Belohnung"], cell = false },
+    { "go", 528, 58, "", cell = false } }
+local TITLE_X, TITLE_W = COLS[2][2], COLS[2][3]
+local GROUP_W = COLS[4][2] + COLS[4][3] - P.GROUP_X
+
+-- "1150", "~925" (an estimate: seen at another level), "" when never seen (Collect/QuestXP.lua)
+local function xpText(qid)
+    local QX = ns.QuestXP
+    local v, how = nil, nil
+    if QX and QX.For then v, how = QX.For(qid) end
+    if not v then return "" end
+    return P.XP .. ((how == "scaled" or how == "other") and ("~" .. v) or tostring(v)) .. "|r"
+end
+
+local function titleAt(r, group)
+    r.title:ClearAllPoints()
+    r.title:SetPoint("LEFT", group and P.GROUP_X or TITLE_X, 0)
+    r.title:SetWidth(group and GROUP_W or TITLE_W)
+end
+
 local function fillRow(r, e)
-    r.go:Hide()
+    r.way:Hide()
+    r.map:Hide()
+    for _, b in ipairs(r.rw) do b:Hide() end
     r.title:SetTextColor(1, 1, 1)
     if e.kind == "zone" then
+        titleAt(r, true)
         r.title:SetText(GOLD_TEXT .. (e.collapsed and "+ " or "- ") .. e.name .. (" (%d)"):format(e.n) .. "|r")
         r.level:SetText("")
         r.status:SetText("")
-        r.reward:SetText("")
+        r.xp:SetText("")
         return
     end
+    titleAt(r, false)
     local info = e.info or ns.QuestState(e.qid)
     local rec = info.rec
     local color = STATUS_COLOR[info.status] or ""
     local c = ns.QuestChain(e.qid)
-    local title = "  " .. info.title
+    local title = info.title
     if info.status == "done" then title = GREY .. title .. "|r" end
     r.title:SetText(title .. (c and (GREY .. " [" .. Q.ChainText(c) .. "]|r") or ""))
     r.level:SetText(levelText(rec))
-    r.status:SetText(color .. Q.StatusText(info) .. "|r")
-    local rw = ns.QuestRewards(e.qid)
-    if rw.best then
-        r.reward:SetText(markText(rw.best))
-    elseif #rw.list > 0 then
-        r.reward:SetText(GREY .. (#rw.list == 1 and L["1 Item"] or L["%d Items"]:format(#rw.list)) .. "|r")
+    if info.status == "active" and QS.IsReady(e.qid) then
+        r.status:SetText(GREEN .. L["abgabebereit"] .. "|r")
     else
-        r.reward:SetText("")
+        r.status:SetText(color .. Q.StatusText(info) .. "|r")
     end
-    if Q.HasPlace(e.qid) then r.go:Show() end
+    r.xp:SetText(info.status == "done" and "" or xpText(e.qid))
+    local rw = ns.QuestRewards(e.qid)
+    for i = 1, math.min(P.ICONS, #rw.list) do
+        local x, b = rw.list[i], r.rw[i]
+        b.id = x.id
+        local icon = C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(x.id)
+        b.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        local q
+        if C_Item and C_Item.GetItemInfo then q = select(3, C_Item.GetItemInfo(x.id)) end
+        if not q then nameMissing = true end
+        local col = x.up and P.UP or T.QUALITY_RGB[q or 1] or T.QUALITY_RGB[1]
+        W.SetBorderColor(b.edges, col[1], col[2], col[3], x.up and 1 or 0.6)
+        b:Show()
+    end
+    if Q.HasPlace(e.qid) then
+        r.way:Show()
+        r.map:Show()
+    end
 end
 
 -- A quest's tooltip at owner: title, level, state with the reasons, start, chain, rewards; the list's
--- row (kind "quest") adds what a click does.
+-- row (kind "quest") and the box's nearby quest (kind "near") add what a click does.
 local function questTipAt(owner, qid, kind)
     local info = qid and ns.QuestState(qid)
     if not info then return end
@@ -149,7 +196,7 @@ local function questTipAt(owner, qid, kind)
     if r.breadcrumb then GameTooltip:AddLine(L["Hinweis-Quest: führt zu einer anderen Quest."], 0.6, 0.6, 0.6, true) end
     if r.repeatable then GameTooltip:AddLine(L["Wiederholbar."], 0.6, 0.6, 0.6) end
     if r.classic then GameTooltip:AddLine(L["Aus den Classic-Daten, für Forever noch nicht bestätigt."], 0.6, 0.6, 0.6, true) end
-    if e.kind == "quest" then GameTooltip:AddLine(L["Klick: der Questweg mit allen Schritten."], 0.31, 0.82, 0.42) end
+    if e.kind == "quest" or e.kind == "near" then GameTooltip:AddLine(L["Klick: der Questweg mit allen Schritten."], 0.31, 0.82, 0.42) end
     GameTooltip:Show()
 end
 
@@ -180,6 +227,25 @@ local function onRowClick(self, button)
     elseif e.kind == "quest" then
         openQuest(e.qid)
     end
+end
+
+-- The point a quest starts at, the nearest (for the diamond); nil without one.
+local function startPoint(qid)
+    local r, points = Q.Start(qid)
+    local Map = ns.Map
+    if not (r and points and Map and Map.ParsePoints and ns.MapNearest) then return nil end
+    return (ns.MapNearest(Map.ParsePoints(points)))
+end
+
+-- The arrow: the waypoint to the quest giver; the diamond: that and the world map there.
+local function goQuest(qid, open)
+    if not qid then return end
+    local ok, why = ns.QuestWaypoint(qid)
+    if ok and open and ns.MapShowOnWorldMap then
+        local p = startPoint(qid)
+        if p then ns.MapShowOnWorldMap(p) end
+    end
+    say(ok, why)
 end
 
 ---------------------------------------------------------------------------
@@ -500,19 +566,140 @@ local function refreshView(f, qid)
     return true
 end
 
+---------------------------------------------------------------------------
+-- The box "Was jetzt?" (F-353) and the menu "Filter"
+---------------------------------------------------------------------------
+
+local NEAR_N = P.NEAR_COLS * P.NEAR_ROWS
+
+-- Only the quests in the log: the statuses to "Im Log" alone.
+local function showLog()
+    local s = state()
+    s.show = { open = false, active = true, locked = false, done = false }
+    s.collapsed[Q.LOG_GROUP] = nil
+    ns.Refresh()
+end
+
+local function refreshBox(f)
+    local B = f.box
+    local now = Q.WhatNow()
+    local ready, log, near = now and now.ready or {}, now and now.log or {}, now and now.near or {}
+    B.readyQid = ready[1]
+    B.ready:SetText(L["Abgabebereit: %d"]:format(#ready))
+    B.ready:SetEnabled(#ready > 0)
+    B.log:SetText(L["Im Log: %d"]:format(#log))
+    B.log:SetEnabled(#log > 0)
+    if #near == 0 then
+        B.nearHead:SetText(GREY .. L["Keine annehmbare Quest in deiner Nähe."] .. "|r")
+    elseif now.lo == now.hi then
+        B.nearHead:SetText(L["In deiner Nähe annehmbar: %d (Stufe %d)"]:format(#near, now.lo))
+    else
+        B.nearHead:SetText(L["In deiner Nähe annehmbar: %d (Stufe %d-%d)"]:format(#near, now.lo, now.hi))
+    end
+    for i, b in ipairs(B.near) do
+        local e = near[i]
+        b.qid = e and e.qid
+        if e then
+            local info = ns.QuestState(e.qid)
+            b:SetText(("%s (%s)"):format(info and info.title or Q.Title(e.qid), L["St. %d"]:format(e.min)))
+            b:Show()
+        else
+            b:Hide()
+        end
+    end
+end
+
+-- The box over the list: a client inset filling band 1 of the list's view; its rows P.LINE high from P.PAD.
+local function createBox(f, LV)
+    local B = W.Inset(LV)
+    f.box = B
+    B:SetPoint("TOPLEFT", LV.bands[1], "TOPLEFT", 0, 0)
+    B:SetPoint("BOTTOMRIGHT", LV.bands[1], "BOTTOMRIGHT", 0, 0)
+    local rows = {}
+    for i = 1, 2 + P.NEAR_ROWS do
+        local row = CreateFrame("Frame", nil, B)
+        row:SetPoint("TOPLEFT", P.PAD, -P.PAD - (i - 1) * P.LINE)
+        row:SetPoint("TOPRIGHT", -P.PAD, -P.PAD - (i - 1) * P.LINE)
+        row:SetHeight(P.LINE)
+        rows[i] = row
+    end
+    B.rows = rows
+    B.title = W.Text(rows[1], T.FONT.text)
+    B.title:SetText(GOLD_TEXT .. L["Was jetzt?"] .. "|r")
+    B.title:SetWidth(math.ceil(B.title:GetStringWidth() or 0) + 2)
+    B.ready = W.Link(rows[1], L["Abgabebereit: %d"]:format(0), function() if B.readyQid then openQuest(B.readyQid) end end)
+    W.Tooltip(B.ready, L["Abgabebereit"], L["Quests in deinem Log, die fertig sind. Klick: die erste mit ihrem Weg zum Abgeben."])
+    B.log = W.Link(rows[1], L["Im Log: %d"]:format(0), showLog)
+    W.Tooltip(B.log, L["Im Log"], L["Klick: die Liste zeigt nur die Quests in deinem Questlog."])
+    for _, b in ipairs({ B.ready, B.log }) do b:SetHeight(P.LINE) end
+    W.Row(rows[1], { B.title, { B.ready, gap = 12 }, B.log }, T.TAB_GAP, 0, 0, { point = "LEFT" })
+    B.nearHead = W.Text(rows[2], T.FONT.text)
+    B.nearHead:SetPoint("LEFT", 0, 0)
+    B.nearHead:SetPoint("RIGHT", 0, 0)
+    B.near = {}
+    for i = 1, NEAR_N do
+        local c, rr = (i - 1) % P.NEAR_COLS, math.floor((i - 1) / P.NEAR_COLS)
+        local b = W.Link(rows[3 + rr], "", function(self) if self.qid then openQuest(self.qid) end end)
+        b:SetHeight(P.LINE)
+        b.label:SetWidth(P.NEAR_W - 2 * T.TAB_PAD - 4)
+        b.label:SetWordWrap(false)
+        W.FitChip(b, nil, P.NEAR_W - 4)
+        b:SetPoint("LEFT", rows[3 + rr], "LEFT", P.NEAR_X + c * P.NEAR_W, 0)
+        b:SetScript("OnEnter", function(self) if self.qid then questTipAt(self, self.qid, "near") end end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:Hide()
+        B.near[i] = b
+    end
+    return B
+end
+
+-- The menu "Filter": the statuses and the filters, checkable, then "Filter zurücksetzen".
+local FILTERS = {
+    { "open", L["Annehmbar"], L["Quests, die du jetzt annehmen kannst."], status = true },
+    { "active", L["Im Log"], L["Quests in deinem Questlog."], status = true },
+    { "locked", L["Gesperrt"], L["Quests, die dir noch fehlen: Vorquest, Level, Beruf. Der Grund steht in der Zeile."], status = true },
+    { "done", L["Erledigt"], L["Abgegebene Quests."], status = true },
+    { "chains", L["Reihen"], L["Nur Quests mit Vorquest oder Folgequest."] },
+    { "upgrades", "Upgrades", L["Nur Quests, deren Belohnung ein Upgrade für dich ist."] },
+    { "mine", L["Nur für mich"], L["Quests anderer Fraktionen, Völker und Klassen ausblenden."] },
+}
+
+local function filterEntries()
+    local s = state()
+    local out = {}
+    for _, d in ipairs(FILTERS) do
+        local key, isStatus = d[1], d.status
+        local on = isStatus and s.show[key] or (not isStatus and s[key])
+        out[#out + 1] = { (on and CHECK or "") .. d[2], function()
+            local st = state()
+            if isStatus then st.show[key] = not st.show[key] else st[key] = not st[key] end
+            ns.Refresh()
+        end, tipTitle = d[2], tip = d[3] }
+    end
+    out[#out + 1] = { L["Filter zurücksetzen"], function() resetFilters() end, tip = L["Zeigt alle Zonen und alle vier Status, schaltet Reihen und Upgrades aus und leert die Suche. \"Nur für mich\" bleibt."] }
+    return out
+end
+
+local function filterMenu(self)
+    W.Menu(self, filterEntries())
+end
+
 local function refreshList(f, s)
     local rows, counts, why = rowsOf(s)
     f.zone:SetValues(zoneValues(counts, s))
     f.zone:SetValue(s.zone)
     if not f.search:HasFocus() and f.search:GetText() ~= s.search then f.search:SetText(s.search) end
-    for k, chip in pairs(f.show) do chip:SetOn(s.show[k] and true or false) end
-    f.chains:SetOn(s.chains and true or false)
-    f.upgrades:SetOn(s.upgrades and true or false)
-    f.mine:SetOn(s.mine and true or false)
-    f.counts:SetText(countsText(counts))
+    -- the first open: one line of help instead of the counts (F-353), until the page was hidden once
+    if not s.helpSeen then
+        f.counts:SetText(HELP)
+        f.helpShown = true
+    else
+        f.counts:SetText(countsText(counts))
+    end
+    refreshBox(f)
     local safe = ns.QuestItems and ns.QuestItems.SafeCount() or 0
     f.clean:SetText(safe > 0 and L["Aufräumen (%d)"]:format(safe) or L["Aufräumen"])
-    -- every filter, the status chips too: a change starts the list at the top
+    -- every filter, the statuses too: a change starts the list at the top
     local key = table.concat({ tostring(s.zone), s.search, tostring(s.chains), tostring(s.upgrades), tostring(s.mine),
         tostring(s.show.open), tostring(s.show.active), tostring(s.show.locked), tostring(s.show.done) }, "|")
     if key ~= f.listKey then f.list.offset = 0 end
@@ -523,7 +710,7 @@ local function refreshList(f, s)
     if #rows > 0 then
         f.empty:Hide()
     else
-        f.empty:Set(L["Nichts gefunden"], whyText or L["Keine Quests für diese Auswahl. Oben weitere Status einschalten, Filter ausschalten oder die Suche leeren."])
+        f.empty:Set(L["Nichts gefunden"], whyText or L["Keine Quests für diese Auswahl. Unter \"Filter\" weitere Status einschalten, Filter ausschalten oder die Suche leeren."])
         f.empty:Show()
     end
     -- with data and an empty list: the filters back to everything (only when that changes something)
@@ -536,7 +723,7 @@ local function refresh(f)
     if s.open ~= nil and not viewing then s.open, s.openItem = nil, nil end
     f.view:SetShown(viewing)
     f.listView:SetShown(not viewing)
-    for _, w in ipairs({ f.zone, f.search, f.clean }) do w:SetShown(not viewing) end
+    for _, w in ipairs({ f.zone, f.search, f.filter, f.clean }) do w:SetShown(not viewing) end
     f.hint:SetText(viewing and VHINT or HINT)
     if not viewing then refreshList(f, s) end
     local d = ns.Data("QUEST_DATA")
@@ -546,10 +733,6 @@ local function refresh(f)
         f.data:SetText("")
     end
 end
-
--- the columns of the list (590 wide, 12 px for its scroll bar); the waypoint button has no text cell
-local COLS = { { "title", 4, 232, "Quest" }, { "level", 240, 40, "Level" }, { "status", 284, 150, "Status" },
-    { "reward", 438, 72, L["Belohnung"] }, { "go", 516, 70, L["Wegpunkt"], cell = false } }
 
 -- The quest view: a page of its own over the whole page (its head row with "< Alle Quests"), the title
 -- line, the next step with "Hinführen", the rows to the bottom.
@@ -579,7 +762,7 @@ end
 local function create(parent)
     local f = W.Page(parent)
     page = f
-    -- the head row: zone and search; the list's view under it: the chips, the counts, the list
+    -- the head row: zone and search, "Filter" and "Aufräumen"; the list's view under it: the box, the counts, the list
     f:Bands({ "row" })
     f.zone = W.Picker(f, 200, function(v)
         state().zone = (v == "all" or v == "here") and v or tonumber(v) or "all"
@@ -594,61 +777,81 @@ local function create(parent)
         if ns.QuestItemsWindow then ns.QuestItemsWindow.Toggle() end
     end)
     W.Tooltip(f.clean, L["Questgegenstände aufräumen"], L["Welche Questgegenstände in deinen Taschen du nicht mehr brauchst. Die Zahl: so viele sind sicher überflüssig."])
-    f:Place(1, { f.zone, f.search }, { f.clean })
+    -- F-353: the statuses and filters behind "Filter" (the client's menu with check marks)
+    f.filter = W.Link(f, L["Filter"], filterMenu)
+    W.Tooltip(f.filter, L["Filter"], L["Welche Quests die Liste zeigt: Annehmbar, Im Log, Gesperrt, Erledigt, Reihen, Upgrades, Nur für mich."])
+    f:Place(1, { f.zone, f.search }, { f.filter, f.clean })
     f:Footer({ { "hint", help = true }, { "data", help = true } })
     f.hint:SetText(HINT)
+    -- the help line of the first open: seen once the page was hidden after it showed
+    f:HookScript("OnHide", function()
+        if f.helpShown and AmisiaDB and AmisiaDB.settings then
+            state().helpSeen = true
+            f.helpShown = nil
+        end
+    end)
 
     local LV = W.Page(f, { view = true })
     f.listView = LV
-    LV:Bands({ "row", "line" })
-    -- the status chips, then the filters
-    f.show = {}
-    local defs = { { "open", L["Annehmbar"], L["Quests, die du jetzt annehmen kannst."] },
-        { "active", L["Im Log"], L["Quests in deinem Questlog."] },
-        { "locked", L["Gesperrt"], L["Quests, die dir noch fehlen: Vorquest, Level, Beruf. Der Grund steht in der Zeile."] },
-        { "done", L["Erledigt"], L["Abgegebene Quests."] } }
-    local row = {}
-    for _, d in ipairs(defs) do
-        local chip = W.TabCheck(LV, d[2], function()
-            local s = state()
-            s.show[d[1]] = not s.show[d[1]]
-            ns.Refresh()
-        end)
-        W.Tooltip(chip, d[2], d[3])
-        f.show[d[1]] = chip
-        row[#row + 1] = chip
-    end
-    local function toggle(field)
-        return function()
-            local s = state()
-            s[field] = not s[field]
-            ns.Refresh()
-        end
-    end
-    f.chains = W.TabCheck(LV, L["Reihen"], toggle("chains"))
-    W.Tooltip(f.chains, L["Nur Reihen"], L["Nur Quests mit Vorquest oder Folgequest."])
-    f.upgrades = W.TabCheck(LV, "Upgrades", toggle("upgrades"))
-    W.Tooltip(f.upgrades, L["Nur Upgrades"], L["Nur Quests, deren Belohnung ein Upgrade für dich ist."])
-    f.mine = W.TabCheck(LV, L["Nur für mich"], toggle("mine"))
-    W.Tooltip(f.mine, L["Nur für mich"], L["Quests anderer Fraktionen, Völker und Klassen ausblenden."])
-    -- the status chips, then the filters after a wider gap
-    row[#row + 1] = { f.chains, gap = 16 }
-    row[#row + 1] = f.upgrades
-    row[#row + 1] = f.mine
-    LV:Place(1, row)
+    -- the box "Was jetzt?", the counts (or the help), the columns, the list
+    LV:Bands({ { "line", lines = P.BOX_LINES }, "line" })
+    createBox(f, LV)
     f.counts = LV:Line(2)
 
     f.headFrame, f.head = LV:Columns(COLS)
     f.list = LV:List(ROWS, ROW_H, function(r)
         W.Cells(r, COLS)
-        r.go = W.Button(r, L["Wegpunkt"], 70, function(self)
+        r.title:SetWordWrap(false)
+        -- the rewards' icons in the column "Belohnung"; a plain click opens the quest as the row does
+        r.rw = {}
+        for i = 1, P.ICONS do
+            local b = CreateFrame("Button", nil, r)
+            b:SetSize(P.ICON, P.ICON)
+            b:SetPoint("LEFT", COLS[5][2] + (i - 1) * (P.ICON + P.ICON_GAP), 0)
+            b.icon = b:CreateTexture(nil, "ARTWORK")
+            b.icon:SetAllPoints()
+            b.edges = W.Border(b, 1, 1, 1, 1)
+            b:SetScript("OnEnter", function(self)
+                if not self.id then return end
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.id) else GameTooltip:SetHyperlink("item:" .. self.id) end
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            b:SetScript("OnClick", function(self, button)
+                if HandleModifiedItemClick and IsModifiedClick and IsModifiedClick() then
+                    local f2 = C_Item and C_Item.GetItemInfo
+                    local link = f2 and select(2, f2(self.id))
+                    if link then HandleModifiedItemClick(link) end
+                    return
+                end
+                onRowClick(self:GetParent(), button)
+            end)
+            b:Hide()
+            r.rw[i] = b
+        end
+        -- the arrow (waypoint to the quest giver) and the diamond (world map there), as the steps of the view
+        r.map = W.IconButton(r, P.BTN, { atlas = "QuestNormal", file = V.ART.explore }, function(self)
             local e = self:GetParent().item
-            if e and e.qid then say(ns.QuestWaypoint(e.qid)) end
-        end, { height = T.ROW_BUTTON_H })
-        -- as wide as its word, at most to the list's edge (590)
-        W.FitChip(r.go, 54, 74)
-        W.RowAction(r, r.go)   -- shown while the mouse is on the row (D-67)
-        r.go:SetPoint("LEFT", 516, 0)
+            goQuest(e and e.qid, true)
+        end, "?")
+        r.map:SetPoint("RIGHT", -4, 0)
+        r.way = W.IconButton(r, P.BTN, { file = "Interface\\Minimap\\MiniMap-QuestArrow" }, function(self)
+            local e = self:GetParent().item
+            goQuest(e and e.qid, false)
+        end, "»")
+        r.way:SetPoint("RIGHT", r.map, "LEFT", -P.BTN_GAP, 0)
+        for _, b in ipairs({ r.way, r.map }) do
+            b:SetScript("OnEnter", function(self)
+                local way = self == self:GetParent().way
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:AddLine(way and VT.way or VT.map)
+                GameTooltip:AddLine(way and L["Setzt Amisias Ziel und, wo es geht, den Wegpunkt des Spiels auf den Questgeber."] or VT.mapTip, 0.85, 0.85, 0.85, true)
+                GameTooltip:Show()
+            end)
+            b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            b:Hide()
+        end
         r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         r:SetScript("OnClick", onRowClick)
         r:SetScript("OnEnter", questTip)
@@ -702,17 +905,15 @@ ns.Listen("QUESTS_CHANGED", schedule)
 ns.Listen("BIS_CHANGED", schedule)
 ns.Listen("QUEST_ITEMS", schedule)
 ns.Listen("COLLECT_CHANGED", function(kind) if kind == nil or kind == "q" then schedule() end end)
--- the quest view's counts and bags (F-349): the log's objectives and the items to carry
+-- the quest view's counts and bags (F-349): the log's objectives and the items to carry; the list's quests
+-- ready to hand in (the box and the rows, F-353): the log too
 local function viewing()
     return AmisiaDB and AmisiaDB.settings and Q.PageState().open ~= nil
 end
-ns.OnEvent("QUEST_LOG_UPDATE", function() if viewing() then schedule() end end)
+ns.OnEvent("QUEST_LOG_UPDATE", schedule)
 ns.OnEvent("BAG_UPDATE_DELAYED", function() if viewing() then schedule() end end)
-ns.OnEvent("ZONE_CHANGED_NEW_AREA", function()
-    if AmisiaDB and AmisiaDB.settings and Q.PageState().zone == "here" then
-        schedule()
-    end
-end)
+-- the player's zone: "Verfügbar in <Zone>" and the quests nearby (F-353)
+ns.OnEvent("ZONE_CHANGED_NEW_AREA", schedule)
 
 -- Item names the client did not have at the last fill: the rows again once the answers are in.
 W.RefreshOnItemNames(function() return nameMissing end, shown)

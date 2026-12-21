@@ -221,3 +221,32 @@ LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 A
 - Changes to the data (2026-12-14): `tools/import_dungeonways.py` turns them into places in the world, leaves out the pages
   whose place cannot be checked, thins the lines and writes `tools/forever_dungeon_ways.json`.
 - Data used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (`w`, and the boss places ForeverDB has none of; F-308).
+
+## The bosses' spells (F-352, D-256)
+
+Used in: `Amisia_Dungeons/Data/BossSpellData.lua` (which spells of a dungeon or raid boss the journal shows; the spell
+numbers only, chosen and checked against the WoW Forever client's spell tables by `tools/build_boss_spells.py`; names,
+icons and texts come from the game).
+
+### CMaNGOS classic-db (GPL-3.0)
+
+- Source: the world database of the CMaNGOS Classic project, https://github.com/cmangos/classic-db, its `Full_DB` dump,
+  licensed under the GNU General Public License v3.0 (`LICENSE.md` of the repository). Copyright (C) the CMaNGOS project
+  and its contributors.
+- Data used: which spells a creature casts in combat (`creature_ai_scripts`, `creature_spell_list`,
+  `creature_template_spells`, the `ScriptName` of `creature_template`). Changed: only the spell numbers of the bosses
+  Amisia knows, the most important five, those the Forever client does not know left out.
+
+### cmangos/mangos-classic ScriptDevAI (GPL-2.0-or-later)
+
+- Source: the boss scripts of https://github.com/cmangos/mangos-classic (`src/game/AI/ScriptDevAI/scripts`), each file
+  "either version 2 of the License, or (at your option) any later version" of the GNU General Public License, used under
+  version 3. Copyright (C) the CMaNGOS and ScriptDev2 projects and their contributors.
+- Data used: the spell numbers of the `SPELL_*` names a boss's script uses. None of its code.
+
+### MyBossSuite (GPL-3.0)
+
+- Source: MyBossSuite by dldvlpr-addons-wow, https://github.com/dldvlpr-addons-wow/MyBossSuite, licensed under the GNU
+  General Public License v3.0. Only its files `Modules/BossTimer/Data/vanilla/**` whose head says its tool wcl-ingest
+  made them from Warcraft Logs reports; its files made from boss mods of other licences are not used.
+- Data used: the spell numbers of the Forever raid bosses (Hyjal Summit, Barrow Deeps). None of its code.

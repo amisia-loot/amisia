@@ -128,7 +128,9 @@ end
 assert(rs[1].note:GetText() == NS.Dungeons.QuestLevelText(q1), "the level")
 rs[1]:Click()
 local D = NS.PageFrame("dungeons")
-assert(NS.CurrentPage() == "dungeons" and D.pathFor and D.pathFor.key == q1.qid and D.pathFor.dungeon == "thanes", "the quest path in the journal")
+local unfolded
+for _, e in ipairs(D.qlist.items) do if e.kind == "info" and e.row.qid == q1.qid then unfolded = true end end
+assert(NS.CurrentPage() == "dungeons" and D.chosen == "thanes" and D.qlist:IsShown() and unfolded, "the quest unfolded in the part Quests")
 _G.AmisiaFrame:Hide()
 list:Hide()
 -- done ones leave the list

@@ -44,6 +44,8 @@ tools/forever_dungeons_client.json (access). Without the cache the steps go out 
 Where players saw such an NPC or object in Forever (the open community sources' cache, tools/open_world.py
 npc_places: EG Link's positions, else ForeverDB's NPCs seen in Forever; D-201), that place stands over QuestieDB's
 (src "e" or "f" in access; --no-open-sources leaves them out); a place measured by hand in the step still wins.
+From the same cache the bosses' levels (lv, one per name of order, boss_levels: QuestieDB's NPC maxLevel, -1 for a
+boss of rank 3, the game's skull "??", 0 unknown; F-351) for the marks of the instance map.
 
 The generated table is ns.DUNGEON_FACTS. Once tools/build_bis.py writes ns.BIS.DG (task 2 of the
 2.3 design: the same facts plus the level ranges of the client's LFGDungeons table and the bosses'
@@ -86,7 +88,8 @@ LFG_SKIP_TYPES = ('4', '5')
 # order: the bosses' English names in the game's order (DungeonEncounter, forever_dungeons_client.json);
 # enc: their encounter ids, one per name of order; npcs: their NPC ids, one per name of order (0 unknown;
 # a dungeon of one wing of an instance keeps only the bosses of its wing, att_wing, D-106). faces: per name of
-# order the NPC whose portrait stands for the boss, 0 for its own (stand_ins, D-222). maps: the uiMap ids of the
+# order the NPC whose portrait stands for the boss, 0 for its own (stand_ins, D-222). lv: per name of order the boss's
+# level (QuestieDB's NPC maxLevel; -1 a boss of rank 3, the skull "??"; 0 unknown; boss_levels, F-351). maps: the uiMap ids of the
 # instance's floors.
 # keys: the key and attunement items (forever_dungeon_keys.json), each with the fields of KEY_FIELDS.
 # wing: the English name of the wing a dungeon is (the Scarlet Monastery's four, F-174), part_area: the client's
@@ -98,7 +101,7 @@ LFG_SKIP_TYPES = ('4', '5')
 # client's DungeonEncounter Flags bit BONUS_FLAG, or named by the hand facts; never the run's end (Runs.Final skips them).
 # coins: the currencies the addon saw the character gain inside, [currency id, the client's name] each (F-265).
 FIELDS = ('key', 'name', 'kind', 'min', 'max', 'lvl', 'size', 'inst', 'area', 'from', 'bosses', 'order', 'enc',
-          'final', 'bonus', 'npcs', 'faces', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
+          'final', 'bonus', 'npcs', 'faces', 'lv', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
 KEY_FIELDS = ('item', 'need', 'why', 'opens', 'one', 'steps', 'stepsA', 'stepsH')
 KEY_NEED = ('required', 'optional')
 KEY_WHY = ('door', 'part', 'summon', 'attune', 'boss')
@@ -508,6 +511,49 @@ def boss_npcs_from_scan(dungeons, scans, enc_names):
                 taken.append((key, name, npc))
                 break
     return taken
+
+
+BOSS_RANK = 3   # QuestieDB's NPC rank of a boss: the game shows its level as the skull "??"
+
+
+def boss_levels(base, npc_ids):
+    """{NPC id: level} of npc_ids from QuestieDB's NPC file (its cache, tools/questie_data.py; never the network,
+    D-157): the NPC's maxLevel, -1 for a boss of rank 3 (the skull "??"); ids QuestieDB lacks or gives no level are
+    left out. None without the file (a note is printed). F-351."""
+    import questie_data
+    path = os.path.join(base, *questie_data.QUESTIE_PATH.split('/'), questie_data.FILES['npc'])
+    if not os.path.exists(path):
+        print(f'QuestieDB: no NPC file in {base} (python3 tools/build.py questie); the bosses without levels')
+        return None
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        db, err = questie_data.run(fh.read(), os.path.basename(path))
+    if db is None:
+        raise SystemExit(f'{path}: {err}')
+    keys, data = questie_data._rows(db, 'npc')
+    out = {}
+    for nid in sorted(set(npc_ids)):
+        rec = data[nid]
+        if rec is None:
+            continue
+        rank = questie_data._int(rec[keys['rank']]) if 'rank' in keys else 0
+        level = questie_data._int(rec[keys['maxLevel']]) if 'maxLevel' in keys else 0
+        if rank == BOSS_RANK:
+            out[nid] = -1
+        elif level > 0:
+            out[nid] = level
+    return out
+
+
+def add_boss_levels(dungeons, levels):
+    """Per dungeon of dungeons (client_facts' records) with npcs its bosses' levels lv, one per NPC (0 unknown, also
+    for an NPC 0 or False); none where no level is known. F-351."""
+    for rec in dungeons.values():
+        npcs = rec.get('npcs') or []
+        lv = [(levels or {}).get(n, 0) if n else 0 for n in npcs]
+        if any(lv):
+            rec['lv'] = lv
+        else:
+            rec.pop('lv', None)
 
 
 def stand_ins(npcs, encs, scans, att=None):
@@ -1067,6 +1113,8 @@ def merge(facts, client, keys=None):
             m['npcs'] = c['npcs']
             if c.get('faces') and len(c['faces']) == len(c['npcs']):
                 m['faces'] = c['faces']
+            if c.get('lv') and len(c['lv']) == len(c['npcs']):
+                m['lv'] = c['lv']
         if c.get('maps'):
             m['maps'] = c['maps']
         if c.get('rares'):
@@ -1138,6 +1186,7 @@ def render(facts, client=None, keys=None):
         '-- encounter ids (DungeonEncounter, else AllTheThings\' encounters; one per name of order), npcs their NPC ids',
         '-- (AllTheThings; 0 unknown; a wing of an instance has only its own bosses); faces: per boss the NPC whose portrait',
         '-- stands for it, 0 its own (another creature of its encounter where the client knows no creature of the NPC);',
+        '-- lv: per boss its level (QuestieDB\'s NPC maxLevel; -1 a boss of rank 3, the skull "??"; 0 unknown);',
         '-- maps: the uiMap ids of the floors',
         '-- (UiMapAssignment, empty in the Forever tables so far); keys: the key and attunement items, checked',
         '-- by hand (item, need required/optional, why door/part/summon/attune/boss, opens the text key of what it opens,',
@@ -1175,7 +1224,8 @@ def write_client(client, path=CLIENT):
                        'the uiMaps of its floors (UiMapAssignment); where the client has no encounters of an instance, '
                        'AllTheThings\' encounters (order_src "att"), and per name of the order its boss NPC from '
                        'AllTheThings (npcs: 0 unknown; a wing of an instance keeps only the bosses of its wing; faces: per boss the '
-                       'NPC whose portrait stands for it, 0 its own, D-222); '
+                       'NPC whose portrait stands for it, 0 its own, D-222; lv: per boss its level from QuestieDB\'s NPCs, -1 a boss '
+                       'of rank 3 ("??"), 0 unknown, F-351); '
                        'the rare mobs AllTheThings files under the instance (rares: [NPC id, name], never a boss). '
                        'access: the places of the keys\' steps (tools/forever_dungeon_keys.json) from QuestieDB\'s '
                        'Forever data (GPL-3.0, its cache, tools/questie_data.py places(); F-266, D-199): per quest its '
@@ -1259,6 +1309,12 @@ def main(argv=None):
         import questie_data
         qs, npcs, objs = key_ids(keys)
         q = None if args.no_questie else questie_data.places(args.questie, qs, npcs, objs)
+        # the bosses' levels (F-351): QuestieDB's NPCs, its cache
+        if not args.no_questie:
+            levels = boss_levels(args.questie, [n for c in client['dungeons'].values() for n in c.get('npcs') or [] if n])
+            if levels is not None:
+                add_boss_levels(client['dungeons'], levels)
+                print('bosses: %d levels from QuestieDB' % sum(1 for c in client['dungeons'].values() for x in c.get('lv') or [] if x))
         # where players saw the steps' NPCs and objects in Forever (D-201): the open sources' cache, never the network
         forever = {} if args.no_open_sources else open_world.npc_places(args.open_sources)
         if q:

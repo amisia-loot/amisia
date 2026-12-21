@@ -122,7 +122,7 @@ def test_blackrock_spire_hosts_two_dungeons():
     # the rares of the half (F-180) may follow the part
     assert 'aliases = { "Blackrock Spire" }, part = "Blackrock Spire"' in text
     assert re.search(r'\{ key = "ubrs", name = "Upper Blackrock Spire", kind = "party", lvl = 53, inst = 229, (order = \{[^}]*\}, enc = \{[^}]*\}, '
-                     r'(npcs = \{[^}]*\}, )?)?part = "Blackrock Spire"( \}|, rares = |, keys = \{ \{ item = 12344, )', text)
+                     r'(npcs = \{[^}]*\}, )?(lv = \{[^}]*\}, )?)?part = "Blackrock Spire"( \}|, rares = |, keys = \{ \{ item = 12344, )', text)
     # each half only its own bosses of the instance's order (att_wing, D-106; before: one shared order with false)
     c = client()['dungeons']
     # Mor Grayhoof (encounter 3761, build 1.60.1.71346) is summoned in Halycon's den: ATT files him under the lower half
@@ -160,7 +160,7 @@ def test_the_scarlet_monastery_is_four_dungeons():
             "one map and one LFGDungeons row for the whole instance"
     text = build_dungeons.render(facts())
     assert ('{ key = "smarm", name = "Scarlet Monastery: Armory", kind = "party", min = 36, max = 44, lvl = 30, inst = 189, '
-            'order = { "Herod" }, enc = { 448 }, npcs = { 3975 }, aliases = { "Scarlet Monastery - Armory" }, '
+            'order = { "Herod" }, enc = { 448 }, npcs = { 3975 }, lv = { 40 }, aliases = { "Scarlet Monastery - Armory" }, '
             'part = "Scarlet Monastery", wing = "Armory", part_area = 796, keys = { { item = 7146, need = "required", why = "door", '
             'opens = "sm.armory", one = true, steps = { { k = "a", t = "sm.chestT", g = "Doan\'s Strongbox", inside = "smlib", '
             'i = 7146, d = "sm.chest" } } } } },') in text
@@ -359,7 +359,7 @@ def test_the_client_levels_and_instance_ids():
     by = {e['key']: e for e in entries()}
     for k, v in c['dungeons'].items():
         assert set(v) <= {'lvl', 'inst', 'lfg', 'order', 'enc', 'npcs', 'faces', 'npcs_scan', 'order_src', 'maps', 'rares',
-                          'coins', 'bonus'}, v
+                          'coins', 'bonus', 'lv'}, v
         assert v.get('order_src') in (None, 'att', 'achievement'), (k, v)
         # coins: the currencies a character gained inside (F-265), [currency id, the client's name] each
         for coin in v.get('coins') or []:
@@ -367,6 +367,10 @@ def test_the_client_levels_and_instance_ids():
         if 'npcs' in v:
             order = v.get('order') or by[k].get('order')
             assert len(v['npcs']) == len(order), (k, v)
+        # lv: per NPC its level (F-351), -1 a boss of rank 3 ("??"), 0 unknown
+        if 'lv' in v:
+            assert len(v['lv']) == len(v['npcs']) and any(v['lv']), (k, v)
+            assert all(isinstance(x, int) and (x == -1 or 0 <= x <= 63) for x in v['lv']), (k, v)
         assert v.get('lvl') is None or 1 <= v['lvl'] <= 60, (k, v)
     by = {e['key']: e for e in entries()}
     # the client's level is the low end of the public range wherever both are known; Shaper's Terrace
@@ -377,7 +381,7 @@ def test_the_client_levels_and_instance_ids():
     assert [k for k in both if c['dungeons'][k]['lvl'] != by[k]['min']] == ['dmnorth', 'dmwest', 'shaper', 'smarm', 'smcath', 'smlib'], both
     assert c['dungeons']['shaper']['lvl'] == by['shaper']['max'] == 60
     # (its rares, F-180, are AllTheThings' and may change with its data: test_the_rares_... checks their form)
-    assert {k: v for k, v in c['dungeons']['deadmines'].items() if k != 'rares'} == {'lvl': 16, 'lfg': ['Deadmines'], 'inst': 36, 'order': [
+    assert {k: v for k, v in c['dungeons']['deadmines'].items() if k not in ('rares', 'lv')} == {'lvl': 16, 'lfg': ['Deadmines'], 'inst': 36, 'order': [
         "Rhahk'Zor", 'Sneed', 'Miner Johnson', 'Gilnid', 'Captain Greenskin', 'Mr. Smite', 'Cookie', 'Edwin VanCleef'],
         'enc': [2741, 2742, 3676, 2743, 2744, 2745, 2746, 2747],
         'npcs': [644, 643, 3586, 1763, 647, 646, 645, 639]}, \
@@ -460,6 +464,27 @@ def test_the_bosses_npcs_and_the_order_of_a_dungeon_the_client_lacks():
     assert 'false' not in text
     # without ATT as before: no npcs, no order of its own
     assert 'npcs' not in build_dungeons.client_facts(facts_, [WAGO])['dungeons']['halls']
+
+
+def test_the_bosses_levels():
+    """lv (F-351): per NPC of npcs its level from QuestieDB's NPCs, -1 a boss of rank 3, 0 unknown; in the Lua table
+    after faces, only where its length fits the order."""
+    d = {'a': {'order': ['X', 'Y', 'Z'], 'npcs': [11, 0, 13]}, 'b': {'order': ['Q'], 'npcs': [99]},
+         'c': {'order': ['R'], 'npcs': [12], 'lv': [5]}}
+    build_dungeons.add_boss_levels(d, {11: 25, 13: -1, 12: 0})
+    assert d['a']['lv'] == [25, 0, -1], 'one per NPC, 0 for an NPC 0'
+    assert 'lv' not in d['b'] and 'lv' not in d['c'], 'none without a known level, an old one goes'
+    facts_ = {'checked': 'x', 'dungeons': [{'key': 'a', 'name': 'A', 'kind': 'party'},
+                                           {'key': 'b', 'name': 'B', 'kind': 'party'}]}
+    client_ = {'dungeons': {'a': d['a'], 'b': {'order': ['Q'], 'npcs': [99], 'lv': [1, 2]}}}
+    merged = {e['key']: e for e in build_dungeons.merge(facts_, client_)}
+    assert merged['a']['lv'] == [25, 0, -1] and 'lv' not in merged['b'], 'only a list as long as npcs'
+    text = build_dungeons.render(facts_, client_, {})
+    assert 'npcs = { 11, 0, 13 }, lv = { 25, 0, -1 } },' in text
+    # the real data: the client file's levels where QuestieDB knows the bosses
+    c = client()['dungeons']
+    if any('lv' in v for v in c.values()):
+        assert c['bfd']['lv'] == [25, 25, 26, 26, 26, 27, 28] and c['onyxia']['lv'] == [-1], (c['bfd'], c['onyxia'])
 
 
 def test_every_boss_of_the_order_has_its_npc():

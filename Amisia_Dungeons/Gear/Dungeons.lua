@@ -101,6 +101,26 @@ function D.BossNpc(dkey, name)
     return id and id > 0 and id or nil
 end
 
+-- The level of boss i of key dkey's order (DungeonData.lua: lv, one per name of order, F-351): a number, -1 for a boss
+-- the game shows with the skull ("??"); nil where it is unknown.
+function D.BossLevel(dkey, i)
+    local F = ns.DUNGEON_FACTS
+    local f = factIn(type(F) == "table" and F.list, dkey)
+    local lv = f and type(f.lv) == "table" and f.lv[i]
+    if type(lv) == "number" and (lv > 0 or lv == -1) then return lv end
+    return nil
+end
+
+-- A boss's level lv (D.BossLevel) as "St. 25" ("St. ??" for -1) and its colour against the own level { r, g, b }: the
+-- quest log's colours (QuestGivers.LevelColor), red for the skull; nil for nil.
+function D.BossLevelText(lv)
+    if type(lv) ~= "number" then return nil end
+    local red = ns.Theme.GIVER_PIN.LEVEL.red
+    if lv < 0 then return L["St. ??"], red end
+    local G = ns.QuestGivers
+    return L["St. %d"]:format(lv), G and G.LevelColor and G.LevelColor(lv) or red
+end
+
 local report = ns.ReportError
 
 ---------------------------------------------------------------------------
@@ -2497,6 +2517,33 @@ local function ownXP()
     return cur, max, my, my >= cap or max <= 0
 end
 D.OwnXP = ownXP
+
+-- The XP a level needs to the next one in the classic client (1 to 59); the client tells only the own level's.
+local XP_NEED = { 400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600, 8800, 10100, 11400, 12900, 14400, 16000,
+    17700, 19400, 21300, 23200, 25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400, 50800, 54500,
+    58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700, 95800, 101000, 106300, 111800, 117500, 123200, 129100,
+    135100, 141200, 147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300, 209800 }
+
+-- The own level after gain XP more (F-350, the quest part's XP head): { from (the own level), level, rest (the XP
+-- into that level), need (what that level needs), cur, max (now), capped (at the cap already: no XP), top (the cap
+-- reached by them) }. The own level's need is the client's, the next ones' the classic table's in the same proportion.
+function D.XPAfter(gain)
+    local cur, max, my, capped = ownXP()
+    local out = { from = my, level = my, cur = cur, max = max, rest = cur, need = max, capped = capped }
+    if capped then return out end
+    local cap = Gear.Cap and Gear.Cap() or 60
+    local scale = XP_NEED[my] and max / XP_NEED[my] or 1
+    local lv, rest, need = my, cur + math.max(0, gain or 0), max
+    while rest >= need and lv < cap do
+        rest, lv = rest - need, lv + 1
+        need = math.floor((XP_NEED[lv] or need) * scale + 0.5)
+    end
+    if lv >= cap then
+        out.top, rest, need = true, 0, 0
+    end
+    out.level, out.rest, out.need = lv, rest, need
+    return out
+end
 
 -- The worth of a quest (D-66): what it brings (the XP of its open required steps in percent of a
 -- level, 25 for an upgrade) over what it costs (1, plus 0.5 per zone outside the dungeon its open

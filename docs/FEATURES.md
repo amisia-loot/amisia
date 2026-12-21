@@ -117,24 +117,33 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-353 Seite Quests für Einsteiger: "Was jetzt?", Gruppen, Filter
-- Version: -
-- Status: geplant
-- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+- Version: 2.164.0
+- Status: gebaut
+- Prüfung: Wenn du die Seite Quests öffnest, dann steht oben "Was jetzt?" mit Abgabebereit, Im Log und den annehmbaren in deiner Nähe, und die Filter sind hinter "Filter".
+- Prüfung: Wenn du dort auf eine der annehmbaren Quests klickst, dann öffnet sich ihr Questweg mit "Hinführen".
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen"). Die Filter sind ein Menü hinter "Filter" (statt Chips); die Liste beginnt mit "Im Log", dann "Verfügbar in <Zone>".
 
 ### F-352 Boss-Fähigkeiten im Dungeon-Journal
-- Version: -
-- Status: geplant
-- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+- Version: 2.164.0
+- Status: gebaut
+- Prüfung: Wenn du in Blackfathom > Bosse Lady Sarevess aufklappst, dann stehen über ihrer Beute "Fähigkeiten": Frostnova, Gabelblitzschlag, Verlangsamen, jede mit Symbol und einem Satz auf Deutsch.
+- Prüfung: Wenn du einen Boss eines neuen Forever-Dungeons aufklappst, dann steht dort grau "Noch keine Fähigkeiten bekannt."
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen"). DECISIONS D-256. 200 von 268 Bossen haben Fähigkeiten (CMaNGOS classic-db, mangos-classic, MyBossSuite); die neuen Forever-Dungeons noch keine, Barrow Deeps 5 von 9. Ein Boss ohne Daten zeigt "Noch keine Fähigkeiten bekannt."
 
 ### F-351 Karte: Nummer, Stufe und Haken am Bossbild
-- Version: -
-- Status: geplant
-- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+- Version: 2.164.0
+- Status: gebaut
+- Prüfung: Wenn du auf der Karte eines Dungeons einen Boss ansiehst, dann trägt sein Bild unten rechts seine Nummer und darüber "St. 25" in der Farbe der Stufe; ist er in diesem Lauf tot, hat er einen grünen Haken.
+- Prüfung: Wenn du auf ein Bossbild klickst, dann öffnet sich der Boss unter Bosse.
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen"). Stufen aus QuestieDB (188 Bosse); die Forever-eigenen Instanzen haben keine, dort steht keine Stufe. Bosse mit Totenkopf (UBRS, Onyxia) zeigen "St. ??".
 
 ### F-350 Dungeon-Quests wie ein Journal: EP-Kopf, Gruppen, Aufklappen, Quests abholen
-- Version: -
-- Status: geplant
-- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen").
+- Version: 2.164.0
+- Status: gebaut
+- Prüfung: Wenn du Blackfathom > Quests öffnest, dann steht oben die EP aller offenen Quests mit "Nach diesen Quests: Stufe X > Y" und dem Balken, darunter die Gruppen "Im Log" und "Verfügbar" mit Zahl, jede Quest mit EP, Belohnungssymbolen, Pfeil und Raute.
+- Prüfung: Wenn du dort eine Quest anklickst, dann klappt sie auf mit Ort, "Was zu tun ist", den Schritten samt Vorquests und "Sammeln"; der Pfeil eines Schritts setzt den Wegpunkt.
+- Prüfung: Wenn du "Quests abholen" mehrmals klickst, dann zeigt der Wegpunkt nacheinander zu den Gebern der noch nicht angenommenen Quests, der nächste zuerst.
+- Notiz: Spec `docs/specs/2026-12-21-dungeon-journal-quests-bosse.md` (freigegeben 2026-12-21, "Passt, so bauen"). Ersetzt das Quest-Journal F-138 (Antwort 4). "Lauf planen" ist jetzt ein Link: der eine rote Knopf der Ansicht ist "Quests abholen" (D-67).
 
 ### F-349 Questweg für jede Quest, Schritt für Schritt
 - Version: 2.163.0

@@ -4,7 +4,10 @@
 -- a text; the wheel zooms at the cursor, a drag moves it, the arrows change the floor. A boss stands there with its
 -- round portrait (W.Portrait, D-193; the setting dungeonmap.portraits off: the client's skull), grey once killed in
 -- the run, the next open one of the order in a gold glow; a click opens it on its page (ns.ShowDungeonBoss), a right
--- click marks it as one to kill (Gear/BossMarks.lua, F-294: the game's skull at its corner). Under the marks runs the
+-- click marks it as one to kill (Gear/BossMarks.lua, F-294: the game's skull at its corner). Each boss carries its
+-- number in the game's order on a bubble at its lower right corner, its level ("St. 25", Dungeons.BossLevel) above it
+-- in the colour against the own level, and once killed in the run the green check at its lower left corner (F-351).
+-- Under the marks runs the
 -- way through the dungeon (F-308, D-232; the setting dungeonmap.way): faint as a whole, gold with arrows where it leads to
 -- the next boss; a passage to another floor is a door, a click on it opens that floor where one comes out.
 -- A floor the client has no picture of shows its bosses and the way on the plain ground. The raids' floors have a drawn
@@ -66,6 +69,7 @@ local MTEXT = {
     bare = L["Von dieser Ebene hat das Spiel kein Bild. Bosse und Weg stehen trotzdem da."],
     killed = L["In diesem Lauf getötet"],
     nextBoss = L["Nächster Boss"],
+    level = L["Stufe %s"],
     boss = L["Boss"],
     marked = L["Markiert: diesen Boss willst du töten"],
     markTip = L["Rechtsklick: als Ziel markieren"],
@@ -609,6 +613,63 @@ local function markWanted(p, on)
     p.skull.tex:SetDesaturated(p.killed)
 end
 
+-- The boss mark p's own marks (F-351), over its portrait (under the skull of a mark to kill, at another corner): its
+-- number n in the game's order on a bubble at the lower right corner (nil: none), its level lv above it (St. 25, the
+-- colour against the own level; nil: none) and the green check at the lower left corner once killed. Called after
+-- raise(): the marks stand a few levels above p.
+local function fillBadges(v, p, n, lv)
+    local o = p.over
+    if not o then
+        o = CreateFrame("Frame", nil, p)
+        o:SetAllPoints()
+        o.edge = o:CreateTexture(nil, "BORDER")
+        o.edge:SetTexture(W.DISC)
+        o.edge:SetVertexColor(S.BADGE_EDGE[1], S.BADGE_EDGE[2], S.BADGE_EDGE[3], 1)
+        o.bg = o:CreateTexture(nil, "ARTWORK")
+        o.bg:SetTexture(W.DISC)
+        o.bg:SetVertexColor(S.BADGE_BG[1], S.BADGE_BG[2], S.BADGE_BG[3], S.BADGE_BG[4])
+        o.bg:SetPoint("CENTER", p, "BOTTOMRIGHT", -S.BADGE_IN, S.BADGE_IN)
+        o.edge:SetPoint("CENTER", o.bg, "CENTER")
+        o.num = W.Text(o, S.NUM_FONT)
+        o.num:SetJustifyH("CENTER")
+        o.num:SetPoint("CENTER", o.bg, "CENTER")
+        o.level = W.Text(o, S.NUM_FONT)
+        o.level:SetJustifyH("CENTER")
+        o.level:SetPoint("BOTTOM", p, "TOP", 0, S.LEVEL_GAP)
+        o.plate = o:CreateTexture(nil, "BACKGROUND")
+        o.plate:SetColorTexture(S.PLATE[1], S.PLATE[2], S.PLATE[3], S.PLATE[4])
+        o.plate:SetPoint("TOPLEFT", o.level, "TOPLEFT", -S.LEVEL_PAD, S.LEVEL_PAD)
+        o.plate:SetPoint("BOTTOMRIGHT", o.level, "BOTTOMRIGHT", S.LEVEL_PAD, -S.LEVEL_PAD)
+        o.done = o:CreateTexture(nil, "OVERLAY")
+        o.done:SetTexture(S.DONE_TEX)
+        o.done:SetPoint("CENTER", p, "BOTTOMLEFT", S.DONE_IN, S.DONE_IN)
+        p.over = o
+    end
+    o:SetFrameLevel(p:GetFrameLevel() + 4)
+    o.n, o.lv = n, lv
+    if n then
+        local h = sizeOf(v, "BADGE")
+        o.num:SetText(tostring(n))
+        local w = math.max(h, math.ceil(o.num:GetStringWidth() or 0) + 2 * S.BADGE_PAD)
+        o.bg:SetSize(w, h)
+        o.edge:SetSize(w + 2 * S.BADGE_RIM, h + 2 * S.BADGE_RIM)
+    end
+    o.num:SetShown(n ~= nil)
+    o.bg:SetShown(n ~= nil)
+    o.edge:SetShown(n ~= nil)
+    local text, c = ns.Dungeons.BossLevelText(lv)
+    if text then
+        o.level:SetText(text)
+        o.level:SetTextColor(c[1], c[2], c[3])
+    end
+    o.level:SetShown(text ~= nil)
+    o.plate:SetShown(text ~= nil)
+    local size = math.floor(p.size * S.DONE + 0.5)
+    o.done:SetSize(size, size)
+    o.done:SetShown(p.killed and true or false)
+    o:Show()
+end
+
 -- The mark p as a boss's portrait (npc nil: the skull in the ring): killed grey, the next one larger in a gold glow.
 local function fillPortrait(v, p, npc)
     p.size = sizeOf(v, p.isNext and "NEXT" or "BOSS")
@@ -733,8 +794,11 @@ local function fillSpots(v, tm, fi, dkey)
             raise(v, p, killed and 1 or p.isNext and 11 or 6)
             local wanted = p.boss ~= nil and ns.BossMarks.Has(s.key, s.n)
             markWanted(p, wanted)
+            local lv = s.key and s.n and ns.Dungeons.BossLevel(s.key, s.n) or nil
+            fillBadges(v, p, s.key and s.n or nil, lv)
             local lines = {}
             if fact and s.key ~= dkey and ns.Dungeons and ns.Dungeons.Name then lines[#lines + 1] = ns.Dungeons.Name(fact) end
+            if lv then lines[#lines + 1] = MTEXT.level:format(lv < 0 and "??" or tostring(lv)) end
             if killed then lines[#lines + 1] = MTEXT.killed end
             if p.isNext then lines[#lines + 1] = MTEXT.nextBoss end
             if wanted then lines[#lines + 1] = MTEXT.marked end
@@ -754,6 +818,7 @@ local function fillSpots(v, tm, fi, dkey)
         p.x, p.y, p.kind, p.title, p.tip = e.x, e.y, "entrance", MTEXT.entrance, MTEXT.entranceTip
         p.killed, p.isNext, p.boss, p.to = false, false, nil, nil
         markWanted(p, false)
+        if p.over then p.over:Hide() end
         fillIcon(p, sizeOf(v, "ENTRANCE"))
         if W.HasAtlas(ENTRANCE_ATLAS) then
             p.icon:SetAtlas(ENTRANCE_ATLAS)
@@ -794,6 +859,7 @@ local function fillSpots(v, tm, fi, dkey)
             p.tip = (p.lead and MTEXT.lead .. "\n" or "") .. MTEXT.passage
             p.killed, p.isNext, p.boss = false, false, nil
             markWanted(p, false)
+            if p.over then p.over:Hide() end
             fillIcon(p, sizeOf(v, "PASSAGE"))
             p.icon:SetTexture(DOOR)
             p.icon:SetTexCoord(0, 1, 0, 1)
