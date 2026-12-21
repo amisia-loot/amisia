@@ -1322,6 +1322,7 @@ local PTEXT = {
     nextStep = L["Nächster Schritt:"],
     rewards = L["Belohnung:"],
     path = L["Questweg:"],
+    goals = L["Zu tun:"],
     count = L["Quests: %d, offen: %d"],
     cut = L["(%d frühere Schritte nicht gezeigt)"],
     hint = L["Links die Quests des Dungeons, rechts die gewählte. Karte: Weltkarte und Wegpunkt zu diesem Schritt (nicht in Instanzen und im Kampf). Strg-Klick auf eine Belohnung: Anprobe."],
@@ -1379,7 +1380,8 @@ local function newCard(parent, onMap)
     c.step:SetJustifyH("RIGHT")
     c.step:SetPoint("TOPRIGHT", -P.PAD, -9)
     c.lines = {}
-    for i = 1, 6 do c.lines[i] = cardLine(c, onMap) end
+    -- accept, spots, goals (F-349), turn-in, needs, objective, the marks
+    for i = 1, 7 do c.lines[i] = cardLine(c, onMap) end
     -- "danach" under the card: a line down to the next card, the arrow head, the word
     c.link = c:CreateTexture(nil, "BACKGROUND")
     c.link:SetColorTexture(0.55, 0.5, 0.42, 0.8)
@@ -1461,6 +1463,13 @@ local function fillCard(c, s, path, width, isNext)
             for i, t in ipairs(s.spots) do rows[i] = "· " .. t end
             rows[#rows + 1] = GREY .. PTEXT.spotsSource .. "|r"
             line(PTEXT.spots, table.concat(rows, "\n"))
+        end
+        -- what the quest asks, with where (the module Quests' goals, F-349)
+        local goals = ns.QuestSteps and ns.QuestSteps.GoalLines(n.qid) or {}
+        if #goals > 0 then
+            local rows = {}
+            for i, t in ipairs(goals) do rows[i] = "· " .. t end
+            line(PTEXT.goals, table.concat(rows, "\n"))
         end
         line(PTEXT.turnIn, s.turnIn.text, s.turnIn.point and "turnin" or nil)
         if s.needs then line(PTEXT.needs, s.needs) end

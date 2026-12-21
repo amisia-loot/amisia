@@ -454,6 +454,150 @@ def places(base=QUESTIE_CACHE, quests=(), npcs=(), objects=()):
     return out
 
 
+MAX_DROPPERS = 4       # the NPCs named for an item a quest asks for (F-349)
+MAX_DROP_OBJECTS = 2   # the objects (chests, plants) named for it
+
+
+def _lua_list(v):
+    """A Lua list as a Python list (anything else: [])."""
+    return list(v.values()) if v is not None and hasattr(v, 'values') else []
+
+
+def quest_goals(base=QUESTIE_CACHE, quests=()):
+    """For the quest path of every quest (F-349, D-255): per quest asked for who takes it back and what it asks, and the
+    NPCs, objects and items those name, from QuestieDB's quest, NPC, object and item files (run in the sandbox); None
+    without a download (a note is printed).
+
+    {'commit': sha or None,
+     'quests':  {quest id: {'ender': ('n' | 'o', id) or None,
+                            'goals': [('k', npc id) kill or talk, ('i', item id) bring, ('o', object id) use,
+                                      ('e', (AreaTable id, x, y)) explore, ('s', item id) carry along]}},
+     'npcs':    {npc id: {'name', 'spawns': [(AreaTable id, x, y), ...]}},   (0-100; -1, -1 inside an instance)
+     'objects': {object id: {'name', 'spawns'}},
+     'items':   {item id: {'name', 'npcs': [npc ids that drop it], 'objects': [object ids that hold it]}}}
+
+    A kill-credit objective names its base creature; an NPC without spawns its waypoints. An item's droppers: those with a spawn in the quest's zone first,
+    then the ones with the most spawns, MAX_DROPPERS at most (MAX_DROP_OBJECTS objects). Quests without finisher and
+    goals are left out."""
+    folder = os.path.join(base, *QUESTIE_PATH.split('/'))
+    paths = {k: os.path.join(folder, FILES[k]) for k in ('quest', 'npc', 'object', 'item')}
+    if not os.path.exists(paths['quest']):
+        log(f'QuestieDB: no quest file in {base} (python3 tools/build.py questie); quests without goals')
+        return None
+    dbs = {}
+    for kind, path in paths.items():
+        if not os.path.exists(path):
+            dbs[kind] = None
+            continue
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            db, err = run(fh.read(), os.path.basename(path))
+        if db is None:
+            raise SystemExit(f'{path}: {err}')
+        dbs[kind] = db
+    out = {'commit': commit_of(base), 'quests': {}, 'npcs': {}, 'objects': {}, 'items': {}}
+    nkeys, ndata = _rows(dbs['npc'], 'npc') if dbs['npc'] is not None else ({}, None)
+    okeys, odata = _rows(dbs['object'], 'object') if dbs['object'] is not None else ({}, None)
+    ikeys, idata = _rows(dbs['item'], 'item') if dbs['item'] is not None else ({}, None)
+    spawn_memo = {}
+
+    def spawns(kind, oid):
+        key = (kind, oid)
+        if key not in spawn_memo:
+            keys, data = (nkeys, ndata) if kind == 'n' else (okeys, odata)
+            rec = data[oid] if data is not None else None
+            sp = _spawns(rec[keys['spawns']]) if rec is not None and 'spawns' in keys else None
+            # a mob that only walks its round (Frostmaw) has its path, not a spawn
+            if not sp and rec is not None and 'waypoints' in keys:
+                sp = _spawns(rec[keys['waypoints']]) or sp
+            spawn_memo[key] = sp
+        return spawn_memo[key]
+
+    def name(kind, oid):
+        keys, data = (nkeys, ndata) if kind == 'n' else (okeys, odata)
+        rec = data[oid] if data is not None else None
+        return _str(rec[keys['name']]) if rec is not None else None
+
+    want_n, want_o = set(), set()
+    keys, data = _rows(dbs['quest'], 'quest')
+    for qid in sorted(set(quests)):
+        rec = data[qid]
+        if rec is None:
+            continue
+        g = lambda n: rec[keys[n]] if n in keys else None   # noqa: E731
+        q = {'ender': None, 'goals': []}
+        fin = g('finishedBy')
+        if fin is not None and hasattr(fin, 'keys'):
+            ends_n = [int(x) for x in _lua_list(fin[1]) if isinstance(x, (int, float)) and x > 0]
+            ends_o = [int(x) for x in _lua_list(fin[2]) if isinstance(x, (int, float)) and x > 0]
+            if ends_n:
+                q['ender'] = ('n', ends_n[0])
+            elif ends_o:
+                q['ender'] = ('o', ends_o[0])
+        zone = _int(g('zoneOrSort'))
+        obj = g('objectives')
+        if obj is not None and hasattr(obj, 'keys'):
+            for e in _lua_list(obj[1]):
+                if e is not None and hasattr(e, 'keys') and _int(e[1]) > 0:
+                    q['goals'].append(('k', _int(e[1])))
+            for e in _lua_list(obj[2]):
+                if e is not None and hasattr(e, 'keys') and _int(e[1]) > 0:
+                    q['goals'].append(('o', _int(e[1])))
+            for e in _lua_list(obj[3]):
+                if e is not None and hasattr(e, 'keys') and _int(e[1]) > 0:
+                    q['goals'].append(('i', _int(e[1])))
+            for e in _lua_list(obj[5]):
+                # {{creature, ...}, base creature, text}: the base creature names the goal
+                if e is not None and hasattr(e, 'keys') and _int(e[2]) > 0:
+                    q['goals'].append(('k', _int(e[2])))
+        trig = g('triggerEnd')
+        if trig is not None and hasattr(trig, 'keys'):
+            for area, x, y in _spawns(trig[2])[:1]:
+                q['goals'].append(('e', (area, x, y)))
+        for it in _ids(g('requiredSourceItems')):
+            if ('i', it) not in q['goals']:
+                q['goals'].append(('s', it))
+        if q['ender'] is None and not q['goals']:
+            continue
+        # one goal of each kind and id, in their order
+        seen, goals = set(), []
+        for gl in q['goals']:
+            if gl not in seen:
+                seen.add(gl)
+                goals.append(gl)
+        q['goals'] = goals
+        out['quests'][qid] = q
+        if q['ender']:
+            (want_n if q['ender'][0] == 'n' else want_o).add(q['ender'][1])
+        for kind, v in goals:
+            if kind == 'k':
+                want_n.add(v)
+            elif kind == 'o':
+                want_o.add(v)
+            elif kind in ('i', 's') and idata is not None and v not in out['items']:
+                irec = idata[v]
+                if irec is None:
+                    out['items'][v] = {'name': None, 'npcs': [], 'objects': []}
+                    continue
+                drops = _ids(irec[ikeys['npcDrops']]) if 'npcDrops' in ikeys else []
+                objs = _ids(irec[ikeys['objectDrops']]) if 'objectDrops' in ikeys else []
+
+                def rank(kind_, oid, zone=zone):
+                    sp = spawns(kind_, oid) or []
+                    return (0 if any(a == zone for a, _x, _y in sp) else 1, -len(sp), oid)
+                drops = sorted(drops, key=lambda n: rank('n', n))[:MAX_DROPPERS]
+                objs = sorted(objs, key=lambda o: rank('o', o))[:MAX_DROP_OBJECTS]
+                out['items'][v] = {'name': _str(irec[ikeys['name']]), 'npcs': drops, 'objects': objs}
+                want_n.update(drops)
+                want_o.update(objs)
+    for kind, want in (('n', want_n), ('o', want_o)):
+        for oid in sorted(want):
+            nm = name(kind, oid)
+            if nm is None:
+                continue
+            out['npcs' if kind == 'n' else 'objects'][oid] = {'name': nm, 'spawns': spawns(kind, oid) or []}
+    return out
+
+
 ITEM_LINE = re.compile(r"^\[(\d+)\]\s*=\s*\{'((?:[^'\\]|\\.)*)'(.*)\},?\s*$", re.M)
 
 

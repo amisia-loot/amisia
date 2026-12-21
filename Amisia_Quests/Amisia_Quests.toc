@@ -17,6 +17,7 @@ Locales\enUS_quests.lua
 Data\QuestData.lua
 Data\QuestItemData.lua
 Gear\Quests.lua
+Gear\QuestSteps.lua
 Gear\QuestItems.lua
 Gear\QuestItemsWindow.lua
 Gear\QuestStart.lua

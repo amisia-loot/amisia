@@ -766,6 +766,20 @@ T.BGQUEUE = { W = 240, MIN_H = 90, EDGE_X = -360, TOP = 30, PAD = 12, BOTTOM = 1
 T.QUESTSTART = { W = 260, PAD = 18, TOP = 32, ICON = 44, MARK = 22, MARK_X = 10, MARK_Y = 4, GAP = 10, LINE_H = 14,
     BOTTOM = 14, MARK_ART = "Interface\\GossipFrame\\AvailableQuestIcon" }
 
+-- The quest view of the page Quests (F-349, Amisia_Quests/UI/Pages/Quests.lua): rows ROW_H high with two
+-- lines at LINE_Y from TEXT_X (a row of one line at ONE_Y); a step's mark MARK square at MARK_X (the art of
+-- its kind, ART), a reward's icon ICON square; the step's Wegpunkt and Weltkarte BTN square, BTN_GAP apart
+-- at the right end; NOW the next step's gold, DONE the green of a done one, LOCK the red of what is missing;
+-- the head row's status STATUS_W wide, "Hinführen" NEXT_GO_W; at least MIN_ROWS rows, as many as fit.
+T.QUESTVIEW = { ROW_H = 34, LINE_Y = { -3, -18 }, ONE_Y = -10, TEXT_X = 32, MARK = 18, MARK_X = 8, ICON = 24, BTN = 20,
+    BTN_GAP = 4, NOW = { 1, 0.82, 0 }, DONE = { 0.31, 0.82, 0.42 }, LOCK = { 1, 0.38, 0.25 }, NEXT_GO_W = 96,
+    STATUS_W = 320, MIN_ROWS = 5,
+    ART = { accept = "Interface\\GossipFrame\\AvailableQuestIcon", turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
+        kill = "Interface\\Cursor\\Attack", item = "Interface\\Cursor\\Pickup", object = "Interface\\Cursor\\Interact",
+        explore = "Interface\\WorldMap\\UI-World-Icon", carry = "Interface\\Buttons\\Button-Backpack-Up",
+        goal = "Interface\\GossipFrame\\ActiveQuestIcon", done = "Interface\\RaidFrame\\ReadyCheck-Ready",
+        no = "Interface\\RaidFrame\\ReadyCheck-NotReady" } }
+
 T.DUNGEONBAR = { H = 26, PAD = 6, GAP = 10, NAME_W = 130, CLOSE = 14, SHADE = 0.78, LIST_GAP = 2, LIST_W = 300, ROW_H = 18,
     ROW_NAME_W = 196, ROW_NOTE_W = 84, MAX_ROWS = 20, TICK = 0.5, NOTE_INDENT = 14 }
 

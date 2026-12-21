@@ -665,6 +665,20 @@ function ns.QuestWaypoint(qid)
     return ns.MapSetPoint(ns.MapNearest(list), label, "Q:" .. qid)
 end
 
+-- For the quest path (Gear/QuestSteps.lua, F-349): the start (record, points text, giver's name),
+-- whether a quest is meant for the own character, done (it or an alternative) and in the log.
+function Q.Start(qid) return startOf(qid) end
+function Q.ForMe(qid)
+    local idx = ns.QuestIndex()
+    local r = idx and idx.byId[qid]
+    return r ~= nil and forMe(r, ns.QuestOpts())
+end
+function Q.Satisfied(qid)
+    local idx = ns.QuestIndex()
+    return idx ~= nil and satisfied(idx, qid)
+end
+function Q.IsActive(qid) return isActive(qid) end
+
 -- Whether a quest has a place a waypoint can go to (for the page's button).
 function Q.HasPlace(qid)
     local r, points = startOf(qid)

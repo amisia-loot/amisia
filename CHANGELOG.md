@@ -5,10 +5,22 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(quests): every quest step by step (F-349)
+
+    A click on a quest of the Quests page opens its quest path: who gives it and where, what to kill, get, use or explore
+    with the nearest place (items with the mobs that drop them), and where to hand it in, for the quest and its open
+    pre-quests. The next step stands at the top with "Lead me there" for the arrow and the waypoint; while the quest is in
+    your log its objectives show with their counts. Rewards and requirements below. Dungeon quests show the same goals.
+
 - feat(gear): a quest item in the gear planner opens its quest (F-348)
 
-    Click the quest symbol of an item a quest gives, and the Quests page opens at that quest with its chain and its
-    rewards. Without the module Quests a chat line says how to turn it on.
+    Click the quest symbol of an item a quest gives, and the Quests page opens that quest's path with the item marked.
+    Without the module Quests a chat line says how to turn it on.
+
+- fix(raids): the Barrow Deeps keep nine bosses: Darlissa is the Torment of the Sayaad (F-347)
+
+    The newest AllTheThings data lists the Sayaad's loot under Darlissa, which showed as a tenth boss in the journal and
+    in the gear planner's sources. She is the Torment of the Sayaad now, her loot with it.
 
 - fix(dungeons): Umbrinoth gets his portrait (F-347)
 

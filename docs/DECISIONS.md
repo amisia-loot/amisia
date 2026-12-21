@@ -7530,3 +7530,34 @@ fand, musste auf fremden Seiten nachsehen.
 unbekannt"), 6 einmalige Quests, 10 Spezialisierungen. Neue Kisten oder Aufträge kommen mit `build.py data`.
 **Durchgesetzt durch:** `tools/tests/test_build_professions.py` (test_crates, test_writs, test_specialisations, ...),
 `tests/test_prof_favor.lua`.
+
+## D-255 Questweg jeder Quest aus QuestieDB: Abgeber, Ziele, Orte; der Questlog geht vor
+
+**Datum:** 2026-12-21
+**Entscheidung:** (F-349, Spec `docs/specs/2026-12-21-questweg-alle-quests.md`, Nutzer 2026-12-21: "Passt.") Ein Klick auf
+eine Quest der Seite Quests (und auf das Quest-Symbol im Planer, F-348) öffnet ihre Ansicht mit allen Schritten: Annehmen, was
+sie verlangt (Töten, Besorgen mit "fällt von", Benutzen, Erkunden, Mitnehmen), Abgeben; davor die offenen Vorquests, erledigte
+in einer Zeile.
+- **Quelle:** Abgeber und Ziele kommen aus QuestieDB (`finishedBy`, `objectives`, `triggerEnd`, `requiredSourceItems`, GPL-3.0,
+  D-157), die Orte aus den Spawns der Gegner und Objekte (zu höchstens vier Ortsmitten je Gegner gruppiert, der Spawn nächst der
+  Mitte, kein Punkt zwischen zwei Lagern), ohne Spawn aus ihren Wegpunkten, sonst wo Spieler sie in Forever sahen (EG Link,
+  ForeverDB, D-201). Die Droppers eines Items: die in der Zone der Quest zuerst, dann die mit den meisten Spawns, höchstens vier.
+  Keine Dropchancen (keine erlaubte Quelle hat sie), nie Wowhead.
+- **Der Questlog geht vor:** Ist die Quest im Log, stehen die Zieltexte des Spiels (Sprache des Clients, mit Stand) mit den Orten
+  der Daten (je Art in ihrer Reihenfolge); fertig ist, was das Spiel fertig nennt. Ohne Daten steht "Das Ziel siehst du im
+  Questlog, sobald du die Quest hast."
+- **Abgabe ohne Daten:** "Gib die Quest ab" ohne Ort; nicht geraten, dass es der Geber ist.
+- **Der Weg:** Jede Quest steht einmal, auch wenn zwei Vorquests sie brauchen. Eine Gruppe "eine von n" verlangt nur so viele,
+  wie nötig: die im Log zuerst, dann die annehmbaren, dann die übrigen; ist genug erledigt, keine. Eine Hinweis-Quest und was nur
+  sie braucht sind "Optional" ohne Nummer und zählen nicht. Nummern und "Reihe x/y" zählen nur, was nötig ist (Weggelassene
+  einer langen Reihe mit). Kennen die Daten die Quest ohne Ziele, gibt es keinen Platzhalter; im Log ohne Ziele ist nur noch das
+  Abgeben offen. "Abgabebereit" sagt `C_QuestLog.IsComplete`, wo der Client es hat, sonst das "fertig" des Questlogs.
+- **Die Liste klappt nicht mehr auf:** Reihe und Belohnungen stehen in der Ansicht; `settings.questsPage.expanded` fällt weg.
+- **Dungeon-Quests:** ihre Karten (F-138) bekommen eine Zeile "Zu tun:" mit denselben Zielen, wenn das Modul Quests an ist.
+**Grund:** Die Seite Quests sagte nur, wo eine Quest beginnt; was zu tun ist und wo, musste man woanders suchen (Wunsch des
+Nutzers 2026-12-21 mit Bild vom Planer).
+**Folge:** `Data/QuestData.lua` wächst um die Tabellen S, M, O, I (von 379 auf 647 KB, geladen nur mit der Seite). Erster Bau:
+3071 Quests mit Abgeber oder Zielen, 1986 Gegner, 588 Objekte, 1524 Items; 345 Gegner ohne Ort ("Ort unbekannt", etwa
+Frostmaw). Neue Ziele kommen mit `build.py data`.
+**Durchgesetzt durch:** `tools/tests/test_build_quests.py` (test_questie_goals, test_spots_..., test_goals_go_into_...),
+`tests/test_quests_page.lua`, `tests/test_quest_steps.lua`, `tests/test_quest_path_page.lua`.

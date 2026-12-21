@@ -11534,7 +11534,6 @@ R={
 [259867]="Boss/Wildtier",
 [259902]="Boss/Wildtier",
 [259904]="Boss/Humanoid",
-[259905]="Boss/Dämon",
 [259907]="Boss/Riese",
 [259911]="Boss/Humanoid",
 [259912]="Boss/Humanoid",

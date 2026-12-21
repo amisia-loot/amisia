@@ -99,14 +99,20 @@ assert(c2.lines[1].label:GetText() == "Annehmen:" and c2.lines[1].value:GetText(
 assert(c2.lines[2].label:GetText() == "Abgeben:" and c2.lines[2].value:GetText() == "noch unbekannt" and not c2.lines[2].btn:IsShown())
 assert(c2.lines[3].label:GetText() == "Voraussetzung:" and c2.lines[3].value:GetText() == "ab Stufe 12 · empfohlen 14 · nur Allianz")
 assert(has(plain(c2.lines[4].value:GetText()), "eine davon reicht · auch möglich: Choice B"), plain(c2.lines[4].value:GetText()))
-assert(c3.step:GetText() == "optional" and has(plain(c3.lines[3].value:GetText() .. c3.lines[4].value:GetText()), "optional: nur Hinweis auf die nächste Quest"))
-assert(c4.step:GetText() == "Schritt 3 von 3" and c4.lines[2].value:GetText() == "bei Gryan, Westfall 56, 48" and c4.lines[2].btn:IsShown())
+local c3text = ""
+for _, ln in ipairs(c3.lines) do if ln.value:IsShown() then c3text = c3text .. "|" .. (ln.value:GetText() or "") end end
+assert(c3.step:GetText() == "optional" and has(plain(c3text), "optional: nur Hinweis auf die nächste Quest"), plain(c3text))
+-- a line of a card by its label (the goals of the module Quests, F-349, may stand before the hand-in)
+local function lineOf(card, label)
+    for _, ln in ipairs(card.lines) do if ln.label:IsShown() and ln.label:GetText() == label then return ln end end
+end
+assert(c4.step:GetText() == "Schritt 3 von 3" and lineOf(c4, "Abgeben:").value:GetText() == "bei Gryan, Westfall 56, 48" and lineOf(c4, "Abgeben:").btn:IsShown())
 local goal
 for _, ln in ipairs(c4.lines) do if ln.label:GetText() == "Ziel:" and ln.label:IsShown() then goal = ln.value:GetText() end end
 assert(goal == "Kill Van Cleef.", tostring(goal))
 assert(c1.after:IsShown() and c1.after:GetText() == "danach" and not c4.after:IsShown(), "danach between the cards")
 -- "Karte" on a step: the turn-in of the quest; the next step on the map
-c4.lines[2].btn:Click()
+lineOf(c4, "Abgeben:").btn:Click()
 assert(NS.MapTarget().label == "Abgabe Gryan" and WorldMapFrame:IsShown(), NS.MapTarget().label)
 WorldMapFrame:Hide()
 V.map:Click()

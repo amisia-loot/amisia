@@ -32,8 +32,9 @@ check("the page state moves out of the switch's section", function()
     local f = assert(NS.PageFrame("quests"))
     NS.Refresh()
     local p = s.questsPage
+    -- the unfolded rows went with the quest view (F-349): their state falls away
     assert(type(p) == "table" and p.search == "Echo" and p.zone == 1429 and p.mine == false and p.show.locked
-        and p.expanded[21], "moved")
+        and p.expanded == nil, "moved")
     assert(s.quests.enabled == true and s.quests.search == nil and s.quests.show == nil and s.quests.expanded == nil,
         "the switch's section keeps the switch only")
     assert(s.quests.hideDone == true and s.quests.groupShare == false and p.hideDone == nil,
@@ -50,15 +51,20 @@ check("8 no global _", function()
     rawset(_G, "_", nil)
     STUB.item(5001, "Echohelm", 2)
     AmisiaDB.settings.questsPage.search = ""
-    AmisiaDB.settings.questsPage.expanded[21] = true
     NS.Dispatch("quests")
+    -- the rewards stand in the quest's view (F-349)
+    assert(NS.ShowQuest(21))
     NS.Refresh()
     local f = NS.PageFrame("quests")
+    local list = f.view.list
+    list.offset = math.max(0, #list.items - list.rowCount)   -- the rewards stand below the steps
+    list:Redraw()
     local seen = false
-    for _, r in ipairs(f.list.rows) do
-        if r:IsShown() and has(r.title:GetText(), "Echohelm") then seen = true end
+    for _, r in ipairs(list.rows) do
+        if r:IsShown() and has(r.l1:GetText(), "Echohelm") then seen = true end
     end
     assert(seen, "the reward row was drawn")
+    f.view.back:Click()
     assert(rawget(_G, "_") == nil, "global _ written: " .. tostring(rawget(_G, "_")))
 end)
 

@@ -76,6 +76,7 @@ L["Ort unbekannt; Amisia lernt ihn, sobald du die Quest siehst"] = "place unknow
 L["Voraussetzung:"] = "Requires:"
 L["Weg: %d von %d Schritten erledigt"] = "Path: %d of %d steps done"
 L["Ziel:"] = "Objective:"
+L["Zu tun:"] = "To do:"
 L["Fundorte:"] = "Where to find:"
 L["nach Berichten von Spielern, von Amisia nicht selbst gesehen"] = "from player reports, not seen by Amisia itself"
 L["an einem Objekt: %s"] = "at an object: %s"

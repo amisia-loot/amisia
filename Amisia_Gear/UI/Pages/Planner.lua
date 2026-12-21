@@ -647,7 +647,10 @@ local function srcAction(rec, id)
         -- F-348: the quest on the page Quests (module "Quests"); without the module what turns it on
         local qid = tonumber(rec[7])
         if ns.ShowQuest then
-            return function() ns.ShowQuest(qid) end, L["Klick: die Quest unter Quests öffnen, mit Reihe und Belohnungen."]
+            return function()
+                local ok, why = ns.ShowQuest(qid, id)
+                if not ok then ns.msg(why or L["Diese Quest kann Amisia nicht zeigen."]) end
+            end, L["Klick: die Quest unter Quests öffnen, mit jedem Schritt bis zum Item."]
         end
         return function() ns.msg(L["Die Quest zeigt das Modul Quests: Einstellungen > Module > Quests anhaken, dann /reload."]) end,
             L["Klick: wie du das Modul Quests einschaltest, das die Quest zeigt."]

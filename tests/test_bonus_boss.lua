@@ -90,4 +90,6 @@ if P.back:IsShown() then P.back:Click() end
 P.table:RowOf("barrow"):Click()
 P.parts.bosses:Click()
 local items = P.bossView.list.items
-assert(#items == 9 and items[9].text == "Umbrinoth" and items[9].bonus and not items[8].bonus, "the journal's 9th row is the bonus boss")
+local seen = {}
+for i, it in ipairs(items) do seen[i] = tostring(it.text) .. (it.bonus and "*" or "") end
+assert(#items == 9 and items[9].text == "Umbrinoth" and items[9].bonus and not items[8].bonus, "the journal's 9th row is the bonus boss: " .. table.concat(seen, ","))

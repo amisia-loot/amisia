@@ -1,6 +1,6 @@
 # Spec: Questweg für jede Quest, Schritt für Schritt
 
-Stand: 2026-12-21 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-21 · Status: freigegeben (2026-12-21) ·
 Feature: F-349 (der Klick aus dem Planer ist F-348 und schon gebaut)
 
 ## Ziel
@@ -151,4 +151,6 @@ Nichts. Es gibt keine Nachricht und keinen Austausch; alles bleibt lokal.
 
 ## Entscheidungen
 
-Noch keine.
+- 2026-12-21: alle fünf Fragen: "Passt." -> die Vorschläge gelten: (1) der Klick in der Liste öffnet die Ansicht, das
+  Aufklappen fällt weg; (2) die ganze offene Reihe, erledigte Vorquests in einer Zeile; (3) der nächste Ort vorn, alle im
+  Tooltip; (4) die Dungeon-Quests bekommen dieselben Zielzeilen; (5) keine Pins aller Ziele, später eigene Spec.

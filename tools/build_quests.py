@@ -181,6 +181,112 @@ def record(q, known, qid=None):
                      q.get('start') or '', _ids(pre), _ids(alt), _ids(q.get('rewards') or []), flags])
 
 
+MAX_SPOTS = 4          # the places of one mob or object (cluster centres, the biggest first)
+SPOT_GAP = 6.0         # spawns closer than this (percent of the map) are one place
+
+
+def spots(spawns, zones):
+    """Spawns [(area, x, y)] (0-100) as up to MAX_SPOTS places [(uiMap, x, y)] in hundredths of a percent: the spawns
+    grouped where they lie within SPOT_GAP of a group's first one, the biggest groups first, each group by its spawn
+    nearest its middle (a real place, not a point between two camps). Spawns inside an instance and areas without a
+    map fall away."""
+    groups = []
+    for area, x, y in spawns:
+        ui = zones.get(area)
+        if not ui or not (0 <= x <= 100 and 0 <= y <= 100):
+            continue
+        for g in groups:
+            if g['ui'] == ui and abs(g['pts'][0][0] - x) <= SPOT_GAP and abs(g['pts'][0][1] - y) <= SPOT_GAP:
+                g['pts'].append((x, y))
+                break
+        else:
+            groups.append({'ui': ui, 'pts': [(x, y)]})
+    groups.sort(key=lambda g: -len(g['pts']))
+    out = []
+    for g in groups[:MAX_SPOTS]:
+        mx = sum(p[0] for p in g['pts']) / len(g['pts'])
+        my = sum(p[1] for p in g['pts']) / len(g['pts'])
+        x, y = min(g['pts'], key=lambda p: (p[0] - mx) ** 2 + (p[1] - my) ** 2)
+        out.append((g['ui'], round(x * 100), round(y * 100)))
+    return out
+
+
+def inside_map(spawns, zones):
+    """The uiMap of an instance a thing only stands in (its spawns all -1, -1), else 0."""
+    if not spawns or any(x >= 0 or y >= 0 for _a, x, y in spawns):
+        return 0
+    for area, _x, _y in spawns:
+        if zones.get(area):
+            return zones[area]
+    return 0
+
+
+def apply_goals(data, goals, zones, forever=None):
+    """QuestieDB's finishers and objectives (questie_data.quest_goals) into the data (F-349, D-255), in place:
+    data['goals'] {quest id: {'ender': 'n<id>' | 'o<id>' | '', 'goals': ['k<npc>', 'i<item>', 'o<object>',
+    'e<uiMap:x:y>', 's<item>']}} for the quests of the data; data['mobs'] {npc id: {'name', 'points', 'inside'}} for
+    every NPC named that is no quest giver of the data, data['objects'] the same for objects, data['items'] {item id:
+    {'name', 'npcs', 'objects'}}. forever ({('npc'|'object', id): (uiMap, x, y, src)}, open_world.npc_places): where
+    players saw an NPC in Forever, the place of an NPC QuestieDB does not place (D-201). Returns how many quests got
+    goals."""
+    forever = forever or {}
+    data['goals'], data['mobs'], data['objects'], data['items'] = {}, {}, {}, {}
+    if not goals:
+        return 0
+    givers = {int(q.get('giver') or 0) for q in data['quests'].values()} - {0}
+    used_n, used_o = set(), set()
+    for qid, g in sorted(goals.get('quests', {}).items()):
+        if qid not in data['quests']:
+            continue
+        ender = ''
+        if g.get('ender'):
+            kind, oid = g['ender']
+            ender = f'{kind}{oid}'
+            (used_n if kind == 'n' else used_o).add(oid)
+        out = []
+        for kind, v in g.get('goals') or []:
+            if kind == 'e':
+                area, x, y = v
+                ui = zones.get(area)
+                if ui and 0 <= x <= 100 and 0 <= y <= 100:
+                    out.append(f'e{ui}:{round(x * 100)}:{round(y * 100)}')
+                continue
+            out.append(f'{kind}{int(v)}')
+            if kind == 'k':
+                used_n.add(v)
+            elif kind == 'o':
+                used_o.add(v)
+            elif kind in ('i', 's'):
+                it = goals.get('items', {}).get(v)
+                if it:
+                    data['items'][v] = {'name': it.get('name') or '', 'npcs': list(it.get('npcs') or []),
+                                        'objects': list(it.get('objects') or [])}
+                    used_n.update(it.get('npcs') or [])
+                    used_o.update(it.get('objects') or [])
+        if ender or out:
+            data['goals'][qid] = {'ender': ender, 'goals': out}
+    for kind, used, table, dest in (('npc', used_n, 'npcs', 'mobs'), ('object', used_o, 'objects', 'objects')):
+        for oid in sorted(used):
+            if kind == 'npc' and oid in givers:
+                continue
+            rec = goals.get(table, {}).get(oid)
+            if not rec:
+                continue
+            sp = rec.get('spawns') or []
+            pts = spots(sp, zones)
+            seen = forever.get((kind, oid))
+            if not pts and seen:
+                pts = [(seen[0], round(seen[1] * 100), round(seen[2] * 100))]
+            data[dest][oid] = {'name': rec.get('name') or f'NPC {oid}', 'points': pts,
+                               'inside': 0 if pts else inside_map(sp, zones)}
+    return len(data['goals'])
+
+
+def goal_record(g):
+    """A quest's goals as "ender;goal,goal,..."."""
+    return f'{g.get("ender") or ""};{",".join(g.get("goals") or [])}'
+
+
 def render(data, built):
     lua_str = build_gear.lua_str
     Q = data['quests']
@@ -190,7 +296,7 @@ def render(data, built):
     lines = [
         '-- GENERATED by tools/build_quests.py. Do not edit; rebuild instead.',
         f'-- Source: {data["source"]}' + (f' at {commit}' if commit else '')
-        + (f'; required levels from {questie_data.QUESTIE_SOURCE}' if data.get('questie') else '') + '.',
+        + (f'; required levels, finishers and goals from {questie_data.QUESTIE_SOURCE}' if data.get('questie') else '') + '.',
         'local _, ns = ...',
         '',
         '-- Z: [uiMapID] = English zone name (the fallback; the client\'s own name wins).',
@@ -202,6 +308,11 @@ def render(data, built):
         '-- finish first (all of them, or as many as the flag N<n> says); alt the quests that exclude this one; rewards',
         '-- gear item ids; flags B breadcrumb, R repeatable, C Classic data the source has not moved to its Forever',
         '-- files yet, N<n> only n of pre needed (any one of them for N1).',
+        '-- S: [quest id] = "ender;goals" (F-349): ender n<NPC id> or o<object id> who takes it back (empty unknown);',
+        '-- goals apart by commas: k<NPC> kill or talk to, i<item> bring, o<object> use, e<uiMapID:x:y> explore,',
+        '-- s<item> carry along. M: [NPC id] = "name;points;inside" of the NPCs S names that are no giver (inside the',
+        '-- uiMapID of the instance it only stands in, 0 none); O: [object id] = "name;points;inside"; I: [item id] =',
+        '-- "name;npcs;objects" who drops it and what holds it.',
         'ns.QUEST_DATA = {',
         f'    built = {lua_str(built)}, source = {lua_str(commit or data["source"][:20])}, count = {len(Q)},',
         '    Z = {',
@@ -215,7 +326,25 @@ def render(data, built):
     lines += ['    },', '    Q = {']
     for qid in sorted(Q):
         lines.append(f'        [{int(qid)}] = {lua_str(record(Q[qid], known, qid))},')
-    lines += ['    },', '}', '']
+    lines += ['    },']
+    # the quest path (F-349): goals, the NPCs and objects they name, the items' droppers
+    if data.get('goals'):
+        lines.append('    S = {')
+        for qid in sorted(data['goals']):
+            lines.append(f'        [{int(qid)}] = {lua_str(goal_record(data["goals"][qid]))},')
+        lines.append('    },')
+        for key, table in (('M', 'mobs'), ('O', 'objects')):
+            lines.append(f'    {key} = {{')
+            for oid in sorted(data.get(table) or {}):
+                r = data[table][oid]
+                lines.append(f'        [{int(oid)}] = {lua_str(_text(r["name"]) + ";" + _points(r["points"]) + ";" + str(int(r.get("inside") or 0)))},')
+            lines.append('    },')
+        lines.append('    I = {')
+        for iid in sorted(data.get('items') or {}):
+            r = data['items'][iid]
+            lines.append(f'        [{int(iid)}] = {lua_str(_text(r["name"]) + ";" + _ids(r["npcs"]) + ";" + _ids(r["objects"]))},')
+        lines.append('    },')
+    lines += ['}', '']
     text = '\n'.join(lines)
     if re.search(r'[\x00-\x08\x0b-\x1f\x7f]', text):
         raise SystemExit('control characters in the output')
@@ -234,8 +363,16 @@ def main(argv=None):
     ap.add_argument('--open-sources', default=None,
                     help=f'the open community sources\' cache to check the pre-quests against EG Link (default '
                          f'{open_world.CACHE}, none with --json; "" none; a log only, D-201)')
+    ap.add_argument('--wago', default=None, help='client tables for the places of the goals (default: the newest copy of '
+                                                 'each table, tools/client_tables.py; none with --json; "" none)')
     ap.add_argument('--out', default=OUT)
     args = ap.parse_args(argv)
+    if args.wago is None:
+        if args.json:
+            args.wago = ''
+        else:
+            import client_tables
+            args.wago = client_tables.default_dir()
     if args.questie is None:
         args.questie = '' if args.json else questie_data.QUESTIE_CACHE
     if args.open_sources is None:
@@ -266,6 +403,15 @@ def main(argv=None):
         for nid, n in (data.get('npcs') or {}).items():
             if (not n.get('name') or re.match(r'^NPC \d+$', n['name'])) and names.get(nid):
                 n['name'] = names[nid]
+        # who takes a quest back and what it asks, with the places (F-349, D-255)
+        goals = questie_data.quest_goals(args.questie, data['quests'])
+        if goals is not None:
+            zones = questie_data.area_zones(args.wago) if args.wago else {}
+            forever = open_world.npc_places(args.open_sources) if args.open_sources else {}
+            n = apply_goals(data, goals, zones, forever)
+            log(f'QuestieDB goals: {n} quests with finisher or goals, {len(data["mobs"])} NPCs, '
+                f'{len(data["objects"])} objects, {len(data["items"])} items; '
+                f'{sum(1 for m in data["mobs"].values() if not m["points"] and not m["inside"])} NPCs without a place')
     if args.open_sources and not args.empty:
         # EG Link confirms or doubts the pre-quests; it never adds one (D-201)
         pre_of = {qid: q.get('pre') for qid, q in data['quests'].items()

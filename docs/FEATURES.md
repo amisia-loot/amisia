@@ -116,20 +116,30 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
-### F-348 Quest-Item im Planer öffnet seine Quest
-- Version: 2.162.1
+### F-349 Questweg für jede Quest, Schritt für Schritt
+- Version: 2.163.0
 - Status: gebaut
-- Prüfung: Wenn das Modul Quests an ist und du im Planer bei einem Quest-Item (Zeile "Quest: ...") auf das Quest-Symbol rechts klickst, dann öffnet sich die Seite Quests mit dieser Quest aufgeklappt: ihre Reihe und ihre Belohnungen, alle Status sichtbar, ihr Titel in der Suche.
-- Prüfung: Wenn du mit der Maus auf dieses Symbol gehst, dann sagt der Tooltip "Klick: die Quest unter Quests öffnen, mit Reihe und Belohnungen."
+- Prüfung: Wenn du im Planer beim Geistjägerkopfputz auf das Quest-Symbol klickst, dann öffnet sich unter Quests "Frostmaw" mit "< Alle Quests", dem Status, "Nächster Schritt: ..." und "Hinführen", darunter die offenen Vorquests mit ihren Schritten und unter "BELOHNUNG" der Kopfputz mit "« aus dem Planer".
+- Prüfung: Wenn du bei einem Schritt "Töte ..." oder "Besorge ..." auf den Pfeil klickst, dann zeigen Amisias Pfeil und der Wegpunkt des Spiels zum nächsten Ort; die Raute öffnet die Weltkarte dort (nicht im Kampf, nicht in Instanzen).
+- Prüfung: Wenn du eine Quest im Log hast, dann stehen ihre Ziele wie im Questlog mit Stand ("3/8"), ein fertiges mit Haken; ist alles fertig, steht "Abgabebereit" und "Gib die Quest bei ... ab" ist "« Jetzt".
+- Prüfung: Wenn du eine Vorquest abgibst, dann steht sie oben in "1 Vorquest erledigt" (Klick klappt sie auf), und "Nächster Schritt" springt weiter.
+- Prüfung: Wenn du unter Dungeons & Raids eine Dungeon-Quest öffnest, dann steht in ihrer Karte "Zu tun:" mit den Zielen und ihren Orten.
+- Notiz: Spec `docs/specs/2026-12-21-questweg-alle-quests.md` (freigegeben 2026-12-21, "Passt."), DECISIONS D-255. Ziele, Abgeber und Orte aus QuestieDB (3071 Quests); bei den anderen "Das Ziel siehst du im Questlog". Für Frostmaw selbst kennt keine erlaubte Quelle einen Ort ("Ort unbekannt").
+
+### F-348 Quest-Item im Planer öffnet seine Quest
+- Version: 2.163.0
+- Status: gebaut
+- Prüfung: Wenn das Modul Quests an ist und du im Planer bei einem Quest-Item (Zeile "Quest: ...") auf das Quest-Symbol rechts klickst, dann öffnet sich die Seite Quests mit der Ansicht dieser Quest (F-349), das Item unter "BELOHNUNG" mit "« aus dem Planer".
+- Prüfung: Wenn du mit der Maus auf dieses Symbol gehst, dann sagt der Tooltip "Klick: die Quest unter Quests öffnen, mit jedem Schritt bis zum Item."
 - Prüfung: Wenn das Modul Quests aus ist und du dort klickst, dann sagt eine Chatzeile, wie man es einschaltet, und es kommt kein Fehler.
 - Notiz: 2026-12-21, Nutzer mit Bild vom Planer (Geistjägerkopfputz, Quest Frostrachen): "wenn ich aufs Quest-Item drücke, dass ich dann zu der Quest bekomme". Keine Spec (kleine Erweiterung von F-157). Die Ansicht mit allen Schritten folgt als F-349 nach der Spec `docs/specs/2026-12-21-questweg-alle-quests.md`.
 
 ### F-347 Umbrinoth hat seine NPC-Nummer
-- Version: 2.162.1
+- Version: 2.163.0
 - Status: gebaut
 - Prüfung: Wenn du unter Dungeons & Raids > Raids die Barrow Deeps öffnest, nachdem du Umbrinoth im Raid gesehen hast, dann hat er ein rundes Bild statt des Totenkopfs.
 - Prüfung: Wenn du `/amisia selbsttest` machst, dann steht unter "Bossbilder" `259913=` mit einer Zahl dahinter; steht dort `259913=-`, kennt das Spiel ihn noch nicht (bitte melden).
-- Notiz: 2026-12-21, Nutzer: "'n Porträt für Umbrinoth finden und das dann einbauen", dann "such alles, was geht". NPC 259913 aus AllTheThings 0350e3ff92 (MIT, `n(259913)` in "1.0 - barrow deeps.lua"); dieselbe Nummer nennen NaowhForever und ein weiteres Addon ohne Lizenz (nicht übernommen, D-04). Der Spiel-Scan bekam für 259913 keine Antwort (`npc_empty`): der Server nennt den geheimen Boss vermutlich erst, wenn man ihn gesehen hat. Eine Anzeige-ID hat keine erlaubte Quelle (Forever hat keine Tabelle JournalEncounterCreature). Mit dem Abruf kam der ganze neue Stand von AllTheThings.
+- Notiz: 2026-12-21, Nutzer: "'n Porträt für Umbrinoth finden und das dann einbauen", dann "such alles, was geht". NPC 259913 aus AllTheThings 0350e3ff92 (MIT, `n(259913)` in "1.0 - barrow deeps.lua"); dieselbe Nummer nennen NaowhForever und ein weiteres Addon ohne Lizenz (nicht übernommen, D-04). Der Spiel-Scan bekam für 259913 keine Antwort (`npc_empty`): der Server nennt den geheimen Boss vermutlich erst, wenn man ihn gesehen hat. Eine Anzeige-ID hat keine erlaubte Quelle (Forever hat keine Tabelle JournalEncounterCreature). Mit dem Abruf kam der ganze neue Stand von AllTheThings. Dieser nennt die Beute von "Torment of the Sayaad" unter Darlissa (NPC 259906), die als zehnter Boss erschien: `boss_alias` in `tools/forever_dungeons.json` macht sie zu diesem Kampf (2026-12-21); neu sind auch die Seltenen Umbra und Gill der Drowned City.
 
 ### F-346 Item-Quellen aus WoWSims
 - Version: 2.162.0

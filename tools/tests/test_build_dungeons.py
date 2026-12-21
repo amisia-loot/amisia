@@ -541,7 +541,9 @@ def test_the_raids_have_their_bosses_from_the_client():
     assert c['barrow']['order'] == ['Chillhowl', 'Well of Sorrow', 'Amethrax', 'Khalith the Dreadspinner', 'Elder Tangleclaw',
                                     'Torment of the Sayaad', "Del'lynar Songwood", 'Sonya Darkhallow', 'Umbrinoth']
     assert c['barrow']['enc'] == [3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488]
-    assert c['barrow']['npcs'][5] == 259905 and all(c['barrow']['npcs'][:8]) and c['barrow']['npcs'][8] == 259913
+    # Torment of the Sayaad is the pair Ravus (259905) and Darlissa (259906); since AllTheThings 0350e3ff92 lists the pair's
+    # loot under Darlissa, its boss_alias takes her NPC (tools/forever_dungeons.json, 2026-12-21)
+    assert c['barrow']['npcs'][5] == 259906 and all(c['barrow']['npcs'][:8]) and c['barrow']['npcs'][8] == 259913
     # the one bonus boss (F-343, D-250): DungeonEncounter Flags bit 0x40, Umbrinoth alone in the whole client
     assert c['barrow']['bonus'] == ['Umbrinoth']
     assert [k for k, e in c.items() if e.get('bonus')] == ['barrow']
