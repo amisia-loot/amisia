@@ -474,9 +474,9 @@ def test_every_boss_of_the_order_has_its_npc():
     # build 1.60.1.70888 (D-101); AllTheThings has their encounters only as comments, without a creature. The NPC
     # scan (D-104) can fill them (npcs_scan names those it filled), so only these may stay without one
     # Time-Lost Battalion (Hyjal Summit, F-249): its achievement names only an encounter, no creature
-    # Umbrinoth (Barrow Deeps, encounter 3488): new in build 1.60.1.71427, in no achievement and no source yet
+    # Umbrinoth (Barrow Deeps, encounter 3488) has NPC 259913 from AllTheThings since 0350e3ff92 (F-347)
     assert set(missing) <= {'alcaz: Overseer Wrex', 'scholo: Lady Illucia Barov', 'shaper: King Op',
-                            'hyjal: Time-Lost Battalion', 'barrow: Umbrinoth'}, missing
+                            'hyjal: Time-Lost Battalion'}, missing
     for k, v in c.items():
         assert set(v.get('npcs_scan') or []) <= {'Overseer Wrex', 'Lady Illucia Barov', 'King Op', 'Time-Lost Battalion'}, \
             (k, v.get('npcs_scan'))
@@ -541,7 +541,7 @@ def test_the_raids_have_their_bosses_from_the_client():
     assert c['barrow']['order'] == ['Chillhowl', 'Well of Sorrow', 'Amethrax', 'Khalith the Dreadspinner', 'Elder Tangleclaw',
                                     'Torment of the Sayaad', "Del'lynar Songwood", 'Sonya Darkhallow', 'Umbrinoth']
     assert c['barrow']['enc'] == [3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488]
-    assert c['barrow']['npcs'][5] == 259905 and all(c['barrow']['npcs'][:8]) and c['barrow']['npcs'][8] == 0
+    assert c['barrow']['npcs'][5] == 259905 and all(c['barrow']['npcs'][:8]) and c['barrow']['npcs'][8] == 259913
     # the one bonus boss (F-343, D-250): DungeonEncounter Flags bit 0x40, Umbrinoth alone in the whole client
     assert c['barrow']['bonus'] == ['Umbrinoth']
     assert [k for k, e in c.items() if e.get('bonus')] == ['barrow']
@@ -693,8 +693,8 @@ def test_every_boss_of_the_committed_facts_has_its_npc():
     # raids before their release (encrypted in the client) and group encounters may lack it
     with open(os.path.join(TOOLS, 'forever_dungeons_client.json'), encoding='utf-8') as fh:
         client = json.load(fh)['dungeons']
-    # Umbrinoth (Barrow Deeps, encounter 3488): new in build 1.60.1.71427, in no achievement and no source yet
-    allowed = {('hyjal', 'Time-Lost Battalion'), ('barrow', 'Umbrinoth')}
+    # Umbrinoth (Barrow Deeps, encounter 3488) has NPC 259913 from AllTheThings since 0350e3ff92 (F-347)
+    allowed = {('hyjal', 'Time-Lost Battalion')}
     missing = [(k, n) for k, rec in client.items() for n, npc in zip(rec.get('order') or [], rec.get('npcs') or [])
                if npc == 0 and (k, n) not in allowed]
     assert missing == [], missing

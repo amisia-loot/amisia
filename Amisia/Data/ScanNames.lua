@@ -11508,6 +11508,7 @@ R={
 [256236]="Elite/Humanoid",
 [256410]="/Humanoid",
 [256492]="/Wildtier",
+[256830]="Elite/Wildtier",
 [256892]="/Humanoid",
 [257016]="Elite/Humanoid",
 [257034]="Elite/Humanoid",

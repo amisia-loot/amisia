@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-347 Umbrinoth hat seine NPC-Nummer
+- Version: 2.162.1
+- Status: gebaut
+- Prüfung: Wenn du unter Dungeons & Raids > Raids die Barrow Deeps öffnest, nachdem du Umbrinoth im Raid gesehen hast, dann hat er ein rundes Bild statt des Totenkopfs.
+- Prüfung: Wenn du `/amisia selbsttest` machst, dann steht unter "Bossbilder" `259913=` mit einer Zahl dahinter; steht dort `259913=-`, kennt das Spiel ihn noch nicht (bitte melden).
+- Notiz: 2026-12-21, Nutzer: "'n Porträt für Umbrinoth finden und das dann einbauen", dann "such alles, was geht". NPC 259913 aus AllTheThings 0350e3ff92 (MIT, `n(259913)` in "1.0 - barrow deeps.lua"); dieselbe Nummer nennen NaowhForever und ein weiteres Addon ohne Lizenz (nicht übernommen, D-04). Der Spiel-Scan bekam für 259913 keine Antwort (`npc_empty`): der Server nennt den geheimen Boss vermutlich erst, wenn man ihn gesehen hat. Eine Anzeige-ID hat keine erlaubte Quelle (Forever hat keine Tabelle JournalEncounterCreature). Mit dem Abruf kam der ganze neue Stand von AllTheThings.
+
 ### F-346 Item-Quellen aus WoWSims
 - Version: 2.162.0
 - Status: gebaut

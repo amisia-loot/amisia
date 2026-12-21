@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(dungeons): Umbrinoth gets his portrait (F-347)
+
+    The Barrow Deeps' bonus boss now has his NPC (259913, from AllTheThings), so once your game has seen him his round
+    portrait replaces the skull, and his kills and loot carry their source. Comes with the newest AllTheThings data.
+
 ## [v2.162.0](https://github.com/amisia-loot/amisia/releases/tag/v2.162.0) (2026-12-21)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.161.2...v2.162.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
