@@ -6717,7 +6717,8 @@ können und wenn man auf tier kopf token klick das richtige items für die specs
   gleicher Qualität gilt die Reihenfolge nach Dropchance.
 - **Nicht gemacht:** Der Planer kennt für die Set-Teile weiter keine Quelle; die Marke als ihre Quelle ist ein eigener Schritt.
   **Nachtrag 2026-12-21 (F-346, D-252):** Seit den WoWSims-Quellen nennt der Planer für die Set-Teile den Boss, der ihre Marke
-  droppt (die Beine: die Truhe "Cache of the Warden"); WoWSims ordnet sie so zu, und es passt zu den Marken der Bosse (`BL`).
+  droppt (die Beine bei Sonya Darkhallow, deren Truhe "Cache of the Warden" WoWSims nennt); WoWSims ordnet sie so zu, und es
+  passt zu den Marken der Bosse (`BL`).
 **Grund:** Eine Marke sagt nicht, was man dafür bekommt, und ihr Tooltip nennt nur drei Klassen.
 **Folge:** Neue Dateien `Amisia_Dungeons/Data/TierTokens.lua`, `Gear/TierTokens.lua`.
 **Durchgesetzt durch:** `tests/test_tier_tokens.lua`, `tools/tests/test_build_tiertokens.py`.
@@ -7439,7 +7440,8 @@ Datenbank stammen: "WoWSims-Quellen einbauen") Die Item-Datenbank von WoWSims f�
   Drops, Quests und Händler; Herstellung, Ruf und PvP sagen die Client-Tabellen und die anderen Quellen.
 - **Abbildung:** ein NPC wie ForeverDBs Mob-Zeilen (Boss der Fakten, Boss oder Trash bei AllTheThings, Rare, Mob der Zone); ein
   Mob, den niemand kennt, in einem Dungeon und WoWSims' "Trash" als Trash des Dungeons; eine Truhe als D, in einem Forever-Raid
-  als X; "World Drop" als Weltdrop; Quest und Händler mit dem Eintrag von AllTheThings, wo es einen hat. Eine Instanz, die
+  als X beim Boss ihres Namens, sonst beim Endboss (dem letzten Boss, der kein Bonus-Boss ist), nie als eigene Zeile des
+  Journals; "World Drop" als Weltdrop; Quest und Händler mit dem Eintrag von AllTheThings, wo es einen hat. Eine Instanz, die
   Amisia nicht kennt, und ein klassischer Raid, den Forever nicht geöffnet hat, bleiben draußen.
 - **Nichts vom anderen Addon:** Dessen Dateien stehen unter "All Rights Reserved" und nennen Wowhead als Quelle für Händler und
   Weltbosse. Sie dienten nur als Hinweis, welche offene Quelle Lücken füllt; übernommen ist nichts daraus.
@@ -7459,10 +7461,12 @@ Dort heißen Vorlagen und Sets anders und liegen anders; damit nichts wegfällt:
 - **Namen der Set-Items:** Die Item-Datenbank desselben Downloads nennt jedes Item mit Namen und Stufe; sie ergänzt QuestieDB
   und ItemSparse, damit die neuen Forever-Items der BiS-Sets aufgehen.
 - **Ergebnis:** 30 Vorlagen (vorher 25) und 51 Sets (vorher 29). 255 Item-Quellen, 180 Items verlassen "ohne bekannte Quelle";
-  dazu die Set-Teile der Forever-Raids am Boss, der ihre Marke droppt (107 Quellen, die Beine an der Truhe "Cache of the
-  Warden" der Barrow Deeps). Das schließt die Lücke, die D-221 offen ließ.
+  dazu die Set-Teile der Forever-Raids am Boss, der ihre Marke droppt (107 Quellen; die Beine nennt WoWSims an der Truhe "Cache
+  of the Warden", die als Truhe des Endbosses zu Sonya Darkhallow gehört, wo `BL` die Bein-Marken hat). Das schließt die Lücke,
+  die D-221 offen ließ.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_wowsims_item_sources_only_fill_what_no_other_source_names`,
-`tools/tests/test_wowsims_weights.py::test_the_item_sources_are_read_from_the_database`,
+`tools/tests/test_wowsims_weights.py::test_the_item_sources_are_read_from_the_database` und `::test_the_newer_layout_reads`,
+`tests/test_bonus_boss.lua` (das Journal der Barrow Deeps hat weiter neun Bosse),
 `tools/tests/test_contracts.py::test_every_generated_file_names_its_generator_and_sources`.
 
 ## D-253 Grüne Daten gehen jeden Morgen auf den eigenen PC, nie öffentlich

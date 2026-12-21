@@ -971,7 +971,8 @@ def test_wowsims_item_sources_only_fill_what_no_other_source_names():
         12: [{'k': 'vendor', 'npc': 901, 'name': 'Mokvar', 'side': 'H', 'area': 12}]}}
     items = {12: [{'k': 'o', 'name': 'Arena Chest'}]}
     scan = {i: scan_item(f'Item {i}', q=3) for i in found['items']}
-    src, keep, _, stats, *_ = build_gear.build(scan, {}, a, facts=FACTS, world={'items': items}, wowsims=found)
+    facts = [dict(f, order=['Onyxia', 'Whelp'], enc=[1084, 9], bonus=[9]) if f['key'] == 'onyxia' else f for f in FACTS]
+    src, keep, _, stats, *_ = build_gear.build(scan, {}, a, facts=facts, world={'items': items}, wowsims=found)
 
     def recs(i):
         return [src.rows[n - 1] for n in keep[i][1]] if i in keep else None
@@ -979,7 +980,7 @@ def test_wowsims_item_sources_only_fill_what_no_other_source_names():
     assert recs(2) == [('W', 'Trash (The Deadmines)', 0, 0)], 'a mob nobody knows inside a dungeon: its trash'
     assert recs(3) == [('W', 'Trash (The Deadmines)', 0, 0)]
     assert recs(4)[0][:3] == ('D', 'The Deadmines', 'Gordok Tribute'), 'a chest of a dungeon under its name'
-    assert recs(5)[0][:3] == ('X', "Onyxia's Lair", 'Cache of the Warden'), 'a chest of an open raid: a raid source'
+    assert recs(5)[0][:3] == ('X', "Onyxia's Lair", 'Onyxia'), 'a chest of an open raid: at its last boss that is no bonus boss, no row of its own'
     assert recs(6) == [('W', None, 0, 0)], 'a world drop'
     assert recs(7) == [('W', 'NPC 778', 0, 0, 1429, 778)], 'a mob outside: its zone from the area'
     assert recs(8) == [('V', 'Deliana', 1455, 'A', None, None, 900)], "AllTheThings' record of the vendor"

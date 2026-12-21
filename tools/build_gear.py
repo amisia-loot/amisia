@@ -1250,6 +1250,22 @@ def wowsims_records(found, src, places, facts, quests, npcs, zone_ref, npc_zone,
     raid_keys = {dungeon_key(n) for f in facts or () if f.get('kind') == 'raid'
                  for n in [f['name']] + list(f.get('aliases') or [])}
 
+    def raid_boss(dname, name):
+        """The boss of the facts a chest of a Forever raid belongs to: a boss of that name, else the raid's last boss that
+        is no bonus boss (the chest after the end boss: "Cache of the Warden" is Sonya Darkhallow's, whose leg tokens
+        GEAR BL names), never a row of its own."""
+        f = next((f for f in facts or () if f.get('kind') == 'raid' and dungeon_key(dname) in
+                  {dungeon_key(n) for n in [f['name']] + list(f.get('aliases') or [])}), None)
+        order = list((f or {}).get('order') or [])
+        hit = next((b for b in order if norm_name(b) == norm_name(name or '')), None)
+        if hit or not order:
+            return hit or name
+        if f.get('final') in order:
+            return f['final']
+        bonus = set(f.get('bonus') or ())
+        enc = dict(zip(order, f.get('enc') or []))
+        return next((b for b in reversed(order) if enc.get(b) not in bonus and b not in bonus), order[-1])
+
     def ui_of(area):
         return area_ui.get(area) if area else None
 
@@ -1286,8 +1302,9 @@ def wowsims_records(found, src, places, facts, quests, npcs, zone_ref, npc_zone,
                     if npc or (name or '').lower() in ('trash', 'multiple npcs'):
                         recs.append(('world', src.add('W', f'Trash ({place[0]})', 0, 0)))
                     elif dungeon_key(place[0]) in raid_keys:
-                        # a chest of a Forever raid ("Cache of the Warden"): a raid source, as its bosses' are
-                        recs.append(('raid', src.add('X', place[0], name, place[1] or 0, place[2] or 0, 1, 0)))
+                        # a chest of a Forever raid ("Cache of the Warden"): a raid source at its boss (raid_boss)
+                        recs.append(('raid', src.add('X', place[0], raid_boss(place[0], name), place[1] or 0,
+                                                     place[2] or 0, 1, 0)))
                     else:
                         recs.append(('dungeon', src.add('D', place[0], name, None, place[1], place[2], None)))
                 elif npc:

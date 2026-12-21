@@ -708,7 +708,7 @@ against Amisia's specs and keys, the download without network, the header; the g
   zone as an AreaTable id; crafted, reputation and PvP sources and items of a later phase are left out.
   `build_gear.py` (`wowsims_records`, `--wowsims DIR`, `--no-wowsims`) gives them only to items no other source names,
   after LootReserve and before the fan sites: an NPC drop as ForeverDB's mob rows, a mob nobody knows inside a dungeon
-  and "Trash" as the dungeon's trash, a chest as D (X in a Forever raid), a world drop as W, a quest and a vendor (P
+  and "Trash" as the dungeon's trash, a chest as D (in a Forever raid X at the boss of its name, else at the end boss: no row of its own), a world drop as W, a quest and a vendor (P
   for a PvP quartermaster) with AllTheThings' record where it has one; an instance Amisia does not know and a Classic
   raid Forever has not opened are left out. The header of `GearData.lua` credits it with `LICENSES/WoWSims-MIT.txt`.
   Build of 2026-12-21 (master d500f7ebbf): 255 sources, 180 items out of "ohne bekannte Quelle" (the dungeon set
