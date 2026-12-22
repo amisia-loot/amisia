@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.166.1](https://github.com/amisia-loot/amisia/releases/tag/v2.166.1) (2026-12-22)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.0...v2.166.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - fix(raids): no more "Boss 267969" in the boss list of a raid (F-122)
 
     Trash mobs with rare or epic loot stood in the boss list of Barrow Deeps with a number for a name. All trash of a raid now
