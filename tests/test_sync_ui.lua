@@ -282,8 +282,8 @@ assert(items.label == "Sync und Version" and items.order == 85)
 -- the three of "Wer braucht das?" have their own section since 2.32.0 (need)
 local want = { { "sync.enabled", true }, { "sync.raiderAwards", true }, { "sync.versionCheck", true },
                { "sync.outdatedWarn", true }, { "sync.notify", true, "officer" }, { "sync.officerRanks", "auto", "expert" },
-               { "sync.debug", false, "expert" } }
-assert(#items.items == #want, "seven entries: " .. #items.items)
+               { "sync.debug", false, "expert" }, { "sync.guildRaids", true, "officer" } }
+assert(#items.items == #want, "eight entries: " .. #items.items)
 for i, w in ipairs(want) do
     local it = items.items[i]
     assert(it.key == w[1] and it.default == w[2], i .. ": " .. tostring(it.key))

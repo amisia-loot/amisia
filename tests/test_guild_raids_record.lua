@@ -1,8 +1,7 @@
 -- F-357: another raid group of the same night in the same instance is a raid of its own; the same group after a break continues the old one.
-_G.UnitIsGroupLeader = function(u) return u == "raid1" or u == "player" end
 local function group(names)
     STUB.roster = {}
-    for i, n in ipairs(names) do STUB.roster[i] = { name = n, class = "MAGE" } end
+    for i, n in ipairs(names) do STUB.roster[i] = { name = n, class = "MAGE", rank = i == 1 and 2 or 0 } end
     STUB.fire("GROUP_ROSTER_UPDATE")
 end
 local A = { "Vuloo", "Anna Berg", "Bob Berg", "Cleo Berg", "Dora Berg", "Emil Berg" }
@@ -10,7 +9,7 @@ local B = { "Vuloo", "Fritz Tal", "Gerd Tal", "Hans Tal", "Ines Tal", "Emil Berg
 group(A)
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 local first = NS.Active()
-assert(first and NS.MemberCount(first) == 6 and first.lead ~= nil, "recorded, with the leader")
+assert(first and NS.MemberCount(first) == 6 and first.lead == "Vuloo", "recorded, with the leader")
 local function leave()
     local inst = STUB.instance
     STUB.instance = { name = "Durotar", type = "none", id = 0 }

@@ -217,12 +217,11 @@ local function snapshotRoster()
         end
     end
     active.outside = active.outside or {}
-    local lead = ns.GroupLeaderNow and ns.GroupLeaderNow()
-    if lead then active.lead = lead end
     for i = 1, n do
-        local name, _, _, _, _, class, zone, online = GetRaidRosterInfo(i)
+        local name, rank, _, _, _, class, zone, online = GetRaidRosterInfo(i)
         name, zone, online, class = ns.Plain(name), ns.Plain(zone), ns.Plain(online), ns.Plain(class)
         local full = type(name) == "string" and ns.FullName(name)
+        if full and ns.Plain(rank) == 2 then active.lead = full end   -- the raid leader (F-357)
         if full and online then
             if hereSecret then
                 if active.members[full] then noteMember(active, full, nil, t) end
