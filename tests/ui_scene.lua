@@ -1045,6 +1045,13 @@ S.STATES = {
     { page = "settings", name = "settings-search", open = function() NS.ShowSettings("ton") end },
     { page = "points", name = "points-epgp", open = function() S.epgp(); NS.ShowPoints("list") end },
     { page = "awards", name = "awards-handover", open = function() S.handover(); NS.ShowHandover() end },
+    -- a chosen award with its edit panel (officer view; F-354)
+    { page = "awards", name = "awards-edit", open = function()
+        NS.ShowPage("awards")
+        local O = NS.PageFrame("awards").officer
+        local r = O and O:IsShown() and O.list.rows[1]
+        if r then r:Click() end
+    end },
     -- the lineup: the match view, the planner, the paste field
     { page = "lineup", name = "lineup-match", open = function() S.lineup(); NS.ShowLineup("match") end },
     { page = "lineup", name = "lineup-planner", open = function() S.lineup(); NS.ShowLineup("planner") end },

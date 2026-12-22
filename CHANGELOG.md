@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(raid): choose at every award whether it counts as +1 (F-354)
+
+    The award dialog, the roll window and the page Awards have a tick "Counts as +1". Take it off for a blue item, a quest
+    item or an off spec win and the winner's plus-one stays as it is. In the roll window it holds for the item of the round,
+    on the page Awards you can change it later, for past raids too. Without a click everything counts as before; a
+    reserve counts only when you tick it, bank and disenchant never. The other officers get the choice through the raid sync.
+
 ## [v2.164.0](https://github.com/amisia-loot/amisia/releases/tag/v2.164.0) (2026-12-21)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.163.0...v2.164.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

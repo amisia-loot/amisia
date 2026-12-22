@@ -260,6 +260,8 @@ assert(S(MARA, "s.bench.Zed ~= nil"))
 S(VULO, "NS.EditAward(s, '" .. a4 .. "', { kind = 'OS' })")
 settle()
 settle()
+-- the queue sends one part a second here: Fraktur's officer part, the last of the row, needs a moment more
+BUS.tick(2)
 local mine = award(VULO, own)
 assert(mine and mine.name == "Fraktur" and mine.kind == "OS", "the award only Mara had is at the keeper")
 assert(S(VULO, "s.bench.Zed ~= nil"), "and her bench entry")

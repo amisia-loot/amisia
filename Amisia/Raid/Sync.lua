@@ -57,7 +57,10 @@ local stats = { applied = 0, refused = 0, wishes = 0, taken = 0, conflicts = 0 }
 local OP_TTL = 1800
 local RETRY_AFTER, MAX_TRIES = 30, 5
 local MAX_PENDING, MAX_CONFLICTS = 200, 20
-local FIELDS = { "name", "kind", "note", "to" }
+local FIELDS = { "name", "kind", "note", "to", "plus" }
+-- F-354: the plus-one choice on the wire, one field behind the old ones and only where the lead chose (older clients ignore it,
+-- it is no part of the checksum): 1 counts, 2 does not. sp.pc = 1 says the keeper knows the choice at all.
+local PLUS = { yes = 1, no = 2, "yes", "no" }
 local deferred = {}       -- wishes that came while this client took the keeper role over
 local answered = {}       -- "sender:opid" -> { kind, fields }: the keeper's answers of this session
 local answeredCount = 0
@@ -288,12 +291,12 @@ function ns.SyncBuild(s)
     end
     for _, x in ipairs(s.awards or {}) do
         a[#a + 1] = { x.id, x.name, x.item, sec(x.t) - t0, x.kind or "-", plainText(x.src, 80), x.to or "player", num(x.v),
-                      x.edited and (sec(x.edited) - t0) or 0 }
+                      x.edited and (sec(x.edited) - t0) or 0, PLUS[x.plus] }
         extra(x)
     end
     for _, x in ipairs(s.gone or {}) do
         g[#g + 1] = { x.id, x.item, sec(x.t) - t0, sec(x.deleted or x.t) - t0, x.name, x.kind or "-", plainText(x.src, 80),
-                      x.to or "player", num(x.v) }
+                      x.to or "player", num(x.v), PLUS[x.plus] }
         extra(x)
     end
     local plus, count = { s = ns.PlusScope and ns.PlusScope() or "raid", n = {} }, 0
@@ -347,7 +350,7 @@ function ns.SyncBuild(s)
         end
     end
     local sp = { k = key, r = num(sync.rev), e = termOf(s), by = me(), d = s.date, i = num(s.instanceID), z = plainText(s.zone, 80),
-                 t0 = t0, a = a, g = g, p = plus }
+                 t0 = t0, a = a, g = g, p = plus, pc = 1 }
     -- the lineage only for officers: only an officer keeps the raid and has a journal
     local so = { k = key, r = sp.r, n = n, b = b, x = x, l = linWire(sync.lin) }
     sp.h = ns.SyncHashOf(sp, so)
@@ -448,7 +451,7 @@ function ns.SyncCheck(sp, so, s)
         if type(r) ~= "table" or not idOk(r[1]) or ids[r[1]] then return nil, "Kennung" end
         ids[r[1]] = true
         if not nameOk(r[2]) or not int(r[3], 1, 999999) or not rel(r[4]) or not KINDS[r[5]] or not text(r[6], 80) or r[6] == ""
-            or not TARGETS[r[7]] or not int(r[8], 0, 999999) or not rel(r[9], true) then
+            or not TARGETS[r[7]] or not int(r[8], 0, 999999) or not rel(r[9], true) or (r[10] ~= nil and not int(r[10], 1, 2)) then
             return nil, "Vergabe"   -- l10n-ok: reason code
         end
     end
@@ -457,7 +460,8 @@ function ns.SyncCheck(sp, so, s)
         ids[r[1]] = true
         if not int(r[2], 1, 999999) or not rel(r[3]) or not rel(r[4]) or not nameOk(r[5]) then return nil, "Grabstein" end
         if (r[6] ~= nil and not KINDS[r[6]]) or (r[7] ~= nil and not (text(r[7], 80) and r[7] ~= ""))
-            or (r[8] ~= nil and not TARGETS[r[8]]) or (r[9] ~= nil and not int(r[9], 0, 999999)) then
+            or (r[8] ~= nil and not TARGETS[r[8]]) or (r[9] ~= nil and not int(r[9], 0, 999999))
+            or (r[10] ~= nil and not int(r[10], 1, 2)) then
             return nil, "Grabstein"
         end
     end
@@ -548,16 +552,22 @@ local function apply(s, sp, so, from)
             x.note, x.orig, x.manual = old.note, old.orig, old.manual
         end
     end
+    -- a keeper before 2.165.0 sends no choice: what this client holds stays
+    local function plusOf(id, code)
+        if sp.pc ~= 1 then return pool[id] and pool[id].plus or nil end
+        return PLUS[code]
+    end
     local newA, newG = {}, {}
     for _, r in ipairs(sp.a) do
         local x = { id = r[1], name = r[2], item = r[3], t = t0 + r[4], kind = r[5], src = r[6], to = r[7],
-                    v = r[8] > 0 and r[8] or nil, edited = r[9] ~= 0 and (t0 + r[9]) or nil }
+                    v = r[8] > 0 and r[8] or nil, edited = r[9] ~= 0 and (t0 + r[9]) or nil,
+                    plus = plusOf(r[1], r[10]) }
         extra(x)
         newA[#newA + 1] = x
     end
     for _, r in ipairs(sp.g) do
         local x = { id = r[1], item = r[2], t = t0 + r[3], deleted = t0 + r[4], name = r[5], kind = r[6] or "-", src = r[7] or "?",
-                    to = r[8] or "player", v = (r[9] or 0) > 0 and r[9] or nil }
+                    to = r[8] or "player", v = (r[9] or 0) > 0 and r[9] or nil, plus = plusOf(r[1], r[10]) }
         extra(x)
         newG[#newG + 1] = x
     end
@@ -966,7 +976,7 @@ end
 
 local function awardCopy(a)
     return { id = a.id, name = a.name, item = a.item, t = math.floor(num(a.t)), kind = a.kind or "-", src = plainText(a.src, 80),
-             to = a.to or "player", note = a.note, orig = a.orig, manual = a.manual and true or nil }
+             to = a.to or "player", note = a.note, orig = a.orig, manual = a.manual and true or nil, plus = a.plus }
 end
 
 local function fieldsOf(a)
@@ -986,7 +996,7 @@ local function editFields(f)
     local out = {}
     for k, v in pairs(type(f) == "table" and f or {}) do
         if v == false then
-            if k == "note" then out[k] = "" end
+            if k == "note" or k == "plus" then out[k] = "" end
         else
             out[k] = v
         end
@@ -1015,7 +1025,7 @@ local function wire(key, p)
     end
     if o.op == "add" then
         local a = o.a
-        t.a = { a.id, a.name, a.item, a.t, a.kind, a.src, a.to, a.note or "", a.orig or "", a.manual and 1 or 0 }
+        t.a = { a.id, a.name, a.item, a.t, a.kind, a.src, a.to, a.note or "", a.orig or "", a.manual and 1 or 0, PLUS[a.plus] }
     elseif o.op == "edit" or o.op == "restore" then
         t.f, t.w = strings(o.fields), strings(o.was)
     elseif o.op == "delete" then
@@ -1197,7 +1207,7 @@ local function localApply(s, o)
         if not ns.FindAward(s, o.id) then
             local a = o.a
             local x = ns.AddAwardTo(s, { id = a.id, name = a.name, item = a.item, kind = a.kind, src = a.src, t = a.t, to = a.to,
-                                         note = a.note, manual = a.manual })
+                                         note = a.note, manual = a.manual, plus = a.plus })
             if x then x.orig = a.orig end
         end
     elseif o.op == "edit" then
@@ -1271,11 +1281,12 @@ end
 local function parseAward(r, s)
     if type(r) ~= "table" or not idOk(r[1]) or not nameOk(r[2]) or not int(r[3], 1, 999999) or not timeOk(r[4], s)
         or not KINDS[r[5]] or not text(r[6], 80) or r[6] == "" or not TARGETS[r[7]] or not noteOk(r[8], 60)
-        or not (r[9] == "" or nameOk(r[9])) or not flag(r[10]) then
+        or not (r[9] == "" or nameOk(r[9])) or not flag(r[10])
+        or (r[11] ~= nil and not int(r[11], 1, 2)) then
         return nil
     end
     return { id = r[1], name = r[2], item = r[3], t = r[4], kind = r[5], src = r[6], to = r[7], note = r[8] ~= "" and r[8] or nil,
-             orig = r[9] ~= "" and r[9] or nil, manual = r[10] == 1 or nil }
+             orig = r[9] ~= "" and r[9] or nil, manual = r[10] == 1 or nil, plus = PLUS[r[11]] }
 end
 
 local function parseFields(f)
@@ -1290,6 +1301,8 @@ local function parseFields(f)
             if not TARGETS[v] then return nil end
         elseif k == "note" then
             if not noteOk(v, 60) then return nil end
+        elseif k == "plus" then
+            if v ~= "" and v ~= "yes" and v ~= "no" then return nil end
         else
             return nil
         end
@@ -1354,7 +1367,7 @@ local function take(s, name, w)
         local a = ns.FindAward(s, x.id)
         if a then return "OK", num(a.v) end
         a = ns.AwardsQuiet(ns.AddAwardTo, s, { id = x.id, name = x.name, item = x.item, kind = x.kind, src = x.src, t = x.t, to = x.to,
-                                               note = x.note, manual = x.manual })
+                                               note = x.note, manual = x.manual, plus = x.plus })
         if not a or a.id ~= x.id then return "BAD", 0 end
         a.orig = x.orig
         a.v = 0

@@ -12,7 +12,7 @@ local KINDS = { "MS", "OS", "SR", "-" }
 local KIND_LABEL = { ["-"] = L["ohne##Art"] }
 local KIND_TIP = {
     MS = { L["Mainspec"], L["Gewinn für die Hauptspezialisierung. Zählt als Plus-Eins (nur an Spieler, Twinks für ihren Main)."] },
-    OS = { L["Offspec"], L["Gewinn für eine Zweitspezialisierung. Zählt nicht als Plus-Eins."] },
+    OS = { L["Offspec"], L["Gewinn für eine Zweitspezialisierung. Zählt als Plus-Eins, solange \"Plus-Eins zählt auch Offspec\" an ist (Einstellungen, Roll-Runden)."] },
     SR = { "Soft-Reserve", L["Gewinn über eine Soft-Reserve. Zählt nicht als Plus-Eins."] },
     ["-"] = { L["Ohne Art"], L["Keine Art angegeben. Zählt nicht als Plus-Eins und bei keiner Art der Statistik."] },
 }
@@ -360,6 +360,13 @@ local function buildOfficer(parent)
         ns.Refresh()
     end)
     E.del:SetPoint("LEFT", E.de, "RIGHT", 6, 0)
+    -- F-354: whether this award counts, also long after the hand-out
+    E.plus = W.TabCheck(E, L["Zählt als +1"], function()
+        local _, a = editTarget()
+        if a then edit({ plus = ns.PlusChoice(a.kind, not ns.PlusAward(a)) or "" }) end
+    end)
+    E.plus:SetPoint("LEFT", E.del, "RIGHT", 8, 0)
+    W.Tooltip(E.plus, L["Zählt als +1"], L["Haken weg: diese Vergabe erhöht das Plus-Eins des Gewinners nicht, etwa bei einem blauen Item, einem Questitem oder für Offspec. Haken an: sie zählt, auch eine Reservierung. Bank und Entzaubern zählen nie."])
     -- DKP or EPGP: the award's cost
     E.ptsLabel = W.Text(E, T.FONT.text, 30)
     E.ptsLabel:SetPoint("LEFT", E.del, "RIGHT", 12, 0)
@@ -473,6 +480,10 @@ local function changeText(a, f, short)
         parts[#parts + 1] = (f.note and f.note ~= "") and L["Notiz \"%s\""]:format(short and cutText(f.note, 20) or f.note)
             or L["Notiz gelöscht"]
     end
+    if f.plus ~= nil then
+        local on = f.plus == "yes" or (f.plus ~= "no" and ns.PlusKind(f.kind or a.kind))
+        parts[#parts + 1] = on and L["zählt als +1"] or L["zählt nicht als +1"]
+    end
     return #parts > 0 and table.concat(parts, ", ") or L["geändert"]
 end
 
@@ -499,12 +510,12 @@ local function fillConflict(O, s)
         else
             -- the keeper's state of what the own change touched
             local theirs = {}
-            for _, k in ipairs({ "name", "kind", "note", "to" }) do
+            for _, k in ipairs({ "name", "kind", "note", "to", "plus" }) do
                 if mine[k] ~= nil or mine.deleted then
                     if a[k] == nil then theirs[k] = false else theirs[k] = a[k] end
                 end
             end
-            if mine.deleted then theirs.note = nil end
+            if mine.deleted then theirs.note, theirs.plus = nil, nil end
             keeper = L["Konflikt%s: %s hat diese Vergabe zuerst geändert: %s."]:format(n, by, changeText(a, theirs, short))
         end
         return keeper, L["Deine Änderung: %s."]:format(mine.deleted and L["gelöscht"] or changeText(a, mine, short))
@@ -576,7 +587,11 @@ local function fillEdit(E)
         local c = ns.AwardPoints(s, a.id)
         if not E.pts:HasFocus() then E.pts:SetText(c and tostring(c.n) or "") end
     end
-    E.status:SetPoint("LEFT", ptsOn and E.pts or E.del, "RIGHT", 12, 0)
+    -- the tick of a player's award; a points raid has the cost in its place
+    local plusOn = p == nil and a.to == "player"
+    E.plus:SetShown(plusOn)
+    E.plus:SetOn(ns.PlusAward(a))
+    E.status:SetPoint("LEFT", ptsOn and E.pts or (plusOn and E.plus or E.del), "RIGHT", 12, 0)
     E.bank:SetText(a.to == "bank" and L["An Spieler"] or "Bank")
     E.de:SetText(a.to == "de" and L["An Spieler"] or L["Entzaubern"])
     local parts = {}
@@ -589,7 +604,6 @@ local function fillEdit(E)
     local by = type(s.sync) == "table" and type(s.sync.by) == "table" and s.sync.by[a.id]
     if type(by) == "string" then parts[#parts + 1] = L["geändert von %s"]:format(by) end
     if a.manual then parts[#parts + 1] = L["von Hand eingetragen"] end
-    if ns.GroupAward(a) and a.kind == "-" then parts[#parts + 1] = L["zählt nicht als Plus-Eins"] end
     if a.note then parts[#parts + 1] = L["Notiz %d/60"]:format(#a.note) end
     E.status:SetText(table.concat(parts, " · "))
     -- the name hint: a player's name outside the members, with the members it may mean
@@ -810,8 +824,9 @@ local function buildAll(R)
         r.itemText:SetText(itemText(a.item))
         r.name:SetText(raiderWinner(e.s, a) .. ((ns.HandedOver and ns.HandedOver(e.s, a)) and (GREY .. L[" · übergeben|r"]) or ""))
         r.kind:SetText(ns.AwardKind(e.s, a) ~= "-" and kindText(e.s, a) or "")
-        -- the keeper's number on a player's MS and OS rows (which kinds it counts is the keeper's setting)
-        local plus = ((a.kind == "MS" or a.kind == "OS") and (a.to == nil or a.to == "player")) and keeperPlus(e.s, a.name) or nil
+        -- the keeper's number on a player's MS and OS rows (which kinds it counts is the keeper's setting) and by the lead's tick
+        local counts = a.plus == "yes" or (a.plus ~= "no" and (a.kind == "MS" or a.kind == "OS"))
+        local plus = (counts and (a.to == nil or a.to == "player")) and keeperPlus(e.s, a.name) or nil
         r.plus:SetText(plus and tostring(plus) or "")
     end)
     A.empty = A:Empty()

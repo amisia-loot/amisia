@@ -122,6 +122,13 @@ assert(rows[2].sel:IsShown() and not rows[1].sel:IsShown(), "the chosen row is m
 O.edit.kinds.MS:Click()
 assert(a2.kind == "MS" and O.edit.kinds.MS.on and not O.edit.kinds.OS.on and rows[2].kind:GetText() == "MS", "the kind changes at once")
 -- the kind chips: a word for "-", each with a tooltip that says whether it counts as plus-one (D-22)
+-- F-354: the tick "Zählt als +1" of the chosen award, off and on again
+assert(O.edit.plus:IsShown() and O.edit.plus.on, "a main spec win is ticked")
+O.edit.plus:Click()
+assert(a2.plus == "no" and not O.edit.plus.on and rows[2].plus:GetText() == "", "taken off: no number in the row")
+O.edit.plus:Click()
+assert(a2.plus == nil and O.edit.plus.on and rows[2].plus:GetText() ~= "", "on again: the kind's rule")
+NS.UndoAward(); NS.UndoAward(); NS.Refresh()
 assert(O.edit.kinds["-"].label:GetText() == "ohne" and O.edit.kinds.MS.label:GetText() == "MS")
 do
     local lines, keep = {}, GameTooltip.AddLine

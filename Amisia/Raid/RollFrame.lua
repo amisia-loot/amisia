@@ -566,6 +566,7 @@ refresh = function()
     F.msChip:SetShown(mode ~= "bid")
     F.osChip:SetShown(mode ~= "bid")
     if r and not r.done then listMode = false end
+    F.plusBox:Hide()
     if showPending(r) and r then
         return
     end
@@ -592,6 +593,9 @@ refresh = function()
     else
         fitTimer(("%d s"):format(r.leftAt or 0))
     end
+    -- F-354: no plus-one in a points round, no award in a practice one
+    F.plusBox:SetShown(not r.mode and not r.practice)
+    F.plusBox:SetOn(not r.noPlus)
     if r.done then stopBtn:Disable() else stopBtn:Enable() end
     if r.done and r.tie and not r.foreign then againBtn:Enable() else againBtn:Disable() end
     F.resultBtn:SetEnabled((r.done and r.dirty and not r.foreign) and true or false)
@@ -740,6 +744,13 @@ local function build()
     F.addBtn = W.Button(F, L["Eintragen"], 76, addEntry, { height = 20 })
     W.Row(F, { F.msChip, F.osChip, { F.addBtn, gap = 6 } }, 2, 186, ENTRY_Y)
     setKind("MS")
+    F.plusBox = W.TabCheck(F, L["Zählt als +1"], function()
+        local r = ns.CurrentRoll() or ns.LastRoll()
+        if r then ns.SetRollPlus(r, r.noPlus) end
+    end)
+    F.plusBox:SetPoint("TOPRIGHT", -PAD, ENTRY_Y)
+    W.Tooltip(F.plusBox, L["Zählt als +1"], L["Haken weg: Wer dieses Item bekommt, dessen Plus-Eins steigt nicht, etwa bei einem blauen Item oder einem Questitem. Haken an: Mainspec zählt, Offspec nach der Einstellung \"Plus-Eins zählt auch Offspec\", Reservierungen nicht. Einzeln ändern geht im Vergabe-Dialog und auf der Seite Vergaben."])
+    F.plusBox:Hide()
 
     hint = text(F, T.FONT.hint, ROW_W)
     hint:SetPoint("TOPLEFT", PAD, HINT_Y)

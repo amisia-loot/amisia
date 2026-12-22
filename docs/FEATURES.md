@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-354 Haken "Zählt als +1" bei der Vergabe
+- Version: 2.165.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn du als Lootleitung eine Runde startest und unten rechts im Roll-Fenster den Haken "Zählt als +1" wegnimmst, dann steigt beim Vergeben das Plus-Eins des Gewinners nicht, und der Chat sagt "Zählt nicht als +1.".
+- Prüfung: Wenn du den Vergabe-Dialog öffnest (Alt+Shift-Klick auf ein Item), dann steht unter der Notiz der Haken "Zählt als +1": bei MS und OS gesetzt, bei SR nicht; ein Klick ändert ihn für diese Vergabe.
+- Prüfung: Wenn du auf der Seite Vergaben eine Zeile anklickst und unten den Haken "Zählt als +1" wegnimmst, dann verschwindet die Zahl in ihrer Spalte "+1", und die anderen Zeilen des Spielers zählen eins weniger; "Rückgängig" holt es zurück.
+- Notiz: DECISIONS D-257 (Nutzer 2026-12-22). In einem Raid mit DKP oder EPGP steht dort weiter der Preis statt des Hakens.
+
 ### F-353 Seite Quests für Einsteiger: "Was jetzt?", Gruppen, Filter
 - Version: 2.164.0
 - Status: gebaut

@@ -18,7 +18,7 @@ local matcher
 -- copies (F-274: 2-5 copies from the open loot window), winners + tiePlaces (F-274: sure winners and the places the tie is
 -- for; winner = winners[1]), lockdown (ran in a boss fight's chat lockdown), hidden (secret system lines during the round),
 -- dirty (changed by hand after the end, result not announced), seq, foreign (watched round of another loot addon, started
--- by name, RollWatch.lua), practice (F-279: only on this client, RollPractice.lua, never in an award, rule or save) }
+-- by name, RollWatch.lua), noPlus (F-354: its award raises no plus-one), practice (F-279: only on this client, RollPractice.lua, never in an award, rule or save) }
 
 local function shortName(name)
     return ns.FullName(name)
@@ -307,6 +307,12 @@ function ns.StartRoll(link, seconds, onlyNames, opts)
         lockdown = not practice and ns.ChatLocked and ns.ChatLocked() or nil, hidden = 0, seq = 0, foreign = opts.foreign,
         copies = copies > 1 and copies or nil, practice = practice and (tonumber(opts.practice) or 1) or nil,
     }
+    -- F-354: the tie-break or the next copy of an item keeps the tick of its last round
+    if not mode and not practice then
+        for _, old in ipairs(ns.RoundsOf(id)) do
+            if old ~= current then current.noPlus = old.noPlus break end
+        end
+    end
     for _, n in ipairs(reserved) do current.reservedSet[n] = true end
     if practice then
         for _, n in ipairs(opts.roster or {}) do
@@ -768,6 +774,20 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function()
     if not ok and ns.ReportError then ns.ReportError(err) end
 end)
 
+-- F-354: the round's tick "Zählt als +1". Off, an award of this item to anyone does not count (r.noPlus, kept over a /reload).
+function ns.SetRollPlus(r, on)
+    if not r or r.mode or r.practice then return end
+    r.noPlus = not on or nil
+    changed()
+end
+
+-- The plus-one choice an award of this item takes from its newest round: "no", or nil (the kind's rule).
+function ns.RollPlus(item, kind)
+    local r = ns.RoundsOf(item)[1]
+    if r and r.noPlus and ns.PlusKind(kind) then return "no" end
+    return nil
+end
+
 -- MS, OS or SR for an award: what the recipient reserved, rolled or said in the newest round of this item that knows the
 -- name (ns.RoundsOf), "-" when none. A tie-break (r.only) is a plain /roll: its kind is that of the round they tied in.
 function ns.RollKind(item, name)
@@ -823,7 +843,7 @@ ns.RegisterSettings{ key = "rolls", label = L["Roll-Runden"], order = 20, group 
       values = { { "raid", L["Dieser Raid"] }, { "week", L["Diese ID-Woche"] } },
       tip = L["Wie weit die Gewinne eines Spielers zurückgezählt werden. Kennt der Client die Zeit bis zum wöchentlichen Reset nicht, zählt nur dieser Raid."] },
     { key = "rolls.plusOS", type = "toggle", label = L["Plus-Eins zählt auch Offspec"], default = true, officer = true,
-      tip = L["Auch Offspec-Gewinne erhöhen das Plus-Eins eines Spielers. Aus: nur Mainspec. Reservierungen, Bank und Entzaubern zählen nie."] },
+      tip = L["Auch Offspec-Gewinne erhöhen das Plus-Eins eines Spielers. Aus: nur Mainspec. Reservierungen zählen nur mit dem Haken bei der Vergabe, Bank und Entzaubern nie."] },
     { key = "rolls.plusOrder", type = "toggle", label = L["Plus-Eins in der Roll-Reihenfolge"], default = false, officer = true,
       tip = L["Weniger Plus-Eins gewinnt vor dem höheren Wurf, nur bei Mainspec."] },
 }}

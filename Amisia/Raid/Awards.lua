@@ -12,6 +12,7 @@ local GetItemInfo = C_Item.GetItemInfo
 
 local VALID_KIND = { MS = true, OS = true, SR = true, ["-"] = true }
 local VALID_TO = { player = true, bank = true, de = true }
+local VALID_PLUS = { yes = true, no = true }   -- a.plus: the lead's own choice for the plus-one; nil follows the kind (F-354)
 local NOTE_MAX = 60
 local UNDO_MAX = 20
 local GONE = L["Vergabe nicht mehr vorhanden."]
@@ -151,7 +152,7 @@ local function carried(s, item, t)
     return best
 end
 
--- A new award in raid s: { name, item, kind, src, t, to, note, manual, id }. Bank/disenchant has kind "-" and name "-"
+-- A new award in raid s: { name, item, kind, src, t, to, note, manual, plus, id }. Bank/disenchant has kind "-" and name "-"
 -- without a receiver. id (only the sync gives one) is taken when the raid lacks it, else a new one is rolled.
 function ns.AddAwardTo(s, f)
     if type(s) ~= "table" or type(s.awards) ~= "table" then
@@ -171,6 +172,7 @@ function ns.AddAwardTo(s, f)
         kind = (to == "player" and VALID_KIND[f.kind]) and f.kind or "-",
         src = (type(f.src) == "string" and f.src ~= "") and f.src or "?",
         to = to, note = cleanNote(f.note), manual = f.manual and true or nil,
+        plus = (to == "player" and VALID_PLUS[f.plus]) and f.plus or nil,
     }
     -- a new own award without a known source: the corpse or boss it came from (F-283, F-304); a synced one keeps the keeper's source
     if a.src == "?" and f.id == nil then a.src = ns.AwardBoss(s, a) or "?" end
@@ -246,7 +248,7 @@ ns.OnEvent("PLAYER_LOGIN", function()
     end)
 end)
 
--- Changes { name, kind, note, to } of a living award. A new name keeps the first one in orig; bank/disenchant means kind "-".
+-- Changes { name, kind, note, to, plus } of a living award (plus "" goes back to the kind's rule). A new name keeps the first one in orig; bank/disenchant means kind "-".
 function ns.EditAward(s, id, f)
     local a, _, inGone = ns.FindAward(s, id)
     if not a or inGone then return nil, GONE end
@@ -276,6 +278,7 @@ function ns.EditAward(s, id, f)
         return nil, L["Name oder Item fehlt."]
     end
     if f.note ~= nil then a.note = cleanNote(f.note) end
+    if f.plus ~= nil then a.plus = VALID_PLUS[f.plus] and f.plus or nil end
     local same = true
     for k, v in pairs(a) do if before[k] ~= v then same = false end end
     for k, v in pairs(before) do if a[k] ~= v then same = false end end
@@ -285,7 +288,7 @@ function ns.EditAward(s, id, f)
     changed()
     -- the changed fields and what they were (false: no value), so the keeper can tell a conflict
     local fields, was = {}, {}
-    for _, k in ipairs({ "name", "kind", "note", "to" }) do
+    for _, k in ipairs({ "name", "kind", "note", "to", "plus" }) do
         if a[k] ~= before[k] then
             -- (not "x == nil and false or x": that gives nil for nil)
             if a[k] == nil then fields[k] = false else fields[k] = a[k] end
@@ -437,7 +440,13 @@ function ns.UndoAward()
             local function all(a)
                 local note = a.note
                 if note == nil then note = false end
-                return { name = a.name, kind = a.kind, note = note, to = a.to }
+                return { name = a.name, kind = a.kind, note = note, to = a.to, plus = a.plus or false }
+            end
+            -- an untouched plus stays out: a keeper before 2.165.0 refuses a wish that names it
+            local function edited(id, was, a)
+                local fields = all(a)
+                if fields.plus == was.plus then fields.plus, was.plus = nil, nil end
+                return { "edit", { id = id, fields = fields, was = was } }
             end
             if e.op == "add" or e.op == "restore" then
                 done = remove(e.s, e.id)
@@ -463,7 +472,7 @@ function ns.UndoAward()
                     -- stamped anew, so the site takes the reverted award as the newer state
                     a.edited = time()
                     done = a
-                    reports[1] = { "edit", { id = e.id, fields = all(a), was = was } }
+                    reports[1] = edited(e.id, was, a)
                 end
             elseif e.op == "rename" then
                 for _, b in ipairs(e.before) do
@@ -475,7 +484,7 @@ function ns.UndoAward()
                         a.v = v
                         a.edited = time()
                         done = a
-                        reports[#reports + 1] = { "edit", { id = b.id, fields = all(a), was = was } }
+                        reports[#reports + 1] = edited(b.id, was, a)
                     end
                 end
             end
@@ -513,7 +522,7 @@ function ns.MigrateAwards(DB)
 end
 
 -- Plus-one: mainspec wins of a player in this raid or this ID week. Only living MS awards count (with rolls.plusOS offspec too);
--- SR, bank and disenchant never. The raid with the latest start, the running recording included.
+-- SR only when the lead ticks it, bank and disenchant never; a.plus ("yes"/"no") overrides the kind (F-354). The raid with the latest start, the running recording included.
 local function newestSession()
     local best
     for _, s in ipairs(ns.Sessions()) do
@@ -553,9 +562,22 @@ function ns.PlusScope()
     return scope
 end
 
+-- Whether a kind counts by the rule alone, without a choice of the lead.
+function ns.PlusKind(kind)
+    return kind == "MS" or (kind == "OS" and ns.Get("rolls.plusOS") ~= false)
+end
+
+-- The tick as an award keeps it: nil when it says what the kind's rule says anyway, else "yes" or "no".
+function ns.PlusChoice(kind, on)
+    on = on and true or false
+    if on == ns.PlusKind(kind) then return nil end
+    return on and "yes" or "no"
+end
+
 local function plusAward(a)
     if a.to ~= nil and a.to ~= "player" then return false end
-    return a.kind == "MS" or (a.kind == "OS" and ns.Get("rolls.plusOS") ~= false)
+    if a.plus ~= nil then return a.plus == "yes" end
+    return ns.PlusKind(a.kind)
 end
 
 -- Whether an award raises its winner's plus-one (the award lists show the number on such rows).
@@ -837,13 +859,23 @@ end
 
 local TO_TEXT = { bank = L["an die Bank (%s)"], de = L["zum Entzaubern (%s)"] }
 
+-- What a "Vergabe gespeichert" line adds when the lead's tick differs from the kind's rule, else "".
+function ns.PlusNote(a)
+    if not a or a.plus == nil then return "" end
+    return " " .. (a.plus == "yes" and L["Zählt als +1."] or L["Zählt nicht als +1."])
+end
+
 local function commit(a)
     local to = ns.IsSpecialName(a.name) or "player"
     local kind = "-"
     if to == "player" then
         kind = a.kind or (ns.RollKind and ns.RollKind(a.item, a.name)) or "-"
     end
-    local ok, why = ns.AddAwardTo(ns.Active(), { name = a.name, item = a.item, kind = kind, src = a.src, t = time(), to = to, note = a.note })
+    -- the dialog's tick (false: the rule), else the round's
+    local plus = a.plus
+    if plus == nil and ns.RollPlus then plus = ns.RollPlus(a.item, kind) end
+    local ok, why = ns.AddAwardTo(ns.Active(), { name = a.name, item = a.item, kind = kind, src = a.src, t = time(), to = to, note = a.note,
+                                                 plus = plus or nil })
     -- DKP or EPGP: the amount of the dialog, else the bid or the cost of the item's points round
     if ok and to == "player" and ns.PointsSession and ns.PointsSession(ns.Active()) then
         local pts = a.pts
@@ -853,7 +885,7 @@ local function commit(a)
     if ok then
         local item = a.link or ("Item " .. a.item)
         if to == "player" then
-            ns.msg(L["Vergabe gespeichert: %s an %s (%s)."]:format(item, a.name, kind))
+            ns.msg(L["Vergabe gespeichert: %s an %s (%s)."]:format(item, a.name, kind) .. ns.PlusNote(ok))
         else
             ns.msg(L["Vergabe gespeichert: %s %s."]:format(item, TO_TEXT[to]:format(a.name)))
         end
@@ -961,13 +993,13 @@ function ns.AwardCommand(rest)
     if kind ~= "MS" and kind ~= "OS" and kind ~= "SR" then kind = "-" end
     local to = SPECIAL_TO[name:lower()]
     local ok, why = ns.AddAwardTo(ns.Active(), { name = to and "-" or shortName(name), item = id, kind = to and "-" or kind,
-        src = ns.LootSourceName(0), t = time(), to = to, manual = true })
+        src = ns.LootSourceName(0), t = time(), to = to, manual = true, plus = ns.RollPlus and ns.RollPlus(id, kind) or nil })
     if not ok then
         ns.msg(why)
     elseif to then
         ns.msg(L["Vergabe gespeichert: Item %d %s."]:format(id, SPECIAL_TEXT[to]))
     else
-        ns.msg(L["Vergabe gespeichert: Item %d an %s (%s)."]:format(id, shortName(name), kind))
+        ns.msg(L["Vergabe gespeichert: Item %d an %s (%s)."]:format(id, shortName(name), kind) .. ns.PlusNote(ok))
     end
 end
 

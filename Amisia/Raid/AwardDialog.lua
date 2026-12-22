@@ -2,7 +2,7 @@
 -- Alt+Shift-click on an item link, the awards page and /amisia award. With the item in the open loot window
 -- and master loot possible, "Vergeben" hands it out through master loot; otherwise "Eintragen" writes a manual award.
 -- Names can be secret in a boss fight: every name goes through ns.Plain, a secret one is left out.
--- DKP/EPGP guilds get a cost row under the note (PointsRounds.lua); the rows below move down by PTS_DY.
+-- Under the note stands the tick "Zählt als +1" (F-354), in a DKP/EPGP raid the cost row instead (PointsRounds.lua).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -10,9 +10,9 @@ local W, T = ns.W, ns.Theme
 
 local KINDS = { "MS", "OS", "SR", "-" }
 local PREFILL = 10 * 60      -- a finished round this recent fills the winner in
-local WIDTH, HEIGHT = 392, 268
+local WIDTH, HEIGHT = 392, 294
 local ASK_W = 60
-local PTS_Y, PTS_DY = -120, 26
+local PTS_Y = -120
 
 local GetItemInfo = C_Item.GetItemInfo
 local GetItemInfoInstant = C_Item.GetItemInfoInstant
@@ -20,7 +20,7 @@ local GetItemIconByID = C_Item.GetItemIconByID
 
 local D
 local pointsOn             -- forward
-local st = {}                -- s, item, link, winner, kind, note, pts, ptsTyped
+local st = {}                -- s, item, link, winner, kind, note, pts, ptsTyped, plusOn (the tick once clicked)
 local lootOpen = false
 
 -- Helpers
@@ -110,6 +110,17 @@ pointsOn = function()
     return ns.PointsSession ~= nil and ns.PointsSession(st.s) ~= nil
 end
 
+-- Whether the award will count as a plus-one: the clicked tick, else the round's choice, else the kind's rule.
+local function plusOn()
+    if st.plusOn ~= nil then return st.plusOn end
+    return ns.PlusKind(st.kind) and not (st.item and ns.RollPlus(st.item, st.kind))
+end
+
+local function plusChoice()
+    if pointsOn() then return nil end
+    return ns.PlusChoice(st.kind, plusOn())
+end
+
 -- The default cost of the dialog's item for its winner and kind (nil: none known).
 local function defaultCost()
     if not st.item or not ns.PointsDefaultCost then return nil end
@@ -128,6 +139,8 @@ local function giveML(slot, name, kind, note)
     local p = ns.PendingAward(slot)
     if p and p ~= before and p.item == st.item and ns.SameName(p.name, name) then
         p.kind, p.note = kind, note
+        -- false: the kind's rule, whatever the round says
+        p.plus = plusChoice() or false
         if kind ~= "-" and pointsOn() then p.pts = st.pts end
         return true
     end
@@ -152,7 +165,7 @@ local function direct(name, to, hint)
     end
     local a, why = ns.AddAwardTo(st.s, {
         name = name, item = st.item, kind = to == "player" and st.kind or "-", src = sourceOf(st.s, st.item),
-        t = time(), to = to, note = st.note, manual = true,
+        t = time(), to = to, note = st.note, manual = true, plus = to == "player" and plusChoice() or nil,
     })
     if not a then
         if why then ns.msg(why) end
@@ -161,7 +174,7 @@ local function direct(name, to, hint)
     if to == "player" and st.pts ~= nil and pointsOn() and ns.AwardCostOrSay then ns.AwardCostOrSay(st.s, a.id, st.pts) end
     local item = itemLabel()
     if to == "player" then
-        ns.msg(L["Vergabe gespeichert: %s an %s (%s), von Hand eingetragen.%s"]:format(item, name, a.kind, hint and (" " .. hint) or ""))
+        ns.msg(L["Vergabe gespeichert: %s an %s (%s), von Hand eingetragen.%s"]:format(item, name, a.kind, hint and (" " .. hint) or "") .. ns.PlusNote(a))
     else
         local where = (lootOpen and ns.InLootWindow(st.item)) and L["im Lootfenster"] or L["in den Taschen"]
         ns.msg(L["Vergabe gespeichert: %s %s. Das Item liegt noch %s.%s"]:format(item, to == "bank" and L["an die Bank"] or L["zum Entzaubern"],
@@ -246,7 +259,7 @@ local function setItem(x)
         link = l
     end
     st.item, st.link = id, link
-    st.ptsTyped = nil
+    st.ptsTyped, st.plusOn = nil, nil
     local r = roundFor(id)
     if r then
         -- F-274: a round with copies offers the first winner who has no copy yet
@@ -261,7 +274,7 @@ local PAD = T.WINDOW_PAD
 local function build()
     -- a dialog in the client's frame without a portrait; everything below starts at y -32, under the title bar
     D = W.Window("AmisiaAwardDialog", WIDTH, HEIGHT, { title = L["Vergabe"], strata = "FULLSCREEN_DIALOG" })
-    D:SetPoint("CENTER", 0, 120)
+    D:SetPoint("CENTER", 0, 107)
     D:SetScript("OnHide", function() st = {} end)
 
     D.icon = D:CreateTexture(nil, "ARTWORK")
@@ -316,6 +329,13 @@ local function build()
     end)
     D.note:SetPoint("LEFT", noteLab, "RIGHT", 4, 0)
 
+    D.plus = W.TabCheck(D, L["Zählt als +1"], function()
+        st.plusOn = not plusOn()
+        refresh()
+    end)
+    D.plus:SetPoint("TOPLEFT", noteLab, "BOTTOMLEFT", 60 - T.TAB_PAD, -8)
+    W.Tooltip(D.plus, L["Zählt als +1"], L["Haken weg: diese Vergabe erhöht das Plus-Eins des Gewinners nicht, etwa bei einem blauen Item, einem Questitem oder für Offspec. Haken an: sie zählt, auch eine Reservierung. Bank und Entzaubern zählen nie."])
+
     D.ptsLabel = W.Text(D, T.FONT.text, 56)
     D.ptsLabel:SetPoint("TOPLEFT", PAD, PTS_Y - 4)
     D.pts = W.LineEdit(D, 80, function(text)
@@ -331,14 +351,14 @@ local function build()
     D.ptsHint:SetPoint("LEFT", D.pts, "RIGHT", 8, 0)
 
     D.roll = W.Text(D, T.FONT.text, 356)
-    D.roll:SetPoint("TOPLEFT", PAD, -120)
+    D.roll:SetPoint("TOPLEFT", PAD, -146)
     D.prio = W.Text(D, T.FONT.text, 356)
-    D.prio:SetPoint("TOPLEFT", PAD, -140)
+    D.prio:SetPoint("TOPLEFT", PAD, -166)
     D.need = W.Text(D, T.FONT.text, 356)
-    D.need:SetPoint("TOPLEFT", PAD, -160)
+    D.need:SetPoint("TOPLEFT", PAD, -186)
     D.needHit = CreateFrame("Frame", nil, D)
     D.needHit:SetSize(356, 16)
-    D.needHit:SetPoint("TOPLEFT", PAD, -159)
+    D.needHit:SetPoint("TOPLEFT", PAD, -185)
     D.needHit:EnableMouse(true)
     D.needHit:SetScript("OnEnter", function(self)
         local lines = st.item and ns.NeedLines and ns.NeedLines(st.item)
@@ -355,9 +375,9 @@ local function build()
         if not qid and why then ns.msg(why) end
         refresh()
     end)
-    D.ask:SetPoint("TOPRIGHT", -PAD, -156)
+    D.ask:SetPoint("TOPRIGHT", -PAD, -182)
     D.hint = W.Text(D, T.FONT.hint, 356, true)
-    D.hint:SetPoint("TOPLEFT", PAD, -180)
+    D.hint:SetPoint("TOPLEFT", PAD, -206)
     D.hint:SetHeight(40)
     D.hint:SetJustifyV("TOP")
 
@@ -371,27 +391,11 @@ local function build()
     D.cancel:SetPoint("BOTTOMRIGHT", -PAD, 12)
 end
 
--- Moves the rows under the note down by dy (the cost row) and the window with them.
-local function place(dy)
-    if D.dy == dy then return end
-    D.dy = dy
-    D:SetHeight(HEIGHT + dy)
-    local function at(f, point, x, y)
-        f:ClearAllPoints()
-        f:SetPoint(point, x, y - dy)
-    end
-    at(D.roll, "TOPLEFT", PAD, -120)
-    at(D.prio, "TOPLEFT", PAD, -140)
-    at(D.need, "TOPLEFT", PAD, -160)
-    at(D.needHit, "TOPLEFT", PAD, -159)
-    at(D.ask, "TOPRIGHT", -PAD, -156)
-    at(D.hint, "TOPLEFT", PAD, -180)
-end
-
 -- The cost row: DKP and EPGP only, filled with the default until an officer types a number.
 local function showPoints()
     local on = pointsOn()
-    place(on and PTS_DY or 0)
+    D.plus:SetShown(not on)
+    D.plus:SetOn(plusOn())
     D.ptsLabel:SetShown(on)
     D.pts:SetShown(on)
     D.ptsHint:SetShown(on)

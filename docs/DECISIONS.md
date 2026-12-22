@@ -400,7 +400,7 @@ weniger MS-Gewinne zuerst unter den MS-Würfen.
 
 ## D-22 Plus-Eins zählt nur Mainspec-Gewinne
 
-*Geändert durch D-214 (2026-12-10): OS-Gewinne zählen mit, abschaltbar.*
+*Geändert durch D-214 (2026-12-10): OS-Gewinne zählen mit, abschaltbar; durch D-257 (2026-12-22): ein Haken je Vergabe geht vor.*
 
 **Datum:** 2026-10-05
 **Entscheidung:** Plus-Eins zählt nur lebende MS-Vergaben an Spieler; SR, OS, Bank und Entzaubern
@@ -6515,6 +6515,8 @@ Pläne).
 
 ## D-214 Plus-Eins zählt auch Offspec-Gewinne; Rückfrage vor einem anderen Gewinner
 
+*Ergänzt durch D-257 (2026-12-22): ein Haken je Vergabe geht vor.*
+
 **Datum:** 2026-12-10
 **Entscheidung:** (F-016, F-015; Nutzer 2026-12-10: "bei OS auch hoch zählen", danach "bekommt man beim spieler ändern
 wer das item bekommt noch eine warnung machen ob man sich sicher ist?"; ändert D-22)
@@ -7588,3 +7590,24 @@ Viscous Fallout, Grubbis, Ambassador Flamelash, Theldren), Hyjal 13/13, Tiefengr
 keine ("Noch keine Fähigkeiten bekannt"). Forever-Änderungen an alten Bossen kennen die Quellen nicht.
 **Durchgesetzt durch:** `tools/tests/test_build_boss_spells.py`, `tests/test_boss_spells.lua`.
 
+## D-257 Haken "Zählt als +1" je Vergabe; er geht vor der Regel der Art
+
+**Datum:** 2026-12-22
+**Entscheidung:** (F-354; Nutzer 2026-12-22: "kann man da ne option einbauen bei der verteilung auszuwählen ob es zu +1 zählen
+soll oder nicht? quasi einfach ein haken setzten") Die Lootleitung bestimmt je Vergabe, ob sie das Plus-Eins erhöht. Ergänzt
+D-22 und D-214.
+- **Ohne Klick bleibt alles:** MS zählt, OS nach `rolls.plusOS`, SR und "ohne Art" nicht. Der Haken zeigt diese Regel an.
+  Gespeichert wird nur eine Abweichung (`award.plus` = "yes" oder "no", sonst nichts), `ns.PlusChoice`. Eine angehakte
+  Reservierung zählt; Bank und Entzaubern nie.
+- **Drei Stellen:** im Roll-Fenster für das Item der Runde (`r.noPlus`, nur wegnehmen; ein Stechen und die nächste Runde
+  desselben Items binnen zehn Minuten behalten es; gilt auch für die Übergabe über das Menü des Spiels), im Vergabe-Dialog
+  (geht vor der Runde) und auf der Seite Vergaben, auch nachträglich und für alte Raids. In Raids mit DKP oder EPGP steht
+  dort der Preis statt des Hakens.
+- **Abgleich:** ein Feld mehr am Ende einer Vergabe in `SP` und `OP` (1 zählt, 2 zählt nicht), nur wo die Lootleitung
+  gewählt hat, dazu `pc = 1` im Stand ("kennt den Haken"); nicht in der Prüfsumme, damit ältere Versionen den Stand weiter lesen. Ein Hüter vor 2.165.0 kennt den Haken nicht: er zählt nach der
+  Art und lehnt eine Änderung nur am Haken ab; der eigene Haken bleibt beim Offizier stehen.
+- **Nicht:** keine Regel nach Qualität oder Itemart (blau, Questitem zählt von sich aus weiter), kein Feld im Export (kein Leser
+  mehr, D-251), nichts in der Gargul-Meldung.
+**Grund:** Jede MS- und OS-Vergabe zählte, auch blaue Items und Questitems.
+**Folge:** Plus-Eins ist nicht mehr allein aus der Art abzulesen; die Zahl in der Spalte "+1" steht nur in Zeilen, die zählen.
+**Durchgesetzt durch:** `tests/test_award_plus_choice.lua`, `tests/test_sync_plus_choice.lua`, `tests/test_award_page.lua`.
