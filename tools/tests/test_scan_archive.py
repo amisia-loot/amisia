@@ -202,9 +202,10 @@ def test_a_build_after_the_trim_gives_the_same_data(tmp_path):
     trimmed_path = tmp_path / 'Amisia.lua'
     trimmed_sv(text, trimmed_path)
     trimmed = build_scan.load_sv(str(trimmed_path))
-    n_full = len(full['scan']['items'])
-    n_left = len(trimmed['scan'].get('items') or {})
-    assert n_left < n_full / 2 or n_full < 100, f'the trim took most of the scan ({n_left} of {n_full} left)'
+    # the trim takes exactly what the committed archive holds unchanged; how much that is depends on how many new
+    # scans the file brings (101 of 146 on 2026-12-22, after a patch changed the raid items)
+    items, left, kept = full['scan']['items'], trimmed['scan'].get('items') or {}, sa.load(REAL_ARCHIVE)['items']
+    assert left == {i: v for i, v in items.items() if kept.get(i) != v}, 'the trim takes what the archive holds, no more, no less'
     # the scan progress stays, except a range above the client's items, which the login closes (to + 1)
     nxt, to = full['scan'].get('next'), full['scan'].get('to')
     assert trimmed['scan']['next'] in (nxt, (to or 0) + 1), 'the scan progress stays'
