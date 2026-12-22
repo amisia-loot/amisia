@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.165.1](https://github.com/amisia-loot/amisia/releases/tag/v2.165.1) (2026-12-22)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.165.0...v2.165.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - fix(guild): your guild's data stay in your guild (F-355)
 
     Bank count and log, bank needs, loot rules, loot priorities, points and your guild call are now kept per guild. Before, an

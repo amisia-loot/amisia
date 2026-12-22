@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.165.0",
+version="2.165.1",
 versions={
+{"2.165.1",{
+{"F-355","Gildendaten je Gilde","Your guild's data stay in your guild","all"},
+}},
 {"2.165.0",{
 {"F-354","Haken \"Zählt als +1\" bei der Vergabe","Choose at every award whether it counts as +1","all"},
 }},
@@ -26,10 +29,6 @@ versions={
 {"2.162.0",{
 {"F-345","Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen","Crates, crafting writs and specialisations on the professions page","forever"},
 {"F-346","Item-Quellen aus WoWSims","The gear planner knows where 180 more items come from, and has more simulation sets","gear"},
-}},
-{"2.161.2",{
-{"F-343","Bonus-Boss: Umbrinoth zählt nicht zum Durchgang","Umbrinoth is marked as the Barrow Deeps' bonus boss, and a clear no longer needs him","dungeons"},
-{"F-342","Weitergegebene Gruppenbeute zählt nur einmal","An item someone won by group loot only to hand out counts once, for whoever got it","all"},
 }},
 },
 }
