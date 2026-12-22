@@ -548,7 +548,7 @@ local function plusSessions(scope)
         if from then
             local out = {}
             for _, s in ipairs(ns.Sessions()) do
-                if (s.start or 0) >= from then out[#out + 1] = s end
+                if (s.start or 0) >= from and not ns.OtherGuildRaid(s) then out[#out + 1] = s end
             end
             return out, "week"
         end

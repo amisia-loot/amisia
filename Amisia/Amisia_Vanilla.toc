@@ -34,6 +34,7 @@ Core\Comm.lua
 Core\Trust.lua
 Core\Version.lua
 Core\GuildChars.lua
+Core\GuildData.lua
 Core\Modules.lua
 Core\Feedback.lua
 Core\Inspect.lua

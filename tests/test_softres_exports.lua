@@ -56,8 +56,8 @@ assert(n == 1 and byItem[17966][1] == "Anna Stein", "spaces around quotes")
 byItem, n, bad = NS.ParseSoftRes("Name,Item\nAnna," .. pack .. "\nBob,18422\n")
 assert(n == 2 and #bad == 0 and byItem[17966][1] == "Anna" and byItem[18422][1] == "Bob", "links under Item")
 -- a realm behind a name, two spellings of one raider
-local names, _, _, t2 = NS.ParseSoftRes("ItemId,Name\n17966,Anna-Nebelwald\n17966,Firez Jr\n17966,firez jr\n")
-assert(#names[17966] == 2 and names[17966][1] == "Anna" and names[17966][2] == "Firez Jr" and t2[17966]["Firez Jr"] == 2)
+local names, _, _, t2 = NS.ParseSoftRes("ItemId,Name\n17966,Anna-Nebelwald\n17966,Flori Jr\n17966,flori jr\n")
+assert(#names[17966] == 2 and names[17966][1] == "Anna" and names[17966][2] == "Flori Jr" and t2[17966]["Flori Jr"] == 2)
 -- a column unticked on the site is said, nothing is stored
 NS.SetSoftRes("Anna 17966")
 for _, text in ipairs({ "Item Name,Item ID,From\nX,17966,Onyxia\n", "Item Name,From,Raider Name\nX,Onyxia,Anna\n" }) do
@@ -99,15 +99,15 @@ if NS.TierTokens then
     assert(#NS.ReservedBy(piece) == 1, "a piece is not the token")
 end
 
-NS.SetSoftRes("Firez Jr 17966\nVuloo 17966\nVuloo 17966\nChorf 17966\nFremder 17966")
-STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Firez Jr", class = "SHAMAN" }, { name = "Chorf Berg", class = "WARRIOR" } }
+NS.SetSoftRes("Flori Jr 17966\nVuloo 17966\nVuloo 17966\nChorf 17966\nFremder 17966")
+STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Flori Jr", class = "SHAMAN" }, { name = "Chorf Berg", class = "WARRIOR" } }
 STUB.fire("GROUP_ROSTER_UPDATE")
 local line = NS.ReserversLine(17966)
-assert(line == "|cff4fbf7adu x2|r, |cffc79c6eChorf Berg|r, |cff0070deFirez Jr|r, |cff8f86a3Fremder|r", tostring(line))
+assert(line == "|cff4fbf7adu x2|r, |cffc79c6eChorf Berg|r, |cff0070deFlori Jr|r, |cff8f86a3Fremder|r", tostring(line))
 assert(NS.ReserversLine(1) == nil)
 -- the tooltip: the same colours, who is not in the group grey behind the others
 local tipText = NS.SoftResTooltipText(17966)
-assert(tipText == "Reserviert: |cffc79c6eChorf|r, |cff0070deFirez Jr|r, |cff4fbf7adu x2|r (+1 außerhalb: |cff8f86a3Fremder|r)", tostring(tipText))
+assert(tipText == "Reserviert: |cffc79c6eChorf|r, |cff0070deFlori Jr|r, |cff4fbf7adu x2|r (+1 außerhalb: |cff8f86a3Fremder|r)", tostring(tipText))
 
 -- the loot window: the names at the foot of the element, gone with the slot and the setting
 STUB.loot = { { link = pack, name = "Onyxia Hide Backpack" }, { link = STUB.item(2, "Plain", 4), name = "Plain" }, { link = pack, name = "x" } }
@@ -129,7 +129,7 @@ assert(has(NS.SoftResNamesShown(b2), "Anna Stein"), "a fixed name shows at once"
 -- the client's roll frame: the names under it
 _G.GetLootRollItemLink = function(id) return id == 7 and pack or nil end
 GroupLootFrame1.rollID = 7; GroupLootFrame1:Hide(); GroupLootFrame1:Show()
-assert(has(NS.RollNamesText(GroupLootFrame1), "Reserviert: ") and has(NS.RollNamesText(GroupLootFrame1), "Firez Jr"), tostring(NS.RollNamesText(GroupLootFrame1)))
+assert(has(NS.RollNamesText(GroupLootFrame1), "Reserviert: ") and has(NS.RollNamesText(GroupLootFrame1), "Flori Jr"), tostring(NS.RollNamesText(GroupLootFrame1)))
 GroupLootFrame1.rollID = 8; GroupLootFrame1:Hide(); GroupLootFrame1:Show()
 assert(NS.RollNamesText(GroupLootFrame1) == nil, "gone with the reused frame")
 
@@ -142,9 +142,9 @@ assert(NS.ReserversLine(17966) == "Chorf", tostring(NS.ReserversLine(17966)))
 AmisiaDB.softres.hard = { [17966] = { to = "Gilde", note = "" } }
 assert(has(NS.ReserversLine(17966), "HR: Gilde") and NS.ReserversLine(17966):find("HR", 1, true) < NS.ReserversLine(17966):find("Chorf", 1, true))
 
--- "Firez" and "Firez Jr" on the list are one raider in the group
-NS.SetSoftRes("Firez 17966\nFirez Jr 17966")
-assert(NS.ReserversLine(17966) == "|cff0070deFirez Jr x2|r", tostring(NS.ReserversLine(17966)))
+-- "Flori" and "Flori Jr" on the list are one raider in the group
+NS.SetSoftRes("Flori 17966\nFlori Jr 17966")
+assert(NS.ReserversLine(17966) == "|cff0070deFlori Jr x2|r", tostring(NS.ReserversLine(17966)))
 -- "/amisia sr <code>" says what it could not take and that the list is hidden
 STUB.messages = {}
 NS.Dispatch("sr " .. CODE)

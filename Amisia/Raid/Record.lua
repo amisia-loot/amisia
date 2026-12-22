@@ -139,6 +139,7 @@ local function newSession(zone, instanceID)
         date = night,
         zone = zone or "?",
         instanceID = instanceID or 0,
+        guild = ns.GuildDataName(),   -- F-355: the week's plus-one and the points count the own guild's raids only
         members = {},
         loot = {},
         items = {},

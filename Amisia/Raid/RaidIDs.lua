@@ -196,10 +196,22 @@ local function canSend()
     return DB ~= nil and IsInGuild() and ns.Get("raidcheck.lockouts") ~= false and ns.CommReady and ns.CommReady()
 end
 
+-- Whether an own character may be told to this guild: the current one, else one the guild roster lists; while that cannot be read, one last
+-- seen in this guild (F-355: characters of another guild are nobody's business here).
+local function inThisGuild(name)
+    if name == me() then return true end
+    local m, why = ns.GuildMember(name)
+    if m then return m.name:lower() == name:lower() end
+    if why ~= "unknown" then return false end
+    local guild = ns.GuildDataName()
+    local c = ns.AccountChars()[name]
+    return guild ~= nil and c ~= nil and c.guild == guild
+end
+
 function ns.RaidIDsSendAll(chan, target, opts)
     if not canSend() then return 0 end
     local names, own = {}, DB.raidcheck.own
-    for name in pairs(own) do names[#names + 1] = name end
+    for name in pairs(own) do if inThisGuild(name) then names[#names + 1] = name end end
     table.sort(names, function(a, b)
         if own[a].at ~= own[b].at then return own[a].at > own[b].at end
         return a < b

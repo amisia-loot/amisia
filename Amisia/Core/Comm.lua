@@ -34,6 +34,7 @@ local BYTE_WINDOW, BYTE_MAX = 60, 20480
 local IGNORE_FOR = 60
 local OPEN_PARTS, OPEN_BYTES = 90, 18000   -- parts and Base64 bytes of the open sets of one sender
 local OUTSIDER_FOR = 60     -- seconds the data parts of a sender outside the guild are dropped unread
+local BIG_FOR = 600         -- seconds nothing packed is read of a sender whose data unpacked to too much
 -- seconds between two handled messages per sender; apart: a new keeper's gathering (RQ "G"), a guild queue state with
 -- a popped/joined/declined battleground (QWP, F-227), a guild bank pull by whisper (BQL, F-238)
 local KIND_GAP = { VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10, GW = 5, JA = 30, JO = 2, JX = 10 }
@@ -167,7 +168,7 @@ function ns.CommPack(tbl)
     return out
 end
 
--- The table of a Base64 text, or nil. Never raises.
+-- The table of a Base64 text, or nil (and "big" when it unpacks to more than MAX_UNPACKED). Never raises.
 function ns.CommUnpack(text)
     if not ns.CommPacking() or type(text) ~= "string" or text == "" then return nil end
     local api = C_EncodingUtil
@@ -175,9 +176,11 @@ function ns.CommUnpack(text)
         local packed = api.DecodeBase64(text)
         if type(packed) ~= "string" or packed == "" then return nil end
         local raw = api.DecompressString(packed, deflate())
-        if type(raw) ~= "string" or raw == "" or #raw > MAX_UNPACKED then return nil end
+        if type(raw) ~= "string" or raw == "" then return nil end
+        if #raw > MAX_UNPACKED then return "big" end
         return api.DeserializeCBOR(raw)
     end)
+    if ok and out == "big" then return nil, "big" end
     if not ok or type(out) ~= "table" then return nil end
     return out
 end
@@ -459,7 +462,7 @@ local VALID = {
         if #f < 2 or #f > 42 or not isNum(f[1], 1, 4e9) or (f[2] ~= "r" and f[2] ~= "u" and f[2] ~= "a") then return false end
         for i = 3, #f do
             local id, names = f[i]:match("^(%d+)=(.*)$")
-            if not id or not isNum(id, 1, 9999999) or names:find("[%d;:=]") then return false end
+            if not id or not isNum(id, 1, 9999999) or names:find("[%d;:=|%c]") then return false end
         end
         return true
     end,
@@ -477,7 +480,7 @@ local VALID = {
             if f[4] ~= "r" and f[4] ~= "a" and f[4] ~= "u" then return false end
             for i = 5, #f do
                 local id, names = f[i]:match("^(%d+)=(.*)$")
-                if not id or not isNum(id, 1, 9999999) or names:find("[%d;:=]") then return false end
+                if not id or not isNum(id, 1, 9999999) or names:find("[%d;:=|%c]") then return false end
             end
             return true
         elseif k == "h" or k == "x" then
@@ -1103,6 +1106,7 @@ end
 function ns.CommSend(kind, fields, chan, target, opts)
     if not available then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
     if kind == "BL" then return nil, L["Daten gehen über CommSendBlob."] end
+    if ns.GuildDataKind(kind) and not ns.GuildDataReady() then return nil, L["Keine Gilde."] end
     local text, parts = envelope(kind, fields)
     if not text then return nil, parts end
     local ok, why = channelOk(chan, target, opts and opts.anyone)
@@ -1180,6 +1184,7 @@ function ns.CommSendBlob(art, key, tbl, chan, target, opts)
     if not available then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
     if not BLOB_ARTS[art] then return nil, L["Unbekannte Datenart."] end
     if not isKey(key) then return nil, L["Ungültiger Raid-Schlüssel."] end
+    if ns.GuildDataKind(art) and not ns.GuildDataReady() then return nil, L["Keine Gilde."] end
     local ok, why = channelOk(chan, target)
     if not ok then return nil, why end
     local packed, err = ns.CommPack(tbl)
@@ -1325,11 +1330,13 @@ local function dropSet(s, set)
 end
 
 -- A finished set: unpacked only for a member of the own guild (the roster may have to be read first), then handed to the handlers of its kind.
-local function finishSet(sender, name, set)
+local function finishSet(s, sender, name, set)
     local text = table.concat(set.parts, "", 1, set.n)
     local function unpack()
-        local tbl = ns.CommUnpack(text)
+        local tbl, why = ns.CommUnpack(text)
         if not tbl then
+            -- a small text that unpacks to a huge one is no accident: nothing packed of this sender is read for ten minutes
+            if why == "big" then s.outsider, s.sets = now() + BIG_FOR, {} end
             bad("Daten")
             return
         end
@@ -1395,7 +1402,7 @@ local function onPart(s, sender, name, f, chan)
     if set.got < n then return end
     dropSet(s, set)
     s.done[id] = now()
-    finishSet(sender, name, set)
+    finishSet(s, sender, name, set)
 end
 
 local function onMessage(prefix, text, chan, sender)
@@ -1436,6 +1443,8 @@ local function onMessage(prefix, text, chan, sender)
     end
     local check = VALID[kind]
     if not check or not check(fields) then return bad(kind) end
+    ns.NoteSender(sender)
+    if ns.GuildDataKind(kind == "BL" and fields[1] or kind) and not ns.GuildDataReady() then return end
     stats.received = stats.received + 1
     debugLine("< " .. sender .. " " .. describe(kind, fields))
     local gapKey = (kind == "RQ" and fields[5] == "G") and "RQG" or (kind == "QW" and queueNews(fields)) and "QWP"
@@ -1471,8 +1480,10 @@ local function onMessage(prefix, text, chan, sender)
         if not ns.CommPacking() then return end
         if chan ~= "RAID" and chan ~= "WHISPER" then return bad("Kanal") end
         if s.outsider and now() < s.outsider then return end
-        local name = ns.TrustName(sender) or sender
-        if ns.IsVerifiedMember(name) == false then
+        local trusted = ns.TrustName(sender)
+        local name = trusted or sender
+        local member = ns.IsVerifiedMember(name)
+        if member == false or (member and not trusted) then
             s.outsider, s.sets = now() + OUTSIDER_FOR, {}
             return bad("Absender")
         end

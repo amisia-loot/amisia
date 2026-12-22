@@ -44,14 +44,14 @@ kann, was ein Raider trägt, ohne neben ihm zu stehen.
 
 ## Abläufe
 
-1. **Offizier fragt:** Er öffnet Gilde > Mitglieder, klickt auf "Priestulus Priest" und wählt "Ausrüstung ansehen".
+1. **Offizier fragt:** Er öffnet Gilde > Mitglieder, klickt auf "Kim Eisherz" und wählt "Ausrüstung ansehen".
 2. **Anfrage:** Der Planer öffnet sofort mit dem zuletzt gesehenen Stand, falls es einen gibt, sonst mit "Wird
-   geladen ...". Ist Priestulus online, geht eine Anfrage an ihn.
+   geladen ...". Ist Kim online, geht eine Anfrage an ihn.
 3. **Antwort:** Sein Client prüft, ob der Fragende in der Gilde ist und ob er heute noch nicht zu oft gefragt hat.
    Dann schickt er seine 19 Plätze, Stufe, Klasse und Spec. Beim Fragenden füllt sich die Ansicht, "Stand: jetzt".
 4. **Ohne Amisia:** Fraktur steht in der Gruppe neben dem Offizier, hat aber kein Amisia. Amisia betrachtet ihn
    (außerhalb von Kämpfen), liest die Teile und zeigt sie. Sie werden nicht gespeichert.
-5. **Später:** Nach `/reload` oder am nächsten Tag zeigt "Ausrüstung ansehen" bei Priestulus (offline) den Stand von
+5. **Später:** Nach `/reload` oder am nächsten Tag zeigt "Ausrüstung ansehen" bei Kim (offline) den Stand von
    gestern, mit Datum.
 
 ## Abnahmekriterien

@@ -1093,6 +1093,7 @@ gruppe` (`Raid/RaidCheckRead.lua`). Gruppen- und Gildenprüfungen erst nach dem 
 `tests/test_raidcheck_page.lua`, `tests/test_raid_ids_abuse.lua`, `tests/test_raidcheck_abuse.lua`, `tests/test_selftest_group.lua`, `tools/tests/test_build_raidcheck.py`,
 `tools/tests/test_contracts.py::test_every_message_kind_has_its_row_and_no_row_is_left_over`,
 `tools/tests/test_contracts.py::test_every_saved_key_has_its_row`.
+**Nachtrag 2026-12-22 (F-355, D-258):** `IV` meldet nur noch die Charaktere des Kontos, die in der Gildenliste der eigenen Gilde stehen.
 
 ## D-47 Einladen und Sortieren der Aufstellung: gedrosselt, nie im Kampf, nur mit Führung; "inv" und Assistent nur mit Einstellung
 
@@ -6934,14 +6935,14 @@ speichern wer was bekommen hat ohne plündermeister", zum Vorschlag "Ja, eintrag
 **Folge:** Einstellung `raidlog.groupAwards`. Übergabe-Liste und Würfelrunden lassen diese Vergaben außen vor. Gibt ein Gewinner sein Item weiter, ändert ein Offizier die Vergabe.
 **Durchgesetzt durch:** `tests/test_group_awards.lua`, `tests/test_group_awards_sync.lua`.
 
-**Nachtrag 2026-12-20 (F-342):** (Nutzer mit Bild "bekam: Pentum Gremium, Firez Jr": "wenn einer das lootet, heißt es nicht,
+**Nachtrag 2026-12-20 (F-342):** (Nutzer mit Bild "bekam: Penta Gramm, Flori Jr": "wenn einer das lootet, heißt es nicht,
 dass er's bekommt") Ohne Plündermeister gewann die Raidleitung jedes Item per Bedarf und gab es weiter; gezählt wurden beide. Eine
 Vergabe, die selbst keine Gruppenbeute ist (von Hand, aus der Tasche verrollt, Bank, Entzaubern, auch vom Abgleich), ersetzt eine
 Gruppenbeute-Vergabe desselben Items aus den 2 Stunden davor, wer sie auch einträgt: zuerst die des eigenen Spielers, sonst die
 des Gewinners mit den meisten Gruppenbeute-Gewinnen im Raid (wer alles lootet, gibt weiter), dann die jüngste. Sie geht zu den
 Grabsteinen mit `carriedBy`; eine eigene Vergabe meldet das dem Abgleich, "Rückgängig" holt sie zurück. Raids der letzten 30 Tage
 bereinigt jeder Client einmal je Login still und gleich (`ns.CarryFix`); was schon ersetzt wurde, zählt nicht zweimal. Am echten
-Spielstand vom 20.12.: 7 von 10 Gruppenbeute-Vergaben an Firez Jr ersetzt, 3 nie weitergegebene bleiben. Durchgesetzt durch
+Spielstand vom 20.12.: 7 von 10 Gruppenbeute-Vergaben an Flori Jr ersetzt, 3 nie weitergegebene bleiben. Durchgesetzt durch
 `tests/test_group_awards_carry.lua`.
 
 ## D-232 Wege, Bossorte und Durchgänge der Karten aus zwei GPL-Addons, über Weltkoordinaten geprüft
@@ -7611,3 +7612,23 @@ D-22 und D-214.
 **Grund:** Jede MS- und OS-Vergabe zählte, auch blaue Items und Questitems.
 **Folge:** Plus-Eins ist nicht mehr allein aus der Art abzulesen; die Zahl in der Spalte "+1" steht nur in Zeilen, die zählen.
 **Durchgesetzt durch:** `tests/test_award_plus_choice.lua`, `tests/test_sync_plus_choice.lua`, `tests/test_award_page.lua`.
+
+## D-258 Daten einer Gilde bleiben in ihr; ein Name ohne Nachnamen ist kein Gildenmitglied mit Nachnamen
+
+**Datum:** 2026-12-22
+**Entscheidung:** (F-355; Nutzer 2026-12-22 nach der Prüfung auf Datenlecks: "ich will, dass du alles schließt und alles fixt")
+- **Je Gilde:** Bankbestand, Bankprotokoll, Bankbedarf, Zusagen, Lootregeln, Loot-Prio, Punkte und der eigene Aufruf gehören der Gilde des
+  Charakters. In `AmisiaDB` stehen die der Gilde, die gerade gilt (`guildData.cur`); loggt ein Charakter einer anderen Gilde ein, werden sie
+  beiseitegelegt (`guildData.parked`) und seine geholt. Ein Charakter ohne Gilde sieht die letzten Daten und sendet nichts. Bis der Client den
+  Gildennamen nennt, hält `Core/Comm.lua` ihre Nachrichten an und nimmt keine. Alte Dateien gehören der Gilde des höchsten Charakters.
+- **Raid-IDs:** `IV` meldet nur Charaktere, die in der Gildenliste dieser Gilde stehen (ändert D-46: nicht mehr alle des Kontos).
+- **Raids:** Ein neuer Raid merkt sich die Gilde; Plus-Eins der ID-Woche und Punkte zählen keine Raids einer anderen Gilde.
+- **Namen:** Kommt ein Absender mit Nachnamen an, gibt der Client sie; dann passt ein Absender ohne Nachnamen zu keinem Mitglied mit einem.
+- **Kleinigkeiten:** kein Strich und kein Steuerzeichen in den Namen einer SR-Runde (`SI`, `SG`); packt jemand Daten, die über 65536 Bytes
+  groß werden, liest Amisia zehn Minuten nichts Gepacktes mehr von ihm.
+- **Nicht getrennt:** Quellen, Drops und Quests (Spieldaten ohne Namen) und die Twink-Liste (nie gesendet).
+**Grund:** `AmisiaDB` gilt für das ganze Konto: ein Offiziers-Twink in einer anderen Gilde gab ihr Bankdaten, Bedarf und Lootregeln der
+Hauptgilde, jeder Twink die Raid-IDs aller Charaktere, und der Bedarf der anderen Gilde überschrieb den eigenen.
+**Folge:** Neuer Schlüssel `guildData`, Feld `sessions[].guild`; ein neuer Schlüssel mit Gildendaten gehört in `KEYS` von `Core/GuildData.lua`,
+seine Nachrichten in `KINDS`. Benennt sich eine Gilde um, beginnt sie neu.
+**Durchgesetzt durch:** `tests/test_guild_data.lua`, `tests/test_guild_safety.lua`.

@@ -41,6 +41,7 @@ local waiting
 local waitTold
 local told = {}
 local incoming = {}
+ns.Listen("GUILD_DATA", function() incoming = {} end)   -- F-355: another guild's rules are in use
 local offerAt = {}
 local counter = 0
 -- kept on ns, so a second load of this file (the tests' /reload) shares it

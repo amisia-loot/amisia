@@ -647,7 +647,7 @@ local function walk(sys, fn, bare)
     local keys = hasSite and type(site.keys) == "table" and site.keys or {}
     local pay = payPool(sys)
     for _, s in ipairs(ns.Sessions()) do
-        local p = ns.PointsSession(s)
+        local p = not ns.OtherGuildRaid(s) and ns.PointsSession(s)
         if p then
             local key = ns.RaidKey and ns.RaidKey(s)
             if p.sys == sys and not raids[s.id] and not (key and keys[key]) then

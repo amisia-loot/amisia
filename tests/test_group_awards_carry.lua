@@ -1,4 +1,4 @@
--- F-342 (user 2026-12-20, Onyxia: "bekam: Pentum Gremium, Firez Jr"): the raid leader won Todesbringer by need under group
+-- F-342 (user 2026-12-20, Onyxia: "bekam: Penta Gramm, Flori Jr"): the raid leader won Todesbringer by need under group
 -- loot only to hand it out, then gave it to the raider who had reserved it; both counted as awards. An award of an item
 -- won by group loot in the two hours before takes the place of that group-loot award, whoever records it; "Rückgängig"
 -- brings it back; one older stays; of two copies the one who looted everything handed his on; the raids of before are
@@ -61,21 +61,21 @@ assert(select(3, NS.FindAward(s, carry.id)) == false, "an old win stays")
 -- two copies: Anna won one for herself, the raid leader won the other and everything else to hand out; his goes
 local function ga(id, name, item, t) NS.AwardsQuiet(NS.AddAwardTo, s, { id = id, name = name, item = item, kind = "-", src = "Onyxia", t = t, note = "Gruppenbeute: Bedarf 5" }) end
 local t0 = time()
-ga("f00700000001", "Firez Jr", 40001, t0 - 600)
-ga("f00700000002", "Firez Jr", 40002, t0 - 600)
+ga("f00700000001", "Flori Jr", 40001, t0 - 600)
+ga("f00700000002", "Flori Jr", 40002, t0 - 600)
 ga("f00700000003", "Anna", 40001, t0 - 590)
-NS.AddAwardTo(s, { name = "Pentum Gremium", item = 40001, kind = "SR", manual = true })
+NS.AddAwardTo(s, { name = "Penta Gramm", item = 40001, kind = "SR", manual = true })
 assert(select(3, NS.FindAward(s, "f00700000001")) == true and select(3, NS.FindAward(s, "f00700000003")) == false,
     "the one who looted everything handed it on, Anna keeps hers")
 
 -- the raids of before (2.161.1 and older): once at the login, quietly; a second pass changes nothing
 local old = { awards = {}, gone = {}, start = t0 - 3600, last = t0 - 1800, kills = {} }
-old.awards[1] = { id = "f00711111111", name = "Firez Jr", item = 17068, t = t0 - 3000, kind = "-", to = "player", note = "Gruppenbeute: Bedarf 7" }
-old.awards[2] = { id = "f00722222222", name = "Firez Jr", item = 279032, t = t0 - 3000, kind = "-", to = "player", note = "Gruppenbeute: Bedarf 99" }
-old.awards[3] = { id = "6b283beccad3", name = "Pentum Gremium", item = 17068, t = t0 - 2700, kind = "SR", to = "player", manual = true }
-old.awards[4] = { id = "6b283c1dafff", name = "Valerian Aurell", item = 279032, t = t0 - 2650, kind = "SR", to = "player", manual = true }
-assert(NS.CarryFix(old) == 2, "both of Firez Jr's go")
-assert(#old.awards == 2 and old.awards[1].name == "Pentum Gremium" and old.awards[2].name == "Valerian Aurell")
+old.awards[1] = { id = "f00711111111", name = "Flori Jr", item = 17068, t = t0 - 3000, kind = "-", to = "player", note = "Gruppenbeute: Bedarf 7" }
+old.awards[2] = { id = "f00722222222", name = "Flori Jr", item = 279032, t = t0 - 3000, kind = "-", to = "player", note = "Gruppenbeute: Bedarf 99" }
+old.awards[3] = { id = "6b283beccad3", name = "Penta Gramm", item = 17068, t = t0 - 2700, kind = "SR", to = "player", manual = true }
+old.awards[4] = { id = "6b283c1dafff", name = "Valentin Auer", item = 279032, t = t0 - 2650, kind = "SR", to = "player", manual = true }
+assert(NS.CarryFix(old) == 2, "both of Flori Jr's go")
+assert(#old.awards == 2 and old.awards[1].name == "Penta Gramm" and old.awards[2].name == "Valentin Auer")
 assert(old.gone[1].carriedBy == "6b283beccad3")
 assert(NS.CarryFix(old) == 0, "nothing twice")
 print("group awards carry ok")

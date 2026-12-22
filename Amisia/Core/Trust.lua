@@ -150,6 +150,7 @@ local function index(list)
     local idx = { low = {}, first = {} }
     for _, m in ipairs(list) do
         local low = m.name:lower()
+        if low:find(" ", 1, true) then idx.surnames = true end
         local f = firstOf(low)
         local e = idx.first[f]
         if not e then
@@ -383,6 +384,18 @@ function ns.StripOwnRealm(raw)
     return base
 end
 
+-- A sender came with its surname: the client gives them, so from now on a sender without one is no short spelling of a member who has one
+-- (somebody called "Kim" is not the officer "Kim Eisherz"; F-355). Asked for every message, so only a look for the space.
+local surnames = false
+function ns.NoteSender(raw)
+    if not surnames and type(raw) == "string" and raw:find(" ", 1, true) then surnames = true end
+end
+
+local function hasSurnames(list)
+    for _, n in ipairs(list) do if n:find(" ", 1, true) then return true end end
+    return false
+end
+
 -- A raw sender as the name it has in the group or guild: the same spelling (any case), else a first name only one of them carries; then the text before the own realm's ending. nil when nobody fits.
 function ns.TrustName(raw)
     raw = ns.Plain(raw)
@@ -407,7 +420,11 @@ function ns.TrustName(raw)
         end
         if d ~= 1 then return nil end
         local n = g and g.m or e.m.name
-        if low:find(" ", 1, true) and n:find(" ", 1, true) then return nil end
+        local mine, theirs = low:find(" ", 1, true) ~= nil, n:find(" ", 1, true) ~= nil
+        if mine and theirs then return nil end
+        -- one side without a surname: the same character only while that side's source gives none at all
+        if surnames and theirs and not mine then return nil end
+        if mine and not theirs and ((g and hasSurnames(gIdx.list)) or (not g and idx.surnames)) then return nil end
         return n
     end
     local hit = match(raw)

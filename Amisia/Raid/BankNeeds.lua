@@ -28,6 +28,9 @@ local sendPending = false
 local incoming = {}
 local lineAt = {}
 
+-- Another guild's data are in use (F-355): what was on its way belongs to the one before.
+ns.Listen("GUILD_DATA", function() incoming = {} end)
+
 local function msg(text) if ns.msg then ns.msg(text) end end
 local function now() return math.floor(time()) end
 local function me() return ns.UnitFullName("player") or "?" end

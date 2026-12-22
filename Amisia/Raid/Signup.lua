@@ -281,7 +281,12 @@ end
 
 function ns.SignupSeen(night)
     local st = ns.SignupState()
-    return st and st.seen and st.seen[night] or {}
+    -- heard by a character of another guild of this account (F-355): not shown here
+    local out = {}
+    for name, rec in pairs(st and st.seen and st.seen[night] or {}) do
+        if ns.IsVerifiedMember(name) ~= false then out[name] = rec end
+    end
+    return out
 end
 
 function ns.SignupTakeOwn()

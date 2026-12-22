@@ -5,6 +5,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(guild): your guild's data stay in your guild (F-355)
+
+    Bank count and log, bank needs, loot rules, loot priorities, points and your guild call are now kept per guild. Before, an
+    alt who is an officer in another guild could pass them on there, and that guild's needs could replace yours. Raid IDs go
+    to a guild only for the characters in it. A player without a surname is no longer taken for a guild member with the same
+    first name, a soft-reserve list can no longer carry pictures or colours, and oversized data are refused for a while.
+
 ## [v2.165.0](https://github.com/amisia-loot/amisia/releases/tag/v2.165.0) (2026-12-22)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.164.0...v2.165.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

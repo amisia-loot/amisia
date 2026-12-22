@@ -174,17 +174,24 @@ sendIV(BOB, { BOB, "WARRIOR", "60", "-" })
 assert(C(HUNT, "NS.RaidIDOf('Bob Eisherz', 409)") == "locked", "a second for the character within 60 s is dropped")
 
 -- many characters (F-292): all 20 stay for the page "IDs & Abklingzeiten", the guild hears the 12 newest
+-- of those in this guild (F-355): the newest of all, Kim Woanders, is in none
+local roster = { { name = HUNT, rank = 2 }, { name = PALA, rank = 3 }, { name = BOB, rank = 1 } }
+for i = 1, 20 do roster[#roster + 1] = { name = "Kim " .. string.char(64 + i):rep(3), rank = 4 } end
+BUS.setGuild(roster)
+C(PALA, "STUB.fire('GUILD_ROSTER_UPDATE')")
+BUS.tick(11)
 local kept, queued = C(PALA, [[
     local now = math.floor(STUB.now)
-    AmisiaDB.raidcheck.own = {}
+    AmisiaDB.raidcheck.own = { ["Kim Woanders"] = { at = now, c = "MAGE", l = 60, ids = {} } }
     for i = 1, 20 do AmisiaDB.raidcheck.own["Kim " .. string.char(64 + i):rep(3)] = { at = now - 1000 + i, c = "MAGE", l = 60, ids = {} } end
     NS.RaidIDsLoaded(AmisiaDB)
     local n = 0
     for _ in pairs(AmisiaDB.raidcheck.own) do n = n + 1 end
     return n, NS.RaidIDsSendAll("GUILD", nil, { low = true })]])
-assert(kept == 20 and queued == 12, tostring(kept) .. " " .. tostring(queued))
+assert(kept == 21 and queued == 12, tostring(kept) .. " " .. tostring(queued))
 BUS.tick(60)
 local function told(name)
     return BUS.count(function(m) return m.kind == "IV" and m.sender == PALA and m.text:find(name, 1, true) ~= nil end)
 end
+assert(told("Kim Woanders") == 0, "a character outside this guild is not told")
 assert(told("Kim TTT") == 1 and told("Kim III") == 1 and told("Kim HHH") == 0 and told("Kim AAA") == 0, "the newest twelve")

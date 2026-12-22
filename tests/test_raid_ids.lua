@@ -183,8 +183,21 @@ local function ivs(who)
     end
     return k
 end
+-- F-355: only characters of this guild are told; 49 of the 50 join, the newest of the others does not
+local outsider
+for name, r in pairs(AmisiaDB.raidcheck.own) do
+    if name ~= "Vulo Hunt" and not NS.GuildMember(name) and (not outsider or r.at > AmisiaDB.raidcheck.own[outsider].at) then outsider = name end
+end
+for name in pairs(AmisiaDB.raidcheck.own) do
+    if name ~= outsider and not NS.GuildMember(name) then STUB.guild[#STUB.guild + 1] = { name = name, rank = 4, class = "MAGE", level = 60 } end
+end
+STUB.fire("GUILD_ROSTER_UPDATE")
+STUB.tick(11)
+assert(outsider and not NS.GuildMember(outsider))
+STUB.addon = {}
 NS.RaidIDsLogin()
 STUB.tick(5)
+assert(ivs(outsider) == 0, "a character outside this guild is not told")
 local mine = 0
 for _ in pairs(AmisiaDB.raidcheck.own) do mine = mine + 1 end
 assert(mine == 50 and ivs() == 12 and ivs("Vulo Hunt") == 1, "the 12 newest of 50, the played one too: " .. ivs())

@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-355 Gildendaten je Gilde
+- Version: 2.165.1
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn du nach dem Update mit deinem Hauptcharakter einloggst, dann stehen Gildenbank, Bedarf, Lootregeln, Loot-Prio und Punkte da wie vorher.
+- Prüfung: Wenn du mit einem Twink in einer anderen Gilde einloggst, dann sind die Seiten Bank und Lootregeln leer, und zurück auf dem Hauptcharakter ist alles wieder da.
+- Prüfung: Wenn ein Twink ohne Gilde einloggt, dann zeigt er weiter die Daten der letzten Gilde.
+- Notiz: DECISIONS D-258. Raid-IDs gehen nur noch für Charaktere an die Gilde, die in ihr sind.
+
 ### F-354 Haken "Zählt als +1" bei der Vergabe
 - Version: 2.165.0
 - Status: gebaut
@@ -209,8 +218,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn die Lootleitung ohne Plündermeister ein Item per Bedarf gewinnt und es danach an einen Raider vergibt, dann steht bei den alten Raids hinter "bekam" nur der Raider.
 - Prüfung: Wenn sie danach "Rückgängig" klickt, dann steht wieder ihr Gruppenbeute-Gewinn da.
-- Prüfung: Wenn du nach dem Update einloggst, dann steht beim Onyxia-Raid vom 20.12. unter "Alte Raids" hinter "bekam" nicht mehr Firez Jr neben dem Raider.
-- Notiz: DECISIONS D-231 Nachtrag. Am echten Spielstand: 7 Gruppenbeute-Vergaben an Firez Jr ersetzt, 3 nie weitergegebene bleiben.
+- Prüfung: Wenn du nach dem Update einloggst, dann steht beim Onyxia-Raid vom 20.12. unter "Alte Raids" hinter "bekam" nicht mehr Flori Jr neben dem Raider.
+- Notiz: DECISIONS D-231 Nachtrag. Am echten Spielstand: 7 Gruppenbeute-Vergaben an Flori Jr ersetzt, 3 nie weitergegebene bleiben.
 
 ### F-341 SR-Zeilen ganz lesen
 - Version: 2.161.1

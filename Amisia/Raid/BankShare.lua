@@ -88,6 +88,13 @@ local countTimer = 0
 local askToken = 0
 local askedAt                 -- GetTime() of the last question to the guild
 
+-- Another guild's bank is in use (F-355): what was open, offered or frozen belongs to the one before.
+ns.Listen("GUILD_DATA", function()
+    open, counts, served, offered, snaps, barren = {}, {}, {}, {}, {}, {}
+    offers, askedAt, askToken = nil, nil, askToken + 1
+    pull = { rounds = 0, total = 0 }
+end)
+
 local function now() return math.floor(time()) end
 -- The realm-clock offset, held steady (GetServerTime and time() tick apart, so the plain difference wobbles by a second): own
 -- entries' realm times stay the same in every round, which the cursor compares exactly.
