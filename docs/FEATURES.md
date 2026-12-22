@@ -3049,10 +3049,10 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du den Reiter Ausrüstung öffnest, dann steht links "Raids" direkt unter "Dungeons", und die Seite listet Barrow Deeps (10), Hyjal Summit (20) und Onyxia's Lair (40), vor dem 09.12. mit "ab 09.12.".
 - Prüfung: Wenn du auf der Seite Dungeons bist, dann steht dort kein Raid mehr, auch nicht mit Stufe 60.
-- Prüfung: Wenn du Onyxia's Lair wählst, dann zeigt das Bild den Raid mit Onyxias Modell und darunter die bekannte Beute; "Wegpunkt" setzt das Kartenziel auf den Eingang in den Düstermarschen.
+- Prüfung: Wenn du Onyxia's Lair wählst, dann zeigt das Bild den Raid mit Onyxias Modell und darunter die bekannte Beute; "Wegpunkt" setzt das Kartenziel auf den Eingang in den Düstermarschen. In den Tiefengrabhügeln steht kein "Boss <Nummer>", höchstens zuletzt ein Eintrag "Trash".
 - Prüfung: Wenn du `/amisia raids` eingibst oder in der Suche einen Raid anklickst, dann öffnet sich die Seite Raids.
 - Prüfung: Wenn du eine Raid-ID hast (braucht: Raid), dann steht in der Spalte ID "bis <Tag Uhrzeit>".
-- Notiz: Spec `docs/specs/2026-10-17-raids-seite.md` (freigegeben 2026-10-17).
+- Notiz: Spec `docs/specs/2026-10-17-raids-seite.md` (freigegeben 2026-10-17). Trash im Raid: D-261.
 
 ### F-128 Verzauberungs-Vorschläge je Slot
 - Version: 2.48.0

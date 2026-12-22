@@ -7683,3 +7683,14 @@ Raids", dann "Passt, bauen") Ergänzt D-18, das weiter nur den laufenden Raid ab
 **Folge:** Nimmt in einer Gruppe kein Offizier mit Amisia auf, fehlt sie. Ein Offizier könnte einen erfundenen Raid schicken; er steht mit
 Namen da und zählt nirgends.
 **Durchgesetzt durch:** `tests/test_guild_raids.lua`, `tests/test_guild_raids_record.lua`, `tests/test_guild_raids_review.lua`.
+
+## D-261 Im Raid ist nur Boss, wen das Spiel nennt; der Rest ist ein Eintrag "Trash"
+
+**Datum:** 2026-12-22
+**Entscheidung:** (F-122; Nutzer mit einem Bildschirmfoto der Tiefengrabhügel: "10. Boss 267969", "11. Boss 268252") Ein NPC, den die Beute-Meldungen der
+Gilde in einem Raid zeigen und den weder die Reihenfolge des Spiels (`DungeonData.lua` `order`, `npcs`) noch die Item-Daten als Boss nennen, steht mit
+allen anderen in einem Eintrag "Trash" am Ende der Bossliste, ohne NPC, Stufe und Chance. Seine Items und Upgrades bleiben sichtbar.
+**Grund:** `Collect/Drops.lua` hält jede Leiche mit seltener Beute für einen Boss; im Raid lässt auch Trash Episches fallen, ab drei Kills zählte er
+als Boss. Eine Chance wäre falsch: gemeldet werden nur Leichen mit seltener Beute, 10 von 10 hieße 100 %.
+**Folge:** Nur für Raids. In Dungeons gibt es Rare, die der Reihenfolge fehlen; dort bleibt ein unbekannter NPC ein eigener Eintrag. "Boss n von m" zählt den Trash nirgends mit.
+**Durchgesetzt durch:** `tests/test_raid_trash.lua`.

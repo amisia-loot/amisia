@@ -317,7 +317,8 @@ local function showBosses(B, e)
     end
     V.list:SetItems(heads)
     V.loot:SetItems(loot)
-    fillBossView(B, sel, #heads)
+    -- "Boss n von m" counts no trash (it stands last)
+    fillBossView(B, sel, #heads - (heads[#heads] and heads[#heads].text == "Trash" and 1 or 0))
 end
 
 local function chooseBoss(B, name)
@@ -619,7 +620,9 @@ end
 -- and where the NPC scan read them its kind ("Humanoid") and rank ("Elite").
 local function bossFacts(e, h)
     local level
-    if e and e.kind == "raid" then
+    if h.text == "Trash" then
+        level = nil
+    elseif e and e.kind == "raid" then
         local cap = tonumber(e.lvl) or (GetMaxPlayerLevel and tonumber(GetMaxPlayerLevel())) or 60
         level = tostring(cap + 3)
     elseif e and e.max then
@@ -686,7 +689,8 @@ fillBossView = function(B, h, n)
     local level = bossFacts(V.entry, h)
     head.plate.text:SetText(level or "")
     head.plate:SetShown(level ~= nil)
-    local parts = { BTEXT.of:format(h.n, n) }
+    local parts = {}
+    if h.text ~= "Trash" then parts[1] = BTEXT.of:format(h.n, n) end
     if h.bonus then parts[#parts + 1] = BTEXT.bonus end
     local rate = bossRate(h.b)
     if rate ~= "" then parts[#parts + 1] = rate end

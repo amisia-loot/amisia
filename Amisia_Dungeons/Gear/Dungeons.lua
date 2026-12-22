@@ -597,7 +597,23 @@ local function pickPart(cands, name, items, idx)
     return sole(v)
 end
 
--- dungeon key -> list of { npc, name, items = set, lname (the boss it is, or nil), kills, known }: NPCs of the build's
+-- Whether npc is trash of raid dkey: the game names every boss of a raid (DungeonData.lua order and npcs), so an NPC it
+-- does not name is none, however rare its loot. A dungeon may have rares the order lacks: never there.
+local function raidTrash(dkey, npc, name)
+    local F = ns.DUNGEON_FACTS
+    local f = factIn(type(F) == "table" and F.list, dkey)
+    if not f or f.kind ~= "raid" or type(f.npcs) ~= "table" or #f.npcs == 0 then return false end
+    for _, id in ipairs(f.npcs) do
+        if id == npc then return false end
+    end
+    local k = nameKey(name)
+    for _, n in ipairs(k and type(f.order) == "table" and f.order or {}) do
+        if nameKey(n) == k then return false end
+    end
+    return true
+end
+
+-- dungeon key -> list of { npc, name, items = set, lname (the boss it is, or nil), kills, known, trash }: NPCs of the build's
 -- facts, base stock (ns.BIS.O) and records. An NPC belongs to the dungeon the facts give it, else the instance most of
 -- its records are from, else the dungeon whose items it dropped. Of an instance with several dungeons (Blackrock Spire
 -- halves) it goes to the one whose data lists it (pickPart), else nowhere.
@@ -697,7 +713,8 @@ local function observations(facts, idx)
             local list = out[key]
             if not list then list = {}; out[key] = list end
             list[#list + 1] = { npc = npc, name = name or ("Boss " .. npc), items = o.items, lname = lname, kills = o.kills,
-                known = npcKey[npc] ~= nil or o.known or false }
+                known = npcKey[npc] ~= nil or o.known or false,
+                trash = not lname and not npcKey[npc] and raidTrash(key, npc, name) or nil }
         end
     end
     for _, list in pairs(out) do
@@ -710,8 +727,10 @@ end
 
 -- Bosses of a dungeon: item data's (with source records), observed NPCs joined to them or alone, each with the items
 -- only the guild saw. One that no facts or base stock name as a boss is tentative below MIN_KILLS kills: listed, not counted.
+-- The trash of a raid (raidTrash) shares one entry "Trash" without an NPC: its chances stay unknown, as only windows with
+-- rare loot are recorded.
 local function bossesOf(key, x, seen)
-    local out, bySrc, byNpc = {}, {}, {}
+    local out, bySrc, byNpc, trash = {}, {}, {}, nil
     for _, b in ipairs(x.order) do
         local nb = { name = b.name, lname = b.lname, npc = b.npc, src = b, extra = {} }
         out[#out + 1] = nb
@@ -720,12 +739,19 @@ local function bossesOf(key, x, seen)
     end
     for _, link in ipairs(seen[key] or {}) do
         local nb = link.lname and bySrc[x.byL[link.lname] or false] or link.npc and byNpc[link.npc]
-        if not nb then
+        if not nb and link.trash then
+            trash = trash or bySrc[x.byL.trash or false]
+            if not trash then
+                trash = { name = "Trash", lname = "trash", src = { items = {}, ids = {} }, extra = {} }
+                out[#out + 1] = trash
+            end
+            nb = trash
+        elseif not nb then
             nb = { name = link.name, lname = lower(link.name), src = { items = {}, ids = {} }, extra = {}, kills = link.kills,
                 tentative = not link.known and (link.kills or 0) < MIN_KILLS }
             out[#out + 1] = nb
         end
-        nb.npc = nb.npc or link.npc
+        if nb ~= trash then nb.npc = nb.npc or link.npc end
         for id in pairs(link.items) do
             if not nb.src.items[id] then nb.extra[id] = true end
         end
