@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.166.0](https://github.com/amisia-loot/amisia/releases/tag/v2.166.0) (2026-12-22)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.165.1...v2.166.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(awards): every officer sees the awards of all raid groups (F-357)
 
     Two groups in the same instance on one night stand on the page Awards as "Group 1" and "Group 2". Officers get the raids of

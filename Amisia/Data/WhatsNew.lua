@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.165.1",
+version="2.166.0",
 versions={
+{"2.166.0",{
+{"F-357","Vergaben aller Raidgruppen für alle Offiziere","Every officer sees the awards of all raid groups","all"},
+{"F-356","Funde an den Autor","Help keep Amisia up to date, only if you say yes","forever"},
+}},
 {"2.165.1",{
 {"F-355","Gildendaten je Gilde","Your guild's data stay in your guild","all"},
 }},
@@ -25,10 +29,6 @@ versions={
 {"F-349","Questweg für jede Quest, Schritt für Schritt","Every quest step by step","dungeons"},
 {"F-348","Quest-Item im Planer öffnet seine Quest","A quest item in the gear planner opens its quest","gear"},
 {"F-347","Umbrinoth hat seine NPC-Nummer","The Barrow Deeps keep nine bosses: Darlissa is the Torment of the Sayaad","forever"},
-}},
-{"2.162.0",{
-{"F-345","Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen","Crates, crafting writs and specialisations on the professions page","forever"},
-{"F-346","Item-Quellen aus WoWSims","The gear planner knows where 180 more items come from, and has more simulation sets","gear"},
 }},
 },
 }
