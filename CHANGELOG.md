@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.165.0](https://github.com/amisia-loot/amisia/releases/tag/v2.165.0) (2026-12-22)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.164.0...v2.165.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(raid): choose at every award whether it counts as +1 (F-354)
 
     The award dialog, the roll window and the page Awards have a tick "Counts as +1". Take it off for a blue item, a quest

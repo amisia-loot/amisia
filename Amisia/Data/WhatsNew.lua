@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.164.0",
+version="2.165.0",
 versions={
+{"2.165.0",{
+{"F-354","Haken \"Zählt als +1\" bei der Vergabe","Choose at every award whether it counts as +1","all"},
+}},
 {"2.164.0",{
 {"F-350","Dungeon-Quests wie ein Journal: EP-Kopf, Gruppen, Aufklappen, Quests abholen","A dungeon's quests as one clear list with XP, groups and every step","dungeons"},
 {"F-353","Seite Quests für Einsteiger: \"Was jetzt?\", Gruppen, Filter","The Quests page for new players: \"What now?\", the log first, filters in a menu","dungeons"},
@@ -27,14 +30,6 @@ versions={
 {"2.161.2",{
 {"F-343","Bonus-Boss: Umbrinoth zählt nicht zum Durchgang","Umbrinoth is marked as the Barrow Deeps' bonus boss, and a clear no longer needs him","dungeons"},
 {"F-342","Weitergegebene Gruppenbeute zählt nur einmal","An item someone won by group loot only to hand out counts once, for whoever got it","all"},
-}},
-{"2.161.1",{
-{"F-341","SR-Zeilen ganz lesen","A click on a soft-reserve row shows the whole row","all"},
-{"F-340","Gelöschte SR-Liste und \"Immer ich\" erreichen alle","A deleted SR list also leaves raiders who missed the message, and an \"Always me\" loot lead's rounds reach late joiners","all"},
-{"F-339","SR-Übergabe, Laden und Entfernen ohne Fehler","The SR round's handover, \"Laden\" of an old raid and the soft-reserve page's \"Entfernen\"","all"},
-{"F-338","Würfel-Fenster kommt auch direkt nach dem Boss an","A roll round reaches the raiders right after a boss kill, and the loot lead hears when it does not","all"},
-{"F-337","Im SR-Fenster nur der Kopf der eigenen Fraktion","The SR window lists only your own faction's Head of Onyxia and Head of Nefarian","all"},
-{"F-336","Gebundene Handwerks-Items nur mit dem Beruf","The gear planner leaves out crafted items that bind to their maker unless you have the profession","gear"},
 }},
 },
 }
