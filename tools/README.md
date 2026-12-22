@@ -20,6 +20,8 @@ python3 tools/build.py errors [--sv FILE] [--all]
 python3 tools/build.py perf [--sv FILE] [--rows N]
 ```
 
+- `build_finds.py` (F-356, D-259; a step of `data`): the finds of players outside the guild from the SavedVariables into `finds.json`, the marker
+  `Data/FindsDone.lua`, and what the gear, map and dungeon quest builds may use of them (two senders); `build_finds.py report` sums them up.
 - `data` runs the data builds in dependency order: `build_scan_archive.py update`, `build_dungeons.py --wago`, `build_gear.py`,
   `build_map.py`, `build_dungeonquests.py`, `build_quests.py`, `build_questitems.py`, `build_professions.py`,
   `build_talents.py`, `build_magescrolls.py`, `build_raidcheck.py`, `build_raidbuffs.py` (F-224, below), `build_enchants.py`, `build_dungeonart.py --wago`, `build_dungeonmaps.py` (F-270, below), `build_navanchors.py`, `build_tiertokens.py`, `build_scan.py` (the drop archive, F-187, below), `build_bis.py`,

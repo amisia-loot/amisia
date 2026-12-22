@@ -81,6 +81,7 @@ Raid\AwardHistory.lua
 Raid\BankNeeds.lua
 Raid\BankLog.lua
 Raid\BankShare.lua
+Raid\RaidShare.lua
 Raid\Need.lua
 Raid\LootRules.lua
 Raid\RollWindow.lua
@@ -152,6 +153,7 @@ Collect\Drops.lua [AllowLoadGameType camelot]
 Collect\DropSync.lua [AllowLoadGameType camelot]
 Collect\Collector.lua [AllowLoadGameType camelot]
 Collect\CollectSync.lua [AllowLoadGameType camelot]
+Collect\FindsSync.lua [AllowLoadGameType camelot]
 Collect\QuestXP.lua [AllowLoadGameType camelot]
 Collect\QuestTags.lua [AllowLoadGameType camelot]
 Data\GearData.lua [AllowLoadGameType camelot]
@@ -162,6 +164,7 @@ Data\BisData.lua [AllowLoadGameType camelot]
 Data\ProfessionData.lua [AllowLoadGameType camelot]
 Data\MageScrollData.lua [AllowLoadGameType camelot]
 Data\ScanDone.lua [AllowLoadGameType camelot]
+Data\FindsDone.lua [AllowLoadGameType camelot]
 Data\ScanLists.lua [AllowLoadGameType camelot]
 Data\ScanNames.lua [AllowLoadGameType camelot]
 Data\RaidCheckData.lua [AllowLoadGameType camelot]

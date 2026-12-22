@@ -36,7 +36,7 @@ FIRST_FILE = {'core': 'Locales/Locale.lua', 'gear': 'Gear/Module.lua', 'dungeons
 # part reads is the core's (Forever only, behind its camelot mark)
 DATA_HOME = {
     'GearData.lua': 'core', 'DungeonData.lua': 'core', 'ProfessionData.lua': 'core', 'MageScrollData.lua': 'core',
-    'ScanDone.lua': 'core', 'ScanLists.lua': 'core', 'ScanNames.lua': 'core', 'RaidCheckData.lua': 'core',
+    'ScanDone.lua': 'core', 'FindsDone.lua': 'core', 'ScanLists.lua': 'core', 'ScanNames.lua': 'core', 'RaidCheckData.lua': 'core',
     'RaidBuffData.lua': 'core', 'GearWeights.lua': 'core',
     'BisData.lua': 'core', 'DungeonQuestData.lua': 'core',   # dungeon facts, drop stock, quests: core and modules read them
     'GearNoSource.lua': 'gear', 'EnchantData.lua': 'gear',

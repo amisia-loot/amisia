@@ -27,20 +27,37 @@ local query = ""
 -- Helpers
 local byId, ordered = ns.RaidById, ns.RaidsNewestFirst
 
+-- The guild's raids for the officer's choice (F-357): the own ones (the recording first) and, in their place by time, the read-only ones of the
+-- other groups.
+local function guildRaids()
+    local out, others, act = {}, ns.GuildRaids.Raids(), ns.Active()
+    local i = 1
+    for _, s in ipairs(ordered()) do
+        while s ~= act and others[i] and (others[i].start or 0) > (s.start or 0) do
+            out[#out + 1] = others[i]
+            i = i + 1
+        end
+        out[#out + 1] = s
+    end
+    for j = i, #others do out[#out + 1] = others[j] end
+    return out
+end
+
 -- "02.10." (English "Oct 2") from a raid's "2026-10-02".
 local shortDate = ns.SoftResShortDate
 
 local function raidText(s)
-    return ("%s%s, %s"):format(s == ns.Active() and "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:12:12:0:0|t " or "",
-        s.zone or "?", shortDate(s.date))
+    local no = ns.GuildRaids.Number(s)
+    return ("%s%s, %s%s"):format(s == ns.Active() and "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:12:12:0:0|t " or "",
+        s.zone or "?", shortDate(s.date), no and (" · " .. L["Gruppe %d"]:format(no)) or "")
 end
 
 -- The raid the page works on: the chosen one, else the recording, else the newest.
 local function chosen()
     if chosenRaid == "all" then return nil, true end
-    local s = chosenRaid and byId(chosenRaid)
+    local s = chosenRaid and (byId(chosenRaid) or ns.GuildRaids.ById(chosenRaid))
     if not s then
-        s = ordered()[1]
+        s = ordered()[1] or guildRaids()[1]
         chosenRaid = s and s.id or nil
     end
     return s, false
@@ -76,7 +93,7 @@ end
 
 local function matches(s, a, q)
     if q == "" then return true end
-    local parts = { a.name, ns.ItemName(a.item), ns.AwardSource(s, a), a.note }
+    local parts = { a.name, ns.ItemName(a.item), s.foreign and a.src or ns.AwardSource(s, a), a.note }
     for _, p in ipairs(parts) do
         if type(p) == "string" and p:lower():find(q, 1, true) then return true end
     end
@@ -85,19 +102,21 @@ end
 
 -- The kind of an award in its column, grey where it counts for nothing (group loot, F-307).
 local function kindText(s, a)
-    local kind, group = ns.AwardKind(s, a)
+    local kind, group = a.kind, a.group
+    if not s.foreign then kind, group = ns.AwardKind(s, a) end
     return group and (GREY .. kind .. "|r") or kind
 end
 
 -- The rows of the list: { s, a } for every living award of the chosen raid (or all raids) the search leaves, newest first.
 local function entries()
     local s, all = chosen()
-    local raids = all and ordered() or { s }
+    local raids = all and guildRaids() or { s }
     local out, q = {}, query:lower()
     for _, r in ipairs(raids) do
-        if r then
-            for _, a in ipairs(r.awards or {}) do
-                if matches(r, a, q) then out[#out + 1] = { s = r, a = a } end
+        -- with what other officers of the group recorded and this client did not (read only, F-357)
+        for _, part in ipairs({ r, ns.GuildRaids.More(r) }) do
+            for _, a in ipairs(part.awards or {}) do
+                if matches(part, a, q) then out[#out + 1] = { s = part, a = a } end
             end
         end
     end
@@ -120,8 +139,9 @@ end
 
 -- The raid an addition goes to: the chosen one, with "Alle Raids" the recording or the newest.
 local function targetRaid()
-    local s = chosen()
-    return s or ordered()[1]
+    local s, all = chosen()
+    if s and s.foreign then return nil end
+    return s or (all and ordered()[1]) or nil
 end
 
 local function editTarget()
@@ -134,7 +154,7 @@ local function editTarget()
         end
         return nil
     end
-    if not s then return nil end
+    if not s or s.foreign then return nil end
     local a, _, inGone = ns.FindAward(s, chosenId)
     if a and not inGone then return s, a end
     return nil
@@ -175,14 +195,14 @@ local function buildOfficer(parent)
     local O = W.Page(parent, { view = true, top = 0, head = true })
     -- head row: raid and search, add and undo at the right; under it the counts and the sync state
     O:Bands({ "row", "line" })
-    O.raid = W.Picker(O, 210, function(v)
+    O.raid = W.Picker(O, 244, function(v)
         settleNote(O, true)
         chosenRaid = v
         chosenId = nil
         ns.Refresh()
     end)
     -- the search box shows its hint while empty
-    O.search = W.SearchBox(O, 172, function(text)
+    O.search = W.SearchBox(O, 138, function(text)
         query = (text or ""):match("^%s*(.-)%s*$")
         ns.Refresh()
     end, L["Name oder Item"])
@@ -254,7 +274,7 @@ local function buildOfficer(parent)
                 return
             end
             if e.a.id ~= chosenId then settleNote(O, true) end
-            chosenId = e.a.id
+            chosenId = not e.s.foreign and e.a.id or nil   -- another group's raid is only looked at
             ns.Refresh()
         end)
         r:SetScript("OnEnter", function(self)
@@ -270,19 +290,22 @@ local function buildOfficer(parent)
         r.time:SetText(O.list.all and ns.FmtDay(a.t or 0) or date("%H:%M", a.t or 0))
         r.itemText:SetText(itemText(a.item))
         -- a change of this officer the keeper has not confirmed yet
-        local waiting = ns.SyncWaiting and ns.SyncWaiting(e.s, a.id)
+        local foreign = e.s.foreign
+        local waiting = not foreign and ns.SyncWaiting and ns.SyncWaiting(e.s, a.id)
         r.name:SetText(winnerText(e.s, a) .. (waiting and (GREY .. L[" · wartet|r"]) or "")
-            .. ((ns.HandedOver and ns.HandedOver(e.s, a)) and (GREY .. L[" · übergeben|r"]) or ""))
+            .. ((not foreign and ns.HandedOver and ns.HandedOver(e.s, a)) and (GREY .. L[" · übergeben|r"]) or ""))
         r.kind:SetText(kindText(e.s, a))
-        local pts = ns.PointsSession and ns.PointsSession(e.s)
-        if pts then
+        local pts = not foreign and ns.PointsSession and ns.PointsSession(e.s)
+        if foreign then
+            r.plus:SetText("")   -- counts nowhere here
+        elseif pts then
             local c = ns.AwardPoints(e.s, a.id)
             r.plus:SetText(c and tostring(c.n) or "")
         else
             r.plus:SetText(ns.PlusAward(a) and tostring(ns.PlusCount(a.name)) or "")
         end
-        r.src:SetText(ns.AwardSource(e.s, a))
-        if a.id == chosenId then r.sel:Show() else r.sel:Hide() end
+        r.src:SetText(foreign and (a.src ~= "" and a.src or "?") or ns.AwardSource(e.s, a))
+        if not foreign and a.id == chosenId then r.sel:Show() else r.sel:Hide() end
     end)
     O.empty = O:Empty()
 
@@ -548,6 +571,18 @@ local function fillSync(O, s, all)
     -- and the link "Jetzt abgleichen" after the sync line (it reaches the edge, a text stops TEXT_X short)
     local nw = O.syncNow:IsShown() and ((O.syncNow:GetWidth() or 0) + T.LAYOUT.ITEM_GAP - T.LAYOUT.TEXT_X) or 0
     local w = 590 - hw - lw - nw - 12
+    if s and s.foreign then
+        -- read only: who recorded it, and since when it stands like this
+        O.sync:SetWidth(w)
+        O.syncHit:SetWidth(w)
+        O.sync:SetText(L["von %s, nur ansehen"]:format(s.by or "?"))
+        O.sync.color = "grey"
+        O.sync:SetTextColor(SYNC_COLOR.grey[1], SYNC_COLOR.grey[2], SYNC_COLOR.grey[3])
+        O.syncHit.tip = { s.lead and L["Raidleitung: %s"]:format(s.lead) or nil, L["Aufgenommen von %s, Stand %s."]:format(s.by or "?", ns.FmtDayTime(s.at or 0)),
+                          L["Ändern kann ihn nur ein Offizier, der dabei war. Für Plus-Eins und Punkte zählt er hier nicht."] }
+        if not s.lead then O.syncHit.tip = { O.syncHit.tip[2], O.syncHit.tip[3] } end
+        return
+    end
     if all or not s or not ns.SyncStatus then
         O.sync:SetText("")
         O.sync.color = nil
@@ -648,7 +683,7 @@ local EXPORT_TEXT = { new = L["Raid nicht exportiert"], changed = L["Raid geänd
 
 local function refreshOfficer(O)
     local values = {}
-    for _, s in ipairs(ordered()) do values[#values + 1] = { value = s.id, text = raidText(s) } end
+    for _, s in ipairs(guildRaids()) do values[#values + 1] = { value = s.id, text = raidText(s) } end
     values[#values + 1] = { value = "all", text = L["Alle Raids"] }
     O.raid:SetValues(values)
     local s, all = chosen()
@@ -661,7 +696,7 @@ local function refreshOfficer(O)
     O.shownRaid = shownRaid
     O.list.all = all
     -- the column of the plus-one shows the cost in a DKP or EPGP raid
-    local pts = s and ns.PointsSession and ns.PointsSession(s)
+    local pts = s and not s.foreign and ns.PointsSession and ns.PointsSession(s)
     O.plusHead:SetText(pts and (pts.sys == "epgp" and "GP" or "DKP") or "+1")
     O.list:SetItems(list)
     if #list == 0 then
@@ -674,7 +709,7 @@ local function refreshOfficer(O)
     for _, e in ipairs(list) do
         n = n + 1
         if e.a.to == "bank" then bank = bank + 1 elseif e.a.to == "de" then de = de + 1 end
-        raids[e.s] = true
+        raids[e.s.of or e.s] = true
     end
     local parts = { L["%d Vergaben"]:format(n) }
     if bank > 0 then parts[#parts + 1] = L["%d Bank"]:format(bank) end
@@ -683,6 +718,8 @@ local function refreshOfficer(O)
         local count = 0
         for _ in pairs(raids) do count = count + 1 end
         parts[#parts + 1] = L["in %d Raids"]:format(count)
+    elseif s and s.foreign then
+        parts[#parts + 1] = L["%d Raider"]:format(ns.MemberCount(s))
     elseif s then
         parts[#parts + 1] = EXPORT_TEXT[ns.ExportState(s)] or ""
     else
@@ -696,7 +733,8 @@ local function refreshOfficer(O)
     if open > 0 then O.handover:SetText(L["%d zu übergeben"]:format(open)) end
     W.FitChip(O.handover)
     O.handover:SetShown(open > 0)
-    O.syncNow:SetShown(not all and ns.SyncNowPossible ~= nil and ns.SyncNowPossible(s) or false)
+    O.add:SetEnabled(not (s and s.foreign))
+    O.syncNow:SetShown(not all and not (s and s.foreign) and ns.SyncNowPossible ~= nil and ns.SyncNowPossible(s) or false)
     O:Place(2, { O.handover, O.head }, { O.sync, O.syncNow }, { shown = true })
     if actConflicts > 0 then
         table.insert(parts, 2, L["|cffe2b857%d %s im laufenden Raid|r"]:format(actConflicts,
@@ -706,7 +744,7 @@ local function refreshOfficer(O)
     O.undo:SetEnabled(ns.UndoLabel() ~= nil)
     fillSync(O, s, all)
     fillEdit(O.edit)
-    fillConflict(O, not all and s or nil)
+    fillConflict(O, not all and s and not s.foreign and s or nil)
     -- the bar takes the place of the name hint
     if O.conflict:IsShown() then
         O.edit.hint:Hide()

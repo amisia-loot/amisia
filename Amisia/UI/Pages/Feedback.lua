@@ -149,7 +149,8 @@ local function refreshWrite(c)
     if not reach then
         c.hint:SetText(ORANGE .. L["Auf diesem Server kann Amisia den Autor nicht erreichen."] .. "|r")
     elseif F.IsAuthor() then
-        c.hint:SetText(L["Du bist der Autor: eine Meldung landet direkt in deinem Eingang (zum Testen)."])
+        c.hint:SetText(ns.Finds and ns.Finds.IsAuthor() and ns.Finds.Line()
+            or L["Du bist der Autor: eine Meldung landet direkt in deinem Eingang (zum Testen)."])
     else
         c.hint:SetText(L["Geht unsichtbar an den Autor, auch wenn er gerade offline ist. Heute noch %d von %d."]
             :format(F.LeftToday(), F.PER_DAY))

@@ -1565,7 +1565,9 @@ function ns.SyncPendingCount(s)
     return #list, stuck
 end
 
-function ns.SyncWaiting(s, id) return waitingFor(s, id) end
+-- Whether a change of this award still waits for the keeper. Only in the running raid: afterwards nobody answers any more, the change is
+-- simply the own state (a raid without another Amisia officer showed "wartet" on every award for good).
+function ns.SyncWaiting(s, id) return s ~= nil and s == running() and waitingFor(s, id) end
 
 function ns.SyncConflicts(s)
     return type(s) == "table" and type(s.sync) == "table" and type(s.sync.conflicts) == "table" and s.sync.conflicts or {}

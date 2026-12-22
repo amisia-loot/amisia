@@ -381,12 +381,14 @@ def observed_places(svs, obs_archive=None, scan_archive=None):
     or a vendor stood (the SavedVariables over tools/scan_archive.json; own values, heard ones only
     when two accounts agree: build_scan.collect_observed). Nothing is written here."""
     import build_dungeonquests
+    import build_finds
     import build_scan
     import build_scan_archive
     dbs = [build_scan.load_sv(p) for p in svs]
     quests = {}
     obs = build_dungeonquests.read_observed(dbs, build_dungeonquests.load_obs_archive(
         obs_archive or build_dungeonquests.OBS_ARCHIVE))
+    build_finds.fill_quests(obs)   # F-356
     for qid, o in obs.items():
         p = _point(o.get('gpos'))
         if p:
@@ -394,6 +396,7 @@ def observed_places(svs, obs_archive=None, scan_archive=None):
     npcs = {}
     seen = build_scan.collect_observed(build_scan_archive.with_archive(dbs, scan_archive)
                                        if scan_archive else build_scan_archive.with_archive(dbs))
+    build_finds.fill_observed(seen)   # F-356
     for kind in ('s', 'w'):
         for nid, rec in (seen.get(kind) or {}).items():
             p = _point(rec.get('pos'))

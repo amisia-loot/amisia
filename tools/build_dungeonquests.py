@@ -56,6 +56,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import att_data  # noqa: E402  (the AllTheThings reader)
+import build_finds  # noqa: E402  (what players outside the guild sent, F-356)
 import build_gear  # noqa: E402  (dungeon name keys, Lua strings)
 import build_scan  # noqa: E402  (the SavedVariables sandbox, the collector's field checks)
 import modules  # noqa: E402  (where each Data/* file stands, F-228)
@@ -1134,6 +1135,10 @@ def main(argv=None):
         obs = read_observed([build_scan.load_sv(p) for p in svs], load_obs_archive(args.obs_archive))
         if save_obs_archive(obs, args.obs_archive):
             log(f'{os.path.relpath(args.obs_archive, ROOT)}: {len(obs)} quests observed')
+        # after the archive, which holds own observations only: what two players outside the guild agree on (F-356)
+        filled = build_finds.fill_quests(obs)
+        if filled:
+            log(f'finds: {filled} quests with something two players or more saw')
         before = {qid: q.get('level') for qid, q in data['quests'].items()}
         took = apply_observed(data, obs)
         data['observed'] = took > 0

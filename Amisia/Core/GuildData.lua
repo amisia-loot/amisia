@@ -9,9 +9,9 @@ ns.Load(function()
 local KEEP_DAYS, KEEP_MAX = 180, 5   -- parked guilds: how long unused, how many at most
 
 -- What belongs to a guild, and the messages (and blob arts) that carry it.
-local KEYS = { "bank", "bankLog", "bankNeeds", "bankPledges", "lootRules", "prio", "points", "guildCall", "exportedBank", "exportedNeeds" }
+local KEYS = { "bank", "bankLog", "bankNeeds", "bankPledges", "lootRules", "prio", "points", "guildCall", "guildRaids", "exportedBank", "exportedNeeds" }
 local KINDS = {}
-for kind in ("GN GQ GP BE BC BQ BH MR MQ LV LQ KV KQ KC EA EX EJ EQ LC KS"):gmatch("%u%u") do KINDS[kind] = true end
+for kind in ("GN GQ GP BE BC BQ BH MR MQ LV LQ KV KQ KC EA EX EJ EQ LC KS HR HQ HO"):gmatch("%u%u") do KINDS[kind] = true end
 
 local known   -- the guild the client named this session; nil without a guild or before that
 
@@ -74,7 +74,7 @@ end
 
 -- The parts shape what they own (a guild without data starts empty), then hear of the change.
 local function loaded()
-    for _, fn in ipairs({ ns.BankLogLoaded or false, ns.BankNeedsLoaded or false, ns.LootRulesLoaded or false,
+    for _, fn in ipairs({ ns.BankLogLoaded or false, ns.BankNeedsLoaded or false, ns.LootRulesLoaded or false, ns.GuildRaidsLoaded or false,
                           ns.GuildCalls and ns.GuildCalls.Loaded or false }) do
         if fn then fn(AmisiaDB) end
     end

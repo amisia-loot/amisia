@@ -293,6 +293,8 @@ def data_steps(sv=None, wago=WAGO, refresh_att=False):
         # the scan archive first: the SavedVariables' scan joins it, the builds read both, and the
         # marker Data/ScanDone.lua tells the addon what it may trim
         ('scan archive', 'build_scan_archive.py', ['update', '--wago', wago] + sv_args, None, None),
+        # what players outside the guild sent (F-356): the gear, map and dungeon quest builds read it
+        ('finds', 'build_finds.py', ['update'] + sv_args, None, None),
         # the dungeon facts first: the gear build places dungeon sources by them
         ('dungeons', 'build_dungeons.py', ['--wago', wago] + sv_args, [('LFGDungeons', 'AreaTable')], []),
         # the bosses' spells (F-352): the dungeon facts' NPCs, the boss spell cache, the client's spell tables

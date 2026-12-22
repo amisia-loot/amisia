@@ -145,6 +145,7 @@ SV_COUNTS = (
     ('tools/entrance_archive.json', 'entrances', 'Eingänge'),
     ('tools/trainer_archive.json', 'trainers', 'Lehrer'),
     ('tools/drop_obs.json', 'k', 'Kills'),
+    ('tools/finds.json', 't', 'Funde von Spielern'),
 )
 
 
@@ -640,6 +641,16 @@ def changed_files(worktree):
     return sorted(ln[3:].strip().strip('"') for ln in out.splitlines() if len(ln) > 3)
 
 
+def finds_line(worktree):
+    """What the players outside the guild sent, as build_finds.py sums it up (F-356); None without any."""
+    path = os.path.join(worktree, 'tools', 'finds.json')
+    try:
+        import build_finds
+        return build_finds.report_line(path)
+    except (OSError, ValueError, ImportError, AttributeError):
+        return None
+
+
 def failing_lines(out, n=10):
     """The first failing lines of `build.py check` (its step lines "FAIL ...", pytest's "FAILED ..."), else its
     end; the summary line "check: ..." last."""
@@ -695,6 +706,9 @@ def data_on_branch(args, head, data_args, branch, title, on_main, prefix):
         if rc != 0:
             lines += ['  ' + ln for ln in failing_lines(out)]
         lines.append(f'Neu gegenüber {args.base}: ' + (', '.join(news) if news else 'keine neuen Einträge in den Archiven') + '.')
+        finds = finds_line(args.worktree)
+        if finds:
+            lines.append(finds)
         lines.append(f'Geänderte Dateien ({len(files)}): ' + ', '.join(files[:8]) + (' ...' if len(files) > 8 else '') + '.')
         if tables and on_main and tables != on_main:
             lines.append(f'Achtung: die Client-Tabellen auf dem N100 sind von Build {tables}, {args.base} hat {on_main}: '

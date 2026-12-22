@@ -86,6 +86,7 @@ import open_world  # noqa: E402  (vendors, prices and standings of the open comm
 import wowsims_weights  # noqa: E402  (WoWSims' item database: item sources, F-346, D-252; the cache only)
 import lua_data  # noqa: E402  (the lazy form of the data file)
 import build_scan  # noqa: E402  (scan dump parsing is shared)
+import build_finds  # noqa: E402  (what players outside the guild sent, F-356)
 import build_scan_archive  # noqa: E402  (the scan archive the builds read under the SavedVariables)
 import modules  # noqa: E402  (where each Data/* file stands, F-228)
 
@@ -2557,6 +2558,9 @@ def main(argv=None):
         if item_ok is None:
             log(f'no ItemSparse in {args.wago}: the source collector\'s item ids are not checked against the client')
         observed = build_scan.collect_observed(dbs, item_ok)
+    found = build_finds.fill_observed(observed, item_ok=build_scan.observed_item_filter(args.wago))   # players outside the guild (F-356)
+    if found:
+        log(f'finds: {found} quests, vendors and mobs nobody of the own files saw')
     log(f'scan: {len(scan_items)} items from {len(svs)} file(s)' + (' and the scan archive' if len(scan_dbs) > len(dbs) else '')
         + f', {len(collected)} with collector notes; source collector: '
         f'{len((observed or {}).get("q", {}))} quests, {len((observed or {}).get("s", {}))} vendors, '
@@ -2613,6 +2617,9 @@ def main(argv=None):
     if not args.no_open_sources:
         world['vendors'] = open_world.vendor_offers(args.open_sources)
         world['items'] = open_world.foreverdb_items(args.open_sources)
+        found = build_finds.add_item_sources(world['items'])   # loot two strangers saw (F-356)
+        if found:
+            log(f'finds: {found} drops two players or more saw, for items nothing else explains')
         standings = open_world.item_standings(args.open_sources)
         if not world['vendors']:
             log(f'open sources: no vendors in {args.open_sources} (python3 tools/build.py sources); none from them')

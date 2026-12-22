@@ -1044,6 +1044,18 @@ S.STATES = {
     { page = "settings", name = "settings-rolls", open = function() NS.ShowSettingsFor("rolls") end },
     { page = "settings", name = "settings-search", open = function() NS.ShowSettings("ton") end },
     { page = "points", name = "points-epgp", open = function() S.epgp(); NS.ShowPoints("list") end },
+    -- the raid of the guild's other group, read only (F-357)
+    { page = "awards", name = "awards-group", open = function()
+        local own = NS.Sessions()[#NS.Sessions()]
+        local r = { v = 1, d = own.date, i = own.instanceID or 0, z = "Die Tiefengrabhügel", t0 = own.start + 600, l = own.start + 5400, ld = "Kim Eisherz",
+            a = { { "bbbbbbbbbbb1", "Ole Dorn", 32235, 420, "MS", 0, "Khalith die Schreckensspinnerin", "player", "", 0 },
+                  { "bbbbbbbbbbb2", "Mira Stein", 32837, 900, "OS", 1, "Amethrax", "player", "Gruppenbeute: Gier 82", 0 } },
+            g = {}, m = { { "Ole Dorn", "WARRIOR" }, { "Mira Stein", "MAGE" }, { "Kim Eisherz", "PRIEST" } } }
+        r.h, r.at, r.by, r.via, r.got = NS.GuildRaids._test.digest(r), own.start + 6000, "Kim Eisherz", "Kim Eisherz", own.start + 6000
+        AmisiaDB.guildRaids = { v = 1, own = {}, list = { ["1234567"] = r } }
+        NS.Fire("DATA_CHANGED")
+        NS.ShowAwards("g:1234567")
+    end },
     { page = "awards", name = "awards-handover", open = function() S.handover(); NS.ShowHandover() end },
     -- a chosen award with its edit panel (officer view; F-354)
     { page = "awards", name = "awards-edit", open = function()

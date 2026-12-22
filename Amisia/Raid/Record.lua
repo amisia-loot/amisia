@@ -159,11 +159,21 @@ local function newSession(zone, instanceID)
     return s
 end
 
+-- The players of the own raid group now (names the client keeps secret left out) as a raid's members.
+local function groupNow()
+    local out, n = {}, 0
+    for _, name in ipairs(ns.GroupRoster()) do out[name], n = true, n + 1 end
+    return out, n
+end
+
 local function findReusable(instanceID)
     local t = time()
+    local group, size = groupNow()
     for i = #DB.sessions, 1, -1 do
         local s = DB.sessions[i]
-        if s.instanceID == instanceID and (t - (s.last or s.start or 0)) <= (ns.Get("record.resumeHours") or 2) * 3600 then
+        if s.instanceID == instanceID and (t - (s.last or s.start or 0)) <= (ns.Get("record.resumeHours") or 2) * 3600
+            -- another raid group of the same night is another raid (F-357): fewer than half of the players the same
+            and (size < 5 or ns.MemberCount(s) < 5 or ns.GuildRaids.SameGroup(group, s.members)) then
             return s
         end
     end
@@ -207,6 +217,8 @@ local function snapshotRoster()
         end
     end
     active.outside = active.outside or {}
+    local lead = ns.GroupLeaderNow and ns.GroupLeaderNow()
+    if lead then active.lead = lead end
     for i = 1, n do
         local name, _, _, _, _, class, zone, online = GetRaidRosterInfo(i)
         name, zone, online, class = ns.Plain(name), ns.Plain(zone), ns.Plain(online), ns.Plain(class)

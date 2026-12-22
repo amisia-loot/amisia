@@ -37,7 +37,7 @@ local OUTSIDER_FOR = 60     -- seconds the data parts of a sender outside the gu
 local BIG_FOR = 600         -- seconds nothing packed is read of a sender whose data unpacked to too much
 -- seconds between two handled messages per sender; apart: a new keeper's gathering (RQ "G"), a guild queue state with
 -- a popped/joined/declined battleground (QWP, F-227), a guild bank pull by whisper (BQL, F-238)
-local KIND_GAP = { VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10, GW = 5, JA = 30, JO = 2, JX = 10 }
+local KIND_GAP = { UH = 3, VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10, GW = 5, JA = 30, JO = 2, JX = 10 }
 -- the same per first field: a drop question per week, a drop request per bucket; a source question per kind, a source
 -- request per kind and bucket; a roll window answer and bags-full note per round; a raid sign-up per night; raid IDs
 -- per character; a soft-reserve question per list; a feedback answer per report id; group quest state per dungeon; a
@@ -50,9 +50,9 @@ for _, gap in pairs(KEYED_GAP) do KEYED_GAP_MAX = math.max(KEYED_GAP_MAX, gap) e
 
 -- PARTY only in an own home party (D-97 routes and points, D-110 group quest state, D-138 group note)
 local CHANNELS = { RAID = true, PARTY = true, GUILD = true, WHISPER = true }
-local BLOB_ARTS = { SP = true, SO = true, OP = true, DK = true, CK = true, LC = true, PK = true, KS = true, SR = true, RN = true, AG = true, JC = true }
+local BLOB_ARTS = { SP = true, SO = true, OP = true, DK = true, CK = true, LC = true, PK = true, KS = true, SR = true, RN = true, AG = true, JC = true, UK = true, HO = true }
 -- parts a blob of an art may have (default MAX_PARTS)
-local ART_PARTS = { OP = MAX_PARTS_OP, DK = MAX_PARTS_DK, CK = MAX_PARTS_DK, LC = 40, PK = MAX_PARTS_DK, KS = MAX_PARTS_DK, SR = 30, RN = 30, AG = 6 }
+local ART_PARTS = { OP = MAX_PARTS_OP, DK = MAX_PARTS_DK, CK = MAX_PARTS_DK, LC = 40, PK = MAX_PARTS_DK, KS = MAX_PARTS_DK, SR = 30, RN = 30, AG = 6, UK = MAX_PARTS_DK, HO = 40 }
 
 local available = false
 local stats = { sent = 0, failed = 0, dropped = 0, expired = 0, bad = 0, limited = 0, throttled = 0, received = 0 }
@@ -639,6 +639,22 @@ local VALID = {
         return noBar(f[4], 220)
     end,
     FA = function(f) return #f >= 1 and feedbackId(f[1]) end,
+    -- the awards of every raid group for the officers (Raid/RaidShare.lua, F-357): HR <id:hash:epoch,...> (8 at most); HQ ? <digest> or HQ <id>
+    HR = function(f) return #f >= 1 and commaList(f[1], 8, function(e)
+        local id, h, at = e:match("^([0-9a-f]+):([0-9a-f]+):(%d+)$")
+        return id ~= nil and #id == 7 and #h == 8 and isNum(at, 1, 4294967295)
+    end) end,
+    HQ = function(f) return #f >= 1 and ((f[1] == "?" and isHex(f[2], 8)) or (isHex(f[1], 7) and f[1]:match("^[0-9a-f]+$") ~= nil)) end,
+    -- finds to the author (Collect/FindsSync.lua, F-356): UH <proto> <nonce> <version> <records waiting> <key:digest,...> <account mark> (16 at most; a key q, s or
+    -- w and an id, or d and 8 hex); UW <nonce> W <mask, 4 hex> | B <seconds> | N | D <records taken>
+    UH = function(f)
+        return #f >= 6 and isHex(f[6], 8) and isNum(f[1], 0, 9) and isHex(f[2], 4) and #f[3] <= 12 and f[3]:match("^%d+%.%d+%.%d+$") ~= nil and isNum(f[4], 0, 99999)
+            and commaList(f[5], 16, function(e) return e:match("^[qsw]%d+:%x%x%x%x$") ~= nil or e:match("^d%x%x%x%x%x%x%x%x:%x%x%x%x$") ~= nil end)
+    end,
+    UW = function(f)
+        if #f < 2 or not isHex(f[1], 4) then return false end
+        return f[2] == "N" or (f[2] == "W" and isHex(f[3], 4)) or (f[2] == "B" and isNum(f[3], 1, 3600)) or (f[2] == "D" and isNum(f[3], 0, 16))
+    end,
     -- the routes (Gear/Routes.lua): RO <id> <parts 1-24> <bytes 1-6000> <map id> <stops 0-30> <lines 0-20>
     -- <name> heads a route, RD <id> <part> <piece> carries it; RX <map id> <x 0-10000> <y 0-10000> <label|->
     -- a single point
@@ -808,7 +824,7 @@ local function gone(target)
 end
 
 -- Whether a channel can be used right now; nil and the reason otherwise. anyone: a whisper to a name
--- outside group and guild (only the feedback to and from the author, D-61).
+-- outside group and guild (only to and from the author: feedback D-61, finds D-259).
 local function channelOk(chan, target, anyone)
     if not CHANNELS[chan] then return nil, L["Dieser Kanal wird nicht benutzt."] end
     if chan == "RAID" and not homeRaid() then return nil, L["Keine eigene Raidgruppe."] end
@@ -1102,7 +1118,7 @@ end
 -- quest state D-110, group note D-138) or "WHISPER" with target. opts: ttl (s, default 60), key (a waiting entry with the same key is
 -- replaced), jitter (random 0 to n s before the first try), low (lowest priority, only while nothing else waits, ttl 120), when (entry
 -- waits until it returns true), sent (called once it went), first (goes before every waiting message that does not, F-338), lost (called
--- once when it falls without going out: expired, dropped, refused, F-338), anyone (a whisper outside group and guild: only Feedback's FB and FA, D-61).
+-- once when it falls without going out: expired, dropped, refused, F-338), anyone (a whisper outside group and guild: only Feedback's FB and FA, D-61, and the finds' UH, UW and UK, D-259).
 function ns.CommSend(kind, fields, chan, target, opts)
     if not available then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
     if kind == "BL" then return nil, L["Daten gehen über CommSendBlob."] end
@@ -1185,7 +1201,7 @@ function ns.CommSendBlob(art, key, tbl, chan, target, opts)
     if not BLOB_ARTS[art] then return nil, L["Unbekannte Datenart."] end
     if not isKey(key) then return nil, L["Ungültiger Raid-Schlüssel."] end
     if ns.GuildDataKind(art) and not ns.GuildDataReady() then return nil, L["Keine Gilde."] end
-    local ok, why = channelOk(chan, target)
+    local ok, why = channelOk(chan, target, art == "UK" and opts and opts.anyone)
     if not ok then return nil, why end
     local packed, err = ns.CommPack(tbl)
     if not packed then return nil, err end
@@ -1342,6 +1358,11 @@ local function finishSet(s, sender, name, set)
         end
         run(blobHandlers[set.art], sender, tbl, set.chan, set.key)
     end
+    -- finds for the author come from strangers: only the answer to his own open question (F-356, D-259)
+    if set.art == "UK" then
+        if ns.Finds and ns.Finds.Expects(sender, set.key) then unpack() else bad("Absender") end
+        return
+    end
     ns.TrustWait(name, "member", function(ok)
         if ok then unpack() else bad("Absender") end
     end)
@@ -1480,6 +1501,10 @@ local function onMessage(prefix, text, chan, sender)
         if not ns.CommPacking() then return end
         if chan ~= "RAID" and chan ~= "WHISPER" then return bad("Kanal") end
         if s.outsider and now() < s.outsider then return end
+        if fields[1] == "UK" then
+            if chan ~= "WHISPER" or not (ns.Finds and ns.Finds.Expects(sender, fields[2])) then return bad("Absender") end
+            return onPart(s, sender, sender, fields, chan)
+        end
         local trusted = ns.TrustName(sender)
         local name = trusted or sender
         local member = ns.IsVerifiedMember(name)

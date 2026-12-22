@@ -1504,6 +1504,8 @@ Bug und nur mit "Fehler anhängen" mit.
 **Durchgesetzt durch:** `tests/test_feedback.lua`,
 `tools/tests/test_contracts.py::test_every_message_kind_has_its_row_and_no_row_is_left_over`,
 `tools/tests/test_contracts.py::test_the_gap_of_every_kind_is_the_documented_one`.
+**Nachtrag 2026-12-22 (F-356, D-259):** Außer `FB` und `FA` gehen jetzt auch die Funde (`UH`, `UW`, `UK`) an den Autor und zurück; für sie prüft Amisia
+den Server (`Fb.AUTHORS`, `realm`).
 
 ## D-62 Wegpunkt, Verfolgung und Weltkarte des Clients nur außerhalb von Instanzen und Kampf
 
@@ -7632,3 +7634,52 @@ Hauptgilde, jeder Twink die Raid-IDs aller Charaktere, und der Bedarf der andere
 **Folge:** Neuer Schlüssel `guildData`, Feld `sessions[].guild`; ein neuer Schlüssel mit Gildendaten gehört in `KEYS` von `Core/GuildData.lua`,
 seine Nachrichten in `KINDS`. Benennt sich eine Gilde um, beginnt sie neu.
 **Durchgesetzt durch:** `tests/test_guild_data.lua`, `tests/test_guild_safety.lua`.
+
+## D-259 Funde von Spielern außerhalb der Gilde: nur nach einem Ja, getrennt gehalten, zwei Zeugen
+
+**Datum:** 2026-12-22
+**Entscheidung:** (F-356, Spec `docs/specs/2026-12-22-funde-an-den-autor.md`; Nutzer: "Von denen will ich ja zum Beispiel Items, Quests und so was
+... Aber ich will nicht von denen irgendwelche Rezepte oder Soft Reserved") Spieler außerhalb der Gilde können dem Autor schicken, was sie im
+Spiel selbst sehen. Ergänzt D-12, D-61 und D-153.
+- **Nur nach einem Ja:** eine Frage nach dem Login, einmal; Nein, Schließen und keine Antwort lassen `collect.author` aus. Kein Versand ohne
+  Wissen des Spielers, auch nicht bei reinen Spieldaten: der Client des Autors sieht, welcher Charakter sendet.
+- **Nur Spieldaten:** Quests, Händler, Weltdrops, Bossbeute aus dem eigenen Fenster. Nie Name, Gilde, Berufe, Soft-Reserves, Raids, die Stufe
+  des Spielers oder etwas aus seiner Gilde Gehörtes.
+- **Eine Tür für Fremde:** `Core/Comm.lua` nimmt gepackte Daten eines Gildenfremden nur als Blob `UK`, nur auf dem Client des Autors auf seinem
+  Server, nur als Antwort auf seine offene Frage (`ns.Finds.Expects`).
+- **Getrennt:** Funde liegen in `finds.box`, werden nie mit eigenen oder Gildendaten vereinigt und nie weitergegeben. Der Absender steht dort
+  als gesalzene Prüfsumme des Namens vom Server; das Salz kommt nicht ins Repo.
+- **Zwei Zeugen:** die Builds nehmen einen Wert nur, wenn zwei Accounts ihn melden; dafür geht eine zufällige Kennung des Accounts mit, beim
+  Autor auch nur gesalzen gespeichert. Gehörtes aus der Gilde ist kein Zeuge für Fremde. Werte gelten als gleich, wenn ihre Orte bis 1 % der Karte
+  auseinanderliegen, und gehen nie gegen einen eigenen; Beute nur für Items, die keine andere Quelle erklärt. Keine Raten aus fremden Kills (D-153 bleibt).
+- **Deckel:** 30 KB am Tag je Spieler, beim Autor 40 KB je Absender und 300 KB am Tag, 500 Sätze je Absender und 3000 insgesamt, vier Spieler
+  zugleich; sagen drei dasselbe, fragt er keinen vierten. In Instanz und Raid antwortet er nicht, einem Gesperrten nie.
+- **Nichts geht verloren:** der Spieler hakt erst ab, wenn der Autor alles genommen hat; `tools/build_finds.py` holt auch die Funde der
+  `auto/*`-Branches, denn der Autor-PC bekommt deren Marker schon vor dem Merge (D-253).
+- **Name im Questtext:** steht der Name eines eigenen Charakters im Text einer Quest, gehen ihre Texte nicht mit.
+**Grund:** Die Daten sollen aktuell bleiben, auch wo der Autor und seine Gilde nicht spielen. Ein fremder Satz lässt sich nicht prüfen; zwei
+Zeugen und der Tagesbericht halten Erfundenes draußen.
+**Folge:** Mit verändertem Client kann eine Person mit zwei Charakteren zwei Zeugen spielen; darum nennt der Bericht Widersprüche mit Kennung, `/amisia quellen sperren` wirft
+einen Absender hinaus, und veröffentlicht wird nur auf Zuruf (D-51). Wer nie mit dem Autor zugleich online ist, erreicht ihn nicht.
+**Durchgesetzt durch:** `tests/test_finds.lua`, `tools/tests/test_build_finds.py`.
+
+## D-260 Vergaben aller Raidgruppen für alle Offiziere: Kopien nur zum Ansehen, sie zählen nirgends
+
+**Datum:** 2026-12-22
+**Entscheidung:** (F-357, Spec `docs/specs/2026-12-22-vergaben-aller-gruppen.md`; Nutzer: "alle Offis alle Items sehen. In allen Gruppen, in allen
+Raids", dann "Passt, bauen") Ergänzt D-18, das weiter nur den laufenden Raid abgleicht.
+- **Wer:** nur Offiziere schicken, bekommen und sehen. In die Gilde geht nur "Kennung, Prüfsumme, Zeit"; Namen und Items nur per Flüstern an einen
+  geprüften Offizier, der danach gefragt hat. Jeder Offizier gibt auch weiter, was er nur als Kopie hat.
+- **Wann:** 1 bis 3 Minuten nach dem Raid oder einer Änderung und nach dem Login, nie in Instanz, Raid oder Sperre. Beim ersten Mal die Raids der
+  letzten 60 Tage; aufgehoben werden 180 Tage und 200 Kopien.
+- **Gruppen:** Gleicher Abend, gleiche Instanz und mindestens die Hälfte der Teilnehmer der kleineren gleich ist eine Gruppe, sonst sind es zwei;
+  nummeriert nach dem Beginn. Auch die Aufnahme beginnt für eine andere Gruppe desselben Abends einen neuen Raid.
+- **Nur zum Ansehen:** Kopien liegen in `guildRaids`, nie in `sessions`; so zählen sie nicht für Plus-Eins, Punkte, Statistik, Übergabe und Export.
+  Ändern kann einen Raid nur, wer ihn aufgenommen hat; die Änderung kommt bei allen an.
+- **Mehrere Aufnahmen einer Gruppe:** Was einer gelöscht hat, bleibt weg; von zwei Fassungen einer Vergabe gilt die zuletzt geänderte.
+- **Gezählt** werden nur beendete Raids der Gilde mit mindestens einer Vergabe, damit alle Offiziere dieselben Nummern sehen.
+- **Weggelassen bleibt weggelassen:** Was die Grenze verdrängt oder der eigene Client löscht, holt er nicht wieder.
+**Grund:** Die Gilde geht mit zwei Zehnergruppen; `Datum:Instanz` hielt sie für einen Raid, und wer nicht dabei war, sah nichts.
+**Folge:** Nimmt in einer Gruppe kein Offizier mit Amisia auf, fehlt sie. Ein Offizier könnte einen erfundenen Raid schicken; er steht mit
+Namen da und zählt nirgends.
+**Durchgesetzt durch:** `tests/test_guild_raids.lua`, `tests/test_guild_raids_record.lua`, `tests/test_guild_raids_review.lua`.

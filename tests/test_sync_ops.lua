@@ -80,6 +80,8 @@ local t0 = C(FRAK, "STUB.clock")
 assert(S(FRAK, "NS.EditAward(s, '" .. a1 .. "', { kind = 'OS' }) ~= nil"))
 assert(award(FRAK, a1).kind == "OS", "the change works at once")
 assert(pending(FRAK) == 1 and S(FRAK, "NS.SyncWaiting(s, '" .. a1 .. "')") == true, "a wish waits")
+assert(S(FRAK, "local act = NS.Active; NS.Active = function() return nil end; local w = NS.SyncWaiting(s, '" .. a1 .. "'); NS.Active = act; return w") == false,
+    "nothing waits any more once the raid is over")
 local p = S(FRAK, "s.sync.pending[1]")
 assert(type(p.opid) == "string" and #p.opid == 12 and p.opid:match("^%x+$") and p.base == v0 and p.op.op == "edit" and p.op.id == a1, "the wish")
 assert(p.op.fields.kind == "OS" and p.op.fields.name == nil, "only the changed field")

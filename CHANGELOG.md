@@ -5,6 +5,25 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(awards): every officer sees the awards of all raid groups (F-357)
+
+    Two groups in the same instance on one night stand on the page Awards as "Group 1" and "Group 2". Officers get the raids of
+    the other groups by themselves a few minutes after the raid or after their next login, with item, winner and boss, and
+    find them with the search too. They are for looking only and do not count for plus-one, points or statistics. Members
+    without an officer rank see no change. Switch: Settings > Sync and version.
+
+- fix(awards): no more "waiting" behind every winner of a raid that is over
+
+    When no other Amisia officer was in the raid, the page Awards kept showing "waiting" behind each award even after the
+    raid. The word now stands only while the raid runs and a change can still be confirmed.
+
+- feat(collect): help keep Amisia up to date, only if you say yes (F-356)
+
+    Amisia asks once whether it may send what you see in the game to its author: quests with their givers, turn-ins and
+    places, vendors, world drops and the loot of bosses whose window you opened. It goes in the background, only outside
+    instances and fights, and only on the author's realm and faction. Your name is not stored, and nothing about your
+    guild, professions, soft-reserves or raids is sent. Off by default; change it any time under Settings > Source collector.
+
 ## [v2.165.1](https://github.com/amisia-loot/amisia/releases/tag/v2.165.1) (2026-12-22)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.165.0...v2.165.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

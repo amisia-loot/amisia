@@ -116,6 +116,27 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-357 Vergaben aller Raidgruppen für alle Offiziere
+- Version: 2.166.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn beide Zehnergruppen am selben Abend raiden und in jeder ein Offizier mit Amisia aufnimmt, dann stehen einige Minuten nach dem Raid bei jedem Offizier beide auf der Seite Vergaben als "Gruppe 1" und "Gruppe 2", mit Item, Gewinner und Boss.
+- Prüfung: Wenn ein Offizier an dem Abend offline war, dann hat er beide Gruppen einige Minuten nach seinem nächsten Login.
+- Prüfung: Wenn du den Raid der anderen Gruppe wählst, dann steht rechts "von <Offizier>, nur ansehen", "Hinzufügen" ist aus, und die Spalte "+1" bleibt leer.
+- Prüfung: Wenn du unter "Alle Raids" ein Item suchst, das nur in der anderen Gruppe fiel, dann findet es die Suche.
+- Prüfung: Wenn ein Mitglied ohne Offiziersrang die Seite Vergaben öffnet, dann sieht es keinen Raid, in dem es nicht war.
+- Notiz: DECISIONS D-260. Alle Offiziere brauchen 2.166.0 oder neuer.
+
+### F-356 Funde an den Autor
+- Version: 2.166.0
+- Status: gebaut
+- Braucht: Gruppe
+- Prüfung: Wenn ein Spieler außerhalb deiner Gilde (gleicher Server, Horde) nach dem Update einloggt, dann fragt Amisia einmal "Hilfst du mit, Amisia aktuell zu halten?"; nach "Nein", "Ja, gern" oder Schließen kommt die Frage nicht wieder.
+- Prüfung: Wenn er "Ja, gern" klickt und ihr beide 10 bis 15 Minuten außerhalb von Instanzen online seid, dann nennt `/amisia quellen` bei dir "Funde: ... Sätze von 1 Spielern", und bei ihm steigt die Zahl der angekommenen.
+- Prüfung: Wenn er den Schalter "Funde an den Autor schicken" (Einstellungen, Quellen-Sammler) ausschaltet, dann kommt nichts mehr von ihm.
+- Prüfung: Wenn seine Funde bei dir sind, dann steht er weder unter Berufe als Hersteller noch in deinen Soft-Reserves.
+- Notiz: DECISIONS D-259. Du selbst und deine Gilde werden nicht gefragt.
+
 ### F-355 Gildendaten je Gilde
 - Version: 2.165.1
 - Status: gebaut

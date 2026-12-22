@@ -123,6 +123,7 @@ local FIELDS = {
     s = { "pos", "items", "name" },
     w = { "class", "pos", "inst", "items", "name" },
 }
+local TEXTS = { gname = true, ename = true, obj = true, title = true, name = true }   -- fields in the client's language
 local function bitOf(i) return 2 ^ (i - 1) end
 local function hasBit(mask, i) return math.floor(mask / bitOf(i)) % 2 == 1 end
 local function empty(v) return v == "" or v == 0 or (type(v) == "table" and next(v) == nil) end
@@ -269,6 +270,35 @@ end
 -- The record string without its day and own mask: what two clients compare (a record seen again on
 -- another day, or held as heard by one and as own by the other, is the same record).
 function ns.CollectBody(s) return type(s) == "string" and s:match("^%d+;%d+;(.*)$") or s end
+
+local function blank(r, f)
+    local t = type(r[f])
+    r[f] = t == "table" and {} or t == "number" and 0 or ""
+end
+
+-- A saved record with only what this client saw itself, heard (own mask 0), as it goes to the author (F-356): without the level the quest was
+-- taken at (it tells of the player). nil when nothing is left, or for an invalid one.
+function ns.CollectOwnOnly(kind, s)
+    local r = ns.CollectParse(kind, s)
+    if not r then return nil end
+    local any = false
+    for i, f in ipairs(FIELDS[kind]) do
+        if not hasBit(r.own, i) or f == "minlvl" then blank(r, f) elseif TEXTS[f] == nil and not empty(r[f]) then any = true end
+    end
+    r.own = 0
+    return any and F[kind](r) or nil
+end
+
+-- A record without its texts (another language than this client's).
+function ns.CollectNoTexts(kind, s)
+    local r = ns.CollectParse(kind, s)
+    if not r then return nil end
+    for _, f in ipairs(FIELDS[kind]) do
+        if TEXTS[f] then blank(r, f) end
+    end
+    r.own = 0
+    return F[kind](r)
+end
 
 -- The exchange's layout (version 2 for quests)
 -- A version 2 quest record string as version 3: enderName and objective empty, the title's own bit moved; nil when day or own mask is unreadable (the result still goes through CollectParse).
@@ -1037,11 +1067,19 @@ ns.COLLECT_SETTINGS = { key = "collect", label = ns.L["Quellen-Sammler"], order 
 } }
 ns.RegisterSettings(ns.COLLECT_SETTINGS)
 
-ns.RegisterSlash("quellen", { en = "sources", desc = ns.L["Stand des Quellen-Sammlers"], run = function()
+ns.RegisterSlash("quellen", { en = "sources", desc = ns.L["Stand des Quellen-Sammlers"], run = function(rest)
     ns.CollectDB()
+    local mark = (rest or ""):match("^sperren%s+(%x+)$") or (rest or ""):match("^block%s+(%x+)$")   -- l10n-ok: command words
+    if mark and ns.Finds then
+        local on = ns.Finds.Block(mark)
+        ns.msg(on == nil and ns.L["Keine Kennung, oder du bist nicht der Autor."] or on and ns.L["Funde von %s verworfen und gesperrt."]:format(mark)
+            or ns.L["Funde von %s werden wieder angenommen."]:format(mark))
+        return
+    end
     local s = ns.CollectSyncStats and ns.CollectSyncStats() or {}
     ns.msg(ns.L["Quellen: %d Quests, %d Händler, %d Weltdrop-NPCs, etwa %d KB. Gelernt %d, gesendet %d Bytes. Teilen %s."]:format(
         counts.q, counts.s, counts.w, math.floor(bytes / 1024 + 0.5), s.new or 0, s.bytes or 0,
         ns.Get("collect.share") and ns.L["an"] or ns.L["aus"]))
+    if ns.Finds then ns.msg(ns.Finds.Line()) end
 end })
 end)

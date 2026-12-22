@@ -11,8 +11,8 @@ local L = ns.L
 local Fb = {}
 ns.Feedback = Fb
 
--- The author's characters (D-61): who receives. game: the client (ns.GAME) it lives on; faction: his faction (a whisper does not cross it); the realm is not checked (a player of another realm just waits until MAX_TRIES).
-Fb.AUTHORS = { { name = "Vulo Vultrox", game = "forever", faction = "Horde" } }
+-- The author's characters (D-61): who receives. game: the client (ns.GAME) it lives on; faction: his faction (a whisper does not cross it); realm: the realm id in his GUID ("CAMWOW EU4 Realm 5 PvE"), checked for the finds only (F-356): a report of another realm's player just waits until MAX_TRIES.
+Fb.AUTHORS = { { name = "Vulo Vultrox", game = "forever", faction = "Horde", realm = 6939 } }
 
 Fb.MAX_CHARS = 500      -- characters of a report's text
 Fb.PER_DAY = 3          -- reports a player may send a day (and the author takes per sender and day)
@@ -126,6 +126,7 @@ local function authorNamed(name)
 end
 
 -- Whether this character is one of the author's (on this client).
+Fb.AuthorNamed = function(name) return type(name) == "string" and authorNamed(name) or nil end
 function Fb.IsAuthor() return authorNamed(myName()) ~= nil end
 
 local function myFaction()
