@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- data(data): add the save file of 2026-12-23 11:05
+
+    The latest save data is built in: 20 items with their first observed source and 30 with more of them, mostly the first
+    quests and mobs of Teldrassil, 1 new item, 11 quest and 11 NPC names and 10 quest items.
+
 ## [v2.166.3](https://github.com/amisia-loot/amisia/releases/tag/v2.166.3) (2026-12-23)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.2...v2.166.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

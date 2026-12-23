@@ -159,6 +159,15 @@ def save(path, arch):
     return True
 
 
+def keep_level(old, line):
+    """The quest scan's line with the higher level of the two. The client names the quest's difficulty for the character
+    who asks: a quest that scales read 60 for a level 60 and 5 for a new character (2026-12-23). The rest is the new line's."""
+    was, now = (old or '').split('\t'), line.split('\t')
+    if len(was) > 1 and len(now) > 1 and was[1].isdigit() and now[1].isdigit() and int(was[1]) > int(now[1]):
+        now[1] = was[1]
+    return '\t'.join(now)
+
+
 def absorb(arch, db):
     """Merges the scan of one SavedVariables table into the archive: an item line of the file replaces
     the archive's (the file is newer), notes and suffixes are joined (a suffix's stats of the file win).
@@ -219,6 +228,8 @@ def absorb(arch, db):
                 line = line.replace('\ufffd', '').rstrip(' ')
             if not k or not isinstance(line, str) or not line or '\n' in line:
                 continue
+            if lines == 'quests':
+                line = keep_level(have.get(k), line)
             if have.get(k) != line:
                 stats[lines] = stats.get(lines, 0) + 1
             have[k] = line

@@ -40,6 +40,18 @@ def test_absorb_loses_nothing_and_the_file_wins():
     assert sa.absorb(arch, {}) == {'items': 0, 'changed': 0, 'sources': 0, 'suffix': 0}
 
 
+def test_a_low_character_does_not_lower_a_quests_level():
+    """The client names a scaling quest's level for the character who asks; everything else of the new line counts."""
+    def scan(line):
+        return {'scan': {'quests': {'loc': 'deDE', 'list': {97029: line}}}}
+    arch = sa.empty()
+    sa.absorb(arch, scan('Alt\t60'))
+    sa.absorb(arch, scan('Neu\t5\t0\tD'))
+    assert arch['quests']['deDE'][97029] == 'Neu\t60\t0\tD'
+    sa.absorb(arch, scan('Neu\t61'))
+    assert arch['quests']['deDE'][97029] == 'Neu\t61', 'a higher level counts'
+
+
 def test_the_file_round_trips_and_is_written_only_on_change(tmp_path):
     arch = sa.empty()
     sa.absorb(arch, sv({25: 'Kurzschwert\t1', 3: 'Ä\t2'}, {3: ['Auktionshaus']}, {25: {9: 'STAMINA=2'}}))
