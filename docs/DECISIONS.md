@@ -7731,3 +7731,21 @@ Daten liefern", damit Amisia so aktuell und genau wie möglich ist.)
 bestätigt es.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_the_set_pieces_stand_at_the_boss_that_drops_their_token`,
 `tools/tests/test_build_dungeons.py`, `tests/test_raid_trash.lua`.
+
+## D-264 Zwei Quellen mehr aus Forever selbst: wer eine Quest gibt und abnimmt (ForeverDB), Raid-Listen von Spyglass
+
+**Datum:** 2026-12-23
+**Entscheidung:** (Nutzer im Sprachanruf: überall nach Daten suchen, die wir ohne Erlaubnis nutzen dürfen, "aktuelle, genaue, korrekte Daten", nur für WoW Forever.
+Vier Recherchen, jeder Fund an den Dateien nachgemessen.)
+- **ForeverDB `QuestForever.lua`** (GPL-3.0 mit Quellenzeile, schon eine Quelle): die Aufzeichnungen der Spieler nennen je Quest Geber, Abnehmer und wie viele
+  sie sahen. `build_quests.apply_seen` füllt nur, was AllTheThings und QuestieDB offen lassen, ab drei Spielern (`open_world.SEEN_MIN`). Gemessen: Abnehmer
+  2386 von 2391 gleich, Geber 3313 von 3338; Quests ohne Abnehmer 1551 -> 340. Die 496 dort gesehenen Quests, die AllTheThings nicht hat, kommen nicht dazu: ob
+  sie wiederholbar sind oder zu einem Fest gehören, steht dort nicht.
+- **Spyglass** (MIT, github.com/Karl-HeinzSchneider/WoW-Spyglass): nur die drei Raid-Dateien, nach LootReserve und nur für ein Item, das keine Quelle davor in
+  diesen Raid stellt (`open_raidloot.second_loot`). Von Hand gepflegt, ohne Quellenangabe je Zeile; gemessen rund 98 % gleich mit unseren Raidquellen, kein
+  Kill der Gilde widerspricht. Neu: fünf Teile von Umbrinoth (278608, 278917, 278922, 278990, 280573), bis dahin ohne Quelle.
+- **Geprüft und nicht genommen:** EG Links `quests.enUS` (Stufen zu 98 % gleich, fast keine neue Quelle), Tylesser Data (MIT, je Boss ein Kill, keine Raids), Danpiels
+  foreverdata (mischt AtlasLoot-Listen ohne Kennzeichen), QuestieDBs `traces` (die Plätze haben wir), Blizzards Web-API (Daten höchstens 30 Tage, keine Weitergabe).
+**Durchgesetzt durch:** `tools/tests/test_build_quests.py::test_the_players_recordings_fill_only_what_is_missing`,
+`tools/tests/test_open_world.py::test_quests_seen_by_players`,
+`tools/tests/test_open_raidloot.py::test_the_second_list_reads_the_raid_files_and_never_moves_an_item`.

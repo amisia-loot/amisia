@@ -254,3 +254,33 @@ def test_without_goals_the_file_has_no_goal_tables():
     data['quests'] = {1: dict(bq.QUEST_DEFAULTS, name='One')}
     qd = lua_load(bq.render(data, 'x'))
     assert qd.S is None and qd.M is None
+
+
+def test_the_players_recordings_fill_only_what_is_missing():
+    """D-264: givers and finishers players saw in Forever, never over another source; an NPC with a place first."""
+    q = lambda **kw: dict(bq.QUEST_DEFAULTS, **kw)   # noqa: E731
+    data = {'npcs': {10: {'name': 'Giver', 'points': [(1429, 1, 2)]}},
+            'quests': {1: q(name='A', giver=10, start='O'), 2: q(name='B'), 3: q(name='C', start='X'), 4: q(name='D', giver=10, start='O')},
+            'goals': {1: {'ender': 'n10', 'goals': []}, 4: {'ender': '', 'goals': ['k77']}},
+            'mobs': {77: {'name': 'Mob', 'points': [], 'inside': 0}, 20: {'name': 'Both', 'points': [(1429, 5, 5)], 'inside': 0}}}
+    seen = {1: {'starts': [99], 'ends': [98], 'seen': 9}, 2: {'starts': [97, 20], 'ends': [30, 31], 'seen': 5},
+            3: {'starts': [20], 'ends': [], 'seen': 5}, 4: {'starts': [], 'ends': [96], 'seen': 3}, 5: {'starts': [1], 'ends': [1], 'seen': 9}}
+    places = {('npc', 31): (1430, 12.5, 40.25, 'e')}
+    assert bq.apply_seen(data, seen, places, {31: 'Placed', 96: 'Nowhere'}) == (1, 2)
+    Q, G = data['quests'], data['goals']
+    assert Q[1]['giver'] == 10 and G[1]['ender'] == 'n10', 'a known giver and finisher stay'
+    assert Q[2]['giver'] == 20 and Q[2]['start'] == 'O' and G[2]['ender'] == 'n31', 'the one with a place'
+    assert data['mobs'][31] == {'name': 'Placed', 'points': [(1430, 1250, 4025)], 'inside': 0}
+    assert not Q[3]['giver'], 'a quest an item starts has no giver'
+    assert G[4] == {'ender': 'n96', 'goals': ['k77']} and data['mobs'][96]['points'] == [] and 5 not in Q
+    assert 20 not in data['mobs'] and data['npcs'][20]['name'] == 'NPC 20', 'a giver stands in N alone'
+
+
+def test_most_shipped_quests_know_who_takes_them_back():
+    with open(modules.data_file('QuestData.lua'), encoding='utf-8') as fh:
+        text = fh.read()
+    part = lambda k: re.search(r'\n%s=\{\n(.*?)\n\}' % k, text, re.S).group(1)   # noqa: E731
+    enders = dict(re.findall(r'^\[(\d+)\]="([^;"]*);', part('S'), re.M))
+    quests = re.findall(r'^\[(\d+)\]="', part('Q'), re.M)
+    missing = [q for q in quests if not enders.get(q)]
+    assert len(missing) < len(quests) * 0.12, f'{len(missing)} of {len(quests)}: 1551 before D-264, 340 on 2026-12-23'

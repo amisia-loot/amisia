@@ -5,6 +5,7 @@ network; the builders call it:
   tools/build_gear.py           vendor_offers() and item_standings(): the vendors of an item with price, currency and
                                 item costs and the standing it asks for
   tools/build_dungeons.py       npc_places(): where the NPCs and objects of the keys' steps stand in Forever
+  tools/build_quests.py         quests_seen(): who starts and takes back a quest where no other source knows (D-264)
   tools/build_quests.py,        quest_prerequisites(): what EG Link saw done before a quest, to check the pre-quests of
   tools/build_dungeonquests.py  the quest data (a log only, never a new pre-quest)
 
@@ -50,6 +51,7 @@ MERCHANTS_FAVOR = 3402         # the currency of the Merchant's Favor vendors (F
 # the legends this reader knows; another one leaves the file out (the spec: a changed format never breaks the build)
 GEAR_SOURCES_LEGEND = '-- Labels: s Seen in Forever, c Clue (unconfirmed), f Forever client, k Classic data.'
 NPCS_LEGEND = '-- Vendors and trainers: [npc] = {name, title, map, x, y, side (A/H), seen in Forever}.'
+QUESTS_LEGEND = '-- [quest] = "title|level|min level|objective text|starts|ends|players who saw it|1 = new in Forever|'
 LOOT_LEGEND = '-- Vendor items "item:standing:copper[:h]"'
 
 
@@ -389,6 +391,37 @@ def npc_places(cache=CACHE):
         if npc and ('npc', npc) not in out and isinstance(v, list) and len(v) >= 7 and v[6] == 1 and _int(v[2]) \
                 and isinstance(v[3], (int, float)) and isinstance(v[4], (int, float)):
             out[('npc', npc)] = (int(v[2]), float(v[3]), float(v[4]), 'f')
+    return out
+
+
+# ---------------------------------------------------------------- who starts and takes back a quest (D-264)
+SEEN_MIN = 3        # players who must have seen a quest before its NPCs count
+
+
+def quests_seen(cache=CACHE, least=SEEN_MIN):
+    """{quest: {'starts': [NPC ids], 'ends': [NPC ids], 'seen': players}} of ForeverDB's QuestForever.lua: what the players'
+    recordings in Forever name, for the quests at least least players saw. An item or object that starts or ends a quest
+    is not here; {} without the file or with another legend."""
+    data = _foreverdb('QuestForever.lua', QUESTS_LEGEND, cache) or {}
+    out = {}
+    for k, v in (data.get('qfQuests') or {}).items():
+        qid, f = _int(k), v.split('|') if isinstance(v, str) else []
+        seen = _int(f[6]) if len(f) >= 7 else None
+        if not qid or not seen or seen < least:
+            continue
+        starts, ends = ([int(x) for x in re.findall(r'\bn(\d+)', f[i])] for i in (4, 5))
+        if starts or ends:
+            out[qid] = {'starts': starts, 'ends': ends, 'seen': seen}
+    return out
+
+
+def npc_names(cache=CACHE):
+    """{NPC id: English or other Latin name} as EG Link's files name them, the newest build's."""
+    out = {}
+    for _build, data in _eglink('npcs', cache):
+        for k, v in (data.get('npcs') or {}).items():
+            if _int(k) and isinstance(v, dict) and latin(v.get('name')):
+                out[_int(k)] = v['name']
     return out
 
 

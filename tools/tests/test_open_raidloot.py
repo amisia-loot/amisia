@@ -133,3 +133,19 @@ def test_the_build_adds_their_items_where_no_source_has_them():
     # what no item table describes yet stands in RB by boss (Umbrinoth has no NPC id), the trash under ""
     assert src.raid_list == {'hyjal': {'Council of Thorns': [503], 'Umbrinoth': [505, 506], '': [510, 520, 521]}}
     assert 503 in src.named and 510 in src.named, 'they count as named (the gear scan asks for them)'
+
+
+def test_the_second_list_reads_the_raid_files_and_never_moves_an_item():
+    """Spyglass' raid lists (D-264): rows by item id, their raid and boss names matched to the facts'."""
+    parsed = open_raidloot.parse_second([
+        {'name': 'The Barrow Deeps', 'encounters': [
+            {'id': 3485, 'name': 'Ravus and Darlissa', 'loot': [{'item': 601, 'name': 'A'}, {'name': 'no id'}, {'item': 601}]},
+            {'id': 1, 'name': 'Nobody We Know', 'loot': [{'item': 602}]}, 'junk'],
+         'trash': [{'item': 603, 'chance': 0.1}]},
+        {'encounters': []}, None])
+    assert parsed == {'Barrow Deeps': {'bosses': {'Ravus and Darlissa': [601], 'Nobody We Know': [602]}, 'trash': [603],
+                                       'recipes': [], 'unconfirmed': set()}}
+    facts = [{'key': 'barrow', 'name': 'Barrow Deeps', 'kind': 'raid', 'order': ['Chillhowl', 'Torment of the Sayaad']}]
+    r = open_raidloot.match(parsed, facts)
+    assert len(r) == 1 and r[0]['bosses'] == {'Torment of the Sayaad': [601]} and r[0]['unmatched'] == ['Nobody We Know']
+    assert open_raidloot.second_loot(facts, cache='/nonexistent') == []

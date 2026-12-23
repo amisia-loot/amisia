@@ -1,4 +1,4 @@
-"""Downloads the five open community data sources of WoW Forever into the cache (D-201, spec
+"""Downloads the six open community data sources of WoW Forever into the cache (D-201, spec
 docs/specs/2026-12-05-offene-datenquellen.md).
 
     python3 tools/build.py sources [--only NAME]
@@ -21,6 +21,8 @@ The only script that talks to these sources, and only to the URLs check_url allo
               Transport/Timetable.lua, LICENSE, THIRD_PARTY.md.
   lootreserve LootReserve (github.com/Anonomit/LootReserve), MIT: its loot table Data.lua (the Forever raids' bosses
               and their items, F-319, D-239) and LICENCE. Read as text by tools/open_raidloot.py, never run.
+  spyglass    Spyglass (github.com/Karl-HeinzSchneider/WoW-Spyglass), MIT: its three files of the Forever raids
+              (.contribute/data/raids/*.json: boss, encounter id, NPC, items; D-264) and LICENSE.
 
 The GitHub sources come through the GitHub API (the token of `gh`, through att_data._token): the branch's
 commit, its tree, then only the blobs whose git hash differs from the file in the cache.
@@ -65,7 +67,7 @@ GITHUB_API = 'api.github.com'
 # the ForeverDB data files phase 2 reads (Data/<name> of the addon manifest); --files adds more for one run
 FOREVERDB_FILES = ('DataSources.lua', 'Meta.lua', 'Loot.lua', 'LootCommunity.lua', 'Raids.lua', 'Dungeons.lua',
                    'Rares.lua', 'GearSources.lua', 'Favor.lua', 'NPCs.lua', 'Travel.lua', 'TravelCommunity.lua',
-                   'Quests.lua', 'DungeonMaps.lua')
+                   'Quests.lua', 'DungeonMaps.lua', 'QuestForever.lua')
 # the members of the addon zip kept (unpacked into addon/): the licence, the notice and the data
 ZIP_MEMBER = re.compile(r'^(?:ForeverDB/)?(?:LICENSE\.txt|NOTICE\.txt|COPYING\.txt|README\.md|[A-Za-z0-9_]+\.toc|Data/[A-Za-z0-9_]+\.lua)$')
 EGLINK_DATASETS = ('loot', 'vendors', 'npcs', 'creatures', 'encounters', 'flights', 'turn_ins', 'objectives',
@@ -140,8 +142,22 @@ SOURCES = {
         # only that file and the licence, none of its code
         'keep': ('Data.lua', 'LICENCE'),
     },
+    'spyglass': {
+        'kind': 'github',
+        'repo': 'Karl-HeinzSchneider/WoW-Spyglass',
+        'ref': 'main',
+        'title': 'Spyglass raid loot lists',
+        'author': 'Karl-HeinzSchneider',
+        'home': 'https://github.com/Karl-HeinzSchneider/WoW-Spyglass',
+        'licence': 'MIT (LICENSE), Copyright (c) 2026 Karl-HeinzSchneider',
+        'licence_files': ('LICENSE',),
+        'credit': 'Spyglass (https://github.com/Karl-HeinzSchneider/WoW-Spyglass), MIT, Copyright (c) 2026 Karl-HeinzSchneider',
+        # the hand-kept lists of the three Forever raids only: its dungeon lists brought nothing new (D-264)
+        'keep': ('.contribute/data/raids/hyjal_summit.json', '.contribute/data/raids/onyxias_lair.json',
+                 '.contribute/data/raids/the_barrow_deeps.json', 'LICENSE'),
+    },
 }
-ORDER = ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve')
+ORDER = ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve', 'spyglass')
 REPOS = tuple(cfg['repo'] for cfg in SOURCES.values() if cfg['kind'] == 'github')
 
 FOREVERDB_PATHS = (re.compile(r'^/robots\.txt$'), re.compile(r'^/downloads/addon-manifest\.json$'),

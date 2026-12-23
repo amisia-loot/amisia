@@ -189,3 +189,49 @@ def raid_loot(facts, cache=None):
     with open(p, encoding='utf-8', errors='replace') as fh:
         text = fh.read()
     return match(parse(text), facts)
+
+
+# ---------------------------------------------------------------- the second list (D-264)
+SECOND = 'spyglass'
+SECOND_FILES = ('hyjal_summit', 'onyxias_lair', 'the_barrow_deeps')
+SECOND_CREDIT = open_sources.SOURCES[SECOND]['credit']
+SECOND_NAMES = {'The Barrow Deeps': 'Barrow Deeps'}
+
+
+def parse_second(raids):
+    """parse()'s form from Spyglass' raid files (each {'name', 'encounters': [{'name', 'loot': [{'item'}]}], 'trash':
+    [{'item'}]}); a row without an item id (a name only) is left out."""
+    def items(rows):
+        out = []
+        for r in rows if isinstance(rows, list) else ():
+            i = r.get('item') if isinstance(r, dict) else None
+            if isinstance(i, int) and 0 < i <= MAX_ID and i not in out:
+                out.append(i)
+        return out
+    out = {}
+    for d in raids:
+        if not isinstance(d, dict) or not isinstance(d.get('name'), str):
+            continue
+        r = {'bosses': {}, 'trash': items(d.get('trash')), 'recipes': [], 'unconfirmed': set()}
+        for e in d.get('encounters') or ():
+            if isinstance(e, dict) and isinstance(e.get('name'), str):
+                r['bosses'].setdefault(e['name'], []).extend(items(e.get('loot')))
+        out[SECOND_NAMES.get(d['name'], d['name'])] = r
+    return out
+
+
+def second_loot(facts, cache=None):
+    """match() of Spyglass' raid files, or [] when they are not downloaded; a file that does not parse is left out."""
+    raids = []
+    for name in SECOND_FILES:
+        try:
+            d = open_sources.read_json(SECOND, f'.contribute/data/raids/{name}.json', cache or open_sources.CACHE)
+        except ValueError:
+            d = None
+        if d:
+            raids.append(d)
+    return match(parse_second(raids), facts)
+
+
+def second_revision(cache=None):
+    return open_sources.revision(SECOND, cache or open_sources.CACHE)

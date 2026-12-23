@@ -84,6 +84,8 @@ Data from ForeverDB.net (https://foreverdb.net)
   client's ItemSparse has none; F-268 part B); item sources of `GearSources.lua` seen in Forever or of the Forever
   client for items no other source names: PvP rank gear, mob, rare and dungeon drops, quest rewards, objects (F-272).
 - Used in: `Amisia/Data/DungeonData.lua` (places of the keys' steps: NPCs `NPCs.lua` saw in Forever; F-268 part B).
+- Used in: `Amisia_Quests/Data/QuestData.lua` (who starts and takes back a quest as players recorded it in Forever, from
+  `QuestForever.lua`, only where no other source knows; D-264).
 - Used in: `Amisia_Dungeons/Data/DungeonMaps.lua` (the dungeon maps of `DungeonMaps.lua`: the Forever client's own minimap
   tiles by file data id with their place, size and turn, and the boss and entrance spots, which are Classic data
   ForeverDB derived from CMaNGOS classic-db, GPL-3.0, shown as such; the bosses' order from `Dungeons.lua`; F-270;
@@ -176,6 +178,16 @@ LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 A
   names.
 - Used in: `Amisia/Data/GearData.lua` (raid sources `X` of the items, the trash records, and `RB`, the items of a boss
   that no item table describes yet).
+
+### Spyglass (MIT): lists of the Forever raids' loot
+
+Spyglass (https://github.com/Karl-HeinzSchneider/WoW-Spyglass), MIT, Copyright (c) 2026 Karl-HeinzSchneider
+
+- Source: the hand-kept lists of the three WoW Forever raids in the project's repository (`.contribute/data/raids/`): which
+  items each boss and the trash drop. The licence text is in `Spyglass-MIT.txt` next to this file.
+- Used as: a source of where a raid item drops, only where none of Amisia's other sources places the item in that raid
+  (D-264), read by `tools/open_raidloot.py`. Its code, pictures and dungeon lists are not used.
+- Used in: `Amisia/Data/GearData.lua` (raid sources `X` of the items, the trash records, and `RB`).
 
 ### Forever Dungeon Routes (GPL-3.0-or-later): code and map data
 

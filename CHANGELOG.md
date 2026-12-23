@@ -5,6 +5,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(quests): the quest path knows who takes 1,200 more quests back (F-349)
+
+    Players' recordings in Forever fill the finisher of quests no other source knew: 340 of 4,658 quests are still without one,
+    1,551 were before.
+
+- data(raids): Umbrinoth's last five items have their source (F-343)
+
+    Both tusks, the demonskin harness, the cloth of the Black March and the Legion commander's mantle stood without a known source.
+
 - fix(raids): the raid set gloves stand at Torment of the Sayaad, not under Trash (F-122)
 
     The gloves of the raid sets come from Ravus, one half of that fight in Barrow Deeps. The loot of every creature of a fight now

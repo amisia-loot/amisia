@@ -119,3 +119,17 @@ def test_the_real_cache_has_the_legends_this_reader_knows():
                          ('Loot.lua', open_world.LOOT_LEGEND)):
         path = open_sources.path_of('foreverdb', 'Data/' + name)
         assert open_world._legend(path, legend), f'ForeverDB {name} changed its legend: check the reader'
+
+
+def test_quests_seen_by_players(tmp_path):
+    folder = tmp_path / 'foreverdb' / 'Data'
+    folder.mkdir(parents=True)
+    head = ('-- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71542. Reuse requires this credit: see NOTICE.txt '
+            '(GPL-3.0 section 7(b)).\nlocal _, ns = ...\n')
+    rows = ('ns.qfQuests = {\n[5]="A|20|17|Do it.|n288|n272 n273|130|0|0|17||17|",\n[6]="B|1|1|Do|i7|o9|50|0|0|1||1|",\n'
+            '[7]="C|1|1|Do|n1|n2|2|0|0|1||1|",\n[8]="D|1|1||n1|n2|0|1|0|0||0|",\n}\n')
+    (folder / 'QuestForever.lua').write_text(head + open_world.QUESTS_LEGEND + '..."\n' + rows, encoding='utf-8')
+    got = open_world.quests_seen(str(tmp_path))
+    assert got == {5: {'starts': [288], 'ends': [272, 273], 'seen': 130}}, 'items, objects and quests hardly seen stay out'
+    (folder / 'QuestForever.lua').write_text(head + rows, encoding='utf-8')
+    assert open_world.quests_seen(str(tmp_path)) == {}, 'another legend: left out'
