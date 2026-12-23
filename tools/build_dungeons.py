@@ -100,8 +100,10 @@ LFG_SKIP_TYPES = ('4', '5')
 # bonus: the encounter ids of the bonus bosses, a raid's bosses its clear does not need (F-343, D-250): from the
 # client's DungeonEncounter Flags bit BONUS_FLAG, or named by the hand facts; never the run's end (Runs.Final skips them).
 # coins: the currencies the addon saw the character gain inside, [currency id, the client's name] each (F-265).
+# also: the other creatures of a boss's fight, [NPC id, the boss's NPC id] each: their loot is the boss's (D-263); from
+# AllTheThings' encounters, and by name from the hand facts' boss_with (a pair AllTheThings lists as two NPCs).
 FIELDS = ('key', 'name', 'kind', 'min', 'max', 'lvl', 'size', 'inst', 'area', 'from', 'bosses', 'order', 'enc',
-          'final', 'bonus', 'npcs', 'faces', 'lv', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
+          'final', 'bonus', 'npcs', 'also', 'faces', 'lv', 'maps', 'aliases', 'part', 'wing', 'part_area', 'keys', 'rares', 'coins')
 KEY_FIELDS = ('item', 'need', 'why', 'opens', 'one', 'steps', 'stepsA', 'stepsH')
 KEY_NEED = ('required', 'optional')
 KEY_WHY = ('door', 'part', 'summon', 'attune', 'boss')
@@ -330,6 +332,14 @@ def client_facts(facts, dirs=WAGO_DIRS, att=None, scans=None, enc_names=None):
     if scans:
         for key, name, npc in boss_npcs_from_scan(out, scans, enc_names or {}):
             print(f'NPC scan: {key} {name} -> {npc}')
+    # the other creatures of a boss's fight (D-263)
+    if att:
+        for e in facts['dungeons']:
+            rec = out.get(e['key']) or {}
+            iid = att_instance(att, e, e.get('inst') or rec.get('inst'))
+            also = fight_npcs(e, rec, index, iid) if iid is not None else []
+            if also:
+                rec['also'] = also
     # the portrait of a boss whose NPC the client does not know: another creature of its encounter (D-222)
     if att and scans:
         for e in facts['dungeons']:
@@ -480,6 +490,28 @@ def add_drop_names(scans, path=DROP_ARCHIVE, loc=DROP_LOCALE):
             part[key] = {'name': name, 'sub': '', 'rank': '', 'kind': ''}
             added += 1
     return added
+
+
+def fight_npcs(e, rec, index, iid):
+    """[[NPC id, the boss's NPC id], ...] sorted: the creatures AllTheThings lists in the encounter of a boss of the order
+    besides its own NPC, and those the hand facts name (boss_with {boss: [names]}, looked up in the instance). A boss of
+    the order is never another's creature."""
+    order, npcs = e.get('order') or rec.get('order') or [], rec.get('npcs') or []
+    own = {n for n in npcs if n}
+    out = {}
+    if len(order) != len(npcs):
+        return []
+    for _, _, crs, _ in (index.get(iid) or {}).get('encs') or []:
+        lead = next((n for n in crs if n in own), None)
+        for n in crs if lead else ():
+            if n not in own:
+                out.setdefault(n, lead)
+    for name, npc in zip(order, npcs):
+        for other in (e.get('boss_with') or {}).get(name) or () if npc else ():
+            nid = att_data.find_boss(index, iid, other)[0]
+            if nid and nid not in own:
+                out[nid] = npc
+    return [[n, out[n]] for n in sorted(out)]
 
 
 def boss_scan(archive, dbs=()):
@@ -1122,6 +1154,8 @@ def merge(facts, client, keys=None):
             m.pop('bonus', None)
         if c.get('npcs') and len(c['npcs']) == len(m.get('order') or []):
             m['npcs'] = c['npcs']
+            if c.get('also'):
+                m['also'] = c['also']
             if c.get('faces') and len(c['faces']) == len(c['npcs']):
                 m['faces'] = c['faces']
             if c.get('lv') and len(c['lv']) == len(c['npcs']):
@@ -1197,6 +1231,7 @@ def render(facts, client=None, keys=None):
         '-- encounter ids (DungeonEncounter, else AllTheThings\' encounters; one per name of order), npcs their NPC ids',
         '-- (AllTheThings; 0 unknown; a wing of an instance has only its own bosses); faces: per boss the NPC whose portrait',
         '-- stands for it, 0 its own (another creature of its encounter where the client knows no creature of the NPC);',
+        '-- also: the other creatures of a boss\'s fight, { NPC id, the boss\'s NPC id } each (AllTheThings, by hand);',
         '-- lv: per boss its level (QuestieDB\'s NPC maxLevel; -1 a boss of rank 3, the skull "??"; 0 unknown);',
         '-- maps: the uiMap ids of the floors',
         '-- (UiMapAssignment, empty in the Forever tables so far); keys: the key and attunement items, checked',

@@ -1635,6 +1635,9 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
         Controller", where the facts show its real creature, D-216), else None."""
         order = rf.get('order') or []
         by_npc = dict(zip(rf.get('npcs') or [], order))
+        for other, lead in rf.get('also') or ():      # another creature of the fight (Ravus of the Torment of the Sayaad)
+            if by_npc.get(lead):
+                by_npc.setdefault(other, by_npc[lead])
         if by_npc.get(nid):
             return by_npc[nid]
         by_key = {norm_name(b): b for b in order}
@@ -2004,6 +2007,17 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
                 stats['lootreserve, known already'] = stats.get('lootreserve, known already', 0) + 1
                 continue
             note(iid, src.add('W', trash, 0, 0), 'lootreserve trash')
+
+    # --- the set pieces of a Forever raid (D-263): the boss that drops a set token is a source of every piece it stands for,
+    # first in the piece's list, whatever else names the piece (the quest that takes the token)
+    for token, pieces in sorted(((world or {}).get('tokens') or {}).items()):
+        at = [n for n in found.get(token, ()) if src.rows[n - 1][0] == 'X']
+        for piece in pieces if at else ():
+            have = found.get(piece, [])
+            new = [n for n in at if n not in have]
+            if new:
+                found[piece] = new + have
+                stats['raid set piece'] = stats.get('raid set piece', 0) + 1
 
     # --- WoWSims' item database (F-346, D-252): only for an item none of the sources above names; dungeon trash, the
     # summoned bosses and chests, vendors and quests of items the other sources leave without a place
@@ -2496,6 +2510,16 @@ def optional(what, fn, path, empty):
     return fn(path)
 
 
+def token_pieces(path=None):
+    """{set token: [the set pieces it stands for]} from the shipped TierTokens.lua (tools/build_tiertokens.py; D-263)."""
+    path = path or modules.data_file('TierTokens.lua')
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        return {int(t): sorted({int(x) for x in re.findall(r':(\d+)(?= |$)', text)})
+                for t, text in re.findall(r'^\[(\d+)\]="([^"]*)"', fh.read(), re.M)}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--att', default=att_data.ATT_CACHE, help=f'AllTheThings download (default {att_data.ATT_CACHE})')
@@ -2623,6 +2647,7 @@ def main(argv=None):
         standings = open_world.item_standings(args.open_sources)
         if not world['vendors']:
             log(f'open sources: no vendors in {args.open_sources} (python3 tools/build.py sources); none from them')
+        world['tokens'] = token_pieces()
         world['raidloot'] = open_raidloot.raid_loot(facts, args.open_sources)
         for r in world['raidloot']:
             if r['unmatched']:

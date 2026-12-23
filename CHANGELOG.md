@@ -5,6 +5,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(raids): the raid set gloves stand at Torment of the Sayaad, not under Trash (F-122)
+
+    The gloves of the raid sets come from Ravus, one half of that fight in Barrow Deeps. The loot of every creature of a fight now
+    counts for its boss, in the item data and in the kills your guild records.
+
+- data(data): AllTheThings, EG Link, Drop Tables and Shortest Path Forever of 2026-12-23
+
+    The set pieces of the raids name the quest that takes the token beside the boss that drops it. More sources, quests, quest
+    items and drop counts. AllTheThings and QuestieDB are now checked every day with the other open sources.
+
 - data(data): add the save file of 2026-12-23 11:05
 
     The latest save data is built in: 20 items with their first observed source and 30 with more of them, mostly the first

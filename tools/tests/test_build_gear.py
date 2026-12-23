@@ -1200,6 +1200,23 @@ def test_the_forever_raids_are_raid_sources_in_the_shipped_data():
                                                                'creature (D-216)', hyjal - order)
 
 
+def test_the_set_pieces_stand_at_the_boss_that_drops_their_token():
+    """D-263: every piece a raid's set token stands for has that raid's boss as a source, also where a quest takes the
+    token (AllTheThings, 2026-12-23), and Ravus' gloves are the Torment of the Sayaad's, never trash."""
+    tokens = build_gear.token_pieces()
+    assert len(tokens) == 18 and tokens[279034] == [280451, 280893, 280965, 280991, 280997, 281003]
+    with open(modules.data_file('GearData.lua'), encoding='utf-8') as fh:
+        text = fh.read()
+    rows = text[text.index('\nS={\n') + 5:].split('\n')
+    first = {}
+    for piece in {p for ps in tokens.values() for p in ps}:
+        row = re.search(r'\n\[%d\]=\{(.*)\}' % piece, text)
+        first[piece] = [rows[int(n) - 1] for n in row.group(1).split(',')[10:]] if row else []
+    lost = [p for p, recs in first.items() if not any(r.startswith('{"X"') for r in recs)]
+    assert not lost, lost
+    assert all(any('"Torment of the Sayaad"' in r for r in first[p]) for t in (279034, 279035, 279036) for p in tokens[t])
+
+
 def test_the_wings_of_dire_maul():
     """F-328: a page of the whole instance names the wing behind its bosses, a quest the maps of its wings."""
     facts = [{'key': k, 'name': 'Dire Maul: ' + w, 'kind': 'party', 'inst': 429, 'part': 'Dire Maul', 'wing': w, 'att_wing': h,

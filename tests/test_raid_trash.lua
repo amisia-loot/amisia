@@ -24,6 +24,7 @@ gear(912, "Trashstiefel", "FEET", {})
 gear(913, "Trashgürtel", "WAIST", {})
 gear(914, "Darkhallows Handschuhe", "HAND", {})
 gear(915, "Hallenumhang", "CLOAK", {}, 14)
+gear(916, "Ravus' Handschuhe", "HAND", {})
 NS.Gear._reset()
 
 local no, today = 0, NS.DropsToday()
@@ -37,6 +38,7 @@ end
 kill(267969, 3052, 912, 10)
 kill(268252, 3052, 913, 1)
 kill(259912, 3052, 914, 4)          -- Sonya Darkhallow: a boss of the order, her loot known from the records only
+kill(259905, 3052, 916, 1)          -- Ravus, the other half of the Torment of the Sayaad (D-263)
 kill(9300, 3065, 915, 4)            -- an unknown NPC of a dungeon
 
 local function journal(key)
@@ -58,6 +60,8 @@ assert(n.Trash == 1 and list[#list].name == "Trash" and list[#list].npc == nil, 
 assert(#list == #D.BossOrder("barrow") + 1, "the game's bosses and the trash: " .. #list)
 assert(n["Sonya Darkhallow"] == 1, "a boss of the order once")
 assert(ids(D.BossLoot("barrow", "Sonya Darkhallow", 259912)) == "914", ids(D.BossLoot("barrow", "Sonya Darkhallow", 259912)))
+
+assert(ids(D.BossLoot("barrow", "Torment of the Sayaad", 259906)) == "916", "the loot of a fight's other creature is the boss's")
 
 local loot = D.BossLoot("barrow", "Trash")
 assert(ids(loot) == "912,913", "the loot of both mobs: " .. ids(loot))

@@ -7715,3 +7715,19 @@ Daten liefern", damit Amisia so aktuell und genau wie möglich ist.)
 - Beide liest nur die wöchentliche Beobachtung (Ideen, nie Daten). Mit einer schriftlichen Erlaubnis der Autoren wird neu entschieden.
 **Durchgesetzt durch:** `tools/tests/test_auto_data.py::test_a_new_copy_that_fails_the_check_is_held_back`,
 `tools/tests/test_att_data.py::test_a_refresh_asks_only_for_changed_files_and_keeps_the_commit_without_a_change`.
+
+## D-263 Die Beute aller Figuren eines Kampfes gehört dem Boss; Setteile stehen beim Boss ihrer Marke
+
+**Datum:** 2026-12-23
+**Entscheidung:** (erster täglicher Lauf mit AllTheThings, D-262: Prüfung rot, weil "Ravus" als eigener Boss der Tiefengrabhügel kam)
+- **Mitkämpfer:** `DungeonData.lua` `also` nennt je Boss die weiteren NPCs seines Kampfes, `{ NPC, NPC des Bosses }`: aus den Begegnungen von
+  AllTheThings (Council of Thorns, Deathless Guardians), und mit `boss_with` in `tools/forever_dungeons.json` von Hand, wo AllTheThings ein Paar als zwei
+  NPCs führt (Ravus im Kampf Torment of the Sayaad). `build_gear.raid_boss` und die Bossliste im Spiel (`Gear/Dungeons.lua` `observations`) rechnen ihre
+  Beute dem Boss zu; vorher stand die von Ravus im Spiel unter "Trash".
+- **Setteile:** Droppt ein Raidboss eine Set-Marke (`TierTokens.lua`), ist er eine Quelle jedes Teils, für das sie steht, auch wenn eine Quest das Teil
+  nennt. Vorher kam der Boss nur über WoWSims, und nur solange keine andere Quelle da war: mit den Abgabe-Quests aus AllTheThings wären 27 Teile
+  ohne ihren Raidboss geblieben.
+**Folge:** Die 18 Handschuhe der Raid-Sets stehen bei Torment of the Sayaad statt unter Trash; ein eigener Kill der Gilde (Marke 279034 bei NPC 259905)
+bestätigt es.
+**Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_the_set_pieces_stand_at_the_boss_that_drops_their_token`,
+`tools/tests/test_build_dungeons.py`, `tests/test_raid_trash.lua`.

@@ -624,8 +624,14 @@ local function observations(facts, idx)
     local dd = ns.DropsDB and ns.DropsDB() or nil
     local records = dd and dd.k or {}
     local nameless = { npc = {}, inst = {} }
-    local npcs = {}
+    local npcs, lead = {}, {}
+    -- the other creatures of a boss's fight count as the boss (Ravus of the Torment of the Sayaad, D-263)
+    local F = ns.DUNGEON_FACTS
+    for _, f in ipairs(type(F) == "table" and F.list or {}) do
+        for _, p in ipairs(type(f.also) == "table" and f.also or {}) do lead[p[1]] = p[2] end
+    end
     local function npcOf(npc)
+        npc = lead[npc] or npc
         local o = npcs[npc]
         if not o then o = { npc = npc, items = {}, insts = {}, kills = 0 }; npcs[npc] = o end
         return o

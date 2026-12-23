@@ -295,7 +295,7 @@ def test_no_loot_table_and_no_link():
     for e in entries():
         assert not set(e) - {'key', 'name', 'kind', 'src', 'min', 'max', 'size', 'inst', 'area', 'from', 'bosses',
                               'aliases', 'part', 'bosses_src', 'aliases_src', 'inst_src', 'order', 'order_src', 'enc',
-                              'enc_src', 'boss_alias', 'boss_alias_src', 'att_wing', 'att_wing_src', 'min_src', 'max_src',
+                              'enc_src', 'boss_alias', 'boss_alias_src', 'boss_with', 'att_wing', 'att_wing_src', 'min_src', 'max_src',
                               'wing', 'part_area', 'part_area_src', 'wing_maps', 'final', 'entrance', 'entrance_src'}, e
         # a boss alias names another boss name, never an NPC id (the ids come from AllTheThings, D-100)
         assert all(isinstance(a, str) and isinstance(b, str) for a, b in (e.get('boss_alias') or {}).items()), e
@@ -359,7 +359,7 @@ def test_the_client_levels_and_instance_ids():
     by = {e['key']: e for e in entries()}
     for k, v in c['dungeons'].items():
         assert set(v) <= {'lvl', 'inst', 'lfg', 'order', 'enc', 'npcs', 'faces', 'npcs_scan', 'order_src', 'maps', 'rares',
-                          'coins', 'bonus', 'lv'}, v
+                          'coins', 'bonus', 'lv', 'also'}, v
         assert v.get('order_src') in (None, 'att', 'achievement'), (k, v)
         # coins: the currencies a character gained inside (F-265), [currency id, the client's name] each
         for coin in v.get('coins') or []:
@@ -454,13 +454,14 @@ def test_the_bosses_npcs_and_the_order_of_a_dungeon_the_client_lacks():
     d = c['dungeons']
     assert d['halls']['order'] == ['First Boss', 'Second Boss', 'Third Boss'] and d['halls']['npcs'] == [9001, 9002, 9003], \
         "the client's order, an NPC by name, by the encounter's name, by the facts' alias"
-    assert d['new'] == {'order': ['New One', 'New Pair'], 'enc': [3001, 3002], 'order_src': 'att', 'npcs': [9101, 9102]}, \
-        "no client rows: ATT's encounters in its order, a group by its first creature"
+    assert d['new'] == {'order': ['New One', 'New Pair'], 'enc': [3001, 3002], 'order_src': 'att', 'npcs': [9101, 9102],
+                        'also': [[9103, 9102]]}, \
+        "no client rows: ATT's encounters in its order, a group by its first creature, the others its fight's (D-263)"
     assert d['upper']['npcs'] == [] and d['upper']['order'] == [], 'a boss of the other wing leaves the order (D-106)'
     merged = {e['key']: e for e in build_dungeons.merge(facts_, c)}
     assert merged['new']['order'] == ['New One', 'New Pair'] and merged['new']['npcs'] == [9101, 9102]
     text = build_dungeons.render({'checked': 'x', 'dungeons': facts_['dungeons']}, c, {})
-    assert 'order = { "New One", "New Pair" }, enc = { 3001, 3002 }, npcs = { 9101, 9102 } },' in text
+    assert 'order = { "New One", "New Pair" }, enc = { 3001, 3002 }, npcs = { 9101, 9102 }, also = { { 9103, 9102 } } },' in text
     assert 'false' not in text
     # without ATT as before: no npcs, no order of its own
     assert 'npcs' not in build_dungeons.client_facts(facts_, [WAGO])['dungeons']['halls']
@@ -582,6 +583,10 @@ def test_the_raids_have_their_bosses_from_the_client():
     # Torment of the Sayaad is the pair Ravus (259905) and Darlissa (259906); since AllTheThings 0350e3ff92 lists the pair's
     # loot under Darlissa, its boss_alias takes her NPC (tools/forever_dungeons.json, 2026-12-21)
     assert c['barrow']['npcs'][5] == 259906 and all(c['barrow']['npcs'][:8]) and c['barrow']['npcs'][8] == 259913
+    # Ravus' loot is the pair's (D-263), and the elementals of the Council of Thorns are its boss, never trash
+    assert [259905, 259906] in c['barrow']['also'] and [250082, 250080] in c['hyjal']['also']
+    for v in c.values():
+        assert all(n not in (v.get('npcs') or []) and lead in v['npcs'] for n, lead in v.get('also') or []), v
     # the one bonus boss (F-343, D-250): DungeonEncounter Flags bit 0x40, Umbrinoth alone in the whole client
     assert c['barrow']['bonus'] == ['Umbrinoth']
     assert [k for k, e in c.items() if e.get('bonus')] == ['barrow']
