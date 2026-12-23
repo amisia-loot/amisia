@@ -951,6 +951,23 @@ def test_foreverdb_item_sources_become_records_after_questie():
     assert stats['foreverdb pvp'] == 1 and stats['foreverdb quest'] == 1
 
 
+def test_class_limits_from_the_simulation_only_where_the_clients_table_lacks_the_item():
+    # D-267: 1 the table limits itself, 2 it knows without a limit, 3 it lacks, 4 it lacks but every class may wear it
+    base = {'classes': {'1': 2}, 'delay': {'3': 1800}}
+    limits = {1: 128, 2: 128, 3: 128, 4: build_gear.ALL_CLASSES}
+    got = build_gear.add_class_limits(base, limits, {1, 2})
+    assert got == {'classes': {'1': 2, '3': 128}, 'delay': {'3': 1800}} and base['classes'] == {'1': 2}
+    assert build_gear.add_class_limits(base, limits, None)['classes'] == {'1': 2}, 'without the table nothing is known to be missing'
+
+
+def test_the_raid_set_pieces_carry_their_class_in_the_shipped_data():
+    import build_bis
+    rows = build_bis.load_gear()['I']
+    assert rows[280455][7] == 128, "the crown of the mages' raid set"
+    assert rows[280957][7] == 64, "the crown of the shamans' raid set"
+    assert not rows[18466][7] or rows[18466][7] == 1
+
+
 def test_wowsims_item_sources_only_fill_what_no_other_source_names():
     # F-346, D-252: WoWSims' item database after the others, only for items still without a source
     a = att(instances=DEADMINES, npcs={645: npc('Cookie', {'boss'}, zone=291, inst=63),

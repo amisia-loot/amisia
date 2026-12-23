@@ -7790,3 +7790,18 @@ oder nach einem neuen Client-Build.
 **Grund:** Blizzard ändert Items per Hotfix ohne neuen Build (im Dezember 2026 die Itemstufen der Raid-Beute, 65 auf 70 und 72). Die Client-Tabellen zeigen das nicht, `scan.gear`
 gilt je Build als fertig, und die letzten 84 Teile kamen erst mit einem Scan von Hand am 2026-12-22 an.
 **Durchgesetzt durch:** `tests/test_scan_daily.lua`.
+
+## D-267 Klassenbindung eines Items: die Tabelle des Clients, wo sie das Item nicht kennt die Item-Datenbank von WoWSims
+
+**Datum:** 2026-12-23
+**Entscheidung:** (Nutzer: "Ja, beheben", nach dem Fund beim Prüfen von F-358: der Planer schlug einem Magier das Raid-Set der Priester vor.) `ItemSparse.AllowableClass`
+sagt, welche Klassen ein Item tragen dürfen. Über die Hälfte der Planer-Items steht dort nicht, der Client bekommt sie erst vom Server, also fehlte die Bindung.
+- **Nur Lücken:** `build_gear.add_class_limits` nimmt `classAllowlist` aus der Item-Datenbank von WoWSims (MIT, derselbe Download wie D-252) nur für Items, die
+  `ItemSparse` nicht hat. Was die Tabelle sagt, gilt, auch "jede Klasse": bei 99 Items nennt WoWSims trotzdem eine Klasse, wohl wegen der Klassenquest;
+  den Weg dorthin filtert schon die Quest.
+- **Gemessen:** 1079 von 1079 Items, die beide begrenzen, haben dieselben Klassen; kein Item begrenzt der Client, das WoWSims offen lässt.
+**Folge:** 176 Items im Planer und 3 ohne bekannte Quelle haben jetzt ihre Klassen, darunter alle Raid-Sets. Die Bezugscharaktere der Gewichte tragen nur noch
+Sets ihrer Klasse; die Gewichte verschieben sich um höchstens wenige Prozent.
+**Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_class_limits_from_the_simulation_only_where_the_clients_table_lacks_the_item`,
+`tools/tests/test_build_gear.py::test_the_raid_set_pieces_carry_their_class_in_the_shipped_data`,
+`tools/tests/test_wowsims_weights.py::test_the_class_limits_are_masks_as_the_clients`.

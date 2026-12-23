@@ -2175,6 +2175,20 @@ def nosrc_level(it):
     return max(1, min(60, (it.get('ilvl') or 0) - 5))
 
 
+def add_class_limits(itemsparse, limits, client):
+    """itemsparse with the class masks of limits (wowsims_weights.class_limits) for the items the client's table lacks
+    (client: its ids, None: unknown, then nothing): the client only gets those from the server, so ItemSparse has no
+    AllowableClass for them (D-267). An item the table has keeps what it says, also "every class"."""
+    out = dict(itemsparse, classes=dict(itemsparse.get('classes') or {}))
+    if client is None:
+        return out
+    for iid, mask in limits.items():
+        mask &= ALL_CLASSES
+        if mask and mask != ALL_CLASSES and str(iid) not in out['classes'] and not client_has(client, iid):
+            out['classes'][str(iid)] = mask
+    return out
+
+
 def no_source(scan_items, named, keys, itemsparse=None):
     """The scanned gear no source names, by the rules of D-107: (rows {id: (item, level, mask, speed,
     stats)}, dropped {rule: [(id, name)]}). Left out: an item any source names (it is in GearData.lua or
@@ -2657,10 +2671,15 @@ def main(argv=None):
     client_rep = client_reputation(args.wago)
     rep = item_reputation(client_rep, att.get('item_rep'), standings)
     world['rep'] = rep
+    # the ids of the client's item table: the export, else the scan archive's ranges
+    client = client_item_ids(args.wago)
+    if client is None and args.scan_archive and os.path.exists(args.scan_archive):
+        client = (build_scan_archive.load(args.scan_archive).get('client') or {}).get('ids')
     # WoWSims' item database (F-346, D-252): read from its cache only, never downloaded here; its zones are AreaTable ids
     wowsims = None if args.no_wowsims else wowsims_weights.load_item_sources(args.wowsims)
     if wowsims:
         wowsims['area_ui'] = (questie or {}).get('zones') or questie_data.area_zones(args.wago)
+        itemsparse = add_class_limits(itemsparse, wowsims['classes'], client)
     src, keep, zone_rows, stats, dropped, unmatched, missing = build(
         scan_items, collected, att, crafts, wowsrc, itemsparse, None, facts,
         prev_items, observed, scanned, hand, questie, holidays, web, world, wowsims)
@@ -2742,17 +2761,14 @@ def main(argv=None):
     qtags = scan_quest_tags(qtags, qinfo)
     no_level = sum(1 for r in src.rows if r[0] == 'Q' and len(r) > 2 and not r[2])
     log(f'quest scan: {len(qinfo)} quests scanned, {took} quest levels taken; {no_level} quest sources still without a level')
-    # the ids of the client's item table: the export, else the scan archive's ranges
-    client = client_item_ids(args.wago)
-    if client is None and args.scan_archive and os.path.exists(args.scan_archive):
-        client = (build_scan_archive.load(args.scan_archive).get('client') or {}).get('ids')
     n_src = write_lua(args.out, src, keep, zone_rows, {'built': time.strftime('%Y-%m-%d'), 'sources': sources,
                                                       'credits': credits, 'rep': rep, 'qtags': qtags, 'client': client},
                       missing, old_stats)
     # the scanned gear without a known source (D-107), with its class limits and speeds from ItemSparse
     keys = scored_stat_keys()
     first, _ = no_source(scan_items, src.named, keys)
-    nsrc, ndropped = no_source(scan_items, src.named, keys, sparse_for(args.wago, first))
+    limits = add_class_limits(sparse_for(args.wago, first), (wowsims or {}).get('classes') or {}, client)
+    nsrc, ndropped = no_source(scan_items, src.named, keys, limits)
     if args.nosrc_out is None:
         args.nosrc_out = (NOSRC_OUT if os.path.abspath(args.out) == os.path.abspath(OUT)
                           else os.path.join(os.path.dirname(os.path.abspath(args.out)), 'GearNoSource.lua'))

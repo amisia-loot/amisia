@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): the planner no longer suggests class sets of other classes (F-346)
+
+    179 items, among them every raid set, stood without their class, so a mage was offered the priests' set. The class now comes from
+    the WoWSims item database where the game's own table lacks the item.
+
 - feat(tools): item values are checked once a day by themselves (F-359)
 
     Items change by hotfix without a new game build. In expert mode the German client now asks the game for the gear's values in

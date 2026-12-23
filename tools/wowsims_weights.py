@@ -585,10 +585,21 @@ def database_names(base=WOWSIMS_CACHE):
     return names, levels
 
 
+def class_limits(db):
+    """{item id: class mask} of the items the database lets only some classes wear (`classAllowlist`, the client's class ids;
+    the mask as ItemSparse.AllowableClass: bit id - 1). For build_gear, where the client's table lacks the item (D-267)."""
+    out = {}
+    for it in db.get('items') or ():
+        ids = it.get('classAllowlist') if isinstance(it, dict) and isinstance(it.get('id'), int) else None
+        if ids and all(isinstance(c, int) and 1 <= c <= 11 for c in ids):
+            out[it['id']] = sum(1 << (c - 1) for c in set(ids))
+    return out
+
+
 def load_item_sources(base=WOWSIMS_CACHE, quiet=False):
     """The item sources of WoWSims' item database (assets/database/db.json) for build_gear.wowsims_records:
     {'items': {item id: [record, ...]}, 'npcs': {npc id: name}, 'zones': {area id: (name, instance type)},
-    'commit': str or None}; None (with a note) when the download has no database.
+    'classes': class_limits(), 'commit': str or None}; None (with a note) when the download has no database.
 
     A record is {'k': 'drop', 'npc': id or None, 'name': the NPC's or WoWSims' other name ("Trash", "World Drop",
     "Multiple NPCs", a chest), 'area': AreaTable id or None}, {'k': 'quest', 'quest': id, 'title', 'side': 'A'/'H'/None,
@@ -627,7 +638,7 @@ def load_item_sources(base=WOWSIMS_CACHE, quiet=False):
                              'side': SOURCE_SIDE.get(v.get('faction')), 'area': v.get('zoneId')})
         if recs:
             items[it['id']] = recs
-    return {'items': items, 'npcs': npcs, 'zones': zones, 'commit': commit_of(base)}
+    return {'items': items, 'npcs': npcs, 'zones': zones, 'classes': class_limits(db), 'commit': commit_of(base)}
 
 
 def main(argv=None):

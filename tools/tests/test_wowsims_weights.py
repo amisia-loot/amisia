@@ -294,10 +294,17 @@ def test_the_item_sources_are_read_from_the_database(tmp_path, capsys):
     (tmp_path / 'COMMIT').write_text('abc\n', encoding='utf-8')
     got = ws.load_item_sources(str(tmp_path))
     assert got['commit'] == 'abc' and got['zones'] == {2017: ('Stratholme', 1)} and got['npcs'] == {10: 'Baron'}
+    assert got['classes'] == {}
     assert got['items'] == {
         1: [{'k': 'drop', 'npc': 10, 'name': 'Baron', 'area': 2017}, {'k': 'drop', 'npc': None, 'name': 'Trash', 'area': 2017}],
         2: [{'k': 'quest', 'quest': 53, 'title': 'Sweet Amber', 'side': 'A', 'area': 40},
             {'k': 'vendor', 'npc': 7, 'name': 'Lina', 'side': 'H', 'area': 1519}]}
+
+
+def test_the_class_limits_are_masks_as_the_clients():
+    db = {'items': [{'id': 1, 'classAllowlist': [8]}, {'id': 2, 'classAllowlist': [5, 8, 9]}, {'id': 3, 'classAllowlist': [11, 11]},
+                    {'id': 4}, {'id': 5, 'classAllowlist': []}, {'id': 6, 'classAllowlist': ['x']}, {'id': 7, 'classAllowlist': [14]}]}
+    assert ws.class_limits(db) == {1: 128, 2: 16 | 128 | 256, 3: 1024}
 
 
 def test_the_newer_layout_reads(tmp_path):

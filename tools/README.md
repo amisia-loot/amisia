@@ -732,7 +732,8 @@ against Amisia's specs and keys, the download without network, the header; the g
 
 - Item sources (F-346, D-252): `load_item_sources()` reads `assets/database/db.json` as JSON: per item of phase 1 its
   drops (NPC, or WoWSims' other name: "Trash", "World Drop", "Multiple NPCs", a chest), quests and vendors, with the
-  zone as an AreaTable id; crafted, reputation and PvP sources and items of a later phase are left out.
+  zone as an AreaTable id; crafted, reputation and PvP sources and items of a later phase are left out. `classes` holds the items
+  only some classes may wear (`classAllowlist`), for the items `ItemSparse` lacks (`build_gear.add_class_limits`, D-267).
   `build_gear.py` (`wowsims_records`, `--wowsims DIR`, `--no-wowsims`) gives them only to items no other source names,
   after LootReserve and before the fan sites: an NPC drop as ForeverDB's mob rows, a mob nobody knows inside a dungeon
   and "Trash" as the dungeon's trash, a chest as D (in a Forever raid X at the boss of its name, else at the end boss: no row of its own), a world drop as W, a quest and a vendor (P
