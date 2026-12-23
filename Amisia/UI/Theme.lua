@@ -745,7 +745,7 @@ T.SRROUND = {
     W = 680, H = 560, STATE_Y = -30, TEXT_H = 26,
     LEFT_W = 200, SEARCH_Y = -58, CAT_Y = -86, CAT_ROWS = 18, CAT_ROW_H = 22, CAT_PAD = 8,
     ITEM_X = 220, ITEM_Y = -58, ITEM_ROWS = 13, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
-    ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10,
+    ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10, HINT_LINE_Y = 14,
     LIST_BOTTOM = 72, PICK_BOTTOM = 50, XPICK_BOTTOM = 60, MIN_W = 560, MIN_H = 360, MAX_W = 1400, MAX_H = 1100,   -- the grip sizes it within these
     START_W = 380, START_H = 360, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 150,
     PICK_W = 640, PICK_H = 520, PICK_ROWS = 17, PICK_ITEM_ROWS = 12, HR_W = 80,   -- the window "Hard-Reserves wählen"
@@ -755,6 +755,12 @@ T.SRROUND = {
     GIVE_W = 400, GIVE_OTHERS = 8,   -- the menu "Übergeben...": at most so many who may but cannot
     -- the window "Eigene Items" (F-311): the box for a link or an id
     XPICK_W = 440, XPICK_H = 470, ADD_Y = -34, ADD_BOX = 260, HINT_Y = -62, XLIST_Y = -86, XPICK_ROWS = 9, REMOVE_W = 80,
+}
+
+-- the window "SRs nach dem Schließen geändert" (F-360): INFO_* the sentence on top, the rows with the class icon, two lines, the two actions
+T.SRCHANGES = {
+    W = 640, H = 330, Y = 160, INFO_Y = -32, INFO_H = 30, LIST_Y = -68, ROWS = 6, ROW_H = 40,
+    ICON = 26, ICON_X = 4, TEXT_X = 38, TEXT_W = 350, NAME_Y = -4, WHAT_Y = -21, BUTTON_MIN = 90,
 }
 
 -- the window "Gewichte" (F-230, Amisia_Gear/Gear/WeightsFrame.lua) (F-239)

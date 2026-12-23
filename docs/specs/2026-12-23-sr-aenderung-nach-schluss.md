@@ -1,6 +1,6 @@
 # Spec: SR-Runde wieder geöffnet: Änderungen fallen auf
 
-Stand: 2026-12-23 · Status: Entwurf ·
+Stand: 2026-12-23 · Status: freigegeben ·
 Feature: F-360
 
 ## Ziel
@@ -64,9 +64,11 @@ niemand mehr tauschen, der schon reserviert hat; er bekommt "Nur noch für Nachz
   sagt es, wenn noch welche offen sind.
 - **Verdeckte Runde:** nur die Lootleitung sieht das Fenster, der Raidleiter kennt die Einträge nicht.
 - **Die Lootleitung ändert selbst eine Reservierung** oder entfernt Abwesende: keine Meldung, der Vergleich zieht mit. Tauscht sie ihre eigenen SRs, sieht es der
-  Raidleiter.
+  Raidleiter, sie selbst nur die Markierung in der Übersicht.
 - **Raider ist weg, bevor "Zurücksetzen" geklickt wird:** die Zeile bleibt, der alte Stand kommt trotzdem zurück.
 - **Item inzwischen Hard-Reserve:** Zurücksetzen lässt es weg und sagt es.
+- **`/reload` beim Raidleiter:** seine Zeilen sind weg, er vergleicht ab da neu; die der Lootleitung bleiben.
+- **Übergabe an eine ältere Amisia-Version:** die Runde läuft dort als offene Runde ohne Vergleich weiter.
 - **Kampf:** das Fenster kommt erst nach dem Kampf, die Übersicht zeigt es sofort.
 - **Ältere Amisia-Version bei Raidern:** egal, geprüft wird bei der Lootleitung. Bei "Nur Nachzügler" lesen sie bei einem Tauschversuch "Die SR-Runde ist
   geschlossen."; ein Nachzügler mit älterer Version kann normal reservieren.
@@ -81,10 +83,12 @@ niemand mehr tauschen, der schon reserviert hat; er bekommt "Nur noch für Nachz
 
 ## Daten
 
-- **`AmisiaDB.softres.round`:** `base = { [name] = { [item] = Anzahl } }` (Stand beim Wiederöffnen), `late = true` (nur Nachzügler). Fällt mit der Runde weg.
-- **Nachrichten:** kein neuer Typ, kein neues Ergebnis (`SA` nimmt nur 0 bis 8, eine ältere Version würde mehr verwerfen). `SS` bekommt ein
-  neuntes Feld `l` "nur Nachzügler"; ältere Versionen lesen acht Felder und sehen eine offene Runde. Wer schon reserviert hatte, bekommt das Ergebnis 3
-  (geschlossen); neue Versionen schreiben mit dem neunten Feld den genauen Grund dazu.
+- **`AmisiaDB.softres.round`:** `base = { [name] = { Item, ... } }` (Stand beim Wiederöffnen), `reopened = n` (wie oft), `late = true` (nur Nachzügler). Fällt mit der Runde weg.
+- **Nachrichten:** eine neue kleine Steuer-Nachricht `SO <Runden-Id> <l|r> <n>` der Lootleitung: zum n-ten Mal wieder offen, `l` nur für Nachzügler, `r` für alle; mit
+  jedem `SS` an den Raid und an jeden, der den Stand erfragt. `SS` und `SA` bleiben unverändert, denn ältere Versionen verwerfen dort jedes
+  zusätzliche Feld und jedes neue Ergebnis; `SO` überhören sie und sehen einfach eine offene Runde. Wer schon reserviert hatte, bekommt das Ergebnis 3
+  (geschlossen); neue Versionen schreiben mit `SO` den genauen Grund dazu. `SO <Runden-Id> k <Name>`: die Lootleitung hat es erlaubt oder selbst
+  entfernt, die Zeile beim Raidleiter geht weg.
 - **Einstellung** im Abschnitt "softres": `softres.changeWarn` "Melden, wenn jemand nach dem Wiederöffnen tauscht", an.
 - Kein Export, kein Einfügeblock. Neue Regel in `docs/DECISIONS.md`.
 
@@ -100,4 +104,5 @@ niemand mehr tauschen, der schon reserviert hat; er bekommt "Nur noch für Nachz
 ## Entscheidungen
 
 - 2026-12-23: Wunsch des Nutzers: "dass dann Raidlead gezeigt wird, falls jemand schummeln will und sein SR ändern will. Dass es dann aufploppt."
-  Die offenen Fragen sind noch nicht beantwortet.
+- 2026-12-23: "Passt, bauen" -> alle vier Fragen wie vorgeschlagen: "Nur Nachzügler" als erster Knopf; Lootleitung mit Knöpfen, Raidleiter nur
+  zum Ansehen; ein dazugenommenes SR ist "ergänzt" ohne Fenster; der Hinweis im SR-Fenster der Raider.

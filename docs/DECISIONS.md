@@ -7841,3 +7841,15 @@ Verzauberungen aus Raids, die Forever noch nicht geöffnet hat; "Oberster Zauber
 **Durchgesetzt durch:** `tools/tests/test_build_enchants.py::test_each_source_is_judged_on_its_own`,
 `tools/tests/test_build_enchants.py::test_what_only_a_strike_does`, `tools/tests/test_build_enchants.py::test_the_shipped_status`,
 `tests/test_enchant_available.lua`.
+
+## D-270 SR-Runde wieder geöffnet: Tausche fallen auf, statt verboten zu sein
+**Datum:** 2026-12-23 (Nutzer: "dass dann Raidlead gezeigt wird, falls jemand schummeln will und sein SR ändern will"; F-360, Spec
+`docs/specs/2026-12-23-sr-aenderung-nach-schluss.md`, "Passt, bauen")
+- **Zwei Wege beim Wiederöffnen:** "Nur Nachzügler" (wer schon reserviert hatte, kann nichts mehr ändern) oder "Alle". Bei "Alle" merkt sich die Lootleitung den Stand
+  und zeigt jeden Tausch in einem Fenster; nur sie kann ihn erlauben oder zurücksetzen. Von selbst wird nichts zurückgesetzt.
+- **Wer es sieht:** die Lootleitung und der Raidleiter (ohne Knöpfe), sonst niemand, nichts im Raidchat. Jeder Client rechnet selbst aus den Einträgen, die er ohnehin
+  hört: es gibt keine Nachricht "X hat getauscht", die jemand fälschen könnte. In einer verdeckten Runde sieht es nur die Lootleitung.
+- **Nur mehr ist kein Tausch:** wer noch eine freie Reservierung nutzt, steht in der Übersicht als "ergänzt", ohne Fenster.
+- **Eigene Nachricht `SO`:** ältere Versionen verwerfen ein `SS` mit einem unbekannten neunten Feld und ein `SA` mit einem neuen Ergebnis. Eine unbekannte Nachricht
+  überhören sie, für sie ist die Runde einfach offen; die Regel setzt die Lootleitung durch.
+**Durchgesetzt durch:** `tests/test_softres_reopen.lua`, `tests/test_softres_reopen_review.lua`, `tests/test_softres_round_window.lua`.

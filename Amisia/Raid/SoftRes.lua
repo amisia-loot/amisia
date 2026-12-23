@@ -484,6 +484,21 @@ function ns.MigrateSoftRes(DB)
         else
             r.dup, r.hidden, r.open, r.over = r.dup == true or nil, r.hidden == true or nil, r.open == true or nil, nil
             if not num(r.ends) then r.ends = nil end
+            -- F-360: the stand kept when the round was opened again; a damaged one goes, the round stays
+            local base
+            if num(r.reopened) and type(r.base) == "table" then
+                base = {}
+                for name, items in pairs(r.base) do
+                    local list = {}
+                    for _, id in ipairs(type(items) == "table" and items or {}) do
+                        id = tonumber(id)
+                        if id and id >= 1 and id <= 9999999 and id % 1 == 0 and #list < 5 then list[#list + 1] = id end
+                    end
+                    table.sort(list)
+                    if type(name) == "string" and #name <= 48 and #list > 0 then base[name] = list end
+                end
+            end
+            r.base, r.reopened, r.late = base, base and r.reopened or nil, base and next(base) ~= nil and r.late == true or nil
             -- F-311: the host's own items of the round.
             local extra, seen = {}, {}
             for _, id in ipairs(type(r.extra) == "table" and r.extra or {}) do
@@ -812,6 +827,18 @@ function ns.RenameReserve(from, to, remember)
                 t[k] = nil
             end
         end
+    end
+    -- F-360: the stand kept in the own round goes by the new name too
+    local base = type(sr.round) == "table" and sr.round.base
+    if type(base) == "table" then
+        local items, keys = {}, {}
+        for k in pairs(base) do if k:lower() == lowFrom or k:lower() == lowTo then keys[#keys + 1] = k end end
+        for _, k in ipairs(keys) do
+            for _, id in ipairs(base[k]) do items[#items + 1] = id end
+            base[k] = nil
+        end
+        table.sort(items)
+        if #items > 0 then base[to] = items end
     end
     if remember and AmisiaDB then
         AmisiaDB.srAliases = AmisiaDB.srAliases or {}
@@ -1581,6 +1608,8 @@ ns.RegisterSettings{ key = "softres", label = L["Soft-Reserves"], order = 27, gr
       tip = L["Nur als Lootleitung, per Flüsterung."] },
     { key = "softres.roundOpen", type = "toggle", label = L["SR-Fenster beim Start einer Runde öffnen"], default = true, forever = true,
       tip = L["Startet die Lootleitung eine SR-Runde, geht das Fenster zum Reservieren auf (im Kampf erst danach)."] },
+    { key = "softres.changeWarn", type = "toggle", label = L["Melden, wenn jemand nach dem Wiederöffnen tauscht"], default = true, forever = true,
+      tip = L["Als Lootleitung oder Raidleiter: Ein Fenster zeigt, wer schon reserviert hatte und nach \"SRs wieder öffnen\" etwas anderes nimmt."] },
     { key = "softres.roundChat", type = "toggle", label = L["Mit !sr [Item] reservieren lassen"], default = true, officer = true, forever = true,
       tip = L["Solange deine SR-Runde offen ist, reserviert '!sr [Item]' per Flüstern, '!sr weg [Item]' nimmt zurück."] },
     { key = "softres.share", type = "toggle", label = L["Liste mit dem Raid teilen"], default = true, officer = true,

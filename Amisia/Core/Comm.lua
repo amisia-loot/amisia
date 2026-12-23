@@ -449,6 +449,11 @@ local VALID = {
         and isNum(f[3], 1, 5) and isFlags(f[4], "dh") and (f[5] == "-" or isNum(f[5], 1, 4e9))
         and (f[6] == "o" or f[6] == "c" or f[6] == "x") and (f[7] == "-" or isHex(f[7], 16)) and isNum(f[8], 0, 9999)
         and (f[9] == nil or (f[6] == "x" and f[9] == "d")) end,
+    -- SO <round id> <l|r> <n> (F-360): the round is open again, l only for those without a reservation, n counts the reopenings; <k> <name>: what this raider has
+    -- now is fine (the host allowed it or took it himself). A message of its own: an older
+    -- client refuses any further field of SS or result of SA, this one it does not know and passes over
+    SO = function(f) return #f >= 2 and isNum(f[1], 1, 4e9) and ((f[2] == "l" or f[2] == "r") and (f[3] == nil or isNum(f[3], 1, 9999))
+        or f[2] == "k" and type(f[3]) == "string" and #f[3] >= 1 and #f[3] <= 48 and not f[3]:find("[%d,;:=|%c]")) end,
     SW = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "+" or f[2] == "-" or f[2] == "n" or f[2] == "?")
         and isNum(f[3], 0, 9999999) end,
     SA = function(f) return #f >= 6 and isNum(f[1], 1, 4e9) and isNum(f[2], 0, 9999999) and isNum(f[3], 0, 8) and isNum(f[4], 0, 5)

@@ -71,8 +71,16 @@ assert(f.window.tint == NS.Theme.YELLOW_BUTTON and f.round.tint == NS.Theme.GREE
 -- closing and ending from the window
 F.close:Click()
 assert(has(F.state:GetText(), "Geschlossen") and F.reopen:IsShown() and not F.close:IsShown())
+-- F-360: the button asks for whom; only the choice opens the round
 F.reopen:Click()
-assert(F.close:IsShown())
+assert(AmisiaMenu:IsShown() and F.reopen:IsShown(), "still closed")
+assert(has(AmisiaMenu.buttons[2].label:GetText(), "Nur Nachzügler") and has(AmisiaMenu.buttons[3].label:GetText(), "Alle"), "for whom")
+AmisiaMenu.buttons[3]:Click()
+assert(F.close:IsShown() and not AmisiaDB.softres.round.late, "open for all")
+F.close:Click()
+F.reopen:Click()
+AmisiaMenu.buttons[2]:Click()
+assert(F.close:IsShown() and AmisiaDB.softres.round.late == true and has(F.state:GetText(), "Nachzügler"), "only late joiners")
 
 -- a second start with a list: "keep" offered and on
 R.Finish()

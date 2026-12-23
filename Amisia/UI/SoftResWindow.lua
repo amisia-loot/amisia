@@ -256,6 +256,9 @@ local RAIDER_STATE = {
     none = { GREY, L["will nichts reservieren"] }, open = { RED, L["noch nichts reserviert"] },
 }
 
+-- F-360: behind the state for the host and the raid leader, after the round was opened again
+local CHANGE_TEXT = { swap = RED .. " · " .. L["geändert"] .. "|r", added = GREY .. " · " .. L["ergänzt"] .. "|r" }
+
 -- a row of the view "Raider": the class icon, the name in class colour, how far the raider is
 local function fillRaider(r, e)
     W.SetClassIcon(r.icon.tex, e.class)
@@ -263,7 +266,7 @@ local function fillRaider(r, e)
     W.SetBorderColor(r.icon.edges, 0.3, 0.3, 0.3, 1)
     r.name:SetText(ns.ClassColored(e.name, e.class))
     local st = RAIDER_STATE[e.state] or RAIDER_STATE.open
-    r.who:SetText(st[1] .. st[2]:format(e.n, e.max or 0) .. "|r")
+    r.who:SetText(st[1] .. st[2]:format(e.n, e.max or 0) .. "|r" .. (e.change and CHANGE_TEXT[e.change] or ""))
     r.act:Hide()
     r.back:Hide()
 end
@@ -316,6 +319,8 @@ local function stateText(v)
         parts[#parts + 1] = ORANGE .. L["Lootleitung nicht erreichbar"] .. "|r"
     elseif not v.open then
         parts[#parts + 1] = ORANGE .. L["Geschlossen"] .. "|r"
+    elseif v.locked then
+        parts[#parts + 1] = ORANGE .. L["Nur noch für Nachzügler"] .. "|r"
     elseif v.left == nil then
         parts[#parts + 1] = GREY .. L["wartet auf die Lootleitung ..."] .. "|r"
     elseif v.none and #v.mine == 0 then
@@ -338,6 +343,8 @@ local function barText(v)
         text = ORANGE .. L["nicht erreichbar"] .. "|r"
     elseif not v.open then
         text = ORANGE .. L["Geschlossen"] .. "|r"
+    elseif v.locked and not v.host then
+        text = ORANGE .. L["Nur noch für Nachzügler"] .. "|r"
     elseif v.host then
         local raiders, done = R.Raiders(v)
         text = raiders and L["Raider (%d/%d)"]:format(done, #raiders)
@@ -380,6 +387,7 @@ local function refresh()
     W.Row(F, { F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
         { point = "BOTTOMRIGHT", right = true, shown = true })
     if not v then
+        F.hint:SetText("")
         F.cats:SetItems({})
         F.items:SetItems({})
         F.empty:SetText("")
@@ -388,9 +396,11 @@ local function refresh()
     if v.result and v.result.t ~= F.shownResult then
         F.shownResult = v.result.t
         local text = RESULT_TEXT[v.result.res]
+        if v.result.res == RES.CLOSED and v.late then text = L["Die SR-Runde ist nur noch für Nachzügler offen; deine Reservierung steht."] end
         if text and v.result.res == RES.FULL then text = text:format(#v.mine, v.max or 0) end
         showResult(text and (ORANGE .. text .. "|r") or "")
     end
+    F.hint:SetText(v.reopened and not v.late and not v.host and (GREY .. L["Wieder geöffnet: Änderungen sieht die Lootleitung."] .. "|r") or "")
     local cats = categories(v)
     -- a view that went (a hidden round, an empty search) falls back to the own SRs
     local found = chosen.kind == "raiders"
@@ -399,8 +409,10 @@ local function refresh()
     F.cats:SetItems(cats)
     local rows = {}
     if chosen.kind == "raiders" then
+        local kindOf = ns.SRWatch and ns.SRWatch.Kinds() or nil
         for _, e in ipairs(raiders or {}) do
-            rows[#rows + 1] = { raider = true, name = e.name, class = e.class, n = e.n, max = v.max, state = e.state }
+            rows[#rows + 1] = { raider = true, name = e.name, class = e.class, n = e.n, max = v.max, state = e.state,
+                change = kindOf and kindOf(e.name) or nil }
         end
         F.items:SetItems(rows)
         F.empty:SetText("")
@@ -409,7 +421,7 @@ local function refresh()
     for _, id in ipairs(itemIds(v)) do
         local mineN = R.MineCount(v, id)
         rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, pending = v.pending and v.pending[id] ~= nil,
-            open = v.open, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
+            open = v.open and not v.locked, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
             hard = v.hard and v.hard[id] and true or nil }
     end
     F.items:SetItems(rows)
@@ -545,6 +557,9 @@ local function build()
     F.empty:SetPoint("TOPLEFT", S.ITEM_X + 8, S.ITEM_Y - 12)
     F.empty:SetPoint("RIGHT", -(pad + T.SCROLL_ROOM), 0)
 
+    -- F-360: said beforehand to the raiders of a round opened again
+    F.hint = W.Text(F, T.FONT.hint)
+    F.hint:SetPoint("BOTTOMLEFT", pad, S.HINT_LINE_Y)
     F.result = W.Text(F, T.FONT.text, nil, true)
     F.result:SetPoint("BOTTOMLEFT", pad, S.RESULT_Y)
     F.result:SetPoint("RIGHT", -pad, 0)
@@ -565,7 +580,16 @@ local function build()
             R.Close()
         end
     end)
-    F.reopen = W.Button(F, L["SRs wieder öffnen"], 110, function() R.Reopen() end)
+    -- F-360: for whom; only the click on an entry opens the round
+    F.reopen = W.Button(F, L["SRs wieder öffnen"], 110, function(self)
+        W.Menu(self, {
+            { L["Für wen wieder öffnen?"], head = true },
+            { L["Nur Nachzügler"], function() R.Reopen(true) end,
+              tip = L["Wer schon reserviert hat, kann nichts mehr ändern. Neue Raider und alle ohne Reservierung können noch."] },
+            { L["Alle"], function() R.Reopen() end,
+              tip = L["Jeder kann ändern. Tauscht jemand, der schon reserviert hatte, zeigt Amisia es dir."] },
+        })
+    end)
     -- a wrong raid chosen: the round goes, the list before comes back, the start window opens again
     F.cancel = W.FramedLink(F, L["Abbrechen##SR"], function()
         local v = R.View()
@@ -624,6 +648,12 @@ end
 
 -- The menu "Übergeben...": who of the group or raid can take the round (class colour, why: raid leader, master looter, officer), then in grey who might but has no or an old Amisia.
 local ROLE = { leader = L["Raidleiter"], master = L["Plündermeister"], officer = L["Offizier"] }
+-- F-360: swaps not decided yet stay behind; the question before a handover says so ("": none).
+local function openChanges()
+    local open = ns.SRWatch and #ns.SRWatch.Rows() or 0
+    return open > 0 and "\n" .. L["Noch nicht entschiedene SR-Änderungen: %d. Sie gelten danach."]:format(open) or ""
+end
+
 function RW.HandoverMenu()
     local entries = { { ns.HomeRaid() and L["Aus dem Raid kann übernehmen:"] or L["Aus der Gruppe kann übernehmen:"], head = true } }
     local others, n = {}, 0
@@ -631,9 +661,14 @@ function RW.HandoverMenu()
         if e.ok then
             n = n + 1
             entries[#entries + 1] = { ns.ClassColored(e.name, e.class) .. GREY .. " · " .. ROLE[e.role] .. "|r", function()
-                local ok, why = R.Handover(e.name)
-                if not ok and why then showResult(RED .. why .. "|r") end
-                RW.Refresh()
+                local function go()
+                    local ok, why = R.Handover(e.name)
+                    if not ok and why then showResult(RED .. why .. "|r") end
+                    RW.Refresh()
+                end
+                local open = openChanges()
+                if open == "" then return go() end
+                W.Confirm(L["SR-Runde übergeben"], L["Die SR-Runde an %s übergeben?"]:format(e.name) .. open, L["Übergeben"], go)
             end }
         elseif #others < S.GIVE_OTHERS then
             others[#others + 1] = { e.name .. " · " .. ROLE[e.role] .. " · "
@@ -650,7 +685,8 @@ end
 
 -- F-317: the question when a new leader also leads the loot, and the one to the new host.
 function RW.AskHandover(name)
-    W.Confirm(L["SR-Runde übergeben"], L["%s führt jetzt die Gruppe und den Loot. Die SR-Runde an %s übergeben?"]:format(name, name),
+    local text = L["%s führt jetzt die Gruppe und den Loot. Die SR-Runde an %s übergeben?"]:format(name, name)
+    W.Confirm(L["SR-Runde übergeben"], text .. openChanges(),
         L["Übergeben"], function()
             local ok, why = R.Handover(name)
             if not ok and why then ns.msg(why) end

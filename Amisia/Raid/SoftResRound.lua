@@ -387,6 +387,30 @@ local function reservers(sr)
     return n
 end
 
+-- F-360: who had reserved what when the round was opened again: { [name] = { item, ... sorted } }, from entries { [item] = { names } }.
+local function snapshot(items)
+    local base = {}
+    for item, names in pairs(items) do
+        for _, n in ipairs(names) do
+            base[n] = base[n] or {}
+            table.insert(base[n], item)
+        end
+    end
+    for _, list in pairs(base) do table.sort(list) end
+    return base
+end
+
+-- The entry of name in such a stand: its spelling there and the items, or nil.
+local function baseOf(base, name)
+    if type(base) ~= "table" or not name then return nil end
+    if base[name] then return name, base[name] end
+    local roster = ns.GroupRoster()
+    for n, items in pairs(base) do
+        if ns.SameNameIn(n, name, roster) then return n, items end
+    end
+    return nil
+end
+
 local function hosted()
     local sr = AmisiaDB and AmisiaDB.softres
     if not sr or sr.from or type(sr.round) ~= "table" then return nil, nil end
@@ -421,6 +445,17 @@ local function flags(round)
     return f ~= "" and f or "-"
 end
 
+-- F-360: tells that the round is open again, for whom, and the how many-eth time (a new number: a new stand to compare with).
+-- Goes with every SS, so a lost one is made up for (target: one asker by whisper, else the group).
+local function sendSO(round, target)
+    if not round.reopened or not isOpen(round) then return end
+    local channel = target and "WHISPER" or chan()
+    if channel then
+        ns.CommSend("SO", { tostring(round.id), round.late and "l" or "r", tostring(round.reopened) }, channel, target,
+            { ttl = 60, key = not target and "SO" or nil })
+    end
+end
+
 local function sendSS(force)
     local round, sr = hosted()
     local channel = chan()
@@ -445,6 +480,7 @@ local function sendSS(force)
     if ns.CommSend("SS", fields, channel, nil, { ttl = 30, key = "SS" }) then
         lastSS = { t = t, sig = sig }
         stats.ss = stats.ss + 1
+        sendSO(round)
     end
 end
 
@@ -673,12 +709,23 @@ function R.Close(quiet)
     return true
 end
 
-function R.Reopen()
-    local round = hosted()
+-- Opens the closed round again (F-360): what everybody has now is kept as round.base, so a swap afterwards shows (Raid/SoftResWatch.lua).
+-- late: only for those without a reservation; who has one can change nothing any more.
+function R.Reopen(late)
+    local round, sr = hosted()
     if not round or round.open or round.over then return false end
     round.open, round.ends = true, nil
-    sayRaid(L["SR-Runde wieder offen: '/amisia sr fenster' oder '!sr [Item]' an %s."]:format(me() or "?"),
-        ("SR round open again: '/amisia sr window' or whisper '!sr [item]' to %s."):format(me() or "?"))
+    round.base = snapshot(hostItems(sr))
+    round.reopened = (tonumber(round.reopened) or 0) + 1
+    round.late = late and next(round.base) ~= nil and true or nil
+    local who = me() or "?"
+    if round.late then
+        sayRaid(L["SR-Runde wieder offen, nur für Nachzügler: '/amisia sr fenster' oder '!sr [Item]' an %s."]:format(who),
+            ("SR round open again, only for late joiners: '/amisia sr window' or whisper '!sr [item]' to %s."):format(who))
+    else
+        sayRaid(L["SR-Runde wieder offen: '/amisia sr fenster' oder '!sr [Item]' an %s."]:format(who),
+            ("SR round open again: '/amisia sr window' or whisper '!sr [item]' to %s."):format(who))
+    end
     sendSS(true)
     ns.Fire("SRROUND", "state")
     if ns.Refresh then ns.Refresh() end
@@ -766,6 +813,8 @@ end
 
 local function apply(sr, round, name, op, item)
     if not isOpen(round) then return RES.CLOSED end
+    -- open again only for late joiners (F-360): who had reserved is done
+    if round.late and baseOf(round.base, name) then return RES.CLOSED end
     if op == "n" then
         if holds(sr, name) > 0 then return RES.OK end
         round.none = round.none or {}
@@ -840,6 +889,7 @@ ns.CommOn("SW", function(sender, f)
         sendSA(sender, round, sr, name, 0, RES.OK, math.max(0, round.max - #mine), mine)
         sendSH(sr, round, "WHISPER", sender)
         sendSX(round, "WHISPER", sender)
+        sendSO(round, sender)
         if not round.hidden then sendSI(sr, round, ns.SortedKeys(sr.byItem), "WHISPER", sender, true) end
         return
     end
@@ -887,6 +937,8 @@ function R.Chat(sender, rest, who)
         text = CHAT_TEXT[res]:format(#mine, round.max)
     elseif res == RES.DUP or res == RES.NOTRES or res == RES.HARD then
         text = CHAT_TEXT[res]:format(chatLink(item))
+    elseif res == RES.CLOSED and round.late and isOpen(round) then
+        text = L["Amisia: Die SR-Runde ist nur noch für Nachzügler offen; deine Reservierung steht."]
     else
         text = CHAT_TEXT[res] or CHAT_TEXT[RES.CLOSED]
     end
@@ -923,6 +975,23 @@ local function ask()
     if not view or (askedAt and now() - askedAt < ASK_GAP) then return end
     askedAt = now()
     ns.CommSend("SW", { tostring(view.id), "?", "0" }, "WHISPER", view.host, { ttl = 30 })
+end
+
+-- Whether the entries here are the host's (a hidden round: whether the own ones are known).
+local function whole()
+    if view.hidden then return view.left ~= nil end
+    return not view.hash or view.hash == viewHash()
+end
+
+-- The own copy of the stand at the reopening (F-360), once the entries are whole.
+local function takeBase()
+    if not view or not view.baseDue or not view.open or not whole() then return end
+    view.base, view.baseDue = snapshot(view.items), nil
+end
+
+-- Open again only for late joiners, and this raider had reserved. Without a sure stand not: the host decides then.
+local function viewLocked()
+    return view.open and view.mode == "l" and #view.mine > 0 and baseOf(view.base, me()) ~= nil
 end
 
 local function deriveMine()
@@ -1012,8 +1081,10 @@ ns.CommOn("SS", function(sender, f)
         view.ends = tonumber(f[5])
         local wasOpen = view.open
         view.open = f[6] == "o"
+        if not view.open then view.mode, view.sawClosed = nil, true end
         view.hash, view.count, view.heard = f[7] ~= "-" and f[7] or nil, tonumber(f[8]) or 0, now()
         if fresh then askedAt = nil end
+        takeBase()
         deriveMine()
         if fresh then
             checkLater(2, 12)
@@ -1049,6 +1120,41 @@ ns.CommOn("SA", function(sender, f)
     end
     ns.Fire("SRROUND", "view")
 end)
+
+ns.CommOn("SO", function(sender, f)
+    if not view or not fromHost(sender) or tonumber(f[1]) ~= view.id then return end
+    if f[2] == "k" then
+        local key = baseOf(view.base, f[3])
+        if not key then return end
+        local stand = snapshot(view.items)
+        local _, items = baseOf(stand, key)
+        view.base[key] = items
+        ns.Fire("SRROUND", "list")
+        return
+    end
+    if not view.open then return end
+    view.mode = f[2]
+    local n = tonumber(f[3]) or 1
+    if view.reopened ~= n then
+        view.reopened, view.base, view.baseDue = n, nil, nil
+        if f[2] == "r" then
+            view.baseDue = true
+            takeBase()
+        elseif view.sawClosed and whole() then
+            -- only a stand seen while closed: later it may hold the entry of a late joiner, who would be locked out of his own
+            view.base = snapshot(view.items)
+        end
+        view.sawClosed = nil
+    end
+    ns.Fire("SRROUND", "view")
+end)
+
+-- The raid leader's side of R.Compared: from the entries he hears.
+function R.ComparedHeard()
+    if not view or view.hidden or not view.base then return nil end
+    if not ns.HomeGroup() or ns.Plain(UnitIsGroupLeader("player")) ~= true then return nil end
+    return { base = view.base, now = snapshot(view.items), host = false, id = view.id }
+end
 
 ns.CommOn("SH", function(sender, f)
     if not view or not fromHost(sender) or tonumber(f[1]) ~= view.id then return end
@@ -1087,6 +1193,7 @@ ns.CommOn("SI", function(sender, f)
             view.items[id] = #list > 0 and list or nil
         end
     end
+    takeBase()
     deriveMine()
     for id, p in pairs(view.pending) do
         local n = R.MineCount(view, id)
@@ -1106,6 +1213,7 @@ function R.Request(op, item)
     end
     if not view then return nil, L["Keine SR-Runde."] end
     if not view.open then return nil, L["Die SR-Runde ist geschlossen."] end
+    if viewLocked() then return nil, L["Die SR-Runde ist nur noch für Nachzügler offen; deine Reservierung steht."] end
     if op == "+" and item and view.hard and view.hard[item] then return false, RES.HARD end
     if ns.CommHeld() then return nil, L["Im Bosskampf nicht möglich."] end
     local ok, why = ns.CommSend("SW", { tostring(view.id), op, tostring(item or 0) }, "WHISPER", view.host, { ttl = 20 })
@@ -1134,6 +1242,108 @@ function R.Absent()
     return names, n
 end
 
+-- The host allowed or took something himself: the raid leader's own copy of the stand follows for this raider, once the entries
+-- of the moment are out (SI a second after a change).
+local function tellFollow(round, key)
+    if round.hidden then return end
+    C_Timer.After(3, function()
+        local now_ = hosted()
+        if now_ and now_ == round and chan() then ns.CommSend("SO", { tostring(round.id), "k", key }, chan(), nil, { ttl = 60 }) end
+    end)
+end
+
+-- The host takes an item from a raider himself: that is no swap, the kept stand follows (F-360).
+local function followBase(round, item, name)
+    local key, items = baseOf(round.base, name)
+    if not key then return end
+    tellFollow(round, key)
+    local known
+    for i, id in ipairs(items) do
+        if id == item then table.remove(items, i); known = true; break end
+    end
+    -- the item he had swapped to: the host has decided, what is left is fine
+    if not known then items = itemsOf(AmisiaDB.softres, name) end
+    round.base[key] = #items > 0 and items or nil
+end
+
+-- A raider who left and was taken out.
+local function dropBase(round, name)
+    local key = baseOf(round.base, name)
+    if not key then return end
+    round.base[key] = nil
+    tellFollow(round, key)
+end
+
+-- In a hidden round nobody hears an SI: the raider whose entries the host changed gets his own.
+local function tellHidden(round, sr, name)
+    if not round.hidden or (me() and ns.SameName(name, me())) then return end
+    for _, n in ipairs(ns.GroupRoster()) do
+        if ns.SameNameIn(name, n, ns.GroupRoster()) then
+            local mine = itemsOf(sr, n)
+            sendSA(n, round, sr, n, 0, RES.OK, math.max(0, round.max - #mine), mine)
+            return
+        end
+    end
+end
+
+R.StandOf = baseOf
+
+-- The stand to compare with (F-360): { base, now (both { [name] = { item, ... } }, R.StandOf), host } for the host of a round opened again, and for the raid
+-- leader who hears it (nothing in a hidden round: he does not know the entries); nil for everybody else.
+function R.Compared()
+    local round, sr = hosted()
+    if round then
+        if not round.reopened or round.over or type(round.base) ~= "table" then return nil end
+        return { base = round.base, now = snapshot(hostItems(sr)), host = true, id = round.id }
+    end
+    return R.ComparedHeard and R.ComparedHeard() or nil
+end
+
+-- "Erlauben": what the raider has now counts from here on.
+function R.Permit(name)
+    local round, sr = hosted()
+    local key = round and baseOf(round.base, name)
+    if not key then return false end
+    local now_ = itemsOf(sr, name)
+    round.base[key] = #now_ > 0 and now_ or nil
+    tellFollow(round, key)
+    ns.Fire("SRROUND", "list")
+    return true
+end
+
+-- "Zurücksetzen": the raider gets back what he had when the round was opened again; a hard reserve of today stays out. Returns
+-- true and the items left out.
+function R.ResetTo(name)
+    local round, sr = hosted()
+    local key, old = baseOf(round and round.base, name)
+    if not key then return false end
+    local touched, left = {}, {}
+    for _, item in ipairs(itemsOf(sr, name)) do
+        if removeOne(sr, item, name) then touched[item] = true end
+    end
+    for _, item in ipairs(old) do
+        if ns.HardReserveOf(item) then
+            left[#left + 1] = item
+        else
+            addOne(sr, item, key)
+            touched[item] = true
+        end
+    end
+    for n in pairs(round.none or {}) do
+        if ns.SameNameIn(n, name, ns.GroupRoster()) then round.none[n] = nil end
+    end
+    local back = itemsOf(sr, name)
+    round.base[key] = #back > 0 and back or nil
+    for _, item in ipairs(ns.SortedKeys(touched)) do changed(sr, item) end
+    tellFollow(round, key)
+    tellHidden(round, sr, name)
+    if not (me() and ns.SameName(name, me())) then
+        ns.Say(L["Amisia: Die Lootleitung hat deine Reservierung auf den Stand vor dem Wiederöffnen gesetzt."], "WHISPER", key, { ttl = 120 })
+    end
+    for _, item in ipairs(left) do ns.msg(L["%s ist jetzt eine Hard-Reserve und bleibt weg."]:format(chatLink(item))) end
+    return true, left
+end
+
 function R.RemoveAbsent()
     local round, sr = hosted()
     if not round then return 0 end
@@ -1142,6 +1352,7 @@ function R.RemoveAbsent()
         for _, item in ipairs(itemsOf(sr, name)) do
             if removeOne(sr, item, name) then
                 n = n + 1
+                dropBase(round, name)
                 changed(sr, item)
             end
         end
@@ -1152,7 +1363,9 @@ end
 function R.Remove(item, name)
     local round, sr = hosted()
     if not round or not removeOne(sr, item, name) then return false end
+    followBase(round, item, name)
     changed(sr, item)
+    tellHidden(round, sr, name)
     ns.Say(L["Amisia: Die Lootleitung hat deine Reservierung %s entfernt."]:format(chatLink(item)), "WHISPER", name, { ttl = 120 })
     return true
 end
@@ -1167,7 +1380,9 @@ function R.View()
                  ends = round.ends, open = isOpen(round), items = hostItems(sr), mine = mine,
                  left = math.max(0, round.max - #mine), none = round.none and round.none[me() or ""] or false, pending = {},
                  count = tonumber(sr.count) or 0, reservers = reservers(sr), noneCount = ns.Count(round.none or {}),
-                 hard = type(sr.hard) == "table" and sr.hard or {}, extra = round.extra or {} }
+                 hard = type(sr.hard) == "table" and sr.hard or {}, extra = round.extra or {},
+                 reopened = round.reopened and isOpen(round) or false, late = round.late and isOpen(round) or false,
+                 locked = round.late and baseOf(round.base, me()) ~= nil or false }
     end
     if not view then return nil end
     local t = now()
@@ -1178,7 +1393,9 @@ function R.View()
     local stale = open and view.heard and t - view.heard > SS_OPEN_EVERY * 2.5 or false
     return { host = false, stale = stale, hostName = view.hostName, key = view.key, max = view.max, dup = view.dup, hidden = view.hidden,
              ends = view.ends, open = open, items = view.items, mine = view.mine, left = view.left, none = view.none,
-             pending = view.pending, result = view.result, count = view.count, hard = view.hard or {}, extra = view.extra or {} }
+             pending = view.pending, result = view.result, count = view.count, hard = view.hard or {}, extra = view.extra or {},
+             reopened = open and view.mode ~= nil, late = open and view.mode == "l",
+             locked = open and viewLocked() or false }
 end
 
 -- The group's members and how far each is with the shown round (host: everyone; raider: from the entries, not in a hidden
@@ -1369,6 +1586,7 @@ function R.Handover(name)
     ns.CommSend("SG", { tostring(round.id), tostring(offerNo), "o", round.key, tostring(round.max), flags(round),
         round.ends and tostring(round.ends) or "-", isOpen(round) and "o" or "c", hashOf(hostItems(sr), sr.hard, round.extra),
         tostring(math.min(tonumber(sr.count) or 0, 9999)) }, "WHISPER", name, { ttl = OFFER_FOR })
+    sendSO(round, name)   -- F-360: he goes on with the same rule
     sendGive(round, sr)
     ns.msg(L["SR-Runde an %s angeboten, warte auf die Antwort."]:format(name))
     ns.Fire("SRROUND", "state")
@@ -1521,6 +1739,14 @@ function R.BecomeHost(t)
     sr.round = { id = t.id, key = t.key, max = t.max, dup = fl:find("d", 1, true) and true or nil,
                  hidden = fl:find("h", 1, true) and true or nil, ends = t.ends, open = t.open or nil, none = t.none,
                  extra = #t.extra > 0 and t.extra or nil }
+    -- F-360: a round that was open again stays that for its new host; he compares with what he took over
+    local mode = view and view.id == t.id and view.mode
+    if mode and t.open then
+        local held = mode == "l" and view.base
+        sr.round.base = held or snapshot(hostItems(sr))
+        sr.round.reopened = (view.reopened or 1) + (held and 0 or 1)
+        sr.round.late = mode == "l" and next(sr.round.base) ~= nil and true or nil
+    end
     sr.hidden = sr.round.hidden
     AmisiaDB.softres = sr
     prevList, lastSS, hashCache, handedTo = nil, nil, nil, nil

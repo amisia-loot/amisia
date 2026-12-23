@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-360 SR-Runde wieder geöffnet: Tausche fallen auf
+- Version: 2.167.1
+- Status: gebaut
+- Braucht: Gruppe
+- Prüfung: Wenn du als Lootleitung die SR-Runde schließt und auf "SRs wieder öffnen" klickst, dann fragt ein Menü "Nur Nachzügler" oder "Alle"; erst die Auswahl öffnet die Runde.
+- Prüfung: Wenn du mit "Alle" öffnest und ein Raider, der schon reserviert hatte, ein anderes Item nimmt, dann geht bei dir "SRs nach dem Schließen geändert" auf, mit vorher -> jetzt; "Zurücksetzen" gibt ihm das alte zurück und er bekommt es geflüstert.
+- Prüfung: Wenn der Raidleiter jemand anders ist und Amisia hat, dann sieht er dasselbe Fenster ohne Knöpfe; andere Raider sehen es nicht.
+- Prüfung: Wenn du mit "Nur Nachzügler" öffnest, dann kann ein neuer Raider reservieren, und wer schon reserviert hatte, liest "nur noch für Nachzügler offen".
+- Notiz: Spec `docs/specs/2026-12-23-sr-aenderung-nach-schluss.md`, DECISIONS D-270. Braucht nach dem Update einen Neustart des Spiels (neue Dateien).
+
 ### F-359 Item-Werte täglich nachprüfen
 - Version: 2.167.0
 - Status: gebaut

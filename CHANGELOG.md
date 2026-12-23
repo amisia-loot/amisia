@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): swaps show after the SR round is opened again (F-360)
+
+    When you open a closed round again, choose "Late joiners only" or "Everyone". With everyone, a window shows the loot lead who had
+    reserved already and swapped, before and after, with "Set back" and "Allow"; the raid leader sees it too, without the buttons.
+    A free SR used later is only marked "added one" in the raider list. The option is in the Soft-Reserves settings.
+
 - fix(gear): the enchantment suggestions only name what one can have and what helps the spec (F-128)
 
     Enchantments of raids that are not open yet stood on top, such as Grand Sorcerer above Spell Power +30. Every recipe is now judged

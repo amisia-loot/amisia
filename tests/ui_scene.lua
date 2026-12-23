@@ -1614,6 +1614,14 @@ S.WINDOWS = {
         NS.SRRound.Window.Show()
         return AmisiaSRRoundFrame
     end },
+    -- swaps after opening again (F-360): both kinds of row, with the loot lead's actions
+    { key = "srchanges", view = "officer", open = function()
+        NS.SRWatch.Window.Show({
+            { name = "Vulo Sturmwind", class = "PRIEST", lost = { 18814 }, gained = { 18816 }, kind = "swap" },
+            { name = "Kim", class = "MAGE", lost = { 18814, 18816 }, gained = {}, kind = "swap" },
+        }, true)
+        return AmisiaSRChangesFrame
+    end },
     { key = "srhard", view = "officer", open = function()
         NS.SRRound.Window.ShowStart()
         AmisiaSRRoundStart.raid:SetValue("barrow")
