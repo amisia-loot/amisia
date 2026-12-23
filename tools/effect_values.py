@@ -413,16 +413,27 @@ def record_hash(*parts):
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()[:10]
 
 
+KINDS = ('items', 'sets', 'enchants')
+
+
+def empty_values():
+    return {'sim': CLI_VERSION, 'open': {}, 'builds': {}, 'items': {}, 'sets': {}, 'enchants': {}}
+
+
+def text_hash(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:6]
+
+
 def load_values(path=OUT):
     if os.path.exists(path):
         with open(path, encoding='utf-8') as fh:
             return json.load(fh)
-    return {'sim': CLI_VERSION, 'builds': {}, 'items': {}, 'sets': {}, 'enchants': {}}
+    return empty_values()
 
 
 def save_values(data, path=OUT):
     """One line per measured thing, so a diff reads."""
-    out = ['{', f'"sim": {json.dumps(data["sim"])},']
+    out = ['{', f'"sim": {json.dumps(data["sim"])},', f'"open": {json.dumps(data["open"], sort_keys=True)},']
     parts = []
     for key in ('builds', 'items', 'sets', 'enchants'):
         def order(k):
@@ -455,6 +466,9 @@ def item_jobs(sim, rows, effects, usable):
     for iid in sorted(effects):
         row = rows[iid]
         if row[3] < MIN_LEVEL or iid not in sim.items or SLOT.get(row[0]) is None:
+            continue
+        # an effect that works in some kind of area only: the measured fight stands in one, most do not
+        if sim.items[iid].get('areaTypes'):
             continue
         for b, (cls, _spec, _name, _unit, _how, weapons, dual) in enumerate(BUILDS):
             if not usable(cls, row, LEVEL) or not fits(row, weapons) or not has_class(row, cls):
@@ -545,8 +559,8 @@ class Session:
         self.sim, self.args = sim, args
         self.data = load_values(args.out)
         if self.data.get('sim') != CLI_VERSION:
-            self.data = {'sim': CLI_VERSION, 'builds': {}, 'items': {}, 'sets': {}, 'enchants': {}}
-        self.chars, self.lock, self.rows = {}, threading.Lock(), {}
+            self.data = empty_values()
+        self.chars, self.lock, self.rows, self.effects, self.siblings = {}, threading.RLock(), {}, {}, {}
 
     def char(self, b):
         """(character, its gear, damage of one point, hash) of a build; the point is measured once per version."""
@@ -589,8 +603,15 @@ class Session:
         return worn, bare, [fake]
 
     def set(self, _key, b, pieces, _off):
-        """The two sides of a set bonus: every piece of it against all but the last, which is a copy outside the set."""
+        """The two sides of a set bonus: every piece of it against all but the last, which is a copy outside the set. What else
+        of the set the character wears becomes a copy too, or another threshold would be measured."""
         worn = [dict(g) for g in self.char(b)[1]]
+        sid, fakes = self.sim.items[pieces[0]].get('setId'), []
+        for slot, g in enumerate(worn):
+            rec = self.sim.items.get(g.get('id'))
+            if rec and sid and rec.get('setId') == sid:
+                fakes.append(twin(rec, keep_set=False))
+                worn[slot] = dict(g, id=fakes[-1]['id'])
         for iid in pieces:
             slot = SLOT[self.rows[iid][0]]
             worn[slot] = {'id': iid}
@@ -599,7 +620,7 @@ class Session:
         bare = list(worn)
         fake = twin(self.sim.items[pieces[-1]], keep_set=False)
         bare[SLOT[self.rows[pieces[-1]][0]]] = {'id': fake['id']}
-        return worn, bare, [fake]
+        return worn, bare, list({f['id']: f for f in fakes + [fake]}.values())
 
     def enchant(self, key, b, slot, _off):
         worn = [dict(g) for g in self.char(b)[1]]
@@ -620,7 +641,7 @@ class Session:
     def go(self):
         import build_bis
         rows, effects, _gd = planner()
-        self.rows = rows
+        self.rows, self.effects = rows, effects
         jobs = []
         if self.args.only in (None, 'sets'):
             sets = [(int(sid), [(int(p[1]), p[2]) for p in s.b.values()], [int(i) for i in s['items'].values()])
@@ -632,12 +653,16 @@ class Session:
                                                             list(d['S'].values()))]
         if self.args.only in (None, 'items'):
             jobs += [('items', *j) for j in item_jobs(self.sim, rows, effects, build_bis.usable)]
+        everything, kinds = jobs, [self.args.only] if self.args.only else list(KINDS)
+        for j in jobs:
+            self.siblings.setdefault((j[0], j[1], j[4], BUILDS[j[2]][:2]), []).append(j)
         names = [b[2] for b in BUILDS]
-        if self.args.build:
-            jobs = [j for j in jobs if names[j[2]] in self.args.build]
         # the characters first, side by side: every job needs its own
         with concurrent.futures.ThreadPoolExecutor(self.args.workers) as pool:
             list(pool.map(self.char, sorted({j[2] for j in jobs})))
+        self.tidy(everything, kinds)
+        if self.args.build:
+            jobs = [j for j in jobs if names[j[2]] in self.args.build]
         todo = [j for j in jobs if not self.known(j) and not self.settled(j)]
         log(f'{len(jobs)} measurements, {len(jobs) - len(todo)} known, {len(todo)} to do')
         if self.args.limit:
@@ -651,9 +676,12 @@ class Session:
                 return None
             try:
                 res, h = self.measured(job)
-            except (SimError, subprocess.TimeoutExpired) as e:
-                res, h = {'none': 'error: ' + str(e)[:80]}, self.hash_of(job)
-            return dict(res, h=h)
+            except Exception as e:      # one bad measurement must not end a run of hours; it is tried again next time
+                res, h = {'none': f'error: {type(e).__name__} {str(e)[:80]}'}, self.hash_of(job)
+            res = dict(res, h=h)
+            if job[0] == 'items':
+                res['t'] = text_hash(effects[int(job[1])])
+            return res
 
         with concurrent.futures.ThreadPoolExecutor(self.args.workers) as pool:
             futures = {pool.submit(work, j): j for j in todo}
@@ -670,9 +698,12 @@ class Session:
                             save_values(self.data, self.args.out)
                             log(f'{done}/{len(todo)} after {(time.time() - t0) / 60:.1f} min')
             finally:
+                pool.shutdown(wait=True, cancel_futures=True)
                 with self.lock:
+                    self.tidy(everything, kinds)
                     save_values(self.data, self.args.out)
-        log(f'{done} measured in {(time.time() - t0) / 60:.1f} min, {len(todo) - done} left -> {self.args.out}')
+        left = {k: len(v) for k, v in self.data['open'].items() if v}
+        log(f'{done} measured in {(time.time() - t0) / 60:.1f} min; open: {left or "nothing"} -> {self.args.out}')
         return 0
 
     @staticmethod
@@ -687,22 +718,37 @@ class Session:
             return record_hash(self.char(b)[3], [self.sim.items[i] for i in what])
         return record_hash(self.char(b)[3], key, what)
 
-    def settled(self, job):
-        kind, key, b, _loc, off = job
-        spec = BUILDS[b][:2]
-        with self.lock:
-            rows = dict(self.data[kind].get(key, {}))
-        for i, other in enumerate(BUILDS):
-            if i != b and other[:2] == spec and i in self.chars:
-                r = rows.get(self.name_of(i, off))
-                if r and 'none' in r and not r['none'].startswith('error'):
-                    return True
-        return False
+    def result(self, job):
+        """The job's row when it still holds: the same character, item record and effect text, and no error; else None."""
+        kind, key, b, _what, off = job
+        r = self.data[kind].get(key, {}).get(self.name_of(b, off))
+        if not r or r.get('h') != self.hash_of(job) or r.get('none', '').startswith('error'):
+            return None
+        return r if kind != 'items' or r.get('t') == text_hash(self.effects[int(key)]) else None
 
     def known(self, job):
-        kind, key, b, _loc, off = job
-        r = self.data[kind].get(key, {}).get(self.name_of(b, off))
-        return bool(r) and r.get('h') == self.hash_of(job)
+        return self.result(job) is not None
+
+    def settled(self, job):
+        """Whether another character of the same spec already has no value for the same thing."""
+        kind, key, b, _what, off = job
+        return any('none' in (self.result(other) or {}) for other in self.siblings.get((kind, key, off, BUILDS[b][:2]), ())
+                   if other[2] != b)
+
+    def tidy(self, jobs, kinds):
+        """Drops what is measured no more (an effect that became plain stats, an item that left the planner) and notes what is
+        still open: build_bis.effect_worth gives nothing for an open one, half a spec would look too good."""
+        for kind in kinds:
+            keep = {}
+            for j in jobs:
+                if j[0] == kind:
+                    keep.setdefault(j[1], set()).add(self.name_of(j[2], j[4]))
+            rows = self.data[kind]
+            for key in list(rows):
+                rows[key] = {n: r for n, r in rows[key].items() if n in keep.get(key, ())}
+                if not rows[key]:
+                    del rows[key]
+            self.data['open'][kind] = sorted({j[1] for j in jobs if j[0] == kind and not self.known(j) and not self.settled(j)})
 
 
 if __name__ == '__main__':

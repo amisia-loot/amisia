@@ -2771,17 +2771,34 @@ EFFORT = {'V': 1, 'C': 2, 'A': 2, 'Q': 2, 'QSTEP': 1, 'D': 3, 'R': 8, 'W': 20, '
 EFFECT_VALUES = os.path.join(HERE, 'effect_values.json')
 
 
-def effect_worth(path=EFFECT_VALUES):
+def effect_worth(path=EFFECT_VALUES, fx=None, sets=None):
     """What effects are worth per spec (F-358, D-265) from tools/effect_values.json: {'SHAMAN/enh': {'u': 'AP', 'I': {item:
     points}, 'O': off hand, 'S': {set: {threshold: points}}, 'E': enchantments, 'EO': off hand}}. A spec with several
-    characters gets the smallest value, and none when one of those that can use the thing has none."""
+    characters gets the smallest value, and none when one of those that can use the thing has none. Nothing from another version
+    of the simulation than the tool's, nothing still open (a part of the characters measured), and with fx (item -> effect
+    text) and sets (as SET) nothing whose effect changed since or whose bonus is scored by its stats now."""
     if not path or not os.path.exists(path):
         return {}
     with open(path, encoding='utf-8') as fh:
         data = json.load(fh)
-    builds, out = data.get('builds') or {}, {}
+    import effect_values
+    if data.get('sim') != effect_values.CLI_VERSION:
+        log(f'effect values of the simulation {data.get("sim")}, not {effect_values.CLI_VERSION}: left out (build.py effects)')
+        return {}
+    builds, out, stale = data.get('builds') or {}, {}, 0
+    unscored = None if sets is None else {f'{sid}:{thr}' for sid, s in sets.items() for thr, text in s['b'] if not text} - {
+        f'{sid}:{thr}' for sid, s in sets.items() for thr, text in s['b'] if text}
     for kind, field in (('items', 'I'), ('sets', 'S'), ('enchants', 'E')):
+        still_open = set((data.get('open') or {}).get(kind) or ())
         for key, rows in (data.get(kind) or {}).items():
+            if key in still_open or (kind == 'sets' and unscored is not None and key not in unscored):
+                stale += 1
+                continue
+            if kind == 'items' and fx is not None:
+                want = effect_values.text_hash(fx.get(int(key), ''))
+                if any(r.get('t') != want for r in rows.values()):
+                    stale += 1
+                    continue
             per = {}
             for name, r in rows.items():
                 off = name.endswith(' OH')
@@ -2799,6 +2816,8 @@ def effect_worth(path=EFFECT_VALUES):
                     dest.setdefault('S', {}).setdefault(sid, {})[thr] = v
                 else:
                     dest.setdefault({'I': 'O', 'E': 'EO'}[field] if off else field, {})[int(key)] = v
+    if stale:
+        log(f'effect values: {stale} open or changed since they were measured, left out (build.py effects)')
     return out
 
 
@@ -2964,7 +2983,7 @@ def run(wago=WAGO, gamedata_path=GAMEDATA, measured_path=MEASURED, gear_path=GEA
     sim_base: the WoWSims download whose gear sets become SETS (None: none); set_names: ({item id: English name},
     {item id: item level}) for its .gear.siml files (gear_set_names). open_drops: f(npcs, items, whole) -> the community
     drop counts (tools/open_drops.py load(); None: no DROP_CHANCES).
-    worth: what effects are worth (effect_worth(); None: no FV).
+    worth: f(fx, sets) -> what effects are worth (effect_worth; None: no FV).
     picks_path: tools/bis_picks.json (None: no picks); a pick the checks refuse raises PickError
     before anything but the game data cache is written."""
     report = {}
@@ -3084,10 +3103,11 @@ def run(wago=WAGO, gamedata_path=GAMEDATA, measured_path=MEASURED, gear_path=GEA
         report['open_drops'] = drops.get('report')
     if not specs:
         write_if_changed(out_weights, render_weights(result, conv, info, raid, sims, gear_sets, drops))
+    worth = worth(fx, sets) if worth else {}
     write_if_changed(out_bis, render_bis(info, sc, sets, rp, dg, O, OT, OI, gd.get('missing') or [],
                                          f'{rate:.1%} of {checked} scanned items', picks,
                                          pick_rows(picks, gd, set(gear['I'])), fx, en, worth))
-    report['worth'] = {k: sum(len(v) for f, v in w.items() if f != 'u') for k, w in sorted((worth or {}).items())}
+    report['worth'] = {k: sum(len(v) for f, v in w.items() if f != 'u') for k, w in sorted(worth.items())}
     report['encounters'] = len(en)
     report.update({'sets': len(sets), 'sets_with_bonus': sum(1 for s in sets.values() if any(b[1] for b in s['b'])),
                    'rp': len(rp), 'dungeons': len(dg), 'boss_npcs': sum(len(v) for v in bosses.values()),
@@ -3162,7 +3182,7 @@ def main(argv=None):
         report, _ = run(wago=args.wago, measured_path=args.measured, sv_path=args.sv, att=att, picks_path=args.picks,
                         scan_path=args.scan_archive, sims=sims, sim_commit=wowsims_weights.commit_of(sim_base),
                         sim_base=sim_base if sims is not None else None, set_names=set_names, open_drops=drops,
-                        worth=effect_worth())
+                        worth=lambda fx, sets: effect_worth(fx=fx, sets=sets))
     except PickError as e:
         log(f'{os.path.relpath(args.picks, ROOT) if args.picks else "picks"} refused, nothing written: {e}')
         return 2

@@ -120,21 +120,22 @@ end
 -- Tooltip
 
 -- pick: the BiS pick the option is (Gear.Best's e.pick), shown with its note; its source stands in when the data knows none.
-local function showItemTooltip(owner, id, score, extra, pick)
+-- col, slotKey: the column and row the item stands in (default the chosen column): an effect's worth depends on both.
+local function showItemTooltip(owner, id, score, extra, pick, col, slotKey)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     local _, link = itemInfo(id)
     if link then
         GameTooltip:SetHyperlink(link)
     else
         GameTooltip:SetItemByID(id)
-        Gear.ScanTooltip(GameTooltip, id, owner, function() showItemTooltip(owner, id, score, extra, pick) end)
+        Gear.ScanTooltip(GameTooltip, id, owner, function() showItemTooltip(owner, id, score, extra, pick, col, slotKey) end)
     end
     GameTooltip:AddLine(" ")
     if pick and ns.BisPickText then
         GameTooltip:AddLine(ns.BisPickText(pick), 0.25, 1, 0.4, true)
     end
-    local o = opts(settings().col)
-    local fx = Gear.EffectNote(id, o.class, o.spec, o.level)
+    local o = opts(col or settings().col)
+    local fx = Gear.EffectNote(id, o.class, o.spec, o.level, Gear.WeaponPlace(slotKey, ns.BisGroup and ns.BisGroup(id)))
     if fx then GameTooltip:AddLine(fx, 0.6, 0.6, 0.6, true) end
     local srcs = Gear.Sources(id, o)
     if #srcs == 0 then srcs = Gear.Sources(id) end
@@ -286,7 +287,7 @@ local function buildOverview(parent)
                 if self.id then
                     local note
                     if self.slotKey == "MAINHAND" and self.plan == "2H" then note = L["Zweihänder schlägt Waffenhand + Schildhand."] end
-                    showItemTooltip(self, self.id, self.score, note, self.pick)
+                    showItemTooltip(self, self.id, self.score, note, self.pick, c, self.slotKey)
                 elseif self.note then
                     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                     GameTooltip:AddLine(self.note, 0.8, 0.8, 0.8, true)
@@ -400,7 +401,7 @@ local function buildList(parent)
         b.src = col(b, 326, 170, nil, T.FONT.text)
         b.score = col(b, 498, 40, nil, T.FONT.text)
         b.slotKey = slot.key
-        b:SetScript("OnEnter", function(self) if self.id then showItemTooltip(self, self.id, self.value, self.note, self.pick) end end)
+        b:SetScript("OnEnter", function(self) if self.id then showItemTooltip(self, self.id, self.value, self.note, self.pick, nil, self.slotKey) end end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:SetScript("OnClick", function(self)
             if itemClick(self.id) then return end
@@ -438,7 +439,7 @@ local function buildList(parent)
         b.score = text(b, T.FONT.text, 40)
         b.score:SetPoint("TOPRIGHT", -4, -2)
         b.score:SetJustifyH("RIGHT")
-        b:SetScript("OnEnter", function(self) if self.id then showItemTooltip(self, self.id, self.value) end end)
+        b:SetScript("OnEnter", function(self) if self.id then showItemTooltip(self, self.id, self.value, nil, nil, nil, selSlot) end end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         b:SetScript("OnClick", function(self) itemClick(self.id) end)
         altRows[i] = b
@@ -819,7 +820,7 @@ function ns.GearDebug(arg)
     local row = Gear.Item(id)
     local kind = row and Gear.GROUP_PLACE[Gear.GROUP[row[1]]]
     local w = Gear.Weights(o.class, o.spec, o.kind, o.level)
-    ns.msg(L["Wertung %s/%s bei Level %d: %s%s"]:format(o.class, o.spec or "?", o.level, ns.Num(Gear.Score(s, w, o.level, kind, o.class), 1),
+    ns.msg(L["Wertung %s/%s bei Level %d: %s%s"]:format(o.class, o.spec or "?", o.level, ns.Num(Gear.Score(Gear.FxStats(id, s, o.class, o.spec, o.level, kind), w, o.level, kind, o.class), 1),
         row and "" or L[" (nicht in der Tabelle)"]))
 end
 

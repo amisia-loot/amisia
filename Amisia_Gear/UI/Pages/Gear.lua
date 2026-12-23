@@ -64,22 +64,23 @@ local function setSource(fs, w, id, o, pick)
 end
 
 -- What the planner did with an option, as short grey notes: a BiS pick, its set, computed stats, an effect the scoring does not count, the best seen random suffix, moved ahead for its effort.
-local function noteParts(e, o)
-    o = o or ns.BisOpts()
+-- o: the options the list was made for; slotKey: the row the option stands in (an effect may be worth something else in the off hand).
+local function noteParts(e, o, slotKey)
+    local place = Gear.WeaponPlace(slotKey, ns.BisGroup(e.id or e[1]))
     local out = {}
     if e.outside then out[#out + 1] = L["außerhalb deines Spielstils"] end
     if e.pick then out[#out + 1] = L["BiS-Empfehlung"] end
     if e.set then out[#out + 1] = L["Set %d/%d, %+d Bonus"]:format(e.set.have, e.set.total, math.floor(e.set.bonus + 0.5)) end
     if e.sc then out[#out + 1] = L["berechnet"] end
-    if select(2, Gear.EffectNote(e.id or e[1], o.class, o.spec, o.level, e.weapon and "OH" or nil)) == false then out[#out + 1] = L["Effekt nicht gewertet"] end
+    if select(2, Gear.EffectNote(e.id or e[1], o.class, o.spec, o.level, place)) == false then out[#out + 1] = L["Effekt nicht gewertet"] end
     if e.suffix then out[#out + 1] = L["bester gesehener Bonus"] end
     if e.easier then out[#out + 1] = L["leichter zu bekommen"] end
     local rep, low = ns.PlayStyle.RepText(e.id or e[1])
     if rep then out[#out + 1] = low and ("|cffd04040" .. rep .. "|r") or rep end
     return out
 end
-local function noteText(e, o)
-    local parts = noteParts(e, o)
+local function noteText(e, o, slotKey)
+    local parts = noteParts(e, o, slotKey)
     if #parts == 0 then return "" end
     return " " .. GREY .. "(" .. table.concat(parts, ", ") .. ")|r"
 end
@@ -578,14 +579,14 @@ local function buildGoals(f)
 end
 
 -- The comparison lines of a slot: option 1 against option 2 and against the worn item.
-local function compareLines(o, list, wornLink)
+local function compareLines(o, list, wornLink, slotKey)
     local c = cached()
     local first = list[1]
     if not first then return {} end
     local key = "cmp|" .. first.id .. "|" .. (list[2] and list[2].id or 0) .. "|" .. tostring(wornLink)
     if c.explain[key] then return c.explain[key] end
     local lines = {}
-    for _, n in ipairs(noteParts(first, o)) do lines[#lines + 1] = GREY .. n .. "|r" end
+    for _, n in ipairs(noteParts(first, o, slotKey)) do lines[#lines + 1] = GREY .. n .. "|r" end
     local second = list[2]
     if second then
         -- the options themselves: their random suffix and set bonus share count as in the ranking
@@ -684,7 +685,7 @@ local function fillGoals(G, o, res)
         b.opt = e
         if e then
             b.rank:SetText(tostring(i))
-            b.name:SetText(marks(e) .. itemText(e.id) .. noteText(e, o))
+            b.name:SetText(marks(e) .. itemText(e.id) .. noteText(e, o, slot))
             local have = e.owned and OWNED_TEXT[e.owned]
             if have then b.src:SetText(have) else setSource(b.src, OPT_SRC_W, e.id, o, e.pick) end
             setMapButton(b.map, e.id, nil, e.owned)
@@ -707,7 +708,7 @@ local function fillGoals(G, o, res)
     local wornLink
     for _, e in ipairs(goalItems(res, o)) do if e.key == slot then wornLink = e.wornLink end end
     G.explainHit.title = ns.BIS_SLOT_NAME[slot] or slot
-    G.explainHit.lines = compareLines(o, list, wornLink)
+    G.explainHit.lines = compareLines(o, list, wornLink, slot)
 end
 
 -- Hier: a place and what it still offers
@@ -1195,7 +1196,7 @@ end
 local function fillSimRow(r, e)
     r.slot:SetText(e.name)
     if e.opt then
-        r.best:SetText(itemText(e.opt[1]) .. noteText(e.opt, simState()))
+        r.best:SetText(itemText(e.opt[1]) .. noteText(e.opt, simState(), e.key))
         r.src:SetText(sourceText(e.opt[1], nil, e.opt.pick))
         r.score:SetText(Gear.Num(e.opt[2]))
     else

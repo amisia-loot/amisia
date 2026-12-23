@@ -131,22 +131,97 @@ def test_a_run_goes_on_where_the_last_one_stopped(tmp_path, monkeypatch):
     again = FakeSim()
     ev.Session(again, args).go()
     assert again.runs == 0, 'everything is known'
-    # another way to play the spec that has no value settles it: the smallest counts
-    warrior = data['items']['2']
-    assert len([n for n in ('arms', 'fury') if n in warrior]) >= 1
-    # an item whose record changed is measured again
+    assert data['open'] == {'items': []}, 'nothing is left open'
+    # an item whose record changed is measured again, and so is one whose effect text did
     sim.items[1]['quality'] = 4
     before = sim.runs
     ev.Session(sim, args).go()
     assert sim.runs > before
+    before = sim.runs
+    monkeypatch.setattr(ev, 'planner', lambda: (rows, {1: 'x', 2: 'something new'}, None))
+    ev.Session(sim, args).go()
+    assert sim.runs > before
+    # what is no longer in the planner leaves the file
+    monkeypatch.setattr(ev, 'planner', lambda: (rows, {1: 'x'}, None))
+    ev.Session(sim, args).go()
+    assert list(ev.load_values(out)['items']) == ['1']
+
+
+def run_args(tmp_path, **kw):
+    return type('A', (), dict(dict(out=str(tmp_path / 'v.json'), only='items', build=None, limit=None, minutes=None, workers=2), **kw))
+
+
+def test_half_a_spec_stays_open_and_an_error_is_tried_again(tmp_path, monkeypatch):
+    rows = {i: ['TRINKET', 4, 0, 55, 3, 1, 60, 0, 0, 0] for i in (1, 2)}
+    monkeypatch.setattr(ev, 'planner', lambda: (rows, {1: 'x', 2: 'x'}, None))
+    args = run_args(tmp_path, build=['arms'])
+    ev.Session(FakeSim(), args).go()
+    data = ev.load_values(args.out)
+    assert 'arms' in data['items']['1'] and '1' in data['open']['items'], 'the other characters are missing'
+    assert bb.effect_worth(args.out) == {}, 'half a spec would look too good'
+
+    class Broken(FakeSim):
+        def run(self, request, keep=False):
+            if any(g.get('id') == 1 for g in request[0]):
+                raise KeyError('dps')       # not an error the tool expects
+            return super().run(request, keep)
+    args = run_args(tmp_path, out=str(tmp_path / 'w.json'))
+    ev.Session(Broken(), args).go()
+    data = ev.load_values(args.out)
+    assert data['items']['2'] and data['items']['1']['enhancement']['none'].startswith('error'), 'the rest is measured and saved'
+    assert '1' in data['open']['items'] and '2' not in data['open']['items']
+    ev.Session(FakeSim(), args).go()
+    assert ev.load_values(args.out)['items']['1']['enhancement']['v'] == pytest.approx(50, abs=0.5)
+
+
+def test_an_old_none_settles_nothing(tmp_path, monkeypatch):
+    rows = {1: ['TRINKET', 4, 0, 55, 3, 1, 60, 0, 0, 0]}
+    monkeypatch.setattr(ev, 'planner', lambda: (rows, {1: 'x'}, None))
+    args = run_args(tmp_path)
+    ev.Session(FakeSim(), args).go()
+    data = ev.load_values(args.out)
+    for name in ('arms', 'fury'):
+        data['items']['1'][name] = {'none': 'unknown', 'h': 'of another day', 't': ev.text_hash('x')}
+    ev.save_values(data, args.out)
+    ev.Session(FakeSim(), args).go()
+    got = ev.load_values(args.out)['items']['1']
+    assert got['arms']['v'] == pytest.approx(50, abs=0.5) and got['fury']['v'] == pytest.approx(50, abs=0.5)
+
+
+def test_an_effect_bound_to_an_area_is_not_measured():
+    rows = {1: ['TRINKET', 4, 0, 55, 3, 1, 60, 0, 0, 0]}
+    sim = FakeSim()
+    assert ev.item_jobs(sim, rows, {1: 'x'}, bb.usable)
+    sim.items[1]['areaTypes'] = [1]
+    assert not ev.item_jobs(sim, rows, {1: 'x'}, bb.usable)
+
+
+def test_a_set_bonus_is_measured_alone(tmp_path):
+    """The character wears three more pieces of the set: they become copies, or the bonus of five would be measured."""
+    locs = ['HEAD', 'SHOULDER', 'CHEST', 'LEGS', 'FEET']
+    s = ev.Session(FakeSim(), run_args(tmp_path, only='sets'))
+    s.sim.items = {i: {'id': i, 'type': i, 'setId': 9, 'setName': 'S'} for i in range(1, 6)}
+    s.rows = {i + 1: [loc, 4, 4, 55, 3, 1, 60, 0, 0, 0] for i, loc in enumerate(locs)}
+    gear = [{} for _ in range(17)]
+    for i, loc in ((3, 'CHEST'), (4, 'LEGS'), (5, 'FEET')):
+        gear[ev.SLOT[loc]] = {'id': i, 'enchant': 77}
+    s.char = lambda b: ({}, gear, 1.0, 'h')
+    worn, bare, fakes = s.set('9:2', 0, (1, 2), False)
+
+    def pieces(g):
+        return sum(1 for x in g if x.get('id') in s.sim.items)
+    assert pieces(worn) == 2 and pieces(bare) == 1
+    assert worn[ev.SLOT['CHEST']]['enchant'] == 77 and {f['id'] for f in fakes} >= {x['id'] for x in worn + bare if x.get('id', 0) > 9}
+    assert all('setId' not in f for f in fakes)
 
 
 def test_the_smallest_value_of_a_spec_reaches_the_addon(tmp_path):
     builds = {'arms': {'spec': 'WARRIOR/dps', 'unit': 'AP'}, 'fury': {'spec': 'WARRIOR/dps', 'unit': 'AP'},
               'frost': {'spec': 'MAGE/frost', 'unit': 'SP'}}
-    data = {'sim': 'v', 'builds': builds,
-            'items': {'5': {'arms': {'v': 40.4}, 'fury': {'v': 31.6}, 'fury OH': {'v': 12}, 'frost': {'none': 'unknown'}},
-                      '6': {'arms': {'v': 40}, 'fury': {'none': 'small', 'v': 1}}},
+    t = {'t': ev.text_hash('x')}
+    data = {'sim': ev.CLI_VERSION, 'open': {'items': ['7']}, 'builds': builds,
+            'items': {'5': {'arms': dict(t, v=40.4), 'fury': dict(t, v=31.6), 'fury OH': dict(t, v=12), 'frost': dict(t, none='unknown')},
+                      '6': {'arms': dict(t, v=40), 'fury': dict(t, none='small', v=1)}, '7': {'arms': dict(t, v=90)}},
             'sets': {'41:2': {'fury': {'v': 20}}, '41:4': {'fury': {'v': 7}}}, 'enchants': {'1900': {'arms': {'v': 60}, 'fury OH': {'v': 30}}}}
     p = str(tmp_path / 'v.json')
     ev.save_values(data, p)
@@ -157,3 +232,10 @@ def test_the_smallest_value_of_a_spec_reaches_the_addon(tmp_path):
     text = '\n'.join(bb.render_worth(worth))
     assert '["WARRIOR/dps"] = { u = "AP",' in text and 'S = { [41] = { [2] = 20, [4] = 7 } },' in text
     assert bb.effect_worth(str(tmp_path / 'none.json')) == {}
+    # what changed since the measurement counts no more: the effect's text, a bonus that is plain stats now
+    sets = {41: {'b': [[2, ''], [4, ''], [4, 'ATTACK_POWER=5']]}}
+    got = bb.effect_worth(p, fx={5: 'x'}, sets=sets)['WARRIOR/dps']
+    assert got['I'] == {5: 32} and got['S'] == {41: {2: 20}}
+    assert 'I' not in bb.effect_worth(p, fx={5: 'y'}, sets=sets)['WARRIOR/dps']
+    ev.save_values(dict(data, sim='v0.1'), p)
+    assert bb.effect_worth(p) == {}, 'values of another simulation'
