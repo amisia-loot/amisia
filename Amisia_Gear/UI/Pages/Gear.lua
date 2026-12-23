@@ -64,21 +64,22 @@ local function setSource(fs, w, id, o, pick)
 end
 
 -- What the planner did with an option, as short grey notes: a BiS pick, its set, computed stats, an effect the scoring does not count, the best seen random suffix, moved ahead for its effort.
-local function noteParts(e)
+local function noteParts(e, o)
+    o = o or ns.BisOpts()
     local out = {}
     if e.outside then out[#out + 1] = L["außerhalb deines Spielstils"] end
     if e.pick then out[#out + 1] = L["BiS-Empfehlung"] end
     if e.set then out[#out + 1] = L["Set %d/%d, %+d Bonus"]:format(e.set.have, e.set.total, math.floor(e.set.bonus + 0.5)) end
     if e.sc then out[#out + 1] = L["berechnet"] end
-    if Gear.EffectText(e.id or e[1]) then out[#out + 1] = L["Effekt nicht gewertet"] end
+    if select(2, Gear.EffectNote(e.id or e[1], o.class, o.spec, o.level, e.weapon and "OH" or nil)) == false then out[#out + 1] = L["Effekt nicht gewertet"] end
     if e.suffix then out[#out + 1] = L["bester gesehener Bonus"] end
     if e.easier then out[#out + 1] = L["leichter zu bekommen"] end
     local rep, low = ns.PlayStyle.RepText(e.id or e[1])
     if rep then out[#out + 1] = low and ("|cffd04040" .. rep .. "|r") or rep end
     return out
 end
-local function noteText(e)
-    local parts = noteParts(e)
+local function noteText(e, o)
+    local parts = noteParts(e, o)
     if #parts == 0 then return "" end
     return " " .. GREY .. "(" .. table.concat(parts, ", ") .. ")|r"
 end
@@ -584,7 +585,7 @@ local function compareLines(o, list, wornLink)
     local key = "cmp|" .. first.id .. "|" .. (list[2] and list[2].id or 0) .. "|" .. tostring(wornLink)
     if c.explain[key] then return c.explain[key] end
     local lines = {}
-    for _, n in ipairs(noteParts(first)) do lines[#lines + 1] = GREY .. n .. "|r" end
+    for _, n in ipairs(noteParts(first, o)) do lines[#lines + 1] = GREY .. n .. "|r" end
     local second = list[2]
     if second then
         -- the options themselves: their random suffix and set bonus share count as in the ranking
@@ -683,7 +684,7 @@ local function fillGoals(G, o, res)
         b.opt = e
         if e then
             b.rank:SetText(tostring(i))
-            b.name:SetText(marks(e) .. itemText(e.id) .. noteText(e))
+            b.name:SetText(marks(e) .. itemText(e.id) .. noteText(e, o))
             local have = e.owned and OWNED_TEXT[e.owned]
             if have then b.src:SetText(have) else setSource(b.src, OPT_SRC_W, e.id, o, e.pick) end
             setMapButton(b.map, e.id, nil, e.owned)
@@ -1194,7 +1195,7 @@ end
 local function fillSimRow(r, e)
     r.slot:SetText(e.name)
     if e.opt then
-        r.best:SetText(itemText(e.opt[1]) .. noteText(e.opt))
+        r.best:SetText(itemText(e.opt[1]) .. noteText(e.opt, simState()))
         r.src:SetText(sourceText(e.opt[1], nil, e.opt.pick))
         r.score:SetText(Gear.Num(e.opt[2]))
     else

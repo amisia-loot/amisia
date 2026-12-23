@@ -52,6 +52,8 @@ def test_python_and_lua_score_alike():
             place = KIND_OF.get(bb.GROUP.get(row[0]))
             if n % 7 == 0:
                 s['SETB'] = 11.5
+            if n % 5 == 0:
+                s['FXAP'], s['FXSP'] = 48, 21
             cap = {'HIT': 1.5, 'SHIT': 0.5} if n % 3 == 0 else None
             py = bb.score(s, w, level, place, cls, conv) if not cap else py_capped(s, w, level, place, cls, conv, cap)
             lu = score_lua(lua.table_from(s), lua.table_from(w), level, place, cls,

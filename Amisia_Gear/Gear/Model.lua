@@ -178,9 +178,10 @@ function Model.Apply(class, p, st, s, place, sign)
         st.scrit = st.scrit + x / i
     end
     st.SPI = st.SPI + v("SPI") * m("SPI")
-    st.ap = st.ap + v("AP") + (class == "DRUID" and v("FAP") or 0)
-    st.rap = st.rap + v("AP") + v("RAP")
-    st.spg = st.spg + v("SPD") + v("SPP")
+    -- FXAP, FXSP: a measured effect, as the attack power or spell damage it is worth (Gear.FxStats)
+    st.ap = st.ap + v("AP") + v("FXAP") + (class == "DRUID" and v("FAP") or 0)
+    st.rap = st.rap + v("AP") + v("RAP") + v("FXAP")
+    st.spg = st.spg + v("SPD") + v("SPP") + v("FXSP")
     st.heal = st.heal + v("HEAL") + v("SPP")
     for _, school in ipairs(SCHOOLS) do
         if v(school) ~= 0 then st.school[school] = (st.school[school] or 0) + v(school) end
@@ -317,6 +318,7 @@ local function linear(class, p, st)
     if p.sp then
         w.SPD = p.sp
         w.SPP = p.sp
+        w.FXSP = p.sp
     end
     if model == "tank" then
         w.HP5 = 0.5

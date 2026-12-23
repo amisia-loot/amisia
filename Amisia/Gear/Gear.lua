@@ -253,6 +253,7 @@ Gear.STAT_LABELS = {
     BLOCKVAL = L["Blockwert"], ARMOR = L["Rüstung"], MP5 = L["Mana alle 5 Sek."], HP5 = L["Gesundheit alle 5 Sek."],
     DPS = L["Waffenschaden pro Sekunde"], SPEED = L["Waffentempo"], SOCK = L["Sockel"], META = L["Meta-Sockel"],
     RES = L["Abhärtungswertung"], SPEN = L["Zauberdurchschlag"], SETB = L["Setbonus"],
+    FXAP = L["Effekt, wie Angriffskraft"], FXSP = L["Effekt, wie Zauberschaden"],
 }
 
 local deNum = ns.Num
@@ -309,6 +310,9 @@ local function terms(s, w, level, kind, class, add)
         if s.SPEED then add("SPEED", s.SPEED - (w["SPDREF_" .. kind] or 0), W(spd)) end
     end
     if s.SETB then add("SETB", s.SETB, 1) end
+    -- a measured effect (Gear.FxStats): counts as the attack power or spell damage it is worth, as a part of its own
+    if s.FXAP then add("FXAP", s.FXAP, W("AP")) end
+    if s.FXSP then add("FXSP", s.FXSP, W("SP")) end
 end
 
 -- How much of a rating term counts under the hit cap: cap = { HIT = melee and ranged hit still useful in percent, SHIT = spell hit } (nil or missing side: everything counts). Melee terms (HIT, MHIT) take the melee room, spell terms (SHIT, HITSP) the spell room.
@@ -1035,6 +1039,76 @@ function Gear.EffectText(id)
     return en
 end
 
+-- What an effect is worth on level 60 (F-358, D-265): ns.BIS.FV["SHAMAN/enh"] = { u = "AP" or "SP", I = { [item] = points },
+-- O = the same in the off hand, S = { [set] = { [threshold] = points } }, E and EO = enchantments }, measured by
+-- tools/effect_values.py with the WoWSims simulation. An effect without a value stays "not scored" (Gear.EffectText).
+local EFFECT_LEVEL = 60
+local FX_KEY = { AP = "FXAP", SP = "FXSP" }
+local function effectValues(class, spec, level)
+    if (tonumber(level) or 0) < EFFECT_LEVEL or not class or not spec then return nil end
+    if ns.Get("bis.effects") == false then return nil end   -- l10n-ok: setting key
+    local B = ns.BIS
+    local fv = type(B) == "table" and type(B.FV) == "table" and B.FV[class .. "/" .. spec]
+    return type(fv) == "table" and FX_KEY[fv.u] and fv or nil
+end
+
+local function pointsOf(list, id)
+    local v = type(list) == "table" and list[id]
+    return type(v) == "number" and v > 0 and v or nil
+end
+
+-- The points of an item's effect and their unit ("AP", "SP"), or nil.
+function Gear.EffectPoints(id, class, spec, level, place)
+    local fv = effectValues(class, spec, level)
+    local v = fv and pointsOf(place == "OH" and fv.O or fv.I, tonumber(id) or id)
+    if v then return v, fv.u end
+    return nil
+end
+
+-- s with points of an effect added, as a table of its own (s is shared and never changed); the same table for the same s and points, so Gear.ScoreKept keeps its score.
+local withPoints
+do
+    local kept = setmetatable({}, { __mode = "k" })
+    withPoints = function(s, unit, v)
+        local by = kept[s]
+        if not by then by = {}; kept[s] = by end
+        local k = unit .. v
+        local out = by[k]
+        if not out then
+            out = Gear.Copy(s)
+            local key = FX_KEY[unit]
+            out[key] = (out[key] or 0) + v
+            by[k] = out
+        end
+        return out
+    end
+end
+
+-- The stats of an item for one spec: s, with what its effect is worth when it was measured.
+function Gear.FxStats(id, s, class, spec, level, place)
+    local v, unit = Gear.EffectPoints(id, class, spec, level, place)
+    return v and s and withPoints(s, unit, v) or s
+end
+
+-- The same for an enchantment's stats.
+function Gear.FxEnchant(id, s, class, spec, level, place)
+    local fv = effectValues(class, spec, level)
+    local v = fv and pointsOf(place == "OH" and fv.EO or fv.E, id)
+    return v and withPoints(s, fv.u, v) or s
+end
+
+-- The line about an item's effect: what it counts as ("Effekt: wie 48 Angriffskraft (Simulation, Stufe 60): ...") and true, or that it is not scored and false; nil without an effect.
+function Gear.EffectNote(id, class, spec, level, place)
+    local text = Gear.EffectText(id)
+    local v, unit = Gear.EffectPoints(id, class, spec, level, place)
+    if v then
+        local line = L["Effekt: wie %d %s (Simulation, Stufe 60)"]:format(math.floor(v + 0.5), Gear.UNIT_LABELS[unit])
+        return text and (line .. ": " .. text) or line, true
+    end
+    if text then return L["Effekt nicht gewertet: %s"]:format(text), false end
+    return nil
+end
+
 -- The random suffixes seen on an item: { [suffix id] = stat table } from the build (ns.BIS.RP, the guild's collectors) and
 -- the own collector (AmisiaDB.scan.suffix); nil when none. Each table holds the item's full stats with that suffix.
 -- Parsed once per item and kept while the source tables stay the same; the collector calls Gear.SuffixNoted when it adds one.
@@ -1319,11 +1393,12 @@ local function setBonuses(sid, set)
     for _, pair in ipairs(type(set.b) == "table" and set.b or {}) do
         local thr, text = tonumber(pair[1]), pair[2]
         if thr then
-            local s = false
+            -- a threshold may have several bonuses: the plain stats of all of them, false only when none has any
             if type(text) == "string" and text ~= "" then
-                s = parseStats({}, text)
+                b[thr] = parseStats(b[thr] or {}, text)
+            elseif b[thr] == nil then
+                b[thr] = false
             end
-            b[thr] = s
         end
     end
     setBonusCache[sid] = b
@@ -1331,10 +1406,27 @@ local function setBonuses(sid, set)
 end
 
 -- The bonuses of set sid per threshold (setBonuses), for Bis.lua's comparison with the worn gear.
-function Gear.SetBonusesOf(sid)
+-- With a class, spec and level also what the bonuses without plain stats are worth there (ns.BIS.FV's S).
+local bonusFx = setmetatable({}, { __mode = "k" })
+local function specBonuses(sid, set, class, spec, level)
+    local b = setBonuses(sid, set)
+    local fv = effectValues(class, spec, level)
+    local more = fv and type(fv.S) == "table" and fv.S[sid]
+    if type(more) ~= "table" then return b end
+    local by = bonusFx[b]
+    if not by then by = {}; bonusFx[b] = by end
+    local out = by[more]
+    if not out then
+        out = Gear.Copy(b)
+        for thr, v in pairs(more) do out[thr] = withPoints(b[thr] or {}, fv.u, v) end
+        by[more] = out
+    end
+    return out
+end
+function Gear.SetBonusesOf(sid, class, spec, level)
     local S = type(ns.BIS) == "table" and type(ns.BIS.SET) == "table" and ns.BIS.SET or nil
     local set = S and S[sid]
-    return set and setBonuses(sid, set) or {}
+    return set and specBonuses(sid, set, class, spec, level) or {}
 end
 
 local setOfItem, setOfFor = {}, nil
@@ -1357,7 +1449,7 @@ local SET_SLOTS = { "HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "WRIST", "HANDS
 -- and a share of the bonus (setb, added to their score): each piece its loss against the single best of its slot plus an
 -- equal part of the net gain, so the shares sum to the bonus and every piece scores above the single item it displaced.
 -- ns.BisCompare counts the share as the part SETB. Linear per set (pieces sorted by loss).
-local function setPlan(res, w, level, class)
+local function setPlan(res, w, level, class, spec)
     local B = ns.BIS
     local S = type(B) == "table" and type(B.SET) == "table" and B.SET or nil
     if not S then return end
@@ -1377,7 +1469,7 @@ local function setPlan(res, w, level, class)
             end
         end
         for sid, set in pairs(S) do
-            local bon = setBonuses(sid, set)
+            local bon = specBonuses(sid, set, class, spec, level)
             local scored = false
             if not chosen[sid] then
                 for _, s in pairs(bon) do if s then scored = true break end end
@@ -1492,7 +1584,7 @@ function Gear.Best(opts)
     local dual = Gear.CanDualWield(class, level, opts.spec)
     local lists = { ["2H"] = {}, MH = {}, OH = {}, FINGER = {}, TRINKET = {} }
     local key = class .. "/" .. tostring(opts.spec) .. "/" .. tostring(opts.kind)
-        .. (opts.kind == "Eigene" and ("/" .. Gear.ownRev) or "")
+        .. (opts.kind == "Eigene" and ("/" .. Gear.ownRev) or "") .. (ns.Get("bis.effects") == false and "/-" or "")   -- l10n-ok: setting key
     if key ~= memoKey then memo, memoKey = {}, key end
     local scores = memo
     local caps = opts.cap
@@ -1501,6 +1593,8 @@ function Gear.Best(opts)
     local ef = type(B) == "table" and type(B.EF) == "table" and B.EF or nil
     local function score(id, st, place, group)
         local cap = caps and caps[CAP_ROW[group] or ""]
+        local sc = st.SC
+        st = Gear.FxStats(id, st, class, opts.spec, level, place)
         local v = scoreOf(scores, id, st, w, level, place, class, cap)
         local suffix
         local variants = useSuffix and Gear.SuffixStats(id)
@@ -1522,14 +1616,14 @@ function Gear.Best(opts)
             if not best then
                 best = { variants = variants }
                 for sfx, vs in pairs(variants) do
-                    local x = Gear.Score(vs, w, level, place, class, cap)
+                    local x = Gear.Score(Gear.FxStats(id, vs, class, opts.spec, level, place), w, level, place, class, cap)
                     if not best.v or x > best.v or (x == best.v and sfx < best.sfx) then best.v, best.sfx = x, sfx end
                 end
                 if keep then byId[k] = best end
             end
             if best.v and best.v > v then v, suffix = best.v, best.sfx end
         end
-        local e = { id, v, suffix = suffix, sc = st.SC or nil }
+        local e = { id, v, suffix = suffix, sc = sc or nil }
         return e
     end
     local exItem = opts.exclude and opts.exclude.item
@@ -1657,7 +1751,7 @@ function Gear.Best(opts)
         res.world = world
     end
 
-    if opts.sets ~= false then setPlan(res, w, level, class) end
+    if opts.sets ~= false then setPlan(res, w, level, class, opts.spec) end
     local tie = tonumber(opts.tie)
     for _, sl in ipairs(Gear.SLOTS) do
         local first = res[sl.key][1]
@@ -1803,7 +1897,9 @@ function Gear.ScoreLink(link, slotKey, opts)
     if not w then return nil end
     local loc = select(4, C_Item.GetItemInfoInstant(link))
     local group = loc and GROUP[(loc:gsub("^INVTYPE_", ""))]
-    return Gear.Score(s, w, opts.level, Gear.WeaponPlace(slotKey, group), opts.class, opts.cap and opts.cap[slotKey])
+    local place = Gear.WeaponPlace(slotKey, group)
+    s = Gear.FxStats(ns.ItemID(link), s, opts.class, opts.spec, opts.level, place)
+    return Gear.Score(s, w, opts.level, place, opts.class, opts.cap and opts.cap[slotKey])
 end
 
 -- Source text

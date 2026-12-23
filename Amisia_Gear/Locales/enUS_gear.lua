@@ -6,7 +6,8 @@ if not L then return end
 
 -- GearFrame.lua
 L["Ingenieur"] = "Engineer"
-L["Effekt nicht gewertet: %s"] = "Effect not scored: %s"
+L["Effekte mitzählen"] = "Count effects"
+L["Procs, Benutzen-Effekte, Setboni und Verzauberungen mit Effekt zählen auf Stufe 60 mit dem Wert, den die Simulation WoWSims für deine Spezialisierung gemessen hat. Nur für Schadensklassen."] = "Procs, use effects, set bonuses and enchantments with an effect count at level 60 with the value the WoWSims simulation measured for your spec. Damage specs only."
 L["Beim Anlegen gebunden: auch im Auktionshaus zu finden."] = "Binds when equipped: also found in the auction house."
 L["Wertung"] = "Score"
 L["Shift-Klick: Link in den Chat"] = "Shift-click: link in chat"

@@ -430,6 +430,13 @@ def cmd_wowsims(args):
     return rc
 
 
+def cmd_effects(args):
+    """What item effects are worth, measured with the WoWSims simulation (tools/effect_values.py, F-358, D-265); by hand,
+    for hours the first time; data only reads the result, tools/effect_values.json."""
+    rc, _ = run([VENV_PY if os.path.exists(VENV_PY) else sys.executable, os.path.join(ROOT, 'tools', 'effect_values.py')] + args.rest)
+    return rc
+
+
 def cmd_web(args):
     """The fan sites' item pages into their cache, then parsed (tools/web_sources.py, D-157 step 2); data never
     fetches them."""
@@ -1080,6 +1087,9 @@ def main(argv=None):
     sub.add_parser('bossdb', help='download the bosses\' spell sources (CMaNGOS classic-db, mangos-classic, MyBossSuite) into '
                                   '~/addons/_cache/bossdb (tools/boss_db.py, D-256)')
     sub.add_parser('wowsims', help='download the WoWSims Forever presets into ~/addons/_cache/wowsims (tools/wowsims_weights.py, D-161)')
+    ef = sub.add_parser('effects', help='measure what item effects, set bonuses and enchantments are worth with the WoWSims '
+                                        'simulation (tools/effect_values.py, F-358, D-265)', add_help=False)
+    ef.add_argument('rest', nargs=argparse.REMAINDER)
     wb = sub.add_parser('web', help='fetch and parse the fan sites\' item pages for the items without a source '
                                     '(tools/web_sources.py, D-157 step 2)')
     wb.add_argument('--site', action='append', default=None, help='only this site (a name of web_sources.SITES)')
@@ -1133,7 +1143,7 @@ def main(argv=None):
         os.environ['AMISIA_BUILD_VENV'] = '1'
         rest = sys.argv[1:] if argv is None else list(argv)
         os.execv(VENV_PY, [VENV_PY, os.path.abspath(__file__)] + rest)
-    return {'data': cmd_data, 'tables': cmd_tables, 'questie': cmd_questie, 'bossdb': cmd_bossdb, 'wowsims': cmd_wowsims, 'web': cmd_web, 'sources': cmd_sources, 'diff': cmd_diff, 'check': cmd_check, 'snapshots': cmd_snapshots, 'release': cmd_release,
+    return {'data': cmd_data, 'tables': cmd_tables, 'questie': cmd_questie, 'bossdb': cmd_bossdb, 'wowsims': cmd_wowsims, 'effects': cmd_effects, 'web': cmd_web, 'sources': cmd_sources, 'diff': cmd_diff, 'check': cmd_check, 'snapshots': cmd_snapshots, 'release': cmd_release,
             'github-release': cmd_github_release,
             'testlist': cmd_testlist, 'tested': cmd_tested, 'errors': cmd_errors, 'perf': cmd_perf, 'tocs': cmd_tocs,
             'whatsnew': cmd_whatsnew}[args.cmd](args)

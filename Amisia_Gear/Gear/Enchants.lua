@@ -191,9 +191,14 @@ function E.ForSlot(slotKey, opts)
     end
     local place = placeOf(slotKey, loc)
     local curId = E.OfLink(link)
-    local cur = curId and E.Stats(curId, speed) or {}
     local level = playerLevel()
     opts = opts or (ns.BisOpts and ns.BisOpts()) or nil
+    -- an enchantment's stats with what its effect is worth to the spec, where that was measured (F-358)
+    local function statsOf(id)
+        local s = E.Stats(id, speed)
+        return opts and Gear.FxEnchant(id, s, opts.class, opts.spec, opts.level, place) or s
+    end
+    local cur = curId and statsOf(curId) or {}
     local out = { slotKey = slotKey, link = link, list = {}, better = false }
     if curId then out.current = { id = curId, name = E.Name(curId), text = E.Text(curId) } end
     local any = false
@@ -210,7 +215,8 @@ function E.ForSlot(slotKey, opts)
                     if a.kind ~= b.kind then return a.kind == "r" end
                     return a.id < b.id
                 end)
-                local total, score = ns.BisStatsChange(cur, E.Stats(id, speed), place, opts)
+                local st = statsOf(id)
+                local total, score = ns.BisStatsChange(cur, st, place, opts)
                 local later
                 if ok[1].kind == "i" then
                     local lo
@@ -218,7 +224,7 @@ function E.ForSlot(slotKey, opts)
                     if lo and lo > level then later = lo end
                 end
                 local gain = total or score
-                local row = { id = id, name = E.Name(id), text = E.Text(id), total = total, score = score, fx = e.fx,
+                local row = { id = id, name = E.Name(id), text = E.Text(id), total = total, score = score, fx = e.fx, worth = st.FXAP or st.FXSP, unit = st.FXAP and "AP" or "SP",
                     later = later, sources = ok }
                 if gain and gain > 0.0001 then
                     row.scored = true
@@ -270,7 +276,12 @@ function E.Tooltip(owner, row)
     GameTooltip:AddLine(row.name, 1, 0.82, 0)
     GameTooltip:AddLine(E.SourceText(row), 0.85, 0.85, 0.85)
     if row.text ~= "" then GameTooltip:AddLine(row.text, 1, 1, 1, true) end
-    if row.fx then GameTooltip:AddLine(L["Hat einen Effekt, den die Wertung nicht zählt."], 0.6, 0.6, 0.6, true) end
+    if row.worth then
+        GameTooltip:AddLine(L["Effekt: wie %d %s (Simulation, Stufe 60)"]:format(math.floor(row.worth + 0.5), Gear.UNIT_LABELS[row.unit]),
+            0.6, 0.6, 0.6, true)
+    elseif row.fx then
+        GameTooltip:AddLine(L["Hat einen Effekt, den die Wertung nicht zählt."], 0.6, 0.6, 0.6, true)
+    end
     local Pr, Cr = ns.Prof, ns.Crafters
     for _, s in ipairs(row.sources) do
         GameTooltip:AddLine(" ")

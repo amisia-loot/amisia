@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tests'))
 import build_bis as bb  # noqa: E402
 import run  # noqa: E402
 
-KEYS = ['STR', 'AGI', 'STA', 'INT', 'SPI', 'AP', 'RAP', 'SPD', 'SPP', 'HEAL', 'SP_NATURE', 'SP_FIRE', 'SP_SHADOW',
+KEYS = ['FXAP', 'FXSP', 'STR', 'AGI', 'STA', 'INT', 'SPI', 'AP', 'RAP', 'SPD', 'SPP', 'HEAL', 'SP_NATURE', 'SP_FIRE', 'SP_SHADOW',
         'SP_FROST', 'SP_ARCANE', 'SP_HOLY', 'HIT', 'MHIT', 'SHIT', 'CRIT', 'MCRIT', 'SCRIT', 'HASTE', 'EXP', 'DODGE',
         'PARRY', 'BLOCK', 'DEF', 'ARMOR', 'MP5', 'HP5', 'BLOCKVAL', 'DPS']
 

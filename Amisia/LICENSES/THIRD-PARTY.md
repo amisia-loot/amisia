@@ -34,7 +34,9 @@ Amisia: Gear & Dungeons are built in part from the data below.
   Amisia's own weights do not use these numbers.
 - Also its item database `assets/database/db.json` (F-346): where an item comes from (the creature, dungeon trash,
   chest, vendor or quest), in `Amisia/Data/GearData.lua`, only for items none of Amisia's other sources explains and
-  only items of phase 1. Nothing else of it is used.
+  only items of phase 1.
+- Also results of the simulation itself (F-358): what the effects of items, set bonuses and enchantments are worth, measured by
+  Amisia's build tool with the official release (the table `FV` in `Amisia/Data/BisData.lua`). The program is not part of Amisia.
 - Licence: MIT, Copyright (c) 2022 wowsims team. The licence text is in `WoWSims-MIT.txt` next to this file.
 
 ## foreverchanges.pro (item pages)

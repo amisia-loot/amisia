@@ -518,7 +518,8 @@ local function setTip(owner, s)
     elseif s.level > 0 then
         GameTooltip:AddLine(L["Stufe %d"]:format(s.level), 0.85, 0.85, 0.85)
     end
-    local b = Gear.SetBonusesOf(s.id)
+    local o = ns.BisOpts()
+    local b = Gear.SetBonusesOf(s.id, o.class, o.spec, o.level)
     local thr = {}
     for n in pairs(b) do thr[#thr + 1] = n end
     table.sort(thr)

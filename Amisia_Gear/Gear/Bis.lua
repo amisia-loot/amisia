@@ -1101,12 +1101,14 @@ local function evaluate(item, o)
     if not w then return { id = id, reason = L["Keine Gewichtung."], code = "noweights" } end
     local kind = KIND_OF[group]
     local slotKey = SLOT_OF[group]
+    local raw = s
+    s = Gear.FxStats(id, raw, o.class, o.spec, o.level, kind)
     local cap = o.cap and o.cap[Gear.CAP_ROW[group] or slotKey]
     local score = (plain and Gear.ScoreKept or Gear.Score)(s, w, o.level, kind, o.class, cap)
     local gain, mine, switch, against = gainFor(slotKey, group, id, score, context(o))
     local pick, pickWorn = pickState(o, id, slotKey, against)
     local own, ownWorn = ownState(o, id, slotKey, against)
-    return { id = id, s = s, w = w, kind = kind, group = group, slotKey = slotKey, score = score, gain = gain, mine = mine,
+    return { id = id, s = s, raw = raw, w = w, kind = kind, group = group, slotKey = slotKey, score = score, gain = gain, mine = mine,
         switch = switch, row = row, against = against, cap = cap, pick = pick, pickWorn = pickWorn, own = own, ownWorn = ownWorn }
 end
 
@@ -1166,7 +1168,7 @@ ownSize = function()
 end
 
 -- Set bonuses an exchange breaks and completes: two lists of { stats } (bonuses without stats are not counted).
-local function setSwap(outIds, inId)
+local function setSwap(outIds, inId, o, specKey)
     local before = {}
     for id in pairs(worn().ids) do
         local sid = Gear.SetOf(id)
@@ -1184,7 +1186,7 @@ local function setSwap(outIds, inId)
     for set, n1 in pairs(after) do
         local n0 = before[set] or 0
         if n1 ~= n0 then
-            for thr, stats in pairs(Gear.SetBonusesOf(set)) do
+            for thr, stats in pairs(Gear.SetBonusesOf(set, o.class, specKey, o.level)) do
                 if stats then
                     if n0 >= thr and n1 < thr then lost[#lost + 1] = { stats }
                     elseif n1 >= thr and n0 < thr then won[#won + 1] = { stats } end
@@ -1207,13 +1209,13 @@ local function modelChange(ev, o, specKey)
     for _, key in ipairs(ev.against or {}) do
         local it = c.worn[SLOT_INV[key]]
         if it then
-            outItems[#outItems + 1] = { it[1], it[2] }
             local id = ns.ItemID(it[3])
+            outItems[#outItems + 1] = { Gear.FxStats(id, it[1], o.class, specKey, o.level, it[2]), it[2] }
             if id then outIds[#outIds + 1] = id end
         end
     end
-    local inItems = { { ev.s, ev.kind } }
-    local lost, won = setSwap(outIds, ev.id)
+    local inItems = { { Gear.FxStats(ev.id, ev.raw, o.class, specKey, o.level, ev.kind), ev.kind } }
+    local lost, won = setSwap(outIds, ev.id, o, specKey)
     for _, b in ipairs(lost) do outItems[#outItems + 1] = b end
     for _, b in ipairs(won) do inItems[#inItems + 1] = b end
     return ns.Model.Change(o.class, c.p, o.kind, c.st, outItems, inItems, c.w), c
@@ -1352,8 +1354,7 @@ function ns.BisExplain(item, opts)
         lines[#lines + 1] = Gear.PartText(p)
     end
     if ev.s.SC then lines[#lines + 1] = L["Werte berechnet (noch nicht gescannt)"] end
-    local fx = Gear.EffectText(ev.id)
-    if fx then lines[#lines + 1] = L["Effekt nicht gewertet: %s"]:format(fx) end
+    lines[#lines + 1] = Gear.EffectNote(ev.id, o.class, o.spec, o.level, ev.kind)
     if ev.pick then lines[#lines + 1] = ns.BisPickText(ev.pick) end
     if (ev.s.HIT or ev.s.MHIT or ev.s.SHIT) and not ev.cap then lines[#lines + 1] = L["Trefferwertung zählt ohne Obergrenze"] end
     return lines
@@ -1368,7 +1369,7 @@ local function partsOf(item, o)
     if opt and (opt.suffix or opt.setb) then
         local s = ev.s
         local variants = opt.suffix and Gear.SuffixStats(ev.id)
-        if variants and variants[opt.suffix] then s = variants[opt.suffix] end
+        if variants and variants[opt.suffix] then s = Gear.FxStats(ev.id, variants[opt.suffix], o.class, o.spec, o.level, ev.kind) end
         if opt.setb then
             local c = {}
             for k, v in pairs(s) do c[k] = v end
@@ -1530,11 +1531,11 @@ local function ownEntry(slotKey, id, o, list)
     end
     local place = Gear.WeaponPlace(slotKey, group)
     local cap = o.cap and o.cap[Gear.CAP_ROW[group] or slotKey]
-    local v = Gear.Score(s, w, o.level, place, o.class, cap)
+    local v = Gear.Score(Gear.FxStats(id, s, o.class, o.spec, o.level, place), w, o.level, place, o.class, cap)
     local variants = o.suffix ~= "base" and Gear.SuffixStats(id)
     if variants then
         for sfx, vs in pairs(variants) do
-            local x = Gear.Score(vs, w, o.level, place, o.class, cap)
+            local x = Gear.Score(Gear.FxStats(id, vs, o.class, o.spec, o.level, place), w, o.level, place, o.class, cap)
             if x > v then v, e.suffix = x, sfx end
         end
     end
@@ -1875,7 +1876,7 @@ function ns.BisSummary(res, o)
     local function addParts(item, sign)
         local by, ev = partsOf(item, o)
         if not by then return end
-        if sign > 0 and Gear.EffectText(ev.id) then out.fx = out.fx + 1 end
+        if sign > 0 and select(2, Gear.EffectNote(ev.id, o.class, o.spec, o.level, ev.kind)) == false then out.fx = out.fx + 1 end
         for key, p in pairs(by) do
             if key ~= "SPEED" then
                 local d = diff[key]
@@ -2886,6 +2887,8 @@ ns.RegisterSettings{ key = "bis", label = L["Ausrüstung und Wünsche"], order =
       values = { { "best", L["bester gesehener"] }, { "base", L["nur Grundwerte"] } },
       tip = L["Items mit Zufallsbonus (\"...des Adlers\") zählen mit dem besten Bonus, den Amisia an ihnen gesehen hat."] },
     { key = "bis.sets", type = "toggle", label = L["Setboni werten"], default = true, tip = L["Setboni zählen in der Wertung mit."] },   -- l10n-ok: setting key
+    { key = "bis.effects", type = "toggle", label = L["Effekte mitzählen"], default = true,   -- l10n-ok: setting key
+      tip = L["Procs, Benutzen-Effekte, Setboni und Verzauberungen mit Effekt zählen auf Stufe 60 mit dem Wert, den die Simulation WoWSims für deine Spezialisierung gemessen hat. Nur für Schadensklassen."] },
     { key = "bis.picks", type = "toggle", label = L["BiS-Empfehlungen zeigen"], default = true,   -- l10n-ok: setting key
       tip = L["Von Hand gepflegte beste Items, die die Wertung allein verfehlt (Procs, Effekte), stehen in ihrem Slot zuerst."] },
     { key = "bis.hitCap", type = "toggle", label = L["Trefferwertung nur bis zur Grenze"], default = true,   -- l10n-ok: setting key

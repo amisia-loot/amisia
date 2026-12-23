@@ -7754,3 +7754,23 @@ Vier Recherchen, jeder Fund an den Dateien nachgemessen.)
 `tools/tests/test_open_world.py::test_quests_seen_by_players`,
 `tools/tests/test_open_sources.py::test_the_data_pack_keeps_the_recordings_and_only_under_its_licence`,
 `tools/tests/test_open_drops.py::test_the_data_pack_counts_only_where_it_saw_the_most`.
+
+## D-265 Effekte zählen mit gemessenem Wert aus der Simulation, nur Stufe 60 und Schadensklassen
+
+**Datum:** 2026-12-23
+**Entscheidung:** (F-358, Spec `docs/specs/2026-12-23-effektwerte-simulation.md`, Nutzer: "Passt, bauen") Procs, Benutzen-Effekte, Setboni ohne reine
+Werte und Verzauberungen mit Effekt zählen in Amisias Wertung mit dem Wert, den `tools/effect_values.py` mit WoWSims Forever (MIT) misst.
+- **Ausnahme zu D-150 und D-161:** Zahlen der Simulation in Amisias eigener Wertung, aber nur für Effekte. Die Gewichte bleiben Amisias eigene; der Tooltip
+  nennt den Wert immer als "Simulation, Stufe 60", die Aufschlüsselung als eigenen Posten ("Effekt, wie Angriffskraft").
+- **Messung:** zwei gleiche Charaktere, einer mit dem Item, einer mit einer Kopie ohne Effekt; der Unterschied geteilt durch den Schaden eines Punkts
+  Angriffskraft bzw. Zauberschaden. Nur ein Wert, dessen ganzer 99-%-Bereich über null liegt und der mindestens drei Punkte ausmacht. Kein Unterschied
+  heißt "unbekannt", nie 0: der Hinweis "Effekt nicht gewertet" bleibt.
+- **Grenzen:** Stufe 60 (die Simulation kennt keine andere), Items ab Stufe 50, Schadensklassen; Heiler, Tanks und Disziplin (dafür hat sie keine fertige
+  Rotation) ohne Wert. Mehrere Spielweisen einer Spezialisierung: der kleinste Wert.
+- **Programm:** nur das offizielle Release in einer festen Version mit geprüfter Prüfsumme, außerhalb des Repos, ohne Fehlerberichte (`DO_NOT_TRACK=1`), von Hand
+  (`build.py effects`), nie im täglichen Lauf. `build.py data` liest nur `tools/effect_values.json`.
+- **Nichts vom anderen Addon:** Der Anstoß kam aus dem Vergleich mit einem Addon unter "All Rights Reserved"; übernommen ist nichts daraus, weder Zahlen noch Code.
+**Nebenbei behoben:** Hinweise auf Effekte auch für Items, die `ItemSparse` nicht kennt (979 statt 414); ein Setbonus aus Werten und einem Effekt auf derselben
+Stufe verlor seine Werte.
+**Durchgesetzt durch:** `tools/tests/test_effect_values.py`, `tests/test_effect_values.lua`, `tools/tests/test_upgrade_model.py` und
+`tools/tests/test_score_parity.py` (`FXAP`, `FXSP` in Lua und Python gleich), `tools/tests/test_contracts.py::test_no_tool_fetches_from_the_forbidden_sites`.

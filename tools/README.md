@@ -43,6 +43,9 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
 - `wowsims` downloads the WoWSims presets and gear sets for WoW Forever into `~/addons/_cache/wowsims`
   (`wowsims_weights.py`, below; F-230, F-239, D-161). By hand before a release when the templates should change, not in the automatic run;
   `data` only reads that cache.
+- `effects [--refresh] [--only items|sets|enchants] [--build NAME] [--limit N] [--minutes N]` measures what item effects are
+  worth with the WoWSims simulation (`effect_values.py`, below; F-358, D-265). By hand before a release; hours the first time,
+  then only what is new. `data` only reads its result, `tools/effect_values.json`.
 - `web [--site SITE] [--limit N] [--parse]` fetches the fan sites' item pages for the items no other source
   explains into `~/addons/_cache/web/<site>` and parses them into `~/addons/_cache/web/<site>.json`
   (`web_sources.py`, below; D-157 step 2). `data` only reads the parsed files.
@@ -661,6 +664,26 @@ python3 tools/build.py questie      # = tools/questie_data.py [--dest DIR] [--re
 
 Tests: `tools/tests/test_questie_data.py` (a cut of the files in their format under
 `tools/tests/fixtures/questiedb`, the sandbox, the download without network).
+
+## effect_values.py: what an effect is worth, measured (F-358, D-265)
+
+```
+python3 tools/build.py effects --refresh      # the simulation (one fixed version, checksum) and its characters, once
+python3 tools/build.py effects                # measures what is new; goes on after a stop; --minutes N ends a run early
+```
+
+- The program is `wowsimcli` of the official release `CLI_VERSION` (`github.com/wowsims/forever`, MIT), checked against `CLI_SHA256`,
+  in `~/addons/_cache/wowsims-cli` (`$AMISIA_WOWSIMS_CLI`) with the characters of the same version. A new version: change both
+  constants, `--refresh`, measure again (every value is made new).
+- `BUILDS`: one or more level 60 characters per damage spec. Some are ready files of the simulation; warrior, rogue, mage and cat are put
+  together from its gear sets and rotations. A spec with several ways to play: the smallest value counts.
+- A measurement is pairs of runs with the same seed, one with the item and one with a copy of the same stats under an id the simulation
+  does not know. Seeds of two pairs lie 10 million apart: close seeds share fights and fake precision. The first short pair without
+  any difference: the simulation does not know the effect, no value. `measure()` has the rules.
+- Result: `tools/effect_values.json`, one line per item, set threshold and enchantment, with the 99 % interval (`ci`), the number of
+  pairs and the hash of what was measured. Runs on three of four cores with low priority.
+
+Tests: `tools/tests/test_effect_values.py` (a stand-in for the simulation), `tests/test_effect_values.lua`.
 
 ## wowsims_weights.py: weight templates and gear sets from the WoWSims simulation (F-230, F-239, D-161)
 
@@ -1353,7 +1376,10 @@ What it does:
   ability named in the spell's tooltip text, a proc's triggered spell). An equip effect of plain stats
   goes into `SC` instead; an effect whose spell has no tooltip text (a hidden condition of another
   effect) is left out. No proc value: chances and durations are not in the exported tables
-  (`SpellAuraOptions`, `SpellDuration`), so a proc stays unscored and named.
+  (`SpellAuraOptions`, `SpellDuration`), so a proc stays unscored and named, unless `FV` has its measured worth. The items
+  `ItemSparse` lacks (over half of the planner's) have their effects too (F-358).
+- **Worth of effects** (`FV`, per spec `u` the unit, `I` items, `O` off hand, `S` set bonuses, `E`/`EO` enchantments):
+  `effect_worth()` from `tools/effect_values.json`; of several characters of a spec the smallest value, none when one has none.
 - **Encounters** (`EN`, encounter id -> boss NPC id): first the facts' `enc` and `npcs`
   (`build_dungeons.py`, one NPC per encounter of the order), then `DungeonEncounter` names matched to the
   dungeons' bosses (`bossNames`; a name two dungeons share by the encounter's map = instance id).

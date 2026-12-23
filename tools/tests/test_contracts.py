@@ -457,6 +457,14 @@ def test_no_tool_fetches_from_the_forbidden_sites():
     assert text.count('urlopen(') == 1, f'tools/{WOWSIMS_FETCHER}: one place that asks the network'
     assert not re.search(r'\b(eval|exec|subprocess|lupa|node)\b\s*\(', text.replace('_token()', '')), \
         f'tools/{WOWSIMS_FETCHER} runs nothing it downloads'
+    # the simulation (F-358, D-265): the official release in one version, behind its checksum, without reports to its makers
+    text = read(os.path.join(TOOLS, 'effect_values.py'))
+    for url in re.findall(r'https?://[^\s\'"\)\]]+', text):
+        assert re.match(r'^https://(api\.github\.com/(repos/\{WOWSIMS_REPO\})?$|github\.com/wowsims/forever/releases/download/\{CLI_VERSION\}'
+                        r'|github\.com/amisia-loot/amisia\b)', url), f'tools/effect_values.py names {url}'
+    assert "WOWSIMS_REPO = 'wowsims/forever'" in text and text.count('urlopen(') == 1
+    assert text.index('digest != CLI_SHA256') < text.index('zipfile.ZipFile(') and "DO_NOT_TRACK='1'" in text
+    assert 'effect_values.' not in read(os.path.join(TOOLS, 'auto_data.py')), 'by hand, never in the automatic run'
     # the fan-site fetcher: only the item pages and the item sitemap of the two sites' hosts, one place that asks
     # the network, behind check_url, GET only, never Wowhead
     text = read(os.path.join(TOOLS, WEB_FETCHER))
