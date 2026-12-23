@@ -842,6 +842,67 @@ def fill_boss_npcs(src, names=None):
     return n
 
 
+def learn_zone_names(collected, observed):
+    """{zone name in the client's language: uiMapID}: the older collector notes name an NPC's zone ("[2115] @Tirisfal"), the
+    newer records have its position. An NPC in both teaches the name; the map most of them stand on wins."""
+    votes = {}
+    obs = observed or {}
+    for texts in (collected or {}).values():
+        for text in texts:
+            n = build_scan.parse_note(text)
+            if not n or not n.get('id') or not n.get('place') or n.get('itype'):
+                continue
+            pos = next((r['pos'] for r in ((obs.get(k) or {}).get(n['id']) for k in ('s', 'w')) if r and r.get('pos')), None)
+            if pos and pos[0] and pos[0] > 0:
+                votes.setdefault(n['place'], {}).setdefault(pos[0], set()).add(n['id'])
+    out = {}
+    for name, by in votes.items():
+        ui, ids = max(by.items(), key=lambda kv: (len(kv[1]), -kv[0]))
+        if 2 * len(ids) > sum(len(v) for v in by.values()):
+            out[name] = ui
+    return out
+
+
+# where a source record has its zone and its NPC id
+NPC_FIELDS = {'V': (2, 6), 'P': (2, 6), 'R': (3, 4), 'W': (4, 5)}
+
+
+def one_record_per_npc(nums, rows):
+    """An item's source numbers with each vendor and mob once. Several collectors and lists name the same NPC: with an id and
+    without (older notes), with its zone as a map or only as a name, with another language's name. Left out: a record with
+    only a name beside one with that name and an id; of several with the same id those without a map, or on the map of a fuller
+    one. A mob seen in two zones keeps both."""
+    def parts(num):
+        r = rows[num - 1]
+        f = NPC_FIELDS.get(r[0])
+        if not f:
+            return None
+        zone, npc = (r[i] if len(r) > i else None for i in f)
+        return 'V' if r[0] in ('V', 'P') else 'W', r[1], zone if zone and zone > -1000000 else None, npc
+
+    info = {n: parts(n) for n in nums}
+    named = {(p[0], p[1]) for p in info.values() if p and p[3]}
+    if any(p is None or p[1] != '?' for p in info.values()):
+        named |= {('V', '?'), ('W', '?')}      # an NPC nobody could name says nothing beside a real source
+    best = {}
+    for n in nums:
+        p = info[n]
+        if p and p[3]:
+            r = rows[n - 1]
+            # the fullest first: a map, a rare as a rare, then what else it says (faction, title); the earlier source on a tie
+            rank = (p[2] is not None, r[0] in ('R', 'P'), sum(1 for x in r[2:] if x not in (None, 0)))
+            best.setdefault((p[0], p[3]), []).append((rank, -nums.index(n), n))
+    keep = set()
+    for lst in best.values():
+        zones = set()
+        for _rank, _i, n in sorted(lst, reverse=True):
+            zone = info[n][2]
+            if not zones or (zone is not None and zone not in zones and None not in zones):
+                keep.add(n)
+                zones.add(zone)
+    return [n for n in nums if not info[n] or (n in keep if info[n][3] else not info[n][1] or (info[n][0], info[n][1]) not in named)]
+
+
 def merge_dungeon_sources(nums, rows):
     """One boss is often listed by several sources. A dungeon page with a drop chance wins over the
     others for that dungeon; otherwise the same boss is kept once, and "Trash" goes when a boss of
@@ -1567,11 +1628,16 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
         return ui
 
     text_zones = {}
+    # a zone's name in the client's language -> its uiMapID, learned from the NPCs the collector also saw at a position
+    text_ui = learn_zone_names(collected, observed)
 
     def zone_text_ref(name):
-        """A zone the collector wrote down by name (the client's language) gets a key of its own."""
+        """A zone the collector wrote down by name (the client's language): its uiMapID where an NPC taught it, else a key
+        of its own."""
         if not name:
             return None
+        if name in text_ui:
+            return zone_ref(text_ui[name])
         if name not in text_zones:
             text_zones[name] = -(1000000 + len(text_zones))
             zone_rows[text_zones[name]] = name
@@ -1735,6 +1801,20 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
                     note(iid, src.add('D', pname or d['name'], bname, it.get('d'), inst, area), 'dungeon')
 
     # --- the collector: what players met in the Forever client
+    offers = (world or {}).get('vendors') or {}
+
+    def vendor_rec(nid, seen_name=None, seen_zone=None):
+        """The one record of a vendor, whoever saw it: AllTheThings' name, zone, faction and title, then what players saw
+        (EG Link, ForeverDB), then the collector's name and zone (seen_zone: a function). So a vendor AllTheThings lacks is
+        not listed twice, and keeps its faction, once the own collector meets it."""
+        n, v = npcs.get(nid) or {} if nid else {}, offers.get(nid) or {} if nid else {}
+        title = n.get('title') or v.get('title')
+        name = n.get('name') or v.get('name') or seen_name or known_name(nid) or (f'NPC {nid}' if nid else '?')
+        pos = (((observed or {}).get('s') or {}).get(nid) or {}).get('pos')
+        zone = zone_ref(npc_zone(n, (v.get('map') or (None,))[0]) or (pos[0] if pos else None)) or (seen_zone() if seen_zone else None)
+        kind = 'P' if is_pvp_vendor(title, None if n else name) else 'V'
+        return (kind, name, zone, n.get('faction') or v.get('side') or None, title, None, nid or None)
+
     notes = {iid: [n for n in (build_scan.parse_note(t) for t in texts) if n] for iid, texts in collected.items()}
     for ns in notes.values():
         for n in ns:
@@ -1754,11 +1834,8 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
                     num = src.add('Q', n['name'] or '?', n['level'] or 0, 0, None, None, n['id'])
                 note(iid, num, 'quest')
             elif n['kind'] == 'vendor':
-                npc = npcs.get(n['id']) if n['id'] else None
-                name = (npc and npc.get('name')) or n['name'] or '?'
-                zone_key = zone_ref(npc_zone(npc)) if npc else zone_text_ref(n['place'])
-                note(iid, src.add('V', name, zone_key, (npc or {}).get('faction') or None,
-                                  (npc or {}).get('title'), None, n['id'] or None), 'vendor')
+                rec = vendor_rec(n['id'], n['name'], lambda n=n: zone_text_ref(n['place']))
+                note(iid, src.add(*rec), 'pvp' if rec[0] == 'P' else 'vendor')
             else:
                 if n['itype'] == 'raid':
                     continue
@@ -1824,15 +1901,8 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
         for item in todo:
             note(item, num, 'scan quest')
     for nid, v in sorted((obs.get('s') or {}).items()):
-        n = npcs.get(nid)
-        if n:
-            title = n.get('title')
-            kind = 'P' if is_pvp_vendor(title) else 'V'
-            num = src.add(kind, n.get('name') or v['name'] or known_name(nid) or f'NPC {nid}', zone_ref(npc_zone(n)), n.get('faction') or None,
-                          title, None, nid)
-        else:
-            kind = 'V'
-            num = src.add('V', v['name'] or known_name(nid) or f'NPC {nid}', zone_ref(v['pos'][0]) if v['pos'] else None, None, None, None, nid)
+        rec = vendor_rec(nid, v['name'], lambda v=v: zone_ref(v['pos'][0]) if v['pos'] else None)
+        kind, num = rec[0], src.add(*rec)
         for item in sorted(v['items']):
             note(item, num, 'pvp' if kind == 'P' else 'vendor')
     for nid, w in sorted((obs.get('w') or {}).items()):
@@ -1860,24 +1930,13 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
 
     # --- the vendors players saw in Forever (EG Link, ForeverDB; D-201): for an item the data knows, where no record
     # names that vendor for it yet; AllTheThings' record of the NPC where it has one (name, zone, faction, title)
-    offers = (world or {}).get('vendors') or {}
-
     def sells(iid, npc):
         return any(src.rows[n - 1][0] in ('V', 'P') and len(src.rows[n - 1]) > 6 and src.rows[n - 1][6] == npc
                    for n in found.get(iid, ()))
 
     for npc, v in sorted(offers.items()):
-        n = npcs.get(npc)
-        ui = (v.get('map') or (None,))[0]
-        if n:
-            title = n.get('title') or v.get('title')
-            kind = 'P' if is_pvp_vendor(title) else 'V'
-            rec = (kind, n.get('name') or v.get('name') or known_name(npc) or f'NPC {npc}', zone_ref(npc_zone(n, ui)),
-                   n.get('faction') or v.get('side'), title, None, npc)
-        else:
-            name = v.get('name') or known_name(npc) or f'NPC {npc}'
-            kind = 'P' if is_pvp_vendor(v.get('title'), name) else 'V'
-            rec = (kind, name, zone_ref(ui), v.get('side'), v.get('title'), None, npc)
+        rec = vendor_rec(npc)
+        kind = rec[0]
         for iid in sorted(v.get('items') or ()):
             if iid in items and not sells(iid, npc):
                 note(iid, src.add(*rec), 'open pvp' if kind == 'P' else 'open vendor')
@@ -2068,7 +2127,7 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
     itemsparse = itemsparse or {}
     classes, delays, skills = itemsparse.get('classes', {}), itemsparse.get('delay', {}), itemsparse.get('skill', {})
     for iid, nums in found.items():
-        nums = merge_dungeon_sources(nums, src.rows)
+        nums = one_record_per_npc(merge_dungeon_sources(nums, src.rows), src.rows)
         it = items.get(iid)
         kinds = {src.rows[n - 1][0] for n in nums}
         if not it or not it.get('equipLoc') and not it.get('classID'):

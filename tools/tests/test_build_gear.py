@@ -968,6 +968,41 @@ def test_the_raid_set_pieces_carry_their_class_in_the_shipped_data():
     assert not rows[18466][7] or rows[18466][7] == 1
 
 
+def test_a_vendor_is_one_record_whoever_saw_it():
+    # the vendor AllTheThings lacks: players' records know its faction and title, the collector met it (an old note without an id,
+    # one with the zone's name, a position); one record, with everything
+    items = {i: scan_item(f'Item {i}') for i in (1, 2, 3)}
+    offers = {2115: {'name': 'Joshua Kien', 'side': 'H', 'title': 'General Supplies', 'map': (1420, 50, 50), 'items': {1: {}, 2: {}}}}
+    collected = {1: ['Haendler: Joshua Kien', 'Haendler: Joshua Kien [2115] @Tirisfal'],
+                 3: ['Haendler: Duokna [3158] @Durotar', 'Haendler: Duokna']}
+    observed = {'s': {2115: {'name': 'Joshua Kien', 'pos': (1420, 1, 1), 'items': {1: {'price': 10}}},
+                      3158: {'name': 'Duokna', 'pos': (1411, 1, 1), 'items': {3: {'price': 10}}}}}
+    src, keep, zones, *_ = build_gear.build(items, collected, att(), observed=observed, world={'vendors': offers})
+    got = {i: [src.rows[n - 1] for n in keep[i][1]] for i in keep}
+    kien = ('V', 'Joshua Kien', 1420, 'H', 'General Supplies', None, 2115)
+    assert got[1] == [kien] and got[2] == [kien], 'met or not, the same record'
+    assert got[3] == [('V', 'Duokna', 1411, None, None, None, 3158)], 'nobody knows its faction: still once, on its map'
+
+
+def test_zone_names_are_learned_from_npcs_with_a_position():
+    collected = {1: ['Haendler: A [10] @Tirisfal', 'Drop: B [11] @Tirisfal', 'Drop: C [12] @Tirisfal', 'Drop: D [13] @Nirgends',
+                     'Drop: E [14] @Todesminen #party:36']}
+    observed = {'s': {10: {'pos': (1420, 1, 1)}, 14: {'pos': (5, 1, 1)}}, 'w': {11: {'pos': (1420, 2, 2)}, 12: {'pos': (1421, 3, 3)}}}
+    assert build_gear.learn_zone_names(collected, observed) == {'Tirisfal': 1420}
+    observed['w'][11]['pos'] = (1419, 2, 2)
+    assert build_gear.learn_zone_names(collected, observed) == {}, 'no majority, no name'
+
+
+def test_one_record_per_npc():
+    rows = [('W', 'Trolljäger', 0, 0, -1000010, 2583), ('W', 'Troll Hunter', 0, 0, 1417, 2583), ('W', 'Troll Hunter', 0, 0, 1416, 2583),
+            ('R', 'Nachtsauger', 12, 1420, 1553), ('W', 'Nachtsauger', 0, 0, 1420, 1553), ('W', 'Nachtsauger'), ('Q', 'Quest'),
+            ('W', None, 10, 20), ('V', 'Jemand'), ('V', 'A', None, 'H', 'T', None, 7), ('V', 'A', None, None, None, None, 7)]
+    got = build_gear.one_record_per_npc(list(range(1, 12)), rows)
+    assert got == [2, 3, 4, 7, 8, 9, 10], 'two zones of a mob stay, names without an id and poorer twins go'
+    rows = [('V', '?', -1000002), ('Q', 'Quest')]
+    assert build_gear.one_record_per_npc([1, 2], rows) == [2] and build_gear.one_record_per_npc([1], rows) == [1]
+
+
 def test_wowsims_item_sources_only_fill_what_no_other_source_names():
     # F-346, D-252: WoWSims' item database after the others, only for items still without a source
     a = att(instances=DEADMINES, npcs={645: npc('Cookie', {'boss'}, zone=291, inst=63),

@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): vendors and mobs stand only once at an item, with their faction and title (F-333)
+
+    Nine vendors and eight mobs were listed twice, ten vendors a second time by name alone, once your own collector had met them. One
+    record now holds what every source knows, and zones the collector wrote down by name are the game's own zones.
+
 - data(data): add the save file of 2026-12-23 17:51
 
     The latest save data is built in: the boss kills and drops of a full Scholomance run, one more trainer, six quests and the quests

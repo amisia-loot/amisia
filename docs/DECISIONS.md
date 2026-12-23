@@ -7805,3 +7805,18 @@ Sets ihrer Klasse; die Gewichte verschieben sich um höchstens wenige Prozent.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_class_limits_from_the_simulation_only_where_the_clients_table_lacks_the_item`,
 `tools/tests/test_build_gear.py::test_the_raid_set_pieces_carry_their_class_in_the_shipped_data`,
 `tools/tests/test_wowsims_weights.py::test_the_class_limits_are_masks_as_the_clients`.
+
+## D-268 Ein Händler oder Gegner ist an einem Item ein Eintrag, wer ihn auch gesehen hat
+
+**Datum:** 2026-12-23
+**Entscheidung:** (Nutzer: "Kannst du das fixen", zum Händler Joshua Kien, der doppelt und ohne Fraktion dastand, seit der eigene Sammler ihn gesehen hat.)
+- **Ein Satz Angaben je Händler** (`build_gear` `vendor_rec`): Name, Zone, Fraktion und Titel aus AllTheThings, dann aus den Aufzeichnungen der Spieler (EG Link,
+  ForeverDB), dann vom eigenen Sammler. Vorher bekam ein Händler, den AllTheThings nicht hat, je Sammler einen eigenen, ärmeren Eintrag.
+- **Zonennamen:** Ältere Notizen nennen die Zone nur beim Namen ("@Tirisfal"). `learn_zone_names` lernt die Karte dazu aus NPCs, die auch mit Position gesehen
+  wurden, wenn die Mehrheit auf derselben Karte steht.
+- **Zum Schluss je Item** (`one_record_per_npc`): ein NPC mit Nummer nur einmal, der vollste Eintrag bleibt; ein Eintrag nur mit Namen fällt neben demselben Namen mit
+  Nummer weg, ebenso einer ohne Namen neben einer echten Quelle. Ein Gegner in zwei Zonen behält beide.
+**Folge:** 9 Händler und 8 Gegner standen doppelt, 10 Händler zusätzlich nur mit Namen: jetzt keiner. Einträge mit einer Zone nur als Name: 76 -> 0. 77 von 249 Händlern haben
+weiter keine Fraktion, weil keine Quelle sie nennt.
+**Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_a_vendor_is_one_record_whoever_saw_it`,
+`tools/tests/test_build_gear.py::test_zone_names_are_learned_from_npcs_with_a_position`, `tools/tests/test_build_gear.py::test_one_record_per_npc`.
