@@ -401,7 +401,8 @@ foreverchanges.pro item pages (build.py web) -> ~/addons/_cache/web/<site>/item/
                                              only items still without a source) -> Data/GearData.lua (S, D-157 step 2)
 open community sources (build.py sources, D-201) -> ~/addons/_cache/{foreverdb,droptables,eglink,spf} (manifest
                                              _manifest.json) -> tools/open_sources.py read helpers (read_lua: sandbox) ->
-                                             phase 2 of docs/specs/2026-12-05-offene-datenquellen.md
+                                             phase 2 of docs/specs/2026-12-05-offene-datenquellen.md;
+                                             the same command refreshes the caches att and questiedb (D-262)
 ~/addons/_cache/{foreverdb Loot.lua/Rares.lua, droptables shared.json, eglink loot.json} -> open_drops.py (per NPC the source with the most kills; Classic apart) -> build_bis.py -> Data/GearWeights.lua (DROP_CHANCES OC/OX; F-268 part A; a dungeon NPC's whole loot, F-269)
 ~/addons/_cache/{eglink vendors.json, foreverdb GearSources.lua/Loot.lua/Favor.lua/NPCs.lua} -> open_world.py (vendor_offers: per vendor and item the source with the most observations; item_standings; foreverdb_items) -> build_gear.py -> Data/GearData.lua (V/P sources, VP, RP after ItemSparse; F-268 part B; P/D/R/W/Q sources of items no other source names, F-272)
 ~/addons/_cache/{eglink npcs.json, foreverdb NPCs.lua (seen)} -> open_world.py (npc_places) -> build_dungeons.py (--wago) -> tools/forever_dungeons_client.json (access src) -> Data/DungeonData.lua (keys' step places; F-268 part B)

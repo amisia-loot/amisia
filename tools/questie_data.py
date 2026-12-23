@@ -53,6 +53,13 @@ def _token():
 def refresh(dest=QUESTIE_CACHE, ref='master'):
     """Downloads the files kept() names through the GitHub API into dest, one request at a time; files of an
     older download that the repository no longer has are removed. Returns the commit."""
+    return refresh_counts(dest, ref)[0]
+
+
+def refresh_counts(dest=QUESTIE_CACHE, ref='master'):
+    """refresh() as (commit, downloaded, unchanged), with the rules of att_data.refresh_counts(): an unchanged file is
+    not asked for again, nothing is written before all have come, COMMIT moves only with a change."""
+    import att_data
     token = _token()
 
     def get(url, raw=False):
@@ -74,11 +81,13 @@ def refresh(dest=QUESTIE_CACHE, ref='master'):
     wanted = {t['path']: t['sha'] for t in listing['tree'] if t['type'] == 'blob' and kept(t['path'])}
     if not any(p.startswith(QUESTIE_PATH) for p in wanted):
         raise SystemExit(f'{QUESTIE_REPO}@{commit[:10]} has no {QUESTIE_PATH}/*.lua')
-    for path, blob in sorted(wanted.items()):
+    new = {path: get(f'{api}/' + f'git/blobs/{blob}', raw=True) for path, blob in sorted(wanted.items())
+           if att_data.blob_sha(os.path.join(dest, path)) != blob}
+    for path, data in new.items():
         out = os.path.join(dest, path)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, 'wb') as fh:
-            fh.write(get(f'{api}/' + f'git/blobs/{blob}', raw=True))
+            fh.write(data)
     removed = 0
     for d, _dirs, files in os.walk(dest):
         for f in files:
@@ -86,10 +95,12 @@ def refresh(dest=QUESTIE_CACHE, ref='master'):
             if rel != 'COMMIT' and rel not in wanted:
                 os.remove(os.path.join(d, f))
                 removed += 1
-    with open(os.path.join(dest, 'COMMIT'), 'w', encoding='utf-8') as fh:
-        fh.write(commit + '\n')
+    if new or removed or not commit_of(dest):
+        with open(os.path.join(dest, 'COMMIT'), 'w', encoding='utf-8') as fh:
+            fh.write(commit + '\n')
+    commit = commit_of(dest)
     log(f'QuestieDB {commit[:10]}: {len(wanted)} files -> {dest}' + (f' ({removed} old files removed)' if removed else ''))
-    return commit
+    return commit, len(new), len(wanted) - len(new)
 
 
 def commit_of(base):
@@ -686,7 +697,8 @@ def main(argv=None):
     ap.add_argument('--dest', default=QUESTIE_CACHE)
     ap.add_argument('--ref', default='master')
     args = ap.parse_args(argv)
-    refresh(args.dest, args.ref)
+    commit, got, kept_ = refresh_counts(args.dest, args.ref)
+    print(f'questie: {QUESTIE_LICENSE.replace(";", ",")}; revision {commit}; {got + kept_} files ({got} downloaded, {kept_} unchanged)')
 
 
 if __name__ == '__main__':

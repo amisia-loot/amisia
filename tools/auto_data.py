@@ -50,7 +50,9 @@ D. the open community sources (D-211), when no client build was built or waits, 
    (a first run, or caches refreshed by hand, build once); otherwise in the worktree, detached at main, `build.py data`
    (it reads the caches); when no generated file changed, one line; otherwise `build.py check`, a commit and branch
    auto/sources-<YYYY-MM-DD>, like C. The outcome is the block "Offene Quellen (täglich ..." of amisia-data.txt,
-   below the look. Only the newest SV_KEEP auto/sources-* branches stay. Off with ~/addons/_auto/amisia-sources.off or
+   below the look. The run fetches AllTheThings and the quest database of D-157 too (D-262). When the build or its check fails and one
+   of those two came new, the copies before come back (`build.py sources --back`), and the next run of the timer builds
+   the other sources without it; a day later it is tried again. Only the newest SV_KEEP auto/sources-* branches stay. Off with ~/addons/_auto/amisia-sources.off or
    AMISIA_AUTO_SOURCES=0; `--sources-now` runs it even when the last run is less than a day old.
 
 Before the triggers: a report about a client build whose data main has by now (merged, or built by hand)
@@ -117,6 +119,7 @@ SRC_OFF_FILE = 'amisia-sources.off'
 SRC_OFF_ENV = 'AMISIA_AUTO_SOURCES'
 SRC_BRANCH = 'auto/sources-'
 SRC_HEAD = 'Offene Quellen (täglich'   # first line of its block in amisia-data.txt
+SRC_OPEN = ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve')   # open_sources.ORDER; the others can be held back (D-262)
 SRC_GOT = re.compile(r'^(\w+): .*\((\d+) downloaded, (\d+) unchanged\)', re.M)
 SRC_REV = re.compile(r'^(\w+): .*?; revision ([^;]+);', re.M)
 PC_STATE = 'amisia-pc.json'
@@ -799,9 +802,16 @@ def sources_on(state_dir, env=None):
     return not os.path.exists(os.path.join(state_dir, SRC_OFF_FILE))
 
 
-def fetch_sources(py=None):
-    """`build.py sources` in the main checkout (it writes only to the caches outside the repo): (exit code, output)."""
-    return run([py or sys.executable, os.path.join(ROOT, 'tools', 'build.py'), 'sources'], ROOT)
+def fetch_sources(only=(), py=None):
+    """`build.py sources` (of only, default all) in the main checkout (it writes only to the caches outside the repo):
+    (exit code, output)."""
+    return run([py or sys.executable, os.path.join(ROOT, 'tools', 'build.py'), 'sources']
+               + [x for name in only for x in ('--only', name)], ROOT)
+
+
+def sources_back(py=None):
+    """`build.py sources --back`: the sources outside SRC_OPEN as they were before the last download (D-262)."""
+    return run([py or sys.executable, os.path.join(ROOT, 'tools', 'build.py'), 'sources', '--back'], ROOT)
 
 
 def set_src_block(state_dir, lines):
@@ -810,7 +820,7 @@ def set_src_block(state_dir, lines):
     write_status(state_dir, rest, block, look, lines)
 
 
-def sources_trigger(args, now=None, fetch=fetch_sources, build=data_on_branch, on_main=None, log=print):
+def sources_trigger(args, now=None, fetch=fetch_sources, build=data_on_branch, on_main=None, log=print, back=sources_back):
     """Trigger D (see the module's text). Returns the exit code: 1 when the download or the check failed."""
     now = time.time() if now is None else now
     if not sources_on(args.state_dir):
@@ -828,6 +838,10 @@ def sources_trigger(args, now=None, fetch=fetch_sources, build=data_on_branch, o
     head = f'{SRC_HEAD}, {stamp(now)})'
     rec = {'at': now, 'when': stamp(now), 'result': None, 'got': None, 'branch': None, 'commit': None,
            'revisions': last.get('revisions')}
+    # a new copy that failed the check today stays out until tomorrow (D-262)
+    hold = last.get('hold') if isinstance(last.get('hold'), dict) and now < last['hold'].get('until', 0) else None
+    if hold:
+        rec['hold'] = hold
 
     def save():
         os.makedirs(args.state_dir, exist_ok=True)
@@ -835,9 +849,11 @@ def sources_trigger(args, now=None, fetch=fetch_sources, build=data_on_branch, o
             json.dump(rec, fh, indent=1)
     save()          # counts for the day even when what follows breaks off
     try:
-        rc, out = fetch()
+        rc, out = fetch(SRC_OPEN if hold else ())
         got = {m.group(1): int(m.group(2)) for m in SRC_GOT.finditer(out or '')}
         revs = {m.group(1): m.group(2).strip() for m in SRC_REV.finditer(out or '')}
+        if hold:
+            revs = dict({k: v for k, v in (last.get('revisions') or {}).items() if k not in SRC_OPEN}, **revs)
         if rc != 0 or not got:
             result = 'fetch failed'
             lines = [f'{head}: Laden fehlgeschlagen, nichts gebaut:'] + ['  ' + ln for ln in tail(out or '', 6)]
@@ -856,6 +872,15 @@ def sources_trigger(args, now=None, fetch=fetch_sources, build=data_on_branch, o
                 lines = [f'{head}: neue Dateien ({news}), aber keine Änderung an den Daten.']
             else:
                 lines.insert(1, f'Neue Dateien der Quellen: {news}.')
+            held = sorted(k for k, v in got.items() if v and k not in SRC_OPEN)
+            if result == 'failed' and held and back()[0] == 0:
+                # the old copies are back; the next run of the timer builds the other sources without the new ones
+                rec['hold'] = {'until': now + DAILY, 'line': f'Zurückgestellt bis morgen: {", ".join(held)} (neuer Stand, damit '
+                                                             f'war am {stamp(now)} die Prüfung rot).'}
+                rec['revisions'], rec['at'] = last.get('revisions'), None
+                lines.append('Der alte Stand von ' + ', '.join(held) + ' ist zurück; der nächste Lauf baut ohne den neuen.')
+        if hold:
+            lines.append(hold['line'])
         rec['got'] = got
     except Exception as e:      # git or the tool: a status line, not a crash of the timer
         result = 'error'

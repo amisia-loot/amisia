@@ -50,7 +50,9 @@ sources  downloads the four open community sources (tools/open_sources.py, D-201
          ForeverDB's addon data (foreverdb.net, GPL-3.0 with a 7(b) credit; SHA-256 of its manifest checked), Drop
          Tables' data (CC BY-SA 4.0), EG Link output (CC BY 4.0) and Shortest Path Forever's timetables
          (GPL-3.0-or-later) through the GitHub API; one request at a time, an unchanged file never again, a manifest
-         per source. data reads that cache only and never downloads it.
+         per source. data reads that cache only and never downloads it. Then AllTheThings (tools/att_data.py) and
+         QuestieDB (tools/questie_data.py) into their caches, only changed files, the copies before in <cache>_prev;
+         --back brings those back (D-262).
 diff     what a new client build brings (tools/build_diff.py, D-103): the client tables of two builds on
          disk compared (default: the build of the data on main against the newest on disk), new,
          removed and changed rows of items, quests, dungeons, bosses, flight points and the spells of
@@ -444,10 +446,33 @@ def cmd_web(args):
 
 def cmd_sources(args):
     """The open community sources into their cache (tools/open_sources.py, D-201); data never downloads them."""
-    cmd = [sys.executable, os.path.join(ROOT, 'tools', 'open_sources.py')]
-    for name in args.only or ():
-        cmd += ['--only', name]
-    rc, _ = run(cmd)
+    import att_data
+    import questie_data
+    # the two older sources in the daily run too (D-262), each its own reader and cache
+    own = {'allthethings': ('att_data.py', att_data.ATT_CACHE), 'questie': ('questie_data.py', questie_data.QUESTIE_CACHE)}
+    if args.back:
+        for name, (_, cache) in own.items():
+            if os.path.isdir(cache + '_prev'):
+                shutil.rmtree(cache, ignore_errors=True)
+                shutil.copytree(cache + '_prev', cache)
+                say(f'{name}: back to the download before the last one')
+        return 0
+    only = args.only or []
+    rc = 0
+    if not only or any(n not in own for n in only):
+        cmd = [sys.executable, os.path.join(ROOT, 'tools', 'open_sources.py')]
+        for name in only:
+            if name not in own:
+                cmd += ['--only', name]
+        rc, _ = run(cmd)
+    for name, (script, cache) in own.items():
+        if only and name not in only:
+            continue
+        if os.path.isdir(cache):
+            shutil.rmtree(cache + '_prev', ignore_errors=True)
+            shutil.copytree(cache, cache + '_prev')
+        code, _ = run([sys.executable, os.path.join(ROOT, 'tools', script)])
+        rc = rc or code
     return rc
 
 
@@ -1062,8 +1087,11 @@ def main(argv=None):
     wb.add_argument('--parse', action='store_true', help='only parse the cached pages again (no request)')
     so = sub.add_parser('sources', help='download the open community sources (ForeverDB, Drop Tables, EG Link, Shortest '
                                         'Path Forever, LootReserve) into ~/addons/_cache (tools/open_sources.py, D-201)')
-    so.add_argument('--only', action='append', default=None, choices=('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve'),
+    so.add_argument('--only', action='append', default=None, choices=('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve',
+                                                                        'allthethings', 'questie'),
                     help='only this source (repeatable)')
+    so.add_argument('--back', action='store_true', help='no download: AllTheThings and QuestieDB back to the copies before the '
+                                                        'last download (the daily run does it when the check fails with them, D-262)')
     df = sub.add_parser('diff', help='what a new client build brings: the tables of two builds compared (tools/build_diff.py)')
     df.add_argument('builds', nargs='*', help='OLD NEW (default: the build of the data on main, the newest on disk)')
     df.add_argument('--out', default=None, help='also write the full report into this file')

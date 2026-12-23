@@ -47,7 +47,7 @@
 - Client tables may be fetched from wago.tools, but only by `python3 tools/build.py tables`
   (`tools/fetch_tables.py`: its API and CSV exports of product `wowf`, one request at a time, nothing twice;
   DECISIONS D-101, which changed D-03). QuestieDB (GPL-3.0) only by `python3 tools/build.py questie`
-  (`tools/questie_data.py`, GitHub API, D-157). The bosses' spell sources (CMaNGOS classic-db, mangos-classic, MyBossSuite's Warcraft Logs files)
+  (`tools/questie_data.py`, GitHub API, D-157; daily with AllTheThings by `build.py sources`, D-262). The bosses' spell sources (CMaNGOS classic-db, mangos-classic, MyBossSuite's Warcraft Logs files)
   only by `python3 tools/build.py bossdb` (`tools/boss_db.py`, GitHub API, D-256). `build.py data` never touches the network; it takes per table the
   newest and fullest copy on disk (`tools/client_tables.py`). Amisia is GPL-3.0 (D-157). Never Wowhead (its
   robots.txt bars AI agents); foreverchanges.pro only by `python3 tools/build.py web` (`tools/web_sources.py`, its

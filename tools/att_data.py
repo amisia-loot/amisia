@@ -34,6 +34,7 @@ files' comments. No other quest database is read.
 """
 import csv
 import glob
+import hashlib
 import json
 import os
 import re
@@ -88,7 +89,14 @@ def _token():
 def refresh(dest=ATT_CACHE, ref='master'):
     """Downloads the files the builds read (see kept()) through the GitHub API into dest; files of
     an older download that the folder no longer has are removed. Returns the commit. Uses the token
-    of `gh` when there is one (the API allows few calls without)."""
+    of `gh` when there is one (the API allows few calls without). See refresh_counts()."""
+    return refresh_counts(dest, ref)[0]
+
+
+def refresh_counts(dest=ATT_CACHE, ref='master'):
+    """refresh() as (commit, downloaded, unchanged): a file whose git hash the cache already has is not asked for
+    again, and nothing is written before every new file has come. Without a change COMMIT stays as it was, so the
+    data built from the cache stays the same too (the repository moves many times a day)."""
     token = _token()
 
     def get(url, raw=False):
@@ -111,21 +119,35 @@ def refresh(dest=ATT_CACHE, ref='master'):
     if listing.get('truncated'):
         raise SystemExit('the folder listing is truncated')
     wanted = {t['path']: t['sha'] for t in listing['tree'] if t['type'] == 'blob' and kept(t['path'])}
-    for path, blob in sorted(wanted.items()):
+    new = {path: get(f'{api}/' + f'git/blobs/{blob}', raw=True) for path, blob in sorted(wanted.items())
+           if blob_sha(os.path.join(dest, path)) != blob}
+    for path, data in new.items():
         out = os.path.join(dest, path)
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, 'wb') as fh:
-            fh.write(get(f'{api}/' + f'git/blobs/{blob}', raw=True))
+            fh.write(data)
     removed = 0
     for path in sorted(glob.glob(os.path.join(dest, '**', '*'), recursive=True)):
         rel = os.path.relpath(path, dest).replace(os.sep, '/')
         if os.path.isfile(path) and rel != 'COMMIT' and rel not in wanted:
             os.remove(path)
             removed += 1
-    with open(os.path.join(dest, 'COMMIT'), 'w', encoding='utf-8') as fh:
-        fh.write(commit + '\n')
+    if new or removed or not commit_of(dest):
+        with open(os.path.join(dest, 'COMMIT'), 'w', encoding='utf-8') as fh:
+            fh.write(commit + '\n')
+    commit = commit_of(dest)
     log(f'AllTheThings {commit[:10]}: {len(wanted)} files -> {dest}' + (f' ({removed} old files removed)' if removed else ''))
-    return commit
+    return commit, len(new), len(wanted) - len(new)
+
+
+def blob_sha(path):
+    """The git hash of a file, None when it is not there."""
+    try:
+        with open(path, 'rb') as fh:
+            data = fh.read()
+    except OSError:
+        return None
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
 def commit_of(base):
@@ -1407,3 +1429,8 @@ def empty_db():
             'drops': [], 'zone_drops': [], 'sold': [], 'sold_cost': {}, 'gathered': {}, 'world': [], 'pvp': [], 'crafted': [], 'items': {},
             'uimap_instance': {}, 'item_names': {}, 'flights': {}, 'npc_names': {}, 'object_names': {},
             'syms': (0, 0), 'item_rep': {}}
+
+
+if __name__ == '__main__':       # build.py sources (D-262)
+    _commit, _got, _kept = refresh_counts()
+    print(f'allthethings: MIT; revision {_commit}; {_got + _kept} files ({_got} downloaded, {_kept} unchanged)')

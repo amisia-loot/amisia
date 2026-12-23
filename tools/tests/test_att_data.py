@@ -396,3 +396,41 @@ def test_symbolic_links_and_reputation():
     assert db['npcs'][83001]['title'] == 'Armor Quartermaster' and db['npcs'][83001]['faction'] == 'A'
     assert (63001, 'A') in db['pvp'], 'the selector header still counts as PvP gear'
     assert db['item_rep'] == {63020: (2747, 6), 63021: (509, 5)}
+
+
+def test_a_refresh_asks_only_for_changed_files_and_keeps_the_commit_without_a_change(tmp_path, monkeypatch):
+    import hashlib
+    import io
+    import json
+    files = {'zones/a.lua': b'-- a', 'zones/b.lua': b'-- b'}
+    state = {'commit': 'c1'}
+    asked = []
+
+    def sha(data):
+        return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+
+    def urlopen(req, timeout=None):
+        url = req.full_url
+        if '/commits/master' in url:
+            out = {'sha': state['commit']}
+        elif '/git/commits/' in url:
+            out = {'tree': {'sha': 'root'}}
+        elif url.endswith('?recursive=1'):
+            out = {'tree': [{'path': p, 'sha': sha(d), 'type': 'blob'} for p, d in files.items()]}
+        elif '/git/trees/' in url:
+            out = {'tree': [{'path': p, 'sha': 't'} for p in att_data.ATT_PATH.split('/')]}
+        else:
+            asked.append(url.rsplit('/', 1)[1])
+            return io.BytesIO(next(d for d in files.values() if sha(d) == asked[-1]))
+        return io.BytesIO(json.dumps(out).encode())
+    monkeypatch.setattr(att_data.urllib.request, 'urlopen', urlopen)
+    monkeypatch.setattr(att_data, '_token', lambda: None)
+    assert att_data.refresh_counts(str(tmp_path)) == ('c1', 2, 0) and len(asked) == 2
+    state['commit'] = 'c2'
+    assert att_data.refresh_counts(str(tmp_path)) == ('c1', 0, 2) and len(asked) == 2, 'a commit without a change here'
+    files['zones/b.lua'] = b'-- new'
+    assert att_data.refresh_counts(str(tmp_path)) == ('c2', 1, 1) and len(asked) == 3
+    assert (tmp_path / 'zones' / 'b.lua').read_bytes() == b'-- new'
+    del files['zones/a.lua']
+    state['commit'] = 'c3'
+    assert att_data.refresh(str(tmp_path)) == 'c3' and not (tmp_path / 'zones' / 'a.lua').exists()

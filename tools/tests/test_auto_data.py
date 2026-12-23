@@ -632,7 +632,7 @@ spf: GPL-3.0-or-later (LICENSE); revision r4; 5 files, 7 bytes (0 downloaded, 5 
 def run_d(args, now, fetched=(0, 0), rc=0, build=None, on_main=OLD, rev='r3'):
     out, calls = [], []
 
-    def fetch():
+    def fetch(only=()):
         calls.append('fetch')
         return rc, SRC_OUT.format(fdb=fetched[0], eg=fetched[1], rev=rev) if rc == 0 else 'urlopen error timed out\n'
 
@@ -686,6 +686,47 @@ def test_new_files_build_a_branch_of_their_own(tmp_path):
                            build=lambda *a: ('nothing new', ['x'], None, None))
     assert rc == 0 and src_block(args) == [auto_data.SRC_HEAD + ', ' + auto_data.stamp(5002 + auto_data.DAILY)
                                            + '): neue Dateien (foreverdb 1), aber keine Änderung an den Daten.']
+
+
+def test_a_new_copy_that_fails_the_check_is_held_back(tmp_path):
+    """AllTheThings changes many times a day: a copy that turns the check red goes back, the other sources are built
+    without it at the next run of the timer, and a day later it is tried again (D-262)."""
+    args = sv_args(tmp_path, sources_now=False)
+    calls, day = [], auto_data.DAILY
+
+    def go(now, att, result='ok', eg=0):
+        def fetch(only=()):
+            calls.append(('fetch', tuple(only)))
+            out = SRC_OUT.format(fdb=0, eg=eg, rev='r3')
+            return 0, out if only else out + f'allthethings: MIT; revision {att[0]}; 173 files ({att[1]} downloaded, 9 unchanged)\n'
+
+        def build(*a):
+            calls.append('build')
+            return result, [a[1] + ': gebaut.'], a[3], 'abc1234'
+
+        def back():
+            calls.append('back')
+            return 0, ''
+        del calls[:]
+        rc = auto_data.sources_trigger(args, now=now, fetch=fetch, build=build, on_main=OLD, log=lambda *_: None, back=back)
+        return rc, list(calls), src_block(args)
+    assert go(1000, ('a1', 0))[1] == [('fetch', ()), 'build']
+    rc, did, block = go(1000 + day, ('a2', 5), 'failed', eg=2)
+    assert rc == 1 and did == [('fetch', ()), 'build', 'back']
+    assert block[-1] == 'Der alte Stand von allthethings ist zurück; der nächste Lauf baut ohne den neuen.'
+    # the timer's next run, 15 minutes later: only the open sources, whose news of the red run are built now
+    with open(os.path.join(args.state_dir, auto_data.SRC_STATE), encoding='utf-8') as fh:
+        rec = json.load(fh)
+    assert rec['at'] is None and rec['revisions']['allthethings'] == 'a1'
+    rec['revisions']['eglink'] = 'before'          # what the red run brought was never built
+    with open(os.path.join(args.state_dir, auto_data.SRC_STATE), 'w', encoding='utf-8') as fh:
+        json.dump(rec, fh)
+    rc, did, block = go(1900 + day, ('a2', 5))
+    assert rc == 0 and did == [('fetch', auto_data.SRC_OPEN), 'build'] and block[-1].startswith('Zurückgestellt bis morgen: allthethings')
+    assert go(2000 + day, ('a2', 5))[1] == [], 'once a day again'
+    assert go(1900 + 2 * day, ('a3', 7))[1] == [('fetch', ()), 'build'], 'the next day with the new copy'
+    # the open sources alone never go back
+    assert go(1900 + 3 * day, ('a3', 0), 'failed', eg=4)[1] == [('fetch', ()), 'build']
 
 
 def test_a_build_that_broke_off_is_tried_again_the_next_day(tmp_path):

@@ -7697,3 +7697,21 @@ allen anderen in einem Eintrag "Trash" am Ende der Bossliste, ohne NPC, Stufe un
 als Boss. Eine Chance wäre falsch: gemeldet werden nur Leichen mit seltener Beute, 10 von 10 hieße 100 %.
 **Folge:** Nur für Raids. In Dungeons gibt es Rare, die der Reihenfolge fehlen; dort bleibt ein unbekannter NPC ein eigener Eintrag. "Boss n von m" zählt den Trash nirgends mit.
 **Durchgesetzt durch:** `tests/test_raid_trash.lua`.
+
+## D-262 AllTheThings und QuestieDB im täglichen Lauf; AtlasLoot und FojjiCore bleiben draußen
+
+**Datum:** 2026-12-23
+**Entscheidung:** (Nutzer im Sprachanruf: ins tägliche Update auch "Atlas Loot Classic Forever", "Foji" und "Questie", "die wichtigsten Addons, die
+Daten liefern", damit Amisia so aktuell und genau wie möglich ist.)
+- **Neu im Trigger D (D-211):** `build.py sources` holt nach den offenen Quellen auch AllTheThings (`tools/att_data.py`, MIT) und QuestieDB
+  (`tools/questie_data.py`, D-157), nur geänderte Dateien (git-Hash). Ändert sich dort keine unserer Dateien, bleibt `COMMIT` und damit der Datenbau
+  gleich. Bis dahin kamen beide nur von Hand (AllTheThings war 109 Commits zurück).
+- **Rückweg:** AllTheThings ändert sich mehrmals am Tag und hat schon Tests gebrochen (D-212). Schlägt der Bau oder die Prüfung fehl und kam eine der
+  beiden neu, holt `build.py sources --back` die Kopie davor (`<cache>_prev`) zurück; der nächste Lauf des Timers baut die übrigen Quellen ohne sie,
+  einen Tag später wird sie wieder versucht. So hält ein roter Stand Spielstand und andere Quellen nicht auf.
+- **AtlasLoot Classic Forever nicht:** GPL Version 2 ohne "or later" (CurseForge-Seite und `LICENSE` von 1.7.8, kein Vermerk in den Dateien), das
+  passt nicht zu GPL-3.0 (D-157); eine Datei nennt außerdem Wowhead als Herkunft (`Advanced/SkillData_Tailoring.lua`).
+- **FojjiCore nicht:** "All Rights Reserved" (CurseForge, 2026-12-23), wie D-211.
+- Beide liest nur die wöchentliche Beobachtung (Ideen, nie Daten). Mit einer schriftlichen Erlaubnis der Autoren wird neu entschieden.
+**Durchgesetzt durch:** `tools/tests/test_auto_data.py::test_a_new_copy_that_fails_the_check_is_held_back`,
+`tools/tests/test_att_data.py::test_a_refresh_asks_only_for_changed_files_and_keeps_the_commit_without_a_change`.

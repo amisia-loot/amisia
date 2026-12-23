@@ -149,7 +149,9 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   No file new and every revision that of the last build: one line "nichts Neues". Otherwise (a first run and caches
   refreshed by hand build once) `build.py data` in the worktree detached at main, `build.py check`, a commit (red
   too) and branch `auto/sources-<YYYY-MM-DD>` (the newest 5 stay); no generated file changed: one line. When `data` itself
-  broke off (no branch), the next day tries the same revisions again. A block
+  broke off (no branch), the next day tries the same revisions again. AllTheThings and QuestieDB come in the same run
+  (D-262); when it fails and one of them came new, `build.py sources --back` brings the copy before back, the next run
+  builds the other sources without it (state `hold`), and a day later it is tried again. A block
   `Offene Quellen (täglich, ...)` at the end of `amisia-data.txt`, kept under every later build report, names the
   branch, the check and the new files per source. `--sources-now` runs it now; off: `~/addons/_auto/amisia-sources.off`
   or `AMISIA_AUTO_SOURCES=0`.
@@ -753,7 +755,7 @@ trimmed pages of 2026-11-20 under `tools/tests/fixtures/web`; no network).
 ## open_sources.py: the open community sources of WoW Forever (D-201)
 
 ```
-python3 tools/build.py sources [--only foreverdb|droptables|eglink|spf]
+python3 tools/build.py sources [--only foreverdb|droptables|eglink|spf|lootreserve|allthethings|questie] [--back]
 python3 tools/open_sources.py [--only NAME ...] [--cache DIR] [--files Supplies.lua ...]
 ```
 
