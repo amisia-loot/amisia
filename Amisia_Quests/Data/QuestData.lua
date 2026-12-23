@@ -18,7 +18,7 @@ local _, ns = ...
 -- "name;npcs;objects" who drops it and what holds it.
 ns.LazyData("QUEST_DATA", [=[
 return {
-built="2026-12-21",source="0350e3ff92",count=4611,
+built="2026-12-23",source="0350e3ff92",count=4611,
 Z={
 [33]="Blackrock Mountain",
 [213]="Ragefire Chasm",

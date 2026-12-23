@@ -8,7 +8,7 @@ local _, ns = ...
 -- done, in the log, repeatable, faction and class from the client and QuestData.lua.
 ns.LazyData("QUEST_ITEMS", [=[
 return {
-built="2026-12-21",count=2740,
+built="2026-12-23",count=2741,
 I={
 [182]="D6",
 [725]="D102",
@@ -2518,6 +2518,7 @@ I={
 [277129]="O97197",
 [277135]="D97225",
 [277140]="O96776",
+[277153]="O96266",
 [277158]="D97234",
 [277190]="S97236",
 [277194]="D97237",
@@ -2752,4 +2753,4 @@ I={
 [287959]="D98824",
 },
 }
-]=], 2740)
+]=], 2741)
