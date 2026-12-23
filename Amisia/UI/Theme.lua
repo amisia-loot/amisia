@@ -469,6 +469,9 @@ T.TARGETWIN = { W = 250, H = 84, COMPACT_W = 190, SHADE = 0.78, RING = 64, ARROW
 T.TRANSPORT = { W = 250, MAX_W = 400, SHADE = 0.78, PAD = 10, TOP = 8, HEAD_H = 14, GAP = 4, ROW_H = 16, TIME_W = 86,
     NOTE_GAP = 4, NOTE_H = 24 }
 
+-- The pictures in the raid check's list (F-362): a flask's, an elixir's, food's; so many elixirs side by side, then "+n"
+T.RAIDCHECK = { ICON = 16, STEP = 17, ELIXIRS = 6 }
+
 -- The bar of a running break (F-361, UI/BreakBar.lua)
 T.BREAKBAR = { W = 260, H = 58, Y = -150, PAD = 10, TOP = 8, TITLE_H = 18, BAR_Y = -29, BAR_H = 6, NOTE_Y = -39, NOTE_H = 12, TIME_W = 70,
     SHADE = 0.78, FILL = { 0.89, 0.72, 0.34, 1 }, LAST = { 0.88, 0.34, 0.29, 1 }, EMPTY = { 1, 1, 1, 0.12 }, LAST_S = 60 }

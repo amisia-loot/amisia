@@ -66,15 +66,15 @@ local function lists()
     return d
 end
 -- What auras (RR.Auras(...).all) hold: { flask = info, elixirs = { info }, food = info, have = { [group] = info } };
--- info = { id, left, name }. Secret auras are skipped.
+-- info = { id, left, name, icon }. Secret auras are skipped.
 function RC.Classify(all)
     local d = lists()
     local out = { elixirs = {}, have = {} }
     if not d then return out end
     for _, a in ipairs(all or {}) do
-        local id, _, left, name = RR.AuraInfo(a)
+        local id, _, left, name, icon = RR.AuraInfo(a)
         if id then
-            local info = { id = id, left = left, name = name }
+            local info = { id = id, left = left, name = name, icon = icon }
             if d.flask[id] then
                 out.flask = out.flask or info
             elseif d.elixir[id] then
@@ -87,6 +87,29 @@ function RC.Classify(all)
         end
     end
     return out
+end
+
+local function fromClient(space, name, arg)
+    local t = _G[space]
+    local f = type(t) == "table" and t[name] or _G[name]
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, arg)
+    if not ok then return nil end
+    return ns.Plain(v)
+end
+
+-- The picture of a flask, an elixir or food: the potion's own (its item), for food the buff's (one buff stands for many meals); nil
+-- when only its number was reported (an older Amisia).
+function RC.IconOf(info)
+    local d = lists()
+    if not info or not info.id or not d then return nil end
+    local item = d.flask[info.id] or d.elixir[info.id]
+    return item and item > 0 and fromClient("C_Item", "GetItemIconByID", item) or info.icon
+        or fromClient("C_Spell", "GetSpellTexture", info.id)
+end
+
+function RC.NameOf(info)
+    return info.name or info.id and fromClient("C_Spell", "GetSpellName", info.id) or nil
 end
 
 function RC.Supplied(c) return c ~= nil and (c.flask ~= nil or #c.elixirs > 0) end
@@ -175,6 +198,17 @@ local function consText(c)
     return s ~= "" and s or "-"
 end
 
+-- The spell ids behind consText, for the pictures of a raider out of sight: flask, elixirs, food.
+local function consIds(c)
+    local out = {}
+    if c then
+        if c.flask then out[1] = tostring(c.flask.id) end
+        for i = 1, math.min(#c.elixirs, 9) do out[#out + 1] = tostring(c.elixirs[i].id) end
+        if c.food then out[#out + 1] = tostring(c.food.id) end
+    end
+    return #out > 0 and table.concat(out, ",") or "-"
+end
+
 local function slotList(list)
     if #list == 0 then return "-" end
     local out = {}
@@ -185,7 +219,7 @@ end
 function RC.AnswerFields(q, o)
     return { q or "-", o.dur and tostring(o.dur) or "-", tostring(math.min(o.below or 0, 19)),
              o.ilvl and tostring(math.floor(o.ilvl * 10 + 0.5)) or "-", slotList(o.empty), slotList(o.unench),
-             o.free and tostring(math.max(0, math.min(o.free, 99))) or "-", consText(o.cons) }
+             o.free and tostring(math.max(0, math.min(o.free, 99))) or "-", consText(o.cons), consIds(o.cons) }
 end
 
 local function parseList(v)
@@ -201,6 +235,18 @@ function RC.ParseAnswer(f)
     if cons:find("F", 1, true) then c.flask = { self = true } end
     if cons:find("W", 1, true) then c.food = { self = true } end
     for _ = 1, tonumber(cons:match("E(%d)") or "0") do c.elixirs[#c.elixirs + 1] = { self = true } end
+    -- the ids give each its picture; what they name beyond the counts, or this client's lists do not know, is passed over
+    local d, n = lists(), 0
+    for _, id in ipairs(d and f[9] and parseList(f[9]) or {}) do
+        if d.flask[id] then
+            if c.flask then c.flask.id = id end
+        elseif d.elixir[id] then
+            n = n + 1
+            if c.elixirs[n] then c.elixirs[n].id = id end
+        elseif d.food[id] and c.food then
+            c.food.id = id
+        end
+    end
     return { at = math.floor(time()), q = f[1], dur = tonumber(f[2]), below = tonumber(f[3]) or 0,
              ilvl = tonumber(f[4]) and tonumber(f[4]) / 10 or nil, empty = parseList(f[5]), unench = parseList(f[6]),
              free = tonumber(f[7]), cons = c, heard = true }

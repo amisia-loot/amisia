@@ -7867,3 +7867,13 @@ Raider"; F-361, Nachtrag in `docs/specs/2026-11-10-pull-timer.md`). Ändert D-94
   Wiederholung ersetzt nie die Pause eines anderen.
 - **Ende:** abgelaufen, abgebrochen, ein Pull-Timer, ein Bosskampf (jeder Client für sich), die Gruppe verlassen.
 **Durchgesetzt durch:** `tests/test_break_share.lua`, `tests/test_pull_timer.lua`.
+
+## D-272 Raid-Check zeigt Icons statt "ja" und einer Zahl
+**Datum:** 2026-12-23 (Nutzer: "bei Buffs und Verbrauch auch die Icons anzeigen von den Flasks und den Elixieren, damit man 'ne Übersicht hat, wer was alles drin hat";
+F-362, ergänzt D-46)
+- **Welches Bild:** bei Fläschchen und Elixieren das des Tranks (`Data/RaidCheckData.lua` kennt zu jedem Buff das Item), beim Essen das des Buffs, weil ein "Satt" für viele
+  Gerichte steht. Ohne Bild steht der Text wie vorher; es wird keins erfunden.
+- **Platz:** bis zu sechs Elixiere nebeneinander, darüber fünf und "+n". Namen und Restzeit nennt die Maus auf der Zeile.
+- **Außer Sicht:** `XA` bekommt ein neuntes Feld mit den Zauber-IDs. Ältere Versionen lesen acht Felder und überhören es; ihre eigenen Meldungen zeigen weiter "ja" und die Zahl.
+  Gezählt wird nach dem achten Feld, das neunte gibt nur die Bilder.
+**Durchgesetzt durch:** `tests/test_raidcheck.lua`, `tests/test_raidcheck_page.lua`, `tests/test_raidcheck_comm.lua`.

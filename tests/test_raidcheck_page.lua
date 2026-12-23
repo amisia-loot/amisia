@@ -50,7 +50,32 @@ assert(has(f.line:GetText(), "Es fehlt: 1 Fläschchen, 1 Essen"), f.line:GetText
 local r = rowOf(f.buffList, "Fraktur")
 assert(has(r.flask:GetText(), "fehlt") and has(r.food:GetText(), "fehlt") and has(r.flask:GetText(), "|cffe0574a"), "red when missing")
 r = rowOf(f.buffList, "Chorf")
-assert(has(r.flask:GetText(), "-") and has(r.elixir:GetText(), "1") and has(r.food:GetText(), "ja"), "an elixir supplies")
+-- the pictures (F-362): the elixir's own, no text beside it; food without a picture says "ja"
+local function pics(row, what)
+    local out = {}
+    for _, t in ipairs(row.icons[what] or {}) do if t:IsShown() then out[#out + 1] = tostring(t.texture) end end
+    return table.concat(out, ",")
+end
+assert(has(r.flask:GetText(), "-") and pics(r, "elixir") == "134" and r.elixir:GetText() == "" and has(r.food:GetText(), "ja"), "an elixir supplies")
+-- seven elixirs: five pictures and "+2"; six fit; then none again
+local many = { 17538, 11390, 11405, 11348, 11349, 11371, 11396 }
+local keep = AURAS.raid3
+AURAS.raid3 = {}
+for i, id in ipairs(many) do AURAS.raid3[i] = aura(id, 3600) end
+NS.RaidCheck.Rows() NS.Refresh()
+r = rowOf(f.buffList, "Chorf")
+assert(pics(r, "elixir") == "134,134,134,134,134" and has(r.elixir:GetText(), "+2") and has(r.food:GetText(), "fehlt"), pics(r, "elixir") .. " " .. r.elixir:GetText())
+AURAS.raid3[7] = nil
+NS.Refresh()
+r = rowOf(f.buffList, "Chorf")
+assert(pics(r, "elixir") == "134,134,134,134,134,134" and r.elixir:GetText() == "", "six fit")
+AURAS.raid3 = { aura(17626, 7200) }
+AURAS.raid3[1].icon = 99
+NS.Refresh()
+r = rowOf(f.buffList, "Chorf")
+assert(pics(r, "flask") == "134" and r.flask:GetText() == "" and pics(r, "elixir") == "" and has(r.elixir:GetText(), "0"), "the pictures of before are gone")
+AURAS.raid3 = keep
+NS.Refresh()
 r = rowOf(f.buffList, "Vuloo")
 assert(has(r.ver:GetText(), NS.VERSION))
 assert(f.check:IsShown() and not f.say:IsShown() and not f.ask:IsShown(), "the chat button only with its setting")

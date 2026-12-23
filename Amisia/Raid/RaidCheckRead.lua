@@ -65,6 +65,7 @@ function RR.Auras(unit)
     return out
 end
 
+-- One aura: spell id, duration, seconds left, name, icon (nil for a secret one; a secret part of it is nil).
 function RR.AuraInfo(a)
     if isSecret(a) or type(a) ~= "table" or isSecret(a.spellId) or type(a.spellId) ~= "number" then return nil end
     local dur, exp = a.duration, a.expirationTime
@@ -72,7 +73,8 @@ function RR.AuraInfo(a)
     local left
     if not isSecret(exp) and type(exp) == "number" and exp > 0 then left = exp - GetTime() end
     local name = not isSecret(a.name) and type(a.name) == "string" and a.name or nil
-    return a.spellId, dur, left, name
+    local icon = not isSecret(a.icon) and a.icon or nil
+    return a.spellId, dur, left, name, icon
 end
 
 function RR.Durability(inv)

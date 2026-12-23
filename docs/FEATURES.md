@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-362 Raid-Check: Icons der Fläschchen, Elixiere und des Essens
+- Version: 2.167.1
+- Status: gebaut
+- Prüfung: Wenn du im Raid die Seite "Raid-Check", "Buffs & Verbrauch" öffnest, dann stehen bei jedem Raider in Sichtweite statt "ja" und der Zahl die Icons seines Fläschchens, seiner Elixiere und seines Essens; wer nichts hat, steht weiter rot da.
+- Prüfung: Wenn ein Raider mehr als sechs Elixiere hat, dann stehen fünf Icons und "+2" (oder mehr) da; die Maus auf der Zeile nennt alle mit Restzeit.
+- Prüfung: Wenn ein Raider außer Sicht ist ("*") und diese Version hat, dann stehen nach "Prüfen" auch bei ihm die Icons; mit einer älteren Version steht "ja" und die Zahl.
+- Notiz: DECISIONS D-272. Fläschchen und Elixiere zeigen das Icon des Tranks, Essen das Icon des Buffs "Satt".
+
 ### F-361 Pause mit wählbarer Dauer, sichtbar für alle Raider
 - Version: 2.167.1
 - Status: gebaut
@@ -2300,7 +2308,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 ### F-098 Raid-Check: Buffs & Verbrauch, Ausrüstung
 - Version: 2.29.0
 - Status: gebaut
-- Prüfung: Wenn du als Vulo Hunt (Offiziersansicht) mit einem Fläschchen und Essen ("Satt") im Reiter Raid die Seite "Raid-Check" öffnest (oder `/amisia raidcheck` eingibst), dann steht in "Buffs & Verbrauch" deine Zeile mit grünem "ja" bei Fläschchen und Essen, deiner Amisia-Version und oben "Es fehlt nichts." (ohne Essen ist "Essen" rot "fehlt" und oben "Es fehlt: 1 Essen"); die Maus auf der Zeile zeigt das Fläschchen und das Essen mit Restzeit.
+- Prüfung: Wenn du als Vulo Hunt (Offiziersansicht) mit einem Fläschchen und Essen ("Satt") im Reiter Raid die Seite "Raid-Check" öffnest (oder `/amisia raidcheck` eingibst), dann steht in "Buffs & Verbrauch" deine Zeile mit den Icons bei Fläschchen und Essen (F-362), deiner Amisia-Version und oben "Es fehlt nichts." (ohne Essen ist "Essen" rot "fehlt" und oben "Es fehlt: 1 Essen"); die Maus auf der Zeile zeigt das Fläschchen und das Essen mit Restzeit.
 - Prüfung: Wenn du "Ausrüstung" wählst, dann zeigt deine Zeile Itemstufe, niedrigste Haltbarkeit (rot unter 30 %, orange unter 50 %, dahinter in Klammern die Zahl der Items unter 30 %), die Zahl leerer und unverzauberter Plätze (die Maus auf der Zeile nennt sie: Rücken, Brust, Handgelenke, Hände, Füße, Waffenhand, Schild) und freie Talentpunkte wie dein Charakter- und Talentfenster (unter Stufe 60 grau).
 - Prüfung: Wenn du an einer Übungspuppe im Kampf "Prüfen" klickst, dann sagt der Chat "Nicht im Kampf.", oben steht orange "Im Kampf: Werte von HH:MM", "Prüfen" ist grau und nichts wird gesendet.
 - Prüfung: Wenn du als Vulo Pala (kein Offizier) `/amisia raidcheck` eingibst, dann gibt es keine Seite "Raid-Check", aber der Chat zeigt deine eigene Zeile "Raid-Check: Fläschchen ... · Elixiere ... · Essen ... · Haltbarkeit ... · Itemstufe ... · leer: ... · unverzaubert: ... · freie Talentpunkte ..." und deine Raid-IDs; in den Einstellungen "Raid-Check" stehen nur "Auf Raid-Check antworten" und "Raid-IDs der Gilde mitteilen".

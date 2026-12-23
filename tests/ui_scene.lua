@@ -386,7 +386,8 @@ function S.raidCheck()
     local function aura(id, dur) return { name = "Buff " .. id, spellId = id, duration = dur, expirationTime = GetTime() + dur - 300 } end
     local auras = {
         raid1 = { aura(17626, 7200), aura(19705, 900), aura(10938, 1800), aura(10157, 1800) },
-        raid2 = { aura(17538, 3600), aura(11390, 3600), aura(19705, 900), aura(10938, 1800) },
+        raid2 = { aura(17538, 3600), aura(11390, 3600), aura(11405, 3600), aura(11348, 3600), aura(11349, 3600), aura(11371, 3600), aura(11396, 3600),
+                  aura(19705, 900), aura(10938, 1800) },
         raid3 = { aura(10938, 1800), aura(10157, 1800) },
         raid4 = { aura(17627, 7200), aura(10938, 1800) },
         raid6 = { aura(17626, 7200), aura(19705, 900), aura(10938, 1800), aura(10157, 1800) },

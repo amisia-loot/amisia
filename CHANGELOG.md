@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(raid): the raid check shows the icons of flasks, elixirs and food (F-362)
+
+    "Buffs & consumables" now shows what each raider has in, not only "yes" and a number: the flask, up to six elixirs side by side and
+    the food. The mouse on a row names them all with the time left. Raiders out of sight show icons too once they have this version.
+
 - feat(raid): choose how long a break lasts, and every raider sees the time left (F-361)
 
     "Announce a break ..." in the status line's menu offers 1 to 30 minutes and any other length up to 60. Everyone in the raid with this

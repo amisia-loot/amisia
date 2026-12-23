@@ -13,8 +13,8 @@ local ROWS, ROW_H = 17, 20
 local ID_ROWS = 15
 local POLL = 10 -- the buffs are read again this often while the page is open
 -- columns { key, x, width } of the three lists (590 wide: the page less the bar's room)
-local BUFF_COLS = { { "g", 6, 14 }, { "name", 24, 140 }, { "flask", 168, 70 }, { "elixir", 242, 50 }, { "food", 296, 54 },
-                    { "buffs", 354, 150 }, { "ver", 508, 76 } }
+local BUFF_COLS = { { "g", 6, 14 }, { "name", 24, 136 }, { "flask", 162, 64 }, { "elixir", 228, 104 }, { "food", 334, 48 },
+                    { "buffs", 384, 150 }, { "ver", 536, 54 } }
 local GEAR_COLS = { { "g", 6, 14 }, { "name", 24, 140 }, { "ilvl", 168, 46 }, { "dur", 218, 70 }, { "empty", 292, 86 },
                     { "unench", 382, 86 }, { "free", 472, 44 }, { "at", 520, 64 } }
 local ID_COLS = { { "name", 6, 170 }, { "level", 180, 34 }, { "state", 222, 228 }, { "by", 454, 130 } }
@@ -62,7 +62,7 @@ local function buffTooltip(owner, r)
         end
         local function line(label, info)
             if info then
-                GameTooltip:AddLine(("%s: %s%s"):format(label, info.name or (info.self and L["ja"]) or tostring(info.id or ""), left(info)), 0.4, 0.85, 0.5, true)
+                GameTooltip:AddLine(("%s: %s%s"):format(label, ns.RaidCheck.NameOf(info) or (info.self and L["ja"]) or tostring(info.id or ""), left(info)), 0.4, 0.85, 0.5, true)
             end
         end
         line(L["Fläschchen"], c.flask)
@@ -85,21 +85,64 @@ local function buffTooltip(owner, r)
     GameTooltip:Show()
 end
 
+-- The pictures of a cell of BUFF_COLS (what: flask, elixir, food), made once per row and place.
+local function icons(row, what, list)
+    local S = T.RAIDCHECK
+    row.icons = row.icons or {}
+    local pool = row.icons[what] or {}
+    row.icons[what] = pool
+    local x = row.iconX[what]
+    -- more than fit: the last place says how many more
+    local shown = #list <= S.ELIXIRS and #list or S.ELIXIRS - 1
+    local files = {}
+    for i = 1, shown do
+        files[i] = ns.RaidCheck.IconOf(list[i])
+        -- only counted (an older Amisia): no picture at all, the text says it
+        if not files[i] then shown = 0 break end
+    end
+    for i = 1, math.max(shown, #pool) do
+        local t = pool[i]
+        if not t then
+            t = row:CreateTexture(nil, "ARTWORK")
+            t:SetSize(S.ICON, S.ICON)
+            t:SetPoint("LEFT", x + (i - 1) * S.STEP, 0)
+            t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            pool[i] = t
+        end
+        if i <= shown then t:SetTexture(files[i]) end
+        t:SetShown(i <= shown)
+    end
+    return shown
+end
+
+-- One of them, or the text without a picture.
+local function one(row, what, info, text)
+    local n = icons(row, what, info and { info } or {})
+    row[what]:SetText(n > 0 and "" or text)
+end
+
+local function elixirs(row, list, text)
+    local n = icons(row, "elixir", list)
+    row.elixir:ClearAllPoints()
+    row.elixir:SetPoint("LEFT", row.iconX.elixir + n * T.RAIDCHECK.STEP, 0)
+    row.elixir:SetText(n == 0 and text or n < #list and color(GREEN, "+" .. (#list - n)) or "")
+end
+
 local function fillBuff(row, r)
     row.g:SetText(color(GREY, tostring(r.g or "")))
     row.name:SetText(classColored(r.name, r.c) .. (r.src == "self" and color(GREY, " *") or ""))
     local c = r.cons
     if not c then
-        row.flask:SetText(color(GREY, STATE_WORD[r.state] or "-"))
-        row.elixir:SetText("")
-        row.food:SetText("")
+        one(row, "flask", nil, color(GREY, STATE_WORD[r.state] or "-"))
+        elixirs(row, {}, "")
+        one(row, "food", nil, "")
         row.buffs:SetText("")
     else
         local supplied = ns.RaidCheck.Supplied(c)
-        row.flask:SetText(c.flask and color(GREEN, L["ja"]) or (supplied and color(GREY, "-") or color(RED, L["fehlt"])))
+        one(row, "flask", c.flask, c.flask and color(GREEN, L["ja"]) or (supplied and color(GREY, "-") or color(RED, L["fehlt"])))
         local n = #c.elixirs
-        row.elixir:SetText(n > 0 and color(GREEN, tostring(n)) or (supplied and color(GREY, "0") or color(RED, "0")))
-        row.food:SetText(c.food and color(GREEN, L["ja"]) or color(RED, L["fehlt"]))
+        elixirs(row, c.elixirs, n > 0 and color(GREEN, tostring(n)) or (supplied and color(GREY, "0") or color(RED, "0")))
+        one(row, "food", c.food, c.food and color(GREEN, L["ja"]) or color(RED, L["fehlt"]))
         if r.src ~= "read" then
             row.buffs:SetText(color(GREY, L["laut Amisia"]))
         elseif #r.missing > 0 then
@@ -254,6 +297,8 @@ local function build(parent)
     bh.ver:SetText(L["Amisia"])
     f.buffList = f.buffView:List(ROWS, ROW_H, function(row)
         W.Cells(row, BUFF_COLS)
+        row.iconX = {}
+        for _, c in ipairs(BUFF_COLS) do row.iconX[c[1]] = c[2] end
         wireRow(row, buffTooltip)
     end, fillBuff, { fill = true })
     f.gearView = W.Page(f, { view = true, top = top })
@@ -366,7 +411,7 @@ local function refresh(f)
     end
     if view == "buffs" then
         f.buffList:SetItems(rows.list)
-        f.hint:SetText(L["Gelesen aus den Buffs (außerhalb des Kampfes); * laut Amisia des Spielers, wenn er außer Sicht ist. Versorgt: ein Fläschchen oder ein Elixier. Klassen-Buffs zählen nur, wenn die Klasse im Raid ist."])
+        f.hint:SetText(L["Gelesen aus den Buffs (außerhalb des Kampfes); * laut Amisia des Spielers, wenn er außer Sicht ist. Versorgt: ein Fläschchen oder ein Elixier. Klassen-Buffs zählen nur, wenn die Klasse im Raid ist. Die Maus auf einer Zeile nennt jedes Fläschchen, Elixier und Essen mit Restzeit."])
     else
         f.gearList:SetItems(rows.list)
         f.hint:SetText(L["Was die Amisia jedes Raiders meldet (\"Prüfen\" oder Bereitschaftscheck). Haltbarkeit rot unter %d %%, orange unter 50 %%. Ohne Amisia: nur Buffs."]:format(ns.Get("raidcheck.durability") or 30))

@@ -331,6 +331,7 @@ local function noBar(v, max) return type(v) == "string" and v ~= "" and #v <= ma
 -- the raid check (Raid/RaidCheck.lua): a worn slot 1-19; the consumables "F" (flask), "E<n>" (n
 -- elixirs, 1-9), "W" (well fed) in this order, or "-"
 local function slotEntry(e) return isNum(e, 1, 19) end
+local function spellEntry(e) return isNum(e, 1, 9999999) end
 local function consumables(v)
     if v == "-" then return true end
     if type(v) ~= "string" or v == "" then return false end
@@ -616,12 +617,13 @@ local VALID = {
     AQ = function(f) return #f >= 2 and (f[1] == "O" or f[1] == "-") and isNum(f[2], 0, 4294967295) end,
     -- the raid check (Raid/RaidCheck.lua): XQ <question id>; XA <question id|-> <lowest durability|->
     -- <items under the threshold> <item level x10|-> <empty slots|-> <unenchanted slots|-> <free
-    -- points|-> <consumables|->; a value out of its bounds drops the whole message
+    -- points|-> <consumables|-> [their spell ids|-]; a value out of its bounds drops the whole message
     XQ = function(f) return #f >= 1 and isHex(f[1], 4) end,
     XA = function(f)
         return #f >= 8 and (f[1] == "-" or isHex(f[1], 4)) and (f[2] == "-" or isNum(f[2], 0, 100)) and isNum(f[3], 0, 19)
             and (f[4] == "-" or isNum(f[4], 0, 9999)) and commaList(f[5], 19, slotEntry, true) and commaList(f[6], 19, slotEntry, true)
             and (f[7] == "-" or isNum(f[7], 0, 99)) and consumables(f[8])
+            and (f[9] == nil or commaList(f[9], 11, spellEntry, true))
     end,
     -- the master looter over group loot (Raid/GroupLoot.lua): GL <run id> <R|E> <qualities 2-4|-> <start epoch>;
     -- GA <run id> <Y|N|X|P>; GW <run id>

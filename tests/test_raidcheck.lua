@@ -43,6 +43,24 @@ assert(RC.Supplied(RC.Classify({ aura(ELIXIR) })), "one elixir supplies too")
 assert(not RC.Supplied(RC.Classify({ aura(FOOD, 900) })), "food alone does not")
 assert(#RC.Classify({ secret, secretId }).elixirs == 0, "secret auras are never compared")
 
+-- the pictures (F-362): the potion's own, for food the buff's; an id alone is enough, a count alone gives none
+STUB.item(13511, "Flask of Distilled Wisdom", 1)
+STUB.items[13511].icon = 4711
+local withIcon = aura(FOOD, 900)
+withIcon.icon = 4712
+c = RC.Classify({ aura(17627, 7200), withIcon })
+assert(RC.IconOf(c.flask) == 4711 and RC.IconOf(c.food) == 4712, "the item's, the buff's")
+STUB.secret[4713] = true
+withIcon.icon = 4713
+assert(RC.IconOf(RC.Classify({ withIcon }).food) == nil, "a secret picture is none")
+assert(RC.IconOf({ self = true }) == nil and RC.IconOf(nil) == nil)
+local p = RC.ParseAnswer({ "-", "90", "0", "600", "-", "-", "0", "FE2W", "17627,17538,11390,19705" })
+assert(p.cons.flask.id == 17627 and p.cons.elixirs[1].id == 17538 and p.cons.elixirs[2].id == 11390 and p.cons.food.id == 19705)
+p = RC.ParseAnswer({ "-", "90", "0", "600", "-", "-", "0", "E1", "17627,17538,11390,5,19705" })
+assert(not p.cons.flask and not p.cons.food and #p.cons.elixirs == 1 and p.cons.elixirs[1].id == 17538, "the counts lead, an unknown id is passed over")
+p = RC.ParseAnswer({ "-", "90", "0", "600", "-", "-", "0", "FE2W" })
+assert(p.cons.flask and not p.cons.flask.id and #p.cons.elixirs == 2, "an older Amisia: counts alone")
+
 -- 2. durability colours: red under the setting (30), orange under 50
 assert(RC.DurColor(29) == "red" and RC.DurColor(30) == "orange" and RC.DurColor(49) == "orange" and RC.DurColor(50) == nil)
 NS.Set("raidcheck.durability", 40)
@@ -93,7 +111,7 @@ local unench = set(o.unench)
 assert(unench[8] and unench[16] and not unench[10] and not unench[5] and not unench[15], "feet and weapon unenchanted; hands by the tooltip line; back is empty")
 assert(o.cons.flask and o.cons.food and #o.cons.elixirs == 0)
 local f = RC.AnswerFields("ab12", o)
-assert(table.concat(f, " ") == "ab12 20 1 585 2,3,15,9,6,7,12,13,14,18 8,16 5 FW", table.concat(f, " "))
+assert(table.concat(f, " ") == "ab12 20 1 585 2,3,15,9,6,7,12,13,14,18 8,16 5 FW " .. FLASK .. "," .. FOOD, table.concat(f, " "))
 -- a shield is enchantable, a held-in-off-hand item is not; a paladin's empty relic slot is no gap
 STUB.item(19312, "Lei of the Lifegiver", 4)
 STUB.items[19312].equipLoc = "INVTYPE_HOLDABLE"

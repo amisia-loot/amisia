@@ -72,7 +72,7 @@ L["Fragt die Amisia-Clients der Gilde nach den Raid-IDs ihrer Charaktere (höchs
 L["Frei"] = "Free"
 L["Freie Twinks: %s"] = "Free alts: %s"
 L["Für diese Instanz trägt jeder Name ein \"ID\": grün frei, rot gesperrt, grau unbekannt. Der Tooltip nennt Bosse, Reset und die freien Twinks."] = "For this instance every name carries an \"ID\": green free, red locked, grey unknown. The tooltip names the bosses, the reset and the free alts."
-L["Gelesen aus den Buffs (außerhalb des Kampfes); * laut Amisia des Spielers, wenn er außer Sicht ist. Versorgt: ein Fläschchen oder ein Elixier. Klassen-Buffs zählen nur, wenn die Klasse im Raid ist."] = "Read from the buffs (out of combat); * as the player's Amisia says when out of sight. Supplied: a flask or an elixir. Class buffs count only when the class is in the raid."
+L["Gelesen aus den Buffs (außerhalb des Kampfes); * laut Amisia des Spielers, wenn er außer Sicht ist. Versorgt: ein Fläschchen oder ein Elixier. Klassen-Buffs zählen nur, wenn die Klasse im Raid ist. Die Maus auf einer Zeile nennt jedes Fläschchen, Elixier und Essen mit Restzeit."] = "Read from the buffs (out of combat); * as the player's Amisia says when out of sight. Supplied: a flask or an elixir. Class buffs count only when the class is in the raid. The mouse on a row names every flask, elixir and food with the time left."
 L["Gesperrt: %s"] = "Locked: %s"
 L["Gr.##Gruppe"] = "Gr."
 L["Grün frei, rot gesperrt, grau unbekannt (ohne Amisia). Twinks stehen eingerückt unter ihrem Main (Twink-Liste der Website). \"laut ...\": nicht vom Charakter selbst gemeldet."] = "Green free, red locked, grey unknown (no Amisia). Alts stand indented under their main (the website's alt list). \"says ...\": not reported by the character itself."
