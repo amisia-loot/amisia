@@ -4,6 +4,11 @@
 local D = NS.Dungeons
 
 STUB.class, STUB.level, STUB.faction = "WARRIOR", 60, "Alliance"
+-- only the records below: the guild's own kills of these NPCs come with every new save (tools/drop_obs.json)
+local base = {}
+for k, v in pairs(NS.BIS) do base[k] = v end
+base.O, base.OT, base.OI = {}, nil, nil
+NS.BIS = base
 NS.GEAR = { built = "test-raid-trash", Z = {}, I = {}, S = { { "X", "Barrow Deeps", "Chillhowl", 3052, 16591, 1, 0 } } }
 local function gear(id, name, loc, sources, lv)
     STUB.item(id, name, 4)
