@@ -213,6 +213,17 @@ def test_a_set_bonus_is_measured_alone(tmp_path):
     assert pieces(worn) == 2 and pieces(bare) == 1
     assert worn[ev.SLOT['CHEST']]['enchant'] == 77 and {f['id'] for f in fakes} >= {x['id'] for x in worn + bare if x.get('id', 0) > 9}
     assert all('setId' not in f for f in fakes)
+    # both runs name every copy they wear to the simulation, which refuses an unknown id
+    s.hash_of = lambda job: 'h'
+    seen = []
+
+    def request(c, gear, seed, fights, bonus=None, fakes=()):
+        known = set(s.sim.items) | {f['id'] for f in fakes}
+        assert all(g['id'] in known for g in gear if g.get('id')), 'No item with id'
+        seen.append(len(fakes))
+        return gear, seed, bonus
+    s.sim.request = request
+    assert s.measured(('sets', '9:2', 0, (1, 2), False))[0] == {'none': 'unknown'} and seen == [3, 4]
 
 
 def test_the_smallest_value_of_a_spec_reaches_the_addon(tmp_path):

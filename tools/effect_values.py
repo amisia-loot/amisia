@@ -634,7 +634,9 @@ class Session:
         worn, bare, fakes = {'items': self.item, 'sets': self.set, 'enchants': self.enchant}[kind](key, b, what, off)
 
         def diff(seed, fights):
-            return (self.sim.run(self.sim.request(c, worn, seed, fights))
+            # a set bonus has copies on both sides (what else of the set the character wears)
+            ids = {g.get('id') for g in worn}
+            return (self.sim.run(self.sim.request(c, worn, seed, fights, fakes=[f for f in fakes if f['id'] in ids]))
                     - self.sim.run(self.sim.request(c, bare, seed, fights, fakes=fakes), keep=True))
         return measure(diff, point), self.hash_of(job)
 
