@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.166.3](https://github.com/amisia-loot/amisia/releases/tag/v2.166.3) (2026-12-23)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.2...v2.166.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - data(data): client build 1.60.1.71619
 
     The data is built from the tables of the new client build. The talent tooltips show its values: Arcane Blast, Arcane Wrath
