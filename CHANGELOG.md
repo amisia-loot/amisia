@@ -15,9 +15,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Players' recordings in Forever fill the finisher of quests no other source knew: 340 of 4,658 quests are still without one,
     1,551 were before.
 
-- data(raids): Umbrinoth's last five items have their source (F-343)
+- data(drops): one more source of counted drops, and the Classic chances of the rares are back (F-268)
 
-    Both tusks, the demonskin harness, the cloth of the Black March and the Legion commander's mantle stood without a known source.
+    The WoW Forever Community Data Pack, recorded by players and new every night, joins the open sources. It counts where it saw
+    more kills of a boss than the others: three bosses so far. The Classic chances of rare mobs were missing since ForeverDB
+    changed its file.
 
 - fix(raids): the raid set gloves stand at Torment of the Sayaad, not under Trash (F-122)
 

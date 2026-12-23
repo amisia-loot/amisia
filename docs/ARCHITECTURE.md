@@ -399,7 +399,7 @@ QuestieDB (GPL-3.0, build.py questie)     -> ~/addons/_cache/questiedb -> tools/
 foreverchanges.pro item pages (build.py web) -> ~/addons/_cache/web/<site>/item/*.html -> tools/web_sources.py (parse)
                                              -> ~/addons/_cache/web/<site>.json -> build_gear.py (web_records: after QuestieDB,
                                              only items still without a source) -> Data/GearData.lua (S, D-157 step 2)
-open community sources (build.py sources, D-201) -> ~/addons/_cache/{foreverdb,droptables,eglink,spf,lootreserve,spyglass} (manifest
+open community sources (build.py sources, D-201) -> ~/addons/_cache/{foreverdb,droptables,eglink,spf,lootreserve,wowaddons} (manifest
                                              _manifest.json) -> tools/open_sources.py read helpers (read_lua: sandbox) ->
                                              phase 2 of docs/specs/2026-12-05-offene-datenquellen.md;
                                              the same command refreshes the caches att and questiedb (D-262)

@@ -7732,7 +7732,7 @@ bestätigt es.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_the_set_pieces_stand_at_the_boss_that_drops_their_token`,
 `tools/tests/test_build_dungeons.py`, `tests/test_raid_trash.lua`.
 
-## D-264 Zwei Quellen mehr aus Forever selbst: wer eine Quest gibt und abnimmt (ForeverDB), Raid-Listen von Spyglass
+## D-264 Zwei Quellen mehr aus Forever selbst: wer eine Quest gibt und abnimmt (ForeverDB), Dropzahlen aus dem WowAddons-Datenpaket
 
 **Datum:** 2026-12-23
 **Entscheidung:** (Nutzer im Sprachanruf: überall nach Daten suchen, die wir ohne Erlaubnis nutzen dürfen, "aktuelle, genaue, korrekte Daten", nur für WoW Forever.
@@ -7741,11 +7741,16 @@ Vier Recherchen, jeder Fund an den Dateien nachgemessen.)
   sie sahen. `build_quests.apply_seen` füllt nur, was AllTheThings und QuestieDB offen lassen, ab drei Spielern (`open_world.SEEN_MIN`). Gemessen: Abnehmer
   2386 von 2391 gleich, Geber 3313 von 3338; Quests ohne Abnehmer 1551 -> 340. Die 496 dort gesehenen Quests, die AllTheThings nicht hat, kommen nicht dazu: ob
   sie wiederholbar sind oder zu einem Fest gehören, steht dort nicht.
-- **Spyglass** (MIT, github.com/Karl-HeinzSchneider/WoW-Spyglass): nur die drei Raid-Dateien, nach LootReserve und nur für ein Item, das keine Quelle davor in
-  diesen Raid stellt (`open_raidloot.second_loot`). Von Hand gepflegt, ohne Quellenangabe je Zeile; gemessen rund 98 % gleich mit unseren Raidquellen, kein
-  Kill der Gilde widerspricht. Neu: fünf Teile von Umbrinoth (278608, 278917, 278922, 278990, 280573), bis dahin ohne Quelle.
+- **WoW Forever Community Data Pack** (wowaddons.gg, jede Nacht neu, CC BY 4.0 für die Aufzeichnungen der Spieler; die Tabellen des Spiels darin sind
+  ausgenommen und werden nicht gelesen): Dropzahlen je NPC (`open_drops.pack`, Marke `w`), nur wo das Paket mehr Leichen sah als jede andere offene Quelle. Gemessen:
+  44 von 46 vergleichbaren Raten innerhalb von zwei Standardabweichungen, 1544 von 1546 Quest-Abnehmern gleich. Heute erst bei drei
+  Bossen die größte Stichprobe; das Paket ist jung und wächst jede Nacht. Nennt `LICENSE.txt` die Lizenz nicht mehr, wird nichts genommen.
+- **Spyglass nicht** (MIT, github.com/Karl-HeinzSchneider/WoW-Spyglass): die vollsten Raid-Listen, auch Umbrinoths fünf Teile ohne Quelle; am selben Tag eingebaut
+  und vor jedem Release wieder entfernt. Die Listen nennen keine Herkunft, und ihre Änderungen sprechen von "newly listed drops" und Items "with no listed
+  encounter", nie im Spiel geprüft: wohl von einer Webseite, die dort nicht steht (D-03, D-04). Eine freie Lizenz auf der Abschrift macht die Quelle nicht frei.
 - **Geprüft und nicht genommen:** EG Links `quests.enUS` (Stufen zu 98 % gleich, fast keine neue Quelle), Tylesser Data (MIT, je Boss ein Kill, keine Raids), Danpiels
   foreverdata (mischt AtlasLoot-Listen ohne Kennzeichen), QuestieDBs `traces` (die Plätze haben wir), Blizzards Web-API (Daten höchstens 30 Tage, keine Weitergabe).
 **Durchgesetzt durch:** `tools/tests/test_build_quests.py::test_the_players_recordings_fill_only_what_is_missing`,
 `tools/tests/test_open_world.py::test_quests_seen_by_players`,
-`tools/tests/test_open_raidloot.py::test_the_second_list_reads_the_raid_files_and_never_moves_an_item`.
+`tools/tests/test_open_sources.py::test_the_data_pack_keeps_the_recordings_and_only_under_its_licence`,
+`tools/tests/test_open_drops.py::test_the_data_pack_counts_only_where_it_saw_the_most`.

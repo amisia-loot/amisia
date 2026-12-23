@@ -5,13 +5,13 @@
 -- DROP_CHANCES (F-268): drop counts other players recorded in WoW Forever, for the NPCs of the dungeon facts and
 -- the drop stock, cut to the planner's items, a dungeon NPC's whole loot (tools/open_drops.py). OC: per NPC the ONE source with the most
 -- kills, never added to another or to the guild's counts: k kills, it drops per item, ik an item's own kills
--- where they differ from k, s the source (f ForeverDB seen in Forever, d Drop Tables, r EG Link group rolls).
+-- where they differ from k, s the source (f ForeverDB seen in Forever, d Drop Tables, w WowAddons data pack).
 -- OX: Classic chances in percent from ForeverDB (CMaNGOS classic-db, may differ in Forever), only where OC
 -- has no count of that item; never a Forever rate.
 -- Data: ForeverDB.net (https://foreverdb.net), build 1.60.1.71542. Reuse requires this credit: see NOTICE.txt (GPL-3.0 section 7(b)).
 -- ForeverDB: GPL-3.0 with an additional attribution term (GPL-3.0 section 7(b)), see NOTICE.txt.
 -- Drop Tables: Forever Drop Tables contributors, https://github.com/valcheffnet/DropTables (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/).
--- EG Link: Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Counts added up over its Forever builds and cut to the items Amisia shows (changed).
+-- WowAddons: Data from the WoW Forever Community Data Pack by WowAddons (https://wowaddons.gg/data) and its contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Cut to the items Amisia shows (changed).
 -- Credits and licences: LICENSES/THIRD-PARTY.md.
 local _, ns = ...
 
@@ -334,6 +334,7 @@ OC={
 [11323]={it={[774]=3,[818]=9,[858]=1,[1179]=3,[1210]=1,[1497]=1,[1498]=1,[1502]=3,[1503]=1,[1506]=2,[1513]=1,[1514]=3,[1516]=1,[1732]=2,[1733]=2,[1734]=1,[2073]=2,[2214]=1,[2287]=5,[2409]=1,[2455]=1,[2589]=34,[2632]=1,[2777]=1,[2778]=1,[3283]=3,[3288]=1,[3302]=1,[3307]=2,[3308]=1,[3309]=1,[3312]=1,[3315]=1,[3374]=2,[3375]=1,[4345]=1,[4566]=1,[4567]=2,[4570]=3,[4577]=3,[14097]=1,[14113]=1,[14114]=2,[14116]=1,[14161]=1,[14365]=1,[14561]=1,[15011]=2,[15012]=1,[15300]=1,[15303]=1,[15490]=1,[15495]=1,[15501]=1,[211780]=1,[248683]=1},k=119,s="d"},
 [11324]={it={[818]=1,[1210]=2,[1495]=1,[1497]=1,[1501]=1,[1503]=1,[1509]=1,[1510]=1,[1512]=1,[1515]=1,[1730]=1,[1734]=1,[1735]=1,[1737]=1,[2073]=1,[2075]=1,[2287]=4,[2589]=10,[2632]=1,[3196]=1,[3282]=1,[3307]=1,[3309]=1,[3374]=1,[3375]=1,[4566]=1,[5071]=2,[15015]=1,[15303]=2,[15309]=1},k=41,s="d"},
 [11454]={it={[8753]=1,[14047]=1,[14934]=2,[18333]=1,[248699]=1},k=9,s="d"},
+[11467]={it={[18387]=1},k=1,s="w"},
 [11486]={it={[11979]=1,[14047]=2,[18373]=5,[18375]=3,[18376]=7,[18378]=4,[18380]=2,[18382]=2,[18388]=6,[18392]=5,[18395]=2,[18396]=6,[21525]=7},k=21,s="d"},
 [11487]={it={[14047]=1,[18350]=5,[18351]=4,[18371]=1,[18374]=1,[18397]=3,[22309]=3,[274964]=1},k=16,s="d"},
 [11488]={it={[14047]=1,[18347]=6,[18349]=4,[18383]=3,[18386]=3,[274964]=1},k=18,s="d"},
@@ -463,7 +464,7 @@ OC={
 [261974]={it={[274964]=2,[280028]=9,[280029]=4},k=13,s="d"},
 [262081]={it={[274964]=1,[280031]=5,[280032]=6},k=12,s="d"},
 [262127]={it={[274964]=1,[280021]=4,[280022]=2,[280045]=4},k=11,s="d"},
-[262297]={it={[280026]=1,[280027]=1},k=2,s="r"},
+[262297]={it={[280026]=1,[280027]=2},k=3,s="w"},
 [262716]={it={[4047]=1,[279857]=1,[279863]=1},k=2,s="d"},
 [263196]={it={[864]=1,[1465]=1,[1708]=2,[1710]=2,[3782]=1,[3783]=2,[3787]=2,[3794]=1,[3798]=2,[3799]=1,[3800]=1,[3817]=1,[4059]=1,[4306]=13,[4338]=3,[4607]=3,[4636]=1,[6418]=1,[7111]=1,[7485]=1,[8386]=1,[9891]=1,[15234]=2,[15243]=1,[248691]=2,[248708]=1,[248710]=2,[262889]=2},k=59,s="d"},
 [263338]={it={[5760]=1},k=2,s="d"},
@@ -473,10 +474,11 @@ OC={
 [267535]={it={[15220]=1,[275985]=2},k=2,s="d"},
 [267968]={it={[275985]=1},k=1,s="d"},
 [269104]={it={[273050]=1,[280080]=3},k=3,s="d"},
+[269111]={it={[280078]=1},k=1,s="w"},
 [269151]={it={[280083]=1},k=1,s="d"},
 [271412]={it={[12662]=2},k=3,s="d"},
 [271780]={it={[1645]=1,[4000]=1,[4602]=1,[13055]=1},k=14,s="d"},
-[272561]={it={[280027]=1,[280029]=1},k=2,s="r"},
+[272561]={it={[280026]=1,[280028]=1,[280031]=1},k=3,s="w"},
 },
 OX={
 [645]={[11982]=6.01},
@@ -486,6 +488,7 @@ OX={
 [4428]={[5825]=10},
 [6168]={[5825]=10},
 [6229]={[11827]=2},
+[7057]={[9375]=13,[9378]=17,[9382]=70},
 [7800]={[4411]=2,[11828]=15},
 [8929]={[11446]=25,[22206]=100},
 [8983]={[11446]=25},
@@ -553,7 +556,7 @@ OX={
 [16118]={[22046]=100},
 },
 }
-]=], 447)
+]=], 449)
 ns.LazyData("GEAR_WEIGHTS", [=[
 return {
 brackets={9,14,19,24,29,34,39,44,49,54,59,60},

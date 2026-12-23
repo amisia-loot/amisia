@@ -179,15 +179,15 @@ LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 A
 - Used in: `Amisia/Data/GearData.lua` (raid sources `X` of the items, the trash records, and `RB`, the items of a boss
   that no item table describes yet).
 
-### Spyglass (MIT): lists of the Forever raids' loot
+### WoW Forever Community Data Pack (CC BY 4.0): drop counts
 
-Spyglass (https://github.com/Karl-HeinzSchneider/WoW-Spyglass), MIT, Copyright (c) 2026 Karl-HeinzSchneider
+Data from the WoW Forever Community Data Pack by WowAddons (https://wowaddons.gg/data) and its contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
 
-- Source: the hand-kept lists of the three WoW Forever raids in the project's repository (`.contribute/data/raids/`): which
-  items each boss and the trash drop. The licence text is in `Spyglass-MIT.txt` next to this file.
-- Used as: a source of where a raid item drops, only where none of Amisia's other sources places the item in that raid
-  (D-264), read by `tools/open_raidloot.py`. Its code, pictures and dungeon lists are not used.
-- Used in: `Amisia/Data/GearData.lua` (raid sources `X` of the items, the trash records, and `RB`).
+- Source: the loot windows players recorded with the pack's own collector (table `loot` of `wowforever.sqlite`). The pack's
+  tables of the game client are not covered by that licence and are not used.
+- Used as: drop counts of an NPC only where the pack saw more of its corpses than every other open source; never added to
+  another source's counts (D-264). Changed: cut to the items Amisia shows. Read by `tools/open_drops.py`.
+- Used in: `Amisia/Data/GearWeights.lua` (`DROP_CHANCES`, rows marked `w`).
 
 ### Forever Dungeon Routes (GPL-3.0-or-later): code and map data
 

@@ -264,3 +264,49 @@ def test_eglink_files_by_build(tmp_path):
     (tmp_path / 'eglink' / 'data' / 'wowf' / 'notes').mkdir()
     assert [b for b, _ in osrc.eglink_files('loot', str(tmp_path))] == ['1.60.1.9999', '1.60.1.70888', '1.60.1.71309']
     assert osrc.eglink_files('vendors', str(tmp_path)) == []
+
+
+# ---------------------------------------------------------------- the community data pack (D-264)
+PACK = 'https://wowaddons.gg'
+PACK_LICENSE = 'The community observations are licensed\nunder the Creative Commons Attribution 4.0\nInternational License (CC BY 4.0).'
+
+
+def _pack_db(tmp_path, rows):
+    import sqlite3
+    p = tmp_path / 'made.sqlite'
+    if p.exists():
+        p.unlink()
+    con = sqlite3.connect(p)
+    con.execute('CREATE TABLE loot (type TEXT, id INTEGER, profession INTEGER, item INTEGER, drops INTEGER, opened INTEGER)')
+    con.executemany('INSERT INTO loot VALUES (?, ?, ?, ?, ?, ?)', rows)
+    con.commit()
+    con.close()
+    return p.read_bytes()
+
+
+def _pack_site(db, licence=PACK_LICENSE, robots='User-agent: *\nAllow: /\n'):
+    z = _zip({'LICENSE.txt': licence, 'README.md': '# pack', 'wowforever.sqlite': db, 'squelette/MyAddon/Core.lua': 'print(1)'})
+    return Site({f'{PACK}/robots.txt': robots.encode(), f'{PACK}{osrc.PACK_PATH}': z})
+
+
+def test_the_data_pack_keeps_the_recordings_and_only_under_its_licence(tmp_path):
+    db = _pack_db(tmp_path, [('npc', 5, 0, 9, 3, 4), ('npc', 5, 393, 10, 1, 4), ('object', 5, 0, 11, 1, 1)])
+    cache = tmp_path / 'cache'
+    res = osrc.refresh(['wowaddons'], str(cache), client_for(_pack_site(db)), today='2026-12-23')
+    assert res['wowaddons']['got'] == 3 and not list(cache.rglob('Core.lua'))
+    assert osrc.pack_rows("SELECT id, item, drops, opened FROM loot WHERE type = 'npc' AND profession = 0", str(cache)) == [(5, 9, 3, 4)]
+    import pytest
+    with pytest.raises(ValueError):
+        osrc.pack_rows('SELECT nothing FROM nowhere', str(cache))
+    rev = res['wowaddons']['revision']
+    again = osrc.refresh(['wowaddons'], str(cache), client_for(_pack_site(db)), today='2026-12-24')['wowaddons']
+    assert again['got'] == 0 and again['revision'] == rev, 'a night without news'
+    # another licence, or a robots.txt that bars the file: nothing new is taken
+    other = _pack_db(tmp_path, [('npc', 5, 0, 9, 4, 5)])
+    assert 'LICENSE.txt' in osrc.refresh(['wowaddons'], str(cache), client_for(_pack_site(other, licence='All rights reserved')))['wowaddons']
+    barred = _pack_site(other, robots='User-agent: *\nDisallow: /petit-oeil/\n')
+    assert 'FAILED' in osrc.refresh(['wowaddons'], str(cache), client_for(barred))['wowaddons']
+    assert osrc.revision('wowaddons', str(cache)) == rev and osrc.pack_rows('SELECT opened FROM loot', str(cache))[0] == (4,)
+    for bad in (f'{PACK}/data', f'{PACK}{osrc.PACK_PATH}?x=1', 'http://wowaddons.gg/robots.txt'):
+        with pytest.raises(osrc.Refused):
+            osrc.check_url(bad)

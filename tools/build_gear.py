@@ -2397,7 +2397,7 @@ def write_lua(out, src, keep, zone_rows, info, missing=(), old_stats=None):
         '-- N, IC: [itemID] = the name (as the German client showed it) and the icon file id the scan saw, only for',
         '-- the items the client\'s own item table lacks: the server alone describes those and may no longer do so.',
         '-- BL: [npc id] = what a Forever raid boss drops that is no gear (set tokens, quest items, bags; F-289).',
-        '-- RB: [raid key][boss name] = what the Forever raids\' loot tables (LootReserve and Spyglass, both MIT) name at a boss that is',
+        '-- RB: [raid key][boss name] = what the Forever raids\' loot tables (LootReserve, MIT) name at a boss that is',
         '-- neither gear here yet (no item table describes it until the gear scan does) nor in BL; [""] the raid\'s trash and',
         '-- recipes (F-319).',
         'ns.GEAR = {',
@@ -2650,8 +2650,7 @@ def main(argv=None):
         if not world['vendors']:
             log(f'open sources: no vendors in {args.open_sources} (python3 tools/build.py sources); none from them')
         world['tokens'] = token_pieces()
-        # LootReserve's lists first, then Spyglass' (D-264): each only where no source before it places the item in the raid
-        world['raidloot'] = open_raidloot.raid_loot(facts, args.open_sources) + open_raidloot.second_loot(facts, args.open_sources)
+        world['raidloot'] = open_raidloot.raid_loot(facts, args.open_sources)
         for r in world['raidloot']:
             if r['unmatched']:
                 log(f'raid loot tables: {r["name"]}: no boss of the facts for {", ".join(r["unmatched"])}')
@@ -2705,9 +2704,6 @@ def main(argv=None):
     if any(k.startswith('lootreserve ') for k in stats):
         rev = open_raidloot.revision(args.open_sources)
         sources.append(open_raidloot.CREDIT + (f' at {rev[:10]}' if rev else '') + ' (the Forever raids\' boss loot, F-319)')
-        rev = open_raidloot.second_revision(args.open_sources)
-        if rev:
-            sources.append(open_raidloot.SECOND_CREDIT + f' at {rev[:10]} (the Forever raids\' boss loot, D-264)')
     if questie and any(k.startswith('questie ') for k in stats):
         sources.append(questie_data.QUESTIE_SOURCE + (f' at {questie["commit"][:10]}' if questie.get('commit') else ''))
     if wowsims and any(k.startswith('wowsims ') for k in stats):

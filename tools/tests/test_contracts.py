@@ -345,7 +345,7 @@ LICENCE_HOSTS = ('fsf.org', 'gnu.org', 'foreverdb.net')
 # the credit lines the open sources' licences ask for (D-201), only in the header of a generated Data file: ForeverDB's
 # "-- Data: ForeverDB.net (https://foreverdb.net)" (its 7(b) term), EG Link's "Data from Efficient Games
 # (https://efficient.games), licensed under CC BY 4.0 (https://creativecommons.org/...)"; never a link the addon shows
-CREDIT_HOSTS = ('foreverdb.net', 'efficient.games', 'creativecommons.org')
+CREDIT_HOSTS = ('foreverdb.net', 'efficient.games', 'creativecommons.org', 'wowaddons.gg')   # the last: D-264
 
 
 # the author's own channels, shown in the main window's footer as a link to copy (D-108): exactly these
@@ -476,8 +476,8 @@ def test_no_tool_fetches_from_the_forbidden_sites():
     # three repositories, and the credit and licence links; one place that asks the network, behind check_url, GET only
     text = read(os.path.join(TOOLS, OPEN_FETCHER))
     for url in re.findall(r'https?://[^\s\'"\)\]]+', text):
-        assert re.match(r'^https://(foreverdb\.net(/|$|\))|github\.com/(valcheffnet/DropTables|JIVESCORP/eg-link-output-wowf|'
-                        r'cjber/shortest-path-forever|Anonomit/LootReserve|Karl-HeinzSchneider/WoW-Spyglass)\b|\{|efficient\.games|creativecommons\.org/licenses/)', url), \
+        assert re.match(r'^https://(foreverdb\.net(/|$|\))|wowaddons\.gg/data\b|github\.com/(valcheffnet/DropTables|JIVESCORP/eg-link-output-wowf|'
+                        r'cjber/shortest-path-forever|Anonomit/LootReserve)\b|\{|efficient\.games|creativecommons\.org/licenses/)', url), \
             f'tools/{OPEN_FETCHER} names {url}'
     assert 'wowhead' not in text.lower() and 'raw.githubusercontent' not in text
     assert text.count('urlopen(') == 1, f'tools/{OPEN_FETCHER}: one place that asks the network'
@@ -486,9 +486,14 @@ def test_no_tool_fetches_from_the_forbidden_sites():
     assert body.index('check_url(') < body.index('urlopen('), 'http_get checks the URL before it asks'
     assert not re.search(r'method=[\'"](?!GET)', text), 'GET only'
     import open_sources
-    assert open_sources.ORDER == ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve', 'spyglass')
+    assert open_sources.ORDER == ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve', 'wowaddons')
+    # of the data pack only what players recorded and its licence, never the tables of the game client (D-264)
+    assert open_sources.PACK_MEMBERS == ('LICENSE.txt', 'README.md', 'wowforever.sqlite')
+    for name, text in tool_files():
+        for sql in re.findall(r'pack_rows\(\s*"([^"]*)"', text):
+            assert set(re.findall(r'(?:FROM|JOIN)\s+(\w+)', sql)) <= {'loot', 'npcs', 'positions', 'quests', 'quest_npcs', 'vendors', 'trainers'}, sql
     assert open_sources.REPOS == ('valcheffnet/DropTables', 'JIVESCORP/eg-link-output-wowf', 'cjber/shortest-path-forever',
-                                  'Anonomit/LootReserve', 'Karl-HeinzSchneider/WoW-Spyglass')
+                                  'Anonomit/LootReserve')
     # of the other addon only its loot table and licence, never its code (D-239)
     assert open_sources.SOURCES['lootreserve']['keep'] == ('Data.lua', 'LICENCE')
     # the code of Drop Tables is all rights reserved: only its data and licences are kept
@@ -507,7 +512,7 @@ OPEN_SOURCE_CREDITS = {
     'Efficient Games': ('Data from Efficient Games (https://efficient.games), licensed under CC BY 4.0', 'CC BY 4.0'),
     'Shortest Path Forever': ('Shortest Path Forever', 'GPL-3.0-or-later'),
     'LootReserve': ('LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 Anonomit', 'MIT'),
-    'Spyglass': ('Spyglass (https://github.com/Karl-HeinzSchneider/WoW-Spyglass), MIT, Copyright (c) 2026 Karl-HeinzSchneider', 'MIT'),
+    'WowAddons': ('Data from the WoW Forever Community Data Pack by WowAddons (https://wowaddons.gg/data)', 'CC BY 4.0'),
 }
 
 
@@ -583,7 +588,7 @@ def test_every_generated_file_names_its_generator_and_sources():
     # WoWSims-MIT.txt: decided with the spec F-230 (D-161); ForeverDB-LICENSE.txt with the open sources (D-201);
     # LootReserve-MIT.txt with the raids' loot tables (D-239, user 2026-12-18)
     assert sorted(os.listdir(os.path.join(ADDON, 'LICENSES'))) == ['AllTheThings-MIT.txt', 'ForeverDB-LICENSE.txt',
-                                                                   'LootReserve-MIT.txt', 'Spyglass-MIT.txt', 'THIRD-PARTY.md', 'WoWSims-MIT.txt'], \
+                                                                   'LootReserve-MIT.txt', 'THIRD-PARTY.md', 'WoWSims-MIT.txt'], \
         'a new licence file: decide it with the user first (D-04, D-157, D-161, D-201)'
     fdb = read(os.path.join(ADDON, 'LICENSES', 'ForeverDB-LICENSE.txt'))
     assert 'section 7(b)' in fdb and 'Data from ForeverDB.net (https://foreverdb.net)' in fdb

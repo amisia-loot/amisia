@@ -21,8 +21,9 @@ The only script that talks to these sources, and only to the URLs check_url allo
               Transport/Timetable.lua, LICENSE, THIRD_PARTY.md.
   lootreserve LootReserve (github.com/Anonomit/LootReserve), MIT: its loot table Data.lua (the Forever raids' bosses
               and their items, F-319, D-239) and LICENCE. Read as text by tools/open_raidloot.py, never run.
-  spyglass    Spyglass (github.com/Karl-HeinzSchneider/WoW-Spyglass), MIT: its three files of the Forever raids
-              (.contribute/data/raids/*.json: boss, encounter id, NPC, items; D-264) and LICENSE.
+  wowaddons   WoW Forever Community Data Pack (wowaddons.gg), a new zip every night: of it the SQLite file with what
+              players recorded, LICENSE.txt and README.md (D-264). The observations are CC BY 4.0; its tables of the
+              game client are not and never read. The site's robots.txt is read on every run.
 
 The GitHub sources come through the GitHub API (the token of `gh`, through att_data._token): the branch's
 commit, its tree, then only the blobs whose git hash differs from the file in the cache.
@@ -45,6 +46,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import sys
 import time
 import urllib.error
@@ -62,6 +64,10 @@ MAX_BYTES = 64 * 1024 * 1024
 MANIFEST = '_manifest.json'
 
 FOREVERDB_HOST = 'foreverdb.net'
+PACK_HOST = 'wowaddons.gg'
+PACK_PATH = '/petit-oeil/wowforever-donnees.zip'
+PACK_MEMBERS = ('LICENSE.txt', 'README.md', 'wowforever.sqlite')
+PACK_LICENCE = 'Creative Commons Attribution 4.0 International'   # LICENSE.txt must still say so, else nothing is taken
 GITHUB_API = 'api.github.com'
 
 # the ForeverDB data files phase 2 reads (Data/<name> of the addon manifest); --files adds more for one run
@@ -142,22 +148,18 @@ SOURCES = {
         # only that file and the licence, none of its code
         'keep': ('Data.lua', 'LICENCE'),
     },
-    'spyglass': {
-        'kind': 'github',
-        'repo': 'Karl-HeinzSchneider/WoW-Spyglass',
-        'ref': 'main',
-        'title': 'Spyglass raid loot lists',
-        'author': 'Karl-HeinzSchneider',
-        'home': 'https://github.com/Karl-HeinzSchneider/WoW-Spyglass',
-        'licence': 'MIT (LICENSE), Copyright (c) 2026 Karl-HeinzSchneider',
-        'licence_files': ('LICENSE',),
-        'credit': 'Spyglass (https://github.com/Karl-HeinzSchneider/WoW-Spyglass), MIT, Copyright (c) 2026 Karl-HeinzSchneider',
-        # the hand-kept lists of the three Forever raids only: its dungeon lists brought nothing new (D-264)
-        'keep': ('.contribute/data/raids/hyjal_summit.json', '.contribute/data/raids/onyxias_lair.json',
-                 '.contribute/data/raids/the_barrow_deeps.json', 'LICENSE'),
+    'wowaddons': {
+        'kind': 'pack',
+        'title': 'WoW Forever Community Data Pack',
+        'author': 'WowAddons and the contributors of its collector',
+        'home': 'https://wowaddons.gg/data',
+        'licence': 'the community observations CC BY 4.0 (LICENSE.txt), the game client tables not used',
+        'licence_files': ('LICENSE.txt',),
+        # its LICENSE.txt, "Recommended credit", with the link to the licence it asks for
+        'credit': 'Data from the WoW Forever Community Data Pack by WowAddons (https://wowaddons.gg/data) and its contributors, under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)',
     },
 }
-ORDER = ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve', 'spyglass')
+ORDER = ('foreverdb', 'droptables', 'eglink', 'spf', 'lootreserve', 'wowaddons')
 REPOS = tuple(cfg['repo'] for cfg in SOURCES.values() if cfg['kind'] == 'github')
 
 FOREVERDB_PATHS = (re.compile(r'^/robots\.txt$'), re.compile(r'^/downloads/addon-manifest\.json$'),
@@ -186,7 +188,7 @@ def check_url(url, robots=None):
     """url unchanged when it is one this script may ask for: on foreverdb.net only robots.txt, the addon manifest,
     the addon zip and the addon data files (query only v=<hex>), and none the site's robots.txt (when given)
     disallows; on api.github.com only the commit, tree and blobs of the four repositories of SOURCES (query only
-    recursive=1 for a tree). Raises Refused otherwise."""
+    recursive=1 for a tree); on wowaddons.gg only robots.txt and the data pack. Raises Refused otherwise."""
     u = urllib.parse.urlsplit(url)
     if u.scheme != 'https' or u.fragment or u.username or u.password or u.port:
         raise Refused(f'not an allowed URL: {url}')
@@ -205,7 +207,13 @@ def check_url(url, robots=None):
         if u.query and not (u.query == 'recursive=1' and m.group(2).startswith('git/trees/')):
             raise Refused(f'no query but recursive=1 on a tree: {url}')
         return url
-    raise Refused(f'not an allowed host ({FOREVERDB_HOST}, {GITHUB_API}): {url}')
+    if u.netloc == PACK_HOST:
+        if u.path not in ('/robots.txt', PACK_PATH) or u.query:
+            raise Refused(f'not the robots.txt or the data pack of {PACK_HOST}: {url}')
+        if robots is not None and u.path != '/robots.txt' and not robots_allows(robots, u.path):
+            raise Refused(f'robots.txt of {PACK_HOST} disallows {u.path}')
+        return url
+    raise Refused(f'not an allowed host ({FOREVERDB_HOST}, {GITHUB_API}, {PACK_HOST}): {url}')
 
 
 def robots_rules(text, agent=UA_TOKEN):
@@ -520,6 +528,51 @@ def fetch_github(name, folder, client, today=None):
     return {'got': got, 'kept': kept, 'removed': removed, 'revision': sha}
 
 
+def fetch_pack(name, folder, client, today=None):
+    """The data pack: its zip once per run, PACK_MEMBERS out of it. Nothing is kept unless LICENSE.txt still names
+    PACK_LICENCE. The revision is the hash of the SQLite file, so a night without news is no news."""
+    today = today or datetime.date.today().isoformat()
+    old = load_manifest(folder)
+    man = new_manifest(name, old, today)
+    status, _h, body = client(f'https://{PACK_HOST}/robots.txt')
+    if status not in (200, 404):
+        raise Failed(f'{PACK_HOST}/robots.txt: status {status}')
+    client.robots = body.decode('utf-8', 'replace') if status == 200 else ''
+    url = f'https://{PACK_HOST}{PACK_PATH}'
+    data = client.ok(url)
+    found = {}
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            for info in zf.infolist():
+                rel = info.filename.rsplit('/', 1)[-1]
+                if rel in PACK_MEMBERS and not info.is_dir() and info.filename.count('/') <= 1 and rel not in found:
+                    if info.file_size > MAX_BYTES:
+                        raise Failed(f'zip member {rel} too large')
+                    found[rel] = zf.read(info)
+    except zipfile.BadZipFile as e:
+        raise Failed(f'{url}: {e}')
+    missing = [m for m in PACK_MEMBERS if m not in found]
+    if missing:
+        raise Failed(f'{url} lacks {", ".join(missing)}')
+    if PACK_LICENCE not in ' '.join(found['LICENSE.txt'].decode('utf-8', 'replace').split()):
+        raise Failed(f'{url}: LICENSE.txt no longer names {PACK_LICENCE}: nothing taken, read it first')
+    if not found['wowforever.sqlite'].startswith(b'SQLite format 3\0'):
+        raise Failed(f'{url}: wowforever.sqlite is no SQLite file')
+    got = kept = 0
+    for rel, blob in sorted(found.items()):
+        path = os.path.join(folder, safe_rel(rel))
+        if file_bytes(path) == blob:
+            kept += 1
+        else:
+            write_file(path, blob)
+            got += 1
+            log(f'got   {name} {rel} ({len(blob)} bytes)')
+        _record(man, rel, url, blob, old, today)
+    man['revision'] = sha256(found['wowforever.sqlite'])[:16]
+    save_manifest(folder, man)
+    return {'got': got, 'kept': kept, 'removed': 0, 'revision': man['revision']}
+
+
 def _token():
     import att_data
     return att_data._token()
@@ -540,6 +593,8 @@ def refresh(only=None, cache=CACHE, client=None, files=FOREVERDB_FILES, today=No
         try:
             if SOURCES[name]['kind'] == 'foreverdb':
                 out[name] = fetch_foreverdb(folder, client, files, today)
+            elif SOURCES[name]['kind'] == 'pack':
+                out[name] = fetch_pack(name, folder, client, today)
             else:
                 out[name] = fetch_github(name, folder, client, today)
         except (Failed, Refused) as e:
@@ -608,6 +663,23 @@ def path_of(source, rel, cache=CACHE):
     """The cached file rel of a source, or None when it is not there."""
     p = os.path.join(folder(source, cache), safe_rel(rel))
     return p if os.path.isfile(p) else None
+
+
+def pack_rows(query, cache=CACHE):
+    """The rows of one SELECT over the data pack's SQLite file, opened read only and never trusted (no functions or
+    views of its own); None when it is not downloaded. Raises ValueError for a file in another shape."""
+    path = path_of('wowaddons', 'wowforever.sqlite', cache)
+    if path is None:
+        return None
+    try:
+        con = sqlite3.connect('file:' + urllib.parse.quote(path) + '?mode=ro&immutable=1', uri=True)
+        try:
+            con.execute('PRAGMA trusted_schema=OFF')
+            return con.execute(query).fetchall()
+        finally:
+            con.close()
+    except sqlite3.Error as e:
+        raise ValueError(f'wowforever.sqlite: {e}')
 
 
 def read_json(source, rel, cache=CACHE):

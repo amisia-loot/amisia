@@ -797,7 +797,7 @@ local function openDrops()
     return type(D) == "table" and D or nil
 end
 
--- n drops in K kills of item at npc as one community source counted them in Forever, and its mark (f, d, e, r); nil when none.
+-- n drops in K kills of item at npc as one community source counted them in Forever, and its mark (f, d, e, r, w); nil when none.
 function ns.DropCommunity(npc, item)
     npc, item = tonumber(npc), tonumber(item)
     local D = npc and item and openDrops()

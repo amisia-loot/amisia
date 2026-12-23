@@ -1104,7 +1104,7 @@ def test_the_committed_drop_chances_name_their_sources():
     import lua_data
     ns = lua_data.load(text, 'GearWeights.lua')
     for npc, e in ns.DROP_CHANCES.OC.items():
-        assert e.k > 0 and e.s in ('f', 'd', 'e', 'r'), npc
+        assert e.k > 0 and e.s in ('f', 'd', 'e', 'r', 'w'), npc
         for item, n in e.it.items():
             k = (e.ik and e.ik[item]) or e.k
             assert 0 < n <= k, (npc, item)

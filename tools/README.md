@@ -755,7 +755,7 @@ trimmed pages of 2026-11-20 under `tools/tests/fixtures/web`; no network).
 ## open_sources.py: the open community sources of WoW Forever (D-201)
 
 ```
-python3 tools/build.py sources [--only foreverdb|droptables|eglink|spf|lootreserve|spyglass|allthethings|questie] [--back]
+python3 tools/build.py sources [--only foreverdb|droptables|eglink|spf|lootreserve|wowaddons|allthethings|questie] [--back]
 python3 tools/open_sources.py [--only NAME ...] [--cache DIR] [--files Supplies.lua ...]
 ```
 

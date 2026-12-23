@@ -11,9 +11,12 @@ the ONE community source that saw it killed most often, and the Classic chances 
   r  EG Link loot.json `rolls`, a dungeon boss's need/greed rolls in groups (threshold Uncommon), every build added
      up: K = kills + unconfirmed, n = drops; the encounter's boss from EG Link's encounters.json (one boss only)
 
+  w  WowAddons' data pack (its own collector's players), loot windows of an NPC without a profession: n = drops,
+     K = opened
+
 The sources overlap (Drop Tables holds EG Link's solo counts, ForeverDB's LootCommunity.lua is Drop Tables, which is
 never read), so they are never added up, not to each other and not to the guild's own kills: per NPC the source with
-the most kills wins (ties: f, d, e, r). Classic (ForeverDB Loot.lua `c`, Rares.lua `c`) is a chance in percent only,
+the most kills wins (ties: f, d, e, r, w). Classic (ForeverDB Loot.lua `c`, Rares.lua `c`) is a chance in percent only,
 kept apart and never counted as a Forever rate. ForeverDB Rares.lua's `s` counts are not read: the file names no kill
 count they belong to.
 
@@ -29,8 +32,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import open_sources  # noqa: E402
 
-ORDER = ('f', 'd', 'e', 'r')   # the tie rule: the first of these with the most kills
-LEGEND = {'f': 'ForeverDB seen in Forever', 'd': 'Drop Tables', 'e': 'EG Link loot windows', 'r': 'EG Link group rolls'}
+ORDER = ('f', 'd', 'e', 'r', 'w')   # the tie rule: the first of these with the most kills
+LEGEND = {'f': 'ForeverDB seen in Forever', 'd': 'Drop Tables', 'e': 'EG Link loot windows', 'r': 'EG Link group rolls',
+          'w': 'WowAddons data pack'}
 ROLL_KEY = re.compile(r'^encounter:(\d+)\|threshold:2$')
 NPC_KEY = re.compile(r'^npc:(\d+)(\|quest)?$')
 # the legends the readers know (a changed one leaves the file out)
@@ -120,6 +124,28 @@ def foreverdb_loot(loot, head):
                 elif src not in ('f', 'c'):
                     raise FormatError(f'Loot.lua: an unknown source mark {src!r}')
     return _finish(counts), classic
+
+
+RARE_SHORT = re.compile(r'\$(\d+),([\d.]*,[a-z])')
+_LUA_ROW = re.compile(r'\[(\d+)\]="((?:[^"\\]|\\.)*)"')
+
+
+def rare_rows(text):
+    """{'rareRows': {npc: row}} of Rares.lua read as text. Since the data of 2026-12 a loot entry "$<item>,<n>,<src>" stands
+    for "<item>,<quality>,<n>,<src>,<Name>" with quality and name in the file's own `local items`, which the file fills in
+    with a loop at the end; the sandbox gives a data file no functions, so it is done here."""
+    unesc = lambda s: re.sub(r'\\(.)', r'\1', s)   # noqa: E731
+    head, sep, tail = text.partition('ns.rareRows')
+    body, _, rest = tail.partition('\n}')
+    if not sep:
+        raise FormatError('Rares.lua: no rareRows')
+    m = re.search(r'^local items = \{(.*)\}\s*$', rest, re.M)
+    names = {int(i): unesc(v).split(',', 1) for i, v in _LUA_ROW.findall(m.group(1))} if m else {}
+
+    def full(x):
+        q, name = (names.get(int(x.group(1))) or ['', ''])[:2] if int(x.group(1)) in names else ('', '')
+        return f'{x.group(1)},{q},{x.group(2)},{name}'
+    return {'rareRows': {int(i): RARE_SHORT.sub(full, unesc(row)) for i, row in _LUA_ROW.findall(body)}}
 
 
 def foreverdb_rares(rares, head):
@@ -235,6 +261,17 @@ def eglink(loots, encounters):
     return _finish(solo), _finish(rolls)
 
 
+# ---------------------------------------------------------------- WowAddons' data pack
+def pack(rows):
+    """counts {npc: {k, it, ik}} of the pack's loot rows (npc, item, drops, opened)."""
+    out = {}
+    for npc, item, n, k in rows or ():
+        npc, item, n, k = _int(npc), _int(item), _int(n), _int(k)
+        if npc and item and n and k and npc > 0 and item > 0 and n > 0 and k > 0:
+            add_count(out, npc, item, min(n, k), k)
+    return _finish(out)
+
+
 # ---------------------------------------------------------------- the choice
 def choose(cands):
     """{npc: {'k', 's', 'it', 'ik'}}: per NPC the one source (cands {mark: counts}) with the most kills, ties by ORDER."""
@@ -302,7 +339,7 @@ def load(cache=None, npcs=None, items=None, whole=None):
             credit = open_sources.credit_line(loot_path)
     rare_path = open_sources.path_of('foreverdb', 'Data/Rares.lua', cache)
     if rare_path:
-        cx = _read('ForeverDB Rares.lua', lambda: foreverdb_rares(open_sources.read_lua(rare_path), head_of(rare_path)))
+        cx = _read('ForeverDB Rares.lua', lambda: foreverdb_rares(rare_rows(open(rare_path, encoding='utf-8').read()), head_of(rare_path)))
         for npc, row in (cx or {}).items():
             for i, p in row.items():
                 classic.setdefault(npc, {}).setdefault(i, p)
@@ -327,6 +364,9 @@ def load(cache=None, npcs=None, items=None, whole=None):
         res = _read('EG Link loot.json', eg)
         if res:
             cands['e'], cands['r'] = res
+    if open_sources.path_of('wowaddons', 'wowforever.sqlite', cache):
+        cands['w'] = _read('WowAddons data pack', lambda: pack(open_sources.pack_rows(
+            "SELECT id, item, drops, opened FROM loot WHERE type = 'npc' AND profession = 0 ORDER BY id, item", cache)))
     for mark in ORDER:
         report[mark] = len(cands.get(mark) or {})
     oc, ox = trim(choose(cands), classic, npcs, items, whole)
@@ -353,6 +393,8 @@ def header_lines(res):
     if 'e' in used or 'r' in used:
         out.append('-- EG Link: ' + open_sources.SOURCES['eglink']['credit'] + '. Counts added up over its Forever '
                    'builds and cut to the items Amisia shows (changed).')
+    if 'w' in used:
+        out.append('-- WowAddons: ' + open_sources.SOURCES['wowaddons']['credit'] + '. Cut to the items Amisia shows (changed).')
     if out:
         out.append('-- Credits and licences: LICENSES/THIRD-PARTY.md.')
     return out

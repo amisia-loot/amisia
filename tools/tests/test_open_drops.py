@@ -128,3 +128,27 @@ def test_the_header_carries_each_used_credit():
     head = '\n'.join(open_drops.header_lines(only))
     assert 'ForeverDB' not in head and 'Efficient Games' not in head
     assert open_drops.header_lines(dict(res, used=[])) == []
+
+
+def test_the_data_pack_counts_only_where_it_saw_the_most():
+    """D-264: the pack's loot windows are one more source, never added to another."""
+    w = open_drops.pack([(7, 70, 3, 9), (7, 71, 12, 9), (8, 80, 1, 2), (None, 1, 1, 1), (9, 90, 0, 5)])
+    assert w == {7: {'k': 9, 'it': {70: 3, 71: 9}, 'ik': {}}, 8: {'k': 2, 'it': {80: 1}, 'ik': {}}}
+    f = {8: {'k': 2, 'it': {80: 2}, 'ik': {}}}
+    oc = open_drops.choose({'f': f, 'w': w})
+    assert oc[7]['s'] == 'w' and oc[8] == dict(f[8], s='f'), 'the most kills win, a tie stays with the older source'
+    head = '\n'.join(open_drops.header_lines({'used': ['w']}))
+    assert open_sources.SOURCES['wowaddons']['credit'] in head and 'THIRD-PARTY' in head
+
+
+def test_the_rares_short_loot_entries_are_written_out():
+    """ForeverDB's Rares.lua of 2026-12 names an item by "$id" and fills quality and name in with a loop the sandbox
+    refuses: the whole file was left out."""
+    text = ('ns.rareRows = {\n[50]="Old \\"Tusk\\"|9|9|s|4|s||||||n||1:1,1|1,2,3,4|$700,12.5,c~701,2,3,s,Seen Thing~$702,1,s|",\n'
+            '[51]="B|1|1|s|4|s||||||n|||||",\n}\nlocal items = {[700]="1,Plain, Name",[702]="0,Junk"}\n'
+            'do\n  local function fill() end\n  for id in pairs(ns.rareRows) do end\nend\nns.rareByMap = {[1]="50"}\n')
+    rows = open_drops.rare_rows(text)['rareRows']
+    assert set(rows) == {50, 51} and rows[50].startswith('Old "Tusk"|')
+    assert rows[50].split('|')[15] == '700,1,12.5,c,Plain, Name~701,2,3,s,Seen Thing~702,0,1,s,Junk'
+    head = open_drops.RARE_LEGEND + '\n' + open_drops.RARE_SOURCES
+    assert open_drops.foreverdb_rares({'rareRows': rows}, head) == {50: {700: 12.5}}
