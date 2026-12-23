@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- data(data): add the save file of 2026-12-23 17:51
+
+    The latest save data is built in: the boss kills and drops of a full Scholomance run, one more trainer, six quests and the quests
+    of 17 more quest items.
+
 - fix(gear): the planner no longer suggests class sets of other classes (F-346)
 
     179 items, among them every raid set, stood without their class, so a mage was offered the priests' set. The class now comes from
