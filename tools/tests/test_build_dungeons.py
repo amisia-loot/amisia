@@ -487,6 +487,18 @@ def test_the_bosses_levels():
         assert c['bfd']['lv'] == [25, 25, 26, 26, 26, 27, 28] and c['onyxia']['lv'] == [-1], (c['bfd'], c['onyxia'])
 
 
+def test_the_loot_data_knows_every_boss_the_facts_know():
+    """BisData.lua takes its boss NPCs from the same sources as the facts, the NPC scan too: a boss only the scan
+    names stood in the facts and missed in the loot data (Sonya Darkhallow, build 1.60.1.71619)."""
+    with open(os.path.join(ROOT, 'Amisia', 'Data', 'BisData.lua'), encoding='utf-8') as fh:
+        text = fh.read()
+    en = {int(a): int(b) for a, b in re.findall(r'\[(\d+)\] = (\d+)', re.search(r'\n    EN = \{(.*?)\}', text).group(1))}
+    lost = [(k, name, npc) for k, v in client()['dungeons'].items()
+            for name, eid, npc in zip(v.get('order') or [], v.get('enc') or [], v.get('npcs') or [])
+            if eid and npc and npc is not True and eid not in en]
+    assert len(en) > 200 and not lost, lost
+
+
 def test_every_boss_of_the_order_has_its_npc():
     """Of the game's order of every dungeon only the bosses no source names stay without an NPC (D-100)."""
     c = client()['dungeons']
@@ -503,8 +515,9 @@ def test_every_boss_of_the_order_has_its_npc():
     assert set(missing) <= {'alcaz: Overseer Wrex', 'scholo: Lady Illucia Barov', 'shaper: King Op',
                             'hyjal: Time-Lost Battalion'}, missing
     for k, v in c.items():
-        assert set(v.get('npcs_scan') or []) <= {'Overseer Wrex', 'Lady Illucia Barov', 'King Op', 'Time-Lost Battalion'}, \
-            (k, v.get('npcs_scan'))
+        # Sonya Darkhallow: since build 1.60.1.71619 the raid's achievement asks for her encounter, no longer for her kill
+        assert set(v.get('npcs_scan') or []) <= {'Overseer Wrex', 'Lady Illucia Barov', 'King Op', 'Time-Lost Battalion',
+                                                 'Sonya Darkhallow'}, (k, v.get('npcs_scan'))
     # the new Forever dungeons: the game's own order and encounters from the client table (DungeonEncounter of
     # build 1.60.1.70888, D-101), no hand order and no order of AllTheThings any more
     drowned = c['drowned']

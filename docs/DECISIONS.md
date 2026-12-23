@@ -2653,6 +2653,9 @@ das Scan-Archiv des N100 und mit dem nächsten Datenbau ins Addon.
   Rand; Daten, kein Code), nur nach `W.Confirm` mit der Dauer. 5 pro Sekunde (`tools.npcRate`), ein zweiter
   Versuch nach 1 s, halb so schnell und noch einmal gefragt, wenn fünf bekannte NPCs in Folge leer bleiben.
   Nummern ohne Namen als Bereiche, damit nichts doppelt gefragt wird.
+  Nachtrag 2026-12-23: Dungeon-Daten und Beutedaten nehmen den Scan über dieselbe Funktion (`build_dungeons.boss_scan`).
+  Seit Build 1.60.1.71619 nennt der Raid-Erfolg Sonya Darkhallow nur noch als Begegnung, nicht mehr als NPC; ohne den
+  Scan fehlte sie in `BisData.lua`.
 - **Gespeichert** wird kompakt in der Sprache des Clients (`loc` einmal je Scan; ein Sprachwechsel, solange
   Zeilen der anderen Sprache warten, wird abgelehnt), nie im Kampf und nie in einer Instanz gefragt, nichts
   gesendet, keine neue Nachricht. Nur ein Scan per Nummer läuft zur Zeit, und nicht neben dem Item-Scan.

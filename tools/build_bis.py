@@ -2999,7 +2999,9 @@ def run(wago=WAGO, gamedata_path=GAMEDATA, measured_path=MEASURED, gear_path=GEA
     # tools/forever_dungeons_client.json)
     import build_dungeons as dungeon_facts
     if wago and find_csv(wago, 'LFGDungeons'):
-        client = dungeon_facts.client_facts(facts, (wago,), att)
+        # with the NPC scan, as the dungeon build: the bosses only the scan names (D-104)
+        scans, enc_names, _ = dungeon_facts.boss_scan(scan_path) if scan_path else (None, None, 0)
+        client = dungeon_facts.client_facts(facts, (wago,), att, scans, enc_names)
     else:
         client = dungeon_facts.load_client()
     facts = dict(facts, dungeons=dungeon_facts.merge(facts, client))

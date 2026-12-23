@@ -482,6 +482,17 @@ def add_drop_names(scans, path=DROP_ARCHIVE, loc=DROP_LOCALE):
     return added
 
 
+def boss_scan(archive, dbs=()):
+    """(scans, enc_names, added) for client_facts(): the NPC scan by id of the scan archive (a path or None) and the
+    SavedVariables dbs, with the names of the observed kills (added: how many), and the encounters' names in the scan's
+    languages. The dungeon build and build_bis.py both take their boss NPCs with it: a boss only the scan names must not
+    stand in one file and miss in the other (Sonya Darkhallow since build 1.60.1.71619)."""
+    import build_scan_archive
+    scans = build_scan_archive.id_scans(archive, list(dbs))
+    added = add_drop_names(scans)
+    return scans, {loc: encounter_names(DE_DIRS, loc) for loc in (scans.get('npcs') or {}) if loc not in ('enUS', 'enGB')}, added
+
+
 def boss_npcs_from_scan(dungeons, scans, enc_names):
     """Fills the NPC id of a boss no other source names (npcs 0) from the NPC scan by id
     (build_scan_archive.id_scans): a scanned NPC whose name is the encounter's name in the scan's
@@ -1282,11 +1293,9 @@ def main(argv=None):
         import build_scan_archive
         svs = args.sv if args.sv is not None else build_scan_archive.default_svs()
         dbs = [build_scan.load_sv(p) for p in svs]
-        scans = build_scan_archive.id_scans(args.scan_archive or None, dbs)
-        added = add_drop_names(scans)
+        scans, enc_names, added = boss_scan(args.scan_archive or None, dbs)
         if added:
             print(f'NPC names of observed kills: {added} not in the scan')
-        enc_names = {loc: encounter_names(DE_DIRS, loc) for loc in (scans.get('npcs') or {}) if loc not in ('enUS', 'enGB')}
         for loc, names in sorted(enc_names.items()):
             print(f'NPC scan {loc}: {len(scans["npcs"][loc])} names; DungeonEncounter.{loc}: '
                   + (f'{len(names)} encounters' if names else 'missing (python3 tools/build.py tables --tables DungeonEncounter --locale ' + loc + ')'))

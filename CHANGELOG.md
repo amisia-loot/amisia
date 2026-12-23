@@ -5,6 +5,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- data(data): client build 1.60.1.71619
+
+    The data is built from the tables of the new client build. The talent tooltips show its values: Arcane Blast, Arcane Wrath
+    and Pyroblast hit harder, and Bastion now raises Physical damage only. The build brings no new items, quests or dungeons.
+
+- fix(data): Lady Illucia Barov has her NPC number in the loot data
+
+    The loot data now takes its bosses from the NPC scan too, as the dungeon data does. That also keeps Sonya Darkhallow of
+    Barrow Deeps, whose number the new client build no longer names in the raid's achievement.
+
 ## [v2.166.2](https://github.com/amisia-loot/amisia/releases/tag/v2.166.2) (2026-12-23)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.1...v2.166.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
