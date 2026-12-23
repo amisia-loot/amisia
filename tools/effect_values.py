@@ -678,6 +678,11 @@ class Session:
                 return None
             try:
                 res, h = self.measured(job)
+            except SimError as e:
+                # the simulation's code of a class set stops on another class ("interface conversion: *mage.Mage is not ..."):
+                # the bonus does nothing there, today and next time
+                other = 'interface conversion' in str(e)
+                res, h = {'none': 'unknown' if other else f'error: {str(e)[:80]}'}, self.hash_of(job)
             except Exception as e:      # one bad measurement must not end a run of hours; it is tried again next time
                 res, h = {'none': f'error: {type(e).__name__} {str(e)[:80]}'}, self.hash_of(job)
             res = dict(res, h=h)

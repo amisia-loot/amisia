@@ -125,10 +125,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-266. Nur im Expertenmodus und im deutschen Client. Neue Werte kommen erst nach dem Ausloggen, dem Datenbau des N100 und dem nächsten Release in den Planer.
 
 ### F-358 Effekte zählen mit: Procs, Benutzen, Setboni, Verzauberungen
-- Version: -
-- Status: geplant
-- Prüfung: Wenn du im Planer mit der Maus über die Feurige Kriegsaxt fährst, dann nennt der Tooltip ihren Effekt (Feuerball).
-- Notiz: Spec `docs/specs/2026-12-23-effektwerte-simulation.md` (freigegeben 2026-12-23). Gemessene Werte aus der Simulation WoWSims (MIT), nur Stufe 60 und Schadensklassen.
+- Version: 2.167.0
+- Status: gebaut
+- Prüfung: Wenn du im Planer oder in der Ausrüstungstabelle mit der Maus über die Feurige Kriegsaxt fährst, dann nennt der Tooltip ihren Effekt (Feuerball).
+- Prüfung: Wenn du auf Stufe 60 mit einer Schadens-Spezialisierung die Hand der Gerechtigkeit in der Ausrüstungstabelle ansiehst, dann steht dort "Effekt: wie ... Angriffskraft (Simulation, Stufe 60)", und "Warum?" führt "Effekt, wie Angriffskraft" als eigenen Posten.
+- Prüfung: Wenn du unter Einstellungen, Ausrüstung und Wünsche "Effekte mitzählen" ausschaltest, dann stehen die Vorschläge wie vorher und dieselben Items sagen "Effekt nicht gewertet".
+- Prüfung: Wenn du auf Stufe 60 als Krieger, Schurke, Vergelter oder Verstärker eine Waffe trägst und ihren Platz im Planer wählst, dann steht Kreuzfahrer mit einem Gewinn in der Liste der Verzauberungen.
+- Prüfung: Wenn du als Heiler oder Tank oder unter Stufe 60 ein Effekt-Item ansiehst, dann ist seine Wertung wie vorher und der Hinweis "Effekt nicht gewertet" steht da.
+- Notiz: Spec `docs/specs/2026-12-23-effektwerte-simulation.md` (freigegeben 2026-12-23), DECISIONS D-265. Gemessen mit WoWSims v1.0.130: 141 Items, 54 Setboni und 11 Verzauberungen haben für mindestens eine Spezialisierung einen Wert. Disziplin ohne Werte (keine fertige Rotation in der Simulation). Die Werte sind im Spiel nicht nachgemessen.
 
 ### F-357 Vergaben aller Raidgruppen für alle Offiziere
 - Version: 2.166.0

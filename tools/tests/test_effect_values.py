@@ -174,6 +174,21 @@ def test_half_a_spec_stays_open_and_an_error_is_tried_again(tmp_path, monkeypatc
     assert ev.load_values(args.out)['items']['1']['enhancement']['v'] == pytest.approx(50, abs=0.5)
 
 
+def test_a_class_set_does_nothing_for_another_class(tmp_path, monkeypatch):
+    rows = {1: ['TRINKET', 4, 0, 55, 3, 1, 60, 0, 0, 0]}
+    monkeypatch.setattr(ev, 'planner', lambda: (rows, {1: 'x'}, None))
+
+    class OtherClass(FakeSim):
+        def run(self, request, keep=False):
+            if any(g.get('id') == 1 for g in request[0]):
+                raise ev.SimError("{'message': 'interface conversion: *mage.Mage is not warlock.WarlockAgent'}")
+            return super().run(request, keep)
+    args = run_args(tmp_path)
+    ev.Session(OtherClass(), args).go()
+    data = ev.load_values(args.out)
+    assert data['items']['1']['arcane']['none'] == 'unknown' and data['open'] == {'items': []}
+
+
 def test_an_old_none_settles_nothing(tmp_path, monkeypatch):
     rows = {1: ['TRINKET', 4, 0, 55, 3, 1, 60, 0, 0, 0]}
     monkeypatch.setattr(ev, 'planner', lambda: (rows, {1: 'x'}, None))

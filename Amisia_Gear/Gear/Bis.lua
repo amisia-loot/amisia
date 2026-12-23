@@ -1335,7 +1335,7 @@ function ns.BisExplainModel(item, opts)
     return lines
 end
 
--- The score of an item explained as German lines: what it scores against what is worn, then every part ("30 Stärke x 2,0 = 60").
+-- The score of an item explained as German lines: what it scores against what is worn, then every part ("30 Stärke x 2,0 = 60"), largest first, then the notes. Second value: how many parts.
 function ns.BisExplain(item, opts)
     local o = opts or ns.BisOpts()
     local ev = evaluate(item, o)
@@ -1353,11 +1353,12 @@ function ns.BisExplain(item, opts)
     for _, p in ipairs(Gear.ScoreParts(ev.s, ev.w, o.level, ev.kind, o.class, ev.cap)) do
         lines[#lines + 1] = Gear.PartText(p)
     end
+    local parts = #lines - 1
     if ev.s.SC then lines[#lines + 1] = L["Werte berechnet (noch nicht gescannt)"] end
     lines[#lines + 1] = Gear.EffectNote(ev.id, o.class, o.spec, o.level, ev.kind)
     if ev.pick then lines[#lines + 1] = ns.BisPickText(ev.pick) end
     if (ev.s.HIT or ev.s.MHIT or ev.s.SHIT) and not ev.cap then lines[#lines + 1] = L["Trefferwertung zählt ohne Obergrenze"] end
-    return lines
+    return lines, parts
 end
 
 -- The parts of a score by key (the item's stats for the options), and the evaluation. item: an id, a link or an option of

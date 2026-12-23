@@ -611,6 +611,8 @@ local function compareLines(o, list, wornLink, slotKey)
     return lines
 end
 
+-- The line has room for two rows of text: the largest EXPLAIN_PARTS parts of the score, the rest as a number ("Warum?" has them all).
+local EXPLAIN_PARTS = 5
 local function explainText(o, res, slotKey, e)
     local c = cached()
     local key = slotKey .. "|" .. (e and e.id or 0)
@@ -627,7 +629,7 @@ local function explainText(o, res, slotKey, e)
         out[#out + 1] = (slotKey == "OFFHAND" and res.plan == "2H") and L["Die Zweihandwaffe belegt beide Hände."]
             or L["Für diesen Slot gibt es keine Option in den Daten."]
     else
-        local lines = ns.BisExplain(e.id, o)
+        local lines, scored = ns.BisExplain(e.id, o)
         if #lines <= 1 then
             out[#out + 1] = lines[1] or ""
         else
@@ -640,8 +642,13 @@ local function explainText(o, res, slotKey, e)
                 lead = Gear.UnitText(e.gain or 0, Gear.Weights(o.class, o.spec, o.kind, o.level))
             end
             local parts = {}
+            -- a counted effect has its part ("48 Effekt, wie Angriffskraft x 1 = 48"); what it does stays for the tooltip
+            local note, counted = Gear.EffectNote(e.id, o.class, o.spec, o.level, Gear.WeaponPlace(slotKey, ns.BisGroup(e.id)))
+            local cut = (scored or 0) > EXPLAIN_PARTS + 1 and EXPLAIN_PARTS + 1 or nil
             for i = 2, #lines do
-                if not (e.pick and lines[i] == ns.BisPickText(e.pick)) then parts[#parts + 1] = lines[i] end
+                if cut and i > cut and i <= scored + 1 then
+                    if i == cut + 1 then parts[#parts + 1] = L["... und %d weitere"]:format(scored - EXPLAIN_PARTS) end
+                elseif not (e.pick and lines[i] == ns.BisPickText(e.pick)) and not (counted and lines[i] == note) then parts[#parts + 1] = lines[i] end
             end
             out[#out + 1] = lead .. ": " .. table.concat(parts, ", ") .. "."
         end

@@ -129,3 +129,11 @@ Prüfsumme geprüft, außerhalb des Repos (`~/addons/_cache/wowsims-cli`). Fehle
 - 2026-12-23: "Passt, bauen" -> jede der sechs Fragen wie vorgeschlagen: Zahlen der Simulation nur für Effekte und im Tooltip
   gekennzeichnet; alle Schadensklassen; bei mehreren Spielweisen der kleinste Wert; nichts unter Stufe 50; Schalter "Effekte
   mitzählen", an; Teil A vorab.
+- 2026-12-23, beim Bauen:
+  - Die Werte der Verzauberungen stehen mit den anderen in `Data/BisData.lua` (`FV`), nicht in `EnchantData.lua`.
+  - Disziplin hat keinen Wert: die Simulation bringt für Schmettern keine fertige Rotation mit. Jäger sind mit Treffsicherheit und
+    Tierherrschaft gemessen, Krieger mit Waffen und Furor, Schurken mit Kampf und Meucheln.
+  - Effekte, die nur in einem Gebiet wirken, werden nicht gemessen. Ein Setbonus, den die Simulation nur für eine andere Klasse kennt,
+    zählt als unbekannt.
+  - Der volle Lauf (5.393 Messungen) dauerte dreieinhalb Stunden. Setboni auf Basis von Prozentwerten (Krit, weniger Ausweichen beim Ziel) haben so
+    auch einen Wert bekommen.

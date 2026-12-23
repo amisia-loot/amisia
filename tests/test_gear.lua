@@ -245,6 +245,9 @@ do
     assert(tight(1091) == "Drop: 3 Gegner" and tight(1093) == "Drop: Skorpid", "a narrow cell: without the zones")
     assert(Gear.SourceShort(1, { "R", "Sturmschwinge", 12, -91 }) == "Rar: Sturmschwinge (12), Durotar")
     assert(Gear.SourceShort(1, { "R", "Sturmschwinge", 12, -91 }, true) == "Rar: Sturmschwinge (12)")
+    local quest = { "Q", "Das Beste zuletzt", 60, 55, "A", 1423, nil, nil, "Stratholme" }
+    assert(Gear.SourceShort(1, quest):find("Stratholme", 1, true) and Gear.SourceShort(1, quest, true) == "Quest: Das Beste zuletzt",
+        "a quest in a narrow cell: only its title")
     local function lines(id, o) return table.concat(Gear.SourceLines(id, o), " / ") end
     assert(lines(1091) == "Drop (Durotar): Matrose, Skorpid / Drop (Tirisfal): Zelot", lines(1091))
     assert(lines(1094) == "Quest: Fund (20), Tirisfal |cff4a8fe0[A]|r / Drop: Skorpid, Durotar", lines(1094))

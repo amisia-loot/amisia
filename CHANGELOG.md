@@ -11,6 +11,17 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     the background, never in combat or an instance, and keeps only what changed for the next data build. Switch: Settings >
     Tools; at once with /amisia scan check.
 
+- feat(gear): procs, use effects, set bonuses and enchantments count in the planner (F-358)
+
+    At level 60 an effect now counts with what it adds for your damage spec, as attack power or spell damage of its own: 141 items,
+    54 set bonuses and 11 weapon enchantments, measured with the WoWSims simulation. The tooltip says what an effect is worth and
+    that the number comes from a simulation; everything else still says "Effect not scored". Healers, tanks, Discipline and lower
+    levels are scored as before. Switch: Settings > Gear and wishes > Count effects.
+
+- fix(gear): a set bonus of stats and an effect at the same number of pieces no longer loses its stats (F-358)
+
+    It was shown as not scored and left out of the set's value.
+
 - fix(gear): the planner names the effect of 565 more items it does not score (F-358)
 
     "Effect not scored" was missing for items the client only describes when the server sends them, among them most weapons with
