@@ -2,7 +2,8 @@ Amisia/Data/GearWeights.lua (its table SIM: the weight templates of the own weig
 stat weights of the WoWSims simulation for WoW Forever (https://github.com/wowsims/forever, the files
 ui/specs/*/*/presets.ts), and Amisia/Data/GearData.lua (item sources of items no other source names, F-346) in part
 from its item database (assets/database/db.json), and Amisia/Data/BisData.lua (its table FV: what effects are worth, F-358)
-in part from results of the simulation, used under this licence:
+in part from results of the simulation, and Amisia_Gear/Data/EnchantData.lua (which enchantments one cannot have yet, F-128)
+in part from the phases of its item database, used under this licence:
 
 MIT License
 

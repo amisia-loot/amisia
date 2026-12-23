@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): the enchantment suggestions only name what one can have and what helps the spec (F-128)
+
+    Enchantments of raids that are not open yet stood on top, such as Grand Sorcerer above Spell Power +30. Every recipe is now judged
+    on its own: what players saw in Forever counts most, then the known phase. They come back by themselves once a crafter of the
+    guild knows the recipe. Casters and healers no longer see effects that need the weapon to strike, nor anything worth +0.0 %.
+
 ## [v2.167.0](https://github.com/amisia-loot/amisia/releases/tag/v2.167.0) (2026-12-23)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.3...v2.167.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

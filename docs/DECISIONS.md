@@ -7820,3 +7820,24 @@ Sets ihrer Klasse; die Gewichte verschieben sich um höchstens wenige Prozent.
 weiter keine Fraktion, weil keine Quelle sie nennt.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py::test_a_vendor_is_one_record_whoever_saw_it`,
 `tools/tests/test_build_gear.py::test_zone_names_are_learned_from_npcs_with_a_position`, `tools/tests/test_build_gear.py::test_one_record_per_npc`.
+
+## D-269 Verzauberungen: nur vorschlagen, was man haben kann und was der Spezialisierung hilft
+
+**Datum:** 2026-12-23
+**Entscheidung:** (F-128; Nutzer mit einem Bild des Menüs, dann: "Ja, aber mach das korrekt, dass es wirklich richtig ist") Die Client-Tabellen enthalten auch
+Verzauberungen aus Raids, die Forever noch nicht geöffnet hat; "Oberster Zauberer" stand über Zauberkraft +30.
+- **Je Quelle, nicht je Verzauberung** (`build_enchants.availability`): Beweglichkeit +15 gibt es für Waffen, für Handschuhe noch nicht. Rangfolge: was jemand in
+  Forever gesehen hat (eigener Sammler, Händler und Drops der offenen Quellen), dann `HAND` mit Grund, dann die Phase der WoWSims-Item-Datenbank (MIT). Das Ergebnis
+  steht in `tools/enchant_status.json`, im Addon als neuntes Feld der Quelle.
+- **Warum nicht nur eine Liste:** WoWSims führt Wintermacht als spätere Phase, der eigene Sammler sah die Formel im Auktionshaus. AllTheThings führt Zauberkraft und
+  Heilkraft als unveröffentlicht, sie fallen in den Forever-Raids. Mächtiger Geist und Mächtige Intelligenz widersprechen sich (WoWSims ja, AllTheThings nein,
+  niemand sah sie beim Händler): bis zu einer Sichtung nicht vorgeschlagen.
+- **Kommt von selbst zurück:** kennt ein Handwerker der Gilde das Rezept oder liegt das Item in der Tasche, zählt die Quelle sofort. Die getragene Verzauberung wird
+  immer benannt.
+- **Nur bei Waffentreffern** (`strikes_only`, fx 2): Chance bei Treffer, Schaden gegen eine Kreaturenart, Angriffstempo, keine Entwaffnung. Aus den Tabellen des Clients,
+  nicht aus der Simulation: deren "unbekannt" hieße auch "nicht eingebaut". Für Zauberer und Heiler fallen sie weg, Kämpfer behalten sie, auch ohne Wert (gegen
+  Untote oder Dämonen nützen sie). Ein Gewinn unter 0,05 % ist kein Vorschlag.
+**Folge:** 66 von 430 Quellen gelten als noch nicht zu haben. Einhandwaffe des Schattenpriesters: 23 -> höchstens 5 Einträge, Zauberkraft +30 zuerst.
+**Durchgesetzt durch:** `tools/tests/test_build_enchants.py::test_each_source_is_judged_on_its_own`,
+`tools/tests/test_build_enchants.py::test_what_only_a_strike_does`, `tools/tests/test_build_enchants.py::test_the_shipped_status`,
+`tests/test_enchant_available.lua`.

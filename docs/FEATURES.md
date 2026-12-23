@@ -3075,12 +3075,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 ### F-128 Verzauberungs-Vorschläge je Slot
 - Version: 2.48.0
 - Status: gebaut
-- Prüfung: Wenn du im Fenster Ausrüstungsziele einen Slot mit einem unverzauberten Item wählst, dann steht rechts "Verzauberung: Keine" in Rot und darunter höchstens fünf passende Verzauberungen, die mit dem größten Gewinn für deine Spezialisierung zuerst.
+- Prüfung: Wenn du als Zauberer oder Heiler das Quadrat neben deiner Einhandwaffe anklickst, dann steht Zauberkraft bzw. Heilkraft oben, und weder "Oberster Zauberer" noch Feurige Waffe oder Stahlwaffenkette steht in der Liste.
 - Prüfung: Wenn das getragene Item verzaubert ist, dann steht der Name der Verzauberung oben, und jede Zeile darunter zeigt den Gewinn gegen diese; ist nichts besser, steht dort "Du hast schon die beste".
 - Prüfung: Wenn du mit der Maus über eine Zeile fährst, dann nennt der Tooltip Quelle, Mindeststufe, Reagenzien mit der Zahl in deinen Taschen und die Gildenmitglieder, die das Rezept kennen.
 - Prüfung: Wenn du einen Slot ohne mögliche Verzauberung wählst (Ring, Schmuck, Hals), dann gibt es keinen Abschnitt "Verzauberung".
 - Prüfung: Wenn du mit Alt + Rechtsklick die Karte eines Slots am Charakterfenster öffnest, dann steht oben die Zeile "Verzauberung: ..."; ein Klick darauf öffnet das Fenster Ausrüstungsziele auf diesem Slot.
 - Notiz: Spec `docs/specs/2026-10-31-verzauberungen.md`, freigegeben 2026-10-31 ("Passt").
+- Notiz: seit 2.167.1 nur noch Verzauberungen, die man haben kann und die der Spezialisierung helfen (DECISIONS D-269). "Mächtige Intelligenz" und "Mächtiger Geist" fehlen, bis jemand sie im Spiel sieht.
 
 ### F-127 Talentrechner: Builds aus Links der Talentrechner-Seiten
 - Version: 2.48.0

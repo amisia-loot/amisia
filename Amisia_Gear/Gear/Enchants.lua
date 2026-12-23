@@ -29,7 +29,7 @@ local function data()
         local f = split(line, "|")
         local stats = {}
         for k, v in (f[1] or ""):gmatch("([%w_]+)=([^;]+)") do stats[k] = tonumber(v) end
-        parsed.ench[id] = { stats = stats, fx = f[2] == "1", ilvl = num(f[3]), name = f[4] or "" }
+        parsed.ench[id] = { stats = stats, fx = f[2] == "1" or f[2] == "2", strike = f[2] == "2", ilvl = num(f[3]), name = f[4] or "" }
     end
     for _, line in ipairs(d.S or {}) do
         local f = split(line, ":")
@@ -41,7 +41,8 @@ local function data()
             local list = parsed.src[ench] or {}
             parsed.src[ench] = list
             list[#list + 1] = { kind = f[1], id = num(f[2]), enchant = ench, skill = num(f[4]), level = num(f[5]),
-                class = num(f[6]), inv = next(inv) and inv or nil, sub = next(sub) and sub or nil }
+                class = num(f[6]), inv = next(inv) and inv or nil, sub = next(sub) and sub or nil,
+                notYet = f[9] == "1" }
         end
     end
     return parsed
@@ -168,6 +169,20 @@ end
 
 local function playerLevel() return tonumber(ns.Plain(UnitLevel("player"))) or 60 end
 
+-- A source one cannot have yet (D-269: a raid Forever has not opened, a leftover of another version) counts all the same once
+-- somebody has it: a crafter of the guild knows the recipe, or the item lies in the own bags.
+local function obtainable(s)
+    if not s.notYet then return true end
+    if s.kind == "r" then return ns.Crafters ~= nil and ns.Crafters.Has(s.id) or false end
+    return ns.Prof ~= nil and ns.Prof.Count(s.id) > 0 or false
+end
+
+-- Whether a spec fights with spells: what only a weapon's own strikes do is nothing to it.
+local function castsOnly(opts)
+    local sp = opts and opts.class and Gear.SpecInfo(opts.class, opts.spec)
+    return sp ~= nil and (sp.unit == "SP" or sp.unit == "HEAL")
+end
+
 -- The suggestions for the worn item of a slot (a key of Gear.SLOTS): { slotKey, link, current = { id, name, text } or nil,
 -- list = { { id, name, text, total, score, fx, later, sources } }, better }; nil when the slot is empty or nothing fits.
 -- The list: what brings more for the own spec first (model percent, else weighted score), then what does more than the scoring counts (procs, resistances, skills).
@@ -202,12 +217,15 @@ function E.ForSlot(slotKey, opts)
     local out = { slotKey = slotKey, link = link, list = {}, better = false }
     if curId then out.current = { id = curId, name = E.Name(curId), text = E.Text(curId) } end
     local any = false
+    local caster = castsOnly(opts)
     for id, list in pairs(d.src) do
         local ok = {}
-        for _, s in ipairs(list) do
-            if fits(s, classID, subID, loc) then ok[#ok + 1] = s end
-        end
         local e = d.ench[id]
+        if not (caster and e.strike and next(e.stats) == nil) then
+            for _, s in ipairs(list) do
+                if fits(s, classID, subID, loc) and obtainable(s) then ok[#ok + 1] = s end
+            end
+        end
         if #ok > 0 and (e.ilvl == 0 or not ilvl or ilvl >= e.ilvl) then
             any = true
             if id ~= curId then
@@ -226,7 +244,8 @@ function E.ForSlot(slotKey, opts)
                 local gain = total or score
                 local row = { id = id, name = E.Name(id), text = E.Text(id), total = total, score = score, fx = e.fx, worth = st.FXAP or st.FXSP, unit = st.FXAP and "AP" or "SP",
                     later = later, sources = ok }
-                if gain and gain > 0.0001 then
+                -- a gain that shows as "+0,0 %" is none
+                if gain and gain >= (total and 0.05 or 0.0001) then
                     row.scored = true
                     out.list[#out.list + 1] = row
                     if not later then out.better = true end

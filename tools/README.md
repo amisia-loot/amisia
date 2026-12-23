@@ -1760,7 +1760,13 @@ librams; not recipe items, QA/test items or items without a name). What fits: Sp
 the source's spell; a source without it falls out. Stats: effect 5 (a stat), 4 with school 0 and
 stat 50 (armour), 2 (weapon damage, `WDMG`), 3 (the equip spell's auras through
 `build_bis.aura_stats`, so "$k" values come out as numbers); anything else marks an effect the
-scoring does not count. `build.py data` runs it after the raid check (skipped without the tables).
+scoring does not count (fx 2: only when the weapon strikes, `strikes_only`). `build.py data` runs it after the raid check (skipped without the tables).
+
+What one can have (D-269): `availability()` judges every source and writes the ones that are not there yet, with the reason, into
+`tools/enchant_status.json` (committed; the render reads it). A sighting in Forever (own collector, vendors and drops of the open
+sources) beats `HAND`, `HAND` beats the phase of WoWSims' item database. Without that database the file stays as it is.
+To correct one: add it to `HAND` with a reason; a sighting later overrules it by itself.
+
 Tests: `tools/tests/test_build_enchants.py` on hand-made fixture CSVs (`tools/tests/fixtures/wago_enchants`).
 
 ## make_icons.py

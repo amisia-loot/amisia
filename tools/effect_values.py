@@ -523,7 +523,7 @@ def enchant_jobs(sim, rows, enchants, sources):
     out = []
     for ench, text in sorted(enchants.items()):
         stats, fx = text.split('|')[:2]
-        if stats or fx != '1' or ench not in known:
+        if stats or fx == '0' or ench not in known:
             continue
         for b, (*_, _weapons, dual) in enumerate(BUILDS):
             for slot, worn in enumerate(sim.gear_of(b)):

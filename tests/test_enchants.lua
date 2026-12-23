@@ -28,7 +28,7 @@ STUB.items[405].stats.ITEM_MOD_STRENGTH_SHORT = 20
 -- the enchantments: intellect (on the chest now), strength, stamina (an item), agility (an item for
 -- level 65), a proc for weapons, strength for the wrist only, weapon damage for two-handers
 NS.ENCHANT = { build = "test", built = "test", E = {
-    [24] = "INTELLECT=2|0|0|Intellect +2", [41] = "STRENGTH=5|0|0|Strength +5", [42] = "STAMINA=3|0|0|Stamina +3",
+    [24] = "INTELLECT=2|0|0|Intellect +2", [41] = "STRENGTH=5|0|0|Strength +5", [42] = "STAMINA=30|0|0|Stamina +30",
     [50] = "AGILITY=7|0|0|Agility +7", [99] = "|1|0|Crusader", [60] = "STRENGTH=9|0|0|Strength +9",
     [70] = "WDMG=6|0|0|Scope (+6 Damage)",
 }, S = {
