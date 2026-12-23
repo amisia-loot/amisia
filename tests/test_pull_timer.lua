@@ -1,5 +1,5 @@
 -- Pull and break timer (Raid/PullTimer.lua, F-164, D-94): /amisia pull [Sekunden | stop] (3-60, the
--- setting pull.seconds), /amisia raidpause [Minuten | stop] (en break; 1-30, pull.minutes) and
+-- setting pull.seconds), /amisia raidpause [Minuten | stop] (en break; 1-60, pull.minutes) and
 -- /amisia pause <Minuten>; alone only here, in a raid the leader or an assistant, in a party the
 -- leader; the client's countdown (C_PartyInfo.DoCountdown) when it has one and then one chat line,
 -- else 5 4 3 2 1 "Pull!" in the chat; the break's three lines; never a pull in combat; the chat
@@ -169,8 +169,8 @@ NS.Dispatch("break 1")
 STUB.combat = false
 STUB.tick(61)
 assert(lines():find("Pause: 1 Minute (bis", 1, true) and not has(lines(), "noch 1 Minute") and has(lines(), "Pause vorbei"), lines())
-NS.Dispatch("raidpause 31")
-assert(said("Pause: 1 bis 30 Minuten."))
+NS.Dispatch("raidpause 61")
+assert(said("Pause: 1 bis 60 Minuten."))
 -- a pull during a break replaces it; a break during a pull ends the pull
 reset()
 NS.Dispatch("raidpause")
@@ -196,8 +196,32 @@ e = entry("Pull-Timer abbrechen")
 assert(e and e[2], "while it runs: cancel")
 e[2]()
 assert(not PT.Running())
-e = entry("Pause (5 min)")
+e = entry("Pause ansagen ...")
 assert(e and e[2])
+-- the lengths: the setting's own stands among them, a click announces, "Andere Dauer ..." asks for minutes
+NS.Set("pull.minutes", 7)
+local texts = {}
+for i, b in ipairs(PT.BreakMenu()) do texts[i] = b[1] end
+assert(table.concat(texts, ",") == "1 Minute,2 Minuten,3 Minuten,5 Minuten,7 Minuten,10 Minuten,15 Minuten,20 Minuten,30 Minuten,Andere Dauer ...", table.concat(texts, ","))
+NS.Reset("pull.minutes")
+assert(#PT.BreakMenu() == 9, "5 is there already")
+reset()
+e[2]()
+assert(AmisiaMenu:IsShown() and AmisiaMenu.buttons[3].label:GetText() == "3 Minuten" and not PT.Running(), "the second menu, nothing said yet")
+AmisiaMenu.buttons[3]:GetScript("OnClick")(AmisiaMenu.buttons[3])
+assert(PT.Running() == "break" and has(lines(), "RAID_WARNING:Pause: 3 Minuten (bis"), lines())
+reset()
+local typed = "12"
+local box = { GetText = function() return typed end, SetText = function() end, SetFocus = function() end }
+StaticPopupDialogs.AMISIA_BREAK.OnAccept({ editBox = box })
+assert(PT.Running() == "break" and has(lines(), "Pause: 12 Minuten (bis"), lines())
+reset()
+for _, bad in ipairs({ "", "0", "61", "2,5", "x" }) do
+    typed = bad
+    StaticPopupDialogs.AMISIA_BREAK.OnAccept({ editBox = box })
+    assert(not PT.Running() and #STUB.chat == 0 and said("Pause: 1 bis 60 Minuten."), bad)
+end
+reset()
 STUB.leader = false
 e = entry("Pull-Timer (15 s)")
 assert(e and e[2] == nil and e.tip == "Nur als Leiter oder Assistent", "grey with the reason for a raider")

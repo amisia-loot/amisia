@@ -202,6 +202,7 @@ function ns.ResetPositions()
     if ns.ResetRaidNotePosition then ns.ResetRaidNotePosition() end
     if ns.ResetGuildQueuePosition then ns.ResetGuildQueuePosition() end
     if ns.ResetTransportWindowPosition then ns.ResetTransportWindowPosition() end
+    if ns.ResetBreakBarPosition then ns.ResetBreakBarPosition() end
     ns.msg(L["Fensterposition zurückgesetzt."])
 end
 
@@ -274,7 +275,7 @@ local function headMenu()
               tip = L["Ein Klick zeigt die andere Ansicht: Raider sehen ihre Seiten, Offiziere auch Rolls, Punkte, das Raid-Archiv und den Export. Für die Gilde bist du dadurch kein Offizier; Rechte prüft Amisia am Rang. Die Ansicht nach Rang (Automatisch) stellst du unter Einstellungen, Oberfläche ein."] }
     end
     -- the pull and the break timer (F-164): start, or cancel while one runs
-    for _, e in ipairs(ns.PullTimerMenu and ns.PullTimerMenu() or {}) do menu[#menu + 1] = e end
+    for _, e in ipairs(ns.PullTimerMenu and ns.PullTimerMenu(menuBtn) or {}) do menu[#menu + 1] = e end
     return menu
 end
 

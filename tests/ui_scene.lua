@@ -1614,6 +1614,12 @@ S.WINDOWS = {
         NS.SRRound.Window.Show()
         return AmisiaSRRoundFrame
     end },
+    -- the bar of a break another one announced (F-361): the longest line
+    { key = "breakbar", view = "raider", open = function()
+        NS.PullTimer.BreakNow = function() return 3599, 3600, "Fraktur Winterkirsch", NS end
+        NS.BreakBar.Update()
+        return AmisiaBreakBar
+    end },
     -- swaps after opening again (F-360): both kinds of row, with the loot lead's actions
     { key = "srchanges", view = "officer", open = function()
         NS.SRWatch.Window.Show({

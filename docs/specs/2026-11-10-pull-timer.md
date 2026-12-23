@@ -81,3 +81,15 @@ Nichts.
   Aufnahme pausiert; `/amisia pause <Minuten>` geht trotzdem.
 - Annahme (nicht gefragt): eine Pause darf auch im Kampf starten, nur der Pull nicht.
 - Annahme (nicht gefragt): die Menüeinträge stehen für alle im Menü der Statuszeile, ohne Führung grau mit dem Grund.
+
+## Nachtrag 2026-12-23: Dauer wählen, Pause bei allen sichtbar (F-361, D-271)
+
+Nutzer: "Können auch die Pause einstellen, zum Beispiel 'ne Minute, 2, 3, so viel Pause, wie wir wollen, das dann angezeigt wird. Für alle Raider."
+Das ersetzt oben "Pause (5 min)", die Grenze von 30 Minuten und, nur für die Pause, "keine eigene Leiste, keine Addon-Nachricht".
+
+- Menü der Statuszeile und Schnellmenü der Minimap: "Pause ansagen ..." öffnet 1, 2, 3, 5, 10, 15, 20, 30 Minuten und "Andere Dauer ..." (1 bis 60).
+- Jeder Raider mit Amisia sieht eine kleine Leiste: "Pause", die Restzeit, einen Balken (in der letzten Minute rot), "bis 20:35, angesagt von ...".
+  Ziehen verschiebt sie, Rechtsklick blendet sie für diese Pause aus, die Einstellung "Pausenleiste zeigen" schaltet sie ab.
+- Leiter und Assistenten beenden die Pause für alle; ein Pull-Timer und ein Bosskampf beenden sie auch.
+- Nach einem `/reload` und bei Nachzüglern ist sie nach höchstens 30 Sekunden da.
+- Bekannte Grenze: macht der Ansager selbst `/reload`, zählt sie bei den anderen zu Ende, aber die Zeilen "noch 1 Minute" und "vorbei" fehlen im Chat.

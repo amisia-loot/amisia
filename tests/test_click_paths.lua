@@ -146,7 +146,7 @@ assert(not entry(NS.MinimapMenuEntries(), "Pull-Timer (10 s)"), "not leading: no
 STUB.leader = true
 local pull = entry(NS.MinimapMenuEntries(), ("Pull-Timer (%d s)"):format(NS.Get("pull.seconds")))
 assert(pull and pull[2], "leading: the pull timer: " .. labels(NS.MinimapMenuEntries()))
-assert(entry(NS.MinimapMenuEntries(), ("Pause (%d min)"):format(NS.Get("pull.minutes"))), "and the break")
+assert(entry(NS.MinimapMenuEntries(), "Pause ansagen ..."), "and the break")
 STUB.leader = nil
 
 ---------------------------------------------------------------------------

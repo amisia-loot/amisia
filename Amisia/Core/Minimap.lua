@@ -91,7 +91,7 @@ function ns.MinimapMenuEntries(group)
     end
     -- F-164: the pull and the break timer while leading or assisting a group (as the main window's status menu)
     if ns.PullTimer and IsInGroup() and ns.PullTimer.Mode() and ns.PullTimerMenu then
-        for _, pe in ipairs(ns.PullTimerMenu()) do e[#e + 1] = pe end
+        for _, pe in ipairs(ns.PullTimerMenu(menuOwner)) do e[#e + 1] = pe end
     end
     e[#e + 1] = { L["Einstellungen"], function() ns.ShowPage("settings") end }
     e[#e + 1] = { ns.IsEnabled() and L["Aufnahme pausieren"] or L["Aufnahme fortsetzen"], function() ns.SetEnabled(not ns.IsEnabled()) end }

@@ -2352,6 +2352,7 @@ Questgeber, Wegpunkt, Filter).
 - Wer: im Raid Leiter oder Assistent, in einer Gruppe der Leiter; allein läuft der Timer nur bei einem selbst (Chatzeile, Statuszeile). Ein Pull-Timer startet nie im Kampf; beginnt ein Kampf, endet er hier.
 - Wie die Gruppe es sieht: hat der Client `C_PartyInfo.DoCountdown`, ruft Amisia ihn mit den Sekunden (0 bricht ab) und sagt nur "Pull in 10 Sekunden" (Schlachtzugswarnung wenn erlaubt, sonst Raid- oder Gruppenchat, über `ns.Say`); ohne ihn zählt der Chat zusätzlich 5 4 3 2 1 und "Pull!". Die Pause sagt "Pause: 5 Minuten (bis HH:MM)", eine Minute vor Ende "Pause: noch 1 Minute" (nur wenn sie länger war) und "Pause vorbei". Die Zeilen gehen in der Sprache des eigenen Clients.
 - Die Chatsperre eines Bosskampfs (Forever) oder eine Zeile, die nicht hinausgeht, beendet den Timer still mit einer eigenen Zeile; er startet in der Sperre nicht.
+- (Die Pause sehen seit D-271 alle Raider mit Amisia, 1 bis 60 Minuten.)
 - Sichtbar: die Statuszeile unten links ("Pull in 7 s", "Pause: noch 4:50"), ihr Menü hat "Pull-Timer (10 s)" und "Pause (5 min)", solange einer läuft "... abbrechen"; ohne Führung grau mit dem Grund. Ein neuer Timer ersetzt den laufenden. Nichts wird gespeichert und nichts per Addon-Nachricht gesendet.
 
 **Grund:** Nutzer 2026-11-10 auf die Liste der neun Punkte aus dem Vergleich mit einem anderen Addon: "1,2,3,5,8,9"; Punkt 3 war "Pull- und Pausen-Timer".
@@ -7853,3 +7854,16 @@ Verzauberungen aus Raids, die Forever noch nicht geöffnet hat; "Oberster Zauber
 - **Eigene Nachricht `SO`:** ältere Versionen verwerfen ein `SS` mit einem unbekannten neunten Feld und ein `SA` mit einem neuen Ergebnis. Eine unbekannte Nachricht
   überhören sie, für sie ist die Runde einfach offen; die Regel setzt die Lootleitung durch.
 **Durchgesetzt durch:** `tests/test_softres_reopen.lua`, `tests/test_softres_reopen_review.lua`, `tests/test_softres_round_window.lua`.
+
+## D-271 Die Pause läuft bei allen Raidern mit, ihre Dauer wählt man im Menü
+**Datum:** 2026-12-23 (Nutzer: "können auch die Pause einstellen, zum Beispiel 'ne Minute, 2, 3, so viel Pause, wie wir wollen, das dann angezeigt wird. Für alle
+Raider"; F-361, Nachtrag in `docs/specs/2026-11-10-pull-timer.md`). Ändert D-94: dort gab es keinen Balken und keine Nachricht an andere Clients.
+- **Dauer:** "Pause ansagen ..." öffnet die Minuten (1, 2, 3, 5, 10, 15, 20, 30, dazu die eingestellte) und "Andere Dauer ..."; 1 bis 60 statt 1 bis 30.
+- **Anzeige:** eine kleine Leiste mit der Restzeit bei jedem mit Amisia, auch ohne Gilde. Die Zeilen im Chat schreibt weiter nur, wer die Pause ansagt: sie erreichen
+  auch alle ohne Amisia oder mit einer älteren Version.
+- **Eigene Nachricht `BR`:** gesendet wird die Restzeit, keine Uhrzeit (die Uhren der Rechner gehen verschieden). Alle 30 Sekunden noch einmal, damit sie nach einem
+  `/reload` und bei Nachzüglern wiederkommt.
+- **Wem geglaubt wird:** im Raid Leiter und Assistenten, in der Gruppe dem Leiter. Jeder von ihnen kann die Pause für alle beenden oder durch eine neue ersetzen; eine
+  Wiederholung ersetzt nie die Pause eines anderen.
+- **Ende:** abgelaufen, abgebrochen, ein Pull-Timer, ein Bosskampf (jeder Client für sich), die Gruppe verlassen.
+**Durchgesetzt durch:** `tests/test_break_share.lua`, `tests/test_pull_timer.lua`.

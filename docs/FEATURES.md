@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-361 Pause mit wählbarer Dauer, sichtbar für alle Raider
+- Version: 2.167.1
+- Status: gebaut
+- Braucht: Gruppe
+- Prüfung: Wenn du als Leiter oder Assistent unten links auf die Statuszeile klickst und "Pause ansagen ..." wählst, dann stehen dort 1, 2, 3, 5, 10, 15, 20 und 30 Minuten und "Andere Dauer ..." (1 bis 60).
+- Prüfung: Wenn du "3 Minuten" wählst, dann steht die Pause mit Uhrzeit im Raidchat, und bei jedem Raider mit dieser Version läuft oben eine Leiste mit der Restzeit, "bis HH:MM, angesagt von ...".
+- Prüfung: Wenn ein Raider während der Pause `/reload` macht, dann ist die Leiste nach höchstens 30 Sekunden wieder da.
+- Prüfung: Wenn du "Pause abbrechen" wählst oder einen Pull-Timer startest, dann verschwindet die Leiste bei allen.
+- Notiz: Spec docs/specs/2026-11-10-pull-timer.md (Nachtrag 2026-12-23); DECISIONS D-271. Wer eine ältere Version oder kein Amisia hat, sieht die Pause nur im Chat. Macht der Ansager selbst `/reload`, läuft die Leiste bei den anderen weiter, bei ihm nicht. Braucht nach dem Update einen Neustart des Spiels (neue Datei).
+
 ### F-360 SR-Runde wieder geöffnet: Tausche fallen auf
 - Version: 2.167.1
 - Status: gebaut
@@ -1087,7 +1097,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Braucht: Gruppe
 - Prüfung: Wenn du allein `/amisia pull` tippst, dann steht im Chat "Pull in 10 Sekunden (nur bei dir: du bist in keiner Gruppe)", unten links in Amisia zählt "Pull in 9 s" herunter, und nach 10 Sekunden steht "Pull!" im Chat.
 - Prüfung: Wenn du als Gruppenleiter `/amisia pull 15` tippst, dann sieht jeder der Gruppe die großen Zahlen des Spiels (falls der Client sie hat, `/amisia selbsttest gruppe` sagt es unter "Pull-Countdown") und im Gruppenchat "Pull in 15 Sekunden"; ohne die Zahlen des Spiels zählt der Chat 5 4 3 2 1 und "Pull!".
-- Prüfung: Wenn du als Gruppenleiter unten links auf die Statuszeile klickst und "Pause (5 min)" wählst, dann steht im Gruppenchat "Pause: 5 Minuten (bis HH:MM)", eine Minute vor Ende "Pause: noch 1 Minute" und am Ende "Pause vorbei"; im Menü heißt der Eintrag solange "Pause abbrechen".
+- Prüfung: Wenn du als Gruppenleiter unten links auf die Statuszeile klickst und unter "Pause ansagen ..." "5 Minuten" wählst, dann steht im Gruppenchat "Pause: 5 Minuten (bis HH:MM)", eine Minute vor Ende "Pause: noch 1 Minute" und am Ende "Pause vorbei"; im Menü heißt der Eintrag solange "Pause abbrechen".
 - Prüfung: Wenn du im Kampf `/amisia pull` tippst, dann steht "Nicht im Kampf" und nichts geht an die Gruppe; `/amisia pull stop` bricht einen laufenden ab ("Pull abgebrochen!").
 - Notiz: Spec docs/specs/2026-11-10-pull-timer.md; DECISIONS D-94. Der Befehl der Pause heißt `/amisia raidpause` (en `break`), weil `/amisia pause` schon die Aufnahme pausiert; `/amisia pause 5` (mit Zahl) ist die Pause.
 

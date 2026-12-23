@@ -454,6 +454,8 @@ local VALID = {
     -- client refuses any further field of SS or result of SA, this one it does not know and passes over
     SO = function(f) return #f >= 2 and isNum(f[1], 1, 4e9) and ((f[2] == "l" or f[2] == "r") and (f[3] == nil or isNum(f[3], 1, 9999))
         or f[2] == "k" and type(f[3]) == "string" and #f[3] >= 1 and #f[3] <= 48 and not f[3]:find("[%d,;:=|%c]")) end,
+    -- BR <n|r|x> <seconds left> <all seconds> (F-361, PullTimer.lua): the raid lead's break: new, still running, over
+    BR = function(f) return #f >= 3 and (f[1] == "n" or f[1] == "r" or f[1] == "x") and isNum(f[2], 0, 3600) and isNum(f[3], 0, 3600) end,
     SW = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "+" or f[2] == "-" or f[2] == "n" or f[2] == "?")
         and isNum(f[3], 0, 9999999) end,
     SA = function(f) return #f >= 6 and isNum(f[1], 1, 4e9) and isNum(f[2], 0, 9999999) and isNum(f[3], 0, 8) and isNum(f[4], 0, 5)

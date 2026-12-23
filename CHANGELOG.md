@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(raid): choose how long a break lasts, and every raider sees the time left (F-361)
+
+    "Announce a break ..." in the status line's menu offers 1 to 30 minutes and any other length up to 60. Everyone in the raid with this
+    version gets a small bar with the time left, until when and who announced it; everyone else still reads it in the chat. A leader or
+    assistant can cancel it for all, and a pull timer ends it. Drag the bar to move it, right-click to hide it for this break.
+
 - feat(softres): swaps show after the SR round is opened again (F-360)
 
     When you open a closed round again, choose "Late joiners only" or "Everyone". With everyone, a window shows the loot lead who had
