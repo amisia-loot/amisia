@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.166.2](https://github.com/amisia-loot/amisia/releases/tag/v2.166.2) (2026-12-23)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.1...v2.166.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - data(data): add the save file of 2026-12-22 20:03, with the raised item levels of the raid loot
 
     84 epic items, nearly all from Hyjal Summit, Barrow Deeps and Onyxia, now have item level 70 or 72 instead of 65 or 68, with
