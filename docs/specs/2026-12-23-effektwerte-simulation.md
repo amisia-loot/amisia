@@ -1,6 +1,6 @@
 # Spec: Effekte zählen mit (Procs, "Benutzen", Setboni, Verzauberungen)
 
-Stand: 2026-12-23 · Status: Entwurf ·
+Stand: 2026-12-23 · Status: freigegeben ·
 Feature: F-358
 
 ## Ziel
@@ -125,4 +125,7 @@ Prüfsumme geprüft, außerhalb des Repos (`~/addons/_cache/wowsims-cli`). Fehle
 
 ## Entscheidungen
 
-- 2026-12-23: "Plan schreiben" nach dem Vergleich der Planer. Die offenen Fragen sind noch nicht beantwortet.
+- 2026-12-23: "Plan schreiben" nach dem Vergleich der Planer.
+- 2026-12-23: "Passt, bauen" -> jede der sechs Fragen wie vorgeschlagen: Zahlen der Simulation nur für Effekte und im Tooltip
+  gekennzeichnet; alle Schadensklassen; bei mehreren Spielweisen der kleinste Wert; nichts unter Stufe 50; Schalter "Effekte
+  mitzählen", an; Teil A vorab.

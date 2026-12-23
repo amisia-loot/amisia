@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): the planner names the effect of 565 more items it does not score (F-358)
+
+    "Effect not scored" was missing for items the client only describes when the server sends them, among them most weapons with
+    a chance on hit. 979 instead of 414 items now say what they do.
+
 - feat(quests): the quest path knows who takes 1,200 more quests back (F-349)
 
     Players' recordings in Forever fill the finisher of quests no other source knew: 340 of 4,658 quests are still without one,

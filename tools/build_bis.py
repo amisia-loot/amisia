@@ -312,12 +312,13 @@ def extract(folder, pick_ids=(), keep_ids=None):
             v.sort()
     # the effects of the kept items (and picks): which spell, on use, on equip or by chance on hit
     fx_spells = set()
-    if paths['ItemXItemEffect'] and paths['ItemEffect'] and (out['items'] or out['picks']):
+    # keep_ids too: ItemSparse lacks over half of the planner's items (only the scan knows them), the effect tables name them
+    if paths['ItemXItemEffect'] and paths['ItemEffect'] and (out['items'] or keep_ids):
         effect = {num(r['ID']): (num(r.get('TriggerType')), num(r.get('SpellID'))) for r in rows(paths['ItemEffect'])}
         links = sorted((num(r['ID']), num(r.get('ItemID')), num(r.get('ItemEffectID')))
                        for r in rows(paths['ItemXItemEffect']))
         for _, iid, eid in links:
-            if (iid in out['items'] or iid in out['picks']) and eid in effect:
+            if (iid in out['items'] or iid in keep_ids) and eid in effect:
                 trig, spell = effect[eid]
                 if trig in FX_TRIGGERS and spell > 0:
                     out['effects'].setdefault(iid, []).append([trig, spell])

@@ -825,6 +825,18 @@ def test_extract_reads_the_new_tables(wago, tmp_path):
     assert 4001 not in bb.extract(wago)['items']
 
 
+def test_an_item_only_the_scan_knows_keeps_its_effects(wago):
+    """ItemSparse lacks over half of the planner's items; the effect tables name them all the same (F-358)."""
+    full_wago(wago)
+    path = bb.find_csv(wago, 'ItemXItemEffect')
+    with open(path, 'a', encoding='utf-8', newline='') as fh:
+        fh.write('8,704,4999\n9,704,4998\n')
+    gd = bb.extract(wago, keep_ids=KEEP | {4999})
+    assert 4999 not in gd['items'] and bb.item_effects(gd, 4999)[1] == [
+        'Chance bei Treffer: Fireball (176 Feuerschaden, 8 Feuerschaden je Tick)']
+    assert 4998 not in gd['effects'], 'an item the planner does not list stays out'
+
+
 def test_weapon_damage_as_the_client_computes_it(wago):
     full_wago(wago)
     gd = bb.extract(wago, keep_ids=KEEP)

@@ -116,6 +116,12 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-358 Effekte zählen mit: Procs, Benutzen, Setboni, Verzauberungen
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du im Planer mit der Maus über die Feurige Kriegsaxt fährst, dann nennt der Tooltip ihren Effekt (Feuerball).
+- Notiz: Spec `docs/specs/2026-12-23-effektwerte-simulation.md` (freigegeben 2026-12-23). Gemessene Werte aus der Simulation WoWSims (MIT), nur Stufe 60 und Schadensklassen.
+
 ### F-357 Vergaben aller Raidgruppen für alle Offiziere
 - Version: 2.166.0
 - Status: gebaut
