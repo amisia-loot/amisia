@@ -85,24 +85,32 @@ local function statText(id, classID)
     return table.concat(parts, ";"), true
 end
 
-local function store(id)
-    id = tonumber(id)
-    if not id then return false end
+-- The scan's line of an item as the client describes it now, and whether nothing more is to come (statText); nil without an answer.
+local function lineOf(id)
     local name, _, q, ilvl, minLevel, _, _, _, equipLoc, icon, _, classID, subclassID, bindType = GetItemInfoAny(id)
-    if not name then return false end
+    if not name then return nil end
     if GetItemInfoInstantAny and (not icon or not classID) then
         local _, _, _, loc, ico, cls, sub = GetItemInfoInstantAny(id)
         equipLoc, icon, classID, subclassID = equipLoc or loc, icon or ico, classID or cls, subclassID or sub
     end
-    local s = scanDB()
-    if not s.items[id] then s.count = s.count + 1; added = added + 1 end
     local fields = {
         (name:gsub("[\t\n]", " ")), tostring(q or 0), tostring(ilvl or 0), tostring(minLevel or 0),
         tostring(classID or ""), tostring(subclassID or ""), tostring(equipLoc or ""), tostring(icon or ""), tostring(bindType or ""),
     }
     local st, settled = statText(id, tonumber(classID))
     if st ~= "" then fields[#fields + 1] = st end
-    s.items[id] = table.concat(fields, "\t")
+    return table.concat(fields, "\t"), settled
+end
+ns.ScanItemLine = lineOf
+
+local function store(id)
+    id = tonumber(id)
+    if not id then return false end
+    local line, settled = lineOf(id)
+    if not line then return false end
+    local s = scanDB()
+    if not s.items[id] then s.count = s.count + 1; added = added + 1 end
+    s.items[id] = line
     return true, settled
 end
 ns.StoreItem = store
@@ -381,6 +389,7 @@ function ns.ScanCommand(rest)
         ns.ScanStop()
         if ns.QuestScan then ns.QuestScan.Stop() end
         if ns.NpcScan then ns.NpcScan.Stop() end
+        ns.ScanDaily.Stop()
     elseif word == "quests" or word == "quest" then   -- l10n-ok: typed sub-words
         if ns.QuestScan then ns.QuestScan.Command(arg) else ns.msg(L["Den Quest-Scan gibt es nur in WoW Forever."]) end
     elseif word == "npcs" or word == "npc" then   -- l10n-ok: typed sub-words
@@ -390,8 +399,12 @@ function ns.ScanCommand(rest)
         if not ok and why then ns.msg(why) end
     elseif word == "status" then
         ns.msg(ns.ScanStatus())
+        ns.msg(ns.ScanDaily.Status())
     elseif word == "aufräumen" or word == "aufraeumen" or word == "cleanup" then   -- l10n-ok: typed sub-words
         if ns.ScanTrimNow then ns.ScanTrimNow() end
+    elseif word == "prüfen" or word == "pruefen" or word == "check" then   -- l10n-ok: typed sub-words
+        local ok, why = ns.ScanDaily.Start(true)
+        if not ok and why then ns.msg(why) end
     elseif word == "gear" then
         local ok, why = ns.ScanGear()
         if not ok and why then ns.msg(why) end
@@ -407,7 +420,7 @@ function ns.ScanCommand(rest)
     else
         local from, to = rest:match("^(%d+)%s+(%d+)$")
         if not from and rest ~= "" then
-            ns.msg(L["Aufruf: /amisia scan [<von> <bis>] | gear | quests | npcs | all | retry | aufräumen | stop | status | rate <n>"])
+            ns.msg(L["Aufruf: /amisia scan [<von> <bis>] | gear | quests | npcs | all | prüfen | retry | aufräumen | stop | status | rate <n>"])
             return
         end
         local ok, why = ns.ScanStart(from and tonumber(from), to and tonumber(to))
@@ -425,10 +438,12 @@ ns.RegisterSettings{ key = "tools", label = L["Werkzeuge"], order = 67, group = 
       tip = L["So viele NPC-Tooltips liest /amisia scan npcs pro Sekunde; bleiben bekannte NPCs leer, wird der Scan von selbst langsamer."] },
     { key = "tools.scanAutotrim", type = "toggle", label = L["Ausgewertete Scan-Daten beim Login entfernen"], default = true,
       tip = L["Was der Datenbau schon übernommen hat, fliegt ein paar Sekunden nach dem Login aus der gespeicherten Datei; nur Neues bleibt. /amisia scan aufräumen macht es sofort."] },
+    { key = "tools.scanDaily", type = "toggle", label = L["Item-Werte täglich nachprüfen"], default = true,
+      tip = L["Einmal am Tag fragt Amisia im Hintergrund die Werte der Ausrüstung beim Spiel ab und merkt sich nur, was sich seit dem letzten Datenbau geändert hat, etwa nach einem Hotfix. Nie im Kampf und nie in einer Instanz; nur im Expertenmodus und im deutschen Client."] },
     { key = "tools.scanNotice", type = "toggle", label = L["Neuen Spiel-Build melden"], default = true,
       tip = L["Nach einem neuen Spiel-Build sagt eine Chatzeile beim Login, dass es Neues zu scannen gibt (Werkzeuge, \"Alles Fehlende scannen\"). Es startet nichts von selbst."] },
 }}
-ns.RegisterSlash("scan", { args = L["[von bis] | gear | quests | npcs | all | retry | aufräumen | stop | status | rate <n>"], desc = L["Item-Scan, Quest-Scan, NPC-Scan"], run = function(rest)
+ns.RegisterSlash("scan", { args = L["[von bis] | gear | quests | npcs | all | prüfen | retry | aufräumen | stop | status | rate <n>"], desc = L["Item-Scan, Quest-Scan, NPC-Scan"], run = function(rest)
     ns.ScanCommand(rest)
 end })
 end)

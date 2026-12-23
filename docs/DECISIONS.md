@@ -7774,3 +7774,19 @@ Werte und Verzauberungen mit Effekt zählen in Amisias Wertung mit dem Wert, den
 Stufe verlor seine Werte.
 **Durchgesetzt durch:** `tools/tests/test_effect_values.py`, `tests/test_effect_values.lua`, `tools/tests/test_upgrade_model.py` und
 `tools/tests/test_score_parity.py` (`FXAP`, `FXSP` in Lua und Python gleich), `tools/tests/test_contracts.py::test_no_tool_fetches_from_the_forbidden_sites`.
+
+## D-266 Die Item-Werte prüft Amisia einmal am Tag von selbst nach
+
+**Datum:** 2026-12-23
+**Ändert D-120** ("Nichts startet von selbst") für diesen einen Lauf.
+**Entscheidung:** (F-359; Nutzer auf den Vorschlag, dass Amisia einmal am Tag von selbst nachprüft, abschaltbar: "Ja, einbauen") `Collect/ScanDaily.lua` fragt
+90 Sekunden nach dem Login im Hintergrund die Ausrüstungsliste ab (50 Anfragen je Sekunde, bei rund 10.000 Items gut drei Minuten), höchstens einmal in 20 Stunden
+oder nach einem neuen Client-Build.
+- **Nur Geändertes:** eine Zeile wird nur behalten, wenn ihr Hash nicht der von `ScanDone.lua` ist. Die gespeicherte Datei wächst so um die paar geänderten Items statt
+  um rund 1,4 MB. Das Aufräumen beim Login wirft den Marker weg und reicht seine Hashes vorher weiter (`SD.Keep`). Eine Zeile ohne Werte zählt nicht als geändert.
+- **Es stört nichts:** wartet im Kampf, in der Kampfsperre, in Instanzen und neben jedem anderen Scan (der sofort startet); sagt nur etwas, wenn sich etwas geändert hat.
+  `/amisia scan stop` beendet es bis zum nächsten Login. Ein Lauf, der nicht durchkam, zählt nicht und beginnt neu.
+- **Nur, wo es hilft:** im Expertenmodus und im deutschen Client; das Archiv des N100 hält die Zeilen mit deutschen Namen, in einer anderen Sprache wäre jede "geändert".
+**Grund:** Blizzard ändert Items per Hotfix ohne neuen Build (im Dezember 2026 die Itemstufen der Raid-Beute, 65 auf 70 und 72). Die Client-Tabellen zeigen das nicht, `scan.gear`
+gilt je Build als fertig, und die letzten 84 Teile kamen erst mit einem Scan von Hand am 2026-12-22 an.
+**Durchgesetzt durch:** `tests/test_scan_daily.lua`.

@@ -5,6 +5,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(tools): item values are checked once a day by themselves (F-359)
+
+    Items change by hotfix without a new game build. In expert mode the German client now asks the game for the gear's values in
+    the background, never in combat or an instance, and keeps only what changed for the next data build. Switch: Settings >
+    Tools; at once with /amisia scan check.
+
 - fix(gear): the planner names the effect of 565 more items it does not score (F-358)
 
     "Effect not scored" was missing for items the client only describes when the server sends them, among them most weapons with

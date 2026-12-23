@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-359 Item-Werte täglich nachprüfen
+- Version: 2.167.0
+- Status: gebaut
+- Prüfung: Wenn du dich einloggst und gut fünf Minuten außerhalb einer Instanz spielst, dann zeigt `/amisia scan status` in der zweiten Zeile "zuletzt am" mit der Uhrzeit von heute; haben sich Werte geändert, steht einmal im Chat "Item-Werte geprüft: ... Items sind neu oder geändert."
+- Prüfung: Wenn du `/amisia scan prüfen` eingibst, dann beginnt die Nachprüfung sofort, und das Spiel ruckelt dabei nicht; direkt nach einem früheren Lauf sagt sie "Erst /reload", das ist richtig.
+- Prüfung: Wenn du unter Einstellungen, Werkzeuge "Item-Werte täglich nachprüfen" ausschaltest, dann startet nach dem nächsten Login nichts mehr von selbst.
+- Notiz: DECISIONS D-266. Nur im Expertenmodus und im deutschen Client. Neue Werte kommen erst nach dem Ausloggen, dem Datenbau des N100 und dem nächsten Release in den Planer.
+
 ### F-358 Effekte zählen mit: Procs, Benutzen, Setboni, Verzauberungen
 - Version: -
 - Status: geplant

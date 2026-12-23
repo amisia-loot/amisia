@@ -261,6 +261,7 @@ local function finish(res, m, loud)
                quests = res.quests, npcs = res.npcs, total = (tonumber(before.total) or 0) + res.items }
     lastRun = res
     running = false
+    if ns.ScanDaily then ns.ScanDaily.Keep(m) end   -- the daily check still needs the marker's item hashes
     ns.DropData("SCAN_DONE")
     if loud or (before.built ~= m.built and res.items + res.notes + res.retry + res.quests + res.npcs > 0) then ns.msg(report(res, m)) end
     if ns.Refresh then ns.Refresh() end
