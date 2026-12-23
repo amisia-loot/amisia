@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.166.3",
+version="2.167.0",
 versions={
+{"2.167.0",{
+{"F-359","Item-Werte täglich nachprüfen","Item values are checked once a day by themselves","all"},
+{"F-358","Effekte zählen mit: Procs, Benutzen, Setboni, Verzauberungen","Procs, use effects, set bonuses and enchantments count in the planner","gear"},
+{"F-349","Questweg für jede Quest, Schritt für Schritt","The quest path knows who takes 1,200 more quests back","dungeons"},
+}},
 {"2.166.0",{
 {"F-357","Vergaben aller Raidgruppen für alle Offiziere","Every officer sees the awards of all raid groups","all"},
 {"F-356","Funde an den Autor","Help keep Amisia up to date, only if you say yes","forever"},
@@ -24,11 +29,6 @@ versions={
 {"F-353","Seite Quests für Einsteiger: \"Was jetzt?\", Gruppen, Filter","The Quests page for new players: \"What now?\", the log first, filters in a menu","dungeons"},
 {"F-352","Boss-Fähigkeiten im Dungeon-Journal","Bosses show their most important abilities","dungeons"},
 {"F-351","Karte: Nummer, Stufe und Haken am Bossbild","Numbers, levels and kill checks on the dungeon maps","dungeons"},
-}},
-{"2.163.0",{
-{"F-349","Questweg für jede Quest, Schritt für Schritt","Every quest step by step","dungeons"},
-{"F-348","Quest-Item im Planer öffnet seine Quest","A quest item in the gear planner opens its quest","gear"},
-{"F-347","Umbrinoth hat seine NPC-Nummer","The Barrow Deeps keep nine bosses: Darlissa is the Torment of the Sayaad","forever"},
 }},
 },
 }

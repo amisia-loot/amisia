@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.167.0](https://github.com/amisia-loot/amisia/releases/tag/v2.167.0) (2026-12-23)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.3...v2.167.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - fix(gear): vendors and mobs stand only once at an item, with their faction and title (F-333)
 
     Nine vendors and eight mobs were listed twice, ten vendors a second time by name alone, once your own collector had met them. One
