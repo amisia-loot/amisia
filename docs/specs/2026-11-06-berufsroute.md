@@ -172,3 +172,21 @@ die eigenen Daten und die generierten Tabellen.
   ohne Daten ab gelb; Rezepte ohne Quelle nur ohne Lehrerliste; ein Höchstwert unter dem Lehrer-Limit
   beendet die Route; Gifte ohne Lehrerstufen; Twinks nur gleicher Realm und gleiche Fraktion; die
   Ereignisse bauen die Berufsdaten nicht (D-28). Die fünf Entscheidungen oben bleiben.
+- 2026-12-24 (F-366): Nachtrag "Die Route stimmt", siehe unten; der Nutzer nach dem Vergleich der Berufe: "Ja" zu Paket 1.
+
+## Nachtrag 2026-12-24: Die Route stimmt (F-366)
+
+Geprüft an den eigenen Client-Daten: rund 440 Rezepte brauchen einen Platz, den es in keiner Stadt gibt (Webstuhl, Gerbrahmen, Eisenofen ...), und die Route plante
+sie bei Lederverarbeitung (225-231), Kochkunst (246-300) und Schneiderei (287-300) ein. Dazu:
+
+- **Station:** solche Rezepte nur, wo sonst kein Rezept einen Punkt gibt, und dann mit dem Namen der Station im Schritt und im Rezept.
+- **Ein Weg statt lauter Einzelschritte:** der billigste Weg über alle Ränge; ein Wechsel muss mehr als 1 Silber sparen, einmalige Kosten zählen dort, wo sie anfallen.
+- **Eigene Vorräte** aus Taschen und Bank zählen bei der Auswahl weniger (was ein Händler dafür gäbe) und nicht mehr zu den Kosten.
+- **Ganze Herstellungen** in Schritt und Einkaufsliste; der Tooltip nennt, wie viele es mit Pech werden.
+- **Lehrerschritt:** ein Klick setzt den Wegpunkt zum nächsten Lehrer.
+- **X an einem Schritt** nimmt das Rezept aus der Route, oben in der Liste holt man alle zurück. Gespeichert je Charakter: `AmisiaDB.prof.lists[<Name>].skip = {[Zauber] = true}`.
+- **Daten:** die Lernstufe eines Lehrers gilt, auch wenn das Rezept-Item weniger verlangt; ein vom Client als "OLD" markiertes Rezept-Item zählt nicht; ein Rezept-Item mit
+  Preis, aber ohne bekannten Händler, ist kein Händlerrezept.
+- **Der Plan bleibt**, während man herstellt: neuer Rang oder neues Material ändern nur Mengen und Kosten, nicht die Rezepte. "Neu rechnen" sucht mit den Vorräten
+  von jetzt noch einmal. (Aus der Gegenprüfung: sonst wechselte die Route beim Herstellen hin und her, und gekauftes Material blieb liegen.)
+- **Weiter nicht:** Auktionshauspreise, Kaufen, Herstellen per Klick.

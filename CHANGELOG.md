@@ -5,7 +5,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
-## Unreleased
+- feat(professions): the levelling route plans one cheapest way and only what you can craft (F-366)
+
+    Recipes that need a station no city has, such as a loom, tanning rack or iron oven, are only used where nothing else gives a point, and then named.
+    The route looks at the whole way to the top instead of rank by rank: fewer steps, no recipe that comes back for a few points. What you have in bags
+    and bank counts, costs only name what is missing, and the shopping list covers whole crafts. A click on a trainer step sets the waypoint to the
+    nearest trainer; the red X takes a recipe out of the route. The plan stays while you craft; "Work out anew" looks again with what you have now.
+
+- fix(professions): eight recipes had too low a learning rank, and 16 drops counted as sold by vendors (F-366)
+
+    Goblin Rocket Boots are taught at 225, not 130; six slippers at 150; Guardian Cloak needs 160.
 
 - feat(ui): items stand with their icon, name and quality colour in every list
 

@@ -141,7 +141,8 @@ def test_tables_is_the_export_list_and_holds_every_builders_table():
     wanted |= set(build.RAIDBUFF_TABLES)
     assert build.RAIDBUFF_TABLES == build_raidbuffs.REQUIRED
     wanted |= {'LFGDungeons', 'ContentTuning', 'AreaTable', 'DungeonEncounter', 'UiMapAssignment', 'Map',
-               'LoadingScreens', 'SkillLineAbility', 'SpellReagents', 'SkillLine', 'SpellCooldowns', 'SpellCategories'}
+               'LoadingScreens', 'SkillLineAbility', 'SpellReagents', 'SkillLine', 'SpellCooldowns', 'SpellCategories',
+               'SpellCastingRequirements', 'SpellFocusObject'}
     assert not wanted - set(ct.TABLES), sorted(wanted - set(ct.TABLES))
 
 

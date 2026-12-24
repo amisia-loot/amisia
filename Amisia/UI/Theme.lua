@@ -610,7 +610,7 @@ T.DBOSS = {
 
 T.PROFPAGE = {
     SEARCH_W = 190, RANK_W = 120,
-    STEP_ROWS = 9, STEP_H = 36, TICK = 14, MARK_X = 4, TEXT_X = 22, LINE1_Y = -4, LINE2_Y = -19, COST_W = 80,
+    STEP_ROWS = 9, STEP_H = 36, OUT_Y = 4, OUT_WAIT = 0.5, SKIP_ROWS = 20, TICK = 14, MARK_X = 4, TEXT_X = 22, LINE1_Y = -4, LINE2_Y = -19, COST_W = 80,
     TICK_TEX = "Interface\\RaidFrame\\ReadyCheck-Ready",
     SHOP_ROWS = 14, SHOP_H = 22,
     -- material, need, have, the other own characters, missing, price of one, source

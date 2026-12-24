@@ -238,7 +238,7 @@ GameTooltip.SetText = function(_, t) tip[#tip + 1] = t end
 curRow:GetScript("OnEnter")(curRow)
 GameTooltip.AddLine, GameTooltip.SetText = realAdd, realSet
 local tipText = table.concat(tip, "\n")
-assert(has(tipText, "orange bis") and has(tipText, "grün bis") and has(tipText, "Gewählt:") and has(tipText, "bei Rang"), tipText)
+assert(has(tipText, "orange bis") and has(tipText, "grün bis") and has(tipText, "Gewählt: Teil des billigsten Wegs"), tipText)
 -- trainer only / also vendors
 f.vendorV:Click()
 assert(AmisiaDB.settings.professions.routeVendor == true and f.vendorV.on and not f.vendorT.on)

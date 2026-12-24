@@ -2,10 +2,12 @@
 -- crafting profession, step by step, with trainer visits, recipes to buy (switch "auch Händler") and a shopping list; plus the
 -- reagents in the own characters' bags and banks (column "Twinks", F-159) and where a reagent comes from (menu "Woher?",
 -- F-160, D-90). Pure local: nothing is sent; computed at most once per rank change, never in combat or the lockdown.
--- Per rank the allowed recipe with the smallest expected cost per skill point wins, equal recipes in a row merge; ties: a known
--- recipe, then fewer reagents. Cost of a craft (copper): vendor prices of the reagents (an estimate where no vendor sells:
+-- The way with the smallest expected cost from the first rank to the last wins (F-366, D-277: a shortest path over all ranks, no more the
+-- cheapest recipe of each rank alone): the cost per skill point of every rank, plus the one-time costs whenever a recipe starts, plus SWITCH
+-- per change; ties: a known recipe, then fewer reagents. What lies in the own bags and bank counts less (OWN), as far as it reaches. A recipe
+-- that needs a station (R.Station: loom, tanning rack ...) only stands where no other gives a point. Cost of a craft (copper): vendor prices of the reagents (an estimate where no vendor sells:
 -- what the profession or smelting makes it from, else sell price x EST_FACTOR, at least EST_MIN, EST_NONE without a price)
--- plus CRAFT_PENALTY, plus one-time costs spread over the ranks the recipe still gives sure points, divided by the expected
+-- plus CRAFT_PENALTY, divided by the expected
 -- points (orange 1, yellow/green (grey - rank) / (grey - yellow), grey 0). The costs shown are real vendor costs only.
 -- Allowed: known recipes, those learned with the profession, trainer recipes up to the trainer limit (Prof.LearnRank), source-less
 -- recipes only where no trainer list exists (Prof.PresumedTrainer), with the switch recipe items a vendor of the own faction
@@ -32,7 +34,9 @@ R.TIER_NAMES = { L["Lehrling"], L["Geselle"], L["Experte"], L["Fachmann"] }
 -- EST_FACTOR: a material no vendor sells is worth its sell price times this; EST_MIN: at least this per piece; EST_NONE: neither vendor nor sell price;
 -- CRAFT_PENALTY: per craft (main and intermediates), so ten green crafts lose against five orange ones;
 -- MIN_CHANCE: a recipe with a lower point chance (green close to grey) is no step: ranks no other recipe covers are a "gap".
+-- SWITCH: a change of the recipe must save this much; OWN: an owned piece is worth what a vendor would pay for it, not nothing.
 R.EST_FACTOR, R.EST_MIN, R.EST_NONE, R.CRAFT_PENALTY, R.MIN_CHANCE = 4, 20, 2000, 30, 0.25
+R.SWITCH, R.OWN = 100, 1 / R.EST_FACTOR
 
 local ENCHANTING, MINING = 333, 186
 local BAGS_CHARS, BAGS_ITEMS = 40, 1500
@@ -62,20 +66,19 @@ local function freshPrices()
     if priceCache.data ~= data() then priceCache = { data = data(), items = {}, recipes = {} } end
 end
 
--- V[item] read: the price and the vendors as NPCs ({ id, name, point, zone, faction }) of the own faction or neutral; strict: a list of only the other faction's vendors gives no price.
+-- V[item] read: the price and the vendors as NPCs ({ id, name, point, zone, faction }) of the own faction or neutral; strict: without a vendor there no price.
 local function vendorLine(item, strict)
     local d = data()
     local s = d and d.V and d.V[item]
     if type(s) ~= "string" then return false end
     local price, list = s:match("^(%d+):?(.*)$")
     if not price then return false end
-    local fac, vendors, any = myFaction(), {}, false
+    local fac, vendors = myFaction(), {}
     for id in list:gmatch("%d+") do
-        any = true
         local npc = Pr.Npc(id)
         if npc and (npc.faction == "" or npc.faction == nil or not fac or npc.faction == fac) then vendors[#vendors + 1] = npc end
     end
-    if strict and any and #vendors == 0 then return false end
+    if strict and #vendors == 0 then return false end
     return { price = num(price), vendors = vendors }
 end
 
@@ -97,8 +100,20 @@ end
 -- (or an empty list) still counts, with no vendor to go to (shopping list: "Händler (Ort unbekannt)").
 function R.Price(item) return cached("items", item, false) end
 
--- The same for a recipe item, strictly: recipe vendors are bound to their faction (an empty list counts, with no place).
+-- The same for a recipe item, strictly: recipe vendors are bound to their faction, and one nobody is known to sell has no price (the
+-- client's BuyPrice stands at drops and holiday recipes too).
 function R.RecipePrice(item) return cached("recipes", item, true) end
+
+-- The place a recipe needs besides anvil, forge and fire (F-366): its name in the client's language, nil without one.
+function R.Station(spell)
+    local d = data()
+    local focus = d and d.ST and d.ST[tonumber(spell)]
+    if not focus then return nil end
+    local names = d.STN and d.STN[focus]
+    if type(names) ~= "string" then return "?" end
+    local en, de = names:match("^([^|]*)|(.*)$")
+    return (GetLocale and GetLocale() == "deDE" and de ~= "" and de) or en or names
+end
 
 function R.LearnCost(spell)
     local d = data()
@@ -246,7 +261,7 @@ end
 local function prepare(skill, o)
     local list, noReagents = {}, {}
     for _, r in ipairs(Pr.Recipes(skill)) do
-        if not R.Cooldown(r.spell) then
+        if not R.Cooldown(r.spell) and not (o.skip and o.skip[r.spell]) then
             local known = o.known(r) or isAuto(r)
             local tier = trainerTier(r)
             local buy = (not known and tier == nil and o.vendor) and vendorRecipe(r) or nil
@@ -256,7 +271,8 @@ local function prepare(skill, o)
                     noReagents[#noReagents + 1] = r
                 else
                     local e = { r = r, known = known, tier = (not known) and tier or nil, buy = buy, parts = {},
-                        learn = known and 1 or math.max(Pr.LearnRank(r), buy and buy.rank or 0),
+                        station = R.Station(r.spell),
+                        learn = known and 1 or (buy and buy.rank > 0 and buy.rank) or Pr.LearnRank(r),
                         learnCost = (not known and tier and R.LearnCost(r.spell)) or 0 }
                     e.oneTime = e.learnCost + (buy and buy.price or 0)
                     local sum = 0
@@ -274,7 +290,7 @@ local function prepare(skill, o)
     end
     local makers = {}
     for _, e in ipairs(list) do
-        if e.r.item > 0 then
+        if e.r.item > 0 and not e.station then
             local m = makers[e.r.item] or {}
             makers[e.r.item] = m
             if e.known then table.insert(m, 1, e) else m[#m + 1] = e end
@@ -298,18 +314,27 @@ local function usable(e, rank, tier)
     return rank >= e.learn and (not e.tier or e.tier <= tier)
 end
 
--- One craft of e at a rank: the expected points, the cost measure per point (pp), the real vendor copper, the pieces without a vendor price, the intermediate used ({ e, k = crafts per main craft, part }).
-local function evaluate(e, rank, tier, paid)
+-- One craft of e at a rank: the expected points (pts), the cost measure per point (pp, without one-time costs), the real vendor copper, the
+-- pieces without a vendor price, the intermediate used ({ e, k = crafts per main craft, part }) and its one-time cost still to pay (preOnce).
+-- share(item): the part of a material the own bags cover (0 to 1); those pieces count OWN of their worth, and an intermediate the
+-- bags cover whole is not crafted.
+local function none() return 0 end
+local function evaluate(e, rank, tier, share)
     local r = e.r
     local ch = R.Chance(r, rank)
     if ch <= 0 or not usable(e, rank, tier) then return nil end
     if ch < R.MIN_CHANCE then return nil, "low" end
-    local pts, crafts, unpriced, priced, worth, pre = ch, 1, 0, 0, 0, nil
-    local once = paid[e] and 0 or e.oneTime
+    share = share or none
+    local pts, crafts, unpriced, priced, worth, pre, preOnce = ch, 1, 0, 0, 0, nil, 0
+    local function add(p, n)
+        local own = share(p.item)
+        worth = worth + n * p.worth * (1 - own + own * R.OWN)
+        if p.price then priced = priced + n * p.price else unpriced = unpriced + n end
+    end
     for _, p in ipairs(e.parts) do
         local maker
         -- one intermediate per recipe: the first reagent without a price the profession makes here, when making it costs no more than getting it otherwise (bolts yes, leather from leather no)
-        if not pre and not p.price then
+        if not pre and not p.price and share(p.item) < 1 then
             for _, m in ipairs(p.makers or {}) do
                 if usable(m, rank, tier) and m.unit <= p.worth * 1.05 + 1 then
                     maker = m
@@ -321,48 +346,109 @@ local function evaluate(e, rank, tier, paid)
             local k = p.n / math.max(1, maker.r.count)
             pts = pts + k * R.Chance(maker.r, rank)
             crafts = crafts + k
-            for _, q in ipairs(maker.parts) do
-                worth = worth + k * q.n * q.worth
-                if q.price then priced = priced + k * q.n * q.price else unpriced = unpriced + k * q.n end
-            end
-            if not paid[maker] then once = once + maker.oneTime end
+            for _, q in ipairs(maker.parts) do add(q, k * q.n) end
+            preOnce = maker.oneTime
             pre = { e = maker, k = k, part = p }
         else
-            worth = worth + p.n * p.worth
-            if p.price then priced = priced + p.n * p.price else unpriced = unpriced + p.n end
+            add(p, p.n)
         end
     end
-    local span = math.max(1, r.green - rank)
-    return { e = e, pts = pts, pp = (worth + R.CRAFT_PENALTY * crafts + once / span) / pts, unpriced = unpriced,
-        priced = priced, worth = worth, pre = pre, known = e.known, distinct = #e.parts, spell = r.spell }
+    return { e = e, pts = pts, pp = (worth + R.CRAFT_PENALTY * crafts) / pts, unpriced = unpriced,
+        priced = priced, worth = worth, pre = pre, preOnce = preOnce }
 end
 
-local function better(a, b, prev)
-    if math.abs(a.pp - b.pp) > 1e-6 * math.max(1, a.pp, b.pp) then return a.pp < b.pp end
-    if a.known ~= b.known then return a.known end
-    if a.distinct ~= b.distinct then return a.distinct < b.distinct end
-    if prev and (a.e == prev) ~= (b.e == prev) then return a.e == prev end
-    return a.spell < b.spell
-end
-
-local function baseReagents(v)
-    local out, pre = {}, v.pre
-    for _, p in ipairs(v.e.parts) do
-        if pre and p == pre.part then
-            for _, q in ipairs(pre.e.parts) do out[q.item] = (out[q.item] or 0) + pre.k * q.n end
+-- The cheapest way over the ranks start .. top - 1: { [rank] = the evaluation to use } and { [rank] = "low"/"none" } where nothing gives a point.
+-- tierAt(rank): the trainer tier one has there. A shortest path: at each rank a recipe either goes on or starts after the best way so far (its
+-- one-time cost and SWITCH on top); a change of the intermediate pays the new one's. Recipes with a station only join where no other can.
+-- hold: the spell of the recipe the player is at: going on with it is no change. (What an intermediate's recipe cost to learn can count twice
+-- when another recipe took it before: a few silver at most, the steps charge it once.)
+local function path(list, start, top, tierAt, share, hold)
+    table.sort(list, function(a, b)
+        if a.known ~= b.known then return a.known end
+        if #a.parts ~= #b.parts then return #a.parts < #b.parts end
+        return a.r.spell < b.r.spell
+    end)
+    local pick, why = {}, {}
+    local costs, best, bestE = {}, 0, nil      -- the cheapest way that ends with recipe e at the rank before; the best of them
+    for _, e in ipairs(list) do
+        if hold and e.r.spell == hold then costs[e], bestE = { cost = 0 }, e end
+    end
+    local trail = {}                            -- [rank] = { [e] = { evaluation, went on (true) or came from recipe } }
+    for rank = start, top - 1 do
+        local tier, now, low = tierAt(rank), {}, false
+        local nCost, nBest, nBestE = {}, nil, nil
+        for pass = 1, 2 do
+            for _, e in ipairs(list) do
+                if (e.station ~= nil) == (pass == 2) and rank < e.r.grey then
+                    local v, w = evaluate(e, rank, tier, share)
+                    if w == "low" then low = true end
+                    if v then
+                        local preE = v.pre and v.pre.e or nil
+                        local from = best + (bestE and R.SWITCH or 0) + e.oneTime + v.preOnce
+                        local prev, stay = costs[e], false
+                        if prev then
+                            local on = prev.cost + ((preE and preE ~= prev.pre) and v.preOnce or 0)
+                            if on <= from then from, stay = on, true end
+                        end
+                        local c = from + v.pp
+                        nCost[e] = { cost = c, pre = preE or (stay and prev.pre) or nil }
+                        now[e] = { v, stay and e or bestE }
+                        if not nBest or c < nBest - 1e-9 then nBest, nBestE = c, e end
+                    end
+                end
+            end
+            if nBest then break end
+        end
+        if nBest then
+            trail[rank] = now
+            costs, best, bestE = nCost, nBest, nBestE
         else
-            out[p.item] = (out[p.item] or 0) + p.n
+            -- a gap: every way goes on behind it
+            why[rank] = low and "low" or "none"
         end
     end
-    return out
+    local e = bestE
+    for rank = top - 1, start, -1 do
+        local t = trail[rank]
+        if t and e then
+            pick[rank] = t[e][1]
+            e = t[e][2]
+        end
+    end
+    return pick, why
+end
+
+-- A recipe step in whole crafts (F-366): times and preTimes, what they take together (reagents: { [item] = pieces }, an intermediate by its base
+-- reagents, the pieces of it that come from the bags as themselves), and luck, how many crafts more a bad run of skill-ups may need.
+local function whole(s)
+    local function up(n) return math.max(0, math.ceil(n - 1e-6)) end
+    s.times = up(s.crafts)
+    s.preTimes, s.reagents = 0, {}
+    local pre, need = s.preEntry, s.reagents
+    for _, p in ipairs(s.entry.parts) do
+        local n = p.n * s.times
+        if pre and p.item == pre.r.item then
+            local per = math.max(1, pre.r.count)
+            s.preTimes = up((n - s.direct) / per)
+            local direct = math.max(0, n - s.preTimes * per)
+            if direct > 0 then need[p.item] = (need[p.item] or 0) + direct end
+            for _, q in ipairs(pre.parts) do need[q.item] = (need[q.item] or 0) + q.n * s.preTimes end
+        else
+            need[p.item] = (need[p.item] or 0) + n
+        end
+    end
+    s.luck = up(s.crafts + math.sqrt(s.luck)) - s.times
 end
 
 -- The route of a skill line. o: rank (nil: not learned, a preview from 1), max (the own limit, nil unknown), vendor (also
--- vendor recipes), known (function(recipe) -> bool; default Pr.Known). Returns { skill, start, top, learned, steps, total
+-- vendor recipes), known (function(recipe) -> bool; default Pr.Known), stock (function(item) -> own pieces, bags and bank; nil: none
+-- counted), skip ({ [spell] = true } recipes the player took out), hold (the spell being crafted), plan (an earlier route's plan: { [rank] =
+-- spell, why = { [rank] = reason of a gap } }, kept as it is; the result is false when it no longer works). Returns { skill, start, top, learned, steps, total
 -- (vendor copper), unknown (a step uses materials without a vendor price), recipes, maxKnown, levelCap (the own limit is no
 -- trainer limit: the level holds it, the route ends there), overTop (rank above every known limit: top = rank) }.
 -- Steps: { kind = "trainer", at, tier, name, cap, cost } | { kind = "buy", at, recipe, item, price, vendors } | { kind = "recipe",
--- from, to, recipe, entry, pre, preKnown, crafts, preCrafts, points, cost, unpriced, worth, reagents, colorFrom, colorTo,
+-- from, to, recipe, entry, pre, preKnown, crafts, preCrafts (expected), times, preTimes, luck, reagents (whole crafts, see whole above),
+-- station (the place it needs, nil), points, cost and unpriced (what the own pieces do not cover), worth, colorFrom, colorTo,
 -- learnCost, chosenAt } | { kind = "gap", from, to, why = "none"/"noreagents"/"low" }. Every rank from start to top - 1 lies in exactly one recipe or gap step.
 function R.Compute(skill, o)
     o = o or {}
@@ -372,7 +458,7 @@ function R.Compute(skill, o)
     local m = tonumber(o.max) or 0
     local noTiers = R.NO_TIERS[skill] == true
     local caps, top = R.Caps(skill, m)
-    local list, noReagents = prepare(skill, { known = knownFn, vendor = o.vendor })
+    local list, noReagents = prepare(skill, { known = knownFn, vendor = o.vendor, skip = o.skip })
     local out = { skill = skill, start = start, top = top, learned = learned, steps = {}, total = 0, unknown = false,
         recipes = 0, maxKnown = m > 0 }
     local steps = out.steps
@@ -433,6 +519,73 @@ function R.Compute(skill, o)
         return false
     end
 
+    -- the tier one has at a rank: the trainer steps below come exactly at the limits
+    local function tierAt(rank)
+        if noTiers or out.levelCap then return tier end
+        local t, c = tier, cap
+        while rank >= c do
+            local nextTier
+            for i, x in ipairs(caps) do
+                if x.cap > c then
+                    nextTier = i
+                    break
+                end
+            end
+            if not nextTier then break end
+            t, c = nextTier, caps[nextTier].cap
+        end
+        return t
+    end
+    -- the own pieces: for the choice the share of what a recipe would use over all its ranks on the way; in the walk they are used up
+    local left = {}
+    local function pool(item)
+        if left[item] == nil then left[item] = o.stock and math.max(0, tonumber(o.stock(item)) or 0) or 0 end
+        return left[item]
+    end
+    local share
+    if o.stock then
+        -- what one recipe would take over all its ranks on the way (the largest of them), an intermediate by its base reagents too
+        local use = {}
+        local function count(item, n) use[item] = math.max(use[item] or 0, n) end
+        for _, e in ipairs(list) do
+            local crafts = 0
+            for rank = math.max(start, e.learn), math.min(top, e.r.grey) - 1 do
+                local ch = R.Chance(e.r, rank)
+                if ch >= R.MIN_CHANCE then crafts = crafts + 1 / ch end
+            end
+            if crafts > 0 then
+                for _, p in ipairs(e.parts) do
+                    count(p.item, crafts * p.n)
+                    for _, maker in ipairs(p.makers or {}) do
+                        for _, q in ipairs(maker.parts) do count(q.item, crafts * p.n / math.max(1, maker.r.count) * q.n) end
+                    end
+                end
+            end
+        end
+        share = function(item) return use[item] and math.min(1, pool(item) / use[item]) or 0 end
+    end
+    -- a plan made before stays (R.Get): the same recipe for every rank, only the amounts new; false when it no longer works
+    local pick, gapWhy
+    if o.plan then
+        pick, gapWhy = {}, o.plan.why
+        local bySpell = {}
+        for _, e in ipairs(list) do bySpell[e.r.spell] = e end
+        for rank = start, top - 1 do
+            local spell = o.plan[rank]
+            if spell then
+                local e = bySpell[spell]
+                pick[rank] = e and evaluate(e, rank, tierAt(rank), share) or nil
+                if not pick[rank] then return false end
+            elseif not o.plan.why[rank] then
+                return false
+            end
+        end
+    else
+        pick, gapWhy = path(list, start, top, tierAt, share, o.hold)
+    end
+    out.plan = { why = gapWhy }
+    for rank, v in pairs(pick) do out.plan[rank] = v.e.r.spell end
+
     local paid = {}
     local function buyStep(e, rank)
         if e.buy and not paid[e] then
@@ -444,16 +597,9 @@ function R.Compute(skill, o)
     local rank = start
     while rank < top do
         if rank >= cap and not trainer(rank) then break end
-        local best, low
-        for _, e in ipairs(list) do
-            if rank < e.r.grey then
-                local v, why = evaluate(e, rank, tier, paid)
-                if v and (not best or better(v, best, cur and cur.entry)) then best = v end
-                if why == "low" then low = true end
-            end
-        end
+        local best = pick[rank]
         if not best then
-            local why = low and "low" or hasNoReagents(rank) and "noreagents" or "none"
+            local why = gapWhy[rank] == "low" and "low" or hasNoReagents(rank) and "noreagents" or "none"
             if cur and cur.kind == "gap" and cur.why == why then
                 cur.to = rank + 1
             else
@@ -463,12 +609,16 @@ function R.Compute(skill, o)
         else
             local e = best.e
             local preE = best.pre and best.pre.e or nil
-            if not (cur and cur.kind == "recipe" and cur.entry == e and cur.preEntry == preE) then
+            -- one step per recipe: an intermediate that starts later (the own pieces ran out) or ends earlier joins it, unless its recipe must be bought first
+            local same = cur and cur.kind == "recipe" and cur.entry == e
+                and (cur.preEntry == preE or not preE or (not cur.preEntry and not (preE.buy and not paid[preE])))
+            if not same then
                 if preE then buyStep(preE, rank) end
                 buyStep(e, rank)
                 cur = { kind = "recipe", from = rank, to = rank, recipe = e.r, entry = e, pre = preE and preE.r or nil,
                     preEntry = preE, preKnown = preE and preE.known or nil, crafts = 0, preCrafts = 0, cost = 0,
-                    unpriced = 0, worth = 0, reagents = {}, learnCost = 0, chosenAt = rank, known = e.known }
+                    unpriced = 0, worth = 0, reagents = {}, direct = 0, asIs = {}, luck = 0, learnCost = 0, chosenAt = rank, known = e.known,
+                    station = e.station }
                 if not paid[e] and e.learnCost > 0 then
                     cur.learnCost = e.learnCost
                     cur.cost = cur.cost + e.learnCost
@@ -481,21 +631,54 @@ function R.Compute(skill, o)
                 if preE then paid[preE] = true end
                 steps[#steps + 1] = cur
                 out.recipes = out.recipes + 1
+            elseif preE and not cur.preEntry then
+                cur.pre, cur.preEntry, cur.preKnown = preE.r, preE, preE.known
+                cur.direct = cur.asIs[preE.r.item] or 0   -- what the ranks before took without crafting it
+                if not paid[preE] and preE.learnCost > 0 then
+                    cur.learnCost = cur.learnCost + preE.learnCost
+                    cur.cost = cur.cost + preE.learnCost
+                end
+                paid[preE] = true
             end
-            local units = 1 / best.pts
+            -- the pieces of the intermediate the bags still hold go first: they need no craft, and give no point
+            local pts, k, own = best.pts, best.pre and best.pre.k or 0, 0
+            if best.pre then
+                local n = best.pre.part.n
+                own = math.min(1, pool(best.pre.part.item) * pts / n)
+                pts = pts - own * k * R.Chance(preE.r, rank)
+            end
+            local units = 1 / pts
+            if own > 0 then own = math.min(own, pool(best.pre.part.item) / (best.pre.part.n * units)) end
+            local function take(p, n)
+                local have = math.min(n, pool(p.item))
+                left[p.item] = left[p.item] - have
+                cur.worth = cur.worth + n * p.worth
+                if p.price then cur.cost = cur.cost + (n - have) * p.price else cur.unpriced = cur.unpriced + n - have end
+            end
+            for _, p in ipairs(e.parts) do
+                if best.pre and p == best.pre.part then
+                    local n = p.n * units
+                    left[p.item] = math.max(0, pool(p.item) - own * n)
+                    cur.direct = cur.direct + own * n
+                    for _, q in ipairs(preE.parts) do take(q, q.n * k * units * (1 - own)) end
+                else
+                    take(p, p.n * units)
+                    cur.asIs[p.item] = (cur.asIs[p.item] or 0) + p.n * units
+                    if cur.preEntry and p.item == cur.preEntry.r.item then cur.direct = cur.direct + p.n * units end
+                end
+            end
             cur.to = rank + 1
             cur.crafts = cur.crafts + units
-            cur.preCrafts = cur.preCrafts + (best.pre and best.pre.k * units or 0)
-            cur.cost = cur.cost + best.priced * units
-            cur.unpriced = cur.unpriced + best.unpriced * units
-            cur.worth = cur.worth + best.worth * units
-            for item, n in pairs(baseReagents(best)) do cur.reagents[item] = (cur.reagents[item] or 0) + n * units end
+            cur.preCrafts = cur.preCrafts + k * units * (1 - own)
+            local ch = math.min(1, pts)
+            cur.luck = cur.luck + (1 - ch) / (ch * ch)
         end
         rank = rank + 1
     end
     out.sell = 0
     for _, s in ipairs(steps) do
         if s.kind == "recipe" then
+            whole(s)
             s.points = s.to - s.from
             local sp = s.recipe.item and s.recipe.item > 0 and R.SellPrice(s.recipe.item)
             if sp then
@@ -549,25 +732,63 @@ local function carryDone(old, rank, newCap)
     return out
 end
 
--- The route the page shows for a skill line: the own rank and limit, the switch "auch Händler". Computed again only when one of them, the known recipes or the data changed; never in combat or the lockdown (then the last route, and true as the second value). nil without a route. Steps behind the rank stay ticked, also across the switch.
-function R.Get(skill, vendor)
+-- The own pieces of what a route's recipes take, as one text: when it changes, amounts and costs are worked out again.
+local function stockSig(route)
+    local items, seen = {}, {}
+    local function add(parts)
+        for _, p in ipairs(parts or {}) do
+            if not seen[p.item] then
+                seen[p.item] = true
+                items[#items + 1] = p.item
+            end
+        end
+    end
+    for _, s in ipairs(route.steps) do
+        if s.kind == "recipe" and not s.done then
+            add(s.entry.parts)
+            add(s.preEntry and s.preEntry.parts)
+        end
+    end
+    table.sort(items)
+    for i, item in ipairs(items) do items[i] = item .. "=" .. R.Have(item) end
+    return table.concat(items, ",")
+end
+
+-- The route the page shows for a skill line: the own rank and limit, the switch "auch Händler". Its plan (which recipe at which rank) stays while the
+-- player crafts: a new rank or other things in the bags only change amounts and costs, so no material is bought for nothing. A new plan
+-- comes with another limit, switch, known recipe, data or recipe taken out, and with fresh ("Neu rechnen"); it goes on with the recipe the player
+-- is at unless a change saves something. Never in combat or the lockdown (then the last route, and true as the second value). nil without a
+-- route. Steps behind the rank stay ticked, also across the switch.
+function R.Get(skill, vendor, fresh)
     if not R.Has(skill) then return nil end
     local rank, max = Pr.Rank(skill)
-    local key = table.concat({ tostring(rank), tostring(max), vendor and "v" or "t", knownSig(skill),
-        tostring(data()) }, "|")
+    local skip = Pr.RouteSkip()
+    local key = table.concat({ tostring(max), vendor and "v" or "t", knownSig(skill), tostring(data()), Pr.RouteSkipKey() }, "|")
     local st = routes[skill]
-    if st and st.key == key then return st.route, false end
+    if st and not fresh and st.key == key and st.rank == rank and st.stock == stockSig(st.route) then return st.route, false end
     if blocked() then return st and st.route or nil, true end
-    local route = R.Compute(skill, { rank = rank, max = max, vendor = vendor })
+    local o = { rank = rank, max = max, vendor = vendor, stock = R.Have, skip = skip }
+    local route = false
+    if st and not fresh and st.key == key and (rank or 1) >= st.route.start then
+        o.plan = st.route.plan
+        route = R.Compute(skill, o)
+        o.plan = nil
+    end
+    if not route then
+        for _, x in ipairs(st and st.route.steps or {}) do
+            if x.kind == "recipe" and x.from < (rank or 1) and x.to >= (rank or 1) then o.hold = x.recipe.spell end
+        end
+        route = R.Compute(skill, o)
+    end
     local cap = (rank and max) or 0
-    local done = (st and st.route) and carryDone(st.route, route.start, cap) or {}
+    local done = st and carryDone(st.route, route.start, cap) or {}
     if #done > 0 then
         local all = {}
         for _, s in ipairs(done) do all[#all + 1] = s end
         for _, s in ipairs(route.steps) do all[#all + 1] = s end
         route.steps = all
     end
-    routes[skill] = { key = key, route = route }
+    routes[skill] = { key = key, rank = rank, stock = stockSig(route), route = route }
     R.SaveBags()
     return route, false
 end
@@ -1123,17 +1344,19 @@ function R.Shopping(route)
             for item, n in pairs(s.reagents) do need[item] = (need[item] or 0) + n end
             local pe = s.preEntry
             local item = pe and pe.r and tonumber(pe.r.item)
-            if item and item > 0 and (s.preCrafts or 0) > 0 then
+            if item and item > 0 and (s.preTimes or 0) > 0 then
                 local per = math.max(1, tonumber(pe.r.count) or 1)
                 local x = inter[item] or { pieces = 0, base = {} }
-                x.pieces = x.pieces + s.preCrafts * per
+                x.pieces = x.pieces + s.preTimes * per
                 for _, q in ipairs(pe.parts or {}) do x.base[q.item] = q.n / per end
                 inter[item] = x
             end
         end
     end
     for item, x in pairs(inter) do
-        local used = math.min(R.Have(item) + R.Twinks(item), math.floor(x.pieces + 1e-6))
+        -- what a step already takes from the bags as it is does not count twice
+        local held = math.max(0, R.Have(item) + R.Twinks(item) - (need[item] or 0))
+        local used = math.min(held, math.floor(x.pieces + 1e-6))
         if used > 0 then
             for b, per in pairs(x.base) do need[b] = math.max(0, (need[b] or 0) - used * per) end
             need[item] = (need[item] or 0) + used

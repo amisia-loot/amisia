@@ -527,3 +527,38 @@ def test_shipped_specs_file():
     assert {p['spell'] for p in paths} == {9788, 9787, 17039, 17040, 17041, 20219, 20222, 10656, 10658, 10660}
     for p in paths:
         assert p['skill'] in (164, 202, 165) and p['group'] and p['quests']
+
+
+def test_the_place_a_recipe_needs(tmp_path):
+    """F-366: the client's spell focus, without anvil, forge and fire; both names; a recipe without one not listed."""
+    (tmp_path / 'SpellCastingRequirements.1.60.1.1.csv').write_text(
+        'ID,SpellID,RequiresSpellFocus\n1,3321,2261\n2,2663,1\n3,99999,2250\n', encoding='utf-8')
+    (tmp_path / 'SpellFocusObject.1.60.1.1.csv').write_text('Name_lang,ID\nMaster Forge,2261\nAnvil,1\nSpinning Wheel,2250\n', encoding='utf-8')
+    (tmp_path / 'SpellFocusObject.1.60.1.1.deDE.csv').write_text('Name_lang,ID\nMeisterschmiede,2261\n', encoding='utf-8')
+    d = bp.combine(bp.read_client(str(tmp_path), WAGO), bp.read_att(ATT))
+    assert d['ST'] == {3321: 2261} and d['STN'] == {2261: 'Master Forge|Meisterschmiede'}
+    text = bp.render(d, 'x')
+    lua = lua_load(text)
+    assert lua.ST[3321] == 2261 and lua.STN[2261] == 'Master Forge|Meisterschmiede'
+    assert bp.combine(bp.read_client(WAGO), bp.read_att(ATT))['ST'] == {}, 'without the tables none'
+
+
+def test_a_trainers_rank_stands_beside_a_recipe_items(plain):
+    """F-366: the trainer's own rank is the learn rank even when the recipe item asks less; an item the client calls OLD does not count."""
+    client = bp.read_client(WAGO)
+    item = next(int(t[1:]) for l in plain['R'][164] for t in l.split(':')[6].split(',') if t.startswith('I'))
+    spell = client['teach'][item]
+    archive = {900001: {'t': 1, 'n': 'Trainer', 'p': '1429:1000:1000', 's': {spell: (client['items'][item]['rank'] + 25, 100, 0)}}}
+    d = bp.combine(client, bp.read_att(ATT), trainers=archive)
+    assert int(lines(d, 164)[spell].split(':')[3]) == client['items'][item]['rank'] + 25
+    assert int(d['I'][item].split(':')[1]) == client['items'][item]['rank'], "the item keeps its own"
+    assert bp.OLD_ITEM.search('Pattern: Double-stitched Leather Gloves OLD') and not bp.OLD_ITEM.search('Pattern: Gold Belt')
+
+
+@pytest.mark.skipif(not os.path.exists(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua')), reason='no data')
+def test_the_shipped_stations_and_ranks():
+    with open(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua'), encoding='utf-8') as fh:
+        d = lua_load(fh.read())
+    ranks = {l.split(':')[0]: int(l.split(':')[3]) for sl in d.R for l in d.R[sl].values()}
+    assert ranks['8895'] == 225 and ranks['7153'] == 160 and ranks['1257426'] == 150
+    assert d.ST[19047] == 2249 and d.STN[2249] == 'Tanning Rack|Gerbrahmen' and len(list(d.ST)) > 400

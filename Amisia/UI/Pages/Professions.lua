@@ -418,6 +418,8 @@ local function detailsText(r)
     elseif rank then
         lines[#lines + 1] = GREY .. L["Ob bekannt: Berufsfenster einmal öffnen."] .. "|r"
     end
+    local station = Route.Station(r.spell)
+    if station then lines[#lines + 1] = T.ORANGE .. L["Braucht eine Station: %s"]:format(station) .. "|r" end
     if r.count > 1 then lines[#lines + 1] = L["Stellt %d Stück her."]:format(r.count) end
     lines[#lines + 1] = L["Gelernt bei:"]
     local src = Pr.Sources(r)
@@ -984,10 +986,20 @@ local function stepCost(s)
     return money(s.cost)
 end
 
+-- Where a trainer stands: "Name, Zone".
+local function npcPlace(npc)
+    local zone = npc.point and Pr.ZoneName(npc.point.map) or (npc.zone and Pr.ZoneName(npc.zone))
+    return (npc.name or ("NPC " .. tostring(npc.id))) .. (zone and (", " .. zone) or "")
+end
+
 -- A step's two lines: what to do, and the expected crafts with reagents (third value: the second line without reagents when they do not fit).
 local function stepLines(s)
-    if s.kind == "trainer" then
-        return L["Bei %d: zum Lehrer, %s lernen (bis %d)"]:format(s.at, s.name or L["nächste Stufe"], s.cap), ""
+    if s.kind == "skipped" then
+        return L["%d herausgenommen: %s"]:format(#s.list, table.concat(s.names, ", ")), L["Klick: wieder in die Route lassen"]
+    elseif s.kind == "trainer" then
+        local npc = page and Pr.NearestTrainer(page.routeSkill)
+        return L["Bei %d: zum Lehrer, %s lernen (bis %d)"]:format(s.at, s.name or L["nächste Stufe"], s.cap),
+            npc and L["Klick: Wegpunkt zum nächsten Lehrer (%s)"]:format(npcPlace(npc)) or L["Kein Lehrer mit bekanntem Ort."]
     elseif s.kind == "buy" then
         local npc = nearestVendor(s.vendors)
         local text = L["Rezept kaufen: %s"]:format(itemName(s.item))
@@ -999,9 +1011,10 @@ local function stepLines(s)
     end
     local line1 = L["%d-%d: %dx %s"]:format(s.from, s.to, s.points, Pr.RecipeName(s.recipe))
     if not s.done then line1 = line1 .. " (" .. colorWord(s.colorFrom) .. L[" bis "] .. colorWord(s.colorTo) .. ")" end
-    local head = { L["etwa %dx"]:format(times(s.crafts)) }
+    local head = { L["etwa %dx"]:format(s.times) }
+    if s.station then table.insert(head, 1, T.ORANGE .. L["braucht %s"]:format(s.station) .. "|r") end
     if s.pre then
-        local pre = L["davor %dx %s"]:format(times(s.preCrafts), Pr.RecipeName(s.pre))
+        local pre = L["davor %dx %s"]:format(s.preTimes, Pr.RecipeName(s.pre))
         if not s.preKnown then pre = pre .. " (" .. L["noch lernen"] .. ")" end
         head[#head + 1] = pre
     end
@@ -1012,9 +1025,10 @@ local function stepLines(s)
     return line1, short .. " · " .. L["je Stück: %s"]:format(perPiece(s.recipe)), short
 end
 
-local function fillStep(r, s, i)
-    r.sel:SetShown(page ~= nil and page.routeCur == i)
+local function fillStep(r, s)
+    r.sel:SetShown(page ~= nil and page.routeStep == s)
     r.tick:SetShown(s.done == true)
+    r.out:SetShown((s.kind == "recipe" or s.kind == "buy") and not s.done)
     local line1, line2, short = stepLines(s)
     if s.done then
         r.line1:SetText(GREY .. line1 .. "|r")
@@ -1031,16 +1045,27 @@ end
 local function stepTooltip(owner, s)
     if not s or not GameTooltip then return end
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
-    if s.kind == "recipe" then
+    if s.kind == "skipped" then
+        GameTooltip:SetText(L["Aus der Route genommen"])
+        for _, name in ipairs(s.names) do GameTooltip:AddLine(name, 1, 1, 1) end
+        GameTooltip:AddLine(L["Klick: wieder in die Route lassen"], 0.6, 0.6, 0.6, true)
+    elseif s.kind == "recipe" then
         local rc = s.recipe
         GameTooltip:SetText(Pr.RecipeName(rc))
+        if s.station then
+            GameTooltip:AddLine(L["Geht nur an einer Station: %s. Die Route nimmt es, weil hier sonst kein Rezept einen Punkt gibt."]:format(s.station),
+                1, 0.6, 0.2, true)
+        end
         GameTooltip:AddLine(L["orange bis %d, gelb bis %d, grün bis %d, danach grau"]:format(rc.yellow, rc.green, rc.grey), 1, 1, 1, true)
-        GameTooltip:AddLine(s.unpriced > 0 and L["Gewählt: die geringsten Kosten je Punkt bei Rang %d, Materialien ohne Händlerpreis geschätzt."]:format(s.chosenAt)
-            or L["Gewählt: der billigste Punkt bei Rang %d."]:format(s.chosenAt), 1, 1, 1, true)
+        GameTooltip:AddLine(s.unpriced > 0 and L["Gewählt: Teil des billigsten Wegs, Materialien ohne Händlerpreis geschätzt. Was du schon hast, zählt weniger."]
+            or L["Gewählt: Teil des billigsten Wegs. Was du schon hast, zählt weniger."], 1, 1, 1, true)
+        if s.luck > 0 then
+            GameTooltip:AddLine(L["Etwa %d Herstellungen; mit Pech bei den Punkten bis zu %d."]:format(s.times, s.times + s.luck), 1, 1, 1, true)
+        end
         GameTooltip:AddLine(L["Je Stück: %s"]:format(perPiece(rc)), 1, 1, 1, true)
         if rc.count > 1 then GameTooltip:AddLine(L["Stellt %d Stück her."]:format(rc.count), 1, 1, 1) end
         if s.pre then
-            GameTooltip:AddLine(L["Davor etwa %dx %s (je Stück: %s), zählt mit, solange es Punkte gibt."]:format(times(s.preCrafts),
+            GameTooltip:AddLine(L["Davor etwa %dx %s (je Stück: %s), zählt mit, solange es Punkte gibt."]:format(s.preTimes,
                 Pr.RecipeName(s.pre), perPiece(s.pre)), 1, 1, 1, true)
             if not s.preKnown then GameTooltip:AddLine(L["%s noch lernen."]:format(Pr.RecipeName(s.pre)), 1, 1, 1, true) end
         end
@@ -1060,10 +1085,15 @@ local function stepTooltip(owner, s)
                 GameTooltip:AddLine(diff >= 0 and L["Gewinn: etwa %s"]:format(money(diff)) or L["Verlust: etwa %s"]:format(money(-diff)), 1, 1, 1)
             end
         end
-        GameTooltip:AddLine(L["Klick: die Rezept-Details."], 0.6, 0.6, 0.6)
+        GameTooltip:AddLine(L["Klick: die Rezept-Details. X: dieses Rezept nicht mehr einplanen."], 0.6, 0.6, 0.6, true)
     elseif s.kind == "trainer" then
         GameTooltip:SetText(L["Zum Lehrer"])
         GameTooltip:AddLine(s.cost and L["Lernkosten: %s"]:format(money(s.cost)) or L["Lernkosten: unbekannt"], 1, 1, 1)
+        local npc = page and Pr.NearestTrainer(page.routeSkill)
+        if npc then
+            GameTooltip:AddLine(npcPlace(npc), 1, 1, 1, true)
+            GameTooltip:AddLine(L["Klick: Wegpunkt. Nicht jeder Lehrer bringt jede Stufe bei; die Lehrer in den Hauptstädten können am meisten."], 0.6, 0.6, 0.6, true)
+        end
     elseif s.kind == "buy" then
         GameTooltip:SetText(L["Rezept kaufen: %s"]:format(itemName(s.item)))
         GameTooltip:AddLine(L["Preis: %s"]:format(money(s.price)), 1, 1, 1)
@@ -1081,9 +1111,29 @@ local function stepTooltip(owner, s)
     GameTooltip:Show()
 end
 
-local function clickStep(s)
+local function clickStep(s, row)
     if not s or s.done then return end
-    if s.kind == "recipe" then
+    if s.kind == "skipped" then
+        local function back(list)
+            for _, rc in ipairs(list) do Pr.SetRouteSkip(rc.spell, false) end
+            ns.Refresh()
+        end
+        if #s.list == 1 then return back(s.list) end
+        local out = { { L["Alle zurück"], function() back(s.list) end } }
+        for i, rc in ipairs(s.list) do
+            if i > P.SKIP_ROWS then break end
+            out[#out + 1] = { s.names[i], function() back({ rc }) end }
+        end
+        W.Menu(row, out)
+    elseif s.kind == "trainer" then
+        local npc = page and Pr.NearestTrainer(page.routeSkill)
+        if not (npc and npc.point and ns.MapSetPoint) then
+            ns.msg(L["Kein Lehrer mit bekanntem Ort."])
+            return
+        end
+        local ok, why = ns.MapSetPoint(npc.point, npc.name or L["Zum Lehrer"])
+        if not ok and why then ns.msg(why) end
+    elseif s.kind == "recipe" then
         state().mode = RECIPES
         if ns.ShowRecipe then ns.ShowRecipe(s.recipe.skill, s.recipe.spell) end
     elseif s.kind == "buy" then
@@ -1136,13 +1186,23 @@ local function refreshRoute(f, v)
     f.tabSteps:SetOn(tab == "steps")
     f.tabShop:SetOn(tab == "shop")
     nameMissing = false
-    local route, stale = Route.Get(v, vendor)
+    local route, stale = Route.Get(v, vendor, f.routeFresh)
+    f.routeFresh = nil
     f.route = route
     local notes = {}
     if stale then notes[#notes + 1] = L["Im Kampf und in der Sperre rechnet Amisia die Route erst danach neu."] end
+    -- the recipes taken out stand first, also when nothing is left of the route
+    local items = {}
+    local gone = Pr.RouteSkipped(v)
+    if #gone > 0 then
+        local names = {}
+        for i, rc in ipairs(gone) do names[i] = Pr.RecipeName(rc) end
+        items[1] = { kind = "skipped", list = gone, names = names }
+    end
+    local lead = #items
     if not route then
         f.routeHead:SetText(L["Route: noch nicht berechnet."])
-        f.steps:SetItems({})
+        f.steps:SetItems(items)
         f.shop:SetItems({})
     else
         local open = 0
@@ -1173,9 +1233,10 @@ local function refreshRoute(f, v)
             notes[#notes + 1] = L["Materialien ohne Händlerpreis wählt die Route nach einem Schätzwert, zu den Kosten zählen sie nicht."]
         end
         local cur = Route.Current(route)
-        if cur ~= f.routeCur or f.routeSkill ~= v then f.steps.offset = math.max(0, (cur or 1) - 2) end
-        f.routeCur, f.routeSkill = cur, v
-        f.steps:SetItems(route.steps)
+        if cur ~= f.routeCur or f.routeSkill ~= v then f.steps.offset = (cur or 1) <= 2 and 0 or cur + lead - 2 end
+        f.routeCur, f.routeSkill, f.routeStep = cur, v, cur and route.steps[cur] or nil
+        for _, st in ipairs(route.steps) do items[#items + 1] = st end
+        f.steps:SetItems(items)
         f.shop:SetItems(tab == "shop" and Route.Shopping(route) or {})
     end
     f.routeNote:SetText(table.concat(notes, " "))
@@ -1563,9 +1624,7 @@ end
 -- "Nächste Lehrer": a framed table of TRAINER_COLS cells a row (no list bar, so cells may end in the client's ellipsis) with a map button (ns.MapSetPoint, D-62).
 local function hasFile(path) return not (GetFileIDFromPath and GetFileIDFromPath(path) == nil) end
 
-local function trainerWhere(t)
-    return ("%s, %s"):format(t.name or ("NPC " .. tostring(t.id)), Pr.ZoneName(t.point.map) or "?")
-end
+local trainerWhere = npcPlace
 
 local function fillTrainers(r, cells)
     local cw = r.ov.trainerW or 190
@@ -3087,7 +3146,14 @@ local function create(parent)
     W.Tooltip(f.tabShop, L["Einkauf"], L["Die Materialien der offenen Schritte: Bedarf, was du hast (Taschen und Bank), was deine Twinks haben, was fehlt."])
     rv:Place(1, { rv.vendorLabel, f.vendorT, f.vendorV }, { f.tabSteps, f.tabShop })
     f.routeHead = W.Text(rv, T.FONT.body)
-    rv:Place(2, { { f.routeHead, fill = true } })
+    f.routeAnew = W.Link(rv, L["Neu rechnen"], function()
+        f.routeFresh = true
+        ns.Refresh()
+    end)
+    W.FitChip(f.routeAnew)
+    W.Tooltip(f.routeAnew, L["Neu rechnen"], L["Der geplante Weg bleibt, damit du nichts umsonst kaufst. Hast du viel neues Material, such hier den billigsten Weg noch einmal."])
+    rv:Place(2, { { f.routeHead, fill = true } }, { f.routeAnew })
+    f.routeAnew:Show()
     f.routeNote = rv:Line(3)
 
     f.stepsView = W.Page(rv, { view = true, top = rv.top })
@@ -3103,10 +3169,23 @@ local function create(parent)
         r.cost = W.Text(r, T.FONT.text, P.COST_W)
         r.cost:SetJustifyH("RIGHT")
         r.cost:SetPoint("TOPRIGHT", -T.LAYOUT.TEXT_X, P.LINE1_Y)
-        r.line2 = W.Text(r, T.FONT.hint, w)
+        r.line2 = W.Text(r, T.FONT.hint, w - T.RESET - T.LAYOUT.TEXT_X)
         r.line2:SetPoint("TOPLEFT", P.TEXT_X, P.LINE2_Y)
+        -- F-366: the recipe out of the route; shown while the mouse is on the row (D-67)
+        r.out = W.ResetButton(r, T.RESET, function(self)
+            local step = self:GetParent().item
+            -- the rows move up under the mouse: a double click takes one recipe out, not two
+            local now = GetTime()
+            if not (step and step.recipe) or (f.outAt and now - f.outAt < P.OUT_WAIT) then return end
+            f.outAt = now
+            Pr.SetRouteSkip(step.recipe.spell, true)
+            ns.Refresh()
+        end)
+        r.out:SetPoint("BOTTOMRIGHT", -T.LAYOUT.TEXT_X, P.OUT_Y)
+        W.Tooltip(r.out, L["Nicht einplanen"], L["Nimmt dieses Rezept aus der Route, sie rechnet neu. Oben in der Liste holst du es zurück."])
+        W.RowAction(r, r.out)
         r:RegisterForClicks("LeftButtonUp")
-        r:SetScript("OnClick", function(self) clickStep(self.item) end)
+        r:SetScript("OnClick", function(self) clickStep(self.item, self) end)
         r:SetScript("OnEnter", function(self) stepTooltip(self, self.item) end)
         r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     end, fillStep, { fill = true })

@@ -573,9 +573,19 @@ function Pr.LearnRank(r)
     return math.max(1, r.yellow, tier and TIER_FLOOR[tier] or 0)
 end
 
+-- The lowest rank anybody can learn a recipe at: a trainer's, or less with a recipe item in hand (Goblin Rocket Boots: item 130, trainer 225).
+function Pr.EarliestRank(r)
+    local rank = Pr.LearnRank(r)
+    for _, id in ipairs(r.items) do
+        local ri = Pr.RecipeItem(id)
+        if ri and (ri.rank or 0) > 0 then rank = math.min(rank, ri.rank) end
+    end
+    return rank
+end
+
 function Pr.Difficulty(r, rank, known)
     if not rank then return "none" end
-    if not known and rank < Pr.LearnRank(r) then return "red" end
+    if not known and rank < Pr.EarliestRank(r) then return "red" end
     if r.grey <= 0 then return "none" end
     if rank < r.yellow then return "orange" end
     if rank < r.green then return "yellow" end
@@ -583,7 +593,7 @@ function Pr.Difficulty(r, rank, known)
     return "grey"
 end
 
-function Pr.Learnable(r, rank) return rank ~= nil and rank >= Pr.LearnRank(r) end
+function Pr.Learnable(r, rank) return rank ~= nil and rank >= Pr.EarliestRank(r) end
 
 -- Reagents
 local reagentCache = {}
@@ -1080,6 +1090,42 @@ function Pr.SetFav(spell, on)
     l.fav[spell] = on and true or nil
     ns.Fire("PROF_LISTS_CHANGED")
     return true
+end
+
+-- The recipes the player took out of the route (F-366): AmisiaDB.prof.lists[<character>].skip = { [spell] = true }.
+function Pr.RouteSkip()
+    local l = lists(false)
+    return l and type(l.skip) == "table" and l.skip or {}
+end
+
+function Pr.RouteSkipKey()
+    local ids = {}
+    for spell in pairs(Pr.RouteSkip()) do ids[#ids + 1] = tonumber(spell) or 0 end
+    table.sort(ids)
+    return table.concat(ids, ",")
+end
+
+function Pr.SetRouteSkip(spell, on)
+    spell = tonumber(spell)
+    if not spell then return false end
+    local l = lists(true)
+    l.skip = type(l.skip) == "table" and l.skip or {}
+    if on and not l.skip[spell] and ns.Count(l.skip) >= FAV_CAP then return false end
+    l.skip[spell] = on and true or nil
+    if not next(l.skip) then l.skip = nil end
+    ns.Fire("PROF_LISTS_CHANGED")
+    return true
+end
+
+-- The taken out recipes of a skill line.
+function Pr.RouteSkipped(skill)
+    local out = {}
+    for spell in pairs(Pr.RouteSkip()) do
+        local r = Pr.Recipe(tonumber(spell) or 0)
+        if r and r.skill == skill then out[#out + 1] = r end
+    end
+    table.sort(out, function(a, b) return a.spell < b.spell end)
+    return out
 end
 
 function Pr.Favs()

@@ -83,6 +83,8 @@ assert(R.Worth(424242, 197) == R.EST_NONE, "no price at all")
 
 -- the cost measure: the cheap green recipe (vendor thread) while it is cheaper per point, the orange
 -- one with estimated linen once the green one's chance falls
+-- (a change of the recipe costs nothing here: the prices of this data are a few copper; SWITCH: tests/test_prof_route_path.lua)
+R.SWITCH = 0
 local route = R.Compute(197, { known = none })
 covers(route)
 assert(recipeAt(route, 40).recipe.spell == 5001, "40: thread, (10 + 30) / 0.67 beats (40 + 30) / 1")

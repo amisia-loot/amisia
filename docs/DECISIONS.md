@@ -7918,3 +7918,18 @@ was das für ein Item ist und welche Qualität")
 - **Symbol:** `W.ItemLabel(id)` in Listen und Texten ohne eigenes Bild; Zeilen mit einem eigenen Symbol bleiben, wie sie sind. Chat, Export und Discord-Text behalten den reinen Namen.
 - **Bossnamen:** der Client nennt viele Begegnungen von Forever auf jedem Client englisch. Gezeigt wird der Name aus dem NPC-Scan (`ns.BossShown`), gespeichert und gesendet der des Clients.
 **Durchgesetzt durch:** `tests/test_award_names.lua`, `tests/test_award_page.lua`.
+
+## D-277 Berufsroute: ein Weg über alle Ränge, Stationen nur als letzter Ausweg
+**Datum:** 2026-12-24 (Nutzer nach dem Vergleich der Berufe: "Ja" zu Paket 1; F-366, Nachtrag in `docs/specs/2026-11-06-berufsroute.md`)
+- **Kürzester Weg statt Rang für Rang** (`path` in `Gear/ProfRoute.lua`): jeder Rang kostet, was sein Rezept je Punkt kostet, ein neues Rezept dazu seine einmaligen Kosten und
+  `R.SWITCH` (1 Silber). Vorher galten einmalige Kosten als über alle Ränge verteilt, und das Rezept wurde drei Ränge später doch abgelöst. Ingenieurskunst: 25 -> 18 Schritte.
+- **Stationen** stehen in den Client-Tabellen `SpellCastingRequirements` und `SpellFocusObject` (`PROFESSIONS.ST`, `STN`). Amboss, Schmiede und Kochstelle hat jede Stadt, alles
+  andere zählt als Station. Ganz weglassen wäre schlechter: Schneiderei hätte ab 288 eine Lücke.
+- **Eigene Stücke sind nicht umsonst** (`R.OWN`, ein Viertel, das zahlt ein Händler), sonst verbraucht die Route Teures für einen Punkt.
+- **Der Plan bleibt stehen** (`R.Get`): Rang und Taschen ändern Mengen und Kosten, das Rezept je Rang nicht, bis Höchstwert, Schalter, bekannte Rezepte oder die
+  herausgenommenen sich ändern oder der Spieler "Neu rechnen" wählt. Ein Vorrat zählt nur mit dem Anteil, den ein Rezept davon wirklich braucht.
+- **Bekannte Ungenauigkeit:** was ein Zwischenprodukt zu lernen kostet, zählt bei der Wahl doppelt, wenn ein früheres Rezept es schon brauchte (gemessen: 3 Silber).
+- **Lernstufe:** die beim Lehrer gelesene gilt für die Route; "lernbar" auf der Seite nimmt die kleinere, wenn ein Rezept-Item weniger verlangt (`Pr.EarliestRank`). Vorher stand die kleinere von Lehrer und Rezept-Item da, und die Route schickte zu früh hin.
+- **Rezept-Items ohne Händler** haben keinen Preis für die Route: der Kaufpreis des Clients steht auch an Beute und Festtagsrezepten (16 Stück).
+**Durchgesetzt durch:** `tests/test_prof_route_path.lua`, `tests/test_prof_route_sim.lua`, `tools/tests/test_build_professions.py::test_the_place_a_recipe_needs`,
+`tools/tests/test_build_professions.py::test_a_trainers_rank_stands_beside_a_recipe_items`, `tools/tests/test_build_professions.py::test_the_shipped_stations_and_ranks`.

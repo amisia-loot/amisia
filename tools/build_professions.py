@@ -51,6 +51,7 @@ Recipes in the Season of Discovery number range (spells 400000-999999) that AllT
 list for Forever are left out.
 """
 import argparse
+import csv
 import json
 import os
 import re
@@ -89,6 +90,8 @@ SPEC_BLOCKS = {'WEAPONSMITHING', 'ARMORSMITHING', 'GNOMISH_ENGINEERING', 'GOBLIN
 # a spell cooldown from this long on (SpellCooldowns, milliseconds) marks a recipe that cannot be
 # repeated for skill points (transmutes, Mooncloth): CD
 COOLDOWN_MIN_MS = 10 * 60 * 1000
+# a recipe item the client marks as replaced
+OLD_ITEM = re.compile(r'\bOLD$')
 HOUR_MS = 3600 * 1000
 COOLDOWNS = os.path.join(HERE, 'prof_cooldowns.json')
 SPECS = os.path.join(HERE, 'prof_specs.json')          # the specialisations, only ids (F-345)
@@ -154,7 +157,7 @@ def read_client(*dirs, att=None):
     sla_dirs = dirs + ([os.path.join(att, '.config', '.wago')] if att else [])
     out = {'client': _build_of(dirs), 'sla': {}, 'create': {}, 'enchant': set(), 'teach': {}, 'use': {},
            'items': {}, 'names': {}, 'desc': {}, 'reagents': {}, 'spellEffects': {}, 'reagentTable': False,
-           'cooldowns': {}, 'cooldownTable': False, 'categories': {}}
+           'cooldowns': {}, 'cooldownTable': False, 'categories': {}, 'focus': {}, 'focusNames': {}}
     for r in _rows('SkillLineAbility', sla_dirs):
         sl, sp = _int(r.get('SkillLine')), _int(r.get('Spell'))
         if sl and sp and (sl, sp) not in out['sla']:
@@ -213,7 +216,36 @@ def read_client(*dirs, att=None):
         sp, cat = _int(r.get('SpellID')), _int(r.get('Category'))
         if sp and cat and sp not in out['categories']:
             out['categories'][sp] = cat
+    # the place a spell needs (F-366): the client's spell focus, without those every city has
+    for r in _rows('SpellCastingRequirements', dirs):
+        sp, focus = _int(r.get('SpellID')), _int(r.get('RequiresSpellFocus'))
+        if sp and focus and focus not in CITY_FOCUS:
+            out['focus'].setdefault(sp, focus)
+    german = focus_names_de(dirs)
+    for r in _rows('SpellFocusObject', dirs):
+        focus, name = _int(r.get('ID')), (r.get('Name_lang') or '').strip()
+        if focus and name:
+            out['focusNames'].setdefault(focus, (name, german.get(focus) or name))
     return out
+
+
+# the spell focuses a city has: anvil, forge, cooking fire. Every other one is a camp object to put up or stands somewhere in the world
+CITY_FOCUS = (1, 3, 4)
+
+
+def focus_names_de(dirs):
+    """{focus: German name} of SpellFocusObject.<build>.deDE.csv (`build.py tables --tables SpellFocusObject --locale deDE`), the newest one
+    beside the client tables or in the folder of wago.tools' tables; {} without one (then the English name stands for both)."""
+    import client_tables
+    pat = re.compile(r'^SpellFocusObject\.(\d+(?:\.\d+)*)\.deDE\.csv$')
+    for d in list(dirs) + [client_tables.FETCHED]:
+        if not d or not os.path.isdir(d):
+            continue
+        found = sorted((tuple(int(x) for x in m.group(1).split('.')), n) for n in os.listdir(d) for m in [pat.match(n)] if m)
+        if found:
+            with open(os.path.join(d, found[-1][1]), encoding='utf-8-sig', newline='') as fh:
+                return {_int(r.get('ID')): (r.get('Name_lang') or '').strip() for r in csv.DictReader(fh)}
+    return {}
 
 
 def cooldown_value(category, ms):
@@ -888,6 +920,9 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
                 taught = taught_all
                 report['phantom links kept'] = report.get('phantom links kept', 0) + 1
         ranks = []
+        # a pattern the client itself marks as old beside the current one (Guardian Cloak's 4295 "... OLD", rank 125 against 160)
+        if len(taught) > 1:
+            taught = [i for i in taught if not OLD_ITEM.search(client['items'].get(i, {}).get('name') or '')] or taught
         for item in taught:
             src.append(f'I{item}')
             used_items.add(item)
@@ -895,10 +930,11 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
             if r:
                 ranks.append(r)
         learn = min(ranks) if ranks else max(1, a['min'])
-        # a trainer read in the game: its rank is the game's own (with a recipe item, the earlier)
+        # a trainer read in the game: its rank is the game's own. A recipe item may ask less (Goblin Rocket Boots 130, the trainer
+        # 225): that stands with the item (I), a player without it goes by the trainer
         if offer:
             rank = max(1, offer['rank'])
-            learn = min(ranks + [rank]) if ranks else rank
+            learn = rank
             src += [f'N{n}' for n in offer['npcs']]
             with_trainer.add(sp)
             report['trainer recipes'] = report.get('trainer recipes', 0) + 1
@@ -1000,6 +1036,9 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
     else:
         cd_all = dict(cooldowns or {})
     CD = {sp: v for sp, v in sorted(cd_all.items()) if sp in listed}
+    ST = {sp: f for sp, f in sorted((client.get('focus') or {}).items()) if sp in listed}
+    STN = {f: '|'.join((client.get('focusNames') or {}).get(f) or (f'#{f}', f'#{f}')) for f in sorted(set(ST.values()))}
+    report['stations'] = {'recipes': len(ST), 'kinds': len(STN)}
     report['cooldowns'] = {'from': 'table' if client['cooldownTable'] else 'file', 'recipes': len(CD)}
     # F-258: the cooldown spells that are no recipe (Dedicated Study), "<category>:<hours>:s"; only with the table
     SELF = {}
@@ -1052,7 +1091,7 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
             where = e['p']
         N[nid] = f'{name}|{where}|{fac}'
 
-    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
+    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'ST': ST, 'STN': STN, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
             'FAVOR': favor_info(client, att, R), 'L': L, 'TD': TD, 'client': client['client'], **trade,
             'source': (att.get('commit') or '')[:10], 'report': report}
 
@@ -1236,7 +1275,7 @@ def trade_info(client, att, R, specs, writ_rep, npcs_used, quests_used, extra):
 
 
 def empty():
-    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
+    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'ST': {}, 'STN': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
             'FAVOR': {'currency': FAVOR_CURRENCY, 'cert': {}, 'writ': {}, 'vendor': {'A': [], 'H': []}},
             'CRATE': {}, 'WRIT': {}, 'FAVORQ': {}, 'TFAC': {}, 'SPEC': {}, 'QC': {},
             'L': {}, 'TD': {}, 'client': '', 'source': '', 'report': {}}
@@ -1323,7 +1362,7 @@ def render(data, built):
            '-- P: { skill line, key } in display order. R: [skill line] = recipes',
            '-- "spell:item:count:learn:yellow:grey:src" (item 0: an enchant or other spell; src: A learned with',
            '-- the profession, T1-T4 trainer tier, T0 trainer without tier, S a specialisation\'s trainer, I<item>',
-           '-- recipe item, N<npc> a trainer read in the game (then learn is that trainer\'s rank), Q<quest> a quest that',
+           '-- recipe item (its own rank in I), N<npc> a trainer read in the game (then learn is that trainer\'s rank), Q<quest> a quest that',
            '-- teaches it itself (in Q; learn its learnedAt where the recipe has no other rank), empty unknown).',
            '-- I: [recipe item] = "spell:rank:faction:standing:sources" (F<price>@<standing><A|H> Merchant\'s Favor,',
            '-- V<npc> vendor, Q<quest> quest, D<npc> drop, Z<uiMapID> zone drop, W world drop). G: [spell] =',
@@ -1337,6 +1376,8 @@ def render(data, built):
            '-- SP: [item] = copper a vendor pays for one (SellPrice) of a recipe\'s product (the route\'s sell value, F-243).',
            '-- CD: [spell] = "category:hours" a recipe with a cooldown (SpellCooldowns, SpellCategories, else',
            '-- tools/prof_cooldowns.json): no route step; the cooldown tab groups by category (0 none) from 20 hours on.',
+           '-- ST: [spell] = the place a recipe needs besides anvil, forge and fire (the client\'s spell focus, F-366);',
+           '-- STN: [focus] = "English name|German name".',
            '-- N: [npc] = "Name|uiMapID:x:y|A/H/" (English).',
            '-- Q: [quest] = "name|level|faction|giver|point": English name, quest level (0 unknown), A/H/empty, the giver',
            '-- (in N, 0 none), the quest\'s own start "uiMapID:x:y" or empty.',
@@ -1386,6 +1427,8 @@ def render(data, built):
     out.append('    S = ' + _num_map(data['S'], per_line=10) + ',')
     out.append('    SP = ' + _num_map(data.get('SP') or {}, per_line=10) + ',')
     out.append('    CD = ' + _str_map(data['CD'], per_line=6) + ',')
+    out.append('    ST = ' + _num_map(data.get('ST') or {}, per_line=12) + ',')
+    out.append('    STN = ' + _str_map(data.get('STN') or {}, per_line=4) + ',')
     out.append('    N = ' + _str_map(data['N'], 3) + ',')
     out.append('    Q = ' + _str_map(data['Q'], 3) + ',')
     out.append('    TR = ' + _num_map({sl: '{ ' + ', '.join(str(n) for n in ids) + ' }' for sl, ids in (data.get('TR') or {}).items()},

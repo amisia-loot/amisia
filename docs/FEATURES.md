@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-366 Berufsroute: Stationen, ein billigster Weg, eigene Vorräte, Lehrer auf der Karte
+- Version: 2.169.0
+- Status: gebaut
+- Prüfung: Wenn du bei Lederverarbeitung, Kochkunst oder Schneiderei die Route öffnest, dann steht kein Rezept mit Gerbrahmen, Eisenofen oder Spinnrad drin, solange ein anderes Punkte gibt; sonst steht orange "braucht Spinnrad" dabei. Das Rezept selbst nennt "Braucht eine Station: ...".
+- Prüfung: Wenn du auf einen Lehrerschritt klickst, dann zeigt die Karte den Weg zum nächsten Lehrer.
+- Prüfung: Wenn du mit der Maus auf einen Schritt gehst und das rote X anklickst, dann rechnet die Route ohne dieses Rezept; oben steht "1 herausgenommen: ...", ein Klick darauf holt es zurück, auch nach `/reload`.
+- Prüfung: Wenn du Material für ein Rezept in der Tasche oder Bank hast und "Neu rechnen" anklickst, dann bevorzugt die Route es, und die Kosten oben zählen nur, was dir fehlt. Während du herstellst, bleiben die geplanten Rezepte dieselben.
+- Prüfung: Wenn du "Einkaufsliste" öffnest, dann reicht das Material für alle genannten Herstellungen ("etwa 15x" mit je 7 Stück: 105).
+- Notiz: Nachtrag in `docs/specs/2026-11-06-berufsroute.md`; DECISIONS D-277. Acht Lernstufen berichtigt (z. B. Goblin-Raketenstiefel 225 statt 130).
+
 ### F-365 BiS-Sets jeder Klasse aus der WoWSims-Simulation
 - Version: 2.168.0
 - Status: gebaut
