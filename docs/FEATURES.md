@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-367 Rezeptkarte sagt, was dir noch fehlt
+- Version: 2.169.0
+- Status: gebaut
+- Prüfung: Wenn du unter Berufe ein Rezept anklickst, das du nicht kannst, dann steht oben in den Details entweder grün "Jetzt lernbar" mit dem Weg oder orange, was dir fehlt (Rang, Ruf, Spezialisierung).
+- Prüfung: Wenn du ein Rezept der Holzschlundfeste oder des Zirkels des Cenarius ansiehst, dann stimmen nötige und eigene Rufstufe mit dem Ruf-Fenster überein.
+- Prüfung: Wenn du den Filter "Lernbar" einschaltest, dann fehlen Rezepte, für die dein Ruf oder deine Spezialisierung nicht reicht.
+- Prüfung: Wenn du ein Rezept der Dunkeleisenrüstung ansiehst, dann steht in der Liste "später" und in den Details "Noch nicht im Spiel".
+- Prüfung: Wenn du in der Übersicht mit der Maus auf einen deiner Berufe zeigst, dann nennt der Tooltip, wie viele Rezepte du kennst und wie viele jetzt lernbar sind; unten an der Kachel zeigt ein gelber Balken den Anteil.
+- Notiz: DECISIONS D-278. Der eigene Stand ist erst bekannt, wenn das Berufsfenster einmal offen war.
+
 ### F-366 Berufsroute: Stationen, ein billigster Weg, eigene Vorräte, Lehrer auf der Karte
 - Version: 2.169.0
 - Status: gebaut

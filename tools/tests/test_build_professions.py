@@ -562,3 +562,43 @@ def test_the_shipped_stations_and_ranks():
     ranks = {l.split(':')[0]: int(l.split(':')[3]) for sl in d.R for l in d.R[sl].values()}
     assert ranks['8895'] == 225 and ranks['7153'] == 160 and ranks['1257426'] == 150
     assert d.ST[19047] == 2249 and d.STN[2249] == 'Tanning Rack|Gerbrahmen' and len(list(d.ST)) > 400
+
+
+def test_the_recipes_one_cannot_have_yet():
+    """F-367: no source, nobody saw it and a later phase; the rest of a reputation nobody has seen a recipe of comes along."""
+    data = {'R': {164: ['1:101:1:300:310:330:I901', '2:102:1:300:310:330:I902', '3:103:1:300:310:330:I903', '4:104:1:300:310:330:I904',
+                        '5:105:1:300:310:330:T4', '6:106:1:300:310:330:I906', '7:107:1:300:310:330:I907', '8:0:0:300:310:330:',
+                        '9:109:1:300:310:330:I909', '10:110:1:300:310:330:', '11:111:1:300:310:330:I911']},
+            'I': {901: '1:300:270:5:', 902: '2:300:270:5:', 903: '3:300:0:0:V7', 904: '4:300:59:4:', 906: '6:300:59:5:', 907: '7:300:59:5:',
+                  909: '9:300:0:0:', 911: '11:300:270:4:'}, 'L': {}}
+    phases = {101: 2, 103: 2, 104: 2, 105: 2, 106: 2, 109: 1, 111: 1}
+    later = bp.later_recipes(data, phases, {904: 'a vendor'}, [8])
+    assert later == [1, 2, 6, 8], 'seen (4), a source (3), a trainer (5), phase 1 (9, 11), no word (7, 10: its reputation has a seen recipe) stay'
+
+
+def test_the_open_sources_only_fill_gaps(plain):
+    client = bp.read_client(WAGO)
+    bare = [i for i, l in plain['I'].items() if not l.split(':', 4)[4]]
+    told = [i for i, l in plain['I'].items() if l.split(':', 4)[4]]
+    more = ({i: ['V999001', 'D999002'] for i in bare + told}, {999001: ('Seller', '1429:4160:6580', 'A'), 999002: ('Mob', '', '')})
+    d = bp.combine(client, bp.read_att(ATT), more=more)
+    assert all(d['I'][i] == plain['I'][i] for i in told)
+    if bare:
+        assert all(d['I'][i].endswith(':V999001,D999002') for i in bare) and d['N'][999001] == 'Seller|1429:4160:6580|A'
+        assert d['report']['open sources'] == len(bare)
+
+
+def test_the_reputations_names(tmp_path):
+    (tmp_path / 'Faction.1.60.1.1.csv').write_text('Name_lang,ID\nThorium Brotherhood,59\nNobody,5\n', encoding='utf-8')
+    (tmp_path / 'Faction.1.60.1.1.deDE.csv').write_text('Name_lang,ID\nThoriumbruderschaft,59\n', encoding='utf-8')
+    c = bp.read_client(str(tmp_path), WAGO)
+    assert c['factions'][59] == ('Thorium Brotherhood', 'Thoriumbruderschaft') and c['factions'][5] == ('Nobody', 'Nobody')
+
+
+@pytest.mark.skipif(not os.path.exists(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua')), reason='no data')
+def test_the_shipped_later_recipes():
+    with open(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua'), encoding='utf-8') as fh:
+        d = lua_load(fh.read())
+    assert sorted(d.LATER) == sorted(bp.load_later()) and d.FN[59] == 'Thorium Brotherhood|Thoriumbruderschaft'
+    assert d.LATER[24399] and d.LATER[24365] and not d.LATER[27590], 'Dark Iron Boots and Zandalar yes, what Mishta sells no'
+    assert {int(v.split(':')[2]) for v in d.I.values()} - {0} == set(d.FN)

@@ -8,7 +8,6 @@ if not L then return end
 L["Benötigt %d Punkte in %s."] = "Requires %d points in %s."
 L["Benötigt %s (%d/%d)."] = "Requires %s (%d/%d)."
 L["Benötigt %s."] = "Requires %s."
-L[" oder "] = " or "
 L["Unbekanntes Talent."] = "Unknown talent."
 L["Höchster Rang erreicht."] = "Maximum rank reached."
 L["Keine Punkte mehr frei."] = "No points left."

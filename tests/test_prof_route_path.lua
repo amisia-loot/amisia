@@ -124,7 +124,8 @@ assert(#open == 1 and open[1].recipe.spell == 5001 and open[1].from == 20, "line
 have[2320] = 40
 local r3 = R.Get(197, false)
 assert(r3 ~= r2 and r3.total == r2.total - 40 * 100, "thread bought: the costs follow at once")
-local r4 = R.Get(197, false, true)
+R.Renew(197)
+local r4 = R.Get(197, false)
 open = {}
 for _, x in ipairs(r4.steps) do if x.kind == "recipe" and not x.done then open[#open + 1] = x end end
 assert(open[1].recipe.spell == 5005, "worked out anew: the own linen")
@@ -164,7 +165,7 @@ f.steps.rows[1]:Click()
 assert(next(Pr.RouteSkip()) == nil, "the last one at once")
 assert(f.routeAnew:IsShown())
 f.routeAnew:Click()
-assert(rowOf("recipe").item.recipe.spell == 5001 and f.routeFresh == nil)
+assert(rowOf("recipe").item.recipe.spell == 5001)
 -- the trainer step: the nearest trainer on the map
 local trainer = rowOf("trainer")
 assert(trainer and has(trainer.line2:GetText(), "Lehrerin") and not trainer.out:IsShown(), trainer and trainer.line2:GetText())
@@ -179,4 +180,9 @@ data({ "5003:6003:1:1:75:90:A" })
 AmisiaDB.settings.professions.mode = nil
 NS.ShowRecipe(197, 5003)
 assert(has(f.rd.info:GetText(), "Braucht eine Station: Spinnrad"), f.rd.info:GetText())
+-- what an earlier step learned is not charged again: the bolt 5006 pays for 5013 from 40 on, though 5011 needed it first
+data({ "5011:6011:1:1:40:41:A", "5001:6001:1:1:300:310:A", "5013:6013:1:41:300:310:A", "5006:6005:1:2:3:4:T1" },
+    { G = { [5011] = "6005:1", [5001] = "2320:10", [5013] = "6005:1", [5006] = "2589:9" }, L = { [5006] = 5000 }, S = { [2589] = 25, [6005] = 1000 } })
+local once = R.Compute(197, { rank = 3, max = 74, known = none })
+assert(way(once):find("5013:", 1, true), "paid already: " .. way(once))
 print("route path ok")

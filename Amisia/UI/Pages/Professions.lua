@@ -6,7 +6,7 @@
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
-local W, Pr, T, Cr, Route = ns.W, ns.Prof, ns.Theme, ns.Crafters, ns.ProfRoute
+local W, Pr, T, Cr, Route, Status = ns.W, ns.Prof, ns.Theme, ns.Crafters, ns.ProfRoute, ns.ProfStatus
 local P = T.PROFPAGE
 local GREY = T.GREY
 local GREEN = "|cff40bf40"
@@ -343,12 +343,13 @@ local function fillRow(r, e)
         if e.mats then
             r.mark:SetText(GREY .. ("%dx"):format(e.mats[1][2]) .. "|r")
         else
-            r.mark:SetText(upgradeMark(rec.item) or (GREY .. sourceTag(rec) .. "|r"))
+            local later = e.known ~= true and Status.Later(rec.spell)
+            r.mark:SetText(not later and upgradeMark(rec.item) or (GREY .. (later and L["später"] or sourceTag(rec)) .. "|r"))
         end
         if e.price then
             r.rank:SetText(GREY .. e.price .. "|r")
         else
-            r.rank:SetText(GREY .. Pr.LearnRank(rec) .. "|r")
+            r.rank:SetText(GREY .. Pr.EarliestRank(rec) .. "|r")
         end
         item, spell = rec.item, rec.spell
         r.dotMe:SetShown(e.known == true)
@@ -399,10 +400,11 @@ local COLOR_WORDS = { orange = L["orange"], yellow = L["gelb"], green = L["grün
 local function detailsText(r)
     local lines = {}
     -- the learn rank: the game's own, an estimate with "?" (F-155), "(vom Lehrer)" when a trainer said it
-    local learn = tostring(Pr.LearnRank(r)) .. (Pr.LearnExact(r) and "" or "?")
+    local early, taught = Pr.EarliestRank(r), Pr.LearnRank(r)
+    local learn = tostring(early) .. (Pr.LearnExact(r) and "" or "?")
     lines[#lines + 1] = L["Skill: lernbar ab %s"]:format(("%s  %s  %s  %s"):format(color(Pr.COLORS.orange, learn),
         color(Pr.COLORS.yellow, r.yellow), color(Pr.COLORS.green, r.green), color(Pr.COLORS.grey, r.grey)))
-        .. (Pr.LearnFromTrainer(r) and (GREY .. " " .. L["(vom Lehrer)"] .. "|r") or "")
+        .. (Pr.LearnFromTrainer(r) and (GREY .. " " .. (early < taught and L["(beim Lehrer ab %d)"]:format(taught) or L["(vom Lehrer)"]) .. "|r") or "")
     local rank = Pr.Rank(r.skill)
     local known = Pr.Known(r.spell, r.skill)
     if rank then
@@ -410,13 +412,14 @@ local function detailsText(r)
         local word = COLOR_WORDS[d]
         lines[#lines + 1] = L["Dein Rang %d%s"]:format(rank, word and (": " .. color(Pr.COLORS[d], word)) or "")
     end
+    -- what the own character still needs for it (F-367), first of all
     if known == true then
-        lines[#lines + 1] = GREEN .. L["Bekannt"] .. "|r"
-    elseif known == false then
-        local from = Pr.LearnRank(r)
-        lines[#lines + 1] = L["Nicht bekannt"] .. (from > 1 and L[" (lernbar ab %d)"]:format(from) or "")
-    elseif rank then
-        lines[#lines + 1] = GREY .. L["Ob bekannt: Berufsfenster einmal öffnen."] .. "|r"
+        table.insert(lines, 1, GREEN .. L["Bekannt"] .. "|r")
+    else
+        local text, tone = Status.Text(r)
+        -- whether one knows it is open: only what is missing for sure
+        if known == false or tone ~= "green" then table.insert(lines, 1, color(Pr.COLORS[tone], text)) end
+        if known == nil and rank then lines[#lines + 1] = GREY .. L["Ob bekannt: Berufsfenster einmal öffnen."] .. "|r" end
     end
     local station = Route.Station(r.spell)
     if station then lines[#lines + 1] = T.ORANGE .. L["Braucht eine Station: %s"]:format(station) .. "|r" end
@@ -429,7 +432,7 @@ local function detailsText(r)
         if ri then
             local need = {}
             if ri.rank > 0 then need[#need + 1] = L["Rang %d"]:format(ri.rank) end
-            if ri.faction > 0 then need[#need + 1] = L["Ruf %s"]:format(Pr.STANDING[ri.standing] or "?") end
+            if ri.faction > 0 then need[#need + 1] = L["Ruf %s: %s"]:format(select(2, Status.Standing(ri.faction)), Pr.STANDING[ri.standing] or "?") end
             lines[#lines + 1] = L["  Rezept: %s%s"]:format(itemText(itemId), #need > 0 and (GREY .. " (" .. table.concat(need, ", ") .. ")|r") or "")
         end
     end
@@ -1009,7 +1012,8 @@ local function stepLines(s)
         return ("%d-%d: %s"):format(s.from, s.to, s.why == "noreagents" and L["kein Rezept mit bekannten Reagenzien"]
             or s.why == "low" and L["nur Rezepte, die kaum noch Punkte geben"] or L["kein Rezept, das noch Punkte gibt"]), ""
     end
-    local line1 = L["%d-%d: %dx %s"]:format(s.from, s.to, s.points, Pr.RecipeName(s.recipe))
+    local line1 = L["%d-%d: %dx %s"]:format(s.done and s.since or s.from, s.to,
+        s.done and s.since and s.to - s.since or s.points, Pr.RecipeName(s.recipe))
     if not s.done then line1 = line1 .. " (" .. colorWord(s.colorFrom) .. L[" bis "] .. colorWord(s.colorTo) .. ")" end
     local head = { L["etwa %dx"]:format(s.times) }
     if s.station then table.insert(head, 1, T.ORANGE .. L["braucht %s"]:format(s.station) .. "|r") end
@@ -1121,7 +1125,10 @@ local function clickStep(s, row)
         if #s.list == 1 then return back(s.list) end
         local out = { { L["Alle zurück"], function() back(s.list) end } }
         for i, rc in ipairs(s.list) do
-            if i > P.SKIP_ROWS then break end
+            if i > P.SKIP_ROWS then
+                out[#out + 1] = { L["... und %d weitere, sobald hier Platz ist"]:format(#s.list - P.SKIP_ROWS) }
+                break
+            end
             out[#out + 1] = { s.names[i], function() back({ rc }) end }
         end
         W.Menu(row, out)
@@ -1190,8 +1197,7 @@ local function refreshRoute(f, v)
     f.tabSteps:SetOn(tab == "steps")
     f.tabShop:SetOn(tab == "shop")
     nameMissing = false
-    local route, stale = Route.Get(v, vendor, f.routeFresh)
-    f.routeFresh = nil
+    local route, stale = Route.Get(v, vendor)
     f.route = route
     local notes = {}
     if stale then notes[#notes + 1] = L["Im Kampf und in der Sperre rechnet Amisia die Route erst danach neu."] end
@@ -1218,7 +1224,7 @@ local function refreshRoute(f, v)
         if route.learned then
             f.routeHead:SetText(L["Rang %d bis %d · %s · %d Schritte"]:format(route.start, route.top, cost, open))
         else
-            f.routeHead:SetText(L["Nicht erlernt, Vorschau ab Rang 1 bis %d · %s · %d Schritte"]:format(route.top, cost, open))
+            f.routeHead:SetText(L["Nicht erlernt, Vorschau bis Rang %d · %s · %d Schritte"]:format(route.top, cost, open))
         end
         if route.overTop then
             notes[#notes + 1] = L["Rang %d liegt über dem bekannten Höchstrang: Berufsfenster öffnen, dann rechnet die Route weiter."]
@@ -1388,15 +1394,27 @@ local function guildCard(skill, e, others)
 end
 
 -- The sections: { title, cards = { { icon, name, sub, open, tip, guild } }, wide, none, guild }.
+-- The tooltip lines of an own profession's tile (F-367).
+local function progressLines(p)
+    local out = { L["Du kennst %d von %d Rezepten."]:format(p.known, p.all) }
+    if p.ready > 0 then out[#out + 1] = GREEN .. L["%d jetzt lernbar"]:format(p.ready) .. "|r" end
+    if p.find + p.source > 0 then out[#out + 1] = L["%d musst du erst finden"]:format(p.find + p.source) end
+    if p.missing > 0 then out[#out + 1] = L["%d brauchen noch Rang, Ruf oder Spezialisierung"]:format(p.missing) end
+    if p.later > 0 then out[#out + 1] = GREY .. L["%d gibt es noch nicht im Spiel (nicht mitgezählt)"]:format(p.later) .. "|r" end
+    return out
+end
+
 local function overviewSections()
     local own = {}
     for _, p in ipairs(Pr.Own()) do
         if Pr.Key(p.skill) then
             local skill, known = p.skill, Pr.KnownCount(p.skill)
+            local prog = Status.Progress(skill)
             own[#own + 1] = { icon = profIcon(skill), name = Pr.Name(skill),
                 sub = known and L["Rang %d/%d · %d bekannt"]:format(p.rank, p.max, known) or L["Rang %d/%d"]:format(p.rank, p.max),
                 short = known and L["%d/%d · %d bekannt"]:format(p.rank, p.max, known) or nil,
-                open = function() openView(skill, true) end,
+                open = function() openView(skill, true) end, part = prog and prog.all > 0 and prog.known / prog.all or nil,
+                lines = prog and progressLines(prog) or nil,
                 tip = known and L["Klick: die Rezepte des Berufs."]
                     or (L["Klick: die Rezepte des Berufs."] .. " " .. L["Für \"Bekannt\" das Berufsfenster einmal öffnen."]) }
         end
@@ -1463,6 +1481,7 @@ local function cardTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(self.entry.name, 1, 0.82, 0)
     if self.entry.short then GameTooltip:AddLine(self.entry.sub, 1, 1, 1) end
+    for _, line in ipairs(self.entry.lines or {}) do GameTooltip:AddLine(line, 1, 1, 1) end
     if self.entry.tip then GameTooltip:AddLine(self.entry.tip, 0.85, 0.85, 0.85, true) end
     GameTooltip:Show()
 end
@@ -1483,6 +1502,17 @@ local function newCard(ov)
     c.name:SetPoint("TOPLEFT", P.CARD_TEXT_X, P.CARD_NAME_Y)
     c.sub = W.Text(c, P.CARD_SUB_FONT, 10)
     c.sub:SetPoint("TOPLEFT", P.CARD_TEXT_X, P.CARD_SUB_Y)
+    -- how much of the profession one knows (F-367)
+    local b = P.CARD_BAR
+    c.barBg = c:CreateTexture(nil, "ARTWORK", nil, 1)
+    c.barBg:SetColorTexture(b.BG[1], b.BG[2], b.BG[3], b.BG[4])
+    c.barBg:SetHeight(b.H)
+    c.barBg:SetPoint("BOTTOMLEFT", 1, 1)
+    c.barBg:SetPoint("BOTTOMRIGHT", -1, 1)
+    c.bar = c:CreateTexture(nil, "ARTWORK", nil, 2)
+    c.bar:SetColorTexture(b.COLOR[1], b.COLOR[2], b.COLOR[3], b.COLOR[4])
+    c.bar:SetHeight(b.H)
+    c.bar:SetPoint("BOTTOMLEFT", 1, 1)
     c.gbtn = CreateFrame("Button", nil, c)
     c.gbtn:SetPoint("TOPLEFT", 1, P.CARD_GUILD_Y)
     c.gbtn:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -1589,6 +1619,9 @@ local function layoutOverview(ov)
             -- a narrow card: the short form, the whole line in the tooltip
             if e.short and (c.sub:GetStringWidth() or 0) > tw then c.sub:SetText(e.short) end
             c:SetHeight(e.guild and P.CARD_GUILD_H or P.CARD_H)
+            c.barBg:SetShown(e.part ~= nil)
+            c.bar:SetShown((e.part or 0) > 0)
+            c.bar:SetWidth(math.max(1, math.floor((cw - 2) * (e.part or 0) + 0.5)))
             c.gbtn:SetShown(e.guild ~= nil)
             for i, fs in ipairs(c.glines) do
                 local pair = e.guild and e.guild.lines[i]
@@ -2005,6 +2038,8 @@ local function fillHead(f, v, m, n, mats)
         local known = Pr.KnownCount(v)
         local skill = rank and L["Dein Skill: %d/%d"]:format(rank, max or 0) or L["Nicht erlernt"]
         local recipes = known and L["%d Rezepte, %d bekannt"]:format(all, known) or recipesText(all)
+        local prog = rank and m == RECIPES and Status.Progress(v)
+        if prog and prog.ready > 0 then recipes = recipes .. ", " .. L["%d jetzt lernbar"]:format(prog.ready) end
         if m == MAT then
             icon, title = { file = mats and mats[1] and entryIcon(mats[1]) or Pr.ICON_UNKNOWN }, L["Aus Material"]
             if mats and #mats == 1 then
@@ -2685,9 +2720,13 @@ local function placeMember(f, v)
     end
 end
 
--- Recipes of every profession and who knows them, parsed in slices before the overview counts them (D-247).
+-- Recipes of every profession and who knows them, parsed in slices before the overview counts them (D-247); the plan of a route alike.
 local function prepare()
-    if view() ~= OVERVIEW then return end
+    local v = view()
+    if routeShown(v) then Route.Get(v, state().routeVendor and true or false) end
+    if type(v) == "number" and Pr.Rank(v) then Status.Progress(v) end
+    if v ~= OVERVIEW then return end
+    for _, p in ipairs(Pr.Own()) do Status.Progress(p.skill) end
     for _, skill in ipairs(Pr.Skills()) do
         Pr.Recipes(skill)
         ns.Pause()
@@ -3151,7 +3190,7 @@ local function create(parent)
     rv:Place(1, { rv.vendorLabel, f.vendorT, f.vendorV }, { f.tabSteps, f.tabShop })
     f.routeHead = W.Text(rv, T.FONT.body)
     f.routeAnew = W.Link(rv, L["Neu rechnen"], function()
-        f.routeFresh = true
+        if f.routeSkill then Route.Renew(f.routeSkill) end
         ns.Refresh()
     end)
     W.FitChip(f.routeAnew)

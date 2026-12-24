@@ -7928,8 +7928,23 @@ was das für ein Item ist und welche Qualität")
 - **Eigene Stücke sind nicht umsonst** (`R.OWN`, ein Viertel, das zahlt ein Händler), sonst verbraucht die Route Teures für einen Punkt.
 - **Der Plan bleibt stehen** (`R.Get`): Rang und Taschen ändern Mengen und Kosten, das Rezept je Rang nicht, bis Höchstwert, Schalter, bekannte Rezepte oder die
   herausgenommenen sich ändern oder der Spieler "Neu rechnen" wählt. Ein Vorrat zählt nur mit dem Anteil, den ein Rezept davon wirklich braucht.
-- **Bekannte Ungenauigkeit:** was ein Zwischenprodukt zu lernen kostet, zählt bei der Wahl doppelt, wenn ein früheres Rezept es schon brauchte (gemessen: 3 Silber).
+- **Einmalkosten zählen einmal** (`cheapest`): der kürzeste Weg kennt nur das Rezept davor und zahlte sonst für ein Zwischenprodukt noch einmal, das ein früherer Schritt schon
+  gelernt hat. Ein zweiter Blick ab diesen Rängen nimmt den Rest neu, wenn der ganze Weg billiger wird. Gerechnet wird in Scheiben (D-247), damit nichts stockt.
+  Lohnt sich ein Zwischenprodukt nur über mehrere Rezepte zusammen, kann das übersehen werden (zufällige Kleinfälle: im Mittel 3 Silber), schlechter als ohne den Blick wird es nie.
+- **Zwischenprodukte**, die nicht hergestellt werden (herausgenommen, nicht erreichbar), kosten ihren Schätzpreis, nicht ihre Rohstoffe: sonst sah der Weg ohne sie billiger aus.
+- **Haken:** ein Rezept, an dem man vorbeigelevelt ist, ohne es zu kaufen, bekommt keinen; fällt der Rang (Beruf neu gelernt), fallen die Haken davor weg.
 - **Lernstufe:** die beim Lehrer gelesene gilt für die Route; "lernbar" auf der Seite nimmt die kleinere, wenn ein Rezept-Item weniger verlangt (`Pr.EarliestRank`). Vorher stand die kleinere von Lehrer und Rezept-Item da, und die Route schickte zu früh hin.
 - **Rezept-Items ohne Händler** haben keinen Preis für die Route: der Kaufpreis des Clients steht auch an Beute und Festtagsrezepten (16 Stück).
-**Durchgesetzt durch:** `tests/test_prof_route_path.lua`, `tests/test_prof_route_sim.lua`, `tools/tests/test_build_professions.py::test_the_place_a_recipe_needs`,
+**Durchgesetzt durch:** `tests/test_prof_route_path.lua`, `tests/test_prof_route_keep.lua`, `tests/test_prof_route_sim.lua`, `tools/tests/test_build_professions.py::test_the_place_a_recipe_needs`,
 `tools/tests/test_build_professions.py::test_a_trainers_rank_stands_beside_a_recipe_items`, `tools/tests/test_build_professions.py::test_the_shipped_stations_and_ranks`.
+
+## D-278 Rezeptkarte: "lernbar" heißt alles erfüllt, und was es noch nicht gibt, steht da
+**Datum:** 2026-12-24 (Nutzer: "Ja" zu Paket 2 des Vergleichs der Berufe; F-367)
+- **"Lernbar"** prüfte nur den Rang. Jetzt zählen Rang, Ruf, Spezialisierung und Seite des leichtesten Weges (`Gear/ProfStatus.lua`). Einen Ruf, den der Client nicht nennt, hat man
+  nicht. Ein Drop und ein Rezept ohne bekannte Quelle bleiben im Filter: nichts Bekanntes steht im Weg, die Karte sagt es dazu.
+- **Noch nicht im Spiel** (`PROFESSIONS.LATER`, `tools/prof_status.json`) nur, wenn alles zusammenkommt: keine Quelle nennt es, niemand hat Rezept oder Ergebnis gesehen, und WoWSims führt es
+  in einer späteren Phase (Verzauberungen nach D-269). Dazu der Rest eines Rufs, von dem noch niemand ein Rezept gesehen hat (Zandalar). Wer es doch kennt, sieht es als bekannt.
+- **Ruf-Stufe:** die Client-Tabelle zählt ab 0 (Freundlich 4), die Händlergunst-Listen und der Client im Spiel ab 1. `Pr.RecipeItem` gibt immer 1 bis 8; vorher stand eine Stufe zu wenig da.
+- **Quellen:** ein Rezept-Item ohne Quelle bei AllTheThings nimmt Händler und Drops der offenen Weltdaten (D-201, 36 Stück). Hat es dort eine Quelle, bleibt es dabei.
+**Durchgesetzt durch:** `tests/test_prof_status.lua`, `tools/tests/test_build_professions.py::test_the_recipes_one_cannot_have_yet`,
+`tools/tests/test_build_professions.py::test_the_open_sources_only_fill_gaps`, `tools/tests/test_build_professions.py::test_the_shipped_later_recipes`.

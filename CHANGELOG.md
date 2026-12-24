@@ -16,6 +16,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Goblin Rocket Boots are taught at 225, not 130; six slippers at 150; Guardian Cloak needs 160.
 
+- feat(professions): the recipe card says whether you can learn it now or what is missing (F-367)
+
+    The first line names the way (trainer, vendor, quest, the recipe in your bags) or what you lack: skill, reputation with your own standing, or the
+    specialisation. The filter "Learnable" checks all of it, not only the skill. 90 recipes of raids and reputations that are not open yet are marked
+    "later". The tile of your profession shows how much of it you know, its tooltip how many recipes you can learn now.
+
+- fix(professions): recipes showed the reputation they need one step too low; 36 more have a vendor or drop (F-367)
+
+    "Friendly" stood there as "Neutral", "Honored" as "Friendly". The faction is named now as well.
+
 - feat(ui): items stand with their icon, name and quality colour in every list (F-015)
 
     Awards, raid log, raid archive, loot, soft-reserves, guild bank, rolls and the gear lists show the item's icon in front of its name. "Item 14867" is

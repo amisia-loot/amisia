@@ -109,6 +109,8 @@ $OptionalTables = @(
     'SpellCooldowns', 'SpellCategories', 'SkillTiers',
     # tools/build_professions.py: the place a recipe needs (loom, tanning rack, master forge; F-366)
     'SpellCastingRequirements', 'SpellFocusObject',
+    # tools/build_professions.py: the names of the reputations recipe items ask for (F-367)
+    'Faction',
     # tools/build_dungeonart.py: the loading screen of a dungeon
     'LoadingScreens',
     # tools/build_raidcheck.py: the slots the enchanting recipes target (with SkillLineAbility above);

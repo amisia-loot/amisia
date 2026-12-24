@@ -1645,6 +1645,11 @@ python tools/build_professions.py [--wago DIR] [--att ~/addons/_cache/att] [--sc
   2026-12-21: 30 crates (all with their bundles), 150 writs, 6 one-time quests, 10 specialisations; about 356 KB in all
   (the test allows 380 KB).
 
+What one cannot learn yet (F-367, D-278): `later_recipes()` writes the recipes of raids and reputations that are not open into
+`tools/prof_status.json` (committed; `LATER`): no source, nobody saw them, a later phase in WoWSims' item database (without that database the file
+stays). A recipe item AllTheThings has no source of takes the vendors and drops of `open_world.py` and `open_drops.py` (`open_sources()`).
+The reputations' names come from the client table Faction (German: `build.py tables --tables Faction --locale deDE`).
+
 Tests: `tools/tests/test_build_professions.py` on hand-made CSVs (`tools/tests/fixtures/wago_prof`),
 a hand-made AllTheThings fixture (`tools/tests/fixtures/att_prof`) and hand-made collector notes
 (`tools/tests/fixtures/scan_archive_prof.json`).

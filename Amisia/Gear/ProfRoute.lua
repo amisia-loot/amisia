@@ -36,7 +36,7 @@ R.TIER_NAMES = { L["Lehrling"], L["Geselle"], L["Experte"], L["Fachmann"] }
 -- MIN_CHANCE: a recipe with a lower point chance (green close to grey) is no step: ranks no other recipe covers are a "gap".
 -- SWITCH: a change of the recipe must save this much; OWN: an owned piece is worth what a vendor would pay for it, not nothing.
 R.EST_FACTOR, R.EST_MIN, R.EST_NONE, R.CRAFT_PENALTY, R.MIN_CHANCE = 4, 20, 2000, 30, 0.25
-R.SWITCH, R.OWN = 100, 1 / R.EST_FACTOR
+R.SWITCH, R.OWN, R.LOOKS = 100, 1 / R.EST_FACTOR, 12
 
 local ENCHANTING, MINING = 333, 186
 local BAGS_CHARS, BAGS_ITEMS = 40, 1500
@@ -187,6 +187,20 @@ function R.Worth(item, skill, depth, seen)
     return out, false
 end
 
+-- What a material costs that the route does not make: the vendor price, else its sell estimate or smelting it; second value: whether nothing but
+-- making it in the profession itself gives a worth (then the route makes it where it can).
+local function boughtWorth(item, skill)
+    local price = R.Price(item)
+    if price then return price, false end
+    local out = sellEstimate(item)
+    if skill ~= MINING and #(makersOf(MINING)[item] or {}) > 0 then
+        local smelted = R.Worth(item, MINING)
+        out = out and math.min(out, smelted) or smelted
+    end
+    if out then return out, false end
+    return math.max(R.EST_NONE, (R.Worth(item, skill))), true
+end
+
 -- The trainer limits of a skill line: { { cap, cost } } ascending (cost nil: unknown) and the top rank. From the data (T), else
 -- 75/150/225/300 up to the highest trainer tier of the recipes; the own maximum above the last adds one more (Forever's
 -- ranks go past 300 for some professions). A skill line without tiers (R.NO_TIERS) has none: the top is the own maximum, else 300.
@@ -278,7 +292,8 @@ local function prepare(skill, o)
                     local sum = 0
                     for _, g in ipairs(reagents) do
                         local price = R.Price(g[1])
-                        local p = { item = g[1], n = g[2], price = price, worth = price or (R.Worth(g[1], skill)) }
+                        local worth, only = boughtWorth(g[1], skill)
+                        local p = { item = g[1], n = g[2], price = price, worth = worth, only = only }
                         e.parts[#e.parts + 1] = p
                         sum = sum + p.n * p.worth
                     end
@@ -336,7 +351,7 @@ local function evaluate(e, rank, tier, share)
         -- one intermediate per recipe: the first reagent without a price the profession makes here, when making it costs no more than getting it otherwise (bolts yes, leather from leather no)
         if not pre and not p.price and share(p.item) < 1 then
             for _, m in ipairs(p.makers or {}) do
-                if usable(m, rank, tier) and m.unit <= p.worth * 1.05 + 1 then
+                if usable(m, rank, tier) and (p.only or m.unit <= p.worth * 1.05 + 1) then
                     maker = m
                     break
                 end
@@ -360,9 +375,9 @@ end
 -- The cheapest way over the ranks start .. top - 1: { [rank] = the evaluation to use } and { [rank] = "low"/"none" } where nothing gives a point.
 -- tierAt(rank): the trainer tier one has there. A shortest path: at each rank a recipe either goes on or starts after the best way so far (its
 -- one-time cost and SWITCH on top); a change of the intermediate pays the new one's. Recipes with a station only join where no other can.
--- hold: the spell of the recipe the player is at: going on with it is no change. (What an intermediate's recipe cost to learn can count twice
--- when another recipe took it before: a few silver at most, the steps charge it once.)
-local function path(list, start, top, tierAt, share, hold)
+-- hold: the spell of the recipe the player is at: going on with it is no change. paid: { [e] = rank } the
+-- recipes whose one-time cost is paid already behind that rank (see cheapest below).
+local function path(list, start, top, tierAt, share, hold, paid)
     table.sort(list, function(a, b)
         if a.known ~= b.known then return a.known end
         if #a.parts ~= #b.parts then return #a.parts < #b.parts end
@@ -375,6 +390,7 @@ local function path(list, start, top, tierAt, share, hold)
     end
     local trail = {}                            -- [rank] = { [e] = { evaluation, went on (true) or came from recipe } }
     for rank = start, top - 1 do
+        ns.Pause()
         local tier, now, low = tierAt(rank), {}, false
         local nCost, nBest, nBestE = {}, nil, nil
         for pass = 1, 2 do
@@ -384,7 +400,9 @@ local function path(list, start, top, tierAt, share, hold)
                     if w == "low" then low = true end
                     if v then
                         local preE = v.pre and v.pre.e or nil
-                        local from = best + (bestE and R.SWITCH or 0) + e.oneTime + v.preOnce
+                        if paid and preE and paid[preE] and paid[preE] < rank then v.preOnce = 0 end
+                        local once = (paid and paid[e] and paid[e] < rank) and 0 or e.oneTime
+                        local from = best + (bestE and R.SWITCH or 0) + once + v.preOnce
                         local prev, stay = costs[e], false
                         if prev then
                             local on = prev.cost + ((preE and preE ~= prev.pre) and v.preOnce or 0)
@@ -413,6 +431,79 @@ local function path(list, start, top, tierAt, share, hold)
         if t and e then
             pick[rank] = t[e][1]
             e = t[e][2]
+        end
+    end
+    return pick, why
+end
+
+-- What a way really costs in the same measure, each one-time cost once.
+local function wayCost(pick, start, top)
+    local sum, paid, last = 0, {}, nil
+    for rank = start, top - 1 do
+        local v = pick[rank]
+        if v then
+            sum = sum + v.pp
+            if last and last ~= v.e then sum = sum + R.SWITCH end
+            last = v.e
+            for _, e in ipairs({ v.e, v.pre and v.pre.e }) do
+                if not paid[e] then
+                    paid[e] = true
+                    sum = sum + e.oneTime
+                end
+            end
+        end
+    end
+    return sum
+end
+
+-- The cheapest way with every one-time cost counted once. path knows only the recipe before, so what an earlier step learned (an intermediate, a
+-- recipe that comes back) would be charged again. A second look with all that free behind the rank where the way pays it shows which of them
+-- would be used again or left for a while; from those ranks on (at most R.LOOKS) the rest is looked for anew, and taken when the whole way costs less.
+-- A page prepares it in slices (ns.Pause in path), so it stops nothing.
+local function cheapest(list, start, top, tierAt, share, hold)
+    local pick, why = path(list, start, top, tierAt, share, hold)
+    local function both(v) return v and { v.e, v.pre and v.pre.e } or {} end
+    local at, any = {}, false
+    for rank = start, top - 1 do
+        for _, e in ipairs(both(pick[rank])) do
+            if not at[e] then
+                at[e] = rank
+                any = any or e.oneTime > 0
+            end
+        end
+    end
+    if not any then return pick, why end
+    local cost = wayCost(pick, start, top)
+    local hint = path(list, start, top, tierAt, share, hold, at)
+    local uses = {}   -- [rank where it is paid] = for how many ranks it would be used again
+    for rank = start, top - 1 do
+        local on, h, now = {}, hint[rank], pick[rank]
+        for _, e in ipairs(both(now)) do on[e] = true end
+        for _, e in ipairs(both(h)) do
+            if at[e] and rank > at[e] and e.oneTime > 0 and not on[e] then uses[at[e]] = (uses[at[e]] or 0) + 1 end
+        end
+        -- the way stays on a recipe only because leaving it would seem to cost its learning again
+        if h and now and h.e ~= now.e then
+            for _, e in ipairs(both(now)) do
+                if rank > at[e] and e.oneTime > 0 then uses[at[e]] = (uses[at[e]] or 0) + 1 end
+            end
+        end
+    end
+    local order, look = {}, {}
+    for rank in pairs(uses) do order[#order + 1] = rank end
+    table.sort(order, function(a, b)
+        if uses[a] ~= uses[b] then return uses[a] > uses[b] end
+        return a < b
+    end)
+    for i = 1, math.min(R.LOOKS, #order) do look[order[i]] = true end
+    for from = start, top - 2 do
+        if look[from] then
+            local paid = {}
+            for rank = start, from do for _, e in ipairs(both(pick[rank])) do paid[e] = start - 1 end end
+            local p, w = path(list, from + 1, top, tierAt, share, pick[from] and pick[from].e.r.spell, paid)
+            for i = start, from do p[i], w[i] = pick[i], why[i] end
+            local c = wayCost(p, start, top)
+            if c < cost - 1e-6 then pick, why, cost = p, w, c end
         end
     end
     return pick, why
@@ -581,7 +672,7 @@ function R.Compute(skill, o)
             end
         end
     else
-        pick, gapWhy = path(list, start, top, tierAt, share, o.hold)
+        pick, gapWhy = cheapest(list, start, top, tierAt, share, o.hold)
     end
     out.plan = { why = gapWhy }
     for rank, v in pairs(pick) do out.plan[rank] = v.e.r.spell end
@@ -716,13 +807,15 @@ end
 local function carryDone(old, rank, newCap)
     local out = {}
     for _, s in ipairs(old and old.steps or {}) do
-        local done = s.done
+        -- a rank that fell (the profession dropped and learned again) leaves no tick ahead of it
+        local done = s.done and (s.to or s.at) <= rank
         if s.kind == "recipe" or s.kind == "gap" then
             done = done or s.to <= rank
         elseif s.kind == "trainer" then
             done = done or s.at < rank or (s.at == rank and newCap >= s.cap)
         elseif s.kind == "buy" then
-            done = done or s.at < rank
+            -- passed without buying: no tick, the plan names it again where it still needs it
+            done = done or (s.at <= rank and Pr.Known(s.recipe.spell) == true)
         end
         if done then
             s.done = true
@@ -730,6 +823,14 @@ local function carryDone(old, rank, newCap)
         end
     end
     return out
+end
+
+-- The first recipe step still to do, when nothing stands before it but what is done or learned at its rank.
+local function openStep(route)
+    for _, s in ipairs(route and route.steps or {}) do
+        if not s.done and s.kind == "recipe" then return s end
+        if not s.done and s.kind == "gap" then return nil end
+    end
 end
 
 -- The own pieces of what a route's recipes take, as one text: when it changes, amounts and costs are worked out again.
@@ -756,30 +857,34 @@ end
 
 -- The route the page shows for a skill line: the own rank and limit, the switch "auch Händler". Its plan (which recipe at which rank) stays while the
 -- player crafts: a new rank or other things in the bags only change amounts and costs, so no material is bought for nothing. A new plan
--- comes with another limit, switch, known recipe, data or recipe taken out, and with fresh ("Neu rechnen"); it goes on with the recipe the player
+-- comes with another limit, switch, known recipe, data or recipe taken out, and after R.Renew ("Neu rechnen"); it goes on with the recipe the player
 -- is at unless a change saves something. Never in combat or the lockdown (then the last route, and true as the second value). nil without a
 -- route. Steps behind the rank stay ticked, also across the switch.
-function R.Get(skill, vendor, fresh)
+function R.Get(skill, vendor)
     if not R.Has(skill) then return nil end
     local rank, max = Pr.Rank(skill)
     local skip = Pr.RouteSkip()
     local key = table.concat({ tostring(max), vendor and "v" or "t", knownSig(skill), tostring(data()), Pr.RouteSkipKey() }, "|")
     local st = routes[skill]
+    local fresh = st and st.renew
     if st and not fresh and st.key == key and st.rank == rank and st.stock == stockSig(st.route) then return st.route, false end
     if blocked() then return st and st.route or nil, true end
     local o = { rank = rank, max = max, vendor = vendor, stock = R.Have, skip = skip }
     local route = false
+    -- the recipe the player is at, once it is learned: a new plan goes on with it where that costs no more
+    local at = st and st.route.plan and st.route.plan[rank or 1]
+    if at and Pr.Known(at) == true then o.hold = at end
     if st and not fresh and st.key == key and (rank or 1) >= st.route.start then
         o.plan = st.route.plan
         route = R.Compute(skill, o)
         o.plan = nil
     end
     if not route then
-        for _, x in ipairs(st and st.route.steps or {}) do
-            if x.kind == "recipe" and x.from < (rank or 1) and x.to >= (rank or 1) then o.hold = x.recipe.spell end
-        end
         route = R.Compute(skill, o)
     end
+    -- the step the player is in keeps the rank it began at, for its tick
+    local was, now = st and openStep(st.route), openStep(route)
+    if was and now and was.recipe == now.recipe and was.from <= now.from then now.since = was.since or was.from end
     local cap = (rank and max) or 0
     local done = st and carryDone(st.route, route.start, cap) or {}
     if #done > 0 then
@@ -789,8 +894,13 @@ function R.Get(skill, vendor, fresh)
         route.steps = all
     end
     routes[skill] = { key = key, rank = rank, stock = stockSig(route), route = route }
-    R.SaveBags()
+    if not blocked() then R.SaveBags() end   -- a fight may have begun between two slices
     return route, false
+end
+
+-- The next R.Get plans anew with what the bags hold now.
+function R.Renew(skill)
+    if routes[skill] then routes[skill].renew = true end
 end
 
 function R._reset() routes = {} end

@@ -80,6 +80,7 @@ Data from ForeverDB.net (https://foreverdb.net)
   marks as Classic data (from CMaNGOS classic-db, GPL-3.0, https://github.com/cmangos/classic-db, Copyright (C) the
   CMaNGOS project and its contributors) are used only as a fallback and are marked Classic in Amisia.
 - Not used: the foreverdb.net website and the ForeverDB API (their own terms), the addon's code.
+- Used in: `Amisia/Data/ProfessionData.lua` (vendors and drops seen in Forever of recipe items no other source places; F-367).
 - Used in: `Amisia/Data/GearWeights.lua` (`DROP_CHANCES`: boss drop counts of the rows "seen in Forever" with their
   kills, and the Classic chances of `Loot.lua` and `Rares.lua`, marked Classic; F-268 part A).
 - Used in: `Amisia/Data/GearData.lua` (vendors seen in Forever as sources, `VP` prices, Merchant's Favor and other

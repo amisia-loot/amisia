@@ -11,7 +11,7 @@ assert(f.modeRecipes.label:GetText() == "All recipes" and f.modeRoute.label:GetT
 assert(f.vendorT.label:GetText() == "trainer only" and f.vendorV.label:GetText() == "vendors too")
 assert(f.tabSteps.label:GetText() == "Steps" and f.tabShop.label:GetText() == "Shopping")
 local head = f.routeHead:GetText()
-assert(has(head, "Not learned, preview from rank 1 to 300 · about ") and has(head, " steps"), head)
+assert(has(head, "Not learned, preview to rank 300 · about ") and has(head, " steps"), head)
 local seen = {}
 for _, r in ipairs(f.steps.rows) do
     if r:IsShown() and r.item then

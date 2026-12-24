@@ -238,7 +238,8 @@ function Pr.RecipeItem(id)
     if type(line) == "string" then
         local spell, rank, faction, standing, src = line:match("^(%d+):(%d+):(%d+):(%d+):(.*)$")
         if spell then
-            out = { id = id, spell = num(spell), rank = num(rank), faction = num(faction), standing = num(standing), sources = {} }
+            out = { id = id, spell = num(spell), rank = num(rank), faction = num(faction), sources = {},
+                standing = num(faction) > 0 and num(standing) + 1 or 0 }
             for tok in src:gmatch("[^,]+") do out.sources[#out.sources + 1] = tok end
         end
     end
@@ -888,7 +889,7 @@ function Pr.List(skill, opts)
         local ok = not of or of[r.spell] == true
         if opts.known == "known" and known ~= true then ok = false end
         if opts.known == "unknown" and known == true then ok = false end
-        if ok and opts.learnable and (known == true or not Pr.Learnable(r, rank)) then ok = false end
+        if ok and opts.learnable and (known == true or not ns.ProfStatus.Learnable(r)) then ok = false end
         if ok and opts.source and not Pr.SourceKinds(r)[opts.source] then ok = false end
         if ok and opts.guild then
             local has = ns.Crafters and ns.Crafters.Has(r.spell) or false

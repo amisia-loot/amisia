@@ -685,6 +685,16 @@ def load_enchants(base=None):
     return [e for e in db.get('enchants') or () if isinstance(e, dict) and isinstance(e.get('effectId'), int)]
 
 
+def load_phases(base=None):
+    """{item: phase} of WoWSims' item database (1: in the game now); None without the download. For tools/build_professions.py (F-367)."""
+    path = os.path.join(base or WOWSIMS_CACHE, *DB_FILE.split('/'))
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding='utf-8') as fh:
+        db = json.load(fh)
+    return {i['id']: i.get('phase') or 1 for i in db.get('items') or () if isinstance(i, dict) and isinstance(i.get('id'), int)}
+
+
 def class_limits(db):
     """{item id: class mask} of the items the database lets only some classes wear (`classAllowlist`, the client's class ids;
     the mask as ItemSparse.AllowableClass: bit id - 1). For build_gear, where the client's table lacks the item (D-267)."""

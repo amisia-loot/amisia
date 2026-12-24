@@ -621,6 +621,8 @@ T.PROFPAGE = {
     CARD_H = 44, CARD_MIN_W = 140, CARD_COLS_MIN = 4, CARD_COLS_MAX = 6, CARD_GAP = 6, WIDE_COLS = 2,
     CARD_ICON = 26, CARD_PAD = 6, CARD_TEXT_X = 38, CARD_NAME_Y = -9, CARD_SUB_Y = -24,
     CARD_NAME_FONT = "GameFontNormalSmall", CARD_SUB_FONT = "GameFontHighlightSmall",
+    -- the thin bar at the foot of an own profession's tile: how many of its recipes one knows (F-367)
+    CARD_BAR = { H = 3, BG = { 0, 0, 0, 0.6 }, COLOR = { 1, 0.82, 0, 0.75 } },
     -- the cards of "Alle Berufe" in a guild (F-233)
     CARD_GUILD_H = 80, CARD_GUILD_MIN_W = 180, CARD_GUILD_COLS_MIN = 2, CARD_GUILD_Y = -35, CARD_GUILD_LINE_Y = -39,
     CARD_GUILD_LINE_H = 13, CARD_NOTE_FONT = "GameFontDisableSmall",

@@ -16,7 +16,7 @@ Inputs:
   certifications, writs), SpellName and Spell (only to recognise camp objects and writs; no text
   goes into the file), SpellReagents (optional: reagents; without it the addon asks the client),
   SpellCooldowns (optional: the recipes with a cooldown, CD; without it tools/prof_cooldowns.json),
-  SpellCategories (optional: the cooldown category of CD, F-232).
+  SpellCategories (optional: the cooldown category of CD, F-232), Faction (optional: the names of the reputations, F-367).
   SkillLineAbility falls back to the copy AllTheThings ships (.config/.wago).
 - AllTheThings' Forever data (MIT, see tools/att_data.py and Amisia/LICENSES/):
   .config/structures/*.lua (trainer recipes per tier, the specialisations' recipes, Merchant's Favor
@@ -96,6 +96,7 @@ HOUR_MS = 3600 * 1000
 COOLDOWNS = os.path.join(HERE, 'prof_cooldowns.json')
 SPECS = os.path.join(HERE, 'prof_specs.json')          # the specialisations, only ids (F-345)
 WRIT_REP = os.path.join(HERE, 'writ_rep.json')         # the reputation a writ gave, seen in the game (F-345)
+STATUS = os.path.join(HERE, 'prof_status.json')         # the recipes one cannot have yet (later_recipes, F-367)
 # spells with a cooldown that are no recipe but belong on the cooldown tab, by their English name (F-258):
 # Forever's legacy talent of the professions; only the spell of that name with a cooldown of an hour or more
 SELF_COOLDOWN_NAMES = ('Dedicated Study',)
@@ -118,6 +119,7 @@ MAX_BUNDLES = 8
 MAX_SOURCES = 6     # sources per recipe item
 MAX_QUESTS = 12     # quests per recipe a quest teaches itself (Q<quest> in R; Camping 101: one per start zone)
 SOURCE_ORDER = {'F': 0, 'V': 1, 'Q': 2, 'D': 3, 'Z': 4, 'W': 5}
+OPEN_DROPS = 3             # drops of a recipe item only the open sources place (F-367)
 MAX_VENDORS = 6     # vendors per item of the price list V
 MAX_REAGENT_SOURCES = 6   # sources per reagent in RS (besides V and the recipes that make it)
 MAX_GATHER_MAPS = 8       # zones of a gathered reagent in RS
@@ -157,7 +159,7 @@ def read_client(*dirs, att=None):
     sla_dirs = dirs + ([os.path.join(att, '.config', '.wago')] if att else [])
     out = {'client': _build_of(dirs), 'sla': {}, 'create': {}, 'enchant': set(), 'teach': {}, 'use': {},
            'items': {}, 'names': {}, 'desc': {}, 'reagents': {}, 'spellEffects': {}, 'reagentTable': False,
-           'cooldowns': {}, 'cooldownTable': False, 'categories': {}, 'focus': {}, 'focusNames': {}}
+           'cooldowns': {}, 'cooldownTable': False, 'categories': {}, 'focus': {}, 'focusNames': {}, 'factions': {}}
     for r in _rows('SkillLineAbility', sla_dirs):
         sl, sp = _int(r.get('SkillLine')), _int(r.get('Spell'))
         if sl and sp and (sl, sp) not in out['sla']:
@@ -221,11 +223,17 @@ def read_client(*dirs, att=None):
         sp, focus = _int(r.get('SpellID')), _int(r.get('RequiresSpellFocus'))
         if sp and focus and focus not in CITY_FOCUS:
             out['focus'].setdefault(sp, focus)
-    german = focus_names_de(dirs)
+    german = names_de('SpellFocusObject', dirs)
     for r in _rows('SpellFocusObject', dirs):
         focus, name = _int(r.get('ID')), (r.get('Name_lang') or '').strip()
         if focus and name:
             out['focusNames'].setdefault(focus, (name, german.get(focus) or name))
+    # the factions whose reputation a recipe item asks for (F-367)
+    german = names_de('Faction', dirs)
+    for r in _rows('Faction', dirs):
+        fac, name = _int(r.get('ID')), (r.get('Name_lang') or '').strip()
+        if fac and name:
+            out['factions'].setdefault(fac, (name, german.get(fac) or name))
     return out
 
 
@@ -233,11 +241,11 @@ def read_client(*dirs, att=None):
 CITY_FOCUS = (1, 3, 4)
 
 
-def focus_names_de(dirs):
-    """{focus: German name} of SpellFocusObject.<build>.deDE.csv (`build.py tables --tables SpellFocusObject --locale deDE`), the newest one
+def names_de(table, dirs):
+    """{id: German name} of <table>.<build>.deDE.csv (`build.py tables --tables <table> --locale deDE`; SpellFocusObject, Faction), the newest one
     beside the client tables or in the folder of wago.tools' tables; {} without one (then the English name stands for both)."""
     import client_tables
-    pat = re.compile(r'^SpellFocusObject\.(\d+(?:\.\d+)*)\.deDE\.csv$')
+    pat = re.compile(r'^' + table + r'\.(\d+(?:\.\d+)*)\.deDE\.csv$')
     for d in list(dirs) + [client_tables.FETCHED]:
         if not d or not os.path.isdir(d):
             continue
@@ -860,13 +868,15 @@ def phantom_items(client, att, known=None):
     return {item for item in client['teach'] if item not in have}
 
 
-def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, specs=None, writ_rep=None):
+def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, specs=None, writ_rep=None, more=None):
     """The neutral form render() writes: P, R, I, G, V, S, CD, N, Q, TR, CAMP, FAVOR, L, TD, client,
     source, report. seen: read_seen_vendors()'s merchants (none when not given); cooldowns: the
     hand-kept cooldown recipes (read_cooldown_file()), used only without the client table
     SpellCooldowns; trainers: the trainer archive's readings (load_trainer_archive()['trainers']);
     known: the item ids of every ItemSparse build on disk (known_item_ids()), for phantom_items(); specs: the
-    specialisation paths (read_specs()); writ_rep: {writ item: reputation} seen in the game (F-345)."""
+    specialisation paths (read_specs()); writ_rep: {writ item: reputation} seen in the game (F-345); more: open_sources(), for the
+    recipe items att has no source of (F-367)."""
+    more_of, more_npcs = more or ({}, {})
     trained = trainer_offers(trainers or {})
     with_trainer = set()      # the recipes that got their trainer (N): their costs go into L
     phantoms = phantom_items(client, att, known)
@@ -966,6 +976,9 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
         it = client['items'].get(item, {})
         toks = [f'F{p}@{s}{f}' for p, s, f in att['favor'].get(item, [])]
         rest = sorted(att['sources'].get(item, []), key=_source_key)
+        if not toks and not rest and more_of.get(item):
+            rest = more_of[item]
+            report['open sources'] = report.get('open sources', 0) + 1
         toks += rest
         toks = toks[:MAX_SOURCES]
         for t in toks:
@@ -1039,6 +1052,9 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
     ST = {sp: f for sp, f in sorted((client.get('focus') or {}).items()) if sp in listed}
     STN = {f: '|'.join((client.get('focusNames') or {}).get(f) or (f'#{f}', f'#{f}')) for f in sorted(set(ST.values()))}
     report['stations'] = {'recipes': len(ST), 'kinds': len(STN)}
+    # F-367: the factions of the recipe items, both names
+    FN = {f: '|'.join((client.get('factions') or {}).get(f) or (f'#{f}', f'#{f}'))
+          for f in sorted({int(v.split(':')[2]) for v in I.values()} - {0})}
     report['cooldowns'] = {'from': 'table' if client['cooldownTable'] else 'file', 'recipes': len(CD)}
     # F-258: the cooldown spells that are no recipe (Dedicated Study), "<category>:<hours>:s"; only with the table
     SELF = {}
@@ -1081,7 +1097,7 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
         Q[qid] = f'{name}|{level}|{fac}|{giver}|{pt}'
     N = {}
     for nid in sorted(npcs_used):
-        name, where, fac = att['npcs'].get(nid) or extra.get(nid) or ('', '', '')
+        name, where, fac = att['npcs'].get(nid) or extra.get(nid) or more_npcs.get(nid) or ('', '', '')
         if nid in extra and not re.match(r'^\d+:\d+:\d+$', where or '') and extra[nid][1]:
             where = extra[nid][1]
         e = (trainers or {}).get(nid)
@@ -1091,9 +1107,78 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
             where = e['p']
         N[nid] = f'{name}|{where}|{fac}'
 
-    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'ST': ST, 'STN': STN, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
+    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'ST': ST, 'STN': STN, 'FN': FN, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
             'FAVOR': favor_info(client, att, R), 'L': L, 'TD': TD, 'client': client['client'], **trade,
             'source': (att.get('commit') or '')[:10], 'report': report}
+
+
+def open_sources():
+    """({item: ['V<npc>' or 'D<npc>', ...]}, {npc: (name, "uiMapID:x:y" or '', side)}): who sells and who drops an item in Forever, as players
+    recorded it (tools/open_world.py, tools/open_drops.py; D-201): for the recipe items AllTheThings has no source of (F-367)."""
+    import open_drops
+    import open_world
+    vendors, drops, npcs = {}, {}, {}
+    places, names = open_world.npc_places(), open_world.npc_names()
+
+    def note(npc, name, place, side=''):
+        npcs[npc] = (name or names.get(npc) or '', f'{place[0]}:{round(place[1] * 100)}:{round(place[2] * 100)}' if place else '', side or '')
+    for npc, v in open_world.vendor_offers().items():
+        for item in v['items']:
+            vendors.setdefault(item, []).append(npc)
+        note(npc, v.get('name'), v.get('map') or places.get(('npc', npc)), v.get('side'))
+    for npc, row in (open_drops.load().get('OC') or {}).items():
+        for item, n in (row.get('it') or {}).items():
+            drops.setdefault(int(item), []).append((-n, npc))
+        if npc not in npcs:
+            note(npc, None, places.get(('npc', npc)))
+    out = {}
+    for item in set(vendors) | set(drops):
+        out[item] = [f'V{n}' for n in pick_vendors(vendors.get(item, []), npcs)] + \
+            [f'D{n}' for _, n in sorted(drops.get(item, []))[:OPEN_DROPS] if npcs[n][0]]
+    return {k: v for k, v in out.items() if v}, npcs
+
+
+def later_recipes(data, phases, seen, enchants=()):
+    """The recipes one cannot have yet (F-367): no source of their own, none of their items' either, no trainer, neither the product nor a
+    recipe item among seen (build_enchants.seen_in_forever), and the product (or, without one, every recipe item) of a later phase of
+    phases ({item: phase}, WoWSims' item database; 1 is in the game now). enchants: the recipe spells build_enchants judged so (D-269)."""
+    enchants = set(enchants)
+    out, undecided, sides, seen_of = set(), {}, {}, set()
+    for lst in data['R'].values():
+        for line in lst:
+            sp, item, *_, src = line.split(':')
+            toks = [t for t in src.split(',') if t]
+            items = [int(t[1:]) for t in toks if t.startswith('I')]
+            facs = {int(data['I'].get(i, '::0::').split(':')[2]) for i in items} - {0}
+            sides[int(sp)] = facs
+            made = int(item)
+            if len(items) != len(toks) or int(sp) in data.get('L', {}) or made in seen or \
+                    any(data['I'].get(i, '::::').split(':', 4)[4] or i in seen for i in items):
+                seen_of |= facs
+                continue
+            of = [phases[i] for i in ([made] if made in phases else items) if i in phases]
+            if int(sp) in enchants or (of and all(p > 1 for p in of)):
+                out.add(int(sp))
+            else:
+                undecided[int(sp)] = bool(of)
+    # a reputation nobody has seen a recipe of, some of them of a later phase: the rest comes with it, unless the phase says otherwise
+    gone = {f for sp in out for f in sides[sp]} - seen_of
+    out |= {sp for sp, dated in undecided.items() if not dated and sides[sp] & gone}
+    return sorted(out)
+
+
+def load_later(path=STATUS):
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as fh:
+            return [int(s) for s in json.load(fh).get('later') or ()]
+    return []
+
+
+def save_later(later, names, path=STATUS):
+    with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump({'_doc': 'Recipes one cannot have yet, by spell; written by tools/build_professions.py (later_recipes, F-367, D-278)',
+                   'later': {str(sp): names.get(sp) or '' for sp in sorted(later)}}, fh, indent=1, ensure_ascii=False)
+        fh.write('\n')
 
 
 def made_items(R):
@@ -1275,7 +1360,7 @@ def trade_info(client, att, R, specs, writ_rep, npcs_used, quests_used, extra):
 
 
 def empty():
-    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'ST': {}, 'STN': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
+    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'ST': {}, 'STN': {}, 'FN': {}, 'LATER': [], 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
             'FAVOR': {'currency': FAVOR_CURRENCY, 'cert': {}, 'writ': {}, 'vendor': {'A': [], 'H': []}},
             'CRATE': {}, 'WRIT': {}, 'FAVORQ': {}, 'TFAC': {}, 'SPEC': {}, 'QC': {},
             'L': {}, 'TD': {}, 'client': '', 'source': '', 'report': {}}
@@ -1357,6 +1442,9 @@ def render(data, built):
     out = ['-- GENERATED by tools/build_professions.py. Do not edit; rebuild instead.',
            f'-- Sources: the WoW Forever client tables ({data.get("client") or "none"}) and AllTheThings Forever data',
            f'-- ({att_data.ATT_LICENSE}; see LICENSES/) at {data.get("source") or "none"}.',
+           '-- Recipe items AllTheThings has no source of: vendors and drops players recorded in Forever (tools/open_world.py,',
+           '-- tools/open_drops.py; licences in LICENSES/THIRD-PARTY.md, D-201).',
+           *(line if line.startswith('--') else '-- ' + line for line in data.get('credits') or ()),
            'local _, ns = ...',
            '',
            '-- P: { skill line, key } in display order. R: [skill line] = recipes',
@@ -1378,6 +1466,9 @@ def render(data, built):
            '-- tools/prof_cooldowns.json): no route step; the cooldown tab groups by category (0 none) from 20 hours on.',
            '-- ST: [spell] = the place a recipe needs besides anvil, forge and fire (the client\'s spell focus, F-366);',
            '-- STN: [focus] = "English name|German name".',
+           '-- FN: [faction] = "English name|German name" of the reputations in I (F-367).',
+           '-- LATER: [spell] = 1 a recipe one cannot have yet: no source names it, nobody saw it, a later phase in WoWSims',
+           '-- for WoW Forever (MIT; LICENSES/WoWSims-MIT.txt; tools/prof_status.json).',
            '-- N: [npc] = "Name|uiMapID:x:y|A/H/" (English).',
            '-- Q: [quest] = "name|level|faction|giver|point": English name, quest level (0 unknown), A/H/empty, the giver',
            '-- (in N, 0 none), the quest\'s own start "uiMapID:x:y" or empty.',
@@ -1429,6 +1520,8 @@ def render(data, built):
     out.append('    CD = ' + _str_map(data['CD'], per_line=6) + ',')
     out.append('    ST = ' + _num_map(data.get('ST') or {}, per_line=12) + ',')
     out.append('    STN = ' + _str_map(data.get('STN') or {}, per_line=4) + ',')
+    out.append('    FN = ' + _str_map(data.get('FN') or {}, per_line=3) + ',')
+    out.append('    LATER = ' + _num_map({sp: 1 for sp in data.get('LATER') or []}, per_line=12) + ',')
     out.append('    N = ' + _str_map(data['N'], 3) + ',')
     out.append('    Q = ' + _str_map(data['Q'], 3) + ',')
     out.append('    TR = ' + _num_map({sl: '{ ' + ', '.join(str(n) for n in ids) + ' }' for sl, ids in (data.get('TR') or {}).items()},
@@ -1486,7 +1579,19 @@ def main(argv=None):
         import client_tables
         known = known_item_ids(args.wago, *[d for _, d in client_tables.sources()])
         writ_rep = update_writ_rep(svs, args.writ_rep)
-        data = combine(client, att, seen, read_cooldown_file(), trainers, known, read_specs(args.specs), writ_rep)
+        data = combine(client, att, seen, read_cooldown_file(), trainers, known, read_specs(args.specs), writ_rep,
+                       more=open_sources())
+        import build_enchants
+        import wowsims_weights
+        phases = wowsims_weights.load_phases()
+        if phases is None:
+            log('no WoWSims item database, tools/prof_status.json stays (build.py wowsims)')
+        else:
+            judged = [int(k[2:]) for k in build_enchants.load_status() if k.startswith('r:')]
+            save_later(later_recipes(data, phases, build_enchants.seen_in_forever(), judged), client['names'])
+        data['LATER'] = load_later()
+        import open_world
+        data['credits'] = [c for c in (open_world.foreverdb_credit(), open_world.EGLINK_CREDIT) if c]
     text = render(data, time.strftime('%Y-%m-%d'))
     old = None
     if os.path.exists(args.out):
@@ -1515,6 +1620,8 @@ def main(argv=None):
     log(f'  crates: {tr2.get("crates", 0)} (without bundles: {tr2.get("crates without bundles") or "none"}, without favor: '
         f'{tr2.get("crates without favor") or "none"}), writs: '
         f'{tr2.get("writs", 0)} ({tr2.get("writs with reputation", 0)} with reputation), specialisations: {tr2.get("specs", 0)}')
+    log(f'  recipe items only the open sources place: {rep.get("open sources", 0)}')
+    log(f'  recipes one cannot have yet: {len(data.get("LATER") or [])}')
     cd = rep.get('cooldowns') or {}
     log(f'  sell prices (estimate): {len(data["S"])} reagents; cooldown recipes: {cd.get("recipes", 0)} '
         f'(from the {cd.get("from", "-")})')
