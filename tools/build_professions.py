@@ -1141,11 +1141,12 @@ def open_sources():
     """What players recorded in Forever about who has an item (tools/open_world.py, tools/open_drops.py; D-201), for F-367:
     tokens {item: ['V<npc>', 'F<price>@<standing><side>', 'D<npc>', ...]} for the recipe items AllTheThings has no source of, npcs {npc: (name,
     "uiMapID:x:y" or '', side)}, costs {item: {npc: 'i<item>:n' or 'c<currency>:n', joined by '+'}} what a vendor asks besides gold and Merchant's
-    Favor, events {npc: 'W' Winter Veil or 'D' Darkmoon Faire}. None when a cache is missing: a build without them would take back sources."""
+    Favor, events {npc: 'W' Winter Veil or 'D' Darkmoon Faire}. None when one of the caches is missing: a build without them would take back sources."""
     import open_drops
     import open_world
     offers, looted = open_world.vendor_offers(), open_drops.load().get('OC') or {}
-    if not offers or not looted:
+    # both of the vendors' sources, EG Link (e) and ForeverDB (f), and the drops
+    if not looted or not {'e', 'f'} <= {o['src'] for v in offers.values() for o in v['items'].values()}:
         return None
     vendors, favor, drops, npcs, costs, events = {}, {}, {}, {}, {}, {}
     places, names, standings = open_world.npc_places(), open_world.npc_names(), open_world.item_standings()

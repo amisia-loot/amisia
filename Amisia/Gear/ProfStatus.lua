@@ -110,11 +110,13 @@ local function ways(r, own)
                 return w
             end
             if Pr.Count(id) > 0 then item("B") end
+            local sold, loot = false, false   -- the data names a vendor or a mob
             for _, tok in ipairs(ri.sources) do
                 local k = tok:sub(1, 1)
                 if k == "F" then
                     local price, standing, fac = tok:match("^F(%d+)@(%d)([AH])$")
                     if price then
+                        sold = true
                         local w = item("F", fac)
                         w.price = tonumber(price)
                         local trade = d and d.TFAC and d.TFAC[fac]
@@ -125,17 +127,20 @@ local function ways(r, own)
                     local npc = Pr.Npc(id_)
                     local event = d and d.EV and d.EV[id_]
                     local w = item(event and "E" or "V", npc and npc.faction)
-                    w.npc, w.event = id_, event
+                    w.npc, w.event, sold = id_, event, true
+                    w.cost = select(2, S.Cost(id, id_)) or 0
                 elseif k == "Q" then
                     local q = Pr.Quest(tonumber(tok:sub(2)))
                     item("Q", q and q.faction)
                 else
                     item("D")
+                    loot = true
                 end
             end
             local seen = Pr.Observed(id)
-            if seen and #seen.vendors > 0 then item("V") end
-            if seen and #seen.drops > 0 then item("D") end
+            -- a sighting of one's own knows neither price nor standing: it only counts where the data names nobody
+            if seen and #seen.vendors > 0 and not sold then item("V") end
+            if seen and #seen.drops > 0 and not loot then item("D") end
             if #ri.sources == 0 and not seen then item(ri.faction > 0 and "V" or "?") end
         end
     end
@@ -167,7 +172,11 @@ function S.Of(r)
     if not own then return { state = "none" } end
     local best
     for _, w in ipairs(ways(r, own)) do
-        if not best or #w.need < #best.need or (#w.need == #best.need and EASE[w.kind] < EASE[best.kind]) then best = w end
+        local better = not best or #w.need < #best.need
+        if best and #w.need == #best.need then
+            better = EASE[w.kind] < EASE[best.kind] or (w.kind == best.kind and (w.cost or 0) < (best.cost or 0))
+        end
+        if better then best = w end
     end
     local state = #best.need > 0 and "missing" or OPEN[best.kind] or "ready"
     return { state = state, way = best.kind, need = best.need, item = best.item, npc = best.npc, price = best.price, event = best.event }
@@ -197,13 +206,13 @@ local WAY = { A = L["kommt mit dem Beruf"], T = L["beim Lehrer"], Q = L["durch e
 
 local EVENT = { W = L["Winterhauchfest"], D = L["Dunkelmond-Jahrmarkt"] }
 
--- What a vendor asks for a recipe item besides gold (data VC): "8x Item name", nil for gold or Merchant's Favor.
+-- What a vendor asks for a recipe item besides gold (data VC): "8x Item name" and the number of pieces, nil for gold or Merchant's Favor.
 function S.Cost(item, npc)
     local d = data()
     local line = d and d.VC and d.VC[tonumber(item)]
     for who, asks in tostring(line or ""):gmatch("(%d+)=([^,]+)") do
         if tonumber(who) == tonumber(npc) then
-            local out = {}
+            local out, sum = {}, 0
             for kind, id, n in asks:gmatch("([ci])(%d+):(%d+)") do
                 local name
                 id = tonumber(id)
@@ -215,8 +224,10 @@ function S.Cost(item, npc)
                     name = ok and type(info) == "table" and ns.Plain(info.name) or L["einer besonderen Währung"]
                 end
                 out[#out + 1] = ("%sx %s"):format(n, tostring(name))
+                sum = sum + tonumber(n)
             end
-            return #out > 0 and table.concat(out, " + ") or nil
+            if #out > 0 then return table.concat(out, " + "), sum end
+            return nil
         end
     end
 end
@@ -225,7 +236,7 @@ end
 function S.VendorNote(item, npc)
     local d = data()
     local event = d and d.EV and EVENT[d.EV[tonumber(npc)]]
-    local parts = { S.Cost(item, npc) }
+    local parts = { (S.Cost(item, npc)) }
     if event then parts[#parts + 1] = L["nur %s"]:format(event) end
     return #parts > 0 and (" (%s)"):format(table.concat(parts, ", ")) or ""
 end

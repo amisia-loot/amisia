@@ -90,6 +90,17 @@ known[7] = nil
 assert(S.Of(r(13)).state == "missing" and has(text(13), "Ruf Handelslager: Freundlich (du: Neutral)"), text(13))
 trade = 5
 assert(S.Of(r(13)).state == "ready" and has(text(13), "für 60 Händlergunst") and has(text(11), "für 45 Händlergunst"), text(13))
+-- the own collector has seen the vendor: standing, price and season stay as the data says
+Pr.Observed = function() return { vendors = { {} }, drops = {} } end
+trade = 4
+assert(S.Of(r(13)).state == "missing" and S.Of(r(16)).state == "find" and has(text(15), "für 8x "), text(13))
+Pr.Observed, trade = realSeen, 5
+-- two vendors, two prices: the lower one
+D.I[915], D.VC[915] = "15:90:0:0:V804,V800,V803", "800=i5000:60,803=i5000:15"
+Pr._reset()
+assert(has(text(15), "für 15x "), text(15))
+D.I[915], D.VC[915] = "15:90:0:0:V803", "803=i5000:8+c515:40"
+Pr._reset()
 -- a recipe item from a quest of the other side; a price in items; a vendor only a festival brings; nobody has ever seen it
 assert(has(text(14), "auf der anderen Seite (Horde)"), text(14))
 assert(S.Of(r(15)).state == "ready" and has(text(15), "für 8x ") and has(text(15), " + 40x "), text(15))

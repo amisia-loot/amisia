@@ -614,5 +614,7 @@ def test_the_shipped_later_recipes():
 
 def test_no_open_sources_no_file(monkeypatch):
     import open_world
-    monkeypatch.setattr(open_world, 'vendor_offers', lambda *a: {})
-    assert bp.open_sources() is None, 'main stops then: a build without them would take sources back'
+    one = {1: {'name': 'A', 'title': '', 'side': 'A', 'map': None, 'items': {5: {'costs': [], 'src': 'e'}}}}
+    for offers in ({}, one):
+        monkeypatch.setattr(open_world, 'vendor_offers', lambda *a, o=offers: o)
+        assert bp.open_sources() is None, 'main stops then: a build without one of them would take sources back'
