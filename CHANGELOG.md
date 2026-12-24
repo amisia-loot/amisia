@@ -28,6 +28,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     on its own: what players saw in Forever counts most, then the known phase. They come back by themselves once a crafter of the
     guild knows the recipe. Casters and healers no longer see effects that need the weapon to strike, nor anything worth +0.0 %.
 
+- data(gear): loot and vendors from the raid evening of December 23
+
+    Another evening in Hyjal Summit: more bosses with what they really dropped, a raid mount now stands at its boss, and
+    more vendors for reagents, trade goods and engineering parts.
+
 ## [v2.167.0](https://github.com/amisia-loot/amisia/releases/tag/v2.167.0) (2026-12-23)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.166.3...v2.167.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
