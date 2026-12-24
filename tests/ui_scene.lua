@@ -1381,6 +1381,23 @@ S.WINDOWS = {
         NS.ProfNeeds.Merchant, GetMoney = keep[1], keep[2]
         return AmisiaMerchantFrame
     end },
+    -- the window "Fehlt dir noch" beside the auction house (F-369): priced, not on offer, unknown, cheaper at the vendor
+    { key = "auctionlist", view = "raider", open = function()
+        local keep = NS.ProfNeeds.Auction
+        local function row(item, missing, more)
+            local e = { item = item, missing = missing, uses = { { kind = "list", n = missing } } }
+            for k, v in pairs(more) do e[k] = v end
+            return e
+        end
+        NS.ProfNeeds.Auction = function()
+            return { row(14047, 140, { price = 123456, days = 0 }), row(4306, 60, { price = 1250, days = 13 }), row(2589, 20, { price = 90, days = 2, gone = true }),
+                row(2592, 12, {}), row(2320, 40, { vendor = 10, shop = true }) }
+        end
+        STUB.fire("AUCTION_HOUSE_SHOW")
+        STUB.tick(1)
+        NS.ProfNeeds.Auction = keep
+        return AmisiaAuctionFrame
+    end },
     -- the window "Neu in Amisia" (F-236) with every version of the shipped news
     { key = "whatsnew", view = "raider", open = function() return NS.ShowWhatsNew(nil) end },
     { key = "priodialog", view = "officer", open = function()

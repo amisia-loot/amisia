@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-369 Auktionshaus: fehlende Materialien mit Preisen
+- Version: 2.169.0
+- Status: gebaut
+- Prüfung: Wenn du mit einer Herstellliste das Auktionshaus öffnest, dann steht rechts daneben "Fehlt dir noch" mit den fehlenden Mengen.
+- Prüfung: Wenn du "Preise holen" anklickst, dann stehen nach wenigen Sekunden Preise an den Zeilen, und sie stimmen mit der Suche des Spiels überein. Dauert es länger und die Zeilen füllen sich einzeln, melde das.
+- Prüfung: Wenn du in einer Zeile "Suchen" anklickst, dann zeigt die Liste des Spiels genau dieses Item; Amisia kauft nichts.
+- Prüfung: Wenn du danach unter Berufe die Route öffnest und "Neu rechnen" anklickst, dann steht unten "Mit Preisen des Auktionshauses ...", und Stoff, Kräuter oder Erz haben in der Einkaufsliste einen Preis mit "~".
+- Prüfung: Wenn du in den Einstellungen "Preise des Auktionshauses merken" ausschaltest, dann bleibt das Fenster weg, und die Route schätzt wie vorher.
+- Notiz: DECISIONS D-280. Ob das Spiel die Suche nach vielen Items auf einmal beantwortet, zeigt erst der Test; sonst fragt Amisia bis zu 30 Items einzeln.
+
 ### F-368 Fehlende Materialien am Händler, "Gebraucht für" im Tooltip
 - Version: 2.169.0
 - Status: gebaut

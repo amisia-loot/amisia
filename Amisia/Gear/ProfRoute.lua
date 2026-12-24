@@ -150,19 +150,28 @@ function R.SellPrice(item)
     return v and v > 0 and v or nil
 end
 
+-- What the auction house asked for a piece lately (F-369): copper and the age of the look in days; nil without one, or switched off.
+function R.Market(item)
+    local A = ns.AhPrices
+    if A then return A.Price(item) end
+end
+local function marketStamp() return ns.AhPrices and ns.AhPrices.Stamp() or 0 end
+
 local function sellEstimate(item)
+    local market = R.Market(item)
+    if market then return market end
     local d = data()
     local sell = d and d.S and tonumber(d.S[item])
     return sell and math.max(R.EST_MIN, sell * R.EST_FACTOR) or nil
 end
 
--- The worth of one piece of a material for the cost measure (copper) and whether it is a vendor price: the vendor price; else the cheaper of what the route's profession or smelting makes it from and its sell price x EST_FACTOR (at least EST_MIN); else EST_NONE.
+-- The worth of one piece of a material for the cost measure (copper) and whether it is a vendor price: the vendor price; else the cheaper of what the route's profession or smelting makes it from and what the auction house asked lately, else its sell price x EST_FACTOR (at least EST_MIN); else EST_NONE.
 local worthCache = { data = nil }
 function R.Worth(item, skill, depth, seen)
     item = tonumber(item)
     local price = R.Price(item)
     if price then return price, true end
-    if worthCache.data ~= data() then worthCache = { data = data() } end
+    if worthCache.data ~= data() or worthCache.stamp ~= marketStamp() then worthCache = { data = data(), stamp = marketStamp() } end
     local key = tostring(skill) .. ":" .. tostring(item)
     if worthCache[key] then return worthCache[key], false end
     depth, seen = depth or 0, seen or {}
@@ -296,6 +305,7 @@ local function prepare(skill, o)
                         local price = R.Price(g[1])
                         local worth, only = boughtWorth(g[1], skill)
                         local p = { item = g[1], n = g[2], price = price, worth = worth, only = only }
+                        if not price then p.market, p.marketAge = R.Market(g[1]) end
                         e.parts[#e.parts + 1] = p
                         sum = sum + p.n * p.worth
                     end
@@ -346,7 +356,8 @@ local function evaluate(e, rank, tier, share)
     local function add(p, n)
         local own = share(p.item)
         worth = worth + n * p.worth * (1 - own + own * R.OWN)
-        if p.price then priced = priced + n * p.price else unpriced = unpriced + n end
+        local price = p.price or p.market
+        if price then priced = priced + n * price else unpriced = unpriced + n end
     end
     for _, p in ipairs(e.parts) do
         local maker
@@ -752,7 +763,9 @@ function R.Compute(skill, o)
                 local have = math.min(n, pool(p.item))
                 left[p.item] = left[p.item] - have
                 cur.worth = cur.worth + n * p.worth
-                if p.price then cur.cost = cur.cost + (n - have) * p.price else cur.unpriced = cur.unpriced + n - have end
+                local price = p.price or p.market
+                if price then cur.cost = cur.cost + (n - have) * price else cur.unpriced = cur.unpriced + n - have end
+                if p.market and n > have then cur.marketAge = math.max(cur.marketAge or 0, p.marketAge) end
             end
             for _, p in ipairs(e.parts) do
                 if best.pre and p == best.pre.part then
@@ -789,6 +802,7 @@ function R.Compute(skill, o)
             s.colorTo = Pr.Difficulty(s.recipe, s.to - 1, true)
             out.total = out.total + s.cost
             if s.unpriced > EPS then out.unknown = true end
+            if s.marketAge then out.marketAge = math.max(out.marketAge or 0, s.marketAge) end
         end
     end
     out.total = math.floor(out.total + 0.5)
@@ -860,6 +874,7 @@ local function stockSig(route)
     end
     table.sort(items)
     for i, item in ipairs(items) do items[i] = item .. "=" .. R.Have(item) end
+    items[#items + 1] = "ah" .. marketStamp()     -- another price changes the costs
     return table.concat(items, ",")
 end
 
@@ -1535,7 +1550,7 @@ function R.ShoppingFor(need, skill)
             local kind, from = R.Source(item, skill)
             out[#out + 1] = { item = item, need = count, have = have, twinks = twinks,
                 missing = math.max(0, count - have - twinks), price = price, vendors = vendors, kind = kind, from = from,
-                enough = have >= count }
+                enough = have >= count, market = not price and R.Market(item) or nil }
         end
     end
     table.sort(out, function(a, b)

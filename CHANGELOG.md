@@ -16,6 +16,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Goblin Rocket Boots are taught at 225, not 130; six slippers at 150; Guardian Cloak needs 160.
 
+- feat(professions): missing materials and prices at the auction house, and a route that reckons with them (F-369)
+
+    A window beside the auction house lists what you still need. "Get prices" asks for all of it with one search; a click on a row shows the item in the
+    game's own list, where you buy it. Amisia never buys, bids or sells. The levelling route and the shopping list use these prices where no vendor sells
+    a thing, and say how old they are. Prices come only from your own searches, stay on your computer and can be switched off.
+
 - feat(professions): missing materials at the vendor, and what you need an item for in its tooltip (F-368)
 
     When a vendor sells something you still need for the crafting list, the route's next step or a guild order you took, a window beside him lists it

@@ -1,6 +1,6 @@
 # Spec: Auktionshaus: fehlende Materialien und echte Preise
 
-Stand: 2026-12-24 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-24 · Status: freigegeben ("Passt, bau das") ·
 Feature: F-369
 
 ## Ziel
@@ -14,7 +14,7 @@ seiner Materialien hat und die Route einen anderen Weg nimmt, wenn der wirklich 
 - **Fenster "Fehlt dir noch"** auch neben dem Auktionshaus (dasselbe wie beim Händler, F-368): je Zeile Symbol, Name, wie viel fehlt und der letzte Preis je
   Stück mit Alter ("12s, heute"). Was ein Händler billiger verkauft, trägt "beim Händler".
 - **Knopf "Preise holen":** fragt mit einer Suche die Preise aller Materialien der Liste ab (der Client nimmt bis zu 100 Items auf einmal).
-- **Klick auf eine Zeile** sucht das Item im Fenster des Spiels. Gekauft wird dort, mit dem Knopf des Spiels.
+- **"Suchen" in einer Zeile** zeigt das Item in der Liste des Spiels. Gekauft wird dort, mit dem Knopf des Spiels.
 - **Mithören:** sucht der Spieler selbst etwas, merkt sich Amisia den Preis, wenn das Item ein Berufsmaterial ist.
 - **Route und Einkaufsliste** rechnen mit dem gemerkten Preis, wo kein Händler verkauft. Die Kosten heißen dann "etwa ..., Preise vom 24.12.".
 - **Tooltip:** an Materialien eine graue Zeile "Auktionshaus: 12s je Stück (heute)".
@@ -45,8 +45,8 @@ seiner Materialien hat und die Route einen anderen Weg nimmt, wenn der wirklich 
 
 ## Sonderfälle
 
-- **Ausreißer:** ein einzelnes Lockangebot macht den Preis falsch. Gemerkt wird je Item der niedrigste Preis des Tages, gerechnet mit dem mittleren der letzten
-  fünf Tage, an denen man nachgesehen hat.
+- **Ausreißer:** ein einzelnes Lockangebot macht den Preis falsch. Gemerkt wird je Item der zuletzt gesehene Preis des Tages (so stimmt er mit der Suche des
+  Spiels überein), gerechnet mit dem mittleren der letzten fünf Tage, an denen man nachgesehen hat.
 - **Alte Preise:** älter als 14 Tage zählen sie nicht mehr, die Route schätzt dann wieder.
 - **Teure Auswahl:** mit echten Preisen kann die Route deutlich andere Rezepte nehmen; die Umstellung gilt erst nach "Neu rechnen".
 - **Server beschäftigt:** der Client meldet, wann er wieder fragt; solange ist "Preise holen" grau. Eine verworfene Anfrage wird einmal wiederholt.
@@ -69,6 +69,8 @@ die Schätzung der Route (mittlerer Preis, siehe oben); Gold gibt Amisia hier ni
 
 ## Offene Fragen
 
+Beantwortet, siehe Entscheidungen.
+
 1. **Preise holen:** nur auf Klick (Vorschlag), oder von selbst, sobald man das Auktionshaus öffnet?
 2. **Route:** mit den gemerkten Preisen rechnen (Vorschlag, abschaltbar), oder die Preise nur anzeigen?
 3. **Tooltip:** Preis nur an Berufsmaterialien (Vorschlag), oder gar nicht?
@@ -76,3 +78,4 @@ die Schätzung der Route (mittlerer Preis, siehe oben); Gold gibt Amisia hier ni
 ## Entscheidungen
 
 - 2026-12-24: Der Nutzer will das Paket nach einem ersten Nein doch geplant haben ("Ja"). Gebaut wird nach "passt".
+- 2026-12-24: "Passt, bau das." -> alle drei Vorschläge: Preise nur auf Klick, die Route rechnet damit (abschaltbar), der Tooltip nur an Berufsmaterialien.

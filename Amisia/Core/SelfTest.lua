@@ -879,6 +879,8 @@ local OPTIONAL = {
     "C_QuestLog.GetLogIndexForQuestID", "C_QuestLog.GetInfo", "GetQuestLogIndexByID", "GetQuestLogTitle",
     "C_TooltipInfo.GetMerchantItem",
     "GetMerchantItemInfo", "BuyMerchantItem", "GetMerchantItemMaxStack", "GetMerchantItemID",
+    "C_AuctionHouse.SearchForItemKeys", "C_AuctionHouse.SendSearchQuery", "C_AuctionHouse.MakeItemKey", "C_AuctionHouse.HasFullBrowseResults",
+    "C_AuctionHouse.GetCommoditySearchResultInfo", "C_AuctionHouse.IsThrottledMessageSystemReady",
     "C_QuestLog.GetAllCompletedQuestIDs", "UnitRace",
     "C_ClassTalents.GetActiveConfigID", "C_Traits.GetConfigInfo", "C_Traits.GetNodeInfo", "C_Traits.GetTreeCurrencyInfo",
     "C_Traits.GetTraitDescription", "C_Traits.GetGroupDisplayInfoByTreeID", "C_Spell.GetSpellName", "C_Spell.GetSpellTexture",

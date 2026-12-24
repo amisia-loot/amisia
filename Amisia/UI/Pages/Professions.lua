@@ -1067,7 +1067,7 @@ local function stepTooltip(owner, s)
                 1, 0.6, 0.2, true)
         end
         GameTooltip:AddLine(L["orange bis %d, gelb bis %d, grün bis %d, danach grau"]:format(rc.yellow, rc.green, rc.grey), 1, 1, 1, true)
-        GameTooltip:AddLine(s.unpriced > 0 and L["Gewählt: Teil des billigsten Wegs, Materialien ohne Händlerpreis geschätzt. Was du schon hast, zählt weniger."]
+        GameTooltip:AddLine(s.unpriced > 0 and L["Gewählt: Teil des billigsten Wegs, Materialien ohne bekannten Preis geschätzt. Was du schon hast, zählt weniger."]
             or L["Gewählt: Teil des billigsten Wegs. Was du schon hast, zählt weniger."], 1, 1, 1, true)
         if s.luck > 0 then
             GameTooltip:AddLine(L["Etwa %d Herstellungen; mit Pech bei den Punkten bis zu %d."]:format(s.times, s.times + s.luck), 1, 1, 1, true)
@@ -1086,7 +1086,10 @@ local function stepTooltip(owner, s)
         else
             GameTooltip:AddLine(L["Noch nicht bekannt: beim Lehrer oder Händler lernen."], 1, 1, 1, true)
         end
-        if s.unpriced > 0 then GameTooltip:AddLine(L["Materialien ohne Händlerpreis zählen nicht zu den Kosten."], 0.6, 0.6, 0.6, true) end
+        if s.unpriced > 0 then GameTooltip:AddLine(L["Materialien ohne bekannten Preis zählen nicht zu den Kosten."], 0.6, 0.6, 0.6, true) end
+        if s.marketAge then
+            GameTooltip:AddLine(L["Mit Preisen des Auktionshauses, der älteste von: %s."]:format(ns.AhPrices.AgeText(s.marketAge)), 0.6, 0.6, 0.6, true)
+        end
         -- F-243: the vendor's price for the products, and the balance
         if s.sell and s.sell > 0 then
             GameTooltip:AddLine(L["Verkauf beim Händler: etwa %s (%d Stück)"]:format(money(s.sell), times(s.made)), 1, 1, 1, true)
@@ -1180,7 +1183,8 @@ local function fillShop(r, e)
     r.have:SetText(c .. e.have .. e2)
     r.twinks:SetText(e.twinks > 0 and tostring(e.twinks) or (GREY .. "0|r"))
     r.miss:SetText(e.missing > 0 and (T.RED .. e.missing .. "|r") or (GREY .. "0|r"))
-    r.price:SetText(e.price and money(e.price) or (GREY .. "-|r"))
+    -- "~": seen at the auction house, not a vendor's fixed price
+    r.price:SetText(e.price and money(e.price) or e.market and ("~" .. money(e.market)) or (GREY .. "-|r"))
     -- F-242
     local B = ns.ProfBound
     local held = B and B.IsBound(e.item) and B.Text(e.item, 2, true)
@@ -1251,7 +1255,10 @@ local function refreshRoute(f, v)
             notes[#notes + 1] = L["Berufsfenster einmal öffnen, dann stimmt der Rang."]
         end
         if route.unknown then
-            notes[#notes + 1] = L["Materialien ohne Händlerpreis wählt die Route nach einem Schätzwert, zu den Kosten zählen sie nicht."]
+            notes[#notes + 1] = L["Materialien ohne bekannten Preis wählt die Route nach einem Schätzwert, zu den Kosten zählen sie nicht."]
+        end
+        if route.marketAge then
+            notes[#notes + 1] = L["Mit Preisen des Auktionshauses, der älteste von: %s."]:format(ns.AhPrices.AgeText(route.marketAge))
         end
         local cur = Route.Current(route)
         if cur ~= f.routeCur or f.routeSkill ~= v then f.steps.offset = (cur or 1) <= 2 and 0 or cur + lead - 2 end
@@ -1910,6 +1917,8 @@ local function fillNeed(r, e)
         local npc = nearestVendor(e.vendors)
         if npc and npc.name then where = L["Händler: %s"]:format(npc.name) end
         if e.price then where = where .. " · " .. money(e.price) end
+    elseif e.market then
+        where = where .. " · ~" .. money(e.market)
     end
     if e.twinks > 0 then where = where .. " · " .. L["Twinks: %d"]:format(e.twinks) end
     r.src:SetText(GREY .. where .. "|r")
@@ -3383,6 +3392,7 @@ ns.Listen("CRAFTERS_CHANGED", schedule)
 ns.Listen("PROF_LISTS_CHANGED", schedule)
 ns.Listen("PROF_COOLDOWNS", schedule)
 ns.Listen("GUILD_ORDERS", schedule)
+ns.Listen("AH_PRICES", schedule)
 ns.OnEvent("BAG_UPDATE_DELAYED", schedule)
 -- the route waits in combat and the lockdown (ProfRoute.lua): computed again after them
 ns.OnEvent("PLAYER_REGEN_ENABLED", schedule)

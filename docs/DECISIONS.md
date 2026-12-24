@@ -7970,3 +7970,15 @@ was das für ein Item ist und welche Qualität")
 - **Packungen** einzeln und ohne Mengenangabe: der Client hat eine Menge schon als Stück und als Packungen gezählt.
 - **Kein Datenaufbau** ohne Bedarf und nie im Kampf (D-28); Kisten und Handwerksaufträge werden an den Taschen erkannt.
 **Durchgesetzt durch:** `tests/test_prof_needs.lua`, `tests/test_prof_route_keep.lua`.
+
+## D-280 Auktionshaus: Preise ja, Kaufen nein
+**Datum:** 2026-12-24 (Nutzer: "Passt, bau das", nach einem ersten Nein; F-369, `docs/specs/2026-12-24-auktionshaus.md`). Ändert den Beschluss vom 2026-11-06 zur
+Berufsroute (keine Auktionshauspreise, kein Abfragen).
+- **Gefragt** wird nur auf Klick, mit einer Suche für alle fehlenden Materialien (`SearchForItemKeys`); dazu hört Amisia mit, was der Spieler selbst sucht. Nie das ganze
+  Auktionshaus (`ReplicateItems`): eine Anfrage je Account alle paar Minuten, die anderen Addons fehlen würde.
+- **Gekauft, geboten und verkauft** wird nichts, auch nicht auf Klick: der Preis kann sich zwischen Suche und Kauf ändern, das bestätigt der Spieler im Fenster des Spiels. Das
+  Fenster des Spiels wird nicht angefasst, die Treffer kommen über seine eigenen Ereignisse in seine Liste.
+- **Preis des Tages** ist der zuletzt gesehene (so stimmt er mit der Suche des Spiels überein), gerechnet wird mit dem mittleren von fünf Tagen, nie älter als 14.
+- **Route:** Händlerpreis vor Auktionshaus vor Schätzung. Neue Preise ändern die Kosten sofort, den Weg erst mit "Neu rechnen" (D-277). Alter des ältesten Preises steht dabei.
+- **Keine fremden Preise** (Netz, andere Addons, Gilde).
+**Durchgesetzt durch:** `tests/test_ah_prices.lua`.

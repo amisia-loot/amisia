@@ -245,6 +245,28 @@ local function slot(i)
         left = left and (left > 0 and math.max(1, math.floor(left / batch)) or 0) }
 end
 
+-- What is missing and could be bought at the auction house, dearest gap first: { { item, missing, uses, price (nil: never seen), days, gone (not on offer at
+-- the last look), vendor (a vendor sells it for this) } }; bound things are left out, what a vendor sells no dearer stands last.
+function N.Auction()
+    local out, A = {}, ns.AhPrices
+    for item, e in pairs(N.Map()) do
+        local missing = e.need > 0 and math.max(0, e.need - Route.Have(item) - N.Coming(item)) or 0
+        if missing > 0 and not (type(ns.PROF_BOP) == "table" and ns.PROF_BOP[item]) then
+            local price, days, gone = A.Last(item)
+            local vendor = Route.Price(item)
+            out[#out + 1] = { item = item, missing = missing, uses = e.uses, price = price, days = days, gone = gone, vendor = vendor,
+                shop = vendor ~= nil and (not price or vendor <= price) }
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.shop ~= b.shop then return b.shop end
+        local x, y = (a.price or 0) * a.missing, (b.price or 0) * b.missing
+        if x ~= y then return x > y end
+        return a.item < b.item
+    end)
+    return out
+end
+
 -- What was bought and is still on its way: coming[item] = { left (pieces), have (the count last seen), at (the last change) }. It counts as held,
 -- so nothing is bought twice, whatever the server's delay, a second click or another merchant; without a change for N.SETTLE seconds
 -- (bags full, refused) it is given up.
