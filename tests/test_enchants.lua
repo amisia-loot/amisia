@@ -104,8 +104,39 @@ assert(q:IsShown() and q.icon:IsShown() and not q.plus:IsShown() and q.data.curr
 q:Click()
 local menu = {}
 for _, b in ipairs(AmisiaMenu.buttons) do if b:IsShown() then menu[#menu + 1] = plain(b.label:GetText()) end end
+assert(#menu == 3 and has(menu[1], "Strength +5 (+5 Stärke)  +"), "name, stats, gain: " .. table.concat(menu, "|"))
+-- the mouse on a row: where it comes from
+local tipped
+local oldTip = E.Tooltip
+E.Tooltip = function(owner, row) tipped = row.id; oldTip(owner, row) end
+local rowB = AmisiaMenu.buttons[1]
+rowB.scripts.OnEnter(rowB)
+E.Tooltip = oldTip
+assert(tipped == 41 and GameTooltip:IsShown(), "the row's tooltip")
+rowB.scripts.OnLeave(rowB)
+assert(not GameTooltip:IsShown(), "gone with the mouse")
 AmisiaMenu:Hide()
-assert(#menu == 3 and has(menu[1], "Strength +5"), table.concat(menu, "|"))
+
+-- the slot an enchanting recipe puts before its name is left out in the menu; an item's name stays whole
+local oldName = E.Name
+E.Name = function(id) return id == 41 and "Schildhand - Überragende Intelligenz" or "Kette - Klein" end
+assert(E.ShortName(41) == "Überragende Intelligenz" and E.ShortName(42) == "Kette - Klein", E.ShortName(41))
+E.Name = oldName
+
+-- a menu is as wide as its longest line (up to a limit), and small again for the next one
+local M = NS.Theme.MENU
+local long = "Ausgezeichnete Willenskraft (+12 Willenskraft)  +1,2 %"
+NS.W.Menu(q, { { long, function() end }, { "kurz", function() end } })
+local lb = AmisiaMenu.buttons[1].label
+assert(AmisiaMenu:GetWidth() > M.W and lb:GetStringWidth() <= lb:GetWidth(), "nothing cut off")
+assert(AmisiaMenu.buttons[2]:GetWidth() == AmisiaMenu.buttons[1]:GetWidth(), "all rows alike")
+AmisiaMenu:Hide()
+NS.W.Menu(q, { { ("x"):rep(400), function() end } })
+assert(AmisiaMenu:GetWidth() == M.MAX_W, "never wider than the limit")
+AmisiaMenu:Hide()
+NS.W.Menu(q, { { "kurz", function() end } })
+assert(AmisiaMenu:GetWidth() == M.W, "small again")
+AmisiaMenu:Hide()
 STUB.worn[5] = STUB.items[403].link
 STUB.fire("PLAYER_EQUIPMENT_CHANGED")
 NS.Refresh()

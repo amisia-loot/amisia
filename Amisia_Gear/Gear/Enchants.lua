@@ -87,6 +87,16 @@ function E.Name(id)
     return L["Verzauberung %d"]:format(id)
 end
 
+-- The name without the slot an enchanting recipe puts before it ("Schildhand - Weisheit"), for a list that stands at that slot.
+function E.ShortName(id)
+    local d = data()
+    local name = E.Name(id)
+    for _, s in ipairs(d and d.src[id] or {}) do
+        if s.kind == "r" and s.skill == 333 then return name:match("^.- %- (.+)$") or name end
+    end
+    return name
+end
+
 -- The icon of an enchantment (the planner's enchant square, F-149): its recipe's spell icon or its item's icon, recipes first; nil when none.
 function E.Icon(id)
     local d = data()

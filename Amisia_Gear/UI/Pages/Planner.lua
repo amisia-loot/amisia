@@ -957,7 +957,7 @@ local function enchTip(self)
     GameTooltip:Show()
 end
 
--- The menu of a square: the enchantments that fit, the best first (a click sets the map target to the recipe's trainer or vendor, Shift links it).
+-- The menu of a square: the enchantments that fit with their stats and what they bring, the best first (the mouse shows source, reagents and crafters, a click sets the map target to the recipe's trainer or vendor, Shift links it).
 local function enchMenu(self)
     local ench = self.data
     if not ench then return end
@@ -966,7 +966,10 @@ local function enchMenu(self)
     for i = 1, math.min(PL.ENCH_ROWS, #ench.list) do
         local row = ench.list[i]
         local gain = row.later and L["ab %d"]:format(row.later) or E.GainText(row)
-        out[#out + 1] = { gain ~= "" and ("%s  %s"):format(row.name, gain) or row.name, function() E.Click(row) end }
+        local text = E.ShortName(row.id)
+        if row.text ~= "" then text = ("%s (%s)"):format(text, row.text) end
+        if gain ~= "" then text = ("%s  %s%s|r"):format(text, row.later and T.GREY or T.GREEN, gain) end
+        out[#out + 1] = { text, function() E.Click(row) end, enter = function(b) E.Tooltip(b, row) end }
     end
     if #out == 0 then
         ns.msg(ench.current and L["Du hast schon die beste."] or L["Keine passende Verzauberung bringt dir etwas."])

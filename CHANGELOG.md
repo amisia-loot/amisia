@@ -5,6 +5,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): the enchantment menu shows whole names, the stats and the gain (F-128)
+
+    Long names were cut off and took the gain with them. A line now reads "Superior Intellect (+9 Intellect)" with the gain in green,
+    and the mouse on it shows source, reagents and who in the guild can do it. Every small menu is now as wide as its longest line.
+
 ## [v2.167.1](https://github.com/amisia-loot/amisia/releases/tag/v2.167.1) (2026-12-24)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.167.0...v2.167.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

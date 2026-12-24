@@ -1813,7 +1813,7 @@ local function levelAbove(w)
     return math.min(9000, math.max(top:GetFrameLevel() or 1, w:GetFrameLevel() or 1) + 520), top
 end
 
--- A small popup menu under owner; a click runs the entry and closes it; leaving it for two seconds or Escape closes it too. entries: { text, fn, tip = "...", tipTitle = "..." }; without fn a grey line, head = true a gold head line. opts.width: wider than T.MENU.W.
+-- A small popup menu under owner; a click runs the entry and closes it; leaving it for two seconds or Escape closes it too. entries: { text, fn, tip = "...", tipTitle = "..." }; enter = function(row) shows its own tooltip instead of tip; without fn a grey line, head = true a gold head line. As wide as its longest line, T.MENU.W (or opts.width) to T.MENU.MAX_W.
 local menu
 function W.Menu(owner, entries, opts)
     local M = T.MENU
@@ -1856,24 +1856,29 @@ function W.Menu(owner, entries, opts)
             b.hl:SetBlendMode("ADD")
             menu.buttons[i] = b
         end
-        b:SetSize(width - (M.W - M.ROW_W), M.ROW_H)
-        b.label:SetWidth(width - (M.W - M.LABEL_W))
         local fn = e[2]
         b.label:SetText(e.head and (T.LABEL .. e[1] .. "|r") or (fn and e[1]) or (T.GREY .. e[1] .. "|r"))
+        local full = b.label.GetUnboundedStringWidth and b.label:GetUnboundedStringWidth() or b.label:GetStringWidth() or 0
+        width = math.max(width, math.min(M.MAX_W, math.ceil(full) + 1 + M.W - M.LABEL_W))
         b.hl:SetShown(fn ~= nil)
         b:SetScript("OnClick", fn and function()
             menu:Hide()
             fn()
         end or nil)
         -- e.tip: a line of explanation on hover
-        b:SetScript("OnEnter", e.tip and function(self)
+        b:SetScript("OnEnter", e.enter or e.tip and function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(e.tipTitle or e[1])
             GameTooltip:AddLine(e.tip, 1, 1, 1, true)
             GameTooltip:Show()
         end or nil)
-        b:SetScript("OnLeave", e.tip and function() GameTooltip:Hide() end or nil)
+        b:SetScript("OnLeave", (e.enter or e.tip) and function() GameTooltip:Hide() end or nil)
         b:Show()
+    end
+    for i = 1, #entries do
+        local b = menu.buttons[i]
+        b:SetSize(width - (M.W - M.ROW_W), M.ROW_H)
+        b.label:SetWidth(width - (M.W - M.LABEL_W))
     end
     for i = #entries + 1, #menu.buttons do menu.buttons[i]:Hide() end
     menu:SetSize(width, 2 * M.PAD + #entries * M.ROW_H)

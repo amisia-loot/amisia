@@ -3105,6 +3105,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du als Zauberer oder Heiler das Quadrat neben deiner Einhandwaffe anklickst, dann steht Zauberkraft bzw. Heilkraft oben, und weder "Oberster Zauberer" noch Feurige Waffe oder Stahlwaffenkette steht in der Liste.
 - Prüfung: Wenn das getragene Item verzaubert ist, dann steht der Name der Verzauberung oben, und jede Zeile darunter zeigt den Gewinn gegen diese; ist nichts besser, steht dort "Du hast schon die beste".
+- Prüfung: Wenn du das Quadrat über deiner Schildhand anklickst, dann steht jede Zeile ganz da, ohne "...": Name ohne "Schildhand - ", die Werte in Klammern und dahinter grün der Gewinn.
 - Prüfung: Wenn du mit der Maus über eine Zeile fährst, dann nennt der Tooltip Quelle, Mindeststufe, Reagenzien mit der Zahl in deinen Taschen und die Gildenmitglieder, die das Rezept kennen.
 - Prüfung: Wenn du einen Slot ohne mögliche Verzauberung wählst (Ring, Schmuck, Hals), dann gibt es keinen Abschnitt "Verzauberung".
 - Prüfung: Wenn du mit Alt + Rechtsklick die Karte eines Slots am Charakterfenster öffnest, dann steht oben die Zeile "Verzauberung: ..."; ein Klick darauf öffnet das Fenster Ausrüstungsziele auf diesem Slot.
