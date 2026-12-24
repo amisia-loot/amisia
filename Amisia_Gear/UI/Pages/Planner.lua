@@ -475,7 +475,7 @@ local function listRows(res, o, chosen, lo, hi)
     for _, e in ipairs(rows) do
         -- a link or id becomes the chosen slot's pick (refused with the reason when it does not fit); whether it is the pick now is read here, in the plan's scope (a row filled later while scrolling is outside it)
         if e.id then
-            e.pickSlot = e.linkRow and chosen or (e.allView and e.slotKey) or pickSlot(e.slotKey, chosen)
+            e.pickSlot = e.linkRow and chosen or ((e.allView or e.exact) and e.slotKey) or pickSlot(e.slotKey, chosen)
             e.ownPick = ns.BisPick(e.pickSlot) == e.id
         end
     end
@@ -696,11 +696,11 @@ local function fillEnchRow(r, e)
     local E, row, goal = ns.Enchants, e.enchRow, e.enchGoal
     hideItemParts(r)
     r.frame:Show()
-    r.icon:SetTexture(E.Icon(row.id) or DK.QUESTION)
+    r.icon:SetTexture(E.Icon(row.id, row.sources) or DK.QUESTION)
     local c = row.worn and PL.STATE_COLOR.done or (row.scored and W.GOLD) or PL.STATE_COLOR.todo
     DK.setRing(r.frame, c[1], c[2], c[3])
     local own = not goal and E.Goal(e.slot) == row.id
-    r.name:SetText((own and DK.ownMark() or "") .. E.ShortName(row.id))
+    r.name:SetText((own and DK.ownMark() or "") .. row.short)
     local does = row.text == "" and E.Describe(row) or nil
     if goal then
         local who = E.Crafters(row)
@@ -745,10 +745,10 @@ local function fillEnchPick(r, e)
         return
     end
     r.frame:Show()
-    r.icon:SetTexture(ns.Enchants.Icon(row.id) or DK.QUESTION)
+    r.icon:SetTexture(ns.Enchants.Icon(row.id, row.sources) or DK.QUESTION)
     local c = row.worn and PL.STATE_COLOR.done or PL.STATE_COLOR.bag
     DK.setRing(r.frame, c[1], c[2], c[3])
-    r.name:SetText(DK.ownMark() .. L["Deine Wahl: %s"]:format(ns.Enchants.ShortName(row.id)))
+    r.name:SetText(DK.ownMark() .. L["Deine Wahl: %s"]:format(row.short))
     r.sub:SetText(row.worn and (CHECK .. GREEN .. L["Auf deinem Item."] .. "|r") or (T.ORANGE .. L["Fehlt noch."] .. "|r " .. GREY .. row.text .. "|r"))
     r.del:Show()
     r.sel:Show()
@@ -771,7 +771,7 @@ local function fillEnchItem(r, ench)
     if not cur then
         r.sub:SetText(T.RED .. L["Noch keine Verzauberung"] .. "|r")
     else
-        local name = ns.Enchants.ShortName(cur.id)
+        local name = cur.short
         r.sub:SetText(CHECK .. GREEN .. (cur.text ~= "" and ("%s (%s)"):format(name, cur.text) or name) .. "|r")
     end
 end
@@ -787,6 +787,8 @@ local function fillRow(r, e)
     r.sel:Hide()
     r.del:Hide()
     r.take:Hide()
+    r.take:SetEnabled(true)
+    r.take:SetAlpha(1)
     r.srcBtn:Show()
     if e.pickRow then
         local right = PL.END
@@ -859,6 +861,10 @@ local function fillRow(r, e)
         r.sub:SetText(GREY .. lv .. L["%d von %d Teilen hast du"]:format(s.have, s.total) .. "|r")
         r.take:SetShown(s.map ~= nil)
         r.srcBtn:SetShown(s.map == nil)
+        -- a set for the level cap on a lower level: half of it could not be worn, the picks beside it would go
+        local ok = s.map ~= nil and o ~= nil and o.level >= s.level
+        r.take:SetEnabled(ok)
+        r.take:SetAlpha(ok and 1 or PL.OFF_ALPHA)
         if e.open then r.sel:Show() end
         return
     end
@@ -934,6 +940,7 @@ end
 local function rowClick(self, button)
     local e = self.item
     if not e or e.note or e.header or e.wishHead or e.enchHead or e.enchItem then return end
+    if e.enchRow and button == "RightButton" then return end
     if e.enchGoal then
         enchSlot, enchMats = e.slot, false
         state().planSlot = e.slot
@@ -999,6 +1006,19 @@ local function rowClick(self, button)
     local ok, why = ns.BisSetPick(slot, (ns.BisPick(slot) ~= e.id) and e.id or nil)
     if not ok and why then ns.msg(why) end
     if ok and e.linkRow then query = "" ns.Refresh() end
+end
+
+-- "Übernehmen" of a simulation's set: the picks are per spec, so one of another spec asks first and changes to it.
+local function takeSet(s)
+    local function apply() ns.GearTemplates.Apply(s.map, true, s.name) end
+    local o = ns.BisOpts()
+    local sp = s.spec and s.spec ~= o.spec and Gear.SpecInfo(o.class, s.spec)
+    if not sp then return apply() end
+    W.Confirm(L["Vorlage übernehmen"], L["\"%s\" ist für %s. Die Spezialisierung im Planer dorthin wechseln und das Set übernehmen?"]:format(s.name, L[sp.name]),
+        L["Übernehmen"], ns.BisPlanBound(function()
+            ns.BisSetSpec(s.spec)
+            apply()
+        end))
 end
 
 local function buildRow(r)
@@ -1094,7 +1114,7 @@ local function buildRow(r)
     r.take = W.Link(r, L["Übernehmen"], inPlan(function(self)
         local e = self:GetParent().item
         if e and e.pickRow and self.id then ns.BisSetPick(e.slot, self.id) end
-        if e and e.set and e.set.map then ns.GearTemplates.Apply(e.set.map, true, e.set.name) end
+        if e and e.set and e.set.map then takeSet(e.set) end
     end))
     W.FitChip(r.take)
     r.take:SetPoint("RIGHT", -(starX + T.RESET + PL.END), 0)
@@ -1108,12 +1128,16 @@ end
 -- The doll's enchant squares (Gear/Enchants.lua: the worn item's enchantment and what fits it)
 
 local enchKey, enchBy
+local function enchStamp()
+    local E = ns.Enchants
+    local links = { tostring(ns.BisStamp()), E and E.BagStamp() or "" }
+    for _, sl in ipairs(Gear.SLOTS) do links[#links + 1] = tostring(DK.wornLink(sl.key)) end
+    return table.concat(links, "|")
+end
 -- The enchantment data of every slot (ns.Enchants.ForSlot, false: none), read again only when what is worn or the scores change.
 local function enchAll()
     local E = ns.Enchants
-    local links = { tostring(ns.BisStamp()) }
-    for _, sl in ipairs(Gear.SLOTS) do links[#links + 1] = tostring(DK.wornLink(sl.key)) end
-    local k = table.concat(links, "|")
+    local k = enchStamp()
     if k == enchKey and enchBy then return enchBy end
     local by = {}
     local o = ns.BisOpts and ns.BisOpts() or nil
@@ -1136,7 +1160,7 @@ local function enchTip(self)
     local goal = E.GoalRow(ench, self.slot)
     if goal then
         local c = goal.worn and PL.STATE_COLOR.done or PL.STATE_COLOR.bag
-        GameTooltip:AddLine(L["Deine Wahl: %s"]:format(E.ShortName(goal.id)) .. " (" .. (goal.worn and L["angelegt"] or L["fehlt"]) .. ")", c[1], c[2], c[3], true)
+        GameTooltip:AddLine(L["Deine Wahl: %s"]:format(goal.short) .. " (" .. (goal.worn and L["angelegt"] or L["fehlt"]) .. ")", c[1], c[2], c[3], true)
     end
     local best = ench.list[1]
     if best and best.scored and not best.later then
@@ -1196,7 +1220,7 @@ local function fillEnch(q, ench, open)
         return
     end
     if ench.current then
-        q.icon:SetTexture(ns.Enchants.Icon(ench.current.id) or DK.QUESTION)
+        q.icon:SetTexture(ns.Enchants.Icon(ench.current.id, ench.current.sources) or DK.QUESTION)
         q.icon:Show()
         q.plus:Hide()
     else
@@ -2046,9 +2070,26 @@ ns.Listen("MEMBER_GEAR", function(name, status)
     if onPage() then ns.Refresh() end
 end)
 ns.BisOnOwned(function() if onPage() then ns.RefreshSoon() end end)
+-- what the enchant view shows beside the gear: reagents and scrolls in the bags, a spell's text, the guild's crafters, a worn item just enchanted
+local function enchDue() if enchSlot and onPage() then ns.RefreshSoon() end end
+ns.OnEvent("BAG_UPDATE_DELAYED", enchDue)
+ns.Listen("PROF_SPELL_LOADED", enchDue)
+ns.Listen("CRAFTERS_CHANGED", function()
+    enchKey = nil
+    enchDue()
+end)
+ns.OnEvent("UNIT_INVENTORY_CHANGED", function(unit)
+    if ns.Plain(unit) ~= "player" or not onPage() or planClass or planMember then return end
+    if enchKey and enchKey ~= enchStamp() then ns.RefreshSoon() end
+end)
 local namesDue = false
-ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
-    if namesDue or not onPage() or not (K.nameMissing() or query:find("%S")) then return end
+ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(id)
+    if ns.Enchants.NameArrived(tonumber(ns.Plain(id))) then
+        enchKey = nil
+        if onPage() then ns.RefreshSoon() end
+    end
+    if not onPage() then return end
+    if namesDue or not (K.nameMissing() or query:find("%S")) then return end
     namesDue = true
     C_Timer.After(query:find("%S") and 1 or 0.3, function()
         namesDue = false

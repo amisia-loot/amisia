@@ -140,7 +140,7 @@ local sim = Cat.Sets("sim", 1, 10)
 assert(#sim == 2 and sim[1].name == "Furor BiS" and sim[1].total == 3 and sim[1].map.HEAD == 402, "the own spec's first")
 local simPieces = Cat.Pieces(sim[1].id)
 assert(simPieces[1].id == 402 and simPieces[1].slotName == "Kopf" and simPieces[3].slotKey == "FINGER2", "each piece for its slot")
-NS.ShowPlanner("sets", "sim")
+NS.ShowPlanner("sets", "sim", "FINGER1")
 assert(has(plain(f.title:GetText()), "BiS-Sets") and f.list.items[1].set.name == "Furor BiS", f.title:GetText())
 assert(f.list.rows[1].take:IsShown(), "take it")
 local applied
@@ -149,7 +149,24 @@ NS.GearTemplates.Apply = function(map, replace, label) applied = { map, replace,
 f.list.rows[1].take:Click()
 NS.GearTemplates.Apply = oldApply
 assert(applied and applied[1].HEAD == 402 and applied[2] == true and applied[3] == "Furor BiS")
+-- a set of another spec asks and changes to it; on a lower level it cannot be taken
+local oldConfirm, asked = NS.W.Confirm, nil
+NS.W.Confirm = function(_, text, _, ok) asked = text; ok() end
+applied = nil
+NS.GearTemplates.Apply = function(map, replace, label) applied = { map, NS.BisSpec(), label } end
+f.list.rows[2].take:Click()
+NS.W.Confirm, NS.GearTemplates.Apply = oldConfirm, oldApply
+assert(has(asked, "Schutz") and applied[2] == "tank" and applied[1].CHEST == 401, tostring(asked))
+NS.BisSetSpec("dps")
+NS.Refresh()
+f.list.opts = setmetatable({ level = 40 }, { __index = f.list.opts })
+f.list:Redraw()
+assert(not f.list.rows[1].take:IsEnabled(), "not below the set's level")
+NS.Refresh()
+assert(f.list.rows[1].take:IsEnabled())
 f.list.rows[1]:Click()
+-- the second ring is the second one's pick, whatever slot is chosen
+for _, e in ipairs(f.list.items) do if e.slotName and e.id == 990002 then assert(e.pickSlot == "FINGER2", tostring(e.pickSlot)) end end
 assert(f.list.items[2].piece and f.list.items[2].id == 402 and has(plain(f.list.rows[2].sub:GetText()), "Kopf"), "opened: the pieces with their slot")
 NS.ShowPlanner("sets", "raid")
 for _, r in ipairs(f.list.rows) do assert(not (r:IsShown() and r.take:IsShown()), "only the simulation's") end

@@ -121,7 +121,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du im Ausrüstungsplaner links "BiS-Sets" anklickst, dann stehen rechts die Sets deiner Klasse, die deiner Spezialisierung zuerst; als Schattenpriester "Schatten BiS" und "Schatten Pre-BiS".
 - Prüfung: Wenn du ein Set anklickst, dann stehen darunter seine Teile mit Platz, Quelle und Zuwachs; bei "Schatten BiS" ist kein Platz leer.
-- Prüfung: Wenn du "Übernehmen" anklickst und schon eigene Wahlen hast, dann fragt Amisia erst; danach trägt das Modell das Set.
+- Prüfung: Wenn du "Übernehmen" anklickst und schon eigene Wahlen hast, dann fragt Amisia erst; danach trägt das Modell das Set. Bei einem Set einer anderen Spezialisierung fragt sie, ob der Planer dorthin wechseln soll; unter Stufe 60 ist der Knopf grau.
 - Prüfung: Wenn du oben eine andere Klasse wählst, dann zeigt "BiS-Sets" deren Sets.
 - Notiz: DECISIONS D-275. Für Heiler hat die Simulation wenig: Priester und Paladin je ein Pre-BiS-Set, Schamane und Druide Wiederherstellung keins.
 

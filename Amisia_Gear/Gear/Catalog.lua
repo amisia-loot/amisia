@@ -216,7 +216,7 @@ function C.Pieces(sid, o)
         out[i] = entry(id, o)
         if s.cat == "sim" then
             -- each piece stands for its slot (the second ring stays the second one)
-            out[i].slotKey, out[i].slotName = s.slots[i], ns.BIS_SLOT_NAME[s.slots[i]]
+            out[i].slotKey, out[i].exact, out[i].slotName = s.slots[i], true, ns.BIS_SLOT_NAME[s.slots[i]]
         elseif s.slots then
             out[i].slotKey = out[i].slotKey or s.slots[i]
         end

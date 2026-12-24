@@ -56,13 +56,22 @@ function E.OfLink(link)
     return id and id > 0 and id or nil
 end
 
+-- Item names the client had not loaded: each is waited for once a session (E.NameArrived: whether the answer for id was one of them).
+local waits = {}
 local function itemName(id)
     local f = C_Item and C_Item.GetItemInfo
     local name = f and ns.Plain((f(id)))
     if type(name) == "string" and name ~= "" then return name end
     local g = C_Item and C_Item.GetItemNameByID
     name = g and ns.Plain(g(id))
-    return type(name) == "string" and name ~= "" and name or nil
+    if type(name) == "string" and name ~= "" then return name end
+    if waits[id] == nil then waits[id] = true end
+    return nil
+end
+function E.NameArrived(id)
+    if not waits[id] then return false end
+    waits[id] = false
+    return true
 end
 
 local function sourceName(s)
@@ -71,9 +80,11 @@ local function sourceName(s)
 end
 
 -- The name of an enchantment: its recipe's or item's name from the client, else the English name of the data, else "Verzauberung <id>".
-function E.Name(id)
+-- list: the sources to name it by. One enchantment can have a recipe per slot with a name of its own ("Boots - Greater Agility" and
+-- "Gloves - Agility" are both +7), so a slot's rows pass the ones that fit its item.
+function E.Name(id, list)
     local d = data()
-    local list = d and d.src[id] or {}
+    list = list or d and d.src[id] or {}
     for _, kind in ipairs({ "r", "i" }) do
         for _, s in ipairs(list) do
             if s.kind == kind then
@@ -88,19 +99,20 @@ function E.Name(id)
 end
 
 -- The name without the slot an enchanting recipe puts before it ("Schildhand - Weisheit"), for a list that stands at that slot.
-function E.ShortName(id)
+function E.ShortName(id, list)
     local d = data()
-    local name = E.Name(id)
-    for _, s in ipairs(d and d.src[id] or {}) do
+    list = list or d and d.src[id] or {}
+    local name = E.Name(id, list)
+    for _, s in ipairs(list) do
         if s.kind == "r" and s.skill == 333 then return name:match("^.- %- (.+)$") or name end
     end
     return name
 end
 
--- The icon of an enchantment (the planner's enchant square, F-149): its recipe's spell icon or its item's icon, recipes first; nil when none.
-function E.Icon(id)
+-- The icon of an enchantment (the planner's enchant square, F-149): its recipe's spell icon or its item's icon, recipes first; nil when none. list as in E.Name.
+function E.Icon(id, list)
     local d = data()
-    local list = d and d.src[id] or {}
+    list = list or d and d.src[id] or {}
     for _, kind in ipairs({ "r", "i" }) do
         for _, s in ipairs(list) do
             if s.kind == kind then
@@ -187,6 +199,21 @@ local function obtainable(s)
     return ns.Prof ~= nil and ns.Prof.Count(s.id) > 0 or false
 end
 
+-- The bags' counts of the items one cannot have yet: with them the data of a slot changes (obtainable above).
+function E.BagStamp()
+    local d = data()
+    if not d or not ns.Prof then return "" end
+    if not d.later then
+        d.later = {}
+        for _, list in pairs(d.src) do
+            for _, s in ipairs(list) do if s.notYet and s.kind == "i" then d.later[#d.later + 1] = s.id end end
+        end
+    end
+    local n = 0
+    for _, id in ipairs(d.later) do if ns.Prof.Count(id) > 0 then n = n + id end end
+    return tostring(n)
+end
+
 -- Whether a spec fights with spells: what only a weapon's own strikes do is nothing to it.
 local function castsOnly(opts)
     local sp = opts and opts.class and Gear.SpecInfo(opts.class, opts.spec)
@@ -226,7 +253,13 @@ function E.ForSlot(slotKey, opts)
     end
     local cur = curId and statsOf(curId) or {}
     local out = { slotKey = slotKey, link = link, list = {}, all = {}, better = false }
-    if curId then out.current = { id = curId, name = E.Name(curId), text = E.Text(curId) } end
+    if curId then
+        local own = {}
+        for _, s in ipairs(d.src[curId] or {}) do if fits(s, classID, subID, loc) then own[#own + 1] = s end end
+        if #own == 0 then own = nil end
+        out.current = { id = curId, name = E.Name(curId, own), short = E.ShortName(curId, own), text = E.Text(curId), sources = own }
+    end
+    local goal = E.Goal(slotKey, opts and opts.spec)
     local any = false
     local caster = castsOnly(opts)
     for id, list in pairs(d.src) do
@@ -234,7 +267,7 @@ function E.ForSlot(slotKey, opts)
         local e = d.ench[id]
         local idle = caster and e.strike and next(e.stats) == nil
         for _, s in ipairs(list) do
-            if fits(s, classID, subID, loc) and (id == curId or obtainable(s)) then ok[#ok + 1] = s end
+            if fits(s, classID, subID, loc) and (id == curId or id == goal or obtainable(s)) then ok[#ok + 1] = s end
         end
         if #ok > 0 and (e.ilvl == 0 or not ilvl or ilvl >= e.ilvl) then
             any = true
@@ -251,7 +284,7 @@ function E.ForSlot(slotKey, opts)
                 if lo and lo > level then later = lo end
             end
             local gain = total or score
-            local row = { id = id, name = E.Name(id), text = E.Text(id), total = total, score = score, fx = e.fx, worth = st.FXAP or st.FXSP, unit = st.FXAP and "AP" or "SP",
+            local row = { id = id, name = E.Name(id, ok), short = E.ShortName(id, ok), text = E.Text(id), total = total, score = score, fx = e.fx, worth = st.FXAP or st.FXSP, unit = st.FXAP and "AP" or "SP",
                 later = later, sources = ok, worn = id == curId or nil }
             out.all[#out.all + 1] = row
             if not row.worn and not idle then
@@ -322,12 +355,16 @@ function E.GoalRow(ench, slotKey)
     return nil
 end
 
--- What a row's enchantment takes: the finished item when it lies in the bags or nothing else is known, else its recipe's reagents; { { item, n } } or nil.
-local function needs(row)
+-- What a row's enchantment takes: the finished item when one lies in the bags (used: how many other goals took already) or nothing
+-- else is known, else its recipe's reagents; { { item, n } } or nil.
+local function needs(row, used)
     local item, list
     for _, s in ipairs(row.sources) do
         if s.kind == "i" then
-            if ns.Prof and ns.Prof.Count(s.id) > 0 then return { { s.id, 1 } } end
+            if ns.Prof and ns.Prof.Count(s.id) > (used[s.id] or 0) then
+                used[s.id] = (used[s.id] or 0) + 1
+                return { { s.id, 1 } }
+            end
             item = item or s.id
         elseif not list and ns.Prof then
             list = ns.Prof.Reagents(s.id)
@@ -339,7 +376,7 @@ end
 -- The goals of every slot (by: { [slot] = E.ForSlot's data }) and what the ones not yet on their item take together:
 -- goals = { { slot, name, row, unknown } }, mats = { { id, need, have, names } } (the missing ones first), todo = how many goals are missing.
 function E.Plan(by)
-    local goals, mats, at, todo = {}, {}, {}, 0
+    local goals, mats, at, used, todo = {}, {}, {}, {}, 0
     for _, sl in ipairs(Gear.SLOTS) do
         local row = E.GoalRow(by[sl.key], sl.key)
         if row then
@@ -347,7 +384,7 @@ function E.Plan(by)
             goals[#goals + 1] = g
             if not row.worn then
                 todo = todo + 1
-                local list = needs(row)
+                local list = needs(row, used)
                 g.unknown = list == nil or nil
                 for _, r in ipairs(list or {}) do
                     local m = at[r[1]]

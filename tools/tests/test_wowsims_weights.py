@@ -308,14 +308,14 @@ def test_the_class_limits_are_masks_as_the_clients():
 
 
 def test_names_go_to_the_simulations_own_database_first():
-    own = {'soulforge_spaulders': [226969], 'wildstalkers_spaulders': [273902, 280897], 'twin': [5, 6]}
-    levels = {226969: 65, 273902: 60, 280897: 70}
+    own = {'soulforge_spaulders': [226969], 'wildstalkers_spaulders': [273902, 280897], 'spiritcaller_leggings': [273932, 280954], 'twin': [5, 6]}
+    levels = {226969: 65, 273902: 60, 280897: 70, 273932: 60, 280954: 72}
     slugs = {'soulforge_spaulders': [226969, 22093]}
     text = ('head soulforge_spaulders_ilvl65 + arcanum\nshoulder wildstalkers_spaulders_ilvl65\nfeet wildstalkers_spaulders_ilvl60\n'
-            'hands twin\nfinger1 brilliant_watchers_signet_ilvl65\nneck horn_of_veho + necklace_deflection\n')
+            'legs spiritcaller_leggings_ilvl65\nhands twin\nfinger1 brilliant_watchers_signet_ilvl65\nneck horn_of_veho + necklace_deflection\n')
     items, missing = ws.parse_gear_siml(text, slugs, (), {}, own, levels)
-    # an item level that is gone: the nearest, of two the higher; a name of two items stays open; renamed items by hand
-    assert items == {'HEAD': 226969, 'SHOULDER': 280897, 'FEET': 273902, 'FINGER1': 275982, 'NECK': 275736}
+    # an item level that is gone: the next higher (the raid's), also when the lower is nearer; a name of two items stays open; renamed items by hand
+    assert items == {'HEAD': 226969, 'SHOULDER': 280897, 'FEET': 273902, 'LEGS': 280954, 'FINGER1': 275982, 'NECK': 275736}
     assert missing == ['hands twin']
 
 

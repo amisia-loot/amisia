@@ -507,9 +507,12 @@ def _own_item(item, own, levels, known):
     if not ids and tail:
         ids, n = own.get(tail.group(1)) or [], int(tail.group(3))
         if tail.group(2):
-            if len(ids) > 1 and all(i in levels for i in ids):
-                near = min(ids, key=lambda i: (abs(levels[i] - n), -levels[i]))
-                ids = [i for i in ids if levels[i] == levels[near]]
+            if len(ids) > 1 and all(i in levels for i in ids) and not any(levels[i] == n for i in ids):
+                # the client raised the raid's items (65 -> 70, 72) and lowered none: the next higher level, else the highest
+                goal = min([levels[i] for i in ids if levels[i] > n] or [max(levels[i] for i in ids)])
+                ids = [i for i in ids if levels[i] == goal]
+            elif len(ids) > 1:
+                ids = [i for i in ids if levels.get(i) == n]
         else:
             ids = [i for i in ids if i == n]
     if len(ids) > 1:
@@ -530,8 +533,8 @@ def parse_gear_siml(text, slugs, known=(), levels=None, own=None, own_levels=Non
     takes the one in known (the planner's items), then the one of the highest item level, else it stays unresolved.
     A random suffix (`of_magic`) is dropped:
     the planner picks the item. own, own_levels: the slugs and item levels of the simulation's own database, which wrote the
-    names: asked first, with an item level that is no longer there going to the nearest one, of two the higher
-    (Wildstalker's Spaulders `_ilvl65`, today 60 and 70: the raid's)."""
+    names: asked first, with an item level that is no longer there going to the next higher one
+    (Wildstalker's Spaulders `_ilvl65`, today 60 and 70: the raid's, which the client raised)."""
     out, missing = {}, []
     known = set(known or ())
     levels = levels or {}
@@ -600,7 +603,11 @@ def load_sets(base=WOWSIMS_CACHE, names=None, known=(), levels=None, quiet=False
             continue
         with open(path, encoding='utf-8') as fh:
             text = fh.read()
-        for label, group, rel, var in parse_gear_presets(text):
+        presets = parse_gear_presets(text)
+        calls = len(re.findall(r'makePresetGear\(', _uncommented(text)))
+        if len(presets) < calls and not quiet:
+            log(f'WoWSims {folder}: {calls} makePresetGear calls, only {len(presets)} read: the file writes them in a new way')
+        for label, group, rel, var in presets:
             key = (label, group)
             shown = label + (f' [{group}]' if group else '')
             if key not in labels:

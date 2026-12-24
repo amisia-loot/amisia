@@ -98,6 +98,40 @@ E.SetGoal("CHEST", 42)
 E.SetGoal("WRIST", nil)
 local _, mats, todo = E.Plan({ CHEST = E.ForSlot("CHEST") })
 assert(todo == 1 and #mats == 1 and mats[1].id == 5001 and mats[1].have == 1, "the scroll itself")
+-- one scroll serves one slot: the second goal takes its reagents
+E.SetGoal("CHEST", 42)
+local both = E.ForSlot("CHEST")
+for _, r in ipairs(both.all) do if r.id == 42 then r.sources[2] = { kind = "r", id = 103, skill = 333, level = 1, enchant = 42 } end end
+local keep = NS.Enchants.Goal
+E.Goal = function(slot) return (slot == "CHEST" or slot == "WRIST") and 42 or nil end
+_, mats, todo = E.Plan({ CHEST = both, WRIST = both })
+E.Goal = keep
+assert(todo == 2 and #mats == 2 and mats[1].id == 7001 and mats[1].need == 3 and mats[2].id == 5001 and mats[2].need == 1, "one scroll, one set of reagents")
+-- one enchantment, a recipe per slot with a name of its own: each slot by its own
+NS.ENCHANT = { build = "test2", built = "test2", E = { [41] = "STRENGTH=5|0|0|Strength +5" },
+    S = { "r:101:41:333:150:4:CHEST:", "r:103:41:333:200:4:WRIST:" } }
+local spellName = NS.Prof.SpellName
+NS.Prof.SpellName = function(id) return ({ [101] = "Brust - Stärke", [103] = "Armschiene - Große Stärke" })[id] end
+NS.BisBump()
+local w, c5 = E.ForSlot("WRIST"), E.ForSlot("CHEST")
+assert(w.all[1].name == "Armschiene - Große Stärke" and w.all[1].short == "Große Stärke" and c5.all[1].short == "Stärke", w.all[1].name)
+-- the worn one too
+STUB.worn[9] = wrist:gsub("item:406:%d*:", "item:406:41:")
+assert(E.ForSlot("WRIST").current.short == "Große Stärke", "the worn one by its slot's recipe")
+STUB.worn[9] = wrist
+NS.Prof.SpellName = spellName
+-- a right click chooses nothing; materials in the bags show at once
+E.SetGoal("CHEST", nil)
+NS.ShowPlanner("enchant", nil, "CHEST")
+at(41).scripts.OnClick(at(41), "RightButton")
+assert(E.Goal("CHEST") == nil, "the right button does nothing")
+at(41):Click()
+f.enchMats:Click()
+assert(plain(list.rows[2].gain:GetText()) == "1/2", plain(list.rows[2].gain:GetText()))
+bag[7001] = 2
+STUB.fire("BAG_UPDATE_DELAYED"); STUB.tick(0.5)
+assert(list.items[2].mat.have == 2 or list.items[3].mat.have == 2, "counted anew")
+
 -- a goal that does not fit the item: kept, not shown
 E.SetGoal("CHEST", 60)
 assert(E.GoalRow(E.ForSlot("CHEST"), "CHEST") == nil and E.Goal("CHEST") == 60)
