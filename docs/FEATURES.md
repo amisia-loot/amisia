@@ -116,14 +116,23 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-364 Eine Verzauberung als Ziel wählen, mit Materialliste
+- Version: 2.168.0
+- Status: gebaut
+- Prüfung: Wenn du in der Verzauberungsliste eines Platzes eine Zeile anklickst, dann steht sie oben als "Deine Wahl" und bleibt es nach `/reload`; ein zweiter Klick oder das rote X hebt sie auf.
+- Prüfung: Wenn die gewählte Verzauberung noch fehlt, dann ist der Rand des kleinen Quadrats am Modell gelb; ist sie auf dem Item, grün.
+- Prüfung: Wenn du "Materialien" anklickst, dann stehen dort die Reagenzien aller gewählten, noch fehlenden Verzauberungen zusammengezählt mit "hast/brauchst", darunter die gewählten mit den Gildenmitgliedern, die sie können.
+- Prüfung: Wenn du das Symbol rechts in einer Zeile anklickst, dann zeigt Amisia die Quelle auf der Karte.
+- Notiz: Spec `docs/specs/2026-12-24-verzauberung-waehlen.md`, freigegeben 2026-12-24; DECISIONS D-274.
+
 ### F-363 Verzauberungen als Liste im Ausrüstungsplaner
 - Version: 2.168.0
 - Status: gebaut
 - Prüfung: Wenn du im Ausrüstungsplaner das kleine Quadrat über deiner Waffe (oder neben einem Platz) anklickst, dann stehen rechts statt der Items alle Verzauberungen für dieses Item: oben dein Item mit seiner Verzauberung, dann "Empfohlen", dann "Weitere für dieses Item". Ein zweiter Klick oder "Zurück zu den Items" zeigt wieder die Items.
 - Prüfung: Wenn du als Zauberer eine Einhandwaffe trägst, dann steht unter "Empfohlen" Zauberkraft mit "+30 Zaubermacht"; ist sie schon drauf, steht sie auch da, mit grünem "angelegt".
 - Prüfung: Wenn du mit der Maus über eine Zeile fährst, dann nennt der Tooltip Werte, Wirkung, Gewinn, Rezept, Reagenzien mit Symbol und "hast/brauchst" und wer in der Gilde sie kann.
-- Prüfung: Wenn du eine Zeile anklickst, dann zeigt Amisia die Quelle des Rezepts auf der Karte; Shift-Klick setzt den Link in den Chat.
-- Notiz: DECISIONS D-273. Eine Verzauberung als eigenes Ziel wählen: Entwurf `docs/specs/2026-12-24-verzauberung-waehlen.md`.
+- Prüfung: Wenn du eine Zeile mit Shift anklickst, dann steht ihr Link im Chat.
+- Notiz: DECISIONS D-273. Eine Verzauberung als eigenes Ziel wählen: F-364.
 
 ### F-362 Raid-Check: Icons der Fläschchen, Elixiere und des Essens
 - Version: 2.167.1

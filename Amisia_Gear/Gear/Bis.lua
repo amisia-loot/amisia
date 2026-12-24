@@ -132,6 +132,8 @@ local function cleanChar(c)
     if c.class ~= nil and type(c.class) ~= "string" then c.class = nil end
     if c.plan ~= nil and not ns.BIS_PLANS[c.plan] then c.plan = "auto" end
     c.pick = cleanPicks(c.pick)
+    -- the chosen enchantments (F-364): the same shape, enchantment ids
+    c.ench = cleanPicks(c.ench)
 end
 
 -- The plans of other classes (F-257, D-188): { [CLASS] = { spec, plan, pick } } for every character of the account; unknown entries go.

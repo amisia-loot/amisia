@@ -12,6 +12,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     and how many in the guild can do it; the mouse shows the effect, the recipe and the reagents you have. The one you wear is listed too:
     Spell Power +30 looked as if it was missing.
 
+- feat(gear): choose an enchantment as your goal for a slot, with a list of the materials (F-364)
+
+    A click on a line of the enchantment list makes it your choice for that slot, a second click lifts it. The small square turns yellow while it is
+    missing and green once it is on the item. "Materials" adds up the reagents of everything you chose, with what you have, and names
+    who in the guild can do it. The symbol on the right of a line shows its source on the map.
+
 - fix(ui): small menus are as wide as their longest line
 
     Long entries were cut off with "...", and what stood after them was lost.

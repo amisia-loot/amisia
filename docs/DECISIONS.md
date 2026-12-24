@@ -7888,3 +7888,12 @@ mir anzeigen"; F-363, ergänzt D-80 und D-269)
   (D-269), bleibt draußen. Karte und Ziele-Fenster schlagen weiter nur Empfohlenes vor.
 - **Kleine Menüs** sind überall so breit wie ihre längste Zeile (`T.MENU.MAX_W`), damit nichts abgeschnitten wird.
 **Durchgesetzt durch:** `tests/test_enchants.lua`, `tests/test_gear_planner.lua`, `tests/test_enchant_available.lua`.
+
+## D-274 Eine Verzauberung ist ein Ziel je Platz, zählt aber nicht in der Wertung
+**Datum:** 2026-12-24 (Nutzer: "alles, was es momentan gibt, soll ich auch auswählen können", "Können wir das auch machen?"; F-364, Spec
+`docs/specs/2026-12-24-verzauberung-waehlen.md`)
+- **Bedienung wie bei Items:** Klick wählt, noch ein Klick oder das X hebt auf. Die Karte öffnet das Symbol rechts, Shift-Klick den Link.
+- **Gespeichert je Charakter und Spezialisierung** (`bis.chars[<Name>].ench`), nur die Nummer. Passt sie nicht zum angelegten Item, bleibt sie gespeichert und wird nicht gezeigt.
+- **Nicht in der Wertung:** der Planer vergleicht Items ohne Verzauberung; eine Wahl auf nur einem Item würde den Vergleich verfälschen.
+- **Materialien:** Reagenzien aller fehlenden zusammen, mit Tasche und Bank; liegt die fertige Rolle in der Tasche, zählt die. Nichts wird gesendet, niemand gefragt.
+**Durchgesetzt durch:** `tests/test_enchant_goals.lua`.

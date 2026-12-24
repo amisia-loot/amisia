@@ -108,7 +108,7 @@ local function row(id) for i, e in ipairs(list.items) do if e.enchRow and e.ench
 assert(plain(page.title:GetText()) == "Verzauberung: Brust" and page.enchBack:IsShown() and not page.lo:IsShown(), "the head of the view")
 assert(list.items[1].enchItem and has(plain(list.rows[1].sub:GetText()), "Intellect +2 (+2 Intelligenz)"), "the item and what is on it: " .. tostring(list.rows[1].sub:GetText()))
 local r41, e41, at41 = row(41)
-assert(at41 == 3 and plain(r41.name:GetText()) == "Strength +5" and has(plain(r41.sub:GetText()), "+5 Stärke · ") and has(plain(r41.gain:GetText()), "+"), "name, stats, gain: " .. plain(r41.name:GetText()))
+assert(at41 == 4 and plain(r41.name:GetText()) == "Strength +5" and has(plain(r41.sub:GetText()), "+5 Stärke · ") and has(plain(r41.gain:GetText()), "+"), "name, stats, gain: " .. plain(r41.name:GetText()))
 assert(has(plain(r41.sub:GetText()), "150"), "where it comes from: " .. plain(r41.sub:GetText()))
 -- the one on it stands in the list too, as "angelegt"
 local r24, e24, at24 = row(24)
@@ -121,13 +121,13 @@ GameTooltip.AddLine = keep
 tipText = table.concat(tipText, "|")
 assert(GameTooltip:IsShown() and has(tipText, "Strength +5") and has(tipText, "Bringt dir") and has(tipText, "Rezept:"), tipText)
 r41.scripts.OnLeave(r41)
--- a click: the way to its source
+-- the profession's symbol: the way to its source
 local clicked
 local oldClick = E.Click
 E.Click = function(r) clicked = r.id end
-r41:Click()
+r41.srcBtn:Click()
 E.Click = oldClick
-assert(clicked == 41, "a click on a row")
+assert(clicked == 41, "a click on the symbol")
 -- back to the items: the link, another slot, a tab
 page.enchBack:Click()
 assert(not list.items[1].enchItem and not page.enchBack:IsShown() and page.lo:IsShown(), "items again")

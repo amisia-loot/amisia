@@ -1,6 +1,6 @@
 # Spec: Eine Verzauberung als Ziel wählen
 
-Stand: 2026-12-24 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-24 · Status: freigegeben 2026-12-24 ·
 Feature: F-364
 
 ## Ziel
@@ -12,7 +12,7 @@ Verzauberung zum Ziel eines Platzes macht, so wie heute ein Item, und man sieht,
 
 - Ein Klick auf eine Zeile der Liste (F-363) macht sie zu "Deine Wahl" für diesen Platz; ein zweiter Klick hebt sie auf. Die Zeile ist markiert, die Wahl steht oben.
 - Das Quadrat am Modell zeigt die gewählte Verzauberung: gelber Rand, solange sie fehlt, grün, wenn sie auf dem Item ist.
-- Neben der Liste steht "Materialien": alle gewählten, noch fehlenden Verzauberungen zusammen, je Reagenz "hast/brauchst" und wer in der Gilde sie kann.
+- Über der Liste steht "Materialien": alle gewählten, noch fehlenden Verzauberungen zusammen, je Reagenz "hast/brauchst" und wer in der Gilde sie kann.
 - Die Quelle auf der Karte öffnet das Berufssymbol rechts in der Zeile, der Shift-Klick bleibt der Link.
 
 ## Was es ausdrücklich nicht tut
@@ -46,8 +46,9 @@ Nichts wird gesendet oder empfangen, die Wahl ist nur auf dem eigenen Rechner.
 
 ## Offene Fragen
 
-1. Klick wählt, die Karte kommt über das Berufssymbol. Vorschlag: ja, wie bei den Items.
+Nichts.
 
 ## Entscheidungen
 
-Noch keine.
+- 2026-12-24, Nutzer: "Können wir das auch machen?" Damit gebaut wie vorgeschlagen: Klick wählt, die Karte kommt über das Symbol rechts in der Zeile.
+- Liegt die fertige Rolle in der Tasche, zählt sie statt der Reagenzien.

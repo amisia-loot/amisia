@@ -146,8 +146,8 @@ assert(handsQ.points.TOPRIGHT.rel == d.slots.HANDS and handsQ.points.TOPRIGHT.x 
 -- a click on it: the list shows the slot's enchantments, the best first; a second click the items again
 wristQ:Click()
 local list = NS.PageFrame("planner").list
-assert(list.items[1].enchItem and list.items[2].enchHead and list.items[3].enchRow.id, "the worn item, a head, the best one")
-assert(has(plain(list.rows[3].name:GetText()), "Strength +9"), "the wrist's enchantment: " .. tostring(list.rows[3].name:GetText()))
+assert(list.items[1].enchItem and list.items[2].enchPick and list.items[3].enchHead and list.items[4].enchRow.id, "the worn item, the choice, a head, the best one")
+assert(has(plain(list.rows[4].name:GetText()), "Strength +9"), "the wrist's enchantment: " .. tostring(list.rows[4].name:GetText()))
 wristQ:Click()
 assert(not list.items[1].enchItem and list.items[1].pickRow and f.title:GetText() == "Handgelenke", "items again, of that slot")
 d.slots.HEAD:Click()

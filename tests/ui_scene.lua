@@ -144,6 +144,19 @@ local BUFF_NAMES = {
     curse = "Fluch aufheben", magic = "Magiebannung", poison = "Vergiftung heilen", disease = "Krankheit heilen",
     tranq = "Einlullender Schuss", fearward = "Furchtzauberschutz", innervate = "Anregen", manatide = "Totem der Manaflut",
 }
+-- The gear planner on the main hand's enchantments: a dagger with Healing Spells +55 on it, Spell Power +30 chosen; mats: the materials.
+function S.enchanted(mats)
+    local link = STUB.item(13964, "Hexenklinge", 3)
+    local it, worn = STUB.items[13964], STUB.worn
+    it.equipLoc, it.classID, it.subclassID, it.minLevel = "INVTYPE_WEAPONMAINHAND", 2, 15, 57
+    it.stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 35, ITEM_MOD_SPELL_POWER_SHORT = 8 }
+    STUB.worn = setmetatable({ [16] = link:gsub("item:13964:%d*:", "item:13964:2505:") }, { __index = worn })
+    STUB.fire("PLAYER_EQUIPMENT_CHANGED")
+    NS.Enchants.SetGoal("MAINHAND", 2504)
+    NS.ShowPlanner("enchant", nil, "MAINHAND")
+    if mats then NS.PageFrame("planner").enchMats:Click() end
+    STUB.worn = worn
+end
 function S.lineup()
     -- the planner's lists, not the buffs (a shot of the buffs turns them on)
     if NS._lineupBuffs then NS._lineupBuffs(false) end
@@ -832,17 +845,9 @@ S.STATES = {
         NS.Set("bis.noSource", true)
         NS.ShowPlanner("suggest", nil, "MAINHAND")
     end },
-    -- the enchantments of the main hand (F-363): a dagger with Spell Power +30 on it, the spells named as the client names them
-    { page = "planner", name = "planner-enchant", open = function()
-        local link = STUB.item(13964, "Hexenklinge", 3)
-        local it, worn = STUB.items[13964], STUB.worn
-        it.equipLoc, it.classID, it.subclassID, it.minLevel = "INVTYPE_WEAPONMAINHAND", 2, 15, 57
-        it.stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 35, ITEM_MOD_SPELL_POWER_SHORT = 8 }
-        STUB.worn = setmetatable({ [16] = link:gsub("item:13964:%d*:", "item:13964:2505:") }, { __index = worn })
-        STUB.fire("PLAYER_EQUIPMENT_CHANGED")
-        NS.ShowPlanner("enchant", nil, "MAINHAND")
-        STUB.worn = worn
-    end },
+    -- the enchantments of the main hand (F-363) with one chosen, then what the chosen one still takes (F-364)
+    { page = "planner", name = "planner-enchant", open = function() S.enchanted(false) end },
+    { page = "planner", name = "planner-enchantmats", open = function() S.enchanted(true) end },
     { page = "raidlog", name = "raidlog-bench", open = function() NS.ShowRaidLog("bench") end },
     { page = "raidlog", name = "raidlog-rolls", open = function() NS.ShowRaidLog("rolls") end },
     { page = "raidlog", name = "raidlog-discord", open = function() NS.ShowRaidLog("discord") end },

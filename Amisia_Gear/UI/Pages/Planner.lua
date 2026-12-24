@@ -38,6 +38,7 @@ end
 local setCat, openSet
 local query = ""
 local enchSlot   -- the slot whose enchantments the list shows (a click on its square), nil: items
+local enchMats = false   -- in that view: the materials of all chosen enchantments instead of the slot's list
 local planClass
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 local function planned() return planClass ~= nil end
@@ -478,11 +479,11 @@ end
 
 -- The enchantments of a slot in place of the items: the worn item, what helps the spec with the worn one among it, then everything else one can have for it.
 local function enchRows(ench, slot, o)
-    local rows = { { enchItem = ench } }
+    local rows = { { enchItem = ench }, { enchPick = true, slot = slot, row = ns.Enchants.GoalRow(ench, slot) } }
     local good, rest = {}, {}
     for _, row in ipairs(ench.all) do
         local t = (row.worn or row.scored) and good or rest
-        t[#t + 1] = { enchRow = row }
+        t[#t + 1] = { enchRow = row, slot = slot }
     end
     local sp = Gear.SpecInfo(o.class, o.spec)
     rows[#rows + 1] = { enchHead = L["Empfohlen"], sub = L["Für %s, das Beste zuerst."]:format(sp and L[sp.name] or className(o.class)) }
@@ -493,6 +494,18 @@ local function enchRows(ench, slot, o)
         for _, e in ipairs(rest) do rows[#rows + 1] = e end
     end
     return rows, L["Verzauberung: %s"]:format(ns.BIS_SLOT_NAME[slot] or slot)
+end
+
+-- What the chosen enchantments of all slots still take (F-364), then the chosen ones by slot.
+local function matRows(goals, mats, todo)
+    local rows = {}
+    rows[1] = { enchHead = L["Materialien"], sub = todo == 0 and L["Nichts mehr zu besorgen."]
+        or todo == 1 and L["Für 1 gewählte Verzauberung, die noch fehlt."] or L["Für %d gewählte Verzauberungen, die noch fehlen."]:format(todo) }
+    for _, m in ipairs(mats) do rows[#rows + 1] = { mat = m } end
+    rows[#rows + 1] = { enchHead = L["Gewählt"], sub = L["Klick auf eine Zeile: die Verzauberungen dieses Platzes."] }
+    if #goals == 0 then rows[#rows + 1] = { note = L["Noch keine Verzauberung gewählt."] } end
+    for _, g in ipairs(goals) do rows[#rows + 1] = { enchGoal = g, enchRow = g.row, slot = g.slot } end
+    return rows, L["Materialien"]
 end
 
 -- A row of the list
@@ -674,16 +687,21 @@ local function fillMemberRow(r, e)
 end
 
 -- A row of the enchant view: the name, under it the stats (else what it does), where it comes from and how many of the guild can do it; the gain, the profession's symbol.
-local function fillEnchRow(r, row)
-    local E = ns.Enchants
+local function fillEnchRow(r, e)
+    local E, row, goal = ns.Enchants, e.enchRow, e.enchGoal
     hideItemParts(r)
     r.frame:Show()
     r.icon:SetTexture(E.Icon(row.id) or DK.QUESTION)
     local c = row.worn and PL.STATE_COLOR.done or (row.scored and W.GOLD) or PL.STATE_COLOR.todo
     DK.setRing(r.frame, c[1], c[2], c[3])
-    r.name:SetText(E.ShortName(row.id))
+    local own = not goal and E.Goal(e.slot) == row.id
+    r.name:SetText((own and DK.ownMark() or "") .. E.ShortName(row.id))
     local does = row.text == "" and E.Describe(row) or nil
-    if does then
+    if goal then
+        local who = E.Crafters(row)
+        r.sub:SetText(T.GOLD_TEXT .. goal.name .. "|r" .. GREY .. " · " .. (goal.unknown and L["Reagenzien unbekannt"]
+            or #who > 0 and L["Können: %s"]:format(ns.Crafters.Text(who, 2)) or E.SourceText(row)) .. "|r")
+    elseif does then
         r.sub:SetText("|cffffffff" .. does .. "|r")
     else
         local n = #E.Crafters(row)
@@ -692,6 +710,7 @@ local function fillEnchRow(r, row)
     end
     local gain = row.total or row.score or 0
     if row.worn then r.gain:SetText(GREEN .. L["angelegt"] .. "|r")
+    elseif goal then r.gain:SetText(T.ORANGE .. L["fehlt"] .. "|r")
     elseif row.scored then r.gain:SetText((row.later and GREY or GREEN) .. E.GainText(row) .. "|r")
     elseif row.fx then r.gain:SetText(GREY .. L["Effekt"] .. "|r")
     elseif gain <= (row.total and -0.05 or -0.5) then
@@ -699,8 +718,43 @@ local function fillEnchRow(r, row)
     end
     local s = row.sources[1]
     local art = s.kind == "r" and ns.Prof and ns.Prof.ICONS and ns.Prof.ICONS[ns.Prof.Key(s.skill) or ""]
-    setArt(r.src, art and { file = art, coords = PL.ICON_COORDS } or nil)
-    if row.worn then r.sel:Show() end
+    if not setArt(r.src, art and { file = art, coords = PL.ICON_COORDS } or nil) then
+        -- an enchantment that is an item: the item itself
+        local tex = s.kind == "i" and DK.iconOf(s.id)
+        r.src:SetTexture(tex or DK.QUESTION)
+        r.src:SetTexCoord(unpack(PL.ICON_COORDS))
+        r.src:Show()
+    end
+    if own then r.sel:Show() end
+end
+
+local ENCH_HINT = L["Klick: dein Ziel für diesen Platz, nochmal: aufheben. Shift-Klick: Link in den Chat."]
+
+-- "Deine Wahl" of the slot (F-364) with its red X, as the item suggestions have it.
+local function fillEnchPick(r, e)
+    local row = e.row
+    hideItemParts(r)
+    if not row then
+        r.name:SetText(GREY .. L["Noch keine Verzauberung gewählt."] .. "|r")
+        r.sub:SetText(GREY .. L["Klick auf eine Zeile: dein Ziel für diesen Platz."] .. "|r")
+        return
+    end
+    r.frame:Show()
+    r.icon:SetTexture(ns.Enchants.Icon(row.id) or DK.QUESTION)
+    local c = row.worn and PL.STATE_COLOR.done or PL.STATE_COLOR.bag
+    DK.setRing(r.frame, c[1], c[2], c[3])
+    r.name:SetText(DK.ownMark() .. L["Deine Wahl: %s"]:format(ns.Enchants.ShortName(row.id)))
+    r.sub:SetText(row.worn and (CHECK .. GREEN .. L["Auf deinem Item."] .. "|r") or (T.ORANGE .. L["Fehlt noch."] .. "|r " .. GREY .. row.text .. "|r"))
+    r.del:Show()
+    r.sel:Show()
+end
+
+local function fillMat(r, m)
+    hideItemParts(r)
+    setIcon(r, m.id)
+    r.name:SetText(K.itemText(m.id))
+    r.sub:SetText(GREY .. L["für %s"]:format(table.concat(m.names, ", ")) .. "|r")
+    r.gain:SetText((m.have >= m.need and GREEN or T.ORANGE) .. ("%d/%d"):format(m.have, m.need) .. "|r")
 end
 
 local function fillEnchItem(r, ench)
@@ -733,7 +787,7 @@ local function fillRow(r, e)
         if e.stored then right = right + T.RESET + PL.END end
         if e.take then right = right + r.take:GetWidth() + PL.END end
         textRight(r, right)
-    elseif e.header or e.note or e.more or e.wishHead or e.slotHead or e.enchHead or e.enchItem then
+    elseif e.header or e.note or e.more or e.wishHead or e.slotHead or e.enchHead or e.enchItem or (e.enchPick and not e.row) then
         textRight(r, PL.END)
     else
         textRight(r, r.textR)
@@ -741,7 +795,9 @@ local function fillRow(r, e)
     local o = r:GetParent().opts
     if e.memberRow then return fillMemberRow(r, e) end
     if e.pickRow then return fillPickRow(r, e) end
-    if e.enchRow then return fillEnchRow(r, e.enchRow) end
+    if e.enchRow then return fillEnchRow(r, e) end
+    if e.enchPick then return fillEnchPick(r, e) end
+    if e.mat then return fillMat(r, e.mat) end
     if e.enchItem then return fillEnchItem(r, e.enchItem) end
     if e.enchHead then
         hideItemParts(r)
@@ -814,7 +870,12 @@ end
 local function rowTip(self)
     local e = self.item
     if not e or e.note or e.header or e.wishHead or e.slotHead or e.enchHead then return end
-    if e.enchRow then return ns.Enchants.Tooltip(self, e.enchRow) end
+    if e.enchRow then return ns.Enchants.Tooltip(self, e.enchRow, not e.enchGoal and ENCH_HINT or nil) end
+    if e.enchPick then
+        if e.row then ns.Enchants.Tooltip(self, e.row) end
+        return
+    end
+    if e.mat then return K.itemTooltip(self, e.mat.id) end
     if e.enchItem then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(e.enchItem.link)
@@ -863,7 +924,24 @@ end
 local function rowClick(self, button)
     local e = self.item
     if not e or e.note or e.header or e.wishHead or e.enchHead or e.enchItem then return end
-    if e.enchRow then return ns.Enchants.Click(e.enchRow) end
+    if e.enchGoal then
+        enchSlot, enchMats = e.slot, false
+        state().planSlot = e.slot
+        ns.Refresh()
+        return
+    end
+    if e.enchRow then
+        local E, id = ns.Enchants, e.enchRow.id
+        if IsShiftKeyDown and IsShiftKeyDown() then return E.Click(e.enchRow) end
+        E.SetGoal(e.slot, E.Goal(e.slot) ~= id and id or nil)
+        ns.Refresh()
+        return
+    end
+    if e.enchPick then return end
+    if e.mat then
+        K.modifiedClick(e.mat.id)
+        return
+    end
     if e.memberRow then
         if e.id then K.modifiedClick(e.id) end
         return
@@ -957,6 +1035,13 @@ local function buildRow(r)
     r.srcBtn:SetScript("OnEnter", function(self)
         local row = self:GetParent()
         local e = row.item
+        if e and e.enchRow then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(ns.Enchants.SourceText(e.enchRow), 1, 0.82, 0)
+            GameTooltip:AddLine(L["Klick: die Quelle auf der Karte."], 0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+            return
+        end
         local rec = e and e.id and row.src:IsShown() and firstSource(e.id, row:GetParent().opts)
         local _, line = srcAction(rec, e and e.id)
         if not line then return rowTip(row) end
@@ -985,9 +1070,16 @@ local function buildRow(r)
     r.del = W.ResetButton(r, T.RESET, inPlan(function(self)
         local e = self:GetParent().item
         if e and e.pickRow then ns.BisSetPick(e.slot, nil) end
+        if e and e.enchPick then
+            ns.Enchants.SetGoal(e.slot, nil)
+            ns.Refresh()
+        end
     end))
     r.del:SetPoint("RIGHT", -starX, 0)
-    W.Tooltip(r.del, L["Wahl entfernen"], L["Amisia nimmt wieder das Beste für diesen Slot."])
+    W.Tooltip(r.del, L["Wahl entfernen"], function()
+        local e = r.item
+        return not (e and e.enchPick) and L["Amisia nimmt wieder das Beste für diesen Slot."] or L["Kein Ziel mehr für diesen Platz."]
+    end)
     r.del:Hide()
     r.take = W.Link(r, L["Übernehmen"], inPlan(function(self)
         local e = self:GetParent().item
@@ -1030,6 +1122,11 @@ local function enchTip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(L["Verzauberung: %s"]:format(ench.current and ench.current.name or (T.RED .. L["Keine"] .. "|r")), 1, 0.82, 0)
     if ench.current and ench.current.text ~= "" then GameTooltip:AddLine(ench.current.text, 1, 1, 1, true) end
+    local goal = E.GoalRow(ench, self.slot)
+    if goal then
+        local c = goal.worn and PL.STATE_COLOR.done or PL.STATE_COLOR.bag
+        GameTooltip:AddLine(L["Deine Wahl: %s"]:format(E.ShortName(goal.id)) .. " (" .. (goal.worn and L["angelegt"] or L["fehlt"]) .. ")", c[1], c[2], c[3], true)
+    end
     local best = ench.list[1]
     if best and best.scored and not best.later then
         GameTooltip:AddLine(L["Besser: %s (%s)"]:format(best.name, E.GainText(best)), 0.31, 0.82, 0.42, true)
@@ -1041,10 +1138,10 @@ end
 -- A click on a square: the list shows the enchantments of its slot; a second one the items again.
 local function showEnch(self)
     if not self.data then return end
-    local slot = enchSlot ~= self.slot and self.slot or nil
+    local slot = (enchMats or enchSlot ~= self.slot) and self.slot or nil
     local st = state()
     st.planSlot, st.slotFilter, st.planTab = self.slot, nil, "suggest"
-    setCat, openSet, query, enchSlot = nil, nil, "", slot
+    setCat, openSet, query, enchSlot, enchMats = nil, nil, "", slot, false
     ns.Refresh()
 end
 
@@ -1079,7 +1176,9 @@ end
 
 local function fillEnch(q, ench, open)
     q.data = ench or nil
-    local c = open and W.GOLD or PL.ENCH_EDGE
+    -- open: white; the slot's goal (F-364): green on the item, yellow missing
+    local goal = ench and ns.Enchants.GoalRow(ench, q.slot)
+    local c = open and PL.ENCH_OPEN or goal and (goal.worn and PL.STATE_COLOR.done or PL.STATE_COLOR.bag) or PL.ENCH_EDGE
     for _, edge in ipairs(q.edges) do edge:SetColorTexture(c[1], c[2], c[3], 1) end
     if not ench then
         q:Hide()
@@ -1397,12 +1496,13 @@ end
 -- The second row: the slot's name and the level range; on the tab Ziele "N/17 Ziele" over its bar and the filters Alle / Zu holen / Tasche / Ohne Verz.
 local function fillRange(f, lo, hi, title, res)
     f.enchBack:SetShown(enchSlot ~= nil)
+    f.enchMats:SetShown(enchSlot ~= nil)
     if enchSlot then
         showParts(f, RANGE_PARTS, false)
         showParts(f, GOAL_PARTS, false)
         f.title:SetText(title)
         f.title:Show()
-        f:Place(2, { f.room, { f.title, gap = PL.GAP, fill = true } }, { f.enchBack })
+        f:Place(2, { f.room, { f.title, gap = PL.GAP, fill = true } }, { f.enchMats, f.enchBack })
         return
     end
     local goals = shownTab() == "goals" and not setCat and not query:find("%S")
@@ -1514,6 +1614,7 @@ local refreshOwn = inPlan(function(f)
     local ench = not plan and enchAll() or {}
     -- the item went, a search, a plan: items again
     if enchSlot and (not ench[enchSlot] or query:find("%S")) then enchSlot = nil end
+    if not enchSlot then enchMats = false end
     fillHead(f, o, res)
     local m = plan and "plan" or dollMode()
     f.doll.noMenu = plan
@@ -1525,11 +1626,19 @@ local refreshOwn = inPlan(function(f)
     f.showWish:SetOn(m == "wish")
     if not plan then fillScore(f, res, o) end
     for key, b in pairs(f.doll.slots) do
-        if b.ench then fillEnch(b.ench, ench[key], key == enchSlot) end
+        if b.ench then fillEnch(b.ench, ench[key], key == enchSlot and not enchMats) end
     end
     local rows, title
     if enchSlot then
-        rows, title = enchRows(ench[enchSlot], enchSlot, o)
+        local goals, mats, todo = ns.Enchants.Plan(ench)
+        f.enchMats.label:SetText(todo > 0 and L["Materialien (%d)"]:format(todo) or L["Materialien"])
+        W.FitChip(f.enchMats)
+        f.enchMats:SetOn(enchMats)
+        if enchMats then
+            rows, title = matRows(goals, mats, todo)
+        else
+            rows, title = enchRows(ench[enchSlot], enchSlot, o)
+        end
     else
         rows, title = listRows(res, o, chosen, lo, hi)
     end
@@ -1542,7 +1651,8 @@ local refreshOwn = inPlan(function(f)
     f.chosen = chosen
     placeClassBar(f, shownTab() == "suggest" and not setCat and not enchSlot and not query:find("%S"))
     f.list.opts = o
-    if f.enchShown ~= enchSlot then f.enchShown, f.list.offset = enchSlot, 0 end
+    local shown = enchSlot and (enchMats and "mats" or enchSlot) or nil
+    if f.enchShown ~= shown then f.enchShown, f.list.offset = shown, 0 end
     f.list:SetItems(rows)
 end)
 
@@ -1597,6 +1707,7 @@ local function memberRefresh(f)
     f.tpl:SetEnabled(false)
     f.tpl:SetAlpha(PL.OFF_ALPHA)
     f.enchBack:Hide()
+    f.enchMats:Hide()
     showParts(f, RANGE_PARTS, false)
     showParts(f, GOAL_PARTS, false)
     f.title:SetText(ns.ClassColored(L["Ausrüstung von %s"]:format(planMember), s and s.class))
@@ -1719,6 +1830,11 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
             ns.Refresh()
         end)
         W.FitChip(f.enchBack)
+        f.enchMats = W.Tab(f, L["Materialien"], function()
+            enchMats = not enchMats
+            ns.Refresh()
+        end)
+        W.Tooltip(f.enchMats, L["Materialien"], L["Was deine gewählten Verzauberungen aller Plätze zusammen noch brauchen, und wer in der Gilde sie kann."])
         f.prog = CreateFrame("Frame", nil, f)
         f.prog:SetSize(PL.PROG_W, LAY.ROW_H)
         f.prog.text = W.Text(f.prog, T.FONT.title, PL.PROG_W)

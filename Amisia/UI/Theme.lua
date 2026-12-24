@@ -911,7 +911,7 @@ T.PLANNER = {
     -- the tab Ziele (D-80): "4/17 Ziele" over the bar of 17 parts (PROG_W wide, BAR_H high) in the second row, the filters right of it
     PROG_W = 78, BAR_H = 3, BAR_PART_GAP = 1,
     -- the line "Deine Wahl" over the suggestions: the red X (T.RESET) and "Übernehmen" at its right end
-    ENCH = 14, ENCH_GAP = 2, ENCH_EDGE = { 0.45, 0.38, 0.25 },
+    ENCH = 14, ENCH_GAP = 2, ENCH_EDGE = { 0.45, 0.38, 0.25 }, ENCH_OPEN = { 1, 1, 1 },
     RESET_W = 110,
     LEVEL_W = 30,         -- "Stufe [1] - [33]": the two boxes
     ROW_H = 52, ROW_ICON = 34, ROW_EDGE = 1, ICON_X = 6, TEXT_X = 48, NAME_Y = -9, SUB_Y = -29,

@@ -1,6 +1,6 @@
 -- Enchant suggestions per slot (F-128, docs/specs/2026-10-31-verzauberungen.md): which permanent enchantments (Data/EnchantData.lua)
 -- fit a worn item and what each brings the own spec against the one on it (ns.BisStatsChange), with sources, reagents and the
--- guild's crafters. Only the worn item, no temporary enchantments, nothing sent or saved. The goals window and slot card show it.
+-- guild's crafters. Only the worn item, no temporary enchantments, nothing sent; saved is only the chosen one per slot (F-364). The goals window and slot card show it.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -294,6 +294,81 @@ function E.GainText(row)
     return ""
 end
 
+-- The chosen enchantment of a slot (F-364) for a spec (default the one in use): bis.chars[<name>].ench[<spec>][<slot>]; nil without.
+function E.Goal(slotKey, spec)
+    local c = ns.BisChar()
+    spec = spec or ns.BisSpec()
+    local t = c and type(c.ench) == "table" and spec and c.ench[spec]
+    return type(t) == "table" and t[slotKey] or nil
+end
+
+-- Makes an enchantment the goal of a slot; nil lifts it. The page that calls it draws itself again.
+function E.SetGoal(slotKey, id)
+    local c, spec = ns.BisChar(), ns.BisSpec()
+    if not (c and spec and ns.BIS_SLOT_NAME[slotKey]) then return false end
+    local all = type(c.ench) == "table" and c.ench or {}
+    local t = type(all[spec]) == "table" and all[spec] or {}
+    t[slotKey] = id
+    all[spec] = next(t) and t or nil
+    c.ench = next(all) and all or nil
+    return true
+end
+
+-- The row of a slot's goal in its data (E.ForSlot): worn = it is on the item. nil without a goal, or when it does not fit the worn item.
+function E.GoalRow(ench, slotKey)
+    local id = ench and E.Goal(slotKey)
+    if not id then return nil end
+    for _, row in ipairs(ench.all) do if row.id == id then return row end end
+    return nil
+end
+
+-- What a row's enchantment takes: the finished item when it lies in the bags or nothing else is known, else its recipe's reagents; { { item, n } } or nil.
+local function needs(row)
+    local item, list
+    for _, s in ipairs(row.sources) do
+        if s.kind == "i" then
+            if ns.Prof and ns.Prof.Count(s.id) > 0 then return { { s.id, 1 } } end
+            item = item or s.id
+        elseif not list and ns.Prof then
+            list = ns.Prof.Reagents(s.id)
+        end
+    end
+    return list or (item and { { item, 1 } }) or nil
+end
+
+-- The goals of every slot (by: { [slot] = E.ForSlot's data }) and what the ones not yet on their item take together:
+-- goals = { { slot, name, row, unknown } }, mats = { { id, need, have, names } } (the missing ones first), todo = how many goals are missing.
+function E.Plan(by)
+    local goals, mats, at, todo = {}, {}, {}, 0
+    for _, sl in ipairs(Gear.SLOTS) do
+        local row = E.GoalRow(by[sl.key], sl.key)
+        if row then
+            local g = { slot = sl.key, name = sl.name, row = row }
+            goals[#goals + 1] = g
+            if not row.worn then
+                todo = todo + 1
+                local list = needs(row)
+                g.unknown = list == nil or nil
+                for _, r in ipairs(list or {}) do
+                    local m = at[r[1]]
+                    if not m then
+                        m = { id = r[1], need = 0, have = ns.Prof and ns.Prof.Count(r[1]) or 0, names = {} }
+                        at[r[1]], mats[#mats + 1] = m, m
+                    end
+                    m.need = m.need + r[2]
+                    m.names[#m.names + 1] = sl.name
+                end
+            end
+        end
+    end
+    table.sort(mats, function(a, b)
+        local x, y = a.have >= a.need, b.have >= b.need
+        if x ~= y then return y end
+        return a.id < b.id
+    end)
+    return goals, mats, todo
+end
+
 -- The rank a recipe needs: the profession data's own (a recipe learned from an item says 1 in the client's skill table), else the source's.
 local function rankOf(s)
     local r = ns.Prof and ns.Prof.Recipe(s.id)
@@ -330,8 +405,8 @@ function E.SourceText(row)
     return text
 end
 
--- The tooltip of a row: name, stats, what it does, what it brings, every source with its reagents (own of needed) and who of the guild can make it.
-function E.Tooltip(owner, row)
+-- The tooltip of a row: name, stats, what it does, what it brings, every source with its reagents (own of needed) and who of the guild can make it; hint: the last line.
+function E.Tooltip(owner, row, hint)
     local GREEN, GREY = { 0.31, 0.82, 0.42 }, { 0.6, 0.6, 0.6 }
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:AddLine(row.name, 1, 0.82, 0)
@@ -376,8 +451,10 @@ function E.Tooltip(owner, row)
             if #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
         end
     end
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(L["Klick: Quelle auf der Karte. Shift-Klick: Link in den Chat."], GREY[1], GREY[2], GREY[3], true)
+    if hint then
+        GameTooltip:AddLine(" ")
+        GameTooltip:AddLine(hint, GREY[1], GREY[2], GREY[3], true)
+    end
     GameTooltip:Show()
 end
 
