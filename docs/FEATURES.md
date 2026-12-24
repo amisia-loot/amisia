@@ -121,8 +121,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du ein Rezept mit Faden, Phiole oder Flussmittel auf die Herstellliste setzt und den passenden Händler ansprichst, dann steht rechts neben ihm "Fehlt dir noch" mit der Menge, die dir fehlt.
 - Prüfung: Wenn du in einer Zeile "... kaufen" anklickst, dann liegt genau diese Menge in der Tasche (bei Ware im Fünferpack auf volle Packungen aufgerundet), und die Zeile verschwindet.
-- Prüfung: Wenn "Alles kaufen" mehr als 1 Gold kostet und du es anklickst, dann fragt Amisia erst nach.
-- Prüfung: Wenn du mit der Maus auf ein Material deiner Herstellliste gehst, dann steht im Tooltip "Du brauchst ..., hast ..." und darunter, wofür.
+- Prüfung: Wenn ein Kauf mehr als 1 Gold kostet, dann fragt Amisia erst nach; gehst du vom Händler weg, geht die Frage zu.
+- Prüfung: Wenn du mit der Maus auf ein Material deiner Herstellliste gehst, dann steht im Tooltip "Du brauchst ..., hast ..." und darunter, wofür. Stellst du etwas davon her, zählt die Herstellliste herunter.
 - Prüfung: Wenn du in den Einstellungen unter Berufe "Fehlende Materialien am Händler" ausschaltest, dann bleibt das Fenster weg.
 - Notiz: DECISIONS D-279. Die Route zählt mit, sobald du sie in dieser Sitzung geöffnet hast.
 

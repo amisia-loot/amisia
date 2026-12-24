@@ -7961,7 +7961,10 @@ was das für ein Item ist und welche Qualität")
 **Datum:** 2026-12-24 (Nutzer: "Mach erst Punkt 3"; F-368, `docs/specs/2026-12-24-materialbedarf.md`)
 - **Was zählt:** die Herstellliste, der nächste Schritt der Route, angenommene Gildenaufträge mit Material "vom Hersteller" und eigene mit "bringe ich mit". Ein offener Auftrag
   eines anderen löst keinen Einkauf aus. Die Route zählt nur den Schritt, in dem man ist, und nur, wenn sie in dieser Sitzung offen war: dafür wird nichts geplant.
-- **Gekauft** wird nur auf Klick, nie gegen Marken oder Items; "Alles kaufen" fragt ab 1 Gold. Die Knöpfe warten, bis alles in der Tasche liegt, sonst kauft der zweite Klick doppelt.
+- **Gekauft** wird nur auf Klick, nie gegen Marken oder Items, ab 1 Gold erst nach einer Frage. Knopf, Frage und Kauf rechnen mit demselben Plan (`N.Plan`); vor dem Kauf wird der
+  Händler neu gelesen, und wird es teurer als gezeigt, kauft er nichts. Die Frage gilt nur bei ihrem Händler (Gegenprüfung: die Antwort beim nächsten hätte 270 Gold ausgegeben).
+- **Unterwegs** (`N.Coming`): Gekauftes zählt sofort als vorhanden, auch über den nächsten Händler hinweg, bis es da ist oder 8 s nichts geschieht. Eine feste Wartezeit reichte nicht.
+- **Herstellen zählt herunter** (`Pr.QueueMade`): sonst wollte der nächste Händler alles noch einmal verkaufen. Eigene Aufträge zählen nur offen.
 - **Packungen** einzeln und ohne Mengenangabe: der Client hat eine Menge schon als Stück und als Packungen gezählt.
 - **Kein Datenaufbau** ohne Bedarf und nie im Kampf (D-28); Kisten und Handwerksaufträge werden an den Taschen erkannt.
 **Durchgesetzt durch:** `tests/test_prof_needs.lua`, `tests/test_prof_route_keep.lua`.

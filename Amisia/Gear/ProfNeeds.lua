@@ -8,8 +8,10 @@ local L = ns.L
 local Pr, Route = ns.Prof, ns.ProfRoute
 local N = {
     KEEP = 2,           -- seconds a result is kept while nothing tells of a change (guild orders)
-    CALLS = 20,         -- purchases one click starts at most
-    ASK = 10000,        -- copper from which "Alles kaufen" asks first
+    CALLS = 40,         -- purchase calls one click makes at most
+    GAP = 0.2,          -- seconds between them
+    SETTLE = 8,         -- seconds without a change after which goods on their way are given up
+    ASK = 10000,        -- copper from which a purchase asks first
 }
 ns.ProfNeeds = N
 
@@ -18,7 +20,17 @@ local cache
 local function drop() cache = nil end
 ns.Listen("PROF_LISTS_CHANGED", drop)
 ns.Listen("PROF_CHANGED", drop)
+local taken                 -- [spell] = true of the orders the player took; nil: to be looked up again
+ns.Listen("GUILD_ORDERS", function()
+    cache, taken = nil, nil
+end)
 ns.OnEvent("BAG_UPDATE_DELAYED", drop)
+
+local function fighting() return type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true end
+
+-- What the player crafted this session for an order he took: [sender|id] = pieces of work; it no longer asks for material.
+local made = {}
+local function orderKey(o) return tostring(o.sender) .. "|" .. tostring(o.id) end
 
 -- The crates (kind 1) and writs (3) one has on oneself: { { item, kind } }; asks only the bags, not the lazy data.
 local function carried()
@@ -30,19 +42,44 @@ local function carried()
     return out
 end
 
--- The guild orders whose material the own character brings: taken by oneself with "vom Hersteller", own ones with "bringe ich mit".
+-- The guild orders whose material the own character brings: taken by oneself with "vom Hersteller", as far as it is not crafted yet, and own open ones
+-- with "bringe ich mit" (once somebody took it, it may be handed over already: nobody can tell).
 local function orders()
     local out = {}
     local GO = ns.GuildOrders
     if not GO or ns.Get("orders.on") == false then return out end
     for _, o in ipairs((GO.Others())) do
-        if o.state == "T" and o.mats == "H" and GO.IsMine(o.by) then out[#out + 1] = { who = o.sender, spell = o.spell, n = o.n } end
+        if o.state == "T" and o.mats == "H" and GO.IsMine(o.by) then
+            local n = (o.n or 1) - (made[orderKey(o)] or 0)
+            if n > 0 then out[#out + 1] = { who = o.sender, spell = o.spell, n = n, key = orderKey(o) } end
+        end
     end
     for _, o in ipairs(GO.Mine()) do
-        if o.mats == "B" and (o.state == "O" or o.state == "T") then out[#out + 1] = { own = true, spell = o.spell, n = o.n } end
+        if o.mats == "B" and o.state == "O" then out[#out + 1] = { own = true, spell = o.spell, n = o.n } end
     end
     return out
 end
+
+-- A craft of the own character: it serves an order he took first, else the crafting list, which counts down.
+ns.OnEvent("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
+    if ns.Plain(unit) ~= "player" then return end
+    spell = tonumber(ns.Plain(spell))
+    if not spell then return end
+    -- every spell of a fight comes by here: only a look into two small tables
+    if not taken then
+        taken = {}
+        for _, o in ipairs(orders()) do if o.key then taken[o.spell] = true end end
+    end
+    if taken[spell] then
+        for _, o in ipairs(orders()) do
+            if o.key and o.spell == spell then
+                made[o.key], taken = (made[o.key] or 0) + 1, nil
+                return ns.Fire("PROF_LISTS_CHANGED")
+            end
+        end
+    end
+    Pr.QueueMade(spell)
+end)
 
 local function build()
     local map, any = {}, false
@@ -67,7 +104,7 @@ local function build()
     local listed = Pr.HasQueue()
     if not listed and #bags == 0 and #open == 0 and #routes == 0 then return map, false end
     -- the reagents stand in the lazy data: never built in a fight (D-28)
-    if not ns.DataLoaded("PROFESSIONS") and type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true then return nil end
+    if not ns.DataLoaded("PROFESSIONS") and fighting() then return nil end
     if listed then
         for item, n in pairs((Pr.QueueNeeds())) do add(item, n, { kind = "list" }) end
     end
@@ -81,8 +118,11 @@ local function build()
     for _, b in ipairs(PF and bags or {}) do
         if b.kind == 1 then
             local c = PF.Crate(b.item)
-            for _, x in ipairs(c and not c.full and c.bundles or {}) do add(x.item, x.n, { kind = "crate", item = b.item, fill = true }) end
-        else
+            -- a bundle that is complete stays named, or it would be sold; the others no longer matter then
+            for _, x in ipairs(c and c.bundles or {}) do
+                if x.enough or not c.full then add(x.item, x.n, { kind = "crate", item = b.item, fill = true }) end
+            end
+        elseif not fighting() then   -- the writs' index is built at its first use
             local w = PF.Writ(b.item)
             if w and w.item then add(w.item, w.n, { kind = "writ", item = b.item, fill = true }) end
         end
@@ -134,7 +174,8 @@ function N.Lines(item)
     if not e then return nil end
     local out = {}
     if e.need > 0 then
-        out[#out + 1] = { L["Du brauchst %d, hast %d"]:format(e.need, e.have), e.missing == 0 }
+        local bags = tonumber(ns.Plain(C_Item.GetItemCount and C_Item.GetItemCount(tonumber(item), false))) or e.have
+        out[#out + 1] = { L["Du brauchst %d, hast %d"]:format(e.need, e.have) .. (bags < e.have and L[" (mit Bank)"] or ""), e.missing == 0 }
         out[#out + 1] = { "  " .. N.UsesText(e.uses) }
     end
     for _, f in ipairs(e.fills) do
@@ -151,9 +192,10 @@ local function call(fn, ...)
     if ok then return a, b, c, d, e, f, g, h end
 end
 
--- Slot i: { item, price (one purchase), batch (its pieces), left (purchases in stock, nil: any number), other (asks more than gold) }, or nil.
+-- Slot i: { index, item, price (one purchase), batch (its pieces), left (purchases in stock, nil: any number), other (asks more than gold),
+-- shut (not for sale to this character) }, or nil. The stock is read as pieces: read as purchases a pack would promise more than there is.
 local function slot(i)
-    local id = ns.ItemID(ns.Plain((call(_G.GetMerchantItemLink, i))))
+    local id = tonumber(ns.Plain((call(_G.GetMerchantItemID, i)))) or ns.ItemID(ns.Plain((call(_G.GetMerchantItemLink, i))))
     if not id then return nil end
     local api = _G.C_MerchantFrame
     local info = type(api) == "table" and call(api.GetItemInfo, i)
@@ -166,83 +208,114 @@ local function slot(i)
         price, batch, left, able, other = ns.Plain(p), ns.Plain(n), ns.Plain(avail), ns.Plain(buyable), ns.Plain(ext)
     end
     price, batch, left = tonumber(price) or 0, math.max(1, tonumber(batch) or 1), tonumber(left)
-    return { item = id, price = price, batch = batch, left = left and left >= 0 and left or nil, other = other == true or price <= 0 or able == false }
+    if left and left < 0 then left = nil end
+    return { index = i, item = id, price = price, batch = batch, other = other == true, shut = able == false or (price <= 0 and other ~= true),
+        left = left and (left > 0 and math.max(1, math.floor(left / batch)) or 0) }
 end
 
--- What the open merchant sells of the missing things, by need: { { index, item, missing, uses, batch, price, other, times (purchases), n (pieces they
--- give), cost } }. The same item twice: the one for gold, then the cheaper piece. times 0: sold out.
+-- What was bought and is still on its way: coming[item] = { left (pieces), have (the count last seen), at (the last change) }. It counts as held,
+-- so nothing is bought twice, whatever the server's delay, a second click or another merchant; without a change for N.SETTLE seconds
+-- (bags full, refused) it is given up.
+local coming = {}
+local function now() return GetTime and GetTime() or 0 end
+function N.Coming(item)
+    local c = coming[item]
+    if not c then return 0 end
+    local have = Route.Have(item)
+    if have ~= c.have then
+        if have > c.have then c.left = c.left - (have - c.have) end
+        c.have, c.at = have, now()
+    end
+    if c.left <= 0 or now() - c.at > N.SETTLE then
+        coming[item] = nil
+        return 0
+    end
+    return c.left
+end
+local function ordered(item, n)
+    local left = N.Coming(item)
+    coming[item] = { left = left + n, have = Route.Have(item), at = now() }
+end
+
+-- What the open merchant sells of the missing things, by need: { slot's fields, missing, coming, uses, times (purchases that cover it) }. The same item
+-- twice: the one for gold, then the cheaper piece. A thing all of which is on its way stays with missing 0.
 function N.Merchant()
-    local best = {}
+    local best, map = {}, N.Map()
     local count = tonumber(ns.Plain((call(_G.GetMerchantNumItems)))) or 0
-    local map = N.Map()
+    local function ways(s) return (s.shut and 2 or 0) + (s.other and 1 or 0) end
     for i = 1, math.min(count, 300) do
         local s = slot(i)
         if s and map[s.item] and map[s.item].need > 0 then
             local old = best[s.item]
-            if not old or (old.other and not s.other) or (old.other == s.other and s.price / s.batch < old.price / old.batch) then
-                s.index = i
-                best[s.item] = s
-            end
+            if not old or ways(s) < ways(old) or (ways(s) == ways(old) and s.price / s.batch < old.price / old.batch) then best[s.item] = s end
         end
     end
     local out = {}
     for item, s in pairs(best) do
         local e = N.Of(item)
-        if e.missing > 0 then
-            s.missing, s.uses = e.missing, e.uses
-            s.times = math.ceil(e.missing / s.batch)
-            if s.left then s.times = math.min(s.times, s.left) end
-            s.n, s.cost = s.times * s.batch, s.times * s.price
-            out[#out + 1] = s
-        end
+        s.coming = N.Coming(item)
+        s.missing, s.uses = math.max(0, e.missing - s.coming), e.uses
+        s.times = math.ceil(s.missing / s.batch)
+        if s.left then s.times = math.min(s.times, s.left) end
+        if s.missing > 0 or s.coming > 0 then out[#out + 1] = s end
     end
     table.sort(out, function(a, b)
-        if a.other ~= b.other then return b.other end
+        if ways(a) ~= ways(b) then return ways(a) < ways(b) end
         if a.missing ~= b.missing then return a.missing > b.missing end
         return a.item < b.item
     end)
     return out
 end
 
--- Buys a row of N.Merchant (after the player's click): never for anything but gold, only while the slot still holds the item, as much as money
--- (copper, default the own) and CALLS allow. Goods in packs go pack by pack without a number: the client has counted a number as pieces and
--- as packs. Returns the pieces asked for, their cost and the calls used.
-function N.Buy(row, money, calls)
-    local s = row and slot(row.index)
-    calls = calls or N.CALLS
-    if not s or s.other or s.item ~= row.item or type(_G.BuyMerchantItem) ~= "function" then return 0, 0, 0 end
+-- What a click on these rows buys with the money (default the own), one call after the other, at most N.CALLS: { steps = { { index, item, price,
+-- batch, times } }, cost, pieces = { [item] = n }, kinds }. The window names exactly this, and N.Run buys exactly this. Goods in packs go pack by
+-- pack and without a number: the client has counted a number as pieces and as packs.
+function N.Plan(rows, money)
     money = money or tonumber(ns.Plain((call(_G.GetMoney)))) or 0
-    local times = math.min(row.times, math.floor(money / s.price))
-    if s.left then times = math.min(times, s.left) end
-    local bought, used = 0, 0
-    if s.batch > 1 then
-        while bought < times and used < calls do
-            _G.BuyMerchantItem(row.index)
-            bought, used = bought + 1, used + 1
-        end
-    else
-        local stack = math.max(1, tonumber(ns.Plain((call(_G.GetMerchantItemMaxStack, row.index)))) or 1)
-        while bought < times and used < calls do
-            local k = math.min(stack, times - bought)
-            _G.BuyMerchantItem(row.index, k)
-            bought, used = bought + k, used + 1
+    local plan = { steps = {}, cost = 0, pieces = {}, kinds = 0 }
+    for _, s in ipairs(rows) do
+        if not s.other and not s.shut and s.price > 0 then
+            local most = s.batch > 1 and 1 or math.max(1, tonumber(ns.Plain((call(_G.GetMerchantItemMaxStack, s.index)))) or 1)
+            local todo = math.min(s.times, math.floor((money - plan.cost) / s.price))
+            local any = false
+            while todo > 0 and #plan.steps < N.CALLS do
+                local k = math.min(most, todo)
+                plan.steps[#plan.steps + 1] = { index = s.index, item = s.item, price = s.price, batch = s.batch, times = k }
+                plan.cost, todo, any = plan.cost + k * s.price, todo - k, true
+                plan.pieces[s.item] = (plan.pieces[s.item] or 0) + k * s.batch
+            end
+            if any then plan.kinds = plan.kinds + 1 end
         end
     end
-    return bought * s.batch, bought * s.price, used
+    return plan
 end
 
--- Every row that costs gold, one after the other, while the money lasts: { [item] = pieces asked for }.
-function N.BuyAll(rows)
-    local money = tonumber(ns.Plain((call(_G.GetMoney)))) or 0
-    local calls, out = N.CALLS, {}
-    for _, row in ipairs(rows) do
-        if not row.other and calls > 0 then
-            local n, cost, used = N.Buy(row, money, calls)
-            if n > 0 then out[row.item] = n end
-            money, calls = money - cost, calls - used
+local running
+function N.Running() return running ~= nil end
+function N.Stop() running = nil end
+
+-- Buys a plan after the player's click, one call every N.GAP seconds. Before each the slot must still hold the item at the price and in the pack
+-- the player saw, else it ends there. done() when it is over; N.Stop() (the merchant closes) ends it at once.
+function N.Run(plan, done)
+    if running or type(_G.BuyMerchantItem) ~= "function" or #plan.steps == 0 then return false end
+    local mine, at = {}, 0
+    running = mine
+    local function step()
+        if running ~= mine then return end
+        at = at + 1
+        local x = plan.steps[at]
+        local s = x and slot(x.index)
+        if not s or s.item ~= x.item or s.price ~= x.price or s.batch ~= x.batch or s.other or s.shut or s.left == 0 then
+            running = nil
+            if done then done() end
+            return
         end
+        ordered(x.item, x.times * x.batch)
+        if x.batch > 1 then _G.BuyMerchantItem(x.index) else _G.BuyMerchantItem(x.index, x.times) end
+        C_Timer.After(N.GAP, step)
     end
-    return out
+    step()
+    return true
 end
 
 local GREY, GREEN, ORANGE = { 0.56, 0.53, 0.64 }, { 0.25, 0.75, 0.25 }, { 1, 0.5, 0.25 }

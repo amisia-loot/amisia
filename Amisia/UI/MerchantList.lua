@@ -10,39 +10,62 @@ local M = T.MERCHANT
 local F
 local open = false          -- the merchant's window is open
 local closed = false        -- the player closed ours at this merchant
-local waitUntil             -- a purchase is on its way until then, sooner once the bags hold it all
-local expect = {}           -- [item] = how many one has when it has arrived
-
-local function now() return GetTime and GetTime() or 0 end
-local function money() return tonumber(ns.Plain(type(_G.GetMoney) == "function" and _G.GetMoney() or 0)) or 0 end
+local visit = 0             -- counts the merchants: an answer belongs to the one it was asked at
+local question              -- the open question "... kaufen?" and its answer { win, go }
+local due = false
 local refresh
 
 local function soon()
-    if C_Timer and C_Timer.After then C_Timer.After(0, function() if open then refresh() end end) else refresh() end
+    if due then return end
+    due = true
+    C_Timer.After(0, function()
+        due = false
+        if open then refresh() end
+    end)
 end
 
--- What a row's button buys now with the own money: pieces and cost; 0 when nothing.
-local function buyable(e)
-    if e.other or e.times <= 0 then return 0, 0 end
-    local times = math.min(e.times, math.floor(money() / e.price))
-    return times * e.batch, times * e.price
+-- Goods on their way are given up after a while: look again then.
+local function later() C_Timer.After(N.SETTLE + 0.1, function() if open then refresh() end end) end
+
+local function run(plan)
+    if N.Run(plan, function()
+        soon()
+        later()
+    end) then refresh() end
 end
 
--- Several purchases arrive one by one: the buttons wait for all of them, or a second click would buy the rest twice.
-local function arrived()
-    for item, n in pairs(expect) do
-        if ns.ProfRoute.Have(item) < n then return false end
+-- Buys what the player saw: seen = the plan his button named, only = one item, nil for all. The merchant is read anew; when it would cost more than
+-- seen, nothing is bought and the window shows the new state. From N.ASK on it asks first, and the answer only counts at this merchant.
+local function buy(seen, only)
+    if not open or N.Running() or not seen or seen.cost <= 0 then return end
+    local function fresh()
+        local rows = {}
+        for _, e in ipairs(N.Merchant()) do if not only or e.item == only then rows[#rows + 1] = e end end
+        return N.Plan(rows)
     end
-    return true
+    local here = visit
+    local function go()
+        question = nil
+        if not open or here ~= visit then return end
+        local plan = fresh()
+        if plan.cost > seen.cost then return refresh() end
+        run(plan)
+    end
+    if seen.cost < N.ASK then return go() end
+    local one = only or (seen.kinds == 1 and next(seen.pieces)) or nil
+    local text = one and L["%dx %s für %s kaufen?"]:format(seen.pieces[one], W.ItemText(one), Pr.Money(seen.cost))
+        or L["%d Materialien für zusammen %s kaufen?"]:format(seen.kinds, Pr.Money(seen.cost))
+    local win = W.Confirm(L["Fehlt dir noch"], text, L["Kaufen"], go)
+    question = { win = win, go = go }
 end
 
--- got: { [item] = pieces asked for }, had: what one held before.
-local function bought(got, had)
-    expect = {}
-    for item, n in pairs(got) do expect[item] = had[item] + n end
-    waitUntil = now() + M.WAIT
-    refresh()
-    if C_Timer and C_Timer.After then C_Timer.After(M.WAIT + 0.1, function() if open then refresh() end end) end
+-- The merchant is gone: his question too, and what was not bought yet is not bought.
+local function leave()
+    open = false
+    N.Stop()
+    if question and question.win:IsShown() and question.win.onOk == question.go then question.win:Hide() end
+    question = nil
+    if F then F:Hide() end
 end
 
 local function buildRow(r)
@@ -54,13 +77,7 @@ local function buildRow(r)
     r.name:SetPoint("TOPLEFT", M.TEXT_X, M.LINE1_Y)
     r.sub = W.Text(r, T.FONT.hint, w)
     r.sub:SetPoint("TOPLEFT", M.TEXT_X, M.LINE2_Y)
-    r.buy = W.FramedLink(r, "", function()
-        local e = r.item
-        if not e or waitUntil then return end
-        local had = { [e.item] = ns.ProfRoute.Have(e.item) }
-        local n = N.Buy(e)
-        if n > 0 then bought({ [e.item] = n }, had) end
-    end)
+    r.buy = W.FramedLink(r, "", function() if r.item then buy(r.plan, r.item.item) end end)
     r.buy.minW, r.buy.maxW = M.BUY_W, M.BUY_W
     r.buy:SetPoint("RIGHT", -4, 0)
     r:SetScript("OnEnter", function(self)
@@ -71,7 +88,9 @@ local function buildRow(r)
         local ok = GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, e.item)
         if not ok then GameTooltip:AddLine(W.ItemText(e.item)) end
         if not ns.Get("prof.needTooltip") then GameTooltip:AddLine(N.UsesText(e.uses), 1, 1, 1, true) end
-        if e.other then
+        if e.shut then
+            GameTooltip:AddLine(L["Der Händler verkauft es dir nicht (Ruf oder Klasse)."], 1, 0.6, 0.2, true)
+        elseif e.other then
             GameTooltip:AddLine(L["Kostet nicht nur Gold: kaufe es beim Händler selbst."], 1, 0.6, 0.2, true)
         elseif e.batch > 1 then
             GameTooltip:AddLine(L["Der Händler verkauft es nur zu je %d Stück."]:format(e.batch), 0.7, 0.7, 0.7, true)
@@ -79,6 +98,7 @@ local function buildRow(r)
         if e.left and e.left * e.batch < e.missing then
             GameTooltip:AddLine(L["Er hat nur noch %d Stück."]:format(e.left * e.batch), 1, 0.6, 0.2, true)
         end
+        if e.coming > 0 then GameTooltip:AddLine(L["%d Stück sind gekauft und noch unterwegs."]:format(e.coming), 0.7, 0.7, 0.7, true) end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -86,29 +106,19 @@ end
 
 local function fillRow(r, e)
     r.item = e
+    r.plan = N.Plan({ e })
     r.icon:SetTexture(ns.Plain((C_Item.GetItemIconByID(e.item))) or Pr.ICON_UNKNOWN)
     r.name:SetText(W.ItemText(e.item))
-    local n, cost = buyable(e)
-    r.sub:SetText(L["fehlt %d"]:format(e.missing) .. " · " .. (n > 0 and Pr.Money(cost) or N.UsesText(e.uses)))
-    r.buy:SetShown(not e.other)
-    r.buy:SetText(n > 0 and L["%d kaufen"]:format(n) or (e.times <= 0 and L["ausverkauft"] or L["zu teuer"]))
-    r.buy:SetEnabled(n > 0 and not waitUntil)
-    r.buy:Fit()
-end
-
-local function buyAll()
-    local total = F.total
-    if waitUntil or total <= 0 then return end
-    local function go()
-        -- the question may have stood a while: only what still is missing at the merchant still open
-        if not open or waitUntil then return end
-        local list, had = N.Merchant(), {}
-        for _, e in ipairs(list) do had[e.item] = ns.ProfRoute.Have(e.item) end
-        local got = N.BuyAll(list)
-        if next(got) then bought(got, had) end
+    local n = r.plan.pieces[e.item] or 0
+    if e.missing <= 0 then
+        r.sub:SetText(L["%d unterwegs"]:format(e.coming))
+    else
+        r.sub:SetText(L["fehlt %d"]:format(e.missing) .. " · " .. (n > 0 and Pr.Money(r.plan.cost) or N.UsesText(e.uses)))
     end
-    if total < N.ASK then return go() end
-    W.Confirm(L["Fehlt dir noch"], L["%d Materialien für zusammen %s kaufen?"]:format(F.many, Pr.Money(total)), L["Alles kaufen"], go)
+    r.buy:SetShown(not e.other and not e.shut and e.missing > 0)
+    r.buy:SetText(n > 0 and L["%d kaufen"]:format(n) or (e.times <= 0 and L["ausverkauft"] or L["zu teuer"]))
+    r.buy:SetEnabled(n > 0 and not N.Running())
+    r.buy:Fit()
 end
 
 local function build()
@@ -121,35 +131,28 @@ local function build()
     F.list = W.List(F, M.ROWS, M.ROW_H, buildRow, fillRow)
     F.list:SetPoint("TOPLEFT", T.WINDOW_PAD, -M.LIST_Y)
     F.list:SetPoint("TOPRIGHT", -T.WINDOW_PAD - T.SCROLL_ROOM, -M.LIST_Y)
-    F.all = W.Button(F, "", M.ALL_W, buyAll)
+    F.all = W.Button(F, "", M.ALL_W, function() buy(F.plan) end)
     F.all:SetPoint("BOTTOM", 0, M.BOTTOM)
 end
 
 refresh = function()
-    if waitUntil and now() >= waitUntil then waitUntil = nil end
     local rows = open and not closed and ns.Get("prof.vendorList") and N.Merchant() or {}
     if #rows == 0 then
         if F then F:Hide() end
         return
     end
     if not F then build() end
-    local total, many = 0, 0
-    -- in the order N.BuyAll takes them, while the money lasts
-    local left = money()
-    for _, e in ipairs(rows) do
-        if not e.other and e.times > 0 then
-            local times = math.min(e.times, math.floor(left / e.price))
-            total, left = total + times * e.price, left - times * e.price
-            if times > 0 then many = many + 1 end
-        end
-    end
-    F.total, F.many = total, many
+    -- what one click on "Alles kaufen" buys, in the order of the rows, while the money lasts
+    F.plan = N.Plan(rows)
+    local n = 0
+    for _, e in ipairs(rows) do if N.Plan({ e }).cost > 0 then n = n + 1 end end
+    local several = n > 1
     F.list:Fit(math.min(M.ROWS, #rows))
     F.list:SetItems(rows)
-    F:SetHeight(M.LIST_Y + math.min(M.ROWS, #rows) * M.ROW_H + (many > 1 and M.FOOT_H or 0) + M.BOTTOM)
-    F.all:SetShown(many > 1)
-    F.all:SetText(L["Alles kaufen (%s)"]:format(Pr.Money(total)))
-    F.all:SetEnabled(total > 0 and not waitUntil)
+    F:SetHeight(M.LIST_Y + math.min(M.ROWS, #rows) * M.ROW_H + (several and M.FOOT_H or 0) + M.BOTTOM)
+    F.all:SetShown(several)
+    F.all:SetText(L["Alles kaufen (%s)"]:format(Pr.Money(F.plan.cost)))
+    F.all:SetEnabled(not N.Running())
     if not F:IsShown() then
         F:ClearAllPoints()
         local host = _G.MerchantFrame
@@ -163,21 +166,16 @@ refresh = function()
 end
 
 ns.OnEvent("MERCHANT_SHOW", function()
-    open, closed, waitUntil = true, false, nil
+    leave()
+    open, closed, visit = true, false, visit + 1
     soon()
 end)
--- the merchant's goods load late, or his stock went down
-ns.OnEvent("MERCHANT_UPDATE", function() if open then soon() end end)
-ns.OnEvent("MERCHANT_CLOSED", function()
-    open = false
-    if F then F:Hide() end
-end)
-ns.OnEvent("BAG_UPDATE_DELAYED", function()
-    if not open then return end
-    if waitUntil and arrived() then waitUntil = nil end
-    soon()
-end)
-ns.OnEvent("PLAYER_MONEY", function() if open then soon() end end)
-ns.Listen("PROF_LISTS_CHANGED", function() if open then soon() end end)
-ns.Listen("SETTING", function() if open then soon() end end)
+ns.OnEvent("MERCHANT_CLOSED", leave)
+-- the merchant's goods and the names load late, his stock goes down, bags, money, list, orders and the switch change
+for _, event in ipairs({ "MERCHANT_UPDATE", "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_MONEY" }) do
+    ns.OnEvent(event, function() if open then soon() end end)
+end
+for _, name in ipairs({ "PROF_LISTS_CHANGED", "GUILD_ORDERS", "SETTING" }) do
+    ns.Listen(name, function() if open then soon() end end)
+end
 end)

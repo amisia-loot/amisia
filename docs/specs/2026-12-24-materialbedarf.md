@@ -11,7 +11,7 @@ selbst zeigt, was von der eigenen Herstellliste hier zu haben ist, und jedes Mat
 ## Was es tut
 
 - **Fenster "Fehlt dir noch"** rechts neben dem Händler, nur wenn er etwas verkauft, das fehlt: je Zeile Symbol, Name, wie viel fehlt, wofür, und der
-  Knopf mit der Menge, die er kauft. Unten "Alles kaufen" mit dem Preis. Ab 1 Gold fragt "Alles kaufen" nach.
+  Knopf mit der Menge, die er kauft. Unten "Alles kaufen" mit dem Preis. Ab 1 Gold fragt Amisia nach.
 - **Tooltip** an jedem Item, das gebraucht wird: "Du brauchst 24, hast 6" und darunter wofür: Herstellliste, Route, Gildenauftrag; dazu Kisten und
   Handwerksaufträge, die man bei sich hat und die das Item füllt.
 - Zwei Schalter in den Einstellungen, Berufe, beide an: "Fehlende Materialien am Händler", "Wofür du ein Item brauchst im Tooltip".
@@ -34,16 +34,23 @@ selbst zeigt, was von der eigenen Herstellliste hier zu haben ist, und jedes Mat
 - Wenn du ein Rezept mit Faden, Phiole oder Flussmittel auf die Herstellliste setzt und den passenden Händler ansprichst, dann steht rechts daneben
   "Fehlt dir noch" mit der richtigen Menge.
 - Wenn du auf den Knopf einer Zeile klickst, dann liegt genau diese Menge in der Tasche, bei Ware im Fünferpack auf volle Packungen aufgerundet.
-- Wenn du "Alles kaufen" anklickst und es mehr als 1 Gold kostet, dann fragt Amisia erst.
+- Wenn ein Kauf mehr als 1 Gold kostet, dann fragt Amisia erst; gehst du vom Händler weg, geht die Frage zu.
+- Wenn du ein Rezept der Herstellliste herstellst, dann zählt seine Zeile herunter und verschwindet nach dem letzten.
 - Wenn du mit der Maus auf ein Material der Liste gehst, dann steht im Tooltip, wie viel du brauchst, hast und wofür.
 - Wenn du beide Schalter ausmachst, dann bleiben Fenster und Zeile weg.
 
 ## Sonderfälle
 
 - **Kampf:** kein Datenaufbau im Kampf (D-28); das Fenster hat keine geschützten Knöpfe.
-- **Packungen:** der Client zählt bei Ware im Pack je nach Version Stück oder Packungen. Amisia kauft sie deshalb einzeln Packung für Packung ohne Mengenangabe.
-- **Begrenzter Vorrat, zu wenig Gold:** es kauft, was geht; der Knopf nennt diese Menge, ohne Gold ist er grau.
-- **Doppelklick:** nach einem Klick wartet der Knopf, bis die Taschen sich ändern (höchstens 2 s).
+- **Packungen:** der Client zählt bei Ware im Pack je nach Version Stück oder Packungen. Amisia kauft sie deshalb Packung für Packung ohne Mengenangabe.
+- **Begrenzter Vorrat, zu wenig Gold:** es kauft, was geht; der Knopf nennt genau diese Menge, ohne Gold ist er grau.
+- **Unterwegs:** was gekauft und noch nicht angekommen ist, zählt als vorhanden, auch beim nächsten Händler. Ändert sich 8 Sekunden nichts (Taschen voll),
+  gibt Amisia es auf, und die Zeile kommt zurück.
+- **Ein Klick** kauft genau, was der Knopf nennt, höchstens 40 Käufe im Abstand von 0,2 Sekunden. Kostet es inzwischen mehr, kauft er nichts und zeigt den
+  neuen Stand; ändert sich der Platz mittendrin oder geht der Händler zu, hört er auf.
+- **Nachfrage ab 1 Gold**, auch für eine einzelne Zeile. Die Antwort gilt nur bei dem Händler, bei dem gefragt wurde; mit ihm geht auch die Frage zu.
+- **Hergestellt:** jede Herstellung zählt die Herstellliste herunter (zuerst einen angenommenen Auftrag dafür). Eigene Aufträge zählen, solange sie offen sind:
+  danach kann das Material schon übergeben sein.
 - **Zwei Plätze mit demselben Item:** der billigere für Gold.
 - **Route:** zählt, sobald sie in dieser Sitzung offen war; nichts wird dafür neu gerechnet.
 - **Client auf Englisch, leere Liste, TBC und Era:** Texte übersetzt; ohne Bedarf kein Fenster; Berufe gibt es nur in Forever.

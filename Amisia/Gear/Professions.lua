@@ -1195,6 +1195,20 @@ function Pr.HasQueue()
     return l ~= nil and type(l.queue) == "table" and #l.queue > 0
 end
 
+-- One craft of a recipe on the crafting list is done: it counts down, the last one takes the line away (F-368).
+function Pr.QueueMade(spell)
+    local l = lists(false)
+    for i, e in ipairs(l and type(l.queue) == "table" and l.queue or {}) do
+        if type(e) == "table" and e[1] == spell then
+            e[2] = (tonumber(e[2]) or 1) - 1
+            if e[2] <= 0 then table.remove(l.queue, i) end
+            ns.Fire("PROF_LISTS_CHANGED")
+            return true
+        end
+    end
+    return false
+end
+
 function Pr.QueueNeeds()
     local need, unknown = {}, false
     for _, e in ipairs(Pr.Queue()) do

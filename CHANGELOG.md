@@ -19,7 +19,8 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(professions): missing materials at the vendor, and what you need an item for in its tooltip (F-368)
 
     When a vendor sells something you still need for the crafting list, the route's next step or a guild order you took, a window beside him lists it
-    with how much is missing. One click buys a row, "Buy all" the rest; it never buys by itself and only for gold. Item tooltips say how much of a
+    with how much is missing. One click buys a row, "Buy all" the rest; it never buys by itself, only for gold,
+    and asks from 1 gold on. Every craft now counts the crafting list down. Item tooltips say how much of a
     material you need and have, and what for, including crates and craftsman's writs in your bags. Both can be switched off in the settings.
 
 - feat(professions): the recipe card says whether you can learn it now or what is missing (F-367)

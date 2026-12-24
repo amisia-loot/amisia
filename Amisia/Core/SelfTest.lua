@@ -878,7 +878,7 @@ local OPTIONAL = {
     "C_Map.OpenWorldMap",
     "C_QuestLog.GetLogIndexForQuestID", "C_QuestLog.GetInfo", "GetQuestLogIndexByID", "GetQuestLogTitle",
     "C_TooltipInfo.GetMerchantItem",
-    "GetMerchantItemInfo", "BuyMerchantItem", "GetMerchantItemMaxStack",
+    "GetMerchantItemInfo", "BuyMerchantItem", "GetMerchantItemMaxStack", "GetMerchantItemID",
     "C_QuestLog.GetAllCompletedQuestIDs", "UnitRace",
     "C_ClassTalents.GetActiveConfigID", "C_Traits.GetConfigInfo", "C_Traits.GetNodeInfo", "C_Traits.GetTreeCurrencyInfo",
     "C_Traits.GetTraitDescription", "C_Traits.GetGroupDisplayInfoByTreeID", "C_Spell.GetSpellName", "C_Spell.GetSpellTexture",

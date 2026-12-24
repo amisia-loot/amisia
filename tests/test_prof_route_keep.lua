@@ -105,6 +105,19 @@ R.Compute = function() error("planned") end
 rank = 38
 assert(math.abs(R.Opened()[1].need[2320] - 74) < 1e-6, "half of it: " .. R.Opened()[1].need[2320])
 R.Compute = realCompute
+-- bolts already held count whole in the middle of a step, not only for the ranks left
+local route = { steps = { { kind = "recipe", from = 1, to = 101, recipe = { spell = 1 }, reagents = { [2589] = 400, [2320] = 100 }, preTimes = 200,
+    preEntry = { r = { item = 6005, count = 1 }, parts = { { item = 2589, n = 2 } } } } } }
+local realHave = R.Have
+R.Have = function(item) return item == 6005 and 60 or 0 end
+R.Get(197, false)
+local held = R.Shopping({ skill = 197, steps = { { kind = "recipe", reagents = { [2589] = 200, [2320] = 50 }, preTimes = 100, preEntry = route.steps[1].preEntry } } })
+R._put(197, route)
+rank = 51
+local half = R.Opened()[1].need
+for _, e in ipairs(held) do assert(half[e.item] == e.need, e.item .. ": " .. tostring(half[e.item]) .. " / " .. e.need) end
+assert(half[2589] == 80 and half[6005] == 60 and half[2320] == 50, "60 of the 100 bolts still to make are there")
+R.Have = realHave
 
 -- more taken-out recipes than one menu holds: the last line shows the next ones, then the first again
 local many = {}

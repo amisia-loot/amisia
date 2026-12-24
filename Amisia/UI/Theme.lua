@@ -1103,7 +1103,6 @@ T.MERCHANT = {
     LIST_Y = 32, ROWS = 8, ROW_H = 34, ICON = 26, TEXT_X = 34, LINE1_Y = -4, LINE2_Y = -19,
     BUY_W = 96,                  -- the row's framed word
     FOOT_H = 38, ALL_W = 180, BOTTOM = 10,
-    WAIT = 2,                    -- seconds a clicked button waits for the bags at most
 }
 
 T.CONFIRM = {

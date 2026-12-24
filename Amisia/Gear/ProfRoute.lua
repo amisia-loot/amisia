@@ -920,8 +920,11 @@ function R.Opened()
         local rank = Pr.Rank(skill)
         for _, s in ipairs(rank and st.route.steps or {}) do
             if s.kind == "recipe" and not s.done and s.from <= rank and rank < s.to then
+                -- the part of the step still ahead first, then what is held of it: the other way round a held bolt would count only in part
                 local need, part = {}, (s.to - rank) / math.max(1, s.to - s.from)
-                for _, e in ipairs(R.Shopping({ skill = skill, steps = { s } })) do need[e.item] = e.need * part end
+                local ahead = { kind = "recipe", recipe = s.recipe, preEntry = s.preEntry, preTimes = (s.preTimes or 0) * part, reagents = {} }
+                for item, n in pairs(s.reagents) do ahead.reagents[item] = n * part end
+                for _, e in ipairs(R.Shopping({ skill = skill, steps = { ahead } })) do need[e.item] = e.need end
                 out[#out + 1] = { skill = skill, need = need }
                 break
             end
@@ -932,6 +935,7 @@ function R.Opened()
 end
 
 function R._reset() routes = {} end
+function R._put(skill, route) routes[skill] = { route = route } end   -- tests
 
 function R.Current(route)
     for i, s in ipairs(route and route.steps or {}) do

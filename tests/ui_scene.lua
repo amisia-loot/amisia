@@ -1366,16 +1366,15 @@ S.WINDOWS = {
         local keep = { NS.ProfNeeds.Merchant, GetMoney }
         GetMoney = function() return 52000 end
         local function row(item, missing, batch, price, more)
-            local e = { index = 1, item = item, missing = missing, batch = batch, price = price, other = false, uses = { { kind = "list", n = missing } } }
+            local e = { index = 1, item = item, missing = missing, batch = batch, price = price, other = false, coming = 0, uses = { { kind = "list", n = missing } } }
             e.times = math.ceil(missing / batch)
             for k, v in pairs(more or {}) do e[k] = v end
-            e.n, e.cost = e.times * batch, e.times * price
             return e
         end
         NS.ProfNeeds.Merchant = function()
             return { row(2320, 140, 1, 10, { uses = { { kind = "list", n = 40 }, { kind = "route", skill = 197, n = 60 },
                 { kind = "order", who = "Anna Bergmann", n = 40 } } }), row(2880, 12, 5, 100), row(3371, 9, 1, 90000), row(4289, 4, 1, 50, { times = 0 }),
-                row(14047, 6, 1, 0, { other = true }) }
+                row(14047, 6, 1, 0, { other = true }), row(2321, 0, 1, 100, { coming = 40, times = 0 }) }
         end
         STUB.fire("MERCHANT_SHOW")
         STUB.tick(1)
