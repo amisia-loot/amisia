@@ -345,7 +345,7 @@ local function fillRow(r, e)
         else
             local later = e.known ~= true and Status.Later(rec)
             r.mark:SetText(not later and upgradeMark(rec.item)
-                or (GREY .. (later == 1 and L["später"] or later and L["unklar"] or sourceTag(rec)) .. "|r"))
+                or (GREY .. (later == 1 and L["später"] or later and L["unbestätigt"] or sourceTag(rec)) .. "|r"))
         end
         if e.price then
             r.rank:SetText(GREY .. e.price .. "|r")

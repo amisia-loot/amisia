@@ -7949,7 +7949,7 @@ was das für ein Item ist und welche Qualität")
 - **Preis eines Händlers:** kostet das Rezept Items oder eine andere Währung (`PROFESSIONS.VC`, rund 100 Stück), steht das da. Händlergunst aus den offenen Daten wird zu `F`.
 - **Noch nicht im Spiel** (`PROFESSIONS.LATER`, `tools/prof_status.json`) nur, wenn alles zusammenkommt: keine Quelle nennt es, niemand hat Rezept oder Ergebnis gesehen, und WoWSims führt es
   in einer späteren Phase (Verzauberungen nach D-269). Dazu der Rest eines Rufs, von dem noch niemand ein Rezept gesehen hat (Zandalar). Ein Ergebnis, das ein gewöhnliches
-  Material ist, beweist dabei nichts. **Unbestätigt** (2 in `LATER`): keine Quelle, nie gesehen, keine Phase, meist Reste einer anderen Version (244); die Route nimmt sie nur, wo sonst
+  Material ist, beweist dabei nichts. **Unbestätigt** (2 in `LATER`): keine Quelle, nie gesehen, keine Phase, meist Reste einer anderen Version (244); bei den Rezepten des Mondfests von Classic (3) steht das dabei. Die Route nimmt sie nur, wo sonst
   nichts geht. Beide zählen nicht zum Fortschritt. Rezept in der Tasche, ein selbst gesehener Händler oder ein Hersteller der Gilde hebt die Markierung sofort auf (`S.Later`).
 - **Ohne die offenen Quellen** bricht `build_professions.py` ab: sonst verlören Rezepte ihre Händler und gälten als unbestätigt.
 - **Ruf-Stufe:** die Client-Tabelle zählt ab 0 (Freundlich 4), die Händlergunst-Listen und der Client im Spiel ab 1. `Pr.RecipeItem` gibt immer 1 bis 8; vorher stand eine Stufe zu wenig da.

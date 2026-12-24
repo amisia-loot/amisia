@@ -10,8 +10,8 @@ ns.ProfStatus = S
 
 local function data() return ns.Data and ns.Data("PROFESSIONS") or nil end
 
--- Whether nobody can have the recipe now (data LATER): 1 its raid or reputation is not open yet, 2 no source names it and nobody has seen it; nil when
--- it is in the game. What the player holds, saw at a vendor or knows of the guild proves more than the data.
+-- Whether nobody can have the recipe now (data LATER): 1 its raid or reputation is not open yet, 2 no source names it and nobody has seen it (3: Classic had
+-- it at the Lunar Festival); nil when it is in the game. What the player holds, saw at a vendor or knows of the guild proves more than the data.
 function S.Later(r)
     local d = data()
     local mark = d and d.LATER and d.LATER[r.spell]
@@ -167,7 +167,7 @@ local OPEN = { D = "find", E = "find", P = "source", ["?"] = "source" }   -- the
 function S.Of(r)
     if Pr.Known(r.spell, r.skill) == true then return { state = "known" } end
     local mark = S.Later(r)
-    if mark then return { state = mark == 1 and "later" or "unsure" } end
+    if mark then return { state = mark == 1 and "later" or "unsure", event = mark == 3 and "L" or nil } end
     local own = Pr.Rank(r.skill)
     if not own then return { state = "none" } end
     local best
@@ -259,6 +259,9 @@ function S.Text(r)
     local s = S.Of(r)
     if s.state == "known" then return nil end
     if s.state == "later" then return L["Noch nicht im Spiel: kommt mit einem späteren Raid oder Ruf."], "grey" end
+    if s.state == "unsure" and s.event then
+        return L["Unbestätigt: in Classic gab es das beim Mondfest, in Forever hat es noch niemand gesehen."], "grey"
+    end
     if s.state == "unsure" then return L["Unbestätigt: keine Quelle nennt es, und niemand hat es im Spiel gesehen."], "grey" end
     if s.state == "none" then return L["Diesen Beruf hast du nicht."], "grey" end
     if s.state == "missing" then

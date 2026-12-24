@@ -651,7 +651,7 @@ T.PROFPAGE = {
     -- the list LIST_W wide, rows ROW_H high (at least ROWS)
     LIST_W = 318, DETAIL_X = 334, ROW_H = 34, ROWS = 8, ROW_EDGE = { 0.4, 0.36, 0.28, 0.55 }, ROW_BAR_W = 3,
     ROW_ICON = 24, ROW_ICON_X = 8, ROW_TEXT_X = 38, ROW_RANK_W = 30, DOT_ME_R = 52, DOT_GUILD_R = 40,
-    ROW_MARK_W = 50, ROW_MARK_R = 64,
+    ROW_MARK_W = 60, ROW_MARK_R = 64,   -- "unbestätigt" fits
     -- a row of two lines ("Aus Material", "Gesucht", F-233): the name at ROW_LINE1_Y, the second line at ROW_LINE2_Y
     ROW_LINE1_Y = -4, ROW_LINE2_Y = -19,
     -- the recipe's detail: the icon RD_ICON at RD_PAD

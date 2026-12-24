@@ -1214,13 +1214,17 @@ def later_recipes(data, phases, seen, enchants=()):
     return sorted(later), sorted(sp for sp, known in dated.items() if not known and sp not in later | met)
 
 
+# recipes Classic gave out at the Lunar Festival (rockets, their launchers, the festival clothes): while unsure they say so
+LUNAR = {26403, 26407, *range(26416, 26429), 26442, 26443}
+
+
 def load_later(path=STATUS):
-    """{spell: 1 later, 2 unsure} of tools/prof_status.json."""
+    """{spell: 1 later, 2 unsure, 3 unsure and of the Lunar Festival in Classic} of tools/prof_status.json."""
     if not os.path.exists(path):
         return {}
     with open(path, encoding='utf-8') as fh:
         d = json.load(fh)
-    return {**{int(s): 2 for s in d.get('unsure') or ()}, **{int(s): 1 for s in d.get('later') or ()}}
+    return {**{int(s): 3 if int(s) in LUNAR else 2 for s in d.get('unsure') or ()}, **{int(s): 1 for s in d.get('later') or ()}}
 
 
 def save_later(later, unsure, names, path=STATUS):
@@ -1515,7 +1519,7 @@ def render(data, built):
            '-- VC: [recipe item] = "npc=i<item>:n+c<currency>:n,..." what a vendor asks besides gold. EV: [npc] = "W" a vendor only Winter',
            '-- Veil brings, "D" the Darkmoon Faire.',
            '-- LATER: [spell] = 1 a recipe one cannot have yet: no source names it, nobody saw it, a later phase in WoWSims',
-           '-- for WoW Forever (MIT; LICENSES/WoWSims-MIT.txt; tools/prof_status.json); 2 the same without any word on the phase.',
+           '-- for WoW Forever (MIT; LICENSES/WoWSims-MIT.txt; tools/prof_status.json); 2 the same without any word on the phase, 3 of them the Lunar Festival\'s in Classic.',
            '-- N: [npc] = "Name|uiMapID:x:y|A/H/" (English).',
            '-- Q: [quest] = "name|level|faction|giver|point": English name, quest level (0 unknown), A/H/empty, the giver',
            '-- (in N, 0 none), the quest\'s own start "uiMapID:x:y" or empty.',
@@ -1674,7 +1678,7 @@ def main(argv=None):
         f'{tr2.get("writs", 0)} ({tr2.get("writs with reputation", 0)} with reputation), specialisations: {tr2.get("specs", 0)}')
     log(f'  recipe items only the open sources place: {rep.get("open sources", 0)}')
     marks = list((data.get('LATER') or {}).values())
-    log(f'  recipes one cannot have yet: {marks.count(1)}, nobody knows: {marks.count(2)}')
+    log(f'  recipes one cannot have yet: {marks.count(1)}, nobody knows: {len(marks) - marks.count(1)}')
     cd = rep.get('cooldowns') or {}
     log(f'  sell prices (estimate): {len(data["S"])} reagents; cooldown recipes: {cd.get("recipes", 0)} '
         f'(from the {cd.get("from", "-")})')

@@ -607,7 +607,7 @@ def test_the_shipped_later_recipes():
         d = lua_load(fh.read())
     assert dict(d.LATER) == bp.load_later() and d.FN[59] == 'Thorium Brotherhood|Thoriumbruderschaft'
     assert d.LATER[24399] == 1 and d.LATER[24365] == 1 and d.LATER[25146] == 1 and not d.LATER[27590], 'what Mishta sells is there'
-    assert d.LATER[1213492] == 2 and not d.LATER[3308], 'left over from another version; gold bars somebody has seen'
+    assert d.LATER[1213492] == 2 and d.LATER[26416] == 3 and not d.LATER[3308], 'left over from another version; gold bars somebody has seen'
     assert {int(v.split(':')[2]) for v in d.I.values()} - {0} | {d.TFAC.A, d.TFAC.H} == set(d.FN)
     assert d.EV[13433] == 'W' and d.EV[13420] == 'W' and d.EV[14828] == 'D' and d.VC[22729] == '14828=c515:40' and d.I[249887].endswith(':F30@4A,F30@4H')
 
