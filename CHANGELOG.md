@@ -16,6 +16,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Goblin Rocket Boots are taught at 225, not 130; six slippers at 150; Guardian Cloak needs 160.
 
+- feat(professions): missing materials at the vendor, and what you need an item for in its tooltip (F-368)
+
+    When a vendor sells something you still need for the crafting list, the route's next step or a guild order you took, a window beside him lists it
+    with how much is missing. One click buys a row, "Buy all" the rest; it never buys by itself and only for gold. Item tooltips say how much of a
+    material you need and have, and what for, including crates and craftsman's writs in your bags. Both can be switched off in the settings.
+
 - feat(professions): the recipe card says whether you can learn it now or what is missing (F-367)
 
     The first line names the way (trainer, vendor, quest, the recipe in your bags) or what you lack: skill, reputation with your own standing, or the

@@ -1361,6 +1361,27 @@ S.WINDOWS = {
     { key = "orderdialog", view = "raider", open = function()
         return NS.ShowOrderDialog(NS.Prof.Recipes(197)[2].spell)
     end },
+    -- the window "Fehlt dir noch" beside a merchant (F-368): packs, too dear, sold out, other currency, a long name
+    { key = "merchantlist", view = "raider", open = function()
+        local keep = { NS.ProfNeeds.Merchant, GetMoney }
+        GetMoney = function() return 52000 end
+        local function row(item, missing, batch, price, more)
+            local e = { index = 1, item = item, missing = missing, batch = batch, price = price, other = false, uses = { { kind = "list", n = missing } } }
+            e.times = math.ceil(missing / batch)
+            for k, v in pairs(more or {}) do e[k] = v end
+            e.n, e.cost = e.times * batch, e.times * price
+            return e
+        end
+        NS.ProfNeeds.Merchant = function()
+            return { row(2320, 140, 1, 10, { uses = { { kind = "list", n = 40 }, { kind = "route", skill = 197, n = 60 },
+                { kind = "order", who = "Anna Bergmann", n = 40 } } }), row(2880, 12, 5, 100), row(3371, 9, 1, 90000), row(4289, 4, 1, 50, { times = 0 }),
+                row(14047, 6, 1, 0, { other = true }) }
+        end
+        STUB.fire("MERCHANT_SHOW")
+        STUB.tick(1)
+        NS.ProfNeeds.Merchant, GetMoney = keep[1], keep[2]
+        return AmisiaMerchantFrame
+    end },
     -- the window "Neu in Amisia" (F-236) with every version of the shipped news
     { key = "whatsnew", view = "raider", open = function() return NS.ShowWhatsNew(nil) end },
     { key = "priodialog", view = "officer", open = function()

@@ -1097,6 +1097,15 @@ T.ORDERDLG = {
     BUTTON_W = 110, BOTTOM = 14,
 }
 
+-- the window beside the merchant (UI/MerchantList.lua, F-368)
+T.MERCHANT = {
+    W = 330, GAP = 6,            -- its width, its distance from the merchant
+    LIST_Y = 32, ROWS = 8, ROW_H = 34, ICON = 26, TEXT_X = 34, LINE1_Y = -4, LINE2_Y = -19,
+    BUY_W = 96,                  -- the row's framed word
+    FOOT_H = 38, ALL_W = 180, BOTTOM = 10,
+    WAIT = 2,                    -- seconds a clicked button waits for the bags at most
+}
+
 T.CONFIRM = {
     W = 440, H = 140,     -- the window (H before the text is set)
     TEXT_Y = 34,          -- the text below the window's top, under the title bar

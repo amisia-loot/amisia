@@ -1189,6 +1189,12 @@ function Pr.QueueRemove(spell)
     ns.Fire("PROF_LISTS_CHANGED")
 end
 
+-- Whether anything stands on the crafting list, without building the lazy data.
+function Pr.HasQueue()
+    local l = lists(false)
+    return l ~= nil and type(l.queue) == "table" and #l.queue > 0
+end
+
 function Pr.QueueNeeds()
     local need, unknown = {}, false
     for _, e in ipairs(Pr.Queue()) do
@@ -1504,6 +1510,10 @@ ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "pro
       tip = L["Eine graue Zeile an Materialien: für wie viele Rezepte sie gebraucht werden und wie viele davon die Gilde kann."] },
     { key = "prof.favorTooltip", type = "toggle", label = L["Kisten und Aufträge im Item-Tooltip"], default = true,
       tip = L["An Kisten für Händlergunst: womit du sie füllst, wie viel du davon hast und wo du sie abgibst. An Handwerksaufträgen: was der Kunde will, wo er steht, der Ruf und wer aus der Gilde es herstellen kann."] },
+    { key = "prof.vendorList", type = "toggle", label = L["Fehlende Materialien am Händler"], default = true,
+      tip = L["Verkauft ein Händler etwas, das dir für die Herstellliste, den nächsten Schritt der Route oder einen angenommenen Gildenauftrag fehlt, steht es in einem Fenster neben ihm, mit Knopf zum Kaufen."] },
+    { key = "prof.needTooltip", type = "toggle", label = L["Wofür du ein Item brauchst im Item-Tooltip"], default = true,
+      tip = L["Wie viel du von einem Material brauchst und hast, und wofür: Herstellliste, Route, Gildenauftrag, Kisten und Handwerksaufträge, die du bei dir hast."] },
     { key = "prof.watchChat", type = "toggle", label = L["Chatzeile bei gesuchten Rezepten"], default = true,
       tip = L["Sagt einmal im Chat, wenn jemand aus der Gilde ein Rezept lernt, das du mit der Glocke gesucht hast."] },
     { key = "prof.bopShare", type = "toggle", label = L["Gebundene Materialien mit der Gilde teilen"], default = true,

@@ -92,6 +92,20 @@ fight, NS.Pause = false, keepPause
 local after = R.Get(197, false)
 assert(after and way(after):find("^5001:1%-75"), tostring(after and way(after)))
 
+-- what the step one is at still takes (F-368): nothing before the route was open, whole at its start, by the ranks left later on, no route planned
+R._reset()
+assert(#R.Opened() == 0)
+data({ "5001:6001:1:1:300:310:A" }, { [5001] = "2320:2" })
+known, rank = { [5001] = true }, 1
+R.Get(197, false)
+local step = R.Opened()
+assert(#step == 1 and step[1].skill == 197 and step[1].need[2320] == 148, "74 points, 2 each: " .. tostring(step[1] and step[1].need[2320]))
+local realCompute = R.Compute
+R.Compute = function() error("planned") end
+rank = 38
+assert(math.abs(R.Opened()[1].need[2320] - 74) < 1e-6, "half of it: " .. R.Opened()[1].need[2320])
+R.Compute = realCompute
+
 -- more taken-out recipes than one menu holds: the last line shows the next ones, then the first again
 local many = {}
 for i = 1, 45 do many[i] = ("%d:%d:1:1:300:310:A"):format(5100 + i, 6100 + i) end

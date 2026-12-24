@@ -7956,3 +7956,12 @@ was das für ein Item ist und welche Qualität")
 - **Quellen:** ein Rezept-Item ohne Quelle bei AllTheThings nimmt Händler und Drops der offenen Weltdaten (D-201, 36 Stück). Hat es dort eine Quelle, bleibt es dabei.
 **Durchgesetzt durch:** `tests/test_prof_status.lua`, `tools/tests/test_build_professions.py::test_the_recipes_one_cannot_have_yet`,
 `tools/tests/test_build_professions.py::test_the_open_sources_only_fill_gaps`, `tools/tests/test_build_professions.py::test_the_shipped_later_recipes`.
+
+## D-279 Materialbedarf: am Händler nur auf Klick und nur für Gold
+**Datum:** 2026-12-24 (Nutzer: "Mach erst Punkt 3"; F-368, `docs/specs/2026-12-24-materialbedarf.md`)
+- **Was zählt:** die Herstellliste, der nächste Schritt der Route, angenommene Gildenaufträge mit Material "vom Hersteller" und eigene mit "bringe ich mit". Ein offener Auftrag
+  eines anderen löst keinen Einkauf aus. Die Route zählt nur den Schritt, in dem man ist, und nur, wenn sie in dieser Sitzung offen war: dafür wird nichts geplant.
+- **Gekauft** wird nur auf Klick, nie gegen Marken oder Items; "Alles kaufen" fragt ab 1 Gold. Die Knöpfe warten, bis alles in der Tasche liegt, sonst kauft der zweite Klick doppelt.
+- **Packungen** einzeln und ohne Mengenangabe: der Client hat eine Menge schon als Stück und als Packungen gezählt.
+- **Kein Datenaufbau** ohne Bedarf und nie im Kampf (D-28); Kisten und Handwerksaufträge werden an den Taschen erkannt.
+**Durchgesetzt durch:** `tests/test_prof_needs.lua`, `tests/test_prof_route_keep.lua`.

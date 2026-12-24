@@ -912,6 +912,25 @@ function R.Renew(skill)
     if routes[skill] then routes[skill].renew = true end
 end
 
+-- What the step one is at still takes, for each route of an own profession opened this session: { { skill, need = { [item] = pieces } } }. Nothing is
+-- planned for it: a route from an earlier rank gives the step that holds the rank now, by the ranks left of it.
+function R.Opened()
+    local out = {}
+    for skill, st in pairs(routes) do
+        local rank = Pr.Rank(skill)
+        for _, s in ipairs(rank and st.route.steps or {}) do
+            if s.kind == "recipe" and not s.done and s.from <= rank and rank < s.to then
+                local need, part = {}, (s.to - rank) / math.max(1, s.to - s.from)
+                for _, e in ipairs(R.Shopping({ skill = skill, steps = { s } })) do need[e.item] = e.need * part end
+                out[#out + 1] = { skill = skill, need = need }
+                break
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.skill < b.skill end)
+    return out
+end
+
 function R._reset() routes = {} end
 
 function R.Current(route)

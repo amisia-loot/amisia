@@ -35,7 +35,7 @@ read_globals = {
     "geterrorhandler", "GetGuildBankItemInfo", "GetGuildBankItemLink", "GetGuildBankTabInfo", "GetGuildInfo",
     "GetGuildRosterInfo", "GetHitModifier", "GetInstanceInfo", "GetLocale", "AMISIA_LOCALE", "GetInventoryItemLink", "GetLootSlotInfo",
     "GetLootSlotLink", "GetLootSourceInfo", "GetMasterLootCandidate", "GetMaxPlayerLevel", "GetMerchantItemInfo",
-    "GetMerchantItemLink", "GetMerchantNumItems", "GetNormalizedRealmName", "GetNumGroupMembers",
+    "GetMerchantItemLink", "GetMerchantNumItems", "GetMerchantItemMaxStack", "BuyMerchantItem", "MerchantFrame", "GetNormalizedRealmName", "GetNumGroupMembers",
     "GetNumGuildBankTabs", "GetNumGuildMembers", "GetNumLootItems", "GetNumQuestChoices",
     "GetNumQuestRewards", "GetPlayerFacing", "GetProfessionInfo", "GetProfessions", "GetQuestID",
     "GetQuestItemLink", "GetQuestLogIndexByID", "GetQuestLogTitle", "GetRaidRosterInfo", "GetRealZoneText",

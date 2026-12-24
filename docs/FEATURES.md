@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-368 Fehlende Materialien am Händler, "Gebraucht für" im Tooltip
+- Version: 2.169.0
+- Status: gebaut
+- Prüfung: Wenn du ein Rezept mit Faden, Phiole oder Flussmittel auf die Herstellliste setzt und den passenden Händler ansprichst, dann steht rechts neben ihm "Fehlt dir noch" mit der Menge, die dir fehlt.
+- Prüfung: Wenn du in einer Zeile "... kaufen" anklickst, dann liegt genau diese Menge in der Tasche (bei Ware im Fünferpack auf volle Packungen aufgerundet), und die Zeile verschwindet.
+- Prüfung: Wenn "Alles kaufen" mehr als 1 Gold kostet und du es anklickst, dann fragt Amisia erst nach.
+- Prüfung: Wenn du mit der Maus auf ein Material deiner Herstellliste gehst, dann steht im Tooltip "Du brauchst ..., hast ..." und darunter, wofür.
+- Prüfung: Wenn du in den Einstellungen unter Berufe "Fehlende Materialien am Händler" ausschaltest, dann bleibt das Fenster weg.
+- Notiz: DECISIONS D-279. Die Route zählt mit, sobald du sie in dieser Sitzung geöffnet hast.
+
 ### F-367 Rezeptkarte sagt, was dir noch fehlt
 - Version: 2.169.0
 - Status: gebaut
