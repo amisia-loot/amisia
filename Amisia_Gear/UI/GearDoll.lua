@@ -513,7 +513,10 @@ local function setTip(owner, s)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:AddLine(s.name, 1, 0.82, 0)
     GameTooltip:AddLine(L["%d von %d Teilen hast du"]:format(s.have, s.total), 1, 1, 1)
-    if s.cat == "level" then
+    if s.cat == "sim" then
+        GameTooltip:AddLine(L["Das Set der WoWSims-Simulation für Forever auf Stufe %d."]:format(s.level), 0.85, 0.85, 0.85, true)
+        GameTooltip:AddLine(L["\"Übernehmen\" macht alle Teile zu deinen Wahlen; danach kannst du jeden Platz ändern."], 0.85, 0.85, 0.85, true)
+    elseif s.cat == "level" then
         GameTooltip:AddLine(L["Das Beste je Slot für deine Spezialisierung auf Stufe %d."]:format(s.to), 0.85, 0.85, 0.85, true)
     elseif s.level > 0 then
         GameTooltip:AddLine(L["Stufe %d"]:format(s.level), 0.85, 0.85, 0.85)

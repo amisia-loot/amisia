@@ -23,6 +23,7 @@ the `import X from './gear_sets/<file>.gear.json|.gear.siml'` lines; load_sets()
 a .gear.siml names its items in words, which go to ids through English item names the caller hands in (build_bis
 gear_set_names: English item names on disk). An item no name explains is left out with a log line.
 """
+import glob
 import json
 import os
 import re
@@ -47,6 +48,9 @@ SPEC_EP = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/(?:[a-z_]+_)?ep\.ts$')
 # the gear sets the presets import (F-239): a spec's own and a class's shared folder (ui/specs/warrior/shared/...)
 GEAR_SET_FILE = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/gear_sets/(?:[\w-]+/)?[\w.-]+\.gear\.(?:json|siml)$')
 
+# a spec's default settings (F-239, D-275): the gear in it is the simulation's "Phase 1 BiS" of the specs without a file of its own
+DEFAULTS_FILE = re.compile(r'^ui/specs/[a-z_]+/[a-z_]+/defaults\.siml$')
+
 
 def log(*a):
     print(*a, file=sys.stderr)
@@ -55,7 +59,7 @@ def log(*a):
 def kept(path):
     """Whether refresh() downloads a file of the repository."""
     return (path in KEEP_FILES or bool(PRESETS.match(path)) or bool(SHARED_EP.match(path))
-            or bool(SPEC_EP.match(path)) or bool(GEAR_SET_FILE.match(path)))
+            or bool(SPEC_EP.match(path)) or bool(GEAR_SET_FILE.match(path)) or bool(DEFAULTS_FILE.match(path)))
 
 
 def _token():
@@ -339,6 +343,7 @@ SET_NAMES = {
                                                ('Default', None): ('Vergeltung Pre-BiS', None),
                                                ('Pre-BiS', 'Holy Shock'): ('Vergeltung Heiliger Schock', None),
                                                ('Pre-BiS', 'Unsealed Wrath'): ('Vergeltung Pre-BiS', None),
+                                               ('P1 BiS', 'Holy Shock'): ('Vergeltung Heiliger Schock BiS', None),
                                                ('P1 BiS', 'Unsealed Wrath'): ('Vergeltung BiS', None)}),
     'paladin/holy': ('PALADIN', 'holy', {('Default', None): ('Heilig Pre-BiS', None)}),
     'paladin/protection': ('PALADIN', 'tank', {('Default', None): ('Schutz Pre-BiS', None),
@@ -365,30 +370,44 @@ SET_NAMES = {
                                    ('BiS', 'Mutilate'): ('Meucheln BiS', None),
                                    ('Pre-raid', 'Hemorrhage'): ('Blutsturz', None),
                                    ('BiS', 'Hemorrhage'): ('Blutsturz BiS', None)}),
+    'priest/dps': ('PRIEST', 'shadow', {('Phase 1 BiS', None): ('Schatten BiS', None),
+                                        ('Pre-Raid BiS', None): ('Schatten Pre-BiS', None)}),
     'priest/healer': ('PRIEST', None, {('Pre-raid', None): ('Heiler Pre-BiS', None)}),
-    'shaman/elemental': ('SHAMAN', 'ele', {('Budget', None): ('Elementar günstig', None),
+    'shaman/elemental': ('SHAMAN', 'ele', {('Phase 1 BiS', None): ('Elementar BiS', None),
+                                           ('Budget', None): ('Elementar günstig', None),
                                            ('Pre-Raid Budget', None): ('Elementar günstig', None),
                                            ('Pre-Raid BiS', None): ('Elementar Pre-BiS', None)}),
-    'shaman/enhancement': ('SHAMAN', 'enh', {('Pre-Raid BiS', None): ('Verstärkung Pre-BiS', None)}),
-    'druid/balance': ('DRUID', 'balance', {('Pre-Raid BiS', None): ('Gleichgewicht Pre-BiS', None)}),
-    'druid/feralbear': ('DRUID', 'bear', {('Bear', None): ('Bär Pre-BiS', None)}),
+    'shaman/enhancement': ('SHAMAN', 'enh', {('Phase 1 BiS', None): ('Verstärkung BiS', None),
+                                             ('Pre-Raid BiS', None): ('Verstärkung Pre-BiS', None)}),
+    'druid/balance': ('DRUID', 'balance', {('Phase 1 BiS', None): ('Gleichgewicht BiS', None),
+                                           ('Pre-Raid BiS', None): ('Gleichgewicht Pre-BiS', None)}),
+    'druid/feralbear': ('DRUID', 'bear', {('Bear', None): ('Bär Pre-BiS', None),
+                                         ('Hybrid', None): ('Bär Hybrid', None)}),
     'mage/dps': ('MAGE', None, {('Preraid', 'Arcane'): ('Arkan Pre-BiS', 'arcane'),
                                 ('Preraid', 'Fire'): ('Feuer Pre-BiS', 'fire'),
                                 ('Preraid', 'Frost'): ('Frost Pre-BiS', 'frost'),
                                 ('Raid', 'Arcane'): ('Arkan Raid', 'arcane'),
                                 ('Raid', 'Fire'): ('Feuer Raid', 'fire'),
                                 ('Raid', 'Frost'): ('Frost Raid', 'frost')}),
-    'warlock/dps': ('WARLOCK', None, {('Aff (Wrack)', None): ('Gebrechen (Wrack)', 'affli'),
-                                      ('Destro', None): ('Zerstörung', 'destro'),
-                                      ('SM/Ruin', None): ('SM/Ruin', None),
-                                      ('Demo (Fire Brand)', None): ('Dämonologie Feuerbrand', None),
-                                      ('Demo (Shadow Brand)', None): ('Dämonologie Schattenbrand', None)}),
+    'warlock/dps': ('WARLOCK', None, {('Pre-raid', 'Demo (Fire Brand)'): ('Dämonologie Feuerbrand Pre-BiS', None),
+                                      ('P1', 'Demo (Fire Brand)'): ('Dämonologie Feuerbrand BiS', None),
+                                      ('Pre-raid', 'Demo (Shadow Brand)'): ('Dämonologie Schattenbrand Pre-BiS', None),
+                                      ('P1', 'Demo (Shadow Brand)'): ('Dämonologie Schattenbrand BiS', None),
+                                      ('Pre-raid', 'Destro'): ('Zerstörung Pre-BiS', 'destro'),
+                                      ('P1', 'Destro'): ('Zerstörung BiS', 'destro'),
+                                      ('Pre-raid', 'Aff (Wrack)'): ('Gebrechen Pre-BiS', 'affli'),
+                                      ('P1', 'Aff (Wrack)'): ('Gebrechen BiS', 'affli')}),
     'druid/feralcat': ('DRUID', 'feral', {('Pre-raid', None): ('Katze Pre-BiS', None),
-                                          ('Cat', None): ('Katze Pre-BiS', None)}),
+                                          ('Cat', None): ('Katze Pre-BiS', None),
+                                          ('Hybrid', None): ('Katze Hybrid', None)}),
 }
 
 GEAR_IMPORT = re.compile(r"^import\s+(\w+)\s+from\s+'([^']*gear_sets/(?:[\w-]+/)?[\w.-]+\.gear\.(?:json|siml))'\s*;?", re.M)
 GEAR_CALL = re.compile(r"makePresetGear\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*([\w.]+)\s*")
+# a presets.ts may wrap the call: const gear = (name: string, group: string, json: unknown) => PresetUtils.makePresetGear(name, json, { group, ... })
+GEAR_WRAPPER = re.compile(r"const\s+(\w+)\s*=\s*\(([^)]*)\)\s*=>\s*PresetUtils\.makePresetGear\(\s*(\w+)\s*,\s*(\w+)\s*(,[^;]*)?\)\s*;")
+# the gear inside a spec's default settings: import X from './defaults.siml' ... X.player.equipment
+DEFAULTS_IMPORT = re.compile(r"^import\s+(\w+)\s+from\s+'(\./defaults\.siml)'\s*;?", re.M)
 GROUP = re.compile(r"\bgroup\s*:\s*'((?:[^'\\]|\\.)*)'")
 
 
@@ -435,10 +454,22 @@ def _uncommented(text):
 def parse_gear_presets(text):
     """[(label, group or None, relative gear set path or None, variable)] of the makePresetGear calls of one
     presets.ts, in the file's order; the path is None when the call's gear is no imported gear_sets file (a build's
-    `X.player.equipment`). A commented-out line counts for nothing."""
+    `X.player.equipment`; the one of './defaults.siml' is that file). A commented-out line counts for nothing. A call
+    through a wrapper of the same file (`gear('P1', 'Destro', Json)`) counts like the call itself."""
     text = _uncommented(text)
     imports = {m.group(1): m.group(2) for m in GEAR_IMPORT.finditer(text)}
+    imports.update({m.group(1) + '.player.equipment': m.group(2) for m in DEFAULTS_IMPORT.finditer(text)})
     out = []
+    for w in GEAR_WRAPPER.finditer(text):
+        params = [p.split(':')[0].strip() for p in w.group(2).split(',')]
+        grouped = 'group' in params and re.search(r'\bgroup\b\s*[,}]', w.group(5) or '')
+        if w.group(3) not in params or w.group(4) not in params:
+            continue
+        one = r"\s*('(?:[^'\\]|\\.)*'|[\w.]+)\s*"
+        for m in re.finditer(r'=\s*' + re.escape(w.group(1)) + r'\(' + ','.join([one] * len(params)) + r',?\s*\)', text):
+            arg = dict(zip(params, (a.strip("'").replace("\\'", "'") for a in m.groups())))
+            var = arg[w.group(4)]
+            out.append((arg[w.group(3)], arg['group'] if grouped else None, imports.get(var), var))
     for m in GEAR_CALL.finditer(text):
         label = m.group(1).replace("\\'", "'")
         var = m.group(2)
@@ -459,13 +490,48 @@ def parse_gear_json(text):
     return out
 
 
-def parse_gear_siml(text, slugs, known=(), levels=None):
+# names the simulation still writes that the client has changed: slug -> item id. The ring stood as "Brilliant Watcher's
+# Signet", item level 65, in the client's ItemSparse of build 1.60.1.70235; the neck is "Horn of Ve'han" today, the one
+# the simulation's warrior tank wears by id.
+RENAMED = {'brilliant_watchers_signet_ilvl65': 275982, 'horn_of_veho': 275736}
+
+
+def _own_item(item, own, levels, known):
+    """The id a slug means in the simulation's own item database, None when it does not name exactly one."""
+    if not own:
+        return None
+    if item in RENAMED:
+        return RENAMED[item]
+    tail = re.match(r'^(.*)_(ilvl)?(\d+)$', item)
+    ids = own.get(item) or []
+    if not ids and tail:
+        ids, n = own.get(tail.group(1)) or [], int(tail.group(3))
+        if tail.group(2):
+            if len(ids) > 1 and all(i in levels for i in ids):
+                near = min(ids, key=lambda i: (abs(levels[i] - n), -levels[i]))
+                ids = [i for i in ids if levels[i] == levels[near]]
+        else:
+            ids = [i for i in ids if i == n]
+    if len(ids) > 1:
+        ids = [i for i in ids if i in known]
+    return ids[0] if len(ids) == 1 else None
+
+
+def defaults_gear(text):
+    """The lines of the `gear:` block of a defaults.siml (up to the next line that is not indented)."""
+    m = re.search(r'^gear:[^\n]*\n((?:[ \t]+[^\n]*(?:\n|$)|\n)*)', text, re.M)
+    return m.group(1) if m else ''
+
+
+def parse_gear_siml(text, slugs, known=(), levels=None, own=None, own_levels=None):
     """({slot: item id}, [unresolved]) of a .gear.siml: `<slot>  <item slug>[ <suffix>][ + <enchant> ...]` lines. The
     slug goes to an item id through slugs ({slug: [ids]}); a trailing `_<id>` picks that id among the name's items,
     a trailing `_ilvl<N>` the name's items of item level N (levels: {id: item level}); a slug several items share
     takes the one in known (the planner's items), then the one of the highest item level, else it stays unresolved.
     A random suffix (`of_magic`) is dropped:
-    the planner picks the item."""
+    the planner picks the item. own, own_levels: the slugs and item levels of the simulation's own database, which wrote the
+    names: asked first, with an item level that is no longer there going to the nearest one, of two the higher
+    (Wildstalker's Spaulders `_ilvl65`, today 60 and 70: the raid's)."""
     out, missing = {}, []
     known = set(known or ())
     levels = levels or {}
@@ -474,6 +540,10 @@ def parse_gear_siml(text, slugs, known=(), levels=None):
         if len(parts) < 2 or parts[0] not in SIML_SLOT:
             continue
         item = line.split('+', 1)[0].split()[1]
+        mine = _own_item(item, own, own_levels or {}, known)
+        if mine:
+            out[SIML_SLOT[parts[0]]] = mine
+            continue
         ids = list(slugs.get(item) or [])
         tail = re.match(r'^(.*)_(ilvl)?(\d+)$', item)
         if not ids and tail:
@@ -504,14 +574,24 @@ def load_sets(base=WOWSIMS_CACHE, names=None, known=(), levels=None, quiet=False
         if not quiet:
             log(f'no WoWSims download in {base} (python3 tools/build.py wowsims): no gear sets')
         return None
+    own = own_levels = None
     if names:
         # the item database of the same download names every item its sets use, Forever's new ones as well;
         # the caller's names win
         db_names, db_levels = database_names(base)
         names = {**db_names, **names}
         levels = {**db_levels, **(levels or {})}
+        own, own_levels = item_slugs(db_names), db_levels
     slugs = item_slugs(names) if names else None
     sets = {}
+    if not quiet:
+        for path in sorted(glob.glob(os.path.join(root, '*', '*', 'presets.ts'))):
+            folder = os.path.relpath(os.path.dirname(path), root).replace(os.sep, '/')
+            if folder not in SET_NAMES:
+                with open(path, encoding='utf-8') as fh:
+                    n = len(parse_gear_presets(fh.read()))
+                if n:
+                    log(f'WoWSims {folder}: {n} gear preset(s), the folder has no names in SET_NAMES: left out')
     for folder, (cls, spec, labels) in SET_NAMES.items():
         here = os.path.join(root, *folder.split('/'))
         path = os.path.join(here, 'presets.ts')
@@ -544,7 +624,9 @@ def load_sets(base=WOWSIMS_CACHE, names=None, known=(), levels=None, quiet=False
                     log(f'WoWSims {folder} {shown}: {rel} names its items, no item names to read it: left out')
                 continue
             else:
-                items, missing = parse_gear_siml(body, slugs, known, levels)
+                if os.path.basename(file) == 'defaults.siml':
+                    body = defaults_gear(body)
+                items, missing = parse_gear_siml(body, slugs, known, levels, own, own_levels)
                 for why in missing:
                     if not quiet:
                         log(f'WoWSims {folder} {shown}: no item for {why}')

@@ -422,6 +422,11 @@ local function listRows(res, o, chosen, lo, hi)
                 end
             end
         end
+        if setCat == "sim" and #rows > 0 then
+            local own = false
+            for _, s in ipairs(rows) do own = own or (s.set and (s.set.spec == nil or s.set.spec == o.spec)) end
+            if not own then table.insert(rows, 1, { note = L["Für deine Spezialisierung hat die Simulation noch kein Set."] }) end
+        end
         if #rows == 0 then rows[1] = { note = L["Keine Sets dieser Art auf Stufe %d-%d."]:format(lo, hi) } end
     elseif shownTab() == "wish" then
         local n
@@ -782,11 +787,14 @@ local function fillRow(r, e)
     r.sel:Hide()
     r.del:Hide()
     r.take:Hide()
+    r.srcBtn:Show()
     if e.pickRow then
         local right = PL.END
         if e.stored then right = right + T.RESET + PL.END end
         if e.take then right = right + r.take:GetWidth() + PL.END end
         textRight(r, right)
+    elseif e.set and e.set.map then
+        textRight(r, PL.END + T.RESET + PL.END + r.take:GetWidth() + PL.END)
     elseif e.header or e.note or e.more or e.wishHead or e.slotHead or e.enchHead or e.enchItem or (e.enchPick and not e.row) then
         textRight(r, PL.END)
     else
@@ -849,6 +857,8 @@ local function fillRow(r, e)
         r.name:SetText(T.GOLD_TEXT .. (e.open and "- " or "+ ") .. s.name .. "|r")
         local lv = s.level > 0 and (L["Stufe %d"]:format(s.level) .. " · ") or ""
         r.sub:SetText(GREY .. lv .. L["%d von %d Teilen hast du"]:format(s.have, s.total) .. "|r")
+        r.take:SetShown(s.map ~= nil)
+        r.srcBtn:SetShown(s.map == nil)
         if e.open then r.sel:Show() end
         return
     end
@@ -1084,6 +1094,7 @@ local function buildRow(r)
     r.take = W.Link(r, L["Übernehmen"], inPlan(function(self)
         local e = self:GetParent().item
         if e and e.pickRow and self.id then ns.BisSetPick(e.slot, self.id) end
+        if e and e.set and e.set.map then ns.GearTemplates.Apply(e.set.map, true, e.set.name) end
     end))
     W.FitChip(r.take)
     r.take:SetPoint("RIGHT", -(starX + T.RESET + PL.END), 0)
@@ -1976,15 +1987,15 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         if planMember then return memberRefresh(f) end
         return refreshOwn(f)
     end,
-    jumps = function()
+    jumps = inPlan(function()
         local lo, hi = range()
         local out = {}
         for _, key in ipairs(PL.MARKS) do
             out[#out + 1] = { key = key, label = MARK_LABEL[key] or key, icon = PL.MARK_ICONS[key], on = setCat == key,
-                rule = key == "rep", count = Cat.Count(key, lo, hi) }
+                rule = key == "raid" or key == "rep", count = Cat.Count(key, lo, hi) }
         end
         return out
-    end,
+    end),
     jump = function(f, key)
         if not Cat.ValidCat(key) then return end
         setCat, openSet, query, enchSlot = key, nil, "", nil

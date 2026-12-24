@@ -83,12 +83,12 @@ local function navKeys(kind)
 end
 -- no side windows in the tab any more (D-80): the goals are the planner, the table opens from the page Ausrüstung
 assert(navKeys("page") .. " | " .. navKeys("win") == "planner gear | ", navKeys())
--- the marks: the set categories, Ruf in a block of its own, counts on the level range (1 to 58)
-assert(navKeys("jump") == "raid dungeon pvp craft world rep", navKeys("jump"))
+-- the marks: the simulation's sets, the set categories, Ruf in a block of its own, counts on the level range (1 to 58)
+assert(navKeys("jump") == "sim raid dungeon pvp craft world rep", navKeys("jump"))
 local function mark(key)
     for _, e in ipairs(F.navOrder) do if e.entry.kind == "jump" and e.entry.key == key then return e end end
 end
-assert(mark("raid").button.rule:IsShown() and mark("rep").button.rule:IsShown() and not mark("dungeon").button.rule:IsShown(), "two blocks")
+assert(mark("sim").button.rule:IsShown() and mark("raid").button.rule:IsShown() and mark("rep").button.rule:IsShown() and not mark("dungeon").button.rule:IsShown(), "three blocks")
 assert(mark("dungeon").button.count:GetText() == "1" and mark("craft").button.count:GetText() == "1", "the counts")
 assert(mark("dungeon").button.symbol:IsShown() and mark("dungeon").entry.icon.atlas == "Dungeon", "the client's mark")
 for _, key in ipairs(PL.MARKS) do

@@ -196,7 +196,7 @@ def test_the_gear_presets_are_read_as_text():
     assert got == [('Preraid', 'Arcane', './gear_sets/preraid.gear.json', 'PreRaidArcaneGearJson'),
                    ('Preraid', 'Fire', './gear_sets/preraidFire.gear.json', 'PreRaidFireGearJson'),
                    ('Preraid', 'Frost', './gear_sets/preraidFrost.gear.json', 'PreRaidFrostGearJson'),
-                   ('Preraid', 'Arcane', None, 'DefaultsJson.player.equipment'),
+                   ('Preraid', 'Arcane', './defaults.siml', 'DefaultsJson.player.equipment'),
                    ('Odd', None, './gear_sets/preraidFire.gear.json', 'PreRaidFireGearJson')]
     # the options as a const of the file and as an object over several lines
     got = ws.parse_gear_presets(read('ui', 'specs', 'warrior', 'dps', 'presets.ts'))
@@ -234,7 +234,7 @@ def test_load_sets_maps_the_presets_by_hand(capsys):
     assert sets['WARRIOR'][0]['items'] == {'HEAD': 12640, 'MAINHAND': 12940, 'OFFHAND': 12939}
     err = capsys.readouterr().err
     assert 'the same items as "Arkan Pre-BiS"' in err
-    assert '"Odd" has no name in SET_NAMES' in err and 'DefaultsJson.player.equipment' in err
+    assert '"Odd" has no name in SET_NAMES' in err and './defaults.siml is missing' in err
     assert 'no item for main_hand something_nobody_knows' in err
     # without item names a .gear.siml is left out, a .gear.json still reads
     sets = ws.load_sets(FIXTURE, None, (), None, quiet=True)
@@ -249,7 +249,7 @@ def test_every_set_fits_amisia():
         assert cls in ws.CLASS_ORDER, folder
         for de, own in labels.values():
             assert (own or spec) is None or (cls, own or spec) in specs, (folder, de)
-            assert len(de) <= 28, de
+            assert len(de) <= 34, de
 
 
 def test_the_sets_stand_in_the_weights_file_with_their_source():
@@ -305,6 +305,45 @@ def test_the_class_limits_are_masks_as_the_clients():
     db = {'items': [{'id': 1, 'classAllowlist': [8]}, {'id': 2, 'classAllowlist': [5, 8, 9]}, {'id': 3, 'classAllowlist': [11, 11]},
                     {'id': 4}, {'id': 5, 'classAllowlist': []}, {'id': 6, 'classAllowlist': ['x']}, {'id': 7, 'classAllowlist': [14]}]}
     assert ws.class_limits(db) == {1: 128, 2: 16 | 128 | 256, 3: 1024}
+
+
+def test_names_go_to_the_simulations_own_database_first():
+    own = {'soulforge_spaulders': [226969], 'wildstalkers_spaulders': [273902, 280897], 'twin': [5, 6]}
+    levels = {226969: 65, 273902: 60, 280897: 70}
+    slugs = {'soulforge_spaulders': [226969, 22093]}
+    text = ('head soulforge_spaulders_ilvl65 + arcanum\nshoulder wildstalkers_spaulders_ilvl65\nfeet wildstalkers_spaulders_ilvl60\n'
+            'hands twin\nfinger1 brilliant_watchers_signet_ilvl65\nneck horn_of_veho + necklace_deflection\n')
+    items, missing = ws.parse_gear_siml(text, slugs, (), {}, own, levels)
+    # an item level that is gone: the nearest, of two the higher; a name of two items stays open; renamed items by hand
+    assert items == {'HEAD': 226969, 'SHOULDER': 280897, 'FEET': 273902, 'FINGER1': 275982, 'NECK': 275736}
+    assert missing == ['hands twin']
+
+
+def test_the_gear_of_the_default_settings_and_of_a_wrapper():
+    # F-365: "Phase 1 BiS" stands in defaults.siml, the warlock's calls go through a function of the file
+    assert ws.kept('ui/specs/priest/dps/defaults.siml') and not ws.kept('ui/specs/paladin/retribution/buffs.siml')
+    text = "import DefaultsJson from './defaults.siml';\nexport const A = PresetUtils.makePresetGear('Phase 1 BiS', DefaultsJson.player.equipment);\n"
+    assert ws.parse_gear_presets(text) == [('Phase 1 BiS', None, './defaults.siml', 'DefaultsJson.player.equipment')]
+    text = ("import DestroJson from './gear_sets/destro.gear.json';\n"
+            "const gear = (name: string, group: string, json: unknown) => PresetUtils.makePresetGear(name, json, { group, phase: Phase.Phase1 });\n"
+            "export const DestroGear = gear('P1', 'Destro', DestroJson);\n")
+    assert ws.parse_gear_presets(text) == [('P1', 'Destro', './gear_sets/destro.gear.json', 'DestroJson')]
+    body = 'siml 1\nspec dps_priest\n\ngear:\n  head  crown + x\n  neck  amulet\n\nconsumables:\n  back  nothing\n'
+    assert ws.parse_gear_siml(ws.defaults_gear(body), {'crown': [1], 'amulet': [2], 'nothing': [3]}) == ({'HEAD': 1, 'NECK': 2}, [])
+
+
+@pytest.mark.skipif(not os.path.exists(os.path.join(ws.WOWSIMS_CACHE, 'ui', 'specs', 'priest', 'dps', 'defaults.siml')),
+                    reason='no WoWSims gear sets on this machine')
+def test_every_class_has_whole_sets():
+    """The shipped sets: every class, and no slot empty but the off hand of a two-hander."""
+    with open(os.path.join(ROOT, 'Amisia', 'Data', 'GearWeights.lua'), encoding='utf-8') as fh:
+        text = fh.read()
+    import re
+    sets = re.findall(r'\{name="([^"]+)"(?:,spec="(\w+)")?,items=\{([^}]*)\}\}', text[text.index('\nSETS='):])
+    assert len(sets) >= 55 and 'Schatten BiS' in [s[0] for s in sets]
+    for name, _, items in sets:
+        got = {x.split('=')[0] for x in items.split(',')}
+        assert set(ws.SLOT_ORDER) - got <= {'OFFHAND'}, (name, set(ws.SLOT_ORDER) - got)
 
 
 def test_the_newer_layout_reads(tmp_path):

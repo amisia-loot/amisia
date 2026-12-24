@@ -713,7 +713,10 @@ python3 tools/build.py wowsims      # = tools/wowsims_weights.py [--dest DIR] [-
   the simulation (no mage, warlock, holy and protection paladin, restoration shaman and druid yet).
 - Gear sets (F-239, the planner's "Bekannte Sets"): `parse_gear_presets()` reads each
   `makePresetGear('<label>', X[, { group: '...' } | OPTIONS_CONST])` and the `import X from './gear_sets/...'`
-  lines; a call whose gear is no gear_sets file (`X.player.equipment` of a build) is left out with a log line.
+  lines; `X.player.equipment` of `./defaults.siml` is the `gear:` block of that file ("Phase 1 BiS", F-365), a call through a
+  wrapper of the file (the warlock's `gear('P1', 'Destro', Json)`) counts too; any other gear is left out with a log line. Item
+  names go to the simulation's own database first (`_own_item`), then to the client's; `RENAMED` holds the names the client changed.
+  A spec folder with presets and no entry in `SET_NAMES` is logged.
   `SET_NAMES` maps spec folder, label and option group to Amisia's class and spec and a German name (its English
   one in `Amisia_Gear/Locales/enUS_gear.lua`); a preset not named there is left out with a log line. A `.gear.json`
   lists `{"id": N}` or `{}` in WoWSims' ItemSlot order (`SLOT_ORDER`, HEAD .. RANGED as in `proto/common.proto`;

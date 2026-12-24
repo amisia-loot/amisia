@@ -7897,3 +7897,14 @@ mir anzeigen"; F-363, ergänzt D-80 und D-269)
 - **Nicht in der Wertung:** der Planer vergleicht Items ohne Verzauberung; eine Wahl auf nur einem Item würde den Vergleich verfälschen.
 - **Materialien:** Reagenzien aller fehlenden zusammen, mit Tasche und Bank; liegt die fertige Rolle in der Tasche, zählt die. Nichts wird gesendet, niemand gefragt.
 **Durchgesetzt durch:** `tests/test_enchant_goals.lua`.
+
+## D-275 BiS-Sets jeder Klasse aus WoWSims, als eigene Rubrik im Planer
+**Datum:** 2026-12-24 (Nutzer: "dann kannst du bei jeder Klasse aus WoWSims das BiS-Gear rausholen und rein adden"; F-365, ergänzt D-173)
+- **Was fehlte:** der Schattenpriester ganz, "Phase 1 BiS" von Elementar, Verstärkung und Gleichgewicht (steht in `defaults.siml`), die Sets des Hexenmeisters in ihrer
+  neuen Form, dazu einzelne Plätze in 16 Sets, weil ein Name zwei Items meinte. 51 -> 62 Sets, kein Platz mehr leer außer der Schildhand neben einem Zweihänder.
+- **Namen:** zuerst die Datenbank der Simulation, die die Namen geschrieben hat. Eine Itemstufe, die es nicht mehr gibt, geht zur nächsten, bei Gleichstand zur höheren
+  (die des Raids). Zwei vom Client umbenannte Items stehen von Hand in `RENAMED`, mit Beleg.
+- **Sichtbar:** links "BiS-Sets", zum Aufklappen mit Quelle und Zuwachs; "Übernehmen" macht sie zu den eigenen Wahlen. Im Menü "Vorlagen" stehen sie weiter.
+- **Nichts erfunden:** wo die Simulation kein Set hat (Heiler), steht das da. Amisias eigene Vorschläge gibt es dort trotzdem.
+**Durchgesetzt durch:** `tools/tests/test_wowsims_weights.py::test_every_class_has_whole_sets`,
+`tools/tests/test_wowsims_weights.py::test_names_go_to_the_simulations_own_database_first`, `tests/test_goals_catalog.lua`.

@@ -959,8 +959,9 @@ T.PLANNER = {
         MAINHAND = "MAINHANDSLOT", OFFHAND = "SECONDARYHANDSLOT", RANGED = "RANGEDSLOT", SHIRT = "SHIRTSLOT", TABARD = "TABARDSLOT" },
 
     -- the side bar's marks: the catalog's categories (Gear/Catalog.lua) with the client's marks
-    MARKS = { "raid", "dungeon", "pvp", "craft", "world", "rep" },
+    MARKS = { "sim", "raid", "dungeon", "pvp", "craft", "world", "rep" },
     MARK_ICONS = {
+        sim = { atlas = "auctionhouse-icon-favorite" },
         raid = { atlas = "Raid" }, dungeon = { atlas = "Dungeon" }, pvp = { file = "Interface\\GossipFrame\\BattleMasterGossipIcon" },
         craft = { file = "Interface\\Minimap\\Tracking\\Profession" }, world = { file = "Interface\\Minimap\\Tracking\\FlightMaster" },
         rep = { file = "Interface\\GossipFrame\\TabardGossipIcon" },

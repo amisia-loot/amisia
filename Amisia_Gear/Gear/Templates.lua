@@ -64,15 +64,16 @@ function TP.Fill()
     return mapOf(ns.BisTargets(), function(key) return ns.BisPick(key) ~= nil end)
 end
 
--- The known sets of the own class (GEAR_WEIGHTS.SETS: { { name, spec, items = { [slotKey] = id } } }), the spec in use first; empty without.
+-- The known sets of the own class (GEAR_WEIGHTS.SETS: { { name, spec, items = { [slotKey] = id } } }) with their place i in the data, the spec in use first; empty without.
 function TP.Sets()
     local o = ns.BisOpts()
     local G = ns.GEAR_WEIGHTS
     local list = type(G) == "table" and type(G.SETS) == "table" and G.SETS[o.class]
     if type(list) ~= "table" then return {} end
     local mine, other = {}, {}
-    for _, s in ipairs(list) do
-        if type(s) == "table" and type(s.items) == "table" and type(s.name) == "string" then
+    for i, t in ipairs(list) do
+        if type(t) == "table" and type(t.items) == "table" and type(t.name) == "string" then
+            local s = { i = i, name = t.name, spec = t.spec, items = t.items }
             if s.spec ~= nil and s.spec == o.spec then mine[#mine + 1] = s else other[#other + 1] = s end
         end
     end

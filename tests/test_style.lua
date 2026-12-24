@@ -503,7 +503,7 @@ assert(talentMarks == " class:WARRIOR class:PALADIN class:HUNTER class:ROGUE cla
 local seen = table.concat(tabsOf, " | "):gsub(talentMarks, "", 1):gsub(" L%d+", ""):gsub(" %d+", "")
 -- (the settings' tabs A to Z by name, the first one, Allgemein, open with its sections, D-189)
 local settingsPart = seen:match(" | settings amisia [^|]-( gear prof characters dungeons guild raid talents about feedback)$")
-assert(seen:match("^(.-) | settings ") == "planner gear raid dungeon pvp craft world rep"
+assert(seen:match("^(.-) | settings ") == "planner gear sim raid dungeon pvp craft world rep"
     .. " | dungeons raidjournal quests map | professions overview camp favor orders cooldowns | talents talents"
     .. " | members calls calendar bank duels versions" .. " bgqueue"
     and settingsPart ~= nil, seen)

@@ -18,6 +18,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     missing and green once it is on the item. "Materials" adds up the reagents of everything you chose, with what you have, and names
     who in the guild can do it. The symbol on the right of a line shows its source on the map.
 
+- feat(gear): BiS sets for every class from the WoWSims simulation, in a list of their own (F-365)
+
+    "BiS sets" on the left of the gear planner shows the sets of your class, your spec first: 62 in all, with new ones for shadow priests,
+    elemental and enhancement shamans, balance druids and warlocks. Open one to see each piece with its source and gain; "Apply" makes it your
+    choice. Slots that stood empty in 16 sets are filled. The simulation has little for healers so far, and none for restoration.
+
+- data(data): add the save file of 2026-12-24 10:12 and WoWSims of 2026-12-23
+
+    The two tusks of Umbrinoth and a few other raid pieces now have a source.
+
 - fix(ui): small menus are as wide as their longest line
 
     Long entries were cut off with "...", and what stood after them was lost.

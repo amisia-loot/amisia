@@ -839,6 +839,7 @@ S.STATES = {
     { page = "planner", name = "planner-wish", open = function() NS.ShowPlanner("wish") end },
     { page = "planner", name = "planner-goals", open = function() NS.ShowPlanner("goals") end },
     { page = "planner", name = "planner-sets", open = function() NS.ShowPlanner("sets", "dungeon") end },
+    { page = "planner", name = "planner-bis", open = function() NS.ShowPlanner("sets", "sim"); NS.PageFrame("planner").list.rows[2]:Click() end },
     { page = "planner", name = "planner-search", open = function() NS.ShowPlanner("search", "a") end },
     -- F-175: the main hand's suggestions with the gear of unknown source shown ("Quelle unbekannt", "?")
     { page = "planner", name = "planner-nosource", open = function()

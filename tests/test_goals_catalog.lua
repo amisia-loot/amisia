@@ -128,4 +128,29 @@ items = f.list.items
 assert(#items == 3 and items[1].id == 401 and has(f.title:GetText(), "3 Treffer"), f.title:GetText())
 NS.ShowPlanner("search", "gibtsnicht")
 assert(f.list.items[1].note == "Kein Item gefunden.")
+
+-- the simulation's sets (F-365): the own class's, the spec in use first, every piece for its slot; "Übernehmen" takes the whole set
+NS.GEAR_WEIGHTS.SETS = { WARRIOR = {
+    { name = "Schutz offensiv", spec = "tank", items = { CHEST = 401 } },
+    { name = "Furor BiS", spec = "dps", items = { HEAD = 402, FINGER1 = 990001, FINGER2 = 990002 } },
+}, MAGE = { { name = "Feuer Raid", spec = "fire", items = { HEAD = 1 } } } }
+NS.BisSetSpec("dps")
+assert(Cat.ValidCat("sim") and Cat.Count("sim", 1, 10) == 2, "whatever the level range")
+local sim = Cat.Sets("sim", 1, 10)
+assert(#sim == 2 and sim[1].name == "Furor BiS" and sim[1].total == 3 and sim[1].map.HEAD == 402, "the own spec's first")
+local simPieces = Cat.Pieces(sim[1].id)
+assert(simPieces[1].id == 402 and simPieces[1].slotName == "Kopf" and simPieces[3].slotKey == "FINGER2", "each piece for its slot")
+NS.ShowPlanner("sets", "sim")
+assert(has(plain(f.title:GetText()), "BiS-Sets") and f.list.items[1].set.name == "Furor BiS", f.title:GetText())
+assert(f.list.rows[1].take:IsShown(), "take it")
+local applied
+local oldApply = NS.GearTemplates.Apply
+NS.GearTemplates.Apply = function(map, replace, label) applied = { map, replace, label } end
+f.list.rows[1].take:Click()
+NS.GearTemplates.Apply = oldApply
+assert(applied and applied[1].HEAD == 402 and applied[2] == true and applied[3] == "Furor BiS")
+f.list.rows[1]:Click()
+assert(f.list.items[2].piece and f.list.items[2].id == 402 and has(plain(f.list.rows[2].sub:GetText()), "Kopf"), "opened: the pieces with their slot")
+NS.ShowPlanner("sets", "raid")
+for _, r in ipairs(f.list.rows) do assert(not (r:IsShown() and r.take:IsShown()), "only the simulation's") end
 print("test_goals_catalog ok")

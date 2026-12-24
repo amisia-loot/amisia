@@ -22,6 +22,7 @@ C.CATS = {
     { key = "craft", label = L["Handwerks-Sets"], icon = "Interface\\Icons\\Trade_BlackSmithing" },
     { key = "world", label = L["Welt-Sets"], icon = "Interface\\Icons\\INV_Misc_Map_01" },
     { key = "rep", label = L["Ruf"], icon = "Interface\\Icons\\INV_Scroll_03" },
+    { key = "sim", label = L["BiS-Sets"], icon = "Interface\\Icons\\INV_Misc_Note_01" },
 }
 local CAT_OK, CAT_RANK = {}, {}
 for i, c in ipairs(C.CATS) do CAT_OK[c.key], CAT_RANK[c.key] = true, i end
@@ -30,7 +31,7 @@ local CAT_OF_KIND = { X = "raid", D = "dungeon", P = "pvp", C = "craft", Q = "wo
 function C.ValidCat(key) return CAT_OK[key] == true end
 
 C.BRACKETS = { { 1, 19 }, { 20, 29 }, { 30, 39 }, { 40, 49 }, { 50, 59 }, { 60, 60 } }
-local LEVEL_BASE = 1000000
+local LEVEL_BASE, BIS_BASE = 1000000, 2000000
 
 local function setTable()
     local B = ns.BIS
@@ -134,7 +135,26 @@ local function levelSets()
     return out
 end
 
+-- The simulation's sets of the class (F-365, ns.GearTemplates.Sets: WoWSims for Forever, the spec in use first): { id, name, cat = "sim",
+-- items, slots, map = { [slot] = item id }, level, spec }, the pieces in the planner's order. For the level cap, shown whatever the range.
+local function bisSets()
+    local out = {}
+    for _, t in ipairs(ns.GearTemplates and ns.GearTemplates.Sets() or {}) do
+        local set = { id = -(BIS_BASE + t.i), cat = "sim", name = L[t.name], items = {}, slots = {}, map = t.items, level = Gear.Cap(), spec = t.spec }
+        for _, sl in ipairs(Gear.SLOTS) do
+            local id = t.items[sl.key]
+            if id then
+                set.items[#set.items + 1] = id
+                set.slots[#set.slots + 1] = sl.key
+            end
+        end
+        out[#out + 1] = set
+    end
+    return out
+end
+
 function C.Count(cat, lo, hi)
+    if cat == "sim" then return #bisSets() end
     if cat == "level" then return #brackets(lo, hi) end
     local n = 0
     for _, s in ipairs(sets()) do
@@ -145,11 +165,13 @@ end
 
 function C.Sets(cat, lo, hi)
     local out = {}
-    local list = cat == "level" and levelSets() or sets()
+    local list = cat == "level" and levelSets() or cat == "sim" and bisSets() or sets()
     for _, s in ipairs(list) do
         local shown
         if cat == "level" then
             shown = s.from <= hi and s.to >= lo
+        elseif cat == "sim" then
+            shown = true
         else
             shown = s.cat == cat and (s.level == 0 or (s.level >= lo and s.level <= hi))
         end
@@ -165,7 +187,8 @@ function C.Sets(cat, lo, hi)
 end
 
 function C.Set(sid)
-    for _, s in ipairs(type(sid) == "number" and sid <= -LEVEL_BASE and levelSets() or sets()) do
+    local n = type(sid) == "number" and sid or 0
+    for _, s in ipairs(n <= -BIS_BASE and bisSets() or n <= -LEVEL_BASE and levelSets() or sets()) do
         if s.id == sid then return s end
     end
     return nil
@@ -191,7 +214,12 @@ function C.Pieces(sid, o)
     local out = {}
     for i, id in ipairs(s.items) do
         out[i] = entry(id, o)
-        if s.slots then out[i].slotKey = out[i].slotKey or s.slots[i] end
+        if s.cat == "sim" then
+            -- each piece stands for its slot (the second ring stays the second one)
+            out[i].slotKey, out[i].slotName = s.slots[i], ns.BIS_SLOT_NAME[s.slots[i]]
+        elseif s.slots then
+            out[i].slotKey = out[i].slotKey or s.slots[i]
+        end
     end
     return out
 end

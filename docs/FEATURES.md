@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-365 BiS-Sets jeder Klasse aus der WoWSims-Simulation
+- Version: 2.168.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner links "BiS-Sets" anklickst, dann stehen rechts die Sets deiner Klasse, die deiner Spezialisierung zuerst; als Schattenpriester "Schatten BiS" und "Schatten Pre-BiS".
+- Prüfung: Wenn du ein Set anklickst, dann stehen darunter seine Teile mit Platz, Quelle und Zuwachs; bei "Schatten BiS" ist kein Platz leer.
+- Prüfung: Wenn du "Übernehmen" anklickst und schon eigene Wahlen hast, dann fragt Amisia erst; danach trägt das Modell das Set.
+- Prüfung: Wenn du oben eine andere Klasse wählst, dann zeigt "BiS-Sets" deren Sets.
+- Notiz: DECISIONS D-275. Für Heiler hat die Simulation wenig: Priester und Paladin je ein Pre-BiS-Set, Schamane und Druide Wiederherstellung keins.
+
 ### F-364 Eine Verzauberung als Ziel wählen, mit Materialliste
 - Version: 2.168.0
 - Status: gebaut
