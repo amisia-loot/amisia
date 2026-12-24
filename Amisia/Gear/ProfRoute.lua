@@ -913,7 +913,7 @@ function R.Renew(skill)
 end
 
 -- What the step one is at still takes, for each route of an own profession opened this session: { { skill, need = { [item] = pieces } } }. No way is
--- looked for: at another rank the kept plan gives the amounts (once per rank, not in a fight), and where it does not fit any more (a gap) the
+-- looked for: at another rank the kept plan gives the amounts (once per rank and stock, not in a fight), and where it does not fit any more (a gap) the
 -- step that holds the rank now, by the ranks left of it.
 function R.Opened()
     local out = {}
@@ -921,9 +921,10 @@ function R.Opened()
         local rank, max = Pr.Rank(skill)
         local route = st.route
         if rank and rank ~= st.rank and route.plan and rank >= route.start and not blocked() then
-            if not st.now or st.now.rank ~= rank then
+            if not st.now or st.now.rank ~= rank or (st.now.route and st.now.stock ~= stockSig(st.now.route)) then
                 st.now = { rank = rank, route = R.Compute(skill, { rank = rank, max = max, vendor = st.vendor, stock = R.Have, skip = Pr.RouteSkip(),
                     plan = route.plan }) or nil }
+                st.now.stock = st.now.route and stockSig(st.now.route) or nil
             end
             route = st.now.route or route
         end

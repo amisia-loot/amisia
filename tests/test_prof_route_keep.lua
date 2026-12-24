@@ -111,6 +111,12 @@ rank = 38
 assert(math.abs(R.Opened()[1].need[2320] - 74) < 1e-6, "half of it: " .. R.Opened()[1].need[2320])
 R.Opened()
 assert(asked == 1, "once per rank: " .. asked)
+local none2 = R.Have
+R.Have = function(item) return item == 2320 and 7 or 0 end
+R.Opened()
+R.Opened()
+assert(asked == 2, "and once per stock: " .. asked)
+R.Have = none2
 R.Compute = realCompute
 -- bolts already held count whole in the middle of a step, not only for the ranks left
 local route = { steps = { { kind = "recipe", from = 1, to = 101, recipe = { spell = 1 }, reagents = { [2589] = 400, [2320] = 100 }, preTimes = 200,

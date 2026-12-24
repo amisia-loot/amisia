@@ -183,8 +183,15 @@ assert(N.Coming(2840) == 0 and N.Coming(3371) == 2)
 -- refused (bags full): the client says so, the row comes back by itself soon; without a word it takes N.SETTLE
 ERR_INV_FULL = "Inventar ist voll."
 wait(5)
-assert(N.Coming(3371) == 2)
+STUB.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)      -- long after the purchase: somebody else's error
+wait(N.REFUSED + 1.5)
+assert(N.Coming(3371) == 2, "still on its way")
+wait(N.SETTLE)
+assert(N.Coming(3371) == 0 and f.list.items[1].item == 3371 and f.list.items[1].missing == 3)
+f.list.rows[1].buy:Click()
 STUB.fire("UI_ERROR_MESSAGE", 1, "Etwas anderes")
+assert(N.Coming(3371) == 2)
+did("3:2")
 STUB.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
 wait(N.REFUSED + 1.5)
 assert(#f.list.items == 1 and f.list.items[1].item == 3371 and f.list.items[1].missing == 3, "3371 again")
@@ -234,6 +241,23 @@ STUB.fire("MERCHANT_CLOSED")
 wait(2)
 did("1:nil", "nothing after he is gone")
 assert(not N.Running())
+-- an error touches only what was asked for last, not the late goods before it
+Pr.QueueRemove()
+Pr.QueueAdd(2663, 5)
+Pr.QueueAdd(3321, 3)
+bags = {}
+wait(N.SETTLE + 1)
+shop(first())
+STUB.fire("MERCHANT_SHOW")
+wait(0.1)
+f.list.rows[1].buy:Click()
+wait(2)
+f.list.rows[1].buy:Click()
+STUB.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
+wait(N.REFUSED + 1.5)
+assert(N.Coming(2840) == 25 and N.Coming(2880) == 0, N.Coming(2840) .. " " .. N.Coming(2880))
+STUB.fire("MERCHANT_CLOSED")
+buys = {}
 -- X, the switch and an emptied list stop it as well
 for _, stop in ipairs({ function() f.CloseButton:Click() end, function() NS.Set("prof.vendorList", false) end, function() Pr.QueueRemove() end }) do
     wait(N.SETTLE + 1)

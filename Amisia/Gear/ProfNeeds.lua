@@ -1,6 +1,6 @@
 -- What the own character still needs materials for (F-368, D-279): the crafting list, the next step of a route opened this session, guild orders
 -- whose material one brings, and the crates and writs in the bags. The item tooltip names it, the merchant's window (UI/MerchantList.lua) buys
--- what is missing. Nothing is saved or sent.
+-- what is missing. Saved are only the crafts for taken orders; nothing is sent.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -264,14 +264,18 @@ function N.Coming(item)
     end
     return c.left
 end
--- The client says why a purchase does not go: the run ends, and what has not come soon will not.
+-- The client says why a purchase does not go: the run ends, and what was asked for last will not come. Only right after a purchase (the same words
+-- come from other things too), and only that item: earlier ones may just be late.
+local last                  -- { item, at } of the last call
 ns.OnEvent("UI_ERROR_MESSAGE", function(_, text)
     text = ns.Plain(text)
-    if not next(coming) or type(text) ~= "string" then return end
+    if not last or now() - last.at > N.REFUSED or type(text) ~= "string" then return end
     for _, name in ipairs({ "ERR_INV_FULL", "ERR_NOT_ENOUGH_MONEY", "ERR_VENDOR_SOLD_OUT", "ERR_ITEM_MAX_COUNT", "ERR_VENDOR_TOO_FAR" }) do
         if text == _G[name] then
             N.Stop()
-            for _, c in pairs(coming) do c.refused, c.at = true, now() end
+            local c = coming[last.item]
+            if c then c.refused, c.at = true, now() end
+            last = nil
             return
         end
     end
@@ -279,6 +283,7 @@ end)
 local function ordered(item, n)
     local left = N.Coming(item)
     coming[item] = { left = left + n, have = Route.Have(item), at = now() }
+    last = { item = item, at = now() }
 end
 
 -- What the open merchant sells of the missing things, by need: { slot's fields, missing, coming, uses, times (purchases that cover it) }. The same item
