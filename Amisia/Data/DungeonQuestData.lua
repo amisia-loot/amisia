@@ -17,7 +17,7 @@ local _, ns = ...
 -- the quest scan's text alone (D-109; no source knows its giver, place or English name) }.
 -- Names and places the Amisia collector saw itself go first (German where it saw them); nil is unknown.
 ns.DUNGEON_QUESTS = {
-    built = "2026-12-23", source = "3329f27751",
+    built = "2026-12-24", source = "3329f27751",
     D = {
         alcaz = { 95194, 95196, 95198, 95262, 95263, 95264, 95284, 95285, 95309, 95454, 95483, 96332, 96334, 96335, 96337, 96369, 96376, 96377, 96379, 96381, 96772 },
         bfd = { 908, 971, 1198, 1199, 1200, 1275, 3765, 6561, 6562, 6563, 6564, 6565, 6921, 6922 },
@@ -788,7 +788,7 @@ ns.DUNGEON_QUESTS = {
         [98824] = { "Prehistoric Prism", 24, 31, "A", 0, "O", "Prospector Whelgar", "1437:3880:5220", { 95810 }, nil, "excavation", { 271766, 271767, 271716 }, nil, nil, nil, nil, 0, 0 },
         [98830] = { "The Broken Glaive", 52, 60, "", 0, "", nil, nil, nil, nil, "dmeast", nil, nil, nil, nil, nil, 0, 0 },
         [99156] = { "Rear Guard Patrol (2/2)", 6, 13, "H", 0, "O", "Todeswache Linnea", "1420:6542:6026", { 356 }, nil, nil, { 286742, 286743, 286744 }, nil, nil, nil, nil, 0, 0, "Deathguard Linnea", "1420:6550:6020" },
-        [99600] = { "The Darkness Below", 0, 60, "", 0, "", "Jereman", nil, { 93314 }, nil, "hyjal", nil, nil, nil, nil, nil, 0, 0 },
-        [99602] = { "The Wild King Must Die", 0, 60, "", 0, "", "Jereman", nil, { 99600 }, nil, "hyjal", { 294110 }, nil, nil, nil, nil, 0, 0 },
+        [99600] = { "The Darkness Below", 0, 60, "", 0, "", "Jereman", nil, { 93314 }, nil, "hyjal", nil, nil, nil, nil, nil, 0, 0, nil, nil, "Steigt in die Tiefen unter dem Hyjal hinab und setzt Eure Suche nach dem Wildniskönig fort." },
+        [99602] = { "The Wild King Must Die", 0, 60, "", 0, "", "Jereman", nil, { 99600 }, nil, "hyjal", { 294110 }, nil, nil, nil, nil, 0, 0, nil, nil, "Tötet den Wildniskönig." },
     },
 }
