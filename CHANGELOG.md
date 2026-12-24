@@ -18,7 +18,7 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 - feat(professions): missing materials and prices at the auction house, and a route that reckons with them (F-369)
 
-    A window beside the auction house lists what you still need. "Get prices" asks for all of it with one search; a click on a row shows the item in the
+    A window beside the auction house lists what you still need. "Get prices" asks for all of it with one search; "Search" on a row shows the item in the
     game's own list, where you buy it. Amisia never buys, bids or sells. The levelling route and the shopping list use these prices where no vendor sells
     a thing, and say how old they are. Prices come only from your own searches, stay on your computer and can be switched off.
 
