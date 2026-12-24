@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.169.0](https://github.com/amisia-loot/amisia/releases/tag/v2.169.0) (2026-12-24)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.168.0...v2.169.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(professions): the levelling route plans one cheapest way and only what you can craft (F-366)
 
     Recipes that need a station no city has, such as a loom, tanning rack or iron oven, are only used where nothing else gives a point, and then named.

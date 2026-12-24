@@ -7,8 +7,15 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.168.0",
+version="2.169.0",
 versions={
+{"2.169.0",{
+{"F-366","Berufsroute: Stationen, ein billigster Weg, eigene Vorräte, Lehrer auf der Karte","The levelling route plans one cheapest way and only what you can craft","forever"},
+{"F-369","Auktionshaus: fehlende Materialien mit Preisen","Missing materials and prices at the auction house, and a route that reckons with them","forever"},
+{"F-368","Fehlende Materialien am Händler, \"Gebraucht für\" im Tooltip","Missing materials at the vendor, and what you need an item for in its tooltip","forever"},
+{"F-367","Rezeptkarte sagt, was dir noch fehlt","The recipe card says whether you can learn it now or what is missing","forever"},
+{"F-015","Vergaben, Vergabe-Dialog und Rückgängig","Items stand with their icon, name and quality colour in every list","all"},
+}},
 {"2.168.0",{
 {"F-363","Verzauberungen als Liste im Ausrüstungsplaner","Every enchantment for an item in the gear planner, with stats, gain and source","gear"},
 {"F-364","Eine Verzauberung als Ziel wählen, mit Materialliste","Choose an enchantment as your goal for a slot, with a list of the materials","gear"},
@@ -27,9 +34,6 @@ versions={
 {"2.166.0",{
 {"F-357","Vergaben aller Raidgruppen für alle Offiziere","Every officer sees the awards of all raid groups","all"},
 {"F-356","Funde an den Autor","Help keep Amisia up to date, only if you say yes","forever"},
-}},
-{"2.165.1",{
-{"F-355","Gildendaten je Gilde","Your guild's data stay in your guild","all"},
 }},
 },
 }
