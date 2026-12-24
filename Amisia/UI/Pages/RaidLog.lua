@@ -330,9 +330,9 @@ local function detailLines(s, k)
     for _, a in ipairs(s.awards or {}) do
         if ns.KillFor(s, ns.AwardBoss(s, a), a.t) == k then
             if a.to == "bank" or a.to == "de" then
-                loot[#loot + 1] = ("%s: %s"):format(ns.ItemName(a.item), a.to == "bank" and "Bank" or L["entzaubert"])
+                loot[#loot + 1] = ("%s: %s"):format(W.ItemLabel(a.item), a.to == "bank" and "Bank" or L["entzaubert"])
             else
-                loot[#loot + 1] = L["%s an %s%s"]:format(ns.ItemName(a.item), a.name or "?", ns.AwardKindText(s, a))
+                loot[#loot + 1] = L["%s an %s%s"]:format(W.ItemLabel(a.item), a.name or "?", ns.AwardKindText(s, a))
             end
         end
     end

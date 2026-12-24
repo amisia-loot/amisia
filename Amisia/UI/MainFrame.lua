@@ -1406,6 +1406,21 @@ end
 -- the window's part of a refresh (head, tabs, side bar, search) as "Refresh window" (F-184)
 ns.Refresh = ns.Perf.Wrap("Refresh window", ns.Refresh)
 
+-- Item names a page wrote as "Item 123" because the client had not loaded them (ns.ItemName): once the answers are in, the open page
+-- again, once per burst; each item only once a session.
+local namesDue = false
+ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(id, success)
+    id = tonumber(ns.Plain(id))
+    if not (id and ns.ItemNameMissed[id]) then return end
+    ns.ItemNameMissed[id] = false
+    if ns.Plain(success) == false or namesDue then return end
+    namesDue = true
+    C_Timer.After(0.3, function()
+        namesDue = false
+        ns.RefreshSoon()
+    end)
+end)
+
 -- A refresh at the next frame for data changes: many in one frame make one; nothing while the window is closed (its show refreshes). A refresh in between takes the place of the waiting one.
 function ns.RefreshSoon()
     if not F or not F:IsShown() then return end

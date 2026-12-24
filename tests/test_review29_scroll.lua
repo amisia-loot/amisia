@@ -29,17 +29,17 @@ assert(s, "a recording runs")
 local old = { id = "20260901200000-564", date = "2026-09-01", zone = "Der Schwarze Tempel", instanceID = 564,
               start = 1700000000, last = 1700003600, members = {}, loot = {}, items = {}, drops = {}, awards = {}, gone = {} }
 table.insert(AmisiaDB.sessions, 1, old)
-for i = 1, 20 do
+for i = 1, 60 do
     NS.AddAwardTo(old, { name = "Fraktur", item = 40000 + i, kind = "OS", src = "Illidan", t = 1700000000 + i })
     NS.AddAwardTo(s, { name = "Vuloo", item = 40000 + i, kind = "OS", src = "Illidan" })
 end
 NS.ShowPage("awards")
 local O = NS.PageFrame("awards").officer
-assert(O.raid:GetValue() == s.id and #O.list.items == 20, "the recording's 20 awards")
+assert(O.raid:GetValue() == s.id and #O.list.items == 60, "the recording's 60 awards")
 O.list:GetScript("OnMouseWheel")(O.list, -6)
 assert(O.list.offset == 6, "scrolled: " .. O.list.offset)
 O.raid.onPick(old.id)
-assert(O.raid:GetValue() == old.id and #O.list.items == 20, "the older raid")
+assert(O.raid:GetValue() == old.id and #O.list.items == 60, "the older raid")
 assert(O.list.offset == 0, "another raid starts at its top: " .. O.list.offset)
 O.list:GetScript("OnMouseWheel")(O.list, -3)
 NS.Refresh()
@@ -53,7 +53,7 @@ NS.Refresh()
 local R = NS.PageFrame("awards").raider
 R.allChip:Click()
 local A = R.all
-assert(A:IsShown() and A.raid:GetValue() == s.id and #A.list.items == 20, "the raiders' list of the recording")
+assert(A:IsShown() and A.raid:GetValue() == s.id and #A.list.items == 60, "the raiders' list of the recording")
 A.list:GetScript("OnMouseWheel")(A.list, -7)
 assert(A.list.offset == 7, "scrolled: " .. A.list.offset)
 A.raid.onPick(old.id)

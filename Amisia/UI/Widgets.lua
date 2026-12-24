@@ -840,10 +840,30 @@ function W.ItemText(id)
     local q = known and known.q
     if not q or q == 0 then
         local _, _, iq = GetItemInfo(id)
+        if not iq and ns.DataLoaded("GEAR") then
+            local row = ns.Gear and ns.Gear.Item(id)
+            iq = row and tonumber(row[5])
+        end
         q = iq or q
     end
     return ("|c%s%s|r"):format(T.QUALITY_HEX[q or 0] or "ffffffff", ns.ItemName(id))
 end
+
+-- An item's icon in a line of text, with a space after it ("" when nobody knows one): in front of the name wherever a list has no icon of
+-- its own (user, 2026-12-24: "immer der Name, ein Icon und die Qualität").
+function W.ItemIcon(id)
+    local icon
+    if ns.Gear and ns.Gear.Icon then
+        icon = ns.Gear.Icon(id)
+    else
+        local f = C_Item.GetItemIconByID
+        icon = id and type(f) == "function" and ns.Plain(f(id)) or nil
+    end
+    return icon and T.ITEM_ICON:format(icon) or ""
+end
+
+-- Icon and name of an item, the name in its quality colour.
+function W.ItemLabel(id) return W.ItemIcon(id) .. W.ItemText(id) end
 
 -- An item's link, else its plain "item:<id>".
 function W.ItemLink(id)
@@ -1692,15 +1712,21 @@ local fillers = setmetatable({}, { __mode = "k" })
 
 local function fitRows(e)
     local o = e.owner
-    local room = T.PAGE_H + (o.offsetY or 0) + e.top - o:Bottom()
+    local room = T.PAGE_H + (o.offsetY or 0) + e.top - o:Bottom() - (e.below and e.below() or 0)
     return math.max(e.min, math.floor(room / e.rowH))
 end
 
-function W.FillTo(list, owner, top, minRows, rowH)
-    local e = { owner = owner, top = top or 0, min = minRows or 1, rowH = rowH }
+-- below: a function that says how many px under the list are taken now (a panel that comes and goes; W.FitList after it changed).
+function W.FillTo(list, owner, top, minRows, rowH, below)
+    local e = { owner = owner, top = top or 0, min = minRows or 1, rowH = rowH, below = below }
     fillers[list] = e
     list:Fit(fitRows(e))
     return list
+end
+
+function W.FitList(list)
+    local e = fillers[list]
+    if e then list:Fit(fitRows(e)) end
 end
 
 function W.FitLists()
@@ -2792,7 +2818,7 @@ function Scaffold:List(rows, rowH, build, fill, opts)
     -- opts.fill: as many rows as fit down to the content's lower end (p:Bottom()), at least rows; room the footer's explanations left when moved behind the "?" goes to the list (W.FillTo, D-68)
     local fillTo = opts.fill and not self.pageW
     local list = W.List(self, rows, rowH, build, fill, opts)
-    if fillTo then W.FillTo(list, self, top, rows, rowH) end
+    if fillTo then W.FillTo(list, self, top, rows, rowH, opts.below) end
     list:SetPoint("TOPLEFT", opts.x or 0, top)
     if opts.width then list:SetWidth(opts.width) else list:SetPoint("TOPRIGHT", -T.SCROLL_ROOM, top) end
     list.layoutRole = "list"

@@ -189,9 +189,18 @@ local function msg(text)
 end
 ns.msg = msg
 
+-- An item's name: the client's, else the one saved with the loot, else the scan's (German client, only when its data is built already),
+-- else "Item 123". The client answers for an item it had not loaded a moment later: ns.ItemNameMissed keeps the ids asked for
+-- (UI/MainFrame.lua fills the open page again).
+ns.ItemNameMissed = {}
 function ns.ItemName(id)
     local name = GetItemInfo(id)
-    return name or (ns.MATS and ns.MATS[id]) or ("Item " .. tostring(id))
+    if name then return name end
+    if id ~= nil and ns.ItemNameMissed[id] == nil then ns.ItemNameMissed[id] = true end
+    local saved = AmisiaDB and type(AmisiaDB.itemNames) == "table" and AmisiaDB.itemNames[id]
+    saved = type(saved) == "table" and saved.n
+    if type(saved) == "string" and saved ~= "" and not saved:match("^Item %d+$") then return saved end
+    return (ns.MATS and ns.MATS[id]) or (ns.Gear and ns.Gear.ScanName and ns.DataLoaded("GEAR") and ns.Gear.ScanName(id)) or ("Item " .. tostring(id))
 end
 
 -- Loot messages: patterns come from the client's own format strings (any language); numbered specifiers (%2$s) are mapped back to their argument position.

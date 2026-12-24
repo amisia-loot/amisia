@@ -1743,6 +1743,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Braucht: Raid
 - Prüfung: Wenn du als Offizier im Raid `/amisia award` ohne Angaben eingibst, dann öffnet sich der Vergabe-Dialog; eine Vergabe an einen Spieler, die Bank oder Entzaubern steht danach auf der Seite Vergaben.
 - Prüfung: Wenn du `/amisia rueckgaengig` eingibst, dann meldet der Chat "Rückgängig: ..." und die letzte Änderung ist zurückgenommen.
+- Prüfung: Wenn du die Seite Vergaben nach dem Einloggen öffnest, dann steht in jeder Zeile das Symbol und der Name des Items in seiner Qualitätsfarbe; ein "Item 14867" wird nach spätestens einer Sekunde von selbst zum Namen. Wenn das Fenster höher gezogen ist, dann füllt die Liste es bis unten; klickst du eine Vergabe an, dann macht sie der Bearbeitung Platz und die Zeile bleibt sichtbar. Als Quelle steht der deutsche Bossname.
 - Prüfung: Wenn du als Raider die Seite Vergaben öffnest, dann siehst du "Deine Items" und dein Plus-Eins.
 - Prüfung: Wenn du auf der Seite Vergaben eine Zeile anklickst und unten bei "Gewinner" einen anderen Spieler wählst, dann fragt ein Fenster "<Name> bekommt <Item> statt <Name>?"; "Abbrechen" lässt den alten Gewinner stehen, "Ja, ändern" trägt den neuen ein (Notiz 2026-12-10: Nutzer "bekommt man beim spieler ändern ... eine warnung ... ob man sich sicher ist?").
 

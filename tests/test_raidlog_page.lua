@@ -133,7 +133,7 @@ assert(has(detail, ("Dabei (%d):"):format(#kill.who)) and has(detail, "Fraktur")
 assert(has(detail, "|cff0070de" .. "Fraktur") or has(detail, "|cff0070deFraktur"), "class colours: " .. detail)
 assert(has(detail, "Nicht dabei:") and has(detail, "Kim|r (kam") == false and has(detail, "Kim"), "Kim was there before the kill: " .. detail)
 assert(has(detail, "Ersatzbank:") and has(detail, "Kim"), detail)
-assert(has(detail, "Loot:") and has(detail, "Zahn des Naj'entus an Fraktur (MS)"), detail)
+assert(has(detail, "Loot:") and has((detail:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Zahn des Naj'entus an Fraktur (MS)"), detail)
 assert(f.log.del:IsShown(), "officers delete")
 
 -- a raider who came after the kill is "not there" with the time he came

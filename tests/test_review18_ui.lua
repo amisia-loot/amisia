@@ -128,7 +128,7 @@ check("12 names", function()
     assert(NS.WishAdd(501, 2) and NS.WishAdd(502, 2))
     NS.ShowGear("wish")
     local V = NS.PageFrame("gear").wish
-    local function names() local out = {} for i = 1, 2 do out[i] = plain(V.list.rows[i].name:GetText()) end return table.concat(out, ",") end
+    local function names() local out = {} for i = 1, 2 do out[i] = plain(V.list.rows[i].name:GetText()):match("^%s*(.*)$") end return table.concat(out, ",") end
     assert(names() == "Beta,Item 501", names())
     STUB.item(501, "Alpha", 4)
     for _ = 1, 5 do STUB.fire("GET_ITEM_INFO_RECEIVED", 501, true) end
@@ -139,11 +139,11 @@ check("12 names", function()
     STUB.items[28830] = nil
     NS.ShowGear("guild")
     local U = NS.PageFrame("gear").guild
-    assert(plain(U.list.rows[1].name:GetText()) == "Item 28830", plain(U.list.rows[1].name:GetText()))
+    assert(plain(U.list.rows[1].name:GetText()):match("^%s*(.*)$") == "Item 28830", plain(U.list.rows[1].name:GetText()))
     STUB.item(28830, "Drachenwirbeltrophäe", 4)
     STUB.fire("GET_ITEM_INFO_RECEIVED", 28830, true)
     STUB.tick(1)
-    assert(plain(U.list.rows[1].name:GetText()) == "Drachenwirbeltrophäe", plain(U.list.rows[1].name:GetText()))
+    assert(plain(U.list.rows[1].name:GetText()):match("^%s*(.*)$") == "Drachenwirbeltrophäe", plain(U.list.rows[1].name:GetText()))
     NS.WishRemove(501); NS.WishRemove(502)
 end)
 

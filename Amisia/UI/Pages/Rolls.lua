@@ -32,7 +32,9 @@ local function roundLine(r)
     if hand > 0 then extra = extra .. L["  %d von Hand"]:format(hand) end
     if r.dirty then extra = extra .. L["  |cffe0a344Ergebnis nicht angesagt|r"] end
     if r.practice then extra = extra .. "  " .. L["(Probe)"] end
-    return ("%s  %s%s  %s%s"):format(date("%H:%M", r.started or 0), r.name or "?", r.copies and (" (%dx)"):format(r.copies) or "", who, extra)
+    local color = type(r.link) == "string" and r.link:match("|c%x%x%x%x%x%x%x%x")
+    local item = (r.item and W.ItemIcon(r.item) or "") .. (color and (color .. (r.name or "?") .. "|r") or r.name or "?")
+    return ("%s  %s%s  %s%s"):format(date("%H:%M", r.started or 0), item, r.copies and (" (%dx)"):format(r.copies) or "", who, extra)
 end
 ns.RoundLine = roundLine
 

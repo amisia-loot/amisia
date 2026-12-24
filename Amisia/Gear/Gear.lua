@@ -2009,6 +2009,28 @@ local function factsNpc(place, boss)
     return nil
 end
 
+-- A recorded boss name as the player reads it: the client names many of Forever's encounters in English on every client, the NPC scan
+-- knows the boss's name in the player's language. By the dungeon facts' English names, those of the instance inst first; any other name as it is.
+local shownMemo = {}
+function ns.BossShown(name, inst)
+    if type(name) ~= "string" then return name end
+    inst = tonumber(inst)
+    local key = name .. ":" .. tostring(inst or 0)
+    if shownMemo[key] then return shownMemo[key] end
+    local F, here, any = ns.DUNGEON_FACTS, nil, nil
+    for _, e in ipairs(F and F.list or {}) do
+        for i, b in ipairs(type(e.order) == "table" and type(e.npcs) == "table" and e.order or {}) do
+            if b == name then
+                local npc = tonumber(e.npcs[i])
+                any = any or npc
+                if inst and e.inst == inst then here = here or npc end
+            end
+        end
+    end
+    shownMemo[key] = npcName(name, here or any)
+    return shownMemo[key]
+end
+
 -- Whether boss is a bonus boss of the raid or dungeon place (the dungeon facts' bonus: encounter ids of bosses a clear does not need, F-343, D-250), by the English names the sources give.
 function Gear.IsBonusBoss(place, boss)
     local F = ns.DUNGEON_FACTS

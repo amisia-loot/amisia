@@ -85,7 +85,7 @@ end
 
 local function itemsText(items)
     local parts = {}
-    for _, it in ipairs(items) do parts[#parts + 1] = withTimes(ns.ItemName(it.item), it.n) end
+    for _, it in ipairs(items) do parts[#parts + 1] = withTimes(W.ItemLabel(it.item), it.n) end
     return table.concat(parts, ", ")
 end
 
@@ -199,7 +199,7 @@ local function checkRows(ctx)
     end
     for _, m in ipairs(c.multi) do
         out[#out + 1] = { kind = "multi", name = m.name, label = GREY .. L["Mehrfach:|r %s"]:format(m.name),
-                          text = withTimes(ns.ItemName(m.item), m.n) }
+                          text = withTimes(W.ItemLabel(m.item), m.n) }
     end
     return out
 end
@@ -356,7 +356,7 @@ local function fillRow(r, e)
         r.a:SetText((e.open and "- " or "+ ") .. e.label)
         r.c:SetText(GREY .. e.text .. "|r")
     elseif e.kind == "item" then
-        r.a:SetText(itemText(e.item))
+        r.a:SetText(W.ItemLabel(e.item))
         r.c:SetText(e.text)
     elseif e.kind == "raider" then
         local was = e.was

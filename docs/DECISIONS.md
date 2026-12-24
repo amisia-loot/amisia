@@ -7909,3 +7909,12 @@ mir anzeigen"; F-363, ergänzt D-80 und D-269)
 - **Nichts erfunden:** wo die Simulation kein Set hat (Heiler), steht das da. Amisias eigene Vorschläge gibt es dort trotzdem.
 **Durchgesetzt durch:** `tools/tests/test_wowsims_weights.py::test_every_class_has_whole_sets`,
 `tools/tests/test_wowsims_weights.py::test_names_go_to_the_simulations_own_database_first`, `tests/test_goals_catalog.lua`.
+
+## D-276 Ein Item steht überall mit Symbol, Namen und Qualitätsfarbe
+**Datum:** 2026-12-24 (Nutzer mit einem Bild der Vergaben: "dass immer der Itemname da steht und nicht die Itemnummer, und vielleicht auch noch ein Icon, damit man immer sieht,
+was das für ein Item ist und welche Qualität")
+- **Name:** der des Clients, sonst der mit der Beute gespeicherte, sonst der aus dem Item-Scan (deutscher Client). "Item 123" nur, solange niemand ihn kennt. `ns.ItemName` merkt
+  sich, wonach es vergeblich gefragt hat; kommt die Antwort des Clients, füllt sich die offene Seite einmal neu, jedes Item höchstens einmal je Sitzung.
+- **Symbol:** `W.ItemLabel(id)` in Listen und Texten ohne eigenes Bild; Zeilen mit einem eigenen Symbol bleiben, wie sie sind. Chat, Export und Discord-Text behalten den reinen Namen.
+- **Bossnamen:** der Client nennt viele Begegnungen von Forever auf jedem Client englisch. Gezeigt wird der Name aus dem NPC-Scan (`ns.BossShown`), gespeichert und gesendet der des Clients.
+**Durchgesetzt durch:** `tests/test_award_names.lua`, `tests/test_award_page.lua`.

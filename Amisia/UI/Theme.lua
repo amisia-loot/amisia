@@ -797,6 +797,8 @@ T.SLOTCARD = { W = 300, PAD = 10, TITLE_H = 24, ROWS = 5, ROW_H = 34, ICON = 26,
 -- the empty state of a page: a short title
 T.EMPTY = { W = 420, H = 120, ICON = 56, ALPHA = 0.35, TITLE_GAP = 10, TEXT_GAP = 6, BUTTON_GAP = 10 }
 -- the shared popup menu and the picker's panel
+-- an item's icon in front of its name in a line of text (W.ItemIcon), without its frame
+T.ITEM_ICON = "|T%s:15:15:0:0:64:64:5:59:5:59|t "
 T.MENU = { W = 182, MAX_W = 440, ROW_W = 170, ROW_H = 20, PAD = 6, LABEL_W = 160, GROUND_X = 10, GROUND_Y = 3, ALPHA = 0.925 }
 T.LINEUP_MORE_W = 210   -- the menu "Mehr" of the page Aufstellung (F-161)
 -- dragging a name in the planner of Aufstellung (F-207)

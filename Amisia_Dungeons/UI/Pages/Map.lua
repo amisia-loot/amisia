@@ -300,7 +300,7 @@ end
 local function itemsText(e)
     local best = e.items[1]
     if not best then return "" end
-    local text = (best.wish and (STAR .. " ") or "") .. itemText(best.id)
+    local text = W.ItemIcon(best.id) .. (best.wish and (STAR .. " ") or "") .. itemText(best.id)
     if #e.items > 1 then text = text .. (" +%d"):format(#e.items - 1) end
     return text
 end
@@ -417,7 +417,7 @@ local function openNoPlace(n)
 end
 
 local function fillNoPlace(r, n)
-    r.name:SetText((n.e.wish and (STAR .. " ") or "") .. itemText(n.id))
+    r.name:SetText(W.ItemIcon(n.id) .. (n.e.wish and (STAR .. " ") or "") .. itemText(n.id))
     r.why:SetText(npDetail(n))
 end
 

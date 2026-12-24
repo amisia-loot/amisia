@@ -294,10 +294,13 @@ assert(card.line1:GetText():find("3 Items", 1, true) and card.line2:GetText() ==
 NS.UndoAward(); NS.UndoAward()
 -- Raids page details: bank, disenchant, notes, no tombstones
 NS.ShowPage("raids")
-local detail = NS.RaidDetailText(s)
+-- an item stands with its icon and in its quality colour: read without the codes
+local function plainText(t) return (t:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+assert(NS.RaidDetailText(s):find("|T", 1, true) and NS.RaidDetailText(s):find(NS.Theme.QUALITY_HEX[4] .. "Cursed Vision", 1, true), NS.RaidDetailText(s))
+local detail = plainText(NS.RaidDetailText(s))
 assert(detail:find("Cursed Vision of Sargeras an Fraktur (MS)", 1, true), detail)
 assert(detail:find("Warglaive of Azzinoth an Vuloo (OS) (Tausch mit Fraktur)", 1, true), detail)
 assert(detail:find("Warglaive of Azzinoth: Bank (Vulobank)", 1, true), detail)
 assert(detail:find("Cursed Vision of Sargeras: entzaubert", 1, true) and not detail:find("entzaubert (", 1, true), detail)
 NS.DeleteAward(s, a1.id)
-assert(not NS.RaidDetailText(s):find("Cursed Vision of Sargeras an Fraktur (MS)", 1, true), "a tombstone is not shown")
+assert(not plainText(NS.RaidDetailText(s)):find("Cursed Vision of Sargeras an Fraktur (MS)", 1, true), "a tombstone is not shown")

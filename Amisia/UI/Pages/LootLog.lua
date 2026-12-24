@@ -21,7 +21,7 @@ local function whenText(t)
 end
 
 local function itemText(e)
-    local s = ("|c%s%s|r"):format(T.QUALITY_HEX[e.q or 0] or "ffffffff", LL.ItemName(e))
+    local s = W.ItemIcon(e.id) .. ("|c%s%s|r"):format(T.QUALITY_HEX[e.q or 0] or "ffffffff", LL.ItemName(e))
     if (e.n or 1) > 1 then s = s .. " x" .. e.n end
     return s
 end

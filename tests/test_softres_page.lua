@@ -56,7 +56,7 @@ local byName = {}
 for _, r in ipairs(rows) do
     if r:IsShown() then byName[(r.a:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(" %(nicht im Raid%)", ""))] = r end
 end
-assert(byName.Vuloo and byName.Vuloo.b:GetText() == "2" and has(byName.Vuloo.c:GetText(), "Cursed Vision of Sargeras x2"), "Vuloo reserved twice")
+assert(byName.Vuloo and byName.Vuloo.b:GetText() == "2" and has((byName.Vuloo.c:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Cursed Vision of Sargeras x2"), "Vuloo reserved twice")
 assert(byName.Fraktur and has(byName.Fraktur.a:GetText(), "ff0070de"), "class colour from the raid")
 -- F-298: the plus-one beside the reservations, for the raiders only; the list's link
 assert(f.plusHead:GetText() == "+1" and has(byName.Vuloo.p:GetText(), "0"), "the plus-one column")
@@ -108,7 +108,7 @@ assert(has(t[6], "Mehrfach") and has(t[6], "Vuloo"), tostring(t[6]))
 assert(#t == 6, "Bobingtn stands once, as unclear: " .. #t)
 assert(rows[4].c:GetText() == "erinnert " .. date("%H:%M", STUB.now - 600), "reminded shows the time: " .. rows[4].c:GetText())
 assert(rows[3].c:GetText() == "", "not reminded yet")
-assert(has(rows[6].c:GetText(), "Cursed Vision of Sargeras x2"), rows[6].c:GetText())
+assert(has((rows[6].c:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Cursed Vision of Sargeras x2"), rows[6].c:GetText())
 -- suggestions as chips
 assert(rows[1].chips[1]:IsShown() and rows[1].chips[1].label:GetText() == "Anna Bergmann", "the surname as a chip")
 assert(not rows[1].chips[2]:IsShown())

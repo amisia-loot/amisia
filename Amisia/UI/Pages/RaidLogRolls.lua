@@ -7,7 +7,6 @@ local W, T = ns.W, ns.Theme
 local GR = ns.GroupRolls
 local ROWS, ROW_H = 10, 22
 local GREY, GREEN, LABEL = T.GREY, T.GREEN, T.LABEL
-local QUALITY = T.QUALITY_HEX
 local ORDER = { N = 1, O = 2, T = 3, G = 4, D = 5, P = 6 }
 
 local V
@@ -19,18 +18,7 @@ ns.RaidLogRolls = R
 
 local function hm(t) return date("%H:%M", t or 0) end
 
-local function itemText(id)
-    local f = C_Item and C_Item.GetItemInfo
-    local name, q
-    if type(f) == "function" then
-        local ok, n, _, quality = pcall(f, id)
-        if ok then name, q = ns.Plain(n), ns.Plain(quality) end
-    end
-    if type(name) ~= "string" then
-        name = ns.ItemName and ns.ItemName(id) or nil
-    end
-    return ("|c%s%s|r"):format(QUALITY[tonumber(q) or 1] or QUALITY[1], name or ("Item " .. tostring(id)))
-end
+local itemText = W.ItemLabel
 
 local classColored = ns.ClassColored
 

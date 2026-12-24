@@ -459,7 +459,7 @@ local function fillGoalRow(r, e)
     if up then r.slot:SetTextColor(1, 0.82, 0) else r.slot:SetTextColor(0.56, 0.53, 0.64) end
     r.worn:SetText(e.wornLink and linkText(e.wornLink) or (GREY .. L["nichts"] .. "|r"))
     if e.opt then
-        r.best:SetText(marks(e.opt) .. itemText(e.opt.id))
+        r.best:SetText(W.ItemIcon(e.opt.id) .. marks(e.opt) .. itemText(e.opt.id))
         r.src:SetText(sourceText(e.opt.id, e.o, e.opt.pick))
         r.gain:SetText(gainText(e.opt))
     else
@@ -692,7 +692,7 @@ local function fillGoals(G, o, res)
         b.opt = e
         if e then
             b.rank:SetText(tostring(i))
-            b.name:SetText(marks(e) .. itemText(e.id) .. noteText(e, o, slot))
+            b.name:SetText(W.ItemIcon(e.id) .. marks(e) .. itemText(e.id) .. noteText(e, o, slot))
             local have = e.owned and OWNED_TEXT[e.owned]
             if have then b.src:SetText(have) else setSource(b.src, OPT_SRC_W, e.id, o, e.pick) end
             setMapButton(b.map, e.id, nil, e.owned)
@@ -729,7 +729,7 @@ end
 local function fillHereRow(r, e)
     r.boss:SetText(bossText(e.rec))
     setMapButton(r.map, e.id, e.rec, inInstance())
-    r.name:SetText(marks(e) .. itemText(e.id))
+    r.name:SetText(W.ItemIcon(e.id) .. marks(e) .. itemText(e.id))
     r.slot:SetText(ns.BIS_SLOT_NAME[e.slotKey] or "")
     r.gain:SetText(gainText(e))
     if e.owned then
@@ -833,7 +833,7 @@ local function oneItem(id, o)
 end
 
 local function fillSearchRow(r, e)
-    r.name:SetText(marks(e) .. itemText(e.id))
+    r.name:SetText(W.ItemIcon(e.id) .. marks(e) .. itemText(e.id))
     r.slot:SetText(ns.BIS_SLOT_NAME[e.slotKey] or "")
     if e.rec == nil then e.rec = firstSource(e.id, ns.BisOpts()) or false end
     local src = e.rec and sourceText(e.id, ns.BisOpts()) or ""
@@ -925,7 +925,7 @@ end
 -- Wunschliste: the own wishes and their text for the website
 
 local function fillWishRow(r, e)
-    r.name:SetText(itemText(e.id))
+    r.name:SetText(W.ItemIcon(e.id) .. itemText(e.id))
     r.slot:SetText(e.slot or "")
     r.src:SetText(e.src or "")
     setMapButton(r.map, e.id, nil, e.owned)
@@ -1122,7 +1122,7 @@ local function buildGuild(f)
         r:SetScript("OnEnter", function(self) if self.item then itemTooltip(self, self.item.id) end end)
         r:SetScript("OnLeave", hideTip)
     end, function(r, e)
-        r.name:SetText(itemText(e.id))
+        r.name:SetText(W.ItemIcon(e.id) .. itemText(e.id))
         r.who:SetText(e.who)
     end)
     U.area = W.EditArea(U)
@@ -1203,7 +1203,7 @@ end
 local function fillSimRow(r, e)
     r.slot:SetText(e.name)
     if e.opt then
-        r.best:SetText(itemText(e.opt[1]) .. noteText(e.opt, simState(), e.key))
+        r.best:SetText(W.ItemIcon(e.opt[1]) .. itemText(e.opt[1]) .. noteText(e.opt, simState(), e.key))
         r.src:SetText(sourceText(e.opt[1], nil, e.opt.pick))
         r.score:SetText(Gear.Num(e.opt[2]))
     else

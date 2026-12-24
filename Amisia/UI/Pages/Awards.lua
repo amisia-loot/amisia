@@ -6,6 +6,7 @@ local L = ns.L
 local W, T = ns.W, ns.Theme
 local GOLD = W.GOLD
 local ROWS, ROW_H = 12, 22
+local EDIT_GAP, EDIT_H = 6, 120   -- the officer's edit panel under the list
 local GREY = T.GREY
 local KINDS = { "MS", "OS", "SR", "-" }
 -- the chips of the edit bar: a word for "-", and what each kind means (D-22)
@@ -91,9 +92,15 @@ local function winnerText(s, a)
     return ("|c%s%s|r%s"):format(classColor(m), a.name, known and "" or " |cffe2b857?|r")
 end
 
+-- The source as the player reads it (the boss in the client's language); recorded and sent is the name as it came.
+local function sourceText(s, a)
+    local src = s.foreign and (a.src ~= "" and a.src or "?") or ns.AwardSource(s, a)
+    return ns.BossShown(src, s.instanceID)
+end
+
 local function matches(s, a, q)
     if q == "" then return true end
-    local parts = { a.name, ns.ItemName(a.item), s.foreign and a.src or ns.AwardSource(s, a), a.note }
+    local parts = { a.name, ns.ItemName(a.item), s.foreign and a.src or ns.AwardSource(s, a), sourceText(s, a), a.note }
     for _, p in ipairs(parts) do
         if type(p) == "string" and p:lower():find(q, 1, true) then return true end
     end
@@ -288,7 +295,7 @@ local function buildOfficer(parent)
     end, function(r, e)
         local a = e.a
         r.time:SetText(O.list.all and ns.FmtDay(a.t or 0) or date("%H:%M", a.t or 0))
-        r.itemText:SetText(itemText(a.item))
+        r.itemText:SetText(W.ItemLabel(a.item))
         -- a change of this officer the keeper has not confirmed yet
         local foreign = e.s.foreign
         local waiting = not foreign and ns.SyncWaiting and ns.SyncWaiting(e.s, a.id)
@@ -304,16 +311,20 @@ local function buildOfficer(parent)
         else
             r.plus:SetText(ns.PlusAward(a) and tostring(ns.PlusCount(a.name)) or "")
         end
-        r.src:SetText(foreign and (a.src ~= "" and a.src or "?") or ns.AwardSource(e.s, a))
+        r.src:SetText(sourceText(e.s, a))
         if not foreign and a.id == chosenId then r.sel:Show() else r.sel:Hide() end
-    end)
+    end, { fill = true, below = function()
+        -- the edit panel or the conflict bar takes its room only while it shows
+        local open = (O.edit and O.edit:IsShown()) or (O.conflict and O.conflict:IsShown())
+        return open and EDIT_GAP + EDIT_H or 0
+    end })
     O.empty = O:Empty()
 
     -- the edit panel under the list, full width again (past the list's bar)
     local E = CreateFrame("Frame", nil, O)
-    E:SetPoint("TOPLEFT", O.list, "BOTTOMLEFT", 0, -6)
-    E:SetPoint("TOPRIGHT", O.list, "BOTTOMRIGHT", 12, -6)
-    E:SetHeight(120)
+    E:SetPoint("TOPLEFT", O.list, "BOTTOMLEFT", 0, -EDIT_GAP)
+    E:SetPoint("TOPRIGHT", O.list, "BOTTOMRIGHT", 12, -EDIT_GAP)
+    E:SetHeight(EDIT_H)
     E.title = W.Text(E, T.FONT.title, 590)
     E.title:SetPoint("TOPLEFT", 6, -2)
     local lab = W.Text(E, T.FONT.text, 60)
@@ -607,7 +618,7 @@ local function fillEdit(E)
         return
     end
     E:Show()
-    E.title:SetText(("%s · %s · %s"):format(itemText(a.item), date("%H:%M", a.t or 0), ns.AwardSource(s, a)))
+    E.title:SetText(("%s · %s · %s"):format(W.ItemLabel(a.item), date("%H:%M", a.t or 0), sourceText(s, a)))
     E.winner:SetValues(winnerNames(s), L["Anderer Name"])
     E.winner:SetValue(a.to == "player" and a.name or ((a.name and a.name ~= "-") and a.name or nil))
     for _, k in ipairs(KINDS) do E.kinds[k]:SetOn(a.kind == k) end
@@ -745,6 +756,18 @@ local function refreshOfficer(O)
     fillSync(O, s, all)
     fillEdit(O.edit)
     fillConflict(O, not all and s and not s.foreign and s or nil)
+    W.FitList(O.list)
+    -- the list just got shorter for the panel: the chosen award stays in sight
+    if chosenId ~= O.shownChosen then
+        O.shownChosen = chosenId
+        for i, e in ipairs(list) do
+            if chosenId and e.a.id == chosenId and i > O.list.offset + O.list.rowCount then
+                O.list.offset = i - O.list.rowCount
+                O.list:SetItems(list)
+                break
+            end
+        end
+    end
     -- the bar takes the place of the name hint
     if O.conflict:IsShown() then
         O.edit.hint:Hide()
@@ -859,14 +882,14 @@ local function buildAll(R)
         -- read-only, never a note: raiders get the awards without them
         local a = e.a
         r.time:SetText(date("%H:%M", a.t or 0))
-        r.itemText:SetText(itemText(a.item))
+        r.itemText:SetText(W.ItemLabel(a.item))
         r.name:SetText(raiderWinner(e.s, a) .. ((ns.HandedOver and ns.HandedOver(e.s, a)) and (GREY .. L[" · übergeben|r"]) or ""))
         r.kind:SetText(ns.AwardKind(e.s, a) ~= "-" and kindText(e.s, a) or "")
         -- the keeper's number on a player's MS and OS rows (which kinds it counts is the keeper's setting) and by the lead's tick
         local counts = a.plus == "yes" or (a.plus ~= "no" and (a.kind == "MS" or a.kind == "OS"))
         local plus = (counts and (a.to == nil or a.to == "player")) and keeperPlus(e.s, a.name) or nil
         r.plus:SetText(plus and tostring(plus) or "")
-    end)
+    end, { fill = true })
     A.empty = A:Empty()
     A.empty:Set(L["Keine Vergaben"], L["Für diesen Raid hat Amisia noch keine Vergaben von der Lootleitung bekommen."])
     A:Hide()
@@ -930,10 +953,10 @@ local function buildRaider(parent)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end, function(r, e)
         r.date:SetText(shortDate(e.s.date))
-        r.itemText:SetText(itemText(e.item))
+        r.itemText:SetText(W.ItemLabel(e.item))
         r.zone:SetText(e.s.zone or "?")
         r.kind:SetText((e.kind and e.kind ~= "-") and e.kind or "")
-    end)
+    end, { fill = true })
     R.empty = M:Empty()
     R.empty:Set(L["Noch keine Items"], L["Was du in aufgezeichneten Raids bekommst, steht hier."])
     R.text:SetText(L["Vergaben anderer siehst du auf der Amisia-Loot-Seite."])
@@ -1013,13 +1036,13 @@ local function buildHandover(parent)
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end, function(r, e)
-        r.itemText:SetText(itemText(e.item))
+        r.itemText:SetText(W.ItemLabel(e.item))
         r.to:SetText(ns.HandoverToText(e))
         local left = ns.HandoverLeft(e)
         local color = (left and left <= 600 and T.RED) or (left and left <= 1800 and T.ORANGE) or (not left and GREY) or ""
         r.left:SetText(color .. ns.HandoverLeftText(e) .. (color ~= "" and "|r" or ""))
         r.by:SetText(e.by or "")
-    end)
+    end, { fill = true })
     H.empty = H:Empty()
     H.empty:Set(L["Nichts zu übergeben"], L["Liegt ein vergebenes Item noch in deinen Taschen, steht es hier mit seiner Restzeit."])
     H:Hide()

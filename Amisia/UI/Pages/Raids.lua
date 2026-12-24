@@ -27,23 +27,27 @@ local function detailText(s)
     end
     local loot = {}
     for _, l in ipairs(s.items or {}) do
-        loot[#loot + 1] = ("%s: %s%s"):format(tostring(l.name or "?"), ns.ItemName(l.item), (l.count or 1) > 1 and (" x" .. l.count) or "")
+        loot[#loot + 1] = ("%s: %s%s"):format(tostring(l.name or "?"), W.ItemLabel(l.item), (l.count or 1) > 1 and (" x" .. l.count) or "")
     end
     local drops = {}
     for guid, d in pairs(s.drops or {}) do
         for id, c in pairs(d.items or {}) do
-            drops[#drops + 1] = ("%s (%s)%s"):format(ns.ItemName(id), ns.DropSource(s, guid, d) or s.zone or "?", c > 1 and (" x" .. c) or "")
+            drops[#drops + 1] = { sort = ns.ItemName(id), text = ("%s (%s)%s"):format(W.ItemLabel(id), ns.DropSource(s, guid, d) or s.zone or "?", c > 1 and (" x" .. c) or "") }
         end
     end
-    table.sort(drops)
+    table.sort(drops, function(a, b)
+        if a.sort ~= b.sort then return a.sort < b.sort end
+        return a.text < b.text
+    end)
+    for i, d in ipairs(drops) do drops[i] = d.text end
     local awards = {}
     for _, a in ipairs(s.awards or {}) do
         local text
         if a.to == "bank" or a.to == "de" then
             local who = (a.name and a.name ~= "-") and (" (" .. a.name .. ")") or ""
-            text = ("%s: %s%s"):format(ns.ItemName(a.item), a.to == "bank" and "Bank" or L["entzaubert"], who)
+            text = ("%s: %s%s"):format(W.ItemLabel(a.item), a.to == "bank" and "Bank" or L["entzaubert"], who)
         else
-            text = L["%s an %s%s"]:format(ns.ItemName(a.item), tostring(a.name or "?"), ns.AwardKindText(s, a))
+            text = L["%s an %s%s"]:format(W.ItemLabel(a.item), tostring(a.name or "?"), ns.AwardKindText(s, a))
         end
         awards[#awards + 1] = text .. (a.note and (" (" .. a.note .. ")") or "")
     end

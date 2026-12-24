@@ -200,7 +200,12 @@ Lay.inside("award list bar", O.list.bar)
 local _, lr = span(O.list)
 local el, er = span(E)
 assert(lr == 590 and el == 0 and er == 602, ("list to 590, edit panel 0..602: %d, %d..%d"):format(lr, el, er))
+-- the bar takes its room from the list while it shows
+O.conflict:Show()
+NS.W.FitList(O.list)
 Lay.inside("conflict bar", O.conflict)
+O.conflict:Hide()
+NS.W.FitList(O.list)
 assert(O.list.rows[1].sel.atlas == "Professions_Recipe_Active", "the chosen award glows like the recipe list's")
 
 root, rootW = D, D._w

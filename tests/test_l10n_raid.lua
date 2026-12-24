@@ -177,7 +177,7 @@ local rs = NS.PageFrame("raids")
 assert(rs.del:GetText() == "Delete (0)" and not rs.del:IsEnabled() and rs.all:GetText() == "Select all", rs.del:GetText())
 assert(rs.pageText:GetText() == "1 raid", rs.pageText:GetText())
 local det = NS.RaidDetailText(s)
-assert(has(det, "Raiders (3):") and has(det, "Bosses:|r none") and has(det, "Warglaive of Azzinoth to Chorf (MS)"), det)
+assert(has(det, "Raiders (3):") and has(det, "Bosses:|r none") and has((det:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Warglaive of Azzinoth to Chorf (MS)"), det)
 assert(not german(shown(rs)), shown(rs))
 assert(StaticPopupDialogs.AMISIA_DELETE.text == "Delete the ticked raids from Amisia?")
 

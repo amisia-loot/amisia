@@ -5,6 +5,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## Unreleased
+
+- feat(ui): items stand with their icon, name and quality colour in every list
+
+    Awards, raid log, raid archive, loot, soft-reserves, guild bank, rolls and the gear lists show the item's icon in front of its name. "Item 14867" is
+    gone: Amisia takes the saved or its own name, and the page fills itself once the game knows it.
+
+- fix(raid): the awards list uses the whole window and names bosses in your language
+
+    The list stopped after twelve rows. It now fills the window and makes room for the edit panel when you click an award. The search finds the boss by
+    both names.
+
 ## [v2.168.0](https://github.com/amisia-loot/amisia/releases/tag/v2.168.0) (2026-12-24)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.167.1...v2.168.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

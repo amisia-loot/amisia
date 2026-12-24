@@ -407,7 +407,7 @@ local function fillDetailRow(r, e)
         r.rate:SetText(bossRate(e.b))
     elseif e.kind == "item" then
         local it = e.it
-        r.name:SetText(marks(it) .. itemText(it.id))
+        r.name:SetText(W.ItemIcon(it.id) .. marks(it) .. itemText(it.id))
         r.slot:SetText(slotName(it.slotKey) or "")
         r.gain:SetText(gainText(it))
         r.rate:SetText(it.src == "c" and it.rate and (GREY .. it.rate .. "|r") or it.rate or "")

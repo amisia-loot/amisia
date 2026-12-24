@@ -1103,7 +1103,7 @@ end
 local function fillShop(r, e)
     local c, e2 = "", ""
     if e.enough then c, e2 = GREEN, "|r" end
-    r.name:SetText(c .. itemName(e.item) .. e2)
+    r.name:SetText(W.ItemIcon(e.item) .. c .. itemName(e.item) .. e2)
     r.need:SetText(c .. e.need .. e2)
     r.have:SetText(c .. e.have .. e2)
     r.twinks:SetText(e.twinks > 0 and tostring(e.twinks) or (GREY .. "0|r"))
