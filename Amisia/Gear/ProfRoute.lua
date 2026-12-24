@@ -346,7 +346,8 @@ end
 -- share(item): the part of a material the own bags cover (0 to 1); those pieces count OWN of their worth, and an intermediate the
 -- bags cover whole is not crafted.
 -- want: nil decides whether the intermediate is made; in a kept plan the spell that makes it, false for none (another price or stock changes the
--- costs, not the plan). latent: the maker that joins once the bags no longer cover the intermediate.
+-- costs, not the plan). latent: where nothing else is made, the maker that joins once the bags
+-- no longer cover the intermediate.
 local function none() return 0 end
 local function evaluate(e, rank, tier, share, want)
     local r = e.r
@@ -373,7 +374,7 @@ local function evaluate(e, rank, tier, share, want)
     for _, p in ipairs(e.parts) do
         local maker
         -- one intermediate per recipe: the first reagent without a price the profession makes here, when making it costs no more than getting it otherwise (bolts yes, leather from leather no)
-        if not pre and not latent and not p.price and want ~= false then
+        if not pre and not p.price and want ~= false then
             for _, m in ipairs(p.makers or {}) do
                 local yes
                 if want then yes = m.r.spell == want else yes = p.only or made(m) <= p.worth * 1.05 + 1 end
@@ -382,7 +383,8 @@ local function evaluate(e, rank, tier, share, want)
                     break
                 end
             end
-            if maker and share(p.item) >= 1 then latent, maker = maker, nil end
+            -- held whole it needs no craft: the next part may have its own maker
+            if maker and share(p.item) >= 1 then latent, maker = latent or maker, nil end
         end
         if maker then
             local k = p.n / math.max(1, maker.r.count)
@@ -396,7 +398,7 @@ local function evaluate(e, rank, tier, share, want)
         end
     end
     return { e = e, pts = pts, pp = (worth + R.CRAFT_PENALTY * crafts) / pts, unpriced = unpriced,
-        priced = priced, worth = worth, pre = pre, preOnce = preOnce, latent = latent }
+        priced = priced, worth = worth, pre = pre, preOnce = preOnce, latent = not pre and latent or nil }
 end
 
 -- The cheapest way over the ranks start .. top - 1: { [rank] = the evaluation to use } and { [rank] = "low"/"none" } where nothing gives a point.

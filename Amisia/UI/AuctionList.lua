@@ -41,10 +41,7 @@ local function buildRow(r)
     r.find = W.FramedLink(r, L["Suchen"], function()
         if not r.item or not A.Search(r.item.item) then return end
         -- the client changes from a purchase, the sell or the auctions tab to its list only by the player's own hand
-        if A.Listed() == false then
-            hint = GetTime() + S.HINT
-            C_Timer.After(S.HINT + 0.1, soon)
-        end
+        if A.Listed() == false then hint = GetTime() + S.HINT end
         soon()
     end)
     r.find.minW, r.find.maxW = S.BUY_W, S.BUY_W
@@ -107,7 +104,10 @@ refresh = function()
     F.list:Fit(n)
     F.list:SetItems(rows)
     F:SetHeight(M.LIST_Y + n * M.ROW_H + S.FOOT_H + M.BOTTOM)
-    F.sum:SetText(GetTime() < hint and T.ORANGE .. L["Gefunden: geh zurück zur Trefferliste des Auktionshauses."] .. "|r" or sum > 0 and L["Zusammen etwa %s"]:format(Pr.Money(sum)) or "")
+    -- it goes as soon as the player is back at the list
+    local hinting = GetTime() < hint and A.Listed() == false
+    if hinting then C_Timer.After(0.5, soon) else hint = 0 end
+    F.sum:SetText(hinting and T.ORANGE .. L["Geh zurück zur Trefferliste des Spiels."] .. "|r" or sum > 0 and L["Zusammen etwa %s"]:format(Pr.Money(sum)) or "")
     F.ask:SetText(A.Busy() and L["Sucht ..."] or L["Preise holen"])
     F.ask:SetEnabled(not A.Busy())
     if not F:IsShown() then

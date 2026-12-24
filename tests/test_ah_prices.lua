@@ -191,7 +191,27 @@ f.list.rows[1].find:Click()
 STUB.tick(0.1)
 assert(has(f.sum:GetText(), "Trefferliste"), f.sum:GetText())
 listed = true
+STUB.tick(0.6)
+assert(not has(f.sum:GetText(), "Trefferliste"), "gone once the player is back at the list")
 sent = {}
+-- busy too long: the click is forgotten, not carried out over what the player looks at by then
+free = false
+f.list.rows[1].find:Click()
+STUB.tick(A.SOON + 1)
+free = true
+STUB.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+STUB.tick(3)
+did("")
+-- ours lacks one item, then an empty answer of another search: what was found stays found
+assert(A.Fetch({ 2589, 2592 }))
+sent = {}
+answer({ hit(2589, 87) })
+STUB.tick(1)
+answer({})
+STUB.tick(A.SURE + 0.1)
+assert(not A.Busy() and A.Last(2589) == 87 and not select(3, A.Last(2589)) and select(3, A.Last(2592)) == true)
+answer({ hit(2592, 61) })
+STUB.tick(0.1)
 -- parts of somebody else's long answer: only the new ones are read
 local walked = AH.GetBrowseResults
 AH.GetBrowseResults = function() return { hit(2592, 1) } end
@@ -273,6 +293,22 @@ assert(first(R.Get(197, false)).preEntry, "own cloth is cheaper still")
 bags[2589] = nil
 R.Renew(197)
 assert(not first(R.Get(197, false)).preEntry, "without it the bolts are bought")
+-- two parts made here, one of them held whole: the other is still made
+NS.PROFESSIONS.R[197] = { "5004:6004:1:1:300:310:A", "5006:6005:1:1:2:3:A", "5007:6006:1:1:2:3:A" }
+NS.PROFESSIONS.G = { [5004] = "6005:1,6006:1", [5006] = "2589:2", [5007] = "2592:2" }
+Pr._reset()
+R._reset()
+A.Note(6005, 5000)
+A.Note(6006, 5000)
+A.Note(2592, 10)
+bags[6005] = 100000
+local function main(rt) for _, x in ipairs(rt.steps) do if x.kind == "recipe" and x.recipe.spell == 5004 then return x end end end
+local two = main(R.Get(197, false))
+assert(two.preEntry and two.preEntry.r.spell == 5007, "the second part: " .. tostring(two.preEntry and two.preEntry.r.spell))
+A.Note(6006, 1)
+two = main(R.Get(197, false))
+assert(two.preEntry and two.preEntry.r.spell == 5007, "and stays in the plan")
+bags[6005] = nil
 NS.PROFESSIONS.R[197] = { "5001:6001:1:1:300:310:A", "5002:6002:1:1:300:310:A" }
 NS.PROFESSIONS.G = { [5001] = "2589:10,2320:1", [5002] = "2592:1" }
 Pr._reset()

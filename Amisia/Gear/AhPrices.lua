@@ -14,6 +14,7 @@ local A = {
     WAIT = 10,         -- seconds an answer may take
     SINGLE = 30,       -- items asked for one by one where the search for many does not answer
     SINGLE_WAIT = 3,   -- seconds each of them may take
+    SOON = 4,          -- seconds a click on "Suchen" waits for a busy client; later it would replace what the player looks at by then
     SURE = 2,          -- seconds a full answer that lacks some items waits for a better one: it may be another search's
 }
 ns.AhPrices = A
@@ -21,7 +22,7 @@ ns.AhPrices = A
 local open = false         -- the auction house is open
 local stamp = 0            -- grows with every change of a price, so results that used them are worked out again
 local job                  -- the running question: { items = { [id] = true }, list, many (one search for all), at (index), dropped, waiting, serial }
-local wanted               -- the item "Suchen" was clicked for while the client was busy
+local wanted, wantedTill   -- the item "Suchen" was clicked for while the client was busy, and until when that still holds
 
 local function call(fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -205,15 +206,17 @@ end
 -- Shows one item in the client's own list; the player buys there. Busy, it is shown as soon as the client takes a question. false when it cannot.
 local function show()
     local item = wanted
+    if item and GetTime() > wantedTill then wanted, item = nil, nil end
     if not item or not open or job or not ready() then return end
     wanted = nil
     pcall(api("SearchForItemKeys"), { key(item) }, sorts())
 end
 function A.Search(item)
     if not open or job or not api("SearchForItemKeys") then return false end
-    wanted = tonumber(item)
+    wanted, wantedTill = tonumber(item), GetTime() + A.SOON
     show()
-    if wanted then C_Timer.After(2, show) end
+    -- in case the client does not tell that it is ready
+    if wanted then for i = 1, A.SOON - 1 do C_Timer.After(i, show) end end
     return true
 end
 
@@ -253,8 +256,11 @@ local function browsed(added)
         if next(best) then changed() end
         return
     end
+    -- every answer adds to what is found: a later one of another search takes nothing back
     local mine, all = job, true
-    for id in pairs(mine.items) do if not best[id] then all = false end end
+    mine.found = mine.found or {}
+    for id in pairs(best) do mine.found[id] = true end
+    for id in pairs(mine.items) do if not mine.found[id] then all = false end end
     if all then return finish() end
     if next(best) and ns.Plain(call(api("HasFullBrowseResults"))) == false and api("RequestMoreBrowseResults") then
         later(mine, A.WAIT, function() onward(mine) end)
@@ -264,7 +270,7 @@ local function browsed(added)
     -- some are missing: not on offer, or this is the answer to another search (the player's, the favourites'). A better one may follow.
     changed()
     later(mine, A.SURE, function()
-        for id in pairs(mine.items) do if not best[id] then A.Note(id, 0) end end
+        for id in pairs(mine.items) do if not mine.found[id] then A.Note(id, 0) end end
         finish()
     end)
 end
