@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.168.0](https://github.com/amisia-loot/amisia/releases/tag/v2.168.0) (2026-12-24)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.167.1...v2.168.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(gear): every enchantment for an item in the gear planner, with stats, gain and source (F-363)
 
     A click on the small square at a slot now fills the list on the right instead of a small menu: your item with what is on it, the
