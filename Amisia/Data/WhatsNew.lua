@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.167.0",
+version="2.167.1",
 versions={
+{"2.167.1",{
+{"F-362","Raid-Check: Icons der Fläschchen, Elixiere und des Essens","The raid check shows the icons of flasks, elixirs and food","all"},
+{"F-361","Pause mit wählbarer Dauer, sichtbar für alle Raider","Choose how long a break lasts, and every raider sees the time left","all"},
+{"F-360","SR-Runde wieder geöffnet: Tausche fallen auf","Swaps show after the SR round is opened again","all"},
+}},
 {"2.167.0",{
 {"F-359","Item-Werte täglich nachprüfen","Item values are checked once a day by themselves","all"},
 {"F-358","Effekte zählen mit: Procs, Benutzen, Setboni, Verzauberungen","Procs, use effects, set bonuses and enchantments count in the planner","gear"},
@@ -23,12 +28,6 @@ versions={
 }},
 {"2.165.0",{
 {"F-354","Haken \"Zählt als +1\" bei der Vergabe","Choose at every award whether it counts as +1","all"},
-}},
-{"2.164.0",{
-{"F-350","Dungeon-Quests wie ein Journal: EP-Kopf, Gruppen, Aufklappen, Quests abholen","A dungeon's quests as one clear list with XP, groups and every step","dungeons"},
-{"F-353","Seite Quests für Einsteiger: \"Was jetzt?\", Gruppen, Filter","The Quests page for new players: \"What now?\", the log first, filters in a menu","dungeons"},
-{"F-352","Boss-Fähigkeiten im Dungeon-Journal","Bosses show their most important abilities","dungeons"},
-{"F-351","Karte: Nummer, Stufe und Haken am Bossbild","Numbers, levels and kill checks on the dungeon maps","dungeons"},
 }},
 },
 }

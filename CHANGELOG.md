@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.167.1](https://github.com/amisia-loot/amisia/releases/tag/v2.167.1) (2026-12-24)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.167.0...v2.167.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(raid): the raid check shows the icons of flasks, elixirs and food (F-362)
 
     "Buffs & consumables" now shows what each raider has in, not only "yes" and a number: the flask, up to six elixirs side by side and
