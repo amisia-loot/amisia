@@ -246,21 +246,21 @@ local function slot(i)
 end
 
 -- What is missing and could be bought at the auction house, dearest gap first: { { item, missing, uses, price (nil: never seen), days, gone (not on offer at
--- the last look), vendor (a vendor sells it for this) } }; bound things are left out, what a vendor sells no dearer stands last.
+-- the last look, look days ago), vendor (a vendor sells it for this) } }; bound things are left out, what a vendor sells no dearer stands last.
 function N.Auction()
     local out, A = {}, ns.AhPrices
     for item, e in pairs(N.Map()) do
         local missing = e.need > 0 and math.max(0, e.need - Route.Have(item) - N.Coming(item)) or 0
         if missing > 0 and not (type(ns.PROF_BOP) == "table" and ns.PROF_BOP[item]) then
-            local price, days, gone = A.Last(item)
+            local price, days, gone, look = A.Last(item)
             local vendor = Route.Price(item)
-            out[#out + 1] = { item = item, missing = missing, uses = e.uses, price = price, days = days, gone = gone, vendor = vendor,
+            out[#out + 1] = { item = item, missing = missing, uses = e.uses, price = price, days = days, gone = gone, look = look, vendor = vendor,
                 shop = vendor ~= nil and (not price or vendor <= price) }
         end
     end
     table.sort(out, function(a, b)
         if a.shop ~= b.shop then return b.shop end
-        local x, y = (a.price or 0) * a.missing, (b.price or 0) * b.missing
+        local x, y = a.gone and 0 or (a.price or 0) * a.missing, b.gone and 0 or (b.price or 0) * b.missing
         if x ~= y then return x > y end
         return a.item < b.item
     end)

@@ -32,6 +32,16 @@ copper, days, gone = A.Last(2589)
 assert(copper == 120 and gone == true and A.Price(2589) == 120, "sold out: the price of noon stays")
 for i, c in ipairs({ 5, 130, 125, 110, 140 }) do day = 20000 + i A.Note(2589, c) end
 assert(A.Price(2589) == 125 and A.Last(2589) == 140, "the middle one: a bait offer changes nothing")
+A.Note(2592, 100)
+day = 20006
+A.Note(2592, 6)
+assert(A.Price(2592) == 100, "of two the dearer")
+A.Note(2592, 0)
+day = 20007
+A.Note(2592, 0)
+local c2, d2, g2, look = A.Last(2592)
+assert(c2 == 6 and d2 == 1 and g2 == true and look == 0, "the price is of yesterday, the look of today")
+day = 20005
 local key = next(AmisiaDB.prices)
 assert(has(key, "|A") and #AmisiaDB.prices[key][2589] == 5, "five days: " .. key)
 day = 20005 + 3
@@ -39,6 +49,10 @@ assert(select(2, A.Price(2589)) == 3 and A.AgeText(3) == "vor 3 Tagen" and A.Age
 day = 20005 + 15
 assert(A.Price(2589) == nil and select(2, A.Last(2589)) == 15, "too old to reckon with")
 AmisiaDB.prices[key][7] = "x"
+AmisiaDB.prices[key][2592] = { { "x", 5 }, 7, { day, -1 }, { day, 0 }, { day, 55, 9 } }
+A.Loaded(AmisiaDB)
+assert(#AmisiaDB.prices[key][2592] == 2 and A.Last(2592) == 55 and A.Price(2592) == 55 and AmisiaDB.prices[key][7] == nil, "only whole entries stay")
+AmisiaDB.prices[key][2592] = nil
 AmisiaDB.prices.odd = 5
 day = 20005 + 61
 A.Loaded(AmisiaDB)
@@ -65,7 +79,11 @@ for _, name in ipairs({ "StartCommoditiesPurchase", "ConfirmCommoditiesPurchase"
     AH[name] = function() error("never: " .. name) end
 end
 C_AuctionHouse = AH
-local function did(want, why) assert(table.concat(sent, " ") == want, (why or "") .. " [" .. table.concat(sent, " ") .. "]") sent = {} end
+local function did(want, why)
+    local got = table.concat(sent, " ")
+    sent = {}
+    if got ~= want then error((why or "") .. " [" .. got .. "]", 2) end
+end
 local function hit(id, price) return { itemKey = { itemID = id }, totalQuantity = 3, minPrice = price } end
 local function answer(list)
     results = list
@@ -98,6 +116,8 @@ full = true
 results = { hit(2589, 100), hit(2589, 90), hit(2592, 60) }
 STUB.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", {})
 STUB.tick(0.1)
+assert(A.Busy() and A.Last(2589) == 90, "2320 is missing: a better answer may follow")
+STUB.tick(A.SURE + 0.1)
 assert(not A.Busy() and A.Last(2589) == 90 and A.Last(2592) == 60 and select(3, A.Last(2320)) == true, "the cheapest of each")
 assert(f.list.items[1].item == 2589 and has(f.list.rows[1].sub:GetText(), "~90c je Stück, heute"), f.list.rows[1].sub:GetText())
 assert(has(f.sum:GetText(), "21s"), f.sum:GetText())     -- 20 x 90 + 5 x 60
@@ -122,6 +142,7 @@ did("many 2320,2589,2592", "once more")
 STUB.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
 did("")
 answer({ hit(2589, 95) })
+STUB.tick(A.SURE + 0.1)
 assert(not A.Busy() and A.Last(2589) == 95 and select(3, A.Last(2592)) == true)
 free = false
 assert(A.Fetch({ 2589 }))
@@ -129,6 +150,60 @@ STUB.tick(A.WAIT + 1)
 assert(not A.Busy(), "the server does not take questions")
 free = true
 did("")
+
+-- the client takes it after nine seconds: the old wait does not cut the new question short
+free = false
+assert(A.Fetch({ 2589, 2592 }))
+STUB.tick(8.5)
+free = true
+STUB.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+did("many 2589,2592")
+STUB.tick(5)
+did("")
+-- an empty answer of another search, then ours: nothing is "not on offer"
+answer({})
+STUB.tick(1)
+answer({ hit(2589, 88), hit(2592, 61) })
+assert(not A.Busy() and A.Last(2589) == 88 and A.Last(2592) == 61 and not select(3, A.Last(2592)), "all there: done at once")
+STUB.tick(5)
+assert(not select(3, A.Last(2592)))
+-- dropped, and the client never says it is ready again: a look each second
+assert(A.Fetch({ 2589 }))
+did("many 2589")
+STUB.fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+STUB.tick(1.1)
+did("many 2589", "once more without a word of the client")
+answer({ hit(2589, 88) })
+-- "Suchen" while the client is busy comes later; in a purchase view the window says where the hit is
+STUB.tick(0.1)
+free = false
+f.list.rows[1].find:Click()
+did("")
+free = true
+STUB.fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
+did("many " .. f.list.rows[1].item.item)
+STUB.tick(5)
+did("", "once")
+assert(not has(f.sum:GetText(), "Trefferliste"))
+local listed = false
+AuctionHouseFrame = { BrowseResultsFrame = { IsVisible = function() return listed end } }
+f.list.rows[1].find:Click()
+STUB.tick(0.1)
+assert(has(f.sum:GetText(), "Trefferliste"), f.sum:GetText())
+listed = true
+sent = {}
+-- parts of somebody else's long answer: only the new ones are read
+local walked = AH.GetBrowseResults
+AH.GetBrowseResults = function() return { hit(2592, 1) } end
+STUB.fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", { hit(2592, 59) })
+assert(A.Last(2592) == 59)
+AH.GetBrowseResults = walked
+-- item rows sorted by the player, one with a bid only
+local rows = { {}, { buyoutAmount = 900 }, { buyoutAmount = 100 } }
+AH.GetNumItemSearchResults = function() return #rows end
+AH.GetItemSearchResultInfo = function(_, i) return rows[i] end
+STUB.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = 2592 })
+assert(A.Last(2592) == 100, "the lowest buyout")
 
 -- no answer to the search for many: item by item, one that stays silent is passed over
 assert(A.Fetch({ 2589, 2592 }))
@@ -176,6 +251,33 @@ local dearer = R.Get(197, false)
 assert(dearer ~= kept and first(dearer).recipe.spell == 5002 and dearer.total > kept.total * 10, "the same way, the new cost at once")
 R.Renew(197)
 assert(first(R.Get(197, false)).recipe.spell == 5001, "worked out anew: the other recipe")
+-- an intermediate the plan makes stays made when it gets cheap at the auction house, until the route is worked out anew
+NS.PROFESSIONS.R[197] = { "5004:6004:1:1:300:310:A", "5006:6005:1:1:2:3:A" }
+NS.PROFESSIONS.G = { [5004] = "6005:1", [5006] = "2589:2" }
+Pr._reset()
+R._reset()
+A.Note(2589, 100)
+A.Note(6005, 1000)
+bags[2589] = 1000
+local bolts = first(R.Get(197, false))
+assert(bolts.preEntry and bolts.cost < 1, "from the own cloth: " .. bolts.cost)
+A.Note(6005, 60)
+local still = first(R.Get(197, false))
+assert(still.preEntry and still.cost < 1 and still.to == bolts.to, "the plan stays")
+bags[6005] = 5000
+still = first(R.Get(197, false))
+bags[6005] = nil
+assert(first(R.Get(197, false)).preEntry, "bolts held for a while do not take it out of the plan")
+R.Renew(197)
+assert(first(R.Get(197, false)).preEntry, "own cloth is cheaper still")
+bags[2589] = nil
+R.Renew(197)
+assert(not first(R.Get(197, false)).preEntry, "without it the bolts are bought")
+NS.PROFESSIONS.R[197] = { "5001:6001:1:1:300:310:A", "5002:6002:1:1:300:310:A" }
+NS.PROFESSIONS.G = { [5001] = "2589:10,2320:1", [5002] = "2592:1" }
+Pr._reset()
+R._reset()
+A.Note(2592, 5000)
 local shop = R.ShoppingFor({ [2592] = 3, [2320] = 1 }, 197)
 assert(shop[1].item == 2592 and shop[1].price == nil and shop[1].market == 5000 and shop[2].price == 10 and shop[2].market == nil)
 -- switched off: nothing kept, nothing used, no window

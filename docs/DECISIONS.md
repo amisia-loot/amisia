@@ -7978,7 +7978,11 @@ Berufsroute (keine Auktionshauspreise, kein Abfragen).
   Auktionshaus (`ReplicateItems`): eine Anfrage je Account alle paar Minuten, die anderen Addons fehlen würde.
 - **Gekauft, geboten und verkauft** wird nichts, auch nicht auf Klick: der Preis kann sich zwischen Suche und Kauf ändern, das bestätigt der Spieler im Fenster des Spiels. Das
   Fenster des Spiels wird nicht angefasst, die Treffer kommen über seine eigenen Ereignisse in seine Liste.
-- **Preis des Tages** ist der zuletzt gesehene (so stimmt er mit der Suche des Spiels überein), gerechnet wird mit dem mittleren von fünf Tagen, nie älter als 14.
+- **Preis des Tages** ist der zuletzt gesehene (so stimmt er mit der Suche des Spiels überein), gerechnet wird mit dem mittleren von fünf Tagen (von zweien
+  mit dem höheren, gegen Lockangebote), nie älter als 14 und nie unter dem, was ein Händler zahlt.
+- **Antwort:** der Client sagt nicht, zu welcher Suche ein Ergebnis gehört. Eine Antwort ohne fremde Items gilt; fehlt darin etwas, wartet Amisia 2 s auf eine bessere, bevor es
+  "nicht im Angebot" merkt.
+- **Zwischenprodukte gehören zum Plan** (`route.plan.pre`): sonst hätte ein neuer Preis den Weg geändert, ohne dass jemand "Neu rechnen" anklickt (Gegenprüfung).
 - **Route:** Händlerpreis vor Auktionshaus vor Schätzung. Neue Preise ändern die Kosten sofort, den Weg erst mit "Neu rechnen" (D-277). Alter des ältesten Preises steht dabei.
 - **Keine fremden Preise** (Netz, andere Addons, Gilde).
 **Durchgesetzt durch:** `tests/test_ah_prices.lua`.

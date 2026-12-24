@@ -50,6 +50,8 @@ seiner Materialien hat und die Route einen anderen Weg nimmt, wenn der wirklich 
 - **Alte Preise:** älter als 14 Tage zählen sie nicht mehr, die Route schätzt dann wieder.
 - **Teure Auswahl:** mit echten Preisen kann die Route deutlich andere Rezepte nehmen; die Umstellung gilt erst nach "Neu rechnen".
 - **Server beschäftigt:** der Client meldet, wann er wieder fragt; solange ist "Preise holen" grau. Eine verworfene Anfrage wird einmal wiederholt.
+- **Andere Ansicht offen** (Kauf eines Items, Verkaufen, Auktionen): dort zeigt das Spiel seine Trefferliste nicht. "Suchen" sucht trotzdem, und das Fenster sagt,
+  dass man zur Trefferliste zurückgehen soll; umschalten darf Amisia nicht.
 - **Nichts im Angebot:** "heute nicht im Angebot" statt eines Preises.
 - **Selbstversorger-Charaktere** dürfen das Auktionshaus nicht nutzen: kein Fenster.
 - **Funktion fehlt im Client:** ob die Suche nach mehreren Items in Forever antwortet, zeigt erst das Spiel. Ohne sie fragt der Knopf Item für Item, höchstens 30.

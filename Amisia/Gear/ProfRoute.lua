@@ -345,14 +345,25 @@ end
 -- pieces without a vendor price, the intermediate used ({ e, k = crafts per main craft, part }) and its one-time cost still to pay (preOnce).
 -- share(item): the part of a material the own bags cover (0 to 1); those pieces count OWN of their worth, and an intermediate the
 -- bags cover whole is not crafted.
+-- want: nil decides whether the intermediate is made; in a kept plan the spell that makes it, false for none (another price or stock changes the
+-- costs, not the plan). latent: the maker that joins once the bags no longer cover the intermediate.
 local function none() return 0 end
-local function evaluate(e, rank, tier, share)
+local function evaluate(e, rank, tier, share, want)
     local r = e.r
     local ch = R.Chance(r, rank)
     if ch <= 0 or not usable(e, rank, tier) then return nil end
     if ch < R.MIN_CHANCE then return nil, "low" end
     share = share or none
-    local pts, crafts, unpriced, priced, worth, pre, preOnce = ch, 1, 0, 0, 0, nil, 0
+    local pts, crafts, unpriced, priced, worth, pre, preOnce, latent = ch, 1, 0, 0, 0, nil, 0, nil
+    -- a piece made here, its own materials at what they are worth to the player
+    local function made(m)
+        local sum = 0
+        for _, q in ipairs(m.parts) do
+            local own = share(q.item)
+            sum = sum + q.n * q.worth * (1 - own + own * R.OWN)
+        end
+        return sum / math.max(1, m.r.count)
+    end
     local function add(p, n)
         local own = share(p.item)
         worth = worth + n * p.worth * (1 - own + own * R.OWN)
@@ -362,13 +373,16 @@ local function evaluate(e, rank, tier, share)
     for _, p in ipairs(e.parts) do
         local maker
         -- one intermediate per recipe: the first reagent without a price the profession makes here, when making it costs no more than getting it otherwise (bolts yes, leather from leather no)
-        if not pre and not p.price and share(p.item) < 1 then
+        if not pre and not latent and not p.price and want ~= false then
             for _, m in ipairs(p.makers or {}) do
-                if usable(m, rank, tier) and (p.only or m.unit <= p.worth * 1.05 + 1) then
+                local yes
+                if want then yes = m.r.spell == want else yes = p.only or made(m) <= p.worth * 1.05 + 1 end
+                if yes and usable(m, rank, tier) then
                     maker = m
                     break
                 end
             end
+            if maker and share(p.item) >= 1 then latent, maker = maker, nil end
         end
         if maker then
             local k = p.n / math.max(1, maker.r.count)
@@ -382,7 +396,7 @@ local function evaluate(e, rank, tier, share)
         end
     end
     return { e = e, pts = pts, pp = (worth + R.CRAFT_PENALTY * crafts) / pts, unpriced = unpriced,
-        priced = priced, worth = worth, pre = pre, preOnce = preOnce }
+        priced = priced, worth = worth, pre = pre, preOnce = preOnce, latent = latent }
 end
 
 -- The cheapest way over the ranks start .. top - 1: { [rank] = the evaluation to use } and { [rank] = "low"/"none" } where nothing gives a point.
@@ -682,7 +696,7 @@ function R.Compute(skill, o)
             local spell = o.plan[rank]
             if spell then
                 local e = bySpell[spell]
-                pick[rank] = e and evaluate(e, rank, tierAt(rank), share) or nil
+                pick[rank] = e and evaluate(e, rank, tierAt(rank), share, o.plan.pre and o.plan.pre[rank]) or nil
                 if not pick[rank] then return false end
             elseif not o.plan.why[rank] then
                 return false
@@ -693,8 +707,12 @@ function R.Compute(skill, o)
         pick, gapWhy = cheapest(list, start, top, tierAt, share, o.hold)
         if not pick then return nil end
     end
-    out.plan = { why = gapWhy }
-    for rank, v in pairs(pick) do out.plan[rank] = v.e.r.spell end
+    out.plan = { why = gapWhy, pre = {} }
+    for rank, v in pairs(pick) do
+        local maker = v.pre and v.pre.e or v.latent
+        out.plan[rank] = v.e.r.spell
+        out.plan.pre[rank] = maker and maker.r.spell or false
+    end
 
     local paid = {}
     local function buyStep(e, rank)

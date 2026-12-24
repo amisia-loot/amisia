@@ -10,6 +10,7 @@ local M, S = T.MERCHANT, T.AUCTION
 local F
 local closed = false        -- the player closed ours for this visit
 local due = false
+local hint = 0              -- until then the window says why "Suchen" shows nothing
 local refresh
 
 local function soon()
@@ -23,7 +24,7 @@ end
 
 local function priceText(e)
     if e.shop then return L["beim Händler %s"]:format(Pr.Money(e.vendor)) end
-    if e.gone then return L["nicht im Angebot (%s)"]:format(A.AgeText(e.days)) end
+    if e.gone then return L["nicht im Angebot (%s)"]:format(A.AgeText(e.look)) end
     if e.price then return L["~%s je Stück, %s"]:format(Pr.Money(e.price), A.AgeText(e.days)) end
     return L["Preis noch unbekannt"]
 end
@@ -37,7 +38,15 @@ local function buildRow(r)
     r.name:SetPoint("TOPLEFT", M.TEXT_X, M.LINE1_Y)
     r.sub = W.Text(r, T.FONT.hint, w)
     r.sub:SetPoint("TOPLEFT", M.TEXT_X, M.LINE2_Y)
-    r.find = W.FramedLink(r, L["Suchen"], function() if r.item then A.Search(r.item.item) end end)
+    r.find = W.FramedLink(r, L["Suchen"], function()
+        if not r.item or not A.Search(r.item.item) then return end
+        -- the client changes from a purchase, the sell or the auctions tab to its list only by the player's own hand
+        if A.Listed() == false then
+            hint = GetTime() + S.HINT
+            C_Timer.After(S.HINT + 0.1, soon)
+        end
+        soon()
+    end)
     r.find.minW, r.find.maxW = S.BUY_W, S.BUY_W
     r.find:SetPoint("RIGHT", -4, 0)
     r:SetScript("OnEnter", function(self)
@@ -93,12 +102,12 @@ refresh = function()
     end
     if not F then build() end
     local sum = 0
-    for _, e in ipairs(rows) do if not e.shop and e.price then sum = sum + e.price * e.missing end end
+    for _, e in ipairs(rows) do if not e.shop and not e.gone and e.price then sum = sum + e.price * e.missing end end
     local n = math.min(S.ROWS, #rows)
     F.list:Fit(n)
     F.list:SetItems(rows)
     F:SetHeight(M.LIST_Y + n * M.ROW_H + S.FOOT_H + M.BOTTOM)
-    F.sum:SetText(sum > 0 and L["Zusammen etwa %s"]:format(Pr.Money(sum)) or "")
+    F.sum:SetText(GetTime() < hint and T.ORANGE .. L["Gefunden: geh zurück zur Trefferliste des Auktionshauses."] .. "|r" or sum > 0 and L["Zusammen etwa %s"]:format(Pr.Money(sum)) or "")
     F.ask:SetText(A.Busy() and L["Sucht ..."] or L["Preise holen"])
     F.ask:SetEnabled(not A.Busy())
     if not F:IsShown() then

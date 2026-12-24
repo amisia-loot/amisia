@@ -14,12 +14,14 @@ local A = {
     WAIT = 10,         -- seconds an answer may take
     SINGLE = 30,       -- items asked for one by one where the search for many does not answer
     SINGLE_WAIT = 3,   -- seconds each of them may take
+    SURE = 2,          -- seconds a full answer that lacks some items waits for a better one: it may be another search's
 }
 ns.AhPrices = A
 
 local open = false         -- the auction house is open
 local stamp = 0            -- grows with every change of a price, so results that used them are worked out again
-local job                  -- the running question: { items = { [id] = true }, list, many (one search for all), at (index), tries }
+local job                  -- the running question: { items = { [id] = true }, list, many (one search for all), at (index), dropped, waiting, serial }
+local wanted               -- the item "Suchen" was clicked for while the client was busy
 
 local function call(fn, ...)
     if type(fn) ~= "function" then return nil end
@@ -75,36 +77,44 @@ function A.Note(item, copper)
     return true
 end
 
--- The last look at an item: copper (nil: never seen on offer), how many days ago, whether it was not on offer then; nil without a look.
+-- The last look at an item: copper (nil: never seen on offer) and its age in days, whether it was not on offer at the last look, the age of that
+-- look; nil without a look.
 function A.Last(item)
     local list = (store(false) or {})[tonumber(item) or 0]
     local last = type(list) == "table" and list[#list]
     if type(last) ~= "table" or not A.On() then return nil end
     local gone = last[2] == 0 or last[3] == 1
+    local look = math.max(0, today() - last[1])
     for i = #list, 1, -1 do
-        local e = list[i]
-        if type(e) == "table" and (tonumber(e[2]) or 0) > 0 then return e[2], math.max(0, today() - e[1]), gone end
+        if list[i][2] > 0 then return list[i][2], math.max(0, today() - list[i][1]), gone, look end
     end
-    return nil, math.max(0, today() - last[1]), true
+    return nil, nil, true, look
 end
 
--- What to reckon with: the middle one of the kept days' prices (one bait offer changes nothing) and the age in days of the newest; nil without one
--- younger than A.OLD days or with the switch off.
+-- What a vendor pays for a piece: nobody sells below it, such an offer is bait or a slip. nil while the data is not loaded.
+local function floorOf(item)
+    local d = ns.DataLoaded("PROFESSIONS") and ns.Data("PROFESSIONS")
+    return d and d.S and tonumber(d.S[item]) or 0
+end
+
+-- What to reckon with: the middle one of the kept days' prices (of two the dearer: one bait offer changes nothing) and the age in days of the newest;
+-- nil without one younger than A.OLD days or with the switch off.
 function A.Price(item)
     if not A.On() then return nil end
-    local list = (store(false) or {})[tonumber(item) or 0]
+    item = tonumber(item) or 0
+    local list = (store(false) or {})[item]
     if type(list) ~= "table" then return nil end
-    local prices, newest = {}, nil
+    local prices, newest, least = {}, nil, floorOf(item)
     for _, e in ipairs(list) do
-        local age = type(e) == "table" and today() - (tonumber(e[1]) or 0)
-        if age and age <= A.OLD and (tonumber(e[2]) or 0) > 0 then
+        local age = math.max(0, today() - e[1])
+        if age <= A.OLD and e[2] > 0 and e[2] >= least then
             prices[#prices + 1] = e[2]
-            newest = math.max(0, newest and math.min(newest, age) or age)
+            newest = newest and math.min(newest, age) or age
         end
     end
     if #prices == 0 then return nil end
     table.sort(prices)
-    return prices[math.floor((#prices + 1) / 2)], newest
+    return prices[math.floor(#prices / 2) + 1], newest
 end
 
 function A.AgeText(days)
@@ -134,20 +144,28 @@ local function ready()
     return f == nil or ns.Plain(call(f)) ~= false
 end
 
+-- Calls fn after some seconds unless the question went on, ended or another wait took its place.
+local function later(mine, seconds, fn)
+    mine.serial = (mine.serial or 0) + 1
+    local serial = mine.serial
+    C_Timer.After(seconds, function() if job == mine and mine.serial == serial then fn() end end)
+end
+
 local ask
--- Goes on when nothing came: once more, then one by one, then to the next.
-local function watch(mine, seconds)
-    local at, tries = mine.at, mine.tries
-    C_Timer.After(seconds, function()
-        if job ~= mine or mine.at ~= at or mine.tries ~= tries then return end
-        if mine.waiting then return finish() end      -- the server does not take questions
-        if mine.many then
-            mine.many, mine.at, mine.tries = false, 1, 0
-        else
-            mine.at, mine.tries = mine.at + 1, 0
-        end
-        ask()
+-- The client is busy: its event goes on, and a look each second in case it does not tell; after A.WAIT it is given up.
+local function hold(mine, seconds)
+    mine.waiting = true
+    later(mine, 1, function()
+        if ready() then return ask() end
+        if seconds <= 1 then return finish() end
+        hold(mine, seconds - 1)
     end)
+end
+
+-- Nothing came: the search for many is asked item by item, of those the next.
+local function onward(mine)
+    if mine.many then mine.many, mine.at = false, 1 else mine.at = mine.at + 1 end
+    ask()
 end
 
 ask = function()
@@ -156,9 +174,8 @@ ask = function()
     if not open then return finish() end
     if mine.many and not api("SearchForItemKeys") then mine.many = false end
     if not mine.many and (mine.at > math.min(#mine.list, A.SINGLE) or not api("SendSearchQuery")) then return finish() end
-    -- the client is busy: its event goes on (or the watch gives up)
-    mine.waiting = not ready()
-    if mine.waiting then return watch(mine, A.WAIT) end
+    if not ready() then return hold(mine, A.WAIT) end
+    mine.waiting = false
     local ok
     if mine.many then
         local keys = {}
@@ -167,13 +184,13 @@ ask = function()
     else
         ok = pcall(api("SendSearchQuery"), key(mine.list[mine.at]), sorts(), false)
     end
-    watch(mine, ok and (mine.many and A.WAIT or A.SINGLE_WAIT) or 0)
+    later(mine, ok and (mine.many and A.WAIT or A.SINGLE_WAIT) or 0, function() onward(mine) end)
 end
 
 -- Asks for the prices of these items ({ id, ... }) with the player's click. false when the auction house is closed, a question runs or the switch is off.
 function A.Fetch(items)
     if not open or job or not A.On() or #items == 0 then return false end
-    job = { items = {}, list = {}, many = true, at = 1, tries = 0 }
+    job, wanted = { items = {}, list = {}, many = true, at = 1 }, nil
     for _, id in ipairs(items) do
         if not job.items[id] and #job.list < A.KEYS then
             job.items[id] = true
@@ -185,40 +202,71 @@ function A.Fetch(items)
     return true
 end
 
--- Shows one item in the client's own list; the player buys there. false when the client is busy.
+-- Shows one item in the client's own list; the player buys there. Busy, it is shown as soon as the client takes a question. false when it cannot.
+local function show()
+    local item = wanted
+    if not item or not open or job or not ready() then return end
+    wanted = nil
+    pcall(api("SearchForItemKeys"), { key(item) }, sorts())
+end
 function A.Search(item)
-    if not open or job or not ready() then return false end
-    if api("SearchForItemKeys") then return (pcall(api("SearchForItemKeys"), { key(item) }, sorts())) end
-    return false
+    if not open or job or not api("SearchForItemKeys") then return false end
+    wanted = tonumber(item)
+    show()
+    if wanted then C_Timer.After(2, show) end
+    return true
+end
+
+-- Whether the client shows its list of hits now: not while one item's purchase, the sell or the auctions tab is open (only looked at, never changed).
+-- nil when that cannot be told.
+function A.Listed()
+    local f = _G.AuctionHouseFrame
+    local list = type(f) == "table" and f.BrowseResultsFrame
+    if type(list) ~= "table" or type(list.IsVisible) ~= "function" then return nil end
+    return ns.Plain(list:IsVisible()) == true
 end
 
 -- Hearing
-local function browsed()
-    local results = open and call(api("GetBrowseResults"))
-    if type(results) ~= "table" then return end
-    local best, mine, any = {}, job ~= nil and job.many and not job.waiting, false
+-- { [item] = the lowest price of its keys } of browse results, and whether one of them is none of ours.
+local function cheapest(results)
+    local best, foreign = {}, false
     for _, r in ipairs(results) do
         local id = type(r) == "table" and type(r.itemKey) == "table" and tonumber(ns.Plain(r.itemKey.itemID))
         local price = id and tonumber(ns.Plain(r.minPrice))
         if id then
-            any = true
-            -- another search (the player's own) answered first: noted, but not the answer to ours
-            if mine and not job.items[id] then mine = false end
+            if job and not job.items[id] then foreign = true end
             if price and price > 0 and (not best[id] or price < best[id]) then best[id] = price end
         end
     end
+    return best, foreign
+end
+
+local function browsed(added)
+    if not open then return end
+    local asked = job ~= nil and job.many and not job.waiting
+    -- the parts of a long answer come alone; the whole is only read for a question of our own
+    local results = not asked and type(added) == "table" and added or call(api("GetBrowseResults"))
+    if type(results) ~= "table" then return end
+    local best, foreign = cheapest(results)
     for id, price in pairs(best) do A.Note(id, price) end
-    if mine then
-        -- a long answer comes in parts; what is missing at its end is not on offer
-        if any and ns.Plain(call(api("HasFullBrowseResults"))) == false and api("RequestMoreBrowseResults") then
-            job.tries = job.tries + 1
-            pcall(api("RequestMoreBrowseResults"))
-            return watch(job, A.WAIT)
-        end
-        for id in pairs(job.items) do if not best[id] then A.Note(id, 0) end end
-        return finish()
+    if not asked or foreign then
+        if next(best) then changed() end
+        return
     end
-    if next(best) then changed() end
+    local mine, all = job, true
+    for id in pairs(mine.items) do if not best[id] then all = false end end
+    if all then return finish() end
+    if next(best) and ns.Plain(call(api("HasFullBrowseResults"))) == false and api("RequestMoreBrowseResults") then
+        later(mine, A.WAIT, function() onward(mine) end)
+        pcall(api("RequestMoreBrowseResults"))
+        return
+    end
+    -- some are missing: not on offer, or this is the answer to another search (the player's, the favourites'). A better one may follow.
+    changed()
+    later(mine, A.SURE, function()
+        for id in pairs(mine.items) do if not best[id] then A.Note(id, 0) end end
+        finish()
+    end)
 end
 
 local function searched(id, price)
@@ -226,51 +274,71 @@ local function searched(id, price)
     if not id or not open then return end
     A.Note(id, price or 0)
     if job and not job.many and not job.waiting and job.list[job.at] == id then
-        job.at, job.tries = job.at + 1, 0
-        if job.at > math.min(#job.list, A.SINGLE) then return finish() end
-        C_Timer.After(0, ask)
+        local mine = job
+        later(mine, 0, function() onward(mine) end)
     end
     changed()
 end
 
-ns.OnEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", browsed)
+-- The lowest price over the rows of a result: the player may have sorted them otherwise, and an offer may have a bid only.
+local ROWS = 100
+local function lowest(count, row, id, field)
+    local n = math.min(tonumber(ns.Plain(call(api(count), id))) or 1, ROWS)
+    local best
+    for i = 1, n do
+        local r = call(api(row), id, i)
+        local price = type(r) == "table" and tonumber(ns.Plain(r[field]))
+        if price and price > 0 and (not best or price < best) then best = price end
+    end
+    return best
+end
+
+ns.OnEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() browsed() end)
 ns.OnEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", browsed)
 ns.OnEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
-    local r = open and call(api("GetCommoditySearchResultInfo"), id, 1)
-    searched(id, type(r) == "table" and tonumber(ns.Plain(r.unitPrice)) or nil)
+    if open then searched(id, lowest("GetNumCommoditySearchResults", "GetCommoditySearchResultInfo", id, "unitPrice")) end
 end)
 ns.OnEvent("ITEM_SEARCH_RESULTS_UPDATED", function(k)
-    if type(k) ~= "table" then return end
-    local r = open and call(api("GetItemSearchResultInfo"), k, 1)
-    searched(k.itemID, type(r) == "table" and tonumber(ns.Plain(r.buyoutAmount)) or nil)
+    if open and type(k) == "table" then searched(k.itemID, lowest("GetNumItemSearchResults", "GetItemSearchResultInfo", k, "buyoutAmount")) end
 end)
-ns.OnEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() if job and job.waiting then ask() end end)
--- the client threw the question away: once more
+ns.OnEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
+    if job and job.waiting then ask() elseif wanted then show() end
+end)
+-- the client threw the question away: once more, as soon as it takes one
 ns.OnEvent("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", function()
-    if not job or job.waiting or job.tries > 0 then return end
-    job.tries, job.waiting = job.tries + 1, true
-    watch(job, A.WAIT)
+    if not job or job.waiting or job.dropped then return end
+    job.dropped = true
+    hold(job, A.WAIT)
 end)
 ns.OnEvent("AUCTION_HOUSE_SHOW", function()
     open = true
     changed()
 end)
 ns.OnEvent("AUCTION_HOUSE_CLOSED", function()
-    open, job = false, nil
+    open, job, wanted = false, nil, nil
     changed()
 end)
 ns.Listen("SETTING", function(path) if path == "prof.ahPrices" then stamp = stamp + 1 end end)
 
--- Saved prices of odd shape or long out of date go at the login.
+-- Saved prices of odd shape or long out of date go at the login: everything behind relies on { whole day, price from 0 } entries.
 function A.Loaded(db)
-    if type(db.prices) ~= "table" then return end
+    if type(db.prices) ~= "table" then
+        db.prices = nil
+        return
+    end
     for name, s in pairs(db.prices) do
         if type(s) ~= "table" then
             db.prices[name] = nil
         else
             for item, list in pairs(s) do
-                local last = type(list) == "table" and list[#list]
-                if type(item) ~= "number" or type(last) ~= "table" or type(last[1]) ~= "number" or today() - last[1] > 60 then s[item] = nil end
+                local good = {}
+                for _, e in ipairs(type(list) == "table" and list or {}) do
+                    if type(e) == "table" and type(e[1]) == "number" and type(e[2]) == "number" and e[2] >= 0 and today() - e[1] <= 60 then
+                        good[#good + 1] = { e[1], e[2], e[3] == 1 and 1 or nil }
+                    end
+                end
+                while #good > A.DAYS do table.remove(good, 1) end
+                s[item] = type(item) == "number" and #good > 0 and good or nil
             end
         end
     end
