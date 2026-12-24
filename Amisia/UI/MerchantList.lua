@@ -24,15 +24,18 @@ local function soon()
     end)
 end
 
--- Goods on their way are given up after a while: look again then.
-local function later() C_Timer.After(N.SETTLE + 0.1, function() if open then refresh() end end) end
-
-local function run(plan)
-    if N.Run(plan, function()
-        soon()
-        later()
-    end) then refresh() end
+-- While goods are on their way: look again, they may be given up.
+local watching = false
+local function watch()
+    if watching then return end
+    watching = true
+    C_Timer.After(1, function()
+        watching = false
+        if open then refresh() end
+    end)
 end
+
+local function run(plan) if N.Run(plan, soon) then refresh() end end
 
 -- Buys what the player saw: seen = the plan his button named, only = one item, nil for all. The merchant is read anew; when it would cost more than
 -- seen, nothing is bought and the window shows the new state. From N.ASK on it asks first, and the answer only counts at this merchant.
@@ -126,6 +129,7 @@ local function build()
         { title = L["Fehlt dir noch"], strata = "HIGH", escape = false, resize = false })
     F.CloseButton:SetScript("OnClick", function()
         closed = true
+        N.Stop()
         F:Hide()
     end)
     F.list = W.List(F, M.ROWS, M.ROW_H, buildRow, fillRow)
@@ -136,7 +140,9 @@ local function build()
 end
 
 refresh = function()
-    local rows = open and not closed and ns.Get("prof.vendorList") and N.Merchant() or {}
+    local on = ns.Get("prof.vendorList")
+    if not on and N.Running() then N.Stop() end
+    local rows = open and not closed and on and N.Merchant() or {}
     if #rows == 0 then
         if F then F:Hide() end
         return
@@ -145,7 +151,10 @@ refresh = function()
     -- what one click on "Alles kaufen" buys, in the order of the rows, while the money lasts
     F.plan = N.Plan(rows)
     local n = 0
-    for _, e in ipairs(rows) do if N.Plan({ e }).cost > 0 then n = n + 1 end end
+    for _, e in ipairs(rows) do
+        if N.Plan({ e }).cost > 0 then n = n + 1 end
+        if e.coming > 0 then watch() end
+    end
     local several = n > 1
     F.list:Fit(math.min(M.ROWS, #rows))
     F.list:SetItems(rows)
@@ -155,9 +164,9 @@ refresh = function()
     F.all:SetEnabled(not N.Running())
     if not F:IsShown() then
         F:ClearAllPoints()
-        local host = _G.MerchantFrame
-        if type(host) == "table" and host.IsShown and host:IsShown() then
-            F:SetPoint("TOPLEFT", host, "TOPRIGHT", M.GAP, 0)
+        local beside = _G.MerchantFrame
+        if type(beside) == "table" and beside.IsShown and beside:IsShown() then
+            F:SetPoint("TOPLEFT", beside, "TOPRIGHT", M.GAP, 0)
         else
             F:SetPoint("CENTER", UIParent, "CENTER", 200, 0)
         end
@@ -165,7 +174,11 @@ refresh = function()
     end
 end
 
+local host                  -- the merchant's GUID: the event may come twice for one visit
 ns.OnEvent("MERCHANT_SHOW", function()
+    local who = type(_G.UnitGUID) == "function" and ns.Plain(_G.UnitGUID("npc")) or nil
+    if open and who and who == host then return soon() end
+    host = who
     leave()
     open, closed, visit = true, false, visit + 1
     soon()

@@ -1937,6 +1937,7 @@ local function buildQueue(f, top)
         W.Border(r, e[1], e[2], e[3], e[4])
         r.iconFrame = roundFrame(r, P.ROW_ICON, P.ROW_ICON_X)
         r.del = W.Link(r, L["Entfernen"], function(self)
+            if Pr.queueMoved and GetTime() - Pr.queueMoved < P.OUT_WAIT then return end
             local it = self:GetParent().item
             if it then
                 Pr.QueueRemove(it.recipe.spell)

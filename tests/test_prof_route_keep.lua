@@ -92,7 +92,7 @@ fight, NS.Pause = false, keepPause
 local after = R.Get(197, false)
 assert(after and way(after):find("^5001:1%-75"), tostring(after and way(after)))
 
--- what the step one is at still takes (F-368): nothing before the route was open, whole at its start, by the ranks left later on, no route planned
+-- what the step one is at still takes (F-368): nothing before the route was open, whole at its start, by the ranks left later on, no new way looked for
 R._reset()
 assert(#R.Opened() == 0)
 data({ "5001:6001:1:1:300:310:A" }, { [5001] = "2320:2" })
@@ -101,9 +101,16 @@ R.Get(197, false)
 local step = R.Opened()
 assert(#step == 1 and step[1].skill == 197 and step[1].need[2320] == 148, "74 points, 2 each: " .. tostring(step[1] and step[1].need[2320]))
 local realCompute = R.Compute
-R.Compute = function() error("planned") end
+local asked = 0
+R.Compute = function(skill, o)
+    asked = asked + 1
+    assert(o.plan, "only the kept plan's amounts")
+    return realCompute(skill, o)
+end
 rank = 38
 assert(math.abs(R.Opened()[1].need[2320] - 74) < 1e-6, "half of it: " .. R.Opened()[1].need[2320])
+R.Opened()
+assert(asked == 1, "once per rank: " .. asked)
 R.Compute = realCompute
 -- bolts already held count whole in the middle of a step, not only for the ranks left
 local route = { steps = { { kind = "recipe", from = 1, to = 101, recipe = { spell = 1 }, reagents = { [2589] = 400, [2320] = 100 }, preTimes = 200,

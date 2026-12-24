@@ -10,7 +10,9 @@ local N = {
     KEEP = 2,           -- seconds a result is kept while nothing tells of a change (guild orders)
     CALLS = 40,         -- purchase calls one click makes at most
     GAP = 0.2,          -- seconds between them
-    SETTLE = 8,         -- seconds without a change after which goods on their way are given up
+    SETTLE = 20,        -- seconds without a change after which goods on their way are given up
+    REFUSED = 2,        -- the same after the client said why it does not go (bags full, no money, sold out)
+    MADE_DAYS = 30,     -- how long the crafts for an order are remembered
     ASK = 10000,        -- copper from which a purchase asks first
 }
 ns.ProfNeeds = N
@@ -23,14 +25,21 @@ ns.Listen("PROF_CHANGED", drop)
 local taken                 -- [spell] = true of the orders the player took; nil: to be looked up again
 ns.Listen("GUILD_ORDERS", function()
     cache, taken = nil, nil
+    N.Forget()
 end)
 ns.OnEvent("BAG_UPDATE_DELAYED", drop)
 
 local function fighting() return type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true end
 
--- What the player crafted this session for an order he took: [sender|id] = pieces of work; it no longer asks for material.
-local made = {}
+-- What the own character crafted for the orders it took: AmisiaDB.prof.lists[<character>].made = { ["sender|id"] = { crafts, epoch } }; that part of an
+-- order no longer asks for material.
+local function made(create) return Pr.OrdersMade(create) end
 local function orderKey(o) return tostring(o.sender) .. "|" .. tostring(o.id) end
+local function epoch() return type(time) == "function" and time() or 0 end
+local function madeOf(o)
+    local e = (made(false) or {})[orderKey(o)]
+    return type(e) == "table" and tonumber(e[1]) or 0
+end
 
 -- The crates (kind 1) and writs (3) one has on oneself: { { item, kind } }; asks only the bags, not the lazy data.
 local function carried()
@@ -49,15 +58,32 @@ local function orders()
     local GO = ns.GuildOrders
     if not GO or ns.Get("orders.on") == false then return out end
     for _, o in ipairs((GO.Others())) do
-        if o.state == "T" and o.mats == "H" and GO.IsMine(o.by) then
-            local n = (o.n or 1) - (made[orderKey(o)] or 0)
-            if n > 0 then out[#out + 1] = { who = o.sender, spell = o.spell, n = n, key = orderKey(o) } end
+        if o.state == "T" and GO.IsMine(o.by) then
+            -- whoever brings the material: the next crafts of it are the order's, not the own list's
+            local n = (o.n or 1) - madeOf(o)
+            if n > 0 then out[#out + 1] = { who = o.sender, spell = o.spell, n = n, key = orderKey(o), theirs = o.mats ~= "H" } end
         end
     end
     for _, o in ipairs(GO.Mine()) do
         if o.mats == "B" and o.state == "O" then out[#out + 1] = { own = true, spell = o.spell, n = o.n } end
     end
     return out
+end
+
+-- Drops the crafts remembered for orders that are no longer the player's (given back, done, taken by another) or MADE_DAYS old. An order nobody has
+-- told of yet this session stays.
+function N.Forget()
+    local m = made(false)
+    if not m or not next(m) then return end
+    local GO = ns.GuildOrders
+    local forMe, rest = {}, {}
+    if GO then forMe, rest = GO.Others() end
+    for _, list in ipairs({ forMe, rest }) do
+        for _, o in ipairs(list) do if not (o.state == "T" and GO.IsMine(o.by)) then m[orderKey(o)] = nil end end
+    end
+    for key, e in pairs(m) do
+        if type(e) ~= "table" or epoch() - (tonumber(e[2]) or 0) > N.MADE_DAYS * 86400 then m[key] = nil end
+    end
 end
 
 -- A craft of the own character: it serves an order he took first, else the crafting list, which counts down.
@@ -73,7 +99,12 @@ ns.OnEvent("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
     if taken[spell] then
         for _, o in ipairs(orders()) do
             if o.key and o.spell == spell then
-                made[o.key], taken = (made[o.key] or 0) + 1, nil
+                local m = made(true)
+                if m then
+                    local e = type(m[o.key]) == "table" and m[o.key] or { 0 }
+                    m[o.key] = { (tonumber(e[1]) or 0) + 1, epoch() }
+                end
+                taken = nil
                 return ns.Fire("PROF_LISTS_CHANGED")
             end
         end
@@ -99,7 +130,8 @@ local function build()
             e.uses[#e.uses + 1] = entry
         end
     end
-    local bags, open = carried(), orders()
+    local bags, open = carried(), {}
+    for _, o in ipairs(orders()) do if not o.theirs then open[#open + 1] = o end end
     local routes = Route.Opened()
     local listed = Pr.HasQueue()
     if not listed and #bags == 0 and #open == 0 and #routes == 0 then return map, false end
@@ -226,12 +258,24 @@ function N.Coming(item)
         if have > c.have then c.left = c.left - (have - c.have) end
         c.have, c.at = have, now()
     end
-    if c.left <= 0 or now() - c.at > N.SETTLE then
+    if c.left <= 0 or now() - c.at > (c.refused and N.REFUSED or N.SETTLE) then
         coming[item] = nil
         return 0
     end
     return c.left
 end
+-- The client says why a purchase does not go: the run ends, and what has not come soon will not.
+ns.OnEvent("UI_ERROR_MESSAGE", function(_, text)
+    text = ns.Plain(text)
+    if not next(coming) or type(text) ~= "string" then return end
+    for _, name in ipairs({ "ERR_INV_FULL", "ERR_NOT_ENOUGH_MONEY", "ERR_VENDOR_SOLD_OUT", "ERR_ITEM_MAX_COUNT", "ERR_VENDOR_TOO_FAR" }) do
+        if text == _G[name] then
+            N.Stop()
+            for _, c in pairs(coming) do c.refused, c.at = true, now() end
+            return
+        end
+    end
+end)
 local function ordered(item, n)
     local left = N.Coming(item)
     coming[item] = { left = left + n, have = Route.Have(item), at = now() }
@@ -292,23 +336,30 @@ end
 
 local running
 function N.Running() return running ~= nil end
-function N.Stop() running = nil end
+function N.Stop()
+    local done = running and running.done
+    running = nil
+    if done then done() end
+end
 
 -- Buys a plan after the player's click, one call every N.GAP seconds. Before each the slot must still hold the item at the price and in the pack
--- the player saw, else it ends there. done() when it is over; N.Stop() (the merchant closes) ends it at once.
+-- the player saw, else it ends there; what is no longer missing (the list cleared, looted meanwhile) is left out. done() when it is over; N.Stop() (the
+-- merchant or the window closes, the switch, an error of the client) ends it at once.
 function N.Run(plan, done)
     if running or type(_G.BuyMerchantItem) ~= "function" or #plan.steps == 0 then return false end
-    local mine, at = {}, 0
+    local mine, at = { done = done }, 0
     running = mine
     local function step()
         if running ~= mine then return end
-        at = at + 1
-        local x = plan.steps[at]
+        local x
+        repeat
+            at = at + 1
+            x = plan.steps[at]
+            local e = x and N.Of(x.item)
+        until not x or (e and e.missing - N.Coming(x.item) > 0)
         local s = x and slot(x.index)
         if not s or s.item ~= x.item or s.price ~= x.price or s.batch ~= x.batch or s.other or s.shut or s.left == 0 then
-            running = nil
-            if done then done() end
-            return
+            return N.Stop()
         end
         ordered(x.item, x.times * x.batch)
         if x.batch > 1 then _G.BuyMerchantItem(x.index) else _G.BuyMerchantItem(x.index, x.times) end

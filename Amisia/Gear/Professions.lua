@@ -1195,13 +1195,23 @@ function Pr.HasQueue()
     return l ~= nil and type(l.queue) == "table" and #l.queue > 0
 end
 
+-- The crafts for taken guild orders (Gear/ProfNeeds.lua): lists[<character>].made.
+function Pr.OrdersMade(create)
+    local l = lists(create)
+    if l and create and type(l.made) ~= "table" then l.made = {} end
+    return l and type(l.made) == "table" and l.made or nil
+end
+
 -- One craft of a recipe on the crafting list is done: it counts down, the last one takes the line away (F-368).
 function Pr.QueueMade(spell)
     local l = lists(false)
     for i, e in ipairs(l and type(l.queue) == "table" and l.queue or {}) do
         if type(e) == "table" and e[1] == spell then
             e[2] = (tonumber(e[2]) or 1) - 1
-            if e[2] <= 0 then table.remove(l.queue, i) end
+            if e[2] <= 0 then
+                table.remove(l.queue, i)
+                Pr.queueMoved = GetTime and GetTime() or nil   -- the lines below move up: a click just then would hit the wrong one
+            end
             ns.Fire("PROF_LISTS_CHANGED")
             return true
         end

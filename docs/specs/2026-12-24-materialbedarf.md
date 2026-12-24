@@ -44,15 +44,17 @@ selbst zeigt, was von der eigenen Herstellliste hier zu haben ist, und jedes Mat
 - **Kampf:** kein Datenaufbau im Kampf (D-28); das Fenster hat keine geschützten Knöpfe.
 - **Packungen:** der Client zählt bei Ware im Pack je nach Version Stück oder Packungen. Amisia kauft sie deshalb Packung für Packung ohne Mengenangabe.
 - **Begrenzter Vorrat, zu wenig Gold:** es kauft, was geht; der Knopf nennt genau diese Menge, ohne Gold ist er grau.
-- **Unterwegs:** was gekauft und noch nicht angekommen ist, zählt als vorhanden, auch beim nächsten Händler. Ändert sich 8 Sekunden nichts (Taschen voll),
-  gibt Amisia es auf, und die Zeile kommt zurück.
+- **Unterwegs:** was gekauft und noch nicht angekommen ist, zählt als vorhanden, auch beim nächsten Händler. Sagt das Spiel, warum es nicht geht (Taschen
+  voll, kein Gold), oder ändert sich 20 Sekunden nichts, gibt Amisia es auf, und die Zeile kommt zurück.
 - **Ein Klick** kauft genau, was der Knopf nennt, höchstens 40 Käufe im Abstand von 0,2 Sekunden. Kostet es inzwischen mehr, kauft er nichts und zeigt den
-  neuen Stand; ändert sich der Platz mittendrin oder geht der Händler zu, hört er auf.
+  neuen Stand; ändert sich der Platz mittendrin, geht der Händler oder das Fenster zu,
+  geht der Schalter aus oder fehlt das Item nicht mehr, hört er auf.
 - **Nachfrage ab 1 Gold**, auch für eine einzelne Zeile. Die Antwort gilt nur bei dem Händler, bei dem gefragt wurde; mit ihm geht auch die Frage zu.
-- **Hergestellt:** jede Herstellung zählt die Herstellliste herunter (zuerst einen angenommenen Auftrag dafür). Eigene Aufträge zählen, solange sie offen sind:
+- **Hergestellt:** jede Herstellung zählt die Herstellliste herunter (zuerst einen angenommenen Auftrag dafür, auch wenn der Kunde das
+  Material stellt; das bleibt über `/reload`). Eigene Aufträge zählen, solange sie offen sind:
   danach kann das Material schon übergeben sein.
 - **Zwei Plätze mit demselben Item:** der billigere für Gold.
-- **Route:** zählt, sobald sie in dieser Sitzung offen war; nichts wird dafür neu gerechnet.
+- **Route:** zählt, sobald sie in dieser Sitzung offen war; nach einem neuen Rang rechnet sie nur die Mengen des alten Plans neu.
 - **Client auf Englisch, leere Liste, TBC und Era:** Texte übersetzt; ohne Bedarf kein Fenster; Berufe gibt es nur in Forever.
 
 ## Missbrauch/Vertrauen
@@ -62,7 +64,8 @@ und eigene, für die man es mitbringt. Fremde können also keinen Einkauf auslö
 
 ## Daten
 
-Einstellungen `prof.vendorList` und `prof.needTooltip`. Keine neuen gespeicherten Schlüssel, keine Nachrichten.
+Einstellungen `prof.vendorList` und `prof.needTooltip`. Gespeichert: `prof.lists[<Charakter>].made`, was für angenommene Aufträge schon hergestellt ist
+(weg, sobald der Auftrag nicht mehr der eigene ist, spätestens nach 30 Tagen). Keine Nachrichten.
 
 ## Offene Fragen
 

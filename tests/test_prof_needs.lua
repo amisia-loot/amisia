@@ -56,7 +56,28 @@ assert(N.Of(2840).need == 29 - 8, "the order is done, nothing of it is on the li
 STUB.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 2663)
 assert(Pr.Queue()[1].n == 4 and N.Of(2840).need == 29 - 10)
 for _ = 1, 4 do STUB.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 2663) end
-assert(#Pr.Queue() == 0, "the last one takes the line away")
+assert(#Pr.Queue() == 0 and Pr.queueMoved == clock, "the last one takes the line away")
+-- the crafts for the order are saved; given back and taken again it asks for everything; one with the customer's material spares the own list
+assert(Pr.OrdersMade()["Vulo|7"][1] == 2)
+others[1].state = "O"
+NS.Fire("GUILD_ORDERS")
+assert(Pr.OrdersMade()["Vulo|7"] == nil)
+others[1].state = "T"
+others[#others].id = 8
+NS.Fire("GUILD_ORDERS")
+assert(N.Of(3371).need == 2 + 1, "all of the order again: " .. N.Of(3371).need)
+others = { others[4] }
+others[1].n = 2
+NS.Fire("GUILD_ORDERS")
+Pr.QueueAdd(3321, 1)
+for _ = 1, 2 do STUB.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 3321) end
+assert(#Pr.Queue() == 1 and Pr.OrdersMade()["Bringt|8"][1] == 2, "the customer's two first")
+STUB.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 3321)
+assert(#Pr.Queue() == 0)
+Pr.OrdersMade()["Alt|1"] = { 1, 5 }
+time = function() return 40 * 86400 end
+N.Forget()
+assert(Pr.OrdersMade()["Alt|1"] == nil, "old ones go")
 Pr.QueueAdd(2663, 5)
 -- a crate in the bags
 NS.PROF_FAVOR_ITEMS = { [9001] = 1, [9003] = 3 }
@@ -159,8 +180,13 @@ bags[2840], bags[2880] = 25, 5
 STUB.fire("BAG_UPDATE_DELAYED")
 wait(0.1)
 assert(N.Coming(2840) == 0 and N.Coming(3371) == 2)
--- refused (bags full): given up after a while, the row comes back by itself
-wait(N.SETTLE + 1)
+-- refused (bags full): the client says so, the row comes back by itself soon; without a word it takes N.SETTLE
+ERR_INV_FULL = "Inventar ist voll."
+wait(5)
+assert(N.Coming(3371) == 2)
+STUB.fire("UI_ERROR_MESSAGE", 1, "Etwas anderes")
+STUB.fire("UI_ERROR_MESSAGE", 1, ERR_INV_FULL)
+wait(N.REFUSED + 1.5)
 assert(#f.list.items == 1 and f.list.items[1].item == 3371 and f.list.items[1].missing == 3, "3371 again")
 
 -- the slot changes between showing and clicking: price, pack, item
@@ -208,6 +234,38 @@ STUB.fire("MERCHANT_CLOSED")
 wait(2)
 did("1:nil", "nothing after he is gone")
 assert(not N.Running())
+-- X, the switch and an emptied list stop it as well
+for _, stop in ipairs({ function() f.CloseButton:Click() end, function() NS.Set("prof.vendorList", false) end, function() Pr.QueueRemove() end }) do
+    wait(N.SETTLE + 1)
+    Pr.QueueRemove()
+    Pr.QueueAdd(2663, 5)
+    NS.Set("prof.vendorList", true)
+    STUB.fire("MERCHANT_CLOSED")
+    STUB.fire("MERCHANT_SHOW")
+    wait(0.1)
+    assert(f.list.rows[1].item.item == 2840, f.list.rows[1].item.item)
+    f.list.rows[1].buy:Click()
+    stop()
+    wait(2)
+    did("1:nil", "stopped after the first")
+    assert(not N.Running())
+end
+-- the event twice for one visit: X stays, another merchant opens it
+UnitGUID = function(u) return u == "npc" and "Creature-1" or nil end
+Pr.QueueAdd(2663, 5)
+STUB.fire("MERCHANT_CLOSED")
+wait(N.SETTLE + 1)
+STUB.fire("MERCHANT_SHOW")
+wait(0.1)
+f.CloseButton:Click()
+STUB.fire("MERCHANT_SHOW")
+wait(0.1)
+assert(not f:IsShown())
+UnitGUID = function() return "Creature-2" end
+STUB.fire("MERCHANT_SHOW")
+wait(0.1)
+assert(f:IsShown())
+UnitGUID = function() return nil end
 -- an order that goes takes its row along
 wait(N.SETTLE + 1)
 Pr.QueueRemove()
