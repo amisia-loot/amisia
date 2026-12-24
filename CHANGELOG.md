@@ -16,12 +16,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Goblin Rocket Boots are taught at 225, not 130; six slippers at 150; Guardian Cloak needs 160.
 
-- feat(ui): items stand with their icon, name and quality colour in every list
+- feat(ui): items stand with their icon, name and quality colour in every list (F-015)
 
     Awards, raid log, raid archive, loot, soft-reserves, guild bank, rolls and the gear lists show the item's icon in front of its name. "Item 14867" is
     gone: Amisia takes the saved or its own name, and the page fills itself once the game knows it.
 
-- fix(raid): the awards list uses the whole window and names bosses in your language
+- fix(raid): the awards list uses the whole window and names bosses in your language (F-015)
 
     The list stopped after twelve rows. It now fills the window and makes room for the edit panel when you click an award. The search finds the boss by
     both names.

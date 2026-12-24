@@ -1127,12 +1127,16 @@ local function clickStep(s, row)
         W.Menu(row, out)
     elseif s.kind == "trainer" then
         local npc = page and Pr.NearestTrainer(page.routeSkill)
-        if not (npc and npc.point and ns.MapSetPoint) then
+        if not (npc and npc.point) then
             ns.msg(L["Kein Lehrer mit bekanntem Ort."])
             return
         end
-        local ok, why = ns.MapSetPoint(npc.point, npc.name or L["Zum Lehrer"])
-        if not ok and why then ns.msg(why) end
+        if ns.MapSetPoint then
+            local ok, why = ns.MapSetPoint(npc.point, npc.name or L["Zum Lehrer"])
+            if not ok and why then ns.msg(why) end
+        else
+            ns.msg(L["Zum Lehrer"] .. ": " .. npcPlace(npc))
+        end
     elseif s.kind == "recipe" then
         state().mode = RECIPES
         if ns.ShowRecipe then ns.ShowRecipe(s.recipe.skill, s.recipe.spell) end
