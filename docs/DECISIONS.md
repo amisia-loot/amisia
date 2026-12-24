@@ -7930,7 +7930,9 @@ was das für ein Item ist und welche Qualität")
   herausgenommenen sich ändern oder der Spieler "Neu rechnen" wählt. Ein Vorrat zählt nur mit dem Anteil, den ein Rezept davon wirklich braucht.
 - **Einmalkosten zählen einmal** (`cheapest`): der kürzeste Weg kennt nur das Rezept davor und zahlte sonst für ein Zwischenprodukt noch einmal, das ein früherer Schritt schon
   gelernt hat. Ein zweiter Blick ab diesen Rängen nimmt den Rest neu, wenn der ganze Weg billiger wird. Gerechnet wird in Scheiben (D-247), damit nichts stockt.
-  Lohnt sich ein Zwischenprodukt nur über mehrere Rezepte zusammen, kann das übersehen werden (zufällige Kleinfälle: im Mittel 3 Silber), schlechter als ohne den Blick wird es nie.
+  Lohnt sich ein Zwischenprodukt nur über mehrere Rezepte zusammen, kann das übersehen werden. Eine gründlichere Suche (jedes Zwischenprodukt probeweise als gelernt) fand mit den
+  echten Daten nur bei Ingenieurskunst etwas, höchstens 5 Silber von rund 57 Gold, und brauchte zwei- bis viermal so lange: nicht gebaut.
+- **Im Kampf** hält die Rechnung an, auch zwischen zwei Scheiben; danach wird neu geplant. Die Taschen zählt die Route in Portionen (`R.CountBags`).
 - **Zwischenprodukte**, die nicht hergestellt werden (herausgenommen, nicht erreichbar), kosten ihren Schätzpreis, nicht ihre Rohstoffe: sonst sah der Weg ohne sie billiger aus.
 - **Haken:** ein Rezept, an dem man vorbeigelevelt ist, ohne es zu kaufen, bekommt keinen; fällt der Rang (Beruf neu gelernt), fallen die Haken davor weg.
 - **Lernstufe:** die beim Lehrer gelesene gilt für die Route; "lernbar" auf der Seite nimmt die kleinere, wenn ein Rezept-Item weniger verlangt (`Pr.EarliestRank`). Vorher stand die kleinere von Lehrer und Rezept-Item da, und die Route schickte zu früh hin.
@@ -7940,10 +7942,16 @@ was das für ein Item ist und welche Qualität")
 
 ## D-278 Rezeptkarte: "lernbar" heißt alles erfüllt, und was es noch nicht gibt, steht da
 **Datum:** 2026-12-24 (Nutzer: "Ja" zu Paket 2 des Vergleichs der Berufe; F-367)
-- **"Lernbar"** prüfte nur den Rang. Jetzt zählen Rang, Ruf, Spezialisierung und Seite des leichtesten Weges (`Gear/ProfStatus.lua`). Einen Ruf, den der Client nicht nennt, hat man
-  nicht. Ein Drop und ein Rezept ohne bekannte Quelle bleiben im Filter: nichts Bekanntes steht im Weg, die Karte sagt es dazu.
+- **"Lernbar"** prüfte nur den Rang. Jetzt zählen Rang, Ruf (auch der des Handelslagers bei Händlergunst), Spezialisierung und Seite des leichtesten Weges (`Gear/ProfStatus.lua`).
+  Einen Ruf, den der Client nicht nennt, hat man nicht. Ein Drop, ein Festtagshändler und ein Rezept ohne bekannte Quelle bleiben im Filter: nichts Bekanntes steht im Weg, die Karte
+  sagt es dazu. Kopfzeile und Kachel nennen beides getrennt ("jetzt lernbar", "zu finden"), zusammen so viele, wie der Filter zeigt.
+- **Vermuteter Lehrer** (`Pr.PresumedTrainer`) heißt auch so, auf der Karte und in der Route ("Lehrer unbestätigt").
+- **Preis eines Händlers:** kostet das Rezept Items oder eine andere Währung (`PROFESSIONS.VC`, rund 100 Stück), steht das da. Händlergunst aus den offenen Daten wird zu `F`.
 - **Noch nicht im Spiel** (`PROFESSIONS.LATER`, `tools/prof_status.json`) nur, wenn alles zusammenkommt: keine Quelle nennt es, niemand hat Rezept oder Ergebnis gesehen, und WoWSims führt es
-  in einer späteren Phase (Verzauberungen nach D-269). Dazu der Rest eines Rufs, von dem noch niemand ein Rezept gesehen hat (Zandalar). Wer es doch kennt, sieht es als bekannt.
+  in einer späteren Phase (Verzauberungen nach D-269). Dazu der Rest eines Rufs, von dem noch niemand ein Rezept gesehen hat (Zandalar). Ein Ergebnis, das ein gewöhnliches
+  Material ist, beweist dabei nichts. **Unbestätigt** (2 in `LATER`): keine Quelle, nie gesehen, keine Phase, meist Reste einer anderen Version (244); die Route nimmt sie nur, wo sonst
+  nichts geht. Beide zählen nicht zum Fortschritt. Rezept in der Tasche, ein selbst gesehener Händler oder ein Hersteller der Gilde hebt die Markierung sofort auf (`S.Later`).
+- **Ohne die offenen Quellen** bricht `build_professions.py` ab: sonst verlören Rezepte ihre Händler und gälten als unbestätigt.
 - **Ruf-Stufe:** die Client-Tabelle zählt ab 0 (Freundlich 4), die Händlergunst-Listen und der Client im Spiel ab 1. `Pr.RecipeItem` gibt immer 1 bis 8; vorher stand eine Stufe zu wenig da.
 - **Quellen:** ein Rezept-Item ohne Quelle bei AllTheThings nimmt Händler und Drops der offenen Weltdaten (D-201, 36 Stück). Hat es dort eine Quelle, bleibt es dabei.
 **Durchgesetzt durch:** `tests/test_prof_status.lua`, `tools/tests/test_build_professions.py::test_the_recipes_one_cannot_have_yet`,

@@ -343,8 +343,9 @@ local function fillRow(r, e)
         if e.mats then
             r.mark:SetText(GREY .. ("%dx"):format(e.mats[1][2]) .. "|r")
         else
-            local later = e.known ~= true and Status.Later(rec.spell)
-            r.mark:SetText(not later and upgradeMark(rec.item) or (GREY .. (later and L["später"] or sourceTag(rec)) .. "|r"))
+            local later = e.known ~= true and Status.Later(rec)
+            r.mark:SetText(not later and upgradeMark(rec.item)
+                or (GREY .. (later == 1 and L["später"] or later and L["unklar"] or sourceTag(rec)) .. "|r"))
         end
         if e.price then
             r.rank:SetText(GREY .. e.price .. "|r")
@@ -1017,6 +1018,7 @@ local function stepLines(s)
     if not s.done then line1 = line1 .. " (" .. colorWord(s.colorFrom) .. L[" bis "] .. colorWord(s.colorTo) .. ")" end
     local head = { L["etwa %dx"]:format(s.times) }
     if s.station then table.insert(head, 1, T.ORANGE .. L["braucht %s"]:format(s.station) .. "|r") end
+    if s.guess then table.insert(head, 1, T.ORANGE .. L["Lehrer unbestätigt"] .. "|r") end
     if s.pre then
         local pre = L["davor %dx %s"]:format(s.preTimes, Pr.RecipeName(s.pre))
         if not s.preKnown then pre = pre .. " (" .. L["noch lernen"] .. ")" end
@@ -1056,6 +1058,10 @@ local function stepTooltip(owner, s)
     elseif s.kind == "recipe" then
         local rc = s.recipe
         GameTooltip:SetText(Pr.RecipeName(rc))
+        if s.guess then
+            GameTooltip:AddLine(L["Vermutlich bringt es ein Lehrer bei, keine Quelle bestätigt das. Kennt er es nicht, nimm es mit dem X heraus."],
+                1, 0.6, 0.2, true)
+        end
         if s.station then
             GameTooltip:AddLine(L["Geht nur an einer Station: %s. Die Route nimmt es, weil hier sonst kein Rezept einen Punkt gibt."]:format(s.station),
                 1, 0.6, 0.2, true)
@@ -1123,15 +1129,20 @@ local function clickStep(s, row)
             ns.Refresh()
         end
         if #s.list == 1 then return back(s.list) end
-        local out = { { L["Alle zurück"], function() back(s.list) end } }
-        for i, rc in ipairs(s.list) do
-            if i > P.SKIP_ROWS then
-                out[#out + 1] = { L["... und %d weitere, sobald hier Platz ist"]:format(#s.list - P.SKIP_ROWS) }
-                break
+        -- SKIP_ROWS recipes at a time, the last line opens the next ones (after the last again the first)
+        local function open(first)
+            local out = { { L["Alle zurück"], function() back(s.list) end } }
+            for i = first, math.min(#s.list, first + P.SKIP_ROWS - 1) do
+                out[#out + 1] = { s.names[i], function() back({ s.list[i] }) end }
             end
-            out[#out + 1] = { s.names[i], function() back({ rc }) end }
+            if #s.list > P.SKIP_ROWS then
+                local nextOne = first + P.SKIP_ROWS
+                if nextOne > #s.list then nextOne = 1 end
+                out[#out + 1] = { L["Weitere zeigen (%d insgesamt)"]:format(#s.list), function() open(nextOne) end }
+            end
+            W.Menu(row, out)
         end
-        W.Menu(row, out)
+        open(1)
     elseif s.kind == "trainer" then
         local npc = page and Pr.NearestTrainer(page.routeSkill)
         if not (npc and npc.point) then
@@ -1400,6 +1411,7 @@ local function progressLines(p)
     if p.ready > 0 then out[#out + 1] = GREEN .. L["%d jetzt lernbar"]:format(p.ready) .. "|r" end
     if p.find + p.source > 0 then out[#out + 1] = L["%d musst du erst finden"]:format(p.find + p.source) end
     if p.missing > 0 then out[#out + 1] = L["%d brauchen noch Rang, Ruf oder Spezialisierung"]:format(p.missing) end
+    if p.unsure > 0 then out[#out + 1] = GREY .. L["%d sind unbestätigt (nicht mitgezählt)"]:format(p.unsure) .. "|r" end
     if p.later > 0 then out[#out + 1] = GREY .. L["%d gibt es noch nicht im Spiel (nicht mitgezählt)"]:format(p.later) .. "|r" end
     return out
 end
@@ -2040,6 +2052,7 @@ local function fillHead(f, v, m, n, mats)
         local recipes = known and L["%d Rezepte, %d bekannt"]:format(all, known) or recipesText(all)
         local prog = rank and m == RECIPES and Status.Progress(v)
         if prog and prog.ready > 0 then recipes = recipes .. ", " .. L["%d jetzt lernbar"]:format(prog.ready) end
+        if prog and prog.find + prog.source > 0 then recipes = recipes .. ", " .. L["%d zu finden"]:format(prog.find + prog.source) end
         if m == MAT then
             icon, title = { file = mats and mats[1] and entryIcon(mats[1]) or Pr.ICON_UNKNOWN }, L["Aus Material"]
             if mats and #mats == 1 then

@@ -1647,7 +1647,8 @@ python tools/build_professions.py [--wago DIR] [--att ~/addons/_cache/att] [--sc
 
 What one cannot learn yet (F-367, D-278): `later_recipes()` writes the recipes of raids and reputations that are not open into
 `tools/prof_status.json` (committed; `LATER`): no source, nobody saw them, a later phase in WoWSims' item database (without that database the file
-stays). A recipe item AllTheThings has no source of takes the vendors and drops of `open_world.py` and `open_drops.py` (`open_sources()`).
+stays); `unsure`: no word on the phase either. A recipe item AllTheThings has no source of takes the vendors and drops of `open_world.py` and `open_drops.py` (`open_sources()`),
+with what they ask besides gold (`VC`) and whether only a festival brings them (`EV`); without that cache the build stops.
 The reputations' names come from the client table Faction (German: `build.py tables --tables Faction --locale deDE`).
 
 Tests: `tools/tests/test_build_professions.py` on hand-made CSVs (`tools/tests/fixtures/wago_prof`),

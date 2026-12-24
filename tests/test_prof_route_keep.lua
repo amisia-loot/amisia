@@ -78,4 +78,42 @@ local with = R.Compute(197, { rank = 5, max = 75, known = none })
 local without = R.Compute(197, { rank = 5, max = 75, known = none, skip = { [5006] = true } })
 local function worth(rt) local n = 0 for _, s in ipairs(rt.steps) do n = n + (s.worth or 0) end return n end
 assert(with.steps[1].preEntry and not without.steps[1].preEntry and worth(without) > worth(with) * 2, worth(with) .. " / " .. worth(without))
+
+-- a fight that begins between two slices ends the planning; the route follows after it
+data({ "5001:6001:1:1:300:310:A" }, { [5001] = "2320:1" })
+known, rank = {}, 1
+local ranks, keepPause = 0, NS.Pause
+local fight = false
+InCombatLockdown = function() return fight end
+NS.Pause = function() ranks = ranks + 1 if ranks == 5 then fight = true end end
+local none_, late = R.Get(197, false)
+assert(none_ == nil and late == true and ranks == 5, "stopped at the fifth rank: " .. ranks)
+fight, NS.Pause = false, keepPause
+local after = R.Get(197, false)
+assert(after and way(after):find("^5001:1%-75"), tostring(after and way(after)))
+
+-- more taken-out recipes than one menu holds: the last line shows the next ones, then the first again
+local many = {}
+for i = 1, 45 do many[i] = ("%d:%d:1:1:300:310:A"):format(5100 + i, 6100 + i) end
+many[46] = "5001:6001:1:1:300:310:A"
+data(many, { [5001] = "2320:1" })
+known, rank = {}, 1
+Pr.Own = function() return { { skill = 197, rank = rank, max = max } } end
+for i = 1, 45 do Pr.SetRouteSkip(5100 + i, true) end
+NS.ShowProfessions(197)
+local f = NS.PageFrame("professions")
+f.modeRoute:Click()
+local shown
+local keepMenu = NS.W.Menu
+NS.W.Menu = function(_, entries) shown = entries end
+local row = f.steps.rows[1]
+assert(row.item.kind == "skipped", row.item.kind)
+row:Click()
+assert(#shown == 22 and shown[22][1]:find("45", 1, true), #shown)
+shown[22][2]()
+shown[22][2]()
+assert(#shown == 7, "the last five: " .. #shown)
+shown[7][2]()
+assert(#shown == 22, "from the beginning")
+NS.W.Menu = keepMenu
 print("route keep ok")

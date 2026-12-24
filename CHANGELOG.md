@@ -19,8 +19,8 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(professions): the recipe card says whether you can learn it now or what is missing (F-367)
 
     The first line names the way (trainer, vendor, quest, the recipe in your bags) or what you lack: skill, reputation with your own standing, or the
-    specialisation. The filter "Learnable" checks all of it, not only the skill. 90 recipes of raids and reputations that are not open yet are marked
-    "later". The tile of your profession shows how much of it you know, its tooltip how many recipes you can learn now.
+    specialisation. The filter "Learnable" checks all of it, not only the skill. 92 recipes of raids and reputations that are not open yet are marked
+    "later", 244 nobody has ever seen "unclear"; neither counts for your progress. Prices in Merchant's Favor or items are named. The tile of your profession shows how much of it you know, its tooltip how many recipes you can learn now.
 
 - fix(professions): recipes showed the reputation they need one step too low; 36 more have a vendor or drop (F-367)
 

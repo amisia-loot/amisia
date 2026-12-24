@@ -572,20 +572,26 @@ def test_the_recipes_one_cannot_have_yet():
             'I': {901: '1:300:270:5:', 902: '2:300:270:5:', 903: '3:300:0:0:V7', 904: '4:300:59:4:', 906: '6:300:59:5:', 907: '7:300:59:5:',
                   909: '9:300:0:0:', 911: '11:300:270:4:'}, 'L': {}}
     phases = {101: 2, 103: 2, 104: 2, 105: 2, 106: 2, 109: 1, 111: 1}
-    later = bp.later_recipes(data, phases, {904: 'a vendor'}, [8])
-    assert later == [1, 2, 6, 8], 'seen (4), a source (3), a trainer (5), phase 1 (9, 11), no word (7, 10: its reputation has a seen recipe) stay'
+    data['RS'] = {112: 'W'}
+    data['R'][164] += ['12:112:1:300:310:330:I912', '13:113:1:300:310:330:', '14:114:1:300:310:330:']
+    data['I'][912] = '12:300:270:4:'
+    seen = {904: 'a vendor', 112: 'auction house', 113: 'auction house'}
+    later, unsure = bp.later_recipes(data, phases, seen, [8])
+    assert later == [1, 2, 6, 8, 12], 'a product that is an ordinary material (12) proves nothing for its reputation'
+    assert unsure == [7, 10, 14], 'nobody saw them and nothing dates them; phase 1 (9, 11) and a product seen (13) are in the game'
 
 
 def test_the_open_sources_only_fill_gaps(plain):
     client = bp.read_client(WAGO)
     bare = [i for i, l in plain['I'].items() if not l.split(':', 4)[4]]
     told = [i for i, l in plain['I'].items() if l.split(':', 4)[4]]
-    more = ({i: ['V999001', 'D999002'] for i in bare + told}, {999001: ('Seller', '1429:4160:6580', 'A'), 999002: ('Mob', '', '')})
+    more = {'tokens': {i: ['V999001', 'D999002'] for i in bare + told}, 'npcs': {999001: ('Seller', '1429:4160:6580', 'A'), 999002: ('Mob', '', '')},
+            'costs': {i: {999001: 'i500:8'} for i in bare}, 'events': {999001: 'W', 5: 'D'}}
     d = bp.combine(client, bp.read_att(ATT), more=more)
     assert all(d['I'][i] == plain['I'][i] for i in told)
     if bare:
         assert all(d['I'][i].endswith(':V999001,D999002') for i in bare) and d['N'][999001] == 'Seller|1429:4160:6580|A'
-        assert d['report']['open sources'] == len(bare)
+        assert d['report']['open sources'] == len(bare) and d['EV'] == {999001: 'W'} and d['VC'][bare[0]] == '999001=i500:8'
 
 
 def test_the_reputations_names(tmp_path):
@@ -599,6 +605,14 @@ def test_the_reputations_names(tmp_path):
 def test_the_shipped_later_recipes():
     with open(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua'), encoding='utf-8') as fh:
         d = lua_load(fh.read())
-    assert sorted(d.LATER) == sorted(bp.load_later()) and d.FN[59] == 'Thorium Brotherhood|Thoriumbruderschaft'
-    assert d.LATER[24399] and d.LATER[24365] and not d.LATER[27590], 'Dark Iron Boots and Zandalar yes, what Mishta sells no'
-    assert {int(v.split(':')[2]) for v in d.I.values()} - {0} == set(d.FN)
+    assert dict(d.LATER) == bp.load_later() and d.FN[59] == 'Thorium Brotherhood|Thoriumbruderschaft'
+    assert d.LATER[24399] == 1 and d.LATER[24365] == 1 and d.LATER[25146] == 1 and not d.LATER[27590], 'what Mishta sells is there'
+    assert d.LATER[1213492] == 2 and not d.LATER[3308], 'left over from another version; gold bars somebody has seen'
+    assert {int(v.split(':')[2]) for v in d.I.values()} - {0} | {d.TFAC.A, d.TFAC.H} == set(d.FN)
+    assert d.EV[13433] == 'W' and d.EV[13420] == 'W' and d.EV[14828] == 'D' and d.VC[22729] == '14828=c515:40' and d.I[249887].endswith(':F30@4A,F30@4H')
+
+
+def test_no_open_sources_no_file(monkeypatch):
+    import open_world
+    monkeypatch.setattr(open_world, 'vendor_offers', lambda *a: {})
+    assert bp.open_sources() is None, 'main stops then: a build without them would take sources back'

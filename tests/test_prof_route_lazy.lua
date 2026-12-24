@@ -32,6 +32,7 @@ assert(not built() and AmisiaDB.prof.bags[me] == nil, "no list: no count, no bui
 -- the route builds the data and refreshes the list from it
 local route = R.Get(197, false)
 assert(route and built(), "the route builds the data")
+STUB.tick(1)   -- counted a few items per frame
 local list = AmisiaDB.prof.bags[me].track
 local set = {}
 for _, item in ipairs(list) do set[item] = true end

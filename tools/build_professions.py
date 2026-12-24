@@ -876,7 +876,8 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
     known: the item ids of every ItemSparse build on disk (known_item_ids()), for phantom_items(); specs: the
     specialisation paths (read_specs()); writ_rep: {writ item: reputation} seen in the game (F-345); more: open_sources(), for the
     recipe items att has no source of (F-367)."""
-    more_of, more_npcs = more or ({}, {})
+    more = more or {}
+    more_of, more_npcs = more.get('tokens') or {}, more.get('npcs') or {}
     trained = trainer_offers(trainers or {})
     with_trainer = set()      # the recipes that got their trainer (N): their costs go into L
     phantoms = phantom_items(client, att, known)
@@ -1052,9 +1053,18 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
     ST = {sp: f for sp, f in sorted((client.get('focus') or {}).items()) if sp in listed}
     STN = {f: '|'.join((client.get('focusNames') or {}).get(f) or (f'#{f}', f'#{f}')) for f in sorted(set(ST.values()))}
     report['stations'] = {'recipes': len(ST), 'kinds': len(STN)}
+    # F-367: what a vendor of a recipe item asks besides gold, the vendors only a festival brings
+    VC, EV = {}, {}
+    for item, line in sorted(I.items()):
+        sold = [int(t[1:]) for t in line.split(':', 4)[4].split(',') if t.startswith('V')]
+        asks = (more.get('costs') or {}).get(item) or {}
+        told = [f'{n}={asks[n]}' for n in sold if n in asks]
+        if told:
+            VC[item] = ','.join(told)
+        EV.update({n: more['events'][n] for n in sold if n in (more.get('events') or {})})
     # F-367: the factions of the recipe items, both names
     FN = {f: '|'.join((client.get('factions') or {}).get(f) or (f'#{f}', f'#{f}'))
-          for f in sorted({int(v.split(':')[2]) for v in I.values()} - {0})}
+          for f in sorted({int(v.split(':')[2]) for v in I.values()} - {0} | set(trade_factions(client)))}
     report['cooldowns'] = {'from': 'table' if client['cooldownTable'] else 'file', 'recipes': len(CD)}
     # F-258: the cooldown spells that are no recipe (Dedicated Study), "<category>:<hours>:s"; only with the table
     SELF = {}
@@ -1107,77 +1117,116 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
             where = e['p']
         N[nid] = f'{name}|{where}|{fac}'
 
-    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'ST': ST, 'STN': STN, 'FN': FN, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
+    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'ST': ST, 'STN': STN, 'FN': FN, 'VC': VC, 'EV': EV, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
             'FAVOR': favor_info(client, att, R), 'L': L, 'TD': TD, 'client': client['client'], **trade,
             'source': (att.get('commit') or '')[:10], 'report': report}
 
 
+def trade_factions(client):
+    """{faction: side} of the two trade camps, by the reputation their tabards ask for."""
+    out = {}
+    for side, name in TRADE_FACTION_NAMES.items():
+        for _, it in sorted(client['items'].items()):
+            if it['name'] == f'{name} Tabard' and it.get('faction'):
+                out[it['faction']] = side
+                break
+    return out
+
+
+# by a vendor's title or family name (some records lack the title): Winter Veil, Darkmoon Faire
+EVENT_VENDORS = (('W', re.compile(r'Smokywood Pastures| (?:Copperpinch|Jinglepocket)$')), ('D', re.compile(r'Darkmoon')))
+
+
 def open_sources():
-    """({item: ['V<npc>' or 'D<npc>', ...]}, {npc: (name, "uiMapID:x:y" or '', side)}): who sells and who drops an item in Forever, as players
-    recorded it (tools/open_world.py, tools/open_drops.py; D-201): for the recipe items AllTheThings has no source of (F-367)."""
+    """What players recorded in Forever about who has an item (tools/open_world.py, tools/open_drops.py; D-201), for F-367:
+    tokens {item: ['V<npc>', 'F<price>@<standing><side>', 'D<npc>', ...]} for the recipe items AllTheThings has no source of, npcs {npc: (name,
+    "uiMapID:x:y" or '', side)}, costs {item: {npc: 'i<item>:n' or 'c<currency>:n', joined by '+'}} what a vendor asks besides gold and Merchant's
+    Favor, events {npc: 'W' Winter Veil or 'D' Darkmoon Faire}. None when a cache is missing: a build without them would take back sources."""
     import open_drops
     import open_world
-    vendors, drops, npcs = {}, {}, {}
-    places, names = open_world.npc_places(), open_world.npc_names()
+    offers, looted = open_world.vendor_offers(), open_drops.load().get('OC') or {}
+    if not offers or not looted:
+        return None
+    vendors, favor, drops, npcs, costs, events = {}, {}, {}, {}, {}, {}
+    places, names, standings = open_world.npc_places(), open_world.npc_names(), open_world.item_standings()
 
     def note(npc, name, place, side=''):
         npcs[npc] = (name or names.get(npc) or '', f'{place[0]}:{round(place[1] * 100)}:{round(place[2] * 100)}' if place else '', side or '')
-    for npc, v in open_world.vendor_offers().items():
-        for item in v['items']:
-            vendors.setdefault(item, []).append(npc)
+    for npc, v in sorted(offers.items()):
         note(npc, v.get('name'), v.get('map') or places.get(('npc', npc)), v.get('side'))
-    for npc, row in (open_drops.load().get('OC') or {}).items():
+        for tag, title in EVENT_VENDORS:
+            if title.search(v.get('title') or '') or title.search(npcs[npc][0]):
+                events[npc] = tag
+        for item, offer in v['items'].items():
+            asked = [(k, i, n) for k, i, n in offer['costs']]
+            price = [n for k, i, n in asked if (k, i) == ('c', FAVOR_CURRENCY)]
+            if price and npcs[npc][2]:
+                rank = standings.get(item, (0, 3))[1] + 1
+                favor.setdefault(item, set()).add((price[0], max(4, rank), npcs[npc][2]))
+                continue
+            vendors.setdefault(item, []).append(npc)
+            other = [f'{k}{i}:{n}' for k, i, n in asked if (k, i) != ('c', FAVOR_CURRENCY)]
+            if other:
+                costs.setdefault(item, {})[npc] = '+'.join(other)
+    for npc, row in sorted(looted.items()):
         for item, n in (row.get('it') or {}).items():
             drops.setdefault(int(item), []).append((-n, npc))
         if npc not in npcs:
             note(npc, None, places.get(('npc', npc)))
-    out = {}
-    for item in set(vendors) | set(drops):
-        out[item] = [f'V{n}' for n in pick_vendors(vendors.get(item, []), npcs)] + \
+    tokens = {}
+    for item in sorted(set(vendors) | set(drops) | set(favor)):
+        tokens[item] = [f'F{p}@{st}{side}' for p, st, side in sorted(favor.get(item, ()))] + \
+            [f'V{n}' for n in pick_vendors(vendors.get(item, []), npcs)] + \
             [f'D{n}' for _, n in sorted(drops.get(item, []))[:OPEN_DROPS] if npcs[n][0]]
-    return {k: v for k, v in out.items() if v}, npcs
+    return {'tokens': {k: v for k, v in tokens.items() if v}, 'npcs': npcs, 'costs': costs, 'events': events}
 
 
 def later_recipes(data, phases, seen, enchants=()):
-    """The recipes one cannot have yet (F-367): no source of their own, none of their items' either, no trainer, neither the product nor a
-    recipe item among seen (build_enchants.seen_in_forever), and the product (or, without one, every recipe item) of a later phase of
-    phases ({item: phase}, WoWSims' item database; 1 is in the game now). enchants: the recipe spells build_enchants judged so (D-269)."""
+    """(later, unsure) of the recipes nobody can have now (F-367, D-278): no source of their own, none of their items' either, no trainer, and
+    nobody saw the recipe item or the product (seen: build_enchants.seen_in_forever; a product that is an ordinary material proves nothing).
+    later: the product (or, without one, every recipe item) is of a later phase of phases ({item: phase}, WoWSims' item database; 1 is in the
+    game now), or build_enchants judged the recipe so (enchants, D-269), or it asks for a reputation nobody has seen a recipe of and others of
+    which are later. unsure: nothing says anything about it (left over from another version, or not found yet)."""
     enchants = set(enchants)
-    out, undecided, sides, seen_of = set(), {}, {}, set()
+    later, dated, sides, alive, met = set(), {}, {}, set(), set()
     for lst in data['R'].values():
         for line in lst:
             sp, item, *_, src = line.split(':')
             toks = [t for t in src.split(',') if t]
             items = [int(t[1:]) for t in toks if t.startswith('I')]
-            facs = {int(data['I'].get(i, '::0::').split(':')[2]) for i in items} - {0}
-            sides[int(sp)] = facs
+            of_item = {i: int(data['I'].get(i, '::0::').split(':')[2]) for i in items}
+            sides[int(sp)] = set(of_item.values()) - {0}
+            there = [i for i in items if i in seen or data['I'].get(i, '::::').split(':', 4)[4]]
+            alive |= {of_item[i] for i in there}
             made = int(item)
-            if len(items) != len(toks) or int(sp) in data.get('L', {}) or made in seen or \
-                    any(data['I'].get(i, '::::').split(':', 4)[4] or i in seen for i in items):
-                seen_of |= facs
+            material = made in (data.get('RS') or {}) or made in (data.get('V') or {})
+            if len(items) != len(toks) or int(sp) in data.get('L', {}) or there or (made in seen and not material):
                 continue
             of = [phases[i] for i in ([made] if made in phases else items) if i in phases]
             if int(sp) in enchants or (of and all(p > 1 for p in of)):
-                out.add(int(sp))
+                later.add(int(sp))
             else:
-                undecided[int(sp)] = bool(of)
-    # a reputation nobody has seen a recipe of, some of them of a later phase: the rest comes with it, unless the phase says otherwise
-    gone = {f for sp in out for f in sides[sp]} - seen_of
-    out |= {sp for sp, dated in undecided.items() if not dated and sides[sp] & gone}
-    return sorted(out)
+                dated[int(sp)] = bool(of)
+                met |= {int(sp)} if made in seen else set()
+    gone = {f for sp in later for f in sides[sp]} - alive
+    later |= {sp for sp, known in dated.items() if not known and sides[sp] & gone}
+    return sorted(later), sorted(sp for sp, known in dated.items() if not known and sp not in later | met)
 
 
 def load_later(path=STATUS):
-    if os.path.exists(path):
-        with open(path, encoding='utf-8') as fh:
-            return [int(s) for s in json.load(fh).get('later') or ()]
-    return []
+    """{spell: 1 later, 2 unsure} of tools/prof_status.json."""
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8') as fh:
+        d = json.load(fh)
+    return {**{int(s): 2 for s in d.get('unsure') or ()}, **{int(s): 1 for s in d.get('later') or ()}}
 
 
-def save_later(later, names, path=STATUS):
+def save_later(later, unsure, names, path=STATUS):
     with open(path, 'w', encoding='utf-8', newline='\n') as fh:
-        json.dump({'_doc': 'Recipes one cannot have yet, by spell; written by tools/build_professions.py (later_recipes, F-367, D-278)',
-                   'later': {str(sp): names.get(sp) or '' for sp in sorted(later)}}, fh, indent=1, ensure_ascii=False)
+        json.dump({'_doc': 'Recipes one cannot have yet (later) and those nobody has seen and no source names (unsure), by spell; written by tools/build_professions.py (later_recipes, F-367, D-278)',
+                   'later': {str(sp): names.get(sp) or '' for sp in sorted(later)},
+                   'unsure': {str(sp): names.get(sp) or '' for sp in sorted(unsure)}}, fh, indent=1, ensure_ascii=False)
         fh.write('\n')
 
 
@@ -1328,12 +1377,7 @@ def trade_info(client, att, R, specs, writ_rep, npcs_used, quests_used, extra):
     for qid, q in sorted(trade['intro'].items()):
         FAVORQ[qid] = f'{q["favor"]}|{q["faction"]}|{q["pre"]}|{npc(q["npc"], q["faction"])}|{q["name"]}'
 
-    TFAC = {}
-    for side, name in TRADE_FACTION_NAMES.items():
-        for iid, it in sorted(client['items'].items()):
-            if it['name'] == f'{name} Tabard' and it.get('faction'):
-                TFAC[side] = it['faction']
-                break
+    TFAC = {side: fac for fac, side in trade_factions(client).items()}
 
     SPEC, QC = {}, {}
     listed = {int(l.split(':')[0]) for lst in R.values() for l in lst}
@@ -1360,7 +1404,7 @@ def trade_info(client, att, R, specs, writ_rep, npcs_used, quests_used, extra):
 
 
 def empty():
-    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'ST': {}, 'STN': {}, 'FN': {}, 'LATER': [], 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
+    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'ST': {}, 'STN': {}, 'FN': {}, 'VC': {}, 'EV': {}, 'LATER': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
             'FAVOR': {'currency': FAVOR_CURRENCY, 'cert': {}, 'writ': {}, 'vendor': {'A': [], 'H': []}},
             'CRATE': {}, 'WRIT': {}, 'FAVORQ': {}, 'TFAC': {}, 'SPEC': {}, 'QC': {},
             'L': {}, 'TD': {}, 'client': '', 'source': '', 'report': {}}
@@ -1466,9 +1510,11 @@ def render(data, built):
            '-- tools/prof_cooldowns.json): no route step; the cooldown tab groups by category (0 none) from 20 hours on.',
            '-- ST: [spell] = the place a recipe needs besides anvil, forge and fire (the client\'s spell focus, F-366);',
            '-- STN: [focus] = "English name|German name".',
-           '-- FN: [faction] = "English name|German name" of the reputations in I (F-367).',
+           '-- FN: [faction] = "English name|German name" of the reputations in I and of TFAC (F-367).',
+           '-- VC: [recipe item] = "npc=i<item>:n+c<currency>:n,..." what a vendor asks besides gold. EV: [npc] = "W" a vendor only Winter',
+           '-- Veil brings, "D" the Darkmoon Faire.',
            '-- LATER: [spell] = 1 a recipe one cannot have yet: no source names it, nobody saw it, a later phase in WoWSims',
-           '-- for WoW Forever (MIT; LICENSES/WoWSims-MIT.txt; tools/prof_status.json).',
+           '-- for WoW Forever (MIT; LICENSES/WoWSims-MIT.txt; tools/prof_status.json); 2 the same without any word on the phase.',
            '-- N: [npc] = "Name|uiMapID:x:y|A/H/" (English).',
            '-- Q: [quest] = "name|level|faction|giver|point": English name, quest level (0 unknown), A/H/empty, the giver',
            '-- (in N, 0 none), the quest\'s own start "uiMapID:x:y" or empty.',
@@ -1521,7 +1567,9 @@ def render(data, built):
     out.append('    ST = ' + _num_map(data.get('ST') or {}, per_line=12) + ',')
     out.append('    STN = ' + _str_map(data.get('STN') or {}, per_line=4) + ',')
     out.append('    FN = ' + _str_map(data.get('FN') or {}, per_line=3) + ',')
-    out.append('    LATER = ' + _num_map({sp: 1 for sp in data.get('LATER') or []}, per_line=12) + ',')
+    out.append('    VC = ' + _str_map(data.get('VC') or {}, per_line=6) + ',')
+    out.append('    EV = ' + _str_map(data.get('EV') or {}, per_line=10) + ',')
+    out.append('    LATER = ' + _num_map(data.get('LATER') or {}, per_line=12) + ',')
     out.append('    N = ' + _str_map(data['N'], 3) + ',')
     out.append('    Q = ' + _str_map(data['Q'], 3) + ',')
     out.append('    TR = ' + _num_map({sl: '{ ' + ', '.join(str(n) for n in ids) + ' }' for sl, ids in (data.get('TR') or {}).items()},
@@ -1579,8 +1627,11 @@ def main(argv=None):
         import client_tables
         known = known_item_ids(args.wago, *[d for _, d in client_tables.sources()])
         writ_rep = update_writ_rep(svs, args.writ_rep)
+        more = open_sources()
+        if more is None:
+            raise SystemExit('the open sources are missing (build.py sources): without them recipes would lose their vendors; nothing written')
         data = combine(client, att, seen, read_cooldown_file(), trainers, known, read_specs(args.specs), writ_rep,
-                       more=open_sources())
+                       more=more)
         import build_enchants
         import wowsims_weights
         phases = wowsims_weights.load_phases()
@@ -1588,7 +1639,7 @@ def main(argv=None):
             log('no WoWSims item database, tools/prof_status.json stays (build.py wowsims)')
         else:
             judged = [int(k[2:]) for k in build_enchants.load_status() if k.startswith('r:')]
-            save_later(later_recipes(data, phases, build_enchants.seen_in_forever(), judged), client['names'])
+            save_later(*later_recipes(data, phases, build_enchants.seen_in_forever(), judged), client['names'])
         data['LATER'] = load_later()
         import open_world
         data['credits'] = [c for c in (open_world.foreverdb_credit(), open_world.EGLINK_CREDIT) if c]
@@ -1621,7 +1672,8 @@ def main(argv=None):
         f'{tr2.get("crates without favor") or "none"}), writs: '
         f'{tr2.get("writs", 0)} ({tr2.get("writs with reputation", 0)} with reputation), specialisations: {tr2.get("specs", 0)}')
     log(f'  recipe items only the open sources place: {rep.get("open sources", 0)}')
-    log(f'  recipes one cannot have yet: {len(data.get("LATER") or [])}')
+    marks = list((data.get('LATER') or {}).values())
+    log(f'  recipes one cannot have yet: {marks.count(1)}, nobody knows: {marks.count(2)}')
     cd = rep.get('cooldowns') or {}
     log(f'  sell prices (estimate): {len(data["S"])} reagents; cooldown recipes: {cd.get("recipes", 0)} '
         f'(from the {cd.get("from", "-")})')

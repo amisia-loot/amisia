@@ -274,8 +274,9 @@ end
 -- Prepares the recipes of a skill line for the route: each with reagents (parts: item, n, price or nil, worth), known, the tier it needs, the rank it can be learned from, and the one-time cost. Left out: recipes nobody can plan (drops, favor, reputation, other faction, specialisation, no source where the trainer list is known), cooldown recipes, and recipes without reagent data (the second value holds those).
 local function prepare(skill, o)
     local list, noReagents = {}, {}
+    local S = ns.ProfStatus
     for _, r in ipairs(Pr.Recipes(skill)) do
-        if not R.Cooldown(r.spell) and not (o.skip and o.skip[r.spell]) then
+        if not R.Cooldown(r.spell) and not (o.skip and o.skip[r.spell]) and not (S and S.Later(r) == 1) then
             local known = o.known(r) or isAuto(r)
             local tier = trainerTier(r)
             local buy = (not known and tier == nil and o.vendor) and vendorRecipe(r) or nil
@@ -285,7 +286,8 @@ local function prepare(skill, o)
                     noReagents[#noReagents + 1] = r
                 else
                     local e = { r = r, known = known, tier = (not known) and tier or nil, buy = buy, parts = {},
-                        station = R.Station(r.spell),
+                        station = R.Station(r.spell), guess = not known and S and S.Later(r) or nil,   -- nobody has seen it: like a station
+                        presumed = not known and not buy and Pr.PresumedTrainer(r) or nil,
                         learn = known and 1 or (buy and buy.rank > 0 and buy.rank) or Pr.LearnRank(r),
                         learnCost = (not known and tier and R.LearnCost(r.spell)) or 0 }
                     e.oneTime = e.learnCost + (buy and buy.price or 0)
@@ -305,7 +307,7 @@ local function prepare(skill, o)
     end
     local makers = {}
     for _, e in ipairs(list) do
-        if e.r.item > 0 and not e.station then
+        if e.r.item > 0 and not e.station and not e.guess then
             local m = makers[e.r.item] or {}
             makers[e.r.item] = m
             if e.known then table.insert(m, 1, e) else m[#m + 1] = e end
@@ -374,9 +376,9 @@ end
 
 -- The cheapest way over the ranks start .. top - 1: { [rank] = the evaluation to use } and { [rank] = "low"/"none" } where nothing gives a point.
 -- tierAt(rank): the trainer tier one has there. A shortest path: at each rank a recipe either goes on or starts after the best way so far (its
--- one-time cost and SWITCH on top); a change of the intermediate pays the new one's. Recipes with a station only join where no other can.
+-- one-time cost and SWITCH on top); a change of the intermediate pays the new one's. Recipes with a station or that nobody has seen (guess) only join where no other can.
 -- hold: the spell of the recipe the player is at: going on with it is no change. paid: { [e] = rank } the
--- recipes whose one-time cost is paid already behind that rank (see cheapest below).
+-- recipes whose one-time cost is paid already behind that rank (see cheapest below). nil when list.stop() says so (a fight began between two slices).
 local function path(list, start, top, tierAt, share, hold, paid)
     table.sort(list, function(a, b)
         if a.known ~= b.known then return a.known end
@@ -391,11 +393,12 @@ local function path(list, start, top, tierAt, share, hold, paid)
     local trail = {}                            -- [rank] = { [e] = { evaluation, went on (true) or came from recipe } }
     for rank = start, top - 1 do
         ns.Pause()
+        if list.stop and list.stop() then return nil end
         local tier, now, low = tierAt(rank), {}, false
         local nCost, nBest, nBestE = {}, nil, nil
         for pass = 1, 2 do
             for _, e in ipairs(list) do
-                if (e.station ~= nil) == (pass == 2) and rank < e.r.grey then
+                if (e.station ~= nil or e.guess ~= nil) == (pass == 2) and rank < e.r.grey then
                     local v, w = evaluate(e, rank, tier, share)
                     if w == "low" then low = true end
                     if v then
@@ -462,6 +465,7 @@ end
 -- A page prepares it in slices (ns.Pause in path), so it stops nothing.
 local function cheapest(list, start, top, tierAt, share, hold)
     local pick, why = path(list, start, top, tierAt, share, hold)
+    if not pick then return nil end
     local function both(v) return v and { v.e, v.pre and v.pre.e } or {} end
     local at, any = {}, false
     for rank = start, top - 1 do
@@ -475,6 +479,7 @@ local function cheapest(list, start, top, tierAt, share, hold)
     if not any then return pick, why end
     local cost = wayCost(pick, start, top)
     local hint = path(list, start, top, tierAt, share, hold, at)
+    if not hint then return nil end
     local uses = {}   -- [rank where it is paid] = for how many ranks it would be used again
     for rank = start, top - 1 do
         local on, h, now = {}, hint[rank], pick[rank]
@@ -501,6 +506,7 @@ local function cheapest(list, start, top, tierAt, share, hold)
             local paid = {}
             for rank = start, from do for _, e in ipairs(both(pick[rank])) do paid[e] = start - 1 end end
             local p, w = path(list, from + 1, top, tierAt, share, pick[from] and pick[from].e.r.spell, paid)
+            if not p then return nil end
             for i = start, from do p[i], w[i] = pick[i], why[i] end
             local c = wayCost(p, start, top)
             if c < cost - 1e-6 then pick, why, cost = p, w, c end
@@ -539,7 +545,7 @@ end
 -- trainer limit: the level holds it, the route ends there), overTop (rank above every known limit: top = rank) }.
 -- Steps: { kind = "trainer", at, tier, name, cap, cost } | { kind = "buy", at, recipe, item, price, vendors } | { kind = "recipe",
 -- from, to, recipe, entry, pre, preKnown, crafts, preCrafts (expected), times, preTimes, luck, reagents (whole crafts, see whole above),
--- station (the place it needs, nil), points, cost and unpriced (what the own pieces do not cover), worth, colorFrom, colorTo,
+-- station (the place it needs, nil), guess (a trainer presumably teaches it, no source says so), points, cost and unpriced (what the own pieces do not cover), worth, colorFrom, colorTo,
 -- learnCost, chosenAt } | { kind = "gap", from, to, why = "none"/"noreagents"/"low" }. Every rank from start to top - 1 lies in exactly one recipe or gap step.
 function R.Compute(skill, o)
     o = o or {}
@@ -672,7 +678,9 @@ function R.Compute(skill, o)
             end
         end
     else
+        list.stop = o.stop
         pick, gapWhy = cheapest(list, start, top, tierAt, share, o.hold)
+        if not pick then return nil end
     end
     out.plan = { why = gapWhy }
     for rank, v in pairs(pick) do out.plan[rank] = v.e.r.spell end
@@ -709,7 +717,7 @@ function R.Compute(skill, o)
                 cur = { kind = "recipe", from = rank, to = rank, recipe = e.r, entry = e, pre = preE and preE.r or nil,
                     preEntry = preE, preKnown = preE and preE.known or nil, crafts = 0, preCrafts = 0, cost = 0,
                     unpriced = 0, worth = 0, reagents = {}, direct = 0, asIs = {}, luck = 0, learnCost = 0, chosenAt = rank, known = e.known,
-                    station = e.station }
+                    station = e.station, guess = (e.guess or e.presumed) and true or nil }
                 if not paid[e] and e.learnCost > 0 then
                     cur.learnCost = e.learnCost
                     cur.cost = cur.cost + e.learnCost
@@ -869,7 +877,7 @@ function R.Get(skill, vendor)
     local fresh = st and st.renew
     if st and not fresh and st.key == key and st.rank == rank and st.stock == stockSig(st.route) then return st.route, false end
     if blocked() then return st and st.route or nil, true end
-    local o = { rank = rank, max = max, vendor = vendor, stock = R.Have, skip = skip }
+    local o = { rank = rank, max = max, vendor = vendor, stock = R.Have, skip = skip, stop = blocked }
     local route = false
     -- the recipe the player is at, once it is learned: a new plan goes on with it where that costs no more
     local at = st and st.route.plan and st.route.plan[rank or 1]
@@ -881,6 +889,7 @@ function R.Get(skill, vendor)
     end
     if not route then
         route = R.Compute(skill, o)
+        if not route then return st and st.route or nil, true end   -- a fight began: planned after it
     end
     -- the step the player is in keeps the rank it began at, for its tick
     local was, now = st and openStep(st.route), openStep(route)
@@ -894,7 +903,7 @@ function R.Get(skill, vendor)
         route.steps = all
     end
     routes[skill] = { key = key, rank = rank, stock = stockSig(route), route = route }
-    if not blocked() then R.SaveBags() end   -- a fight may have begun between two slices
+    R.CountBags()
     return route, false
 end
 
@@ -1253,6 +1262,7 @@ end
 
 local bankOpen = false
 local changes, counted = 1, 0
+local countedData = false   -- the last count went by the data's own list, not a saved one
 local job
 local PER_FRAME = 40
 
@@ -1265,6 +1275,7 @@ local function newCount()
     local root = bagsRoot(false)
     local old = root and type(root[key]) == "table" and root[key] or {}
     local list = trackedFromData()
+    local own = list ~= nil
     if not list then
         local other = trackedFromOthers(root, key)
         list = type(old.track) == "table" and (not other or #old.track >= #other) and old.track or other
@@ -1303,7 +1314,7 @@ local function newCount()
         if at < #list then return false end
         bagsRoot(true)[key] = { day = ns.DropsToday and ns.DropsToday() or 0, realm = myRealm(), faction = myFaction(),
             items = counts, bank = bank, track = list }
-        counted = seen
+        counted, countedData = seen, own
         return true
     end
 end
@@ -1335,6 +1346,11 @@ local function startCount()
     end
     step = ns.Perf.Wrap("Timer Reagent count", step)
     step()
+end
+
+-- The count for a route just planned, a few items per frame: when something changed since the last one, or that one had only a saved list.
+function R.CountBags()
+    if (counted ~= changes or not countedData) and not job then startCount() end
 end
 
 -- How many of an item the other own characters hold (bags and bank, as last seen): only the same realm and faction (an alt of the other faction cannot mail it); an entry saved before realm and faction were kept counts again once that character logged in.

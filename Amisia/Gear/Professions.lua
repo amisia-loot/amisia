@@ -786,7 +786,8 @@ function Pr.Sources(r)
                 listed[num(rest)] = true
                 local label = k == "V" and L["Händler"] or "Drop"
                 local w = where(npc)
-                add(k, ("%s: %s%s"):format(label, npc and npc.name or ("NPC " .. rest), w and (", " .. w) or ""),
+                local note = k == "V" and ns.ProfStatus and ns.ProfStatus.VendorNote(itemId, num(rest)) or ""
+                add(k, ("%s: %s%s%s"):format(label, npc and npc.name or ("NPC " .. rest), w and (", " .. w) or "", note),
                     npc and npc.point, { npc = num(rest), item = itemId })
             elseif k == "Q" then
                 local text, point = questLine(num(rest))
