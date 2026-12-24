@@ -102,20 +102,41 @@ local doll = NS.PageFrame("planner").doll
 local q = doll.slots.CHEST.ench
 assert(q:IsShown() and q.icon:IsShown() and not q.plus:IsShown() and q.data.current.id == 24, "the one on it")
 q:Click()
-local menu = {}
-for _, b in ipairs(AmisiaMenu.buttons) do if b:IsShown() then menu[#menu + 1] = plain(b.label:GetText()) end end
-assert(#menu == 3 and has(menu[1], "Strength +5 (+5 Stärke)  +"), "name, stats, gain: " .. table.concat(menu, "|"))
--- the mouse on a row: where it comes from
-local tipped
-local oldTip = E.Tooltip
-E.Tooltip = function(owner, row) tipped = row.id; oldTip(owner, row) end
-local rowB = AmisiaMenu.buttons[1]
-rowB.scripts.OnEnter(rowB)
-E.Tooltip = oldTip
-assert(tipped == 41 and GameTooltip:IsShown(), "the row's tooltip")
-rowB.scripts.OnLeave(rowB)
-assert(not GameTooltip:IsShown(), "gone with the mouse")
-AmisiaMenu:Hide()
+local page = NS.PageFrame("planner")
+local list = page.list
+local function row(id) for i, e in ipairs(list.items) do if e.enchRow and e.enchRow.id == id then return list.rows[i], e.enchRow, i end end end
+assert(plain(page.title:GetText()) == "Verzauberung: Brust" and page.enchBack:IsShown() and not page.lo:IsShown(), "the head of the view")
+assert(list.items[1].enchItem and has(plain(list.rows[1].sub:GetText()), "Intellect +2 (+2 Intelligenz)"), "the item and what is on it: " .. tostring(list.rows[1].sub:GetText()))
+local r41, e41, at41 = row(41)
+assert(at41 == 3 and plain(r41.name:GetText()) == "Strength +5" and has(plain(r41.sub:GetText()), "+5 Stärke · ") and has(plain(r41.gain:GetText()), "+"), "name, stats, gain: " .. plain(r41.name:GetText()))
+assert(has(plain(r41.sub:GetText()), "150"), "where it comes from: " .. plain(r41.sub:GetText()))
+-- the one on it stands in the list too, as "angelegt"
+local r24, e24, at24 = row(24)
+assert(e24.worn and plain(r24.gain:GetText()) == "angelegt" and at24 > at41, "the worn one is not left out")
+-- the mouse on a row: what it is, what it needs
+local tipText, keep = {}, GameTooltip.AddLine
+GameTooltip.AddLine = function(_, t) tipText[#tipText + 1] = plain(t) end
+r41.scripts.OnEnter(r41)
+GameTooltip.AddLine = keep
+tipText = table.concat(tipText, "|")
+assert(GameTooltip:IsShown() and has(tipText, "Strength +5") and has(tipText, "Bringt dir") and has(tipText, "Rezept:"), tipText)
+r41.scripts.OnLeave(r41)
+-- a click: the way to its source
+local clicked
+local oldClick = E.Click
+E.Click = function(r) clicked = r.id end
+r41:Click()
+E.Click = oldClick
+assert(clicked == 41, "a click on a row")
+-- back to the items: the link, another slot, a tab
+page.enchBack:Click()
+assert(not list.items[1].enchItem and not page.enchBack:IsShown() and page.lo:IsShown(), "items again")
+NS.ShowPlanner("enchant", nil, "CHEST")
+assert(list.items[1].enchItem, "opened from outside")
+page.tabWish:Click()
+assert(not (list.items[1] and list.items[1].enchItem), "a tab leaves it")
+NS.ShowPlanner("enchant", nil, "FINGER1")
+assert(not (list.items[1] and list.items[1].enchItem) and not page.enchBack:IsShown(), "nothing fits a ring: its items")
 
 -- the slot an enchanting recipe puts before its name is left out in the menu; an item's name stays whole
 local oldName = E.Name

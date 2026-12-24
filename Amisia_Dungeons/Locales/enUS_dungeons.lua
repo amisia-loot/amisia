@@ -184,7 +184,6 @@ L["Keine offenen Quests in diesem Dungeon."] = "No open quests in this dungeon."
 L["im Log, Ziel noch offen: %s"] = "in your log, objective still open: %s"
 
 -- the start views of the pages Dungeons and Raids (F-143)
-L["Empfohlen"] = "Recommended"
 L["ID bis %s"] = "ID until %s"
 L["< Alle Dungeons"] = "< All dungeons"
 L["< Alle Raids"] = "< All raids"

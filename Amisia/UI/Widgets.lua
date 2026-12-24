@@ -1813,7 +1813,7 @@ local function levelAbove(w)
     return math.min(9000, math.max(top:GetFrameLevel() or 1, w:GetFrameLevel() or 1) + 520), top
 end
 
--- A small popup menu under owner; a click runs the entry and closes it; leaving it for two seconds or Escape closes it too. entries: { text, fn, tip = "...", tipTitle = "..." }; enter = function(row) shows its own tooltip instead of tip; without fn a grey line, head = true a gold head line. As wide as its longest line, T.MENU.W (or opts.width) to T.MENU.MAX_W.
+-- A small popup menu under owner; a click runs the entry and closes it; leaving it for two seconds or Escape closes it too. entries: { text, fn, tip = "...", tipTitle = "..." }; without fn a grey line, head = true a gold head line. As wide as its longest line, T.MENU.W (or opts.width) to T.MENU.MAX_W.
 local menu
 function W.Menu(owner, entries, opts)
     local M = T.MENU
@@ -1866,13 +1866,13 @@ function W.Menu(owner, entries, opts)
             fn()
         end or nil)
         -- e.tip: a line of explanation on hover
-        b:SetScript("OnEnter", e.enter or e.tip and function(self)
+        b:SetScript("OnEnter", e.tip and function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(e.tipTitle or e[1])
             GameTooltip:AddLine(e.tip, 1, 1, 1, true)
             GameTooltip:Show()
         end or nil)
-        b:SetScript("OnLeave", (e.enter or e.tip) and function() GameTooltip:Hide() end or nil)
+        b:SetScript("OnLeave", e.tip and function() GameTooltip:Hide() end or nil)
         b:Show()
     end
     for i = 1, #entries do

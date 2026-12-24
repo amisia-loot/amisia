@@ -194,7 +194,8 @@ local function castsOnly(opts)
 end
 
 -- The suggestions for the worn item of a slot (a key of Gear.SLOTS): { slotKey, link, current = { id, name, text } or nil,
--- list = { { id, name, text, total, score, fx, later, sources } }, better }; nil when the slot is empty or nothing fits.
+-- list = { { id, name, text, total, score, fx, later, sources } }, better, all }; nil when the slot is empty or nothing fits.
+-- all: every enchantment one can have for the item, the worn one (worn = true) and those that bring the spec nothing with it, by gain (the planner's list).
 -- The list: what brings more for the own spec first (model percent, else weighted score), then what does more than the scoring counts (procs, resistances, skills).
 function E.ForSlot(slotKey, opts)
     local d = data()
@@ -224,36 +225,36 @@ function E.ForSlot(slotKey, opts)
         return opts and Gear.FxEnchant(id, s, opts.class, opts.spec, opts.level, place) or s
     end
     local cur = curId and statsOf(curId) or {}
-    local out = { slotKey = slotKey, link = link, list = {}, better = false }
+    local out = { slotKey = slotKey, link = link, list = {}, all = {}, better = false }
     if curId then out.current = { id = curId, name = E.Name(curId), text = E.Text(curId) } end
     local any = false
     local caster = castsOnly(opts)
     for id, list in pairs(d.src) do
         local ok = {}
         local e = d.ench[id]
-        if not (caster and e.strike and next(e.stats) == nil) then
-            for _, s in ipairs(list) do
-                if fits(s, classID, subID, loc) and obtainable(s) then ok[#ok + 1] = s end
-            end
+        local idle = caster and e.strike and next(e.stats) == nil
+        for _, s in ipairs(list) do
+            if fits(s, classID, subID, loc) and (id == curId or obtainable(s)) then ok[#ok + 1] = s end
         end
         if #ok > 0 and (e.ilvl == 0 or not ilvl or ilvl >= e.ilvl) then
             any = true
-            if id ~= curId then
-                table.sort(ok, function(a, b)
-                    if a.kind ~= b.kind then return a.kind == "r" end
-                    return a.id < b.id
-                end)
-                local st = statsOf(id)
-                local total, score = ns.BisStatsChange(cur, st, place, opts)
-                local later
-                if ok[1].kind == "i" then
-                    local lo
-                    for _, s in ipairs(ok) do lo = math.min(lo or s.level, s.level) end
-                    if lo and lo > level then later = lo end
-                end
-                local gain = total or score
-                local row = { id = id, name = E.Name(id), text = E.Text(id), total = total, score = score, fx = e.fx, worth = st.FXAP or st.FXSP, unit = st.FXAP and "AP" or "SP",
-                    later = later, sources = ok }
+            table.sort(ok, function(a, b)
+                if a.kind ~= b.kind then return a.kind == "r" end
+                return a.id < b.id
+            end)
+            local st = statsOf(id)
+            local total, score = ns.BisStatsChange(cur, st, place, opts)
+            local later
+            if ok[1].kind == "i" then
+                local lo
+                for _, s in ipairs(ok) do lo = math.min(lo or s.level, s.level) end
+                if lo and lo > level then later = lo end
+            end
+            local gain = total or score
+            local row = { id = id, name = E.Name(id), text = E.Text(id), total = total, score = score, fx = e.fx, worth = st.FXAP or st.FXSP, unit = st.FXAP and "AP" or "SP",
+                later = later, sources = ok, worn = id == curId or nil }
+            out.all[#out.all + 1] = row
+            if not row.worn and not idle then
                 -- a gain that shows as "+0,0 %" is none
                 if gain and gain >= (total and 0.05 or 0.0001) then
                     row.scored = true
@@ -275,6 +276,14 @@ function E.ForSlot(slotKey, opts)
         end
         return a.id < b.id
     end)
+    -- what one can wear now first, then by gain
+    table.sort(out.all, function(a, b)
+        if (a.later ~= nil) ~= (b.later ~= nil) then return a.later == nil end
+        local x, y = a.total or a.score or 0, b.total or b.score or 0
+        if x ~= y then return x > y end
+        if a.worn ~= b.worn then return a.worn == true end
+        return a.id < b.id
+    end)
     return out
 end
 
@@ -285,13 +294,35 @@ function E.GainText(row)
     return ""
 end
 
+-- The rank a recipe needs: the profession data's own (a recipe learned from an item says 1 in the client's skill table), else the source's.
+local function rankOf(s)
+    local r = ns.Prof and ns.Prof.Recipe(s.id)
+    return math.max(s.level, r and ns.Prof.LearnRank(r) or 0)
+end
+
+-- Who of the guild can make a row's enchantment (the crafters of its first recipe).
+function E.Crafters(row)
+    for _, s in ipairs(row.sources) do
+        if s.kind == "r" then return ns.Crafters and ns.Crafters.ForSpell(s.id) or {} end
+    end
+    return {}
+end
+
+-- What the client says the enchantment does (its recipe's description), else nil.
+function E.Describe(row)
+    for _, s in ipairs(row.sources) do
+        if s.kind == "r" and ns.Prof then return (ns.Prof.SpellDescription(s.id)) end
+    end
+    return nil
+end
+
 -- The source line of a row: "Verzauberkunst 245", "Lederverarbeitung: Mittleres Rüstungsset",
 -- "Gegenstand: ..."; with "ab Stufe N" when the item needs a higher level.
 function E.SourceText(row)
     local s = row.sources[1]
     local text
     if s.kind == "r" then
-        text = ("%s %d"):format(ns.Prof and ns.Prof.Name(s.skill) or "?", s.level)
+        text = ("%s %d"):format(ns.Prof and ns.Prof.Name(s.skill) or "?", rankOf(s))
     else
         text = L["Gegenstand"]
     end
@@ -299,31 +330,41 @@ function E.SourceText(row)
     return text
 end
 
--- The tooltip of a row: name, stats, every source with its reagents (count in the bags) and who of the guild can make it.
+-- The tooltip of a row: name, stats, what it does, what it brings, every source with its reagents (own of needed) and who of the guild can make it.
 function E.Tooltip(owner, row)
-    GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+    local GREEN, GREY = { 0.31, 0.82, 0.42 }, { 0.6, 0.6, 0.6 }
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:AddLine(row.name, 1, 0.82, 0)
-    GameTooltip:AddLine(E.SourceText(row), 0.85, 0.85, 0.85)
-    if row.text ~= "" then GameTooltip:AddLine(row.text, 1, 1, 1, true) end
+    if row.text ~= "" then GameTooltip:AddLine(row.text, GREEN[1], GREEN[2], GREEN[3], true) end
+    local does = E.Describe(row)
+    if does then GameTooltip:AddLine(does, 1, 1, 1, true) end
+    if row.worn then
+        GameTooltip:AddLine(L["Auf deinem Item."], GREEN[1], GREEN[2], GREEN[3])
+    elseif row.scored then
+        GameTooltip:AddLine(L["Bringt dir %s gegenüber jetzt."]:format(E.GainText(row)), GREEN[1], GREEN[2], GREEN[3], true)
+    end
     if row.worth then
         GameTooltip:AddLine(L["Effekt: wie %d %s (Simulation, Stufe 60)"]:format(math.floor(row.worth + 0.5), Gear.UNIT_LABELS[row.unit]),
-            0.6, 0.6, 0.6, true)
+            GREY[1], GREY[2], GREY[3], true)
     elseif row.fx then
-        GameTooltip:AddLine(L["Hat einen Effekt, den die Wertung nicht zählt."], 0.6, 0.6, 0.6, true)
+        GameTooltip:AddLine(L["Hat einen Effekt, den die Wertung nicht zählt."], GREY[1], GREY[2], GREY[3], true)
     end
     local Pr, Cr = ns.Prof, ns.Crafters
     for _, s in ipairs(row.sources) do
         GameTooltip:AddLine(" ")
         if s.kind == "r" then
-            GameTooltip:AddLine(L["Rezept: %s %d"]:format(Pr and Pr.Name(s.skill) or "?", s.level), 1, 0.82, 0)
+            GameTooltip:AddLine(L["Rezept: %s %d"]:format(Pr and Pr.Name(s.skill) or "?", rankOf(s)), 1, 0.82, 0)
             local r = Pr and Pr.Recipe(s.id)
             for _, src in ipairs(r and Pr.Sources(r) or {}) do
                 GameTooltip:AddLine("  " .. src.text, 0.85, 0.85, 0.85, true)
             end
             for _, g in ipairs(Pr and Pr.Reagents(s.id) or {}) do
-                local name = itemName(g[1]) or ("#" .. g[1])
-                GameTooltip:AddDoubleLine("  " .. ("%dx %s"):format(g[2], name),
-                    L["in der Tasche: %d"]:format(Pr.Count(g[1])), 0.85, 0.85, 0.85, 0.6, 0.6, 0.6)
+                local have = Pr.Count(g[1])
+                local c = have >= g[2] and GREEN or GREY
+                local f = C_Item and C_Item.GetItemIconByID
+                local icon = f and ns.Plain(f(g[1]))
+                GameTooltip:AddDoubleLine((icon and ("|T%s:14:14|t "):format(icon) or "  ") .. (itemName(g[1]) or ("#" .. g[1])),
+                    ("%d/%d"):format(have, g[2]), 1, 1, 1, c[1], c[2], c[3])
             end
             local who = Cr and Cr.ForSpell(s.id) or {}
             if #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
@@ -335,6 +376,8 @@ function E.Tooltip(owner, row)
             if #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
         end
     end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(L["Klick: Quelle auf der Karte. Shift-Klick: Link in den Chat."], GREY[1], GREY[2], GREY[3], true)
     GameTooltip:Show()
 end
 

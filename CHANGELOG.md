@@ -5,10 +5,16 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
-- fix(gear): the enchantment menu shows whole names, the stats and the gain (F-128)
+- feat(gear): every enchantment for an item in the gear planner, with stats, gain and source (F-363)
 
-    Long names were cut off and took the gain with them. A line now reads "Superior Intellect (+9 Intellect)" with the gain in green,
-    and the mouse on it shows source, reagents and who in the guild can do it. Every small menu is now as wide as its longest line.
+    A click on the small square at a slot now fills the list on the right instead of a small menu: your item with what is on it, the
+    enchantments that help your spec with the best first, then everything else you can get for it. Each line shows the stats, where it comes from
+    and how many in the guild can do it; the mouse shows the effect, the recipe and the reagents you have. The one you wear is listed too:
+    Spell Power +30 looked as if it was missing.
+
+- fix(ui): small menus are as wide as their longest line
+
+    Long entries were cut off with "...", and what stood after them was lost.
 
 ## [v2.167.1](https://github.com/amisia-loot/amisia/releases/tag/v2.167.1) (2026-12-24)
 

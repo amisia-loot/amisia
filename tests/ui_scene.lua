@@ -832,6 +832,17 @@ S.STATES = {
         NS.Set("bis.noSource", true)
         NS.ShowPlanner("suggest", nil, "MAINHAND")
     end },
+    -- the enchantments of the main hand (F-363): a dagger with Spell Power +30 on it, the spells named as the client names them
+    { page = "planner", name = "planner-enchant", open = function()
+        local link = STUB.item(13964, "Hexenklinge", 3)
+        local it, worn = STUB.items[13964], STUB.worn
+        it.equipLoc, it.classID, it.subclassID, it.minLevel = "INVTYPE_WEAPONMAINHAND", 2, 15, 57
+        it.stats = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 35, ITEM_MOD_SPELL_POWER_SHORT = 8 }
+        STUB.worn = setmetatable({ [16] = link:gsub("item:13964:%d*:", "item:13964:2505:") }, { __index = worn })
+        STUB.fire("PLAYER_EQUIPMENT_CHANGED")
+        NS.ShowPlanner("enchant", nil, "MAINHAND")
+        STUB.worn = worn
+    end },
     { page = "raidlog", name = "raidlog-bench", open = function() NS.ShowRaidLog("bench") end },
     { page = "raidlog", name = "raidlog-rolls", open = function() NS.ShowRaidLog("rolls") end },
     { page = "raidlog", name = "raidlog-discord", open = function() NS.ShowRaidLog("discord") end },

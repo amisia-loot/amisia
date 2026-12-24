@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-363 Verzauberungen als Liste im Ausrüstungsplaner
+- Version: 2.168.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner das kleine Quadrat über deiner Waffe (oder neben einem Platz) anklickst, dann stehen rechts statt der Items alle Verzauberungen für dieses Item: oben dein Item mit seiner Verzauberung, dann "Empfohlen", dann "Weitere für dieses Item". Ein zweiter Klick oder "Zurück zu den Items" zeigt wieder die Items.
+- Prüfung: Wenn du als Zauberer eine Einhandwaffe trägst, dann steht unter "Empfohlen" Zauberkraft mit "+30 Zaubermacht"; ist sie schon drauf, steht sie auch da, mit grünem "angelegt".
+- Prüfung: Wenn du mit der Maus über eine Zeile fährst, dann nennt der Tooltip Werte, Wirkung, Gewinn, Rezept, Reagenzien mit Symbol und "hast/brauchst" und wer in der Gilde sie kann.
+- Prüfung: Wenn du eine Zeile anklickst, dann zeigt Amisia die Quelle des Rezepts auf der Karte; Shift-Klick setzt den Link in den Chat.
+- Notiz: DECISIONS D-273. Eine Verzauberung als eigenes Ziel wählen: Entwurf `docs/specs/2026-12-24-verzauberung-waehlen.md`.
+
 ### F-362 Raid-Check: Icons der Fläschchen, Elixiere und des Essens
 - Version: 2.167.1
 - Status: gebaut
@@ -3103,9 +3112,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 ### F-128 Verzauberungs-Vorschläge je Slot
 - Version: 2.48.0
 - Status: gebaut
-- Prüfung: Wenn du als Zauberer oder Heiler das Quadrat neben deiner Einhandwaffe anklickst, dann steht Zauberkraft bzw. Heilkraft oben, und weder "Oberster Zauberer" noch Feurige Waffe oder Stahlwaffenkette steht in der Liste.
+- Prüfung: Wenn du als Zauberer oder Heiler das Quadrat neben deiner Einhandwaffe anklickst, dann steht Zauberkraft bzw. Heilkraft oben unter "Empfohlen", "Oberster Zauberer" steht nirgends, und Feurige Waffe oder Stahlwaffenkette stehen nur unter "Weitere für dieses Item".
 - Prüfung: Wenn das getragene Item verzaubert ist, dann steht der Name der Verzauberung oben, und jede Zeile darunter zeigt den Gewinn gegen diese; ist nichts besser, steht dort "Du hast schon die beste".
-- Prüfung: Wenn du das Quadrat über deiner Schildhand anklickst, dann steht jede Zeile ganz da, ohne "...": Name ohne "Schildhand - ", die Werte in Klammern und dahinter grün der Gewinn.
 - Prüfung: Wenn du mit der Maus über eine Zeile fährst, dann nennt der Tooltip Quelle, Mindeststufe, Reagenzien mit der Zahl in deinen Taschen und die Gildenmitglieder, die das Rezept kennen.
 - Prüfung: Wenn du einen Slot ohne mögliche Verzauberung wählst (Ring, Schmuck, Hals), dann gibt es keinen Abschnitt "Verzauberung".
 - Prüfung: Wenn du mit Alt + Rechtsklick die Karte eines Slots am Charakterfenster öffnest, dann steht oben die Zeile "Verzauberung: ..."; ein Klick darauf öffnet das Fenster Ausrüstungsziele auf diesem Slot.

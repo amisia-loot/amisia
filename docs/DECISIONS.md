@@ -7877,3 +7877,14 @@ F-362, ergänzt D-46)
 - **Außer Sicht:** `XA` bekommt ein neuntes Feld mit den Zauber-IDs. Ältere Versionen lesen acht Felder und überhören es; ihre eigenen Meldungen zeigen weiter "ja" und die Zahl.
   Gezählt wird nach dem achten Feld, das neunte gibt nur die Bilder.
 **Durchgesetzt durch:** `tests/test_raidcheck.lua`, `tests/test_raidcheck_page.lua`, `tests/test_raidcheck_comm.lua`.
+
+## D-273 Verzauberungen stehen als Liste im Planer, alle, und die angelegte auch
+**Datum:** 2026-12-24 (Nutzer: "für Cast fehlt immer noch 30 Spellpower", "ich will den Tooltip sehen", "soll richtig hochwertig sein", "alles, was es momentan gibt, soll er
+mir anzeigen"; F-363, ergänzt D-80 und D-269)
+- **Warum die +30 fehlte:** sie war da. Das Menü ließ die angelegte Verzauberung weg und nannte sonst nur "Zauberkraft" ohne die Zahl. Jetzt steht die angelegte mit in der
+  Liste ("angelegt"), und die Werte stehen unter jedem Namen.
+- **Liste statt Menü:** ein Klick auf das Quadrat zeigt die Verzauberungen rechts, wo sonst die Items stehen, mit denselben Zeilen. Kein eigenes Fenster.
+- **Alles, was es gibt:** "Empfohlen" bringt der Spezialisierung etwas, "Weitere für dieses Item" ist der Rest, auch was nur beim Zuschlagen wirkt. Was man noch nicht haben kann
+  (D-269), bleibt draußen. Karte und Ziele-Fenster schlagen weiter nur Empfohlenes vor.
+- **Kleine Menüs** sind überall so breit wie ihre längste Zeile (`T.MENU.MAX_W`), damit nichts abgeschnitten wird.
+**Durchgesetzt durch:** `tests/test_enchants.lua`, `tests/test_gear_planner.lua`, `tests/test_enchant_available.lua`.

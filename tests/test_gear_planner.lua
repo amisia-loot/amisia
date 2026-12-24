@@ -143,13 +143,14 @@ local mhQ = d.slots.MAINHAND.ench
 assert(mhQ.points.BOTTOM and mhQ.points.BOTTOM.rel == d.slots.MAINHAND and mhQ.points.BOTTOM.y == PL.ENCH_GAP, "a weapon's square above it")
 local handsQ = d.slots.HANDS.ench
 assert(handsQ.points.TOPRIGHT.rel == d.slots.HANDS and handsQ.points.TOPRIGHT.x == -PL.ENCH_GAP, "the right column's square left of it")
--- the menu: what fits, the best first
+-- a click on it: the list shows the slot's enchantments, the best first; a second click the items again
 wristQ:Click()
-assert(AmisiaMenu:IsShown(), "the menu of the square")
-local labels = {}
-for _, b in ipairs(AmisiaMenu.buttons) do if b:IsShown() then labels[#labels + 1] = b.label:GetText() end end
-assert(has(labels[1], "Strength +9"), "the wrist's enchantment: " .. tostring(labels[1]))
-AmisiaMenu:Hide()
+local list = NS.PageFrame("planner").list
+assert(list.items[1].enchItem and list.items[2].enchHead and list.items[3].enchRow.id, "the worn item, a head, the best one")
+assert(has(plain(list.rows[3].name:GetText()), "Strength +9"), "the wrist's enchantment: " .. tostring(list.rows[3].name:GetText()))
+wristQ:Click()
+assert(not list.items[1].enchItem and list.items[1].pickRow and f.title:GetText() == "Handgelenke", "items again, of that slot")
+d.slots.HEAD:Click()
 local tip = tipOf(function() chestQ.scripts.OnEnter(chestQ) end)
 assert(has(tip, "Intellect +2") and has(tip, "Strength +5"), "the tooltip names the one on it and the better one: " .. tip)
 
