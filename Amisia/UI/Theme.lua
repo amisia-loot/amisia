@@ -638,7 +638,7 @@ T.PROFPAGE = {
     MEMBER_CHIP_W = 150, BACK_GAP = 32,
     -- the tab Abklingzeiten (F-232): character, cooldown, ready or time left, the recipe that started it
     CD_ROWS = 15, CD_H = 22,
-    CD_COLS = { { "name", 4, 190 }, { "what", 198, 130 }, { "state", 332, 120 }, { "recipe", 456, 122 } },
+    CD_COLS = { { "name", 4, 176 }, { "what", 184, 146 }, { "state", 334, 98 }, { "recipe", 436, 142 } },
     -- the tab Aufträge (F-231): rows ORDER_H high
     ORDER_ROWS = 9, ORDER_H = 34, ORDER_ACT_GAP = 4, ORDER_ACT_W = 190,
     -- Kisten, Handwerksaufträge, Spezialisierung (F-345)

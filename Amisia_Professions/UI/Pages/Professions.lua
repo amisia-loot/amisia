@@ -2123,7 +2123,7 @@ local function cooldownEntries()
     if not PCd then return out, 0, 0 end
     -- F-241
     local nxt = PCd.NextText and PCd.NextText()
-    if nxt then out[#out + 1] = { next = nxt } end
+    if nxt then out[#out + 1] = { next = nxt, icon = PCd.LineIcon(PCd.Next().spell) } end
     out[#out + 1] = { head = L["Deine Charaktere"] }
     local own = PCd.Own()
     for _, c in ipairs(own) do
@@ -2135,7 +2135,7 @@ local function cooldownEntries()
     if #own == 0 then out[#out + 1] = { note = L["Noch keine. Öffne einmal das Berufsfenster eines Charakters mit Transmutation oder Mondstoff."] } end
     local guild, n = PCd.Guild(), 0
     for _, line in ipairs(guild) do
-        out[#out + 1] = { head = L["Gilde: %s"]:format(line.label) }
+        out[#out + 1] = { head = L["Gilde: %s"]:format(line.label), icon = PCd.LineIcon(line.spell) }
         for _, r in ipairs(line.rows) do
             out[#out + 1] = { name = r.name, class = r.class, online = r.online, label = line.label, spell = r.spell, at = r.at }
             n = n + 1
@@ -2153,7 +2153,7 @@ local function fillCooldown(r, e)
     local PCd = ns.ProfCooldowns
     r.bell:SetShown(e.own == true)
     if e.head or e.note or e.next then
-        r.name:SetText(e.head and (T.LABEL .. e.head .. "|r") or e.next or (GREY .. e.note .. "|r"))
+        r.name:SetText(e.head and ((e.icon or "") .. T.LABEL .. e.head .. "|r") or e.next and ((e.icon or "") .. e.next) or (GREY .. e.note .. "|r"))
         r.name:SetWidth((e.note or e.next) and (P.CD_COLS[#P.CD_COLS][2] + P.CD_COLS[#P.CD_COLS][3]) or P.CD_COLS[1][3])
         r.what:SetText("")
         r.state:SetText("")
@@ -2167,11 +2167,11 @@ local function fillCooldown(r, e)
     if e.current then name = name .. " " .. GREY .. L["(du)"] .. "|r" end
     if not e.own and not e.online then name = name .. " " .. GREY .. L["(offline)"] .. "|r" end
     r.name:SetText(name)
-    r.what:SetText(e.label)
+    r.what:SetText((PCd and PCd.LineIcon(e.spell) or "") .. e.label)
     r.state:SetText(PCd and PCd.TimeText(e.at) or "")
     -- F-258: an own line whose recipe lacks something says what
-    local miss = e.own and PCd and PCd.MissingText(e.name, e.spell)
-    r.recipe:SetText(miss and (T.RED .. miss .. "|r") or (GREY .. (PCd and PCd.SpellName(e.spell) or "") .. "|r"))
+    local miss = e.own and PCd and PCd.MissingText(e.name, e.spell, true)
+    r.recipe:SetText(miss and (T.RED .. miss .. "|r") or PCd and (PCd.RecipeIcon(e.spell) .. GREY .. PCd.SpellName(e.spell) .. "|r") or "")
 end
 
 local function cooldownTooltip(owner, e)
@@ -2179,9 +2179,9 @@ local function cooldownTooltip(owner, e)
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
     GameTooltip:SetText(e.name)
     GameTooltip:AddLine(("%s: %s"):format(e.label, ns.ProfCooldowns.TimeText(e.at)), 1, 1, 1)
-    GameTooltip:AddLine(L["Zuletzt: %s"]:format(ns.ProfCooldowns.SpellName(e.spell)), 1, 1, 1)
+    GameTooltip:AddLine(L["Zuletzt: %s"]:format(ns.ProfCooldowns.RecipeIcon(e.spell) .. ns.ProfCooldowns.SpellName(e.spell)), 1, 1, 1)
     for _, m in ipairs(e.own and ns.ProfCooldowns.Missing(e.name, e.spell) or {}) do
-        GameTooltip:AddLine(("%s: %s%d / %d|r"):format(ns.ProfCooldowns.ItemName(m.item), T.RED, m.have, m.need), 1, 1, 1)
+        GameTooltip:AddLine(("%s: %s%d / %d|r"):format(W.ItemIcon(m.item) .. ns.ProfCooldowns.ItemName(m.item), T.RED, m.have, m.need), 1, 1, 1)
     end
     if not e.own then GameTooltip:AddLine(L["Klick: Flüstern oder Einladen"], 0.6, 0.6, 0.6, true) end
     if e.own then

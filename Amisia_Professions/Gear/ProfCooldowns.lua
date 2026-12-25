@@ -136,6 +136,25 @@ function PC.Label(spell)
     return c and CATEGORY_NAME[c] or spellName(spell)
 end
 
+-- Symbols (D-276): a recipe's is that of the item it makes, else its spell's; "" when the client has none. A line of several recipes has one of its
+-- own: the transmutes the Philosopher's Stone every one of them needs.
+local CATEGORY_ITEM = { [310] = 9149 }
+function PC.RecipeIcon(spell)
+    -- the recipes only where they stand ready or their own page is open: other pages do not build them for a symbol (D-28)
+    local ready = ns.DataLoaded("PROFESSIONS") or (ns.CurrentPage() == "professions" and not InCombatLockdown())
+    local r = ready and ns.Prof.Recipe(spell)
+    local icon = r and (r.item or 0) > 0 and ns.W.ItemIcon(r.item) or ""
+    if icon ~= "" then return icon end
+    local api = _G.C_Spell
+    local tex = ns.Plain(call(type(api) == "table" and api.GetSpellTexture or _G.GetSpellTexture, spell))
+    return tex and ns.Theme.ITEM_ICON:format(tostring(tex)) or ""
+end
+function PC.LineIcon(spell)
+    local c = PC.Info(spell)
+    local icon = c and CATEGORY_ITEM[c] and ns.W.ItemIcon(CATEGORY_ITEM[c]) or ""
+    return icon ~= "" and icon or PC.RecipeIcon(spell)
+end
+
 -- The saved tables
 local function profRoot(create)
     if type(AmisiaDB) ~= "table" then return nil end
@@ -448,11 +467,12 @@ end
 local itemName = ns.ItemName
 PC.ItemName = itemName
 
-function PC.MissingText(name, spell)
+-- icons: with the items' symbols (the pages; the chat and the banner go without).
+function PC.MissingText(name, spell, icons)
     local m = PC.Missing(name, spell)
     if not m or #m == 0 then return nil end
     local parts = {}
-    for _, x in ipairs(m) do parts[#parts + 1] = L["%d× %s"]:format(x.need - x.have, itemName(x.item)) end
+    for _, x in ipairs(m) do parts[#parts + 1] = L["%d× %s"]:format(x.need - x.have, (icons and ns.W.ItemIcon(x.item) or "") .. itemName(x.item)) end
     return L["Es fehlt: %s"]:format(table.concat(parts, ", "))
 end
 
@@ -502,7 +522,7 @@ function PC.Next()
     for _, c in ipairs(PC.Own()) do
         for _, l in ipairs(c.lines) do
             if leftOf(l.at) > 0 and not PC.Muted(c.name, l.group) and (not best or l.at < best.at) then
-                best = { label = l.label, name = c.name, group = l.group, at = l.at }
+                best = { label = l.label, name = c.name, group = l.group, at = l.at, spell = l.spell }
             end
         end
     end

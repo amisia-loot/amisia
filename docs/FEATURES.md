@@ -2558,6 +2558,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit der Maus auf einen Arkanitbarren gehst und jemand in der Gilde bereit ist, dann nennt der Tooltip "Bereit in der Gilde: <Namen>".
 - Prüfung: Wenn du `/amisia selbsttest` öffnest, dann sagt die Zeile "Abklingzeit eines Rezepts", ob das Spiel die Restzeit auch bei geschlossenem Berufsfenster liefert.
 - Notiz: Spec docs/specs/2026-11-23-berufs-abklingzeiten.md (freigegeben 2026-11-23).
+- Notiz: seit 2.170.0 mit Symbolen (Nutzer mit einem Bild der Seite, 2026-12-25): Mondstoff, die Transmutationen (Stein der Weisen), das zuletzt hergestellte und das fehlende Item, auch bei Charaktere > IDs und Abklingzeiten.
 
 ### F-231 Gildenaufträge
 - Version: 2.107.0

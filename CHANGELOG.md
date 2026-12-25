@@ -11,6 +11,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Settings > Modules, like the other modules. It is on by default, so nothing changes for you; names, symbols and ranks of
     professions still show in the member list, player tooltips and your characters without it.
 
+- feat(professions): the cooldowns show the symbols of what they are about (F-232)
+
+    Mooncloth, the transmutes, Dedicated Study and a missing reagent stand with their game icons, on the professions tab and with your
+    characters' cooldowns.
+
 - fix(professions): the cooldowns page names a missing reagent instead of showing "Item 14256" (F-258)
 
     A name the game had not loaded yet stayed a number until you reopened the page.

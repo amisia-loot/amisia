@@ -1047,6 +1047,19 @@ S.STATES = {
                       ["Chorf"] = { ["c001"] = o(r[4].spell, 10, "B", "T", "Fraktur", 600) } } }
         NS.ShowProfessions("auftraege")
     end },
+    -- the cooldowns (F-232) with their symbols: own lines, one lacks an item, guild lines ready and waiting, the longest names
+    { page = "professions", name = "professions-cooldowns", open = function()
+        local t, me = math.floor(time()), NS.UnitFullName("player")
+        STUB.item(14256, "Teufelsstoff", 1)
+        STUB.item(14342, "Mondstoff", 1)
+        AmisiaDB.prof = AmisiaDB.prof or {}
+        AmisiaDB.prof.cd = { [me] = { faction = "A", [18560] = t + 92340, [17187] = t - 5, [1225469] = t + 10740 } }
+        AmisiaDB.prof.cdHeard = {}
+        for i, n in ipairs({ "Anna Bergmann", "Fraktur", "Chorf", "Kimtaro" }) do
+            AmisiaDB.prof.cdHeard[n] = { by = n, at = t, [18560] = i % 2 == 0 and t - 10 or t + 175440, [17187] = i % 2 == 1 and t - 10 or t + 7200 }
+        end
+        NS.ShowProfessions("abklingzeiten")
+    end },
     -- the priest build of S.priestPlan (every talent state)
     { page = "talents", name = "talents-plan", open = function() NS.ShowTalents(NS.Talents.Encode(S.priestPlan())) end },
     { page = "bank", name = "bank-stock", open = function() NS.ShowBank("bestand") end },

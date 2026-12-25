@@ -165,8 +165,8 @@ end
 
 local function fillCd(row, e)
     row.who:SetText(C.NameText(e.row))
-    row.what:SetText(e.line.label)
     local PC = ns.ProfCooldowns
+    row.what:SetText((PC and PC.LineIcon(e.line.spell) or "") .. e.line.label)
     if not PC then return end
     local miss = PC.MissingText(e.row.name, e.line.spell)
     row.when:SetText(PC.TimeText(e.line.at) .. (miss and (" " .. GREY .. miss .. "|r") or ""))

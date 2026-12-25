@@ -40,7 +40,12 @@ NS.PROF_CD_REAGENTS = { [2330] = "2447:2" }
 STUB.item(2447, "Friedensblume", 1)
 NS.Refresh()
 rows = f.cdList.rows
-assert(has(rows[3].recipe:GetText(), "Es fehlt: 2× Friedensblume"), rows[3].recipe:GetText())
+local function bare(t) return (t:gsub("|T.-|t ", "")) end
+assert(has(bare(rows[3].recipe:GetText()), "Es fehlt: 2× Friedensblume"), rows[3].recipe:GetText())
+-- the symbols (D-276): the item missing, what the recipe makes, one of its own for the transmutes, also on the next line and the guild's head
+assert(has(rows[3].recipe:GetText(), "2× |T") and rows[4].recipe:GetText():find("^|T"), rows[4].recipe:GetText())
+assert(rows[3].what:GetText():find("^|T") and rows[4].what:GetText():find("^|T") and rows[4].what:GetText() == rows[7].what:GetText(), rows[4].what:GetText())
+assert(rows[1].name:GetText():find("^|T") and rows[5].name:GetText():find("^|T") and not rows[2].name:GetText():find("|T"), rows[5].name:GetText())
 assert(has(rows[4].recipe:GetText(), "Kupferkettenweste"), "nothing known to lack: the last recipe")
 local tip = {}
 local keepAdd = GameTooltip.AddLine
