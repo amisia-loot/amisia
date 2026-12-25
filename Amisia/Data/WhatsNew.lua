@@ -7,7 +7,7 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.172.0",
+version="2.172.1",
 versions={
 {"2.172.0",{
 {"F-377","Günstigster Weg mit echten Preisen, Reserve und Einkaufstour","The way to the next rank uses real auction house prices, and a shopping tour leads you to everything it needs","professions"},
