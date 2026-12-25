@@ -135,12 +135,12 @@ end
 ---------------------------------------------------------------------------
 -- Raid records
 ---------------------------------------------------------------------------
--- The recorder's mark and the id of raid s. rp.cut: this file is from before a crash and others know more of the raid: from then on this
--- recording is one of its own (takeRaid).
-local function markOf(p, rp) return rp.cut and ns.Checksum(p.me .. "|" .. rp.cut):sub(9, 16) or p.me end
-local function idOf(p, s)
-    local rp = type(s.points) == "table" and s.points or {}
-    return ns.Checksum(markOf(p, rp) .. "|" .. tostring(s.id)):sub(5, 16)
+-- The id of raid s. rp.cut: this file is from before a crash and others know more of the raid, until rp.from: their record stays as the first part
+-- of this recording, and what is recorded here is the next one (takeRaid).
+local function idOf(p, s, cut)
+    local n = cut or type(s.points) == "table" and s.points.cut
+    local mark = n and n ~= 0 and ns.Checksum(p.me .. "|" .. n):sub(9, 16) or p.me
+    return ns.Checksum(mark .. "|" .. tostring(s.id)):sub(5, 16)
 end
 
 -- Whether an own raid has a say in the points: not one deleted before a crash, nor one of no guild of ours.
@@ -149,7 +149,7 @@ PB.IsLive = live
 
 local function hashOf(r)
     if r.del then return ns.Checksum("del\t" .. r.id):sub(9, 16) end
-    local out = { r.w, r.d, r.i, r.z, r.t0, r.l, r.sys, r.o, r.oa, r.x }
+    local out = { r.w, r.p or "", r.d, r.i, r.z, r.t0, r.l, r.sys, r.o, r.oa, r.x }
     for _, m in ipairs(r.m) do out[#out + 1] = m[1] .. "\t" .. m[2] .. "\t" .. m[3] end
     for _, c in ipairs(r.c) do out[#out + 1] = table.concat(c, "\t") end
     out[#out + 1] = table.concat(r.g, ",")
@@ -162,13 +162,13 @@ local function plain(v, max)
 end
 
 -- Raid s as its record: m { character, points for being there, points for bosses }, c the prices { award, winner, item, seconds after the start, pool, price, price set, award
--- changed, by }, g the ids of awards that went. nil for a raid without a point system.
+-- changed, by }, g the ids of awards that went, p the id of the first part when this is a later one of a recording cut by a crash. nil for a raid without a point system.
 local function build(p, s)
     local rp = ns.PointsSession(s)
     if not rp or not SYSTEMS[rp.sys] or type(s.date) ~= "string" or not s.date:match("^%d%d%d%d%-%d%d%-%d%d$") then return nil end
     local t0 = math.floor(tonumber(s.start) or 0)
     if t0 < 1 then return nil end
-    local r = { v = 1, id = idOf(p, s), w = markOf(p, rp), by = ns.UnitFullName("player") or "?", d = s.date, i = math.floor(tonumber(s.instanceID) or 0),
+    local r = { v = 1, id = idOf(p, s), w = p.me, p = rp.cut and idOf(p, s, 0) or nil, by = ns.UnitFullName("player") or "?", d = s.date, i = math.floor(tonumber(s.instanceID) or 0),
                 z = plain(s.zone, 80), t0 = t0, l = math.max(t0, math.floor(tonumber(s.last) or t0)), sys = rp.sys, o = rp.off and 1 or 0, oa = math.floor(tonumber(rp.offAt) or (rp.off and 1) or 0),
                 x = math.floor(tonumber(rp.x) or 0), m = {}, c = {}, g = {} }
     local sum = {}
@@ -176,7 +176,7 @@ local function build(p, s)
     for _, e in ipairs(ns.PointsKit.earnings(s, { sys = rp.sys, cfg = rp.cfg }, true)) do
         if nameOk(e.char) then
             local x, i = sum[e.char] or { 0, 0 }, e.code == "B" and 2 or 1
-            x[i] = x[i] + math.floor(e.n)
+            if i == 1 or e.t > (tonumber(rp.from) or 0) then x[i] = x[i] + math.floor(e.n) end
             sum[e.char] = x
         end
     end
@@ -206,7 +206,7 @@ local function checkRaid(r)
     if type(r) ~= "table" or r.v ~= 1 or not hex(r.id, 12) or not SYSTEMS[r.sys] or not int(r.t0, 1, limitTime()) or not int(r.at, 1, limitTime()) or not int(r.l, r.t0, limitTime())
         or not int(r.x, 0, limitTime()) then return false end
     if r.del ~= nil then return r.del == 1 end
-    if not hex(r.w, 8) or not (nameOk(r.by) or r.by == "?") or type(r.d) ~= "string" or not r.d:match("^%d%d%d%d%-%d%d%-%d%d$") or not int(r.i, 0, 99999999) or not textOk(r.z, 80)
+    if not hex(r.w, 8) or not (r.p == nil or hex(r.p, 12)) or not (nameOk(r.by) or r.by == "?") or type(r.d) ~= "string" or not r.d:match("^%d%d%d%d%-%d%d%-%d%d$") or not int(r.i, 0, 99999999) or not textOk(r.z, 80)
         or not (r.o == 0 or r.o == 1) or not int(r.oa, 0, limitTime())
         or not isList(r.m, LIM.members) or not isList(r.c, LIM.costs) or not isList(r.g, LIM.gone) then return false end
     local seen = {}
@@ -237,6 +237,8 @@ local function claim(s)
         n = n + 1
         if member then inside = inside + 1 end
     end
+    -- until now the standings took it for a raid of this guild
+    gen = gen + 1
     if n > 0 and inside * 2 >= n then s.guild = ns.GuildDataName() return s.guild ~= nil end
     rp.out = true
     return false
@@ -269,7 +271,7 @@ function PB.Drop(s)
     local p = shape(data.points)
     -- after a crash it stands in the book more than once
     for n = 0, tonumber(rp.cut) or 0 do
-        local id = idOf(p, { id = s.id, points = { cut = n > 0 and n or nil } })
+        local id = idOf(p, s, n)
         local old = p.raids[id]
         if old and not old.del then
             put(p, { v = 1, id = id, t0 = old.t0, l = old.l, x = old.x, sys = old.sys, del = 1 })
@@ -318,11 +320,11 @@ local function groups(list)
     return out
 end
 
--- Whether record r counts: the last word on "Zählt für Punkte" of its recorder or of another one in the group.
+-- Whether record r counts: the last word on "Zählt für Punkte" for its recording (all parts of one cut by a crash) or another recorder's in the group.
 local function isOff(r, grp)
     local best = r.oa > 0 and r or nil
     for _, o in ipairs(grp) do
-        if o.w ~= r.w and o.oa > 0 and (not best or o.oa > best.oa or (o.oa == best.oa and o.o > best.o)) then best = o end
+        if (o.w ~= r.w or (o.p or o.id) == (r.p or r.id)) and o.oa > 0 and (not best or o.oa > best.oa or (o.oa == best.oa and o.o > best.o)) then best = o end
     end
     return best ~= nil and best.o == 1
 end
@@ -777,14 +779,21 @@ local function takeRaid(p, r)
             -- an own raid as others have it, newer than here: this file is from before a crash
             local rp = ns.PointsSession(s)
             local mine = type(old) == "table" and old or build(p, s)
-            if s == ns.Active() or not live(rp) or not mine or mine.h == r.h then return false end
+            -- the raid that runs grows here: only its last saved record compares, and without one this file never knew of the others'
+            if s == ns.Active() and type(old) ~= "table" then mine = { l = 0, h = "" } end
+            if not live(rp) or not mine or mine.h == r.h then return false end
             mine.at = mine.at or 1
             if not newer(r, mine) then return false end
             if r.del then
                 rp.dead = true
             else
-                -- the record stays as it is, and what this client holds becomes a recording of its own: per player the fuller one counts
-                rp.cut = (tonumber(rp.cut) or 0) + 1
+                -- the record stays as the first part; the next one adds the bosses after it. Parts a crash lost here as well are behind it already.
+                rp.from = math.max(tonumber(rp.from) or 0, r.l)
+                repeat
+                    rp.cut = (tonumber(rp.cut) or 0) + 1
+                    local part = p.raids[idOf(p, s)]
+                    if type(part) == "table" then rp.from = math.max(rp.from, tonumber(part.l) or 0) end
+                until type(part) ~= "table"
                 adopt(r)
             end
             p.raids[r.id] = r
@@ -926,6 +935,7 @@ local function lookOver(done)
             local old = r and p.raids[r.id]
             if type(old) == "table" and old.del then
                 ns.PointsSession(s).dead = true
+                gen = gen + 1
             elseif r and not held(p, r.sys, r.t0, r.x) and not (type(old) == "table" and old.h == r.h) then
                 put(p, r)
                 gen = gen + 1

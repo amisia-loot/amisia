@@ -133,6 +133,44 @@ same(OFF, "half a recording after the crash"); assert(of(KIM, "Mia Sturm") == 35
 C(VULO, "NS.DeleteSessions({ r1 = true })"); BUS.tick(60)
 same(OFF, "and deleted"); assert(dump(LIA) == "", dump(LIA))
 
+-- a crash while the raid runs: back in it with the file of the first boss, the raid goes on; every boss counts, also after a second crash
+local function boss(k) return ([[local s = %s; s.kills[#s.kills + 1] = { enc = %d, name = "B%d", t = s.start + %d, ok = true, who = { "Mia Sturm", "Ole Dorn" } }
+    s.last = s.start + %d; NS.Fire("DATA_CHANGED")]]):format(LAST, k, k, k * 600, k * 600) end
+local function crash() C(VULO, "AmisiaDB.points = loadstring('return ' .. SNAP)(); AmisiaDB.sessions = { loadstring('return ' .. SNAPS)() }; NS.PointsBook.Loaded(AmisiaDB.points); NS.Active = function() return "
+    .. LAST .. " end; NS.Fire('DATA_CHANGED'); NS.Fire('RECORDING', NS.Active()); STUB.fire('PLAYER_LOGIN')") end
+local function over() C(VULO, "NS.Active = ACTIVE; NS.Fire('DATA_CHANGED'); NS.Fire('RECORDING', nil, " .. LAST .. ")") end
+C(VULO, "ACTIVE = NS.Active")
+fresh()
+C(VULO, "NS.Set('points.boss', 3)"); BUS.tick(20)
+C(VULO, "NS.Active = function() return " .. LAST .. " end")
+raid(VULO, "r1", T0, P4); C(VULO, boss(1))
+C(VULO, "SNAP, SNAPS = STUB.dump(AmisiaDB.points), STUB.dump(" .. LAST .. ")")
+for k = 2, 5 do C(VULO, boss(k)) end
+over(); BUS.tick(60)
+same(OFF, "the raid stopped"); assert(of(KIM, "Mia Sturm") == 35, dump(KIM))
+crash(); BUS.tick(200)
+assert(of(KIM, "Mia Sturm") == 35 and of(VULO, "Mia Sturm") == 35, "back in the raid: " .. dump(VULO))
+C(VULO, boss(6)); over(); BUS.tick(200)
+same(OFF, "one boss more"); assert(of(KIM, "Mia Sturm") == 38 and of(VULO, "Ole Dorn") == 38 and of(LIA, "Anna Berg") == 20, dump(KIM))
+assert(C(VULO, "local n = 0; for _, h in ipairs(NS.PointsHistory('Mia Sturm')) do n = n + h.n end; return n") == 38, "the history adds up")
+crash(); BUS.tick(200)
+C(VULO, boss(7)); over(); BUS.tick(200)
+same(OFF, "a second crash"); assert(of(KIM, "Mia Sturm") == 41 and of(VULO, "Mia Sturm") == 41, dump(KIM))
+-- taken out of the points: every part of it, and back in
+C(VULO, "NS.PointsRaidOff(" .. LAST .. ", true)"); BUS.tick(60)
+same(OFF, "taken out"); assert(dump(KIM) == "", dump(KIM))
+C(VULO, "NS.PointsRaidOff(" .. LAST .. ", false)"); BUS.tick(60)
+same(OFF, "back in"); assert(of(KIM, "Mia Sturm") == 41, dump(KIM))
+C(VULO, "NS.DeleteSessions({ r1 = true })"); BUS.tick(60)
+same(OFF, "every part deleted"); assert(dump(LIA) == "", dump(LIA))
+-- resumed without a crash: one record
+fresh()
+C(VULO, "NS.Set('points.boss', 3)"); BUS.tick(20)
+raid(VULO, "r1", T0, P4); C(VULO, boss(1)); BUS.tick(60)
+C(VULO, "NS.Active = function() return " .. LAST .. " end; NS.Fire('RECORDING', NS.Active()); STUB.fire('PLAYER_LOGIN')"); BUS.tick(200)
+C(VULO, boss(2)); over(); BUS.tick(200)
+same(OFF, "resumed"); assert(of(KIM, "Mia Sturm") == 26 and C(VULO, "return " .. LAST .. ".points.cut") == nil and C(KIM, "return NS.Count(AmisiaDB.points.raids)") == 1, dump(KIM))
+
 -- 5. raids only, no points table yet
 fresh(true)
 for _, n in ipairs(OFF) do C(n, "AmisiaDB.points = nil") end
@@ -158,6 +196,18 @@ same(OFF, "no guild's name"); assert(of(KIM, "Ole Dorn") == 20 and C(VULO, "retu
 -- hardly anybody of the guild: another group's raid, it counts nowhere, not at its recorder either
 raid(VULO, "r2", T0 - 9000, P4, nil, 77); C(VULO, LAST .. ".guild = nil; NS.Fire('DATA_CHANGED')"); BUS.tick(60)
 same(OFF, "somebody else's raid"); assert(of(VULO, "Ole Dorn") == 20 and of(VULO, "Mia Sturm") == 0, dump(VULO))
+
+-- looked at before it was set aside: gone from the page at once
+raid(VULO, "r3", T0 - 20000, [[{ "Fremd Eins", "Fremd Zwei" }]], nil, 78); C(VULO, LAST .. ".guild = nil; NS.Fire('DATA_CHANGED')")
+assert(of(VULO, "Fremd Eins") == 20); BUS.tick(60)
+assert(C(VULO, "return " .. LAST .. ".points.out") and of(VULO, "Fremd Eins") == 0, dump(VULO))
+-- looked at before the client named the guild: the other guild's raid goes with the name
+fresh()
+raid(VULO, "r1", T0, P4)
+C(VULO, LAST .. ".guild = 'Andere'; STUB.guildName, STUB.inGuild = nil, false; NS.GuildDataReady(); STUB.inGuild = nil; NS.Fire('DATA_CHANGED')")
+local early = dump(VULO)
+C(VULO, "STUB.guildName = 'Amisia'; STUB.fire('GUILD_ROSTER_UPDATE')")
+assert(early ~= "" and dump(VULO) == "", early .. " | " .. dump(VULO))
 
 -- 8. a new start while Kim's raid runs: her raid counts whole
 fresh()

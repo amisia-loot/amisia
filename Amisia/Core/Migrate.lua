@@ -215,9 +215,13 @@ local function toBook(db, sessions)
     local gd = type(db.guildData) == "table" and db.guildData or {}
     if type(gd.parked) ~= "table" then gd.parked = nil end
     -- a raid from before 2.165.1 names no guild: it was the guild of the account's highest character then, as for the other data of that time
-    local best, level
-    for _, ch in pairs(type(db.account) == "table" and type(db.account.chars) == "table" and db.account.chars or {}) do
-        if type(ch) == "table" and type(ch.guild) == "string" and ch.guild ~= "" and (not best or (tonumber(ch.level) or 0) > level) then best, level = ch.guild, tonumber(ch.level) or 0 end
+    -- (the same rule as ownerOfOld in GuildData.lua: of two with the same level the smaller name)
+    local best, level, by
+    for name, ch in pairs(type(db.account) == "table" and type(db.account.chars) == "table" and db.account.chars or {}) do
+        if type(ch) == "table" and type(ch.guild) == "string" and ch.guild ~= "" then
+            local l = tonumber(ch.level) or 0
+            if not best or l > level or (l == level and tostring(name) < by) then best, level, by = ch.guild, l, tostring(name) end
+        end
     end
     local at, any = {}, false      -- [guild] = the time of its newest raid with points
     for _, r in ipairs(sessions) do
@@ -234,12 +238,16 @@ local function toBook(db, sessions)
     if not any then at[cur] = 1 end      -- no points anywhere yet: the guild in use
     local set = type(db.settings) == "table" and type(db.settings.points) == "table" and db.settings.points or {}
     local alts = type(db.alts) == "table" and type(db.alts.list) == "table" and db.alts.list or {}
-    for g, t in pairs(at) do
-        local cfg, list = {}, {}
-        for _, k in ipairs(BOOK) do if set[k] ~= nil then cfg[k] = { v = set[k], at = t, by = "?" } end end
+    local function altBook()
+        local list = {}
         for _, e in ipairs(alts) do
             if type(e) == "table" and type(e.alt) == "string" and type(e.main) == "string" then list[e.alt:lower()] = { alt = e.alt, main = e.main, at = 1 } end
         end
+        return list
+    end
+    for g, t in pairs(at) do
+        local cfg, list = {}, altBook()
+        for _, k in ipairs(BOOK) do if set[k] ~= nil then cfg[k] = { v = set[k], at = t, by = "?" } end end
         if next(cfg) ~= nil or next(list) ~= nil then
             local d = db
             if g ~= cur and g ~= "" then
@@ -253,10 +261,14 @@ local function toBook(db, sessions)
             d.points.cfg, d.points.alts = d.points.cfg or cfg, d.points.alts or list
         end
     end
-    -- the guild in use never had points: another guild's settings and alts are not its own
+    -- the guild in use never had points: another guild's settings are not its own. The alts stay, +1 and the statistics count by them too.
     if at[cur] == nil and at[""] == nil then
         for _, k in ipairs(BOOK) do set[k] = nil end
-        db.alts = nil
+        local list = altBook()
+        if next(list) ~= nil then
+            if type(db.points) ~= "table" then db.points = {} end
+            db.points.alts = db.points.alts or list
+        end
     end
 end
 

@@ -68,8 +68,16 @@ do
     local one = { sessions = { r("1", nil, 100) }, account = { chars = { X = { guild = "B", level = 60 }, Y = { guild = "A", level = 20 } } },
         alts = { list = { { alt = "Bob", main = "Anna" } } }, settings = { points = { system = "dkp", raid = 33, share = false } }, guildData = { v = 1, cur = "A", parked = {} } }
     step(one)
-    assert(one.points == nil and one.alts == nil and one.settings.points.system == nil and one.settings.points.share == false, "A stays as it was")
+    assert(one.points.cfg == nil and one.settings.points.system == nil and one.settings.points.share == false, "A keeps rolling")
+    assert(one.points.alts.bob.main == "Anna" and #one.alts.list == 1, "the alts stay: +1 counts by them")
     assert(one.guildData.parked.B.data.points.cfg.raid.v == 33 and one.guildData.parked.B.data.points.alts.bob and one.sessions[1].guild == "B")
+    -- two characters of the same level: the smaller name decides, as for the other data of that time, whatever order the file has
+    for i = 1, 30 do
+        local x = { sessions = { r("1", nil, 100) }, account = { chars = { ["Zz" .. i] = { guild = "Z", level = 60 }, ["Aa" .. i] = { guild = "A", level = 60 } } },
+            settings = {}, guildData = { v = 1, cur = "Z", parked = {} } }
+        step(x)
+        assert(x.sessions[1].guild == "A", "file " .. i .. ": " .. tostring(x.sessions[1].guild))
+    end
     -- no raid yet, only the system chosen: the guild in use
     local new = { sessions = {}, settings = { points = { system = "epgp" } }, guildData = { v = 1, cur = "A", parked = {} } }
     step(new)

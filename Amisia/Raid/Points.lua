@@ -570,7 +570,9 @@ local function walk(sys, fn, bare, upto)
         local earn, cost, of = B.Night(key, sys, mixed[key], upto)
         local rows = {}      -- [own raid] = { [character] = its entries }, worked out once
         for _, e in ipairs(earn) do
-            if not bare and of[e.from] then
+            local whole = not bare and of[e.from] ~= nil
+            for id in pairs(whole and e.recs or {}) do if not of[id] then whole = false end end
+            if whole then
                 -- the own recording has the most of this player: its single entries
                 for id in pairs(e.recs) do
                     local s = of[id]
@@ -612,18 +614,18 @@ local function withSettings(cfg)
     return c
 end
 
-local kept = {}      -- [sys] = { gen, db, n, map }: the standings until something changes; never while a raid runs (its roster grows unsaid)
+local kept = {}      -- [sys] = { gen, db, guild, n, map }: the standings until something changes; never while a raid runs (its roster grows unsaid)
 local function computed(sys, upto)
     local B = ns.PointsBook
     local quiet = not upto and not (ns.Active and ns.Active())
     local k = kept[sys]
-    if quiet and k and k.gen == B.Gen() and k.db == AmisiaDB.points and k.n == #ns.Sessions() then return k.map end
+    if quiet and k and k.gen == B.Gen() and k.db == AmisiaDB.points and k.guild == ns.GuildDataName() and k.n == #ns.Sessions() then return k.map end
     local map = {}
     walk(sys, function(name, pool, n)
         local e = slot(map, name, true)
         if pool == "G" then e.b = e.b + n else e.a = e.a + n end
     end, true, upto)
-    if quiet then kept[sys] = { gen = B.Gen(), db = AmisiaDB.points, n = #ns.Sessions(), map = map } end
+    if quiet then kept[sys] = { gen = B.Gen(), db = AmisiaDB.points, guild = ns.GuildDataName(), n = #ns.Sessions(), map = map } end
     return map
 end
 ns.PointsKit = { earnings = raidEarnings, standings = computed }
