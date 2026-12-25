@@ -106,12 +106,12 @@ local function firstRaidOfNight(night, instanceID)
     return true
 end
 
--- Keeps record.keepSessions raids, oldest first out; the points of a raid that goes stay as a carry (Points.lua).
+-- Keeps record.keepSessions raids, oldest first out; the record of a raid that goes stays in the points book.
 local function trimSessions()
     local list = DB.sessions
     local keep = ns.Get("record.keepSessions") or 60
     while #list > keep and #list > 1 do
-        if ns.PointsKeepRaid then ns.PointsKeepRaid(list[1]) end
+        ns.PointsBook.Keep(list[1])
         table.remove(list, 1)
     end
 end
@@ -581,6 +581,7 @@ function ns.DeleteSessions(ids)
     local keep, removed = {}, 0
     for _, s in ipairs(DB.sessions) do
         if ids[s.id] and s ~= active then
+            ns.PointsBook.Drop(s)
             removed = removed + 1
         else
             keep[#keep + 1] = s

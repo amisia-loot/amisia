@@ -8017,13 +8017,28 @@ hatte ("Nur die Webseite").
   von der Seite. Wer im Raid etwas wünscht, zeigt weiter "Wer braucht das?" (F-026) aus der eigenen Wunschliste jedes Raiders.
 - **Bleibt, ohne Seite:** Loot-Prio (im Spiel bearbeitet und geteilt), DKP/EPGP (Einstellungen, Raids, Vergaben, Korrekturen) und die Twink-Liste. Diese setzt jetzt ein Offizier mit
   `/amisia twinks <Twink> = <Main>`. Gildennotizen und fremde Meldungen zählen weiter nicht für Punkte und Loot (D-135): sonst verschöbe eine Notiz Punkte.
-- **Übertrag (`points.base`):** bisher summierte die Seite alte Raids. Jetzt geht, was ein Raid gab und kostete, in den Übertrag, bevor er aus dem Archiv fällt, ebenso die älteste Korrektur
-  über 1000. Er steht unter dem Namen des Charakters, der Main wird beim Lesen gesucht: so stimmt der Stand auch, wenn ein Twink erst später eingetragen wird. Gebucht wird in die Daten der
-  Gilde des Raids (`ns.GuildDataOf`, D-258), nicht in die der gerade gespielten. Wer Raids von Hand löscht, löscht auch ihre Punkte; die Frage davor sagt das.
-- **Grenze:** Korrekturen und Übertrag stehen nur beim Offizier, der sie gemacht hat; früher führte die Seite die Stände mehrerer Offiziere zusammen. Die Punkte führt darum am besten einer.
-- **Nichts geht verloren** (Migration 14): ein eingefügter Punktestand wird zum Übertrag, eine eingefügte Loot-Prio zu eigenen Einträgen, die Twink-Liste bleibt, auch in den geparkten Daten
+- **Alte Raids:** bisher summierte die Seite sie. Was das Addon an ihrer Stelle tut, steht in D-283 (Punktebuch).
+- **Nichts geht verloren** (Migration 14): ein eingefügter Punktestand wird zum Startstand, eine eingefügte Loot-Prio zu eigenen Einträgen, die Twink-Liste bleibt, auch in den geparkten Daten
   anderer Gilden. "Raids aufbewahren" wächst auf die Zahl der Raids, die Offiziere bisher über die Grenze hinaus behielten.
-  Geparkte Daten einer Gilde verfallen wie bisher nach 180 Tagen (D-258). Ein Raid ohne Gildennamen (vor F-355) zählt nach dem Archiv nur noch für die Gilde, in der er herausfiel.
+  Geparkte Daten einer Gilde verfallen wie bisher nach 180 Tagen (D-258).
 - **"Raider sehen alle Stände"** (`points.pub`) ist eine Einstellung der Offiziere, das sagte vorher die Seite. Der Verfall (Decay) lag ganz auf der Seite und entfällt.
 - **Unverändert:** softres.it, der Discord-Text, die Anwesenheits-CSV und der Aufstellungsblock `#AMISIA-RAID`, den Amisia selbst schreibt und liest.
 **Durchgesetzt durch:** `tests/test_migrate_site.lua`, `tests/test_points.lua`, `tests/test_alts.lua`, `tools/tests/test_contracts.py::test_paste_in_blocks`.
+
+## D-283 Ein Punktebuch für alle Offiziere statt eines Standes je Rechner
+
+**Datum:** 2026-12-25
+**Entscheidung:** (F-372, Spec `docs/specs/2026-12-25-punkte-abgleich.md`; Nutzer im Sprachanruf: "Können auch mehrere Offis die Punkte vergeben. Ohne Probleme" und auf den Hinweis,
+dass Korrekturen nur ihr Urheber sieht: "Sollen aber alle kennen. Alle Offis.") Ohne die Website (D-282) führte nichts mehr die Stände der Offiziere zusammen.
+- **Einträge statt Summen:** das Buch hält jede Korrektur und je Raid einen kurzen Eintrag je Aufnahme. Jeder Client rechnet daraus selbst. Summen ließen sich nicht zusammenführen, ohne
+  etwas doppelt zu zählen; Einträge mit fester Kennung kann man beliebig oft und in jeder Reihenfolge austauschen. Ein Raid, der aus dem Archiv fällt, bleibt als Eintrag.
+- **Ein Raid, mehrere Aufnahmen:** gleiche Nacht, gleiche Instanz, mindestens halb gleiche Spieler (wie D-260). Je Spieler zählt der Aufnehmende mit den meisten Punkten, je Vergabe der
+  zuletzt gesetzte Preis, über "Zählt für Punkte" das letzte Wort. Gelöschte Vergaben kosten nichts.
+- **Neuanfang statt Löschen:** gelöschte Einträge kämen von den anderen zurück. "Punkte entfernen" setzt darum einen Startstand von 0, der bei allen gilt; `/amisia punkte zurück` holt den
+  alten 30 Tage lang wieder, mit allem, was seitdem dazukam. Nicht während eines Raids.
+- **Einstellungen und Twinks gehören dazu:** mit verschiedenen Werten oder Twinks käme trotz gleicher Einträge ein anderer Stand heraus. Es gilt die letzte Änderung; der Chat sagt, von wem.
+- **Weg:** eine Prüfsumme an die Gilde (ohne Namen), alles andere nur per Flüstern an geprüfte Offiziere (`ns.TrustWait`). Verglichen wird je Woche, geschickt nur, was dem anderen fehlt:
+  im Zufallstest ging ein ganzer Block vieler Raids mit einem verlorenen Teil jedes Mal ganz verloren.
+- **Grenzen:** Offiziere mit einer Version vor 2.170.0 nehmen nicht teil. Wer nie zugleich mit einem anderen Offizier online ist, bekommt nichts. Ein Offizier kann Punkte fälschen, jede
+  Korrektur nennt ihren Urheber.
+**Durchgesetzt durch:** `tests/test_points_book.lua`, `tests/test_points.lua`, `tests/test_migrate_site.lua`.

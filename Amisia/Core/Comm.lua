@@ -50,9 +50,9 @@ for _, gap in pairs(KEYED_GAP) do KEYED_GAP_MAX = math.max(KEYED_GAP_MAX, gap) e
 
 -- PARTY only in an own home party (D-97 routes and points, D-110 group quest state, D-138 group note)
 local CHANNELS = { RAID = true, PARTY = true, GUILD = true, WHISPER = true }
-local BLOB_ARTS = { SP = true, SO = true, OP = true, DK = true, CK = true, LC = true, PK = true, KS = true, SR = true, RN = true, AG = true, JC = true, UK = true, HO = true }
+local BLOB_ARTS = { SP = true, SO = true, OP = true, DK = true, CK = true, LC = true, PK = true, KS = true, SR = true, RN = true, AG = true, JC = true, UK = true, HO = true, KB = true, KG = true }
 -- parts a blob of an art may have (default MAX_PARTS)
-local ART_PARTS = { OP = MAX_PARTS_OP, DK = MAX_PARTS_DK, CK = MAX_PARTS_DK, LC = 40, PK = MAX_PARTS_DK, KS = MAX_PARTS_DK, SR = 30, RN = 30, AG = 6, UK = MAX_PARTS_DK, HO = 40 }
+local ART_PARTS = { OP = MAX_PARTS_OP, DK = MAX_PARTS_DK, CK = MAX_PARTS_DK, LC = 40, PK = MAX_PARTS_DK, KS = MAX_PARTS_DK, SR = 30, RN = 30, AG = 6, UK = MAX_PARTS_DK, HO = 40, KB = 40, KG = 40 }
 
 local available = false
 local stats = { sent = 0, failed = 0, dropped = 0, expired = 0, bad = 0, limited = 0, throttled = 0, received = 0 }
@@ -654,6 +654,13 @@ local VALID = {
         return id ~= nil and #id == 7 and #h == 8 and isNum(at, 1, 4294967295)
     end) end,
     HQ = function(f) return #f >= 1 and ((f[1] == "?" and isHex(f[2], 8)) or (isHex(f[1], 7) and f[1]:match("^[0-9a-f]+$") ~= nil)) end,
+    -- the officers' points book (Raid/PointsBook.lua, F-372): KD ? <digest> | L | W <part> <parts> <week:digest,...|->
+    KD = function(f)
+        if f[1] == "?" then return isHex(f[2], 8) end
+        if f[1] == "L" then return true end
+        return f[1] == "W" and isNum(f[2], 1, 40) and isNum(f[3], 1, 40) and tonumber(f[2]) <= tonumber(f[3])
+            and (f[4] == "-" or commaList(f[4], 14, function(e) return e:match("^%d%d?%d?%d?%d?:%x%x%x%x%x%x%x%x$") ~= nil end))
+    end,
     -- finds to the author (Collect/FindsSync.lua, F-356): UH <proto> <nonce> <version> <records waiting> <key:digest,...> <account mark> (16 at most; a key q, s or
     -- w and an id, or d and 8 hex); UW <nonce> W <mask, 4 hex> | B <seconds> | N | D <records taken>
     UH = function(f)

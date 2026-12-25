@@ -11,12 +11,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Settings > Modules, like the other modules. It is on by default, so nothing changes for you; names, symbols and ranks of
     professions still show in the member list, player tooltips and your characters without it.
 
+- feat(points): several officers can keep the DKP and EPGP together (F-372)
+
+    Corrections, raids, prices, alts and the points settings are now the same at every officer of the guild, without copying anything:
+    whoever books, all officers see it, also those who log in later. A raid recorded by several officers counts once. "Remove points" is
+    a new start for the whole guild, and /amisia points undo brings the old standings back for 30 days. All officers need this version.
+
 - feat(raid): everything that only served the old website is gone, points and alts now stand on their own (F-371)
 
     The page Export, its reminder after a raid, the texts for the website and the fields to paste its lists in are removed, and with
     them the guild wish list that could only come from there; "Who needs this?" still shows what raiders wish for. Your raids, awards,
-    loot priority, points and alts stay. DKP and EPGP are counted by Amisia alone: a raid too old for the archive leaves its points as
-    a carry-over (deleting a raid by hand takes its points away), and officers choose whether raiders see all standings. Officers set alts with /amisia alts <alt> = <main>.
+    loot priority, points and alts stay. DKP and EPGP are counted by Amisia alone: a raid too old for the archive keeps its points (deleting
+    a raid by hand takes them away), and officers choose whether raiders see all standings. Officers set alts with /amisia alts <alt> = <main>.
 
 ## [v2.169.0](https://github.com/amisia-loot/amisia/releases/tag/v2.169.0) (2026-12-24)
 

@@ -1,5 +1,5 @@
 -- Migration 14 (F-371, D-282): what the removed website had handed over stays as the addon's own data, its marks go: the pasted
--- standings become the carry (nothing counts twice), its loot prio own entries (a newer own one stays), the alt list as it is, the
+-- standings become the start standing (nothing counts twice), its loot prio own entries (a newer own one stays), the alt list as it is, the
 -- pasted guild wishes and the export marks go; another guild's parked data too; no raid falls out of the archive with the update.
 local step = NS.MIGRATIONS[14]
 assert(type(step) == "function")
@@ -24,7 +24,7 @@ assert(db.exported == nil and db.exportedBank == nil and db.exportedNeeds == nil
 assert(db.settings.record.exportWarn == nil and db.settings.bis.view == nil)
 assert(db.settings.record.keepSessions == 80, "73 raids stay: " .. tostring(db.settings.record.keepSessions))
 assert(db.settings.points.pub == true, "shown to all as before")
-assert(db.points.site == nil and db.points.base.dkp.list.anna.a == 50 and db.points.base.dkp.raids["1-533"] and db.points.base.ids.aaaaaaaaaaaa)
+assert(db.points.site == nil and db.points.base.dkp.list.anna.a == 50 and db.points.base.dkp.asOf == 100 and db.points.adj[1].x == nil)
 assert(db.prio.site == nil and db.prio.edits[1].prio[1].name == "Anna" and db.prio.edits[1].by == "Vuloo", "taken over")
 assert(db.prio.edits[2].prio[1].name == "Chorf" and #db.prio.edits[3].prio == 0, "the newer own entry stays")
 assert(db.prio.edits[4] and #db.prio.edits[4].prio == 0, "a cleared one still hides the raid's older entry")
@@ -36,7 +36,7 @@ step(db)
 assert(db.points.base.dkp.list.anna.a == 50 and db.settings.record.keepSessions == 80)
 step({}); step({ settings = {}, points = "x", prio = 3, guildData = { parked = "y" } })
 
--- the standings read the carry: the corrections come on top, the raid the site had does not count again
+-- the standings read the start standing: the corrections come on top, the raid the site had does not count again
 NS.Set("ui.view", "officer")
 NS.Set("points.system", "dkp")
 AmisiaDB.points = db.points
@@ -45,7 +45,7 @@ AmisiaDB.sessions = { { id = "1-533", date = "2026-10-01", instanceID = 533, sta
 NS.Fire("DATA_CHANGED")
 assert(NS.PointsOf("Anna").a == 55, "50 and the correction: " .. NS.PointsOf("Anna").a)
 -- and that raid leaving the archive adds nothing either
-NS.PointsKeepRaid(AmisiaDB.sessions[1])
+NS.PointsBook.Keep(AmisiaDB.sessions[1])
 AmisiaDB.sessions = {}
 NS.Fire("DATA_CHANGED")
 assert(NS.PointsOf("Anna").a == 55, tostring(NS.PointsOf("Anna").a))

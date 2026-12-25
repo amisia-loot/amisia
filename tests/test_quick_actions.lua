@@ -26,10 +26,10 @@ end
 -- the click asks first; Abbrechen keeps everything
 f.clear:Click()
 local Q = AmisiaConfirmFrame
-assert(Q and Q:IsShown() and Q:GetTitleText():GetText() == "Punktestand entfernen?", "the question")
-assert(has(Q.text:GetText(), "alle Korrekturen und den Übertrag"),
+assert(Q and Q:IsShown() and Q:GetTitleText():GetText() == "Punkte neu beginnen?", "the question")
+assert(has(Q.text:GetText(), "Alle in der Gilde stehen danach auf 0"),
     Q.text:GetText())
-assert(Q.ok:GetText() == "Entfernen")
+assert(Q.ok:GetText() == "Neu beginnen")
 assert(NS.PointsStored(), "nothing gone before the answer")
 Q.cancel:Click()
 assert(not Q:IsShown() and NS.PointsStored(), "Abbrechen keeps the standing")
@@ -37,8 +37,8 @@ assert(not Q:IsShown() and NS.PointsStored(), "Abbrechen keeps the standing")
 STUB.messages = {}
 f.clear:Click()
 Q.ok:Click()
-assert(not NS.PointsStored() and AmisiaDB.points == nil, "removed")
-assert(has(lastMsg(), "Punktestand entfernt"), lastMsg())
+assert(not NS.PointsStored(), "removed")
+assert(has(lastMsg(), "Punkte neu begonnen"), lastMsg())
 assert(not f.clear:IsEnabled(), "nothing left: disabled again")
 -- the command: the same question
 assert(STUB.points(STAND))
@@ -46,7 +46,7 @@ STUB.messages = {}
 NS.Dispatch("punkte löschen")
 assert(Q:IsShown() and NS.PointsStored(), "/amisia punkte löschen asks")
 Q.ok:Click()
-assert(not NS.PointsStored() and has(lastMsg(), "Punktestand entfernt"), lastMsg())
+assert(not NS.PointsStored() and has(lastMsg(), "Punkte neu begonnen"), lastMsg())
 NS.Dispatch("punkte löschen")
 assert(not Q:IsShown() and has(lastMsg(), "Kein Punktestand gespeichert"), lastMsg())
 -- officers only: a raider gets no button, the command refuses

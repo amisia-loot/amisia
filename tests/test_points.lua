@@ -1,6 +1,6 @@
 -- DKP and EPGP (Raid/Points.lua): the models (rounding, PR, the GP formula and the slot weights), the hostile "!bid" text, the
 -- earnings of a raid (raid, boss, on time, bench; alts for their main), the cost of an award (undo, delete, rename follow it),
--- corrections with a reason, and the carry (D-282): a raid that leaves the archive for age keeps its points.
+-- corrections with a reason, and the points book (D-282, D-283): a raid that leaves the archive for age keeps its points.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
 
@@ -57,7 +57,7 @@ end
 assert(NS.PointsParseBid(nil) == nil and NS.PointsParseBid(50) == nil)
 
 ---------------------------------------------------------------------------
--- the officers' settings and a carry
+-- the officers' settings and a start standing
 ---------------------------------------------------------------------------
 assert(STUB.points("dkp\nCFG raid=20 boss=5 time=5 bench=10 mode=bid seal=1 min=20 step=10 price=50 base=100 minep=0 scale=100 ref=66 os=50 pub=1"
     .. "\nP Vuloo 120\nP Fraktur 80\nP Kim_Eisherz 300\nP Chorf -15"))
@@ -146,7 +146,7 @@ local hist = NS.PointsHistory("Kim Eisherz")
 local seen = {}
 for _, h in ipairs(hist) do seen[h.code] = (seen[h.code] or 0) + h.n end
 assert(seen.R == 20 and seen.B == 5 and seen.T == 5 and seen.A == -60, "history per kind")
-assert(seen.S == 300, "the carry as the start")
+assert(seen.S == 300, "the start standing")
 
 ---------------------------------------------------------------------------
 -- corrections: an officer, a reason, a number
@@ -163,12 +163,12 @@ assert(NS.PointsAdjust("Vuloo", 5, "Raider") == nil, "raiders correct nothing")
 NS.Set("ui.view", "auto")
 
 ---------------------------------------------------------------------------
--- the carry: the raid leaves the archive for age, its points stay
+-- the raid leaves the archive for age, its points stay in the book
 ---------------------------------------------------------------------------
 do
     local before = {}
     for _, e in ipairs(NS.PointsStandings()) do before[e.name] = e.a end
-    NS.PointsKeepRaid(s)
+    NS.PointsBook.Keep(s)
     for i, o in ipairs(AmisiaDB.sessions) do if o == s then table.remove(AmisiaDB.sessions, i) break end end
     NS.Fire("DATA_CHANGED")
     local n = 0
@@ -179,12 +179,15 @@ do
     assert(n >= 4 and NS.PointsOf("Kim Eisherz").a == 245, "the alt's raid, the cost and the correction")
     -- a raid of another guild: its points go to that guild's data, whoever plays now
     AmisiaDB.guildData = { v = 1, cur = "Amisia", parked = {} }
-    NS.PointsKeepRaid({ id = "x", guild = "Andere", start = 5, members = { Vuloo = { class = "PRIEST" } }, points = { sys = "dkp", cfg = { raid = 10, time = 0 }, charges = {} } })
-    assert(AmisiaDB.guildData.parked.Andere.data.points.base.dkp.list.vuloo.a == 10 and NS.PointsOf("Vuloo").a == before.Vuloo)
+    NS.PointsBook.Keep({ id = "x", guild = "Andere", date = "2026-10-08", instanceID = 533, start = STUB.now, members = { Vuloo = { class = "PRIEST" } }, points = { sys = "dkp", cfg = { raid = 10, time = 0 }, charges = {} } })
+    do
+        local id, r = next(AmisiaDB.guildData.parked.Andere.data.points.raids)
+        assert(r.m[1][1] == "Vuloo" and r.m[1][2] == 10 and next(AmisiaDB.guildData.parked.Andere.data.points.raids, id) == nil and NS.PointsOf("Vuloo").a == before.Vuloo)
+    end
     -- a raid without points goes without a trace
-    NS.PointsKeepRaid({ id = "y", members = {} })
+    NS.PointsBook.Keep({ id = "y", members = {} })
     assert(NS.PointsOf("Kim Eisherz").a == 245)
-    -- the carry keeps the characters: a list without the alt, and with it again
+    -- the book keeps the characters: a list without the alt, and with it again
     NS.ClearAlt("Kimtwink")
     assert(NS.PointsOf("Kimtwink").a ~= 0 and NS.PointsOf("Kim Eisherz").a + NS.PointsOf("Kimtwink").a == 245, "taken apart")
     NS.SetAlt("Kimtwink", "Kim Eisherz")
@@ -192,7 +195,7 @@ do
     -- names alike: each keeps its own, a list of alts decides at reading
     NS.ClearAlts()
     for i, c in ipairs({ "Mia", "Mia Sturm" }) do
-        NS.PointsKeepRaid({ id = "z" .. i, start = 5, members = { [c] = { class = "PRIEST" } }, points = { sys = "dkp", cfg = { raid = 10, time = 0 }, charges = {} } })
+        NS.PointsBook.Keep({ id = "z" .. i, date = "2026-10-0" .. i, instanceID = 1, start = STUB.now + i, members = { [c] = { class = "PRIEST" } }, points = { sys = "dkp", cfg = { raid = 10, time = 0 }, charges = {} } })
     end
     STUB.alts("Mia Anna\nMia_Sturm Bob\nKimtwink Kim_Eisherz")
     assert(NS.PointsOf("Anna").a == 10 and NS.PointsOf("Bob").a == 10, NS.PointsOf("Anna").a .. "/" .. NS.PointsOf("Bob").a)
@@ -201,17 +204,16 @@ do
     assert(NS.PointsOf("Kim Eisherz").a == 245, tostring(NS.PointsOf("Kim Eisherz").a))
     NS.Set("ui.view", "auto")
 end
--- 1000 corrections: the oldest goes into the carry, the standing stays
+-- a very long book: the oldest quarter goes into the start standing, the standing stays
 do
-    local a0 = NS.PointsOf("Chorf").a
-    local keep = AmisiaDB.points.adj
-    AmisiaDB.points.adj = {}
-    for i = 1, 1000 do assert(NS.PointsAdjust("Chorf", 1, "Nr " .. i)) end
-    local first = AmisiaDB.points.adj[1].id
-    assert(NS.PointsAdjust("Chorf", 1, "eins mehr"))
-    assert(#AmisiaDB.points.adj == 1000 and AmisiaDB.points.adj[1].id ~= first, "the oldest left the list")
-    assert(NS.PointsOf("Chorf").a == a0 + 1001, "and still counts: " .. NS.PointsOf("Chorf").a)
-    AmisiaDB.points.adj = keep
+    local a0, keep, lim = NS.PointsOf("Chorf").a, AmisiaDB.points.adj, NS.PointsBook.LIMITS
+    AmisiaDB.points.adj, lim.adj = {}, 40
+    a0 = NS.PointsOf("Chorf").a
+    for i = 1, 41 do STUB.now = STUB.now + 1; assert(NS.PointsAdjust("Chorf", 1, "Nr " .. i)) end
+    NS.PointsBook._test.fold(NS.PointsBook.Book())
+    assert(#AmisiaDB.points.adj == 30 and AmisiaDB.points.base.dkp.asOf > 0, #AmisiaDB.points.adj)
+    assert(NS.PointsOf("Chorf").a == a0 + 41, "still counts: " .. NS.PointsOf("Chorf").a)
+    lim.adj = 3000
 end
 local vuloo = NS.PointsOf("Vuloo").a
 -- a later correction still counts
@@ -275,4 +277,5 @@ STUB.player = "Vuloo"
 
 -- clearing
 NS.ClearPoints()
+AmisiaDB.sessions = {}
 assert(not NS.PointsStored())

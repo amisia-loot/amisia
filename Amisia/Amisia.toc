@@ -75,6 +75,7 @@ Raid\Sync.lua
 Raid\LootPrio.lua
 Raid\Points.lua
 Raid\PointsRounds.lua
+Raid\PointsBook.lua
 Raid\PointsSync.lua
 Raid\RaidText.lua
 Raid\Stats.lua

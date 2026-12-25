@@ -125,13 +125,24 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du das Modul wieder einschaltest und neu lädst, dann sind Einkaufsliste, bekannte Rezepte und Hersteller der Gilde wieder da.
 - Notiz: Spec `docs/specs/2026-12-25-modul-berufe.md`, DECISIONS D-281. An ab Werk. Neuer Ordner `Amisia_Professions`: am PC einmal die Verknüpfung anlegen und WoW ganz neu starten.
 
+### F-372 DKP und EPGP von mehreren Offizieren
+- Version: 2.170.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn du unter Punkte einem Spieler +10 mit Grund buchst und ein zweiter Offizier online ist, dann steht die Korrektur nach etwa einer halben Minute auch bei ihm, mit deinem Namen; oben steht "gleich mit <Name>".
+- Prüfung: Wenn beide Offiziere denselben Raid aufgenommen haben, dann zählt er bei beiden einmal, und beide sehen denselben Stand.
+- Prüfung: Wenn ein Offizier das Lootsystem oder "Punkte pro Raid" ändert, dann sagt der Chat des anderen "Punkte-Einstellungen von <Name> übernommen".
+- Prüfung: Wenn du "Punkte entfernen" bestätigst, dann stehen alle bei beiden Offizieren auf 0; `/amisia punkte zurück` holt den alten Stand bei beiden wieder.
+- Prüfung: Wenn ein Offizier offline war und sich einloggt, dann hat er nach ein bis zwei Minuten alles, was die anderen gebucht haben.
+- Notiz: Spec `docs/specs/2026-12-25-punkte-abgleich.md`, DECISIONS D-283. Alle Offiziere brauchen 2.170.0.
+
 ### F-371 Ohne Website: Export und Einfügen entfernt, Punkte und Twinks im Spiel
 - Version: 2.170.0
 - Status: gebaut
 - Prüfung: Wenn du als Offizier den Reiter Raid öffnest, dann gibt es keine Seite Export mehr; unter Ausrüstung, Ausrüstungsplaner fehlen "Gilde" und "Für die Website", unter Punkte fehlt "Einfügen".
 - Prüfung: Wenn vorher Raids, Vergaben, Loot-Prio oder Punkte gespeichert waren, dann sind sie nach dem Update alle noch da.
 - Prüfung: Wenn du nach einem Raid die Aufnahme beendest, dann kommt keine Erinnerung an die Website mehr.
-- Prüfung: Wenn mit DKP oder EPGP mehr Raids da sind, als "Raids aufbewahren" erlaubt, dann verschwindet der älteste aus dem Raid-Archiv, und kein Punktestand ändert sich; in der Geschichte des Spielers steht "Übertrag aus älteren Raids".
+- Prüfung: Wenn mit DKP oder EPGP mehr Raids da sind, als "Raids aufbewahren" erlaubt, dann verschwindet der älteste aus dem Raid-Archiv, und kein Punktestand ändert sich; die Geschichte des Spielers nennt ihn weiter.
 - Notiz: DECISIONS D-282.
 
 ### F-369 Auktionshaus: fehlende Materialien mit Preisen
@@ -1942,7 +1953,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Braucht: Raid
 - Prüfung: Wenn du als Offizier unter Einstellungen, Punkte (DKP/EPGP) "DKP" wählst und einen Raid aufnimmst, dann zeigt die Seite Punkte den Stand jedes Spielers; ein Klick auf einen Namen zeigt, woraus er besteht.
 - Prüfung: Wenn du `/amisia punkte` eingibst, dann öffnet sich die Seite Punkte, `/amisia punkte <Name>` nennt den Stand im Chat; flüstert dir ein Raider von einem verbundenen Realm `!dkp`, dann antwortet Amisia ihm mit seinen Punkten.
-- Prüfung: Wenn du als Offizier auf der Seite Punkte oben rechts "Punkte entfernen" klickst, dann fragt ein Fenster "Punktestand entfernen?"; "Abbrechen" ändert nichts, "Entfernen" löscht Korrekturen und Übertrag, die gespeicherten Raids zählen weiter.
+- Prüfung: Wenn du als Offizier auf der Seite Punkte oben rechts "Punkte entfernen" klickst, dann fragt ein Fenster "Punkte neu beginnen?"; "Abbrechen" ändert nichts, "Neu beginnen" setzt alle auf 0, bei allen Offizieren.
 - Prüfung: Wenn du als Offizier `/amisia korrektur <Name> +10 <Grund>` eingibst, dann steht die Korrektur auf der Seite Punkte.
 - Prüfung: Wenn ein Raid mit Punkten läuft und ein Item verteilt wird, dann bieten die Raider (offen oder verdeckt) bzw. würfeln nach PR, und ein laufender Raid behält sein System, auch wenn du das Lootsystem umstellst.
 

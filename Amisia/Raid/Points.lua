@@ -1,9 +1,9 @@
 -- DKP and EPGP as the guild's loot system instead of rolling (the default, left alone here). Design:
--- docs/superpowers/specs/2026-10-08-amisia-dkp-epgp-design.md; since D-282 the addon alone is the source of the standings: the
--- kept raids' earnings and award costs, the officers' corrections, and what older raids and corrections had made when they
--- went (the carry). Points belong to the main (ns.MainOf). AmisiaDB.points = { base, adj, shared }, base = { ids = { [id] = true },
--- dkp/epgp = { asOf, list = { [lower name] = { name, a, b } }, raids, keys } }; a raid keeps s.points = { sys, cfg, off, charges }.
--- Pools "D" DKP, "E" EP, "G" GP. Typed or received text is untrusted.
+-- docs/superpowers/specs/2026-10-08-amisia-dkp-epgp-design.md; since D-282 the addon alone is the source of the standings: the raids'
+-- earnings and award costs, the officers' corrections and a start standing. All of it stands in the guild's points book
+-- (AmisiaDB.points, PointsBook.lua), which the officers keep alike (D-283); the raids this client keeps are read live. Points belong
+-- to the main (ns.MainOf). A raid keeps s.points = { sys, cfg, off, offAt, x, charges }. Pools "D" DKP, "E" EP, "G" GP. Typed or
+-- received text is untrusted.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -12,7 +12,6 @@ local SYSTEMS = { roll = true, dkp = true, epgp = true }
 local NAME_MAX = 48
 local MAX_AMOUNT = 999999
 local REASON_MAX = 80
-local MAX_ADJ = 1000
 local GREY = "|cff8f86a3"
 
 local CFG = {
@@ -126,26 +125,17 @@ local function store(make)
     return p
 end
 
--- The carry of system sys in points table p: { asOf, list, raids, keys }, made when asked for; nil without one.
-local function carry(p, sys, make)
-    if not p then return nil end
-    if type(p.base) ~= "table" then
-        if not make then return nil end
-        p.base = {}
-    end
-    local c = p.base[sys]
-    if type(c) ~= "table" or type(c.list) ~= "table" then
-        if not make then return nil end
-        c = { asOf = 0, list = {} }
-        p.base[sys] = c
-    end
-    return c
+-- The start standing of system sys in points table p: { asOf, by, list = { [lower name] = { name, a, b } } }, nil without one.
+local function startOf(p, sys)
+    local b = type(p) == "table" and type(p.base) == "table" and p.base[sys]
+    return type(b) == "table" and type(b.list) == "table" and b or nil
 end
 
--- The ids of awards and corrections the carry of p holds already (a standing of the removed site).
-local function carriedIds(p)
-    local b = type(p) == "table" and p.base
-    return type(b) == "table" and type(b.ids) == "table" and b.ids or {}
+-- Whether what happened at time t counts beside it; x: the start standing (from the removed site) that did not hold it.
+local function counts(p, sys, t, x)
+    local b = startOf(p, sys)
+    local s = b and tonumber(b.asOf) or 0
+    return (tonumber(t) or 0) > s or (x ~= nil and x ~= 0 and x == s)
 end
 
 local function settingsSys()
@@ -185,19 +175,31 @@ end
 local function earnPool(sys) return sys == "epgp" and "E" or "D" end
 local function payPool(sys) return sys == "epgp" and "G" or "D" end
 
+-- Everything of the guild's points on this client, for the tests: officers use ns.AskClearPoints.
 function ns.ClearPoints()
     if AmisiaDB then AmisiaDB.points = nil end
     fire()
 end
 
+-- Whether there are points at all: a standing, a correction, a raid that counted.
 function ns.PointsStored()
     local p = store()
-    if not p then return false end
-    return type(p.base) == "table" or #p.adj > 0 or type(p.shared) == "table"
+    if p then
+        if #p.adj > 0 or type(p.shared) == "table" or (type(p.raids) == "table" and next(p.raids) ~= nil) then return true end
+        for _, sys in ipairs({ "dkp", "epgp" }) do
+            local b = startOf(p, sys)
+            if b and next(b.list) ~= nil then return true end
+        end
+    end
+    for _, s in ipairs(ns.Sessions()) do
+        local rp = s.points
+        if type(rp) == "table" and not ns.OtherGuildRaid(s) and counts(p, rp.sys, s.start, rp.x) then return true end
+    end
+    return false
 end
 
--- "Punkte entfernen" (/amisia punkte löschen): officers only, after a question. Earnings and award costs of the kept raids stay
--- in the raids, the system in the settings.
+-- "Punkte entfernen" (/amisia punkte löschen): a new start for the whole guild (PointsBook.lua), officers only, after a question. What was
+-- deleted at one officer only would come back from the others. Raids, awards and the loot system stay.
 function ns.AskClearPoints()
     if not ns.IsOfficerView() then
         ns.msg(L["Punkte ändern nur Offiziere."])
@@ -207,11 +209,25 @@ function ns.AskClearPoints()
         ns.msg(L["Kein Punktestand gespeichert."])
         return nil
     end
-    local text = L["Amisia löscht alle Korrekturen und den Übertrag aus älteren Raids. Das Lootsystem, die gespeicherten Raids und ihre Vergaben bleiben."]
-    return ns.W.Confirm(L["Punktestand entfernen?"], text, L["Entfernen"], function()
-        ns.ClearPoints()
-        ns.msg(L["Punktestand entfernt."])
-    end)
+    if ns.Active and ns.Active() then
+        ns.msg(L["Neu beginnen geht erst nach dem Raid."])
+        return nil
+    end
+    return ns.W.Confirm(L["Punkte neu beginnen?"], L["Alle in der Gilde stehen danach auf 0, bei allen Offizieren. Raids und Korrekturen bis jetzt zählen nicht mehr; die Raids, die Vergaben und das Lootsystem bleiben. 30 Tage lang holt /amisia punkte zurück den Stand wieder."],
+        L["Neu beginnen"], function()
+            ns.PointsBook.NewStart()
+            fire()
+            ns.msg(L["Punkte neu begonnen. Zurück geht es mit /amisia punkte zurück."])
+        end)
+end
+
+local function undoClear()
+    if not ns.IsOfficerView() then ns.msg(L["Punkte ändern nur Offiziere."]) return end
+    if ns.Active and ns.Active() then ns.msg(L["Neu beginnen geht erst nach dem Raid."]) return end
+    if not ns.PointsBook.CanUndo() then ns.msg(L["Es gibt keinen Stand zum Zurückholen."]) return end
+    ns.PointsBook.NewStart(true)
+    fire()
+    ns.msg(L["Der alte Punktestand ist wieder da, mit dem, was seitdem dazukam."])
 end
 
 local function copyCfg(c)
@@ -246,6 +262,7 @@ function ns.PointsRaidOff(s, off)
     local p = ns.PointsSession(s, not off)
     if not p then return nil end
     p.off = off and true or nil
+    p.offAt = math.max(math.floor(ns.ServerTime()), (tonumber(p.offAt) or 0) + 1)   -- the officer who said it last counts (PointsBook.lua)
     ns.Fire("DATA_CHANGED")
     fire()
     return true
@@ -454,26 +471,6 @@ function ns.AwardCostOrSay(s, id, n)
 end
 
 local POOL_WORD = { ep = "E", gp = "G", dkp = "D" }
-local SYS_OF = { D = "dkp", E = "epgp", G = "epgp" }
-
--- Books n points into the carry of p under the character's own name: its main is looked up when the points are read.
-local function addCarry(p, name, pool, n, t)
-    local sys = SYS_OF[pool]
-    local c = sys and carry(p, sys, true)
-    if not c then return end
-    -- by the exact name: "Kim" and "Kim Sturm" may be alts of two players
-    local e = c.list[name:lower()]
-    if not e then
-        e = { name = name, a = 0, b = 0 }
-        c.list[name:lower()] = e
-    end
-    if pool == "G" then e.b = (tonumber(e.b) or 0) + n else e.a = (tonumber(e.a) or 0) + n end
-    c.asOf = math.max(tonumber(c.asOf) or 0, tonumber(t) or 0)
-end
-
-local function carryAdj(p, e)
-    if type(e) == "table" and not carriedIds(p)[e.id] and tonumber(e.n) then addCarry(p, e.name, e.pool, e.n, e.t) end
-end
 
 -- An officer's correction: name (an alt counts for its main), a whole number not 0, a reason, optionally "ep"/"gp"
 -- (default EP). Returns the entry or nil and why.
@@ -491,12 +488,13 @@ function ns.PointsAdjust(name, n, reason, poolWord)
     if sys == "dkp" then pool = "D" elseif pool == "D" then pool = "E" end
     local p = store(true)
     if not p then return nil, L["Amisia ist noch nicht geladen."] end
-    -- a full list: the oldest correction goes into the carry
-    while #p.adj >= MAX_ADJ do carryAdj(p, table.remove(p.adj, 1)) end
-    local t = ns.ServerTime()
+    -- after the start standing, or it would count as part of it
+    local start = startOf(p, sys)
+    local t = math.max(math.floor(ns.ServerTime()), (start and tonumber(start.asOf) or 0) + 1)
     local e = { id = hexId(table.concat({ "adj", tostring(t), char, tostring(n), reason, tostring(math.random(0, 65535)) }, "\t")),
                 name = ns.MainOf(char) or char, n = n, pool = pool, t = t, by = ns.UnitFullName("player") or "?", reason = reason }
     p.adj[#p.adj + 1] = e
+    ns.PointsBook.Changed()
     fire()
     return e
 end
@@ -520,10 +518,10 @@ local function slot(map, name, make)
 end
 
 -- Walks everything that makes the standings of system sys: fn(main, pool, n, entry), entry = { code, t, reason, src }
--- (nil when bare: sums only).
-local function walk(sys, fn, bare)
+-- (nil when bare: sums only). upto: only what happened until then.
+local function walk(sys, fn, bare, upto)
     local own = store()
-    local base = carry(own, sys)
+    local base = startOf(own, sys)
     if base then
         local t = tonumber(base.asOf) or 0
         for _, key in ipairs(ns.SortedKeys(base.list)) do
@@ -537,59 +535,75 @@ local function walk(sys, fn, bare)
             end
         end
     end
-    local raids, keys = base and type(base.raids) == "table" and base.raids or {}, base and type(base.keys) == "table" and base.keys or {}
-    local ids = carriedIds(own)
-    local pay = payPool(sys)
+    local earns, pay = earnPool(sys), payPool(sys)
+    local function wanted(t, x) return counts(own, sys, t, x) and (not upto or (tonumber(t) or 0) <= upto) end
+    local function earned(s, list, only)
+        for _, e in ipairs(list) do
+            if not only or e.char == only then
+                fn(ns.MainOf(e.char) or e.char, earns, e.n, not bare and { code = e.code, t = e.t, boss = e.boss, src = "raid", s = s, char = e.char } or nil)
+            end
+        end
+    end
+    -- the nights other officers recorded: their records and the own recording make one raid (PointsBook.lua)
+    local B = ns.PointsBook
+    local nights, mixed = B.Nights(), {}
     for _, s in ipairs(ns.Sessions()) do
         local p = not ns.OtherGuildRaid(s) and ns.PointsSession(s)
-        if p then
-            local key = ns.RaidKey and ns.RaidKey(s)
-            if p.sys == sys and not raids[s.id] and not (key and keys[key]) then
-                local sums = bare and raidSums(s)
-                if sums then
-                    for _, x in ipairs(sums) do fn(x[1], earnPool(sys), x[2]) end
-                else
-                    for _, e in ipairs(ns.PointsRaidEarnings(s)) do
-                        fn(e.name, earnPool(sys), e.n, not bare and { code = e.code, t = e.t, boss = e.boss, src = "raid", s = s, char = e.char } or nil)
+        if p and wanted(s.start, p.x) then
+            local key = ns.RaidKey(s)
+            if key and nights[key] then
+                mixed[key] = mixed[key] or {}
+                table.insert(mixed[key], s)
+            else
+                if p.sys == sys then
+                    local sums = bare and raidSums(s)
+                    if sums then
+                        for _, x in ipairs(sums) do fn(x[1], earns, x[2]) end
+                    else
+                        earned(s, ns.PointsRaidEarnings(s))
+                    end
+                end
+                for id, c in pairs(p.charges) do
+                    local a = type(c) == "table" and c.p == pay and living(s, id)
+                    if a and (a.to == nil or a.to == "player") then
+                        local main = ns.MainOf(a.name) or a.name
+                        fn(main, pay, sys == "dkp" and -c.n or c.n, not bare and { code = "A", t = a.t or c.at, item = a.item, src = "award", s = s, char = a.name } or nil)
                     end
                 end
             end
-            for id, c in pairs(p.charges) do
-                local a = type(c) == "table" and c.p == pay and not ids[id] and living(s, id)
-                if a and (a.to == nil or a.to == "player") then
-                    local main = ns.MainOf(a.name) or a.name
-                    fn(main, pay, sys == "dkp" and -c.n or c.n, not bare and { code = "A", t = a.t or c.at, item = a.item, src = "award", s = s, char = a.name } or nil)
+        end
+    end
+    for _, key in ipairs(ns.SortedKeys(nights)) do
+        local mine = mixed[key]
+        local earn, cost
+        if mine or upto then
+            local list = {}
+            for _, r in ipairs(nights[key]) do if wanted(r.t0, r.x) then list[#list + 1] = r end end
+            for _, s in ipairs(mine or {}) do list[#list + 1] = B.Live(s) end
+            earn, cost = B.Merge(list, sys)
+        else
+            earn, cost = B.Alone(key, sys)
+        end
+        for _, e in ipairs(earn) do
+            if mine and not bare and e.w == B.Me() then
+                -- the own recording has the most of this player: its single entries
+                for _, s in ipairs(mine) do
+                    local p = ns.PointsSession(s)
+                    if p.sys == sys then earned(s, raidEarnings(s, { sys = p.sys, cfg = p.cfg }), e.name) end
                 end
+            else
+                fn(ns.MainOf(e.name) or e.name, earns, e.n, not bare and { code = "R", t = e.t, src = "book", s = { zone = e.z }, by = e.by, char = e.name } or nil)
             end
         end
-    end
-    local p = store()
-    for _, e in ipairs(p and p.adj or {}) do
-        if not ids[e.id] then
-            local ok = (sys == "dkp" and e.pool == "D") or (sys == "epgp" and (e.pool == "E" or e.pool == "G"))
-            if ok then fn(ns.MainOf(e.name) or e.name, e.pool, e.n, { code = "X", t = e.t, reason = e.reason, by = e.by, src = "adj", id = e.id }) end
+        for _, c in ipairs(cost) do
+            fn(ns.MainOf(c.name) or c.name, pay, sys == "dkp" and -c.n or c.n, not bare and { code = "A", t = c.t, item = c.item, src = "award", s = { zone = c.z }, char = c.name } or nil)
         end
     end
-end
-
--- Before a raid leaves the archive for age (Record.lua): what it gave and cost goes into the carry of the raid's own guild, so the
--- standings stay.
-function ns.PointsKeepRaid(s)
-    local rp = ns.PointsSession(s)
-    if not rp or not SYSTEMS[rp.sys] or rp.sys == "roll" then return end
-    local data = ns.GuildDataOf(s.guild)
-    if not data then return end
-    if type(data.points) ~= "table" then data.points = { adj = {} } end
-    local p = data.points
-    local base, key = carry(p, rp.sys), ns.RaidKey and ns.RaidKey(s)
-    local held = base and ((type(base.raids) == "table" and base.raids[s.id]) or (key and type(base.keys) == "table" and base.keys[key]))
-    if not held then
-        for _, e in ipairs(ns.PointsRaidEarnings(s)) do addCarry(p, e.char, earnPool(rp.sys), e.n, e.t) end
-    end
-    local ids = carriedIds(p)
-    for id, c in pairs(rp.charges) do
-        local a = type(c) == "table" and tonumber(c.n) and not ids[id] and living(s, id)
-        if a and (a.to == nil or a.to == "player") then addCarry(p, a.name, c.p, c.p == "D" and -c.n or c.n, a.t or c.at) end
+    for _, e in ipairs(own and own.adj or {}) do
+        local ok = (sys == "dkp" and e.pool == "D") or (sys == "epgp" and (e.pool == "E" or e.pool == "G"))
+        if ok and wanted(e.t, e.x) then
+            fn(ns.MainOf(e.name) or e.name, e.pool, e.n, { code = "X", t = e.t, reason = e.reason, by = e.by, src = "adj", id = e.id })
+        end
     end
 end
 
@@ -605,23 +619,24 @@ local function withSettings(cfg)
     return c
 end
 
-local function computed(sys)
+local function computed(sys, upto)
     local map = {}
     walk(sys, function(name, pool, n)
         local e = slot(map, name, true)
         if pool == "G" then e.b = e.b + n else e.a = e.a + n end
-    end, true)
+    end, true, upto)
     return map
 end
+ns.PointsKit = { earnings = raidEarnings, standings = computed }
 
 local function raiderList(sys)
     local sh = ns.PointsSharedList and ns.PointsSharedList()
     if sh and sh.sys == sys then return sh.list, sh.cfg end
     -- no list from the officers: an officer in the raider view sees what this client holds; a raider's client never hears of the
-    -- costs, so there only the carry (a standing pasted once)
+    -- costs, so there only the start standing
     local cfg = { pub = ns.Get("points.pub") and 1 or 0 }
     if ns.MayOfficerView() then return computed(sys), cfg end
-    local list, base = {}, carry(store(), sys)
+    local list, base = {}, startOf(store(), sys)
     for _, key in ipairs(ns.SortedKeys(base and base.list or {})) do
         local e = base.list[key]
         local x = slot(list, ns.MainOf(e.name) or e.name, true)
@@ -686,9 +701,9 @@ function ns.PointsOf(name, cfg)
     return finish(e, cfg)
 end
 
--- One player's history (its main), oldest first: { t, n, pool, code, text, src }; code S the carry, R raid, B boss,
+-- One player's history (its main), oldest first: { t, n, pool, code, text, src }; code S the start standing, R raid, B boss,
 -- T on time, N bench, A award, X correction.
-local CODE_TEXT = { R = L["Raid"], B = L["Boss"], T = L["pünktlich"], N = L["Ersatzbank"], S = L["Übertrag aus älteren Raids"] }
+local CODE_TEXT = { R = L["Raid"], B = L["Boss"], T = L["pünktlich"], N = L["Ersatzbank"], S = L["Startstand"] }
 function ns.PointsHistory(name)
     local out = {}
     local char = ns.FullName(name)
@@ -709,6 +724,7 @@ function ns.PointsHistory(name)
             text = CODE_TEXT[e.code] or e.code
         end
         if e.s and e.code ~= "X" and e.code ~= "S" then text = text .. GREY .. " · " .. tostring(e.s.zone or "?") .. "|r" end
+        if e.src == "book" then text = text .. GREY .. " · " .. L["von %s"]:format(e.by or "?") .. "|r" end
         if e.char and not ns.SameName(e.char, main) then text = text .. GREY .. " (" .. e.char .. ")|r" end
         out[#out + 1] = { t = tonumber(e.t) or 0, n = n, pool = pool, code = e.code, text = text, src = e.src }
     end)
@@ -793,9 +809,12 @@ ns.RegisterSettings{ key = "points", label = L["Punkte (DKP/EPGP)"], order = 26,
       tip = L["Aus: ein Raider sieht im Raid nur seinen eigenen Punktestand."] },
     { key = "points.share", type = "toggle", label = L["Punktestand im Raid teilen"], default = true, available = hasSys,
       tip = L["Die Lootleitung schickt den Live-Stand an alle Amisia-Clients im Raid. Angenommen wird er nur von Offizieren der eigenen Gilde."] },
+    { key = "points.book", type = "toggle", label = L["Punkte mit den Offizieren abgleichen"], default = true,
+      tip = L["Alle Offiziere der Gilde sehen denselben Stand: Raids, Preise, Korrekturen, Twinks und diese Einstellungen gleichen sich von selbst ab, nur unter Offizieren."] },
     { key = "points.chat", type = "toggle", label = L["Auf !dkp antworten"], default = true, available = hasSys, tip = L["Wer !dkp schreibt, bekommt seinen Punktestand als Antwort."] },
 }}
 
+local UNDO = { ["zurück"] = true, zurueck = true, undo = true }   -- l10n-ok: typed sub-words
 local CLEAR = { ["löschen"] = true, loeschen = true, clear = true }   -- l10n-ok: typed sub-words
 local function pointsCommand(rest)
     rest = type(rest) == "string" and rest:match("^%s*(.-)%s*$") or ""
@@ -803,6 +822,7 @@ local function pointsCommand(rest)
         ns.AskClearPoints()
         return
     end
+    if UNDO[rest:lower()] then undoClear() return end
     local cfg = ns.PointsConfig()
     if cfg.sys == "roll" then
         ns.msg(L["Kein Punktesystem gewählt: die Gilde würfelt. Einstellungen, Punkte (DKP/EPGP)."])
@@ -886,7 +906,7 @@ local function raidCommand(rest)
     ns.PointsRaidSwitch(ON[w] and true or false)
 end
 
-ns.RegisterSlash("punkte", { en = "points", args = L["[Name|löschen]"], desc = L["Punktestand (DKP/EPGP)"], run = pointsCommand })
+ns.RegisterSlash("punkte", { en = "points", args = L["[Name|löschen|zurück]"], desc = L["Punktestand (DKP/EPGP)"], run = pointsCommand })
 ns.RegisterSlash("korrektur", { en = "adjust", officer = true, args = L["<Name> <±Zahl> [ep|gp] <Grund>"], desc = L["Punkte korrigieren, mit Grund"],
     run = adjustCommand })
 ns.RegisterSlash("punkteraid", { en = "raidpoints", officer = true, args = L["an|aus"], desc = L["Laufenden Raid für Punkte zählen oder nicht"],

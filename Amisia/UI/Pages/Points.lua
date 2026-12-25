@@ -1,5 +1,5 @@
 -- Punkte: the DKP or EPGP standings (Raid/Points.lua). Officers see every main with history, book a correction with a reason and
--- clear the corrections and the carry ("Punkte entfernen", 2.27.4); a raider sees the own row, the list only when the officers'
+-- begin anew ("Punkte entfernen", 2.27.4, D-283); a raider sees the own row, the list only when the officers'
 -- setting shows it (points.pub). While the guild rolls, officers see a hint and raiders no page. "Zählt für Punkte" switches the
 -- running raid (as /amisia punkteraid, D-167).
 local ADDON, ns = ...
@@ -77,7 +77,7 @@ local function build_page(parent)
     f.counts:Hide()
     f.clear = W.Link(f, L["Punkte entfernen"], function() ns.AskClearPoints() end)
     W.FitChip(f.clear)
-    W.Tooltip(f.clear, L["Punkte entfernen"], L["Löscht alle Korrekturen und den Übertrag aus älteren Raids, nach einer Frage. Die gespeicherten Raids zählen weiter."])
+    W.Tooltip(f.clear, L["Punkte entfernen"], L["Beginnt für die ganze Gilde neu bei 0, nach einer Frage. Raids und Vergaben bleiben gespeichert."])
     f:Place(1, { { f.info, fill = true } }, { f.counts, f.clear })
     f:Footer({ "status" })
     f.empty = f:Empty(520)
@@ -160,6 +160,8 @@ local function refresh(f)
         if (cfg.minep or 0) > 0 then parts[#parts + 1] = L["Mindest-EP %d"]:format(cfg.minep) end
     end
     local sh = ns.PointsSharedList and ns.PointsSharedList()
+    local same = officer and ns.PointsBook.Status()
+    if same then parts[#parts + 1] = L["gleich mit %s (%s)"]:format(same.name, ns.FmtDayTime(same.at)) end
     if sh and not officer then parts[#parts + 1] = L["live von %s"]:format(sh.from or "?") end
     f.info:SetText(table.concat(parts, " · "))
 

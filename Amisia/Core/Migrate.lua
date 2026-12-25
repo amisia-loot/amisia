@@ -144,13 +144,48 @@ function ns.MigrateSplitDungeon(db, old, part, ended)
     splitMore(db, old, keys, byEnc)
 end
 
+-- The site's standing s as the start standing of the points book (PointsBook.lua): it counts for everything up to its time. What it did not
+-- hold yet, by its lists of raids and ids, is marked with that time (x) and counts beside it; a price set in a raid it held goes into it.
+local function startStanding(d, p, s, sessions)
+    local asOf = tonumber(s.asOf) or 0
+    local raids, keys, ids = type(s.raids) == "table" and s.raids or {}, type(s.keys) == "table" and s.keys or {}, type(s.ids) == "table" and s.ids or {}
+    local list = {}
+    for low, e in pairs(s.list) do
+        if type(e) == "table" and type(e.name) == "string" then list[low] = { name = e.name, a = tonumber(e.a) or 0, b = tonumber(e.b) or 0 } end
+    end
+    p.base = { [s.sys] = { asOf = asOf, by = "?", list = list } }
+    for _, e in ipairs(type(p.adj) == "table" and p.adj or {}) do
+        if type(e) == "table" and not ids[e.id] and (tonumber(e.t) or 0) <= asOf then e.x = asOf end
+    end
+    local pool = s.sys == "epgp" and "G" or "D"
+    for _, r in ipairs(sessions) do
+        local rp = type(r) == "table" and type(r.points) == "table" and r.points or nil
+        if rp and rp.sys == s.sys then
+            local held = raids[r.id] or keys[("%s:%d"):format(tostring(r.date), tonumber(r.instanceID) or 0)]
+            if not held then
+                if (tonumber(r.start) or 0) <= asOf then rp.x = asOf end
+            else
+                for _, a in ipairs(type(r.awards) == "table" and r.awards or {}) do
+                    local c = type(rp.charges) == "table" and rp.charges[a.id]
+                    if type(c) == "table" and c.p == pool and not ids[a.id] and type(a.name) == "string" and (a.to == nil or a.to == "player") then
+                        local low = a.name:lower()
+                        list[low] = list[low] or { name = a.name, a = 0, b = 0 }
+                        if pool == "G" then list[low].b = list[low].b + (tonumber(c.n) or 0) else list[low].a = list[low].a - (tonumber(c.n) or 0) end
+                    end
+                end
+                -- held but begun later than the standing's time (another clock): it must not count again
+                if (tonumber(r.start) or 0) > asOf then rp.off, rp.offAt = true, 1 end
+            end
+        end
+    end
+end
+
 -- The points and the loot prio of one guild (d: AmisiaDB or the parked data of another guild). Returns the pasted "shown to all" switch.
-local function siteData(d)
+local function siteData(d, sessions)
     local p, pub = d.points, nil
     local s = type(p) == "table" and p.site
     if type(s) == "table" and type(s.list) == "table" and (s.sys == "dkp" or s.sys == "epgp") then
-        p.base = { ids = type(s.ids) == "table" and s.ids or {},
-                   [s.sys] = { asOf = tonumber(s.asOf) or 0, list = s.list, raids = s.raids, keys = s.keys } }
+        startStanding(d, p, s, sessions)
         pub = type(s.cfg) == "table" and tonumber(s.cfg.pub) == 1
     end
     if type(p) == "table" then p.site = nil end
@@ -173,9 +208,10 @@ local function siteData(d)
 end
 
 function ns.MigrateSite(db)
-    local pub = siteData(db)
+    local sessions = type(db.sessions) == "table" and db.sessions or {}
+    local pub = siteData(db, sessions)
     for _, g in pairs(type(db.guildData) == "table" and type(db.guildData.parked) == "table" and db.guildData.parked or {}) do
-        if type(g) == "table" and type(g.data) == "table" then siteData(g.data) end
+        if type(g) == "table" and type(g.data) == "table" then siteData(g.data, sessions) end
     end
     if type(db.bis) == "table" then db.bis.guild = nil end
     db.exported = nil
@@ -290,7 +326,7 @@ ns.MIGRATIONS = {
     -- 13 (F-328, D-243): Dire Maul is three dungeons, one per wing: what was saved under its old key "dire" goes to them
     function(db) ns.MigrateSplitDungeon(db, "dire", "Dire Maul", true) end,
     -- 14 (F-371, D-282): the last of the removed website goes. What was pasted from it stays as the addon's own: its standings as the
-    -- carry of the points, its loot prio as own entries; the alt list as it is. Export marks and the pasted guild wishes go.
+    -- start standing of the points, its loot prio as own entries; the alt list as it is. Export marks and the pasted guild wishes go.
     function(db) ns.MigrateSite(db) end,
 }
 

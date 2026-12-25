@@ -1,6 +1,6 @@
 -- Amisia alts: which character is the alt of which main, set by an officer with /amisia twinks <Twink> = <Main> (D-282). Counting
 -- per player goes through ns.MainOf / ns.SameMain; soft-reserves, bench and late marks stay per character.
--- Stored in AmisiaDB.alts = { at, by, n, list = { { alt, main } } }; never sent.
+-- Stored in AmisiaDB.alts = { at, by, n, list = { { alt, main } } }; the officers of the guild keep it alike (PointsBook.lua, D-283).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -97,6 +97,7 @@ function ns.SetAlt(alt, main)
     if #list >= MAX_ALTS then return nil, L["Die Twink-Liste ist voll."] end
     local e = { alt = alt, main = main }
     list[#list + 1] = e
+    ns.PointsBook.NoteAlt(alt, main)
     save(list)
     return e
 end
@@ -105,13 +106,36 @@ end
 function ns.ClearAlt(name)
     local e = AmisiaDB and ns.AltEntry(name)
     if not e then return false end
+    ns.PointsBook.NoteAlt(e.alt, "")
     save((without(e.alt:lower())))
     return true
 end
 
 function ns.ClearAlts()
+    local a = stored()
+    for _, e in ipairs(a and a.list or {}) do if type(e) == "table" and type(e.alt) == "string" then ns.PointsBook.NoteAlt(e.alt, "") end end
     if AmisiaDB then AmisiaDB.alts = nil end
     ns.Fire("ALTS")
+end
+
+-- The guild's alts from the points book ([lower alt] = { alt, main }) into the list; alts of other guilds stay. An alt of an alt counts for the
+-- top one, a loop for nobody: the same at every officer.
+function ns.AltsFromBook(book)
+    if not AmisiaDB then return end
+    local a, list = stored(), {}
+    for _, e in ipairs(a and a.list or {}) do
+        if type(e) == "table" and type(e.alt) == "string" and type(e.main) == "string" and not book[e.alt:lower()] then list[#list + 1] = e end
+    end
+    for _, low in ipairs(ns.SortedKeys(book)) do
+        local e, main, steps = book[low], book[low].main, 0
+        while main ~= "" and steps < 6 do
+            local up = book[main:lower()]
+            if not up or up.main == "" then break end
+            main, steps = up.main, steps + 1
+        end
+        if main ~= "" and steps < 6 and main:lower() ~= low then list[#list + 1] = { alt = e.alt, main = main } end
+    end
+    save(list)
 end
 
 -- { n } or nil without a list.

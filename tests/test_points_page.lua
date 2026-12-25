@@ -45,7 +45,7 @@ assert(rows[1].sel:IsShown() and not rows[2].sel:IsShown() and not rows[3].sel:I
 -- the history of a main: a click on the row
 rows[2]:Click()
 assert(has(f.detail.fs:GetText(), "Fraktur: 80 DKP") and has(f.detail.fs:GetText(), "Twinks: Kimtwink"), f.detail.fs:GetText())
-assert(has(f.detail.fs:GetText(), "Übertrag aus älteren Raids"))
+assert(has(f.detail.fs:GetText(), "Startstand"))
 
 -- a correction: without a reason refused, with one booked
 f.who:SetValue("Fraktur")
@@ -102,7 +102,7 @@ rows = shown()
 assert(#rows == 3, "the officers show the list")
 assert(not f.book:IsShown() and not f.who:IsShown() and not f.clear:IsShown(), "no correction for raiders")
 rows[1]:Click()
-assert(has(f.detail.fs:GetText(), "Vuloo: EP 500") and not has(f.detail.fs:GetText(), "Übertrag"), "the standing, no history: " .. f.detail.fs:GetText())
+assert(has(f.detail.fs:GetText(), "Vuloo: EP 500") and not has(f.detail.fs:GetText(), "Startstand"), "the standing, no history: " .. f.detail.fs:GetText())
 share.cfg.pub = 0
 NS.Refresh()
 rows = shown()
