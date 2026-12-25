@@ -4,7 +4,6 @@ ns.Load(function()
 local L = ns.NewLocale("enUS")
 if not L then return end
 
-
 -- Core/SelfTest.lua
 L["<geheim>"] = "<secret>"
 L["Tabelle(%d)"] = "table(%d)"
@@ -490,8 +489,6 @@ L["mit debugstack"] = "with debugstack"
 L["ohne debugstack"] = "without debugstack"
 L["keine Uhr: /amisia leistung kann nicht messen"] = "no clock: /amisia performance cannot measure"
 
-
-L["Annehmen"] = "Accept"
 L["[kurz] [wegpunkt] [kalender [schreiben]] [gruppe] [daten] [position [kampf]]"] = "[short] [waypoint] [calendar [write]] [group] [data] [position [combat]]"
 L["Der Positionstest gehört zum Modul Dungeons & Raids. Schalte es in den Einstellungen ein."] = "The position test belongs to the module Dungeons & Raids. Switch it on in the settings."
 L["prüft den Client, Bericht zum Kopieren (kurz: nur Probleme im Chat; kalender: die Kalender-Prüfung; kalender schreiben: die Schreibprüfung, schreibt in den Kalender; gruppe: Einladen, Raid-IDs, Buffs, Haltbarkeit, Verzauberungen; daten: NPC-Namen, Quests und Modelle per Nummer; position: wie genau Amisia deinen Ort misst, 20 Sekunden)"] = "checks the client, report to copy (short: only problems in chat; calendar: the calendar check; calendar write: the write check, writes into the calendar; group: invites, raid IDs, buffs, durability, enchants; data: NPC names, quests and models by id; position: how precisely Amisia measures your place, 20 seconds)"

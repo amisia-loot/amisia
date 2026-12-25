@@ -77,18 +77,19 @@ assert(fr.lang:GetText() == "Deutsch" and fr.view:GetText() == "Offizier" and fr
 assert(fr.last:GetText():match("^%d%d:%d%d$"), "seen today: the time " .. fr.last:GetText())
 local _, ch = row("Chorf")
 assert(has(ch.ver:GetText(), "2.105.0") and has(ch.ver:GetText(), T.ORANGE), "older: orange " .. ch.ver:GetText())
-assert(ch.mods[1]:IsShown() and not ch.mods[2]:IsShown(), "only Ausrüstung")
+assert(ch.mods[1]:IsShown() and ch.mods[2]:IsShown() and not ch.mods[3]:IsShown(), "Ausrüstung, and Berufe in the core of 2.105.0 (F-370)")
 assert(ch.lang:GetText() == "Englisch" and ch.view:GetText() == "Raider")
 local _, an = row("Anna Bergmann")
 assert(an.lang:GetText() == "Französisch")
 local _, mo = row("Moe")
 assert(not mo.dot:IsShown(), "offline: no mark")
-assert(mo.mods[4]:IsShown() and not mo.mods[5]:IsShown(), "before 2.104.0 a g is every module of that time")
+assert(mo.mods[5]:IsShown() and not mo.mods[6]:IsShown(), "before 2.104.0 a g is every module of that time, Berufe among them")
 local _, me = row("Vuloo")
 assert(me.ver:GetText() == own and me.dot:IsShown())
 -- the own row: every module, Quests (no tab of its own, F-253) by its page's symbol, fourth
 assert(me.mods[4]:IsShown() and me.mods[4].texture == T.VERSIONS.MOD_ART.quests.file, "Quests fourth")
 assert(me.mods[5]:IsShown() and me.mods[5].texture == T.TAB_ICONS.characters.file, "Charaktere fifth (F-292)")
+assert(me.mods[6]:IsShown() and me.mods[6].texture == T.VERSIONS.MOD_ART.professions.file, "Berufe sixth (F-370)")
 assert(T.VERSIONS.COLS[3][1] == "mods" and 5 * T.VERSIONS.MOD_ICON + 4 * T.VERSIONS.MOD_GAP <= T.VERSIONS.COLS[3][3],
     "four symbols fit the column")
 -- the members without a hello: grey, "nichts gehört" (nobody asked yet)
@@ -163,7 +164,8 @@ STUB.tick(1.2)
 assert(NS.VersionsPageRows() ~= rows1, "a new hello: built again")
 assert(row("Lia").v == own and #f.list.items == 7, "Lia has Amisia now: " .. names())
 local _, li2 = row("Lia")
-assert(not li2.mods[1]:IsShown(), "Amisia without a module")
+-- a version from before 2.170.0 had the professions in its core
+assert(li2.mods[1]:IsShown() == (NS.CompareVersion(own, "2.170.0") < 0) and not li2.mods[2]:IsShown(), "Amisia without a module")
 assert(has(f.summary:GetText(), "6 mit Amisia"), f.summary:GetText())
 
 ---------------------------------------------------------------------------

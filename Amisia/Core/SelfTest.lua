@@ -1298,7 +1298,7 @@ local function sectionProfessions(R)
             if type(idx[i]) == "number" then
                 local name, _, rank, max, _, _, skill = call("GetProfessionInfo", idx[i])
                 parts[#parts + 1] = ("%s (%s) %s/%s"):format(show(name), show(skill), show(rank), show(max))
-                if Pr and type(skill) == "number" and not Pr.Key(skill) then unknown[#unknown + 1] = tostring(skill) end
+                if Pr and Pr.Key and type(skill) == "number" and not Pr.Key(skill) then unknown[#unknown + 1] = tostring(skill) end
             end
         end
         if #parts == 0 then return "WERT", L["keine"] end
@@ -1344,7 +1344,7 @@ local function sectionProfessions(R)
                 n = n + 1
                 sample = sample or spell
             end
-            parts[#parts + 1] = L["%s: Rang %s, %d bekannt"]:format(Pr and Pr.Name(skill) or tostring(skill),
+            parts[#parts + 1] = L["%s: Rang %s, %d bekannt"]:format(Pr and Pr.NameOf(skill) or tostring(skill),
                 show(type(st) == "table" and st.rank or nil), n)
         end
         table.sort(parts)
@@ -1377,7 +1377,7 @@ local function sectionProfessions(R)
         return "OK", L["%s: %d s über %s (Berufsfenster %s)"]:format(PCd.SpellName(spell), left, way,
             open and L["offen"] or L["zu"])
     end)
-    if Pr and Pr.Available() then
+    if Pr and Pr.Available and Pr.Available() then
         local d = ns.Data("PROFESSIONS")
         add(R, "WERT", L["Daten"], L["%d Berufe, Client %s, gebaut %s"]:format(#d.P, show(d.client), show(d.built)))
     else

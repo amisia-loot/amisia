@@ -1,0 +1,33 @@
+## Interface: 16001
+## Title: Amisia: Professions
+## Title-deDE: Amisia: Berufe
+## Notes: Amisia's profession module, WoW Forever only: your recipes and what you can learn, the cheapest route to 300, who in the guild can craft an item, guild orders, cooldowns, missing materials at vendors and the auction house. Needs Amisia.
+## Notes-deDE: Berufs-Modul von Amisia, nur WoW Forever: deine Rezepte und was du lernen kannst, der billigste Weg bis 300, wer in der Gilde ein Item herstellt, Gildenaufträge, Abklingzeiten, fehlende Materialien beim Händler und im Auktionshaus. Braucht Amisia.
+## Author: mrvulo
+## Version: 2.169.0
+## Category: VuloUI
+## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Professions
+## Dependencies: Amisia
+## OptionalDeps: Amisia_Gear, Amisia_Dungeons, Amisia_Talents, Amisia_Quests, Amisia_Characters
+## X-License: GPL-3.0
+
+Professions\Module.lua
+Locales\enUS_professions.lua
+Data\ProfessionData.lua
+Data\MageScrollData.lua
+Gear\Professions.lua
+Gear\ProfRoute.lua
+Gear\ProfStatus.lua
+Gear\ProfTrainers.lua
+Gear\Crafters.lua
+Gear\ProfCooldowns.lua
+Gear\ProfBound.lua
+Gear\GuildOrders.lua
+Gear\ProfFavor.lua
+Gear\ProfNeeds.lua
+Gear\AhPrices.lua
+Gear\MageScrolls.lua
+UI\MerchantList.lua
+UI\AuctionList.lua
+UI\Pages\Professions.lua
+UI\Pages\MageScrolls.lua

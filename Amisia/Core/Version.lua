@@ -68,11 +68,11 @@ local function ownKey()
 end
 
 -- The loaded parts (F-202, D-130; F-228, D-158): "r" the raid part (the core's since F-228, always there), then a letter per module: "g" Ausrüstung,
--- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187), "c" Charaktere (F-292; "rgdtqc" all). Before F-228 "g" stood for all three; before F-253 quests were part of "d".
+-- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187), "c" Charaktere (F-292), "p" Berufe (F-370, the core's before 2.170.0; "rgdtqcp" all). Before F-228 "g" stood for all three; before F-253 quests were part of "d".
 local function ownModules()
     return "r" .. (ns.HasModule("gear") and "g" or "") .. (ns.HasModule("dungeons") and "d" or "")
         .. (ns.HasModule("talents") and "t" or "") .. (ns.HasModule("quests") and "q" or "")
-        .. (ns.HasModule("characters") and "c" or "")
+        .. (ns.HasModule("characters") and "c" or "") .. (ns.HasModule("professions") and "p" or "")
 end
 ns.VersionModules = ownModules
 
@@ -444,15 +444,16 @@ function ns.VersionRows()
     return rows
 end
 
--- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests", "characters". No field (before F-202) is every module of that time; before F-228 "g" stood for all three.
-local MODULE_KEYS = { { "g", "gear" }, { "d", "dungeons" }, { "t", "talents" }, { "q", "quests" }, { "c", "characters", new = true } }
+-- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests", "characters", "professions". No field (before F-202) is every module of that time; before F-228 "g" stood for all three.
+local MODULE_KEYS = { { "g", "gear" }, { "d", "dungeons" }, { "t", "talents" }, { "q", "quests" }, { "c", "characters", new = true },
+    { "p", "professions", new = true, core = "2.170.0" } }   -- core: the core's before that version, so everyone had it
 function ns.VersionModuleKeys(r)
     local out = {}
     if type(r) ~= "table" or not r.v then return out end
     local m = r.m
     local all = m == nil or (m:find("g", 1, true) and ns.CompareVersion(r.v, "2.104.0") < 0)
     for _, k in ipairs(MODULE_KEYS) do
-        if (all and not k.new) or (m and m:find(k[1], 1, true)) then out[#out + 1] = k[2] end
+        if (all and not k.new) or (m and m:find(k[1], 1, true)) or (k.core and ns.CompareVersion(r.v, k.core) < 0) then out[#out + 1] = k[2] end
     end
     return out
 end

@@ -115,12 +115,7 @@ end
 
 function GO.What(o) return ("%dx %s"):format(o.n or 1, GO.ItemText(o)) end
 
-function GO.AgeText(at)
-    local s = math.max(0, now() - (tonumber(at) or now()))
-    if s < 3600 then return L["vor %d Min."]:format(math.max(1, math.floor(s / 60))) end
-    if s < 86400 then return L["vor %d Std."]:format(math.floor(s / 3600)) end
-    return L["vor %d Tagen"]:format(math.floor(s / 86400))
-end
+GO.AgeText = ns.AgeText
 
 -- Who of the own characters knows a recipe
 -- The own characters of this guild (the current one first), from the account's list.

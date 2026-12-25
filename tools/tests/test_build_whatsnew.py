@@ -108,7 +108,7 @@ def test_each_item_names_the_part_it_is_about():
     where = {fid: w for fid, _, _, w in items}
     assert where == {'F-020': 'dungeons', 'F-021': 'talents', 'F-022': 'forever', 'F-023': 'forever',
                      'F-024': 'gear', 'F-012': 'forever'}
-    assert bw.WHERE['raid'] == 'all' and bw.WHERE['professions'] == 'forever' and 'site' not in bw.WHERE
+    assert bw.WHERE['raid'] == 'all' and bw.WHERE['professions'] == 'professions' and 'site' not in bw.WHERE
 
 
 def test_lint_names_feat_notes_the_reader_drops():

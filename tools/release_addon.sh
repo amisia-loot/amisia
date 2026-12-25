@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REL="${AMISIA_RELEASE:-$HOME/addons/_release/Amisia}"
-FOLDERS=(Amisia Amisia_Gear Amisia_Dungeons Amisia_Talents Amisia_Quests Amisia_Characters)
+FOLDERS=(Amisia Amisia_Gear Amisia_Dungeons Amisia_Talents Amisia_Quests Amisia_Characters Amisia_Professions)
 cd "$ROOT"
 if ! git diff --quiet HEAD -- "${FOLDERS[@]}"; then
     echo "${FOLDERS[*]}: uncommitted changes; commit them first" >&2

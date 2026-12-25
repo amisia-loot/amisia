@@ -1506,22 +1506,7 @@ local function bankClosed()
 end
 ns.OnEvent("BANKFRAME_OPENED", bankOpened)
 ns.OnEvent("BANKFRAME_CLOSED", bankClosed)
-function ns.BankTabs()
-    local B = _G.C_Bank
-    local kind = Enum and Enum.BankType and Enum.BankType.Character
-    if type(B) ~= "table" or type(B.FetchPurchasedBankTabIDs) ~= "function" or kind == nil then return nil end
-    local ok, tabs = pcall(B.FetchPurchasedBankTabIDs, kind)
-    if not ok or type(tabs) ~= "table" then return nil end
-    local out = {}
-    for _, id in ipairs(tabs) do out[#out + 1] = id end
-    return out
-end
-
-local function banker(kind)
-    local E = Enum and Enum.PlayerInteractionType
-    return E and E.Banker ~= nil and ns.Plain(kind) == E.Banker
-end
-ns.IsBanker = banker
+local banker = ns.IsBanker
 ns.OnEvent("PLAYER_INTERACTION_MANAGER_FRAME_SHOW", function(kind)
     if banker(kind) then bankOpened() end
 end)

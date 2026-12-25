@@ -10,10 +10,10 @@ return {
 version="2.169.0",
 versions={
 {"2.169.0",{
-{"F-366","Berufsroute: Stationen, ein billigster Weg, eigene Vorräte, Lehrer auf der Karte","The levelling route plans one cheapest way and only what you can craft","forever"},
-{"F-369","Auktionshaus: fehlende Materialien mit Preisen","Missing materials and prices at the auction house, and a route that reckons with them","forever"},
-{"F-368","Fehlende Materialien am Händler, \"Gebraucht für\" im Tooltip","Missing materials at the vendor, and what you need an item for in its tooltip","forever"},
-{"F-367","Rezeptkarte sagt, was dir noch fehlt","The recipe card says whether you can learn it now or what is missing","forever"},
+{"F-366","Berufsroute: Stationen, ein billigster Weg, eigene Vorräte, Lehrer auf der Karte","The levelling route plans one cheapest way and only what you can craft","professions"},
+{"F-369","Auktionshaus: fehlende Materialien mit Preisen","Missing materials and prices at the auction house, and a route that reckons with them","professions"},
+{"F-368","Fehlende Materialien am Händler, \"Gebraucht für\" im Tooltip","Missing materials at the vendor, and what you need an item for in its tooltip","professions"},
+{"F-367","Rezeptkarte sagt, was dir noch fehlt","The recipe card says whether you can learn it now or what is missing","professions"},
 {"F-015","Vergaben, Vergabe-Dialog und Rückgängig","Items stand with their icon, name and quality colour in every list","all"},
 }},
 {"2.168.0",{

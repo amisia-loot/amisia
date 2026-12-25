@@ -4685,6 +4685,7 @@ weiter nur von `build.py questie`; `test_contracts.py` (`QUESTIE_READERS`) nennt
 ## D-158 Ein Modul je Reiter: Ausrüstung, Dungeons & Raids, Talente; Raid, Berufe, Gilde im Kern
 
 **Datum:** 2026-11-20
+**Geändert durch D-281 (2026-12-25):** Die Berufe sind ein eigenes Modul; Raid und Gilde bleiben im Kern.
 **Entscheidung:** Ändert D-130 (F-228, Spec `docs/specs/2026-11-20-module-reiter.md`). Amisia besteht aus vier Teilen,
 jeder ein Ordner mit seiner TOC, in dieser Lade-Reihenfolge (`tools/modules.py`, `PARTS`):
 - **Kern** `Amisia/` (alle drei Clients): alles von D-130 und dazu der ganze Raid-Teil (der Ordner `Amisia_Raid`
@@ -5335,7 +5336,7 @@ Namen, die der Client noch nicht kennt, kommen nach und nach (die Vorschau liest
 ## D-174 Rezepte: Frage beim Login und Weitergeben von Gehörtem erster Hand
 
 **Datum:** 2026-11-27
-**Entscheidung:** F-240 (Spec `docs/specs/2026-11-27-rezepte-abgleich.md`, `Amisia/Gear/Crafters.lua`). Ein Client,
+**Entscheidung:** F-240 (Spec `docs/specs/2026-11-27-rezepte-abgleich.md`, `Amisia_Professions/Gear/Crafters.lua`). Ein Client,
 der heute noch keinen Sender gehört hat, fragt 60-120 s nach dem Login einmal die Gilde (`PH`); jedes Mitglied, das
 teilt, antwortet 5-60 s später mit seinem `PV` per Flüstern und der Zahl der Hersteller, die es weitergeben kann
 (höchstens einmal je Fragendem in der Stunde, zehn Fragende in der Stunde). Danach holt der Fragende wie bisher, in
@@ -5368,7 +5369,7 @@ Amisia: der Client hat keine Schnittstelle für die Berufe anderer Spieler.
 ## D-175 Abklingzeit-Hinweise: nur eigene Charaktere, Banner und Ton nur beim gespielten
 
 **Datum:** 2026-11-28
-**Entscheidung:** F-241 (Spec `docs/specs/2026-11-28-abklingzeit-hinweise.md`, `Amisia/Gear/ProfCooldowns.lua`).
+**Entscheidung:** F-241 (Spec `docs/specs/2026-11-28-abklingzeit-hinweise.md`, `Amisia_Professions/Gear/ProfCooldowns.lua`).
 Wird eine eigene Abklingzeit (`PC.Own`: dieser Realm, diese Fraktion) während des Spiels bereit, sagt es der Chat;
 beim gespielten Charakter kommen ein Banner (`RaidNotice_AddMessage` am `RaidWarningFrame`, nichts geht an den
 Schlachtzug) und ein Ton dazu, bei einem Twink nur die Chatzeile. Gemeldet wird nur, was nach dem Laden des Addons
@@ -5405,7 +5406,7 @@ sachen aus punkt 3".
 ## D-177 Gebundene Materialien der Gilde: nur beim Aufheben gebundene Reagenzien, jeder Absender ersetzt sein Wort
 
 **Datum:** 2026-11-28
-**Entscheidung:** F-242 (Spec `docs/specs/2026-11-28-gebundene-materialien.md`, `Amisia/Gear/ProfBound.lua`).
+**Entscheidung:** F-242 (Spec `docs/specs/2026-11-28-gebundene-materialien.md`, `Amisia_Professions/Gear/ProfBound.lua`).
 Geteilt werden nur die Reagenzien der Berufsdaten, die das Spiel beim Aufheben bindet (`ItemSparse.Bonding = 1`,
 `ProfessionData` `BOP`, außerhalb der Lazy-Tabelle als `ns.PROF_BOP`), mit den Mengen der eigenen Charaktere dieser
 Gilde (der gespielte live, die anderen aus `prof.bags`; die Route zählt diese Items immer mit). Die Nachricht `PB`
@@ -7986,3 +7987,21 @@ Berufsroute (keine Auktionshauspreise, kein Abfragen).
 - **Route:** Händlerpreis vor Auktionshaus vor Schätzung. Neue Preise ändern die Kosten sofort, den Weg erst mit "Neu rechnen" (D-277). Alter des ältesten Preises steht dabei.
 - **Keine fremden Preise** (Netz, andere Addons, Gilde).
 **Durchgesetzt durch:** `tests/test_ah_prices.lua`.
+
+## D-281 Berufe als eigenes Modul "Amisia: Berufe", an ab Werk; ihre Namen und Ränge bleiben im Kern
+
+**Datum:** 2026-12-25
+**Entscheidung:** (F-370, Spec `docs/specs/2026-12-25-modul-berufe.md`; Nutzer im Sprachanruf: "Können wir bei Amisia Professions auch noch mal als extra Modul machen wie
+die anderen. Dass es modular ist.") Ändert D-158 und seinen Satz vom 2026-11-20, dass die Berufe immer im Kern sein sollen. Der siebte Teil ist **Berufe** `Amisia_Professions/`.
+- **Was hinzieht:** alles unter dem Reiter Berufe mit Daten und Texten: Rezepte, Route, Rezeptstand, Lehrer, Hersteller, Gildenaufträge, Abklingzeiten, gebundene Materialien,
+  Händlergunst, Materialbedarf, Auktionspreise, Schriftrollen und die Fenster an Händler und Auktionshaus.
+- **Was im Kern bleibt:** `Gear/ProfBase.lua` mit Namen, Symbolen, Fertigkeitslinien und eigenen Rängen. Mitgliederliste, Spieler-Tooltip, Charaktere, Quest-Bedingungen und
+  Verzauberungen lesen sie auch ohne das Modul. Weil `ns.Prof` damit immer da ist, prüft ein Aufrufer die Funktion oder `ns.HasModule("professions")`, nie `ns.Prof` allein
+  (`tools/modules.py` kennt den Besitzer jeder Funktion).
+- **An ab Werk,** wie Charaktere (D-219) und anders als die übrigen: die Berufe waren bei jedem da. Mit `DefaultState: disabled` wäre der Reiter mit dem Update überall
+  verschwunden, und der Gilde fehlten die Hersteller und Abklingzeiten all derer, die es nicht merken.
+- **Ohne das Modul** sendet und empfängt der Client nichts vom Rezept-Austausch, von Aufträgen und Abklingzeiten; die Seite Charaktere sagt, dass die Abklingzeiten das Modul
+  brauchen. `AmisiaDB.prof`, `crafters`, `orders` und `trainers` bleiben unverändert liegen.
+- **Versionsruf:** Buchstabe `p`. Ein Ruf von vor 2.170.0 nennt ihn nicht, hatte die Berufe aber im Kern: die Seite Amisia-Versionen zählt sie dort als vorhanden.
+- **Am PC:** nach dem Release einmal die Verknüpfung `Amisia_Professions` anlegen, dann WoW ganz neu starten.
+**Durchgesetzt durch:** `tools/tests/test_module_deps.py`, `tests/test_without_professions.lua`, `tests/test_module_load.lua`, `tests/test_modules.lua`, `tests/test_version.lua`.

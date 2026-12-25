@@ -77,8 +77,11 @@ local function marksOf(r)
         out[#out + 1] = { key = "lock", text = L["Raid-ID: %s"]:format(table.concat(parts, "; ")) }
     end
     local ready = {}
-    for _, l in ipairs(r.cds) do
-        if ns.ProfCooldowns.LeftOf(l.at) <= 0 then ready[#ready + 1] = l.label end
+    local PC = ns.ProfCooldowns   -- the module Berufe (F-370)
+    if PC then
+        for _, l in ipairs(r.cds) do
+            if PC.LeftOf(l.at) <= 0 then ready[#ready + 1] = l.label end
+        end
     end
     if #ready > 0 then out[#out + 1] = { key = "ready", text = L["Bereit: %s"]:format(table.concat(ready, ", ")) } end
     local n, first = C.MailSoon(r.e)
@@ -362,11 +365,16 @@ local function doings(r)
     for _, x in ipairs(r.ids or {}) do line(ns.RaidIDsName(x.m) .. " " .. ns.RaidIDText(x)) end
     if not r.ids then none(L["noch nicht bekannt"]) elseif #r.ids == 0 then none(L["alle frei"]) end
     head(L["Abklingzeiten"])
-    for _, l in ipairs(r.cds) do
-        local miss = ns.ProfCooldowns.MissingText(r.name, l.spell)
-        line(l.label .. " " .. ns.ProfCooldowns.TimeText(l.at) .. (miss and (" " .. GREY .. "(" .. miss .. ")|r") or ""))
+    local PC = ns.ProfCooldowns
+    if PC then
+        for _, l in ipairs(r.cds) do
+            local miss = PC.MissingText(r.name, l.spell)
+            line(l.label .. " " .. PC.TimeText(l.at) .. (miss and (" " .. GREY .. "(" .. miss .. ")|r") or ""))
+        end
+        if #r.cds == 0 then none(L["keine"]) end
+    else
+        none(L["braucht das Modul Berufe"])
     end
-    if #r.cds == 0 then none(L["keine"]) end
     head(L["Post"])
     local mail = C.Mail(r.e)
     for _, m in ipairs(mail) do line(mailText(m)) end

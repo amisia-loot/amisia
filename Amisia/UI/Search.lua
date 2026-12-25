@@ -202,8 +202,9 @@ local recipes, recipesData -- { { name, low, skill, spell, learn } }, the profes
 
 -- Every recipe by the client's spell name (no server question). Built from Search.ITEM_MIN characters on (only then may the profession data be built).
 local function recipeIndex()
+    if not ns.HasModule("professions") then return {} end
     local Pr = ns.Prof
-    if not Pr or not Pr.Available() then return {} end
+    if not Pr.Available() then return {} end
     local d = ns.Data("PROFESSIONS")
     if recipes and recipesData == d then return recipes end
     local out = {}
@@ -242,7 +243,7 @@ local function recipeHits(q)
     for i = 1, math.min(#found, M.RES_MAX) do
         local e = found[i]
         out[i] = { text = e.name,
-            tip = L["%s, ab Fertigkeit %d. Öffnet das Rezept auf der Seite Berufe."]:format(Pr.Name(e.skill), e.learn or 0),
+            tip = L["%s, ab Fertigkeit %d. Öffnet das Rezept auf der Seite Berufe."]:format(Pr.NameOf(e.skill), e.learn or 0),
             run = function() if ns.ShowRecipe then ns.ShowRecipe(e.skill, e.spell, e.name) end end }
     end
     return out
@@ -278,8 +279,9 @@ end
 local function professionHits(q)
     if #q < Search.ITEM_MIN then return {} end
     local page = ns.Panel and ns.Panel("professions")
+    if not page or not ns.Visible(page) or not ns.HasModule("professions") then return {} end
     local Pr = ns.Prof
-    if not page or not ns.Visible(page) or not Pr or not Pr.Available() then return {} end
+    if not Pr.Available() then return {} end
     local out = {}
     for _, skill in ipairs(Pr.Skills()) do
         if #out >= M.RES_MAX then break end

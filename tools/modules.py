@@ -19,23 +19,24 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PARTS = ('core', 'gear', 'dungeons', 'talents', 'quests', 'characters')
+PARTS = ('core', 'gear', 'dungeons', 'talents', 'quests', 'characters', 'professions')
 # the order in which the client loads the parts and their bodies run (the core, then the modules)
 ORDER = {m: i for i, m in enumerate(PARTS)}
 # the addon folder of each part, with its TOC <folder>.toc at its root
 FOLDERS = {'core': 'Amisia', 'gear': 'Amisia_Gear', 'dungeons': 'Amisia_Dungeons', 'talents': 'Amisia_Talents',
-           'quests': 'Amisia_Quests', 'characters': 'Amisia_Characters'}
+           'quests': 'Amisia_Quests', 'characters': 'Amisia_Characters', 'professions': 'Amisia_Professions'}
 # the modules another module needs (its TOC's ## Dependencies besides the core, F-253, D-187): the client loads
 # it only with them, so it may use their code without a guard
 DEPENDS = {'quests': ('dungeons',)}
 # the first file of each part's TOC: the core's makes the namespace (_G.AmisiaCore), a module's points
 # its own at it (Gear/Module.lua etc., F-202, D-130)
 FIRST_FILE = {'core': 'Locales/Locale.lua', 'gear': 'Gear/Module.lua', 'dungeons': 'Dungeons/Module.lua',
-              'talents': 'Talents/Module.lua', 'quests': 'Quests/Module.lua', 'characters': 'Characters/Module.lua'}
+              'talents': 'Talents/Module.lua', 'quests': 'Quests/Module.lua', 'characters': 'Characters/Module.lua',
+              'professions': 'Professions/Module.lua'}
 # where each generated Data/* file stands (tools/build_*.py write there, F-228, D-158): data more than one
 # part reads is the core's (Forever only, behind its camelot mark)
 DATA_HOME = {
-    'GearData.lua': 'core', 'DungeonData.lua': 'core', 'ProfessionData.lua': 'core', 'MageScrollData.lua': 'core',
+    'GearData.lua': 'core', 'DungeonData.lua': 'core', 'ProfessionData.lua': 'professions', 'MageScrollData.lua': 'professions',   # F-370, D-281
     'ScanDone.lua': 'core', 'FindsDone.lua': 'core', 'ScanLists.lua': 'core', 'ScanNames.lua': 'core', 'RaidCheckData.lua': 'core',
     'RaidBuffData.lua': 'core', 'GearWeights.lua': 'core',
     'BisData.lua': 'core', 'DungeonQuestData.lua': 'core',   # dungeon facts, drop stock, quests: core and modules read them

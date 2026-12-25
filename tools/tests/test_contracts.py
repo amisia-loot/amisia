@@ -832,7 +832,7 @@ def test_every_decision_says_how_it_is_kept():
 
 def test_every_test_the_decisions_name_exists():
     text = read(DECISIONS)
-    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia_Characters)/[\w./-]+?)(?:::(\w+))?`', text)
+    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia_Characters|Amisia_Professions)/[\w./-]+?)(?:::(\w+))?`', text)
     assert named
     for path, func in named:
         full = os.path.join(ROOT, path)

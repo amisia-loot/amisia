@@ -276,7 +276,7 @@ local function buildRow(row)
     -- the modules: the symbols of their tabs, side by side
     local mx = colOf("mods")[2]
     row.mods = {}
-    for i = 1, 5 do
+    for i = 1, #ns.MODULE_ADDONS do
         local t = row:CreateTexture(nil, "ARTWORK")
         t:SetSize(V.MOD_ICON, V.MOD_ICON)
         t:SetPoint("LEFT", mx + (i - 1) * (V.MOD_ICON + V.MOD_GAP), 0)

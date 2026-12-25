@@ -233,7 +233,7 @@ function S.members()
         [164] = { r = 300, m = 300, l = list(140) }, [186] = { r = 285, m = 300, l = list(9) } } }
     c["Bob Eisherz"] = { via = "Bob Eisherz", self = true, seen = D - 1, p = {
         [202] = { r = 180, m = 225, l = list(40) }, [197] = { r = 60, m = 75, l = list(15) }, [185] = { r = 30, m = 75, l = list(4) } } }
-    NS.Crafters.Changed()
+    if NS.Crafters then NS.Crafters.Changed() end   -- the module Berufe (F-370)
     STUB.fire("GUILD_ROSTER_UPDATE")
     STUB.tick(11)
 end
@@ -826,7 +826,7 @@ end
 
 -- Further states of pages, shot after the pages themselves (in every view the page shows in):
 -- { page, name, open = fn() } opens the page in that state through its public entry point; module =
--- "gear", "dungeons", "talents", "quests" or "characters" marks a state of a core page that needs that module
+-- "gear", "dungeons", "talents", "quests", "characters" or "professions" marks a state of a core page that needs that module
 -- (tests/module_scene.lua, F-202, F-228).
 S.STATES = {
     { page = "gear", name = "gear-here", open = function() NS.ShowGear("here") end },
@@ -1770,7 +1770,7 @@ S.WINDOWS = {
 local WINDOW_MODULE = {
     gearframe = "gear", weightsframe = "gear", weightspaste = "gear", talentframe = "talents", runtimer = "dungeons", routebar = "dungeons",
     questitems = "quests", queststart = "quests", targetwin = "dungeons", dungeonbar = "dungeons", dungeonmap = "dungeons",
-    charlink = "characters",
+    charlink = "characters", orderdialog = "professions", merchantlist = "professions", auctionlist = "professions",
 }
 for _, w in ipairs(S.WINDOWS) do
     w.module = WINDOW_MODULE[w.key:match("^[^-]+")] or "core"

@@ -7,10 +7,10 @@
 - Features and their status: `docs/FEATURES.md`; larger features get a spec in `docs/specs` first (README
   there). After a release relay the test list; record results with `build.py tested F-xxx`; game errors:
   `build.py errors`.
-- Folders: the WoW Forever addon in six addons (F-202, D-130; F-228, D-158; F-253, D-187; F-292, D-219), each with its TOC at its root and
-  copied by the release: `Amisia/` the core (with Raid, Berufe, Gilde, the collecting, the item library and the
+- Folders: the WoW Forever addon in seven addons (F-202, D-130; F-228, D-158; F-253, D-187; F-292, D-219; F-370, D-281), each with its TOC at its root and
+  copied by the release: `Amisia/` the core (with Raid, Gilde, the collecting, the item library and the
   data several parts read), and one module per tab, Forever only: `Amisia_Gear/` Ausrüstung, `Amisia_Dungeons/`
-  Dungeons & Raids, `Amisia_Talents/` Talente, `Amisia_Characters/` Charaktere (own characters, on by default), and
+  Dungeons & Raids, `Amisia_Talents/` Talente, `Amisia_Characters/` Charaktere (own characters, on by default), `Amisia_Professions/` Berufe (on by default), and
   `Amisia_Quests/` Quests (needs Dungeons & Raids, off by default);
   a file's folder says its part, `tools/modules.py` `DATA_HOME` where
   each generated `Data/*` stands;

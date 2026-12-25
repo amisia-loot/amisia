@@ -4,7 +4,6 @@ ns.Load(function()
 local L = ns.NewLocale("enUS")
 if not L then return end
 
-
 -- Raid/Awards.lua
 L["Vergabe nicht mehr vorhanden."] = "Award no longer exists."
 L["Keine Aufnahme: Vergaben werden nur in einer Raidinstanz mit Raidgruppe gespeichert."] = "Not recording: awards are only saved in a raid instance with a raid group."

@@ -131,8 +131,10 @@ end
 
 local function cdLines()
     local out = {}
+    local PC = ns.ProfCooldowns   -- the module Berufe (F-370)
+    if not PC then return out end
     for _, r in ipairs(C.All()) do
-        for _, l in ipairs(r.cds) do out[#out + 1] = { row = r, line = l, left = ns.ProfCooldowns.LeftOf(l.at) } end
+        for _, l in ipairs(r.cds) do out[#out + 1] = { row = r, line = l, left = PC.LeftOf(l.at) } end
     end
     -- the ready ones first, then the next
     table.sort(out, function(a, b)
@@ -146,13 +148,13 @@ end
 local function buildCd(row)
     W.Cells(row, S.CD_COLS)
     row:SetScript("OnEnter", function(self)
-        local e = self.item
-        if not e then return end
+        local e, PC = self.item, ns.ProfCooldowns
+        if not e or not PC then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:AddLine(e.line.label, 1, 0.82, 0)
         GameTooltip:AddLine(C.NameText(e.row), 1, 1, 1)
-        GameTooltip:AddLine(ns.ProfCooldowns.TimeText(e.line.at), 0.85, 0.85, 0.85)
-        local miss = ns.ProfCooldowns.MissingText(e.row.name, e.line.spell)
+        GameTooltip:AddLine(PC.TimeText(e.line.at), 0.85, 0.85, 0.85)
+        local miss = PC.MissingText(e.row.name, e.line.spell)
         if miss then GameTooltip:AddLine(miss, 0.88, 0.64, 0.27, true) end
         GameTooltip:AddLine(L["Klick: Einzelheiten des Charakters"], 0.6, 0.6, 0.6)
         GameTooltip:Show()
@@ -164,8 +166,10 @@ end
 local function fillCd(row, e)
     row.who:SetText(C.NameText(e.row))
     row.what:SetText(e.line.label)
-    local miss = ns.ProfCooldowns.MissingText(e.row.name, e.line.spell)
-    row.when:SetText(ns.ProfCooldowns.TimeText(e.line.at) .. (miss and (" " .. GREY .. miss .. "|r") or ""))
+    local PC = ns.ProfCooldowns
+    if not PC then return end
+    local miss = PC.MissingText(e.row.name, e.line.spell)
+    row.when:SetText(PC.TimeText(e.line.at) .. (miss and (" " .. GREY .. miss .. "|r") or ""))
 end
 
 local function turn(by)
@@ -224,7 +228,8 @@ local function build(parent)
     v.list = v:List(S.CD_ROWS, S.CD_H, buildCd, fillCd, { fill = true })
     v.none = W.Text(v, T.FONT.hint, T.PAGE_W - 2 * T.LAYOUT.TEXT_X, true)
     v.none:SetPoint("TOPLEFT", T.LAYOUT.TEXT_X, v.listTop - 8)
-    v.none:SetText(L["Keine bekannt. Amisia liest sie beim Login und wenn du dein Berufsfenster öffnest."])
+    v.none:SetText(ns.HasModule("professions") and L["Keine bekannt. Amisia liest sie beim Login und wenn du dein Berufsfenster öffnest."]
+        or L["Die Abklingzeiten brauchen das Modul Berufe (Einstellungen > Module)."])
     W.FollowWidth(f, function() if page:IsVisible() then ns.RefreshSoon() end end)
     return f
 end

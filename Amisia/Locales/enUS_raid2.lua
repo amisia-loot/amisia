@@ -4,7 +4,6 @@ ns.Load(function()
 local L = ns.NewLocale("enUS")
 if not L then return end
 
-
 -- Raid/Bench.lua
 L["heute, %s"] = "today, %s"
 L["%s ist im Raid."] = "%s is in the raid."

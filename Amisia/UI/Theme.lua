@@ -315,9 +315,9 @@ T.VERSIONS = {
     DOT = 12, DOT_X = 4,                           -- the online mark (the friends list's), from the row's left edge
     ONLINE_ICON = "Interface\\FriendsFrame\\StatusIcon-Online",
     MOD_ICON = 12, MOD_GAP = 2,                    -- a module's symbol and the room between two
-    MOD_ART = { quests = own("quests") },          -- a module without a tab of its own
+    MOD_ART = { quests = own("quests"), professions = own("tab_prof") },   -- a module without a tab of its own, or with a tab of another key
     -- the columns: key, x, width on the list (the name's text starts at NAME_X, after the mark)
-    COLS = { { "name", 20, 136 }, { "ver", 160, 50 }, { "mods", 212, 68 }, { "lang", 284, 74 }, { "view", 362, 70 },
+    COLS = { { "name", 20, 136 }, { "ver", 160, 46 }, { "mods", 208, 82 }, { "lang", 292, 68 }, { "view", 362, 70 },
         { "where", 436, 44 }, { "last", 484, 100 } },
     VERSIONS = 3,                                  -- the summary names the most common versions, the rest as a count
 }

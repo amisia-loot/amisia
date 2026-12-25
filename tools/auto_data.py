@@ -131,11 +131,11 @@ PC_BRANCHES = ('auto/data-', SV_BRANCH, SRC_BRANCH)
 PC_GREEN = 'Prüfung grün'       # the commit subject of a green auto build says so
 RELEASE_DIR = os.environ.get('AMISIA_RELEASE') or os.path.expanduser('~/addons/_release/Amisia')   # tools/release_addon.sh
 PC_MARKER = '.amisia-commit'    # the commit the release folder holds (tools/release_addon.sh and step E write it)
-ADDON_FOLDERS = ('Amisia', 'Amisia_Gear', 'Amisia_Dungeons', 'Amisia_Talents', 'Amisia_Quests', 'Amisia_Characters')
+ADDON_FOLDERS = ('Amisia', 'Amisia_Gear', 'Amisia_Dungeons', 'Amisia_Talents', 'Amisia_Quests', 'Amisia_Characters', 'Amisia_Professions')
 KEEP_IN_RELEASE = ('.stfolder', '.stignore')
 TALENT_DATA = 'Amisia_Talents/Data/TalentData.lua'   # its build line names the client build (F-228: the module Talente's)
 SV_PATHS = ('Amisia/Data', 'Amisia_Gear/Data', 'Amisia_Dungeons/Data', 'Amisia_Talents/Data', 'Amisia_Quests/Data',
-            'Amisia_Characters/Data', 'tools')   # what a data build may change (F-228: every part's Data/; the site is gone, D-251)
+            'Amisia_Characters/Data', 'Amisia_Professions/Data', 'tools')   # what a data build may change (F-228: every part's Data/; the site is gone, D-251)
 # what "new" counts: (archive, key, label); key "a/*" sums the dicts under a (one per locale)
 SV_COUNTS = (
     ('tools/scan_archive.json', 'items', 'Items'),

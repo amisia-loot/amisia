@@ -5,6 +5,8 @@ local L = ns.NewLocale("enUS")
 if not L then return end
 
 -- Gear/Chars.lua
+L["Die Abklingzeiten brauchen das Modul Berufe (Einstellungen > Module)."] = "The cooldowns need the module Professions (Settings > Modules)."
+L["braucht das Modul Berufe"] = "needs the module Professions"
 L["%s (%d Briefe, der erste %s)"] = "%s (%d letters, the first %s)"
 L["%s (1 Brief, %s)"] = "%s (1 letter, %s)"
 L["Deine Charaktere im Item-Tooltip"] = "Your characters in the item tooltip"

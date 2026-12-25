@@ -48,10 +48,11 @@ return function(missing)
         end
     end
     -- the pages of the module that is not there are not registered; the core's and the others' are
-    local mine = { core = { "raids", "rolls", "awards", "softres", "lineup", "bank", "professions", "tools", "duels" },
+    local mine = { core = { "raids", "rolls", "awards", "softres", "lineup", "bank", "tools", "duels" },
                    gear = { "gear", "planner" }, dungeons = { "dungeons", "raidjournal", "map" },
                    talents = { "talents" }, quests = { "quests" },
-                   characters = { "characters", "charitems", "charlocks", "characcounts" } }
+                   characters = { "characters", "charitems", "charlocks", "characcounts" },
+                   professions = { "professions", "scrolls" } }
     for part, keys in pairs(mine) do
         for _, key in ipairs(keys) do
             if gone[part] then

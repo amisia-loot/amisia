@@ -362,8 +362,8 @@ end
 
 -- The recipe that makes an item in the profession of key ("tailoring"): skill line, spell, name.
 local function recipeOf(id, key)
+    if not ns.HasModule("professions") or not key or not ns.HasData("PROFESSIONS") then return nil end
     local Pr = ns.Prof
-    if not (Pr and key and ns.HasData("PROFESSIONS")) then return nil end
     for _, skill in ipairs(Pr.Skills()) do
         if Pr.Key(skill) == key then
             for _, r in ipairs(Pr.Recipes(skill)) do

@@ -196,8 +196,7 @@ end
 local function memberAge(s)
     local seen = tonumber(s.seen) or tonumber(s.at) or 0
     if s.live or time() - seen < 60 then return L["Stand: jetzt"] end
-    local GO = ns.GuildOrders
-    return L["Stand: %s"]:format(GO and GO.AgeText(seen) or "?")
+    return L["Stand: %s"]:format(ns.AgeText(seen))
 end
 
 local function itemLevelOf(id)
@@ -705,7 +704,7 @@ local function fillEnchRow(r, e)
     if goal then
         local who = E.Crafters(row)
         r.sub:SetText(T.GOLD_TEXT .. goal.name .. "|r" .. GREY .. " · " .. (goal.unknown and L["Reagenzien unbekannt"]
-            or #who > 0 and L["Können: %s"]:format(ns.Crafters.Text(who, 2)) or E.SourceText(row)) .. "|r")
+            or #who > 0 and ns.Crafters and L["Können: %s"]:format(ns.Crafters.Text(who, 2)) or E.SourceText(row)) .. "|r")
     elseif does then
         r.sub:SetText("|cffffffff" .. does .. "|r")
     else
@@ -722,7 +721,7 @@ local function fillEnchRow(r, e)
         r.gain:SetText(GREY .. (row.total and ns.UpgradePct(row.total) or ("%d"):format(math.ceil(row.score - 0.5))) .. "|r")
     end
     local s = row.sources[1]
-    local art = s.kind == "r" and ns.Prof and ns.Prof.ICONS and ns.Prof.ICONS[ns.Prof.Key(s.skill) or ""]
+    local art = s.kind == "r" and ns.Prof and ns.Prof.ICONS and ns.Prof.ICONS[ns.Prof.KeyOf(s.skill) or ""]
     if not setArt(r.src, art and { file = art, coords = PL.ICON_COORDS } or nil) then
         -- an enchantment that is an item: the item itself
         local tex = s.kind == "i" and DK.iconOf(s.id)

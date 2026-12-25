@@ -3,7 +3,7 @@
     python3 tools/curseforge.py versions             the CurseForge game versions of the TOC's clients
     python3 tools/curseforge.py upload [--dry-run]   dist/Amisia.zip (built by build.py release) as the TOC's version
 
-The zip holds the core and its modules, one top folder each (Amisia/, Amisia_Gear/, Amisia_Dungeons/, Amisia_Talents/, Amisia_Quests/, Amisia_Characters/,
+The zip holds the core and its modules, one top folder each (Amisia/, Amisia_Gear/, Amisia_Dungeons/, Amisia_Talents/, Amisia_Quests/, Amisia_Characters/, Amisia_Professions/,
 F-202, F-228, F-253, F-292); the
 CurseForge app installs all three, the gear module loads on WoW Forever only (its classic TOCs list no file).
 

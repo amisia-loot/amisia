@@ -382,6 +382,7 @@ local function ownEntry()
         rev = rev + 1
     end
     if d.gone then
+        if d.gone[me] then rev = rev + 1 end   -- back in the list at once (C.All keeps its rows until something changes)
         d.gone[me] = nil
         if next(d.gone) == nil then d.gone = nil end
     end
@@ -737,8 +738,10 @@ end
 
 function C.Ready(r)
     local n = 0
+    local PC = ns.ProfCooldowns   -- the module Berufe (F-370)
+    if not PC then return 0 end
     for _, l in ipairs(r.cds) do
-        if ns.ProfCooldowns.LeftOf(l.at) <= 0 then n = n + 1 end
+        if PC.LeftOf(l.at) <= 0 then n = n + 1 end
     end
     return n
 end

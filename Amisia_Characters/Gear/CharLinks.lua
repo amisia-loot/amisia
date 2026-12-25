@@ -339,9 +339,11 @@ function K.Rows(t)
                 if x[3] > t then r.ids[#r.ids + 1] = { m = x[1], d = x[2], r = x[3], k = x[4], t = x[5] } end
             end
         end
-        for _, x in ipairs(PC and numbers(rec.cds, "(%d+):(%d+)") or {}) do
-            local group = PC.Group(x[1])
-            if group then r.cds[#r.cds + 1] = { group = group, spell = x[1], label = PC.Label(x[1]), at = x[2] } end
+        if PC then
+            for _, x in ipairs(numbers(rec.cds, "(%d+):(%d+)")) do
+                local group = PC.Group(x[1])
+                if group then r.cds[#r.cds + 1] = { group = group, spell = x[1], label = PC.Label(x[1]), at = x[2] } end
+            end
         end
         table.sort(r.cds, function(x, y)
             if x.label ~= y.label then return x.label < y.label end

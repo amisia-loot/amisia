@@ -29,7 +29,7 @@ ns.FOREVER = ns.GAME == "forever"
 ns.GAME_NAMES = { forever = "WoW Forever", tbc = "TBC Anniversary", era = "Classic Era" }
 
 -- The modules (F-202, D-130; F-228, D-158): "gear" (Amisia_Gear), "dungeons" (Amisia_Dungeons), "talents" (Amisia_Talents), "quests"
--- (Amisia_Quests, F-253, D-187; needs Dungeons & Raids), "characters" (Amisia_Characters, F-292, D-219). A module's first file
+-- (Amisia_Quests, F-253, D-187; needs Dungeons & Raids), "characters" (Amisia_Characters, F-292, D-219), "professions" (Amisia_Professions, F-370, D-281). A module's first file
 -- (<Module>/Module.lua) marks it loaded in ns.MODULES (made by Locales/Locale.lua). The core uses a module's code only behind
 -- ns.HasModule or a symbol check, and modules each other the same way (tools/modules.py checks it): a missing module is simply
 -- missing, no error. Ask in a function, not while the files load: a module's mark comes with its files.

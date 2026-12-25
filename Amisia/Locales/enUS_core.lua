@@ -4,7 +4,6 @@ ns.Load(function()
 local L = ns.NewLocale("enUS")
 if not L then return end
 
-
 -- Core/Registry.lua
 L["Ausrüstung"] = "Gear"
 L["Gilde"] = "Guild"
@@ -23,8 +22,6 @@ L["Alle aufgezeichneten Raids, zum Ansehen, Ankreuzen und Löschen."] = "All rec
 L["Raids und Gildendaten als Text für die Website."] = "Raids and guild data as text for the website."
 L["Das beste Item je Platz und woher du es bekommst."] = "The best item for each slot and where to get it."
 L["Talente planen und mit deinen vergleichen."] = "Plan talents and compare them with yours."
-L["Rezepte, der Weg zum nächsten Skill und die Hersteller der Gilde."] = "Recipes, the way to the next skill and the guild's crafters."
-L["Die Schriftrollen der Magier und wo du sie findest."] = "The mages' scrolls and where to find them."
 L["Was dir jeder Dungeon bringt: Bosse, Beute und Quests."] = "What each dungeon gives you: bosses, loot and quests."
 L["Bosse und Beute der Raids, mit deinen Upgrades."] = "The raids' bosses and loot, with your upgrades."
 L["Deine Quests mit dem nächsten Schritt und der Belohnung."] = "Your quests with the next step and the reward."
@@ -863,7 +860,6 @@ L["Würfel-Texte"] = "Roll texts"
 L["%d von %d%s"] = "%d of %d%s"
 L["; fehlen: %s"] = "; missing: %s"
 L["Stufe %d"] = "Level %d"
-L["Stufe %d##Rang"] = "Tier %d"
 L["Arkanes Verständnis"] = "Comprehension"
 L["Rang %s / %s, Talisman-Zauber %s, %d Schriftrollen in den Daten"] = "rank %s / %s, charm spell %s, %d scrolls in the data"
 L[" (alt)"] = " (old)"
@@ -995,6 +991,7 @@ L["Quests##Modul"] = "Quests"
 L["braucht %s"] = "needs %s"
 L["Das Modul Amisia: Quests (Ordner Amisia_Quests, nur WoW Forever): die Seite Quests mit allen Quests der Welt, die Questgegenstände zum Aufräumen und der Quest-Start. Braucht Dungeons & Raids; dessen Dungeon-Quests gehen auch ohne. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."] = "The module Amisia: Quests (folder Amisia_Quests, WoW Forever only): the page Quests with every quest of the world, the quest items to clean up and the quest start. Needs Dungeons & Raids; its dungeon quests work without it. Switches the addon on or off for this character; applies after a reload."
 L["Das Modul Amisia: Charaktere (Ordner Amisia_Characters, nur WoW Forever): alle deine Charaktere auf einer Seite, wer welches Item hat, Raid-IDs und Abklingzeiten. Ausgeschaltet merkt sich Amisia nichts Neues mehr; was schon gespeichert ist, bleibt. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."] = "The module Amisia: Characters (folder Amisia_Characters, WoW Forever only): all your characters on one page, who has which item, raid IDs and cooldowns. Switched off, Amisia remembers nothing new; what is saved stays. Switches the addon on or off for this character; applies after a reload."
+L["Das Modul Amisia: Berufe (Ordner Amisia_Professions, nur WoW Forever): Rezepte, der Weg bis 300, Hersteller und Aufträge der Gilde, Abklingzeiten, Schriftrollen, fehlende Materialien am Händler und im Auktionshaus. Ausgeschaltet sieht die Gilde deine Rezepte und Abklingzeiten nicht mehr; was schon gespeichert ist, bleibt. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."] = "The module Amisia: Professions (folder Amisia_Professions, WoW Forever only): recipes, the way to 300, the guild's crafters and orders, cooldowns, scrolls, missing materials at vendors and the auction house. While it is off the guild no longer sees your recipes and cooldowns; what is saved stays. Switches the addon on or off for this character; takes effect after reloading."
 L["Der Ordner %s stammt von einer älteren Amisia-Version und wird nicht mehr gebraucht: bitte ihn im AddOns-Ordner löschen."] = "The folder %s is from an older Amisia version and no longer needed: please delete it from the AddOns folder."
 L["Es fehlen Amisia-Module: %s. Bitte alle Amisia-Ordner aus demselben Download installieren (/amisia module)."] = "Amisia modules are missing: %s. Please install all Amisia folders from the same download (/amisia modules)."
 L["Das Modul %s hat Version %s, der Kern %s. Bitte alle Amisia-Ordner aus demselben Download installieren."] = "The module %s has version %s, the core %s. Please install all Amisia folders from the same download."

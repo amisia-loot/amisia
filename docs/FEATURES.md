@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-370 Berufe als eigenes Modul
+- Version: 2.170.0
+- Status: gebaut
+- Prüfung: Wenn du nach dem Update den Reiter Berufe öffnest, dann ist alles da wie vorher: Rezepte, Route, Hersteller der Gilde, Aufträge, Abklingzeiten und Schriftrollen.
+- Prüfung: Wenn du unter Einstellungen > Allgemein > Module "Berufe" ausschaltest und neu lädst, dann fehlt der Reiter Berufe, und es kommt keine Fehlermeldung.
+- Prüfung: Wenn das Modul aus ist und du Gilde > Mitglieder oder den Reiter Charaktere öffnest, dann stehen die Berufe mit ihren Symbolen weiter da.
+- Prüfung: Wenn du das Modul wieder einschaltest und neu lädst, dann sind Einkaufsliste, bekannte Rezepte und Hersteller der Gilde wieder da.
+- Notiz: Spec `docs/specs/2026-12-25-modul-berufe.md`, DECISIONS D-281. An ab Werk. Neuer Ordner `Amisia_Professions`: am PC einmal die Verknüpfung anlegen und WoW ganz neu starten.
+
 ### F-369 Auktionshaus: fehlende Materialien mit Preisen
 - Version: 2.169.0
 - Status: gebaut

@@ -56,7 +56,7 @@ def test_every_file_has_a_part():
     by = modules.files_by_module()
     assert sum(len(v) for v in by.values()) == sum(1 for n, _, _ in modules.toc_entries() if n.endswith('.lua'))
     assert len(by['core']) > 80 and len(by['gear']) > 15 and len(by['dungeons']) > 20 and len(by['talents']) >= 4
-    assert len(by['quests']) >= 7 and len(by['characters']) >= 7
+    assert len(by['quests']) >= 7 and len(by['characters']) >= 7 and len(by['professions']) >= 17
     # a path stands in one folder only (module_of and the tests' ADDON_FILE find a file by it)
     seen = {}
     for name, _, module in modules.toc_entries():
@@ -145,19 +145,24 @@ def test_a_module_uses_what_it_needs():
 
 
 def test_the_characters_are_on_from_the_start():
-    # D-219: Charaktere needs the core only and is the one module without "## DefaultState: disabled" (it is of use
-    # only when it writes along from the first login on); the others are off on a fresh install (D-158)
+    # D-219, D-281: Charaktere (of use only when it writes along from the first login on) and Berufe (everyone had them before
+    # they were a module) need the core only and have no "## DefaultState: disabled"; the others are off on a fresh install (D-158)
     for module in modules.MODULES:
         with open(modules.toc_path(module), encoding='utf-8') as fh:
             toc = fh.read()
-        assert ('## DefaultState: disabled' in toc) == (module not in ('core', 'characters')), module
-    with open(modules.toc_path('characters'), encoding='utf-8') as fh:
-        assert '## Dependencies: Amisia\n' in fh.read()
+        assert ('## DefaultState: disabled' in toc) == (module not in ('core', 'characters', 'professions')), module
+    for module in ('characters', 'professions'):
+        with open(modules.toc_path(module), encoding='utf-8') as fh:
+            assert '## Dependencies: Amisia\n' in fh.read()
+    # ns.Prof is the core's (Gear/ProfBase.lua), what the module adds to it is not
+    files = modules.read_files()
+    own = modules.owners(files)
+    assert own[('Prof',)] == 'core' and own[('Prof', 'Recipe')] == 'professions' and ('Prof', 'NameOf') not in own
     assert bad('local function f() return ns.DungeonKey(1) end', 'Characters/Test.lua', 'characters')
 
 
 def test_nothing_of_a_later_part_while_the_files_load():
-    # the bodies run core, gear, dungeons, talents, quests, characters (F-202, F-228, F-253, F-292): a body reads no symbol of a later part,
+    # the bodies run core, gear, dungeons, talents, quests, characters, professions (F-202, F-228, F-253, F-292, F-370): a body reads no symbol of a later part,
     # even guarded; inside a function it may
     assert bad('local Bis = ns.Bis')
     assert bad('local c = ns.DungeonKey and ns.DungeonKey()', 'Gear/Test.lua', 'gear')

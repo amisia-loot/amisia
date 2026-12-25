@@ -366,7 +366,7 @@ local function needs(row, used)
                 return { { s.id, 1 } }
             end
             item = item or s.id
-        elseif not list and ns.Prof then
+        elseif not list and ns.Prof and ns.Prof.Reagents then
             list = ns.Prof.Reagents(s.id)
         end
     end
@@ -408,8 +408,9 @@ end
 
 -- The rank a recipe needs: the profession data's own (a recipe learned from an item says 1 in the client's skill table), else the source's.
 local function rankOf(s)
-    local r = ns.Prof and ns.Prof.Recipe(s.id)
-    return math.max(s.level, r and ns.Prof.LearnRank(r) or 0)
+    local Pr = ns.Prof
+    local r = Pr and Pr.Recipe and Pr.Recipe(s.id)
+    return math.max(s.level, r and Pr.LearnRank and Pr.LearnRank(r) or 0)
 end
 
 -- Who of the guild can make a row's enchantment (the crafters of its first recipe).
@@ -434,7 +435,7 @@ function E.SourceText(row)
     local s = row.sources[1]
     local text
     if s.kind == "r" then
-        text = ("%s %d"):format(ns.Prof and ns.Prof.Name(s.skill) or "?", rankOf(s))
+        text = ("%s %d"):format(ns.Prof and ns.Prof.NameOf(s.skill) or "?", rankOf(s))
     else
         text = L["Gegenstand"]
     end
@@ -465,12 +466,12 @@ function E.Tooltip(owner, row, hint)
     for _, s in ipairs(row.sources) do
         GameTooltip:AddLine(" ")
         if s.kind == "r" then
-            GameTooltip:AddLine(L["Rezept: %s %d"]:format(Pr and Pr.Name(s.skill) or "?", rankOf(s)), 1, 0.82, 0)
-            local r = Pr and Pr.Recipe(s.id)
-            for _, src in ipairs(r and Pr.Sources(r) or {}) do
+            GameTooltip:AddLine(L["Rezept: %s %d"]:format(Pr and Pr.NameOf(s.skill) or "?", rankOf(s)), 1, 0.82, 0)
+            local r = Pr and Pr.Recipe and Pr.Recipe(s.id)
+            for _, src in ipairs(r and Pr.Sources and Pr.Sources(r) or {}) do
                 GameTooltip:AddLine("  " .. src.text, 0.85, 0.85, 0.85, true)
             end
-            for _, g in ipairs(Pr and Pr.Reagents(s.id) or {}) do
+            for _, g in ipairs(Pr and Pr.Reagents and Pr.Reagents(s.id) or {}) do
                 local have = Pr.Count(g[1])
                 local c = have >= g[2] and GREEN or GREY
                 local f = C_Item and C_Item.GetItemIconByID
@@ -479,13 +480,13 @@ function E.Tooltip(owner, row, hint)
                     ("%d/%d"):format(have, g[2]), 1, 1, 1, c[1], c[2], c[3])
             end
             local who = Cr and Cr.ForSpell(s.id) or {}
-            if #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
+            if Cr and #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
         else
             GameTooltip:AddLine(L["Gegenstand: %s"]:format(itemName(s.id) or ("#" .. s.id)), 1, 0.82, 0)
             if s.level > 1 then GameTooltip:AddLine("  " .. L["Mindeststufe %d"]:format(s.level), 0.85, 0.85, 0.85) end
             if Pr then GameTooltip:AddLine("  " .. L["in der Tasche: %d"]:format(Pr.Count(s.id)), 0.85, 0.85, 0.85) end
             local who = Cr and Cr.ForItem(s.id) or {}
-            if #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
+            if Cr and #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
         end
     end
     if hint then
@@ -514,8 +515,8 @@ function E.Click(row)
     local Pr = ns.Prof
     for _, src in ipairs(row.sources) do
         if src.kind == "r" and Pr then
-            local r = Pr.Recipe(src.id)
-            for _, p in ipairs(r and Pr.Sources(r) or {}) do
+            local r = Pr.Recipe and Pr.Recipe(src.id)
+            for _, p in ipairs(r and Pr.Sources and Pr.Sources(r) or {}) do
                 if p.point and ns.MapSetPoint then
                     local ok, why = ns.MapSetPoint(p.point, p.text)
                     if not ok and why then ns.msg(why) end

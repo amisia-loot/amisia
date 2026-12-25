@@ -240,8 +240,8 @@ def test_empty_file_is_valid():
 def test_shipped_file_is_in_the_toc_and_compact():
     with open(modules.data_toc('ProfessionData.lua'), encoding='utf-8') as fh:
         toc = fh.read()
-    # the core's on Forever only (F-228)
-    assert re.search(r'^Data\\ProfessionData\.lua \[AllowLoadGameType camelot\]$', toc, re.M)
+    # the module Berufe's (F-370): its TOC is Forever only
+    assert re.search(r'^Data\\ProfessionData\.lua$', toc, re.M)
     assert toc.index('Data\\ProfessionData.lua') < toc.index('Gear\\Professions.lua') < toc.index('UI\\Pages\\Professions.lua')
     path = modules.data_file('ProfessionData.lua')
     with open(path, encoding='utf-8') as fh:

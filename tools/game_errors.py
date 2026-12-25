@@ -7,7 +7,7 @@ The file (`~/addons/_SavedVariables/!BugGrabber.lua`, receive-only, read only) h
 It runs in the same sandbox as Amisia's own SavedVariables (`build_scan.run_sv`); every field is read
 defensively, since the file comes from another machine and another addon. Amisia's errors are the
 ones whose message or stack names a file of Amisia's own folders (Amisia, Amisia_Gear, Amisia_Dungeons,
-Amisia_Talents, Amisia_Quests, Amisia_Characters); another addon whose name only starts with Amisia (AmisiaProfessions) is
+Amisia_Talents, Amisia_Quests, Amisia_Characters, Amisia_Professions); another addon whose name only starts with Amisia (AmisiaProfessions) is
 not Amisia.
 """
 import os

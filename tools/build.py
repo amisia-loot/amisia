@@ -794,7 +794,7 @@ def release_test_list(root, version):
 def build_zip(root, out=None):
     """dist/Amisia.zip (untracked, .gitignore; D-251) from the tracked files of the addon folders (the core and its modules, one
     top folder each: Amisia/, Amisia_Gear/, Amisia_Dungeons/, Amisia_Talents/,
-    Amisia_Quests/, Amisia_Characters/), without dotfiles."""
+    Amisia_Quests/, Amisia_Characters/, Amisia_Professions/), without dotfiles."""
     out = out or os.path.join(root, ZIP_REL)
     n = 0
     os.makedirs(os.path.dirname(out), exist_ok=True)
