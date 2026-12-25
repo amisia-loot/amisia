@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.170.0](https://github.com/amisia-loot/amisia/releases/tag/v2.170.0) (2026-12-25)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.169.0...v2.170.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(professions): the professions are a module of their own (F-370)
 
     Everything on the tab Professions now stands in the folder Amisia_Professions and can be switched off per character under

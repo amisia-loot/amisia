@@ -7,8 +7,16 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.169.0",
+version="2.170.0",
 versions={
+{"2.170.0",{
+{"F-370","Berufe als eigenes Modul","The professions are a module of their own","professions"},
+{"F-232","Berufs-Abklingzeiten (eigene Charaktere und Gilde)","The cooldowns show the symbols of what they are about","professions"},
+{"F-372","DKP und EPGP von mehreren Offizieren","Several officers can keep the DKP and EPGP together","all"},
+{"F-371","Ohne Website: Export und Einfügen entfernt, Punkte und Twinks im Spiel","Everything that only served the old website is gone, points and alts now stand on their own","all"},
+{"F-028","Twinks zählen für ihren Main","Twinks zählen für ihren Main","forever"},
+{"F-032","DKP und EPGP","DKP und EPGP","forever"},
+}},
 {"2.169.0",{
 {"F-366","Berufsroute: Stationen, ein billigster Weg, eigene Vorräte, Lehrer auf der Karte","The levelling route plans one cheapest way and only what you can craft","professions"},
 {"F-369","Auktionshaus: fehlende Materialien mit Preisen","Missing materials and prices at the auction house, and a route that reckons with them","professions"},
@@ -30,10 +38,6 @@ versions={
 {"F-359","Item-Werte täglich nachprüfen","Item values are checked once a day by themselves","all"},
 {"F-358","Effekte zählen mit: Procs, Benutzen, Setboni, Verzauberungen","Procs, use effects, set bonuses and enchantments count in the planner","gear"},
 {"F-349","Questweg für jede Quest, Schritt für Schritt","The quest path knows who takes 1,200 more quests back","dungeons"},
-}},
-{"2.166.0",{
-{"F-357","Vergaben aller Raidgruppen für alle Offiziere","Every officer sees the awards of all raid groups","all"},
-{"F-356","Funde an den Autor","Help keep Amisia up to date, only if you say yes","forever"},
 }},
 },
 }
