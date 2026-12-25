@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.171.0",
+version="2.172.0",
 versions={
+{"2.172.0",{
+{"F-377","Günstigster Weg mit echten Preisen, Reserve und Einkaufstour","The way to the next rank uses real auction house prices, and a shopping tour leads you to everything it needs","professions"},
+}},
 {"2.171.0",{
 {"F-374","Berufe einfacher: weniger Reiter, eigene Berufe zuerst, Knopf \"Leveln\"","The professions tab is simpler, with a button \"Level up\" at your own professions","professions"},
 {"F-376","Levelfenster neben dem Berufsfenster","A small window beside the profession window shows your next step","professions"},
@@ -34,11 +37,6 @@ versions={
 {"F-363","Verzauberungen als Liste im Ausrüstungsplaner","Every enchantment for an item in the gear planner, with stats, gain and source","gear"},
 {"F-364","Eine Verzauberung als Ziel wählen, mit Materialliste","Choose an enchantment as your goal for a slot, with a list of the materials","gear"},
 {"F-365","BiS-Sets jeder Klasse aus der WoWSims-Simulation","BiS sets for every class from the WoWSims simulation, in a list of their own","gear"},
-}},
-{"2.167.1",{
-{"F-362","Raid-Check: Icons der Fläschchen, Elixiere und des Essens","The raid check shows the icons of flasks, elixirs and food","all"},
-{"F-361","Pause mit wählbarer Dauer, sichtbar für alle Raider","Choose how long a break lasts, and every raider sees the time left","all"},
-{"F-360","SR-Runde wieder geöffnet: Tausche fallen auf","Swaps show after the SR round is opened again","all"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.172.0](https://github.com/amisia-loot/amisia/releases/tag/v2.172.0) (2026-12-25)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.171.0...v2.172.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - style(professions): Merchant's Favor shows the game's own currency picture (F-345)
 
     In the side bar, on the overview card and in the page's head, instead of the small gold coin.
