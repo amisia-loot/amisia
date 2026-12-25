@@ -179,7 +179,7 @@ assert(rs.pageText:GetText() == "1 raid", rs.pageText:GetText())
 local det = NS.RaidDetailText(s)
 assert(has(det, "Raiders (3):") and has(det, "Bosses:|r none") and has((det:gsub("|T.-|t", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), "Warglaive of Azzinoth to Chorf (MS)"), det)
 assert(not german(shown(rs)), shown(rs))
-assert(StaticPopupDialogs.AMISIA_DELETE.text == "Delete the ticked raids from Amisia?")
+assert(StaticPopupDialogs.AMISIA_DELETE.text == "Delete the ticked raids from Amisia? Their DKP or EPGP no longer count then.")
 
 NS.Dispatch("bench Bob Twink")
 assert(has(lastMsg(), "Bob is on the bench (") and has(lastMsg(), ", note: Twink"), lastMsg())
