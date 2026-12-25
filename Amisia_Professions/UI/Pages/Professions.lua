@@ -3337,7 +3337,7 @@ local function create(parent)
         if s.routeMarket == false then s.routeMarket = nil else s.routeMarket = false end
         ns.Refresh()
     end)
-    W.Tooltip(f.marketC, L["Auktionshaus"], L["Dazu Rezepte, die zuletzt im Auktionshaus standen, wenn der ganze Weg damit billiger wird. Die Preise holst du dort mit \"Preise für ... holen\"."])
+    W.Tooltip(f.marketC, L["Auktionshaus"], L["Dazu Rezepte, die zuletzt im Auktionshaus standen, wenn der ganze Weg damit billiger wird. Die Preise holst du dort mit \"Preise für ... holen\". Das Fenster dafür schaltest du unter Einstellungen > Berufe ein: \"Fenster am Auktionshaus\"."])
     local function setTab(tab)
         state().routeTab = tab
         ns.Refresh()

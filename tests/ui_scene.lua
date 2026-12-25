@@ -1502,6 +1502,7 @@ S.WINDOWS = {
                 row(2592, 12, {}), row(2320, 40, { vendor = 10, shop = true }) }
         end
         S.ownProfs(true)
+        NS.Set("prof.ahWindow", true)
         STUB.fire("AUCTION_HOUSE_SHOW")
         STUB.tick(1)
         NS.ProfNeeds.Auction = keep

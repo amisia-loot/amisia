@@ -8122,3 +8122,11 @@ richtiger Menge beim Händler und "5 bis 10% mehr"; dann "Passt, bauen" zu allen
 - **Ein Abschnitt zur Zeit:** eingekauft wird bis zum nächsten Lehrer (einstellbar). Weiter voraus bindet Gold, und neue Preise können den Weg noch ändern.
 - **Orte** der Auktionatoren, Bankiers und Briefkästen aus QuestieDB (GPL-3.0, D-157), `tools/service_places.json`; Auktionatoren nach dem Namen, denn drei andere tragen dasselbe Merkmal, Briefkästen nach ihrer Fraktion.
 **Durchgesetzt durch:** `tools/tests/test_service_places.py`, `tests/test_prof_reserve.lua`, `tests/test_ah_way.lua`, `tests/test_ah_prices.lua`, `tests/test_prof_tour.lua` (die ganze Tour gespielt), die Layoutregeln.
+
+## D-287 Das Fenster am Auktionshaus kommt nur, wenn man es einschaltet
+
+**Datum:** 2026-12-25
+**Entscheidung:** (F-369, F-377; Nutzer im Sprachanruf: die Fenster am Auktionshaus "sollen standardmäßig aus sein, dass man die aktiv anmachen muss. Damit es die Leute nicht nervt, die's nicht haben wollen".)
+Ändert D-280. Neue Einstellung `prof.ahWindow` "Fenster am Auktionshaus", aus, auch für alle, die Amisia schon haben. Der Tipp am Haken "Auktionshaus" unter Leveln sagt, wo man es einschaltet.
+Die Preise, die der Spieler beim Suchen selbst sieht, merkt sich Amisia weiter still (`prof.ahPrices`): das zeigt nichts und stört niemanden.
+**Durchgesetzt durch:** `tests/test_ah_way.lua`, `tests/test_ah_prices.lua`.

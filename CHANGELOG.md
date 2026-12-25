@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- change(professions): the window beside the auction house only opens when you switch it on (F-369)
+
+    Settings > Professions > "Window at the auction house", off by default. Prices you see while searching are still remembered silently.
+
 ## [v2.172.0](https://github.com/amisia-loot/amisia/releases/tag/v2.172.0) (2026-12-25)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.171.0...v2.172.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

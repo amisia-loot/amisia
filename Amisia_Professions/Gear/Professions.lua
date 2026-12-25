@@ -1368,6 +1368,8 @@ ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "pro
       tip = L["Verkauft ein Händler etwas, das dir für die Herstellliste, den nächsten Schritt der Route oder einen angenommenen Gildenauftrag fehlt, steht es in einem Fenster neben ihm, mit Knopf zum Kaufen."] },
     { key = "prof.ahPrices", type = "toggle", label = L["Preise des Auktionshauses merken"], default = true,
       tip = L["Merkt sich, was Berufsmaterialien im Auktionshaus kosten, wenn du dort suchst oder \"Preise holen\" anklickst. Die Berufsroute und die Einkaufsliste rechnen damit, wo kein Händler verkauft. Ohne das bleibt auch das Fenster am Auktionshaus weg."] },
+    { key = "prof.ahWindow", type = "toggle", label = L["Fenster am Auktionshaus"], default = false,
+      tip = L["Öffnest du das Auktionshaus, steht daneben, was dir für deine Berufe fehlt, mit Knöpfen zum Suchen und um die Preise für einen Beruf zu holen. Ohne das merkt sich Amisia nur still die Preise, die du selbst siehst."] },
     { key = "prof.ahTooltip", type = "toggle", label = L["Preis des Auktionshauses im Item-Tooltip"], default = true,
       tip = L["Eine graue Zeile an Berufsmaterialien: der zuletzt gesehene Preis je Stück und wie alt er ist."] },
     { key = "prof.needTooltip", type = "toggle", label = L["Wofür du ein Item brauchst im Item-Tooltip"], default = true,

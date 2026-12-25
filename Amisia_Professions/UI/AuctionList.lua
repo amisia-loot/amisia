@@ -1,4 +1,4 @@
--- The window "Fehlt dir noch" beside the auction house (F-369, D-280): what the crafting list, the route's next step and guild orders still need, with the
+-- The window "Fehlt dir noch" beside the auction house (F-369, D-280; only when switched on, `prof.ahWindow`, D-287): what the crafting list, the route's next step and guild orders still need, with the
 -- last price seen. "Preise holen" asks for all of them at once, a row's word shows its item in the client's own list. Amisia buys nothing here.
 local ADDON, ns = ...
 ns.Load(function()
@@ -129,7 +129,7 @@ local function said(done)
 end
 
 refresh = function()
-    local on = A.Open() and not closed and A.On()
+    local on = A.Open() and not closed and A.On() and ns.Get("prof.ahWindow") == true
     local rows = on and N.Auction() or {}
     local profs = on and Pr.Available() and R.Levelling() or {}
     if #rows == 0 and #profs == 0 then

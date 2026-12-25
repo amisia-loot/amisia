@@ -93,6 +93,7 @@ end
 Pr.QueueAdd(5001, 2)      -- 20x 2589, 2x 2320 (vendor)
 Pr.QueueAdd(5002, 5)      -- 5x 2592
 assert(not A.Fetch({ 2589 }) and not A.Search(2589), "not without the auction house")
+NS.Set("prof.ahWindow", true)   -- off by default (D-287)
 STUB.fire("AUCTION_HOUSE_SHOW")
 STUB.tick(0.1)
 local f = _G.AmisiaAuctionFrame

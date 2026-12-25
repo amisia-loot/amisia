@@ -54,6 +54,9 @@ for _, name in ipairs({ "StartCommoditiesPurchase", "ConfirmCommoditiesPurchase"
 assert(not A.FetchProf(197), "not without the auction house")
 STUB.fire("AUCTION_HOUSE_SHOW")
 STUB.tick(0.1)
+assert(not (_G.AmisiaAuctionFrame and _G.AmisiaAuctionFrame:IsShown()), "only for who switched it on (D-287)")
+NS.Set("prof.ahWindow", true)
+STUB.tick(0.1)
 local f = _G.AmisiaAuctionFrame
 assert(f:IsShown() and f.prof:IsShown() and f.prof:GetText() == "Preise für Schneiderei holen", f.prof:GetText())
 f.prof:Click()
