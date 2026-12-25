@@ -233,8 +233,8 @@ rolls, awards and soft-reserves, a level 24 priest with professions). `tools/ui_
 the anchors, checks the rules and draws.
 
 ```
-python3 tools/build.py snapshots [--out DIR] [--compare DIR] [--scale N] [--mono]
-python3 tools/ui_layout.py rules [--locale deDE]
+python3 tools/build.py snapshots [--out DIR] [--compare DIR] [--scale N] [--mono] [--only REGEX] [--jobs N]
+python3 tools/ui_layout.py rules [--locale deDE] [--only REGEX] [--jobs N]
 python3 tools/ui_layout.py red [--write]
 ```
 
@@ -248,6 +248,8 @@ python3 tools/ui_layout.py red [--write]
   wider than its box shows; whatever a rule found framed in red), `<view>-<shot>.boxes.json` and an
   `index.html` contact sheet with the findings under each shot. `--mono` draws text in a fixed 0.6 em
   grid. Not committed (they would change with every layout change).
+- `--only professions` takes only the shots whose name matches (seconds instead of minutes; compare it with a run of the same filter, the
+  states before a shot differ otherwise); `--jobs N` runs the views side by side, 2 by default (each process holds 1-2 GB).
 - `--compare DIR` reads the `.boxes.json` of an earlier run and names the shots whose layout boxes
   (kind, rectangle, text, atlas, font) changed: run it before a refactor, again after, and expect
   "no layout box changed".

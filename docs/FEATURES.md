@@ -116,6 +116,33 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-373 Gildenaufträge: Skillpunkte zeigen, mehrere auf einmal stellen
+- Version: 2.171.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn unter Berufe > Aufträge ein Auftrag steht, den du herstellen kannst und der dir noch Punkte gibt, dann steht farbig dabei "sicher ein Skillpunkt", "oft ..." oder "selten ...", und solche Aufträge stehen oben.
+- Prüfung: Wenn du ein Rezept, das keiner deiner Charaktere kann, auf die Herstellliste setzt, dann erscheint dort "Bei der Gilde bestellen"; ein Klick zeigt die Liste, "Auftrag stellen" stellt alle auf einmal, höchstens fünf offene.
+- Prüfung: Wenn für ein eigenes Rezept auf der Herstellliste ein Material fehlt, das jemand herstellen muss (etwa Stoffballen ohne Schneiderei), dann steht auch dieses in der Bestellung.
+- Notiz: DECISIONS D-284. Keine neue Nachricht, kein neuer gespeicherter Schlüssel, darum ohne Spec. Rohstoffe (Erz, Kräuter) lassen sich nicht bestellen, wie in der Spec zu F-231.
+
+### F-374 Berufe einfacher: weniger Reiter, eigene Berufe zuerst, Knopf "Leveln"
+- Version: 2.171.0
+- Status: gebaut
+- Prüfung: Wenn du Berufe öffnest, dann stehen deine Berufe oben auf der Seite und oben links in der Leiste, mit "3 jetzt lernbar" und dem Knopf "Leveln"; ein Klick darauf zeigt den Weg zum nächsten Rang.
+- Prüfung: Wenn du einen Beruf öffnest, dann stehen oben nur "Rezepte", "Leveln", "Herstellliste" und "Favoriten"; bei Aufträgen, Abklingzeiten, Händlergunst und Lager stehen nur diese vier.
+- Prüfung: Wenn du ein Rezept ansiehst, dann steht dort in Worten, bis zu welchem Rang es sicher, oft und selten Punkte gibt.
+- Prüfung: Wenn du unter "Leveln" einen Schritt ansiehst, dann nennt die Zeile, wie oft du herstellst ("45-50: etwa 5x ..."), in der Farbe des Rezepts; alles Weitere steht im Tooltip.
+- Notiz: DECISIONS D-284.
+
+### F-375 Berufe: Fehler aus der Durchsicht vom 2026-12-25
+- Version: 2.171.0
+- Status: gebaut
+- Prüfung: Wenn du einen Hauptberuf verlernt hast, dann steht er etwa zehn Sekunden nach dem Einloggen nicht mehr unter "Deine Berufe" (der Charakter hat noch einen anderen Beruf).
+- Prüfung: Wenn du zum ersten Mal ein Berufsfenster mit einer bereiten Transmutation öffnest, dann kommt kein "ist bereit" mit Banner und Ton.
+- Prüfung: Wenn du "Annehmen" bei einem Auftrag klickst, den es beim Auftraggeber nicht mehr gibt, dann verschwindet er aus deiner Liste (braucht: Gilde, beide mit dieser Version).
+- Prüfung: Wenn du unter Händlergunst auf "Rezepte" bist, dann ist nur dieser eine Unterreiter markiert.
+- Notiz: Offen: braucht Verzauberkunst in Forever die Runenruten? Die Route nennt sie nicht.
+
 ### F-370 Berufe als eigenes Modul
 - Version: 2.170.0
 - Status: gebaut

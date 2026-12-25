@@ -823,6 +823,18 @@ function S.accounts()
     NS.CharLinksLoaded(AmisiaDB)
 end
 
+-- Three own professions in the spell book, or none again.
+function S.ownProfs(on)
+    S.book = S.book or { GetProfessions, GetProfessionInfo }
+    if not on then
+        GetProfessions, GetProfessionInfo = S.book[1], S.book[2]
+        return
+    end
+    local list = { { "Schneiderei", 120, 150, 197 }, { "Verzauberkunst", 95, 150, 333 }, { "Kochkunst", 300, 300, 185 } }
+    GetProfessions = function() return 1, 2, 3 end
+    GetProfessionInfo = function(i) local p = list[i] return p[1], 136241, p[2], p[3], 3, 0, p[4] end
+end
+
 -- Further states of pages, shot after the pages themselves (in every view the page shows in):
 -- { page, name, open = fn() } opens the page in that state through its public entry point; module =
 -- "gear", "dungeons", "talents", "quests", "characters" or "professions" marks a state of a core page that needs that module
@@ -1045,7 +1057,20 @@ S.STATES = {
             heard = { ["Fraktur"] = { ["f001"] = o(r[2].spell, 2, "H", "O", nil, 3600, "zahle 5g") },
                       ["Kimtaro"] = { ["k001"] = o(r[3].spell, 1, "A", "O", nil, 2 * 86400) },
                       ["Chorf"] = { ["c001"] = o(r[4].spell, 10, "B", "T", "Fraktur", 600) } } }
+        AmisiaDB.orders.own["a001"].owner = me
         NS.ShowProfessions("auftraege")
+    end },
+    -- the overview with own professions (F-374): what one can learn now, the way to the next rank
+    { page = "professions", name = "professions-own", open = function()
+        S.ownProfs(true)
+        NS.ShowProfessions("overview")
+    end },
+    -- the crafting list with recipes nobody of the own characters knows: the button "Bei der Gilde bestellen" (F-373)
+    { page = "professions", name = "professions-orderlist", open = function()
+        AmisiaDB.settings.professions.mode = "queue"
+        for i, r in ipairs(NS.Prof.Recipes(197)) do if i > 3 and i <= 6 then NS.Prof.QueueAdd(r.spell, i) end end
+        NS.ShowProfessions("tailoring")
+        S.ownProfs(false)
     end },
     -- the cooldowns (F-232) with their symbols: own lines, one lacks an item, guild lines ready and waiting, the longest names
     { page = "professions", name = "professions-cooldowns", open = function()
@@ -1370,6 +1395,13 @@ S.WINDOWS = {
     -- the window "Auftrag stellen" (F-231) for a tailoring recipe
     { key = "orderdialog", view = "raider", open = function()
         return NS.ShowOrderDialog(NS.Prof.Recipes(197)[2].spell)
+    end },
+    -- the same window with what the crafting list asks of the guild (F-373), more than places are free
+    { key = "orderlistdialog", view = "raider", open = function()
+        for i, r in ipairs(NS.Prof.Recipes(197)) do if i > 3 and i <= 10 then NS.Prof.QueueAdd(r.spell, i) end end
+        local d = NS.ShowOrderListDialog()
+        NS.Prof.QueueRemove(nil)
+        return d
     end },
     -- the window "Fehlt dir noch" beside a merchant (F-368): packs, too dear, sold out, other currency, a long name
     { key = "merchantlist", view = "raider", open = function()
@@ -1780,7 +1812,7 @@ S.WINDOWS = {
 local WINDOW_MODULE = {
     gearframe = "gear", weightsframe = "gear", weightspaste = "gear", talentframe = "talents", runtimer = "dungeons", routebar = "dungeons",
     questitems = "quests", queststart = "quests", targetwin = "dungeons", dungeonbar = "dungeons", dungeonmap = "dungeons",
-    charlink = "characters", orderdialog = "professions", merchantlist = "professions", auctionlist = "professions",
+    charlink = "characters", orderdialog = "professions", orderlistdialog = "professions", merchantlist = "professions", auctionlist = "professions",
 }
 for _, w in ipairs(S.WINDOWS) do
     w.module = WINDOW_MODULE[w.key:match("^[^-]+")] or "core"

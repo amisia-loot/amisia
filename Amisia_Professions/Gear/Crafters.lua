@@ -6,7 +6,7 @@
 -- F-240 (D-174): a client that heard no sender today asks once (PH) 60 to 120 s after login; answerers whisper their PV and pass on
 -- crafters that sent themselves within relayDays (PQ format R, never chains; via/relay = true). Messages, caps and data shapes:
 -- docs/ARCHITECTURE.md. Protocol 1: older clients drop PV, PH and format R as unknown.
--- AmisiaDB.crafters = { v = 1, src = { [lower sender] = { d = digest, at = day, f = "L" } }, c = { [name] = { via, self, relay, seen, p = { [skill] = { r, m, h, b | l } } } } }
+-- AmisiaDB.crafters = { v = 1, src = { [lower sender] = { d = digest, at = day, f = "L", x = left one out } }, c = { [name] = { via, self, relay, seen, p = { [skill] = { r, m, h, b | l } } } } }
 -- AmisiaDB.prof.guild = { [own character] = guild name } (which guild an own character's recipes go to)
 local ADDON, ns = ...
 ns.Load(function()
@@ -49,7 +49,7 @@ local LIM = {
     helloMin = 60, helloSpread = 60,
     helloKeep = 600,
     replyMin = 5, replySpread = 55,
-    replyGap = 1800, replyPerHour = 10, -- one answer per asker in 30 minutes (F-262: the button; was an hour), ten askers an hour
+    replyGap = 1700, replyPerHour = 10, -- one answer per asker in 30 minutes less the answer's own delay, else the next question meets a closed door (F-262: the button; was an hour), ten askers an hour
     scanGap = 1800,                     -- F-262: "Gilde abfragen" again 30 minutes after the last question (the login's too)
     pqBoost = 40,
     -- F-240: passing on what a crafter sent itself (the format R)
@@ -685,6 +685,7 @@ end
 local function apply(senderName, low, list, tbl)
     local s = store(true)
     local d, mismatch, names = today(), false, {}
+    local foreign, unread = false, false
     local own = {}
     for _, c in ipairs(Cr.Own()) do own[c.name:lower()] = true end
     -- what this sender gave already (a cut answer keeps it): counted against the caps per sender
@@ -712,8 +713,10 @@ local function apply(senderName, low, list, tbl)
             stats.kept = stats.kept + 1
         elseif not sameAccount(senderName, x.name) then
             stats.foreign = stats.foreign + 1
+            foreign = true
         elseif ns.IsVerifiedMember(x.name) ~= true then
             stats.outsider = stats.outsider + 1
+            unread = unread or ns.IsVerifiedMember(x.name) == nil
         elseif next(x.p) == nil then
             stats.unknown = stats.unknown + 1
         elseif (not held[x.name] and heldN >= LIM.crafterMax)
@@ -750,12 +753,21 @@ local function apply(senderName, low, list, tbl)
     end
     local src = s.src[low] or {}
     s.src[low] = { d = tbl.d:lower(), at = d, f = (mismatch or src.f == "L" or tbl.f == "L") and "L" or nil }
-    -- other data, or a cut answer: pulled again at the next announcement
-    if mismatch or tbl.m then s.src[low].d = nil end
+    -- x: a character was left out as nobody the sender is known to be; another list of alts asks again
+    s.src[low].x = foreign or nil
+    -- other data, a cut answer, or the roster not readable yet: pulled again at the next announcement
+    if mismatch or tbl.m or unread then s.src[low].d = nil end
     Cr.Prune()
     changed()
     return mismatch
 end
+
+ns.Listen("ALTS", function()
+    local s = store(false)
+    for _, src in pairs(s and s.src or {}) do
+        if type(src) == "table" and src.x then src.d, src.x = nil, nil end
+    end
+end)
 
 -- F-240: an answer in the format R checked whole: { v = 1, d, f = "R", m, c = { { name, { { skill, rank, max, index
 -- checksum, bitset hex | { spell steps } } }, age in days 0..relayDays } } }; at most relayMax crafters; one bad field drops it. Returns { { name, p, age } }.
@@ -1350,7 +1362,8 @@ local function decode(skill, p)
 end
 
 local function build()
-    if index and index.gen == gen then return index end
+    local mineNow = Cr.Own()   -- another list once the client names the guild, on joining and on leaving
+    if index and index.gen == gen and index.own == mineNow then return index end
     local began = gen   -- made in slices (ns.Pause), the lists may change meanwhile: the result is that of now
     local bySpell = {}
     -- via, age: a crafter passed on (F-240), by whom and how many days ago it sent itself
@@ -1365,7 +1378,7 @@ local function build()
     end
     if ns.HasData("PROFESSIONS") then
         local own = {}
-        for _, c in ipairs(Cr.Own()) do
+        for _, c in ipairs(mineNow) do
             own[c.name:lower()] = true
             for _, pr in ipairs(c.profs) do
                 for spell, on in pairs(pr.known) do
@@ -1396,8 +1409,8 @@ local function build()
             end
         end
     end
-    if index and index.gen == began then return index end
-    index = { gen = began, bySpell = bySpell, byItem = nil }
+    if index and index.gen == began and index.own == mineNow then return index end
+    index = { gen = began, own = mineNow, bySpell = bySpell, byItem = nil }
     return index
 end
 
@@ -1505,11 +1518,12 @@ end
 -- The tooltip line of an item ("Kann herstellen: Anna (300), Bob (275)"), or nil; kept per item for 30 s and while
 -- nothing changes (TIP_CACHE_MAX items). Builds the profession data only out of combat.
 local TIP_CACHE_MAX = 200
-local tipCache, tipGen, tipN = {}, -1, 0
+local tipCache, tipGen, tipN, tipOwn = {}, -1, 0, nil
 function Cr.TooltipLine(item)
     item = tonumber(item)
     if not item or not AmisiaDB or not anyone() then return nil end
-    if tipGen ~= gen then tipCache, tipGen, tipN = {}, gen, 0 end
+    local mineNow = Cr.Own()
+    if tipGen ~= gen or tipOwn ~= mineNow then tipCache, tipGen, tipN, tipOwn = {}, gen, 0, mineNow end
     local hit = tipCache[item]
     if hit and now() - hit.at < 30 then return hit.line or nil end
     if not dataBuilt() and type(InCombatLockdown) == "function" and InCombatLockdown() then return nil end

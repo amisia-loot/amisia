@@ -324,6 +324,16 @@ function PF.Standing()
     local d = data()
     local fac = ns.OwnFaction()
     local id = fac and d and d.TFAC and d.TFAC[fac]
+    local C = _G.C_Reputation
+    if id and type(C) == "table" and type(C.GetFactionDataByID) == "function" then
+        local info = call(C.GetFactionDataByID, id)
+        local name = type(info) == "table" and ns.Plain(info.name)
+        local standing = type(info) == "table" and tonumber(ns.Plain(info.reaction))
+        if type(name) == "string" and name ~= "" and standing then
+            local lo, hi = tonumber(ns.Plain(info.currentReactionThreshold)) or 0, tonumber(ns.Plain(info.nextReactionThreshold)) or 0
+            return { name = name, standing = standing, value = (tonumber(ns.Plain(info.currentStanding)) or 0) - lo, max = hi - lo }
+        end
+    end
     if not id or type(_G.GetFactionInfoByID) ~= "function" then return nil end
     local name, _, standing, lo, hi, value = call(_G.GetFactionInfoByID, id)
     name, standing, lo, hi, value = ns.Plain(name), tonumber(ns.Plain(standing)), tonumber(ns.Plain(lo)),

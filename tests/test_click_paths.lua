@@ -223,14 +223,14 @@ do
 end
 
 ---------------------------------------------------------------------------
--- 8. the mage scrolls under Berufe > Weiteres (Forever, with the data)
+-- 8. the mage scrolls under Berufe > Gilde und mehr (Forever, with the data)
 ---------------------------------------------------------------------------
 assert(NS.MageScrolls and NS.MageScrolls.Available(), "the Forever client has the scroll data")
 do
     NS.ShowPage("professions")
     local pf = NS.PageFrame("professions")
     local more
-    for _, s in ipairs(pf.ovView.secs) do if s.title == "Weiteres" then more = s.cards end end
+    for _, s in ipairs(pf.ovView.secs) do if s.title == "Gilde und mehr" then more = s.cards end end
     local scrolls
     for _, x in ipairs(more or {}) do if x.name == "Schriftrollen" then scrolls = x end end
     assert(scrolls, "the card Schriftrollen")

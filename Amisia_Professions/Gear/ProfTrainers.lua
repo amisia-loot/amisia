@@ -196,6 +196,7 @@ function Tr.Read()
     s[npc] = { t = math.floor(time()), n = cleanText(UnitName and UnitName("npc"), 60), p = here(), s = offers }
     cap(s)
     index = nil
+    Tr.reads = (Tr.reads or 0) + 1   -- the route works its learning ranks and costs out again (ProfRoute.lua)
     ns.Fire("PROF_CHANGED")
     return n
 end

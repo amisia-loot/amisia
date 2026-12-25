@@ -8059,3 +8059,26 @@ dass Korrekturen nur ihr Urheber sieht: "Sollen aber alle kennen. Alle Offis.") 
 - **Grenze:** wer seine gespeicherte Datei auf einen zweiten Account kopiert, hat dort dieselbe Kennung; Änderungen an demselben Raid können dann verschieden bleiben.
 - **Zwei eingefügte Stände der alten Website:** der neuere gilt; was nur der andere Offizier noch nicht dorthin exportiert hatte, muss er noch einmal buchen.
 **Durchgesetzt durch:** `tests/test_points_book.lua`, `tests/test_points_book_cases.lua` (die Fälle der Gegenprüfung), `tests/test_points.lua`, `tests/test_migrate_site.lua`.
+
+## D-284 Berufe: ein Beruf und das, was die Gilde betrifft, stehen nie in derselben Reiterzeile; Aufträge helfen beim Leveln
+
+**Datum:** 2026-12-25
+**Entscheidung:** (F-373, F-374; Nutzer im Sprachanruf: "Das Berufe leveln und so verbessert, vereinfacht für die Guildmitglieder" und "fix alles, was noch buggy ist und versuche das
+irgendwie optisch simpler, einfacher, verständlicher zu machen für alle".) Ändert D-78 (Leiste, Übersicht) und D-82 (Reiter).
+- **Reiterzeile:** ein Beruf hat "Rezepte", "Leveln" (vorher "Route"), "Herstellliste", "Favoriten". Aufträge, Abklingzeiten, Händlergunst und Lager haben ihre eigene Zeile. Vorher standen
+  sieben Reiter beider Arten nebeneinander, und drei davon noch einmal in der Leiste.
+- **Leiste:** Übersicht, die eigenen Berufe, Aufträge bis Lager, dann die übrigen Berufe; vor jedem Block die goldene Linie.
+- **Übersicht:** "Deine Berufe" breit und zuerst, je Kachel was jetzt lernbar ist und "Leveln", solange der Rang unter dem Höchstrang steht. Dann "Gilde und mehr" (vorher "Weiteres"), dann "Alle Berufe".
+  Eine Kachel nennt von der Gilde nur noch Zahl und höchsten Rang, der Rest steht im Tooltip.
+- **Worte statt Zahlenreihe:** die Rezeptkarte sagt "sicher bis 65, oft bis 75, selten bis 85" statt vier farbiger Zahlen. Ein Schritt der Route nennt die Zahl der Herstellungen, nicht die der Punkte
+  (beides stand da und sah gleich aus); der Verkaufswert steht in der Hilfezeile und im Tooltip.
+- **Aufträge und Skillpunkte:** die Farbe des Rezepts beim Rang des Charakters, der es kann, steht als Wort am Auftrag. Reihenfolge: was bei einem selbst liegt, dann sicher, oft, selten, dann das Alter.
+- **Bestellen von der Herstellliste:** ein Auftrag je Rezept, wie D-164 ihn kennt, höchstens die freien Plätze; das Fenster zeigt vorher, was bestellt wird. Bestellt wird, was kein eigener Charakter
+  dieser Gilde kann: Rezepte der Liste und fehlende Materialien, die man herstellen muss. Rohstoffe nicht: dafür bräuchte es eine neue Nachricht, und die Spec zu F-231 schließt sie aus.
+- **Vergessene Aufträge** (F-375, ergänzt D-164): auf einen Schritt an einem Auftrag, den der Auftraggeber nicht mehr hat, antwortet er mit einem `OA` im Zustand `X`; sonst stand der Auftrag
+  beim Hersteller bis zu 14 Tage als offen. Ist die Liste eines Auftraggebers voll, geht der am längsten nicht gehörte Auftrag statt des neuen.
+- **Verlernte Berufe** (F-375): nennt das Berufsbuch andere Berufe, aber einen gespeicherten Hauptberuf nicht, oder liegt der Rang irgendeines Berufs mehr als 20 unter dem gespeicherten, vergisst Amisia dessen Rezepte
+  (im Spielstand vom 2026-12-25 war beides da: Kräuterkunde verlernt, Kürschnerei neu begonnen).
+  Ein leeres Buch sagt nichts (es ist nach dem Einloggen erst einen Moment später da).
+
+**Durchgesetzt durch:** `tests/test_professions_page.lua`, `tests/test_guild_orders_help.lua`, `tests/test_guild_orders_page.lua`, `tests/test_prof_review_1225.lua`, `tests/test_prof_review_1225_route.lua`.

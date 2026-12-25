@@ -20,9 +20,9 @@ NS.ShowProfessions()
 local f = NS.PageFrame("professions")
 -- the overview (D-78): no own profession, every profession of the data with its recipe count
 local ov = f.ovView
-assert(ov:IsShown() and #ov.secs[1].cards == 0 and ov.none:IsShown() and #ov.secs[2].cards == 3, "the overview")
-assert(ov.secs[2].cards[1].name == "Alchimie" and ov.secs[2].cards[1].sub == "2 Rezepte", ov.secs[2].cards[1].sub)
-assert(ov.secs[3].cards[2].sub == "Rezepte für Gunst und wie du sie bekommst", "no currency: no amount")
+assert(ov:IsShown() and #ov.secs[1].cards == 0 and ov.none:IsShown() and #ov.secs[3].cards == 3, "the overview")
+assert(ov.secs[3].cards[1].name == "Alchimie" and ov.secs[3].cards[1].sub == "2 Rezepte", ov.secs[3].cards[1].sub)
+assert(ov.secs[2].cards[3].sub == "Rezepte für Gunst und wie du sie bekommst", "no currency: no amount")
 NS.ShowProfessions("schmied")
 assert(#f.list.items == 5 and has(f.list.rows[1].name:GetText(), "Rezept 2663"), f.list.rows[1].name:GetText())
 assert(f.rank:GetText():find("Nicht erlernt"), f.rank:GetText())

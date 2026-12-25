@@ -51,15 +51,15 @@ local function secTitles()
 end
 -- own: blacksmithing and cooking (in the data); all: the data's three; more: camp, favor, guild orders, cooldowns,
 -- on Forever the mage scrolls (D-167)
-assert(secTitles() == "Deine Berufe=2,Alle Berufe=3,Weiteres=5,Nächste Lehrer=0", secTitles())
-assert(ov.secs[3].cards[5].name == "Schriftrollen", tostring(ov.secs[3].cards[5].name))
--- the guild orders and the cooldowns are found from the overview: a card each under "Weiteres"
+assert(secTitles() == "Deine Berufe=2,Gilde und mehr=5,Alle Berufe=3,Nächste Lehrer=0", secTitles())
+assert(ov.secs[2].cards[5].name == "Schriftrollen", tostring(ov.secs[2].cards[5].name))
+-- the guild orders and the cooldowns are found from the overview: a card each under "Gilde und mehr"
 do
-    local more = ov.secs[3].cards
-    assert(more[3].name == "Gildenaufträge" and more[4].name == "Abklingzeiten", tostring(more[3].name))
-    more[3].open()
+    local more = ov.secs[2].cards
+    assert(more[1].name == "Gildenaufträge" and more[2].name == "Abklingzeiten", tostring(more[1].name))
+    more[1].open()
     assert(AmisiaDB.settings.professions.view == "orders" and f.orView:IsShown(), "the card opens the orders")
-    more[4].open()
+    more[2].open()
     assert(AmisiaDB.settings.professions.view == "cooldowns" and f.cdView:IsShown(), "the card opens the cooldowns")
     AmisiaDB.settings.professions.view = "overview"
     NS.Refresh()
@@ -79,24 +79,29 @@ assert(NS.Prof.NearestTrainer(185) == nil and #NS.Prof.Trainers(171) == 1, "none
 local c1 = ov.cards[1]
 assert(c1:IsShown() and c1.name:GetText() == "Schmiedekunst" and c1.sub:GetText() == "Rang 45/150", c1.sub:GetText())
 assert(c1.icon.texture == "Interface\\Icons\\Trade_BlackSmithing", tostring(c1.icon.texture))
-assert(ov.cards[3].name:GetText() == "Alchimie" and ov.cards[3].sub:GetText() == "2 Rezepte", ov.cards[3].sub:GetText())
-assert(ov.cards[6].name:GetText() == "Lager" and ov.cards[7].sub:GetText() == "Du hast 120 Gunst · wie du sie bekommst",
-    ov.cards[7].sub:GetText())
--- 4 cards a row at 602 px, the wide ones 2; every text fits its card
+-- an own profession's card (F-374): what to do next, and the way to the next rank
+assert(has(c1.todo:GetText(), "Berufsfenster einmal öffnen") and c1.level:IsShown(), c1.todo:GetText())
+c1.level:Click()
+assert(AmisiaDB.settings.professions.view == 164 and AmisiaDB.settings.professions.mode == "route" and f.routeView:IsShown(), "Leveln opens the route")
+NS.ShowProfessions("übersicht")
+assert(ov.cards[8].name:GetText() == "Alchimie" and ov.cards[8].sub:GetText() == "2 Rezepte", ov.cards[8].sub:GetText())
+assert(not ov.cards[8].todo:IsShown(), "not an own profession")
+assert(ov.cards[6].name:GetText() == "Lager" and ov.cards[5].sub:GetText() == "Du hast 120 Gunst · wie du sie bekommst",
+    ov.cards[5].sub:GetText())
+-- 3 cards a row at 602 px (with the guild's line), the own and the wide ones 2; every text fits its card
 local P = NS.Theme.PROFPAGE
-assert(c1:GetWidth() == math.floor((590 - 3 * P.CARD_GAP) / 4) and ov.cards[6]:GetWidth() > c1:GetWidth() * 1.4,
+assert(ov.cards[8]:GetWidth() == math.floor((590 - 2 * P.CARD_GAP) / 3) and c1:GetWidth() > ov.cards[8]:GetWidth() * 1.4 and ov.cards[6]:GetWidth() == c1:GetWidth(),
     c1:GetWidth() .. " / " .. ov.cards[6]:GetWidth())
-for i = 1, 7 do
+for i = 1, 10 do
     local c = ov.cards[i]
     assert(c.name:GetStringWidth() <= c.name:GetWidth() and c.sub:GetStringWidth() <= c.sub:GetWidth(), c.name:GetText())
 end
 assert(ov.cards[2].points.TOPLEFT.y == c1.points.TOPLEFT.y and ov.cards[2].points.TOPLEFT.x > c1.points.TOPLEFT.x, "side by side")
 assert(ov.child:GetHeight() > 0, "the scroll child holds the sections")
--- the marks: Übersicht (chosen), the professions with their icons from the gold line on, then Lager
--- and Händlergunst with the own favor
+-- the marks: Übersicht (chosen), the own professions, then Aufträge to Lager, then the other professions; a gold line before each block
 local mo, mb, mc, mf = mark("overview"), mark(164), mark("camp"), mark("favor")
 assert(mo and mb and mc and mf and mark(171) and mark(185), "the marks")
-assert(mo.entry.on and not mb.entry.on and mark(171).entry.first and not mb.entry.first and mc.entry.first and not mf.entry.first,
+assert(mo.entry.on and not mb.entry.on and mark(171).entry.first and mb.entry.first and mark("orders").entry.first and not mc.entry.first and not mf.entry.first,
     "chosen and blocks")
 assert(mb.entry.label == "Schmiedekunst" and mb.entry.icon.file == "Interface\\Icons\\Trade_BlackSmithing", mb.entry.label)
 assert(mf.entry.count == 120 and mf.entry.label == "Händlergunst", tostring(mf.entry.count))
@@ -108,20 +113,20 @@ mark("overview").button:Click()
 assert(ov:IsShown() and AmisiaDB.settings.professions.view == "overview", "back on the overview")
 -- a click on a card opens the profession's recipe list (the route switch goes back to recipes)
 AmisiaDB.settings.professions.mode = "route"
-ov.cards[3]:Click()
+ov.cards[8]:Click()
 assert(AmisiaDB.settings.professions.view == 171 and AmisiaDB.settings.professions.mode == "recipes", "alchemy's recipes")
 assert(not ov:IsShown() and f.list:IsShown() and f.tabAll.on and mark(171).entry.on, "the recipe list")
 mark("overview").button:Click()
-ov.cards[7]:Click()
+ov.cards[5]:Click()
 assert(AmisiaDB.settings.professions.view == "favor" and #f.list.items == 1, "the favor card")
 -- a wider window: wider cards, at most CARD_COLS_MAX a row
 mark("overview").button:Click()
-local narrow = ov.cards[1]:GetWidth()
+local narrow = ov.cards[8]:GetWidth()
 NS.Theme.PAGE_W_NOW = 1000
 NS.W.FitWidths()
-assert(ov.child:GetWidth() == 1000 - NS.Theme.SCROLL_ROOM and ov.cards[1]:GetWidth() == math.floor((988 - 5 * P.CARD_GAP) / 6),
-    ov.cards[1]:GetWidth())
-assert(ov.cards[1]:GetWidth() > narrow)
+assert(ov.child:GetWidth() == 1000 - NS.Theme.SCROLL_ROOM and ov.cards[8]:GetWidth() == math.floor((988 - 4 * P.CARD_GAP) / 5),
+    ov.cards[8]:GetWidth())
+assert(ov.cards[8]:GetWidth() >= narrow)
 NS.Theme.PAGE_W_NOW = 602
 NS.W.FitWidths()
 
@@ -130,8 +135,8 @@ NS.W.FitWidths()
 NS.Dispatch("berufe schmied")
 assert(NS.CurrentPage() == "professions", tostring(NS.CurrentPage()))
 local f = NS.PageFrame("professions")
-assert(f.tabAll.on and not f.tabFav.on and not f.tabFavor.on and not f.tabQueue.on and not f.tabRoute.on, "Alle Rezepte")
-assert(f.title:GetText() == "Schmiedekunst - Alle Rezepte", f.title:GetText())
+assert(f.tabAll.on and not f.tabFav.on and not f.tabFavor:IsShown() and not f.tabQueue.on and not f.tabRoute.on, "Rezepte")
+assert(f.title:GetText() == "Schmiedekunst", f.title:GetText())
 assert(f.rank:GetText() == "Dein Skill: 45/150 · 5 Rezepte", f.rank:GetText())
 assert(f.note:GetText() == "Öffne einmal dein Schmiedekunst-Fenster, um bekannte Rezepte zu markieren.", f.note:GetText())
 assert(f.legend:IsShown() and f.headIcon.icon.texture == "Interface\\Icons\\Trade_BlackSmithing", "legend and icon")
@@ -156,7 +161,7 @@ assert(rows[4].rank:GetText():find("10"), "the learn rank")
 assert(rows[1].bar.color and math.abs(rows[1].bar.color[1] - 0x40 / 255) < 1e-6, "the green bar")
 assert(rows[1].dotMe:IsShown() and not rows[4].dotMe:IsShown() and not rows[1].dotGuild:IsShown(), "the dots")
 assert(rows[4].iconFrame.icon.texture ~= nil and has(rows[3].mark:GetText(), "Lehrer"), rows[3].mark:GetText())
-assert(f.rank:GetText() == "Dein Skill: 45/150 · 5 Rezepte, 2 bekannt, 1 jetzt lernbar, 1 zu finden" and has(f.note:GetText(), "Lernstufen geschätzt (?)"), f.note:GetText())
+assert(f.rank:GetText() == "Dein Skill: 45/150 · 5 Rezepte, 2 bekannt, 1 jetzt lernbar, 1 zu finden" and has(f.note:GetText(), "sind geschätzt"), f.note:GetText())
 -- sorted by the learn rank, then by when it turns yellow (the data had 3321 second)
 local order = {}
 for i, it in ipairs(f.list.items) do order[i] = it.recipe.spell end
@@ -167,11 +172,12 @@ assert(not has(f.hint:GetText(), "Berufsfenster"), f.hint:GetText())
 STUB.inGuild = false
 NS.ShowProfessions("übersicht")
 -- (narrow cards: the short form, the whole line in the tooltip)
-assert(f.ovView:IsShown() and f.ovView.cards[1].sub:GetText() == "45/150 · 2 bekannt", f.ovView.cards[1].sub:GetText())
-assert(f.ovView.cards[4].sub:GetText() == "2/5 bekannt", f.ovView.cards[4].sub:GetText())
+assert(f.ovView:IsShown() and f.ovView.cards[1].sub:GetText() == "Rang 45/150 · 2 bekannt" and has(f.ovView.cards[1].todo:GetText(), "1 jetzt lernbar"), f.ovView.cards[1].sub:GetText())
+local all = f.ovView.cards[#f.ovView.secs[1].cards + #f.ovView.secs[2].cards + 2]
+assert(all.sub:GetText() == "2/5 bekannt", all.sub:GetText())
 local tipLines, keepAdd = {}, GameTooltip.AddLine
 GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = t end
-f.ovView.cards[4].scripts.OnEnter(f.ovView.cards[4])
+all.scripts.OnEnter(all)
 GameTooltip.AddLine = keepAdd
 assert(tipLines[2] == "5 Rezepte · 2 bekannt", tostring(tipLines[2]))
 STUB.inGuild = nil
@@ -186,8 +192,8 @@ local rd = f.rd
 assert(has(rd.title:GetText(), "Kupferkettenweste"), rd.title:GetText())
 assert(has(rd.sub:GetText(), "Schmiedekunst"), rd.sub:GetText())
 local body = rd.info:GetText()
-assert(has(body, "Skill: lernbar ab "), body)
-assert(has(body, "Dein Rang 45: "), body)
+assert(has(body, "Lernbar ab Rang 10"), body)
+assert(has(body, "Skillpunkte: ") and has(body, "sicher bis ") and has(body, "Mit deinem Rang 45: "), body)
 assert(has(body, "Jetzt lernbar: beim Händler."), body)
 assert(has(body, "Gelernt bei:") and has(body, "Händler: Suppla Smith, Wald von Elwynn 13, 33"), body)
 assert(has(body, "Rezept: ") and has(body, "Pläne: Kupferkettenweste") and has(body, "(Rang 10)"), body)
@@ -271,14 +277,14 @@ assert(#f.list.items == 5)
 
 -- another profession through its mark in the side bar
 mark(171).button:Click()
-assert(f.title:GetText() == "Alchimie - Alle Rezepte" and #f.list.items == 2 and has(f.rank:GetText(), "Nicht erlernt"), f.rank:GetText())
+assert(f.title:GetText() == "Alchimie" and #f.list.items == 2 and has(f.rank:GetText(), "Nicht erlernt"), f.rank:GetText())
 
 -- the camp view
 NS.Dispatch("berufe lager")
 assert(f.title:GetText() == "Lager" and #f.list.items == 3 and not f.legend:IsShown(), f.title:GetText())
 assert(not f.known:IsShown() and not f.search:IsShown() and not f.filterBtn:IsShown(), "the recipe filters hide")
 assert(f.rd:IsShown(), "the camp object in the boxes too")
-assert(not f.tabAll.on and not f.tabFavor.on, "no tab for the camp")
+assert(f.tabCamp.on and not f.tabAll:IsShown() and not f.tabFavor.on, "the camp's tab")
 assert(has(rows[1].mark:GetText(), "3 Pl."), "a campfire's places")
 local d = f.rd
 -- the description is not loaded yet on the first ask: a placeholder, the client is asked to load
@@ -320,7 +326,8 @@ assert(has(rows[1].rank:GetText(), "45"), "the price")
 assert(f.rd:IsShown() and d.star:IsShown() and d.reag:IsShown(), "the favor recipe in the boxes")
 body = d.info:GetText()
 assert(has(body, "Händlergunst: 45 Gunst, Neutral (Allianz)"), body)
-f.tabAll:Click()
+assert(f.swRec.on and not f.swCrates.on and not f.swWrits.on, "one switch marked")
+mark(171).button:Click()
 assert(AmisiaDB.settings.professions.view == 171 and f.tabAll.on, "back to the profession")
 
 -- layout, officer and raider
@@ -330,7 +337,7 @@ for _, view in ipairs({ "officer", "raider" }) do
     NS.Set("ui.view", view)
     NS.ShowProfessions()
     NS.Refresh()
-    L.row(view .. " tabs", f.tabAll, f.tabFav, f.tabFavor, f.tabQueue, f.tabRoute)
+    L.row(view .. " tabs", f.tabAll, f.tabRoute, f.tabQueue, f.tabFav)
     L.row(view .. " search", f.search, f.filterBtn, f.counts)
     L.row(view .. " body", f.list, f.rd)
     L.row(view .. " row", rows[1].iconFrame, rows[1].name, rows[1].mark, rows[1].rank)

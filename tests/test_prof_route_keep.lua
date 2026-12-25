@@ -27,7 +27,7 @@ local function way(rt)
 end
 local rank, max, known = 1, 75, {}
 Pr.Rank = function() return rank, max end
-Pr.Known = function(spell) return known[spell] == true end
+Pr.Known = function(spell, skill) if skill then return known[spell] == true end end   -- as the real one: nothing without the skill line
 R.Have = function() return 0 end
 
 -- in the middle of a step another recipe is learned that is cheaper by less than a change is worth: the plan stays with the recipe in hand

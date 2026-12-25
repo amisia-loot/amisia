@@ -1,7 +1,7 @@
 -- The guild's professions (F-233, spec docs/specs/2026-11-23-gilde-berufe-uebersicht.md, D-162): the counts per
 -- profession from the recipe exchange and the guild notes (Crafters.GuildProfs), the guild's lines on the
 -- cards of "Alle Berufe" and their click, the dropdown Gilde (has/none), the reverse index material -> recipes
--- with "Aus Material" (text and shift-clicked link), the tooltip line on materials, the recipe wish (the bell,
+-- with "Nach Material" (text and shift-clicked link), the tooltip line on materials, the recipe wish (the bell,
 -- one chat line, at most 10 an hour, an own character's recipe goes silently, the cap, the load check, the
 -- block "Gesucht"), the migration of the old chip and /amisia berufe gilde.
 local Pr, Cr = NS.Prof, NS.Crafters
@@ -67,15 +67,14 @@ for _, c in ipairs(ov.cards) do
     if c:IsShown() and c.entry and c.entry.guild and c.entry.name == "Schmiedekunst" then card = c end
 end
 assert(card and card.gbtn:IsShown() and card:GetHeight() == NS.Theme.PROFPAGE.CARD_GUILD_H, "the card with the guild's lines")
-local l1, l2 = card.glines[1]:GetText(), card.glines[2]:GetText()
-assert(l1 == "Gilde: 3 (2 mit Amisia), 2 auf 60" or l1 == "Gilde: 3 (2) · 2 auf 60", l1)
-assert(l2 == ("Rezepte in der Gilde: %d von 5"):format(hasN) or l2 == ("Rezepte: %d/5"):format(hasN), l2)
+-- one line on the card, the rest in its tooltip (F-374)
+assert(card.glines[1]:GetText() == "Gilde: 3 · 2 auf 60" and #card.glines == 1, card.glines[1]:GetText())
 local tips, keepAdd = {}, GameTooltip.AddLine
 GameTooltip.AddLine = function(_, t) tips[#tips + 1] = t end
 card.gbtn.scripts.OnEnter(card.gbtn)
 GameTooltip.AddLine = keepAdd
 local tip = table.concat(tips, "\n")
-assert(has(tip, "Gilde: 3 (2 mit Amisia), 2 auf 60") and has(tip, ("Rezepte in der Gilde: %d von 5"):format(hasN)), tip)
+assert(has(tip, "Gilde: 3 · 2 auf 60") and has(tip, ("Rezepte in der Gilde: %d von 5"):format(hasN)), tip)
 assert(has(tip, "Rezepte von 2 Mitgliedern mit Amisia; 1 weitere laut Gildennotiz (ohne Rezepte)"), tip)
 assert(has(tip, "Älteste verwendete Liste: vor 4 Tagen") and has(tip, "Klick: die Rezepte, die niemand aus der Gilde kann."), tip)
 -- the guild's part of the card: the profession with "Gilde: Kann niemand", its count as on the card
@@ -96,11 +95,11 @@ NS.ShowProfessions("übersicht")
 for _, c in ipairs(ov.cards) do
     if c:IsShown() and c.entry and c.entry.name == "Schmiedekunst" and c.entry.guild then card = c end
 end
-assert(card.glines[2]:GetText() == "Rezepte: nur deine eigenen", card.glines[2]:GetText())
 tips = {}
 GameTooltip.AddLine = function(_, t) tips[#tips + 1] = t end
 card.gbtn.scripts.OnEnter(card.gbtn)
 GameTooltip.AddLine = keepAdd
+assert(has(table.concat(tips, "\n"), "Rezepte: nur deine eigenen"), table.concat(tips, "\n"))
 assert(has(table.concat(tips, "\n"), "\"Kann niemand\" heißt hier niemand mit Amisia"), table.concat(tips, "\n"))
 AmisiaDB.crafters.c["Anna Amboss"] = anna
 Cr.Changed()
@@ -109,12 +108,12 @@ STUB.inGuild = false
 NS.ShowProfessions("übersicht")
 for _, c in ipairs(ov.cards) do
     assert(not (c:IsShown() and c.gbtn:IsShown()), "no guild lines")
-    if c:IsShown() and not c.entry.wide then assert(c:GetHeight() == NS.Theme.PROFPAGE.CARD_H) end
+    if c:IsShown() then assert(c:GetHeight() == NS.Theme.PROFPAGE[c.entry.todo and "CARD_OWN_H" or "CARD_H"]) end
 end
 STUB.inGuild = nil
 
 ---------------------------------------------------------------------------
--- The reverse index and "Aus Material"
+-- The reverse index and "Nach Material"
 ---------------------------------------------------------------------------
 local used = Pr.UsedIn(2840)
 assert(#used == 2 and used[1].recipe.spell == 2663 and used[1].n == 2 and used[2].recipe.spell == 3321 and used[2].n == 4)
@@ -135,7 +134,7 @@ assert(#f.list.items == 0 and f.empty:IsShown() and has(f.empty.text:GetText(), 
 f.search:SetText("kupferbarren")
 f.search.scripts.OnEnterPressed(f.search)
 assert(s.matSearch == "kupferbarren" and s.search == nil, "its own text")
-assert(#f.list.items == 2 and f.title:GetText() == "Aus Material", f.title:GetText())
+assert(#f.list.items == 2 and f.title:GetText() == "Nach Material", f.title:GetText())
 assert(f.counts:GetText() == "2 Rezepte", f.counts:GetText())
 local row = f.list.rows[2]
 assert(row.sub:IsShown() and has(row.sub:GetText(), "Schmiedekunst") and has(row.sub:GetText(), "Anna Amboss (300)"), row.sub:GetText())

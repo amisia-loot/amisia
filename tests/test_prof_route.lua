@@ -230,7 +230,7 @@ assert(curRow and not curRow.item.done, "the current step is marked")
 local doneRow
 for _, r in ipairs(rows) do if r:IsShown() and r.item and r.item.done then doneRow = r end end
 assert(doneRow and doneRow.tick:IsShown() and doneRow.line2:GetText() == "", "done: ticked and short")
-assert(has(curRow.line1:GetText(), "x ") and has(curRow.line2:GetText(), "etwa"), curRow.line1:GetText())
+assert(has(curRow.line1:GetText(), ": etwa ") and has(curRow.line1:GetText(), "x ") and has(curRow.line2:GetText(), "je Stück"), curRow.line2:GetText())
 -- the tooltip names the colour ranges and why
 local tip, realAdd, realSet = {}, GameTooltip.AddLine, GameTooltip.SetText
 GameTooltip.AddLine = function(_, t) tip[#tip + 1] = t end

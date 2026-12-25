@@ -153,7 +153,7 @@ function MS.QuestDone(q)
     local f = type(Ql) == "table" and Ql.IsQuestFlaggedCompleted
     if type(f) ~= "function" then return nil end
     v = ns.Plain(call(f, q)) == true
-    doneMemo[q] = v
+    if v then doneMemo[q] = v end   -- "not done" may still change: right after the turn-in the client's answer lags
     return v
 end
 ns.OnEvent("QUEST_TURNED_IN", function() doneMemo = {} end)

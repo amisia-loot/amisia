@@ -287,6 +287,8 @@ local function knows(spell)
 end
 PC._knows = knows
 
+local loadedAt = now()
+
 -- Reads the own character's cooldowns into AmisiaDB.prof.cd. trigger: the recipe just crafted (it becomes its line's recipe; without a client answer the data's hours count). Returns whether anything changed by more than a minute.
 function PC.ReadOwn(trigger)
     local me = myName()
@@ -338,7 +340,8 @@ function PC.ReadOwn(trigger)
             if left == 0 and tg ~= g and whole(was) and was > t + LIM.early then left = nil end
             if left ~= nil then
                 left = math.min(left, LIM.secMax)
-                local at = left > 0 and (t + left) or ((was and was <= t) and was or t)
+                -- a line read for the first time and ready: since before the load, so it is no news (no alert)
+                local at = left > 0 and (t + left) or (was and math.min(was, t)) or math.min(t, loadedAt)
                 if old ~= spell or not was or math.abs(at - was) > 60 then any = true end
                 if old and old ~= spell then e[old] = nil end
                 e[spell] = at
@@ -535,7 +538,6 @@ function PC.NextText()
 end
 
 -- Only what gets ready after the addon loaded is announced (the login line says the rest); each ready-from once (in memory only). In a fight, a boss encounter or the chat lockdown it waits.
-local loadedAt = now()
 local alerted = {}
 local function busy()
     if type(InCombatLockdown) == "function" and InCombatLockdown() then return true end

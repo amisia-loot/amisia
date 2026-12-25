@@ -37,6 +37,7 @@ The locales the rules run in: LOCALES (German and English).
 import argparse
 import html
 import json
+import multiprocessing
 import os
 import re
 import sys
@@ -46,6 +47,8 @@ TESTS = os.path.join(ROOT, 'tests')
 DEFAULT_OUT = '/tmp/amisia-snapshots'
 # wide: the expert view with the main window dragged to its widest (D-71)
 VIEWS = ('raider', 'officer', 'expert', 'wide')
+JOBS = 2  # each process holds one part's shots (1-2 GB)
+PARTS = tuple((view, mode) for view in VIEWS for mode in ('pages', 'windows'))
 
 # The client locales the rules run in and their width factor (1.0: the widths below as they are).
 # Every shot is taken in each locale: German (deDE) and English (enUS, every other client locale).
@@ -63,7 +66,7 @@ CODE = re.compile(r'\|c[0-9a-fA-F]{8}|\|r|\|H[^|]*\|h|\|h|\|T([^|]*)\|t|\|A([^|]
 
 # ---------------------------------------------------------------- capture
 DRIVER = r'''
-local view, mode = ...
+local view, mode, keep = ...
 local S = dofile(ADDON_DIR .. "/../tests/ui_scene.lua")
 local dump = dofile(ADDON_DIR .. "/../tests/uidump.lua")
 S.setup()
@@ -91,7 +94,7 @@ if mode == "pages" then
         if p and (st.always or NS.Visible(p)) then todo[#todo + 1] = { key = st.page, name = st.name, open = st.open } end
     end
     for _, p in ipairs(todo) do
-        do
+        if keep(p.name) then
             if NS.ClearSearch then NS.ClearSearch() end
             p.open()
             -- the side bar lists the pages of the open page's group (D-68); rows scrolled out of
@@ -121,7 +124,7 @@ if mode == "pages" then
     end
 else
     for _, w in ipairs(S.WINDOWS) do
-        if w.view == view then
+        if w.view == view and keep(w.key) then
             local ok, frame = pcall(w.open)
             if ok and frame then
                 shot(w.key, frame, { window = frame })
@@ -153,11 +156,12 @@ def _runtime(locale):
     return lua
 
 
-def capture(view, mode, locale='deDE'):
+def capture(view, mode, locale='deDE', only=None):
     """The shots of one view: mode 'pages' (every visible page of the main window) or 'windows'
-    (the side windows of the scene for this view). Returns (shots, atlases used, allow-list)."""
+    (the side windows of the scene for this view); only: a regular expression the shot's name must match.
+    Returns (shots, atlases used, allow-list)."""
     lua = _runtime(locale)
-    out, atlases, allow = lua.execute(DRIVER, view, mode)
+    out, atlases, allow = lua.execute(DRIVER, view, mode, lambda name: not only or bool(re.search(only, str(name))))
     shots = []
     for i in range(1, len(out) + 1):
         e = out[i]
@@ -171,18 +175,27 @@ def capture(view, mode, locale='deDE'):
     return shots, used, allowed
 
 
-def iter_shots(locale='deDE', used=None, allowed=None):
+def iter_shots(locale='deDE', used=None, allowed=None, only=None, parts=None):
     """Every shot of every view, one view and mode at a time; adds the atlases used and the allow-list to
     the sets used and allowed. A shot holds every frame its runtime made so far (up to ~14,000 nodes):
-    all ~450 shots of a locale held at once took 8-12 GB, so callers keep only what they need of each."""
-    for view in VIEWS:
-        for mode in ('pages', 'windows'):
-            shots, u, a = capture(view, mode, locale)
-            if used is not None:
-                used |= set(u)
-            if allowed is not None:
-                allowed |= set(a)
-            yield from shots
+    all ~450 shots of a locale held at once took 8-12 GB, so callers keep only what they need of each.
+    parts: only these (view, mode) pairs of PARTS."""
+    for view, mode in (parts or PARTS):
+        shots, u, a = capture(view, mode, locale, only)
+        if used is not None:
+            used |= set(u)
+        if allowed is not None:
+            allowed |= set(a)
+        yield from shots
+
+
+def in_parts(fn, tasks, jobs):
+    """[fn(*task) for task in tasks] in the tasks' order, in up to jobs processes (each task runs its own Lua runtime)."""
+    if jobs <= 1 or len(tasks) <= 1:
+        return [fn(*t) for t in tasks]
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(max_workers=jobs, max_tasks_per_child=1, mp_context=multiprocessing.get_context('spawn')) as pool:
+        return [f.result() for f in [pool.submit(fn, *t) for t in tasks]]
 
 
 # ---------------------------------------------------------------- geometry
@@ -759,15 +772,28 @@ def check_atlases(used, allowed):
     return [f'atlas {a} is not in the style allow-list (ns.Theme.ATLASES)' for a in used if a not in allowed]
 
 
-def run_rules(locales=None):
+def _rules_part(loc, only, part):
+    out, used, allowed = [], set(), set()
+    for s in iter_shots(loc, used, allowed, only, (part,)):
+        for rule, items in check_shot(s, LOCALES.get(loc, 1.0)).items():
+            for it in items:
+                out.append(f'{loc} {s["view"]}/{s["name"]} {rule}: {it}')
+    return out, used, allowed
+
+
+def run_rules(locales=None, only=None, jobs=1):
     """Every rule over every shot in every locale. Returns a list of 'locale view/shot rule: text'."""
+    locs = list(locales or LOCALES)
+    tasks = [(loc, only, part) for loc in locs for part in PARTS]
+    done = in_parts(_rules_part, tasks, jobs)
     out = []
-    for loc in (locales or LOCALES):
+    for loc in locs:
         used, allowed = set(), set()
-        for s in iter_shots(loc, used, allowed):
-            for rule, items in check_shot(s, LOCALES.get(loc, 1.0)).items():
-                for it in items:
-                    out.append(f'{loc} {s["view"]}/{s["name"]} {rule}: {it}')
+        for (tloc, _, _), (lines, u, a) in zip(tasks, done):
+            if tloc == loc:
+                out += lines
+                used |= u
+                allowed |= a
         for it in check_atlases(sorted(used), sorted(allowed)):
             out.append(f'{loc} atlas: {it}')
     return out
@@ -1032,12 +1058,11 @@ def compare(old_dir, shots):
 
 
 
-def snapshots(out_dir, compare_dir=None, scale=1, locale='deDE', mono=False):
-    os.makedirs(out_dir, exist_ok=True)
+def _snap_part(out_dir, compare_dir, scale, locale, mono, only, part):
     used, allowed = set(), set()
     factor = LOCALES.get(locale, 1.0)
-    cards, changed = [], ([] if compare_dir else None)
-    for s in iter_shots(locale, used, allowed):
+    cards, changed = [], []
+    for s in iter_shots(locale, used, allowed, only, (part,)):
         key = f'{s["view"]}-{s["name"]}'
         found = check_shot(s, factor)
         if s['nodes']:
@@ -1048,6 +1073,20 @@ def snapshots(out_dir, compare_dir=None, scale=1, locale='deDE', mono=False):
             changed += compare(compare_dir, [s])
         # the card keeps what the index needs, not the shot's nodes
         cards.append(({'view': s['view'], 'name': s['name'], 'nodes': bool(s['nodes'])}, key, found))
+    return cards, changed, used, allowed
+
+
+def snapshots(out_dir, compare_dir=None, scale=1, locale='deDE', mono=False, only=None, jobs=1):
+    os.makedirs(out_dir, exist_ok=True)
+    used, allowed = set(), set()
+    cards, changed = [], ([] if compare_dir else None)
+    tasks = [(out_dir, compare_dir, scale, locale, mono, only, part) for part in PARTS]
+    for c, ch, u, a in in_parts(_snap_part, tasks, jobs):
+        cards += c
+        used |= u
+        allowed |= a
+        if compare_dir:
+            changed += ch
     atlas_bad = check_atlases(sorted(used), sorted(allowed))
     write_index(out_dir, cards, atlas_bad, changed, locale)
     return cards, atlas_bad, changed
@@ -1103,6 +1142,9 @@ def main(argv=None):
     s.add_argument('--scale', type=int, default=1, help='pixels per UI pixel (default 1)')
     s.add_argument('--locale', default='deDE')
     s.add_argument('--mono', action='store_true', help='draw text in a fixed 0.6 em grid instead of the estimated advances')
+    for q in (r, s):
+        q.add_argument('--only', default=None, metavar='REGEX', help='only the shots whose name matches, e.g. professions')
+        q.add_argument('--jobs', type=int, default=JOBS, help=f'processes side by side (default {JOBS})')
     rd = sub.add_parser('red', help='red buttons and chips per page against tools/ui_red_budget.json (D-67)')
     rd.add_argument('--write', action='store_true', help='lower the budget to the counts (never raises it)')
     args = ap.parse_args(argv)
@@ -1112,12 +1154,13 @@ def main(argv=None):
             print(line)
         return 1 if over else 0
     if args.cmd == 'rules':
-        found = run_rules(args.locale)
+        found = run_rules(args.locale, args.only, args.jobs)
         for line in found:
             print(line)
         print(f'layout rules: {len(found)} finding(s)' if found else 'layout rules: ok')
         return 1 if found else 0
-    cards, atlas_bad, changed = snapshots(os.path.abspath(args.out), args.compare, args.scale, args.locale, args.mono)
+    cards, atlas_bad, changed = snapshots(os.path.abspath(args.out), args.compare, args.scale, args.locale, args.mono,
+                                           args.only, args.jobs)
     n = sum(len(v) for _, _, f in cards for v in f.values())
     print(f'{len(cards)} shots in {os.path.abspath(args.out)} (index.html); {n} rule finding(s)'
           + (f', {len(atlas_bad)} atlas finding(s)' if atlas_bad else ''))

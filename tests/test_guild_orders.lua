@@ -175,9 +175,11 @@ a = heard("Anna Amboss", "a001")
 assert(a.n == 3 and a.seen == math.floor(time()), "the same revision: seen")
 recv("OA", "Anna Amboss", "WHISPER", "a001", "2", "2330", "9", "H", "O", "-", "7300", "-")
 assert(a.n == 9 and a.mats == "H" and a.note == nil, "a newer revision, also by whisper")
--- 5 open per sender
+-- 5 open per sender: with a sixth the one not heard longest goes (closed there, and this client was offline)
 for i = 2, 6 do recv("OA", "Anna Amboss", "GUILD", "a00" .. i, "1", "2330", "1", "B", "O", "-", "0", "-") end
-assert(heard("Anna Amboss", "a005") and heard("Anna Amboss", "a006") == nil, "5 open per requester")
+assert(heard("Anna Amboss", "a005") and heard("Anna Amboss", "a006") and heard("Anna Amboss", "a001") == nil, "5 open per requester")
+recv("OA", "Anna Amboss", "GUILD", "a006", "2", "2330", "1", "B", "X", "-", "0", "-")
+recv("OA", "Anna Amboss", "WHISPER", "a001", "2", "2330", "9", "H", "O", "-", "7300", "-")
 -- X closes
 recv("OA", "Anna Amboss", "GUILD", "a005", "2", "2330", "1", "B", "X", "-", "0", "-")
 assert(heard("Anna Amboss", "a005") == nil, "closed")

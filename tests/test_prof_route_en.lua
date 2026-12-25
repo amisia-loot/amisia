@@ -7,9 +7,9 @@ AmisiaDB.settings.professions = { mode = "route", routeVendor = true }
 NS.ShowProfessions("tailoring")
 local f = NS.PageFrame("professions")
 assert(f.routeView:IsShown(), "the route view")
-assert(f.modeRecipes.label:GetText() == "All recipes" and f.modeRoute.label:GetText() == "Route")
+assert(f.modeRecipes.label:GetText() == "Recipes" and f.modeRoute.label:GetText() == "Level up")
 assert(f.vendorT.label:GetText() == "trainer only" and f.vendorV.label:GetText() == "vendors too")
-assert(f.tabSteps.label:GetText() == "Steps" and f.tabShop.label:GetText() == "Shopping")
+assert(f.tabSteps.label:GetText() == "Steps" and f.tabShop.label:GetText() == "Shopping list")
 local head = f.routeHead:GetText()
 assert(has(head, "Not learned, preview to rank 300 · about ") and has(head, " steps"), head)
 local seen = {}
@@ -23,8 +23,8 @@ for _, r in ipairs(f.steps.rows) do
     end
 end
 assert(has(seen.trainer, "At 1: visit the trainer, learn Apprentice (up to 75)"), seen.trainer)
-assert(has(seen.recipe, "x ") and has(seen.recipe, " to "), seen.recipe)
-assert(has(seen.line2, "about "), seen.line2)
+assert(has(seen.recipe, ": about ") and has(seen.recipe, "x "), seen.recipe)
+assert(has(seen.line2, "each: ") or has(seen.line2, "per "), seen.line2)
 f.tabShop:Click()
 local cols = {}
 for _, r in ipairs(f.shop.rows) do

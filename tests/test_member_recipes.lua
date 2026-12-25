@@ -107,7 +107,7 @@ assert(#f.list.items == 0 and has(help, "Ohne \"Von: Bob Hammer\": 1 Rezept") an
 -- "Filter zurücksetzen" ends it
 f.reset:Click()
 assert(#f.list.items == 5 and not f.memberChip:IsShown() and not f.back:IsShown() and p.source == nil)
-assert(f.title:GetText() == "Schmiedekunst - Alle Rezepte" and f.tabAll.on, f.title:GetText())
+assert(f.title:GetText() == "Schmiedekunst" and f.tabAll.on, f.title:GetText())
 
 -- the chip ends it
 NS.ShowMemberRecipes("Bob Hammer", 164)

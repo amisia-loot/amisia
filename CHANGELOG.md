@@ -5,6 +5,25 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(professions): the professions tab is simpler, with a button "Level up" at your own professions (F-374)
+
+    Your professions stand first, on the page and in the bar on the left, with how many recipes you can learn right now. A profession
+    has four tabs (Recipes, Level up, Crafting list, Favourites); orders, cooldowns, Merchant's Favor and camp have their own row. A recipe
+    says in words how long it gives skill points, and a step of the way to the next rank says how often you craft it.
+
+- feat(professions): guild orders help you level, and the crafting list can be ordered at once (F-373)
+
+    An order you can craft shows whether it still gives you a skill point, and those stand on top. "Order from the guild" on the
+    crafting list places an order for everything none of your characters can craft, including missing materials someone has to craft.
+
+- fix(professions): what a review of the whole module found (F-375)
+
+    Orders the requester no longer has leave your list instead of staying open for two weeks, and no longer block new ones. A profession you
+    dropped is no longer yours, and the guild no longer sees its recipes. The way to the next rank keeps its recipe when you learn another one,
+    ticks a bought recipe, leaves out recipes that also cost tokens and recipes of a specialisation you don't have, and follows what a trainer
+    says at once. No false "is ready" alarm the first time a cooldown is read; "Ask the guild" is answered again right after its 30 minutes; your
+    own characters show as crafters right after the login; an alt entered later gets its recipes; only the open tab of Merchant's Favor is marked.
+
 ## [v2.170.0](https://github.com/amisia-loot/amisia/releases/tag/v2.170.0) (2026-12-25)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.169.0...v2.170.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

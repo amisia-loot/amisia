@@ -63,6 +63,16 @@ local function pathsOf(spell)
     return paths.of[spell]
 end
 
+-- Whether the character has a specialisation that teaches the recipe: true, false, or nil for a recipe no specialisation teaches.
+function S.PathKnown(spell)
+    local list = pathsOf(spell)
+    if not list then return nil end
+    for _, path in ipairs(list) do
+        if ns.ProfFavor and ns.ProfFavor.Known(path) == true then return true end
+    end
+    return false
+end
+
 local NEUTRAL = 4
 
 local function rankNeed(need, rank, own)

@@ -11,7 +11,7 @@
     python3 tools/build.py check
     python3 tools/build.py tocs
     python3 tools/build.py whatsnew
-    python3 tools/build.py snapshots [--out DIR] [--compare DIR] [--scale N] [--mono]
+    python3 tools/build.py snapshots [--out DIR] [--compare DIR] [--scale N] [--mono] [--only REGEX] [--jobs N]
     python3 tools/build.py release X.Y.Z [-m SUMMARY] [--no-push] [--no-copy] [--no-upload]
     python3 tools/build.py testlist [--all] [--out FILE]
     python3 tools/build.py tested F-001 [F-002 ...] [--raid]
@@ -1026,6 +1026,9 @@ def cmd_snapshots(args):
         argv += ['--compare', args.compare]
     if args.mono:
         argv.append('--mono')
+    if args.only:
+        argv += ['--only', args.only]
+    argv += ['--jobs', str(args.jobs)]
     return ui_layout.main(argv)
 
 
@@ -1114,6 +1117,8 @@ def main(argv=None):
     sn.add_argument('--scale', type=int, default=1, help='pixels per UI pixel (default 1)')
     sn.add_argument('--mono', action='store_true', help='text in a fixed 0.6 em grid instead of the estimated widths')
     sn.add_argument('--locale', default='deDE', help='the client locale of the shots: deDE (default) or enUS')
+    sn.add_argument('--only', default=None, metavar='REGEX', help='only the shots whose name matches, e.g. professions')
+    sn.add_argument('--jobs', type=int, default=2, help='processes side by side (default 2)')
     r = sub.add_parser('release', help='check, version, zip, changelog, commit, push, copy to Syncthing')
     r.add_argument('version', help='X.Y.Z')
     r.add_argument('-m', '--message', default=None,

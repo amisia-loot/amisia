@@ -298,6 +298,39 @@ ns.OnEvent("TRADE_SKILL_SHOW", later)
 ns.OnEvent("TRADE_SKILL_LIST_UPDATE", later)
 ns.OnEvent("TRADE_SKILL_DATA_SOURCE_CHANGED", later)
 ns.OnEvent("NEW_RECIPE_LEARNED", onLearned)
+-- A main profession dropped (the book lists others, not this one) or any profession begun again (its rank far below the saved one): what the window once
+-- said of it is forgotten, else the guild still sees its recipes. RELEARN: a bonus of a race or an item is no fall.
+local RELEARN = 20
+function Pr.DropGone()
+    local c = store(false)
+    if not c or type(GetProfessions) ~= "function" then return false end
+    local book, listed, gone = {}, false, false
+    for _, p in ipairs(Pr.Own()) do
+        if not p.saved then book[p.skill], listed = p.rank, true end
+    end
+    if not listed then return false end
+    for skill, s in pairs(c) do
+        local key = type(skill) == "number" and Pr.KeyOf(skill)
+        local fell = book[skill] and type(s) == "table" and book[skill] + RELEARN < (tonumber(s.rank) or 0)
+        if key and type(s) == "table" and (fell or (book[skill] == nil and not Pr.SECONDARY[key])) then
+            c[skill] = nil
+            gone = true
+        end
+    end
+    if gone then ns.Fire("PROF_CHANGED") end
+    return gone
+end
+local goneSoon = false
+local function dropGoneSoon()
+    if goneSoon or not C_Timer then return end
+    goneSoon = true
+    C_Timer.After(10, function()   -- the book fills a moment after the login
+        goneSoon = false
+        Pr.DropGone()
+    end)
+end
+ns.OnEvent("PLAYER_ENTERING_WORLD", dropGoneSoon)
+
 local ownSig
 local function ownSignature()
     local parts = {}
@@ -308,6 +341,7 @@ ns.OnEvent("SKILL_LINES_CHANGED", function()
     local sig = ownSignature()
     if sig == ownSig then return end
     ownSig = sig
+    dropGoneSoon()
     ns.Fire("PROF_CHANGED")
 end)
 

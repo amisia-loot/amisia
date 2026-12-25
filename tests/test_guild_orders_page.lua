@@ -27,10 +27,8 @@ local f = NS.PageFrame("professions")
 assert(f and f:IsShown(), "the page opened")
 assert(f.orView:IsShown() and f.tabOrders.on and not f.tabQueue.on and not f.cdView:IsShown(), "the tab Aufträge")
 assert(not f.list:IsShown() and not f.headBlock:IsShown(), "nothing of a profession's view")
--- the tab stands after Herstellliste
-local idx = {}
-for i, t in ipairs(f.tabs) do idx[t] = i end
-assert(idx[f.tabOrders] == idx[f.tabQueue] + 1, "after Herstellliste")
+-- F-374: the row holds the views of no profession; a profession's own tabs stand only with a profession
+assert(f.tabOrders:IsShown() and f.tabCd:IsShown() and not f.tabAll:IsShown() and not f.tabQueue:IsShown(), "the tabs beside Aufträge")
 local function text(e) return e.head or e.note or (e.order.sender or "me") .. "|" .. e.order.id end
 local got = {}
 for i, e in ipairs(f.orList.items) do got[i] = text(e) end
@@ -111,6 +109,7 @@ assert(not rd.order:IsShown(), "no button while off")
 NS.ShowProfessions("auftraege")
 assert(#f.orList.items == 1 and has(f.orList.items[1].note, "Gildenaufträge sind aus"))
 NS.Set("orders.on", true)
--- another tab leaves it
-f.tabAll:Click()
+-- a profession leaves it
+NS.ShowProfessions("schmied")
+assert(f.tabAll:IsShown() and not f.tabOrders:IsShown(), "a profession's own tabs")
 assert(not f.orView:IsShown() and not f.tabOrders.on)

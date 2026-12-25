@@ -623,8 +623,9 @@ T.PROFPAGE = {
     -- the thin bar at the foot of an own profession's tile: how many of its recipes one knows (F-367)
     CARD_BAR = { H = 3, BG = { 0, 0, 0, 0.6 }, COLOR = { 1, 0.82, 0, 0.75 } },
     -- the cards of "Alle Berufe" in a guild (F-233)
-    CARD_GUILD_H = 80, CARD_GUILD_MIN_W = 180, CARD_GUILD_COLS_MIN = 2, CARD_GUILD_Y = -35, CARD_GUILD_LINE_Y = -39,
-    CARD_GUILD_LINE_H = 13, CARD_NOTE_FONT = "GameFontDisableSmall",
+    CARD_GUILD_H = 58, CARD_GUILD_MIN_W = 180, CARD_GUILD_COLS_MIN = 2, CARD_GUILD_Y = -37, CARD_GUILD_LINE_Y = -40,
+    -- the cards of "Deine Berufe": a third line, what one can learn now (D-284)
+    CARD_OWN_H = 60, CARD_TODO_Y = -39,
     -- "Nächste Lehrer" (D-78): a framed table of TRAINER_COLS cells a row
     TRAINER_COLS = 3, TRAINER_H = 36, TRAINER_ICON = 24, TRAINER_PAD = 6, TRAINER_TEXT_X = 36, TRAINER_BTN = 18,
     TRAINER_NAME_Y = -5, TRAINER_LINE_Y = -20, TRAINER_EDGE = { 0.85, 0.7, 0.35, 0.5 },
@@ -645,8 +646,6 @@ T.PROFPAGE = {
     FAVOR_ACT_W = 70,
     -- "Auftrag stellen" beside "Fragen" in the recipe's guild box, ORDER_BTN_GAP after it
     ORDER_BTN_GAP = 4,
-    -- the head row's seven tabs (F-231) TAB_ROW_GAP apart (T.TAB_GAP elsewhere), so they fit the page's width
-    TAB_ROW_GAP = 7,
     -- the list LIST_W wide, rows ROW_H high (at least ROWS)
     LIST_W = 318, DETAIL_X = 334, ROW_H = 34, ROWS = 8, ROW_EDGE = { 0.4, 0.36, 0.28, 0.55 }, ROW_BAR_W = 3,
     ROW_ICON = 24, ROW_ICON_X = 8, ROW_TEXT_X = 38, ROW_RANK_W = 30, DOT_ME_R = 52, DOT_GUILD_R = 40,

@@ -504,7 +504,7 @@ local seen = table.concat(tabsOf, " | "):gsub(talentMarks, "", 1):gsub(" L%d+", 
 -- (the settings' tabs A to Z by name, the first one, Allgemein, open with its sections, D-189)
 local settingsPart = seen:match(" | settings amisia [^|]-( gear prof characters dungeons guild raid talents about feedback)$")
 assert(seen:match("^(.-) | settings ") == "planner gear sim raid dungeon pvp craft world rep"
-    .. " | dungeons raidjournal quests map | professions overview camp favor orders cooldowns | talents talents"
+    .. " | dungeons raidjournal quests map | professions overview orders cooldowns favor camp | talents talents"
     .. " | members calls calendar bank duels versions" .. " bgqueue"
     and settingsPart ~= nil, seen)
 NS.Set("ui.view", "officer")

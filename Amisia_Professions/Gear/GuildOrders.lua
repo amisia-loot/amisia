@@ -27,6 +27,7 @@ local LIM = {
     heardMax = 100,
     nMax = 20,
     noteBytes = 60,
+    sayBytes = 210,
     days = 14,
     closedKeep = 3 * 86400,
     revMax = 999999,
@@ -212,6 +213,26 @@ local due = {}
 local sentAt = {}
 local answers = {}
 local backs = {}
+-- F-373: what crafting an order's recipe gives the own character that knows it: "orange" (a skill point for sure), "yellow", "green", or nil
+-- (none, or the profession data is not built).
+local GAIN = { orange = 1, yellow = 2, green = 3 }
+function GO.Gain(spell, name)
+    local Pr = ns.Prof
+    local r = Pr and ns.DataLoaded("PROFESSIONS") and Pr.Recipe(spell)
+    if not r or not name then return nil end
+    local rank
+    if name == myName() then
+        rank = Pr.Rank(r.skill)
+    else
+        local p = AmisiaDB and AmisiaDB.prof
+        local c = type(p) == "table" and type(p.chars) == "table" and p.chars[name]
+        local s = type(c) == "table" and c[r.skill]
+        rank = type(s) == "table" and tonumber(s.rank) or nil
+    end
+    local d = rank and Pr.Difficulty(r, rank, true)
+    return GAIN[d] and d or nil
+end
+
 local backAt = {}
 local askedAt = {}
 local owedOT = {}
@@ -245,6 +266,9 @@ function GO.Fields(id, e)
         e.note or "-", tostring(tonumber(e.item) or 0) }
 end
 
+-- An order unknown here, told as closed: only the id and the X count for the receiver.
+function GO.GoneFields(id) return { id, "1", "1", "1", "B", "X", "-", "0", "-", "0" } end
+
 local function newId(list)
     for _ = 1, 50 do
         local id = ("%04x"):format(math.random(0, 65535))
@@ -263,7 +287,7 @@ end
 -- Puts up an own order. spell: a recipe of the profession data; n 1-20; mats "B"/"H"/"A"; note (cleaned, 60 bytes). announce: also a line in the guild chat ("Suche Hersteller: 4x [Item]", only from the player's click). The id, or nil and the reason.
 function GO.Create(spell, n, mats, note, announce)
     if type(AmisiaDB) ~= "table" then return nil, L["Noch nicht geladen."] end
-    if not on() then return nil, L["Gildenaufträge sind aus (Einstellungen, Gilde)."] end
+    if not on() then return nil, L["Gildenaufträge sind aus (Einstellungen, Berufe)."] end
     if not ns.InGuild() then return nil, L["Du bist in keiner Gilde."] end
     if not ns.CommAvailable() then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end
     spell = tonumber(spell)
@@ -291,6 +315,65 @@ function GO.Create(spell, n, mats, note, announce)
     end
     if not GO.CanTalk() then ns.msg(L["Dein Gildenauftrag geht an die Gilde, sobald es wieder geht."]) end
     return id
+end
+
+-- F-373: what the crafting list asks of others: its recipes no own character of this guild knows, and for the others the missing reagents that are
+-- crafted and that none of them can make either. An open own order for the same recipe counts as ordered. { { recipe, n } } (n crafts, at most nMax), in the list's order.
+function GO.Wanted()
+    local Pr, Route = ns.Prof, ns.ProfRoute
+    local out, at, open, need = {}, {}, {}, {}
+    if not (Pr and Route and on() and ns.InGuild()) then return out end
+    for _, e in pairs(ownList()) do
+        if e.state ~= "X" then open[e.spell] = true end
+    end
+    local function add(r, n)
+        if open[r.spell] or n < 1 then return end
+        local e = at[r.spell]
+        if not e then
+            e = { recipe = r, n = 0 }
+            at[r.spell] = e
+            out[#out + 1] = e
+        end
+        e.n = math.min(LIM.nMax, e.n + math.ceil(n))
+    end
+    for _, q in ipairs(Pr.Queue()) do
+        if GO.Crafter(q.recipe.spell) then
+            for _, g in ipairs(Pr.Reagents(q.recipe.spell) or {}) do need[g[1]] = (need[g[1]] or 0) + g[2] * q.n end
+        else
+            add(q.recipe, q.n)
+        end
+    end
+    for _, e in ipairs(next(need) and Route.ShoppingFor(need, nil) or {}) do
+        if e.kind == "craft" and e.missing > 0 then
+            local r = Pr.RecipeForItem(e.item, Pr.Key(e.from))
+            if r and not GO.Crafter(r.spell) then add(r, e.missing / math.max(1, r.count)) end
+        end
+    end
+    return out
+end
+
+-- Puts up one order per entry of list ({ recipe, n }) with the same material and note, at most the free places. announce: one line in the guild chat for
+-- all of them. The number put up, and the reason when one was refused.
+function GO.CreateAll(list, mats, note, announce)
+    local made, why = {}, nil
+    for _, e in ipairs(list) do
+        local id
+        id, why = GO.Create(e.recipe.spell, e.n, mats, note)
+        if not id then break end
+        made[#made + 1] = GO.What(store(false).own[id])
+    end
+    if announce and #made > 0 then
+        local text = made[1]
+        for i = 2, #made do
+            if #text + #made[i] > LIM.sayBytes then
+                text = text .. ", ..."
+                break
+            end
+            text = text .. ", " .. made[i]
+        end
+        ns.Say(L["Suche Hersteller: %s"]:format(text), "GUILD")
+    end
+    return #made, why
 end
 
 -- Keeps the newest closed own orders of the character (5); older ones are forgotten once told.
@@ -364,7 +447,7 @@ local function mine(by) return by ~= nil and myName() ~= nil and ns.SameName(by,
 GO.IsMine = mine
 
 function GO.StepBlocked(sender)
-    if not on() then return L["Gildenaufträge sind aus (Einstellungen, Gilde)."] end
+    if not on() then return L["Gildenaufträge sind aus (Einstellungen, Berufe)."] end
     local m = member(sender)
     if not m then return L["%s ist nicht mehr in der Gilde."]:format(sender) end
     if not m.online then return L["%s ist offline."]:format(m.name) end
@@ -418,6 +501,7 @@ function GO.Others()
                     local x = { sender = m.name, class = m.class, online = m.online, id = id, spell = e.spell, item = e.item,
                         n = e.n, mats = e.mats, state = e.state, by = e.by, at = e.at, note = e.note, seen = e.seen,
                         crafter = GO.Crafter(e.spell) }
+                    x.gain = x.crafter and GO.Gain(e.spell, x.crafter) or nil
                     local atMe = mine(e.by)
                     if (x.crafter and e.state == "O") or atMe then forMe[#forMe + 1] = x else rest[#rest + 1] = x end
                 end
@@ -428,7 +512,14 @@ function GO.Others()
         if a.at ~= b.at then return a.at < b.at end
         return a.sender .. a.id < b.sender .. b.id
     end
-    table.sort(forMe, order)
+    -- what one works on first, then what gives a skill point (sure, often, seldom), then the oldest (F-373)
+    table.sort(forMe, function(a, b)
+        local ma, mb = mine(a.by), mine(b.by)
+        if ma ~= mb then return ma end
+        local ga, gb = GAIN[a.gain] or 9, GAIN[b.gain] or 9
+        if ga ~= gb then return ga < gb end
+        return order(a, b)
+    end)
     table.sort(rest, order)
     return forMe, rest
 end
@@ -485,6 +576,21 @@ local function countOpen(orders)
     return n
 end
 
+-- Drops the order of one sender not heard for the longest time (one taken by the own character last).
+local function dropSilent(orders)
+    local pick, pickMine
+    for id, e in pairs(orders) do
+        if type(e) == "table" and e.state ~= "X" then
+            local m = mine(e.by)
+            local p = pick and orders[pick]
+            if not p or (pickMine and not m) or (pickMine == m and ((e.seen or 0) < (p.seen or 0) or ((e.seen or 0) == (p.seen or 0) and id < pick))) then
+                pick, pickMine = id, m
+            end
+        end
+    end
+    if pick then orders[pick] = nil end
+end
+
 local function dropOldest()
     local list = heardList()
     local total, oldest, oldName, oldId = 0, nil, nil, nil
@@ -537,7 +643,8 @@ function GO.Take(sender, f)
     local Pr = ns.Prof
     if ns.DataLoaded("PROFESSIONS") and Pr and not Pr.Recipe(spell) then return nil end
     if not e then
-        if type(orders) == "table" and countOpen(orders) >= LIM.perSender then return nil end
+        -- the sender keeps to its own cap: when the list is full, what it was silent about longest is gone there
+        if type(orders) == "table" and countOpen(orders) >= LIM.perSender then dropSilent(orders) end
         dropOldest()
         orders = o.heard[sender]
         if type(orders) ~= "table" then
@@ -574,7 +681,6 @@ function GO.TakeStep(sender, f)
     if not on() or type(f) ~= "table" then return false end
     local id, act = f[1], f[2]
     local e = ownList()[id]
-    if type(e) ~= "table" then return false end
     local function back()
         local key = sender:lower() .. ":" .. id
         local t = GetTime()
@@ -582,6 +688,11 @@ function GO.TakeStep(sender, f)
             backs[key], backAt[key] = { to = sender, id = id }, t
         end
         return false
+    end
+    -- an order this character no longer has (closed more than closedKeep ago): the crafter is told it is closed, else it stays on his list
+    if type(e) ~= "table" then
+        if not validId(id) then return false end
+        return back()
     end
     if e.state == "X" then return back() end
     if act == "T" then
@@ -708,8 +819,8 @@ local function tick()
     for key, b in pairs(backs) do
         backs[key] = nil
         local m, e = member(b.to), own[b.id]
-        if m and m.online and type(e) == "table" then
-            ns.CommSend("OA", GO.Fields(b.id, e), "WHISPER", m.name, { key = "OA:W:" .. key, ttl = 60, when = canTalk })
+        if m and m.online then
+            ns.CommSend("OA", type(e) == "table" and GO.Fields(b.id, e) or GO.GoneFields(b.id), "WHISPER", m.name, { key = "OA:W:" .. key, ttl = 60, when = canTalk })
         end
     end
     for key, s in pairs(owedOT) do

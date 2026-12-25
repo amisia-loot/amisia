@@ -236,12 +236,15 @@ function Pr.Own()
             end
         end
     end
+    local booked = #out > 0
     -- a profession seen in its window but missing from the book (a client without the book functions): from the saved state
     local c = Pr.CharStore(false)
     if c then
         local extra = {}
         for skill, s in pairs(c) do
-            if type(skill) == "number" and type(s) == "table" and not seen[skill] then extra[#extra + 1] = skill end
+            -- a main profession the book does not list, while it lists others, was dropped
+            local dropped = booked and Pr.KeyOf(skill) and not Pr.SECONDARY[Pr.KeyOf(skill)]
+            if type(skill) == "number" and type(s) == "table" and not seen[skill] and not dropped then extra[#extra + 1] = skill end
         end
         table.sort(extra)
         for _, skill in ipairs(extra) do

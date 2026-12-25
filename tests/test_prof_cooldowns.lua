@@ -53,8 +53,8 @@ assert(PC.ReadOwn() == true, "the first reading changes")
 local e = AmisiaDB.prof.cd["Vulo Sturmwind"]
 assert(e.realm == "Kargath" and e.faction == "A")
 assert(e[1252229] == nil and e[3321] == t0 + 46 * 3600, "the first known of the line, the epoch from the remaining time")
-assert(e[2330] == t0, "ready: now")
-assert(e[2663] == t0, "one hour: kept (F-248)")
+assert(e[2330] <= t0, "ready, since before the load: no news")
+assert(e[2663] <= t0, "one hour: kept (F-248)")
 -- (the one-hour recipe unlearnt again: the sections below count without it)
 playerSpells[2663], e[2663] = nil, nil
 assert(PC.ReadOwn() == false, "the same again: no change")

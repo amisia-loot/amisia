@@ -250,15 +250,18 @@ end
 
 -- The trainer tier a recipe needs (0: learned with the profession or no tier), or nil when no trainer teaches it. A specialisation's recipe (S) is no trainer recipe; one without any source only where the skill line has no trainer list (Pr.PresumedTrainer).
 local function trainerTier(r)
-    local tier
+    local tier, path
     for _, tok in ipairs(r.src) do
         if tok == "A" then return 0 end
+        if tok == "S" then path = true end
         local t = tok:match("^T(%d)$")
         if t then
             t = num(t)
             tier = tier and math.min(tier, t) or t
         end
     end
+    -- its trainer teaches it only to those on that path
+    if path and not tier and not (ns.ProfStatus and ns.ProfStatus.PathKnown(r.spell)) then return nil end
     if not tier and (Pr.HasTrainer(r) or Pr.PresumedTrainer(r)) then return 0 end
     return tier
 end
@@ -274,7 +277,14 @@ local function vendorRecipe(r)
         local ri = Pr.RecipeItem(id)
         if ri and (ri.faction or 0) == 0 then
             local price, vendors = R.RecipePrice(id)
-            if price then return { item = id, price = price, vendors = vendors or {}, rank = ri.rank or 0 } end
+            -- a vendor who also asks for tokens is no plain purchase: the route would name only the gold
+            local plain = {}
+            for _, npc in ipairs(vendors or {}) do
+                if not (ns.ProfStatus and ns.ProfStatus.Cost(id, npc.id)) then plain[#plain + 1] = npc end
+            end
+            if price and (#plain > 0 or #(vendors or {}) == 0) then
+                return { item = id, price = price, vendors = plain, rank = ri.rank or 0 }
+            end
         end
     end
     return nil
@@ -857,7 +867,7 @@ local function carryDone(old, rank, newCap)
             done = done or s.at < rank or (s.at == rank and newCap >= s.cap)
         elseif s.kind == "buy" then
             -- passed without buying: no tick, the plan names it again where it still needs it
-            done = done or (s.at <= rank and Pr.Known(s.recipe.spell) == true)
+            done = done or (s.at <= rank and Pr.Known(s.recipe.spell, s.recipe.skill) == true)
         end
         if done then
             s.done = true
@@ -895,6 +905,7 @@ local function stockSig(route)
     table.sort(items)
     for i, item in ipairs(items) do items[i] = item .. "=" .. R.Have(item) end
     items[#items + 1] = "ah" .. marketStamp()     -- another price changes the costs
+    items[#items + 1] = "tr" .. tostring(ns.ProfTrainers and ns.ProfTrainers.reads or 0)     -- so does a trainer's word
     return table.concat(items, ",")
 end
 
@@ -916,7 +927,7 @@ function R.Get(skill, vendor)
     local route = false
     -- the recipe the player is at, once it is learned: a new plan goes on with it where that costs no more
     local at = st and st.route.plan and st.route.plan[rank or 1]
-    if at and Pr.Known(at) == true then o.hold = at end
+    if at and Pr.Known(at, skill) == true then o.hold = at end
     if st and not fresh and st.key == key and (rank or 1) >= st.route.start then
         o.plan = st.route.plan
         route = R.Compute(skill, o)
