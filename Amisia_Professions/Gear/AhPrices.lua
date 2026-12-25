@@ -1,7 +1,10 @@
 -- The auction house's prices of profession materials (F-369, D-280): asked for with one search on the player's click, heard along when he searches
 -- himself, kept per realm and faction. The route and the shopping list reckon with them where no vendor sells a thing. Amisia never buys, bids or
 -- posts here, never reads the whole auction house, and nothing is sent.
--- AmisiaDB.prices = { ["<realm>|<A/H>"] = { [item] = { { day, copper }, ... } } }: the last price seen that day (0: not on offer), oldest first.
+-- For a whole profession (F-377, D-286) it asks everything its way could use, in batches of KEYS, then the offers of the chosen way's materials one by one:
+-- what the needed amount costs a piece, not the cheapest offer alone.
+-- AmisiaDB.prices = { ["<realm>|<A/H>"] = { [item] = { { day, copper, gone, unit, pieces }, ... } } }: the last price seen that day (0: not on offer), oldest first;
+-- gone 1: sold out later that day; unit: what a piece costs on average when so many pieces are bought. Materials and tradable recipes.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -14,6 +17,9 @@ local A = {
     WAIT = 10,         -- seconds an answer may take
     SINGLE = 30,       -- items asked for one by one where the search for many does not answer
     SINGLE_WAIT = 3,   -- seconds each of them may take
+    BULK = 30,         -- materials whose offers are read for the needed amount (the client allows 100 such searches a minute)
+    BULK_DAYS = 1,     -- days what an amount costs counts before the plain price again
+    RECIPE_OLD = 2,    -- days a recipe's price counts: often there is a single offer
     SOON = 4,          -- seconds a click on "Suchen" waits for a busy client; later it would replace what the player looks at by then
     SURE = 2,          -- seconds a full answer that lacks some items waits for a better one: it may be another search's
 }
@@ -22,6 +28,8 @@ ns.AhPrices = A
 local open = false         -- the auction house is open
 local stamp = 0            -- grows with every change of a price, so results that used them are worked out again
 local job                  -- the running question: { items = { [id] = true }, list, many (one search for all), at (index), dropped, waiting, serial }
+local prof                 -- the skill line A.FetchProf works for
+local result               -- what its last run gave: { skill, total, save, failed }, until the auction house closes
 local wanted, wantedTill   -- the item "Suchen" was clicked for while the client was busy, and until when that still holds
 
 local function call(fn, ...)
@@ -34,7 +42,9 @@ local function today() return math.floor((type(time) == "function" and time() or
 
 function A.On() return ns.Get("prof.ahPrices") ~= false end
 function A.Open() return open end
-function A.Busy() return job ~= nil end
+function A.Busy() return job ~= nil or prof ~= nil end
+function A.Prof() return prof end
+function A.Result() return result end
 function A.Stamp() return stamp end
 
 local function store(create)
@@ -58,7 +68,7 @@ end
 function A.Note(item, copper)
     item, copper = tonumber(item), tonumber(copper)
     if not item or not copper or copper < 0 or copper ~= copper or copper >= 1e11 or not A.On() then return false end
-    if #Pr.UsedIn(item) == 0 then return false end
+    if #Pr.UsedIn(item) == 0 and not ns.ProfRoute.Tradable(item) then return false end
     local s = store(true)
     if not s then return false end
     local list = type(s[item]) == "table" and s[item] or {}
@@ -69,6 +79,7 @@ function A.Note(item, copper)
         if last[2] == copper then return true end
         -- sold out in the evening does not undo what it cost at noon
         if copper > 0 or last[2] == 0 then last[2] = copper else last[3] = 1 end
+        last[4], last[5] = nil, nil   -- the offers changed: what an amount costs is read again
         if copper > 0 then last[3] = nil end
     else
         list[#list + 1] = { today(), copper }
@@ -105,6 +116,11 @@ function A.Price(item)
     item = tonumber(item) or 0
     local list = (store(false) or {})[item]
     if type(list) ~= "table" then return nil end
+    -- what the needed amount costs, read lately, says more than any day's cheapest offer
+    local last = list[#list]
+    if type(last) == "table" and last[4] and today() - last[1] <= A.BULK_DAYS and last[4] >= floorOf(item) then
+        return last[4], math.max(0, today() - last[1]), last[5]
+    end
     local prices, newest, least = {}, nil, floorOf(item)
     for _, e in ipairs(list) do
         local age = math.max(0, today() - e[1])
@@ -118,6 +134,24 @@ function A.Price(item)
     return prices[math.floor(#prices / 2) + 1], newest
 end
 
+-- What a recipe item was offered for lately and the age of the look; nil when it was not on offer then, or the look is older than A.RECIPE_OLD days.
+function A.RecipePrice(item)
+    local copper, days, gone = A.Last(item)
+    if not copper or gone or days > A.RECIPE_OLD then return nil end
+    return copper, days
+end
+
+-- Keeps what a piece costs on average when pieces of them are bought (after A.Note of the same look).
+local function noteBulk(item, unit, pieces)
+    local s = store(false)
+    local list = s and s[item]
+    local last = type(list) == "table" and list[#list]
+    if type(last) ~= "table" or last[1] ~= today() then return end
+    unit = math.ceil(unit)
+    if last[4] ~= unit then stamp = stamp + 1 end
+    last[4], last[5] = unit, pieces
+end
+
 function A.AgeText(days)
     if not days or days <= 0 then return L["heute"] end
     if days == 1 then return L["gestern"] end
@@ -127,9 +161,35 @@ end
 -- Asking
 local function changed() ns.Fire("AH_PRICES") end
 
+-- A batch of a long question: { id, ... } asked for with one search.
+local function load(mine, list)
+    mine.items, mine.list, mine.many, mine.at, mine.found, mine.dropped, mine.waiting = {}, list, mine.want == nil, 1, nil, nil, nil
+    for _, id in ipairs(list) do mine.items[id] = true end
+end
+
+local ask
 local function finish()
+    local mine = job
+    if mine and open and mine.queue and #mine.queue > 0 then
+        mine.step = mine.step + 1
+        load(mine, table.remove(mine.queue, 1))
+        changed()
+        return ask()
+    end
     job = nil
     changed()
+    if mine and mine.done then mine.done(open and not mine.failed) end
+end
+-- Nobody answers: the batches still waiting would only wait as long.
+local function giveUp()
+    if job then job.queue, job.failed = nil, true end
+    finish()
+end
+
+-- How far the running question is: the part being asked and how many there are.
+function A.Progress()
+    if not job or not job.steps then return nil end
+    return math.min(job.steps, job.step + (job.want and job.at - 1 or 0)), job.steps
 end
 
 local function key(item)
@@ -152,19 +212,19 @@ local function later(mine, seconds, fn)
     C_Timer.After(seconds, function() if job == mine and mine.serial == serial then fn() end end)
 end
 
-local ask
 -- The client is busy: its event goes on, and a look each second in case it does not tell; after A.WAIT it is given up.
 local function hold(mine, seconds)
     mine.waiting = true
     later(mine, 1, function()
         if ready() then return ask() end
-        if seconds <= 1 then return finish() end
+        if seconds <= 1 then return giveUp() end
         hold(mine, seconds - 1)
     end)
 end
 
 -- Nothing came: the search for many is asked item by item, of those the next.
 local function onward(mine)
+    if mine.many and mine.queue then return giveUp() end
     if mine.many then mine.many, mine.at = false, 1 else mine.at = mine.at + 1 end
     ask()
 end
@@ -174,7 +234,7 @@ ask = function()
     if not mine then return end
     if not open then return finish() end
     if mine.many and not api("SearchForItemKeys") then mine.many = false end
-    if not mine.many and (mine.at > math.min(#mine.list, A.SINGLE) or not api("SendSearchQuery")) then return finish() end
+    if not mine.many and (mine.at > math.min(#mine.list, mine.want and A.BULK or A.SINGLE) or not api("SendSearchQuery")) then return finish() end
     if not ready() then return hold(mine, A.WAIT) end
     mine.waiting = false
     local ok
@@ -201,6 +261,75 @@ function A.Fetch(items)
     ask()
     changed()
     return true
+end
+
+-- Asks for any number of items in batches, on the player's click: done(ok) when it is over (not when the auction house closed or nobody answered).
+function A.FetchAll(items, done)
+    if not open or job or not A.On() or #items == 0 then return false end
+    local queue, seen = {}, {}
+    for _, id in ipairs(items) do
+        if not seen[id] then
+            seen[id] = true
+            if #queue == 0 or #queue[#queue] >= A.KEYS then queue[#queue + 1] = {} end
+            table.insert(queue[#queue], id)
+        end
+    end
+    wanted = nil
+    job = { done = done, step = 1, steps = #queue, queue = queue }
+    load(job, table.remove(queue, 1))
+    ask()
+    changed()
+    return true
+end
+
+-- Reads the offers of materials for the amounts needed ({ { item, n }, ... }, at most A.BULK), one search each.
+function A.FetchAmounts(needs, done)
+    if not open or job or not A.On() or #needs == 0 then return false end
+    local list, want = {}, {}
+    for i, x in ipairs(needs) do
+        if i > A.BULK then break end
+        list[i], want[x[1]] = x[1], math.max(1, math.ceil(x[2]))
+    end
+    wanted = nil
+    job = { done = done, step = 1, steps = #list, want = want }
+    load(job, list)
+    ask()
+    changed()
+    return true
+end
+
+-- Everything for one profession after one click (F-377): the prices of all its way could use, then the way they give, then what the amounts of that way
+-- cost, then whether it beats the kept one (ProfRoute's R.Saving). A.Prof(): the skill line under work.
+function A.FetchProf(skill)
+    local R = ns.ProfRoute
+    if not open or job or prof or not A.On() then return false end
+    local items = R.Wanted(skill)
+    if #items == 0 then return false end
+    local saved = AmisiaDB.settings and AmisiaDB.settings.professions
+    local vendor = type(saved) == "table" and saved.routeVendor and true or false
+    local function compare(after)
+        local fresh
+        local function work() fresh = R.Compare(skill, vendor) end
+        local function done()
+            if prof ~= skill then return end
+            after(fresh)
+        end
+        if ns.Slices.Run("ahprof", skill, work, done, function() return prof == skill end) then done() end
+    end
+    local function over(fresh)
+        prof, result = nil, { skill = skill, failed = fresh == nil or nil, total = fresh and fresh.total, save = R.Saving(skill) }
+        changed()
+    end
+    prof, result = skill, nil
+    local ok = A.FetchAll(items, function(answered)
+        if not answered or not open then return over() end
+        compare(function(fresh)
+            local needs = fresh and R.Amounts(fresh) or {}
+            if not A.FetchAmounts(needs, function() compare(over) end) then over(fresh) end
+        end)
+    end)
+    if not ok then prof = nil end
+    return ok
 end
 
 -- Shows one item in the client's own list; the player buys there. Busy, it is shown as soon as the client takes a question. false when it cannot.
@@ -278,12 +407,31 @@ end
 local function searched(id, price)
     id = tonumber(ns.Plain(id))
     if not id or not open then return end
-    A.Note(id, price or 0)
+    if not (job and job.want and job.want[id] and price) then A.Note(id, price or 0) end
     if job and not job.many and not job.waiting and job.list[job.at] == id then
         local mine = job
         later(mine, 0, function() onward(mine) end)
     end
     changed()
+end
+
+-- What a piece costs on average when n pieces are bought from the offers on hand (cheapest first), and how many of them there are; nil without any.
+local function average(id, n)
+    local offers = {}
+    for i = 1, math.min(tonumber(ns.Plain(call(api("GetNumCommoditySearchResults"), id))) or 1, 100) do
+        local r = call(api("GetCommoditySearchResultInfo"), id, i)
+        local price, count = type(r) == "table" and tonumber(ns.Plain(r.unitPrice)), type(r) == "table" and tonumber(ns.Plain(r.quantity))
+        if price and price > 0 and count and count > 0 then offers[#offers + 1] = { price, count } end
+    end
+    table.sort(offers, function(a, b) return a[1] < b[1] end)
+    local sum, got = 0, 0
+    for _, o in ipairs(offers) do
+        local k = math.min(o[2], n - got)
+        sum, got = sum + k * o[1], got + k
+        if got >= n then break end
+    end
+    if got == 0 then return nil end
+    return sum / got, got
 end
 
 -- The lowest price over the rows of a result: the player may have sorted them otherwise, and an offer may have a bid only.
@@ -302,7 +450,15 @@ end
 ns.OnEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() browsed() end)
 ns.OnEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", browsed)
 ns.OnEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
-    if open then searched(id, lowest("GetNumCommoditySearchResults", "GetCommoditySearchResultInfo", id, "unitPrice")) end
+    if not open then return end
+    local item = tonumber(ns.Plain(id))
+    local n = item and job and job.want and job.want[item]
+    local low = lowest("GetNumCommoditySearchResults", "GetCommoditySearchResultInfo", id, "unitPrice")
+    if n and low and A.Note(item, low) then
+        local unit, got = average(id, n)
+        if unit then noteBulk(item, unit, got) end
+    end
+    searched(id, low)
 end)
 ns.OnEvent("ITEM_SEARCH_RESULTS_UPDATED", function(k)
     if open and type(k) == "table" then searched(k.itemID, lowest("GetNumItemSearchResults", "GetItemSearchResultInfo", k, "buyoutAmount")) end
@@ -321,7 +477,7 @@ ns.OnEvent("AUCTION_HOUSE_SHOW", function()
     changed()
 end)
 ns.OnEvent("AUCTION_HOUSE_CLOSED", function()
-    open, job, wanted = false, nil, nil
+    open, job, wanted, prof, result = false, nil, nil, nil, nil
     changed()
 end)
 ns.Listen("SETTING", function(path) if path == "prof.ahPrices" then stamp = stamp + 1 end end)
@@ -340,7 +496,8 @@ function A.Loaded(db)
                 local good = {}
                 for _, e in ipairs(type(list) == "table" and list or {}) do
                     if type(e) == "table" and type(e[1]) == "number" and type(e[2]) == "number" and e[2] >= 0 and today() - e[1] <= 60 then
-                        good[#good + 1] = { e[1], e[2], e[3] == 1 and 1 or nil }
+                        local unit = type(e[4]) == "number" and e[4] > 0 and e[4] < 1e11 and type(e[5]) == "number" and e[5] > 0
+                        good[#good + 1] = { e[1], e[2], e[3] == 1 and 1 or nil, unit and e[4] or nil, unit and e[5] or nil }
                     end
                 end
                 while #good > A.DAYS do table.remove(good, 1) end

@@ -639,6 +639,52 @@ def item_names(base=QUESTIE_CACHE):
     return out
 
 
+AUCTIONEER, BANKER = 4096, 256       # npcFlags
+CITY_SIDE = {1453: 'A', 1455: 'A', 1457: 'A', 1454: 'H', 1456: 'H', 1458: 'H'}   # the capitals' uiMaps
+
+
+def services(zones, base=QUESTIE_CACHE):
+    """Where the shopping tour goes (F-377, D-286): {'A': auctioneers, 'B': bankers, 'M': mailboxes}, each a sorted list of
+    'uiMapID:x:y:side' (x and y in 1/10000 of the map, side A, H or empty); None without a download. zones: area_zones().
+    Bankers and auctioneers of one side stand close together: of those within 3 % of a map only the first is kept."""
+    folder = os.path.join(base, *QUESTIE_PATH.split('/'))
+    out = {'A': [], 'B': [], 'M': []}
+    for kind, key in (('npc', 'spawns'), ('object', 'spawns')):
+        path = os.path.join(folder, FILES[kind])
+        if not os.path.exists(path):
+            return None
+        with open(path, encoding='utf-8', errors='replace') as fh:
+            db, err = run(fh.read(), os.path.basename(path))
+        if db is None:
+            raise SystemExit(f'{path}: {err}')
+        keys, data = _rows(db, kind)
+        found = []
+        for oid, rec in data.items():
+            if not isinstance(oid, int) or rec is None or not hasattr(rec, 'keys'):
+                continue
+            side = None
+            if kind == 'npc':
+                flags = _int(rec[keys['npcFlags']]) if 'npcFlags' in keys else 0
+                what = 'A' if flags & AUCTIONEER else 'B' if flags & BANKER else None
+                friendly = _str(rec[keys['friendlyToFaction']])
+                if not what or not friendly:
+                    continue
+                side = _faction(friendly)
+            elif _str(rec[keys['name']]) == 'Mailbox':
+                what = 'M'
+            else:
+                continue
+            for area, x, y in _spawns(rec[keys[key]]):
+                ui = zones.get(area)
+                if ui and x >= 0 and y >= 0:
+                    found.append((what, ui, round(x * 100), round(y * 100), side or CITY_SIDE.get(ui) or '', oid))
+        for what, ui, x, y, side, _ in sorted(found, key=lambda f: (f[0], f[1], f[5], f[2], f[3])):
+            near = [p for p in out[what] if p[0] == ui and p[3] == side and abs(p[1] - x) < 300 and abs(p[2] - y) < 300]
+            if not near:
+                out[what].append((ui, x, y, side))
+    return {k: [f'{m}:{x}:{y}:{s}' for m, x, y, s in sorted(v)] for k, v in out.items()}
+
+
 def area_zones(*dirs):
     """{AreaTable id: uiMapID} from the client tables: an area's own map (UiMapAssignment, the first
     assignment), else its parent area's, up the chain. QuestieDB names zones by area, the gear data by uiMapID."""

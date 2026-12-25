@@ -221,14 +221,14 @@ local function stateOf(skill, route, vendor, main)
     out.recipe = s.recipe
     if s.kind == "buy" then
         out.icon = { item = s.item }
-        if Pr.Count(s.item) > 0 then
+        if s.own or Pr.Count(s.item) > 0 then
             out.kind, out.label, out.name = "use", L["Rezept benutzen"], nameOf(s.recipe)
             out.sub = inBags(s.item) > 0 and L["Es liegt in deiner Tasche: Rechtsklick lernt es."] or L["Es liegt in deiner Bank."]
             return out
         end
-        local npc = nearest(s.vendors)
+        local npc = s.market and Route.Service("A") or nearest(s.vendors)
         out.kind, out.label, out.name = "buy", L["Rezept kaufen"], nameOf(s.recipe)
-        local parts = { Pr.Money(s.price) }
+        local parts = { s.market and L["etwa %s (%s)"]:format(Pr.Money(s.price), ns.AhPrices.AgeText(s.age)) or Pr.Money(s.price) }
         parts[#parts + 1] = placeName(npc)
         out.sub, out.action = table.concat(parts, " · "), way(npc)
         return out

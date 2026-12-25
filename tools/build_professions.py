@@ -1035,6 +1035,8 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
             S[item] = sell
     # the reagents bound when picked up: who of the guild holds them (F-242)
     BOP = sorted(i for i in reagents if client['items'].get(i, {}).get('bond') == 1)
+    # the recipe items one can trade and learn without a standing: the auction house may have them (F-377)
+    IT = sorted(i for i in I if client['items'].get(i, {}).get('bond', 1) != 1 and not client['items'][i].get('faction'))
     # what a vendor pays for one of a recipe's product (the route's sell value, F-243)
     SP = {}
     for item in sorted(made_items(R)):
@@ -1117,7 +1119,7 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
             where = e['p']
         N[nid] = f'{name}|{where}|{fac}'
 
-    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'CD': CD, 'ST': ST, 'STN': STN, 'FN': FN, 'VC': VC, 'EV': EV, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
+    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'IT': IT, 'CD': CD, 'ST': ST, 'STN': STN, 'FN': FN, 'VC': VC, 'EV': EV, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
             'FAVOR': favor_info(client, att, R), 'L': L, 'TD': TD, 'client': client['client'], **trade,
             'source': (att.get('commit') or '')[:10], 'report': report}
 
@@ -1409,7 +1411,7 @@ def trade_info(client, att, R, specs, writ_rep, npcs_used, quests_used, extra):
 
 
 def empty():
-    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'CD': {}, 'ST': {}, 'STN': {}, 'FN': {}, 'VC': {}, 'EV': {}, 'LATER': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
+    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'IT': [], 'SVC': {}, 'CD': {}, 'ST': {}, 'STN': {}, 'FN': {}, 'VC': {}, 'EV': {}, 'LATER': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
             'FAVOR': {'currency': FAVOR_CURRENCY, 'cert': {}, 'writ': {}, 'vendor': {'A': [], 'H': []}},
             'CRATE': {}, 'WRIT': {}, 'FAVORQ': {}, 'TFAC': {}, 'SPEC': {}, 'QC': {},
             'L': {}, 'TD': {}, 'client': '', 'source': '', 'report': {}}
@@ -1436,6 +1438,23 @@ def _num_map(d, per_line=8, indent=4):
     rows = [', '.join(parts[i:i + per_line]) for i in range(0, len(parts), per_line)]
     pad = ' ' * indent
     return '{\n' + ''.join(f'{pad}    {r},\n' for r in rows) + pad + '}' if rows else '{}'
+
+
+SERVICES = os.path.join(ROOT, 'tools', 'service_places.json')
+
+
+def service_places(wago, path=SERVICES):
+    """The auctioneers, bankers and mailboxes (questie_data.services), kept in tools/service_places.json for a machine without the download."""
+    import questie_data
+    new = questie_data.services(questie_data.area_zones(wago))
+    if new is None:
+        with open(path, encoding='utf-8') as fh:
+            return json.load(fh)
+    text = json.dumps(new, indent=1, sort_keys=True) + '\n'
+    if not os.path.exists(path) or open(path, encoding='utf-8').read() != text:
+        with open(path, 'w', encoding='utf-8', newline='\n') as fh:
+            fh.write(text)
+    return new
 
 
 def _str_map(d, per_line=4):
@@ -1535,6 +1554,8 @@ def render(data, built):
            '-- factions. SPEC: [spell] = "skill line:group:needs:rank:level:quest.quest...:recipe.recipe..." the',
            '-- specialisations (group: the paths that exclude each other; the quests of both factions in Q; the recipes',
            '-- only that path learns). QC: [quest] = "item:n,..." what a specialisation quest asks to bring.',
+           '-- IT: "item,item,..." the recipe items one can trade and learn without a standing (F-377). SVC: { A = the',
+           '-- auctioneers, B = the bankers, M = the mailboxes }, each "uiMapID:x:y:side,..." (QuestieDB, GPL-3.0).',
            # the cooldown recipes once more, outside the lazy table: the cooldown exchange (F-232, D-163)
            # checks and reads them at login and on every message without building the data (D-28)
            '-- PROF_COOLDOWNS: CD again, read without building PROFESSIONS (Gear/ProfCooldowns.lua), and the cooldown',
@@ -1595,6 +1616,8 @@ def render(data, built):
     out.append('    TFAC = { ' + ', '.join(f'{k} = {int(v)}' for k, v in sorted(tf.items())) + ' },')
     out.append('    SPEC = ' + _str_map(data.get('SPEC') or {}, per_line=2) + ',')
     out.append('    QC = ' + _str_map(data.get('QC') or {}, per_line=3) + ',')
+    out.append('    IT = ' + lua_str(','.join(str(i) for i in data.get('IT') or [])) + ',')
+    out.append('    SVC = { ' + ', '.join(f'{k} = {lua_str(",".join(v))}' for k, v in sorted((data.get('SVC') or {}).items())) + ' },')
     out.append('}')
     # the addon builds the table on first use (Core/LazyData.lua)
     return lua_data.lazy('\n'.join(out) + '\n', 'PROFESSIONS', len(data['P']))
@@ -1646,6 +1669,7 @@ def main(argv=None):
             judged = [int(k[2:]) for k in build_enchants.load_status() if k.startswith('r:')]
             save_later(*later_recipes(data, phases, build_enchants.seen_in_forever(), judged), client['names'])
         data['LATER'] = load_later()
+        data['SVC'] = service_places(args.wago)
         import open_world
         data['credits'] = [c for c in (open_world.foreverdb_credit(), open_world.EGLINK_CREDIT) if c]
     text = render(data, time.strftime('%Y-%m-%d'))

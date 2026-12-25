@@ -1112,7 +1112,8 @@ T.LEVELWIN = {
 }
 
 -- the window beside the auction house (UI/AuctionList.lua, F-369), rows as beside the merchant
-T.AUCTION = { W = 350, ROWS = 10, BUY_W = 84, FOOT_H = 58, SUM_Y = 42, HINT = 8 }   -- HINT: seconds the word on the list of hits stands
+T.AUCTION = { W = 350, ROWS = 10, BUY_W = 84, FOOT_H = 104, SUM_Y = 94, SAY_Y = 64, PROF_Y = 36, PROF_W = 240,   -- the sum, the way's result, the profession's button
+    HINT = 8 }   -- HINT: seconds the word on the list of hits stands
 
 T.CONFIRM = {
     W = 440, H = 140,     -- the window (H before the text is set)

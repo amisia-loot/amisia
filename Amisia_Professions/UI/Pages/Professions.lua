@@ -1067,6 +1067,10 @@ local function stepLines(s)
         local npc = page and Pr.NearestTrainer(page.routeSkill)
         return L["Bei %d: zum Lehrer, %s lernen (bis %d)"]:format(s.at, s.name or L["nächste Stufe"], s.cap),
             npc and L["Klick: Wegpunkt zum nächsten Lehrer (%s)"]:format(npcPlace(npc)) or L["Kein Lehrer mit bekanntem Ort."]
+    elseif s.kind == "buy" and s.own then
+        return L["Rezept benutzen: %s"]:format(itemName(s.item)), L["Es liegt in deiner Tasche oder Bank."]
+    elseif s.kind == "buy" and s.market then
+        return L["Rezept kaufen (Auktionshaus): %s"]:format(itemName(s.item)), L["zuletzt %s, %s · Klick: Wegpunkt zum Auktionshaus"]:format(money(s.price), ns.AhPrices.AgeText(s.age))
     elseif s.kind == "buy" then
         local npc = nearestVendor(s.vendors)
         local text = L["Rezept kaufen: %s"]:format(itemName(s.item))
@@ -1173,6 +1177,9 @@ local function stepTooltip(owner, s)
     elseif s.kind == "buy" then
         GameTooltip:SetText(L["Rezept kaufen: %s"]:format(itemName(s.item)))
         GameTooltip:AddLine(L["Preis: %s"]:format(money(s.price)), 1, 1, 1)
+        if s.market then
+            GameTooltip:AddLine(L["Zuletzt so im Auktionshaus gesehen (%s). Der ganze Weg wird damit billiger, sonst stünde es nicht hier."]:format(ns.AhPrices.AgeText(s.age)), 1, 1, 1, true)
+        end
         for _, npc in ipairs(s.vendors or {}) do
             local where = npc.point and ("%s %d, %d"):format(Pr.ZoneName(npc.point.map) or "?", math.floor(npc.point.x * 100 + 0.5),
                 math.floor(npc.point.y * 100 + 0.5)) or (npc.zone and Pr.ZoneName(npc.zone)) or L["unbekannt"]
@@ -1224,7 +1231,13 @@ local function clickStep(s, row)
     elseif s.kind == "recipe" then
         state().mode = RECIPES
         if ns.ShowRecipe then ns.ShowRecipe(s.recipe.skill, s.recipe.spell) end
-    elseif s.kind == "buy" then
+    elseif s.kind == "buy" and s.market then
+        local at = Route.Service("A")
+        if at and ns.MapSetPoint then
+            local ok, why = ns.MapSetPoint(at.point, at.name, nil, s.item)
+            if not ok and why then ns.msg(why) end
+        end
+    elseif s.kind == "buy" and not s.own then
         goToVendor(s.vendors, itemName(s.item))
     end
 end
@@ -1272,6 +1285,8 @@ local function refreshRoute(f, v)
     local vendor = s.routeVendor and true or false
     f.vendorT:SetOn(not vendor)
     f.vendorV:SetOn(vendor)
+    f.marketC:SetOn(Route.MarketOn())
+    f.marketC:SetShown(ns.Get("prof.ahPrices") ~= false)
     local tab = s.routeTab == "shop" and "shop" or "steps"
     f.tabSteps:SetOn(tab == "steps")
     f.tabShop:SetOn(tab == "shop")
@@ -1304,6 +1319,8 @@ local function refreshRoute(f, v)
         else
             f.routeHead:SetText(L["Nicht erlernt, Vorschau bis Rang %d · %s · %d Schritte"]:format(route.top, cost, open))
         end
+        local save = Route.Saving(v)
+        if save then notes[#notes + 1] = GREEN .. L["Mit den neuen Preisen etwa %s billiger: \"Neu rechnen\"."]:format(money(save)) .. "|r" end
         if route.overTop then
             notes[#notes + 1] = L["Rang %d liegt über dem bekannten Höchstrang: Berufsfenster öffnen, dann rechnet die Route weiter."]
                 :format(route.start)
@@ -3309,6 +3326,12 @@ local function create(parent)
     f.vendorV = W.Tab(rv, L["auch Händler"], function() setVendor(true) end)
     W.FitChip(f.vendorV)
     W.Tooltip(f.vendorV, L["auch Händler"], L["Dazu Rezepte, die ein Händler deiner Fraktion verkauft, mit dem Kaufpreis in den Kosten und einem Schritt \"Rezept kaufen\". Drop-Rezepte nie."])
+    f.marketC = W.TabCheck(rv, L["Auktionshaus"], function()
+        local s = state()
+        if s.routeMarket == false then s.routeMarket = nil else s.routeMarket = false end
+        ns.Refresh()
+    end)
+    W.Tooltip(f.marketC, L["Auktionshaus"], L["Dazu Rezepte, die zuletzt im Auktionshaus standen, wenn der ganze Weg damit billiger wird. Die Preise holst du dort mit \"Preise für ... holen\"."])
     local function setTab(tab)
         state().routeTab = tab
         ns.Refresh()
@@ -3319,7 +3342,7 @@ local function create(parent)
     f.tabShop = W.Tab(rv, L["Einkaufsliste"], function() setTab("shop") end)
     W.FitChip(f.tabShop)
     W.Tooltip(f.tabShop, L["Einkaufsliste"], L["Die Materialien der offenen Schritte: Bedarf, was du hast (Taschen und Bank), was deine Twinks haben, was fehlt."])
-    rv:Place(1, { rv.vendorLabel, f.vendorT, f.vendorV }, { f.tabSteps, f.tabShop })
+    rv:Place(1, { rv.vendorLabel, f.vendorT, f.vendorV, f.marketC }, { f.tabSteps, f.tabShop })
     f.routeHead = W.Text(rv, T.FONT.body)
     f.routeAnew = W.Link(rv, L["Neu rechnen"], function()
         if f.routeSkill then Route.Renew(f.routeSkill) end

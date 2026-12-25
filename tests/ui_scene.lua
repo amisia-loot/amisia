@@ -1486,9 +1486,11 @@ S.WINDOWS = {
             return { row(14047, 140, { price = 123456, days = 0 }), row(4306, 60, { price = 1250, days = 13 }), row(2589, 20, { price = 90, days = 2, gone = true }),
                 row(2592, 12, {}), row(2320, 40, { vendor = 10, shop = true }) }
         end
+        S.ownProfs(true)
         STUB.fire("AUCTION_HOUSE_SHOW")
         STUB.tick(1)
         NS.ProfNeeds.Auction = keep
+        S.ownProfs(false)
         return AmisiaAuctionFrame
     end },
     -- the window "Neu in Amisia" (F-236) with every version of the shipped news
