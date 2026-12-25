@@ -8037,6 +8037,8 @@ dass Korrekturen nur ihr Urheber sieht: "Sollen aber alle kennen. Alle Offis.") 
 - **Neuanfang statt Löschen:** gelöschte Einträge kämen von den anderen zurück. "Punkte entfernen" setzt darum einen Startstand von 0, der bei allen gilt; `/amisia punkte zurück` holt den
   alten 30 Tage lang wieder, mit allem, was seitdem dazukam. Nicht während eines Raids.
 - **Einstellungen und Twinks gehören dazu:** mit verschiedenen Werten oder Twinks käme trotz gleicher Einträge ein anderer Stand heraus. Es gilt die letzte Änderung; der Chat sagt, von wem.
+- **Sofort** (Nutzer am selben Tag: "schneller ... nicht erst nach 'ner halben Minute"): eine eigene Änderung geht nach 0,3 s selbst an jeden Offizier, der online ist und dessen Amisia
+  das Buch kennt; im Test war sie nach einer Sekunde da. Die Prüfsummen holen nur noch, was verloren ging oder verpasst wurde.
 - **Weg:** eine Prüfsumme an die Gilde (ohne Namen), alles andere nur per Flüstern an geprüfte Offiziere (`ns.TrustWait`). Verglichen wird je Woche, geschickt nur, was dem anderen fehlt:
   im Zufallstest ging ein ganzer Block vieler Raids mit einem verlorenen Teil jedes Mal ganz verloren.
 - **Grenzen:** Offiziere mit einer Version vor 2.170.0 nehmen nicht teil. Wer nie zugleich mit einem anderen Offizier online ist, bekommt nichts. Ein Offizier kann Punkte fälschen, jede

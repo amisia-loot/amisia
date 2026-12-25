@@ -43,6 +43,23 @@ BUS.tick(300)
 same(OFF, "three at once")
 assert(dump(VULO) == "Mia Sturm=32,Ole Dorn=12", dump(VULO))
 
+-- 2b. a booking is there in a moment, not after a round of questions; three in a row go together
+for _, n in ipairs(OFF) do C(n, "STUB.fire('PLAYER_LOGIN')") end
+BUS.tick(200)
+local sent = BUS.count(mine)
+C(KIM, "assert(NS.PointsAdjust('Ole Dorn', 4, 'schnell')); assert(NS.PointsAdjust('Ole Dorn', -4, 'schnell')); assert(NS.PointsAdjust('Ole Dorn', 1, 'schnell'))")
+local waited = 0
+while waited < 30 and (dump(VULO) ~= dump(KIM) or dump(LIA) ~= dump(KIM)) do BUS.tick(0.5) waited = waited + 0.5 end
+assert(waited <= 3, "at every officer within three seconds: " .. waited)
+assert(C(KIM, "return NS.PointsOf('Ole Dorn').a") == 13)
+BUS.tick(60)
+local out = {}
+for _, m in ipairs(BUS.sent) do if mine(m) then out[#out + 1] = m.sender:sub(1, 3) .. ">" .. (m.target or m.chan):sub(1, 5) .. " " .. m.text:sub(1, 24):gsub("%c", " ") end end
+assert(#out - sent <= 7 and not table.concat(out, "|", sent + 1):find("KG", 1, true), "a blob to each and one checksum, no questions: " .. table.concat(out, " | ", sent + 1))
+C(VULO, "assert(NS.PointsAdjust('Ole Dorn', -1, 'zurück'))")
+BUS.tick(20)
+same(OFF, "at once")
+
 -- 3. nothing changed: silence but for the half-hourly checksum
 BUS.tick(200)
 local before = BUS.count(mine)

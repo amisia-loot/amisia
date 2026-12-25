@@ -129,7 +129,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.170.0
 - Status: gebaut
 - Braucht: Gilde
-- Prüfung: Wenn du unter Punkte einem Spieler +10 mit Grund buchst und ein zweiter Offizier online ist, dann steht die Korrektur nach etwa einer halben Minute auch bei ihm, mit deinem Namen; oben steht "gleich mit <Name>".
+- Prüfung: Wenn du unter Punkte einem Spieler +10 mit Grund buchst und ein zweiter Offizier online ist, dann steht die Korrektur nach ein bis zwei Sekunden auch bei ihm, mit deinem Namen; oben steht "gleich mit <Name>".
 - Prüfung: Wenn beide Offiziere denselben Raid aufgenommen haben, dann zählt er bei beiden einmal, und beide sehen denselben Stand.
 - Prüfung: Wenn ein Offizier das Lootsystem oder "Punkte pro Raid" ändert, dann sagt der Chat des anderen "Punkte-Einstellungen von <Name> übernommen".
 - Prüfung: Wenn du "Punkte entfernen" bestätigst, dann stehen alle bei beiden Offizieren auf 0; `/amisia punkte zurück` holt den alten Stand bei beiden wieder.

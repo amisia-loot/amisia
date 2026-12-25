@@ -22,7 +22,8 @@ Raider bekommen nichts Neues (sie sehen im Raid weiter die geteilte Liste). Kein
 Client selbst; damit alle dasselbe sehen, wird auch die Twink-Liste der Offiziere abgeglichen (siehe Daten).
 
 ## Abläufe
-1. A bucht "+10". Nach wenigen Sekunden sagt sein Client der Gilde eine Prüfsumme (keine Namen). B hat eine andere, holt bei A die Woche, die abweicht, und zeigt denselben Stand.
+1. A bucht "+10". Sein Client schickt die Buchung sofort an alle Offiziere, die online sind. Wenige Sekunden später sagt er der Gilde eine Prüfsumme (keine Namen); wer eine andere hat,
+   holt bei A, was ihm fehlt.
 2. A und B nehmen denselben Raid auf, B kam später. Nach dem Raid hat jeder beide Einträge; jeder Spieler bekommt die Punkte der vollständigeren Aufnahme, einmal.
 3. C war im Urlaub: nach dem Login holt sein Client alles, was fehlt, auch von einem Offizier, der es selbst nur geholt hat.
 4. Ein Raid fällt aus dem Archiv: sein Eintrag im Punktebuch bleibt.

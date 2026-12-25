@@ -2,7 +2,8 @@
 -- officer. AmisiaDB.points (one per guild, D-258) = { me = the recorder's mark, adj = corrections, raids = { [id] = record }, base = { dkp/epgp =
 -- { asOf, by, list } } the start standing, cfg = { at, by, v } the settings, alts = { [lower alt] = { alt, main ("" = none), at } }, before = the
 -- standings before the last new start }. Points.lua reckons with it. An entry counts when it is newer than the start standing.
--- Officers compare checksums and fetch what differs, one week at a time; names and reasons only go by whisper, only to officers:
+-- An own change goes at once to every officer online (a blob KB with p = 1). What got lost or was missed comes by comparing checksums and
+-- fetching what differs, one week at a time. Names and reasons only go by whisper, only to officers:
 --   KD ? <digest>                      GUILD (a change, the login) or WHISPER: my book
 --   KD L                               WHISPER: which weeks do you hold?
 --   KD W <part> <parts> <week:digest,...>  the answer
@@ -20,7 +21,8 @@ ns.PointsBook = PB
 
 local LIM = {
     raids = 400, adj = 3000, members = 80, costs = 200, gone = 400, alts = 2000, list = 1000,
-    settle = 4, settleSpread = 4, merged = 60, mergedSpread = 60, login = 40, loginSpread = 40, again = 1800,
+    push = 0.3, pushTo = 12, pushes = 40, version = "2.170.0",   -- a change to the officers online; blobs taken unasked from one in a minute
+    settle = 1, settleSpread = 1, quiet = 5, merged = 60, mergedSpread = 60, login = 40, loginSpread = 40, again = 1800,
     wait = 60, tries = 4, peers = 20, future = 600, undoDays = 30,
     perWeeks = 14, blobAdj = 60, blobRaids = 4, blobAlts = 150, answer = 3, rounds = 60, serveGap = 1, serveMax = 60,
 }
@@ -74,10 +76,17 @@ end
 PB.Book = book
 
 local gen = 0                 -- grows with every change of the book
-local dirtyAt                 -- when the guild hears of the own changes
+local dirtyAt                 -- when the own raids are looked over and the guild hears of the own changes
+local pushing = false         -- a push is due
+local push                    -- the own new entries to the officers online (below)
 local function touched(own)
     gen = gen + 1
-    if own then dirtyAt = now() + LIM.settle + ns.Spread(LIM.settleSpread, ns.UnitFullName("player")) end
+    if not own then return end
+    dirtyAt = now() + LIM.settle + ns.Spread(LIM.settleSpread, ns.UnitFullName("player"))
+    if not pushing then
+        pushing = true
+        C_Timer.After(LIM.push, function() push() end)
+    end
 end
 
 -- The time up to which the start standing of sys holds everything (0: none).
@@ -548,6 +557,8 @@ local function entries(p, wk)
     return out
 end
 
+PB.Entries = entries
+
 local sums = {}
 -- { [week] = 8 hex }, and one digest over all.
 local function weeks(p)
@@ -596,11 +607,16 @@ local function adopt(r)
         local names, n = {}, 0
         for name in pairs(rp and s.members or {}) do names[name:lower()], n = true, n + 1 end
         if rp and alike(names, n, namesOf(r)) then
-            if r.oa > (tonumber(rp.offAt) or 0) then rp.off, rp.offAt = r.o == 1 or nil, r.oa end
+            local said = r.oa > (tonumber(rp.offAt) or 0)
+            if said then rp.off, rp.offAt = r.o == 1 or nil, r.oa end
             for _, c in ipairs(r.c) do
                 local own = rp.charges[c[1]]
-                if type(own) == "table" and c[7] > (tonumber(own.at) or 0) then ns.PointsTakeCharge(s, c[1], c[5], c[6], c[7], c[9] ~= "" and c[9] or nil) end
+                if type(own) == "table" and c[7] > (tonumber(own.at) or 0) then
+                    said = ns.PointsTakeCharge(s, c[1], c[5], c[6], c[7], c[9] ~= "" and c[9] or nil) or said
+                end
             end
+            -- the own record is another one now: the others hear of it
+            if said then touched(true) end
         end
     end
 end
@@ -669,7 +685,16 @@ local function takeCfg(p, r)
     return true
 end
 
+local known                   -- { [entry text] = true } what the other officers were sent or sent here; nil before the first look
+local function knowAll()
+    local p = book()
+    known = {}
+    for _, e in ipairs(p and PB.Entries(p) or {}) do known[e.text] = true end
+end
+
 local function take(tbl, name)
+    -- an own change still on its way goes first: afterwards everything here counts as known
+    if pushing then push() end
     local p = book(true)
     local any, alts = false, false
     local function each(list, max, fn)
@@ -693,6 +718,7 @@ local function take(tbl, name)
     if not any then return false end
     touched(false)
     if alts and ns.AltsFromBook then ns.AltsFromBook(p.alts) end
+    knowAll()
     fold(p)
     ns.Fire("POINTS")
     if ns.RefreshSoon then ns.RefreshSoon() end
@@ -758,6 +784,7 @@ local peers, order = {}, {}      -- [lower name] = { name, d = digest heard }, a
 local job                        -- { name, low, state "L"/"W", at, weeks, seen, parts, wk }
 local told = {}                  -- [lower name] = the own digest last told by whisper
 local toldGuild
+local heard = {}                 -- [lower name] = true: his Amisia speaks of the book
 local synced                     -- { name, at } the last officer whose book is the same
 
 function PB.Status() return synced end
@@ -801,9 +828,9 @@ local function pull()
     local p = book(true)
     job.salt = tostring(math.random(0, 999))
     job.at, job.round = now(), job.round + 1
-    local known = {}
-    for _, e in ipairs(entries(p, job.wk)) do known[#known + 1] = mark(job.salt, e.text) end
-    return ns.CommSendBlob("KG", KEY .. job.wk, { w = job.wk, s = job.salt, k = table.concat(known) }, "WHISPER", job.name, { low = true, ttl = 50, when = canTalk, key = "KG" })
+    local marks = {}
+    for _, e in ipairs(entries(p, job.wk)) do marks[#marks + 1] = mark(job.salt, e.text) end
+    return ns.CommSendBlob("KG", KEY .. job.wk, { w = job.wk, s = job.salt, k = table.concat(marks) }, "WHISPER", job.name, { low = true, ttl = 50, when = canTalk, key = "KG" })
 end
 
 local function nextWeek()
@@ -832,7 +859,7 @@ local function work()
             peers[low], order[#order + 1] = e, low
         end
     end
-    if job or not canTalk() then return end
+    if job or not order[1] or not canTalk() then return end
     while order[1] do
         local low = order[1]
         local e = peers[low]
@@ -861,10 +888,12 @@ ns.CommOn("KD", function(sender, f, chan)
     ns.TrustWait(name, "officer", function(ok)
         if not ok then return end
         local low = name:lower()
+        heard[low] = true
         if f[1] == "?" then
             local d = f[2]
             if d == own() then
                 synced = { name = name, at = time() }
+                if chan == "GUILD" then toldGuild = d end   -- said for me too
                 if job and job.low ~= low or not job then finish(low) end
                 return
             end
@@ -909,8 +938,23 @@ ns.CommOnBlob("KG", function(sender, tbl, chan)
     ns.TrustWait(name, "officer", function(ok) if ok then ask(name, "W", tbl) end end)
 end)
 
+local pushedBy = {}              -- [lower name] = { GetTime() of each blob taken unasked }
 ns.CommOnBlob("KB", function(sender, tbl, chan)
     local name = ns.TrustName(sender)
+    if type(tbl) == "table" and tbl.p == 1 then
+        if chan ~= "WHISPER" or not on() or not name or not ns.SelfIsOfficer(true) then return end
+        ns.TrustWait(name, "officer", function(ok)
+            if not ok or not ns.GuildDataReady() then return end
+            local low, t, keep = name:lower(), now(), {}
+            for _, x in ipairs(pushedBy[low] or {}) do if t - x < 60 then keep[#keep + 1] = x end end
+            pushedBy[low] = keep
+            if #keep >= LIM.pushes then return end
+            keep[#keep + 1] = t
+            heard[low] = true
+            take(tbl, name)
+        end)
+        return
+    end
     if chan ~= "WHISPER" or not on() or not name or not job or job.low ~= name:lower() or job.state ~= "W" or type(tbl) ~= "table" or tbl.w ~= job.wk then return end
     ns.TrustWait(name, "officer", function(ok)
         if not ok or not job or job.low ~= name:lower() or not ns.SelfIsOfficer(true) or not ns.GuildDataReady() then return end
@@ -937,26 +981,29 @@ local function sendWeeks(name)
     end
 end
 
--- What the asker lacks of a week, cut into blobs, LIM.answer of them at most.
+-- Entries cut into blobs, LIM.answer of them at most; true when there are more.
 local PER = { b = 1, c = 1, t = LIM.blobAlts, a = LIM.blobAdj, r = LIM.blobRaids }
-local function pack(p, req)
-    local known, out, last = {}, {}, nil
-    for m in req.k:gmatch("....") do known[m] = true end
-    for _, e in ipairs(entries(p, req.w)) do
-        if not known[mark(req.s, e.text)] then
-            if not last or not last[e.field] or #last[e.field] >= PER[e.field] then
-                if #out >= LIM.answer then
-                    out[#out].m = 1
-                    break
-                end
-                last = { w = req.w, [e.field] = {} }
-                out[#out + 1] = last
-            end
-            table.insert(last[e.field], e.row())
+local function cut(list, w)
+    local out, last = {}, nil
+    for _, e in ipairs(list) do
+        if not last or not last[e.field] or #last[e.field] >= PER[e.field] then
+            if #out >= LIM.answer then return out, true end
+            last = { w = w, [e.field] = {} }
+            out[#out + 1] = last
         end
+        table.insert(last[e.field], e.row())
     end
+    return out, false
+end
+
+-- What the asker lacks of a week.
+local function pack(p, req)
+    local has, list = {}, {}
+    for m in req.k:gmatch("....") do has[m] = true end
+    for _, e in ipairs(entries(p, req.w)) do if not has[mark(req.s, e.text)] then list[#list + 1] = e end end
+    local out, more = cut(list, req.w)
     if #out == 0 then out[1] = { w = req.w } end
-    out[#out].e = 1
+    out[#out].e, out[#out].m = 1, more and 1 or nil
     return out
 end
 
@@ -974,11 +1021,45 @@ local function serveOne()
     end
 end
 
+-- The officers online whose Amisia knows the book: heard of it, or their version says so.
+local function listeners()
+    local out, version = {}, {}
+    for _, e in ipairs(ns.VersionSeen()) do version[e.name:lower()] = e.v end
+    local me = ns.UnitFullName("player")
+    for _, m in ipairs(ns.GuildRoster() or {}) do
+        if m.online and m.name ~= me and ns.IsOfficerRank(m.rank) and #out < LIM.pushTo then
+            local low = m.name:lower()
+            if heard[low] or (type(version[low]) == "string" and ns.CompareVersion(version[low], LIM.version) >= 0) then out[#out + 1] = m.name end
+        end
+    end
+    return out
+end
+
+local pushedAt
+push = function()
+    pushing = false
+    local p = book()
+    if not p or not known or not canTalk() then return end
+    local list = {}
+    for _, e in ipairs(entries(p)) do if not known[e.text] then list[#list + 1] = e end end
+    if #list == 0 then return end
+    knowAll()
+    local out, more = cut(list, 0)
+    if more then return end      -- a lot at once: the comparison brings it
+    for _, name in ipairs(listeners()) do
+        for _, tbl in ipairs(out) do
+            seq = seq + 1
+            tbl.p = 1
+            if ns.CommSendBlob("KB", KEY .. "0", tbl, "WHISPER", name, { ttl = 30, when = canTalk, key = ("KBp:%d"):format(seq) }) then pushedAt = now() end
+        end
+    end
+end
+
 ---------------------------------------------------------------------------
 -- The clock
 ---------------------------------------------------------------------------
-local helloAt
-ns.OnEvent("PLAYER_LOGIN", function() helloAt = now() + LIM.login + ns.Spread(LIM.loginSpread, ns.UnitFullName("player")) end)
+local helloAt, tellAt
+ns.OnEvent("PLAYER_LOGIN", function() knowAll() helloAt = now() + LIM.login + ns.Spread(LIM.loginSpread, ns.UnitFullName("player")) end)
 ns.Listen("DATA_CHANGED", function()
     gen = gen + 1
     local p = book()
@@ -1009,6 +1090,7 @@ ns.Listen("GUILD_DATA", function()
         applyCfg(p)
         if ns.AltsFromBook then ns.AltsFromBook(p.alts) end
     end
+    knowAll()
     helloAt = now() + LIM.settle
 end)
 
@@ -1022,12 +1104,31 @@ function PB.Tick()
             if hello then helloAt = own() ~= EMPTY and now() + LIM.again or nil end
             if p then begin(p) end
             if p and ns.PointsStored() then
-                lookOver(function() if hello or own() ~= toldGuild then announce() end end)
+                lookOver(function()
+                    push()
+                    -- the comparison follows when the pushed entries are there: then the books are the same and nobody asks
+                    tellAt = now() + (pushedAt and now() - pushedAt < LIM.quiet and LIM.quiet or 0)
+                end)
             elseif hello then
                 announce()
             elseif own() ~= toldGuild then
-                announce()
+                tellAt = now() + LIM.quiet
             end
+            if hello then told = {} toldGuild = nil end
+        else
+            -- asked again in a while, not every second: canTalk reads the guild roster (a raider's client never may)
+            local later = now() + (ns.SelfIsOfficer(true) and 5 or 120)
+            if dirtyAt and now() >= dirtyAt then dirtyAt = later end
+            if helloAt and now() >= helloAt then helloAt = later end
+        end
+    end
+    if tellAt and now() >= tellAt then
+        if canTalk() then
+            tellAt = nil
+            if not known then knowAll() end
+            if own() ~= toldGuild then announce() end
+        else
+            tellAt = now() + 5
         end
     end
     work()
