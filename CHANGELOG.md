@@ -33,6 +33,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     loot priority, points and alts stay. DKP and EPGP are counted by Amisia alone: a raid too old for the archive keeps its points (deleting
     a raid by hand takes them away), and officers choose whether raiders see all standings. Officers set alts with /amisia alts <alt> = <main>.
 
+- data(data): add the save file of 2026-12-25 12:34
+
+    The latest save data is built in: new items, trainers, quest items and boss kills. Two pieces from Hyjal Summit stand at their raid
+    bosses, Sylvestris and Stormwraith and the Priestess of the Eclipse.
+
 ## [v2.169.0](https://github.com/amisia-loot/amisia/releases/tag/v2.169.0) (2026-12-24)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.168.0...v2.169.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

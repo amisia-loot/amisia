@@ -7,7 +7,7 @@ local _, ns = ...
 
 ns.LazyData("RAIDBUFFS", [=[
 return {
-build="1.60.1.71619",built="2026-12-24",
+build="1.60.1.71619",built="2026-12-25",
 entries={
 {"int","buff","raid",10157,135932,"",{"MAGE",0}},
 {"sta","buff","raid",10938,135987,"",{"PRIEST",0}},

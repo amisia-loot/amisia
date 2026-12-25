@@ -6496,6 +6496,8 @@ ausschließt: "nimm die beute mit". Ändert D-04 für diese Raid-Beute.)
   Raid führen, ist offen, seine Beute (`X`) und Questbelohnungen kommen in GearData; die übrigen Classic-Raids bleiben
   draußen. Was ein Raidboss fallen lässt und keine Ausrüstung ist (Set-Marken, Questgegenstände, Taschen), steht in
   `GEAR.BL` ([NPC] = Items) und erscheint nur in der Beute des Bosses (`D.BossLoot`), nie im Planer.
+- **Nachtrag 2026-12-25:** dasselbe gilt für die eigenen Funde des Sammlers und für Quellen, die nur die Kreatur nennen ("Sylvestris Dusksong" ist "Sylvestris and Stormwraith"): vorher standen
+  zwei Stücke aus Hyjal als Dungeon-Beute da.
 **Durchgesetzt durch:** `tools/tests/test_build_gear.py` (Onyxia, Marken), diese Notiz und `tools/tests` (Daten aktuell); `tests/test_raid_boss_loot.lua` (Raid-Quellen in
 der Bossbeute, eine NPC ein Boss).
 

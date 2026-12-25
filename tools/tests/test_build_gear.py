@@ -1097,6 +1097,27 @@ def test_web_sources_never_give_a_holiday_item_a_source():
     assert 7 not in keep and 7 not in src.named
 
 
+def test_a_raid_boss_the_collector_saw_drop_something_is_a_raid_source():
+    """The collector's own finds in a Forever raid (2026-12-25: Sylvestris Dusksong's and Anara Chillwind's stood as
+    dungeon drops under the creature's name): X at the facts' boss, a mob of the raid stays its trash."""
+    raid = {'key': 'hyjal', 'name': 'Hyjal Summit', 'kind': 'raid', 'inst': 2981, 'area': 16597,
+            'order': ['Sylvestris and Stormwraith', 'Council of Thorns'], 'npcs': [257638, 250080], 'also': [[250082, 250080]]}
+    a = att(npcs={257638: npc('Sylvestris Dusksong', {'boss'}), 250082: npc('Thornlord', {'boss'}), 5: npc('Hyjal Bear', {'mob'})})
+    a['instances'] = {1: {'name': 'Hyjal Summit', 'area': 16597, 'maps': [2981], 'points': [], 'file': 'r'}}
+    sb = build_gear.build_scan
+    observed = sb.collect_observed([{'collect': {'w': {k: sb.mark_collect_record('w', v, 'own') for k, v in {
+        257638: '280;0;b;;2981;40:1;Sylvestris', 250082: '280;0;b;;2981;41:1;Dorn', 5: '280;0;n;;2981;42:1;Baer'}.items()}}}])
+    scan = {i: scan_item(f'Item {i}', q=4) for i in (40, 41, 42, 43)}
+    # and ForeverDB's drop table, which names the creature without its id
+    world = {'items': {43: [{'k': 'd', 'inst': 2981, 'boss': 'Sylvestris Dusksong'}]}}
+    src, keep, *_ = build_gear.build(scan, {}, a, facts=HAND_FACTS + [raid], observed=observed, world=world)
+    rec = lambda i: [src.rows[n - 1] for n in keep[i][1]]  # noqa: E731
+    assert [r[:4] for r in rec(40)] == [('X', 'Hyjal Summit', 'Sylvestris and Stormwraith', 2981)], rec(40)
+    assert [r[:4] for r in rec(41)] == [('X', 'Hyjal Summit', 'Council of Thorns', 2981)], rec(41)
+    assert rec(42)[0][:2] == ('W', 'Trash (Hyjal Summit)'), rec(42)
+    assert [r[:4] for r in rec(43)] == [('X', 'Hyjal Summit', 'Sylvestris and Stormwraith', 2981)], rec(43)
+
+
 def test_web_entries_become_records_of_our_kinds():
     facts = HAND_FACTS + [{'key': 'onyxia2', 'name': "Onyxia's Lair", 'kind': 'raid', 'inst': 249, 'area': 2159,
                            'order': ['Onyxia'], 'npcs': [10184]}]

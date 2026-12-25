@@ -1209,6 +1209,14 @@ def foreverdb_records(items, src, places, facts, quests, npcs, zone_ref, npc_zon
         an = npcs.get(nid) or {}
         return given or an.get('name') or (name_of(nid) if name_of else None)
 
+    # a Forever raid's boss named by its creature (Sylvestris Dusksong of "Sylvestris and Stormwraith"): the same boss
+    for f in facts or ():
+        if f.get('kind') == 'raid':
+            by_npc = dict(zip(f.get('npcs') or [], f.get('order') or []))
+            for nid, lead in [(n, n) for n in by_npc if n] + [tuple(x) for x in f.get('also') or ()]:
+                if by_npc.get(lead) and npc_name(nid, None):
+                    boss_name.setdefault((f['name'], norm_name(npc_name(nid, None))), (f, by_npc[lead]))
+
     out = {}
     for iid in sorted(items):
         if iid in skip:
@@ -1912,7 +1920,14 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
             dname, inst, area = places.of_instance(w['inst'])
             if not dname or dname in closed:
                 continue
-            if n and 'boss' in n.get('kinds', ()):
+            rf = raid_facts.get(dungeon_key(dname))
+            b = raid_boss(rf, nid) if rf else None
+            if b:
+                # a boss of a Forever raid the collector saw drop it: the raid source of the other branches (D-212)
+                num, kind = src.add('X', dname, b, inst or 0, area or 0, 1, 0), 'raid'
+                at = dict(zip(rf.get('order') or [], rf.get('npcs') or [])).get(b) or nid
+                raid_loot.setdefault(at, set()).update(w['items'])
+            elif n and 'boss' in n.get('kinds', ()):
                 dname, inst, area = places.split((dname, inst, area), name, nid)
                 num = src.add('D', dname, name, None, inst, area, nid)
                 kind = 'dungeon'

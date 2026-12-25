@@ -5,6 +5,7 @@
 local D = NS.Dungeons
 
 STUB.class, STUB.level, STUB.faction = "WARRIOR", 60, "Alliance"
+NS.DROP_CHANCES = { OC = {}, OX = {} }     -- nor the kills of the open drop tables, which grow with every data build
 NS.GEAR = { built = "test-raid-boss-loot", Z = {}, I = {}, S = {
     { "X", "Hyjal Summit", "Council of Thorns", 2981, 16597, 1, 0 },      -- 1
     { "X", "Hyjal Summit", "Sylvestris Dusksong", 2981, 16597, 1, 0 },    -- 2

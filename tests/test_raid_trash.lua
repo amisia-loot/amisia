@@ -9,6 +9,7 @@ local base = {}
 for k, v in pairs(NS.BIS) do base[k] = v end
 base.O, base.OT, base.OI = {}, nil, nil
 NS.BIS = base
+NS.DROP_CHANCES = { OC = {}, OX = {} }     -- nor the kills of the open drop tables, which grow with every data build
 NS.GEAR = { built = "test-raid-trash", Z = {}, I = {}, S = { { "X", "Barrow Deeps", "Chillhowl", 3052, 16591, 1, 0 } } }
 local function gear(id, name, loc, sources, lv)
     STUB.item(id, name, 4)
