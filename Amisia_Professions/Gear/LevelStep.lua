@@ -7,7 +7,7 @@
 -- main: the spell of the recipe one already crafts from its intermediate (what the last state gave as main): it stays while the bags hold enough of the
 -- intermediate for one more craft, else a craft without a point sent one back to the intermediate and forth again.
 -- unnamed: a recipe's name is not loaded yet.
--- mats: { { item, need, bags, bank, twinks } }. action: { kind = "open", spell } | { kind = "way", point, name } | { kind = "shop" } | { kind = "vendor" }.
+-- mats: { { item, need, bags, bank, twinks } }. action: { kind = "open", spell } | { kind = "way", point, name } | { kind = "tour" } | { kind = "vendor" }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -89,6 +89,8 @@ local function tierTeacher(skill, tier)
     end
     return nearest(list) or Pr.NearestTrainer(skill)
 end
+
+LS.TierTeacher = tierTeacher
 
 -- Whether a trainer or vendor recipe follows a gap, so it is no end of the way.
 local function goesOn(route, i)
@@ -172,7 +174,7 @@ local function craft(out, s, entry, times, pre)
         out.action = nil
     else
         out.kind, out.label, out.name = "missing", L["Es fehlt Material"], L["für etwa %dx %s"]:format(times, name)
-        out.action = { kind = "shop" }
+        out.action = { kind = "tour" }
     end
     if pre then
         out.sub = L["dann etwa %dx %s"]:format(s.times, nameOf(s.recipe))

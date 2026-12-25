@@ -29,6 +29,7 @@ ns.Listen("GUILD_ORDERS", function()
 end)
 ns.OnEvent("BAG_UPDATE_DELAYED", drop)
 ns.Listen("SETTING", drop)
+ns.Listen("PROF_TOUR", drop)
 
 local function fighting() return type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true end
 
@@ -142,7 +143,8 @@ local function build()
         for item, n in pairs((Pr.QueueNeeds())) do add(item, n, { kind = "list" }) end
     end
     for _, r in ipairs(routes) do
-        for item, n in pairs(r.need) do add(item, math.ceil(n - 1e-6), { kind = "route", skill = r.skill }) end
+        -- on a shopping tour (F-377) all of its part of the way, else the next step
+        for item, n in pairs(ns.ProfTour and ns.ProfTour.NeedFor(r.skill) or r.need) do add(item, math.ceil(n - 1e-6), { kind = "route", skill = r.skill }) end
     end
     for _, o in ipairs(open) do
         for _, g in ipairs(Pr.Reagents(o.spell) or {}) do add(g[1], g[2] * (o.n or 1), { kind = "order", who = o.who, own = o.own }) end
@@ -275,7 +277,8 @@ local coming = {}
 local function now() return GetTime and GetTime() or 0 end
 function N.Coming(item)
     local c = coming[item]
-    if not c then return 0 end
+    local mail = ns.ProfTour and ns.ProfTour.Mail(item) or 0   -- bought at the auction house, not in the bags yet
+    if not c then return mail end
     local have = Route.Have(item)
     if have ~= c.have then
         if have > c.have then c.left = c.left - (have - c.have) end
@@ -283,9 +286,9 @@ function N.Coming(item)
     end
     if c.left <= 0 or now() - c.at > (c.refused and N.REFUSED or N.SETTLE) then
         coming[item] = nil
-        return 0
+        return mail
     end
-    return c.left
+    return c.left + mail
 end
 -- The client says why a purchase does not go: the run ends, and what was asked for last will not come. Only right after a purchase (the same words
 -- come from other things too), and only that item: earlier ones may just be late.
@@ -304,7 +307,7 @@ ns.OnEvent("UI_ERROR_MESSAGE", function(_, text)
     end
 end)
 local function ordered(item, n)
-    local left = N.Coming(item)
+    local left = N.Coming(item) - (ns.ProfTour and ns.ProfTour.Mail(item) or 0)
     coming[item] = { left = left + n, have = Route.Have(item), at = now() }
     last = { item = item, at = now() }
 end
@@ -365,9 +368,9 @@ end
 local running
 function N.Running() return running ~= nil end
 function N.Stop()
-    local done = running and running.done
+    local was = running
     running = nil
-    if done then done() end
+    if was and was.done then was.done(was.got, was.cost) end
 end
 
 -- Buys a plan after the player's click, one call every N.GAP seconds. Before each the slot must still hold the item at the price and in the pack
@@ -375,7 +378,7 @@ end
 -- merchant or the window closes, the switch, an error of the client) ends it at once.
 function N.Run(plan, done)
     if running or type(_G.BuyMerchantItem) ~= "function" or #plan.steps == 0 then return false end
-    local mine, at = { done = done }, 0
+    local mine, at = { done = done, got = {}, cost = 0 }, 0
     running = mine
     local function step()
         if running ~= mine then return end
@@ -390,6 +393,7 @@ function N.Run(plan, done)
             return N.Stop()
         end
         ordered(x.item, x.times * x.batch)
+        mine.got[x.item], mine.cost = (mine.got[x.item] or 0) + x.times * x.batch, mine.cost + x.times * x.price
         if x.batch > 1 then _G.BuyMerchantItem(x.index) else _G.BuyMerchantItem(x.index, x.times) end
         C_Timer.After(N.GAP, step)
     end

@@ -911,6 +911,8 @@ function Pr.SetFav(spell, on)
     return true
 end
 
+Pr.CharLists = lists   -- the played character's lists (Gear/ProfTour.lua keeps the tour and the mail there)
+
 -- The recipes the player took out of the route (F-366): AmisiaDB.prof.lists[<character>].skip = { [spell] = true }.
 function Pr.RouteSkip()
     local l = lists(false)
@@ -1364,6 +1366,11 @@ ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "pro
     { key = "prof.reserve", type = "choice", label = L["Reserve beim Einkaufen"], default = 10,
       values = { { 0, L["keine"] }, { 5, "5 %" }, { 10, "10 %" }, { 15, "15 %" } },
       tip = L["So viel mehr Material steht auf der Einkaufsliste des Wegs, damit du den Rang auch mit etwas Pech erreichst. Nur für Rezepte, die nicht jedes Mal einen Punkt geben. Was übrig bleibt, zählt beim nächsten Schritt."] },
+    { key = "prof.tourSpan", type = "choice", label = L["Einkaufstour: wie weit im Voraus"], default = "trainer",
+      values = { { "step", L["nächster Schritt"] }, { "trainer", L["bis zum nächsten Lehrer"] }, { "all", L["ganzer Weg"] } },
+      tip = L["Für welchen Teil des Wegs \"Einkaufen gehen\" einkauft. Weit voraus bindet mehr Gold, und der Weg kann sich mit neuen Preisen noch ändern."] },
+    { key = "prof.tourBuy", type = "toggle", label = L["Auf der Einkaufstour beim Händler von selbst kaufen"], default = true,
+      tip = L["Sprichst du auf einer Einkaufstour einen Händler an, kauft Amisia die Menge, die dort steht, samt Reserve. Ab 1 Gold fragt es vorher. Nur für Gold, nie im Auktionshaus, und nur solange du eine Tour gestartet hast."] },
     { key = "prof.watchChat", type = "toggle", label = L["Chatzeile bei gesuchten Rezepten"], default = true,
       tip = L["Sagt einmal im Chat, wenn jemand aus der Gilde ein Rezept lernt, das du mit der Glocke gesucht hast."] },
     { key = "prof.bopShare", type = "toggle", label = L["Gebundene Materialien mit der Gilde teilen"], default = true,

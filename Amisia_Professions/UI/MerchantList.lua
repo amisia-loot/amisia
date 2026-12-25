@@ -13,6 +13,7 @@ local closed = false        -- the player closed ours at this merchant
 local visit = 0             -- counts the merchants: an answer belongs to the one it was asked at
 local question              -- the open question "... kaufen?" and its answer { win, go }
 local due = false
+local LATE = { serve = function() end }   -- set below: what a visit does by itself on the shopping tour
 local refresh
 
 local function soon()
@@ -20,7 +21,10 @@ local function soon()
     due = true
     C_Timer.After(0, function()
         due = false
-        if open then refresh() end
+        if open then
+            refresh()
+            LATE.serve()
+        end
     end)
 end
 
@@ -35,16 +39,42 @@ local function watch()
     end)
 end
 
-local function run(plan) if N.Run(plan, soon) then refresh() end end
+local function run(plan, done)
+    if N.Run(plan, function(got, cost)
+        if done then done(got, cost) end
+        soon()
+    end) then refresh() end
+end
+
+-- Only what the shopping tour wants of these rows (F-377): the crafting list and orders are bought by the player's own click.
+local function onlyTour(rows)
+    local want = ns.ProfTour and ns.ProfTour.Buying()
+    local out = {}
+    for _, e in ipairs(want and rows or {}) do
+        local n = math.min(e.missing, want[e.item] or 0)
+        if n > 0 and not e.other and not e.shut then
+            e.missing = n
+            e.times = math.min(e.left or math.huge, math.ceil(n / e.batch))
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+local function said(got, cost)
+    local names = {}
+    for item, n in pairs(got) do names[#names + 1] = n .. "x " .. W.ItemText(item) end
+    table.sort(names)
+    if #names > 0 then ns.msg(L["Einkaufstour: %s für %s gekauft."]:format(table.concat(names, ", "), Pr.Money(cost))) end
+end
 
 -- Buys what the player saw: seen = the plan his button named, only = one item, nil for all. The merchant is read anew; when it would cost more than
 -- seen, nothing is bought and the window shows the new state. From N.ASK on it asks first, and the answer only counts at this merchant.
-local function buy(seen, only)
+local function buy(seen, only, tour)
     if not open or N.Running() or not seen or seen.cost <= 0 then return end
     local function fresh()
         local rows = {}
         for _, e in ipairs(N.Merchant()) do if not only or e.item == only then rows[#rows + 1] = e end end
-        return N.Plan(rows)
+        return N.Plan(tour and onlyTour(rows) or rows)
     end
     local here = visit
     local function go()
@@ -52,7 +82,7 @@ local function buy(seen, only)
         if not open or here ~= visit then return end
         local plan = fresh()
         if plan.cost > seen.cost then return refresh() end
-        run(plan)
+        run(plan, tour and said or nil)
     end
     if seen.cost < N.ASK then return go() end
     local one = only or (seen.kinds == 1 and next(seen.pieces)) or nil
@@ -141,7 +171,7 @@ end
 
 refresh = function()
     local on = ns.Get("prof.vendorList")
-    if not on and N.Running() then N.Stop() end
+    if not on and not (ns.ProfTour and ns.ProfTour.Buying()) and N.Running() then N.Stop() end
     local rows = open and not closed and on and N.Merchant() or {}
     if #rows == 0 then
         if F then F:Hide() end
@@ -173,6 +203,20 @@ refresh = function()
         F:Show()
     end
 end
+
+-- On the tour the merchant sells what stands for him by himself, once a visit: the click on "Einkaufen gehen" was the word for it. From N.ASK on it asks as ever.
+local served
+local function serve()
+    if served == visit or not open or N.Running() then return end
+    if not (ns.ProfTour and ns.ProfTour.Buying()) then return end
+    if type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true then return end
+    local rows = onlyTour(N.Merchant())
+    if #rows == 0 then return end
+    served = visit
+    buy(N.Plan(rows), nil, true)
+end
+
+LATE.serve = serve
 
 local host                  -- the merchant's GUID: the event may come twice for one visit
 ns.OnEvent("MERCHANT_SHOW", function()

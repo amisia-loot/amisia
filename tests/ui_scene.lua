@@ -826,7 +826,8 @@ end
 -- The levelling window (F-376) with a made-up state: the own tailoring window is open.
 function S.level(state)
     S.ownProfs(true)
-    local T, keep = C_TradeSkillUI, NS.LevelStep.State
+    local T, keep, open = C_TradeSkillUI, NS.LevelStep.State, NS.ProfTour.Open
+    NS.ProfTour.Open = function() return state.shop and 2 or 0 end
     C_TradeSkillUI = { GetBaseProfessionInfo = function() return { professionID = 197 } end, OpenRecipe = function() end }
     NS.LevelStep.State = function() return state end
     local me = NS.UnitFullName("player")
@@ -849,7 +850,7 @@ function S.level(state)
         STUB.fire("TRADE_SKILL_SHOW")
         STUB.tick(1)
     end
-    C_TradeSkillUI, NS.LevelStep.State = T, keep
+    C_TradeSkillUI, NS.LevelStep.State, NS.ProfTour.Open = T, keep, open
     S.ownProfs(false)
     return AmisiaLevelFrame
 end
@@ -1450,6 +1451,20 @@ S.WINDOWS = {
     { key = "levelwindow-gap", view = "raider", open = function()
         return S.level({ kind = "gap", label = NS.L["Hier fehlt ein Rezept"], name = NS.L["Von %d bis %d gibt kein Lehrerrezept Punkte."]:format(255, 300),
             icon = {}, action = { kind = "vendor" } })
+    end },
+    -- the shopping tour in the same window (F-377): more things than rows, the longest words
+    { key = "levelwindow-tour", view = "raider", open = function()
+        local mats = {}
+        for i, id in ipairs({ 14047, 2320, 2321, 2589, 2592, 4306, 4338 }) do
+            mats[i] = { item = id, need = 100 + i, bags = 0, bank = 0, twinks = 0, count = 100 + i, more = NS.L["gerechnet mit %s je Stück"]:format("1g 23s 45c") }
+        end
+        return S.level({ kind = "tour", label = NS.L["Einkaufstour, noch %d Halte"]:format(5), name = NS.L["Auktionshaus"], sub = "Sturmwind · " .. NS.L["dort kaufst du selbst"],
+            icon = {}, mats = mats, next = NS.L["Danach: %s"]:format(NS.L["Briefkasten"]), action = { kind = "way", point = { map = 1453, x = 0.5, y = 0.5 } } })
+    end },
+    { key = "levelwindow-shop", view = "raider", open = function()
+        return S.level({ kind = "craft", label = NS.L["Jetzt"], name = NS.L["noch etwa %dx %s"]:format(5, "Leinentasche"), sub = NS.L["bis Rang %d"]:format(50), tone = "green",
+            icon = { item = 2320 }, recipe = NS.Prof.Recipes(197)[2], mats = { { item = 2320, need = 5, bags = 20, bank = 0, twinks = 0 } }, shop = true,
+            next = NS.L["Danach: geschafft, Höchstrang %d"]:format(300), action = { kind = "open", spell = 1 } })
     end },
     { key = "levelwindow-top", view = "raider", open = function()
         return S.level({ kind = "top", label = NS.L["Geschafft"], name = NS.L["Höchstrang %d"]:format(300) })

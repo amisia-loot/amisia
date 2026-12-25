@@ -92,8 +92,8 @@ local function run(a)
             local ok, why = ns.MapSetPoint(a.point, a.name or L["Zum Lehrer"])
             if not ok and why then ns.msg(why) end
         end
-    elseif a.kind == "shop" then
-        ns.ShowProfRoute(shown, "shop")
+    elseif a.kind == "tour" then
+        ns.ProfTour.Start(shown)
     elseif a.kind == "vendor" then
         AmisiaDB.settings.professions = type(AmisiaDB.settings.professions) == "table" and AmisiaDB.settings.professions or {}
         AmisiaDB.settings.professions.routeVendor = true
@@ -111,8 +111,8 @@ local function actionText(a)
     elseif a.kind == "way" then
         if not ns.MapSetPoint then return nil end
         return L["Wegpunkt"], L["Setzt den Wegpunkt dorthin."]
-    elseif a.kind == "shop" then
-        return L["Einkaufsliste"], L["Öffnet Berufe > Leveln mit allem, was auf dem Weg noch fehlt."]
+    elseif a.kind == "tour" then
+        return L["Einkaufen gehen"], L["Führt dich mit dem Pfeil von Halt zu Halt: Bank, Auktionshaus, Briefkasten, Händler, Lehrer. An jedem steht, was und wie viel du brauchst."]
     elseif a.kind == "vendor" then
         return L["Auch Händlerrezepte"], L["Der Weg nimmt dann auch Rezepte, die ein Händler verkauft. Umstellen kannst du es unter Berufe > Leveln."]
     end
@@ -163,6 +163,7 @@ local function setFolded(on)
 end
 
 local function byHand()
+    if ns.ProfTour.Active() then return ns.ProfTour.Stop() end
     closed = true
     if shown then Route.Mark(shown, "window", false) end
 end
@@ -201,6 +202,16 @@ local function build()
     end)
     F.whole = W.Link(F, L["Ganzer Weg"], function() ns.ShowProfRoute(shown, "steps") end)
     W.FitChip(F.whole)
+    -- the shopping tour (F-377): begun here while a craft is possible too, left stop by stop or as a whole
+    F.shop = W.Link(F, L["Einkaufen gehen"], function() ns.ProfTour.Start(shown) end)
+    W.FitChip(F.shop)
+    W.Tooltip(F.shop, L["Einkaufen gehen"], L["Führt dich mit dem Pfeil von Halt zu Halt: Bank, Auktionshaus, Briefkasten, Händler, Lehrer. An jedem steht, was und wie viel du brauchst."])
+    F.skip = W.Link(F, L["Überspringen"], function() ns.ProfTour.Skip() end)
+    W.FitChip(F.skip)
+    W.Tooltip(F.skip, L["Überspringen"], L["Lässt diesen Halt aus. Was in der Bank, bei Twinks oder in der Post liegt, wird dann gekauft."])
+    F.quit = W.Link(F, L["Tour beenden"], function() ns.ProfTour.Stop() end)
+    W.FitChip(F.quit)
+    W.Tooltip(F.quit, L["Tour beenden"], L["Beendet die Einkaufstour. Der Pfeil zeigt wieder dorthin, wohin er vorher zeigte."])
     W.Tooltip(F.whole, L["Ganzer Weg"], L["Öffnet Berufe > Leveln: alle Schritte bis zum Höchstrang."])
     F.CloseButton:HookScript("OnClick", byHand)
     F.minBtn = W.MinButton(F, function()
@@ -273,10 +284,10 @@ local function draw(skill, wait, stale)
         r.item = m.item
         r.icon:SetTexture(C_Item and C_Item.GetItemIconByID and ns.Plain((C_Item.GetItemIconByID(m.item))) or Pr.ICON_UNKNOWN)
         r.name:SetText(itemName(m.item))
-        r.have:SetText((m.bags >= m.need and GREEN or T.RED) .. ("%d / %d"):format(m.bags, m.need) .. "|r")
-        local more = {}
+        r.have:SetText(m.count and L["%d Stück"]:format(m.count) or (m.bags >= m.need and GREEN or T.RED) .. ("%d / %d"):format(m.bags, m.need) .. "|r")
+        local more = { m.more }
         if m.bags < m.need then
-            if m.bank > 0 then more[1] = L["%d in der Bank"]:format(m.bank) end
+            if m.bank > 0 then more[#more + 1] = L["%d in der Bank"]:format(m.bank) end
             if m.twinks > 0 then more[#more + 1] = L["Twinks: %d"]:format(m.twinks) end
         end
         r.sub:SetText(#more > 0 and (GREY .. table.concat(more, " · ") .. "|r") or "")
@@ -292,6 +303,8 @@ local function draw(skill, wait, stale)
     if n > 0 then y = y - S.SEC end
     local notes = {}
     if stale then notes[1] = GREY .. L["Rechnet nach dem Kampf weiter."] .. "|r" end
+    local over = not wait and st and st.mats and #st.mats - S.MATS or 0
+    if over > 0 then notes[#notes + 1] = GREY .. L["... und %d weitere"]:format(over) .. "|r" end
     if not wait and st and st.note then notes[#notes + 1] = T.ORANGE .. st.note .. "|r" end
     F.note:SetText(table.concat(notes, " "))
     put(F.note, T.WINDOW_PAD, inner, S.LINE, S.SEC)
@@ -316,7 +329,14 @@ local function draw(skill, wait, stale)
         W.FitChip(F.other)
         links[1] = F.other
     end
-    links[#links + 1] = F.whole
+    local touring = not wait and st and st.kind == "tour"
+    local shopping = not wait and st and st.shop and true or false
+    F.shop:SetShown(shopping)
+    F.skip:SetShown(touring and true or false)
+    F.quit:SetShown(touring and true or false)
+    F.whole:SetShown(not touring)
+    if shopping then links[#links + 1] = F.shop end
+    if touring then links = { F.skip, F.quit } else links[#links + 1] = F.whole end
     W.Row(F, links, T.TAB_GAP, T.WINDOW_PAD - T.TAB_PAD, y)
     y = y - T.CHIP_H - S.BOTTOM
     F:SetHeight(-y)
@@ -340,6 +360,9 @@ end
 
 -- The profession whose way the window shows now, or nil: an own one with a way, below its top, the switch on, not closed by hand.
 local function wanted()
+    -- a shopping tour needs no profession window
+    local tour = ns.ProfTour.Active()
+    if tour and Pr.Available() and Pr.Rank(tour) then return tour end
     if not open or closed or overview() or not ns.Get("prof.levelWindow") or not Pr.Available() then return nil end
     local skill = Pr.OpenSkill()
     local rank, max = Pr.Rank(skill or 0)
@@ -360,6 +383,7 @@ refresh = function()
         F.mini:Hide()
         F:Hide()
     end
+    if ns.ProfTour.Active() then early = false end
     shown = skill
     if early then
         draw(skill, "calc")
@@ -376,7 +400,20 @@ refresh = function()
             draw(skill, stale and "fight" or "calc")
             return show(skill)
         end
+        local tour = ns.ProfTour.Active() == skill
+        if tour then
+            state = ns.ProfTour.State()
+            if not state then
+                draw(skill, "calc")
+                return show(skill)
+            end
+            draw(skill, nil, stale)
+            nameMissing = nameMissing or false
+            return show(skill)
+        end
         state = LS.State(skill, route, vendorOn(), began[skill])
+        -- the button of a missing material starts the tour; else a link does, while something of this part is still to be had
+        state.shop = not (state.action and state.action.kind == "tour") and ns.ProfTour.Open(skill, route) > 0 or nil
         began[skill] = state.main
         if state.kind == "none" then return hide() end
         draw(skill, nil, stale)
@@ -408,7 +445,7 @@ function LW.Soon(wait)
     end))
 end
 local soon = LW.Soon
-local function whileOpen() if open then soon() end end
+local function whileOpen() if open or ns.ProfTour.Active() then soon() end end
 
 -- While the client's window is there: the overview comes and goes without an event of its own, and closing the window from it tells nothing either.
 -- Only when the window itself is gone the visit is over, and one closed by its x may come again.
@@ -440,6 +477,7 @@ ns.OnEvent("TRADE_SKILL_CLOSE", function()
         if open then return end
         if not host() then closed = false end
         began = {}
+        if ns.ProfTour.Active() then return soon() end
         hide()
     end)
 end)
@@ -447,9 +485,11 @@ for _, event in ipairs({ "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_LIST_UP
     ns.OnEvent(event, whileOpen)
 end
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
-    if open and nameMissing and ns.Plain(success) ~= false then soon() end
+    if nameMissing and ns.Plain(success) ~= false then whileOpen() end
 end)
-ns.Listen("PROF_SPELL_LOADED", function() if open and nameMissing then soon() end end)
+ns.Listen("PROF_SPELL_LOADED", function() if nameMissing then whileOpen() end end)
+-- the tour has its own look at things; its end closes the window where no profession is open
+ns.Listen("PROF_TOUR", function() soon() end)
 for _, name in ipairs({ "PROF_CHANGED", "PROF_LISTS_CHANGED", "AH_PRICES", "SETTING" }) do ns.Listen(name, whileOpen) end
 
 -- tests and pictures

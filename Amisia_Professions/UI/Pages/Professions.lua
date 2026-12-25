@@ -1285,6 +1285,7 @@ local function refreshRoute(f, v)
     local vendor = s.routeVendor and true or false
     f.vendorT:SetOn(not vendor)
     f.vendorV:SetOn(vendor)
+    f.routeTour:SetEnabled(Pr.Rank(v) ~= nil and not ns.ProfTour.Active())
     f.marketC:SetOn(Route.MarketOn())
     f.marketC:SetShown(ns.Get("prof.ahPrices") ~= false)
     local tab = s.routeTab == "shop" and "shop" or "steps"
@@ -3350,7 +3351,13 @@ local function create(parent)
     end)
     W.FitChip(f.routeAnew)
     W.Tooltip(f.routeAnew, L["Neu rechnen"], L["Der geplante Weg bleibt, damit du nichts umsonst kaufst. Hast du viel neues Material, such hier den billigsten Weg noch einmal."])
-    rv:Place(2, { { f.routeHead, fill = true } }, { f.routeAnew })
+    f.routeTour = W.Link(rv, L["Einkaufen gehen"], function()
+        if f.routeSkill then ns.ProfTour.Start(f.routeSkill) end
+        ns.Refresh()
+    end)
+    W.FitChip(f.routeTour)
+    W.Tooltip(f.routeTour, L["Einkaufen gehen"], L["Führt dich mit dem Pfeil von Halt zu Halt: Bank, Auktionshaus, Briefkasten, Händler, Lehrer. An jedem steht, was und wie viel du brauchst."])
+    rv:Place(2, { { f.routeHead, fill = true } }, { f.routeTour, f.routeAnew })
     f.routeAnew:Show()
     f.routeNote = rv:Line(3)
 

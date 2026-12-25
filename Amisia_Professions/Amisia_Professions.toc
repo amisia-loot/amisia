@@ -27,6 +27,7 @@ Gear\ProfFavor.lua
 Gear\ProfNeeds.lua
 Gear\LevelStep.lua
 Gear\AhPrices.lua
+Gear\ProfTour.lua
 Gear\MageScrolls.lua
 UI\MerchantList.lua
 UI\AuctionList.lua

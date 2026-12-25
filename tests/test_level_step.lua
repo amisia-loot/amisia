@@ -20,7 +20,7 @@ known[2963], known[2393] = true, true
 bags[2320] = 500
 local s = now()
 assert(s.kind == "missing" and s.pre and s.label == "Es fehlt Material" and has(s.name, "Leinenstoffballen"), s.kind .. " " .. tostring(s.name))
-assert(#s.mats == 1 and s.mats[1].item == 2589 and s.mats[1].bags == 0 and s.action.kind == "shop", "linen is missing")
+assert(#s.mats == 1 and s.mats[1].item == 2589 and s.mats[1].bags == 0 and s.action.kind == "tour", "linen is missing")
 assert(has(s.sub, "dann etwa") and has(s.sub, "Leinenhemd"), s.sub)
 bank[2589] = 400
 s = now()
