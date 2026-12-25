@@ -138,7 +138,10 @@ local camp = Pr.Camp()
 assert(#camp == 3 and camp[1].slots == 3 and camp[3].over == 279944 and camp[3].recipe == 1263041)
 
 -- Merchant's Favor: the own faction's vendors and recipes, the currency, the writs
-C_CurrencyInfo = { GetCurrencyInfo = function(id) if id == 3402 then return { name = "Händlergunst", quantity = 120 } end end }
+C_CurrencyInfo = { GetCurrencyInfo = function(id) if id == 3402 then return { name = "Händlergunst", quantity = 120, iconFileID = 134400 } end end }
+assert(NS.Prof.FavorIcon() == nil, "the question mark is no picture")
+C_CurrencyInfo = { GetCurrencyInfo = function(id) if id == 3402 then return { name = "Händlergunst", quantity = 120, iconFileID = 4711 } end end }
+assert(NS.Prof.FavorIcon() == 4711, "the client's own picture of the currency")
 local fav = Pr.Favor()
 assert(fav.amount == 120 and fav.name == "Händlergunst" and #fav.vendors == 1 and fav.vendors[1] == 80201)
 assert(#fav.recipes == 1 and fav.recipes[1].price == 45 and fav.recipes[1].faction == "A")

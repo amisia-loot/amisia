@@ -668,7 +668,7 @@ T.PROFPAGE = {
     SEC_H = 22, SEC_GAP = 10, SEC_LINE_GAP = 8, SEC_LINE_A = 0.6,
     -- the marks of the side bar besides the professions (their own client icons, D-75)
     MARK_ICONS = { overview = { file = "Interface\\GossipFrame\\TrainerGossipIcon" },
-        camp = { file = "Interface\\GossipFrame\\BinderGossipIcon" }, favor = { atlas = "coin-gold" },
+        camp = { file = "Interface\\GossipFrame\\BinderGossipIcon" }, favor = { file = "Interface\\Icons\\INV_Misc_Coin_02" },   -- favor: where the client has no picture of its currency
         orders = { file = "Interface\\GossipFrame\\PetitionGossipIcon" },
         cooldowns = { file = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
         scrolls = { file = "Interface\\Icons\\INV_Scroll_03" } },
@@ -1175,8 +1175,6 @@ T.ATLASES = {
     "QuestNormal", "Dungeon", "Raid",
     -- the quest log's dungeon and raid quest marks (F-179)
     "questlog-questtypeicon-dungeon", "questlog-questtypeicon-raid",
-    -- the side bar's symbols (T.NAV_ICONS, D-70): the money frame's gold coin
-    "coin-gold",
     -- the raid calendar window: the group finder's role icons
     "groupfinder-icon-role-large-tank", "groupfinder-icon-role-large-heal", "groupfinder-icon-role-large-dps",
     "groupfinder-icon-class-warrior", "groupfinder-icon-class-paladin", "groupfinder-icon-class-hunter",

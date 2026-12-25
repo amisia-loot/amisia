@@ -40,7 +40,7 @@ aktuelle Haltestelle: Ort, was dort zu holen ist und wie viel, mit Haken für Er
 **6. Beim Händler.** Auf der Tour kauft Amisia beim Ansprechen die richtige Menge von selbst, denn "Einkaufen gehen" war der Klick dafür. Der Chat sagt, was es gekostet hat. Ab 1 Gold je
 Händler fragt es vorher. Außerhalb der Tour bleibt es beim Knopf wie heute.
 
-**7. Im Auktionshaus.** Das Fenster daneben nennt je Zeile die Menge samt Reserve und bis zu welchem Stückpreis es sich lohnt; "Suchen" zeigt das Item. Gekauft wird im Fenster des Spiels.
+**7. Im Auktionshaus.** Das Fenster daneben nennt je Zeile die Menge samt Reserve und den Preis; das Levelfenster sagt, mit welchem Stückpreis gerechnet wurde; "Suchen" zeigt das Item. Gekauft wird im Fenster des Spiels.
 Amisia hört mit, was gekauft wurde, hakt es ab und schickt zum Briefkasten, bis es in den Taschen ist.
 
 ## Was es ausdrücklich nicht tut
@@ -99,7 +99,7 @@ gezeigte Menge, ab 1 Gold nach Rückfrage (D-279). Teurer als gezeigt heißt nic
 
 ## Daten
 
-- `AmisiaDB.prices` wie bisher, dazu die Preise handelbarer Rezepte (ein Tag je Rezept) und je Material die Angebotsstufen des letzten Blicks (höchstens fünf).
+- `AmisiaDB.prices` wie bisher, dazu die Preise handelbarer Rezepte und je Tagespreis, was ein Stück im Durchschnitt der gebrauchten Menge kostet.
 - `AmisiaDB.prof.lists[<Charakter>].tour`: Beruf, Abschnitt, übersprungene Halte, was gekauft und noch in der Post ist, mit Zeit.
 - Einstellungen: `prof.reserve` (10), `prof.tourBuy` (an), `prof.tourSpan` ("bis zum nächsten Lehrer"). Der Schalter "Auktionshaus" steht wie "auch Händler" in `settings.professions`.
 - Erzeugte Daten: Kennzeichen "handelbar" je Rezept aus der Clienttabelle; Auktionatoren und Briefkästen mit Ort aus QuestieDB (schon genutzt, GPL-3.0).
@@ -130,3 +130,5 @@ Kommt es direkt an, entfällt der Halt am Briefkasten von selbst, denn gezählt 
 2. Reserve 10 Prozent, nur wo ein Punkt ausbleiben kann.
 3. Eingekauft wird bis zum nächsten Lehrer.
 4. Rezepte aus dem Auktionshaus werden eingeplant, sobald Preise da sind; abschaltbar.
+
+Beim Bauen vereinfacht: statt einer Preisgrenze je Zeile steht der Stückpreis da, mit dem gerechnet wurde; gespeichert wird ein Durchschnitt statt der einzelnen Angebotsstufen.

@@ -225,6 +225,10 @@ local function stateOf(skill, route, vendor, main)
         out.icon = { item = s.item }
         if s.own or Pr.Count(s.item) > 0 then
             out.kind, out.label, out.name = "use", L["Rezept benutzen"], nameOf(s.recipe)
+            if s.own == "mail" and Pr.Count(s.item) == 0 then
+                out.label, out.sub, out.action = L["Rezept abholen"], L["Es ist noch in der Post."], way(Route.Service("M"))
+                return out
+            end
             out.sub = inBags(s.item) > 0 and L["Es liegt in deiner Tasche: Rechtsklick lernt es."] or L["Es liegt in deiner Bank."]
             return out
         end

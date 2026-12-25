@@ -2,7 +2,8 @@
 -- as stops one after the other: from the alts, the bank, the auction house, the mailbox, the vendors, the trainer. A stop is done when its things are there; the
 -- arrow goes on by itself. It starts with the player's click and ends by it, or when nothing is left. Nothing is sent.
 -- What was bought at the auction house counts as on its way until it is in the bags (the client tells each purchase), three days at most.
--- AmisiaDB.prof.lists[<character>].tour = { skill, at, skip = { [stop key] = true }, old = the waypoint before } and .mail = { [item] = { n, have, at } }.
+-- AmisiaDB.prof.lists[<character>].tour = { skill, at, skip = { [stop key or "item:<id>"] = true }, old = the waypoint before, point = the one the tour set last,
+-- alts = { [item] = what the alts held at the last look } } and .mail = { [item] = { n, have, at } }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -41,19 +42,42 @@ end
 
 -- The mail
 local lastHave = {}    -- what was held when the auction house opened: a purchase may be in the bags before the client tells of it
--- The pieces of an item bought and not in the bags yet.
-function TR.Mail(item)
+local arriving = false -- the mailbox or the auction house is open: only then a fuller bag is mail that came (what a vendor sold or a mob dropped is none)
+local function entry(item)
     local l = saved(false)
-    local m = l and type(l.mail) == "table" and l.mail[item]
-    if type(m) ~= "table" then return 0 end
-    local have = Route.Have(item)
-    if have > (m.have or 0) then m.n = m.n - (have - m.have) end
-    m.have = have
-    if m.n <= 0 or epoch() - (m.at or 0) > TR.MAIL_DAYS * 86400 then
-        l.mail[item] = nil
-        return 0
+    if not l or type(l.mail) ~= "table" then return nil end
+    local m = l.mail[item]
+    if type(m) == "table" and type(m.n) == "number" and type(m.have) == "number" and type(m.at) == "number"
+        and m.n > 0 and epoch() - m.at <= TR.MAIL_DAYS * 86400 then return m, l end
+    l.mail[item] = nil
+end
+-- The pieces of an item bought (or sent by an alt) and not in the bags yet.
+function TR.Mail(item)
+    local m = entry(item)
+    return m and m.n or 0
+end
+-- Looks what came of it, for every item on its way.
+function TR.CountMail()
+    local l = saved(false)
+    if not l or type(l.mail) ~= "table" then return end
+    local items = {}
+    for item in pairs(l.mail) do items[#items + 1] = item end
+    for _, item in ipairs(items) do
+        local m = entry(item)
+        if m then
+            local have = Route.Have(item)
+            if arriving and have > m.have then m.n = m.n - (have - m.have) end
+            m.have = have
+            if m.n <= 0 then l.mail[item] = nil end
+        end
     end
-    return m.n
+    if next(l.mail) == nil then l.mail = nil end
+end
+local function onItsWay(item, n)
+    local l = saved(true)
+    local before = TR.Mail(item)
+    l.mail = type(l.mail) == "table" and l.mail or {}
+    l.mail[item] = { n = before + n, have = Route.Have(item), at = epoch() }
 end
 local function bought(item, n)
     item, n = tonumber(ns.Plain(item)), tonumber(ns.Plain(n))
@@ -64,22 +88,21 @@ local function bought(item, n)
         lastHave[item] = have
         return
     end
-    local l = saved(true)
-    l.mail = type(l.mail) == "table" and l.mail or {}
-    l.mail[item] = { n = TR.Mail(item) + n, have = have, at = epoch() }
+    onItsWay(item, n)
     ns.Fire("PROF_LISTS_CHANGED")
 end
 TR._bought = bought    -- tests
 
 -- The stops
-local function span(route)
+local function span(route, rank)
     local how = ns.Get("prof.tourSpan")
     local out, tier = {}, nil
     for _, s in ipairs(route.steps) do
         if not s.done then
             if s.kind == "trainer" then
                 if #out > 0 and how ~= "all" then break end
-                tier = tier or (#out == 0 and s) or nil
+                -- only a tier he teaches at this rank (behind a gap it is not to be had yet)
+                tier = tier or (#out == 0 and (s.at or 0) <= rank and s) or nil
             elseif s.kind ~= "gap" then
                 out[#out + 1] = s
                 if how == "step" and s.kind == "recipe" then break end
@@ -91,7 +114,7 @@ end
 
 local function vendorOf(npc) return npc and npc.point and "vendor:" .. tostring(npc.id) or "vendor:?" end
 
--- The fewest vendors for what is to be bought at vendors: always the one who sells the most of the rest, of those the nearest.
+-- The fewest vendors for what is to be bought at vendors: always the one who sells the most of the rest, of those the one the arrow points to already, else the nearest.
 local function vendorStops(list)
     local out, rest = {}, {}
     for _, x in ipairs(list) do rest[#rest + 1] = x end
@@ -112,6 +135,7 @@ local function vendorStops(list)
         end
         table.sort(points, function(a, b) return owner[a].id < owner[b].id end)
         local point = ns.MapNearest and ns.MapNearest(points) or points[1]
+        for _, p in ipairs(points) do if vendorOf(owner[p]) == current then point = p end end
         local npc = point and owner[point]
         local stop, left = { key = vendorOf(npc), kind = "vendor", npc = npc, name = npc and npc.name or L["Händler (Ort unbekannt)"], point = npc and npc.point, items = {} }, {}
         for _, x in ipairs(rest) do
@@ -143,17 +167,20 @@ local function byDistance(stops)
     return out
 end
 
+-- need: what the merchant's and the auction house's windows go by: what is left out of bank and mail by a skip is asked for on top, as they count both.
+-- buy: { [item] = { n, price } } at vendors. left: { [item] = pieces } nobody will bring: bound, or its stop skipped.
 -- The stops still to make for a way: { { key, kind, name, point, items = { { item, need, bags, bank, twinks, missing, price, recipe } }, learn = { recipe }, tier } }.
 function TR.Work(route, skip)
-    local steps, tier = span(route)
     local rank = Pr.Rank(route.skill) or 0
+    local steps, tier = span(route, rank)
     local at = { twinks = {}, bank = {}, auction = {}, mail = {}, vendor = {} }
-    local need, buy, total = {}, {}, 0
+    local need, buy, left, total = {}, {}, {}, 0
     local function want(item, n, e)
-        need[item] = (need[item] or 0) + n
         local bags = LS.InBags(item)
         local have = math.max(bags, Route.Have(item))
         local mail = TR.Mail(item)
+        local out = (skip.bank and have - bags or 0) + (skip.mail and mail or 0)
+        need[item] = n + out
         local x = { item = item, need = n, bags = bags, bank = have - bags, twinks = Route.Twinks(item), recipe = e.recipe }
         local function put(where, missing, more)
             local copy = { missing = missing }
@@ -163,19 +190,26 @@ function TR.Work(route, skip)
         end
         if bags < n and x.bank > 0 and not skip.bank then put("bank", math.min(n - bags, x.bank)) end
         if mail > 0 and have < n and not skip.mail then put("mail", math.min(n - have, mail)) end
-        local short = n - have - (skip.mail and 0 or mail)
+        local short = n - (skip.bank and bags or have) - (skip.mail and 0 or mail)
         if x.twinks > 0 and short > 0 and not skip.twinks then
             put("twinks", math.min(short, x.twinks))
             short = short - x.twinks
         end
         if short <= 0 then return end
         local market = e.market
+        if skip["item:" .. item] then
+            left[item] = short
+            need[item] = n + out - short
+            return
+        end
         if e.price and (not market or e.price <= market) then
             put("vendor", short, { price = e.price, vendors = e.vendors })
-            buy[item] = (buy[item] or 0) + short
+            buy[item] = { n = short, price = e.price }
             total = total + e.price * short
         elseif type(ns.PROF_BOP) == "table" and ns.PROF_BOP[item] then
-            return     -- bound: nobody sells it, "Woher?" names its places
+            left[item] = short   -- bound: nobody sells it, "Woher?" names its places
+        elseif skip.auction then
+            left[item] = short
         else
             put("auction", short, { price = market })
             total = total + (market or 0) * short
@@ -186,10 +220,10 @@ function TR.Work(route, skip)
         want(e.item, e.need, { price = e.price, vendors = e.vendors, market = Route.Market(e.item) })
     end
     local learn, seen = {}, {}
-    local function teach(entry, known)
-        if entry and not known and entry.tier and not seen[entry.r.spell] and (entry.learn or 0) <= rank then
-            seen[entry.r.spell] = true
-            learn[#learn + 1] = entry.r
+    local function teach(e, known)
+        if e and not known and e.tier and not seen[e.r.spell] and (e.learn or 0) <= rank then
+            seen[e.r.spell] = true
+            learn[#learn + 1] = e.r
         end
     end
     for _, s in ipairs(steps) do
@@ -217,7 +251,7 @@ function TR.Work(route, skip)
     end
     local open = {}
     for _, s in ipairs(stops) do if not skip[s.key] then open[#open + 1] = s end end
-    return { skill = route.skill, stops = open, need = need, buy = buy, total = total }
+    return { skill = route.skill, stops = open, need = need, buy = buy, left = left, total = total }
 end
 
 function TR.Current()
@@ -227,12 +261,42 @@ function TR.Current()
     return p.stops[1], 1
 end
 
+-- Whether the waypoint is still the one the tour set last.
+local function ours(t)
+    local target = ns.MapTarget and ns.MapTarget()
+    return type(target) == "table" and type(t.point) == "table" and target.map == t.point.map and target.x == t.point.x and target.y == t.point.y
+end
 local function point()
-    local s = TR.Current()
+    local s, t = TR.Current(), tour()
     local key = s and s.key or nil
-    if key == current then return end
+    if key == current or not t then return end
     current = key
-    if s and s.point and ns.MapSetPoint then ns.MapSetPoint(s.point, s.name) end
+    if s and s.point and ns.MapSetPoint then
+        t.point = { map = s.point.map, x = s.point.x, y = s.point.y }
+        ns.MapSetPoint(s.point, s.name)
+    elseif ours(t) and ns.MapClearTarget then   -- a stop without a place: the arrow does not go on pointing to the last one
+        ns.MapClearTarget()
+    end
+end
+
+-- What the alts held at the last look and hold no more was sent: on its way like a purchase.
+local function altsSent(t)
+    for item, was in pairs(type(t.alts) == "table" and t.alts or {}) do
+        local n = Route.Twinks(item)
+        if type(was) == "number" and n < was then onItsWay(item, was - n) end
+    end
+end
+local function altsHold(t, list)
+    t.alts = {}
+    for item in pairs(list) do t.alts[item] = Route.Twinks(item) end
+end
+
+-- "5x Dämonische Rune, 2x ...": what the tour does not bring.
+local function leftText(list)
+    local out = {}
+    for item, n in pairs(list) do out[#out + 1] = n .. "x " .. (ns.ItemName and ns.ItemName(item) or tostring(item)) end
+    table.sort(out)
+    return table.concat(out, ", ")
 end
 
 local function vendorSwitch()
@@ -248,20 +312,24 @@ function TR.Refresh(done)
     local function work() route = Route.Get(skill, vendorSwitch(), true) end
     local function over()
         if TR.Active() ~= skill then return end
+        -- the profession was dropped (an empty book only means it is not loaded yet)
+        if not Pr.Rank(skill) then
+            if #Pr.Own() > 0 then TR.Stop() end
+            return
+        end
         route = Route.Get(skill, vendorSwitch(), true)
         if not route then return end
         local t = tour()
+        TR.CountMail()
+        altsSent(t)
         local new = TR.Work(route, type(t.skip) == "table" and t.skip or {})
-        new.first = math.max(plan and plan.skill == skill and plan.first or 0, #new.stops)
+        altsHold(t, new.need)
         plan = new
         Route.Mark(skill, "window", true)
-        if #plan.stops == 0 then
-            TR.Stop(true)
-        else
-            point()
-        end
+        if done then done(new) end
+        if #new.stops == 0 then return TR.Stop(new) end
+        point()
         ns.Fire("PROF_TOUR")
-        if done then done(plan) end
     end
     if ns.Slices.Run("proftour", skill, work, over, function() return TR.Active() == skill end) then over() end
 end
@@ -283,17 +351,27 @@ function TR.Start(skill)
     return true
 end
 
--- Ends it: finished (nothing left) or by hand. The waypoint goes back to what it was before, unless the player set another one meanwhile.
+-- Ends it: finished (the last look, no stop left) or by hand. The waypoint goes back to what it was before, unless the player set another one meanwhile (it is
+-- gone when he arrived and map.autoClear took it).
 function TR.Stop(finished)
     local t = tour()
     if not t then return end
-    local s = TR.Current()
     saved(false).tour = nil
-    local target = ns.MapTarget and ns.MapTarget()
-    if type(target) == "table" and (finished or (s and s.point and target.map == s.point.map and target.x == s.point.x and target.y == s.point.y)) then
-        if type(t.old) == "table" and type(t.old.map) == "number" then ns.MapSetPoint(t.old, t.old.label) else ns.MapClearTarget() end
+    if ns.MapTarget and ns.MapSetPoint and ns.MapClearTarget and type(t.point) == "table" then
+        local mine = ours(t)
+        if (mine or ns.MapTarget() == nil) and type(t.old) == "table" and type(t.old.map) == "number" then
+            ns.MapSetPoint(t.old, t.old.label)
+        elseif mine then
+            ns.MapClearTarget()
+        end
     end
-    if finished then ns.msg(L["Einkaufstour fertig: für %s ist alles da."]:format(Pr.Name(t.skill))) end
+    if type(finished) == "table" then
+        if next(finished.left) then
+            ns.msg(L["Einkaufstour für %s zu Ende. Es fehlt noch: %s."]:format(Pr.Name(t.skill), leftText(finished.left)))
+        else
+            ns.msg(L["Einkaufstour fertig: für %s ist alles da."]:format(Pr.Name(t.skill)))
+        end
+    end
     plan, current = nil, nil
     ns.Slices.Stop("proftour")
     ns.Fire("PROF_LISTS_CHANGED")
@@ -305,7 +383,12 @@ function TR.Skip()
     local t, s = tour(), TR.Current()
     if not t or not s then return end
     t.skip = type(t.skip) == "table" and t.skip or {}
-    t.skip[s.key] = true
+    -- a vendor's things by themselves: another vendor is no way round
+    if s.kind == "vendor" then
+        for _, x in ipairs(s.items) do t.skip["item:" .. x.item] = true end
+    else
+        t.skip[s.key] = true
+    end
     current = nil
     TR.Refresh()
 end
@@ -316,22 +399,56 @@ function TR.Open(skill, route)
     return route and #TR.Work(route, {}).stops or 0
 end
 
--- What a vendor should sell the player on the tour: { [item] = pieces }, nil when Amisia does not buy by itself.
+-- What a vendor should sell the player on the tour: { [item] = { n, price } } as last planned, nil when Amisia does not buy by itself. How many are really missing is
+-- asked right before a purchase (TR.Short): the last look may be older than the last purchase.
+function TR.Short(item)
+    local p = TR.Plan()
+    local n = p and p.buy[item] and p.need[item]
+    return n and math.max(0, n - Route.Have(item) - ns.ProfNeeds.Coming(item)) or 0
+end
 function TR.Buying()
     local p = TR.Plan()
     return p and ns.Get("prof.tourBuy") and next(p.buy) and p.buy or nil
 end
 
-local due = false
+local due, seq = nil, 0
 function TR.Soon(wait)
-    if due or not TR.Active() then return end
-    due = true
-    C_Timer.After(wait or TR.WAIT, ns.Perf.Wrap("ProfTour", function()
-        due = false
+    if not TR.Active() then return end
+    local at = GetTime() + (wait or TR.WAIT)
+    if due and due <= at then return end
+    due, seq = at, seq + 1
+    local mine = seq   -- an earlier one takes the place of a later one still waiting
+    C_Timer.After(at - GetTime(), ns.Perf.Wrap("ProfTour", function()
+        if mine ~= seq then return end
+        due = nil
         TR.Refresh()
     end))
 end
 local function soon() TR.Soon() end
+-- (the mail before the tour's look, and without a tour too: what came must not count as on its way for days)
+ns.OnEvent("BAG_UPDATE_DELAYED", function() TR.CountMail() end)
+ns.OnEvent("MAIL_SHOW", function()
+    TR.CountMail()
+    arriving = true
+end)
+ns.OnEvent("MAIL_CLOSED", function()
+    C_Timer.After(1, function()   -- the last pieces may still be on their way into the bags
+        TR.CountMail()
+        arriving = false
+    end)
+end)
+-- An empty mailbox: nothing is on its way that was not taken, sent back or deleted.
+ns.OnEvent("MAIL_INBOX_UPDATE", function()
+    local l = saved(false)
+    if not arriving or not l or not l.mail or type(_G.GetInboxNumItems) ~= "function" then return end
+    local ok, n, all = pcall(_G.GetInboxNumItems)
+    n, all = ok and tonumber(ns.Plain(n)), ok and tonumber(ns.Plain(all))
+    if n ~= 0 or (all or 0) ~= 0 then return end
+    local fresh = {}   -- a purchase of the last minutes may not have arrived yet
+    for item, m in pairs(l.mail) do if type(m) == "table" and epoch() - (tonumber(m.at) or 0) < 300 then fresh[item] = m end end
+    l.mail = next(fresh) and fresh or nil
+    ns.Fire("PROF_LISTS_CHANGED")
+end)
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "MAIL_INBOX_UPDATE", "BANKFRAME_CLOSED" }) do ns.OnEvent(event, soon) end
 for _, name in ipairs({ "PROF_CHANGED", "PROF_LISTS_CHANGED", "AH_PRICES", "SETTING" }) do ns.Listen(name, soon) end
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() TR.Soon(TR.LOGIN) end)
@@ -339,9 +456,14 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function() TR.Soon(TR.LOGIN) end)
 -- The purchases at the auction house: materials by item and number, single things (recipes) by their auction, whose item the list of offers told before.
 local auctions = {}
 ns.OnEvent("AUCTION_HOUSE_SHOW", function()
-    auctions, lastHave = {}, {}
+    TR.CountMail()
+    auctions, lastHave, arriving = {}, {}, true
     local p = TR.Plan()
     for item in pairs(p and p.need or {}) do lastHave[item] = Route.Have(item) end
+end)
+ns.OnEvent("AUCTION_HOUSE_CLOSED", function()
+    TR.CountMail()
+    arriving = false
 end)
 ns.OnEvent("COMMODITY_PURCHASED", function(item, n) bought(item, n) end)
 ns.OnEvent("ITEM_SEARCH_RESULTS_UPDATED", function(key)

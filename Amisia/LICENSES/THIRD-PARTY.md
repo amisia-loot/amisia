@@ -18,7 +18,8 @@ Amisia: Gear & Dungeons are built in part from the data below.
   for items none of Amisia's other sources knows; the quest level and the required level of the quests in
   `Amisia_Quests/Data/QuestData.lua` and `Amisia/Data/DungeonQuestData.lua` (where the game itself has not shown one);
   the steps to the dungeon keys and attunements in `Amisia/Data/DungeonData.lua` (the quest chains, their givers, the
-  NPCs and objects of the steps without a quest, and their places; F-266).
+  NPCs and objects of the steps without a quest, and their places; F-266); where auctioneers, bankers and mailboxes stand in
+  `Amisia_Professions/Data/ProfessionData.lua` (F-377).
 - Licence: QuestieDB's `LICENSE.md` puts contributions made after 21.10.2026 under the GPL-3.0. Its data was first
   imported from Questie (https://github.com/Questie/Questie); for that older content its authors write that the
   licensing is unclear, that the Questie team considers it shared in the spirit of open source and is alright with

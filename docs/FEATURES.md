@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-377 Günstigster Weg mit echten Preisen, Reserve und Einkaufstour
+- Version: 2.172.0
+- Status: gebaut
+- Prüfung: Wenn du im Auktionshaus "Preise für <Beruf> holen" anklickst, dann zählt der Knopf die Schritte, danach steht da, was der Weg kostet, und stichprobenweise stimmen Preise mit der Suche des Spiels überein.
+- Prüfung: Wenn ein Rezept im Auktionshaus den Weg billiger macht, dann steht unter Leveln nach "Neu rechnen" "Rezept kaufen (Auktionshaus)" mit Preis; ohne Haken bei "Auktionshaus" fehlt es.
+- Prüfung: Wenn du "Einkaufen gehen" anklickst, dann zeigt der Pfeil zum ersten Halt und springt weiter, sobald dort alles geholt ist; das kleine Fenster nennt je Halt, was und wie viel.
+- Prüfung: Wenn du auf der Tour den richtigen Händler ansprichst, dann hast du danach die angezeigte Menge, und der Chat nennt sie mit dem Preis; ab 1 Gold fragt Amisia vorher; ohne Tour kauft es nichts von selbst.
+- Prüfung: Wenn du auf der Tour etwas im Auktionshaus kaufst, dann verlangt Amisia es nicht noch einmal, auch nicht nach `/reload`, und schickt dich zum Briefkasten, bis es in den Taschen ist.
+- Notiz: Spec `docs/specs/2026-12-25-guenstigster-weg.md`, DECISIONS D-286. Neue Datei: nach dem Update WoW einmal ganz neu starten. Vor dem ersten Preisabruf rechnet der Weg wie bisher mit Schätzungen.
+
 ### F-376 Levelfenster neben dem Berufsfenster
 - Version: 2.171.0
 - Status: gebaut

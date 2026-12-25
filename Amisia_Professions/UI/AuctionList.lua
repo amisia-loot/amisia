@@ -108,6 +108,26 @@ local function build()
     W.Tooltip(F.ask, L["Nur diese Liste"], L["Fragt nur die Preise der Materialien ab, die hier stehen."])
 end
 
+-- What the last question for a profession gave: what stands under the button.
+local function said(done)
+    if done.failed == "answer" then return L["Das Auktionshaus hat nicht geantwortet. Versuch es gleich noch einmal."] end
+    if done.failed then return L["Die Preise sind da, der Weg ließ sich aber gerade nicht rechnen. Versuch es gleich noch einmal."] end
+    local name = Pr.Name(done.skill)
+    local save, closes = R.Saving(done.skill)
+    done.offered = done.offered or save ~= nil or closes ~= nil
+    local text
+    if closes then
+        text = L["%s: neu gerechnet geht der Weg auch ab %d weiter (Berufe > Leveln)."]:format(name, closes)
+    elseif save and done.kept then
+        text = L["%s: neu gerechnet kostet der Weg etwa %s, das sind %s weniger (Berufe > Leveln)."]:format(name, Pr.Money(math.max(0, done.kept - save)), Pr.Money(save))
+    else
+        text = L["%s: der Weg kostet mit diesen Preisen etwa %s."]:format(name, Pr.Money(not done.offered and done.kept or done.total))
+    end
+    local x = done.short[1]
+    if x then text = text .. " " .. T.ORANGE .. L["Zu wenig im Angebot: %d von %d %s."]:format(x.n, x.need, ns.ItemName and ns.ItemName(x.item) or tostring(x.item)) .. "|r" end
+    return text
+end
+
 refresh = function()
     local on = A.Open() and not closed and A.On()
     local rows = on and N.Auction() or {}
@@ -139,10 +159,7 @@ refresh = function()
         or #profs == 1 and L["Preise für %s holen"]:format(Pr.Name(profs[1])) or L["Preise für einen Beruf holen"])
     F.prof:SetShown(#profs > 0)
     F.prof:SetEnabled(not A.Busy())
-    local done = A.Result()
-    F.say:SetText(done and (done.failed and L["Das Auktionshaus hat nicht geantwortet. Versuch es gleich noch einmal."]
-        or done.save and L["%s: der Weg kostet etwa %s. Neu gerechnet spart er %s (Berufe > Leveln)."]:format(Pr.Name(done.skill), Pr.Money(done.total), Pr.Money(done.save))
-        or L["%s: der Weg kostet mit diesen Preisen etwa %s."]:format(Pr.Name(done.skill), Pr.Money(done.total))) or "")
+    F.say:SetText(A.Result() and said(A.Result()) or "")
     if not F:IsShown() then
         F:ClearAllPoints()
         local beside = _G.AuctionHouseFrame

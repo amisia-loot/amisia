@@ -1068,9 +1068,10 @@ local function stepLines(s)
         return L["Bei %d: zum Lehrer, %s lernen (bis %d)"]:format(s.at, s.name or L["nächste Stufe"], s.cap),
             npc and L["Klick: Wegpunkt zum nächsten Lehrer (%s)"]:format(npcPlace(npc)) or L["Kein Lehrer mit bekanntem Ort."]
     elseif s.kind == "buy" and s.own then
-        return L["Rezept benutzen: %s"]:format(itemName(s.item)), L["Es liegt in deiner Tasche oder Bank."]
+        return L["Rezept benutzen: %s"]:format(itemName(s.item)), s.own == "mail" and L["Es ist noch in der Post."] or L["Es liegt in deiner Tasche oder Bank."]
     elseif s.kind == "buy" and s.market then
-        return L["Rezept kaufen (Auktionshaus): %s"]:format(itemName(s.item)), L["zuletzt %s, %s · Klick: Wegpunkt zum Auktionshaus"]:format(money(s.price), ns.AhPrices.AgeText(s.age))
+        return L["Rezept kaufen (Auktionshaus): %s"]:format(itemName(s.item)), (s.gone and L["zuletzt %s, jetzt nicht im Angebot oder lange nicht nachgesehen"]:format(money(s.price))
+            or L["zuletzt %s, %s · Klick: Wegpunkt zum Auktionshaus"]:format(money(s.price), ns.AhPrices.AgeText(s.age)))
     elseif s.kind == "buy" then
         local npc = nearestVendor(s.vendors)
         local text = L["Rezept kaufen: %s"]:format(itemName(s.item))
@@ -1320,7 +1321,8 @@ local function refreshRoute(f, v)
         else
             f.routeHead:SetText(L["Nicht erlernt, Vorschau bis Rang %d · %s · %d Schritte"]:format(route.top, cost, open))
         end
-        local save = Route.Saving(v)
+        local save, closes = Route.Saving(v)
+        if closes then notes[#notes + 1] = GREEN .. L["Mit den neuen Preisen geht der Weg auch ab %d weiter: \"Neu rechnen\"."]:format(closes) .. "|r" end
         if save then notes[#notes + 1] = GREEN .. L["Mit den neuen Preisen etwa %s billiger: \"Neu rechnen\"."]:format(money(save)) .. "|r" end
         if route.overTop then
             notes[#notes + 1] = L["Rang %d liegt über dem bekannten Höchstrang: Berufsfenster öffnen, dann rechnet die Route weiter."]
@@ -1394,6 +1396,9 @@ local function hintText(v)
 end
 
 -- The overview (F-151, D-78): cards in sections
+local function favorIcon()
+    return { file = Pr.FavorIcon() or MARKS.favor.file, coords = P.ICON_COORDS }
+end
 local function profIcon(skill)
     return { file = Pr.ICONS[Pr.Key(skill) or ""] or Pr.ICON_UNKNOWN, coords = P.ICON_COORDS }
 end
@@ -1447,7 +1452,7 @@ local function marks()
         add({ key = COOLDOWNS, label = L["Abklingzeiten"], icon = MARKS.cooldowns, on = v == COOLDOWNS }, "more")
     end
     if hasFavor() then
-        add({ key = FAVOR, label = L["Händlergunst"], icon = MARKS.favor, on = v == FAVOR or v == CRATES or v == WRITS,
+        add({ key = FAVOR, label = L["Händlergunst"], icon = favorIcon(), on = v == FAVOR or v == CRATES or v == WRITS,
             count = Pr.FavorAmount() }, "more")
     end
     if hasCamp() then add({ key = CAMP, label = L["Lager"], icon = MARKS.camp, on = v == CAMP }, "more") end
@@ -1561,7 +1566,7 @@ local function overviewSections()
     end
     if hasFavor() then
         local amount = Pr.FavorAmount()
-        more[#more + 1] = { icon = MARKS.favor, name = L["Händlergunst"],
+        more[#more + 1] = { icon = favorIcon(), name = L["Händlergunst"],
             sub = amount and L["Du hast %d Gunst · wie du sie bekommst"]:format(amount) or L["Rezepte für Gunst und wie du sie bekommst"],
             open = function() openView(FAVOR) end,
             tip = L["Klick: die Rezepte für Händlergunst, ihre Händler und wie du Gunst bekommst."] }
@@ -2208,7 +2213,7 @@ local function fillHead(f, v, m, n, mats)
     elseif v == CAMP then
         icon, title, line = MARKS.camp, L["Lager"], L["Lagerobjekte aller Berufe"]
     elseif v == FAVOR then
-        icon, title, line = MARKS.favor, L["Händlergunst"], L["Rezepte für Gunst und wie du sie bekommst"]
+        icon, title, line = favorIcon(), L["Händlergunst"], L["Rezepte für Gunst und wie du sie bekommst"]
     end
     if icon then setArt(f.headIcon.icon, icon) end
     local spec = type(v) == "number" and m == RECIPES and not (member and member.skill == v) and ns.ProfFavor

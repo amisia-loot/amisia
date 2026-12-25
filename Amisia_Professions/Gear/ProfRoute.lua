@@ -36,6 +36,7 @@ R.TIER_NAMES = { L["Lehrling"], L["Geselle"], L["Experte"], L["Fachmann"] }
 -- MIN_CHANCE: a recipe with a lower point chance (green close to grey) is no step: ranks no other recipe covers are a "gap".
 -- SWITCH: a change of the recipe must save this much; OWN: an owned piece is worth what a vendor would pay for it, not nothing.
 R.EST_FACTOR, R.EST_MIN, R.EST_NONE, R.CRAFT_PENALTY, R.MIN_CHANCE = 4, 20, 2000, 30, 0.25
+R.GONE = 3                 -- times its estimate counts a material that was not on offer at a look of the last days
 R.SWITCH, R.OWN, R.LOOKS = 100, 1 / R.EST_FACTOR, 12
 
 local ENCHANTING, MINING = 333, 186
@@ -200,11 +201,14 @@ end
 local function marketStamp() return ns.AhPrices and ns.AhPrices.Stamp() or 0 end
 
 local function sellEstimate(item)
-    local market = R.Market(item)
-    if market then return market end
-    local d = data()
+    local d, A = data(), ns.AhPrices
     local sell = d and d.S and tonumber(d.S[item])
-    return sell and math.max(R.EST_MIN, sell * R.EST_FACTOR) or nil
+    local out = R.Market(item) or sell and math.max(R.EST_MIN, sell * R.EST_FACTOR) or nil
+    -- looked for lately and nobody offered it: an estimate alone must not lead the way to what cannot be bought
+    local gone, look
+    if A then gone, look = select(3, A.Last(item)) end
+    if out and gone and look and look <= A.RECIPE_OLD then out = out * R.GONE end
+    return out
 end
 
 -- The worth of one piece of a material for the cost measure (copper) and whether it is a vendor price: the vendor price; else the cheaper of what the route's profession or smelting makes it from and what the auction house asked lately, else its sell price x EST_FACTOR (at least EST_MIN); else EST_NONE.
@@ -333,17 +337,29 @@ local function vendorRecipe(r)
 end
 
 -- How a recipe no trainer teaches is had (F-377): the recipe item in one's own bags or bank (nothing to pay), else the cheaper of a vendor (vendor) and the
--- auction house as it was looked at lately (market); { item, price, vendors, rank, market, age, own }, or nil.
-local function recipeWay(r, vendor, market)
+-- auction house as it was looked at lately (market). keep: the kept plan has it already, so a sold out offer or an old look is still reckoned with (gone): the plan
+-- never changes by itself (D-277). A vendor who sells it no dearer than the auction house is named with either switch. { item, price, vendors, rank, market, age,
+-- gone, own (true, or "mail": bought and not fetched yet) }, or nil.
+local function recipeWay(r, vendor, market, keep)
+    if ns.ProfStatus and ns.ProfStatus.PathKnown(r.spell) == false then return nil end
     local best = vendor and vendorRecipe(r) or nil
     for _, id in ipairs(r.items) do
         local ri = Pr.RecipeItem(id)
         if ri and (ri.faction or 0) == 0 then
             if Pr.Count(id) > 0 then return { item = id, price = 0, vendors = {}, rank = ri.rank or 0, own = true } end
+            if ns.ProfTour and ns.ProfTour.Mail(id) > 0 then return { item = id, price = 0, vendors = {}, rank = ri.rank or 0, own = "mail" } end
             if market and ns.AhPrices and R.Tradable(id) then
                 local price, age = ns.AhPrices.RecipePrice(id)
-                if price and (not best or price < best.price) then
-                    best = { item = id, price = price, vendors = {}, rank = ri.rank or 0, market = true, age = age }
+                local gone
+                if not price and keep then
+                    price, age = ns.AhPrices.Last(id)
+                    gone = price ~= nil or nil
+                end
+                local shop = price and not vendor and vendorRecipe(r)
+                if shop and shop.price <= price then
+                    best = shop
+                elseif price and (not best or price < best.price) then
+                    best = { item = id, price = price, vendors = {}, rank = ri.rank or 0, market = true, age = age, gone = gone }
                 end
             end
         end
@@ -359,7 +375,7 @@ local function prepare(skill, o)
         if not R.Cooldown(r.spell) and not (o.skip and o.skip[r.spell]) and not (S and S.Later(r) == 1) then
             local known = o.known(r) or isAuto(r)
             local tier = trainerTier(r)
-            local buy = (not known and tier == nil) and recipeWay(r, o.vendor, o.market) or nil
+            local buy = (not known and tier == nil) and recipeWay(r, o.vendor, o.market, o.keep and o.keep[r.spell]) or nil
             if known or tier or buy then
                 local reagents = Pr.Reagents(r.spell)
                 if not reagents or #reagents == 0 then
@@ -665,7 +681,10 @@ function R.Compute(skill, o)
     local m = tonumber(o.max) or 0
     local noTiers = R.NO_TIERS[skill] == true
     local caps, top = R.Caps(skill, m)
-    local list, noReagents = prepare(skill, { known = knownFn, vendor = o.vendor, market = o.market, skip = o.skip })
+    local keep = o.plan and {} or nil
+    for _, spell in pairs(o.plan or {}) do if type(spell) == "number" then keep[spell] = true end end
+    for _, spell in pairs(o.plan and o.plan.pre or {}) do if type(spell) == "number" then keep[spell] = true end end
+    local list, noReagents = prepare(skill, { keep = keep, known = knownFn, vendor = o.vendor, market = o.market, skip = o.skip })
     local out = { skill = skill, start = start, top = top, learned = learned, steps = {}, total = 0, unknown = false,
         recipes = 0, maxKnown = m > 0 }
     local steps = out.steps
@@ -804,7 +823,7 @@ function R.Compute(skill, o)
     local function buyStep(e, rank)
         if e.buy and not paid[e] then
             steps[#steps + 1] = { kind = "buy", at = rank, recipe = e.r, item = e.buy.item, price = e.buy.price,
-                vendors = e.buy.vendors, market = e.buy.market, age = e.buy.age, own = e.buy.own }
+                vendors = e.buy.vendors, market = e.buy.market, age = e.buy.age, own = e.buy.own, gone = e.buy.gone }
             out.total = out.total + e.buy.price
         end
     end
@@ -921,7 +940,8 @@ function R.Compute(skill, o)
 end
 
 -- The page's route: cached per rank, the steps already done kept
-local routes = {}
+local routes, plans = {}, 0
+local savings = {}   -- { [skill line] = what R.Compare found beside the kept plan: { save, closes, stamp, id } }
 
 local function blocked()
     if InCombatLockdown and ns.Plain(InCombatLockdown()) == true then return true end
@@ -981,10 +1001,14 @@ local function stockSig(route)
         if s.kind == "recipe" and not s.done then
             add(s.entry.parts)
             add(s.preEntry and s.preEntry.parts)
+        elseif s.kind == "buy" and not s.done and not seen[s.item] then   -- a bought recipe, in the bags or in the mail, costs nothing more
+            seen[s.item] = true
+            items[#items + 1] = s.item
         end
     end
     table.sort(items)
-    for i, item in ipairs(items) do items[i] = item .. "=" .. R.Have(item) end
+    local mail = ns.ProfTour and ns.ProfTour.Mail
+    for i, item in ipairs(items) do items[i] = item .. "=" .. R.Have(item) .. (mail and mail(item) > 0 and "+" or "") end
     items[#items + 1] = "ah" .. marketStamp()     -- another price changes the costs
     items[#items + 1] = "tr" .. tostring(ns.ProfTrainers and ns.ProfTrainers.reads or 0)     -- so does a trainer's word
     return table.concat(items, ",")
@@ -1001,20 +1025,24 @@ function R.Get(skill, vendor, quiet)
     local rank, max = Pr.Rank(skill)
     local skip = Pr.RouteSkip()
     local market = R.MarketOn()
-    local key = table.concat({ tostring(max), (vendor and "v" or "t") .. (market and "m" or ""), knownSig(skill), tostring(data()), Pr.RouteSkipKey() }, "|")
+    local base = table.concat({ (vendor and "v" or "t") .. (market and "m" or ""), tostring(data()), Pr.RouteSkipKey() }, "|")
+    local key = table.concat({ tostring(max), knownSig(skill), base }, "|")
     local st = routes[skill]
     local fresh = st and st.renew
     if st and not fresh and st.key == key and st.rank == rank and st.stock == stockSig(st.route) then return st.route, false end
     if blocked() then return st and st.route or nil, true end
     local o = { rank = rank, max = max, vendor = vendor, market = market, stock = R.Have, skip = skip, stop = blocked }
-    local route = false
+    local route, kept = false, false
     -- the recipe the player is at, once it is learned: a new plan goes on with it where that costs no more
     local at = st and st.route.plan and st.route.plan[rank or 1]
     if at and Pr.Known(at, skill) == true then o.hold = at end
-    if st and not fresh and st.key == key and (rank or 1) >= st.route.start then
+    -- on the shopping tour what the trainer taught changes nothing: he went shopping for this plan
+    local touring = st and st.base == base and ns.ProfTour ~= nil and ns.ProfTour.Active() == skill
+    if st and not fresh and (st.key == key or touring) and (rank or 1) >= st.route.start then
         o.plan = st.route.plan
         route = R.Compute(skill, o)
         o.plan = nil
+        kept = route ~= nil and route ~= false
     end
     if not route then
         route = R.Compute(skill, o)
@@ -1031,10 +1059,20 @@ function R.Get(skill, vendor, quiet)
         for _, s in ipairs(route.steps) do all[#all + 1] = s end
         route.steps = all
     end
-    routes[skill] = { key = key, rank = rank, stock = stockSig(route), route = route, vendor = vendor, market = market }
+    routes[skill] = { key = key, base = base, rank = rank, stock = stockSig(route), route = route, vendor = vendor, market = market }
+    plans = plans + (kept and 0 or 1)
+    routes[skill].id = kept and st.id or plans   -- the same plan with other amounts keeps its number
+    -- another plan while someone else may show what it would save
+    if not kept and savings[skill] then
+        savings[skill] = nil
+        C_Timer.After(0, function() ns.Fire("PROF_LISTS_CHANGED") end)
+    end
     R.CountBags()
     return route, false
 end
+
+-- The kept way of a skill line as it was last worked out, nil without one.
+function R.Kept(skill) return routes[skill] and routes[skill].route or nil end
 
 -- Who shows the way of a skill line: "page" (Berufe) or "window" (UI/LevelWindow.lua, F-376). Only a way someone shows counts at the merchant and in
 -- the tooltips (R.Opened): a profession window opened for a moment is no wish to level.
@@ -1056,6 +1094,7 @@ end
 -- The nearest auctioneer ("A"), banker ("B") or mailbox ("M") of the own side or a neutral one (F-377, PROFESSIONS.SVC): { name, point }, nil without one.
 local SERVICE = { A = L["Auktionshaus"], B = L["Bank"], M = L["Briefkasten"] }
 local serviceCache
+local function capital(map) return map >= 1453 and map <= 1458 end   -- Stormwind to Undercity
 function R.Service(kind)
     local d, side = data(), myFaction()
     if not serviceCache or serviceCache.data ~= d or serviceCache.side ~= side then serviceCache = { data = d, side = side } end
@@ -1064,8 +1103,15 @@ function R.Service(kind)
         points = {}
         serviceCache[kind] = points
         for map, x, y, of in tostring(d and d.SVC and d.SVC[kind] or ""):gmatch("(%d+):(%d+):(%d+):(%a?)") do
-            if of == "" or not side or of == side then points[#points + 1] = { map = num(map), x = num(x) / 10000, y = num(y) / 10000 } end
+            if of == "" or not side or of == side then points[#points + 1] = { map = num(map), x = num(x) / 10000, y = num(y) / 10000, of = of } end
         end
+        -- where the own place is unknown the first one is taken: rather one of the own side than anywhere
+        table.sort(points, function(a, b)
+            if (a.of == side) ~= (b.of == side) then return a.of == side end
+            if capital(a.map) ~= capital(b.map) then return capital(a.map) end
+            if a.map ~= b.map then return a.map < b.map end
+            return a.x < b.x
+        end)
     end
     local point = ns.MapNearest and ns.MapNearest(points) or points[1]
     return point and { name = SERVICE[kind], point = point } or nil
@@ -1087,9 +1133,8 @@ function R.Stages(route)
 end
 
 -- A way worked out anew beside the kept one, with the prices of now (F-377): new prices never change a plan by themselves (D-277), so the page says what it
--- would save. R.Compare does the work (in slices, never in a fight) and gives the new way; R.Saving(skill) the copper it is cheaper, nil when that is not known for
--- the prices and the rank of now or not worth a word.
-local savings = {}
+-- would save. R.Compare does the work (in slices, never in a fight) and gives the new way and the kept one. R.Saving(skill): the copper it is cheaper, or nil and the rank from which it
+-- closes a gap of the kept way (that costs more, but goes on); nil when neither is known for the plan of now. Other prices since: looked at again in a while.
 R.SAVE = 1000              -- copper a new way must save to be named
 function R.Compare(skill, vendor)
     local rank, max = Pr.Rank(skill)
@@ -1098,19 +1143,53 @@ function R.Compare(skill, vendor)
     local fresh = R.Compute(skill, { rank = rank, max = max, vendor = vendor, market = R.MarketOn(), stock = R.Have, skip = Pr.RouteSkip(), stop = blocked })
     if not fresh then return nil end
     local function open(route)
-        local n = 0
-        for _, s in ipairs(route.steps) do if s.kind == "recipe" and not s.done then n = n + s.unpriced end end
-        return n
+        local n, gap = 0, {}
+        for _, s in ipairs(route.steps) do
+            if s.kind == "recipe" and not s.done then n = n + s.unpriced end
+            if s.kind == "gap" and not s.done then for i = s.from, s.to - 1 do gap[i] = true end end
+        end
+        return n, gap
     end
-    local save = kept and open(fresh) <= open(kept) + EPS and kept.total - fresh.total or 0
-    savings[skill] = { save = save, stamp = marketStamp(), rank = rank, plan = routes[skill] and routes[skill].route.plan }
-    return fresh
+    local x = { save = 0, stamp = marketStamp(), id = routes[skill] and routes[skill].id }
+    if kept then
+        local n, gap = open(kept)
+        local m, left = open(fresh)
+        local closed, opened
+        for i in pairs(gap) do if not left[i] then closed = math.min(closed or i, i) end end
+        for i in pairs(left) do if not gap[i] then opened = true end end
+        if closed and not opened then
+            x.closes = closed
+        elseif not opened and m <= n + EPS then
+            x.save = kept.total - fresh.total
+        end
+    end
+    savings[skill] = x
+    return fresh, kept
 end
 function R.Saving(skill)
     local x, st = savings[skill], routes[skill]
-    if not x or not st or x.stamp ~= marketStamp() or x.rank ~= Pr.Rank(skill) or x.plan ~= st.route.plan or x.save < R.SAVE then return nil end
-    return x.save
+    if not x or not st or not x.id or x.id ~= st.id then return nil end
+    if x.closes then return nil, x.closes end
+    return x.save >= R.SAVE and x.save or nil
 end
+local again = false
+ns.Listen("AH_PRICES", function()
+    if again or not next(savings) then return end
+    again = true
+    C_Timer.After(3, function()
+        again = false
+        if blocked() or (ns.AhPrices and ns.AhPrices.Busy()) then return end
+        for skill, x in pairs(savings) do
+            local st = routes[skill]
+            if st and x.id == st.id and x.stamp ~= marketStamp() then
+                local before = R.Saving(skill)
+                local function done() if R.Saving(skill) ~= before then ns.Fire("PROF_LISTS_CHANGED") end end
+                if ns.Slices.Run("ahsaving", skill, function() R.Compare(skill, st.vendor) end, done) then done() end
+                return
+            end
+        end
+    end)
+end)
 
 -- What to read the offers for: the materials of a way no vendor sells with the largest amount one part of it takes, the dearest first. { { item, n }, ... }
 function R.Amounts(route)

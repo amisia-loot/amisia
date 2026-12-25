@@ -1513,6 +1513,7 @@ def render(data, built):
            '-- Recipe items AllTheThings has no source of: vendors and drops players recorded in Forever (tools/open_world.py,',
            '-- tools/open_drops.py; licences in LICENSES/THIRD-PARTY.md, D-201).',
            *(line if line.startswith('--') else '-- ' + line for line in data.get('credits') or ()),
+           '-- Where auctioneers, bankers and mailboxes stand (SVC): QuestieDB (GPL-3.0, see LICENSES/THIRD-PARTY.md; F-377).',
            'local _, ns = ...',
            '',
            '-- P: { skill line, key } in display order. R: [skill line] = recipes',
@@ -1555,7 +1556,7 @@ def render(data, built):
            '-- specialisations (group: the paths that exclude each other; the quests of both factions in Q; the recipes',
            '-- only that path learns). QC: [quest] = "item:n,..." what a specialisation quest asks to bring.',
            '-- IT: "item,item,..." the recipe items one can trade and learn without a standing (F-377). SVC: { A = the',
-           '-- auctioneers, B = the bankers, M = the mailboxes }, each "uiMapID:x:y:side,..." (QuestieDB, GPL-3.0).',
+           '-- auctioneers, B = the bankers, M = the mailboxes }, each "uiMapID:x:y:side,...".',
            # the cooldown recipes once more, outside the lazy table: the cooldown exchange (F-232, D-163)
            # checks and reads them at login and on every message without building the data (D-28)
            '-- PROF_COOLDOWNS: CD again, read without building PROFESSIONS (Gear/ProfCooldowns.lua), and the cooldown',

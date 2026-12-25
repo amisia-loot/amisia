@@ -39,20 +39,28 @@ local function watch()
     end)
 end
 
-local function run(plan, done)
+local function run(plan, done, alive)
     if N.Run(plan, function(got, cost)
-        if done then done(got, cost) end
+        if done then done(got, cost, plan) end
         soon()
-    end) then refresh() end
+    end, alive) then refresh() end
 end
 
 -- Only what the shopping tour wants of these rows (F-377): the crafting list and orders are bought by the player's own click.
-local function onlyTour(rows)
+-- A thing dearer than the tour reckoned with is left to him too, and said once a visit. asked: he said yes to it just now.
+local tried, dear, spent = {}, {}, 0   -- this visit: how often an item was bought by itself, what was named as too dear, the copper spent by itself
+local function onlyTour(rows, asked)
     local want = ns.ProfTour and ns.ProfTour.Buying()
     local out = {}
     for _, e in ipairs(want and rows or {}) do
-        local n = math.min(e.missing, want[e.item] or 0)
-        if n > 0 and not e.other and not e.shut then
+        local w = want[e.item]
+        local n = w and (asked or (tried[e.item] or 0) < 5) and math.min(e.missing, ns.ProfTour.Short(e.item)) or 0
+        if n > 0 and not e.other and not e.shut and e.price / e.batch > w.price + 1 then
+            if not dear[e.item] then
+                dear[e.item] = true
+                ns.msg(L["%s kostet hier %s statt %s je Stück: das kaufst du selbst, wenn du willst."]:format(W.ItemText(e.item), Pr.Money(math.ceil(e.price / e.batch)), Pr.Money(w.price)))
+            end
+        elseif n > 0 and not e.other and not e.shut then
             e.missing = n
             e.times = math.min(e.left or math.huge, math.ceil(n / e.batch))
             out[#out + 1] = e
@@ -60,7 +68,14 @@ local function onlyTour(rows)
     end
     return out
 end
-local function said(got, cost)
+local function onTour()
+    if type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true then return false end
+    return ns.ProfTour ~= nil and ns.ProfTour.Buying() ~= nil
+end
+local function said(got, cost, plan)
+    spent = spent + cost
+    -- one that came short (refused, sold out) is not tried again at this visit
+    for item, n in pairs(plan.pieces) do tried[item] = (got[item] or 0) < n and 99 or (tried[item] or 0) + 1 end
     local names = {}
     for item, n in pairs(got) do names[#names + 1] = n .. "x " .. W.ItemText(item) end
     table.sort(names)
@@ -71,10 +86,11 @@ end
 -- seen, nothing is bought and the window shows the new state. From N.ASK on it asks first, and the answer only counts at this merchant.
 local function buy(seen, only, tour)
     if not open or N.Running() or not seen or seen.cost <= 0 then return end
+    local asked = false
     local function fresh()
         local rows = {}
         for _, e in ipairs(N.Merchant()) do if not only or e.item == only then rows[#rows + 1] = e end end
-        return N.Plan(tour and onlyTour(rows) or rows)
+        return N.Plan(tour and onlyTour(rows, asked) or rows)
     end
     local here = visit
     local function go()
@@ -82,9 +98,12 @@ local function buy(seen, only, tour)
         if not open or here ~= visit then return end
         local plan = fresh()
         if plan.cost > seen.cost then return refresh() end
-        run(plan, tour and said or nil)
+        if tour and not onTour() then return end
+        run(plan, tour and said or nil, tour and onTour or nil)
     end
-    if seen.cost < N.ASK then return go() end
+    if seen.cost + (tour and spent or 0) < N.ASK then return go() end
+    asked = true
+    if tour then for item in pairs(seen.pieces) do tried[item] = 99 end end   -- asked once a visit, whatever the answer
     local one = only or (seen.kinds == 1 and next(seen.pieces)) or nil
     local text = one and L["%dx %s für %s kaufen?"]:format(seen.pieces[one], W.ItemText(one), Pr.Money(seen.cost))
         or L["%d Materialien für zusammen %s kaufen?"]:format(seen.kinds, Pr.Money(seen.cost))
@@ -204,16 +223,11 @@ refresh = function()
     end
 end
 
--- On the tour the merchant sells what stands for him by himself, once a visit: the click on "Einkaufen gehen" was the word for it. From N.ASK on it asks as ever.
-local served
+-- On the tour the merchant sells what stands for him by himself: the click on "Einkaufen gehen" was the word for it. From N.ASK on, all of the visit together, it asks.
 local function serve()
-    if served == visit or not open or N.Running() then return end
-    if not (ns.ProfTour and ns.ProfTour.Buying()) then return end
-    if type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true then return end
+    if not open or N.Running() or (question and question.win and question.win:IsShown()) or not onTour() then return end
     local rows = onlyTour(N.Merchant())
-    if #rows == 0 then return end
-    served = visit
-    buy(N.Plan(rows), nil, true)
+    if #rows > 0 then buy(N.Plan(rows), nil, true) end
 end
 
 LATE.serve = serve
@@ -225,6 +239,7 @@ ns.OnEvent("MERCHANT_SHOW", function()
     host = who
     leave()
     open, closed, visit = true, false, visit + 1
+    tried, dear, spent = {}, {}, 0
     soon()
 end)
 ns.OnEvent("MERCHANT_CLOSED", leave)
@@ -232,7 +247,7 @@ ns.OnEvent("MERCHANT_CLOSED", leave)
 for _, event in ipairs({ "MERCHANT_UPDATE", "GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_DELAYED", "PLAYER_MONEY" }) do
     ns.OnEvent(event, function() if open then soon() end end)
 end
-for _, name in ipairs({ "PROF_LISTS_CHANGED", "GUILD_ORDERS", "SETTING" }) do
+for _, name in ipairs({ "PROF_LISTS_CHANGED", "GUILD_ORDERS", "SETTING", "PROF_TOUR" }) do
     ns.Listen(name, function() if open then soon() end end)
 end
 end)

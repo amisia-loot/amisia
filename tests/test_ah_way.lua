@@ -63,26 +63,60 @@ STUB.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 assert(asked[2] == 33, "the second batch")
 STUB.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
 STUB.tick(0.1)
-assert(asked[3] == "one 2592" and #asked == 3, "the material of the new way only: " .. tostring(asked[3]))
+assert(asked[3] == "one 2592" and #asked == 3, "the material of the new way: " .. tostring(asked[3]))
 STUB.fire("COMMODITY_SEARCH_RESULTS_UPDATED", current)
 STUB.tick(0.2)
-STUB.tick(0.2)
+assert(asked[4] == "one 2589", "and the one of the kept way, or the two could not be compared: " .. tostring(asked[4]))
+STUB.fire("COMMODITY_SEARCH_RESULTS_UPDATED", current)
+for _ = 1, 5 do STUB.tick(0.2) end
+assert(#asked == 4, "nothing asked twice")
 assert(not A.Busy() and A.RecipePrice(7002) == 500, "done")
 local unit, _, pieces = A.Price(2592)
 assert(unit > 55 and unit < 60 and pieces >= 74 and pieces <= 76, ("five cheap ones do not make the price of %s: %s"):format(tostring(pieces), unit))
 -- the kept plan stays; the saving is said, in the window and on the page
 assert(R.Get(197, false).steps[1].recipe.spell == 5001, "the plan stays")
 local save = R.Saving(197)
-assert(save and save > 60000 and has(f.say:GetText(), "spart er"), f.say:GetText())
+assert(save and save > 60000 and has(f.say:GetText(), "neu gerechnet kostet der Weg") and has(f.say:GetText(), "weniger"), f.say:GetText())
+local said = f.say:GetText()
 NS.ShowProfRoute(197, "steps")
 local page = NS.PageFrame("professions")
 assert(has(page.routeNote:GetText(), "billiger") and page.marketC:IsShown() and page.marketC.on, page.routeNote:GetText())
 page.routeAnew:Click()
 local way = R.Get(197, false)
 assert(way.steps[1].kind == "buy" and way.steps[1].market and way.steps[1].price == 500 and way.steps[2].recipe.spell == 5002, "bought at the auction house")
+STUB.tick(0.5)
+assert(f.say:GetText() ~= said and has(f.say:GetText(), "kostet mit diesen Preisen"), "the word goes with the click: " .. f.say:GetText())
 assert(has(page.steps.rows[1].line1:GetText(), "Auktionshaus") and R.Saving(197) == nil, page.steps.rows[1].line1:GetText())
 local s = NS.LevelStep.State(197, way, false)
 assert(s.kind == "buy" and has(s.sub, "etwa") and s.action.kind == "way", s.kind)
+-- bought: sold out now, on its way, in the bags: the plan stays all the time
+A.Note(7002, 0)
+way = R.Get(197, false)
+assert(A.RecipePrice(7002) == nil and way.steps[1].kind == "buy" and way.steps[1].gone and way.steps[2].recipe.spell == 5002, "sold out changes no plan")
+local mail = NS.ProfTour.Mail
+NS.ProfTour.Mail = function(item) return item == 7002 and 1 or 0 end
+way = R.Get(197, false)
+s = NS.LevelStep.State(197, way, false)
+assert(way.steps[1].own == "mail" and s.label == "Rezept abholen" and has(s.sub, "in der Post"), tostring(s.label))
+NS.ProfTour.Mail = mail
+bags[7002] = 1
+way = R.Get(197, false)
+assert(way.steps[1].own == true and NS.LevelStep.State(197, way, false).kind == "use" and way.steps[2].recipe.spell == 5002)
+bags[7002] = nil
+A.Note(7002, 500)
+-- the amount's price outlives a small cheaper offer and the next day's look, not a dearer one
+local bulk = A.Price(2592)
+A.Note(2592, 29)
+assert(A.Price(2592) == bulk, "two cheap pieces")
+local day = time
+time = function() return day() + 86400 end
+A.Note(2592, 31)
+assert(A.Price(2592) == bulk, "the day after")
+A.Note(2592, 200)
+assert(A.Price(2592) ~= bulk, "the cheap ones are gone")
+time = day
+AmisiaDB.prices["Forever|A"][2592] = nil
+A.Note(2592, 30)
 -- the recipe in the own bags: nothing to buy, to be used
 bags[7002] = 1
 R._reset()
@@ -106,6 +140,51 @@ STUB.tick(A.WAIT + 1)
 STUB.tick(1)
 assert(not A.Busy() and has(f.say:GetText(), "nicht geantwortet"), f.say:GetText())
 STUB.fire("AUCTION_HOUSE_CLOSED")
+
+-- too few on offer: more is asked for, what is missing counts at the dearest offer and is named
+STUB.fire("AUCTION_HOUSE_SHOW")
+local more, done = 0, false
+OFFERS[2592] = { { 30, 5 } }
+C_AuctionHouse.HasFullCommoditySearchResults = function() return more >= 1 end
+C_AuctionHouse.RequestMoreCommoditySearchResults = function() more = more + 1 OFFERS[2592][2] = { 90, 5 } end
+assert(A.FetchAmounts({ { 2592, 100 } }, function(ok) done = ok end))
+STUB.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2592)
+assert(more == 1 and A.Busy())
+STUB.fire("COMMODITY_SEARCH_RESULTS_ADDED", 2592)
+STUB.tick(0.2)
+unit, _, pieces = A.Price(2592)
+assert(done and pieces == 10 and unit == 87 and A.OnOffer(2592) == 10, tostring(unit))
+-- another search's answer in the middle of a batch: asked once more, nothing marked as gone
+local rounds = 0
+C_AuctionHouse.SearchForItemKeys = function(keys)
+    rounds = rounds + 1
+    results = {}
+    for i, k in ipairs(keys) do if rounds > 1 or i == 1 then results[#results + 1] = { itemKey = k, minPrice = 77 } end end
+end
+local many = {}
+for i = 1, 20 do many[i] = 8000 + i end
+assert(A.FetchAll(many, function() end))
+STUB.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+STUB.tick(A.SURE + 0.1)
+assert(rounds == 2 and select(3, A.Last(8005)) ~= true, "asked again")
+STUB.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+STUB.tick(0.1)
+assert(not A.Busy() and A.Last(8020) == 77)
+STUB.fire("AUCTION_HOUSE_CLOSED")
+
+-- not on offer at a look: an estimate alone does not lead the way there
+local worth = R.Worth(8100, 197)
+A.Note(8100, 0)
+assert(worth > 0 and R.Worth(8100, 197) == worth * R.GONE, tostring(R.Worth(8100, 197)))
+-- a vendor sells the recipe cheaper: he is named, with "auch Händler" off too
+NS.PROFESSIONS = { built = "2026-12-25", client = "1", source = "b", P = { { 197, "tailoring" } }, R = { [197] = { "5001:6001:1:1:300:310:A", "5002:6002:1:1:300:310:I7002" } },
+    I = { [7002] = "5002:1:0:0:V77" }, G = { [5001] = "2589:10", [5002] = "2592:1" }, N = { [77] = "Schneider|1453:5000:5000|A" }, Q = {}, TR = {}, V = { [7002] = "50:77" },
+    S = { [2589] = 5, [2592] = 5 }, SP = {}, CD = {}, ST = {}, STN = {}, IT = "7002", SVC = {} }
+Pr._reset()
+R._reset()
+A.Note(7002, 5000)
+way = R.Get(197, false)
+assert(way.steps[1].kind == "buy" and way.steps[1].price == 50 and not way.steps[1].market, tostring(way.steps[1].price))
 
 -- the shipped data, made-up prices: never worse by the way's own measure (138 lists on 2026-12-25: 0 worse, 58 better)
 NS.PROFESSIONS = shipped

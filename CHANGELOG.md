@@ -5,6 +5,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- style(professions): Merchant's Favor shows the game's own currency picture (F-345)
+
+    In the side bar, on the overview card and in the page's head, instead of the small gold coin.
+
+- feat(professions): the way to the next rank uses real auction house prices, and a shopping tour leads you to everything it needs (F-377)
+
+    "Get prices for ..." at the auction house asks for all a profession could use, a few targeted searches instead of a full scan. The way then
+    reckons with what the needed amounts really cost and also buys recipes there when that makes it cheaper. "Go shopping" leads you with the
+    arrow from stop to stop (bank, auction house, mailbox, vendors, trainer) and says what and how much; on the tour Amisia buys the right amount
+    at vendors by itself and asks first from 1 gold on. At the auction house you buy yourself. The list holds 10 percent more where a craft may
+    give no skill point (Settings > Professions).
+
 ## [v2.171.0](https://github.com/amisia-loot/amisia/releases/tag/v2.171.0) (2026-12-25)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.170.0...v2.171.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

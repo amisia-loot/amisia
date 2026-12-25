@@ -8098,3 +8098,27 @@ irgendwie optisch simpler, einfacher, verständlicher zu machen für alle".) Än
   vorher blieb "1x Zwischenprodukt" stehen, egal wie viele man hatte (Gegenprüfung 2026-12-25: 426 statt 50 Herstellungen, hätte man dem Fenster gehorcht).
 - **Kein Hin und Her:** wer aus dem Zwischenprodukt schon herstellt, bleibt dabei, solange die Taschen für ein weiteres Stück reichen, auch wenn ein Punkt ausbleibt.
 **Durchgesetzt durch:** `tests/test_level_step.lua`, `tests/test_level_step_data.lua`, `tests/test_level_step_play.lua` (spielt nach, was das Fenster sagt), `tests/test_level_window.lua`, die Layoutregeln (vier Lagen).
+
+## D-286 Günstigster Weg: gezielt fragen, mit der Menge rechnen, einkaufen nur auf einer gestarteten Tour
+
+**Datum:** 2026-12-25
+**Entscheidung:** (F-377, Spec `docs/specs/2026-12-25-guenstigster-weg.md`; Nutzer im Sprachanruf: "Man muss halt erst mal scannen, [...] und dann zusammenrechnen, welche Rezepte am besten sind", mit Pfeil,
+richtiger Menge beim Händler und "5 bis 10% mehr"; dann "Passt, bauen" zu allen vier Vorschlägen.) Ändert D-277, D-279 und D-280 in den genannten Punkten.
+- **Kein Scan des ganzen Auktionshauses** (bleibt wie D-280): was ein Beruf gebrauchen kann, sind 29 bis 165 Materialien und 11 bis 191 handelbare Rezepte, also ein bis vier Suchen.
+- **Preis für die Menge:** für die Materialien des gewählten Wegs liest Amisia die Angebote und rechnet mit dem Durchschnitt der gebrauchten Stücke. Der gilt zwei Tage vor dem mittleren Tagespreis.
+  Gelesen werden die Angebote für den neuen und den behaltenen Weg, bis kein neues Material mehr dazukommt (höchstens 60 Suchen); sonst vergliche die Ersparnis zwei Arten von Preisen.
+  Fehlende Stücke zählen zum teuersten Angebot und werden genannt. Was niemand anbietet, zählt im Plan dreifach.
+- **Rezepte aus dem Auktionshaus** plant der Weg ein, wenn er damit nach seinem eigenen Maß billiger wird. Ihr Preis zählt zwei Tage und nur, solange das Rezept zuletzt im Angebot war. Mit 138
+  erfundenen Preislisten war der Weg nie schlechter und 58 Mal besser als ohne. Ein Rezept in der eigenen Tasche oder Bank wird immer eingeplant, es kostet nichts.
+- **Der Plan ändert sich nicht von selbst** (D-277): Amisia rechnet daneben neu und nennt, was "Neu rechnen" spart oder welche Lücke es schließt. Ein eingeplantes Rezept bleibt eingeplant, auch wenn es ausverkauft oder in der Post ist.
+  Auf der Tour gilt der Plan auch nach dem Lehrer weiter.
+- **Reserve** 10 Prozent, nur in Schritten, in denen ein Punkt ausbleiben kann, dort mindestens eine Herstellung. Ohne sie reichte das Material in 70 bis 86 von 100 solchen Schritten, mit ihr in 96 bis 100.
+  Eine feste Reserve auf alles kostete etwa doppelt so viel und brächte bei orangen Rezepten nichts.
+- **Von selbst gekauft** (ändert D-279) wird nur beim Händler, nur auf einer Tour, die der Spieler gestartet hat, nur was sie dort nennt, einmal je Besuch, für Gold und ab 1 Gold nach Rückfrage.
+  Herstellliste und Gildenaufträge kauft weiter nur sein Klick. Der Chat sagt, was gekauft wurde. Was beim Händler mehr kostet als gerechnet, kauft Amisia nicht, sondern sagt es.
+  Mit "Tour beenden", dem Schalter oder einem Kampf hört auch ein laufender Einkauf auf.
+- **Im Auktionshaus** kauft weiter der Spieler (D-280). Amisia hört die Käufe mit: Gekauftes zählt als unterwegs, bis es in den Taschen ist, höchstens drei Tage. Nur bei offenem Briefkasten oder Auktionshaus zählen neue Stücke als angekommene Post,
+  sonst kaufte ein Händler dasselbe zweimal. Was ein Twink weniger hat als beim letzten Blick, gilt ebenso als verschickt.
+- **Ein Abschnitt zur Zeit:** eingekauft wird bis zum nächsten Lehrer (einstellbar). Weiter voraus bindet Gold, und neue Preise können den Weg noch ändern.
+- **Orte** der Auktionatoren, Bankiers und Briefkästen aus QuestieDB (GPL-3.0, D-157), `tools/service_places.json`; Auktionatoren nach dem Namen, denn drei andere tragen dasselbe Merkmal, Briefkästen nach ihrer Fraktion.
+**Durchgesetzt durch:** `tools/tests/test_service_places.py`, `tests/test_prof_reserve.lua`, `tests/test_ah_way.lua`, `tests/test_ah_prices.lua`, `tests/test_prof_tour.lua` (die ganze Tour gespielt), die Layoutregeln.

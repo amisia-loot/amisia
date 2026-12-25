@@ -639,7 +639,8 @@ def item_names(base=QUESTIE_CACHE):
     return out
 
 
-AUCTIONEER, BANKER = 4096, 256       # npcFlags
+AUCTIONEER, BANKER = 4096, 256       # npcFlags; 4096 stands on a smith and two quartermasters too (another client's "repairs"), so the name decides
+MAILBOX_SIDE = {12: 'A', 55: 'A', 80: 'A', 29: 'H', 68: 'H', 104: 'H'}   # an object's faction template; the others serve both sides
 CITY_SIDE = {1453: 'A', 1455: 'A', 1457: 'A', 1454: 'H', 1456: 'H', 1458: 'H'}   # the capitals' uiMaps
 
 
@@ -665,13 +666,14 @@ def services(zones, base=QUESTIE_CACHE):
             side = None
             if kind == 'npc':
                 flags = _int(rec[keys['npcFlags']]) if 'npcFlags' in keys else 0
-                what = 'A' if flags & AUCTIONEER else 'B' if flags & BANKER else None
+                auctioneer = flags & AUCTIONEER and (_str(rec[keys['name']]) or '').startswith('Auctioneer ')
+                what = 'A' if auctioneer else 'B' if flags & BANKER else None
                 friendly = _str(rec[keys['friendlyToFaction']])
                 if not what or not friendly:
                     continue
                 side = _faction(friendly)
             elif _str(rec[keys['name']]) == 'Mailbox':
-                what = 'M'
+                what, side = 'M', MAILBOX_SIDE.get(_int(rec[keys['factionID']]) if 'factionID' in keys else 0)
             else:
                 continue
             for area, x, y in _spawns(rec[keys[key]]):

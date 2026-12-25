@@ -820,6 +820,17 @@ function Pr.FavorAmount()
     return tonumber(ns.Plain(info.quantity)), ns.Plain(info.name)
 end
 
+-- The client's own picture of the Merchant's Favor (a file id); nil without one or with the question mark.
+local QUESTION_MARK = 134400
+function Pr.FavorIcon()
+    local d = data()
+    local F, C = d and d.FAVOR, C_CurrencyInfo
+    if type(F) ~= "table" or type(C) ~= "table" then return nil end
+    local info = call(C.GetCurrencyInfo, F.currency)
+    local id = type(info) == "table" and tonumber(ns.Plain(info.iconFileID))
+    return id and id > 0 and id ~= QUESTION_MARK and id or nil
+end
+
 -- How many recipes of a skill line the own character knows, or nil while its profession window was never read.
 function Pr.KnownCount(skill)
     if not Pr.HasSnapshot(skill) then return nil end

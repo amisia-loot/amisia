@@ -1653,6 +1653,9 @@ What one cannot learn yet (F-367, D-278): `later_recipes()` writes the recipes o
 stays); `unsure`: no word on the phase either. A recipe item AllTheThings has no source of takes the vendors and drops of `open_world.py` and `open_drops.py` (`open_sources()`),
 with what they ask besides gold (`VC`) and whether only a festival brings them (`EV`); without that cache the build stops.
 The reputations' names come from the client table Faction (German: `build.py tables --tables Faction --locale deDE`).
+`tools/service_places.json` (committed; `SVC`, F-377): where auctioneers, bankers and mailboxes stand, from QuestieDB (`questie_data.services`); written by
+`build_professions.py` when the download is there, else read.
+
 
 Tests: `tools/tests/test_build_professions.py` on hand-made CSVs (`tools/tests/fixtures/wago_prof`),
 a hand-made AllTheThings fixture (`tools/tests/fixtures/att_prof`) and hand-made collector notes

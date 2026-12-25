@@ -4,7 +4,7 @@
 -- For a whole profession (F-377, D-286) it asks everything its way could use, in batches of KEYS, then the offers of the chosen way's materials one by one:
 -- what the needed amount costs a piece, not the cheapest offer alone.
 -- AmisiaDB.prices = { ["<realm>|<A/H>"] = { [item] = { { day, copper, gone, unit, pieces }, ... } } }: the last price seen that day (0: not on offer), oldest first;
--- gone 1: sold out later that day; unit: what a piece costs on average when so many pieces are bought. Materials and tradable recipes.
+-- gone 1: sold out later that day; unit: what a piece costs on average for the needed amount, of which so many pieces were on offer. Materials and tradable recipes.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -18,7 +18,10 @@ local A = {
     SINGLE = 30,       -- items asked for one by one where the search for many does not answer
     SINGLE_WAIT = 3,   -- seconds each of them may take
     BULK = 30,         -- materials whose offers are read for the needed amount (the client allows 100 such searches a minute)
+    BULK_ALL = 60,     -- of these searches in one run for a profession, over all ways it looks at
     BULK_DAYS = 1,     -- days what an amount costs counts before the plain price again
+    MORE = 3,          -- times further offers are asked for where the first answer holds too few
+    OFFERS = 500,      -- offers read of one material
     RECIPE_OLD = 2,    -- days a recipe's price counts: often there is a single offer
     SOON = 4,          -- seconds a click on "Suchen" waits for a busy client; later it would replace what the player looks at by then
     SURE = 2,          -- seconds a full answer that lacks some items waits for a better one: it may be another search's
@@ -79,7 +82,8 @@ function A.Note(item, copper)
         if last[2] == copper then return true end
         -- sold out in the evening does not undo what it cost at noon
         if copper > 0 or last[2] == 0 then last[2] = copper else last[3] = 1 end
-        last[4], last[5] = nil, nil   -- the offers changed: what an amount costs is read again
+        -- one cheaper offer says nothing about an amount; a dearer one says that the cheap ones are gone
+        if last[4] and copper > last[4] then last[4], last[5] = nil, nil end
         if copper > 0 then last[3] = nil end
     else
         list[#list + 1] = { today(), copper }
@@ -117,9 +121,12 @@ function A.Price(item)
     local list = (store(false) or {})[item]
     if type(list) ~= "table" then return nil end
     -- what the needed amount costs, read lately, says more than any day's cheapest offer
-    local last = list[#list]
-    if type(last) == "table" and last[4] and today() - last[1] <= A.BULK_DAYS and last[4] >= floorOf(item) then
-        return last[4], math.max(0, today() - last[1]), last[5]
+    local since = 0   -- the dearest cheapest offer seen after it
+    for i = #list, 1, -1 do
+        local e = list[i]
+        if today() - e[1] > A.BULK_DAYS then break end
+        if e[4] and e[4] >= floorOf(item) and since <= e[4] then return e[4], math.max(0, today() - e[1]), e[5] end
+        since = math.max(since, e[2])
     end
     local prices, newest, least = {}, nil, floorOf(item)
     for _, e in ipairs(list) do
@@ -132,6 +139,12 @@ function A.Price(item)
     if #prices == 0 then return nil end
     table.sort(prices)
     return prices[math.floor(#prices / 2) + 1], newest
+end
+
+-- How many pieces of a material were on offer at the last look for an amount; nil without one.
+function A.OnOffer(item)
+    local _, _, pieces = A.Price(item)
+    return pieces
 end
 
 -- What a recipe item was offered for lately and the age of the look; nil when it was not on offer then, or the look is older than A.RECIPE_OLD days.
@@ -148,7 +161,7 @@ local function noteBulk(item, unit, pieces)
     local last = type(list) == "table" and list[#list]
     if type(last) ~= "table" or last[1] ~= today() then return end
     unit = math.ceil(unit)
-    if last[4] ~= unit then stamp = stamp + 1 end
+    if last[4] ~= unit or last[5] ~= pieces then stamp = stamp + 1 end
     last[4], last[5] = unit, pieces
 end
 
@@ -164,6 +177,7 @@ local function changed() ns.Fire("AH_PRICES") end
 -- A batch of a long question: { id, ... } asked for with one search.
 local function load(mine, list)
     mine.items, mine.list, mine.many, mine.at, mine.found, mine.dropped, mine.waiting = {}, list, mine.want == nil, 1, nil, nil, nil
+    mine.again, mine.more = nil, nil
     for _, id in ipairs(list) do mine.items[id] = true end
 end
 
@@ -225,7 +239,7 @@ end
 -- Nothing came: the search for many is asked item by item, of those the next.
 local function onward(mine)
     if mine.many and mine.queue then return giveUp() end
-    if mine.many then mine.many, mine.at = false, 1 else mine.at = mine.at + 1 end
+    if mine.many then mine.many, mine.at = false, 1 else mine.at, mine.more = mine.at + 1, nil end
     ask()
 end
 
@@ -308,25 +322,41 @@ function A.FetchProf(skill)
     local saved = AmisiaDB.settings and AmisiaDB.settings.professions
     local vendor = type(saved) == "table" and saved.routeVendor and true or false
     local function compare(after)
-        local fresh
-        local function work() fresh = R.Compare(skill, vendor) end
+        local fresh, kept
+        local function work() fresh, kept = R.Compare(skill, vendor) end
         local function done()
             if prof ~= skill then return end
-            after(fresh)
+            after(fresh, kept)
         end
         if ns.Slices.Run("ahprof", skill, work, done, function() return prof == skill end) then done() end
     end
-    local function over(fresh)
-        prof, result = nil, { skill = skill, failed = fresh == nil or nil, total = fresh and fresh.total, save = R.Saving(skill) }
+    local function over(fresh, kept, why)
+        prof, result = nil, { skill = skill, failed = why or not fresh and "work" or nil, total = fresh and fresh.total, kept = kept and kept.total, short = {} }
+        for _, x in ipairs(fresh and R.Amounts(fresh) or {}) do
+            local pieces = A.OnOffer(x[1])
+            if pieces and pieces < x[2] then table.insert(result.short, { item = x[1], n = pieces, need = x[2] }) end
+        end
         changed()
+    end
+    -- the amounts of the new way and of the kept one; other prices may lead to another way, whose amounts are read in turn, until there is nothing new
+    local read, left = {}, A.BULK_ALL
+    local function round(fresh, kept)
+        local needs = {}
+        for _, way in ipairs({ fresh or false, kept or false }) do
+            for _, x in ipairs(way and R.Amounts(way) or {}) do
+                if #needs < math.min(A.BULK, left) and x[2] > (read[x[1]] or 0) * 1.5 then
+                    read[x[1]] = x[2]
+                    needs[#needs + 1] = x
+                end
+            end
+        end
+        left = left - #needs
+        if not A.FetchAmounts(needs, function() compare(round) end) then over(fresh, kept) end
     end
     prof, result = skill, nil
     local ok = A.FetchAll(items, function(answered)
-        if not answered or not open then return over() end
-        compare(function(fresh)
-            local needs = fresh and R.Amounts(fresh) or {}
-            if not A.FetchAmounts(needs, function() compare(over) end) then over(fresh) end
-        end)
+        if not answered or not open then return over(nil, nil, "answer") end
+        compare(round)
     end)
     if not ok then prof = nil end
     return ok
@@ -399,6 +429,13 @@ local function browsed(added)
     -- some are missing: not on offer, or this is the answer to another search (the player's, the favourites'). A better one may follow.
     changed()
     later(mine, A.SURE, function()
+        -- of a whole batch most are missing: rather another search's answer than an empty auction house, so it is asked once more
+        local found = 0
+        for _ in pairs(mine.found) do found = found + 1 end
+        if mine.queue and not mine.again and found * 4 < #mine.list * 3 then
+            mine.again = true
+            return ask()
+        end
         for id in pairs(mine.items) do if not mine.found[id] then A.Note(id, 0) end end
         finish()
     end)
@@ -416,9 +453,10 @@ local function searched(id, price)
 end
 
 -- What a piece costs on average when n pieces are bought from the offers on hand (cheapest first), and how many of them there are; nil without any.
+-- Pieces nobody offers are reckoned with at the dearest offer: they will hardly be cheaper.
 local function average(id, n)
     local offers = {}
-    for i = 1, math.min(tonumber(ns.Plain(call(api("GetNumCommoditySearchResults"), id))) or 1, 100) do
+    for i = 1, math.min(tonumber(ns.Plain(call(api("GetNumCommoditySearchResults"), id))) or 1, A.OFFERS) do
         local r = call(api("GetCommoditySearchResultInfo"), id, i)
         local price, count = type(r) == "table" and tonumber(ns.Plain(r.unitPrice)), type(r) == "table" and tonumber(ns.Plain(r.quantity))
         if price and price > 0 and count and count > 0 then offers[#offers + 1] = { price, count } end
@@ -431,7 +469,7 @@ local function average(id, n)
         if got >= n then break end
     end
     if got == 0 then return nil end
-    return sum / got, got
+    return (sum + (n - got) * offers[#offers][1]) / n, got
 end
 
 -- The lowest price over the rows of a result: the player may have sorted them otherwise, and an offer may have a bid only.
@@ -449,7 +487,7 @@ end
 
 ns.OnEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() browsed() end)
 ns.OnEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", browsed)
-ns.OnEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
+local function commodity(id)
     if not open then return end
     local item = tonumber(ns.Plain(id))
     local n = item and job and job.want and job.want[item]
@@ -457,9 +495,20 @@ ns.OnEvent("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
     if n and low and A.Note(item, low) then
         local unit, got = average(id, n)
         if unit then noteBulk(item, unit, got) end
+        -- too few on hand, but the client has not told all of them yet
+        local mine = job
+        if unit and got < n and mine.list[mine.at] == item and not mine.waiting and (mine.more or 0) < A.MORE
+            and ns.Plain(call(api("HasFullCommoditySearchResults"), item)) == false and api("RequestMoreCommoditySearchResults") then
+            mine.more = (mine.more or 0) + 1
+            later(mine, A.SINGLE_WAIT, function() onward(mine) end)
+            pcall(api("RequestMoreCommoditySearchResults"), item)
+            return
+        end
     end
     searched(id, low)
-end)
+end
+ns.OnEvent("COMMODITY_SEARCH_RESULTS_UPDATED", commodity)
+ns.OnEvent("COMMODITY_SEARCH_RESULTS_ADDED", commodity)
 ns.OnEvent("ITEM_SEARCH_RESULTS_UPDATED", function(k)
     if open and type(k) == "table" then searched(k.itemID, lowest("GetNumItemSearchResults", "GetItemSearchResultInfo", k, "buyoutAmount")) end
 end)

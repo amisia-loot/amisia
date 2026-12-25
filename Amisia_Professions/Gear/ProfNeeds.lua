@@ -298,6 +298,7 @@ ns.OnEvent("UI_ERROR_MESSAGE", function(_, text)
     if not last or now() - last.at > N.REFUSED or type(text) ~= "string" then return end
     for _, name in ipairs({ "ERR_INV_FULL", "ERR_NOT_ENOUGH_MONEY", "ERR_VENDOR_SOLD_OUT", "ERR_ITEM_MAX_COUNT", "ERR_VENDOR_TOO_FAR" }) do
         if text == _G[name] then
+            N.Refused(last.item)
             N.Stop()
             local c = coming[last.item]
             if c then c.refused, c.at = true, now() end
@@ -366,6 +367,13 @@ function N.Plan(rows, money)
 end
 
 local running
+-- The client refused the last call: it is none of what was bought.
+function N.Refused(item)
+    local x = running and running.last
+    if not x or x.item ~= item then return end
+    local left = (running.got[item] or 0) - x.times * x.batch
+    running.got[item], running.cost, running.last = left > 0 and left or nil, running.cost - x.times * x.price, nil
+end
 function N.Running() return running ~= nil end
 function N.Stop()
     local was = running
@@ -376,12 +384,14 @@ end
 -- Buys a plan after the player's click, one call every N.GAP seconds. Before each the slot must still hold the item at the price and in the pack
 -- the player saw, else it ends there; what is no longer missing (the list cleared, looted meanwhile) is left out. done() when it is over; N.Stop() (the
 -- merchant or the window closes, the switch, an error of the client) ends it at once.
-function N.Run(plan, done)
+-- alive (optional): asked before each call; false ends it (the shopping tour was ended meanwhile).
+function N.Run(plan, done, alive)
     if running or type(_G.BuyMerchantItem) ~= "function" or #plan.steps == 0 then return false end
     local mine, at = { done = done, got = {}, cost = 0 }, 0
     running = mine
     local function step()
         if running ~= mine then return end
+        if alive and not alive() then return N.Stop() end
         local x
         repeat
             at = at + 1
@@ -394,6 +404,7 @@ function N.Run(plan, done)
         end
         ordered(x.item, x.times * x.batch)
         mine.got[x.item], mine.cost = (mine.got[x.item] or 0) + x.times * x.batch, mine.cost + x.times * x.price
+        mine.last = x
         if x.batch > 1 then _G.BuyMerchantItem(x.index) else _G.BuyMerchantItem(x.index, x.times) end
         C_Timer.After(N.GAP, step)
     end

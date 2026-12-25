@@ -1028,4 +1028,7 @@ L["%s heißen mehrere: bitte mit Nachnamen."] = "Several are called %s: please a
 L["lädt ..."] = "loading ..."
 L["Nächster Schritt"] = "Next step"
 L["Jetzt"] = "Now"
+L["Bank"] = "Bank"
+L["Auktionshaus"] = "Auction house"
+L["ganzer Weg"] = "whole way"
 end)
