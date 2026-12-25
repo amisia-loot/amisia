@@ -36,7 +36,7 @@ Client selbst; damit alle dasselbe sehen, wird auch die Twink-Liste der Offizier
 
 ## Sonderfälle
 - Ein von Hand gelöschter eigener Raid: der Eintrag geht bei allen (Grabstein); hat ein anderer Offizier denselben Raid aufgenommen, zählt dessen Eintrag.
-- Zwei Neuanfänge oder zwei Einstellungen fast gleichzeitig: die spätere gilt, bei gleicher Zeit entscheidet die Prüfsumme, überall gleich.
+- Zwei Neuanfänge oder zwei Einstellungen fast gleichzeitig: die spätere gilt, bei gleicher Zeit entscheidet der Wert, überall gleich.
 - Ein Stand, der noch von der Website eingefügt war, ist der Startstand; hatten mehrere einen, gilt der neueste. Was er nicht enthielt, zählt nur dazu, solange er gilt.
 - Offiziere mit einer Version vor 2.170.0 nehmen nicht teil.
 - Mehr als 400 Raids oder 3000 Korrekturen: das älteste Viertel wird in den Startstand gerechnet, auf jedem Client gleich.
@@ -46,7 +46,7 @@ Gehört wird nur, wer im eigenen Gildenkader Offiziersrang hat (`ns.TrustWait "o
 der Zukunft), ein schlechter fällt weg, ohne die anderen mitzunehmen. Ein Offizier kann Punkte fälschen; das konnte er immer, jede Korrektur nennt jetzt ihren Urheber.
 
 ## Daten
-- `points = { me, adj = {{id, name, n, pool, t, by, reason, x}}, raids = {[Kennung] = Eintrag}, own = {[Raid] = {id, h, at}}, base = {dkp/epgp = {asOf, list}}, reset, cfg = {[Einstellung] = {v, at, by}}, alts, shared }`.
+- `points = { me, adj = {{id, name, n, pool, t, by, reason, x}}, raids = {[Kennung] = Eintrag}, base = {dkp/epgp = {asOf, list}}, reset, cfg = {[Einstellung] = {v, at, by}}, alts, shared }`.
 - Nachrichten: `KD` (Prüfsummen je Woche), Blob `KG` (eine Woche holen, mit dem, was man schon hat), Blob `KB` (was fehlt); Twinks, Startstand und Einstellungen reisen als Woche 0.
 - Twinks: je Eintrag die neuere Angabe (`points.alts`), auch das Entfernen.
 

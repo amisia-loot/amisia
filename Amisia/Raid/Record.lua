@@ -158,7 +158,7 @@ local function findReusable(instanceID)
     local group, size = groupNow()
     for i = #DB.sessions, 1, -1 do
         local s = DB.sessions[i]
-        if s.instanceID == instanceID and (t - (s.last or s.start or 0)) <= (ns.Get("record.resumeHours") or 2) * 3600
+        if s.instanceID == instanceID and not ns.PointsBook.Closed(s) and (t - (s.last or s.start or 0)) <= (ns.Get("record.resumeHours") or 2) * 3600
             -- another raid group of the same night is another raid (F-357): fewer than half of the players the same
             and (size < 5 or ns.MemberCount(s) < 5 or ns.GuildRaids.SameGroup(group, s.members)) then
             return s

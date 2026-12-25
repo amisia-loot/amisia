@@ -2211,7 +2211,8 @@ end
 local function refreshCooldowns(f)
     local list, own, guild = cooldownEntries()
     f.cdList:SetItems(list)
-    f.cdCounts:SetText(L["%d eigene Charaktere · %d Einträge aus der Gilde"]:format(own, guild))
+    f.cdCounts:SetText((own == 1 and L["1 eigener Charakter"] or L["%d eigene Charaktere"]:format(own)) .. " · "
+        .. (guild == 1 and L["1 Eintrag aus der Gilde"] or L["%d Einträge aus der Gilde"]:format(guild)))
 end
 
 local function buildCooldowns(f)

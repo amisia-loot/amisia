@@ -208,26 +208,56 @@ local function siteData(d, sessions, guild)
     return pub
 end
 
--- The points settings and the alts of the file into the points book of the guild in use (PointsBook.lua): they belong to the guild now. Only what
--- was set, with the time of the newest raid with points: at the first exchange the officer who used them last wins.
+-- The points settings and the alts of the file into the points books of the guilds that have points (PointsBook.lua): they belong to the guild now.
+-- Only what was set, with the time of the guild's newest raid with points: at the first exchange the officer who used them last wins.
 local BOOK = { "system", "raid", "boss", "onTime", "bench", "dkpMode", "sealed", "minBid", "bidStep", "price", "gpScale", "gpRef", "gpBase", "minEp", "osPct", "pub" }
 local function toBook(db, sessions)
+    local gd = type(db.guildData) == "table" and db.guildData or {}
+    if type(gd.parked) ~= "table" then gd.parked = nil end
+    -- a raid from before 2.165.1 names no guild: it was the guild of the account's highest character then, as for the other data of that time
+    local best, level
+    for _, ch in pairs(type(db.account) == "table" and type(db.account.chars) == "table" and db.account.chars or {}) do
+        if type(ch) == "table" and type(ch.guild) == "string" and ch.guild ~= "" and (not best or (tonumber(ch.level) or 0) > level) then best, level = ch.guild, tonumber(ch.level) or 0 end
+    end
+    local at, any = {}, false      -- [guild] = the time of its newest raid with points
+    for _, r in ipairs(sessions) do
+        if type(r) == "table" and type(r.points) == "table" then
+            if type(r.guild) ~= "string" or r.guild == "" then r.guild = best or gd.cur end
+            local g = r.guild or ""
+            at[g], any = math.max(at[g] or 1, math.floor(tonumber(r.start) or 1)), true
+        end
+    end
+    local function has(d) return type(d) == "table" and type(d.points) == "table" and (next(d.points.base or {}) ~= nil or #(d.points.adj or {}) > 0) end
+    local cur = gd.cur or best or ""
+    if has(db) then at[cur], any = at[cur] or 1, true end
+    for g, x in pairs(gd.parked or {}) do if type(x) == "table" and has(x.data) then at[g], any = at[g] or 1, true end end
+    if not any then at[cur] = 1 end      -- no points anywhere yet: the guild in use
     local set = type(db.settings) == "table" and type(db.settings.points) == "table" and db.settings.points or {}
     local alts = type(db.alts) == "table" and type(db.alts.list) == "table" and db.alts.list or {}
-    local guild = type(db.guildData) == "table" and db.guildData.cur or nil
-    local at = 1
-    for _, r in ipairs(sessions) do
-        if type(r) == "table" and type(r.points) == "table" and (guild == nil or r.guild == nil or r.guild == guild) then at = math.max(at, math.floor(tonumber(r.start) or 1)) end
+    for g, t in pairs(at) do
+        local cfg, list = {}, {}
+        for _, k in ipairs(BOOK) do if set[k] ~= nil then cfg[k] = { v = set[k], at = t, by = "?" } end end
+        for _, e in ipairs(alts) do
+            if type(e) == "table" and type(e.alt) == "string" and type(e.main) == "string" then list[e.alt:lower()] = { alt = e.alt, main = e.main, at = 1 } end
+        end
+        if next(cfg) ~= nil or next(list) ~= nil then
+            local d = db
+            if g ~= cur and g ~= "" then
+                gd.parked = gd.parked or {}
+                local x = type(gd.parked[g]) == "table" and gd.parked[g] or { at = time() }
+                gd.parked[g] = x
+                if type(x.data) ~= "table" then x.data = {} end
+                d, db.guildData = x.data, gd
+            end
+            if type(d.points) ~= "table" then d.points = {} end
+            d.points.cfg, d.points.alts = d.points.cfg or cfg, d.points.alts or list
+        end
     end
-    local cfg, list = {}, {}
-    for _, k in ipairs(BOOK) do if set[k] ~= nil then cfg[k] = { v = set[k], at = at, by = "?" } end end
-    for _, e in ipairs(alts) do
-        if type(e) == "table" and type(e.alt) == "string" and type(e.main) == "string" then list[e.alt:lower()] = { alt = e.alt, main = e.main, at = 1 } end
+    -- the guild in use never had points: another guild's settings and alts are not its own
+    if at[cur] == nil and at[""] == nil then
+        for _, k in ipairs(BOOK) do set[k] = nil end
+        db.alts = nil
     end
-    if next(cfg) == nil and next(list) == nil then return end
-    local p = type(db.points) == "table" and db.points or {}
-    db.points = p
-    p.cfg, p.alts = p.cfg or cfg, p.alts or list
 end
 
 function ns.MigrateSite(db)

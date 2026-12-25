@@ -88,6 +88,7 @@ STUB.bank[2840], STUB.bank[2880] = nil, nil
 AmisiaDB.prof.cd["Kim Zweit"] = { realm = "Kargath", faction = "A", [2330] = t0 - 10 }
 AmisiaDB.prof.bags = { ["Kim Zweit"] = { realm = "Kargath", faction = "A", items = {}, track = { 2447 } } }
 assert(PC.MissingText("Kim Zweit", 2330) == "Es fehlt: 1× Item 2447", PC.MissingText("Kim Zweit", 2330))
+assert(NS.ItemNameMissed[2447], "asked for: the page is filled again when the name comes")
 AmisiaDB.prof.bags["Kim Zweit"].items[2447] = 3
 assert(PC.MissingText("Kim Zweit", 2330) == nil, "the alt has it")
 AmisiaDB.prof.bags["Kim Zweit"] = { items = {}, track = {} }

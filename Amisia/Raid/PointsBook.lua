@@ -135,7 +135,17 @@ end
 ---------------------------------------------------------------------------
 -- Raid records
 ---------------------------------------------------------------------------
-local function idOf(p, sid) return ns.Checksum(p.me .. "|" .. tostring(sid)):sub(5, 16) end
+-- The recorder's mark and the id of raid s. rp.cut: this file is from before a crash and others know more of the raid: from then on this
+-- recording is one of its own (takeRaid).
+local function markOf(p, rp) return rp.cut and ns.Checksum(p.me .. "|" .. rp.cut):sub(9, 16) or p.me end
+local function idOf(p, s)
+    local rp = type(s.points) == "table" and s.points or {}
+    return ns.Checksum(markOf(p, rp) .. "|" .. tostring(s.id)):sub(5, 16)
+end
+
+-- Whether an own raid has a say in the points: not one deleted before a crash, nor one of no guild of ours.
+local function live(rp) return rp ~= nil and not rp.dead and not rp.out end
+PB.IsLive = live
 
 local function hashOf(r)
     if r.del then return ns.Checksum("del\t" .. r.id):sub(9, 16) end
@@ -158,12 +168,12 @@ local function build(p, s)
     if not rp or not SYSTEMS[rp.sys] or type(s.date) ~= "string" or not s.date:match("^%d%d%d%d%-%d%d%-%d%d$") then return nil end
     local t0 = math.floor(tonumber(s.start) or 0)
     if t0 < 1 then return nil end
-    local r = { v = 1, id = idOf(p, s.id), w = p.me, by = ns.UnitFullName("player") or "?", d = s.date, i = math.floor(tonumber(s.instanceID) or 0),
+    local r = { v = 1, id = idOf(p, s), w = markOf(p, rp), by = ns.UnitFullName("player") or "?", d = s.date, i = math.floor(tonumber(s.instanceID) or 0),
                 z = plain(s.zone, 80), t0 = t0, l = math.max(t0, math.floor(tonumber(s.last) or t0)), sys = rp.sys, o = rp.off and 1 or 0, oa = math.floor(tonumber(rp.offAt) or (rp.off and 1) or 0),
                 x = math.floor(tonumber(rp.x) or 0), m = {}, c = {}, g = {} }
     local sum = {}
     for name in pairs(s.members or {}) do if nameOk(name) then sum[name] = { 0, 0 } end end
-    for _, e in ipairs(ns.PointsKit.earnings(s, { sys = rp.sys, cfg = rp.cfg })) do
+    for _, e in ipairs(ns.PointsKit.earnings(s, { sys = rp.sys, cfg = rp.cfg }, true)) do
         if nameOk(e.char) then
             local x, i = sum[e.char] or { 0, 0 }, e.code == "B" and 2 or 1
             x[i] = x[i] + math.floor(e.n)
@@ -214,11 +224,22 @@ local function checkRaid(r)
     return true
 end
 
--- A raid with points that names no guild (from before F-355, or the client did not know it yet) belongs to the guild in use, from now on: else
--- it would count at its recorder and nowhere else.
+-- A raid with points that names no guild (the client did not know it yet): the guild in use when at least half of its players stand in the
+-- roster, else nobody's, and it counts nowhere. Asked once, when the roster can be read.
 local function claim(s)
-    if (type(s.guild) ~= "string" or s.guild == "") and ns.PointsSession(s) then s.guild = ns.GuildDataName() end
-    return not ns.OtherGuildRaid(s)
+    local rp = ns.PointsSession(s)
+    if type(s.guild) == "string" and s.guild ~= "" then return not ns.OtherGuildRaid(s) end
+    if not rp or rp.out then return false end
+    local n, inside = 0, 0
+    for name in pairs(s.members or {}) do
+        local member = ns.IsVerifiedMember(name)
+        if member == nil then return false end
+        n = n + 1
+        if member then inside = inside + 1 end
+    end
+    if n > 0 and inside * 2 >= n then s.guild = ns.GuildDataName() return s.guild ~= nil end
+    rp.out = true
+    return false
 end
 
 local function put(p, r)
@@ -230,7 +251,7 @@ end
 -- Before raid s leaves the archive for age: its record stays, in the book of the raid's own guild.
 function PB.Keep(s)
     local data = ns.GuildDataOf(s.guild)
-    if not data or not ns.PointsSession(s) then return end
+    if not data or not live(ns.PointsSession(s)) then return end
     if type(data.points) ~= "table" then data.points = {} end
     local p = shape(data.points)
     local r = build(p, s)
@@ -246,12 +267,15 @@ function PB.Drop(s)
     local data = rp and ns.GuildDataOf(s.guild)
     if not data or type(data.points) ~= "table" or not SYSTEMS[rp.sys] then return end
     local p = shape(data.points)
-    local id = idOf(p, s.id)
-    local old = p.raids[id]
-    if old then
-        put(p, { v = 1, id = id, t0 = old.t0, l = old.l, x = old.x, sys = old.sys, del = 1 })
-        p.raids[id].h = hashOf(p.raids[id])
-        touched(data == AmisiaDB)
+    -- after a crash it stands in the book more than once
+    for n = 0, tonumber(rp.cut) or 0 do
+        local id = idOf(p, { id = s.id, points = { cut = n > 0 and n or nil } })
+        local old = p.raids[id]
+        if old and not old.del then
+            put(p, { v = 1, id = id, t0 = old.t0, l = old.l, x = old.x, sys = old.sys, del = 1 })
+            p.raids[id].h = hashOf(p.raids[id])
+            touched(data == AmisiaDB)
+        end
     end
 end
 
@@ -395,38 +419,65 @@ local cache = {}
 -- The other officers' records by night ("date:instance"), those of raids this client keeps itself left out.
 function PB.Nights()
     local p = book()
-    if not p or next(p.raids) == nil then return {} end
     local sessions = ns.Sessions()
-    if cache.p == p and cache.gen == gen and cache.n == #sessions and cache.last == sessions[#sessions] then return cache.nights end
-    local own = {}
-    for _, s in ipairs(sessions) do own[idOf(p, s.id)] = true end
-    local nights = {}
-    for id, r in pairs(p.raids) do
-        if not r.del and not own[id] and counts(p, r.sys, r.t0, r.x, r.l) then
-            local k = ("%s:%d"):format(r.d, r.i)
-            nights[k] = nights[k] or {}
-            table.insert(nights[k], r)
+    if cache.nights and cache.p == p and cache.gen == gen and cache.n == #sessions and cache.last == sessions[#sessions] then return cache.nights end
+    local own, nights = {}, {}
+    if p and next(p.raids) ~= nil then
+        for _, s in ipairs(sessions) do own[idOf(p, s)] = true end
+        for id, r in pairs(p.raids) do
+            if not r.del and not own[id] and counts(p, r.sys, r.t0, r.x, r.l) then
+                local k = ("%s:%d"):format(r.d, r.i)
+                nights[k] = nights[k] or {}
+                table.insert(nights[k], r)
+            end
         end
     end
-    cache = { p = p, gen = gen, n = #sessions, last = sessions[#sessions], nights = nights, alone = {} }
+    cache = { p = p, gen = gen, n = #sessions, last = sessions[#sessions], nights = nights, merged = {}, live = {} }
     return nights
 end
 
--- Merge of a night no own recording belongs to, kept until the book changes.
-function PB.Alone(key, sys)
+-- A night as raids: the other officers' records and the own recordings mine; upto: only what began until then. Kept until something changes,
+-- but for the raid that runs. Returns earn, cost (PB.Merge) and of = { [record id] = own raid }.
+function PB.Night(key, sys, mine, upto)
+    local nights = PB.Nights()
+    local keep = not upto
+    for _, s in ipairs(mine or {}) do if s == ns.Active() then keep = false end end
     local k = key .. sys
-    local a = cache.alone[k]
+    local a = keep and cache.merged[k]
     if not a then
-        local earn, cost = PB.Merge(cache.nights[key], sys)
-        a = { earn, cost }
-        cache.alone[k] = a
+        local list, of = {}, {}
+        for _, r in ipairs(nights[key] or {}) do if not upto or r.t0 <= upto then list[#list + 1] = r end end
+        for _, s in ipairs(mine or {}) do
+            local r = PB.Live(s)
+            if r then list[#list + 1], of[r.id] = r, s end
+        end
+        local earn, cost = PB.Merge(list, sys)
+        a = { earn, cost, of }
+        if keep then cache.merged[k] = a end
     end
-    return a[1], a[2]
+    return a[1], a[2], a[3]
 end
 
 function PB.Live(s)
     local p = book(true)
-    return p and build(p, s)
+    if not p then return nil end
+    if s == ns.Active() then return build(p, s) end
+    PB.Nights()
+    local r = cache.live[s]
+    if r == nil then
+        r = build(p, s) or false
+        cache.live[s] = r
+    end
+    return r or nil
+end
+
+-- Grows with every change that can move a standing.
+function PB.Gen() return gen end
+
+-- Whether a raid is over and lies before the last new start: entering the instance again begins a new recording.
+function PB.Closed(s)
+    local p = book()
+    return p ~= nil and type(s.points) == "table" and (tonumber(s.last) or 0) <= cutoff(p)
 end
 
 ---------------------------------------------------------------------------
@@ -506,6 +557,11 @@ function PB.NewStart(undo)
     local p = book(true)
     local z = type(p.reset) == "table" and p.reset or nil
     local t = math.floor(ns.ServerTime())
+    -- the own raids that are over lie before it, also with a clock some minutes ahead
+    for _, s in ipairs(ns.Sessions()) do
+        local last = math.floor(tonumber(s.last) or 0)
+        if s ~= ns.Active() and type(s.points) == "table" and last > t and last - t <= LIM.future / 2 then t = last end
+    end
     local at = math.max(t, z and z.at + 1 or 1)
     p.reset = { t = undo and z.t or t, on = undo and 0 or 1, at = at, by = ns.UnitFullName("player") or "?", floor = undo and z.floor or cutoff(p) }
     p.shared = nil
@@ -702,30 +758,45 @@ local function adopt(r)
     end
 end
 
+-- Whether version a of a record is newer than b: a deletion for good, else the recording that goes further, else the later change.
+local function newer(a, b)
+    if (a.del or 0) ~= (b.del or 0) then return a.del == 1 end
+    if a.del then return false end
+    if a.l ~= b.l then return a.l > b.l end
+    if a.at ~= b.at then return a.at > b.at end
+    return a.h > b.h
+end
+
 local function takeRaid(p, r)
     if not checkRaid(r) then return nil end
     if held(p, r.sys, r.t0, r.x) then return false end
     r.h = hashOf(r)
     local old = p.raids[r.id]
     for _, s in ipairs(ns.Sessions()) do
-        if idOf(p, s.id) == r.id then
-            -- an own raid as others have it, newer than here: this file is from before a crash. What they know comes in, and the raid as it stands
-            -- here now is the newest for everybody.
-            if s == ns.Active() or (type(old) == "table" and (old.h == r.h or old.at > r.at)) then return false end
-            if not r.del then adopt(r) end
-            local n = build(p, s)
-            if not n then return false end
-            n.at = r.at + 1
-            p.raids[r.id] = n
+        if idOf(p, s) == r.id then
+            -- an own raid as others have it, newer than here: this file is from before a crash
+            local rp = ns.PointsSession(s)
+            local mine = type(old) == "table" and old or build(p, s)
+            if s == ns.Active() or not live(rp) or not mine or mine.h == r.h then return false end
+            mine.at = mine.at or 1
+            if not newer(r, mine) then return false end
+            if r.del then
+                rp.dead = true
+            else
+                -- the record stays as it is, and what this client holds becomes a recording of its own: per player the fuller one counts
+                rp.cut = (tonumber(rp.cut) or 0) + 1
+                adopt(r)
+            end
+            p.raids[r.id] = r
             touched(true)
             return true
         end
     end
-    if type(old) == "table" and (old.at > r.at or (old.at == r.at and old.h >= r.h)) then return false end
     if type(old) == "table" and old.h == r.h then
-        old.at = r.at
+        old.at = math.max(old.at, r.at)
         return false
     end
+    if type(old) == "table" and not newer(r, old) then return false end
     p.raids[r.id] = r
     if not r.del then adopt(r) end
     return true
@@ -793,6 +864,7 @@ end
 
 local function take(tbl, name)
     -- an own change still on its way goes first: afterwards everything here counts as known
+    commitCfg()
     if pushing then push() end
     local p = book(true)
     local any, alts, cfg = false, false, false
@@ -839,7 +911,7 @@ local function lookOver(done)
     if not p or not ns.GuildDataReady() or not ns.SelfIsOfficer(true) then return end
     running = true
     local list, i = {}, 0
-    for _, s in ipairs(ns.Sessions()) do if s ~= ns.Active() and ns.PointsSession(s) then list[#list + 1] = s end end
+    for _, s in ipairs(ns.Sessions()) do if s ~= ns.Active() and live(ns.PointsSession(s)) then list[#list + 1] = s end end
     local step
     step = function()
         i = i + 1
@@ -852,7 +924,9 @@ local function lookOver(done)
         if s ~= ns.Active() and claim(s) then
             local r = build(p, s)
             local old = r and p.raids[r.id]
-            if r and not held(p, r.sys, r.t0, r.x) and not (type(old) == "table" and old.h == r.h) then
+            if type(old) == "table" and old.del then
+                ns.PointsSession(s).dead = true
+            elseif r and not held(p, r.sys, r.t0, r.x) and not (type(old) == "table" and old.h == r.h) then
                 put(p, r)
                 gen = gen + 1
             end
@@ -1184,12 +1258,12 @@ end
 -- The clock
 ---------------------------------------------------------------------------
 local helloAt, tellAt
-ns.OnEvent("PLAYER_LOGIN", function() knowAll() helloAt = now() + LIM.login + ns.Spread(LIM.loginSpread, ns.UnitFullName("player")) end)
+ns.OnEvent("PLAYER_LOGIN", function() local p = book() if p and next(p.cfg) ~= nil then applyCfg(p) end knowAll() helloAt = now() + LIM.login + ns.Spread(LIM.loginSpread, ns.UnitFullName("player")) end)
 ns.Listen("DATA_CHANGED", function()
     gen = gen + 1
     if not dirtyAt and ns.PointsStored() then dirtyAt = now() + LIM.settle + ns.Spread(LIM.settleSpread, ns.UnitFullName("player")) end
 end)
-ns.Listen("POINTS", function() gen = gen + 1 end)
+for _, event in ipairs({ "POINTS", "ALTS", "SETTING" }) do ns.Listen(event, function() gen = gen + 1 end) end
 ns.Listen("RECORDING", function(_, old) if old and ns.PointsStored() then touched(true) end end)
 
 ns.Listen("GUILD_DATA", function()
@@ -1205,6 +1279,8 @@ ns.Listen("GUILD_DATA", function()
 end)
 
 function PB.Tick()
+    -- a book that was empty at the login takes part in the half-hourly comparison from its first entry on
+    if not helloAt and toldGuild and toldGuild ~= EMPTY then helloAt = now() + LIM.again end
     if (dirtyAt and now() >= dirtyAt) or (helloAt and now() >= helloAt) then
         if canTalk() then
             local hello = helloAt and now() >= helloAt

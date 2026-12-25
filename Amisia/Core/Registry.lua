@@ -381,15 +381,18 @@ end
 function ns.ResetSections(list, all)
     local n = 0
     ns.resetting = true   -- the guild's points settings stay (Raid/PointsBook.lua)
-    for _, sec in ipairs(list) do
-        for _, it in ipairs(sec.items or {}) do
-            if changedItem(it, all) then
-                ns.Reset(it.key)
-                n = n + 1
+    local ok, err = pcall(function()
+        for _, sec in ipairs(list) do
+            for _, it in ipairs(sec.items or {}) do
+                if changedItem(it, all) then
+                    ns.Reset(it.key)
+                    n = n + 1
+                end
             end
         end
-    end
+    end)
     ns.resetting = nil
+    if not ok then ns.ReportError(err) end
     return n
 end
 

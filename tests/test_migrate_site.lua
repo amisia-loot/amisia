@@ -63,5 +63,15 @@ do
     assert(two.sessions[1].points.x == 150 and two.sessions[2].points.x == 250, "each marked with its own guild's standing")
     assert(two.guildData.parked.B.data.points.base.dkp.asOf == 250, "a standing without a time: when it was pasted")
     assert(two.points.cfg.raid.v == 26 and two.points.cfg.raid.at == 100 and two.points.cfg.boss == nil and two.points.alts.bob.main == "Anna")
-    assert(two.guildData.parked.B.data.points.cfg == nil, "nothing of it in the other guild")
+    assert(two.guildData.parked.B.data.points.cfg.system.v == "dkp" and two.guildData.parked.B.data.points.cfg.system.at == 200, "both guilds have points")
+    -- points in B only, A was played last: nothing of it goes to A; a raid without a guild's name is the highest character's guild's
+    local one = { sessions = { r("1", nil, 100) }, account = { chars = { X = { guild = "B", level = 60 }, Y = { guild = "A", level = 20 } } },
+        alts = { list = { { alt = "Bob", main = "Anna" } } }, settings = { points = { system = "dkp", raid = 33, share = false } }, guildData = { v = 1, cur = "A", parked = {} } }
+    step(one)
+    assert(one.points == nil and one.alts == nil and one.settings.points.system == nil and one.settings.points.share == false, "A stays as it was")
+    assert(one.guildData.parked.B.data.points.cfg.raid.v == 33 and one.guildData.parked.B.data.points.alts.bob and one.sessions[1].guild == "B")
+    -- no raid yet, only the system chosen: the guild in use
+    local new = { sessions = {}, settings = { points = { system = "epgp" } }, guildData = { v = 1, cur = "A", parked = {} } }
+    step(new)
+    assert(new.points.cfg.system.v == "epgp" and new.settings.points.system == "epgp")
 end

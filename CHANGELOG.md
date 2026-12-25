@@ -11,11 +11,15 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Settings > Modules, like the other modules. It is on by default, so nothing changes for you; names, symbols and ranks of
     professions still show in the member list, player tooltips and your characters without it.
 
+- fix(professions): the cooldowns page names a missing reagent instead of showing "Item 14256" (F-258)
+
+    A name the game had not loaded yet stayed a number until you reopened the page.
+
 - feat(points): several officers can keep the DKP and EPGP together (F-372)
 
     Corrections, raids, prices, alts and the points settings are now the same at every officer of the guild, without copying anything:
     whoever books, all officers see it, also those who log in later. A raid recorded by several officers counts once. "Remove points" is
-    a new start for the whole guild, and /amisia points undo brings the old standings back for 30 days. All officers need this version.
+    a new start for the whole guild (a raid another officer is recording just then still counts), and /amisia points undo brings the old standings back for 30 days. All officers need this version.
 
 - feat(raid): everything that only served the old website is gone, points and alts now stand on their own (F-371)
 

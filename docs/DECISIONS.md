@@ -8046,6 +8046,12 @@ dass Korrekturen nur ihr Urheber sieht: "Sollen aber alle kennen. Alle Offis.") 
   im Zufallstest ging ein ganzer Block vieler Raids mit einem verlorenen Teil jedes Mal ganz verloren.
 - **Grenzen:** Offiziere mit einer Version vor 2.170.0 nehmen nicht teil. Wer nie zugleich mit einem anderen Offizier online ist, bekommt nichts. Ein Offizier kann Punkte fälschen, jede
   Korrektur nennt ihren Urheber.
-- **Absturz:** kennen die anderen einen neueren Stand eines eigenen Raids als die eigene Datei, kommt er herein, und die Aufnahme, wie sie hier steht, gilt danach bei allen.
+- **Absturz:** kennen die anderen einen eigenen Raid weiter als die eigene Datei, bleibt ihr Eintrag, und was hier steht, wird eine zweite Aufnahme desselben Raids (`points.cut`): je Spieler
+  zählt die vollständigere. Sonst ersetzte eine halbe Aufnahme bei allen die ganze (Gegenprüfung). Von zwei Ständen eines Eintrags gilt der, der weiter reicht, dann der spätere; gelöscht
+  bleibt gelöscht.
+- **Welche Gilde:** Einstellungen und Twinks der Zeit davor gehen an die Gilden, die Punkte haben, nicht an die zuletzt gespielte. Ein Raid ohne Gildennamen zählt für die Gilde, von der
+  mindestens die Hälfte seiner Spieler ist, sonst nirgends. Alte Raids bekommen beim Update die Gilde des höchsten Charakters, wie die übrigen Daten aus der Zeit vor F-355.
+- **Tempo:** zusammengeführte Nächte und Stände werden gehalten, bis sich etwas ändert; im Test mit 60 doppelt aufgenommenen Raids fiel die Geschichte eines Spielers von 12 s auf 0,3 s.
+- **Grenze:** wer seine gespeicherte Datei auf einen zweiten Account kopiert, hat dort dieselbe Kennung; Änderungen an demselben Raid können dann verschieden bleiben.
 - **Zwei eingefügte Stände der alten Website:** der neuere gilt; was nur der andere Offizier noch nicht dorthin exportiert hatte, muss er noch einmal buchen.
 **Durchgesetzt durch:** `tests/test_points_book.lua`, `tests/test_points_book_cases.lua` (die Fälle der Gegenprüfung), `tests/test_points.lua`, `tests/test_migrate_site.lua`.

@@ -182,7 +182,7 @@ function ns.PointsStored()
     end
     for _, s in ipairs(ns.Sessions()) do
         local rp = s.points
-        if type(rp) == "table" and not ns.OtherGuildRaid(s) and ns.PointsBook.Counts(rp.sys, s.start, rp.x, s.last) then return true end
+        if type(rp) == "table" and ns.PointsBook.IsLive(rp) and not ns.OtherGuildRaid(s) and ns.PointsBook.Counts(rp.sys, s.start, rp.x, s.last) then return true end
     end
     return false
 end
@@ -270,15 +270,15 @@ end
 
 -- The earnings of raid s: { { id, char, name (main), n, code R|B|T|N, t, boss } }, stable ids. Nothing for a raid
 -- without a system or taken out.
-local function raidEarnings(s, p)
+local function raidEarnings(s, p, sumsOnly)
     local out = {}
     if not p or p.off or p.sys == "roll" then return out end
     local cfg = p.cfg or {}
     local function add(char, n, code, t, boss, key)
         n = tonumber(n) or 0
         if n == 0 then return end
-        out[#out + 1] = { id = hexId(table.concat({ tostring(s.id), char:lower(), code, key or "" }, "\t")), char = char,
-                          name = ns.MainOf(char) or char, n = n, code = code, t = math.floor(tonumber(t) or 0), boss = boss }
+        out[#out + 1] = { id = not sumsOnly and hexId(table.concat({ tostring(s.id), char:lower(), code, key or "" }, "\t")) or nil, char = char,
+                          name = not sumsOnly and (ns.MainOf(char) or char) or nil, n = n, code = code, t = math.floor(tonumber(t) or 0), boss = boss }
     end
     local names = {}
     for name in pairs(s.members or {}) do names[#names + 1] = name end
@@ -531,7 +531,7 @@ local function walk(sys, fn, bare, upto)
     local nights, mixed, times = B.Nights(), {}, {}
     local function mine(s)
         local p = not ns.OtherGuildRaid(s) and ns.PointsSession(s)
-        return p and wanted(s.start, p.x, s.last) and p or nil
+        return p and B.IsLive(p) and wanted(s.start, p.x, s.last) and p or nil
     end
     for _, s in ipairs(ns.Sessions()) do
         local key = ns.RaidKey(s)
@@ -567,28 +567,22 @@ local function walk(sys, fn, bare, upto)
     for key in pairs(nights) do keys[key] = true end
     for key in pairs(mixed) do keys[key] = true end
     for _, key in ipairs(ns.SortedKeys(keys)) do
-        local earn, cost
-        local of = {}      -- [record id] = the own raid
-        if mixed[key] or upto then
-            local list = {}
-            for _, r in ipairs(nights[key] or {}) do if wanted(r.t0, r.x, r.l) then list[#list + 1] = r end end
-            for _, s in ipairs(mixed[key] or {}) do
-                local r = B.Live(s)
-                if r then list[#list + 1], of[r.id] = r, s end
-            end
-            earn, cost = B.Merge(list, sys)
-        else
-            earn, cost = B.Alone(key, sys)
-        end
+        local earn, cost, of = B.Night(key, sys, mixed[key], upto)
+        local rows = {}      -- [own raid] = { [character] = its entries }, worked out once
         for _, e in ipairs(earn) do
             if not bare and of[e.from] then
                 -- the own recording has the most of this player: its single entries
                 for id in pairs(e.recs) do
                     local s = of[id]
-                    local p = ns.PointsSession(s)
-                    for _, x in ipairs(raidEarnings(s, { sys = p.sys, cfg = p.cfg })) do
-                        if x.char == e.name and (x.code == "B" or id == e.from) then earned(s, x) end
+                    if s and not rows[s] then
+                        local p = ns.PointsSession(s)
+                        rows[s] = {}
+                        for _, x in ipairs(raidEarnings(s, { sys = p.sys, cfg = p.cfg }, true)) do
+                            rows[s][x.char] = rows[s][x.char] or {}
+                            table.insert(rows[s][x.char], x)
+                        end
                     end
+                    for _, x in ipairs(s and rows[s][e.name] or {}) do if x.code == "B" or id == e.from then earned(s, x) end end
                 end
             else
                 fn(ns.MainOf(e.name) or e.name, earns, e.n, not bare and { code = "R", t = e.t, src = "book", s = { zone = e.z }, by = e.by, char = e.name } or nil)
@@ -618,12 +612,18 @@ local function withSettings(cfg)
     return c
 end
 
+local kept = {}      -- [sys] = { gen, db, n, map }: the standings until something changes; never while a raid runs (its roster grows unsaid)
 local function computed(sys, upto)
+    local B = ns.PointsBook
+    local quiet = not upto and not (ns.Active and ns.Active())
+    local k = kept[sys]
+    if quiet and k and k.gen == B.Gen() and k.db == AmisiaDB.points and k.n == #ns.Sessions() then return k.map end
     local map = {}
     walk(sys, function(name, pool, n)
         local e = slot(map, name, true)
         if pool == "G" then e.b = e.b + n else e.a = e.a + n end
     end, true, upto)
+    if quiet then kept[sys] = { gen = B.Gen(), db = AmisiaDB.points, n = #ns.Sessions(), map = map } end
     return map
 end
 ns.PointsKit = { earnings = raidEarnings, standings = computed }

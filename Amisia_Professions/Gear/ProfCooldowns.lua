@@ -444,12 +444,8 @@ function PC.Missing(name, spell)
     return out
 end
 
-local function itemName(id)
-    local api = _G.C_Item
-    local n = type(api) == "table" and ns.Plain(call(api.GetItemNameByID, id)) or nil
-    if (type(n) ~= "string" or n == "") and type(api) == "table" then n = ns.Plain(call(api.GetItemInfo, id)) end
-    return type(n) == "string" and n ~= "" and n or ("Item " .. tostring(id))
-end
+-- (a name the client has not loaded yet comes a moment later: ns.ItemName has the open page filled again)
+local itemName = ns.ItemName
 PC.ItemName = itemName
 
 function PC.MissingText(name, spell)

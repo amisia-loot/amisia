@@ -116,7 +116,22 @@ C(VULO, "NS.DeleteSessions({ r1 = true })"); BUS.tick(60)
 assert(dump(KIM) == "", dump(KIM))
 C(VULO, "AmisiaDB.points = loadstring('return ' .. SNAP)(); AmisiaDB.sessions = { loadstring('return ' .. SNAPS)() }; NS.PointsBook.Loaded(AmisiaDB.points); NS.Fire('DATA_CHANGED'); STUB.fire('PLAYER_LOGIN')")
 BUS.tick(400)
-same(OFF, "a deleted raid after the crash")
+same(OFF, "a deleted raid after the crash"); assert(dump(VULO) == "", "deleted stays deleted: " .. dump(VULO))
+-- the file of the crash holds only the first boss, the others the whole raid: the whole one counts, a price of afterwards too
+fresh()
+C(VULO, "NS.Set('points.boss', 3)"); BUS.tick(20)
+raid(VULO, "r1", T0, P4)
+C(VULO, ([[local s = NS.Sessions()[1]; s.last = %d; s.kills = { { enc = 1, name = "Eins", t = %d, ok = true, who = { "Mia Sturm" } } }
+    SNAPS = STUB.dump(s); SNAP = STUB.dump(AmisiaDB.points)
+    for i = 2, 5 do s.kills[i] = { enc = i, name = "B" .. i, t = %d + i, ok = true, who = { "Mia Sturm" } } end
+    s.last = %d; NS.Fire("DATA_CHANGED")]]):format(T0 + 600, T0 + 500, T0 + 700, T0 + 5400))
+BUS.tick(60)
+assert(of(KIM, "Mia Sturm") == 35, dump(KIM))
+C(VULO, "AmisiaDB.points = loadstring('return ' .. SNAP)(); AmisiaDB.sessions = { loadstring('return ' .. SNAPS)() }; NS.PointsBook.Loaded(AmisiaDB.points); NS.Fire('DATA_CHANGED'); STUB.fire('PLAYER_LOGIN')")
+BUS.tick(400)
+same(OFF, "half a recording after the crash"); assert(of(KIM, "Mia Sturm") == 35 and of(VULO, "Ole Dorn") == 20, dump(KIM))
+C(VULO, "NS.DeleteSessions({ r1 = true })"); BUS.tick(60)
+same(OFF, "and deleted"); assert(dump(LIA) == "", dump(LIA))
 
 -- 5. raids only, no points table yet
 fresh(true)
@@ -138,8 +153,11 @@ assert(BUS.count(mine) - before <= 3, "silence: " .. (BUS.count(mine) - before))
 
 -- 7. a raid that names no guild
 fresh()
-raid(VULO, "r1", T0, P4); C(VULO, LAST .. ".guild = nil; NS.Fire('DATA_CHANGED')"); BUS.tick(60)
+raid(VULO, "r1", T0, [[{ "Vulo Vultrox", "Kim Eisherz", "Ole Dorn", "Anna Berg" }]]); C(VULO, LAST .. ".guild = nil; NS.Fire('DATA_CHANGED')"); BUS.tick(60)
 same(OFF, "no guild's name"); assert(of(KIM, "Ole Dorn") == 20 and C(VULO, "return " .. LAST .. ".guild") == "Amisia", dump(KIM))
+-- hardly anybody of the guild: another group's raid, it counts nowhere, not at its recorder either
+raid(VULO, "r2", T0 - 9000, P4, nil, 77); C(VULO, LAST .. ".guild = nil; NS.Fire('DATA_CHANGED')"); BUS.tick(60)
+same(OFF, "somebody else's raid"); assert(of(VULO, "Ole Dorn") == 20 and of(VULO, "Mia Sturm") == 0, dump(VULO))
 
 -- 8. a new start while Kim's raid runs: her raid counts whole
 fresh()
@@ -148,6 +166,12 @@ local n0 = C(KIM, "return math.floor(NS.ServerTime())")
 C(VULO, "NS.PointsBook.NewStart()"); BUS.tick(20)
 raid(KIM, "r1", n0 - 1800, P4); C(KIM, LAST .. ".last = math.floor(NS.ServerTime()); NS.Fire('DATA_CHANGED')"); BUS.tick(60)
 same(OFF, "a raid ran on"); assert(dump(VULO):find("Mia Sturm=20", 1, true) and of(LIA, "Ole Dorn") == 20, dump(VULO))
+
+-- over before the new start: it stays out, also when the clock ran ahead, and entering again begins a new recording
+fresh()
+raid(VULO, "r1", T0, P4); C(VULO, LAST .. ".last = math.floor(NS.ServerTime()) + 90; NS.Fire('DATA_CHANGED')"); BUS.tick(20)
+C(VULO, "NS.PointsBook.NewStart()"); BUS.tick(120)
+same(OFF, "over"); assert(dump(KIM) == "" and C(VULO, "return NS.PointsBook.Closed(" .. LAST .. ")"), dump(KIM))
 
 -- 9. Vulo's recording cut in two: the bonus once, every boss
 fresh()
@@ -185,6 +209,18 @@ C(LIA, "NS.ResetSections(NS.schema, true)"); BUS.tick(60)
 for _, n in ipairs(OFF) do assert(C(n, "return NS.PointsSystem() .. NS.Get('points.raid') .. '/' .. NS.Get('points.boss')") == "dkp20/7", "after a reset, " .. n) end
 C(KIM, "for i = 1, 900 do NS.Set('points.price', i) end"); BUS.tick(20)
 assert(C(VULO, "return NS.Get('points.price')") == 900 and C(KIM, "return AmisiaDB.points.cfg.price.at <= NS.ServerTime() + 1"), "the slider")
+
+-- two settings within a second at two officers: both stay
+C(LIA, "NS.Set('points.bench', 3)"); BUS.tick(1.1)
+C(VULO, "NS.Set('points.boss', 9)"); BUS.tick(30)
+for _, n in ipairs(OFF) do assert(C(n, "return NS.Get('points.boss') .. '/' .. NS.Get('points.bench')") == "9/3", n) end
+-- a book first filled in this session: a booking lost for a minute comes with the half-hourly comparison
+fresh()
+gone = { [KIM] = true }
+C(VULO, "assert(NS.PointsAdjust('Mia Sturm', 30, 'a'))"); BUS.tick(60)
+gone = {}
+BUS.tick(2100)
+same(OFF, "half an hour later"); assert(of(KIM, "Mia Sturm") == 30, dump(KIM))
 
 -- 12. a week too big for one message, and one raid too big for any: the others come all the same
 fresh()
