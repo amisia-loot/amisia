@@ -1,6 +1,6 @@
 # Spec: Günstigster Weg mit echten Preisen, Reserve und Einkaufstour
 
-Stand: 2026-12-25 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-25 · Status: freigegeben ·
 Feature: F-377
 
 ## Ziel
@@ -125,4 +125,8 @@ Kommt es direkt an, entfällt der Halt am Briefkasten von selbst, denn gezählt 
 
 ## Entscheidungen
 
-Noch keine.
+2026-12-25, Nutzer: "Passt, bauen" zu allen vier Vorschlägen:
+1. Beim Händler kauft Amisia von selbst, aber nur auf der gestarteten Tour, ab 1 Gold nach Rückfrage.
+2. Reserve 10 Prozent, nur wo ein Punkt ausbleiben kann.
+3. Eingekauft wird bis zum nächsten Lehrer.
+4. Rezepte aus dem Auktionshaus werden eingeplant, sobald Preise da sind; abschaltbar.

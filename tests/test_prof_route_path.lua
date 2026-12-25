@@ -70,7 +70,7 @@ data({ "5001:6001:1:1:1:41:A" }, { G = { [5001] = "2320:7" } })
 route = R.Compute(197, { rank = 1, max = 12, known = none })
 local s = recipes(route)[1]
 assert(s.times == math.ceil(s.crafts) and s.reagents[2320] == s.times * 7 and s.luck > 0, ("%s %s %s"):format(s.times, s.reagents[2320], s.luck))
-assert(R.Shopping(route)[1].need == s.times * 7, "the list the same")
+assert(R.Shopping(route)[1].need == (s.times + R.Spare(s)) * 7 and R.Spare(s) == 2, "the list with its reserve")
 -- an intermediate: its whole crafts by its base reagents; the pieces in the bags go first
 data({ "5004:6004:1:1:75:90:A", "5006:6005:1:1:1:2:A" }, { V = { [2320] = "100:90001" } })
 route = R.Compute(197, { rank = 1, max = 11, known = none })

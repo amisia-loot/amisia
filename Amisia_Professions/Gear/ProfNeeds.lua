@@ -28,6 +28,7 @@ ns.Listen("GUILD_ORDERS", function()
     N.Forget()
 end)
 ns.OnEvent("BAG_UPDATE_DELAYED", drop)
+ns.Listen("SETTING", drop)
 
 local function fighting() return type(InCombatLockdown) == "function" and ns.Plain(InCombatLockdown()) == true end
 

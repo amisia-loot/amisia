@@ -1260,6 +1260,7 @@ local function shopTooltip(owner, e)
     if GameTooltip.SetItemByID then GameTooltip:SetItemByID(e.item) else GameTooltip:SetText(itemName(e.item)) end
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(L["Bedarf %d, hast %d, bei Twinks %d, fehlt %d"]:format(e.need, e.have, e.twinks, e.missing), 1, 1, 1)
+    if e.spare then GameTooltip:AddLine(L["davon Reserve: %d (Einstellungen, Berufe)"]:format(e.spare), 0.6, 0.6, 0.6) end
     GameTooltip:AddLine(sourceText(e), 1, 1, 1)
     addHolders(e.item)
     GameTooltip:AddLine(L["Klick: woher es kommt (Händler, Sammeln, Drop, Rezept)."], 0.6, 0.6, 0.6, true)

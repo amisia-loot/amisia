@@ -574,7 +574,16 @@ local function whole(s, held)
             need[p.item] = (need[p.item] or 0) + n
         end
     end
+    s.unsure = s.luck > EPS
     s.luck = up(s.crafts + math.sqrt(s.luck)) - s.times
+end
+
+-- The crafts a step buys material for beyond the expected ones (F-377, prof.reserve in percent): only where a craft may give no point, there at least one. Without
+-- it the material was enough in 70 to 86 of 100 such steps, with 10 percent in 96 to 100 (2026-12-25). What is left over is stock for the next step.
+function R.Spare(s)
+    local pct = tonumber(ns.Get("prof.reserve")) or 0
+    if pct <= 0 or not s.unsure or (s.times or 0) <= 0 then return 0 end
+    return math.max(1, math.ceil(s.times * pct / 100 - 1e-6))
 end
 
 -- The route of a skill line. o: rank (nil: not learned, a preview from 1), max (the own limit, nil unknown), vendor (also
@@ -1000,7 +1009,8 @@ function R.Opened()
             if s.kind == "recipe" and not s.done and s.from <= rank and rank < s.to then
                 -- the part of the step still ahead first, then what is held of it: the other way round a held bolt would count only in part
                 local need, part = {}, (s.to - rank) / math.max(1, s.to - s.from)
-                local ahead = { kind = "recipe", recipe = s.recipe, preEntry = s.preEntry, preTimes = (s.preTimes or 0) * part, reagents = {} }
+                local ahead = { kind = "recipe", recipe = s.recipe, preEntry = s.preEntry, preTimes = (s.preTimes or 0) * part, reagents = {},
+                    entry = s.entry, times = (s.times or 0) * part, unsure = s.unsure }
                 for item, n in pairs(s.reagents) do ahead.reagents[item] = n * part end
                 for _, e in ipairs(R.Shopping({ skill = skill, steps = { ahead } })) do need[e.item] = e.need end
                 out[#out + 1] = { skill = skill, need = need }
@@ -1550,16 +1560,29 @@ end)
 -- The shopping list
 -- The materials of the steps not done: { { item, need, have, twinks, missing, price, kind, from, vendors, enough } } by need. A step lists the base reagents of its intermediate; intermediates already held (own bags, bank, twinks) are used first: their base reagents leave the list and the intermediate stands in it with the pieces used (enough).
 function R.Shopping(route)
-    local need, inter = {}, {}
+    local need, inter, extra = {}, {}, {}
     for _, s in ipairs(route and route.steps or {}) do
         if s.kind == "recipe" and not s.done then
-            for item, n in pairs(s.reagents) do need[item] = (need[item] or 0) + n end
             local pe = s.preEntry
             local item = pe and pe.r and tonumber(pe.r.item)
-            if item and item > 0 and (s.preTimes or 0) > 0 then
+            for id, n in pairs(s.reagents) do need[id] = (need[id] or 0) + n end
+            -- the reserve: its intermediate by its base reagents too
+            local spare, preSpare = s.entry and R.Spare(s) or 0, 0
+            local function more(id, n) need[id], extra[id] = (need[id] or 0) + n, (extra[id] or 0) + n end
+            if spare > 0 then
+                for _, p in ipairs(s.entry.parts) do
+                    if item and p.item == item then
+                        preSpare = math.ceil(p.n * spare / math.max(1, tonumber(pe.r.count) or 1) - 1e-6)
+                        for _, q in ipairs(pe.parts or {}) do more(q.item, q.n * preSpare) end
+                    else
+                        more(p.item, p.n * spare)
+                    end
+                end
+            end
+            if item and item > 0 and (s.preTimes or 0) + preSpare > 0 then
                 local per = math.max(1, tonumber(pe.r.count) or 1)
                 local x = inter[item] or { pieces = 0, base = {} }
-                x.pieces = x.pieces + s.preTimes * per
+                x.pieces = x.pieces + ((s.preTimes or 0) + preSpare) * per
                 for _, q in ipairs(pe.parts or {}) do x.base[q.item] = q.n / per end
                 inter[item] = x
             end
@@ -1574,7 +1597,9 @@ function R.Shopping(route)
             need[item] = (need[item] or 0) + used
         end
     end
-    return R.ShoppingFor(need, route and route.skill)
+    local out = R.ShoppingFor(need, route and route.skill)
+    for _, e in ipairs(out) do e.spare = extra[e.item] and math.min(e.need, math.ceil(extra[e.item] - 1e-6)) or nil end
+    return out
 end
 
 -- The same list for any need ({ [item] = count }; the crafting list of the professions page, D-82); skill: the profession whose own crafts count as a source (nil: none).

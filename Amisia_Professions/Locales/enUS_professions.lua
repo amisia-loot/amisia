@@ -754,4 +754,9 @@ L["Danach: von %d bis %d kaum Punkte"] = "Next: hardly any points from %d to %d"
 L["Kennt er es nicht: die Lehrer in den Hauptstädten können am meisten."] = "If they do not know it: the trainers in the capitals know the most."
 L["Von %d bis %d geben Lehrerrezepte kaum noch Punkte."] = "From %d to %d trainer recipes hardly give points."
 L["Von %d bis %d geben die planbaren Rezepte kaum noch Punkte."] = "From %d to %d the recipes that can be planned hardly give points."
+
+-- the cheapest way (F-377)
+L["Reserve beim Einkaufen"] = "Reserve when shopping"
+L["So viel mehr Material steht auf der Einkaufsliste des Wegs, damit du den Rang auch mit etwas Pech erreichst. Nur für Rezepte, die nicht jedes Mal einen Punkt geben. Was übrig bleibt, zählt beim nächsten Schritt."] = "The shopping list of the way holds that much more material, so you reach the rank with some bad luck too. Only for recipes that do not give a point every time. What is left over counts for the next step."
+L["davon Reserve: %d (Einstellungen, Berufe)"] = "of which reserve: %d (Settings, Professions)"
 end)
