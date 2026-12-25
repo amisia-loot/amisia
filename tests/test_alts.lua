@@ -1,51 +1,10 @@
--- Alts from the website (Alts.lua): the parser (head, wrong game, empty, broken lines, chains, an
--- alt of itself, escape codes), storing, ns.MainOf / ns.AltMain / ns.AltsOf / ns.SameMain with
--- spellings without surname, the import of wishes and alts in one text on the gear page, the
--- plus-one of a player over all characters (count, list, roll order, the keeper's number under
--- every linked name, a raider looking up an alt), the roll window and raid details naming the
--- main, and /amisia twinks.
+-- Alts (Alts.lua, D-282): the officers' list set with /amisia twinks <Twink> = <Main> (names, no chains, an alt of itself), ns.MainOf /
+-- ns.AltMain / ns.AltsOf / ns.SameMain with spellings without surname, the plus-one of a player over all characters (count, list,
+-- roll order, the keeper's number under every linked name, a raider looking up an alt), the roll window and raid details naming the
+-- main.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
 local function roll(name, v, lo, hi) STUB.fire("CHAT_MSG_SYSTEM", (RANDOM_ROLL_RESULT):format(name, v, lo, hi)) end
-
----------------------------------------------------------------------------
--- the parser
----------------------------------------------------------------------------
-local TEXT = table.concat({
-    "",
-    "#AMISIA-ALTS 1 forever 2026-10-06",
-    "A Bob Anna",
-    "A Kim_Eisherz Vulo_Sturmwind",
-    "A Zed |cffff0000Anna|r",
-    "A Anna Bob",            -- Anna is a main: no chains
-    "A Bob Carla",           -- Bob twice: the first line stays
-    "A Selbst selbst",       -- an alt of itself
-    "A Nur",                 -- no main
-    "A X1 Anna",             -- a digit
-    "kaputt",
-    "#END",
-    "A Danach Anna",
-}, "\r\n")
-local res, why = NS.ParseAlts(TEXT)
-assert(res, tostring(why))
-assert(res.game == "forever" and res.date == "2026-10-06", "head read")
-assert(res.n == 3, "three alts: " .. tostring(res.n))
-assert(res.skipped == 6, "six lines skipped: " .. tostring(res.skipped))
-assert(res.list[1].alt == "Bob" and res.list[1].main == "Anna")
-assert(res.list[2].alt == "Kim Eisherz" and res.list[2].main == "Vulo Sturmwind", "an underscore is a space")
-assert(res.list[3].alt == "Zed" and res.list[3].main == "Anna", "no escape codes from a paste: " .. res.list[3].main)
-
-local function reason(text)
-    local r, w = NS.ParseAlts(text)
-    assert(r == nil, "refused")
-    return w
-end
-assert(reason("hallo\nA Bob Anna") == "Das ist keine Twink-Liste der Amisia-Seite.")
-assert(reason("#AMISIA-WL 1 forever 2026-10-06\nW 1 2 Anna\n#END") == "Das ist keine Twink-Liste der Amisia-Seite.")
-assert(reason("#AMISIA-ALTS 1 tbc 2026-10-06\nA Bob Anna\n#END") == "Diese Twink-Liste ist für TBC Anniversary, du bist in WoW Forever.")
-assert(reason("#AMISIA-ALTS 2 forever 2026-10-06\nA Bob Anna\n#END") == "Das ist keine Twink-Liste der Amisia-Seite.", "an unknown version")
-assert(reason("#AMISIA-ALTS 1 forever 2026-10-06\n#END") == "Die Twink-Liste ist leer.")
-assert(reason(nil) == "Das ist keine Twink-Liste der Amisia-Seite.")
 
 ---------------------------------------------------------------------------
 -- storing and the lookups
@@ -53,8 +12,8 @@ assert(reason(nil) == "Das ist keine Twink-Liste der Amisia-Seite.")
 assert(NS.AltsInfo() == nil and NS.MainOf("Bob") == "Bob" and NS.AltMain("Bob") == nil, "no list: everyone is their own main")
 local fired = 0
 NS.Listen("ALTS", function() fired = fired + 1 end)
-assert(NS.SetAlts(TEXT))
-assert(fired == 1 and AmisiaDB.alts and AmisiaDB.alts.n == 3 and AmisiaDB.alts.date == "2026-10-06")
+for _, p in ipairs({ { "Bob", "Anna" }, { "Kim Eisherz", "Vulo Sturmwind" }, { "Zed", "|cffff0000Anna|r" } }) do assert(NS.SetAlt(p[1], p[2])) end
+assert(fired == 3 and AmisiaDB.alts.n == 3 and AmisiaDB.alts.by == "Vuloo")
 assert(NS.AltsInfo().n == 3)
 assert(NS.MainOf("Bob") == "Anna" and NS.MainOf("bob") == "Anna", "any case")
 assert(NS.MainOf("Anna") == "Anna" and NS.MainOf("Niemand") == "Niemand")
@@ -68,40 +27,32 @@ assert(#NS.AltsOf("Vulo") == 1, "the main by first name")
 assert(NS.SameMain("Bob", "Anna") and NS.SameMain("Bob", "Zed") and NS.SameMain("Kim Eisherz", "Vulo Sturmwind"))
 assert(not NS.SameMain("Bob", "Vulo Sturmwind") and not NS.SameMain("Niemand", "Anna"))
 assert(NS.SameMain("Niemand", "niemand"), "the same character")
--- a refused text keeps the stored list
-assert(NS.SetAlts("#AMISIA-ALTS 1 tbc 2026-10-06\nA Bob Anna\n#END") == nil and NS.AltsInfo().n == 3)
-
----------------------------------------------------------------------------
--- one paste, two blocks
----------------------------------------------------------------------------
-local WL = "#AMISIA-WL 1 forever 2026-10-06\nW 28830 3 Anna\n#END"
-local ALTS = "#AMISIA-ALTS 1 forever 2026-10-06\nA Bob Anna\nA Zed Anna\n#END"
-local b = NS.SiteBlocks("vorher\n" .. WL .. "\n\n" .. ALTS .. "\nnachher")
-assert(b.wl == WL and b.alts == ALTS, "both blocks cut out")
-b = NS.SiteBlocks("#AMISIA-ALTS 1 forever 2026-10-06\nA Bob Anna")
-assert(b.alts and not b.wl, "a block without its end")
+-- refused, the list stays: the same player (also through the main), an alt with alts of its own, no name
+local function refused(alt, main, part)
+    local e, why = NS.SetAlt(alt, main)
+    assert(e == nil and has(why, part), tostring(why))
+end
+refused("Selbst", "selbst", "derselbe Spieler")
+refused("Anna", "Bob", "derselbe Spieler")
+refused("Anna", "Chorf", "hat selbst Twinks")
+refused("X1", "Anna", "Kein gültiger Name")
+refused("Bob", "", "Kein gültiger Name")
+refused("Neu", "Anna (Tank)", "Kein gültiger Name")   -- the shared points list takes no such name
+refused("Neu", "Bob = Anna", "Kein gültiger Name")
+assert(NS.AltsInfo().n == 3 and fired == 3)
+-- a main that is an alt counts for its own main: no chains; another main replaces the first
+assert(NS.SetAlt("Neu", "Bob").main == "Anna")
+assert(NS.SetAlt("Neu", "Chorf").main == "Chorf" and NS.MainOf("Neu") == "Chorf" and NS.AltsInfo().n == 4)
+-- off the list again, also by a first name
+assert(NS.ClearAlt("Neu") and NS.MainOf("Neu") == "Neu" and not NS.ClearAlt("Neu"))
+assert(NS.ClearAlt("Kim") and NS.AltsInfo().n == 2)
 NS.ClearAlts()
-assert(NS.AltsInfo() == nil and NS.MainOf("Bob") == "Bob")
-local text, ok = NS.ImportSiteText(WL .. "\n" .. ALTS)
-assert(ok and has(text, "1 Wunsch übernommen") and has(text, "2 Twinks übernommen"), text)
-assert(AmisiaDB.bis.guild.n == 1 and NS.AltsInfo().n == 2)
--- only alts: the wishes stay
-text, ok = NS.ImportSiteText("#AMISIA-ALTS 1 forever 2026-10-07\nA Bob Anna\n#END")
-assert(ok and text == "1 Twink übernommen." and AmisiaDB.bis.guild.n == 1 and NS.AltsInfo().n == 1, text)
--- only wishes: the alts stay
-text, ok = NS.ImportSiteText(WL)
-assert(ok and has(text, "1 Wunsch") and NS.AltsInfo().n == 1, text)
--- neither: the wishes' refusal
-text, ok = NS.ImportSiteText("hallo")
-assert(not ok and text == "Das ist keine Wunschliste der Amisia-Seite.", text)
--- one good block and one refused: the good one is taken, the refusal is said
-text, ok = NS.ImportSiteText(WL .. "\n#AMISIA-ALTS 1 tbc 2026-10-06\nA Bob Anna\n#END")
-assert(ok and has(text, "1 Wunsch") and has(text, "TBC Anniversary"), text)
+assert(NS.AltsInfo() == nil and NS.MainOf("Bob") == "Bob" and NS.AltsOf("Anna")[1] == nil)
 
 ---------------------------------------------------------------------------
 -- plus-one over all characters of a player
 ---------------------------------------------------------------------------
-assert(NS.SetAlts(ALTS))
+assert(STUB.alts("Bob Anna\nZed Anna"))
 STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Bob", class = "MAGE" }, { name = "Chorf", class = "WARRIOR" } }
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 local s = NS.Active()
@@ -124,7 +75,7 @@ assert(list[2].name == "Chorf" and list[2].n == 1)
 -- the main's name even when only the alt won
 NS.ClearAlts()
 assert(NS.PlusCount("Bob") == 1, "without the list Bob counts alone")
-assert(NS.SetAlts(ALTS))
+assert(STUB.alts("Bob Anna\nZed Anna"))
 
 -- the roll order with the plus-one: Bob carries Anna's wins
 NS.Set("rolls.plusOrder", true)
@@ -167,7 +118,7 @@ NS.ClearAlts()
 assert(NS.PlusCount("Bob") == 3, "a raider without the list finds the alt's own line")
 NS.SyncIsKeeper, NS.IsOfficerView = keeper, officer
 s.sync.plus = nil
-assert(NS.SetAlts(ALTS))
+assert(STUB.alts("Bob Anna\nZed Anna"))
 
 ---------------------------------------------------------------------------
 -- the raid details name the main of an alt
@@ -180,14 +131,32 @@ assert(not has(detail, "Vuloo (Twink"), detail)
 -- /amisia twinks
 ---------------------------------------------------------------------------
 NS.Dispatch("twinks")
-assert(has(lastMsg(), "Twink-Liste vom 2026-10-06: 2 Twinks"), lastMsg())
+assert(has(lastMsg(), "2 Twinks") and has(lastMsg(), "/amisia twinks"), lastMsg())
 NS.Dispatch("twinks Bob")
 assert(has(lastMsg(), "Bob ist ein Twink von Anna"), lastMsg())
 NS.Dispatch("twinks Anna")
 assert(has(lastMsg(), "Twinks von Anna: Bob, Zed"), lastMsg())
 NS.Dispatch("twinks Chorf")
 assert(has(lastMsg(), "Chorf hat keine Twinks"), lastMsg())
-NS.Dispatch("alts löschen")
+NS.Dispatch("twinks Kim Eisherz = Vulo Sturmwind")
+assert(NS.MainOf("Kim Eisherz") == "Vulo Sturmwind" and has(lastMsg(), "Kim Eisherz ist ein Twink von Vulo Sturmwind"), lastMsg())
+NS.Dispatch("twinks Kim =")
+assert(has(lastMsg(), "Aufruf"), lastMsg())
+NS.Dispatch("twinks löschen Kim Eisherz")
+assert(NS.MainOf("Kim Eisherz") == "Kim Eisherz" and has(lastMsg(), "kein Twink mehr"), lastMsg())
+NS.Dispatch("twinks löschen Niemand")
+assert(has(lastMsg(), "steht nicht in der Twink-Liste"), lastMsg())
+-- raiders look, only officers change
+NS.Set("ui.view", "raider")
+NS.Dispatch("twinks Chorf = Anna")
+assert(NS.MainOf("Chorf") == "Chorf" and has(lastMsg(), "nur Offiziere"), lastMsg())
+NS.Dispatch("twinks löschen")
+assert(NS.AltsInfo().n == 2 and has(lastMsg(), "nur Offiziere"), lastMsg())
+NS.Set("ui.view", "officer")
+-- the whole list goes after a question
+NS.Dispatch("alts clear")
+assert(AmisiaConfirmFrame:IsShown() and NS.AltsInfo().n == 2, "asks first")
+AmisiaConfirmFrame.ok:Click()
 assert(NS.AltsInfo() == nil and has(lastMsg(), "gelöscht"), lastMsg())
 NS.Dispatch("twinks")
-assert(has(lastMsg(), "Keine Twink-Liste"), lastMsg())
+assert(has(lastMsg(), "Keine Twinks eingetragen"), lastMsg())

@@ -388,47 +388,8 @@ NS.DROP_CHANCES = realChances
 AmisiaDB.drops = saved
 
 ---------------------------------------------------------------------------
--- the export text "Drops für die Website"
----------------------------------------------------------------------------
-STUB.player = "Vulo Sturmwind"
-local text = NS.DropsExportText()
-local lines = {}
-for line in (text .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
-assert(lines[1] == "#AMISIA 2 Vulo_Sturmwind", lines[1])
-assert(lines[#lines] == "#END")
-local dk, dn, dz, lastKey = 0, 0, 0, nil
-for i = 2, #lines - 1 do
-    local l = lines[i]
-    local kind = l:match("^(%u%u) ")
-    assert(kind == "DZ" or kind == "DN" or kind == "DK", "only drop lines: " .. l)
-    if kind == "DK" then
-        dk = dk + 1
-        local id, npcId, inst, diff, date, o, src, items = l:match("^DK (%x+) (%d+) (%d+) (%d+) (%d%d%d%d%-%d%d%-%d%d) (%x+) ([GE]) (%S+)$")
-        assert(id and hex8(id) and hex8(o), l)
-        assert(items == "-" or items:match("^%d+:%d+[%d:,]*$"), l)
-        assert(not l:find("Vulo", 1, true) and not l:find("Faldrim", 1, true), "no names in DK lines")
-        local key = date .. " " .. id
-        assert(not lastKey or lastKey <= key, "sorted by day, then id")
-        lastKey = key
-    elseif kind == "DN" then
-        dn = dn + 1
-        assert(l:match("^DN %d+ %d+ .+$"), l)
-    else
-        dz = dz + 1
-        assert(l:match("^DZ %d+ party .+$") or l:match("^DZ %d+ raid .+$"), l)
-    end
-end
-assert(dk == size(d.k), "every record: " .. dk .. "/" .. size(d.k))
-assert(text:find("\nDN 213450 0 Faldrim Ambossmahl\n", 1, true), "boss names")
-assert(text:find("\nDN 213470 3012 Kurgor der Wächter\n", 1, true), "with the encounter")
-assert(text:find("\nDN 0 3020 Geheimer Boss\n", 1, true), "the boss of a fallback record")
-assert(text:find("\nDZ 2834 party Halle der Thane\n", 1, true) and text:find("\nDZ 409 raid Geschmolzener Kern\n", 1, true))
-local hline = ("DK %s 213450 2834 1 %s %s G 219004:2,219005:1"):format(h, NS.DropsDate(today), d.k[h].o)
-assert(text:find("\n" .. hline .. "\n", 1, true), "the first kill: " .. hline)
-assert(text:find(("\nDK %s 213450 2834 1 %s %s G -\n"):format(h3, NS.DropsDate(today), d.me), 1, true), "a kill without items")
--- the raid export is not touched
-assert(not NS.ExportText({}):find("\nDK ", 1, true))
 
+STUB.player = "Vulo Sturmwind"
 ---------------------------------------------------------------------------
 -- the command
 ---------------------------------------------------------------------------

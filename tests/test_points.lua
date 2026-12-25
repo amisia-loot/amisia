@@ -1,8 +1,6 @@
--- DKP and EPGP (Raid/Points.lua): the models (rounding, decay, PR, the GP formula and the slot
--- weights), the hostile "!bid" text, the website's "#AMISIA-PTS" block (with the wishes, alts and
--- prio in one paste), the earnings of a raid (raid, boss, on time, bench; alts for their main), the
--- cost of an award (undo, delete, rename follow it), corrections with a reason, the live standings
--- (site + what the site does not have yet) and the export lines PS, PE, PA and PX.
+-- DKP and EPGP (Raid/Points.lua): the models (rounding, PR, the GP formula and the slot weights), the hostile "!bid" text, the
+-- earnings of a raid (raid, boss, on time, bench; alts for their main), the cost of an award (undo, delete, rename follow it),
+-- corrections with a reason, and the carry (D-282): a raid that leaves the archive for age keeps its points.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
 
@@ -24,8 +22,6 @@ assert(cfg.sys == "roll" and cfg.raid == 10 and cfg.min == 10 and cfg.step == 5 
 -- the models
 ---------------------------------------------------------------------------
 assert(NS.PointsRound(2.5) == 3 and NS.PointsRound(-2.5) == -3 and NS.PointsRound(2.49) == 2 and NS.PointsRound(-0.4) == 0, "half away from zero")
-assert(NS.PointsDecayed(100, 10) == 90 and NS.PointsDecayed(-55, 10) == -50 and NS.PointsDecayed(15, 10) == 14, "decay rounds")
-assert(NS.PointsDecayed(5, 0) == 5 and NS.PointsDecayed(5, 100) == 0)
 assert(NS.PointsPR(200, 0, 100) == 2 and NS.PointsPR(0, 50, 100) == 0, "PR = EP / (GP + base)")
 assert(NS.PointsPR(10, -200, 100) > 0, "a GP below zero never divides by zero or turns PR round")
 assert(NS.PointsCompare({ e = 300, g = 50 }, { e = 200, g = 0 }, { base = 100 }) == 0, "2 against 2: equal (cross product)")
@@ -61,54 +57,14 @@ end
 assert(NS.PointsParseBid(nil) == nil and NS.PointsParseBid(50) == nil)
 
 ---------------------------------------------------------------------------
--- the website's block
+-- the officers' settings and a carry
 ---------------------------------------------------------------------------
-local SITE = table.concat({
-    "#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000",
-    "CFG raid=20 boss=5 time=5 bench=10 mode=bid seal=1 min=20 step=10 decay=10 price=50 base=100 minep=0 scale=100 ref=66 os=50 pub=1 x=7",
-    "P Vuloo 120",
-    "P Fraktur 80",
-    "P Kim_Eisherz 300",
-    "P Chorf -15",
-    "P Kaputt1 5",
-    "P Leer",
-    "P Doppelt 1 2 3",
-    "R 20261001200000-533 20261002200000-533",
-    "I 0123456789ab 0123456789ac zz",
-    "kaputt",
-    "#END",
-    "P Danach 1",
-}, "\n")
-local res, why = NS.ParsePointsSite(SITE)
-assert(res, tostring(why))
-assert(res.sys == "dkp" and res.date == "2026-10-08" and res.asOf == 1791300000)
-assert(res.cfg.raid == 20 and res.cfg.seal == 1 and res.cfg.min == 20 and res.cfg.pub == 1 and res.cfg.x == nil, "known keys only")
-assert(res.n == 4 and res.list["vuloo"].a == 120 and res.list["kim eisherz"].name == "Kim Eisherz" and res.list["chorf"].a == -15)
-assert(res.list["danach"] == nil and res.skipped == 5, "a digit, no number, too many numbers, a broken I id, a stray line: " .. res.skipped)
-assert(res.raids["20261001200000-533"] and res.ids["0123456789ab"] and res.ids["0123456789ac"])
-assert(NS.ParsePointsSite("#AMISIA-PTS 1 tbc 2026-10-08 dkp 1") == nil, "another game")
-assert(NS.ParsePointsSite("#AMISIA-PTS 1 forever 2026-10-08 golf 1\n#END") == nil, "an unknown system")
-assert(NS.ParsePointsSite("#AMISIA-PTS 2 forever 2026-10-08 dkp 1\n#END") == nil, "another version")
-assert(NS.ParsePointsSite("hallo") == nil and NS.ParsePointsSite(nil) == nil)
-do
-    local r2 = NS.ParsePointsSite("#AMISIA-PTS 1 forever 2026-10-08 dkp 1\nCFG raid=99999999 min=-5 seal=7 mode=golf decay=101\n#END")
-    assert(r2 and r2.cfg.raid == nil and r2.cfg.min == nil and r2.cfg.seal == nil and r2.cfg.mode == nil and r2.cfg.decay == nil, "out of range values are left out")
-end
--- EPGP: two numbers
-do
-    local r3 = NS.ParsePointsSite("#AMISIA-PTS 1 forever 2026-10-08 epgp 1\nP Vuloo 500 120\nP Fraktur 50\n#END")
-    assert(r3.list["vuloo"].a == 500 and r3.list["vuloo"].b == 120 and r3.list["fraktur"] == nil and r3.skipped == 1, "EPGP needs EP and GP")
-end
-
--- pasted with the other blocks in one text: an officer takes system and settings over
-local all = "#AMISIA-WL 1 forever 2026-10-08\nW 32235 3 Anna\n#END\n" .. SITE
-local text, ok = NS.ImportSiteText(all)
-assert(ok and has(text, "4 Punktestände"), text)
-assert(NS.PointsSystem() == "dkp" and NS.Get("points.raid") == 20 and NS.Get("points.sealed") == true and NS.Get("points.minBid") == 20)
-assert(NS.PointsInfo().n == 4 and NS.PointsInfo().date == "2026-10-08")
+assert(STUB.points("dkp\nCFG raid=20 boss=5 time=5 bench=10 mode=bid seal=1 min=20 step=10 price=50 base=100 minep=0 scale=100 ref=66 os=50 pub=1"
+    .. "\nP Vuloo 120\nP Fraktur 80\nP Kim_Eisherz 300\nP Chorf -15"))
+assert(NS.PointsSystem() == "dkp" and NS.PointsConfig().pub == 1 and NS.PointsConfig().seal == 1)
 
 ---------------------------------------------------------------------------
--- standings from the site
+-- standings
 ---------------------------------------------------------------------------
 assert(NS.PointsOf("Vuloo").a == 120 and NS.PointsOf("Kim Eisherz").a == 300 and NS.PointsOf("Chorf").a == -15)
 assert(NS.PointsOf("Niemand").a == 0, "nobody has 0")
@@ -116,7 +72,7 @@ local st = NS.PointsStandings()
 assert(st[1].name == "Kim Eisherz" and st[#st].name == "Chorf", "highest first")
 
 -- alts count for their main
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-08\nA Kimtwink Kim_Eisherz\n#END"))
+assert(STUB.alts("Kimtwink Kim_Eisherz"))
 assert(NS.PointsOf("Kimtwink").a == 300 and NS.PointsOf("Kimtwink").name == "Kim Eisherz", "an alt bids with the main's points")
 
 ---------------------------------------------------------------------------
@@ -190,7 +146,7 @@ local hist = NS.PointsHistory("Kim Eisherz")
 local seen = {}
 for _, h in ipairs(hist) do seen[h.code] = (seen[h.code] or 0) + h.n end
 assert(seen.R == 20 and seen.B == 5 and seen.T == 5 and seen.A == -60, "history per kind")
-assert(seen.S == 300, "the site's standing as the start")
+assert(seen.S == 300, "the carry as the start")
 
 ---------------------------------------------------------------------------
 -- corrections: an officer, a reason, a number
@@ -207,47 +163,58 @@ assert(NS.PointsAdjust("Vuloo", 5, "Raider") == nil, "raiders correct nothing")
 NS.Set("ui.view", "auto")
 
 ---------------------------------------------------------------------------
--- export
+-- the carry: the raid leaves the archive for age, its points stay
 ---------------------------------------------------------------------------
-local exp = NS.ExportText({ s })
-assert(exp:find(("\nPS D dkp on %s %%d+\n"):format(NS.RaidKey(s):gsub("%-", "%%-"))), "the system of the raid, its key and newest time")
-assert(has(exp, ("\nPA %s D 60 "):format(a.id)), "the cost of the award")
-local pe = 0
-for line in exp:gmatch("[^\n]+") do
-    if line:match("^PE ") then
-        pe = pe + 1
-        assert(line:match("^PE %x+ %S+ %d+ [RBTN] %d+"), line)
-    end
-end
-assert(pe == #NS.PointsRaidEarnings(s), "every earning")
-assert(has(exp, "PE ") and has(exp, " Kimtwink 20 R "), "the character name, the site finds the main")
-assert(has(exp, " B ") and has(exp, " Anub'Rekhan"), "a kill with its boss")
-assert(has(exp, ("\nPX %s Kim_Eisherz D -25 "):format(c.id)) and has(exp, " Vuloo Zu spät abgemeldet rot"), "the correction with its reason")
--- PS stands before the earnings, inside the raid block, before E
-local ps, e = exp:find("\nPS "), exp:find("\nE\n") or exp:find("\nE$")
-assert(ps and e and ps < e)
--- a raid without a system writes nothing new
-local old = { id = "x", date = "2026-10-01", instanceID = 533, zone = "Naxx", members = {}, loot = {}, items = {}, drops = {},
-              awards = {}, gone = {}, kills = {}, bench = {} }
 do
-    local t = NS.ExportText({ old })
-    assert(not has(t, "\nPS ") and not has(t, "\nPE ") and not has(t, "\nPA "), "a raid from before writes no new raid line")
+    local before = {}
+    for _, e in ipairs(NS.PointsStandings()) do before[e.name] = e.a end
+    NS.PointsKeepRaid(s)
+    for i, o in ipairs(AmisiaDB.sessions) do if o == s then table.remove(AmisiaDB.sessions, i) break end end
+    NS.Fire("DATA_CHANGED")
+    local n = 0
+    for _, e in ipairs(NS.PointsStandings()) do
+        n = n + 1
+        assert(before[e.name] == e.a, e.name .. ": " .. tostring(before[e.name]) .. " / " .. e.a)
+    end
+    assert(n >= 4 and NS.PointsOf("Kim Eisherz").a == 245, "the alt's raid, the cost and the correction")
+    -- a raid of another guild: its points go to that guild's data, whoever plays now
+    AmisiaDB.guildData = { v = 1, cur = "Amisia", parked = {} }
+    NS.PointsKeepRaid({ id = "x", guild = "Andere", start = 5, members = { Vuloo = { class = "PRIEST" } }, points = { sys = "dkp", cfg = { raid = 10, time = 0 }, charges = {} } })
+    assert(AmisiaDB.guildData.parked.Andere.data.points.base.dkp.list.vuloo.a == 10 and NS.PointsOf("Vuloo").a == before.Vuloo)
+    -- a raid without points goes without a trace
+    NS.PointsKeepRaid({ id = "y", members = {} })
+    assert(NS.PointsOf("Kim Eisherz").a == 245)
+    -- the carry keeps the characters: a list without the alt, and with it again
+    NS.ClearAlt("Kimtwink")
+    assert(NS.PointsOf("Kimtwink").a ~= 0 and NS.PointsOf("Kim Eisherz").a + NS.PointsOf("Kimtwink").a == 245, "taken apart")
+    NS.SetAlt("Kimtwink", "Kim Eisherz")
+    assert(NS.PointsOf("Kim Eisherz").a == 245, "an alt set later brings its old points along")
+    -- the officer's own raider view shows what this client holds
+    NS.Set("ui.view", "raider")
+    assert(NS.PointsOf("Kim Eisherz").a == 245, tostring(NS.PointsOf("Kim Eisherz").a))
+    NS.Set("ui.view", "auto")
 end
-
--- the site has the raid and the correction now: they leave the live part
-local SITE2 = ("#AMISIA-PTS 1 forever 2026-10-09 dkp 1791500000\nP Kim_Eisherz 245\nP Vuloo 155\nR %s\nI %s %s\n#END"):format(s.id, a.id, c.id)
-assert(NS.SetPointsSite(SITE2))
-assert(NS.PointsOf("Kim Eisherz").a == 245, "nothing counted twice: " .. NS.PointsOf("Kim Eisherz").a)
-assert(NS.PointsOf("Vuloo").a == 155)
-assert(#NS.PointsExportLines() == 0, "a correction the site has goes no more")
+-- 1000 corrections: the oldest goes into the carry, the standing stays
+do
+    local a0 = NS.PointsOf("Chorf").a
+    local keep = AmisiaDB.points.adj
+    AmisiaDB.points.adj = {}
+    for i = 1, 1000 do assert(NS.PointsAdjust("Chorf", 1, "Nr " .. i)) end
+    local first = AmisiaDB.points.adj[1].id
+    assert(NS.PointsAdjust("Chorf", 1, "eins mehr"))
+    assert(#AmisiaDB.points.adj == 1000 and AmisiaDB.points.adj[1].id ~= first, "the oldest left the list")
+    assert(NS.PointsOf("Chorf").a == a0 + 1001, "and still counts: " .. NS.PointsOf("Chorf").a)
+    AmisiaDB.points.adj = keep
+end
+local vuloo = NS.PointsOf("Vuloo").a
 -- a later correction still counts
 NS.PointsAdjust("Vuloo", 5, "Bonus")
-assert(NS.PointsOf("Vuloo").a == 160 and #NS.PointsExportLines() == 1)
+assert(NS.PointsOf("Vuloo").a == vuloo + 5)
 
 ---------------------------------------------------------------------------
 -- EPGP
 ---------------------------------------------------------------------------
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-09 epgp 1791500000\nCFG raid=10 boss=10 time=5 bench=10 base=100 minep=50 scale=100 ref=66 os=50\nP Vuloo 500 100\nP Fraktur 300 50\nP Chorf 40 0\n#END"))
+assert(STUB.points("epgp\nCFG raid=10 boss=10 time=5 bench=10 base=100 minep=50 scale=100 ref=66 os=50\nP Vuloo 500 100\nP Fraktur 300 50\nP Chorf 40 0"))
 assert(NS.PointsSystem() == "epgp")
 local v = NS.PointsOf("Vuloo")
 assert(v.a == 500 and v.b == 100 and v.pr == 2.5, tostring(v.pr))
@@ -271,7 +238,6 @@ assert(NS.SetAwardPoints(s2, b.id, 100) and NS.AwardPoints(s2, b.id).p == "G")
 assert(NS.PointsOf("Fraktur").b == 150 and NS.PointsOf("Fraktur").a >= 300 + 10, "GP up, the raid's EP in")
 local corr = NS.PointsAdjust("Fraktur", 20, "Nachtrag", "gp")
 assert(corr and corr.pool == "G" and NS.PointsOf("Fraktur").b == 170)
-assert(has(NS.ExportText({ s2 }), "\nPS E epgp on " .. NS.RaidKey(s2) .. " "))
 
 ---------------------------------------------------------------------------
 -- slash commands and the raider's view
@@ -291,13 +257,15 @@ assert(s2.points.off == true)
 NS.Dispatch("raidpoints on")
 assert(not s2.points.off)
 
--- a raider sees the own row, the list only when the site shows it
+-- a raider sees the own row, the list only when the officers show it
 NS.Set("ui.view", "raider")
 STUB.player = "Chorf"
+assert(#NS.PointsStandings() > 1, "points.pub: everyone")
+NS.Set("points.pub", false)
 assert(#NS.PointsStandings() == 1 and NS.PointsStandings()[1].name == "Chorf", "own row only (pub off)")
 NS.Set("ui.view", "auto")
 STUB.player = "Vuloo"
 
 -- clearing
 NS.ClearPoints()
-assert(NS.PointsInfo() == nil or NS.PointsInfo().n == 0)
+assert(not NS.PointsStored())

@@ -1,7 +1,7 @@
 # Amisia loot ledger
 
 - **Read `docs/ARCHITECTURE.md` and `docs/DECISIONS.md` before changing anything.** Update them in the
-  same commit when you change a protocol (addon message kind, blob art), an export line or paste-in
+  same commit when you change a protocol (addon message kind, blob art), a paste-in
   block, a saved `AmisiaDB` key, a settings section, a TOC file or a decision. `tools/tests/test_contracts.py`
   fails when the code and the documents drift apart.
 - Features and their status: `docs/FEATURES.md`; larger features get a spec in `docs/specs` first (README

@@ -70,10 +70,10 @@ def test_the_membership():
     # carry no camelot mark; the core marks its Forever-only files (D-57), the raid part's two among them
     entries = modules.toc_entries()
     camelot = sorted(name for name, mark, _ in entries if mark)
-    assert {'Raid/Handover.lua', 'UI/Pages/Export.lua'} <= set(camelot), camelot
+    assert {'Raid/Handover.lua'} <= set(camelot), camelot
     assert all(module == 'core' for name, mark, module in entries if mark)
     # the raid part is the core's (F-228)
-    for name in ('Raid/Handover.lua', 'UI/Pages/Export.lua', 'Raid/Alts.lua', 'Raid/Record.lua', 'UI/Setup.lua',
+    for name in ('Raid/Handover.lua', 'Raid/Alts.lua', 'Raid/Record.lua', 'UI/Setup.lua',
                  'Core/SelfTestCalendar.lua', 'Locales/enUS_raid.lua', 'UI/Pages/Raids.lua'):
         assert modules.module_of(name) == 'core', name
     assert modules.module_of('Gear/Module.lua') == 'gear' and modules.module_of('UI/Pages/Planner.lua') == 'gear'

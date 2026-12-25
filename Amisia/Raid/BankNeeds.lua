@@ -1,7 +1,7 @@
 -- Amisia guild bank needs: officers set a minimum stock per material (and an optional target); the list goes to the guild by
 -- addon message and only a verified officer's list counts (Trust.lua: sender and rank from the roster). Members pledge
 -- donations ("Spenden zusagen"); pledges reach every client and expire after some days. Shortfalls (the last guild bank count
--- against the needs) feed the Bank page, a chat/Discord text and the BQ and BP export lines. Addon messages, not a pasted block,
+-- against the needs) feed the Bank page and a chat/Discord text. Addon messages, not a pasted block,
 -- because needs change often and members must see them without anybody pasting.
 -- Messages (Comm.lua checks their fields):
 -- GN <rev> <part> <parts> <set by> <id:min:target,...|->  an officer's list, in parts of 8
@@ -441,17 +441,5 @@ function ns.BankNeedText()
     if not any then lines[#lines + 1] = L["Es fehlt nichts."] end
     lines[#lines + 1] = L["Spenden bitte in die Gildenbank. Zusagen im Addon: /amisia > Gildenbank > Bedarf."]
     return table.concat(lines, "\n")
-end
-
-function ns.BankNeedsPending()
-    if not DB then return false end
-    local mark = DB.exportedNeeds or 0
-    if (needs().rev or 0) > mark and (next(needs().list) ~= nil or mark > 0) then return true end
-    for _, p in ipairs(DB.bankPledges) do if (p.t or 0) > mark then return true end end
-    return false
-end
-
-function ns.MarkBankNeedsExported()
-    if DB then DB.exportedNeeds = math.max(now(), needs().rev or 0) end
 end
 end)

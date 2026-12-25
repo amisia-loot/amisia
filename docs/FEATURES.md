@@ -125,6 +125,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du das Modul wieder einschaltest und neu lädst, dann sind Einkaufsliste, bekannte Rezepte und Hersteller der Gilde wieder da.
 - Notiz: Spec `docs/specs/2026-12-25-modul-berufe.md`, DECISIONS D-281. An ab Werk. Neuer Ordner `Amisia_Professions`: am PC einmal die Verknüpfung anlegen und WoW ganz neu starten.
 
+### F-371 Ohne Website: Export und Einfügen entfernt, Punkte und Twinks im Spiel
+- Version: 2.170.0
+- Status: gebaut
+- Prüfung: Wenn du als Offizier den Reiter Raid öffnest, dann gibt es keine Seite Export mehr; unter Ausrüstung, Ausrüstungsplaner fehlen "Gilde" und "Für die Website", unter Punkte fehlt "Einfügen".
+- Prüfung: Wenn vorher Raids, Vergaben, Loot-Prio oder Punkte gespeichert waren, dann sind sie nach dem Update alle noch da.
+- Prüfung: Wenn du nach einem Raid die Aufnahme beendest, dann kommt keine Erinnerung an die Website mehr.
+- Prüfung: Wenn mit DKP oder EPGP mehr Raids da sind, als "Raids aufbewahren" erlaubt, dann verschwindet der älteste aus dem Raid-Archiv, und kein Punktestand ändert sich; in der Geschichte des Spielers steht "Übertrag aus älteren Raids".
+- Notiz: DECISIONS D-282.
+
 ### F-369 Auktionshaus: fehlende Materialien mit Preisen
 - Version: 2.169.0
 - Status: gebaut
@@ -847,7 +856,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du es danach wieder anhakst und einloggst, dann sind Planer-Ziele, Routen, Bestzeiten und deren Einstellungen unverändert da.
 - Prüfung: Wenn du "Amisia: Raid" abhakst, dann laufen Planer, Dungeons und Karte ohne Lua-Fehler, und im Raid zeichnet Amisia nichts auf.
 - Prüfung: Wenn du in den Einstellungen (Allgemein, Module) ein Modul ausschaltest und "Neu laden" klickst, dann ist es danach in der AddOn-Liste abgehakt, und `/amisia module` zeigt es als "aus".
-- Prüfung: Wenn du auf TBC Anniversary einloggst, dann lädt der Raid-Teil wie bisher, "Ausrüstung & Dungeons" fehlt ohne Fehler, und ein Text ohne Block der Website auf der Seite Punkte unter "Einfügen" meldet "Kein Block der Website erkannt." statt eines Lua-Fehlers.
+- Prüfung: Wenn du auf TBC Anniversary einloggst, dann lädt der Raid-Teil wie bisher, "Ausrüstung & Dungeons" fehlt ohne Fehler.
 - Notiz: Spec `docs/specs/2026-11-14-module.md`; erst nach F-199. Am PC einmal neue Verknüpfungen (Skript kommt mit).
 - Notiz: Schritt 1 von 3 (D-130): noch ein Ordner; die Aufnahme liegt in `Raid/Record.lua`, Kern und Module rufen sich nur geprüft auf (`tools/modules.py`, `tools/tests/test_module_deps.py`, `tests/test_without_raid.lua`, `tests/test_without_gear.lua`).
 - Notiz: Schritt 2 von 3 (D-130): drei Ordner und Addons `Amisia/`, `Amisia_Raid/`, `Amisia_Gear/` mit eigenen TOCs, ein Namensraum über `Module.lua`, die Inhalte laufen erst, wenn alle Module geladen sind (D-128); Release-Ordner mit drei Unterordnern. Noch nicht released.
@@ -1634,7 +1643,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.32.0
 - Status: gebaut
 - Prüfung: Wenn du vor dem Update eine der umgezogenen Einstellungen geändert hattest (z. B. "Plus-Eins in der Roll-Reihenfolge" an oder "Gewichtung" auf Hardcore), dann steht sie nach dem Update am neuen Ort unverändert.
-- Prüfung: Wenn du in der Offiziersansicht die Einstellungen öffnest, dann gibt es die Abschnitte "Wer braucht das?", "Ersatzbank", "Discord-Text" und "Gildenwünsche", aber keinen Abschnitt "Ausrüstung" mehr; "Gewichtung" und "Upgrade-Punkt in der Tabelle" stehen unter "Ausrüstung und Wünsche".
+- Prüfung: Wenn du in der Offiziersansicht die Einstellungen öffnest, dann gibt es die Abschnitte "Wer braucht das?", "Ersatzbank" und "Discord-Text", aber keinen Abschnitt "Ausrüstung" mehr; "Gewichtung" und "Upgrade-Punkt in der Tabelle" stehen unter "Ausrüstung und Wünsche".
 - Prüfung: Wenn du `/amisia einstellungen ersatzbank` eingibst, dann öffnet sich der Abschnitt "Ersatzbank".
 - Prüfung: Wenn du unter "Sync und Version" nachsiehst, dann stehen dort nur noch Sync- und Versionsschalter; "Roll-Runden" hat die Plus-Eins-Einstellungen.
 - Notiz: Spec `docs/specs/2026-10-13-einstellungen-abschnitte.md`, Migrationsschritt 2 (D-48).
@@ -1812,6 +1821,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du danach noch einmal exportierst, dann steht "Nichts Neues seit dem letzten Export ...".
 - Prüfung: Wenn als Offizier eine Aufnahme endet und ein Raid noch nicht exportiert ist, dann meldet der Chat "1 Raid ist noch nicht auf der Website. Seite Export oder /amisia export." (abschaltbar unter Aufnahme, "An nicht exportierte Raids erinnern").
 - Prüfung: Wenn du die Seite Export (Reiter Raid, neben Raid-Archiv) öffnest, bevor du exportiert hast, dann steht im Feld "Noch kein Exporttext" mit einer Erklärung, und der Knopf zeigt "Angekreuzte (N)" mit der Zahl der im Raid-Archiv angekreuzten Raids.
+- Notiz: entfernt in 2.170.0 (D-282).
 
 ### F-018 Loot-Ansage durch die Lootleitung
 - Version: 1.6.0
@@ -1899,9 +1909,9 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du `/amisia mats weg <Link>` eingibst, dann ist das Material aus der Liste und wird nicht wieder gelernt; `/amisia mats add <Link>` holt es zurück.
 
 ### F-028 Twinks zählen für ihren Main
-- Version: 2.4.0
+- Version: 2.170.0
 - Status: gebaut
-- Prüfung: Wenn du auf der Website im Reiter Roster "Copy for the addon" kopierst und es im Addon auf der Seite Ausrüstung, Gilde bei "Importieren" einfügst, dann meldet der Chat "N Twinks übernommen".
+- Prüfung: Wenn du als Offizier `/amisia twinks <Twink> = <Main>` eingibst, dann sagt der Chat "<Twink> ist ein Twink von <Main>."; `/amisia twinks löschen <Twink>` nimmt ihn wieder heraus.
 - Prüfung: Wenn du danach `/amisia twinks <Twinkname>` eingibst, dann nennt der Chat seinen Main.
 - Prüfung: Wenn ein Twink im Raid ist, dann steht er auf der Seite Raid-Archiv als "(Twink von <Main>)", und Plus-Eins und Statistik zählen für den Main.
 
@@ -1911,7 +1921,6 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du als Offizier `/amisia prio <Item-Link>` eingibst, dann öffnet sich der Dialog "Loot-Prio", in dem du Spieler in eine Reihenfolge bringst und eine Notiz schreibst.
 - Prüfung: Wenn ein Item eine Prio hat, dann zeigt sein Tooltip "Prio: ...".
 - Prüfung: Wenn du im Dialog "Loot-Prio" eines Items mit Prio "Leeren" klickst, dann schließt sich der Dialog sofort, der Chat sagt "Loot-Prio von <Item> geleert." und der Tooltip zeigt keine Prio mehr; `/amisia prio <Item-Link> löschen` tut dasselbe ohne Dialog.
-- Prüfung: Wenn du auf der Website im Reiter Loot Council "Copy for the addon" kopierst und im Addon importierst, dann meldet der Chat "N Items mit Prio übernommen".
 
 ### F-030 Statistik und Ruhmeshalle
 - Version: 2.10.0
@@ -1928,14 +1937,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du im Raid-Log die Würfe öffnest und "Dungeons" wählst, dann stehen dort die Würfe der Dungeon-Läufe.
 
 ### F-032 DKP und EPGP
-- Version: 2.57.0
+- Version: 2.170.0
 - Status: gebaut
 - Braucht: Raid
-- Prüfung: Wenn die Website (Reiter Points) DKP oder EPGP einstellt und du "Copy for the addon" auf der Seite Punkte bei "Einfügen" einfügst, dann zeigt die Seite Punkte den Stand jedes Spielers und "Website vom <Datum>".
+- Prüfung: Wenn du als Offizier unter Einstellungen, Punkte (DKP/EPGP) "DKP" wählst und einen Raid aufnimmst, dann zeigt die Seite Punkte den Stand jedes Spielers; ein Klick auf einen Namen zeigt, woraus er besteht.
 - Prüfung: Wenn du `/amisia punkte` eingibst, dann nennt der Chat deinen Punktestand; flüstert dir ein Raider von einem verbundenen Realm `!dkp`, dann antwortet Amisia ihm mit seinen Punkten.
-- Prüfung: Wenn du als Offizier auf der Seite Punkte bei "Einfügen" den roten Knopf "Punkte entfernen" klickst, dann fragt ein Fenster "Punktestand entfernen?" (mit der Zahl der Korrekturen, die noch nicht auf der Website sind); "Abbrechen" ändert nichts, "Entfernen" löscht den Stand und der Chat sagt "Punktestand entfernt. Einfügen holt ihn von der Website zurück."; `/amisia punkte löschen` fragt genauso, als Raider gibt es den Knopf nicht.
-- Prüfung: Wenn du als Offizier `/amisia korrektur <Name> +10 <Grund>` eingibst, dann steht die Korrektur auf der Seite Punkte und geht mit dem nächsten Export an die Website.
-- Prüfung: Wenn ein Raid mit Punkten läuft und ein Item verteilt wird, dann bieten die Raider (offen oder verdeckt) bzw. würfeln nach PR, und ein laufender Raid behält sein System, auch wenn die Website umstellt.
+- Prüfung: Wenn du als Offizier auf der Seite Punkte oben rechts "Punkte entfernen" klickst, dann fragt ein Fenster "Punktestand entfernen?"; "Abbrechen" ändert nichts, "Entfernen" löscht Korrekturen und Übertrag, die gespeicherten Raids zählen weiter.
+- Prüfung: Wenn du als Offizier `/amisia korrektur <Name> +10 <Grund>` eingibst, dann steht die Korrektur auf der Seite Punkte.
+- Prüfung: Wenn ein Raid mit Punkten läuft und ein Item verteilt wird, dann bieten die Raider (offen oder verdeckt) bzw. würfeln nach PR, und ein laufender Raid behält sein System, auch wenn du das Lootsystem umstellst.
 
 ### F-073 Vergabe-Verlauf im Tooltip und im Roll-Fenster
 - Version: 2.15.0
@@ -2396,7 +2405,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 ### F-099 Raid-IDs von Mains und Twinks
 - Version: 2.29.0
 - Status: gebaut
-- Prüfung: Wenn Vulo Pala eine Raid- oder Dungeon-ID hat (einen Boss getötet) und du danach als Vulo Hunt einloggst und auf der Seite "Raid-Check" "Raid-IDs" wählst, dann steht oben die Instanz (z. B. "Geschmolzener Kern: 1 frei · 1 gesperrt · N unbekannt"), Vulo Pala rot "gesperrt (4/10, Reset Mi 05:00)" und Vulo Hunt grün "frei"; mit der Twink-Liste der Website steht Vulo Pala eingerückt unter Vulo Hunt, und die Maus auf Vulo Pala nennt "Freie Twinks: Vulo Hunt".
+- Prüfung: Wenn Vulo Pala eine Raid- oder Dungeon-ID hat (einen Boss getötet) und du danach als Vulo Hunt einloggst und auf der Seite "Raid-Check" "Raid-IDs" wählst, dann steht oben die Instanz (z. B. "Geschmolzener Kern: 1 frei · 1 gesperrt · N unbekannt"), Vulo Pala rot "gesperrt (4/10, Reset Mi 05:00)" und Vulo Hunt grün "frei"; steht Vulo Pala in der Twink-Liste, dann steht Vulo Pala eingerückt unter Vulo Hunt, und die Maus auf Vulo Pala nennt "Freie Twinks: Vulo Hunt".
 - Prüfung: Wenn der Reset der ID vorbei ist, dann steht Vulo Pala wieder grün "frei" (spätestens nach dem nächsten Login).
 - Prüfung: Wenn du "nur frei" oder "nur Stufe 60" anklickst, dann verschwinden die gesperrten Namen bzw. Vulo Pala (Stufe unter 60); "Raid-IDs abfragen" sagt im Chat "Raid-IDs: die Gilde ist gefragt, ..." und ist danach 5 Minuten grau.
 - Prüfung: Wenn du auf der Seite Aufstellung eine Liste mit Vulo Pala und Vulo Hunt hast, dann steht neben "Abgleich"/"Planer" die Auswahl "ID: <Instanz>" und in der Spalte "ID" bei Vulo Pala ein rotes, bei Vulo Hunt ein grünes "ID"; "Raid-ID: aus" nimmt die Zeichen weg.
@@ -2696,6 +2705,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du als Offizier `/amisia wuensche` eingibst, dann öffnet sich die Seite Ausrüstung bei Gilde mit dem Feld zum Einfügen; der Text aus dem Reiter Wishlist ("Copy for the addon") meldet "N Wünsche übernommen".
 - Prüfung: Wenn ein Item gewünscht ist, dann zeigt sein Tooltip, wer es sich wünscht; die Würfelordnung ändert sich nicht.
+- Notiz: entfernt in 2.170.0 (D-282): die Liste kam nur von der Website; "Wer braucht das?" zeigt die Wünsche der Raider weiter.
 
 ### F-035 Wer kann was herstellen (Rezept-Austausch)
 - Version: 2.10.0
@@ -2715,7 +2725,6 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Braucht: Gruppe
 - Prüfung: Wenn du in einem Dungeon die Leiche eines Bosses plünderst, dann zählt `/amisia drops` einen Kill mehr ("N Kills (N eigene, N gehörte) ...").
 - Prüfung: Wenn ein anderes Gildenmitglied mit Amisia Kills hat, dann kommen sie außerhalb von Instanzen als "gehörte" Kills an, ohne Spielernamen.
-- Prüfung: Wenn du `/amisia drops export` eingibst und den Text im Reiter Import der Website einfügst, dann zeigt der Reiter Loot Tables die beobachteten Drops mit der Zahl der Kills.
 
 ### F-037 Quellen-Austausch in der Gilde
 - Version: 2.9.2
@@ -3290,12 +3299,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn nach einem Datenbau (`python3 tools/build.py data`) und dem Push der Reiter Loot Tables geöffnet wird, dann zeigt er die Kills, deren Beute du selbst geöffnet hast, ohne dass du "Drops für die Website" kopiert und eingefügt hast; in der Gilde gehörte Kills zeigt nur das Addon (D-153).
 - Prüfung: Wenn du danach denselben Text "Drops für die Website" im Reiter Import einfügst, dann sagt das Feld "(0 new, n already on the site from the data build)", und nach "Add the kills" bleiben die Zahlen in Loot Tables gleich.
 - Notiz: Spec `docs/specs/2026-11-13-drops-website.md`; DECISIONS D-119. Live mit dem Push eines Datenbaus, nicht mit einem Addon-Release. Die Datei `Amisia-Website/data/drops-forever.js` ist öffentlich und trägt keine Namen von Spielern, Gilde oder Realm.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-057 Loot Log und Vergaben auf der Website
 - Version: 1.1.0
 - Status: gebaut
 - Prüfung: Wenn du auf der Website den Reiter Loot Log öffnest, dann stehen dort alle Vergaben mit Raider, Item, Boss und Datum, Items mit Wowhead-Link.
 - Prüfung: Wenn du als Editor angemeldet "Add award" nutzt und "Save changes" klickst, dann steht die Vergabe nach einem Neuladen noch da.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-058 Anmeldung, Editoren und Versionen
 - Version: 1.1.0
@@ -3303,6 +3314,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du auf der Website "Sign in with Discord" klickst, dann bist du angemeldet, und als Editor erscheinen die Reiter Import und Settings.
 - Prüfung: Wenn du in Settings eine frühere Version wiederherstellst ("Restore"), dann zeigt die Seite den alten Stand, und "Discard" verwirft ungespeicherte Änderungen.
 - Prüfung: Wenn du nicht angemeldet bist, dann siehst du alles, kannst aber nichts ändern, und nirgends steht eine E-Mail-Adresse.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-059 Import der Addon-Exporte
 - Version: 1.5.0
@@ -3310,6 +3322,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du im Reiter Import den Export des Addons einfügst und "Preview import" klickst, dann zeigt die Vorschau Raider, Kills, Vergaben, Ersatzbank und Verspätungen.
 - Prüfung: Wenn du denselben Export zweimal einfügst, dann kommt nichts doppelt hinein.
 - Prüfung: Wenn du einen Loot-Export eines anderen Addons einfügst, dann liest die Seite ihn ebenfalls.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-060 Nights und Attendance
 - Version: 1.1.0
@@ -3317,12 +3330,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du den Reiter Nights öffnest, dann steht jede Raidnacht mit Raidern und Loot; ein Start vor 06:00 zählt zur Nacht davor.
 - Prüfung: Wenn du den Reiter Attendance öffnest, dann zeigt er, wer an welcher Nacht da war, mit Quote; die Ersatzbank zählt nach Settings "Bench counts as".
 - Prüfung: Wenn eine Nacht nicht zählen soll (nur Trash), dann steht sie unter Nights mit "(not counted for attendance)" und zählt nicht in die Quoten.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-061 Armory und Slot Coverage
 - Version: 1.1.0
 - Status: gebaut
 - Prüfung: Wenn du den Reiter Armory öffnest, dann siehst du die Raider mit ihrem Loot; ein Klick auf einen Raider zeigt seine Items.
 - Prüfung: Wenn du den Reiter Slot Coverage öffnest, dann zeigt eine Tabelle, welcher Raider in welchem Slot schon Raid-Loot hat.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-062 Wishlist
 - Version: 1.8.0
@@ -3330,29 +3345,34 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du angemeldet im Reiter Wishlist ein Item mit "Add to wishlist" wünschst, dann steht es mit Priorität 1 bis 3 und Notiz in der Liste, und der Loot Log zeigt beim Boss den Bedarf.
 - Prüfung: Wenn du die Wunschliste des Addons (Seite Ausrüstung, Wunschliste, "Für die Website") bei "Paste from the addon" einfügst, dann kommen die Wünsche dazu.
 - Prüfung: Wenn der Raider das Item bekommen hat, dann gilt der Wunsch als erfüllt.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-063 Loot Tables aus beobachteten Drops
 - Version: 2.3.0
 - Status: gebaut
 - Prüfung: Wenn du den Reiter Loot Tables öffnest, dann zeigt er je Dungeon und Boss die Items mit Dropchance aus den Kills der Gilde ("N Kills").
 - Prüfung: Wenn du einen Drop-Export des Addons importierst, dann steigen die Zahlen der Kills.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-064 Roster mit Twinks
 - Version: 2.4.0
 - Status: gebaut
 - Prüfung: Wenn du im Reiter Roster einen Twink mit seinem Main verknüpfst, dann zählen Loot, Attendance und Stats für den Main; "Unlink" löst es wieder.
 - Prüfung: Wenn du "Copy for the addon" klickst, dann kopiert die Seite die Twink-Liste für das Addon (siehe F-028).
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-065 Loot Council
 - Version: 2.10.0
 - Status: gebaut
 - Prüfung: Wenn du als Editor im Reiter Loot Council einem Item eine Reihenfolge von Spielern und eine Notiz gibst und speicherst, dann steht die Prio dort für alle.
 - Prüfung: Wenn du "Copy for the addon" klickst und im Addon importierst, dann zeigt der Item-Tooltip im Spiel dieselbe Prio (siehe F-029).
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-066 Stats und Hall of Fame
 - Version: 2.10.0
 - Status: gebaut
 - Prüfung: Wenn du den Reiter Stats öffnest, dann zeigt er pro Spieler Items, Raids und Teilnahme (Twinks beim Main) und die Hall of Fame.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-067 Points (DKP/EPGP) auf der Website
 - Version: 2.11.0
@@ -3360,21 +3380,25 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du als Editor im Reiter Points DKP oder EPGP einstellst, dann zeigt er den Stand jedes Spielers; "Apply correction" bucht eine Korrektur mit Grund, "Apply the decay" den Verfall.
 - Prüfung: Wenn du einen Addon-Export mit Punkten importierst, dann kommen die neuen Buchungen dazu, ohne alte doppelt.
 - Prüfung: Wenn du "Copy for the addon" klickst und es im Addon auf der Seite Punkte einfügst, dann zeigt das Addon denselben Stand (siehe F-032).
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-068 Crafting
 - Version: 1.1.0
 - Status: gebaut
 - Prüfung: Wenn du den Reiter Crafting öffnest, dann stehen die raidwürdigen Rezepte mit den Raidern, die sie herstellen können.
 - Prüfung: Wenn du angemeldet "I can craft this" klickst und "Save professions", dann stehst du als Hersteller beim Rezept.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-069 Mats: Materialanfragen und Bestand
 - Version: 1.1.0
 - Status: gebaut
 - Prüfung: Wenn du angemeldet im Reiter Mats eine Anfrage stellst ("Send request"), dann sehen die Editoren sie und können "Handed out" oder "Decline" wählen.
 - Prüfung: Wenn das Addon eine Gildenbank-Zählung exportiert hat und du sie importierst, dann zeigt Mats den Bestand vom Zähltag.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).
 
 ### F-070 TBC-Archiv
 - Version: 2.0.0
 - Status: gebaut
 - Prüfung: Wenn du auf der Website "TBC archive" klickst, dann zeigt sie den TBC-Ledger mit dem Hinweis "You are looking at the TBC Anniversary archive. It is read-only." und nichts lässt sich ändern.
 - Prüfung: Wenn du "Back to Forever" klickst, dann bist du wieder beim Forever-Ledger.
+- Notiz: entfernt am 2026-12-21 mit der Website (D-251).

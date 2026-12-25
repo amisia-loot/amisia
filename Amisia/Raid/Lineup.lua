@@ -19,7 +19,7 @@ local MAX_SIGNUPS = 80      -- sign-ups per night (the absent included)
 local MAX_NIGHTS = 8        -- nights kept, the newest
 local MAX_OPTIONS = 5       -- names offered for an unclear sign-up
 local ALIAS_MAX = 300       -- remembered name fixes (shared with the soft-reserves)
-local OWN_GAME = ns.GAME   -- the site's blocks carry the game they are for (D-57)
+local OWN_GAME = ns.GAME   -- a block names the game it is for (D-57)
 local GROUP_SIZE = 5
 local SIZES = { [10] = true, [20] = true, [40] = true }
 local SAME_CLICK = 120      -- Amisia and the calendar within this many seconds: one click, Amisia counts
@@ -210,10 +210,10 @@ local function blankEntry(e, sec)
     return e
 end
 
--- Reads the block of the website or one written by hand:
+-- Reads the block ns.LineupExport writes, or one written by hand:
 -- #AMISIA-RAID 1 forever <yyyy-mm-dd> [<title ...>]
 -- S <name with _> <T/H/M/R/-> [<class token or ->] [<B bench / ? maybe / ->] [<group 1-8 or ->]
--- #END   (the group pg is what ns.LineupExport writes; the site's blocks have none)
+-- #END   (lines before the head are passed over)
 local function parseBlock(text)
     local res = { list = {}, skipped = 0, block = true }
     local head, read = false, 0
@@ -371,8 +371,7 @@ function ns.ParseLineup(text)
     if type(text) ~= "string" then return nil, L["Kein Name erkannt."] end
     local res, why
     if text:find("#AMISIA%-RAID") then
-        local blocks = ns.SiteBlocks and ns.SiteBlocks(text) or {}
-        res, why = parseBlock(blocks.raid or text)
+        res, why = parseBlock(text)
         if not res then return nil, why end
     elseif ns.CalBot and ns.CalBot.Looks(text) then
         local data, reason = ns.CalBot.Read(text)
@@ -946,11 +945,6 @@ function ns.SetLineupText(text, night)
     local line = summary({ unpack(list, 1, pasted) }, res.over or 0, k.guild)
     changed()
     return night, line
-end
-
-function ns.LineupImport(blockText)
-    if not ns.LineupAllowed() then return nil, L["Die Aufstellung ist nur für Offiziere."] end
-    return ns.SetLineupText(blockText)
 end
 
 function ns.LineupRematch(night)

@@ -35,7 +35,7 @@ end
 
 local function choice(e) return e and e.win and type(e.by) == "table" and e.by[e.win] or nil end
 
--- The kind an award shows and the site gets: its own, for group loot MS (need) or OS (the rest); second: true for group loot that counts nowhere.
+-- The kind an award shows: its own, for group loot MS (need) or OS (the rest); second: true for group loot that counts nowhere.
 function ns.AwardKind(s, a)
     local kind = a.kind or "-"
     if kind ~= "-" or not ns.GroupAward(a) or (a.to ~= nil and a.to ~= "player") then return kind, false end

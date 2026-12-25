@@ -272,7 +272,7 @@ local function headMenu()
     if ns.MayOfficerView() then
         menu[#menu + 1] =
             { ns.IsOfficerView() and L["Zur Raider-Ansicht"] or L["Zur Offiziersansicht"], function() ns.ToggleView() end,
-              tip = L["Ein Klick zeigt die andere Ansicht: Raider sehen ihre Seiten, Offiziere auch Rolls, Punkte, das Raid-Archiv und den Export. Für die Gilde bist du dadurch kein Offizier; Rechte prüft Amisia am Rang. Die Ansicht nach Rang (Automatisch) stellst du unter Einstellungen, Oberfläche ein."] }
+              tip = L["Ein Klick zeigt die andere Ansicht: Raider sehen ihre Seiten, Offiziere auch Rolls, Punkte und das Raid-Archiv. Für die Gilde bist du dadurch kein Offizier; Rechte prüft Amisia am Rang. Die Ansicht nach Rang (Automatisch) stellst du unter Einstellungen, Oberfläche ein."] }
     end
     -- the pull and the break timer (F-164): start, or cancel while one runs
     for _, e in ipairs(ns.PullTimerMenu and ns.PullTimerMenu(menuBtn) or {}) do menu[#menu + 1] = e end
@@ -1442,11 +1442,6 @@ end
 
 function ns.ToggleMain()
     if F and F:IsShown() then F:Hide() else ns.ShowPage(startPage()) end
-end
-
--- The old entry point: /amisia export and the minimap called it with the newest session.
-function ns.Toggle(exportLatest)
-    if exportLatest and ns.ShowExport then ns.ShowExport(true) else ns.ToggleMain() end
 end
 
 ns.Listen("SETTING", function() ns.RefreshSoon() end)

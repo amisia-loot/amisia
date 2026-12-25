@@ -85,14 +85,6 @@ local setText = shown(NS.PageFrame("settings"))
 assert(has(setText, "Interface") and has(setText, "Recording"), setText)
 assert(not german(setText), "no German on the settings page:\n" .. setText)
 
--- export: the messages and the page
-NS.ShowExport(false)
-assert(lastMsg() == "|cffe2b857Amisia:|r No raids and no guild bank count to export yet." , lastMsg())
-local ex = NS.PageFrame("export")
-assert(ex.newBtn:GetText() == "New and changed" and ex.selBtn:GetText() == "Ticked (0)", ex.newBtn:GetText())
-assert(ex.hint:GetText() == "Ctrl+A, Ctrl+C, paste in the Import tab.", ex.hint:GetText())
-assert(not german(shown(ex)), shown(ex))
-
 -- guild bank: the page and its card, the date the English way
 NS.MATS[12345], NS.MAT_ORDER[1] = "Testerz", 12345
 NS.ShowPage("bank")
@@ -145,7 +137,6 @@ NS.ShowPage("tools")
 local tl = NS.PageFrame("tools")
 assert(tl and tl.rows[1].name:GetText() == "Gear" and tl.rows[4].name:GetText() == "Collector", tl and tl.rows[1].name:GetText())
 assert(tl.rowByKey.collect.state:GetText() == "On: 2 items with a source wait to be taken over." or has(tl.rowByKey.collect.state:GetText(), "On:"), tl.rowByKey.collect.state:GetText())
-assert(tl.drops.web:GetText() == "Drops for the website", tl.drops.web:GetText())
 assert(has(tl.drops.state:GetText(), "No kills yet."), tl.drops.state:GetText())
 assert(not german(shown(tl)), shown(tl))
 NS.Reset("ui.expert")

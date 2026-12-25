@@ -100,7 +100,7 @@ local row = Lay.row
 for _, view in ipairs({ "officer", "raider" }) do
     NS.Set("ui.view", view)
     NS.ShowGear("goals")
-    row(view .. " head", f.spec, f.views.goals, f.views.here, f.views.wish, f.views.guild, f.open)
+    row(view .. " head", f.spec, f.views.goals, f.views.here, f.views.wish, f.open)
     row(view .. " sources", f.src.Q, f.src.D, f.src.C, f.src.V, f.src.W, f.src.A, f.src.P)
     -- the goals end 12 px before the edge, their bar inside the page
     local gl = f.goals.list
@@ -108,9 +108,8 @@ for _, view in ipairs({ "officer", "raider" }) do
     Lay.inside(view .. " goal list bar", gl.bar)
     local _, gr = Lay.span(gl.rows[1].gain)
     assert(gr <= 590, "the gain ends in the row: " .. gr)
-    assert(f.views.guild:IsShown() == (view == "officer"), "the guild view for officers only, without a list")
 end
--- a long wishlist: the tab grows with its count and the guild tab moves along
+-- a long wishlist: the tab grows with its count 
 local wishes = NS.BisChar().wish
 for id = 900001, 900120 do wishes[id] = 1 end
 NS.Set("ui.view", "officer")
@@ -118,7 +117,7 @@ NS.ShowGear("goals")
 local wishChip = f.views.wish
 assert(wishChip.isTab and wishChip.label:GetText() == "Wunschliste (120)"
     and wishChip:GetWidth() >= wishChip.label:GetStringWidth() + 2 * NS.Theme.TAB_PAD, "as wide as its label needs")
-row("long wishlist head", f.spec, f.views.goals, f.views.here, f.views.wish, f.views.guild, f.open)
+row("long wishlist head", f.spec, f.views.goals, f.views.here, f.views.wish, f.open)
 for id = 900001, 900120 do wishes[id] = nil end
 NS.Refresh()
 NS.Reset("ui.view")

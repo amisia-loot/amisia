@@ -1,7 +1,6 @@
--- Three small actions (2.27.4): "Punkte entfernen" on the points page's paste view and
+-- Three small actions (2.27.4): "Punkte entfernen" on the points page and
 -- /amisia punkte löschen (officers only, after the question, then a chat line); the loot prio
--- dialog's "Leeren" in one click (the same empty edit as "Leeren" + "Speichern": exported and shared
--- alike) and /amisia prio <Item-Link> löschen; "Im Kalender zeigen" in the raid calendar window
+-- dialog's "Leeren" in one click (the same empty edit as "Leeren" + "Speichern") and /amisia prio <Item-Link> löschen; "Im Kalender zeigen" in the raid calendar window
 -- (the main window's calendar page at the chosen date).
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
@@ -10,58 +9,54 @@ STUB.now = 1791400000
 ---------------------------------------------------------------------------
 -- Punkte entfernen
 ---------------------------------------------------------------------------
-local SITE = "#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 pub=1\nP Vuloo 120\nP Fraktur 80\n#END"
+local STAND = "dkp\nCFG raid=0 boss=0 time=0 bench=0 pub=1\nP Vuloo 120\nP Fraktur 80"
 NS.Set("ui.view", "officer")
-NS.ShowPoints("list")
+NS.ShowPage("points")
 local f = NS.PageFrame("points")
-assert(not f.clear:IsShown(), "not in the list view")
-NS.ShowPoints("paste")
-assert(f.clear:IsShown() and f.clear:GetText() == "Punkte entfernen", "the officer's button in the paste view")
+assert(f.clear:IsShown() and f.clear:GetText() == "Punkte entfernen", "the officer's button")
 assert(not f.clear:IsEnabled(), "nothing stored: disabled")
-assert(NS.SetPointsSite(SITE))
+assert(STUB.points(STAND))
 NS.Refresh()
 assert(f.clear:IsEnabled(), "a standing stored: enabled")
--- a correction the site does not have yet: the question counts it
 assert(NS.PointsAdjust("Fraktur", -5, "zu spät"))
 do
     local Lay = dofile(ADDON_DIR .. "/../tests/layout.lua")(f, 602, 478)
-    Lay.row("points paste row", f.import, f.clear)
+    Lay.row("points head", f.info, f.clear)
 end
 -- the click asks first; Abbrechen keeps everything
 f.clear:Click()
 local Q = AmisiaConfirmFrame
 assert(Q and Q:IsShown() and Q:GetTitleText():GetText() == "Punktestand entfernen?", "the question")
-assert(has(Q.text:GetText(), "Die Website behält ihren Stand") and has(Q.text:GetText(), "Korrekturen, die noch nicht auf der Website sind: 1"),
+assert(has(Q.text:GetText(), "alle Korrekturen und den Übertrag"),
     Q.text:GetText())
 assert(Q.ok:GetText() == "Entfernen")
-assert(NS.PointsInfo() ~= nil, "nothing gone before the answer")
+assert(NS.PointsStored(), "nothing gone before the answer")
 Q.cancel:Click()
-assert(not Q:IsShown() and NS.PointsInfo() ~= nil and NS.PointsStored(), "Abbrechen keeps the standing")
+assert(not Q:IsShown() and NS.PointsStored(), "Abbrechen keeps the standing")
 -- Entfernen removes it, the chat says so
 STUB.messages = {}
 f.clear:Click()
 Q.ok:Click()
-assert(NS.PointsInfo() == nil and not NS.PointsStored() and AmisiaDB.points == nil, "removed")
+assert(not NS.PointsStored() and AmisiaDB.points == nil, "removed")
 assert(has(lastMsg(), "Punktestand entfernt"), lastMsg())
 assert(not f.clear:IsEnabled(), "nothing left: disabled again")
 -- the command: the same question
-assert(NS.SetPointsSite(SITE))
+assert(STUB.points(STAND))
 STUB.messages = {}
 NS.Dispatch("punkte löschen")
-assert(Q:IsShown() and NS.PointsInfo() ~= nil, "/amisia punkte löschen asks")
-assert(not has(Q.text:GetText(), "noch nicht auf der Website"), "no corrections waiting: not mentioned")
+assert(Q:IsShown() and NS.PointsStored(), "/amisia punkte löschen asks")
 Q.ok:Click()
-assert(NS.PointsInfo() == nil and has(lastMsg(), "Punktestand entfernt"), lastMsg())
+assert(not NS.PointsStored() and has(lastMsg(), "Punktestand entfernt"), lastMsg())
 NS.Dispatch("punkte löschen")
 assert(not Q:IsShown() and has(lastMsg(), "Kein Punktestand gespeichert"), lastMsg())
 -- officers only: a raider gets no button, the command refuses
-assert(NS.SetPointsSite(SITE))
+assert(STUB.points(STAND))
 NS.Set("ui.view", "raider")
-NS.ShowPoints("paste")
+NS.ShowPage("points")
 assert(not f.clear:IsShown(), "no button for raiders")
 STUB.messages = {}
 NS.Dispatch("points clear")
-assert(not Q:IsShown() and NS.PointsInfo() ~= nil and has(lastMsg(), "nur Offiziere"), lastMsg())
+assert(not Q:IsShown() and NS.PointsStored() and has(lastMsg(), "nur Offiziere"), lastMsg())
 NS.Set("ui.view", "officer")
 NS.ClearPoints()
 
@@ -83,12 +78,9 @@ assert(not D:IsShown(), "closed at once")
 assert(NS.LootPrioOf(32235) == nil, "the prio is gone")
 assert(has(lastMsg(), "Loot-Prio von") and has(lastMsg(), "geleert"), lastMsg())
 assert(fired == 1, "the change goes out like any edit (LOOT_PRIO)")
--- the same edit as "Leeren" + "Speichern" of before: an empty edit, exported as an LC line
+-- the same edit as "Leeren" + "Speichern" of before: an empty edit
 local e = AmisiaDB.prio.edits[32235]
 assert(e and #e.prio == 0 and e.note == "", "an empty edit")
-local lc
-for _, l in ipairs(NS.LootPrioExportLines()) do if l:find("^LC 32235 ") then lc = l end end
-assert(lc and lc:find(" %-$"), "exported as cleared: " .. tostring(lc))
 do
     -- compared with the old way: empty fields and Speichern
     assert(NS.EditLootPrio(link2, "Anna", ""))
@@ -188,4 +180,4 @@ STUB.messages = {}
 AmisiaConfirmFrame.ok:Click()
 assert(NS.LootPrioInfo() == nil and has(lastMsg(), "Prioliste gelöscht."), lastMsg())
 SlashCmdList.AMISIA("prio löschen")
-assert(has(lastMsg(), "Keine Prioliste geladen"), "nothing to delete: " .. lastMsg())
+assert(has(lastMsg(), "Noch keine Loot-Prio"), "nothing to delete: " .. lastMsg())

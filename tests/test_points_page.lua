@@ -1,7 +1,7 @@
 -- The page "Punkte" (UI/Pages/Points.lua): hidden from raiders while the guild rolls, a hint for
--- officers; the website's text pasted under "Einfügen"; the DKP list (place, name, standing, alts),
+-- officers; the DKP list (place, name, standing, alts),
 -- the history of the chosen main, a correction with a reason; EPGP with EP, GP, PR and the minimum
--- EP; a raider's own row (the list when the site shows it); the layout at the main window's size.
+-- EP; a raider's own row (the list when the officers show it); the layout at the main window's size.
 local function has(s, part) return type(s) == "string" and s:find(part, 1, true) ~= nil end
 STUB.now = 1791400000
 STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Fraktur", class = "SHAMAN" }, { name = "Chorf", class = "WARRIOR" } }
@@ -11,22 +11,19 @@ NS.Set("ui.view", "raider")
 assert(not NS.Visible(NS.Panel("points")), "no page for raiders of a rolling guild")
 NS.Set("ui.view", "officer")
 assert(NS.Visible(NS.Panel("points")))
-NS.ShowPoints("list")
+NS.ShowPage("points")
 assert(NS.CurrentPage() == "points", "the page opens")
 local f = NS.PageFrame("points")
 assert(f.empty:IsShown() and has(f.empty.title:GetText(), "würfelt"), "the hint while the guild rolls")
 assert(not f.list:IsShown() and not f.book:IsShown())
 
--- the website's text under "Einfügen"
-f.view.paste:Click()
-assert(f.paste:IsShown() and f.import:IsShown() and not f.empty:IsShown())
-f.paste.box:SetText("#AMISIA-ALTS 1 forever 2026-10-08\nA Kimtwink Fraktur\n#END\n"
-    .. "#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=10 boss=5 time=0 bench=0 mode=bid min=10 step=5 decay=10 pub=0\n"
-    .. "P Vuloo 120\nP Fraktur 80\nP Chorf -15\n#END")
-f.import:Click()
-assert(has(f.result:GetText(), "3 Punktestände") and has(f.result:GetText(), "1 Twink"), f.result:GetText())
-assert(f.list:IsShown() and not f.paste:IsShown(), "back to the list")
-assert(has(f.info:GetText(), "DKP") and has(f.info:GetText(), "2026-10-08"), f.info:GetText())
+-- standings
+assert(f.clear:IsShown() and f.clear:GetText() == "Punkte entfernen" and not f.clear:IsEnabled(), "nothing stored: disabled")
+STUB.alts("Kimtwink Fraktur")
+STUB.points("dkp\nCFG raid=10 boss=5 time=0 bench=0 mode=bid min=10 step=5 pub=0\nP Vuloo 120\nP Fraktur 80\nP Chorf -15")
+NS.Refresh()
+assert(f.list:IsShown() and not f.empty:IsShown() and f.clear:IsEnabled())
+assert(has(f.info:GetText(), "DKP") and has(f.info:GetText(), "offen bieten"), f.info:GetText())
 
 -- the list
 local function shown()
@@ -48,7 +45,7 @@ assert(rows[1].sel:IsShown() and not rows[2].sel:IsShown() and not rows[3].sel:I
 -- the history of a main: a click on the row
 rows[2]:Click()
 assert(has(f.detail.fs:GetText(), "Fraktur: 80 DKP") and has(f.detail.fs:GetText(), "Twinks: Kimtwink"), f.detail.fs:GetText())
-assert(has(f.detail.fs:GetText(), "Stand der Website"))
+assert(has(f.detail.fs:GetText(), "Übertrag aus älteren Raids"))
 
 -- a correction: without a reason refused, with one booked
 f.who:SetValue("Fraktur")
@@ -66,18 +63,17 @@ assert(f.reason:GetText() == "" and f.amount:GetText() == "")
 -- layout
 do
     local Lay = dofile(ADDON_DIR .. "/../tests/layout.lua")(f, 602, 478)
-    Lay.row("points chips", f.view.list, f.view.paste)
+    Lay.row("points head", f.info, f.clear)
     local h = f.heads
     Lay.row("points heads", h.rank, h.name, h.a, h.b, h.pr, h.alts)
     Lay.row("points correction", f.adjLabel, f.who, f.amount, f.reason, f.book)
-    Lay.column("points parts", f.headFrame, f.list, f.detail, f.who, f.status)
+    Lay.column("points parts", f.info, f.headFrame, f.list, f.detail, f.who, f.status)
 end
 
 -- EPGP
-NS.ShowPoints("paste")
-f.paste.box:SetText("#AMISIA-PTS 1 forever 2026-10-08 epgp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 base=100 minep=50 pub=1\n"
-    .. "P Vuloo 500 100\nP Fraktur 300 50\nP Chorf 40 0\n#END")
-f.import:Click()
+AmisiaDB.points.adj = {}
+STUB.points("epgp\nCFG raid=0 boss=0 time=0 bench=0 base=100 minep=50 pub=1\nP Vuloo 500 100\nP Fraktur 300 50\nP Chorf 40 0")
+NS.Refresh()
 rows = shown()
 assert(f.heads.a:GetText() == "EP" and f.heads.b:GetText() == "GP" and f.heads.pr:GetText() == "PR")
 assert(rows[1].name:GetText() == "Vuloo" and rows[1].pr:GetText() == NS.PointsPRText(2.5), rows[1].pr:GetText())
@@ -95,19 +91,23 @@ do
     Lay.row("points correction epgp", f.adjLabel, f.who, f.amount, f.pool, f.reason, f.book)
 end
 
--- a raider: the list (pub=1), no correction, no history
+-- a raider: the shared list (all with pub, else the own row), no correction, no history, no "Punkte entfernen"
+local shared = NS.PointsSharedList
+local share = { sys = "epgp", from = "Fraktur", cfg = { pub = 1, base = 100, minep = 50 },
+    list = { vuloo = { name = "Vuloo", a = 500, b = 100 }, fraktur = { name = "Fraktur", a = 300, b = 50 }, chorf = { name = "Chorf", a = 40, b = 25 } } }
+NS.PointsSharedList = function() return share end
 NS.Set("ui.view", "raider")
-NS.ShowPoints("list")
+NS.ShowPage("points")
 rows = shown()
-assert(#rows == 3, "the site shows the list")
-assert(not f.book:IsShown() and not f.who:IsShown(), "no correction for raiders")
+assert(#rows == 3, "the officers show the list")
+assert(not f.book:IsShown() and not f.who:IsShown() and not f.clear:IsShown(), "no correction for raiders")
 rows[1]:Click()
-assert(has(f.detail.fs:GetText(), "Vuloo: EP 500") and not has(f.detail.fs:GetText(), "Stand der Website"), "the standing, no history: " .. f.detail.fs:GetText())
--- without pub: only the own row
-NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 epgp 1791300000\nCFG pub=0\nP Vuloo 500 100\nP Fraktur 300 50\n#END")
+assert(has(f.detail.fs:GetText(), "Vuloo: EP 500") and not has(f.detail.fs:GetText(), "Übertrag"), "the standing, no history: " .. f.detail.fs:GetText())
+share.cfg.pub = 0
 NS.Refresh()
 rows = shown()
-assert(#rows == 1 and rows[1].name:GetText() == "Vuloo")
+assert(#rows == 1 and rows[1].name:GetText() == "Vuloo", "only the own row")
+NS.PointsSharedList = shared
 
 -- the slash command opens the page
 NS.Set("ui.view", "officer")
@@ -118,7 +118,7 @@ assert(NS.CurrentPage() == "points")
 ---------------------------------------------------------------------------
 -- the page "Vergaben": the cost in the column of the plus-one, edited in the panel
 ---------------------------------------------------------------------------
-NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 pub=1\nP Vuloo 120\nP Fraktur 80\n#END")
+STUB.points("dkp\nCFG raid=0 boss=0 time=0 bench=0 pub=1\nP Vuloo 120\nP Fraktur 80")
 STUB.instance = { name = "Naxxramas", type = "raid", id = 533 }
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 local s = NS.Active()
@@ -135,11 +135,11 @@ row:Click()
 local E = O.edit
 assert(E.pts:IsShown() and E.pts:GetText() == "30" and E.ptsLabel:GetText() == "DKP")
 E.pts:SetFocus(); E.pts:SetText("45"); E.pts.scripts.OnEnterPressed(E.pts)
-assert(NS.AwardPoints(s, a.id).n == 45 and NS.PointsOf("Fraktur").a == 80 - 20 - 45, "the correction of before and the new cost")
+assert(NS.AwardPoints(s, a.id).n == 45 and NS.PointsOf("Fraktur").a == 80 - 45, "the new cost")
 do
     local Lay = dofile(ADDON_DIR .. "/../tests/layout.lua")(NS.PageFrame("awards"), 602, 478)
     Lay.row("award edit with cost", E.bank, E.de, E.del, E.ptsLabel, E.pts, E.status)
 end
 -- undo takes the award and its cost back
 NS.UndoAward()
-assert(NS.PointsOf("Fraktur").a == 60, "an award taken back costs nothing")
+assert(NS.PointsOf("Fraktur").a == 80, "an award taken back costs nothing")

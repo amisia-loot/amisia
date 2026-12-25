@@ -27,7 +27,6 @@ assert(d.k[hAdd] == nil, "the add looted first is not a kill")
 assert(d.k[hBoss] and d.k[hBoss].enc == 3012, "the boss corpse has the kill event")
 assert(d.npc[99001] == nil, "the add never keeps the boss's name")
 assert(d.npc[213450] == "Faldrim", "the boss is named after the event")
-assert(not NS.DropsExportText():find("DN 99001", 1, true), "no add in the export")
 assert(NS.DropsAdded() == 1, "one own new record: " .. NS.DropsAdded())
 
 ---------------------------------------------------------------------------

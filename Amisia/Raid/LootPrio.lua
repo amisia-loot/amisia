@@ -1,16 +1,13 @@
--- Loot council: per item an officers' note and ordered priority list, pasted from the site ("#AMISIA-LC" block, Alts.lua
--- ns.ImportSiteText) or edited in game (stays local, exported as "LC" lines). Newest entry wins. Shown in the roll window,
--- award dialog, loot announcement, tooltip and group roll frames. Shared by the sync keeper (Sync.lua): LV/LQ/LC, only from
--- a verified officer of the own guild in the own group, checked whole. AmisiaDB.prio = { site, edits, shared }. Pasted or
--- received text is untrusted. Wire format: docs/ARCHITECTURE.md.
+-- Loot council: per item an officers' note and ordered priority list, edited in game (D-282). Newest entry wins. Shown in the roll
+-- window, award dialog, loot announcement, tooltip and group roll frames. Shared by the sync keeper (Sync.lua): LV/LQ/LC, only
+-- from a verified officer of the own guild in the own group, checked whole. AmisiaDB.prio = { edits, shared }. Received text is
+-- untrusted. Wire format: docs/ARCHITECTURE.md.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local N_ = ns.N_
 local W, T = ns.W, ns.Theme
 
-local HEAD_FAIL = L["Das ist keine Prioliste der Amisia-Seite."]
-local MAX_LINES = 2000
 local MAX_LINE = 1000
 local NAME_MAX = 48
 local LABEL_MAX = 16
@@ -18,9 +15,6 @@ local NOTE_MAX = 80
 local MAX_ENTRIES = 10
 local MAX_ID = 9999999
 local MAX_SHARE = 120
--- The site's blocks carry the game they are for (D-57).
-local OWN_GAME = ns.GAME
-local GAME_NAMES = ns.GAME_NAMES
 local LV_EVERY = 240
 local LV_GAP = 10
 local LINE_MAX = 80
@@ -126,54 +120,6 @@ function ns.LootPrioText(list, numbered)
 end
 
 
-local function gameName(key) return GAME_NAMES[key] or stripCodes(tostring(key)):sub(1, 24) end
-
--- Reads "#AMISIA-LC 1 <game> <yyyy-mm-dd>", "C <itemID> <edited epoch> <token|-> [<note>]" lines, "#END". Returns
--- { game, date, list = { [id] = entry }, n, skipped } or nil and the reason. An item with neither prio nor note
--- stays as a cleared item (it overrides an older edit).
-function ns.ParseLootPrio(text)
-    if type(text) ~= "string" then return nil, HEAD_FAIL end
-    local res = { list = {}, n = 0, skipped = 0 }
-    local read, head = 0, false
-    for raw in text:gmatch("[^\r\n]+") do
-        local line = stripCodes(raw:sub(1, MAX_LINE)):match("^%s*(.-)%s*$")
-        if line ~= "" then
-            if not head then
-                line = line:gsub("^\239\187\191", "")
-                local ver, game, day = line:match("^#AMISIA%-LC%s+(%d+)%s+(%S+)%s+(%S+)")
-                if ver ~= "1" or not day or not day:match("^%d%d%d%d%-%d%d%-%d%d$") then return nil, HEAD_FAIL end
-                game = game:lower()
-                if game ~= OWN_GAME then
-                    return nil, L["Diese Prioliste ist für %s, du bist in %s."]:format(gameName(game), gameName(OWN_GAME))
-                end
-                res.game, res.date, head, read = game, day, true, 1
-            elseif line == "#END" then
-                break
-            elseif read >= MAX_LINES then
-                res.skipped = res.skipped + 1
-            else
-                read = read + 1
-                local id, at, tok, note = line:match("^C%s+(%d+)%s+(%d+)%s+(%S+)%s*(.-)$")
-                id, at = tonumber(id), tonumber(at)
-                local prio = tok and ns.ParsePrioToken(tok)
-                if not id or id < 1 or id > MAX_ID or not at or at > ns.ServerTime() + 86400 or not prio then
-                    res.skipped = res.skipped + 1
-                else
-                    local old = res.list[id]
-                    if not old then res.n = res.n + 1 end
-                    if not old or at >= old.at then
-                        res.list[id] = { at = at, note = ns.CleanNote(note, NOTE_MAX) or "", prio = prio }
-                    end
-                end
-            end
-        end
-    end
-    if not head then return nil, HEAD_FAIL end
-    if res.n == 0 then return nil, L["Die Prioliste ist leer."] end
-    return res
-end
-
-
 local function store(make)
     if not AmisiaDB then return nil end
     local p = AmisiaDB.prio
@@ -190,7 +136,7 @@ local function empty(e) return #e.prio == 0 and (e.note or "") == "" end
 
 local function officer() return ns.IsOfficerView() end
 
-local SOURCES = { "site", "shared", "edit" }
+local SOURCES = { "shared", "edit" }
 local function sourceList(p, src)
     if src == "edit" then return p.edits end
     local t = p[src]
@@ -251,20 +197,6 @@ local function fire()
     ns.Fire("LOOT_PRIO")
 end
 
-function ns.SetLootPrio(text)
-    local res, why = ns.ParseLootPrio(text)
-    if not res then return nil, why end
-    local p = store(true)
-    if not p then return nil, L["Amisia ist noch nicht geladen."] end
-    p.site = { game = res.game, date = res.date, at = time(), by = ns.UnitFullName("player"), n = res.n, list = res.list }
-    for id, e in pairs(p.edits) do
-        local s = res.list[id]
-        if s and s.at >= (tonumber(e.at) or 0) then p.edits[id] = nil end
-    end
-    fire()
-    return res
-end
-
 function ns.ClearLootPrio()
     if AmisiaDB then AmisiaDB.prio = nil end
     fire()
@@ -275,20 +207,12 @@ function ns.LootPrioInfo()
     if not p then return nil end
     local edits = 0
     for _ in pairs(p.edits) do edits = edits + 1 end
-    local site, shared = type(p.site) == "table" and p.site or nil, type(p.shared) == "table" and p.shared or nil
-    if not site and not shared and edits == 0 then return nil end
+    local shared = type(p.shared) == "table" and p.shared or nil
+    if not shared and edits == 0 then return nil end
     local sn = 0
     for _ in pairs(shared and shared.list or {}) do sn = sn + 1 end
-    return { date = site and site.date, n = site and tonumber(site.n) or 0, edits = edits, shared = sn, from = shared and shared.from }
+    return { edits = edits, shared = sn, from = shared and shared.from }
 end
-
-function ns.LootPrioPending()
-    local p = store()
-    local n = 0
-    for _ in pairs(p and p.edits or {}) do n = n + 1 end
-    return n
-end
-
 
 local function classOf(word)
     local f = ns.Fold(word)
@@ -376,22 +300,6 @@ function ns.ClearLootPrioItem(item)
     return putEdit(id, {}, "")
 end
 
-local function oneLine(text) return (tostring(text or ""):gsub("[%c|]", " ")) end
-
-function ns.LootPrioExportLines()
-    local p = store()
-    local ids, lines = {}, {}
-    for id in pairs(p and p.edits or {}) do ids[#ids + 1] = id end
-    table.sort(ids)
-    for _, id in ipairs(ids) do
-        local e = p.edits[id]
-        local note = (e.note or "") ~= "" and (" " .. oneLine(e.note)) or ""
-        lines[#lines + 1] = ("LC %d %d %s %s%s"):format(id, tonumber(e.at) or 0, ns.ExportName(e.by or "?"), ns.PrioTokenOf(e.prio), note)
-    end
-    return lines
-end
-
-
 function ns.LootPrioLine(item)
     local p = ns.LootPrioOf(item)
     if not p then return nil end
@@ -467,7 +375,7 @@ local function dialogSave()
     D:Hide()
 end
 
--- Clears an item's prio at once: an empty edit (ns.ClearLootPrioItem), exported and shared like any edit.
+-- Clears an item's prio at once: an empty edit (ns.ClearLootPrioItem), shared like any edit.
 local function itemLabel(id)
     local link = C_Item and C_Item.GetItemInfo and select(2, C_Item.GetItemInfo(id))
     return link or ("Item " .. id)
@@ -510,7 +418,7 @@ local function buildDialog()
     D.save:SetPoint("BOTTOMLEFT", PAD, 12)
     -- one click: the item's prio goes at once (the same empty edit "Leeren" and "Speichern" made)
     D.clear = W.Link(D, L["Leeren"], function() dialogClear() end)
-    W.Tooltip(D.clear, L["Leeren"], L["Löscht die Prio dieses Items sofort (auch die der Website und des Raids)."])
+    W.Tooltip(D.clear, L["Leeren"], L["Löscht die Prio dieses Items sofort (auch die des Raids)."])
     W.FitChip(D.clear, 80)
     D.clear:SetPoint("LEFT", D.save, "RIGHT", 6, 0)
     D.cancel = W.Button(D, L["Abbrechen"], 86, function() D:Hide() end)
@@ -737,11 +645,11 @@ function ns.AskClearLootPrio()
     end
     local info = ns.LootPrioInfo and ns.LootPrioInfo()
     if not info then
-        ns.msg(L["Keine Prioliste geladen. Auf der Website: Loot Council, Copy for the addon; im Spiel: /amisia wuensche."])
+        ns.msg(L["Noch keine Loot-Prio. /amisia prio [Item-Link] legt sie für ein Item fest."])
         return
     end
     return ns.W.Confirm(L["Prioliste löschen?"],
-        L["Amisia löscht die ganze Loot-Prio (%d Items) und die eigenen Änderungen daran. Die Website behält ihre Liste."]:format(info.n or 0),
+        L["Amisia löscht die ganze Loot-Prio (%d eigene Items, %d vom Raid)."]:format(info.edits, info.shared),
         L["Löschen##Knopf"], function()
             ns.ClearLootPrio()
             ns.msg(L["Prioliste gelöscht."])
@@ -756,7 +664,7 @@ ns.RegisterSettings{ key = "prio", label = L["Loot-Prio"], order = 25, group = "
     { key = "prio.share", type = "toggle", label = L["Loot-Prio im Raid teilen"], default = true,
       tip = L["Die Lootleitung schickt ihre Liste an alle Amisia-Clients im Raid. Angenommen wird sie nur von Offizieren der eigenen Gilde."] },
     { key = "prio.clear", type = "button", label = L["Prioliste löschen"], officer = true, run = function() ns.AskClearLootPrio() end,
-      tip = L["Löscht nach einer Rückfrage die ganze Loot-Prio und die eigenen Änderungen daran. Die Website behält ihre Liste."] },
+      tip = L["Löscht nach einer Rückfrage die ganze Loot-Prio."] },
 }}
 
 local CLEAR_WORD = { ["löschen"] = true, loeschen = true, clear = true }   -- l10n-ok: typed sub-words
@@ -790,9 +698,9 @@ ns.RegisterSlash("prio", { officer = true, args = L["[Item-Link|löschen]"], des
         end
         local info = ns.LootPrioInfo()
         if not info then
-            ns.msg(L["Keine Prioliste geladen. Auf der Website: Loot Council, Copy for the addon; im Spiel: /amisia wuensche."])
+            ns.msg(L["Noch keine Loot-Prio. /amisia prio [Item-Link] legt sie für ein Item fest."])
             return
         end
-        ns.msg(L["Prioliste vom %s: %d Items, %d eigene Änderungen, %d vom Raid."]:format(info.date or "-", info.n, info.edits, info.shared))
+        ns.msg(L["Loot-Prio: %d eigene Items, %d vom Raid."]:format(info.edits, info.shared))
     end })
 end)

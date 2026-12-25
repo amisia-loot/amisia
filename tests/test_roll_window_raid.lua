@@ -122,7 +122,7 @@ assert(not shown(FRAK), "a raider's forged round opens nothing")
 ---------------------------------------------------------------------------
 -- DKP: a bid from the window counts like a whispered !bid, with the same checks
 ---------------------------------------------------------------------------
-C(VULO, [[NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 mode=bid seal=0 min=10 step=5\nP Vulo_Sturmwind 100\nP Fraktur 80\nP Kim_Eisherz 60\nP Anna 40\n#END")]])
+C(VULO, [[STUB.points("dkp\nCFG raid=0 boss=0 time=0 bench=0 mode=bid seal=0 min=10 step=5\nP Vulo_Sturmwind 100\nP Fraktur 80\nP Kim_Eisherz 60\nP Anna 40")]])
 -- a new raid takes the system of now (a running raid keeps its own)
 local function newRaid()
     C(VULO, "STUB.instance = { name = 'Shattrath', type = 'none', id = 0 }; STUB.fire('PLAYER_ENTERING_WORLD')")
@@ -163,7 +163,7 @@ BUS.tick(6)
 ---------------------------------------------------------------------------
 -- EPGP need/greed: the buttons say the price and count like !need / !greed
 ---------------------------------------------------------------------------
-C(VULO, [[NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-09 epgp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 base=100 minep=0 scale=100 ref=66 os=50\nP Vulo_Sturmwind 500 100\nP Fraktur 400 100\nP Kim_Eisherz 300 100\nP Anna 200 100\n#END")]])
+C(VULO, [[STUB.points("epgp\nCFG raid=0 boss=0 time=0 bench=0 base=100 minep=0 scale=100 ref=66 os=50\nP Vulo_Sturmwind 500 100\nP Fraktur 400 100\nP Kim_Eisherz 300 100\nP Anna 200 100")]])
 newRaid()
 C(VULO, ("NS.StartRoll(%q, 30)"):format(LINK))
 BUS.tick(0.5)

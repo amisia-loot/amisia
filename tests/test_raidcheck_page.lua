@@ -126,7 +126,7 @@ local now = math.floor(STUB.now)
 AmisiaDB.raidcheck.own["Vulo Pala"] = { at = now, c = "PALADIN", l = 52, ids = { { m = 409, d = 9, r = now + 86400, k = 4, t = 10 } } }
 AmisiaDB.raidcheck.own["Vulo Hunt"] = { at = now, c = "HUNTER", l = 60, ids = {} }
 AmisiaDB.raidcheck.names[409] = "Geschmolzener Kern"
-NS.ImportSiteText("#AMISIA-ALTS 1 forever 2026-10-12\nA Vulo_Pala Vulo_Hunt\n#END")
+STUB.alts("Vulo_Pala Vulo_Hunt")
 f.views.ids:Click()
 assert(f.idView:IsShown() and f.ask:IsShown() and not f.check:IsShown())
 assert(has(f.line:GetText(), "Geschmolzener Kern: 1 frei · 1 gesperrt · 3 unbekannt"), f.line:GetText())

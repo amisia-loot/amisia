@@ -1,5 +1,5 @@
--- Review of 1.8 (UI): the W and SR marks follow Forever's scrolling loot window and sit on the
--- item icon, the guild view forgets the last import after clearing, the toast puts its link into
+-- Review of 1.8 (UI): the SR marks follow Forever's scrolling loot window and sit on the
+-- item icon, the toast puts its link into
 -- a chat box and stays clear of the award dialog, the roll window and the error line, item names
 -- that arrive late show without a stamp bump, and a saved place the data lacks falls back.
 local failed = {}
@@ -21,48 +21,27 @@ local otherLink = STUB.item(31001, "Ohne Wunsch", 4)
 -- 8. marks follow the scroll box; 9. both sit on the item icon
 ---------------------------------------------------------------------------
 check("8 scroll", function()
-    assert(NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-05\nW 28830 3 Anna\n#END"))
     assert(NS.SetSoftRes("Anna " .. wishedLink) == 1)
     STUB.loot = { { link = otherLink }, { link = otherLink }, { link = wishedLink } }
     local box = LootFrame.ScrollBox
     local f1, f2 = box.frames[1], box.frames[2]
     box:ShowFrom(1)
     STUB.fire("LOOT_OPENED"); STUB.tick(0)
-    assert(not NS.GuildWishMarkShown(f1) and not NS.GuildWishMarkShown(f2) and not NS.SoftResMarkShown(f2), "slots 1 and 2: nothing")
+    assert(not NS.SoftResMarkShown(f1) and not NS.SoftResMarkShown(f2), "slots 1 and 2: nothing")
     box:ShowFrom(2)   -- scrolled: the second element shows slot 3 now
-    assert(NS.GuildWishMarkShown(f2) and NS.SoftResMarkShown(f2), "the element that took slot 3 is marked")
-    assert(not NS.GuildWishMarkShown(f1) and not NS.SoftResMarkShown(f1))
+    assert(NS.SoftResMarkShown(f2), "the element that took slot 3 is marked")
+    assert(not NS.SoftResMarkShown(f1))
     box:ShowFrom(1)   -- back: the element shows slot 2 again
-    assert(not NS.GuildWishMarkShown(f2) and not NS.SoftResMarkShown(f2), "the marks leave with the slot")
+    assert(not NS.SoftResMarkShown(f2), "the marks leave with the slot")
 end)
 
 check("9 icon", function()
     local box = LootFrame.ScrollBox
     local f2 = box.frames[2]
     box:ShowFrom(2)
-    NS.MarkGuildWishLoot()
-    local w = NS.GuildWishMark(f2)
-    assert(w and w:IsShown(), "W shown")
-    assert(w.parent == f2.Item and w.points.TOPRIGHT and w.points.TOPRIGHT.rel == f2.Item,
-        "W at the top right of the icon, not of the element (its quality text sits there)")
     local sr = NS.SoftResMark(f2)
     assert(sr and sr.parent == f2.Item and sr.points.TOPLEFT and sr.points.TOPLEFT.rel == f2.Item, "SR at the top left of the icon")
     NS.ClearSoftRes()
-end)
-
----------------------------------------------------------------------------
--- 10. the guild view forgets the import result once the list is cleared
----------------------------------------------------------------------------
-check("10 cleared", function()
-    NS.ShowGear("guild")
-    local U = NS.PageFrame("gear").guild
-    U.area.box:SetText("#AMISIA-WL 1 forever 2026-10-05\nW 28830 3 Anna nur MS\nW 31000 2 Bob\n#END")
-    U.importBtn:Click()
-    assert(U.hint:GetText() == "2 Wünsche übernommen, 0 Zeilen nicht erkannt.", tostring(U.hint:GetText()))
-    U.clearBtn:Click(); STUB.acceptPopup()
-    assert(NS.GuildWishesInfo() == nil)
-    assert(U.hint:GetText() == "Auf der Website im Reiter Wishlist: Copy for the addon.", "the old result is gone: " .. tostring(U.hint:GetText()))
-    assert(NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-05\nW 28830 3 Anna\n#END"))
 end)
 
 ---------------------------------------------------------------------------
@@ -134,16 +113,6 @@ check("12 names", function()
     for _ = 1, 5 do STUB.fire("GET_ITEM_INFO_RECEIVED", 501, true) end
     STUB.tick(1)
     assert(names() == "Alpha,Beta", "the name shows and the list is sorted again: " .. names())
-
-    -- the guild rows too
-    STUB.items[28830] = nil
-    NS.ShowGear("guild")
-    local U = NS.PageFrame("gear").guild
-    assert(plain(U.list.rows[1].name:GetText()):match("^%s*(.*)$") == "Item 28830", plain(U.list.rows[1].name:GetText()))
-    STUB.item(28830, "Drachenwirbeltrophäe", 4)
-    STUB.fire("GET_ITEM_INFO_RECEIVED", 28830, true)
-    STUB.tick(1)
-    assert(plain(U.list.rows[1].name:GetText()):match("^%s*(.*)$") == "Drachenwirbeltrophäe", plain(U.list.rows[1].name:GetText()))
     NS.WishRemove(501); NS.WishRemove(502)
 end)
 

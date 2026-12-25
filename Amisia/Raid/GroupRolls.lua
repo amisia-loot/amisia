@@ -411,26 +411,6 @@ ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
     end
 end)
 
--- The export: one R line per entry of a raid, inside its S..E block:
--- R <itemID> <epoch> <W|A|O> <winner|-> <name>:<N|O|T|G|D|P|?>[:<roll>] ... (W winner, A everyone passed, O open)
-function ns.GroupRollLines(s, lines, used)
-    local list = type(s.rolls) == "table" and s.rolls or {}
-    for _, e in ipairs(list) do
-        local names = {}
-        for name in pairs(e.by or {}) do names[#names + 1] = name end
-        table.sort(names)
-        local parts = {}
-        for i, name in ipairs(names) do
-            local p = e.by[name]
-            parts[i] = ("%s:%s%s"):format(ns.ExportName(name), p.c or "?", p.r and (":" .. p.r) or "")
-        end
-        local state = e.win and "W" or (e.all and "A") or "O"
-        lines[#lines + 1] = ("R %d %d %s %s%s"):format(e.item, e.t or 0, state, e.win and ns.ExportName(e.win) or "-",
-            #parts > 0 and (" " .. table.concat(parts, " ")) or "")
-        used[e.item] = true
-    end
-end
-
 ns.RaidLogSettings.items[#ns.RaidLogSettings.items + 1] = { key = "raidlog.groupRolls", type = "toggle",
     label = L["Würfe bei Gruppenloot aufzeichnen"], default = true,
     tip = L["Bedarf, Gier, Entzaubern und Passen jedes Spielers mit Zahl und Gewinner, im Raid oder im Dungeon."] }

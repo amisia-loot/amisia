@@ -230,7 +230,7 @@ function ns.OwnFaction()
     return f == "Alliance" and "A" or f == "Horde" and "H" or nil
 end
 
--- The realm's clock in epoch seconds (same on every client of the raid), else the own clock: for times other clients or the site compare.
+-- The realm's clock in epoch seconds (same on every client of the raid), else the own clock: for times other clients compare.
 function ns.ServerTime()
     local t = type(GetServerTime) == "function" and tonumber(ns.Plain(GetServerTime())) or nil
     return math.floor(t or time())

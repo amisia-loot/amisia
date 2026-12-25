@@ -6,7 +6,7 @@
 -- the keeper goes out again; a list from a raider, from someone outside the group, or a broken one is
 -- refused; a client with prio.share off neither asks nor takes.
 local VULO, FRAK, KIM, PUG = "Vulo Sturmwind", "Fraktur", "Kim Eisherz", "Pug"
-local LIST = "#AMISIA-LC 1 forever 2026-10-07\nC 32235 1788000000 p:Kim_Eisherz:Tank,c:WARRIOR:Furor,o Erst Tanks\nC 32837 1788000100 p:Fraktur\n#END"
+local LIST = "32235 1788000000 p:Kim_Eisherz:Tank,c:WARRIOR:Furor,o Erst Tanks\n32837 1788000100 p:Fraktur"
 
 BUS.setRaid({ VULO, FRAK, KIM, PUG })
 BUS.setGuild({ { name = VULO, rank = 1 }, { name = FRAK, rank = 2 }, { name = KIM, rank = 4 } })
@@ -25,14 +25,14 @@ BUS.tick(30)
 assert(C(VULO, "NS.SyncIsKeeper()") == true, "Vulo keeps the raid")
 assert(BUS.count({ kind = "LV" }) == 0, "nothing to share, nothing announced")
 
--- the keeper pastes the site's list: LV into the raid, the others ask, the list arrives
+-- the keeper enters the list: LV into the raid, the others ask, the list arrives
 C(VULO, [[local send = NS.CommSendBlob
     LC_OPTS = {}
     NS.CommSendBlob = function(art, key, tbl, chan, target, opts)
         if art == "LC" then LC_OPTS[#LC_OPTS + 1] = opts or {} end
         return send(art, key, tbl, chan, target, opts)
     end]])
-assert(C(VULO, ("return NS.SetLootPrio(%q) ~= nil"):format(LIST)))
+assert(C(VULO, ("return STUB.prio(%q)"):format(LIST)))
 BUS.tick(20)
 assert(C(VULO, "#LC_OPTS >= 1 and LC_OPTS[1].low == true"), "the list goes at the lowest priority (the raid sync first)")
 assert(BUS.count({ kind = "LV", sender = VULO, chan = "RAID" }) >= 1, "the keeper announced it")
@@ -111,10 +111,9 @@ assert(C(FRAK, "NS.LootPrioOf(32235).prio[1].name") == KIM, "the others still fo
 
 -- a list too big for one blob: the newest part of it goes out
 C(KIM, "NS.Set('prio.share', true)")
-C(VULO, [[local lines = { "#AMISIA-LC 1 forever 2026-10-07" }
-    for i = 1, 150 do lines[#lines + 1] = ("C %d %d p:Anna_Bergmann:Tank,c:WARRIOR:Furor,p:Kimtaro,c:MAGE,o Erst Tanks, dann DPS"):format(40000 + i, 1788000000 + i) end
-    lines[#lines + 1] = "#END"
-    return NS.SetLootPrio(table.concat(lines, "\n")) ~= nil]])
+C(VULO, [[local lines = {}
+    for i = 1, 150 do lines[#lines + 1] = ("%d %d p:Anna_Bergmann:Tank,c:WARRIOR:Furor,p:Kimtaro,c:MAGE,o Erst Tanks, dann DPS"):format(40000 + i, 1788000000 + i) end
+    return STUB.prio(table.concat(lines, "\n"))]])
 BUS.tick(60)
 local got = C(KIM, "local n = 0; for id = 40001, 40150 do if NS.LootPrioOf(id) then n = n + 1 end end; return n")
 assert(got >= 10 and got < 150, "a part of the big list: " .. tostring(got))

@@ -52,8 +52,7 @@ function S.setup()
     end
     NS.SetSoftRes("Vuloo 32235\nFraktur 32235\nBobbington 32837\nAnna Bergmann 30000\nGustav 32837\n")
     -- the officers' loot prio of two items
-    NS.SetLootPrio("#AMISIA-LC 1 forever 2026-10-07\nC 32837 1788000000 p:Kimtaro:Tank,c:WARRIOR:Furor,p:Bobbington,o Erst Tanks, dann DPS\n"
-        .. "C 32235 1788000000 p:Anna_Bergmann:Heal,o\n#END")
+    STUB.prio("32837 1788000000 p:Kimtaro:Tank,c:WARRIOR:Furor,p:Bobbington,o Erst Tanks, dann DPS\n32235 1788000000 p:Anna_Bergmann:Heal,o")
     STUB.fire("LOOT_CLOSED")
     -- the guild bank: three learned materials, a count, the officers' needs, a pledge, a few log entries
     for i, m in ipairs({ { 61001, "Feuerkern", 3 }, { 61002, "Runenstoff", 1 }, { 61003, "Arkanit", 2 } }) do
@@ -97,20 +96,20 @@ function S.setup()
     NS.AddLootRule({ k = "p", items = "32837", to = "Kimtaro" })
     AmisiaDB.lootRules.offer = { from = "Fraktur", rev = math.floor(STUB.now) + 5, at = math.floor(STUB.now),
         list = { AmisiaDB.lootRules.list[1], { id = "beef", k = "i", items = { 30000, 32235 }, to = "bank", by = "Fraktur" } } }
-    -- the guild bids DKP: the site's standings (the list shown to everyone) and the two awards' costs
+    -- the guild bids DKP: standings (the list shown to everyone) and the two awards' costs
     S.dkp()
     if s then
         for i, a in ipairs(s.awards) do NS.SetAwardPoints(s, a.id, i == 1 and 60 or 25) end
     end
 end
 
--- The site's DKP block (bids, open) and its EPGP block.
+-- DKP (bids, open) and EPGP standings.
 function S.dkp()
-    NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-07 dkp 1788000000\nCFG raid=10 boss=5 time=5 bench=10 mode=bid seal=0 min=10 step=5 decay=10 pub=1\n"
+    STUB.points("dkp\nCFG raid=10 boss=5 time=5 bench=10 mode=bid seal=0 min=10 step=5 pub=1\n"
         .. "P Vuloo 240\nP Fraktur 185\nP Chorf 90\nP Anna_Bergmann 310\nP Kimtaro 45\nP Bobbington 1200\n#END")
 end
 function S.epgp()
-    NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-07 epgp 1788000000\nCFG raid=10 boss=10 time=5 bench=10 base=100 minep=50 scale=100 ref=66 os=50 decay=10 pub=1\n"
+    STUB.points("epgp\nCFG raid=10 boss=10 time=5 bench=10 base=100 minep=50 scale=100 ref=66 os=50 pub=1\n"
         .. "P Vuloo 1240 380\nP Fraktur 985 120\nP Chorf 40 0\nP Anna_Bergmann 1310 640\nP Kimtaro 450 75\nP Bobbington 2200 1500\n#END")
 end
 
@@ -428,7 +427,7 @@ function S.raidCheck()
     st.heard["Bob Eisherz"] = { by = "Bob Eisherz", at = t - 900, c = "WARRIOR", l = 60, ids = {} }
     st.heard["Grimm Felsfaust"] = { by = "Bob Eisherz", at = t - 900, c = "WARRIOR", l = 60, ids = { { m = 409, d = 9, r = r, k = 2, t = 10 } } }
     st.heard["Mara Quell"] = { by = "Mara Quell", at = t - 60, c = "SHAMAN", l = 60, ids = {} }
-    NS.ImportSiteText("#AMISIA-ALTS 1 forever 2026-10-12\nA Vulo_Pala Vulo_Hunt\nA Grimm_Felsfaust Bob_Eisherz\n#END")
+    STUB.alts("Vulo_Pala Vulo_Hunt\nGrimm_Felsfaust Bob_Eisherz")
     -- the members page's item levels (F-210): heard by AC
     AmisiaDB.guildChars = { v = 1, list = { ["Bob Eisherz"] = { main = "Bob Eisherz", il = 63, at = t - 900, by = "Bob Eisherz", self = true },
         ["Grimm Felsfaust"] = { main = "Bob Eisherz", il = 48, at = t - 900, by = "Bob Eisherz" },
@@ -831,7 +830,6 @@ end
 S.STATES = {
     { page = "gear", name = "gear-here", open = function() NS.ShowGear("here") end },
     { page = "gear", name = "gear-wish", open = function() NS.ShowGear("wish") end },
-    { page = "gear", name = "gear-guild", open = function() NS.ShowGear("guild") end },
     { page = "gear", name = "gear-sim", open = function() NS.ShowGear("sim") end },
     -- F-263: the search over all items in the head row
     { page = "gear", name = "gear-search", open = function() NS.ShowGearSearch("a") end },
@@ -1056,12 +1054,11 @@ S.STATES = {
     -- the scene has no guild bank API: the link "Jetzt abgleichen" of the sharing line shows as on TBC and Forever
     { page = "bank", name = "bank-log", open = function() NS.BankShareCanAsk = function() return true, 0 end; NS.ShowBank("log") end },
     { page = "bank", name = "bank-text", open = function() NS.ShowBank("text") end },
-    { page = "points", name = "points-paste", open = function() NS.ShowPoints("paste") end },
     { page = "settings", name = "settings-lootrules", open = function() NS.ShowSettingsSection("lootrules") end },
     -- the head button "Einstellungen" of the page Rolls: its sections, "Zurück zu Rolls" (D-49)
     { page = "settings", name = "settings-rolls", open = function() NS.ShowSettingsFor("rolls") end },
     { page = "settings", name = "settings-search", open = function() NS.ShowSettings("ton") end },
-    { page = "points", name = "points-epgp", open = function() S.epgp(); NS.ShowPoints("list") end },
+    { page = "points", name = "points-epgp", open = function() S.epgp(); NS.ShowPage("points") end },
     -- the raid of the guild's other group, read only (F-357)
     { page = "awards", name = "awards-group", open = function()
         local own = NS.Sessions()[#NS.Sessions()]

@@ -53,7 +53,7 @@ NS.LineupCalendar({ at = list[1].at, night = night, title = "Onyxia" }, {}, true
 assert(n.cal.title == "Onyxia", n.cal.title)
 
 ---------------------------------------------------------------------------
--- 4. the oldest raids go, but in the officer view not before the site has them
+-- 4. the oldest raids go, in every view
 ---------------------------------------------------------------------------
 local function stop()
     NS.Set("record.enabled", false); STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(1)
@@ -67,17 +67,15 @@ for i = 1, 12 do
     DB.sessions[i] = { id = ("2026090%02d-1"):format(i), start = old + i, last = old + i, date = "2026-09-01", zone = "Alt " .. i,
         instanceID = 1, members = {}, loot = {}, items = {}, drops = {}, awards = {}, gone = {}, kills = {}, bench = {}, outside = {} }
 end
-NS.MarkExported({ DB.sessions[3], DB.sessions[4], DB.sessions[5] })
 NS.Set("record.keepSessions", 10)
 STUB.instance = { name = "Geschmolzener Kern", type = "raid", id = 409, diff = 9 }
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 assert(NS.Active() and NS.Active().instanceID == 409, "a new raid runs")
 local ids = {}
 for _, s in ipairs(DB.sessions) do ids[s.id] = true end
-assert(#DB.sessions == 10, "the exported ones made room: " .. #DB.sessions)
-assert(ids["202609001-1"] and ids["202609002-1"], "unexported raids stay")
-assert(not ids["202609003-1"] and not ids["202609004-1"] and not ids["202609005-1"], "exported raids went first")
--- the raider view keeps the old rule: the oldest go
+assert(#DB.sessions == 10, "the oldest made room: " .. #DB.sessions)
+assert(not ids["202609001-1"] and not ids["202609002-1"] and not ids["202609003-1"] and ids["202609004-1"], "the oldest went first")
+-- the raider view the same
 stop()
 NS.Set("ui.view", "raider")
 NS.Set("record.keepSessions", 10)

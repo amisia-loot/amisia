@@ -9,7 +9,7 @@ ns.Load(function()
 local KEEP_DAYS, KEEP_MAX = 180, 5   -- parked guilds: how long unused, how many at most
 
 -- What belongs to a guild, and the messages (and blob arts) that carry it.
-local KEYS = { "bank", "bankLog", "bankNeeds", "bankPledges", "lootRules", "prio", "points", "guildCall", "guildRaids", "exportedBank", "exportedNeeds" }
+local KEYS = { "bank", "bankLog", "bankNeeds", "bankPledges", "lootRules", "prio", "points", "guildCall", "guildRaids" }
 local KINDS = {}
 for kind in ("GN GQ GP BE BC BQ BH MR MQ LV LQ KV KQ KC EA EX EJ EQ LC KS HR HQ HO"):gmatch("%u%u") do KINDS[kind] = true end
 
@@ -92,7 +92,7 @@ local function use(guild)
         local b = AmisiaDB.bank
         local of = type(b) == "table" and type(b.guild) == "string" and b.guild ~= "" and b.guild or nil
         if of and of ~= d.cur then
-            park(d, of, { "bank", "bankLog", "exportedBank" })
+            park(d, of, { "bank", "bankLog" })
             swapped = true
         end
     end
@@ -137,6 +137,16 @@ function ns.OtherGuildRaid(s)
     if type(g) ~= "string" or g == "" then return false end
     local mine = ns.GuildDataName()
     return mine ~= nil and mine ~= g
+end
+
+-- The table that holds a guild's data: AmisiaDB for the guild in use (or no name), else its parked data, made when there are none.
+-- By the data's owner, not the character's guild: a guildless character sees the last guild's data.
+function ns.GuildDataOf(guild)
+    local d = root()
+    if not d then return nil end
+    if type(guild) ~= "string" or guild == "" or not d.cur or guild == d.cur then return AmisiaDB end
+    d.parked[guild] = d.parked[guild] or { at = time(), data = {} }
+    return d.parked[guild].data
 end
 
 for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_GUILD_UPDATE", "GUILD_ROSTER_UPDATE" }) do

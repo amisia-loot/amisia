@@ -204,7 +204,7 @@ end
 local r = raider([[return { raider = R:IsShown(), officer = f.officer:IsShown(), mine = R.mineChip:IsShown(), all = R.allChip:IsShown(),
     text = R.text:GetText() }]])
 assert(r.raider and not r.officer and r.mine and r.all, "both chips with a snapshot")
-assert(r.text == "Alle Vergaben deines Raids siehst du unter Alle Vergaben, ältere auf der Amisia-Loot-Seite.", r.text)
+assert(r.text == "Alle Vergaben deines Raids siehst du unter Alle Vergaben.", r.text)
 r = raider([[R.allChip:Click()
     local rows = {}
     for i, row in ipairs(A.list.rows) do
@@ -260,7 +260,7 @@ raider([[local L = dofile(ADDON_DIR .. "/../tests/layout.lua")(f, 602, 478)
 r = raider([[local keep = s.sync; s.sync = nil; AmisiaDB.settings.awards.raiderView = "all"; NS.Refresh()
     local out = { all = R.allChip:IsShown(), text = R.text:GetText(), list = R.mine:IsShown() }
     s.sync = keep; AmisiaDB.settings.awards.raiderView = "mine"; NS.Refresh(); return out]])
-assert(not r.all and r.list and r.text == "Vergaben anderer siehst du auf der Amisia-Loot-Seite.", r.text)
+assert(not r.all and r.list and r.text == "Hier stehen nur deine eigenen Vergaben.", r.text)
 
 ---------------------------------------------------------------------------
 -- the overview card of the raider: the own plus-one

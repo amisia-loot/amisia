@@ -510,7 +510,7 @@ assert(seen:match("^(.-) | settings ") == "planner gear sim raid dungeon pvp cra
 NS.Set("ui.view", "officer")
 NS.ShowPage("overview")
 -- (DKP/EPGP: the page Punkte for officers; the roll window and the soft-reserve import under their pages)
-assert(navAll() == "overview softres softres raidnote rolls rolls awards raidlog points stats lootlog raids export", navAll())
+assert(navAll() == "overview softres softres raidnote rolls rolls awards raidlog points stats lootlog raids", navAll())
 NS.Set("ui.expert", true)
 NS.ShowTab("guild")
 assert(navAll() == "members calls calendar bank duels versions tools" .. " bgqueue", navAll())
@@ -860,7 +860,7 @@ local MainFrameFile = ADDON_FILE("UI/MainFrame.lua")
 for _, file in ipairs({ MainFrameFile, ADDON_FILE("Gear/GearFrame.lua"), ADDON_FILE("Raid/RollFrame.lua"), ADDON_FILE("Raid/AwardDialog.lua"),
                         ADDON_FILE("Raid/SoftRes.lua"), ADDON_FILE("Gear/Bis.lua"), ADDON_FILE("UI/Pages/Settings.lua"),
                         ADDON_FILE("UI/Pages/Gear.lua"), ADDON_FILE("UI/Pages/Map.lua"), ADDON_FILE("UI/Pages/Bank.lua"),
-                        ADDON_FILE("UI/Pages/About.lua"), ADDON_FILE("UI/Pages/Export.lua"), ADDON_FILE("UI/Pages/Tools.lua") }) do
+                        ADDON_FILE("UI/Pages/About.lua"), ADDON_FILE("UI/Pages/Tools.lua") }) do
     local fh2 = assert(io.open(file, "rb"))
     local s = fh2:read("*a")
     fh2:close()

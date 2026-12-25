@@ -121,13 +121,13 @@ NS.ShowTab("guild")
 assert(navAll():match("^members calls calendar bank duels"), navAll())
 -- the guild queue at the end of the guild tab in a guild (D-167); the window "Layer" went (D-195)
 assert(navAll():match(" bgqueue$") and not navAll():find(" layer", 1, true), navAll())
--- the raid tab in the order of a raid night (Export next to the archive), the officer windows under
+-- the raid tab in the order of a raid night , the officer windows under
 -- their pages (Aufstellung and Raid-Check need the guild rights the test lacks)
 NS.ShowTab("raid")
-assert(navAll() == "overview softres softres raidnote rolls rolls awards raidlog points stats lootlog raids export", navAll())
+assert(navAll() == "overview softres softres raidnote rolls rolls awards raidlog points stats lootlog raids", navAll())
 assert(row("win", "rolls") and row("win", "softres"), "the roll window and the soft-reserve import")
 NS.ShowTab("guild")
-local bank, exp, members, cal, duels = NS.Panel("bank"), NS.Panel("export"), NS.Panel("members"), NS.Panel("calendar"), NS.Panel("duels")
+local bank, members, cal, duels = NS.Panel("bank"), NS.Panel("members"), NS.Panel("calendar"), NS.Panel("duels")
 local calls, versions = NS.Panel("calls"), NS.Panel("versions")
 local keep = { bank.available, members.available, cal.available, duels.available, calls.available, versions.available }
 for _, p in ipairs({ bank, members, cal, duels, calls, versions }) do p.available = function() return false end end
@@ -137,7 +137,6 @@ assert(NS.CurrentPage() == "overview" and F.tabs.raid.on, "the open page fell ba
 bank.available, members.available, cal.available, duels.available, calls.available, versions.available = keep[1], keep[2], keep[3], keep[4], keep[5], keep[6]
 NS.Refresh()
 assert(tabsShown():find("guild", 1, true), "the guild tab is back")
-assert(exp.officer, "export stays an officer page")
 
 -- a symbol the client lacks leaves the row without one (no stale symbol of a pooled row); a file
 -- symbol after an atlas gets its full texture again

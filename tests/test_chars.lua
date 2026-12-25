@@ -253,5 +253,4 @@ STUB.tick(1)
 assert(C.ProbeText():find("GetMoney ok", 1, true) and C.ProbeText():find("GetXPExhaustion", 1, true), C.ProbeText())
 -- nothing of it leaves the computer
 for _, s in ipairs(STUB.sent or {}) do assert(not tostring(s.text or s[2] or ""):find("Vulo Lager", 1, true), "sent") end
-assert(not NS.ExportText({}):find("Vulo Lager", 1, true), "not in the export")
 print("chars ok")

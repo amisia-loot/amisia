@@ -152,25 +152,13 @@ assert(has(text, "Anna Bergmann") and has(text, "Runenstoff") and has(text, "40"
 assert(has(NS.BankLogText(byName["Chorf:repair"]), "5g"), NS.BankLogText(byName["Chorf:repair"]))
 
 ---------------------------------------------------------------------------
--- export: the entries not exported yet, once
+-- a new entry of the next visit joins the log
 ---------------------------------------------------------------------------
-local ex = NS.ExportText({})
-local n = 0
-for line in ex:gmatch("[^\n]+") do if line:match("^BT ") then n = n + 1 end end
-assert(n == 7, "every entry once: " .. n .. "\n" .. ex)
-assert(has(ex, "\nBT ") and has(ex, " 1 move 61001 3 1 2 Vuloo\n"), ex)
-assert(has(ex, " 2 deposit 61002 40 0 0 Anna_Bergmann\n"), "the name with _ for the space: " .. ex)
-assert(has(ex, " 0 repair 0 50000 0 0 Chorf\n"), ex)
-assert(has(ex, "\nN 61001 3 Feuerkern\n") and has(ex, "\nN 61002 1 Runenstoff\n"), "the items are named: " .. ex)
-assert(NS.BankPending(), "new log entries wait for the export")
-NS.MarkExported({})
-assert(not NS.BankPending(), "exported")
-assert(not has(NS.ExportText({}), "\nBT "), "exported entries do not come again")
+local had = #NS.BankLog().list
 STUB.now = STUB.now + 60
 STUB.gblog[2][2] = { "withdraw", "Chorf", cloth, 2, nil, nil, 0, 0, 0, 0 }
 openBank()
-ex = NS.ExportText({})
-assert(has(ex, " 2 withdraw 61002 2 0 0 Chorf\n") and not has(ex, "Anna_Bergmann"), "only the new one: " .. ex)
+assert(#NS.BankLog().list == had + 1, "one more: " .. #NS.BankLog().list)
 
 ---------------------------------------------------------------------------
 -- pruning: by age and by size, on load too

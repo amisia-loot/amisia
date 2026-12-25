@@ -690,8 +690,6 @@ local function fillEdit(E)
     for j = i + 1, #chips do chips[j]:Hide() end
 end
 
-local EXPORT_TEXT = { new = L["Raid nicht exportiert"], changed = L["Raid geändert seit dem Export"], done = L["Raid exportiert"] }
-
 local function refreshOfficer(O)
     local values = {}
     for _, s in ipairs(guildRaids()) do values[#values + 1] = { value = s.id, text = raidText(s) } end
@@ -715,7 +713,7 @@ local function refreshOfficer(O)
             or ((s or all) and L["Master Loot hat nichts vergeben."] or L["Noch kein Raid aufgezeichnet."]))
     end
     O.empty:SetShown(#list == 0)
-    -- the head line: counts and the export state
+    -- the head line: the counts
     local n, bank, de, raids = 0, 0, 0, {}
     for _, e in ipairs(list) do
         n = n + 1
@@ -731,9 +729,7 @@ local function refreshOfficer(O)
         parts[#parts + 1] = L["in %d Raids"]:format(count)
     elseif s and s.foreign then
         parts[#parts + 1] = L["%d Raider"]:format(ns.MemberCount(s))
-    elseif s then
-        parts[#parts + 1] = EXPORT_TEXT[ns.ExportState(s)] or ""
-    else
+    elseif not s then
         parts = { L["Noch kein Raid aufgezeichnet."] }
     end
     -- conflicts of the running raid while another raid (or all) is shown: a gold mark right after the count, so it is not cut off
@@ -959,7 +955,7 @@ local function buildRaider(parent)
     end, { fill = true })
     R.empty = M:Empty()
     R.empty:Set(L["Noch keine Items"], L["Was du in aufgezeichneten Raids bekommst, steht hier."])
-    R.text:SetText(L["Vergaben anderer siehst du auf der Amisia-Loot-Seite."])
+    R.text:SetText(L["Hier stehen nur deine eigenen Vergaben."])
     -- "Alle Vergaben": every award of a raid as the loot lead sent it
     R.all = buildAll(R)
     return R
@@ -985,8 +981,8 @@ local function refreshRaider(R)
     local mine = myItems()
     R.list:SetItems(mine)
     R.empty:SetShown(#mine == 0)
-    R.text:SetText(any and L["Alle Vergaben deines Raids siehst du unter Alle Vergaben, ältere auf der Amisia-Loot-Seite."]
-        or L["Vergaben anderer siehst du auf der Amisia-Loot-Seite."])
+    R.text:SetText(any and L["Alle Vergaben deines Raids siehst du unter Alle Vergaben."]
+        or L["Hier stehen nur deine eigenen Vergaben."])
     local open = ns.HandoverEntries and #ns.HandoverEntries() or 0
     if open > 0 then
         R.handover:SetText(L["%d zu übergeben"]:format(open))
@@ -1173,19 +1169,17 @@ ns.RegisterCard{ key = "awards", order = 40, fill = function(c)
         handoverAction(c)
         return
     end
-    local n, bank, de, pending = 0, 0, 0, false
+    local n, bank, de = 0, 0, 0
     for _, s in ipairs(night) do
         for _, a in ipairs(s.awards or {}) do
             n = n + 1
             if a.to == "bank" then bank = bank + 1 elseif a.to == "de" then de = de + 1 end
         end
-        if ns.ExportState(s) ~= "done" then pending = true end
     end
     c.line1:SetText(L["%d Items am %s"]:format(n, shortDate(last.date)))
     local parts = {}
     if bank > 0 then parts[#parts + 1] = L["%d Bank"]:format(bank) end
     if de > 0 then parts[#parts + 1] = L["%d Entzaubern"]:format(de) end
-    if pending then parts[#parts + 1] = L["noch nicht exportiert"] end
     if #parts > 0 then
         local text = table.concat(parts, " · ")
         c.line2:SetText(bank + de > 0 and L["davon %s"]:format(text) or text)

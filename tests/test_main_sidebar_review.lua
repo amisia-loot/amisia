@@ -31,14 +31,14 @@ hit:Click()
 assert(F.search:GetText() == "" and F.nav:IsShown() and not F.results:IsShown(), "the side bar is back")
 assert(NS.CurrentPage() == "dungeons" and row("page", "dungeons").entry.on, "the hit's page is chosen and in view")
 
--- (2) the officer opens Export (group Raid since the raid-night order), then switches to the raider
+-- (2) the officer opens Rolls, then switches to the raider
 -- view: the page falls back
 NS.ShowPage("awards")
-NS.ShowPage("export")
-assert(W.pages.raid == "export" and row("page", "export").entry.on)
+NS.ShowPage("rolls")
+assert(W.pages.raid == "rolls" and row("page", "rolls").entry.on)
 NS.Set("ui.view", "raider"); STUB.tick(0)
 assert(NS.CurrentPage() == "overview" and row("page", "overview").entry.on, "the page fell back to the overview")
-assert(W.pages.raid == "export", "the raid group keeps the page the player chose: " .. tostring(W.pages.raid))
+assert(W.pages.raid == "rolls", "the raid group keeps the page the player chose: " .. tostring(W.pages.raid))
 -- a command for a page the raider does not see: the overview, nothing remembered
 NS.ShowPage("stats")
 assert(W.pages.raid == "stats")

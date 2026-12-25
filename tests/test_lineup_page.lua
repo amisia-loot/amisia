@@ -78,7 +78,7 @@ r.edit:SetText("Vuloo")
 r.edit.scripts.OnEnterPressed(r.edit)
 assert(rowOf("Vuloo") and has(rowOf("Vuloo").state:GetText(), "gefunden"), "typed and found")
 -- an alt online for an offline character
-NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-01\nA Kleinfrak Kim_Sturmwind\n#END")
+STUB.alts("Kleinfrak Kim_Sturmwind")
 NS.LineupRemove(NS.LineupTonight(), #NS.LineupNight().list)   -- Kleinfrak (absent) leaves the list
 NS.Refresh()
 r = rowOf("Kim Sturmwind")

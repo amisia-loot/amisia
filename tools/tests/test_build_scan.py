@@ -46,20 +46,13 @@ def test_the_saved_variables_are_collected(tmp_path):
 
 
 # ---------------------------------------------------------------- the guild's drop records
-DROP_TEXT = '\n'.join([
-    '#AMISIA 2 Vulo_Sturmwind',
-    'DZ 2834 party Halle der Thane',
-    'DZ 409 raid Geschmolzener Kern',
-    'DN 213450 0 Faldrim Ambossmahl',
-    'DN 213470 3012 Kurgor der Wächter',
-    'DN 0 3020 Geheimer Boss',
-    'DK a0000001 213450 2834 1 2026-10-05 3fa9c2e1 G 219004:1,219006:2',
-    'DK a0000002 213450 2834 1 2026-10-04 11111111 G -',
-    'DK a0000003 213470 409 9 2026-10-05 3fa9c2e1 G 219005:1',
-    'DK a0000004 0 2834 1 2026-10-05 3fa9c2e1 E 219006:1',
-    'DK a0000005 213450 2834 1 2026-13-05 3fa9c2e1 G -',
-    'DK broken',
-    '#END', ''])
+KEPT = {'k': {
+    'a0000001': {'npc': 213450, 'inst': 2834, 'diff': 1, 'day': 277, 'o': '3fa9c2e1', 'src': 'G', 'it': {219004: 1, 219006: 2}},
+    'a0000002': {'npc': 213450, 'inst': 2834, 'diff': 1, 'day': 276, 'o': '11111111', 'src': 'G', 'it': {}},
+    'a0000003': {'npc': 213470, 'inst': 409, 'diff': 9, 'day': 277, 'o': '3fa9c2e1', 'src': 'G', 'it': {219005: 1}},
+    'a0000004': {'npc': 0, 'inst': 2834, 'diff': 1, 'day': 277, 'o': '3fa9c2e1', 'src': 'E', 'it': {219006: 1}}},
+    'npc': {213450: 'Faldrim Ambossmahl', 213470: 'Kurgor der Wächter'}, 'enc': {},
+    'inst': {2834: ['party', 'Halle der Thane'], 409: ['raid', 'Geschmolzener Kern']}}
 
 SV_DROPS = textwrap.dedent(r'''
 AmisiaDB = {
@@ -90,20 +83,7 @@ AmisiaDB = {
 ''')
 
 def test_drop_days():
-    assert b.drop_day('2026-01-01') == 0 and b.drop_day('2026-10-05') == 277 and b.drop_day('2027-01-01') == 365
-    assert b.drop_day('2026-02-30') is None and b.drop_day('x') is None
-    assert b.drop_date(277) == '2026-10-05'
-
-
-def test_drop_records_from_the_text():
-    got = b.obs_from_text(DROP_TEXT)
-    assert sorted(got['k']) == ['a0000001', 'a0000002', 'a0000003', 'a0000004']
-    assert got['k']['a0000001'] == {'npc': 213450, 'inst': 2834, 'diff': 1, 'day': 277, 'o': '3fa9c2e1', 'src': 'G',
-                                    'it': {219004: 1, 219006: 2}}
-    assert got['k']['a0000004']['npc'] == 0 and got['k']['a0000004']['src'] == 'E'
-    assert got['npc'] == {213450: 'Faldrim Ambossmahl', 213470: 'Kurgor der Wächter'}
-    assert got['inst'] == {2834: ['party', 'Halle der Thane'], 409: ['raid', 'Geschmolzener Kern']}
-    assert got['bad'] == 2, 'a wrong date and a broken line'
+    assert b.drop_date(0) == '2026-01-01' and b.drop_date(277) == '2026-10-05'
 
 
 def test_drop_records_from_the_saved_variables(tmp_path):
@@ -146,7 +126,7 @@ def test_the_archive_merges_every_source_once(tmp_path):
     p.write_text(SV_DROPS, encoding='utf-8')
     arch = b.load_archive(str(tmp_path / 'none.json'))
     assert arch == {'v': 1, 'k': {}, 'npc': {}, 'inst': {}, 'enc': {}}
-    parts = [b.obs_from_text(DROP_TEXT), b.obs_from_sv(b.load_sv(str(p)))]
+    parts = [KEPT, b.obs_from_sv(b.load_sv(str(p)))]
     stats = [b.merge_obs(arch, part) for part in parts]
     assert stats[0] == {'new': 4, 'merged': 0} and stats[1] == {'new': 2, 'merged': 1}
     a1 = arch['k']['a0000001']
@@ -174,13 +154,12 @@ def test_the_program_joins_the_drop_records_into_the_archive(tmp_path, monkeypat
     # nothing observed yet: the archive is made, empty
     assert b.main(['--archive', str(arch)]) == 0
     assert arch.exists() and b.load_archive(str(arch))['k'] == {}
-    text = tmp_path / 'drops.txt'
-    text.write_text(DROP_TEXT, encoding='utf-8')
-    assert b.main(['--archive', str(arch), '--drops', str(text)]) == 0
-    assert sorted(b.load_archive(str(arch))['k']) == ['a0000001', 'a0000002', 'a0000003', 'a0000004']
+    kept = b.load_archive(str(arch))
+    b.merge_obs(kept, KEPT)
+    b.save_archive(str(arch), kept)
     before = arch.read_bytes()
-    assert b.main(['--archive', str(arch), '--drops', str(text)]) == 0
-    assert arch.read_bytes() == before, 'the same text again changes nothing'
+    assert b.main(['--archive', str(arch)]) == 0
+    assert arch.read_bytes() == before, 'nothing new changes nothing'
     # the SavedVariables Syncthing brings to the N100, read without --sv
     sv = tmp_path / 'Amisia.lua'
     sv.write_text(SV_DROPS, encoding='utf-8')

@@ -63,7 +63,7 @@ local lines = NS.RaidIDsOwnLines()
 assert(#lines == 2 and has(lines[1], "Raid-IDs Vulo Hunt: keine") and has(lines[2], "Raid-IDs Vulo Pala: Geschmolzener Kern 4/10, Reset "), table.concat(lines, "\n"))
 
 -- 3. the rows: the guild, grouped by main (the alt list), filters "nur frei" and "nur Stufe 60"
-NS.ImportSiteText("#AMISIA-ALTS 1 forever 2026-10-12\nA Vulo_Pala Vulo_Hunt\nA Lia_Eisherz Bob_Eisherz\n#END")
+STUB.alts("Vulo_Pala Vulo_Hunt\nLia_Eisherz Bob_Eisherz")
 local rows = NS.RaidIDsRows(409)
 local order = {}
 for _, r in ipairs(rows) do order[#order + 1] = r.n .. (r.alt and "+" or "") .. ":" .. r.state end

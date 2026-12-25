@@ -194,14 +194,6 @@ local function hintsOf(r)
     local wished = false
     local c = id and ns.BisChar and ns.BisChar()
     if c and type(c.wish) == "table" and c.wish[id] then wished = true end
-    if not wished and id and my and ns.WishersOf then
-        local ok, list = pcall(ns.WishersOf, id)
-        if ok then
-            for _, e in ipairs(list) do
-                if ns.SameName(e.name, my) then wished = true break end
-            end
-        end
-    end
     if wished then
         mine = true
         out[#out + 1] = GREEN .. L["Auf deiner Wunschliste"] .. "|r"

@@ -534,7 +534,7 @@ python3 tools/build_scan_lists.py [--wago DIR] [--sv FILE...] [--scan-archive FI
 ## build_scan.py: the SavedVariables in Python and the drop archive
 
 ```
-python3 tools/build_scan.py [--sv FILE ...] [--drops TEXT ...] [--archive FILE]
+python3 tools/build_scan.py [--sv FILE ...] [--archive FILE]
 ```
 
 First a library of the data builds: `load_sv` runs an Amisia SavedVariables file in a sandbox, `collect` gives the
@@ -542,8 +542,7 @@ item scan, the collector's notes and the raid sessions, `collect_observed` the s
 heard ones only where two accounts agree). As a program it is the step "drop archive" of `build.py data` (F-187, D-119;
 before `build_bis.py`, which reads the archive): the addon records every boss kill whose loot window a guild member
 opens (no player names); the own records of the SavedVariables (`drops.k` with `mine`, D-153; default
-`~/addons/_SavedVariables/Amisia.lua` when it is there) and the addon's text "Drops für die Website" (`--drops <file>`,
-`/amisia drops export`, DZ/DN/DK lines) go into `tools/drop_obs.json` (committed) and stay there for good: one kill per
+`~/addons/_SavedVariables/Amisia.lua` when it is there) go into `tools/drop_obs.json` (committed) and stay there for good: one kill per
 id, items at their larger count, the smaller origin, the earlier day. `build_bis.py` reads it for the drop rates
 (`ns.BIS.O`), `build_dungeons.py` for boss names. It writes nothing else (until 2026-12-21 it also built the site's
 loot tables `data/forever.js`, and `build_site_drops.py` the site's `data/drops-forever.js`; the site is gone, D-251).
@@ -1894,7 +1893,7 @@ source text in the code and the key: `L["Vergaben"]` shows "Vergaben" on deDE an
 shows the part before it. `ns.N_("…")` marks German text kept as data and shown later through
 `L[var]`. Numbers and dates go through `ns.Num`, `ns.FmtDay`, `ns.FmtDate`, `ns.FmtDayTime`.
 
-- Machine formats stay as they are in every language: export lines (`#AMISIA 2`), addon messages,
+- Machine formats stay as they are in every language: the lineup block (`#AMISIA-RAID`), addon messages,
   `AMISIA-WERTE`, talent codes, SavedVariables keys. Texts the addon sends to chat go out in the
   sender's language. Slash commands keep the German word and add an English one (`en =` in
   `ns.RegisterSlash`); both work in both languages.

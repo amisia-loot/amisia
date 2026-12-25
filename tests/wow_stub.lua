@@ -2659,3 +2659,40 @@ function STUB.calendar(opts)
     _G.C_Calendar = C
     return cal
 end
+
+-- What officers enter over weeks, set in one go for a test ("_" is the space of a name).
+-- STUB.alts("Bob Anna_Amboss\nZed Anna_Amboss"): the alt list, a line per alt and its main
+function STUB.alts(text)
+    NS.ClearAlts()
+    for alt, main in text:gmatch("(%S+) (%S+)") do assert(NS.SetAlt((alt:gsub("_", " ")), (main:gsub("_", " ")))) end
+    return true
+end
+-- STUB.points("dkp\nCFG raid=0 mode=bid\nP Vuloo 100"): the system, its settings and the standings as the carry (P <main> <EP> <GP> in EPGP)
+local POINT_KEYS = { raid = "raid", boss = "boss", time = "onTime", bench = "bench", min = "minBid", step = "bidStep", price = "price",
+    base = "gpBase", minep = "minEp", scale = "gpScale", ref = "gpRef", os = "osPct", seal = "sealed", mode = "dkpMode", pub = "pub" }
+function STUB.points(text)
+    local sys, list = text:match("^(%w+)"), {}
+    for name, a, b in text:gmatch("\nP (%S+) (%-?%d+) ?(%-?%d*)") do
+        name = name:gsub("_", " ")
+        list[name:lower()] = { name = name, a = tonumber(a), b = tonumber(b) or 0 }
+    end
+    for k, v in text:gmatch("(%w+)=(%w+)") do
+        if k == "seal" or k == "pub" then v = v == "1" else v = tonumber(v) or v end
+        NS.Set("points." .. assert(POINT_KEYS[k], k), v)
+    end
+    AmisiaDB.points = { adj = AmisiaDB.points and AmisiaDB.points.adj or {}, base = { ids = {}, [sys] = { asOf = 1791300000, list = list } } }
+    NS.Set("points.system", sys)
+    NS.Fire("POINTS")
+    return true
+end
+-- STUB.prio("32235 1788000000 p:Anna:Tank,o Erst Tanks"): loot prio entries, a line per item: id, epoch, order, note
+function STUB.prio(text)
+    AmisiaDB.prio = AmisiaDB.prio or { edits = {} }
+    AmisiaDB.prio.edits = AmisiaDB.prio.edits or {}
+    for line in text:gmatch("[^\n]+") do
+        local id, at, token, note = line:match("^(%d+) (%d+) (%S+) ?(.*)$")
+        AmisiaDB.prio.edits[tonumber(id)] = { at = tonumber(at), by = "Vuloo", prio = assert(NS.ParsePrioToken(token), line), note = note }
+    end
+    NS.Fire("LOOT_PRIO")
+    return true
+end

@@ -1,5 +1,5 @@
 -- The guild characters on the members page (F-210, D-135): the guild notes as a source (positive and
--- negative cases, Forever surnames, a first name only when unique), the order of the sources (website >
+-- negative cases, Forever surnames, a first name only when unique), the order of the sources (alt list >
 -- Amisia > note), the own account, alts indented under their main with the item level beside the name,
 -- filters and sorting by groups, the tooltip with source and age; the fields of AC and its byte limit;
 -- the load-time cleaning of AmisiaDB.account and AmisiaDB.guildChars; the button "Amisia" at the
@@ -52,7 +52,7 @@ assert(NS.GuildCharsNoteMain(roster, { name = "Fynn", officerNote = "Twink von E
 assert(NS.GuildCharsNoteMain(roster, { name = "Fynn", note = "Ehemals Zorro", officerNote = "Bob" }) == "Bob", "the officer note after the public one")
 
 ---------------------------------------------------------------------------
--- the sources: website > Amisia > note; the own account
+-- the sources: alt list > Amisia > note; the own account
 ---------------------------------------------------------------------------
 local view = NS.GuildCharsView()
 assert(view["bob"].main == "Anna Amboss" and view["bob"].src == "note", "Bob from his note")
@@ -64,11 +64,11 @@ NS.GuildCharsLoaded(AmisiaDB)
 view = NS.GuildCharsView()
 assert(view["bob"].main == "Carla" and view["bob"].src == "amisia", "Amisia over the note; a main of a main: the top one")
 assert(view["bob"].il == 52 and view["bob"].ilAt == time() - 3 * 86400)
--- the website over both
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-11-15\nA Bob Anna_Amboss\n#END"))
+-- the officers' alt list over both
+assert(STUB.alts("Bob Anna_Amboss"))
 view = NS.GuildCharsView()
-assert(view["bob"].main == "Anna Amboss" and view["bob"].src == "site" and view["bob"].il == 52, "the website first")
--- ns.MainOf stays with the website's list alone
+assert(view["bob"].main == "Anna Amboss" and view["bob"].src == "list" and view["bob"].il == 52, "the alt list first")
+-- ns.MainOf stays with that list alone
 assert(NS.MainOf("Emil") == "Emil" and NS.AltMain("Emil") == nil, "the notes change nothing for points and loot")
 -- the own account: Vuloo is level 30, Vulo Vultrox 60 in the same guild (its main), one in another guild
 AmisiaDB.account.chars["Vulo Vultrox"] = { class = "WARRIOR", level = 60, il = 61, guild = "Amisia", at = time() - 86400 }
@@ -121,7 +121,7 @@ local function names()
     for i, e in ipairs(page.list.items) do out[i] = (e.depth == 1 and ">" or "") .. e.name end
     return table.concat(out, ",")
 end
--- online first, then by name; Bob under Anna (website), Emil under Carla (note) though offline, Vuloo
+-- online first, then by name; Bob under Anna (alt list), Emil under Carla (note) though offline, Vuloo
 -- under Vulo Vultrox (the own account)
 assert(names() == "Anna Amboss,>Bob,Fynn,Carla,>Emil,Dora,Vulo Vultrox,>Vuloo,Vulo Zweitname", names())
 local rows = page.list.rows
@@ -153,9 +153,9 @@ local function item(name)
     for _, e in ipairs(page.list.items) do if e.name == name then return e end end
 end
 local t = lines(item("Bob"))
-assert(has(t, "Main: Anna Amboss") and has(t, "Quelle: Website") and has(t, "iLvl 52 (vor 3 Tagen)"), t)
+assert(has(t, "Main: Anna Amboss") and has(t, "Quelle: Twink-Liste") and has(t, "iLvl 52 (vor 3 Tagen)"), t)
 t = lines(item("Anna Amboss"))
-assert(has(t, "Twinks: Bob") and has(t, "Quelle: Website") and not has(t, "iLvl"), t)
+assert(has(t, "Twinks: Bob") and has(t, "Quelle: Twink-Liste") and not has(t, "iLvl"), t)
 t = lines(item("Emil"))
 assert(has(t, "Main: Carla") and has(t, "Quelle: Notiz") and has(t, "iLvl 47 (heute)"), t)
 t = lines(item("Vuloo"))
@@ -191,10 +191,10 @@ do
 end
 AmisiaDB.settings.window.members.sort = nil
 -- a main that left the guild: its alt stands alone, "Twink von X" in the tooltip
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-11-15\nA Bob Anna_Amboss\nA Fynn Gone_Away\n#END"))
+assert(STUB.alts("Bob Anna_Amboss\nFynn Gone_Away"))
 NS.Refresh()
 t = lines(item("Fynn"))
-assert(item("Fynn").depth == 0 and has(t, "Twink von Gone Away") and has(t, "Quelle: Website"), t)
+assert(item("Fynn").depth == 0 and has(t, "Twink von Gone Away") and has(t, "Quelle: Twink-Liste"), t)
 -- an AC heard while the page is open refreshes it
 AmisiaDB.guildChars.list["Dora"] = { main = "Carla", il = 20, at = time(), by = "Dora", self = true }
 NS.GuildCharsInspected("Dora", 21)

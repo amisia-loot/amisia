@@ -1,8 +1,7 @@
 -- The caches of the points pass (2.35.2): the earnings of a raid are kept and the standings come out
 -- the same as counted anew; a change through DATA_CHANGED, POINTS or ALTS (or replaced tables) counts
 -- at once; the recording raid always counts now; the keeper's KV and LV hashes of the 5 second tick
--- are those of a fresh build, and a change goes out with the next tick; an old raid's export state
--- turns "changed" 5 seconds after an edit that fires DATA_CHANGED, and stays kept while nothing changes.
+-- are those of a fresh build, and a change goes out with the next tick.
 STUB.now = 1791400000
 STUB.instance = { name = "Naxxramas", type = "raid", id = 533 }
 STUB.roster = { { name = "Vulo Sturmwind", class = "PRIEST" }, { name = "Fraktur", class = "SHAMAN" },
@@ -82,7 +81,7 @@ NS.PointsRaidOff(old, false)
 assert(NS.PointsOf("Neu Ling").a == 13)
 -- ALTS: the alt's earnings go to its main
 local kimBefore = NS.PointsOf("Kim Eisherz").a
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-06\nA Kimtwink Kim_Eisherz\n#END"))
+assert(STUB.alts("Kimtwink Kim_Eisherz"))
 assert(NS.PointsOf("Kim Eisherz").a > kimBefore, "the alt's raids count for the main at once")
 for _, e in ipairs(NS.PointsRaidEarnings(old)) do
     if e.char == "Kimtwink" then assert(e.name == "Kim Eisherz", "the main's name in the kept list") end
@@ -117,7 +116,7 @@ local function last(kind)
     end
     return nil
 end
-assert(NS.SetLootPrio("#AMISIA-LC 1 forever 2026-10-07\nC 32235 1788000000 p:Kim_Eisherz:Tank,c:WARRIOR:Furor,o Erst Tanks\nC 32837 1788000100 p:Fraktur\n#END"))
+assert(STUB.prio("32235 1788000000 p:Kim_Eisherz:Tank,c:WARRIOR:Furor,o Erst Tanks\n32837 1788000100 p:Fraktur"))
 STUB.tick(5)
 local kv1, lv1 = last("KV"), last("LV")
 assert(kv1 and lv1, "the keeper says its states")
@@ -155,23 +154,3 @@ NS.Fire("LOOT_PRIO")
 STUB.tick(5)
 assert(last("LV").h == lv3.h, "and it is the fresh hash")
 NS.CommSend = send
-
----------------------------------------------------------------------------
--- the export state of an old raid
----------------------------------------------------------------------------
-local o2 = olds[2]
-NS.MarkExported({ o2 })
-assert(NS.ExportState(o2) == "done")
-STUB.tick(1)
-assert(NS.ExportState(o2) == "done", "kept")
-assert(NS.BenchAdd(o2, "Ersatz Mann", { class = "ROGUE" }), "an edit of the old raid")
-STUB.tick(4)
-assert(NS.ExportState(o2) == "changed", "the edit counts once the 5 seconds passed")
-NS.MarkExported({ o2 })
-assert(NS.ExportState(o2) == "done")
-local aw = NS.AddAwardTo(o2, { name = "Fraktur", item = 30100, kind = "OS", src = "Faerlina", t = o2.start + 900 })
-STUB.tick(5)
-assert(aw and NS.ExportState(o2) == "changed", "an award afterwards: changed after 5 seconds")
-NS.MarkExported({ o2 })
-STUB.tick(30)
-assert(NS.ExportState(o2) == "done", "nothing changed: kept beyond 5 seconds")

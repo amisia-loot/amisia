@@ -48,7 +48,7 @@ member(s4, "Anna", "PRIEST", { late = true }); member(s4, "Chorf", "WARRIOR")
 award(s4, "Chorf", 1007, "MS")
 s4.kills = { { enc = 603, name = "Teron", start = s4.start + 500, t = s4.start + 600, ok = true, who = { "Anna", "Chorf" } } }
 
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-01\nA Bobalt Bob\n#END"))
+assert(STUB.alts("Bobalt Bob"))
 
 local function byName(res)
     local out = {}
@@ -151,14 +151,13 @@ assert(res.players[1].name == "Dora")
 ---------------------------------------------------------------------------
 -- hall of fame
 ---------------------------------------------------------------------------
-assert(NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-01\nW 1003 3 Anna\nW 1003 2 Dora\nW 1005 2 Kim\n#END"))
 local fame = {}
 for _, e in ipairs(NS.StatsFame(NS.StatsBuild({ range = "all" }))) do fame[e.key] = e end
 assert(fame.items.name == "Bob" and fame.items.n == 3, "most items")
 assert(fame.rate.name == "Anna" and near(fame.rate.n, 1), "best attendance")
 assert(fame.bosses.name == "Anna" and fame.bosses.n == 3, "most bosses seen")
 assert(fame.streak.name == "Anna" and fame.streak.n == 4, "longest streak")
-assert(fame.wanted.name == "Chorf" and fame.wanted.item == 1003 and fame.wanted.n == 2, "the most wished item that was won")
+assert(fame.wanted == nil, "the most wished item went with the website's wishlists (D-282)")
 assert(not fame.upgrade, "no upgrade numbers: the addon does not know them for the past")
 for _, e in pairs(fame) do assert(type(e.title) == "string" and type(e.text) == "string", "every entry has a title and a text") end
 

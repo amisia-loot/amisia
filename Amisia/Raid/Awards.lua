@@ -469,7 +469,7 @@ function ns.UndoAward()
                     local v = a.v
                     assign(a, e.before)
                     a.v = v
-                    -- stamped anew, so the site takes the reverted award as the newer state
+                    -- stamped anew: the reverted award is the newer state
                     a.edited = time()
                     done = a
                     reports[1] = edited(e.id, was, a)
@@ -498,25 +498,16 @@ function ns.UndoAward()
     return nil
 end
 
--- The move of 1.4 data: ids and to for every award, tombstone lists, and the export marks carried over so an exported raid stays "done".
+-- The move of 1.4 data: ids and to for every award, tombstone lists.
 function ns.MigrateAwards(DB)
     if (tonumber(DB.awardsVersion) or 0) >= 1 then return end
     DB.sessions = DB.sessions or {}
-    DB.exported = DB.exported or {}
-    local matched = {}
-    for _, s in ipairs(DB.sessions) do
-        local e = DB.exported[s.id]
-        if e and e.h == ns.SessionHash(s, true) then matched[#matched + 1] = s end
-    end
     for _, s in ipairs(DB.sessions) do
         s.gone = s.gone or {}
         for _, a in ipairs(s.awards or {}) do
             if type(a.id) ~= "string" then a.id = legacyId(s, a) end
             if not VALID_TO[a.to] then a.to = "player" end
         end
-    end
-    for _, s in ipairs(matched) do
-        DB.exported[s.id].h = ns.SessionHash(s)
     end
     DB.awardsVersion = 1
 end

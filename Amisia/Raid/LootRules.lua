@@ -23,7 +23,7 @@ local AUTO_DELAY = 1
 local ARRIVE_WAIT = 3
 local NEED_WAIT, NEED_TRIES = 3, 2
 local CORPSE_KEEP = 12 * 3600
-local NOTE_MARK = "Regel: "   -- l10n-ok: the fixed marker of a rule's award note (data, read on the site)
+local NOTE_MARK = "Regel: "   -- l10n-ok: the fixed marker of a rule's award note (data)
 local MASTER = (Enum and Enum.LootMethod and Enum.LootMethod.Masterlooter) or 2
 local KINDS = { q = true, m = true, i = true, p = true, r = true }
 local messages
@@ -361,7 +361,7 @@ local function pointsRaid()
 end
 
 -- Why no rule may touch an item (the normal way takes it), or nil: legendary, reserved by someone
--- in the raid, a hard reserve, a loot prio, a raider's guild wish, an upgrade or wish answer, a roll round.
+-- in the raid, a hard reserve, a loot prio, an upgrade or wish answer, a roll round.
 function ns.LootRuleGuard(id, q)
     if q and q >= 5 then return L["legendär"] end
     for _, name in ipairs(ns.ReservedBy and ns.ReservedBy(id) or {}) do
@@ -369,9 +369,6 @@ function ns.LootRuleGuard(id, q)
     end
     if ns.HardReserveOf and ns.HardReserveOf(id) then return L["Hard-Reserve"] end
     if ns.LootPrioOf and ns.LootPrioOf(id) then return L["Loot-Prio"] end
-    for _, w in ipairs(ns.WishersOf and ns.WishersOf(id) or {}) do
-        if inRaid(w.name) then return L["Gildenwunsch"] end
-    end
     local need = ns.NeedOf and ns.NeedOf(id)
     if need and (#need.up > 0 or #need.wish > 0) then return L["Upgrade oder Wunsch gemeldet"] end
     if ns.RoundsOf and #ns.RoundsOf(id) > 0 then return L["Roll-Runde"] end

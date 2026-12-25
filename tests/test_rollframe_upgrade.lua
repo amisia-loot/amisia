@@ -32,12 +32,6 @@ local answers = {}
 NS.NeedCanAsk = function() return true end
 NS.NeedAsk = function(items) asked[#asked + 1] = items[1]; return "abcd" end
 NS.NeedOf = function(item) return answers[NS.ItemID(item) or item] end
-local realWishers = NS.WishersOf
-NS.WishersOf = function(item, groupOnly)
-    if NS.ItemID(item) == 301 or item == 301 then return { { name = "Kim", prio = 3, inGroup = true } } end
-    return {}
-end
-
 STUB.instance = { name = "Ruins of Lordaeron", type = "party", id = 9001 }
 assert(NS.StartRoll(helm, 20))
 NS.ShowRollFrame()
@@ -47,7 +41,7 @@ NS.OnRollChanged()
 assert(#asked == 1, "once per round")
 
 answers[301] = { up = { { name = "Anna", gain = 30, pct = 25, alt = true, slot = "HEAD" }, { name = "Fraktur", gain = 10, pct = 999, alt = true, slot = "HEAD" } },
-    wish = { { name = "Bob", prio = 2 } }, none = 1, asked = 4, missing = 0, without = {} }
+    wish = { { name = "Bob", prio = 2 }, { name = "Kim", prio = 3 } }, none = 1, asked = 4, missing = 0, without = {} }
 NS.Fire("NEED", { 301 })
 STUB.fire("CHAT_MSG_SYSTEM", (RANDOM_ROLL_RESULT):format("Anna", 90, 1, 100))
 STUB.fire("CHAT_MSG_SYSTEM", (RANDOM_ROLL_RESULT):format("Fraktur", 80, 1, 100))
@@ -62,7 +56,7 @@ assert(has(col.Anna, "+25 % (alt)"), "Anna's answer: " .. tostring(col.Anna))
 assert(has(col.Fraktur, "neu"), "an empty slot: " .. tostring(col.Fraktur))
 assert(has(col.Bob, "W"), "a wish: " .. tostring(col.Bob))
 assert(has(col.Vuloo, NS.UpgradePct(own.total)), "the own row from the own model: " .. tostring(col.Vuloo))
-assert(has(col.Kim, "W"), "a guild wish counts as a wish: " .. tostring(col.Kim))
+assert(has(col.Kim, "W"), "every wish: " .. tostring(col.Kim))
 
 local line = F.upLine:GetText()
 assert(has(line, "Upgrade für: Fraktur neu") and has(line, "Anna +25 % (alt)") and has(line, "du " .. NS.UpgradePct(own.total)), "the line: " .. line)
@@ -121,7 +115,6 @@ STUB.fire("CHAT_MSG_SYSTEM", (RANDOM_ROLL_RESULT):format("Anna", 90, 1, 100))
 assert(F.rows[1].up:GetText() == "" and not F.upLine:IsShown(), "switched off")
 NS.Reset("bis.compare")
 NS.StopRoll()
-NS.WishersOf = realWishers
 
 -- the settings
 assert(NS.SettingItem("rolls.lookHint").default == "dungeon" and NS.SettingItem("rolls.lookHint").officer ~= false)

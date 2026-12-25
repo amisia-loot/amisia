@@ -49,7 +49,7 @@ local function candidate(slot, name)
 end
 
 -- The names to pick from: raid members (in the recording the group and the slot's candidates too), secret ones
--- skipped, spellings of one character merged. Wishers (GuildWishes.lua) first, then "Wer braucht das?" answers (Need.lua).
+-- skipped, spellings of one character merged. "Wer braucht das?" answers (Need.lua) first.
 local function names(s, slot, item)
     local out = {}
     local function add(name) ns.AddName(out, name) end
@@ -70,11 +70,8 @@ local function names(s, slot, item)
         end
     end
     table.sort(out)
-    local values = ns.GuildWishAwardValues and ns.GuildWishAwardValues(item, out)
-    if not values then
-        values = {}
-        for _, n in ipairs(out) do values[#values + 1] = { value = n, text = n } end
-    end
+    local values = {}
+    for _, n in ipairs(out) do values[#values + 1] = { value = n, text = n } end
     if ns.NeedAwardValues then values = ns.NeedAwardValues(item, values) end
     -- the officers' prio list (LootPrio.lua) before everyone
     if ns.LootPrioAwardValues then values = ns.LootPrioAwardValues(item, values) end

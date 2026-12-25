@@ -72,7 +72,7 @@ for _, w in ipairs({ "/amisia announce - announce the open loot window again", "
                      "/amisia mats [add|remove <link>] - show raid materials",
                      "/amisia bench [name] [note] | remove <name>", "/amisia addroll <name> <number> [os]",
                      "/amisia rolltime <5-120>", "/amisia log [events|rolls] - the raid's raid log",
-                     "/amisia boss <name> [wipe] - enter a boss kill or wipe by hand", "/amisia alts [name|clear]" }) do
+                     "/amisia boss <name> [wipe] - enter a boss kill or wipe by hand", "/amisia alts [alt = main|clear|name]" }) do
     assert(has(help, w), w .. "\n" .. help)
 end
 NS.Dispatch("sr check")
@@ -163,7 +163,7 @@ NS.Dispatch("awards")
 assert(NS.CurrentPage() == "awards", "/amisia awards opens the page")
 local ap = NS.PageFrame("awards").officer
 assert(ap.undo:GetText() == "Undo" and ap.add:GetText() == "Add", ap.add:GetText())
-assert(has(ap.head:GetText(), "2 awards") and has(ap.head:GetText(), "1 bank") and has(ap.head:GetText(), "Raid not exported"),
+assert(has(ap.head:GetText(), "2 awards") and has(ap.head:GetText(), "1 bank"),
     ap.head:GetText())
 assert(not german(shown(ap)), shown(ap))
 NS.Dispatch("vergaben")

@@ -1,7 +1,7 @@
 -- The gear page (Pages/Gear.lua) on a small Forever data set: the head with the spec, the views,
 -- the counts, the source chips and the table button; the targets with the slot details, the buttons "Wunsch" and "Aus", the
 -- right-click menu and the explanation; "Hier" with the place picker; the wishlist with priority,
--- removal, the self clean-up and the text for the website; the guild wishes with import and clear
+-- removal, the self clean-up
 -- for officers; the raider view; /amisia wuensche; the overview card; the quick menu; the layout
 -- of every view at the main window's size (content 602 x 478); Latin-1 only.
 local Gear = NS.Gear
@@ -57,7 +57,6 @@ assert(f and f:IsShown(), "the page frame is reachable")
 assert(plain(f.spec.label:GetText()) == "Waffen/Furor (geraten)", f.spec.label:GetText())
 assert(f.open:IsShown(), "the button for the level-range table")
 assert(f.views.goals.on and not f.views.here.on, "the targets first")
-assert(f.views.guild:IsShown(), "officers see the guild view")
 assert(f.views.wish.label:GetText() == "Wunschliste (0)", f.views.wish.label:GetText())
 local counts = f.counts:GetText()
 assert(has(counts, "Level 60") and has(counts, "3 Upgrades") and has(counts, "Bank noch nicht geöffnet"), counts)
@@ -271,17 +270,6 @@ assert(not NS.BisChar().wish[302] and #V.list.items == 1, "the owned wish is gon
 NS.Reset("bis.wishAutoRemove")
 STUB.bags[0] = nil
 NS.BisScanBags()
--- the text for the website: read-only, marked
-V.web:Click()
-assert(V.area:IsShown() and not V.list:IsShown() and V.web:GetText() == "Zur Liste")
-local text = V.area.box:GetText()
-assert(text == NS.WishExportText() and has(text, "#AMISIA 2 Vuloo\nWL 304 3 "), text)
-assert(has(V.areaHint:GetText(), "Strg+A, Strg+C") and has(V.areaHint:GetText(), "Paste from the addon"), V.areaHint:GetText())
-V.area.box:SetText("kaputt")
-V.area.box.scripts.OnTextChanged(V.area.box, true)
-assert(V.area.box:GetText() == text, "typing puts the text back")
-V.web:Click()
-assert(V.list:IsShown() and not V.area:IsShown() and V.web:GetText() == "Für die Website")
 -- remove with the x
 wr[1].del:Click()
 assert(not NS.BisChar().wish[304] and #V.list.items == 0)
@@ -290,37 +278,6 @@ assert(has(V.hint:GetText(), "Noch keine Wünsche"), V.hint:GetText())
 f.views.goals:Click()
 NS.Dispatch("wunsch")
 assert(f.views.wish.on, "the command opens the wishlist")
-
----------------------------------------------------------------------------
--- guild wishes
----------------------------------------------------------------------------
-f.views.guild:Click()
-local U = f.guild
-assert(U:IsShown() and U.area:IsShown() and U.importBtn:IsShown() and U.clearBtn:IsShown(), "officers import")
-assert(has(U.info:GetText(), "Keine Gildenwünsche geladen"), U.info:GetText())
-assert(has(U.hint:GetText(), "Copy for the addon"))
-U.area.box:SetText("#AMISIA-WL 1 forever 2026-10-05\nW 301 3 Anna nur MS\nW 301 2 Bob\nW 304 1 Vuloo\n#END")
-U.importBtn:Click()
-assert(AmisiaDB.bis.guild and AmisiaDB.bis.guild.n == 3, "imported")
-assert(has(U.hint:GetText(), "3 Wünsche übernommen"), U.hint:GetText())
-assert(U.area.box:GetText() == "", "the box is emptied")
-assert(has(U.info:GetText(), "Liste vom 05.10.2026, 3 Wünsche"), U.info:GetText())
-local gr = U.list.rows
-assert(U.group.on, "only the group while in a raid")
-assert(#U.list.items == 2 and has(gr[1].name:GetText(), "Helm A") and has(gr[1].who:GetText(), "Anna (hoch)"), gr[1].who:GetText())
-assert(not has(gr[1].who:GetText(), "Bob"), "Bob is not in the group")
-assert(has(gr[1].who:GetText(), "ffffffff"), "in the class colour of the raid")
-U.group:Click()
-assert(not U.group.on and has(gr[1].who:GetText(), "Bob"), gr[1].who:GetText())
-U.group:Click()
--- the wrong game
-U.area.box:SetText("#AMISIA-WL 1 tbc 2026-10-05\nW 1 2 Anna\n#END")
-U.importBtn:Click()
-assert(has(U.hint:GetText(), "TBC Anniversary") and AmisiaDB.bis.guild.n == 3, U.hint:GetText())
--- /amisia wuensche opens this view
-f.views.goals:Click()
-NS.Dispatch("wuensche")
-assert(NS.CurrentPage() == "gear" and f.views.guild.on and U:IsShown(), "the command opens the guild view")
 
 ---------------------------------------------------------------------------
 -- layout at the main window's size (content 602 x 478)
@@ -341,7 +298,7 @@ end
 
 local function layoutAll(who)
     f.views.goals:Click()
-    row(who .. " head", f.spec, f.views.goals, f.views.here, f.views.wish, f.views.guild, f.open)
+    row(who .. " head", f.spec, f.views.goals, f.views.here, f.views.wish, f.open)
     row(who .. " counts", f.counts, f.reset)
     row(who .. " sources", f.src.X, f.src.Q, f.src.D, f.src.C, f.src.V, f.src.W, f.src.A, f.src.P)
     row(who .. " goal columns", G.head.slot, G.head.worn, G.head.best, G.head.src, G.head.gain)
@@ -363,28 +320,7 @@ local function layoutAll(who)
     row(who .. " wish columns", V.head.name, V.head.slot, V.head.src, V.head.prio, V.head.state)
     row(who .. " wish row", wr[1].name, wr[1].slot, wr[1].src, wr[1].prio, wr[1].state, wr[1].del)
     listWithBar(who .. " wish", V.list, wr[1].del)
-    row(who .. " wish buttons", V.web, V.clean)
-    column(who .. " wish", f.src.X, V.head.name, V.list, V.web, V.hint)
-    V.web:Click()
-    column(who .. " wish box", V.head.name, V.area, V.areaHint, V.web)
-    Lay.inside(who .. " wish box", V.area)
-    Lay.inside(who .. " wish box bar", V.area.bar)
-    V.web:Click()
-    if f.views.guild:IsShown() then
-        f.views.guild:Click()
-        row(who .. " guild top", U.info, U.group)
-        row(who .. " guild columns", U.head.name, U.head.who)
-        row(who .. " guild row", gr[1].name, gr[1].who)
-        listWithBar(who .. " guild", U.list, gr[1].who)
-        listWithBar(who .. " guild head", U.list, U.head.who)
-        if U.area:IsShown() then
-            row(who .. " guild buttons", U.importBtn, U.clearBtn, U.hint)
-            column(who .. " guild", f.src.X, U.info, U.head.name, U.list, U.area, U.importBtn)
-            Lay.inside(who .. " guild box bar", U.area.bar)
-        else
-            column(who .. " guild", f.src.X, U.info, U.head.name, U.list, U.hint)
-        end
-    end
+    column(who .. " wish", f.src.X, V.head.name, V.list, V.clean, V.hint)
     f.views.goals:Click()
 end
 assert(NS.WishAdd(304, 3, "eine lange Notiz für die Seite"))
@@ -398,26 +334,13 @@ fits(wr[2].state)
 layoutAll("officer")
 
 ---------------------------------------------------------------------------
--- raider view: the guild list without import; no list, no guild view
+-- raider view
 ---------------------------------------------------------------------------
 NS.Set("ui.view", "raider")
 NS.ShowGear("guild")
-assert(f.views.guild:IsShown() and f.views.guild.on and U:IsShown(), "a loaded list is shown to raiders")
-assert(not U.area:IsShown() and not U.importBtn:IsShown() and not U.clearBtn:IsShown(), "no import for raiders")
+assert(f.views.goals.on and G:IsShown(), "a view that is gone (Gilde, D-282) opens the goals")
 layoutAll("raider")
-NS.ClearGuildWishes()
-NS.ShowGear("guild")
-assert(not f.views.guild:IsShown() and f.views.goals.on and G:IsShown(), "no list: no guild view for raiders")
-NS.Dispatch("wuensche")
-assert(has(STUB.messages[#STUB.messages], "Offiziersansicht"), "the command stays for officers")
 NS.Reset("ui.view")
--- officers clear with a question
-assert(NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-05\nW 301 3 Anna\n#END"))
-NS.ShowGear("guild")
-U.clearBtn:Click()
-assert(STUB.popup and STUB.popup.which == "AMISIA_GUILDWISH_CLEAR", "asks first")
-STUB.acceptPopup()
-assert(AmisiaDB.bis.guild == nil and has(U.info:GetText(), "Keine Gildenwünsche geladen"), U.info:GetText())
 NS.Reset("bis.wishAutoRemove")
 
 ---------------------------------------------------------------------------
@@ -455,7 +378,7 @@ f.search:GetScript("OnEscapePressed")(f.search)
 assert(f.search:GetText() == "" and Hh:IsShown() and not S:IsShown(), "Escape goes back to the view")
 -- the layout: the box between the views and the table, the hits' row inside the list
 search("helm")
-row("search head", f.spec, f.views.goals, f.views.here, f.views.wish, f.views.guild, f.search, f.open)
+row("search head", f.spec, f.views.goals, f.views.here, f.views.wish, f.search, f.open)
 assert(f.search:GetWidth() >= 100, "the box keeps room: " .. f.search:GetWidth())
 row("search columns", S.head.name, S.head.slot, S.head.src, S.head.gain)
 row("search row", sr[1].name, sr[1].slot, sr[1].src, sr[1].gain, sr[1].wishBtn)

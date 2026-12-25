@@ -71,7 +71,7 @@ assert(row("Bob") ~= bob, "a crafters change builds again")
 bob = row("Bob")
 
 -- the alt list changes: built again
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-06\nA Bob Anna_Amboss\n#END"))
+assert(STUB.alts("Bob Anna_Amboss"))
 NS.Refresh()
 assert(row("Bob") ~= bob, "an alt list change builds again")
 bob = row("Bob")

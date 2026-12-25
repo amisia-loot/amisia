@@ -35,7 +35,7 @@ s2.kills = { { enc = 618, name = "Winterchill", start = s2.start + 10, t = s2.st
 STUB.item(32235, "Cursed Vision of Sargeras", 4)
 STUB.item(32837, "Warglaive of Azzinoth", 5)
 STUB.item(30000, "Gürtel der unendlichen Weiten", 4)
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-01\nA Bobalt Bob\n#END"))
+assert(STUB.alts("Bobalt Bob"))
 
 ---------------------------------------------------------------------------
 -- officer: every player

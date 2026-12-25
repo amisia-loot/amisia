@@ -196,7 +196,7 @@ local built = {}
 local gen = 0 -- counts CRAFTERS_CHANGED and ALTS
 local function bump() gen = gen + 1 end
 
--- Every member as a row: roster fields, professions, whether Amisia runs there, main (F-210: main, mainSrc "site"/"amisia"/"note", mainHere), alts ({ name, src } by name), item level (il, ilAt). nil when the roster cannot be read yet.
+-- Every member as a row: roster fields, professions, whether Amisia runs there, main (F-210: main, mainSrc "list"/"amisia"/"note", mainHere), alts ({ name, src } by name), item level (il, ilAt). nil when the roster cannot be read yet.
 local function build()
     local roster = ns.GuildRoster and ns.GuildRoster()
     if not roster then return nil end
@@ -312,7 +312,7 @@ local function filtered(rows, st)
 end
 
 -- Tooltips and the row menu
-local SOURCE = { site = L["Website"], amisia = "Amisia", note = L["Notiz"] }
+local SOURCE = { list = L["Twink-Liste"], amisia = "Amisia", note = L["Notiz"] }
 
 -- "iLvl 45 (heute)", "iLvl 45 (vor 3 Tagen)"
 local function ilText(e)
@@ -323,7 +323,7 @@ local function ilText(e)
     return L["iLvl %d (vor %d Tagen)"]:format(e.il, days)
 end
 
--- The main and alts of a row as the tooltip shows them, with their source ("Website", "Amisia", "Notiz").
+-- The main and alts of a row as the tooltip shows them, with their source ("Twink-Liste", "Amisia", "Notiz").
 local function altLines(e, add)
     local grey = 0.6
     if e.main then
@@ -343,7 +343,7 @@ local function altLines(e, add)
         end
     end
     for _, a in ipairs(e.alts or {}) do put(a.name, a.src) end
-    for _, alt in ipairs(ns.AltsOf and ns.AltsOf(e.name) or {}) do put(alt, "site") end
+    for _, alt in ipairs(ns.AltsOf and ns.AltsOf(e.name) or {}) do put(alt, "list") end
     if #names == 0 then return end
     table.sort(names, function(a, b) return ns.Fold(a) < ns.Fold(b) end)
     add(L["Twinks: %s"]:format(table.concat(names, ", ")))

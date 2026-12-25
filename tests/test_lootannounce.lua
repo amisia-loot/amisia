@@ -48,7 +48,6 @@ assert(STUB.chat[2].text == "1. " .. l1 .. " SR: Fraktur, Vulo Sturmwind x2 (+1 
 assert(STUB.chat[3].text == "2. " .. l2 .. " frei", STUB.chat[3].text)
 assert(STUB.chat[4].text == "3. " .. l3 .. " SR: Chorf, Vuloo (+1 nicht im Raid)", STUB.chat[4].text)
 assert(s.announced and s.announced["g:" .. BOSS], "remembered in the recording")
-assert(not NS.ExportText({ s }):find("announced", 1, true), "not in the export")
 
 -- the same corpse again: nothing
 fresh(); open(false)

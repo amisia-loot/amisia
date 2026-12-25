@@ -66,7 +66,7 @@ local FOREVER_FILES = { ["Core/Duels.lua"] = true, ["Raid/Handover.lua"] = true,
                         ["UI/SlotCard.lua"] = true, ["UI/DuelInfo.lua"] = true,
                         ["UI/ItemKit.lua"] = true, ["UI/MerchantList.lua"] = true, ["UI/AuctionList.lua"] = true, ["UI/DungeonMapView.lua"] = true, ["UI/DungeonMapPlayer.lua"] = true }
 for _, page in ipairs({ "Gear", "JournalParts", "Dungeons", "RaidJournal", "Map", "Professions", "Quests", "Talents", "MageScrolls", "Duels",
-                        "Tools", "Export", "Planner", "Characters", "CharItems", "CharLocks", "CharAccounts" }) do
+                        "Tools", "Planner", "Characters", "CharItems", "CharLocks", "CharAccounts" }) do
     FOREVER_FILES["UI/Pages/" .. page .. ".lua"] = true
 end
 -- the news after an update (F-236): generated data every client reads
@@ -188,10 +188,6 @@ local once = dump(AmisiaDB)
 NS.BisMigrate(AmisiaDB)
 NS.BisMigrate(AmisiaDB)
 assert(dump(AmisiaDB) == once, "loading again changes nothing")
--- a Forever guild list stays
-assert(NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-05\nW 28830 3 Anna\n#END"))
-NS.BisMigrate(AmisiaDB)
-assert(AmisiaDB.bis.guild and AmisiaDB.bis.guild.game == "forever", "the own game's list stays")
 
 ---------------------------------------------------------------------------
 -- the ignore list and the guild materials
@@ -200,16 +196,14 @@ for _, id in ipairs({ 29434, 22450, 22449, 22448 }) do assert(not NS.IGNORE[id],
 assert(NS.IGNORE[20725] and NS.IGNORE[14344] and NS.IGNORE[14343], "the Classic disenchanting results stay")
 assert(next(NS.MATS) == nil and #NS.MAT_ORDER == 0 and next(NS.GEMS) == nil, "no tracked material")
 
--- the empty list: opening the guild bank counts nothing, the export has no bank lines
+-- the empty list: opening the guild bank counts nothing
 assert(NS.Get("bank.count"), "counting is on")
 STUB.fire("GUILDBANKFRAME_OPENED"); STUB.tick(1)
 STUB.fire("GUILDBANKFRAME_CLOSED")
-assert(AmisiaDB.bank == nil and NS.Bank() == nil and not NS.BankPending(), "no count without materials")
-local txt = NS.ExportText({})
-assert(not txt:find("\nK ", 1, true) and not txt:find("\nB ", 1, true), "no bank lines: " .. txt)
--- an old count of materials no longer tracked is kept, but neither shown nor exported
+assert(AmisiaDB.bank == nil and NS.Bank() == nil, "no count without materials")
+-- an old count of materials no longer tracked is kept, but not shown
 AmisiaDB.bank = { at = STUB.now, by = "Vuloo", counts = { [32897] = 3 }, tabs = 1, filled = 1, total = 1 }
-assert(NS.Bank() == nil and not NS.BankPending() and not NS.ExportText({}):find("\nB ", 1, true), "the old count stays out")
+assert(NS.Bank() == nil, "the old count stays out")
 AmisiaDB.bank = nil
 
 -- a list set in the test: the mechanism works as before
@@ -219,7 +213,5 @@ STUB.fire("GUILDBANKFRAME_OPENED"); STUB.tick(1)
 STUB.fire("GUILDBANKFRAME_CLOSED")
 assert(AmisiaDB.bank and AmisiaDB.bank.counts[12345] == 12 and not AmisiaDB.bank.counts[999], "counted: 7 + 5")
 assert(has(table.concat(STUB.messages, "\n"), "Gildenbank gezählt: "), table.concat(STUB.messages, "\n"))
-assert(NS.Bank() == AmisiaDB.bank and NS.BankPending(), "shown and pending")
-txt = NS.ExportText({})
-assert(txt:find("\nB 12345 12\n", 1, true) and txt:find("\nK ", 1, true), "the B line: " .. txt)
+assert(NS.Bank() == AmisiaDB.bank, "shown")
 NS.MATS[12345], NS.MAT_ORDER[1] = nil, nil

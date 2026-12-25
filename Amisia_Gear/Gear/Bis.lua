@@ -175,13 +175,7 @@ function ns.BisMigrate(root)
     end
     for _, k in ipairs(drop) do b.chars[k] = nil end
     b.plans = cleanPlans(b.plans)
-    if b.guild ~= nil then
-        if type(b.guild) ~= "table" or b.guild.game ~= "forever" then
-            b.guild = nil
-        else
-            b.guild.list = fixSet(b.guild.list, numKey, function(v) return type(v) == "table" and v or nil end)
-        end
-    end
+    b.guild = nil   -- the guild wishes pasted from the site until 2.169.0 (D-282)
     bumpAll()
     return b
 end
@@ -2490,27 +2484,6 @@ function ns.Wishes()
     return out
 end
 
--- The wishes as text for the website's wishlist tab: "#AMISIA 2 <name>", one WL line per wish (priority down, then item id; the note is last and may hold spaces), "#END". Not part of the raid export.
-function ns.WishExportText()
-    local c = ns.BisChar()
-    local name = ns.ExportName(ns.UnitFullName("player") or "?")
-    local lines = { "#AMISIA 2 " .. name }
-    local ids = {}
-    for id in pairs(c and c.wish or {}) do ids[#ids + 1] = id end
-    table.sort(ids, function(a, b)
-        local pa, pb = c.wish[a].prio or 2, c.wish[b].prio or 2
-        if pa ~= pb then return pa > pb end
-        return a < b
-    end)
-    for _, id in ipairs(ids) do
-        local e = c.wish[id]
-        local note = tostring(e.note or ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
-        lines[#lines + 1] = ("WL %d %d %d %s%s"):format(id, clampPrio(e.prio), tonumber(e.t) or 0, name, note ~= "" and (" " .. note) or "")
-    end
-    lines[#lines + 1] = "#END"
-    return table.concat(lines, "\n")
-end
-
 local function cleanWishes()
     if not ns.Get("bis.wishAutoRemove") then return end   -- l10n-ok: setting key
     local c = ns.BisChar()
@@ -2835,10 +2808,10 @@ end))
 -- Page, settings, commands
 
 local VIEW_OF = { goals = "goals", ziele = "goals", here = "here", hier = "here", wish = "wish", wunsch = "wish",
-    wunschliste = "wish", guild = "guild", gilde = "guild", dungeons = "dungeons", dungeon = "dungeons", sim = "sim",
+    wunschliste = "wish", dungeons = "dungeons", dungeon = "dungeons", sim = "sim",
     simulation = "sim" }
 
--- Opens the gear page in a view ("goals", "here", "wish", "guild" or the German words) with a slot chosen (settings.bis.view/slot/place); "here" starts at the player's own place again. "dungeons" opens the dungeons page.
+-- Opens the gear page in a view ("goals", "here", "wish" or the German words) with a slot chosen (settings.bis.view/slot/place); "here" starts at the player's own place again. "dungeons" opens the dungeons page.
 function ns.ShowGear(view, slotKey)
     local v = VIEW_OF[tostring(view or ""):lower()]
     if v == "dungeons" then

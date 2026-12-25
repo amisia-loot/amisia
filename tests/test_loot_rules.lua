@@ -148,14 +148,13 @@ assert(not said("Lootregeln aktiv"), "told only once")
 STUB.fire("LOOT_CLOSED")
 
 ---------------------------------------------------------------------------
--- safety: reserved, loot prio, guild wish, upgrade answer, roll round
+-- safety: reserved, loot prio, a wish, upgrade answer, roll round
 ---------------------------------------------------------------------------
 NS.SetSoftRes("Fraktur 70003\nGustav 70002\n")
-NS.SetLootPrio("#AMISIA-LC 1 forever 2026-10-07\nC 70005 1788000000 p:Fraktur,o\n#END")
-assert(NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-09\nW 70004 3 Fraktur\n#END"))
-assert(#NS.WishersOf(70004, true) == 1, "Fraktur wishes the cloak")
+STUB.prio("70005 1788000000 p:Fraktur,o")
 local needOf = NS.NeedOf
 NS.NeedOf = function(id)
+    if id == 70004 then return { up = {}, wish = { { name = "Fraktur", prio = 3 } }, none = 0, missing = 0, at = time() } end
     if id == 70006 then return { up = { { name = "Fraktur", gain = 5, pct = 3 } }, wish = {}, none = 0, missing = 0, at = time() } end
     return needOf(id)
 end
@@ -163,7 +162,7 @@ corpse({ BLUE, BLUE_SR, BLUE_WISH, BLUE_PRIO, BLUE_NEED })
 open(); STUB.tick(1.5)
 assert(#gives == 1 and gives[1].slot == 1, "only the blue ring (reserved by someone outside the raid) goes: " .. #gives)
 plan = NS.LootRulesPlan()
-assert(plan[2].why == "reserviert" and plan[3].why == "Gildenwunsch" and plan[4].why == "Loot-Prio" and plan[5].why == "Upgrade oder Wunsch gemeldet",
+assert(plan[2].why == "reserviert" and plan[3].why == "Upgrade oder Wunsch gemeldet" and plan[4].why == "Loot-Prio" and plan[5].why == "Upgrade oder Wunsch gemeldet",
     table.concat({ tostring(plan[2].why), tostring(plan[3].why), tostring(plan[4].why), tostring(plan[5].why) }, "/"))
 NS.NeedOf = needOf
 -- a roll round on an item: no rule touches it

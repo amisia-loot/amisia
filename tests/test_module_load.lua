@@ -12,7 +12,7 @@ local function same(a, b) return table.concat(a, ",") == table.concat(b, ",") en
 assert(_G.AmisiaCore == NS, "the core offers its namespace")
 assert(NS.ADDON == "Amisia" and NS.HasModule("gear") and NS.HasModule("dungeons") and NS.HasModule("talents")
     and NS.HasModule("quests") and NS.HasModule("characters") and NS.HasModule("professions"), "the modules loaded")
-assert(type(NS.AddAward) == "function" and type(NS.Gear) == "table" and type(NS.SessionHash) == "function",
+assert(type(NS.AddAward) == "function" and type(NS.Gear) == "table" and type(NS.Sessions) == "function",
     "what the core's and the modules' files define stands in the core's namespace")
 assert(NS.OwnAddon("Amisia") and NS.OwnAddon("Amisia_Gear") and NS.OwnAddon("Amisia_Dungeons") and NS.OwnAddon("Amisia_Talents")
     and NS.OwnAddon("Amisia_Quests") and NS.OwnAddon("Amisia_Characters") and NS.OwnAddon("Amisia_Professions"), "Amisia's addons")

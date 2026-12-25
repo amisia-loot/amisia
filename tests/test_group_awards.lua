@@ -57,10 +57,6 @@ drop(601, 4, blue, nil, { { "Vuloo", 5 }, { "Fraktur", 5 } }, true)
 STUB.tick(90)
 assert(#s.awards == 2)
 
--- the export and the Discord text
-local text = NS.ExportText({ s })
-assert(has(text, "A Fraktur 32235 " .. a.t .. " MS High Warlord Naj'entus") and has(text, "AX " .. a.id .. " 0 - Gruppenbeute: Bedarf 87"), text)
-
 -- a secret choice waits for the end of the fight; never readable: the winner alone
 STUB.secret[0.5] = true
 drop(601, 5, blue, "Vuloo", { { "Vuloo", 0.5, 70 } })

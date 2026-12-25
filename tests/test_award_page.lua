@@ -70,7 +70,7 @@ assert(rows[4].name:GetText():find("Entzaubern", 1, true) and not rows[4].name:G
 assert(rows[3].kind:GetText() == "-" and rows[1].src:GetText() == "Illidan Stormrage")
 assert(not rows[1].name:GetText():find("?", 1, true), "a member carries no question mark")
 local head = O.head:GetText()
-assert(head:find("5 Vergaben", 1, true) and head:find("1 Bank", 1, true) and head:find("1 Entzaubern", 1, true) and head:find("nicht exportiert", 1, true), head)
+assert(head:find("5 Vergaben", 1, true) and head:find("1 Bank", 1, true) and head:find("1 Entzaubern", 1, true), head)
 assert(not O.edit:IsShown(), "nothing chosen, nothing to edit")
 
 -- shift-click puts the item link into the chat
@@ -262,7 +262,7 @@ assert(rr[2].item.item == 32837 and rr[2].item.s == s and rr[2].kind:GetText() =
 assert(rr[3].item.item == 32837 and rr[3].item.s == old and not rr[4]:IsShown(), "the old raid by first name")
 assert(rr[1].date:GetText():match("^%d%d%.%d%d%.$"), rr[1].date:GetText())
 assert(rr[3].zone:GetText() == "Der Schwarze Tempel")
-assert(R.text:GetText():find("Amisia-Loot-Seite", 1, true))
+assert(R.text:GetText():find("Vergaben", 1, true), R.text:GetText())
 
 ---------------------------------------------------------------------------
 -- the card: bank and disenchant counted, the button opens the page on the newest raid
@@ -280,15 +280,13 @@ card:SetAction(nil)
 spec.fill(card)
 assert(card.title:GetText() == "Vergaben letzte Nacht")
 assert(card.line1:GetText():find("5 Items am " .. NS.SoftResShortDate(s.date), 1, true), card.line1:GetText())
-assert(card.line2:GetText():find("1 Bank", 1, true) and card.line2:GetText():find("1 Entzaubern", 1, true) and card.line2:GetText():find("noch nicht exportiert", 1, true), card.line2:GetText())
+assert(card.line2:GetText():find("1 Bank", 1, true) and card.line2:GetText():find("1 Entzaubern", 1, true), card.line2:GetText())
 NS.ShowPage("overview")
 O.raid.onPick(old.id)
 card.button:Click()
 assert(NS.CurrentPage() == "awards" and O.raid:GetValue() == s.id, "the newest raid is chosen")
--- exported and without bank: the second line drops those parts
-NS.MarkExported({ s })
+-- without bank and disenchant: the second line is empty
 NS.DeleteAward(s, a3.id); NS.DeleteAward(s, a4.id)
-NS.MarkExported({ s })
 spec.fill(card)
 assert(card.line1:GetText():find("3 Items", 1, true) and card.line2:GetText() == "", card.line2:GetText())
 NS.UndoAward(); NS.UndoAward()

@@ -115,7 +115,7 @@ assert(not german(shown(f)), "no German on the gear page: " .. shown(f))
 NS.Dispatch("bis")
 f.views.wish:Click()
 local V = f.wish
-assert(V:IsShown() and V.head.prio:GetText() == "Priority" and V.web:GetText() == "For the website", V.web:GetText())
+assert(V:IsShown() and V.head.prio:GetText() == "Priority")
 assert(plain(V.list.rows[1].prio.label:GetText()) == "medium", V.list.rows[1].prio.label:GetText())
 assert(has(V.hint:GetText(), "1 of 50 wishes"), V.hint:GetText())
 assert(not german(shown(V)), shown(V))

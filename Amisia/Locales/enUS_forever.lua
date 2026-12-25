@@ -321,7 +321,6 @@ L["ohne Namen, nur außerhalb von Instanzen"] = "without names, only outside of 
 L["Dropraten der Gilde im Tooltip"] = "Guild drop rates in the tooltip"
 L["Eine graue Zeile an Items, die die Gilde bei einem Boss droppen sah, mit der Zahl der Kills."] = "A grey line on items the guild saw drop from a boss, with the number of kills."
 L["Stand der Drop-Daten der Gilde"] = "State of the guild's drop data"
-L["Aufruf: /amisia drops [export|sync]"] = "Usage: /amisia drops [export|sync]"
 L["Drop-Daten: %d Kills (%d eigene, %d gehörte), %d Bosse, neuester Tag %s, zuletzt Kills empfangen %s, Wer teilt: %d. Aufzeichnen %s, Teilen %s."] = "Drop data: %d kills (%d own, %d heard), %d bosses, newest day %s, kills last received %s, who shares: %d. Recording %s, sharing %s."
 L["noch nie"] = "never"
 L["Abgleich gestartet: Amisia kündigt deine Drop-Daten der Gilde an; das Ergebnis kommt in etwa einer Minute."] = "Sync started: Amisia announces your drop data to the guild; the result follows in about a minute."

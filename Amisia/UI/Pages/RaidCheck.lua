@@ -395,7 +395,7 @@ local function refresh(f)
             f.line:SetText(L["%s: %d frei · %d gesperrt · %d unbekannt"]:format(ns.RaidIDsName(m), n.free, n.locked, n.unknown))
             f.idList:SetItems(rows)
         end
-        f.hint:SetText(L["Grün frei, rot gesperrt, grau unbekannt (ohne Amisia). Twinks stehen eingerückt unter ihrem Main (Twink-Liste der Website). \"laut ...\": nicht vom Charakter selbst gemeldet."])
+        f.hint:SetText(L["Grün frei, rot gesperrt, grau unbekannt (ohne Amisia). Twinks stehen eingerückt unter ihrem Main (Twink-Liste). \"laut ...\": nicht vom Charakter selbst gemeldet."])
         return
     end
     local rows = ns.RaidCheck.Rows()

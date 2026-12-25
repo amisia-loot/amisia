@@ -11,6 +11,13 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Settings > Modules, like the other modules. It is on by default, so nothing changes for you; names, symbols and ranks of
     professions still show in the member list, player tooltips and your characters without it.
 
+- feat(raid): everything that only served the old website is gone, points and alts now stand on their own (F-371)
+
+    The page Export, its reminder after a raid, the texts for the website and the fields to paste its lists in are removed, and with
+    them the guild wish list that could only come from there; "Who needs this?" still shows what raiders wish for. Your raids, awards,
+    loot priority, points and alts stay. DKP and EPGP are counted by Amisia alone: a raid too old for the archive leaves its points as
+    a carry-over, and officers choose whether raiders see all standings. Officers set alts with /amisia alts <alt> = <main>.
+
 ## [v2.169.0](https://github.com/amisia-loot/amisia/releases/tag/v2.169.0) (2026-12-24)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.168.0...v2.169.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

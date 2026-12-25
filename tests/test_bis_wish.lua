@@ -73,23 +73,10 @@ assert(#list == 3 and list[1].id == 203 and list[2].id == 201 and list[3].id == 
 assert(list[1].slot == "Brust" and has(list[1].src, "Geschmolzener Kern"), tostring(list[1].src))
 
 ---------------------------------------------------------------------------
--- the export for the website
+-- a note edited by hand
 ---------------------------------------------------------------------------
 NS.WishAdd(202, 1, "Notiz mit Leerzeichen")
-me.wish[202].note = "Hand|bearbeitet"
-local text = NS.WishExportText()
-local lines = {}
-for l in text:gmatch("[^\n]+") do lines[#lines + 1] = l end
-assert(lines[1] == "#AMISIA 2 Vuloo" and lines[#lines] == "#END", text)
-assert(lines[2] == ("WL 201 3 %d Vuloo nur MS"):format(me.wish[201].t), lines[2])
-assert(lines[3] == ("WL 203 3 %d Vuloo"):format(me.wish[203].t), "priority, then item id: " .. lines[3])
-assert(lines[4] == ("WL 202 1 %d Vuloo Handbearbeitet"):format(me.wish[202].t), "the bar goes: " .. lines[4])
-assert(#lines == 5 and not has(text, "\nS ") and not has(text, "\nN "), "no raid blocks, no names")
-me.wish[202].note = "Notiz mit Leerzeichen"
-assert(has(NS.WishExportText(), "Vuloo Notiz mit Leerzeichen\n"), "a note with spaces is the last field")
--- the raid export does not change
-local before = NS.ExportText({})
-assert(not has(before, "WL "), "no wishes in the raid export")
+assert(me.wish[202].note == "Notiz mit Leerzeichen", tostring(me.wish[202].note))
 
 ---------------------------------------------------------------------------
 -- self clean-up
@@ -310,7 +297,7 @@ assert(n == 50 and anna.wish[4100] and anna.wish[4100].prio == 3 and not anna.wi
 assert(anna.ex.item[17] and not anna.ex.item.x and anna.ex.boss.Gruul and not anna.ex.boss[5] and anna.ex.place, "exclusions checked")
 assert(anna.bag[1] == 5 and not anna.bag[2] and anna.bank, "seen items checked")
 assert(not AmisiaDB.bis.chars[7] and not AmisiaDB.bis.chars.Kaputt, "broken characters go")
-assert(AmisiaDB.bis.guild.list[28830] and not AmisiaDB.bis.guild.list.abc, "guild wishes without a number key go")
+assert(AmisiaDB.bis.guild == nil, "the guild wishes pasted from the website go (D-282)")
 local function dump(t, seen)
     if type(t) ~= "table" then return tostring(t) end
     local keys = {}
@@ -330,4 +317,4 @@ assert(NS.BisChar() and AmisiaDB.bis.v == 1 and type(AmisiaDB.bis.chars) == "tab
 -- wishes need no data set
 NS.GEAR = nil
 assert(NS.WishAdd(201, 2), "a wish needs only the item id")
-assert(has(NS.WishExportText(), "WL 201 2 "))
+assert(NS.BisChar().wish[201].prio == 2)

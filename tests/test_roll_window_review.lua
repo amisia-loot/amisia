@@ -28,7 +28,7 @@ BUS.tick(30)
 assert(C(VULO, "NS.NeedCanAsk()") == true, "Vulo leads the loot")
 
 -- a DKP raid with bids
-C(VULO, [[NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 mode=bid seal=0 min=10 step=5\nP Vulo_Sturmwind 100\nP Kim_Eisherz 60\nP Kim 80\nP Fraktur 40\n#END")]])
+C(VULO, [[STUB.points("dkp\nCFG raid=0 boss=0 time=0 bench=0 mode=bid seal=0 min=10 step=5\nP Vulo_Sturmwind 100\nP Kim_Eisherz 60\nP Kim 80\nP Fraktur 40")]])
 C(VULO, "STUB.instance = { name = 'Shattrath', type = 'none', id = 0 }; STUB.fire('PLAYER_ENTERING_WORLD')")
 BUS.tick(3)
 C(VULO, "STUB.now = STUB.now + 4 * 3600; STUB.instance = { name = 'Naxxramas', type = 'raid', id = 533 }; STUB.fire('PLAYER_ENTERING_WORLD')")

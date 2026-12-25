@@ -437,7 +437,6 @@ Search.PAGE_WORDS = {
     professions = "berufe rezepte recipes crafting professions handwerk",   -- l10n-ok: search words
     scrolls = "magier mage schriftrollen scrolls",   -- l10n-ok: search words
     talents = "skillung talents build talentbaum",   -- l10n-ok: search words
-    export = "website csv",   -- l10n-ok: search words
     members = "gilde mitglieder roster guild members",   -- l10n-ok: search words
     bank = "gildenbank guild bank",   -- l10n-ok: search words
     calendar = "termin raidkalender event calendar",   -- l10n-ok: search words

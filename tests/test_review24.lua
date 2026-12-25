@@ -1,22 +1,20 @@
 -- Review 24: the keeper's plus-one snapshot keeps every player under the 80-line cap (mains first,
 -- then the names that won, then the other linked alts); MainOf / SameMain / PlusList / PlusCount
 -- stay cheap with a long alt list (a SameName call budget); the waypoint of a quest that starts
--- inside a dungeon goes to the dungeon's entrance; the site import names the skipped alt lines.
+-- inside a dungeon goes to the dungeon's entrance.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 
 ---------------------------------------------------------------------------
 -- 30 players with 3 alts each, 10 of them with two mainspec wins
 ---------------------------------------------------------------------------
-local lines = { "#AMISIA-ALTS 1 forever 2026-10-06" }
+local lines = {}
 local mains = {}
 for i = 1, 30 do
     local main = "Main" .. string.char(64 + (i % 26) + 1) .. string.rep("a", math.floor(i / 26) + 1)
     mains[i] = main
-    for j = 1, 3 do lines[#lines + 1] = ("A Alt%s%s %s"):format(string.char(96 + j), main:lower(), main) end
+    for j = 1, 3 do lines[#lines + 1] = ("Alt%s%s %s"):format(string.char(96 + j), main:lower(), main) end
 end
-lines[#lines + 1] = "#END"
-local res, why = NS.SetAlts(table.concat(lines, "\n"))
-assert(res and res.n == 90, tostring(why))
+assert(STUB.alts(table.concat(lines, "\n")) and NS.AltsInfo().n == 90)
 STUB.roster = {}
 for i = 1, 30 do STUB.roster[i] = { name = mains[i], class = "MAGE" } end
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
@@ -69,7 +67,7 @@ NS.SameName = same
 assert(calls < 6000, "SameName calls for PlusList, 32 PlusCounts and a snapshot: " .. calls)
 -- the memo follows the list: a new list, a cleared list
 assert(NS.MainOf("Alta" .. mains[1]:lower()) == mains[1])
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-06\nA Alta" .. mains[1]:lower() .. " " .. mains[2] .. "\n#END"))
+assert(STUB.alts("Alta" .. mains[1]:lower() .. " " .. mains[2]))
 assert(NS.MainOf("Alta" .. mains[1]:lower()) == mains[2], "a new list, a new main")
 assert(#NS.AltsOf(mains[1]) == 0 and #NS.AltsOf(mains[2]) == 1)
 NS.ClearAlts()
@@ -77,15 +75,6 @@ assert(NS.MainOf("Alta" .. mains[1]:lower()) == "Alta" .. mains[1]:lower(), "no 
 assert(#NS.AltsOf(mains[2]) == 0)
 -- the spelling of a name that is no alt is kept
 assert(NS.MainOf("fremder") == "fremder" and NS.MainOf("Fremder") == "Fremder")
-
----------------------------------------------------------------------------
--- the site import names the skipped alt lines
----------------------------------------------------------------------------
-local text, ok = NS.ImportSiteText("#AMISIA-ALTS 1 forever 2026-10-06\nA Bob Anna\nA Zed Anna\nkaputt\nA Bob Carla\n#END")
-assert(ok and text == "2 Twinks übernommen, 2 übersprungen.", text)
-text, ok = NS.ImportSiteText("#AMISIA-ALTS 1 forever 2026-10-06\nA Bob Anna\n#END")
-assert(ok and text == "1 Twink übernommen.", text)
-NS.ClearAlts()
 
 ---------------------------------------------------------------------------
 -- 5. a quest that starts inside a dungeon: the waypoint goes to the entrance

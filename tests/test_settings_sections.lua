@@ -9,9 +9,6 @@ local MOVED = {
     { "awards.plusOrder", "rolls.plusOrder", true },
     { "gear.kind", "bis.kind", "Hardcore" },
     { "gear.upgradeDot", "bis.upgradeDot", false },
-    { "bis.guildTooltip", "wishes.tooltip", false },
-    { "bis.guildLootMark", "wishes.lootMark", false },
-    { "bis.guildAward", "wishes.award", false },
     { "raidlog.benchChat", "bench.chat", false },
     { "raidlog.benchGuildOnly", "bench.guildOnly", false },
     { "raidlog.benchNotify", "bench.notify", false },
@@ -52,8 +49,8 @@ for _, sec in ipairs(NS.schema) do
     keys[sec.key] = sec
 end
 assert(not keys.gear, "the section gear is gone")
-for _, k in ipairs({ "need", "bench", "discord", "wishes" }) do assert(keys[k], "section " .. k) end
-assert(keys.bench.officer and keys.discord.officer and keys.wishes.officer and not keys.need.officer)
+for _, k in ipairs({ "need", "bench", "discord" }) do assert(keys[k], "section " .. k) end
+assert(keys.bench.officer and keys.discord.officer and not keys.need.officer)
 NS.Set("ui.view", "officer")
 assert(NS.SettingsSection(NS.L["Ersatzbank"]).key == "bench")
 assert(NS.SettingsSection("discord").key == "discord")

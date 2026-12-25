@@ -147,17 +147,11 @@ local p = C(VULO, "return NS.BankPledgeList()")
 assert(#p == 1 and p[1].name == KIM and p[1].count == 10, "the member sends their pledge again")
 
 ---------------------------------------------------------------------------
--- the copy text and the export lines
+-- the copy text
 ---------------------------------------------------------------------------
 local text = C(KIM, "NS.BankNeedText()")
 assert(has(text, "Feuerkern: 12 von 40") and has(text, "fehlen 28") and has(text, "zugesagt 10"), text)
 assert(has(text, "Runenstoff: 80 von 100"), text)
-local ex = C(VULO, "NS.ExportText({})"):gsub("\\n", "\n")
-local rev = C(VULO, "NS.BankNeeds().rev")
-assert(has(ex, "\nBQ 61001 40 80 " .. rev .. " Fraktur\n"), ex)
-assert(has(ex, "\nBQ 61002 100 0 " .. rev .. " Fraktur\n"), ex)
-assert(ex:find("\nBP 61001 10 %d+ Kim_Eisherz\n"), ex)
-assert(ex:find("\nN 61001 %d Feuerkern\n"), "the needed items are named: " .. ex)
 
 ---------------------------------------------------------------------------
 -- pledges expire
@@ -190,10 +184,8 @@ BUS.tick(5)
 C(VULO, "NS.SetBankNeed(62002, 0)")
 BUS.tick(3)
 assert(C(KIM, "NS.BankNeeds().list[62001] == nil and NS.BankNeeds().list[62002] == nil"), "removed")
--- every need taken out: the empty list reaches the guild, and the export says so (BQ with item 0)
+-- every need taken out: the empty list reaches the guild
 BUS.tick(5)
 C(VULO, "for id in pairs(NS.BankNeeds().list) do NS.SetBankNeed(id, 0) end")
 BUS.tick(3)
 assert(C(KIM, "next(NS.BankNeeds().list) == nil"), "the empty list arrived")
-local empty = C(VULO, "NS.ExportText({})"):gsub("\\n", "\n")
-assert(empty:find("\nBQ 0 0 0 %d+ Vulo_Sturmwind\n") and not empty:find("\nBP "), empty)

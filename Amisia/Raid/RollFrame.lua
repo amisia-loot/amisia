@@ -419,7 +419,6 @@ local function upgradeInfo(r)
         info.wish[#info.wish + 1] = name
     end
     for _, e in ipairs(need and need.wish or {}) do wish(e.name) end
-    for _, e in ipairs(ns.WishersOf and ns.WishersOf(r.item, true) or {}) do wish(e.name) end
     return info
 end
 

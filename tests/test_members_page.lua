@@ -29,7 +29,7 @@ STUB.guild = {
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 STUB.fire("GUILD_ROSTER_UPDATE"); STUB.tick(11)
 -- a twink (Bob is Anna's) and Anna's professions from the exchange, Vuloo's own
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-06\nA Bob Anna_Amboss\n#END"))
+assert(STUB.alts("Bob Anna_Amboss"))
 AmisiaDB.prof = { chars = { ["Vuloo"] = { [171] = { rank = 120, max = 150, day = D, known = { [2330] = true } },
     [185] = { rank = 40, max = 75, day = D - 1, known = { [1229737] = true } } } } }
 local ix = Cr._index(164)
@@ -197,7 +197,7 @@ f.heads.last:Click()
 assert(f.list.items[1].online and f.list.items[8].name == "Dora" and f.list.items[9].name == "Carla"
     and f.list.items[10].name == "Ida" and f.list.items[11].name == "Fynn" and f.list.items[12].name == "Kai", f.list.items[8].name)
 f.heads.prof:Click()
--- Bob, Anna's alt (the website's list), stays under her (F-210)
+-- Bob, Anna's alt (the alt list), stays under her (F-210)
 assert(f.list.items[1].name == "Anna Amboss" and f.list.items[2].name == "Bob" and f.list.items[2].depth == 1
     and f.list.items[3].name == "Vuloo", f.list.items[1].name)
 f.heads.name:Click()

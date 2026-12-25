@@ -1,4 +1,4 @@
--- Raid-Archiv (key "raids"): recorded sessions, a selection for the export and one session's details.
+-- Raid-Archiv (key "raids"): recorded sessions, a selection to delete and one session's details.
 -- Not the gear tab's raid journal "Raids" (key "raidjournal").
 local ADDON, ns = ...
 ns.Load(function()
@@ -161,7 +161,7 @@ ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgeze
         end, function(r, s)
             local c = ns.MatCounts(s)
             r.box:SetChecked(ns.RaidSelection[s.id])
-            r.date:SetText(ns.ExportState(s) == "done" and ("|cff8f86a3" .. tostring(s.date or "?") .. "|r") or tostring(s.date or "?"))
+            r.date:SetText(tostring(s.date or "?"))
             r.zone:SetText((s == ns.Active() and "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:12:12:0:0|t " or "") .. (s.zone or "?"))
             local late = ns.LateCount(s)
             r.raiders:SetText(ns.MemberCount(s) .. (late > 0 and ("  |cffe0a344+" .. late .. "|r") or ""))
@@ -183,7 +183,7 @@ ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgeze
         f.empty = f:Empty()
         f.empty:Set(L["Noch kein Raid aufgezeichnet"], L["Die Aufnahme startet in einer Raidinstanz mit Raidgruppe."])
         f:Footer({ { "hint", help = true } })
-        f.hint:SetText(L["Graues Datum: exportiert und seitdem unverändert. Orange +N: so viele Raider kamen zu spät."])
+        f.hint:SetText(L["Orange +N: so viele Raider kamen zu spät."])
         -- the text ends with the list; its bar lies under the list's
         f.detail = W.ScrollText(f)
         f.detail:SetPoint("TOPLEFT", f.list, "BOTTOMLEFT", T.LAYOUT.TEXT_X, -T.LAYOUT.GAP * 2)
@@ -214,7 +214,7 @@ ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgeze
     end }
 
 StaticPopupDialogs["AMISIA_DELETE"] = {
-    text = L["Die angekreuzten Raids aus Amisia löschen?"],
+    text = L["Die angekreuzten Raids aus Amisia löschen? Ihre DKP oder EPGP zählen dann nicht mehr."],
     button1 = L["Löschen##Knopf"],
     button2 = L["Abbrechen"],
     OnAccept = function()

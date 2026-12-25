@@ -173,15 +173,14 @@ assert(#need.up == 1 and need.up[1].name == KIM and need.up[1].pct == kPct, "the
 ---------------------------------------------------------------------------
 -- the award dialog: the line "Upgrade für:", the picker, the button "Fragen"
 ---------------------------------------------------------------------------
-C(VULO, [[NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-05\nW 301 2 Fraktur\n#END")]])
 local dlg = C(VULO, [[local D = NS.ShowAwardDialog(STUB.items[301].link)
     local vals, texts = {}, {}
     for i, v in ipairs(D.winner.values) do vals[i], texts[i] = v.value, v.text end
     return { need = D.need:GetText(), vals = table.concat(vals, ","), texts = table.concat(texts, ","),
              ask = D.ask:IsShown(), roll = D.roll:GetText(), h = D:GetHeight() }]])
 assert(dlg.need == "Upgrade für: " .. text301, dlg.need)
-assert(dlg.vals == "Fraktur,Kim Eisherz,Anna,Bob,Pug,Vulo Sturmwind", "guild wisher, upgrade, the rest: " .. dlg.vals)
-assert(dlg.texts == ("Fraktur (Wunsch mittel),Kim Eisherz (Upgrade %s),Anna,Bob,Pug,Vulo Sturmwind"):format(kText), dlg.texts)
+assert(dlg.vals == "Kim Eisherz,Anna,Bob,Fraktur,Pug,Vulo Sturmwind", "upgrade, the rest: " .. dlg.vals)
+assert(dlg.texts == ("Kim Eisherz (Upgrade %s),Anna,Bob,Fraktur,Pug,Vulo Sturmwind"):format(kText), dlg.texts)
 assert(not dlg.ask, "answers there: no button")
 assert(not dlg.roll:find("Upgrade", 1, true), "the roll line stays")
 assert(dlg.h == 294, "the window is taller (the loot prio line, the tick \"Zählt als +1\")")

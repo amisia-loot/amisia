@@ -1080,7 +1080,7 @@ function ns.DropsBossList()
     return rows
 end
 
--- Status and the text "Drops für die Website"
+-- Status
 -- { kills, own, heard, bosses, newest (day or nil), heardAt (epoch or nil) }
 function ns.DropsStatus()
     local d = ns.DropsDB()
@@ -1099,60 +1099,6 @@ function ns.DropsStatus()
     return out
 end
 
-local sortedKeys = ns.SortedKeys
-
--- Every kept record as text for the website: "#AMISIA 2 <who exports>", DZ (instances), DN (boss names), DK (one line per kill, by day, then id), "#END". No player name. Not part of the raid export.
-function ns.DropsExportText()
-    local d = ns.DropsDB()
-    local lines = { "#AMISIA 2 " .. ns.ExportName(ns.UnitFullName("player") or "?") }
-    local ids, insts, npcs, encs = {}, {}, {}, {}
-    for id, r in pairs(d and d.k or {}) do
-        ids[#ids + 1] = id
-        insts[r.inst] = true
-        if r.npc > 0 then
-            local e = npcs[r.npc] or {}
-            npcs[r.npc] = e
-            if r.enc then e[r.enc] = (e[r.enc] or 0) + 1 end
-        elseif r.enc then
-            encs[r.enc] = true
-        end
-    end
-    table.sort(ids, function(a, b)
-        local ra, rb = d.k[a], d.k[b]
-        if ra.day ~= rb.day then return ra.day < rb.day end
-        return a < b
-    end)
-    for _, inst in ipairs(sortedKeys(insts)) do
-        local z = d.inst[inst]
-        if z then
-            lines[#lines + 1] = ("DZ %d %s %s"):format(inst, z[1], z[2])
-        end
-    end
-    for _, npc in ipairs(sortedKeys(npcs)) do
-        local name = d.npc[npc]
-        if name then
-            local best, most = 0, 0
-            for enc, n in pairs(npcs[npc]) do
-                if n > most or (n == most and enc < best) then best, most = enc, n end
-            end
-            lines[#lines + 1] = ("DN %d %d %s"):format(npc, best, name)
-        end
-    end
-    for _, enc in ipairs(sortedKeys(encs)) do
-        local name = d.enc[enc]
-        if name then lines[#lines + 1] = ("DN %d %d %s"):format(0, enc, name) end
-    end
-    for _, id in ipairs(ids) do
-        local r = d.k[id]
-        local items = {}
-        for _, item in ipairs(sortedKeys(r.it)) do items[#items + 1] = item .. ":" .. r.it[item] end
-        lines[#lines + 1] = ("DK %s %d %d %d %s %s %s %s"):format(id, r.npc, r.inst, r.diff, ns.DropsDate(r.day), r.o, r.src,
-            #items > 0 and table.concat(items, ",") or "-")
-    end
-    lines[#lines + 1] = "#END"
-    return table.concat(lines, "\n")
-end
-
 -- Settings and command
 ns.DROPS_SETTINGS = { key = "drops", label = L["Drop-Daten"], order = 92, group = "amisia", pages = { "dungeons", "raidjournal", "tools" }, items = {
     { key = "drops.record", type = "toggle", label = L["Boss-Loot in Dungeons und Raids aufzeichnen"], default = true,
@@ -1164,12 +1110,9 @@ ns.DROPS_SETTINGS = { key = "drops", label = L["Drop-Daten"], order = 92, group 
 } }
 ns.RegisterSettings(ns.DROPS_SETTINGS)
 
-ns.RegisterSlash("drops", { args = "[export|sync]", desc = L["Stand der Drop-Daten der Gilde"], run = function(rest)
+ns.RegisterSlash("drops", { args = "[sync]", desc = L["Stand der Drop-Daten der Gilde"], run = function(rest)
     local word = (rest or ""):match("^(%S*)"):lower()
-    if word == "export" then
-        ns.ShowDropsExport()
-        return
-    elseif word == "sync" or word == "abgleichen" then
+    if word == "sync" or word == "abgleichen" then
         -- "Jetzt abgleichen" (F-189): announce now, within the exchange's limits
         local ok, why, wait = ns.DropSyncNow(true)
         if ok then
@@ -1179,7 +1122,7 @@ ns.RegisterSlash("drops", { args = "[export|sync]", desc = L["Stand der Drop-Dat
         end
         return
     elseif word ~= "" then
-        ns.msg(L["Aufruf: /amisia drops [export|sync]"])
+        ns.msg(L["Aufruf: /amisia drops [sync]"])
         return
     end
     local s = ns.DropsStatus()

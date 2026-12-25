@@ -1,6 +1,6 @@
 -- Amisia guild bank log: when the guild bank opens, the transaction log of every viewable tab and the money log are read one
 -- after another (QueryGuildBankLog, then GUILDBANKLOG_UPDATE or a short wait) and merged into AmisiaDB.bankLog; the Bank page
--- shows it, the export carries the new entries as BT lines.
+-- shows it.
 -- Times: the client gives only "h hours / days / months / years ago" (months 30 days, years 365). An entry read at R with h hours
 -- ago lies in (R-(h+1)h, R-h h]; one older than a month gets three days of slack. Each entry keeps that window as lo..hi.
 -- Dedupe: a read entry is a saved one when tab, kind, name, item, count (copper for money) and move tabs match and the windows
@@ -433,7 +433,7 @@ ns.OnEvent("GUILDBANKLOG_UPDATE", function()
     end
 end)
 
--- The page and the export: the saved entries, newest first. filter: tab (0 = money log), kind ("deposit", "withdraw", "move",
+-- The page: the saved entries, newest first. filter: tab (0 = money log), kind ("deposit", "withdraw", "move",
 -- "money"), q (part of a name or item name).
 function ns.BankLogEntries(filter)
     filter = filter or {}
@@ -493,22 +493,5 @@ function ns.BankLogText(e)
         end
     end
     return ("%s %s: %s"):format(e.n, ns.BankLogKindText(e.y), what)
-end
-
--- The entries no export carried yet (x marks exported ones), oldest first.
-function ns.BankLogPending()
-    local out = {}
-    for _, e in ipairs(log().list) do
-        if not e.x then out[#out + 1] = e end
-    end
-    table.sort(out, function(a, b)
-        if a.hi ~= b.hi then return a.hi < b.hi end
-        return sig(a) < sig(b)
-    end)
-    return out
-end
-
-function ns.MarkBankLogExported()
-    for _, e in ipairs(log().list) do e.x = 1 end
 end
 end)

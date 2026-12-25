@@ -23,16 +23,12 @@ assert(not NS.SameName("Vulo", "Vuloo"))
 
 assert(NS.ExportName("Vulo Sturmwind") == "Vulo_Sturmwind" and NS.ExportName("Fraktur") == "Fraktur")
 
--- a raid with a surname goes through recording and export
+-- a raid with a surname goes through the recording
 STUB.roster = { { name = "Vulo Sturmwind", class = "PRIEST" }, { name = "Fraktur", class = "SHAMAN" } }
 STUB.player = "Vulo Sturmwind"
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 local s = NS.Active()
 assert(s.members["Vulo Sturmwind"], "recorded under the full name")
-local txt = NS.ExportText({ s })
-assert(txt:match("^#AMISIA 2 Vulo_Sturmwind\n"), txt:sub(1, 40))
-assert(txt:find("\nM Vulo_Sturmwind PRIEST ", 1, true), txt)
-
 -- soft-reserve lines with a surname
 local link = STUB.item(32235, "Cursed Vision of Sargeras", 4)
 local byItem, count, bad = NS.ParseSoftRes("vulo sturmwind " .. link .. "\nFraktur 32235")

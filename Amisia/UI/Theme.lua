@@ -180,7 +180,6 @@ T.NAV_ICONS = {
     stats = own("stats"),
     lootlog = own("lootlog"),
     raids = own("raids"),
-    export = own("export"),
     planner = own("planner"),
     gear = own("gear"),
     talents = own("talents"),

@@ -21,10 +21,6 @@ assert(s.members.Spaetling.late, "joined after 20:00, so late")
 assert(not s.members.Fraktur.late, "was there before 20:00, so punctual")
 assert(NS.LateCount(s) == 1, "one latecomer")
 
-local txt = NS.ExportText({ s })
-assert(txt:find("\nM Spaetling MAGE %d+ 1\n"), txt)
-assert(txt:find("\nM Fraktur SHAMAN %d+ 0\n"), txt)
-
 -- someone who steps out and comes back keeps the punctual mark
 STUB.now = dayAt(20, 20)
 STUB.roster[2].online = false
@@ -58,7 +54,6 @@ STUB.roster[5] = { name = "Zweitraid", class = "WARLOCK" }
 STUB.fire("GROUP_ROSTER_UPDATE"); STUB.tick(2)
 assert(second.members.Zweitraid and not second.members.Zweitraid.late, "joining the second raid late is no delay")
 assert(NS.LateCount(second) == 0, "nobody is late in the second raid")
-assert(NS.ExportText({ second }):find("\nM Zweitraid WARLOCK %d+ 0\n"), "exported as punctual")
 
 -- the setting can be switched off and set to another time
 assert(NS.SetLateTime("aus"), "off is accepted")

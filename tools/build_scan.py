@@ -1,6 +1,6 @@
 """The Amisia SavedVariables read in Python, and the archive of the guild's drop records.
 
-    python3 tools/build_scan.py [--sv FILE ...] [--drops TEXT ...] [--archive FILE]
+    python3 tools/build_scan.py [--sv FILE ...] [--archive FILE]
 
 A library of the data builds first: load_sv runs an Amisia SavedVariables file in a sandbox, collect
 gives the item scan (`scan.items`: name, quality, item level, required level, class, subclass, equip
@@ -13,9 +13,8 @@ Drop records of the guild (boss kills with the items of their loot window, no pl
 for good in the archive tools/drop_obs.json, which build_dungeons.py and build_bis.py read. Run as a
 program (build.py data does, step "drop archive"), this file joins into it the records of the
 SavedVariables (`drops.k`, only the own records, D-153; default ~/addons/_SavedVariables/Amisia.lua, which Syncthing
-brings to the N100, the addon keeps 28 days) and of the addon's text "Drops für die Website" (--drops,
-DZ/DN/DK lines). The same kill from several sources is one record (items at their largest count, the
-smaller origin, the earlier day). It writes nothing else; the site that showed the kills is gone (D-251).
+brings to the N100, the addon keeps 28 days). The same kill from several sources is one record (items at their largest count, the
+smaller origin, the earlier day). It writes nothing else.
 Nothing here asks the network.
 """
 import argparse
@@ -672,19 +671,6 @@ HEX8 = re.compile(r'^[0-9a-f]{8}$')
 DROP_MAX_ITEMS, DROP_MAX_COUNT, DROP_MAX_NAME = 30, 200, 48
 
 
-def drop_day(text):
-    """Days since 2026-01-01 of "YYYY-MM-DD", or None."""
-    m = re.match(r'^(\d{4})-(\d{2})-(\d{2})$', str(text or ''))
-    if not m:
-        return None
-    try:
-        d = datetime.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
-    except ValueError:
-        return None
-    day = (d - DAY0).days
-    return day if day >= 0 else None
-
-
 def drop_date(day):
     return (DAY0 + datetime.timedelta(days=day)).isoformat()
 
@@ -781,50 +767,6 @@ def _part():
     return {'k': {}, 'npc': {}, 'inst': {}, 'enc': {}, 'bad': 0}
 
 
-def obs_from_text(text):
-    """The DZ/DN/DK lines of the addon's text "Drops für die Website"."""
-    part = _part()
-    for raw in str(text).splitlines():
-        f = raw.strip().split()
-        if not f or f[0] not in ('DZ', 'DN', 'DK'):
-            continue
-        if f[0] == 'DZ':
-            inst, name = (_int(f[1], 1, 99999) if len(f) > 1 else None), clean_drop_name(' '.join(f[3:]))
-            if inst and len(f) > 3 and f[2] in ('party', 'raid') and name:
-                part['inst'][inst] = [f[2], name]
-            else:
-                part['bad'] += 1
-        elif f[0] == 'DN':
-            npc = _int(f[1], 0, 9999999) if len(f) > 1 else None
-            enc = _int(f[2], 0, 99999999) if len(f) > 2 else None
-            name = clean_drop_name(' '.join(f[3:]))
-            if npc is None or enc is None or not name:
-                part['bad'] += 1
-            elif npc > 0:
-                part['npc'][npc] = name
-            elif enc > 0:
-                part['enc'][enc] = name
-        else:
-            r, items = None, {}
-            if len(f) == 9 and HEX8.match(f[1]):
-                ok = True
-                if f[8] != '-':
-                    for p in f[8].split(','):
-                        m = re.match(r'^(\d+):(\d+)$', p)
-                        if not m:
-                            ok = False
-                            break
-                        i = int(m.group(1))
-                        items[i] = max(items.get(i, 0), int(m.group(2)))
-                if ok:
-                    r = check_record({'npc': f[2], 'inst': f[3], 'diff': f[4], 'day': drop_day(f[5]), 'o': f[6], 'src': f[7], 'it': items})
-            if r is None:
-                part['bad'] += 1
-            else:
-                merge_record(part['k'], f[1], r)
-    return part
-
-
 def _names(part, npc, inst, enc):
     for k, v in _pairs(npc):
         k, v = _int(k, 1, 9999999), clean_drop_name(v)
@@ -916,16 +858,12 @@ def save_archive(path, arch):
         fh.write('\n')
 
 
-def gather_drops(arch, sv_dbs, drop_files, log=print):
-    """Merges the drop records of SavedVariables tables and addon texts into the archive."""
+def gather_drops(arch, sv_dbs, log=print):
+    """Merges the drop records of SavedVariables tables into the archive."""
     total = {'new': 0, 'merged': 0}
-    # the client's own records first, then its texts: the first name of a boss or an instance stays
-    parts = [obs_from_sv(db) for db in sv_dbs]
-    for p in drop_files:
-        with open(p, encoding='utf-8') as fh:
-            parts.append(obs_from_text(fh.read()))
     bad = 0
-    for part in parts:
+    # the first name of a boss or an instance stays
+    for part in [obs_from_sv(db) for db in sv_dbs]:
         bad += part['bad']
         s = merge_obs(arch, part)
         total['new'] += s['new']
@@ -939,7 +877,6 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--sv', nargs='*', default=None,
                     help=f'Amisia SavedVariables files (default: {DEFAULT_SV} when it is there)')
-    ap.add_argument('--drops', action='append', default=[], help='a text "Drops für die Website" of the addon (repeatable)')
     ap.add_argument('--archive', default=DROP_ARCHIVE, help='the archive of drop records (default tools/drop_obs.json)')
     args = ap.parse_args(argv)
     if hasattr(sys.stdout, 'reconfigure'):
@@ -952,9 +889,9 @@ def main(argv=None):
             dbs.append(load_sv(p))
         except (SystemExit, Exception) as exc:  # noqa: BLE001 - a broken file must not stop the data build
             print(f'  {p}: not read ({exc})')
-    if not dbs and not args.drops:
+    if not dbs:
         print('  no SavedVariables: the archive as it is')
-    gather_drops(arch, dbs, args.drops, log=lambda line: print('  ' + line))
+    gather_drops(arch, dbs, log=lambda line: print('  ' + line))
     if json.dumps(arch, sort_keys=True, default=str) != before or not os.path.exists(args.archive):
         save_archive(args.archive, arch)
         print(f'drop archive: {len(arch["k"])} kills -> {os.path.relpath(args.archive, ROOT)} (updated)')

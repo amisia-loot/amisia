@@ -34,7 +34,6 @@ end
 BUS.tick(15)
 local list = C(VULO, "return NS.BankPledgeList()")
 assert(#list == 1 and list[1].name == FRAK, "the real pledge stays, the flood is dropped: " .. #list)
-assert(not C(VULO, "NS.ExportText({})"):find("\nBP 7", 1, true), "no flood in the export")
 -- one chat line per pledger and minute
 C(KIM, "NS.PledgeBankNeed(61001, 3)")
 BUS.tick(2)
@@ -110,15 +109,6 @@ assert(C(KIM, "NS.BankNeeds().rev") == rev0 and C(KIM, "next(NS.BankNeeds().list
 assert(C(KIM, [[AmisiaDB.bankNeeds.rev = math.floor(STUB.now) + 9 * 86400
     NS.BankNeedsLoaded(AmisiaDB)
     return NS.BankNeeds().rev <= math.floor(STUB.now) + 86400]]), "clamped at load")
-
----------------------------------------------------------------------------
--- the export mark: a revision ahead of the clock is covered
----------------------------------------------------------------------------
-assert(C(VULO, [[for i = 1, 5 do assert(NS.SetBankNeed(61001, 10 + i, 0)) end
-    assert(NS.BankNeeds().rev > math.floor(time()))
-    NS.MarkExported({})
-    return NS.BankNeedsPending() == false]]), "nothing pending right after the export")
-assert(C(VULO, "STUB.now = STUB.now + 3600; return NS.BankNeedsPending() == false"), "nor an hour later")
 
 ---------------------------------------------------------------------------
 -- the "set by" field: no escape bars, no control characters

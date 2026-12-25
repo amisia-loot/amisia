@@ -6,7 +6,7 @@
 -- one. A raider sees the live standing; forged and broken messages and those of raiders and guests
 -- are refused; with points.share off nothing is asked or taken; a rolling guild sends nothing.
 local VULO, FRAK, KIM, PUG = "Vulo Sturmwind", "Fraktur", "Kim Eisherz", "Pug"
-local SITE = "#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=10 boss=0 time=0 bench=0 mode=bid min=10 step=5 pub=1\nP Vulo_Sturmwind 100\nP Fraktur 80\nP Kim_Eisherz 300\n#END"
+local STAND = "dkp\nCFG raid=10 boss=0 time=0 bench=0 mode=bid min=10 step=5 pub=1\nP Vulo_Sturmwind 100\nP Fraktur 80\nP Kim_Eisherz 300"
 
 local function S(name, code)
     local expr = loadstring("return " .. code) ~= nil
@@ -32,11 +32,11 @@ assert(C(VULO, "NS.SyncIsKeeper()") == true, "Vulo keeps the raid")
 assert(BUS.count({ kind = "KV" }) == 0, "a rolling guild announces nothing")
 local KEY = S(VULO, "NS.RaidKey(s)")
 
--- the officers paste the site's block; the keeper announces, the raider asks and gets the standings
-assert(C(VULO, ("return NS.SetPointsSite(%q) ~= nil"):format(SITE)))
-assert(C(FRAK, ("return NS.SetPointsSite(%q) ~= nil"):format(SITE)))
+-- the officers' standings; the keeper announces, the raider asks and gets the standings
+assert(C(VULO, ("return STUB.points(%q) ~= nil"):format(STAND)))
+assert(C(FRAK, ("return STUB.points(%q) ~= nil"):format(STAND)))
 -- the raid was recorded while the guild rolled: it keeps rolling until an officer counts it on purpose
-assert(S(VULO, "s.points") == nil and S(FRAK, "s.points") == nil, "a paste does not change the running raid")
+assert(S(VULO, "s.points") == nil and S(FRAK, "s.points") == nil, "that does not change the running raid")
 assert(S(VULO, "NS.PointsRaidOff(s, false)") and S(FRAK, "NS.PointsRaidOff(s, false)"), "/amisia punkteraid an")
 assert(S(VULO, "s.points and s.points.sys") == "dkp", "the running raid counts now")
 BUS.tick(20)
@@ -45,7 +45,7 @@ assert(BUS.count({ kind = "KV", sender = FRAK }) == 0 and BUS.count({ kind = "KV
 assert(BUS.count({ kind = "KQ", sender = KIM, chan = "WHISPER" }) >= 1, "the raider asked")
 assert(C(KIM, "NS.PointsSystem()") == "dkp", "the raider follows the keeper's system")
 assert(C(KIM, "NS.PointsOf('Kim Eisherz').a") == 310, "the live standing: 300 and the raid: " .. tostring(C(KIM, "NS.PointsOf('Kim Eisherz').a")))
-assert(C(KIM, "#NS.PointsStandings()") == 4, "the list of the group (the site shows it), the guest with his raid points")
+assert(C(KIM, "#NS.PointsStandings()") == 4, "the list of the group (the officers show it), the guest with his raid points")
 assert(C(PUG, "NS.PointsSharedList and NS.PointsSharedList() == nil"), "the guest gets nothing")
 
 -- an award with a cost at the keeper: KC to the raid, Fraktur takes it, the raider sees the new standing

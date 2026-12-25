@@ -27,7 +27,6 @@ assert(gameWith(18, nil, 16001) == "forever", "the interface number decides then
 assert(NS.Visible({ forever = true }) and NS.Visible(NS.SettingItem("ui.unitProfs")), "on Forever shown")
 NS.FOREVER = false
 assert(not NS.Visible({ forever = true }) and not NS.Visible(NS.SettingItem("ui.unitProfs")), "off Forever hidden")
-assert(not NS.Visible(NS.SettingItem("record.exportWarn")))
 NS.FOREVER = true
 
 -- the reset button beside its control (all clients), the stepper's arrows the Forever atlases here

@@ -1,16 +1,14 @@
 -- Tools (expert mode): one row per data-gathering task for the N100's builds (F-186, D-118): the item scan, the quest and NPC
 -- scans by id (D-104) and the item collector, each with state, progress bar and the actions that fit; "Nächster Schritt"
 -- when something is to do; "Alles Fehlende scannen" (F-188, D-120) above. Under it the guild's drop data: kills, last
--- announce/receive, list per instance and boss, the sharing switch, "Wer teilt" (F-189, D-121), "Jetzt abgleichen" and
--- the text "Drops für die Website".
+-- announce/receive, list per instance and boss, the sharing switch, "Wer teilt" (F-189, D-121) and "Jetzt abgleichen".
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 local page
--- under the drop controls: "list" (per instance and boss), "who" (Wer teilt, F-189) or "export" (Drops für die Website)
+-- under the drop controls: "list" (per instance and boss) or "who" (Wer teilt, F-189)
 local dropView = "list"
-local exportText = ""
 
 -- rows of 18 under the drop controls down to the footer (10 x 18 = 180 of 195)
 local DROP_ROWS, DROP_ROW_H = 10, 18
@@ -18,12 +16,6 @@ local GOLD = { 1, 0.82, 0 }
 local GREY = { 0.56, 0.53, 0.64 }
 local WHITE = { 1, 1, 1 }
 local INDENT = { boss = "   ", item = "      " }
-
-local function setExport(D, text)
-    exportText = text or ""
-    D.area.box:SetText(exportText)
-    D.area.box:SetCursorPosition(0)
-end
 
 local function itemTooltip(owner, id)
     if not id then return end
@@ -103,7 +95,7 @@ end
 local function buildDrops(f)
     -- the guild's drop data under its section header
     local D = W.Page(f, { view = true })
-    local top = D:Bands({ "header", { "line", lines = 2 }, "row" })
+    D:Bands({ "header", { "line", lines = 2 }, "row" })
     D.head = W.SectionHeader(D, L["Drop-Daten"], false)
     D.head:SetAllPoints(D.bands[1])
     D.state = D:Line(2)
@@ -115,7 +107,6 @@ local function buildDrops(f)
 
     D.who = W.Link(D, L["Wer teilt"], function()
         dropView = dropView == "who" and "list" or "who"
-        if D.area.box:HasFocus() then D.area.box:ClearFocus() end
         ns.Refresh()
     end)
     W.FitChip(D.who)
@@ -127,20 +118,6 @@ local function buildDrops(f)
     W.FitChip(D.sync)
     D.sync:SetScript("OnEnter", syncTooltip)
     D.sync:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    D.web = W.Button(D, L["Drops für die Website"], 160, function()
-        dropView = dropView == "export" and "list" or "export"
-        if dropView == "export" then
-            setExport(D, ns.DropsExportText())
-            D.area.box:SetFocus()
-            D.area.box:HighlightText()
-        else
-            D.area.box:ClearFocus()
-        end
-        ns.Refresh()
-    end)
-    W.FitChip(D.web, 160)
-    D:Footer({ "areaHint" })
 
     -- rows of 18 under the controls down to the footer; the list is 590 wide, its thin bar beside it
     D.list = D:List(DROP_ROWS, DROP_ROW_H, function(r)
@@ -166,12 +143,6 @@ local function buildDrops(f)
     end)
     D.empty = D:Empty(T.EMPTY.W, D.list)
     D.empty:Hide()
-    D.area = W.ReadOnlyArea(D, function() return exportText end)
-    D.area:SetPoint("TOPLEFT", 0, top)
-    D.area:SetPoint("BOTTOMRIGHT", 0, D:Bottom())
-    D.area:Hide()
-    D.areaHint:SetText(L["Strg+A, Strg+C, auf der Website im Reiter Import einfügen."])
-    D.areaHint:Hide()
     return D
 end
 
@@ -217,7 +188,7 @@ local function fillExchange(D)
     local sig = D.who:GetText() .. "|" .. D.sync:GetText()
     if sig ~= D.sig then
         D.sig = sig
-        D:Place(3, { D.share, D.shareLabel }, { D.who, D.sync, D.web })
+        D:Place(3, { D.share, D.shareLabel }, { D.who, D.sync })
     end
 end
 
@@ -226,22 +197,6 @@ local function fillDrops(D)
     D.status = ns.DropsStatus()
     if dropView ~= "who" then D.list:SetItems(ns.DropsBossList()) end
     fillExchange(D)
-    if dropView == "export" then
-        D.list:Hide()
-        D.area:Show()
-        D.areaHint:Show()
-        D.web:SetText(L["Zur Liste"])
-        -- the text follows the records unless the box is in use
-        if not D.area.box:HasFocus() then
-            local text = ns.DropsExportText()
-            if text ~= exportText then setExport(D, text) end
-        end
-    else
-        D.area:Hide()
-        D.areaHint:Hide()
-        D.list:Show()
-        D.web:SetText(L["Drops für die Website"])
-    end
 end
 
 -- Whether the exchange part changes by itself while the page shows: a manual run waits, the link waits for its minute, or the members show (their ages).
@@ -553,20 +508,6 @@ ns.RegisterPanel{ key = "tools", label = L["Werkzeuge"], sub = L["Scans für die
         fillScans(f)
         fillDrops(f.drops)
     end }
-
--- The text "Drops für die Website" (/amisia drops export): the tools page with the text marked; without expert mode the command says where the text is.
-function ns.ShowDropsExport()
-    ns.ShowPage("tools")
-    if ns.CurrentPage() ~= "tools" or not page then
-        ns.msg(L["Der Text \"Drops für die Website\" steht auf der Seite Werkzeuge; sie zeigt Amisia im Expertenmodus (Einstellungen)."])
-        return
-    end
-    dropView = "export"
-    ns.Refresh()
-    setExport(page.drops, ns.DropsExportText())
-    page.drops.area.box:SetFocus()
-    page.drops.area.box:HighlightText()
-end
 
 -- New or merged records and the exchange's own changes (F-189): the page shows them, at most once a second and only while shown.
 local refreshPending, refreshAt = false, nil

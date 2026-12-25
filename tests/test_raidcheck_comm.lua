@@ -152,7 +152,7 @@ local function sendIV(from, fields)
 end
 local now = C(HUNT, "math.floor(STUB.now)")
 local id = ("409:9:%d:2/10"):format(now + 86400)
-C(HUNT, "NS.ImportSiteText('#AMISIA-ALTS 1 forever 2026-10-12\\nA Lia_Pala Vulo_Pala\\n#END')")
+C(HUNT, "STUB.alts('Lia_Pala Vulo_Pala')")
 sendIV(KIM, { BOB, "WARRIOR", "60", id })
 assert(C(HUNT, "NS.RaidIDOf('Bob Eisherz', 409)") == "unknown", "from outside the guild")
 sendIV(BOB, { KIM, "MAGE", "60", id })

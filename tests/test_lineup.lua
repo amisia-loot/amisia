@@ -111,8 +111,8 @@ assert(#res.list == 3 and res.skipped == 2, "bad lines skipped")
 assert(p["Vulo Hunt"].r == "T" and p["Vulo Hunt"].c == "HUNTER" and p["Anna Bergmann"].b and p["Bob"].m)
 none, why = NS.ParseLineup("#AMISIA-RAID 1 tbc 2026-10-15\nS Bob M - -\n#END")
 assert(none == nil and has(why, "tbc"), tostring(why))
--- the block also comes through the shared site paste
-assert(NS.SiteBlocks("x\n#AMISIA-RAID 1 forever 2026-10-15\nS Bob M - -\n#END").raid, "SiteBlocks knows the block")
+res = NS.ParseLineup("x\n#AMISIA-RAID 1 forever 2026-10-15\nS Bob M - -\n#END\nnachher")
+assert(res and #res.list == 1 and res.list[1].n == "Bob", "text around the block is passed over")
 
 -- 80 sign-ups at most, more are counted
 local many = {}
@@ -181,9 +181,9 @@ STUB.guild = guild
 STUB.fire("GUILD_ROSTER_UPDATE"); STUB.tick(11)
 
 ---------------------------------------------------------------------------
--- alt online: Kim is offline, her alt Kleinfrak online (the site's alt list)
+-- alt online: Kim is offline, her alt Kleinfrak online (the alt list)
 ---------------------------------------------------------------------------
-NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-01\nA Kleinfrak Kim_Sturmwind\n#END")
+STUB.alts("Kleinfrak Kim_Sturmwind")
 local people = NS.LineupPeople()
 local kim = { n = "Kim Sturmwind" }
 assert(NS.LineupAltOnline(kim, people, {}) == "Kleinfrak", "one alt online")

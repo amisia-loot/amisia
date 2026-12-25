@@ -300,7 +300,7 @@ System, mit dem er begann; erst der nächste Raid nimmt das neue. Würfel-Raids 
 nachträglich.
 **Grund:** Vom Nutzer bestätigt.
 **Folge:** Die Seite ist die Wahrheit der Stände; das Addon liefert nur Neues (PS/PE/PA/PX).
-**Durchgesetzt durch:** `tests/test_points_rounds.lua`, `tests/test_points.lua`, `tools/tests/test_points_export.py`
+**Durchgesetzt durch:** `tests/test_points_rounds.lua`, `tests/test_points.lua`
 (die Seite als Wahrheit der Stände ist mit D-251 entfernt; das Addon schreibt PS/PE/PA/PX weiter).
 
 ## D-15 Nur fertige Versionen erreichen das Spiel
@@ -340,7 +340,7 @@ Neue Texte (Drops, Wunschliste) sind eigene Texte, nicht Teil des Raid-Exports, 
 ARCHITECTURE.md.
 **Nachtrag 2026-12-21 (D-251):** Die Website mit ihrem Parser ist entfernt. Die Regel gilt weiter für den Schreiber des
 Addons und seine Zeile in ARCHITECTURE.md.
-**Durchgesetzt durch:** `tools/tests/test_export_format.py`, `tools/tests/test_contracts.py::test_every_export_line_has_its_row`.
+**Durchgesetzt durch:** nicht mehr nötig; seit 2026-12-25 sind die Exporttexte entfernt (D-282).
 
 ## D-18 Sync: ein Hüter, ganze Abbilder, Vertrauen nur über die Gildenliste
 
@@ -396,7 +396,7 @@ werden aber gezeigt. Reihenfolge: Reservierung (SR), dann MS, dann OS, dann der 
 weniger MS-Gewinne zuerst unter den MS-Würfen.
 **Grund:** Wahl des Nutzers; der Bereich in der Systemmeldung macht jeden Wurf eindeutig.
 **Folge:** Gildenwünsche und Loot-Prio ändern die Würfelordnung nicht.
-**Durchgesetzt durch:** `tests/test_rolls.lua`, `tests/test_plusone.lua`, `tests/test_guild_wishes.lua`.
+**Durchgesetzt durch:** `tests/test_rolls.lua`, `tests/test_plusone.lua`.
 
 ## D-22 Plus-Eins zählt nur Mainspec-Gewinne
 
@@ -429,7 +429,7 @@ Auf der Seite zählt pro Nacht, Raider und Item das Größere aus Vergabe und Ad
 Eine Bankzählung schreibt nie Bestandskorrekturen.
 **Grund:** Wunsch des Nutzers ("alle Materialien, die in Raids droppen"); Doppelzählung vermeiden.
 **Folge:** Materialien gehen nach Hausregel an die Gildenbank und werden nie angesagt.
-**Durchgesetzt durch:** `tests/test_mats_learn.lua`, `tests/test_mats_migrate.lua`, `tools/tests/test_mats_export.py` (die Seite
+**Durchgesetzt durch:** `tests/test_mats_learn.lua`, `tests/test_mats_migrate.lua` (die Seite
 ist mit D-251 entfernt).
 
 ## D-25 Keine Spielernamen in Drop-Daten
@@ -439,7 +439,7 @@ ist mit D-251 entfernt).
 Client-Kennung, keinen Spielernamen; Exportzeilen und Seitendaten ebenso.
 **Grund:** Datensparsamkeit beim Gildenaustausch.
 **Folge:** Der gleiche Kill zählt einmal, egal wie viele ihn sehen.
-**Durchgesetzt durch:** `tests/test_drops.lua`, `tools/tests/test_export_format.py::test_no_player_name_in_the_drop_lines`.
+**Durchgesetzt durch:** `tests/test_drops.lua`.
 
 ## D-26 Gewünschtes ändert keine Vergaberegel; Loot-Prio und Wünsche kommen von der Seite
 
@@ -450,7 +450,7 @@ für Wünsche, Twinks, Loot-Prio und Punkte; das Addon bekommt sie als Einfügeb
 Änderungen als Exportzeilen zurück. "Wer braucht das?" geht nie in den Raidchat.
 **Grund:** Offiziere entscheiden; die Seite ist der gemeinsame Ort.
 **Folge:** Eingefügter Text ist unvertraut und wird Feld für Feld geprüft.
-**Durchgesetzt durch:** `tests/test_guild_wishes.lua`, `tests/test_loot_prio.lua`, `tests/test_need.lua`,
+**Durchgesetzt durch:** `tests/test_loot_prio.lua`, `tests/test_need.lua`,
 `tools/tests/test_contracts.py::test_paste_in_blocks`.
 
 ## D-27 Eine Lootleitung pro Raid, Antworten per Flüstern
@@ -7441,7 +7441,8 @@ Können wir das nicht irgendwie entfernen, sauber wegmachen".
 wie `tools/curseforge.py`), `tools/tests/test_build_tool.py::test_release_never_bumps_on_a_failed_check` (keine Zip
 nach einem fehlgeschlagenen Release), `tools/tests/test_build_tool.py::test_data_steps_order` (Schritt "drop archive"),
 `tools/tests/test_build_scan.py::test_the_program_joins_the_drop_records_into_the_archive` (nur das Archiv wird
-geschrieben), `tools/tests/test_curseforge.py`, `tools/tests/test_export_format.py`, `tools/tests/test_contracts.py::test_paste_in_blocks`.
+geschrieben), `tools/tests/test_curseforge.py`.
+**Nachtrag 2026-12-25:** Die übrig gebliebenen Export-Knöpfe und Einfüge-Blöcke des Addons sind jetzt auch entfernt (D-282).
 
 ## D-252 Item-Quellen aus der WoWSims-Item-Datenbank: nur wo keine andere Quelle etwas sagt
 
@@ -8005,3 +8006,23 @@ die anderen. Dass es modular ist.") Ändert D-158 und seinen Satz vom 2026-11-20
 - **Versionsruf:** Buchstabe `p`. Ein Ruf von vor 2.170.0 nennt ihn nicht, hatte die Berufe aber im Kern: die Seite Amisia-Versionen zählt sie dort als vorhanden.
 - **Am PC:** nach dem Release einmal die Verknüpfung `Amisia_Professions` anlegen, dann WoW ganz neu starten.
 **Durchgesetzt durch:** `tools/tests/test_module_deps.py`, `tests/test_without_professions.lua`, `tests/test_module_load.lua`, `tests/test_modules.lua`, `tests/test_version.lua`.
+
+## D-282 Alles, was nur für die Website da war, ist aus dem Addon entfernt; Punkte, Loot-Prio und Twinks stehen auf eigenen Füßen
+
+**Datum:** 2026-12-25
+**Entscheidung:** (F-371; Nutzer im Sprachanruf: "Können wir alles, was mit der Webseite zu tun hat, entfernen.") Führt D-251 zu Ende, das am 2026-12-21 nur die Seite selbst entfernt
+hatte ("Nur die Webseite").
+- **Entfernt:** die Seite Export mit `/amisia export` und der Erinnerung nach dem Raid, der Text "Drops für die Website" (samt `build_scan.py --drops`), der Wunschlisten-Text, das
+  Einfügen der Blöcke `#AMISIA-WL/ALTS/LC/PTS` und die Gildenwünsche (Ansicht Gilde, `/amisia wuensche`, "W" an Lootfenstern, "Begehrtestes Item" der Ruhmeshalle): ihre Liste kam nur
+  von der Seite. Wer im Raid etwas wünscht, zeigt weiter "Wer braucht das?" (F-026) aus der eigenen Wunschliste jedes Raiders.
+- **Bleibt, ohne Seite:** Loot-Prio (im Spiel bearbeitet und geteilt), DKP/EPGP (Einstellungen, Raids, Vergaben, Korrekturen) und die Twink-Liste. Diese setzt jetzt ein Offizier mit
+  `/amisia twinks <Twink> = <Main>`. Gildennotizen und fremde Meldungen zählen weiter nicht für Punkte und Loot (D-135): sonst verschöbe eine Notiz Punkte.
+- **Übertrag (`points.base`):** bisher summierte die Seite alte Raids. Jetzt geht, was ein Raid gab und kostete, in den Übertrag, bevor er aus dem Archiv fällt, ebenso die älteste Korrektur
+  über 1000. Er steht unter dem Namen des Charakters, der Main wird beim Lesen gesucht: so stimmt der Stand auch, wenn ein Twink erst später eingetragen wird. Gebucht wird in die Daten der
+  Gilde des Raids (`ns.GuildDataOf`, D-258), nicht in die der gerade gespielten. Wer Raids von Hand löscht, löscht auch ihre Punkte; die Frage davor sagt das.
+- **Grenze:** Korrekturen und Übertrag stehen nur beim Offizier, der sie gemacht hat; früher führte die Seite die Stände mehrerer Offiziere zusammen. Die Punkte führt darum am besten einer.
+- **Nichts geht verloren** (Migration 14): ein eingefügter Punktestand wird zum Übertrag, eine eingefügte Loot-Prio zu eigenen Einträgen, die Twink-Liste bleibt, auch in den geparkten Daten
+  anderer Gilden. "Raids aufbewahren" wächst auf die Zahl der Raids, die Offiziere bisher über die Grenze hinaus behielten.
+- **"Raider sehen alle Stände"** (`points.pub`) ist eine Einstellung der Offiziere, das sagte vorher die Seite. Der Verfall (Decay) lag ganz auf der Seite und entfällt.
+- **Unverändert:** softres.it, der Discord-Text, die Anwesenheits-CSV und der Aufstellungsblock `#AMISIA-RAID`, den Amisia selbst schreibt und liest.
+**Durchgesetzt durch:** `tests/test_migrate_site.lua`, `tests/test_points.lua`, `tests/test_alts.lua`, `tools/tests/test_contracts.py::test_paste_in_blocks`.

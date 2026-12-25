@@ -94,7 +94,7 @@ assert(builds == 3, "the award builds again: " .. builds)
 assert(has(shown(), "Fraktur=2"), shown())
 assert(shown() == uncached({ range = "all" }, "name", true), shown())
 -- the alt list and a raid more drop it too
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-01\nA Zappo Fraktur\n#END"))
+assert(STUB.alts("Zappo Fraktur"))
 NS.Refresh()
 assert(builds == 4, "the alt list builds again: " .. builds)
 assert(has(shown(), "Fraktur=4") and not has(shown(), "Zappo"), "an alt counts for its main: " .. shown())
@@ -154,7 +154,7 @@ local n = 0
 sp.refresh = function(...) n = n + 1; return spRefresh(...) end
 NS.Set("record.lateAt", "20:15")
 NS.Set("record.keepSessions", 70)
-NS.Set("record.exportWarn", not NS.Get("record.exportWarn"))
+NS.Set("record.enabled", not NS.Get("record.enabled"))
 STUB.tick(0)
 n = 0
 local sec

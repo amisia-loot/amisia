@@ -143,20 +143,7 @@ STUB.secret[vision] = nil
 local n5 = #GR.Entries(s)
 assert(n5 == 5, "the secret roll made no entry: " .. n5)
 
----------------------------------------------------------------------------
--- the R line of the export
----------------------------------------------------------------------------
-local text = NS.ExportText({ s })
-assert(has(text, ("\nR 32235 %d W Fraktur Chorf_Eisenfaust:G:12 Fraktur:N:87 Vuloo:P\n"):format(e.t)), text)
-assert(has(text, ("\nR 30000 %d A - Fraktur:P\n"):format(b.t)), "all passed")
-assert(has(text, "Vulo_Sturmwind:G:33"), "space as _")
-local open = text:match("\nR 32373 %d+ [WAO] [^\n]*")
-assert(open, "the history roll")
--- the R lines stand inside the S..E block, before E
-assert(text:find("\nR ") < text:find("\nE\n") or text:find("\nR ") < text:find("\nE$"), "inside the block")
--- a raid without rolls exports as before
 s.rolls = nil
-assert(not has(NS.ExportText({ s }), "\nR "), "no R line without rolls")
 
 ---------------------------------------------------------------------------
 -- caps: items per raid, players per item

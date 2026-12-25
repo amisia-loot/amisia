@@ -313,25 +313,6 @@ function ns.StatsFame(res)
     add("bosses", L["Meiste Bosse gesehen"], top, top and (top.v == 1 and L["1 Bosskill"] or L["%d Bosskills"]:format(top.v)))
     top = best(list, function(p) return p.streak end)
     add("streak", L["Längste Serie"], top, top and (top.v == 1 and L["1 Raid am Stück"] or L["%d Raids am Stück"]:format(top.v)))
-    -- the item won that the most raiders on the guild wishlist want
-    if ns.WishersOf then
-        local w, shown, wished = nil, {}, {}
-        for _, p in ipairs(list) do shown[p] = true end
-        for _, a in ipairs(res and res.awards or {}) do
-            if shown[a.player] then
-                local n = wished[a.item]
-                if not n then
-                    n = #ns.WishersOf(a.item)
-                    wished[a.item] = n
-                end
-                if n > 0 and (not w or n > w.v or (n == w.v and a.t > w.t)) then w = { p = a.player, v = n, item = a.item, t = a.t } end
-            end
-        end
-        if w then
-            add("wanted", L["Begehrtestes Item"], w, L["%s, %d auf der Wunschliste"]:format(ns.ItemName(w.item), w.v))
-            out[#out].item = w.item
-        end
-    end
     return out
 end
 end)

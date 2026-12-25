@@ -56,7 +56,7 @@ ns.RegisterPanel{ key = "about", label = L["Über und Befehle"], sub = L["Versio
     refresh = function(f)
         refreshAt = GetTime()
         f.head:SetText(L["Amisia %s · Sync-Protokoll %d"]:format(ns.VERSION or "", ns.SYNC_PROTO or 1))
-        f.sub:SetText("|cff8f86a3" .. L["Raid-Aufnahme, Loot, Rolls, Soft-Reserves und Export für die Amisia-Loot-Seite."] .. "|r")
+        f.sub:SetText("|cff8f86a3" .. L["Raid-Aufnahme, Loot, Rolls, Soft-Reserves und Punkte."] .. "|r")
         local newer, by = ns.VersionNewer()
         if newer then
             f.newer:SetText(colored(T.ORANGE, L["Es gibt eine neuere Version: %s (gesehen bei %s). Bitte aktualisieren."]:format(newer, by)))

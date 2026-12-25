@@ -6,27 +6,25 @@
 local T = NS.Theme
 assert(NS.GAME == "tbc" and NS.FOREVER == false, "the client: " .. tostring(NS.GAME))
 
--- the Forever files did not load: no gear, collectors, duels, trade helper, export page
+-- the Forever files did not load: no gear, collectors, duels, trade helper
 assert(NS.Gear == nil and NS.Talents == nil and NS.ShowGear == nil and NS.Duels == nil, "no Forever module")
-assert(NS.HandoverList == nil and NS.ShowExport == nil, "no trade helper, no export page")
+assert(NS.HandoverList == nil, "no trade helper")
 for _, key in ipairs({ "gear", "dungeons", "raidjournal", "map", "quests", "professions", "talents", "scrolls", "duels",
-                       "tools", "export" }) do
+                       "tools" }) do
     assert(NS.Panel(key) == nil, "no page " .. key)
 end
-for _, key in ipairs({ "bis", "crafters", "wishes", "map", "quests", "collect", "drops", "duels", "tools", "trade" }) do
+for _, key in ipairs({ "bis", "crafters", "map", "quests", "collect", "drops", "duels", "tools", "trade" }) do
     for _, sec in ipairs(NS.schema) do assert(sec.key ~= key, "no settings section " .. key) end
 end
 -- hidden off Forever by the switch
 assert(NS.SettingItem("ui.talentScale") == nil, "the talents module did not load (its section, D-166)")
-assert(not NS.Visible(NS.SettingItem("record.exportWarn")), "no export reminder")
 assert(not NS.Visible({ forever = true }) and NS.Visible({}), "the switch")
--- the export command is gone, its help line too
+-- the export command went with the website (D-282)
 STUB.officer = true
 NS.Set("ui.view", "officer")
 STUB.messages = {}
 NS.Dispatch("export")
 assert(table.concat(STUB.messages, "\n"):find("Unbekannter Befehl", 1, true), table.concat(STUB.messages, "\n"))
-for _, line in ipairs(NS.SlashHelpLines(true)) do assert(not line:find("/amisia export ", 1, true), line) end
 
 -- a raid night: recording, a boss kill, a loot window, a loot message, a trade window and the timers of
 -- an hour run without a Forever part (nothing calls into a file that did not load)

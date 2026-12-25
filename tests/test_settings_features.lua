@@ -8,7 +8,7 @@ end
 
 -- the commands are registered words now, with help text
 local help = table.concat(NS.SlashHelpLines(true), "\n")
-for _, w in ipairs({ "pause", "status", "spaet", "export", "award", "unaward", "roll", "rollzeit", "rolls", "sr",
+for _, w in ipairs({ "pause", "status", "spaet", "award", "unaward", "roll", "rollzeit", "rolls", "sr",
                      "scan", "sammeln", "minimap", "namen", "hilfe" }) do
     assert(help:find("/amisia " .. w, 1, true), "help lists " .. w)
 end

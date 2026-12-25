@@ -87,7 +87,3 @@ STUB.roster[2].name = "Fraktur"
 NS.RollKind = function(item, name) return item == 32235 and name == "Fraktur" and "MS" or "-" end
 GiveMasterLoot(1, 2); STUB.fire("LOOT_SLOT_CLEARED", 1)
 assert(s.awards[5].kind == "MS", "kind from the roll round")
-
--- export carries them
-local txt = NS.ExportText({ s })
-assert(txt:find("\nA Fraktur 32235 %d+ MS Illidan Stormrage\n"), txt)

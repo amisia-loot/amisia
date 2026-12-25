@@ -4,7 +4,7 @@
 -- through the rest on TBC.
 local T = NS.Theme
 assert(NS.GAME == "era" and not NS.FOREVER, tostring(NS.GAME))
-assert(NS.Gear == nil and NS.Panel("export") == nil and NS.Panel("duels") == nil)
+assert(NS.Gear == nil and NS.Panel("duels") == nil)
 STUB.officer = true
 NS.ToggleMain()
 local F = AmisiaFrame

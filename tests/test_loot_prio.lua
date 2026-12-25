@@ -1,15 +1,11 @@
--- Loot council notes and priority lists (LootPrio.lua): the website's "#AMISIA-LC" block (head,
--- wrong game, broken lines, escape codes, the prio token), storing it with the wishes and alts in
--- one paste, the in-game edit (free text: players with a role, classes with a spec, "offen") and its
--- "LC" export line, the newest entry winning per item, the line and the marks in the roll window,
--- the award dialog, the loot announcement (setting), the tooltip and /amisia prio.
+-- Loot council notes and priority lists (LootPrio.lua): the prio token, the in-game edit (free text: players with a role, classes
+-- with a spec, "offen"), the line and the marks in the roll window, the award dialog, the loot announcement (setting), the tooltip
+-- and /amisia prio.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
 assert(NS.Set("bis.tooltip", false))
 assert(NS.Set("drops.tooltip", false))
 
--- the site's times below lie in late October 2026: the clock stands after them (a time more than a
--- day ahead is refused)
 STUB.now = 1791400000
 local link = STUB.item(32235, "Cursed Vision of Sargeras", 4)
 local link2 = STUB.item(32837, "Warglaive of Azzinoth", 4)
@@ -30,74 +26,20 @@ assert(NS.ParsePrioToken("p:Anna,c:NOCLASS") == nil, "an unknown class refuses t
 assert(NS.ParsePrioToken("p:X1") == nil, "a digit in a name")
 assert(NS.ParsePrioToken("q:Anna") == nil and NS.ParsePrioToken("") == nil and NS.ParsePrioToken(nil) == nil)
 assert(NS.ParsePrioToken(("o,"):rep(12) .. "o") == nil, "at most ten entries")
-do
-    local future = ("#AMISIA-LC 1 forever 2026-10-07\nC 32235 %d p:Anna\nC 32837 1788000000 p:Anna\n#END"):format(math.floor(time()) + 3 * 86400)
-    local res = NS.ParseLootPrio(future)
-    assert(res and res.list[32235] == nil and res.list[32837] and res.skipped == 1, "a time three days ahead is skipped")
-end
 assert(NS.ParsePrioToken("p:Anna:" .. ("x"):rep(30)) == nil, "a label of at most 16 bytes")
 assert(NS.LootPrioText(e) == "1. Anna (Tank), 2. Krieger Furor, 3. offen, 4. Vulo Sturmwind", NS.LootPrioText(e))
 
 ---------------------------------------------------------------------------
--- the website's block
+-- a list of entries
 ---------------------------------------------------------------------------
-local TEXT = table.concat({
-    "",
-    "#AMISIA-LC 1 forever 2026-10-07",
-    "C 32235 1791300000 p:Anna:Tank,c:WARRIOR:Furor,o Erst Tanks, dann DPS",
-    "C 32837 1791300100 p:Vulo_Sturmwind",
-    "C 30001 1791300200 - nur eine Notiz",
-    "C 30002 1791300300 p:Anna |cffff0000rot|r",
-    "C 30003 1791300300 -",            -- neither prio nor note: a cleared item
-    "C abc 1 p:Anna",
-    "C 30004 x p:Anna",
-    "C 30005 1 c:NOCLASS",
-    "kaputt",
-    "#END",
-    "C 30006 1 p:Danach",
-}, "\r\n")
-local res, why = NS.ParseLootPrio(TEXT)
-assert(res, tostring(why))
-assert(res.game == "forever" and res.date == "2026-10-07")
-assert(res.n == 5 and res.skipped == 4, ("five items, four skipped: %s %s"):format(tostring(res.n), tostring(res.skipped)))
-assert(res.list[32235].note == "Erst Tanks, dann DPS" and #res.list[32235].prio == 3 and res.list[32235].at == 1791300000)
-assert(res.list[30001].note == "nur eine Notiz" and #res.list[30001].prio == 0)
-assert(res.list[30002].note == "rot", "no escape codes: " .. tostring(res.list[30002].note))
-assert(res.list[30003] and #res.list[30003].prio == 0 and res.list[30003].note == "", "a cleared item is kept as such")
-
-local function reason(text)
-    local r, w = NS.ParseLootPrio(text)
-    assert(r == nil, "refused")
-    return w
-end
-assert(reason("hallo") == "Das ist keine Prioliste der Amisia-Seite.")
-assert(reason("#AMISIA-LC 1 tbc 2026-10-07\nC 1 1 o\n#END") == "Diese Prioliste ist für TBC Anniversary, du bist in WoW Forever.")
-assert(reason("#AMISIA-LC 2 forever 2026-10-07\nC 1 1 o\n#END") == "Das ist keine Prioliste der Amisia-Seite.")
-assert(reason("#AMISIA-LC 1 forever 2026-10-07\n#END") == "Die Prioliste ist leer.")
+STUB.prio("32235 1791300000 p:Anna:Tank,c:WARRIOR:Furor,o Erst Tanks, dann DPS\n32837 1791300100 p:Vulo_Sturmwind\n30001 1791300200 - nur eine Notiz\n30003 1791300300 -")
+assert(NS.LootPrioInfo().edits == 4 and NS.LootPrioInfo().shared == 0)
 
 ---------------------------------------------------------------------------
--- one paste: wishes, alts and the prio list
----------------------------------------------------------------------------
-local fired = 0
-NS.Listen("LOOT_PRIO", function() fired = fired + 1 end)
-local WL = "#AMISIA-WL 1 forever 2026-10-07\nW 32235 3 Anna\n#END"
-local ALTS = "#AMISIA-ALTS 1 forever 2026-10-07\nA Bob Anna\n#END"
-local b = NS.SiteBlocks(WL .. "\n" .. ALTS .. "\n" .. TEXT)
-assert(b.wl and b.alts and b.lc and has(b.lc, "C 32837"), "three blocks cut out")
-local text, ok = NS.ImportSiteText(WL .. "\n" .. ALTS .. "\n" .. TEXT)
-assert(ok and has(text, "1 Wunsch") and has(text, "1 Twink") and has(text, "5 Items mit Prio"), text)
-assert(fired == 1 and AmisiaDB.prio.site.n == 5)
--- the prio list alone
-text, ok = NS.ImportSiteText(TEXT)
-assert(ok and text == "5 Items mit Prio übernommen, 4 Zeilen nicht erkannt.", text)
-local info = NS.LootPrioInfo()
-assert(info.date == "2026-10-07" and info.n == 5 and info.edits == 0)
-
----------------------------------------------------------------------------
--- lookups: the newest entry per item wins
+-- lookups
 ---------------------------------------------------------------------------
 local p = NS.LootPrioOf(link)
-assert(p and p.src == "site" and #p.prio == 3 and p.note == "Erst Tanks, dann DPS")
+assert(p and p.src == "edit" and #p.prio == 3 and p.note == "Erst Tanks, dann DPS")
 assert(NS.LootPrioOf(32837).prio[1].name == "Vulo Sturmwind")
 assert(NS.LootPrioOf(plain) == nil and NS.LootPrioOf(30003) == nil, "nothing, and a cleared item is nothing")
 assert(NS.LootPrioOf(30001).note == "nur eine Notiz", "a note alone counts")
@@ -109,7 +51,7 @@ assert(NS.LootPrioRank(32235, "Bob", "MAGE") == nil, "open counts for nobody by 
 assert(NS.LootPrioRank(32837, "Vulo", "MAGE") == 1, "a first name alone while it is clear")
 
 ---------------------------------------------------------------------------
--- editing in game: free text, stored locally, exported as LC lines
+-- editing in game: free text
 ---------------------------------------------------------------------------
 local pf = NS.ParsePrioFree("Anna (Tank), Krieger Furor, offen")
 assert(pf and NS.PrioTokenOf(pf) == "p:Anna:Tank,c:WARRIOR:Furor,o", NS.PrioTokenOf(pf or {}))
@@ -124,30 +66,12 @@ local entry, ewhy = NS.EditLootPrio(link, "Chorf (Tank), Anna", "Neu verteilt")
 assert(entry, tostring(ewhy))
 p = NS.LootPrioOf(32235)
 assert(p.src == "edit" and p.prio[1].name == "Chorf" and p.note == "Neu verteilt" and p.at == 1791400000, "the newer edit wins")
-assert(NS.LootPrioInfo().edits == 1)
+assert(NS.LootPrioInfo().edits == 4)
 assert(NS.EditLootPrio(link, "Anna, X1", "") == nil, "a broken order is refused")
 assert(NS.LootPrioOf(32235).prio[1].name == "Chorf", "and the old one stays")
--- clearing an item: an empty edit, exported too
+-- clearing an item: an empty edit
 assert(NS.ClearLootPrioItem(32837))
-assert(NS.LootPrioOf(32837) == nil and NS.LootPrioInfo().edits == 2)
-
--- the export carries the edits as LC lines (outside any raid block), the rest as before
-local exp = NS.ExportText({})
-local lc = {}
-for line in (exp .. "\n"):gmatch("([^\n]*)\n") do if line:match("^LC ") then lc[#lc + 1] = line end end
-table.sort(lc)
-assert(#lc == 2, exp)
-assert(lc[1]:match("^LC 32235 1791400000 %S+ p:Chorf:Tank,p:Anna Neu verteilt$"), lc[1])
-assert(lc[2]:match("^LC 32837 1791400000 %S+ %-$"), lc[2])
-assert(has(exp, "#AMISIA 2 ") and exp:match("#END$"))
-assert(NS.LootPrioPending() == 2)
-
--- a newer site list that has the edits drops them (the site took them over)
-local NEWER = "#AMISIA-LC 1 forever 2026-10-08\nC 32235 1791400000 p:Chorf:Tank,p:Anna Neu verteilt\nC 32837 1791300100 p:Vulo_Sturmwind\n#END"
-assert(NS.SetLootPrio(NEWER))
-assert(NS.LootPrioInfo().edits == 1, "the edit of 32235 is on the site now, the clearing of 32837 is newer and stays")
-assert(NS.LootPrioOf(32837) == nil, "still cleared")
-assert(NS.LootPrioPending() == 1)
+assert(NS.LootPrioOf(32837) == nil and NS.LootPrioInfo().edits == 4)
 
 ---------------------------------------------------------------------------
 -- the tooltip (officers; raiders only with a list from the officers)
@@ -162,7 +86,6 @@ local function hover(l)
     if GameTooltip.scripts.OnTooltipCleared then GameTooltip.scripts.OnTooltipCleared(GameTooltip) end
     STUB.showTooltip(GameTooltip)
 end
-NS.ClearGuildWishes()
 hover(link)
 assert(#lines == 2 and lines[1] == "Prio: 1. Chorf (Tank), 2. Anna" and lines[2] == "Notiz: Neu verteilt", table.concat(lines, " / "))
 hover(plain)
@@ -173,7 +96,7 @@ assert(#lines == 0, "switched off")
 NS.Reset("prio.tooltip")
 assert(NS.Set("ui.view", "raider"))
 hover(link)
-assert(#lines == 0, "a raider's own pasted list stays the officers'")
+assert(#lines == 0, "a raider's own list stays the officers'")
 NS.Reset("ui.view")
 
 ---------------------------------------------------------------------------
@@ -279,7 +202,7 @@ assert(NS.LootPrioRollMarkText(frame) == "P1", "the own rank")
 ---------------------------------------------------------------------------
 STUB.messages = {}
 SlashCmdList.AMISIA("prio")
-assert(has(lastMsg(), "Prioliste vom 2026-10-08"), lastMsg())
+assert(has(lastMsg(), "Loot-Prio: 4 eigene Items, 0 vom Raid."), lastMsg())
 SlashCmdList.AMISIA("prio " .. link)
 assert(NS.PrioDialog:IsShown() and NS.PrioDialog.order:GetText() == "Vuloo, Anna")
 NS.PrioDialog:Hide()
@@ -307,4 +230,4 @@ assert(not NS.PrioDialog:IsShown() and has(lastMsg(), "nur Offiziere"), lastMsg(
 NS.Reset("ui.view")
 -- clearing everything
 NS.ClearLootPrio()
-assert(NS.LootPrioInfo() == nil and NS.LootPrioOf(32235) == nil and NS.LootPrioPending() == 0)
+assert(NS.LootPrioInfo() == nil and NS.LootPrioOf(32235) == nil)

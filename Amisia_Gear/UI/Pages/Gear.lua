@@ -1,6 +1,5 @@
 -- Gear page: the best items of the own character per slot ("Ziele") with the three options of a slot, wish/exclude buttons
--- and the explained score; what a place still offers ("Hier"); the own wishlist with its website text ("Wunschliste"); the
--- guild wishes pasted from the website ("Gilde"); the search over every gear item in the head row (F-263: a text shows its
+-- and the explained score; what a place still offers ("Hier"); the own wishlist ("Wunschliste"); the search over every gear item in the head row (F-263: a text shows its
 -- hits instead of the view; a link or id one item). Plus the overview card. The dungeon planner is a page of its own
 -- (Pages/Dungeons.lua) and draws with the helpers handed over in ns.GearPageKit. Everything shown comes from Bis.lua's caches;
 -- a refresh never recomputes the targets unless something they depend on changed.
@@ -13,23 +12,18 @@ local GREY = T.GREY
 local K = ns.ItemKit
 local CHECK = K.CHECK
 local ROW_H = 24
-local GOAL_ROWS, HERE_ROWS, WISH_ROWS, GUILD_ROWS = 11, 14, 12, 11
+local GOAL_ROWS, HERE_ROWS, WISH_ROWS = 11, 14, 12
 local OPT_SRC_W = 174
 local PRIO_TEXT = { [3] = L["hoch"], [2] = L["mittel"], [1] = L["niedrig"] }
 local PRIO_NEXT = { [3] = 2, [2] = 1, [1] = 3 }
-local PRIO_TIP = { [3] = L[" (hoch)"], [1] = L[" (niedrig)"] }
 local OWNED_TEXT = K.OWNED_TEXT
 -- a saved "dungeons" (the planner's view before its own page) is no view any more: "goals" is shown
-local VIEWS = { goals = true, here = true, wish = true, guild = true, sim = true }
+local VIEWS = { goals = true, here = true, wish = true, sim = true }
 local CHIPS = { { "X", "Raids", 48 }, { "Q", "Quests", 50 }, { "D", "Dungeons", 64 }, { "C", L["Berufe: alle"], 86 },
                 { "V", L["Händler"], 56 }, { "W", L["Welt"], 40 }, { "A", "AH", 32 }, { "P", "PvP", 36 } }
 
-local groupOnly
-local exportOpen = false
-local exportText = ""
 local query = ""
 local page
-local guildResult
 local scrolledTo
 local placeGone
 
@@ -206,26 +200,20 @@ local function placeKnown(place)
     return false
 end
 
-local function guildVisible() return ns.IsOfficerView() or ns.GuildWishesInfo() ~= nil end
-
 local function searching() return query:find("%S") ~= nil end
 
 local function shownView()
     if searching() then return "search" end
     local v = state().view
-    if not VIEWS[v] or (v == "guild" and not guildVisible()) then return "goals" end
+    if not VIEWS[v] then return "goals" end
     return v
 end
 
 local function setView(v)
     state().view = v
     ns.GearSearchClear()
-    guildResult = nil
-    if v ~= "wish" then exportOpen = false end
     ns.Refresh()
 end
-
-local longDate = ns.LongDate
 
 -- Head: spec, views, counts, source chips
 
@@ -367,10 +355,9 @@ local function fillSpec(picker, o, all)
     if o.guessed then picker.label:SetText(picker.label:GetText() .. " " .. GREY .. L["(geraten)"] .. "|r") end
 end
 
--- The head row's left side: the spec, the views (the guild view only where it shows) and the search box filling the room up to the table's button (F-263).
+-- The head row's left side: the spec, the views and the search box filling the room up to the table's button (F-263).
 local function headLeft(f)
     local left = { f.spec, f.views.goals, f.views.here, f.views.wish }
-    if f.views.guild:IsShown() then left[#left + 1] = f.views.guild end
     left[#left + 1] = { f.search, fill = true }
     return left
 end
@@ -378,7 +365,6 @@ end
 local function fillHead(f, o, res, v)
     fillSpec(f.spec, o)
     for k, chip in pairs(f.views) do chip:SetOn(k == v) end
-    if guildVisible() then f.views.guild:Show() else f.views.guild:Hide() end
     f.views.wish.label:SetText(L["Wunschliste (%d)"]:format(wishCount()))
     W.FitChip(f.views.wish)
     if Gear.Available() then f.open:Show() else f.open:Hide() end
@@ -439,7 +425,7 @@ local function menuEntries(e, o)
     if place then out[#out + 1] = { L["Ort ausschließen"], function() say(ns.BisExclude("place", place)) end } end
     if e.wished then
         out[#out + 1] = { L["Notiz ..."], function() lift(StaticPopup_Show("AMISIA_WISH_NOTE", nil, nil, id)) end,
-            tip = L["Eine kurze Notiz zu diesem Wunsch (steht auch auf der Website)."] }
+            tip = L["Eine kurze Notiz zu diesem Wunsch."] }
         out[#out + 1] = { L["Von der Wunschliste nehmen"], function() ns.WishRemove(id) end }
     else
         out[#out + 1] = { L["Auf die Wunschliste"], function() say(ns.WishAdd(id)) end }
@@ -922,7 +908,7 @@ function ns.GearSearchClear()
     if page and page.search then page.search:SetText(""); page.search:ClearFocus() end
 end
 
--- Wunschliste: the own wishes and their text for the website
+-- Wunschliste: the own wishes
 
 local function fillWishRow(r, e)
     r.name:SetText(W.ItemIcon(e.id) .. itemText(e.id))
@@ -940,11 +926,6 @@ local function fillWishRow(r, e)
     else
         r.state:SetText("")
     end
-end
-
-local function setExport(V, text)
-    exportText = text or ""
-    V.area.box:SetText(exportText)
 end
 
 local WISH_COLS = { { "name", 4, 216, "Item" }, { "slot", 224, 76, "Slot" }, { "src", 304, 154, L["Quelle"], cx = 322, cw = 136 },
@@ -981,36 +962,13 @@ local function buildWish(f)
         r:SetScript("OnLeave", hideTip)
     end, fillWishRow)
 
-    V.area = W.ReadOnlyArea(V, function() return exportText or "" end)
-    V.area:SetPoint("TOPLEFT", 0, V.listTop)
-    V.area:SetPoint("TOPRIGHT", 0, V.listTop)
-    V.area:SetHeight(120)
-    V.area:Hide()
-    V.areaHint = W.Text(V, T.FONT.hint, 590, true)
-    V.areaHint:SetPoint("TOPLEFT", V.area, "BOTTOMLEFT", T.LAYOUT.TEXT_X, -T.LAYOUT.GAP)
-    V.areaHint:SetHeight(28)
-    V.areaHint:SetText(L["Strg+A, Strg+C, auf der Website im Reiter Wishlist bei Paste from the addon einfügen."])
-    V.areaHint:Hide()
-
-    V.web = W.Button(V, L["Für die Website"], 120, function()
-        exportOpen = not exportOpen
-        if exportOpen then
-            setExport(V, ns.WishExportText())
-            V.area.box:SetFocus()
-            V.area.box:HighlightText()
-        else
-            V.area.box:ClearFocus()
-        end
-        ns.Refresh()
-    end)
     V.clean = W.Link(V, L["Erhaltene entfernen"], function()
         for _, e in ipairs(ns.Wishes()) do
             if e.owned then ns.WishRemove(e.id) end
         end
     end)
-    W.FitChip(V.web, 120)
     W.FitChip(V.clean)
-    V:BottomRow({ V.web, V.clean })
+    V:BottomRow({ V.clean })
     return V
 end
 
@@ -1019,21 +977,6 @@ local function fillWish(V)
     if not c.wishes then c.wishes = ns.Wishes() end
     local list = c.wishes
     V.list:SetItems(list)
-    if exportOpen then
-        V.list:Hide()
-        V.area:Show()
-        V.areaHint:Show()
-        V.web:SetText(L["Zur Liste"])
-        if not V.area.box:HasFocus() then
-            local text = ns.WishExportText()
-            if text ~= exportText then setExport(V, text) end
-        end
-    else
-        V.area:Hide()
-        V.areaHint:Hide()
-        V.list:Show()
-        V.web:SetText(L["Für die Website"])
-    end
     local owned = false
     for _, e in ipairs(list) do if e.owned then owned = true break end end
     if ns.Get("bis.wishAutoRemove") then   -- l10n-ok: setting key
@@ -1047,133 +990,6 @@ local function fillWish(V)
     else
         V.hint:SetText(L["%d von %d Wünschen. Ein Klick auf die Priorität ändert sie."]:format(#list, ns.BIS_MAX_WISH or 50))
     end
-end
-
--- Gilde: the website's wishlist in the game
-
-local function onlyGroup()
-    if groupOnly ~= nil then return groupOnly end
-    return IsInRaid() and true or false
-end
-
-local classColored = ns.ClassColored
-
-local guildKey, guildList
-local function guildItems(only)
-    local g = AmisiaDB.bis and AmisiaDB.bis.guild
-    if type(g) ~= "table" or type(g.list) ~= "table" then return {} end
-    local roster = ns.GroupRoster()
-    local key = table.concat({ tostring(g.list), tostring(g.at), tostring(only), table.concat(roster, ",") }, "|")
-    if key == guildKey then return guildList end
-    local classes = {}
-    if IsInRaid() then
-        for i = 1, GetNumGroupMembers() or 0 do
-            local name, _, _, _, _, class = GetRaidRosterInfo(i)
-            name, class = ns.FullName(ns.Plain(name)), ns.Plain(class)
-            if name then classes[name:lower()] = class end
-        end
-    end
-    local out = {}
-    for id in pairs(g.list) do
-        local ws = ns.WishersOf(id, only)
-        if #ws > 0 then
-            local names = {}
-            for _, w in ipairs(ws) do
-                local text = w.name .. (PRIO_TIP[w.prio] or "")
-                if w.inGroup then
-                    local class = classes[w.name:lower()]
-                    if not class then
-                        for _, r in ipairs(roster) do
-                            if ns.SameNameIn(w.name, r, roster) then class = classes[r:lower()] break end
-                        end
-                    end
-                    names[#names + 1] = classColored(text, class)
-                else
-                    names[#names + 1] = GREY .. text .. "|r"
-                end
-            end
-            out[#out + 1] = { id = id, n = #ws, who = table.concat(names, ", ") }
-        end
-    end
-    table.sort(out, function(a, b)
-        if a.n ~= b.n then return a.n > b.n end
-        return a.id < b.id
-    end)
-    guildKey, guildList = key, out
-    return out
-end
-
-local GUILD_COLS = { { "name", 4, 256, "Item" }, { "who", 264, 322, L["Wünschende"] } }
-
-local function buildGuild(f)
-    local U = W.Page(f, { view = true })
-    U:Bands({ "row" })
-    U.info = W.Text(U, T.FONT.text)
-    U.group = W.TabCheck(U, L["Nur Gruppe"], function()
-        groupOnly = not onlyGroup()
-        ns.Refresh()
-    end)
-    W.FitChip(U.group)
-    U:Place(1, { { U.info, fill = true } }, { U.group })
-    U.headFrame, U.head = U:Columns(GUILD_COLS)
-    U.list = U:List(GUILD_ROWS, ROW_H, function(r)
-        W.Cells(r, GUILD_COLS)
-        r:SetScript("OnClick", function(self) if self.item then modifiedClick(self.item.id) end end)
-        r:SetScript("OnEnter", function(self) if self.item then itemTooltip(self, self.item.id) end end)
-        r:SetScript("OnLeave", hideTip)
-    end, function(r, e)
-        r.name:SetText(W.ItemIcon(e.id) .. itemText(e.id))
-        r.who:SetText(e.who)
-    end)
-    U.area = W.EditArea(U)
-    U.importBtn = W.Button(U, L["Importieren"], 100, function()
-        local text, ok = ns.ImportSiteText(U.area.box:GetText())
-        if ok then
-            U.area.box:SetText("")
-            U.area.box:ClearFocus()
-        end
-        guildResult = text
-        ns.Refresh()
-    end)
-    U.clearBtn = W.Link(U, L["Löschen##Gildenwünsche"], function()
-        lift(StaticPopup_Show("AMISIA_GUILDWISH_CLEAR"))
-    end)
-    W.FitChip(U.importBtn, 100)
-    W.FitChip(U.clearBtn)
-    U.hint = W.Text(U, T.FONT.hint)
-    U.bottomList = { U.importBtn, U.clearBtn, { U.hint, fill = true } }
-    U:BottomRow(U.bottomList)
-    U.area:SetPoint("TOPLEFT", U.list, "BOTTOMLEFT", 0, -T.LAYOUT.GAP)
-    U.area:SetPoint("BOTTOMRIGHT", 0, U:Bottom())
-    return U
-end
-
-local function fillGuild(U)
-    local officer = ns.IsOfficerView()
-    local info = ns.GuildWishesInfo()
-    local age = ns.GuildWishesAgeText()
-    if info then
-        U.info:SetText((info.n == 1 and L["Liste vom %s, 1 Wunsch"] or L["Liste vom %s, %d Wünsche"]):format(longDate(info.date), info.n)
-            .. (age and (" " .. GREY .. age .. "|r") or ""))
-    else
-        U.info:SetText(GREY .. L["Keine Gildenwünsche geladen."] .. "|r")
-    end
-    local alts = ns.AltsInfo()
-    if alts then
-        U.info:SetText(U.info:GetText() .. " · " .. (alts.n == 1 and L["1 Twink"] or L["%d Twinks"]:format(alts.n)))
-    end
-    local only = onlyGroup()
-    U.group:SetOn(only)
-    U.list:SetItems(guildItems(only))
-    if officer then
-        U.area:Show(); U.importBtn:Show(); U.clearBtn:Show()
-        U.clearBtn:SetEnabled(info ~= nil)
-        U.hint:SetText(guildResult or L["Auf der Website im Reiter Wishlist: Copy for the addon."])
-    else
-        U.area:Hide(); U.importBtn:Hide(); U.clearBtn:Hide()
-        U.hint:SetText(age or "")
-    end
-    U:BottomRow(U.bottomList, nil, { shown = true })
 end
 
 -- Simulation: the best items of any class, spec and level (ns.BisFor), without ownership
@@ -1362,14 +1178,12 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
         f.views.goals = W.Tab(f, L["Ziele"], function() setView("goals") end)
         f.views.here = W.Tab(f, L["Hier"], function() state().place = nil; setView("here") end)
         f.views.wish = W.Tab(f, L["Wunschliste"], function() setView("wish") end)
-        f.views.guild = W.Tab(f, L["Gilde"], function() setView("guild") end)
         W.Tooltip(f.views.goals, L["Ziele"], L["Das beste erreichbare Item je Slot mit deinen Quellen."])
         W.Tooltip(f.views.here, L["Hier"], L["Items aus der Zone oder dem Dungeon, in dem du gerade bist."])
         W.Tooltip(f.views.wish, L["Wunschliste"], L["Die Items, die du dir gemerkt hast."])
-        W.Tooltip(f.views.guild, L["Gilde"], L["Die Wunschlisten deiner Gilde von der Website."])
         f.open = W.Link(f, L["Tabelle"], function() ns.ToggleGearFrame() end)
         W.Tooltip(f.open, L["Ausrüstungstabelle"], L["Die besten Items aller Levelbereiche für jede Spezialisierung."])
-        f.headRow = { f.spec, f.views.goals, f.views.here, f.views.wish, f.views.guild }
+        f.headRow = { f.spec, f.views.goals, f.views.here, f.views.wish }
         f.search = W.SearchBox(f, 120, function(text)
             query = text or ""
             ns.Refresh()
@@ -1441,10 +1255,9 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
         f.goals = buildGoals(f)
         f.here = buildHere(f)
         f.wish = buildWish(f)
-        f.guild = buildGuild(f)
         f.sim = buildSim(f)
         f.found = buildSearch(f)
-        f.bodies = { goals = f.goals, here = f.here, wish = f.wish, guild = f.guild, sim = f.sim, search = f.found }
+        f.bodies = { goals = f.goals, here = f.here, wish = f.wish, sim = f.sim, search = f.found }
         for _, b in pairs(f.bodies) do b:Hide() end
         page = f
         return f
@@ -1467,14 +1280,12 @@ ns.RegisterPanel{ key = "gear", label = L["Ausrüstung"], sub = L["Das beste Ite
             fillWish(f.wish)
         elseif v == "sim" then
             fillSim(f.sim)
-        elseif v == "search" then
-            fillSearch(f.found, o)
         else
-            fillGuild(f.guild)
+            fillSearch(f.found, o)
         end
     end }
 
--- A wish, an exclusion, the spec or the guild list changed: show it at once (a click's answer). The raid journal shows the gear page's spec picker and item texts, so it is one of them.
+-- A wish, an exclusion, or the spec changed: show it at once (a click's answer). The raid journal shows the gear page's spec picker and item texts, so it is one of them.
 local function onGearPage()
     local cur = ns.CurrentPage and ns.CurrentPage()
     return cur == "gear" or cur == "dungeons" or cur == "raidjournal" or cur == "overview"
@@ -1483,14 +1294,10 @@ local function refreshShown() if onGearPage() then ns.Refresh() end end
 -- the own items changed: with the next frame (a bag sort or a gear set swap changes many in one frame)
 local function refreshOwned() if onGearPage() then ns.RefreshSoon() end end
 ns.Listen("BIS_CHANGED", refreshShown)
-ns.Listen("GUILD_WISHES", function()
-    guildResult = nil
-    refreshShown()
-end)
 ns.Listen("ALTS", refreshShown)
 ns.BisOnOwned(refreshOwned)
 
--- Item names the client did not have at the last refresh: the core fills the shown rows again once item data arrives (UI/ItemKit.lua); the wishlist (sorted by name) and the guild list are built again.
+-- Item names the client did not have at the last refresh: the core fills the shown rows again once item data arrives (UI/ItemKit.lua); the wishlist (sorted by name) is built again.
 for _, key in ipairs({ "gear", "overview" }) do K.WatchNames(key) end
 local namesDue = false
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
@@ -1503,7 +1310,6 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
 end)
 ns.Listen("ITEM_NAMES", function()
     cached().wishes = nil
-    guildKey = nil
 end)
 
 -- The overview card

@@ -24,7 +24,7 @@ end
 local old = raid("old", 40)
 local mid = raid("mid", 20)
 local new = raid("new", 3)
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-01\nA Kleinfrak Fraktur\n#END"))
+assert(STUB.alts("Kleinfrak Fraktur"))
 
 -- the tooltip of the shared hook, as the client builds it
 local lines = {}

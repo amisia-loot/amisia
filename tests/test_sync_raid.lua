@@ -24,13 +24,14 @@ end
 local function size(t) local n = 0; for _ in pairs(t or {}) do n = n + 1 end; return n end
 -- a change at the keeper and its snapshot (3 s later) through the throttled queue
 local function settle() BUS.tick(8) end
--- the A, AS, AX and AD lines of the export of the running raid
+-- the awards, tombstones and bench of the running raid as sorted lines
 local function awardLines(name)
     return S(name, [[local out = {}
-        for line in (NS.ExportText({ s }) .. "\n"):gmatch("([^\n]*)\n") do
-            local head = line:match("^(%u+) ")
-            if head == "A" or head == "AS" or head == "AX" or head == "AD" or head == "BN" then out[#out + 1] = line end
-        end
+        for _, a in ipairs(s.awards) do out[#out + 1] = table.concat({ "A", a.id, a.name, a.item, math.floor(a.t), a.kind or "-", a.to or "player", a.src or "?",
+            math.floor(a.edited or 0), a.orig or "-", a.note or "" }, " ") end
+        for _, a in ipairs(s.gone) do out[#out + 1] = table.concat({ "AD", a.id, a.item, math.floor(a.deleted or 0) }, " ") end
+        for n, e in pairs(s.bench) do out[#out + 1] = table.concat({ "BN", n, e.class or "", math.floor(e.t or 0), e.by or "-", e.note or "" }, " ") end
+        table.sort(out)
         return table.concat(out, "\n")]])
 end
 -- each client sees raid member i as leader (STUB.leader for the own raid unit)
@@ -180,30 +181,20 @@ settle()
 assert(S(FRAK, "#s.kills") == 3 and S(FRAK, "next(s.bench)") == nil, "Garr stays, Bob goes")
 
 ---------------------------------------------------------------------------
--- the export of the synced raid: the same award, tombstone and bench lines as the keeper
+-- the synced raid: the same award, tombstone and bench lines as the keeper
 ---------------------------------------------------------------------------
 S(VULO, "NS.DeleteAward(s, '" .. a2 .. "')")
 S(VULO, "NS.BenchAdd(s, 'Bob', { note = 'ab 21 Uhr', class = 'MAGE' })")
 settle()
 local lines = awardLines(VULO)
-assert(lines:find("AD " .. a2, 1, true) and lines:find("AX " .. a1, 1, true) and lines:find("BN Bob MAGE", 1, true), lines)
-assert(awardLines(FRAK) == lines, "Fraktur exports what the keeper exports:\n" .. awardLines(FRAK) .. "\n--\n" .. lines)
--- a snapshot that changes nothing leaves an exported raid exported
-S(FRAK, "NS.MarkExported({ s })")
-local hash = S(FRAK, "NS.SessionHash(s)")
-assert(S(FRAK, "NS.ExportState(s)") == "done")
+assert(lines:find("AD " .. a2, 1, true) and lines:find("A " .. a1, 1, true) and lines:find("BN Bob MAGE", 1, true), lines)
+assert(awardLines(FRAK) == lines, "Fraktur holds what the keeper holds:\n" .. awardLines(FRAK) .. "\n--\n" .. lines)
+-- a wrong checksum: asked again, and nothing changes
 S(FRAK, "s.sync.hash = '0123456789abcdef'")
 BUS.tick(301)
 assert(S(FRAK, "s.sync.hash") == S(VULO, "s.sync.hash"), "the mismatching checksum was asked for again")
 assert(BUS.count({ kind = "RQ", sender = FRAK, target = VULO }) >= 1)
-assert(S(FRAK, "NS.SessionHash(s)") == hash and S(FRAK, "NS.ExportState(s)") == "done", "still exported")
--- the keeper's own sync fields are not in the export either
-S(VULO, "NS.MarkExported({ s })")
-local vhash = S(VULO, "NS.SessionHash(s)")
-local oldV = S(VULO, "s.awards[1].v")
-S(VULO, "s.awards[1].v = 99; s.sync.rev = s.sync.rev + 1")
-assert(S(VULO, "NS.SessionHash(s)") == vhash and S(VULO, "NS.ExportState(s)") == "done")
-S(VULO, "s.awards[1].v = " .. oldV .. "; s.sync.rev = s.sync.rev - 1")
+assert(awardLines(FRAK) == lines, "the same raid after it")
 
 ---------------------------------------------------------------------------
 -- the lockdown: three changes in a boss fight, after it exactly one snapshot

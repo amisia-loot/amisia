@@ -7,22 +7,22 @@ local function has(t, part) return type(t) == "string" and t:find(part, 1, true)
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
 STUB.now = 1791400000
 
-local SITE = "#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 pub=1\nP Vuloo 120\n#END"
+local STAND = "dkp\nCFG raid=0 boss=0 time=0 bench=0 pub=1\nP Vuloo 120"
 NS.Set("ui.view", "officer")
-assert(NS.SetPointsSite(SITE))
+assert(STUB.points(STAND))
 assert(NS.PointsAdjust("Vuloo", 5, "bonus"))
-NS.ShowPoints("paste")
+NS.ShowPage("points")
 local f = NS.PageFrame("points")
 assert(f.clear:IsShown() and f.clear:GetText() == "Remove points", f.clear:GetText())
 f.clear:Click()
 local Q = AmisiaConfirmFrame
 assert(Q:IsShown() and Q:GetTitleText():GetText() == "Remove the standings?", Q:GetTitleText():GetText())
 assert(Q.ok:GetText() == "Remove" and not german(Q.text:GetText()), Q.text:GetText())
-assert(has(Q.text:GetText(), "The website keeps its standings") and has(Q.text:GetText(), "Corrections not on the website yet: 1"), Q.text:GetText())
+assert(has(Q.text:GetText(), "all corrections and the carry-over"), Q.text:GetText())
 STUB.messages = {}
 Q.ok:Click()
-assert(NS.PointsInfo() == nil and has(lastMsg(), "Standings removed. Paste brings them back from the website."), lastMsg())
-assert(NS.SetPointsSite(SITE))
+assert(not NS.PointsStored() and has(lastMsg(), "Standings removed."), lastMsg())
+assert(STUB.points(STAND))
 NS.Dispatch("points clear")
 assert(Q:IsShown(), "points clear asks")
 Q.ok:Click()

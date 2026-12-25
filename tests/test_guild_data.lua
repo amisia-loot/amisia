@@ -21,7 +21,7 @@ C(ALT, [[local t = STUB.now
     AmisiaDB.bankLog.list[1] = { k = 1, y = "deposit", n = "Bob Eisherz", i = 61001, c = 5, a = 0, b = 0, lo = t - 4000, hi = t - 3000, s = t - 2900 }
     assert(NS.AddLootRule({ k = "q", q = 3, to = "de" })); local lr = NS.LootRules(); lr.sent = lr.rev
     AmisiaDB.prio = { edits = { [61001] = { at = t, note = "geheim", prio = {} } } }
-    AmisiaDB.points = { adj = {}, site = { sys = "dkp", list = {} } }
+    AmisiaDB.points = { adj = {}, base = { dkp = { asOf = 1, list = {} } } }
     AmisiaDB.sessions = { { id = "a", start = t - 10, guild = "Amisia" }, { id = "b", start = t - 10, guild = "Andere" }, { id = "c", start = t - 10 } }
     return true]])
 
@@ -36,7 +36,7 @@ for _, n in ipairs(CLIENTS) do C(n, "STUB.fire('GUILD_ROSTER_UPDATE'); STUB.fire
 assert(C(ALT, "AmisiaDB.guildData.cur") == "Andere")
 assert(C(ALT, "AmisiaDB.bank == nil and next(NS.BankNeeds().list) == nil and #NS.BankLog().list == 0 and #NS.LootRules().list == 0"))
 assert(C(ALT, "AmisiaDB.prio == nil and AmisiaDB.points == nil"))
-assert(C(ALT, "local d = AmisiaDB.guildData.parked.Amisia.data; return d.bank.counts[61001] == 12 and d.bankNeeds.list[61001].min == 40 and #d.lootRules.list == 1 and d.prio.edits[61001].note == 'geheim' and d.points.site.sys == 'dkp'"))
+assert(C(ALT, "local d = AmisiaDB.guildData.parked.Amisia.data; return d.bank.counts[61001] == 12 and d.bankNeeds.list[61001].min == 40 and #d.lootRules.list == 1 and d.prio.edits[61001].note == 'geheim' and d.points.base.dkp.asOf == 1"))
 -- raids of the other guild do not count here, those from before F-355 do
 assert(C(ALT, "NS.OtherGuildRaid(AmisiaDB.sessions[1]) and not NS.OtherGuildRaid(AmisiaDB.sessions[2]) and not NS.OtherGuildRaid(AmisiaDB.sessions[3])"))
 
@@ -62,7 +62,7 @@ C(ALT, "STUB.inGuild = false; STUB.fire('PLAYER_GUILD_UPDATE')")
 assert(C(ALT, "NS.GuildDataReady()") == false and C(ALT, "NS.BankNeeds().list[61001].min") == 7)
 C(ALT, "STUB.inGuild = nil; STUB.guildName = 'Amisia'; STUB.fire('PLAYER_GUILD_UPDATE')")
 assert(C(ALT, "NS.BankNeeds().list[61001].min == 40 and AmisiaDB.bank.counts[61001] == 12 and NS.BankLog().list[1].n == 'Bob Eisherz' and #NS.LootRules().list == 1"))
-assert(C(ALT, "AmisiaDB.prio.edits[61001].note == 'geheim' and AmisiaDB.points.site.sys == 'dkp' and AmisiaDB.guildData.parked.Amisia == nil"))
+assert(C(ALT, "AmisiaDB.prio.edits[61001].note == 'geheim' and AmisiaDB.points.base.dkp.asOf == 1 and AmisiaDB.guildData.parked.Amisia == nil"))
 assert(C(ALT, "AmisiaDB.guildData.parked.Andere.data.bankNeeds.list[61001].min") == 7)
 -- five other guilds at most, none for longer than 180 days
 C(ALT, [[local p = AmisiaDB.guildData.parked

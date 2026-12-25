@@ -120,28 +120,16 @@ assert(NS.AddAward("Fraktur", 61010, "-", "Golemagg"))
 assert(AmisiaDB.mats[61010] and NS.MAT_ORDER[4] == 61010, "an award teaches it")
 
 ---------------------------------------------------------------------------
--- export: L lines and names for the site
----------------------------------------------------------------------------
-local txt = NS.ExportText({ s })
-assert(has(txt, "\nL Fraktur 61001 1\n"), txt)
-assert(has(txt, "\nN 61001 3 Feuerkern\n"), "the material is named for the site: " .. txt)
-assert(has(txt, "\nN 61005 3 Lavakern\n"), txt)
-
----------------------------------------------------------------------------
--- guild bank: the learned materials are counted; one learned later has no B line until counted
+-- guild bank: the learned materials are counted; one learned later has no count until the next visit
 ---------------------------------------------------------------------------
 STUB.fire("GUILDBANKFRAME_OPENED"); STUB.tick(1)
 STUB.fire("GUILDBANKFRAME_CLOSED")
 assert(AmisiaDB.bank and AmisiaDB.bank.counts[61001] == 9 and AmisiaDB.bank.counts[61005] == 0, "counted")
 assert(has(allMessages(), "Gildenbank gezählt: "), allMessages())
-txt = NS.ExportText({})
-assert(has(txt, "\nB 61001 9\n") and has(txt, "\nB 61005 0\n"), txt)
-assert(has(txt, "\nN 61001 3 Feuerkern\n"), "the bank lines are named too: " .. txt)
 STUB.now = STUB.now + 10
 loot("Fraktur", tradeGood(61011, "Spätstoff", 2))
 assert(NS.MATS[61011], "learned after the count")
-txt = NS.ExportText({})
-assert(not has(txt, "\nB 61011 "), "not counted yet, so no B line: " .. txt)
+assert(AmisiaDB.bank.counts[61011] == nil, "not counted yet")
 
 ---------------------------------------------------------------------------
 -- /amisia mats: list, take out, put back, add by hand; only officers change the list

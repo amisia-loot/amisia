@@ -4,7 +4,7 @@
 -- rolled gets no points afterwards (no cost, no earnings for everyone), and a switch of the system
 -- leaves the running raid alone; a loot master outside the officers hears that the cost needs an
 -- officer; the keeper's KS blob fits its 20 parts and takes keys of newer versions; costs and
--- corrections carry the realm's time; corrections the site does not have are never dropped; the
+-- corrections carry the realm's time; the
 -- roll window's value cell fits a six-digit bid.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
@@ -22,7 +22,7 @@ local function enter()
     STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
     return NS.Active()
 end
-local DKP = "#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG raid=0 boss=0 time=0 bench=0 mode=bid seal=0 min=10 step=5\n"
+local DKP = "dkp\nCFG raid=0 boss=0 time=0 bench=0 mode=bid seal=0 min=10 step=5\n"
 
 STUB.now = 1791400000
 STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Fraktur", class = "SHAMAN" }, { name = "Chorf", class = "WARRIOR" } }
@@ -33,7 +33,7 @@ STUB.items[30000].ilvl, STUB.items[30000].equipLoc = 92, "INVTYPE_CHEST"
 ---------------------------------------------------------------------------
 -- an earlier round: its winner, its bid and its kind; won bids count against the standing
 ---------------------------------------------------------------------------
-assert(NS.SetPointsSite(DKP .. "P Vuloo 100\nP Fraktur 200\nP Chorf 100\n#END"))
+assert(STUB.points(DKP .. "P Vuloo 100\nP Fraktur 200\nP Chorf 100"))
 local s = enter()
 assert(s and s.points and s.points.sys == "dkp")
 assert(NS.StartRoll(link, 20)); local r1 = NS.CurrentRoll()
@@ -75,7 +75,7 @@ assert(r4.rolls.Chorf and r4.rolls.Chorf.value == 40, "the paid win is in the st
 NS.StopRoll()
 
 -- the roll window: a six-digit bid fits its cell
-assert(NS.SetPointsSite(DKP .. "P Vuloo 100\nP Fraktur 999999\nP Chorf 100\n#END"))
+assert(STUB.points(DKP .. "P Vuloo 100\nP Fraktur 999999\nP Chorf 100"))
 assert(NS.StartRoll(link, 20)); local big = NS.CurrentRoll()
 say("!bid 123456", "Fraktur")
 say("!bid 999999", "Chorf")
@@ -99,7 +99,7 @@ STUB.now = STUB.now + 86400
 local old = enter()
 assert(old and old ~= s and old.points == nil, "a roll raid")
 -- the guild switches during the raid: the raid keeps rolling, the officer hears it
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 epgp 1791300000\nCFG raid=10 boss=10 time=5 bench=10 base=100 scale=100 ref=66 os=50\nP Vuloo 0 0\nP Fraktur 0 0\n#END"))
+assert(STUB.points("epgp\nCFG raid=10 boss=10 time=5 bench=10 base=100 scale=100 ref=66 os=50\nP Vuloo 0 0\nP Fraktur 0 0"))
 assert(old.points == nil, "a paste does not convert the running raid")
 assert(has(lastMsg(), "bleibt beim Würfeln"), lastMsg())
 assert(NS.StartRoll(link, 10) and NS.CurrentRoll().mode == nil, "its rounds stay rolls")
@@ -119,9 +119,6 @@ assert(NS.PointsOf("Vuloo").a == 0 and NS.PointsOf("Chorf").a == 0, "nobody earn
 local c, why = NS.SetAwardPoints(old, old.awards[1].id, 200)
 assert(c == nil and why == "Dieser Raid hat kein Punktesystem.", tostring(why))
 assert(NS.PointsTakeCharge(old, old.awards[1].id, "G", 5, time(), "Fraktur") == false and old.points == nil, "nor from another officer")
-local lines = {}
-NS.PointsSessionLines(old, lines)
-assert(#lines == 0, table.concat(lines, " | "))
 -- the next raid takes the new system
 local s5 = enter()
 assert(s5.points and s5.points.sys == "epgp", "a new raid takes EPGP")
@@ -157,30 +154,6 @@ assert(x.t == STUB.now + 3600, "the correction's time")
 local e = NS.EditLootPrio(30000, "Fraktur", "")
 assert(e and e.at == STUB.now + 3600, "the prio edit's time")
 GetServerTime = realGST
-
----------------------------------------------------------------------------
--- corrections the site does not have are never dropped
----------------------------------------------------------------------------
-AmisiaDB.points.adj = {}
-for i = 1, 1000 do assert(NS.PointsAdjust("Chorf", 1, "Nr " .. i)) end
-local first = AmisiaDB.points.adj[1].id
-local n, nwhy = NS.PointsAdjust("Chorf", 1, "eins zu viel")
-assert(n == nil and has(nwhy, "exportieren"), tostring(nwhy))
-assert(#AmisiaDB.points.adj == 1000 and AmisiaDB.points.adj[1].id == first, "nothing dropped")
-local ids = {}
-for i = 1, 10 do ids[i] = AmisiaDB.points.adj[i].id end
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 epgp 1791300000\nCFG raid=10\nP Vuloo 0 0\nI " .. table.concat(ids, " ") .. "\n#END"))
-assert(#AmisiaDB.points.adj == 990 and NS.PointsAdjust("Chorf", 1, "jetzt geht es"), "room once the site has some")
-AmisiaDB.points.adj = {}
-
----------------------------------------------------------------------------
--- the site names a raid by its key: another officer's recording of it counts once
----------------------------------------------------------------------------
-local key = NS.RaidKey(s5)
-local mine = NS.PointsOf("Vuloo").a
-assert(mine >= 10, "the running raid's EP: " .. mine)
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 epgp 1791300000\nCFG raid=10\nP Vuloo 15 0\nR 20991231000000-533\nK " .. key .. "\n#END"))
-assert(NS.PointsOf("Vuloo").a == 15, "the site's 15 alone: " .. NS.PointsOf("Vuloo").a)
 
 ---------------------------------------------------------------------------
 -- the keeper's blob fits 20 parts, newest costs first; keys of newer versions are left out

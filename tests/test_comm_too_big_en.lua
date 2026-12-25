@@ -45,10 +45,9 @@ assert(warnings() == 1, "told once")
 
 -- the loot prio: a list too big for one blob, the newest part goes out
 C(KIM, "NS.Set('prio.share', true)")
-assert(C(VULO, [[local lines = { "#AMISIA-LC 1 forever 2026-10-07" }
-    for i = 1, 150 do lines[#lines + 1] = ("C %d %d p:Anna_Bergmann:Tank,c:WARRIOR:Furor,p:Kimtaro,c:MAGE,o Tanks first, then DPS"):format(40000 + i, 1788000000 + i) end
-    lines[#lines + 1] = "#END"
-    return NS.SetLootPrio(table.concat(lines, "\n")) ~= nil]]))
+assert(C(VULO, [[local lines = {}
+    for i = 1, 150 do lines[#lines + 1] = ("%d %d p:Anna_Bergmann:Tank,c:WARRIOR:Furor,p:Kimtaro,c:MAGE,o Tanks first, then DPS"):format(40000 + i, 1788000000 + i) end
+    return STUB.prio(table.concat(lines, "\n"))]]))
 BUS.tick(60)
 local got = C(KIM, "local n = 0; for id = 40001, 40150 do if NS.LootPrioOf(id) then n = n + 1 end end; return n")
 assert(got >= 10 and got < 150, "a part of the big list: " .. tostring(got))

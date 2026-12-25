@@ -22,7 +22,6 @@ Gear\Bis.lua
 Gear\OwnWeights.lua
 Gear\WeightsFrame.lua
 Gear\NoSource.lua
-Gear\GuildWishes.lua
 Gear\Compare.lua
 Gear\Catalog.lua
 Gear\Enchants.lua

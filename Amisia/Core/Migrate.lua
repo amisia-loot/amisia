@@ -144,6 +144,63 @@ function ns.MigrateSplitDungeon(db, old, part, ended)
     splitMore(db, old, keys, byEnc)
 end
 
+-- The points and the loot prio of one guild (d: AmisiaDB or the parked data of another guild). Returns the pasted "shown to all" switch.
+local function siteData(d)
+    local p, pub = d.points, nil
+    local s = type(p) == "table" and p.site
+    if type(s) == "table" and type(s.list) == "table" and (s.sys == "dkp" or s.sys == "epgp") then
+        p.base = { ids = type(s.ids) == "table" and s.ids or {},
+                   [s.sys] = { asOf = tonumber(s.asOf) or 0, list = s.list, raids = s.raids, keys = s.keys } }
+        pub = type(s.cfg) == "table" and tonumber(s.cfg.pub) == 1
+    end
+    if type(p) == "table" then p.site = nil end
+    local prio = d.prio
+    local list = type(prio) == "table" and type(prio.site) == "table" and prio.site.list
+    if type(list) == "table" then
+        local shared = type(prio.shared) == "table" and type(prio.shared.list) == "table" and prio.shared.list or {}
+        prio.edits = type(prio.edits) == "table" and prio.edits or {}
+        for id, e in pairs(list) do
+            local own = prio.edits[id]
+            -- a cleared item stays only where it hides an entry of the raid's list
+            if type(e) == "table" and type(e.prio) == "table" and (#e.prio > 0 or (e.note or "") ~= "" or shared[id])
+                and (type(own) ~= "table" or (tonumber(own.at) or 0) <= (tonumber(e.at) or 0)) then
+                prio.edits[id] = { at = tonumber(e.at) or 0, by = prio.site.by, note = e.note or "", prio = e.prio }
+            end
+        end
+    end
+    if type(prio) == "table" then prio.site = nil end
+    d.exportedBank, d.exportedNeeds = nil, nil
+    return pub
+end
+
+function ns.MigrateSite(db)
+    local pub = siteData(db)
+    for _, g in pairs(type(db.guildData) == "table" and type(db.guildData.parked) == "table" and db.guildData.parked or {}) do
+        if type(g) == "table" and type(g.data) == "table" then siteData(g.data) end
+    end
+    if type(db.bis) == "table" then db.bis.guild = nil end
+    db.exported = nil
+    local s = type(db.settings) == "table" and db.settings
+    if not s then return end
+    s.wishes = nil
+    if type(s.bis) == "table" then
+        if s.bis.view == "guild" then s.bis.view = nil end
+        s.bis.guildTooltip, s.bis.guildLootMark, s.bis.guildAward = nil, nil, nil
+    end
+    local rec = type(s.record) == "table" and s.record or nil
+    if rec then rec.exportWarn = nil end
+    if pub then
+        s.points = type(s.points) == "table" and s.points or {}
+        if s.points.pub == nil then s.points.pub = true end
+    end
+    -- raids the officer view kept over "Raids aufbewahren" until they were exported: the setting grows to them, so none goes with the update
+    local n = type(db.sessions) == "table" and #db.sessions or 0
+    if n > (rec and tonumber(rec.keepSessions) or 60) then
+        s.record = rec or {}
+        s.record.keepSessions = math.min(200, math.ceil(n / 10) * 10)
+    end
+end
+
 -- The steps; step n brings the file from schema n - 1 to n. Never reorder or remove one: an unneeded step becomes an empty function.
 ns.MIGRATIONS = {
     function(db) end,
@@ -156,9 +213,6 @@ ns.MIGRATIONS = {
         { "awards.plusOrder", "rolls.plusOrder" },
         { "gear.kind", "bis.kind" },   -- l10n-ok: setting key
         { "gear.upgradeDot", "bis.upgradeDot" },   -- l10n-ok: setting key
-        { "bis.guildTooltip", "wishes.tooltip" },   -- l10n-ok: setting key
-        { "bis.guildLootMark", "wishes.lootMark" },   -- l10n-ok: setting key
-        { "bis.guildAward", "wishes.award" },   -- l10n-ok: setting key
         { "raidlog.benchChat", "bench.chat" },
         { "raidlog.benchGuildOnly", "bench.guildOnly" },
         { "raidlog.benchNotify", "bench.notify" },
@@ -236,6 +290,9 @@ ns.MIGRATIONS = {
     end,
     -- 13 (F-328, D-243): Dire Maul is three dungeons, one per wing: what was saved under its old key "dire" goes to them
     function(db) ns.MigrateSplitDungeon(db, "dire", "Dire Maul", true) end,
+    -- 14 (F-371, D-282): the last of the removed website goes. What was pasted from it stays as the addon's own: its standings as the
+    -- carry of the points, its loot prio as own entries; the alt list as it is. Export marks and the pasted guild wishes go.
+    function(db) ns.MigrateSite(db) end,
 }
 
 local newer   -- the schema of a file a newer Amisia saved, for the one chat line

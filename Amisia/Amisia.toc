@@ -131,7 +131,6 @@ UI\Pages\SoftRes.lua
 UI\SoftResImport.lua
 UI\SoftResWindow.lua [AllowLoadGameType camelot]
 UI\SoftResChanges.lua [AllowLoadGameType camelot]
-UI\Pages\Export.lua [AllowLoadGameType camelot]
 UI\Pages\Bank.lua
 UI\Pages\Members.lua
 UI\Pages\Calls.lua

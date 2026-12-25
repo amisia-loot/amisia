@@ -1,6 +1,6 @@
 --[[clients Vulo_Sturmwind Fraktur Kim_Eisherz]]
 -- Crafter records from another member (Crafters.lua apply): a sender may speak only of itself and
--- its known alts (the alts list of the website), a list keeps only the spells of the receiver's own
+-- its known alts (the officers' alt list), a list keeps only the spells of the receiver's own
 -- recipe index, and the records of one sender stay within the crafter and byte caps also over cut
 -- answers (m = 1); the whole store stays within its byte budget.
 local VULO, FRAK, KIM = "Vulo Sturmwind", "Fraktur", "Kim Eisherz"
@@ -36,7 +36,7 @@ assert(crafter(KIM) == nil, "a record of another member is refused")
 assert(stat("foreign") == f0 + 1)
 
 -- with an alts list naming Kim an alt of Fraktur it is his character
-C(VULO, [[assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-06\nA Kim_Eisherz Fraktur\nA Frak_Eins Fraktur\nA Frak_Zwei Fraktur\nA Frak_Drei Fraktur\nA Frak_Vier Fraktur\nA Nicht_Hier Fraktur\n#END"))]])
+C(VULO, [[assert(STUB.alts("Kim_Eisherz Fraktur\nFrak_Eins Fraktur\nFrak_Zwei Fraktur\nFrak_Drei Fraktur\nFrak_Vier Fraktur\nNicht_Hier Fraktur"))]])
 send([[{ v = 1, d = "0badf00d", f = "B", c = { { "Kim Eisherz", { { 164, 300, 300, "00000000", "ff" } } },
     { "Nicht Hier", { { 164, 1, 1, "00000000", "01" } } } } }]])
 assert(crafter(KIM) and crafter(KIM).via == FRAK and crafter(KIM).p[164].r == 300, "a known alt is taken")

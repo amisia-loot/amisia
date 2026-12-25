@@ -6,7 +6,7 @@ _G.UnitLevel = function() return 24 end
 _G.UnitFactionGroup = function() return "Alliance" end
 _G.GetInventoryItemLink = function() return nil end
 
-for _, key in ipairs({ "overview", "raids", "raidlog", "export", "rolls", "softres", "bank", "settings", "about" }) do
+for _, key in ipairs({ "overview", "raids", "raidlog", "rolls", "softres", "bank", "settings", "about" }) do
     NS.ShowPage(key)
     assert(NS.CurrentPage() == key, "opens " .. key)
 end
@@ -20,7 +20,7 @@ NS.Reset("ui.expert")
 -- raider view: officer pages and cards stay hidden
 NS.Set("ui.view", "raider")
 NS.ShowPage("raids"); assert(NS.CurrentPage() == "overview")
-NS.ShowPage("export"); assert(NS.CurrentPage() == "overview")
+NS.ShowPage("rolls"); assert(NS.CurrentPage() == "overview")
 NS.ShowPage("raidlog"); assert(NS.CurrentPage() == "raidlog", "the raid log is for everyone")
 assert(NS.PageFrame("raidlog") and NS.PageFrame("raidlog").log, "the raid log page builds")
 NS.Reset("ui.view")
@@ -67,24 +67,13 @@ do
 end
 NS.ShowPage("overview")
 
--- export page keeps the old behaviour
 local function lastMsg() return STUB.messages[#STUB.messages] or "" end
-NS.ShowExport(false)
-assert(lastMsg():find("Export: 1 neue oder geänderte Raid", 1, true), lastMsg())
-assert(NS.CurrentPage() == "export")
-
--- raids page: selection drives "Ausgewählte" export
 local s = NS.Active()
-NS.RaidSelection[s.id] = true
-NS.ShowExport(false)
-assert(lastMsg():find("Nichts Neues", 1, true) == nil, "a selected session exports again")
-NS.RaidSelection[s.id] = nil
 
--- Raid-Archiv: the name (not the journal "Raids" of the group Welt), the order of a raid night, Export
--- beside it; "Löschen (n)" and "Angekreuzte (n)" follow the ticks, "Alle wählen" turns into "Keine wählen"
+-- Raid-Archiv: the name (not the journal "Raids" of the group Welt), the order of a raid night;
+-- "Löschen (n)" follows the ticks, "Alle wählen" turns into "Keine wählen"
 assert(NS.Panel("raids").label == "Raid-Archiv" and NS.Panel("raids").officer and NS.Panel("raidjournal").label == "Raids")
-assert(NS.Panel("export").group == "raid" and NS.Panel("export").officer and NS.Panel("export").order > NS.Panel("raids").order)
-local night = { "overview", "lineup", "softres", "raidcheck", "rolls", "awards", "raidlog", "points", "stats", "raids", "export" }
+local night = { "overview", "lineup", "softres", "raidcheck", "rolls", "awards", "raidlog", "points", "stats", "raids" }
 for i = 2, #night do
     assert(NS.Panel(night[i]).group == "raid" and NS.Panel(night[i]).order > NS.Panel(night[i - 1]).order, night[i])
 end
@@ -97,23 +86,9 @@ local nRaids = #NS.Sessions()
 assert(rp.all:GetText() == (nRaids == 1 and "Keine wählen" or "Alle wählen"), rp.all:GetText())
 if nRaids > 1 then rp.all:Click() end
 assert(rp.all:GetText() == "Keine wählen" and rp.del:GetText() == ("Löschen (%d)"):format(nRaids), rp.all:GetText())
-NS.ShowPage("export")
-local ep = NS.PageFrame("export")
-assert(ep.selBtn:GetText() == ("Angekreuzte (%d)"):format(nRaids) and ep.selBtn:IsEnabled(), ep.selBtn:GetText())
 NS.ShowPage("raids")
 rp.all:Click()
 assert(rp.all:GetText() == "Alle wählen" and not next(NS.RaidSelection) and not rp.del:IsEnabled())
-NS.ShowPage("export")
-assert(ep.selBtn:GetText() == "Angekreuzte (0)" and not ep.selBtn:IsEnabled(), "nothing ticked: disabled")
-local tipLines = {}
-local keepAdd = GameTooltip.AddLine
-GameTooltip.AddLine = function(_, t) tipLines[#tipLines + 1] = t end
-ep.selBtn.scripts.OnEnter(ep.selBtn)
-GameTooltip.AddLine = keepAdd
-assert(table.concat(tipLines, " "):find("Raid-Archiv (Gruppe Raid)", 1, true), table.concat(tipLines, " "))
--- the box shows the last export; empty, it says what the buttons fill in
-assert(not ep.empty:IsShown(), "the box holds the export of before")
-
 -- settings page: toggling a row writes the setting
 NS.ShowSettingsSection("record")
 local rows = NS.SettingsRows()
@@ -164,20 +139,6 @@ do
 end
 
 -- 2.2 layout of the guild and Amisia pages at 602 x 478
--- export: the edit area with its thin bar inside the page
-NS.ShowPage("export")
-do
-    local ef = NS.PageFrame("export")
-    local L = dofile(ADDON_DIR .. "/../tests/layout.lua")(ef, 602, 478)
-    L.row("export buttons", ef.newBtn, ef.selBtn, ef.state)
-    -- the head row (buttons), the line under it, the text, the footer
-    L.column("export page", ef.newBtn, ef.intro, ef.area, ef.hint)
-    L.inside("export area", ef.area)
-    assert(ef.area.bar and ef.area.bar.inherits.MinimalScrollBar, "the export text scrolls with the thin bar")
-    L.inside("export bar", ef.area.bar)
-    assert(ef.area.border.atlas == "common-insideframe", "the export text lies in an inset")
-    assert(ef.newBtn.inherits.SharedButtonSmallTemplate and ef.selBtn.isLink, "one red button, the other a link (D-67)")
-end
 -- guild bank: the list ends 12 px before the edge, the count and the button move with it
 NS.ShowPage("bank")
 do
@@ -292,15 +253,6 @@ NS.ShowPage("softres"); NS.Refresh(); NS.Refresh()
 assert(#errs == 0, "softres page: " .. tostring(errs[1]))
 _G.geterrorhandler = oldHandler
 NS.ClearSoftRes()
-
--- a raider's /amisia export shows nothing, so nothing is marked as exported
-NS.Set("ui.view", "raider")
-AmisiaDB.exported = {}
-local before = NS.ExportState(NS.Active())
-assert(before == "new")
-NS.ShowExport(true)
-assert(NS.ExportState(NS.Active()) == before, "raider export marks nothing")
-NS.Reset("ui.view")
 
 -- the quick menu closes on a second click from the same owner
 local m = NS.W.Menu(UIParent, { { "Eins", function() end } })

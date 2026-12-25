@@ -1,6 +1,6 @@
 -- The guild's drop data in the game (Drops.lua, Pages/Tools.lua): the section "Drop-Daten" on the
 -- tools page (kills own and heard, bosses, newest day, last exchange, the sharing switch, the list per
--- instance and boss with the rates, the text "Drops für die Website" in place of the list),
+-- instance and boss with the rates),
 -- /amisia drops export, and the drop rate line on item tooltips (drops.tooltip; cheap: the index of
 -- observed items is built once per change, not per hover).
 local function size(t) local n = 0; for _ in pairs(t or {}) do n = n + 1 end; return n end
@@ -167,7 +167,7 @@ NS.ShowPage("tools")
 assert(NS.CurrentPage() == "tools")
 local tf = NS.PageFrame("tools")
 local D = tf.drops
-assert(D and D.head and D.state and D.share and D.list and D.web and D.area and D.areaHint, "the parts of the section")
+assert(D and D.head and D.state and D.share and D.list, "the parts of the section")
 assert(D.head.inherits.ListHeaderVisualTemplate, "a section header of the client")
 local st = D.state:GetText()
 assert(has(st, "6 Kills (2 eigene, 4 gehörte)") and has(st, "3 Bosse"), st)
@@ -177,7 +177,6 @@ assert(has(st, "Noch nicht angekündigt, zuletzt Kills empfangen " .. NS.FmtDayT
 assert(#D.list.items == 10, "the list per instance and boss: " .. #D.list.items)
 assert(has(D.list.rows[1].name:GetText(), "Geschmolzener Kern"))
 assert(D.list.rows[3].rate:GetText() == "gesehen 2-mal in 2 Kills")
-assert(D.list:IsShown() and not D.area:IsShown())
 
 -- the sharing switch is the setting
 assert(D.share:GetChecked() == true)
@@ -205,11 +204,11 @@ NS.Refresh()
 assert(D.who and D.sync and D.empty, "the parts of the exchange")
 assert(D.who:GetText() == "Wer teilt (0)" and D.sync:GetText() == "Jetzt abgleichen", D.who:GetText())
 assert(D.sync:IsEnabled(), "outside instances the link may start")
-assert(D.sync.isLink and D.who.isLink, "quiet links, the one red button stays Drops für die Website")
+assert(D.sync.isLink and D.who.isLink, "quiet links")
 assert(has(tip(D.sync), "Höchstens einmal in der Minute"), tip(D.sync))
 -- nobody heard yet: the members in place of the list say so, with the reason when one is known
 D.who:Click()
-assert(D.who:GetText() == "Zur Liste" and D.list:IsShown() and #D.list.items == 0 and D.empty:IsShown())
+assert(D.who:GetText() == "Zur Liste" and #D.list.items == 0 and D.empty:IsShown())
 assert(D.empty.text:GetText() == "Noch kein Gildenmitglied mit Drop-Daten gehört (seit dem Einloggen).", D.empty.text:GetText())
 NS.Set("drops.share", false)
 NS.Refresh()
@@ -268,7 +267,7 @@ GameTooltip.AddLine = realAddLine
 do
     local L = dofile(ADDON_DIR .. "/../tests/layout.lua")(tf, 602, 478)
     L.column("tools page with drops", tf.rows[1].name, tf.rows[4].name, tf.next, D.head, D.state, D.share, D.list)
-    L.row("drop controls", D.share, D.shareLabel, D.who, D.sync, D.web)
+    L.row("drop controls", D.share, D.shareLabel, D.who, D.sync)
     L.inside("drop who", D.who)
     L.inside("drop sync", D.sync)
     L.row("drop list", D.list, D.list.bar)
@@ -279,10 +278,6 @@ do
     assert(hl == 0 and hr == 602, "the header over the page width")
     local r1 = D.list.rows[1]
     L.row("drop row", r1.name, r1.rate)
-    L.column("drop area", D.share, D.area, D.areaHint)
-    L.inside("drop area", D.area)
-    L.inside("drop area bar", D.area.bar)
-    assert(D.web.inherits.SharedButtonSmallTemplate and D.web._h == 22)
     L.fits(D.shareLabel)
 end
 
@@ -291,37 +286,6 @@ rec("a0000009", 213470, 409, today, HEARD, { [219004] = 1 })
 STUB.tick(2)
 assert(#D.list.items == 11, "the new item at Kurgor: " .. #D.list.items)
 assert(has(D.state:GetText(), "7 Kills"), D.state:GetText())
-
--- the text for the website in place of the list
-D.web:Click()
-assert(D.area:IsShown() and D.areaHint:IsShown() and not D.list:IsShown())
-assert(D.area.box:GetText() == NS.DropsExportText(), "the text Drops für die Website")
-assert(has(D.area.box:GetText(), "\nDK a0000009 213470 409 1 "), D.area.box:GetText())
-assert(D.web:GetText() == "Zur Liste")
-assert(has(D.areaHint:GetText(), "Import"), D.areaHint:GetText())
--- read-only: typing puts the text back
-D.area.box:SetText("kaputt")
-D.area.box.scripts.OnTextChanged(D.area.box, true)
-assert(D.area.box:GetText() == NS.DropsExportText())
-D.web:Click()
-assert(D.list:IsShown() and not D.area:IsShown() and D.web:GetText() == "Drops für die Website")
-
--- ns.ShowDropsExport (and /amisia drops export) open the page with the text
-NS.ShowPage("overview")
-NS.ShowDropsExport()
-assert(NS.CurrentPage() == "tools" and D.area:IsShown() and D.area.box:GetText() == NS.DropsExportText())
-D.web:Click()
-NS.ShowPage("overview")
-SlashCmdList.AMISIA("drops export")
-assert(NS.CurrentPage() == "tools" and D.area:IsShown(), "the command opens the text")
-D.web:Click()
--- without expert mode the page is not there: the command says where it is
-NS.Reset("ui.expert")
-NS.ShowPage("overview")
-STUB.messages = {}
-SlashCmdList.AMISIA("drops export")
-assert(NS.CurrentPage() ~= "tools")
-assert(msgs("Expertenmodus") == 1, table.concat(STUB.messages, " / "))
 
 -- no records: the list says so
 local saved = AmisiaDB.drops

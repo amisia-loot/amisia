@@ -1,6 +1,6 @@
 -- The awards of every raid group for every officer (F-357, D-260, docs/specs/2026-12-22-vergaben-aller-gruppen.md). An officer's client offers its
 -- finished recordings to the officers of the guild; the others fetch what they lack, also from an officer who only holds a copy. A copy is
--- read only and stands apart in AmisiaDB.guildRaids: it never counts for plus-one, points, statistics, hand-overs or the export.
+-- read only and stands apart in AmisiaDB.guildRaids: it never counts for plus-one, points, statistics or hand-overs.
 --   HR <id:hash:time,...>     to the GUILD (new or changed recordings), WHISPER (the answer to HQ ?): what the sender holds; no name, no item
 --   HQ ? <digest>             to the GUILD after the login: who holds something else than I do?
 --   HQ <id>                   WHISPER: send me this one

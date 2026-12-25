@@ -183,46 +183,16 @@ def test_two_prefixes_and_one_sender(comm):
             assert 'CommSendForeign' not in text and 'CommForeign(' not in text, f'{rel} speaks another loot addon\'s format'
 
 
-# ---------------------------------------------------------------- export
-WRITE = re.compile(r'\[#lines \+ 1\] = \(?"([A-Z]{1,3})[ "]')
-
-
-def written_lines():
-    """{line kind: set of writer files (basename without .lua)}."""
-    out = {}
-    for rel, text in code_files():
-        for kind in WRITE.findall(text):
-            out.setdefault(kind, set()).add(os.path.basename(rel)[:-4])
-    return out
-
-
-def test_every_export_line_has_its_row(arch):
-    written = written_lines()
-    doc = rows(arch, 'Export lines')
-    assert {'S', 'E', 'A', 'N', 'DK', 'WL'} <= set(written), 'the writer pattern still finds the export'
-    assert not set(written) - set(doc), 'export lines without a row: ' + ', '.join(sorted(set(written) - set(doc)))
-    assert not set(doc) - set(written), 'rows of export lines no code writes: ' + ', '.join(sorted(set(doc) - set(written)))
-    for kind, files in written.items():
-        for f in files:
-            assert f + '.lua' in doc[kind][2], f'{kind} is written by {f}.lua, ARCHITECTURE.md names "{doc[kind][2]}"'
-
-
+# ---------------------------------------------------------------- text formats
 def test_paste_in_blocks(arch):
-    # the site that wrote most of them is gone (D-251); the addon still reads every block of the table
+    # only the lineup is left (D-282): what served the removed site does not come back
     in_addon = set()
-    for _, text in code_files():
-        in_addon |= set(re.findall(r'#AMISIA%-([A-Z]+)', text))
-    table = rows(arch, 'Paste-in blocks')
-    doc = {k.replace('#AMISIA-', '') for k in table}
-    assert in_addon == doc, f'blocks the addon reads {sorted(in_addon)} against ARCHITECTURE.md {sorted(doc)}'
-    pts = read(modules.path_of('Raid/Points.lua'))
-    parser = re.search(r'^function ns\.ParsePointsSite\(.*?^end', pts, re.M | re.S)
-    assert parser, 'Points.lua has ns.ParsePointsSite'
-    kinds = set(re.findall(r'kind == "([A-Z]+)"', parser.group(0)))
-    assert {'CFG', 'P'} <= kinds
-    cell = rows(arch, 'Paste-in blocks')['#AMISIA-PTS'][1]
-    for k in kinds:
-        assert '`' + k + ' ' in cell, f'the #AMISIA-PTS line {k} is not in ARCHITECTURE.md'
+    for rel, text in code_files():
+        in_addon |= set(re.findall(r'#AMISIA%?-([A-Z]+)', text))
+        # the migration names what it takes over from the site
+        assert rel == 'Core/Migrate.lua' or ('#AMISIA 2' not in text and 'ebsite' not in text), f'{rel} speaks of the removed website'
+    doc = {k.replace('#AMISIA-', '') for k in rows(arch, 'Paste-in blocks')}
+    assert in_addon == doc == {'RAID'}, f'blocks the addon reads {sorted(in_addon)} against ARCHITECTURE.md {sorted(doc)}'
 
 
 # ---------------------------------------------------------------- saved variables, settings, files
@@ -281,7 +251,7 @@ FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua'
                  'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
                  'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua'} | {
     f'UI/Pages/{p}.lua' for p in ('Gear', 'JournalParts', 'Dungeons', 'RaidJournal', 'Map', 'Professions', 'Quests', 'Talents',
-                                  'MageScrolls', 'Duels', 'Tools', 'Export', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharAccounts')}
+                                  'MageScrolls', 'Duels', 'Tools', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharAccounts')}
 # generated data every client reads: the news after an update (F-236, D-168)
 ALL_CLIENTS = {'Data/WhatsNew.lua'}
 

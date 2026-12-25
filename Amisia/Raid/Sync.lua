@@ -332,8 +332,7 @@ function ns.SyncBuild(s)
         local e = benched[i].e
         b[benched[i].name] = { benched[i].t, e.class or "", e.self and 1 or 0, e.by or "-", e.note or "" }
     end
-    -- kill headers within the raid's days; above 400 the oldest wipes stay out (every recorder reads its fights itself, the site
-    -- joins them), then the oldest kills
+    -- kill headers within the raid's days; above 400 the oldest wipes stay out (every recorder reads its fights itself), then the oldest kills
     local lo, hi = dayRange(s.date)
     local x = {}
     for _, k in ipairs(ns.Kills and ns.Kills(s) or {}) do
@@ -2073,7 +2072,7 @@ function ns.SyncStatus(s)
         return L["Sync: dieser Client kann nicht packen"], "grey", tip
     end
     if not s or s ~= cur then
-        tip[1] = L["Abgeglichen wird nur der laufende Raid. Die Website gleicht ältere Raids über die Kennung der Vergaben ab."]
+        tip[1] = L["Abgeglichen wird nur der laufende Raid."]
         return L["Sync: älterer Raid, Änderungen bleiben lokal"], "grey", tip
     end
     local sync = type(s.sync) == "table" and s.sync or {}
@@ -2091,7 +2090,7 @@ function ns.SyncStatus(s)
         return L["Sync: %s nicht abgeglichen"]:format(plural(stuck, L["Änderung"], L["Änderungen"])), "gold", tip
     end
     if not keeper then
-        table.insert(tip, 1, L["Die Lootleitung hat kein Amisia 2.1 oder keinen Offiziersrang. Jeder Offizier arbeitet für sich; die Website gleicht über die Kennung ab."])
+        table.insert(tip, 1, L["Die Lootleitung hat kein Amisia 2.1 oder keinen Offiziersrang. Jeder Offizier arbeitet für sich."])
         return L["Sync: kein Hüter im Raid"], "grey", tip
     end
     if ns.SyncIsKeeper() then

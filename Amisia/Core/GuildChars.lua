@@ -2,8 +2,8 @@
 -- page only. Sources: own characters of this account (AmisiaDB.account, read at login and after equipment changes), the message
 -- AC every member's Amisia sends once per session with its hello (Core/Version.lua: main and up to 10 "Name:Itemlevel"), the item
 -- level the player tooltip read (UI/UnitInfo.lua) and guild notes ("Twink von X", "X Twink", "Twink: X", "Main: X", "alt of X",
--- "X's alt", or exactly another member's name). Display order: the website's alt list (Raid/Alts.lua), a character's own report,
--- another's, the notes. ns.MainOf, ns.AltMain, ns.AltsOf stay with the website's list: points, loot prio, lineup and soft-reserves never read this file.
+-- "X's alt", or exactly another member's name). Display order: the officers' alt list (Raid/Alts.lua), a character's own report,
+-- another's, the notes. ns.MainOf, ns.AltMain, ns.AltsOf stay with that list: points, loot prio, lineup and soft-reserves never read this file.
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -396,8 +396,8 @@ end
 -- The members page's view
 local built = {}
 
--- For every roster member: { main = name or nil, src = "site"/"amisia"/"note", il, ilAt } by lower name. main is nil for a main or a
--- character without a known main. Order: website list, the character's own report (or own account), another's report, notes. A main of a main is followed; a loop ends without a main.
+-- For every roster member: { main = name or nil, src = "list"/"amisia"/"note", il, ilAt } by lower name. main is nil for a main or a
+-- character without a known main. Order: the alt list, the character's own report (or own account), another's report, notes. A main of a main is followed; a loop ends without a main.
 function ns.GuildCharsView(roster)
     roster = roster or (ns.GuildRoster and ns.GuildRoster())
     if not roster then return {} end
@@ -420,9 +420,9 @@ function ns.GuildCharsView(roster)
         if type(m.name) == "string" then
             local low = m.name:lower()
             local v = {}
-            local site = ns.AltMain and ns.AltMain(m.name)
-            if site then
-                v.main, v.src = spelled(site), "site"
+            local main = ns.AltMain and ns.AltMain(m.name)
+            if main then
+                v.main, v.src = spelled(main), "list"
             elseif ns.AltsOf and #ns.AltsOf(m.name) > 0 then
             elseif ownSet[low] and ownMain then
                 v.main, v.src = ownMain, "amisia"

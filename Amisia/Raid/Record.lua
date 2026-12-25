@@ -1,15 +1,13 @@
--- Raid recording: who was in each raid, looted materials and blue-or-better items, opened loot windows, the guild bank count, and
--- the export text for the ledger's Import tab. Split from Core/Core.lua (F-202, D-130): the core keeps the event frame, loot
+-- Raid recording: who was in each raid, looted materials and blue-or-better items, opened loot windows and the guild bank
+-- count. Split from Core/Core.lua (F-202, D-130): the core keeps the event frame, loot
 -- line parser and AmisiaDB load.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 
-local GetItemInfo = C_Item.GetItemInfo
-
--- Tracked guild bank materials: [itemID] = fallback name until the item is cached; MAT_ORDER orders the counts and export B
--- lines, GEMS the ids summed as gems. Mats.lua fills MATS and MAT_ORDER in place from the learned list; while empty nothing
--- is counted and no B lines are written. GEMS stays empty.
+-- Tracked guild bank materials: [itemID] = fallback name until the item is cached; MAT_ORDER orders the counts,
+-- GEMS the ids summed as gems. Mats.lua fills MATS and MAT_ORDER in place from the learned list; while empty nothing
+-- is counted. GEMS stays empty.
 ns.MATS = {}
 ns.MAT_ORDER = {}
 ns.GEMS = {}
@@ -108,24 +106,13 @@ local function firstRaidOfNight(night, instanceID)
     return true
 end
 
--- Keeps record.keepSessions raids, oldest first out. In the officer view a raid the site lacks (not exported, or changed
--- since) stays, up to KEEP_MAX raids.
-local KEEP_MAX = 200
+-- Keeps record.keepSessions raids, oldest first out; the points of a raid that goes stay as a carry (Points.lua).
 local function trimSessions()
     local list = DB.sessions
     local keep = ns.Get("record.keepSessions") or 60
-    -- The site holds Forever raids only (D-57).
-    local guard = ns.FOREVER and ns.IsOfficerView()
-    local i = 1
-    while #list > keep and i < #list do
-        if guard and #list <= KEEP_MAX and ns.ExportState(list[i]) ~= "done" then
-            i = i + 1
-        else
-            table.remove(list, i)
-        end
-    end
-    if guard and #list > keep and ns.Get("record.exportWarn") then
-        msg(L["%d Raids über \"Raids aufbewahren\" (%d) bleiben, weil die Website sie noch nicht hat. Bitte exportieren (Seite Export)."]:format(#list - keep, keep))
+    while #list > keep and #list > 1 do
+        if ns.PointsKeepRaid then ns.PointsKeepRaid(list[1]) end
+        table.remove(list, 1)
     end
 end
 
@@ -248,26 +235,10 @@ local function stopTicker()
     end
 end
 
--- At the end of a recording, officer view: how many raids the site lacks; once per REMIND_EVERY s (a graveyard release and
--- back ends and resumes the recording).
-local REMIND_EVERY = 600
-local remindedAt
-local function exportReminder()
-    if not ns.FOREVER or not ns.IsOfficerView() or not ns.Get("record.exportWarn") then return end
-    if remindedAt and GetTime() - remindedAt < REMIND_EVERY then return end
-    remindedAt = GetTime()
-    local n = #ns.PendingExport()
-    if n > 0 then
-        msg(n == 1 and L["1 Raid ist noch nicht auf der Website. Seite Raid > Export."]
-            or L["%d Raids sind noch nicht auf der Website. Seite Raid > Export."]:format(n))
-    end
-end
-
 local function stopRecording()
     if not active then return end
     snapshotRoster()
     msg(L["Aufnahme beendet: %s, %d Raider."]:format(active.zone, ns.MemberCount(active)))
-    exportReminder()
     local old = active
     active = nil
     stopTicker()
@@ -495,7 +466,7 @@ local function bankClosed(frame, quiet)
 end
 
 -- The last guild bank count, or nil when none or no material is tracked (counts of untracked materials stay in AmisiaDB.bank,
--- not shown or exported).
+-- not shown).
 function ns.Bank()
     if not (DB and DB.bank and ns.HasMats()) then return nil end
     return DB.bank
@@ -557,9 +528,7 @@ ns.RegisterSettings{ key = "record", label = L["Aufnahme"], order = 10, group = 
     { key = "record.lootLog", type = "choice", label = L["Beute aufzeichnen"], default = "raid",
       values = { { "raid", L["In Raids"] }, { "dungeon", L["In Raids und Dungeons"] }, { "always", L["Immer"] } },
       tip = L["Wo die Seite Beute blaue und bessere Items mitschreibt, die jemand plündert (die letzten 200). Nur für dich, nichts wird gesendet."] },
-    { key = "record.keepSessions", type = "slider", label = L["Raids aufbewahren"], default = 60, min = 10, max = 200, step = 10, tip = L["So viele Raids bleiben gespeichert, die ältesten gehen zuerst. In der Offiziersansicht bleibt ein Raid, den die Website noch nicht hat (bis zu 200 Raids)."] },
-    { key = "record.exportWarn", type = "toggle", label = L["An nicht exportierte Raids erinnern"], default = true, officer = true, forever = true,
-      tip = L["Am Ende einer Aufnahme und wenn mehr Raids bleiben als eingestellt: wie viele Raids die Website noch nicht hat. Aus, wenn ein anderer Offizier exportiert."] },
+    { key = "record.keepSessions", type = "slider", label = L["Raids aufbewahren"], default = 60, min = 10, max = 200, step = 10, tip = L["So viele Raids bleiben gespeichert, die ältesten gehen zuerst."] },
     { key = "record.resumeHours", type = "slider", label = L["Fortsetzen innerhalb von (Std.)"], default = 2, min = 1, max = 6,
       expert = true, tip = L["Wer denselben Raid innerhalb dieser Zeit wieder betritt, setzt die Aufnahme fort."] },
     { key = "record.nightStart", type = "time", label = L["Raidnacht beginnt um"], default = 6 * 60, expert = true,
@@ -622,241 +591,13 @@ function ns.DeleteSessions(ids)
     return removed
 end
 
-local SRC_LETTER = { enc = "E", kill = "B", loot = "L", hand = "H" }
-local function oneLine(text)
-    return (tostring(text or "?"):gsub("[%c|]", " "))
-end
-
-local function sumByNameItem(list)
-    local sum, keys = {}, {}
-    for _, l in ipairs(list) do
-        local key = l.name .. "\t" .. l.item
-        if not sum[key] then
-            sum[key] = { name = l.name, item = l.item, count = 0 }
-            keys[#keys + 1] = key
-        end
-        sum[key].count = sum[key].count + (l.count or 1)
-    end
-    table.sort(keys)
-    for i, key in ipairs(keys) do keys[i] = sum[key] end
-    return keys
-end
-
--- The S..E block of one session, appended to lines (export line formats: docs/ARCHITECTURE.md); used collects item ids for N lines. legacy: 1.4's form.
-local function sessionLines(s, lines, used, legacy)
-    lines[#lines + 1] = ("S %s %s %d %s"):format(s.id, s.date, tonumber(s.instanceID) or 0, s.zone or "?")
-    local names = {}
-    for name in pairs(s.members) do names[#names + 1] = name end
-    table.sort(names)
-    for _, name in ipairs(names) do
-        local m = s.members[name]
-        lines[#lines + 1] = ("M %s %s %d %d"):format(ns.ExportName(name), (m.class and m.class ~= "") and m.class or "UNKNOWN",
-            m.first or 0, m.late and 1 or 0)
-    end
-    for _, e in ipairs(sumByNameItem(s.loot)) do
-        lines[#lines + 1] = ("L %s %d %d"):format(ns.ExportName(e.name), e.item, e.count)
-        used[e.item] = true
-    end
-    for _, e in ipairs(sumByNameItem(s.items or {})) do
-        lines[#lines + 1] = ("I %s %d %d"):format(ns.ExportName(e.name), e.item, e.count)
-        used[e.item] = true
-    end
-    local dsum, dkeys = {}, {}
-    for _, d in pairs(s.drops or {}) do
-        for id, c in pairs(d.items or {}) do
-            local key = (d.src or "?") .. "\t" .. id
-            if not dsum[key] then
-                dsum[key] = { item = id, src = d.src or "?", count = 0 }
-                dkeys[#dkeys + 1] = key
-            end
-            dsum[key].count = dsum[key].count + c
-        end
-    end
-    table.sort(dkeys)
-    for _, key in ipairs(dkeys) do
-        local e = dsum[key]
-        lines[#lines + 1] = ("D %d %d %s"):format(e.item, e.count, e.src)
-        used[e.item] = true
-    end
-    for _, a in ipairs(s.awards or {}) do
-        local to = legacy and "player" or a.to or "player"
-        if to == "player" then
-            lines[#lines + 1] = ("A %s %d %d %s %s"):format(ns.ExportName(a.name), a.item, a.t or 0, legacy and (a.kind or "-") or ns.AwardKind(s, a), a.src or "?")
-        else
-            lines[#lines + 1] = ("AS %s %d %d %s %s %s"):format(a.id or "?", a.item, a.t or 0, to == "bank" and "BANK" or "DE",
-                a.name ~= "-" and ns.ExportName(a.name) or "-", a.src or "?")
-        end
-        if not legacy and a.id then
-            lines[#lines + 1] = ("AX %s %d %s%s"):format(a.id, a.edited or 0, a.orig and ns.ExportName(a.orig) or "-",
-                a.note and (" " .. a.note) or "")
-        end
-        used[a.item] = true
-    end
-    if not legacy then
-        for _, a in ipairs(s.gone or {}) do
-            lines[#lines + 1] = ("AD %s %d %d %d"):format(a.id or "?", a.item, a.t or 0, a.deleted or 0)
-            used[a.item] = true
-        end
-        local kills = {}
-        for i, k in ipairs(s.kills or {}) do kills[i] = k end
-        table.sort(kills, function(a, b)
-            if (a.t or 0) ~= (b.t or 0) then return (a.t or 0) < (b.t or 0) end
-            return (a.start or a.t or 0) < (b.start or b.t or 0)
-        end)
-        for _, k in ipairs(kills) do
-            local t = k.t or 0
-            lines[#lines + 1] = ("EK %d %d %d %s %d %d %s %s"):format(tonumber(k.enc) or 0, k.start or t, t, k.ok and "K" or "W",
-                tonumber(k.size) or 0, tonumber(k.diff) or 0, SRC_LETTER[k.src] or "H", oneLine(k.name))
-            if k.ok and not k.wait and type(k.who) == "table" and #k.who > 0 then
-                local who = {}
-                for i, name in ipairs(k.who) do who[i] = name end
-                table.sort(who)
-                for i, name in ipairs(who) do who[i] = ns.ExportName(name) end
-                lines[#lines + 1] = ("EP %d %d %s"):format(tonumber(k.enc) or 0, t, table.concat(who, " "))
-            end
-        end
-        local benched = {}
-        for name in pairs(s.bench or {}) do benched[#benched + 1] = name end
-        table.sort(benched)
-        for _, name in ipairs(benched) do
-            local e = s.bench[name]
-            lines[#lines + 1] = ("BN %s %s %d %s %s%s"):format(ns.ExportName(name), (e.class and e.class ~= "") and e.class or "UNKNOWN",
-                e.t or 0, e.self and "S" or "O", e.by and ns.ExportName(e.by) or "-", e.note and (" " .. oneLine(e.note)) or "")
-        end
-        if ns.GroupRollLines and type(s.rolls) == "table" then ns.GroupRollLines(s, lines, used) end
-        if ns.PointsSessionLines then ns.PointsSessionLines(s, lines) end
-    end
-    lines[#lines + 1] = "E"
-    return lines
-end
-
-local checksum = ns.Checksum
-
-function ns.SessionHash(s, legacy)
-    return checksum(table.concat(sessionLines(s, {}, {}, legacy), "\n"))
-end
-
--- Fingerprints of non-recording raids are cached: overview and raid lists ask on every refresh and 60 exported raids cost
--- 200 ms each time. A kept one holds HASH_SHORT s always, up to HASH_KEEP s while nothing changed (every edit of an old
--- raid fires DATA_CHANGED or POINTS; RECORDING on start/end).
-local HASH_SHORT, HASH_KEEP = 5, 60
-local hashes = setmetatable({}, { __mode = "k" })
-local hashGen = 0
-for _, event in ipairs({ "DATA_CHANGED", "POINTS", "ALTS", "SETTING", "RECORDING" }) do
-    ns.Listen(event, function() hashGen = hashGen + 1 end)
-end
-
--- "new" (never exported), "changed" (more recorded since) or "done". fresh: the fingerprint now (the export itself), else a
--- kept one of a non-recording raid.
-function ns.ExportState(s, fresh)
-    local e = DB and DB.exported and DB.exported[s.id]
-    if not e then return "new" end
-    local now, kept = GetTime(), hashes[s]
-    local h
-    if not fresh and s ~= active and kept and (now - kept.at < HASH_SHORT or (kept.gen == hashGen and now - kept.at < HASH_KEEP)) then
-        h = kept.h
-    else
-        h = ns.SessionHash(s)
-        hashes[s] = { h = h, at = now, gen = hashGen }
-    end
-    return e.h == h and "done" or "changed"
-end
-
-function ns.PendingExport(fresh)
-    local out = {}
-    for _, s in ipairs(ns.Sessions()) do
-        if ns.ExportState(s, fresh) ~= "done" then out[#out + 1] = s end
-    end
-    return out
-end
-
--- Whether the bank count is newer than the last export that carried it, or the needs, pledges or bank log have something no
--- export carried yet.
-function ns.BankPending()
-    local bank = ns.Bank()
-    if bank and bank.counts and (bank.at or 0) > (DB.exportedBank or 0) then return true end
-    if ns.BankNeedsPending and ns.BankNeedsPending() then return true end
-    if ns.BankLogPending and #ns.BankLogPending() > 0 then return true end
-    return false
-end
-
-function ns.MarkExported(list)
-    if not DB then return end
-    local t = time()
-    for _, s in ipairs(list) do
-        local h = ns.SessionHash(s)
-        DB.exported[s.id] = { h = h, at = t }
-        hashes[s] = { h = h, at = GetTime(), gen = hashGen }
-    end
-    if DB.bank and DB.bank.counts then DB.exportedBank = DB.bank.at or 0 end
-    if ns.MarkBankNeedsExported then ns.MarkBankNeedsExported() end
-    if ns.MarkBankLogExported then ns.MarkBankLogExported() end
-    refresh()
-end
-
-function ns.ExportText(list)
-    local lines = { "#AMISIA 2 " .. ns.ExportName(ns.UnitFullName("player") or "?") }
-    local used = {}
-    local bank = ns.Bank()
-    if bank and bank.counts then
-        lines[#lines + 1] = ("K %d %s %s %d %d %d %s"):format(bank.at or 0, date("%Y-%m-%d", bank.at), date("%H:%M", bank.at),
-            bank.filled or 0, bank.tabs or 0, bank.total or bank.tabs or 0, bank.by or "?")
-        for _, id in ipairs(ns.MAT_ORDER) do
-            if bank.counts[id] then
-                lines[#lines + 1] = ("B %d %d"):format(id, bank.counts[id])
-                used[id] = true
-            end
-        end
-    end
-    if ns.LootPrioExportLines then
-        for _, line in ipairs(ns.LootPrioExportLines()) do lines[#lines + 1] = line end
-    end
-    if ns.PointsExportLines then
-        for _, line in ipairs(ns.PointsExportLines()) do lines[#lines + 1] = line end
-    end
-    local needs = ns.BankNeeds and ns.BankNeeds()
-    if needs and next(needs.list) then
-        local ids = {}
-        for id in pairs(needs.list) do ids[#ids + 1] = id end
-        table.sort(ids)
-        for _, id in ipairs(ids) do
-            local e = needs.list[id]
-            lines[#lines + 1] = ("BQ %d %d %d %d %s"):format(id, e.min, e.target or 0, needs.rev or 0, ns.ExportName(needs.by or "?"))
-            used[id] = true
-        end
-        for _, p in ipairs(ns.BankPledgeList()) do
-            lines[#lines + 1] = ("BP %d %d %d %s"):format(p.item, p.count, p.t, ns.ExportName(p.name))
-            used[p.item] = true
-        end
-    elseif needs and (needs.rev or 0) > 0 then
-        lines[#lines + 1] = ("BQ 0 0 0 %d %s"):format(needs.rev, ns.ExportName(needs.by or "?"))
-    end
-    for _, e in ipairs(ns.BankLogPending and ns.BankLogPending() or {}) do
-        lines[#lines + 1] = ("BT %d %d %d %s %d %d %d %d %s"):format(e.lo, e.hi, e.k, e.y, e.i, e.c, e.a or 0, e.b or 0, ns.ExportName(e.n))
-        if e.i > 0 then used[e.i] = true end
-    end
-    for _, s in ipairs(list) do
-        sessionLines(s, lines, used)
-    end
-    local ids = {}
-    for id in pairs(used) do ids[#ids + 1] = id end
-    table.sort(ids)
-    for _, id in ipairs(ids) do
-        local known = DB and DB.itemNames[id]
-        lines[#lines + 1] = ("N %d %d %s"):format(id, (known and known.q) or 0, GetItemInfo(id) or (known and known.n) or ("Item " .. id))
-    end
-    lines[#lines + 1] = "#END"
-    return table.concat(lines, "\n")
-end
-
 -- Events
--- After the core loaded AmisiaDB (Core/Core.lua): raids, item names and export marks, cleaned; the first ADDON_LOADED
+-- After the core loaded AmisiaDB (Core/Core.lua): raids and item names, cleaned; the first ADDON_LOADED
 -- handler, as this file follows Core/Core.lua.
 ns.OnEvent("ADDON_LOADED", function()
     DB = AmisiaDB
     DB.sessions = DB.sessions or {}
     DB.itemNames = DB.itemNames or {}
-    DB.exported = DB.exported or {}
     local loadedAt, tonight = time(), ns.NightOf(time())
     for _, s in ipairs(DB.sessions) do
         s.members = s.members or {}
@@ -907,11 +648,6 @@ ns.OnEvent("ADDON_LOADED", function()
     if ns.BenchLoaded then ns.BenchLoaded() end
     ns.MigrateAwards(DB)
     if ns.MigrateSoftRes then ns.MigrateSoftRes(DB) end
-    local ids = {}
-    for _, s in ipairs(DB.sessions) do ids[s.id] = true end
-    for id in pairs(DB.exported) do
-        if not ids[id] then DB.exported[id] = nil end
-    end
 end)
 
 -- The recording's events, registered on the core frame (ns.OnEvent); this file follows Core/Core.lua, so its handlers run
@@ -1005,8 +741,5 @@ ns.RegisterSlash("status", { desc = L["Stand der Aufnahme und der Gildenbank"], 
     else
         msg(L["Gildenbank noch nicht gezählt. Öffne sie einmal."])
     end
-end })
-ns.RegisterSlash("export", { officer = true, forever = true, desc = L["den neuesten Raid exportieren"], run = function()
-    if ns.ShowExport then ns.ShowExport(true) end
 end })
 end)

@@ -312,7 +312,7 @@ NS.Set("ui.view", "officer")
 -- 13. the chip "Zählt für Punkte" on the page Punkte (the running raid)
 ---------------------------------------------------------------------------
 local run = NS.Active()
-NS.ShowPoints("list")
+NS.ShowPage("points")
 local pf = NS.PageFrame("points")
 assert(NS.PointsSystem() == "roll" and not pf.counts:IsShown(), "a rolling guild, a raid without points: no chip")
 NS.Set("points.system", "dkp")
@@ -332,20 +332,14 @@ run.points = nil
 NS.Reset("points.system")
 
 ---------------------------------------------------------------------------
--- 14. "Twinks löschen" (Punkte > Einfügen), with a question
+-- 14. /amisia twinks löschen, with a question
 ---------------------------------------------------------------------------
-assert(NS.SetAlts("#AMISIA-ALTS 1 forever 2026-11-20\nA Fraktwink Fraktur\n#END"))
-assert(NS.AltsInfo(), "an alt list")
-NS.ShowPoints("paste")
-assert(pf.clearAlts:IsShown() and pf.clearAlts:IsEnabled(), "the link in the paste view")
-pf.clearAlts:Click()
+assert(STUB.alts("Fraktwink Fraktur"))
+NS.Dispatch("twinks löschen")
 assert(AmisiaConfirmFrame:IsShown() and NS.AltsInfo(), "a question first")
 STUB.messages = {}
 AmisiaConfirmFrame.ok:Click()
 assert(NS.AltsInfo() == nil and said("Twink-Liste gelöscht"), "cleared")
-assert(not pf.clearAlts:IsEnabled(), "nothing left to clear")
-NS.ShowPoints("list")
-assert(not pf.clearAlts:IsShown(), "only in the paste view")
 
 ---------------------------------------------------------------------------
 -- 15. settings buttons: "Probe" (Lootregeln), "Prioliste löschen" (Loot-Prio), "Einrichtung starten"
@@ -378,7 +372,7 @@ STUB.loot = {}
 
 it, sec = setting("prio.clear")
 assert(it and sec.key == "prio" and it.officer and it.type == "button" and it.label == "Prioliste löschen", "the prio button")
-assert(NS.SetLootPrio("#AMISIA-LC 1 forever 2026-10-08\nC 32235 1700000000 p:Chorf:Tank,p:Anna Neu verteilt\n#END"))
+assert(STUB.prio("32235 1700000000 p:Chorf:Tank,p:Anna Neu verteilt"))
 assert(NS.LootPrioInfo(), "a prio list")
 it.run()
 assert(AmisiaConfirmFrame:IsShown() and NS.LootPrioInfo(), "a question first")

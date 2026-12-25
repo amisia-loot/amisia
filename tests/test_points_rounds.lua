@@ -41,7 +41,7 @@ NS.StopRoll()
 ---------------------------------------------------------------------------
 -- open bids
 ---------------------------------------------------------------------------
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG " .. ZERO .. "mode=bid seal=0 min=10 step=5\nP Vuloo 100\nP Fraktur 80\nP Chorf 200\nP Kim_Eisherz 60\nP Anna 5\n#END"))
+assert(STUB.points("dkp\nCFG " .. ZERO .. "mode=bid seal=0 min=10 step=5\nP Vuloo 100\nP Fraktur 80\nP Chorf 200\nP Kim_Eisherz 60\nP Anna 5"))
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 local s = NS.Active()
 assert(s and s.points.sys == "dkp")
@@ -75,7 +75,7 @@ assert(not r.rolls["Kim Eisherz"] and #r.ignored == n + 7, "every hostile bid li
 say("!bid 70", "Fremder")
 assert(not r.rolls.Fremder and #r.ignored == n + 7, "a stranger is not even listed")
 -- an alt bids with the main's standing
-NS.SetAlts("#AMISIA-ALTS 1 forever 2026-10-08\nA Kimtwink Kim_Eisherz\n#END")
+STUB.alts("Kimtwink Kim_Eisherz")
 STUB.roster[6] = { name = "Kimtwink", class = "MAGE" }
 say("!bid 60", "Kimtwink")
 assert(r.rolls.Kimtwink and r.rolls.Kimtwink.bal == 60, "the main's 60")
@@ -145,7 +145,7 @@ assert(list[1].name == "Chorf" and list[2].name == "Fraktur" and #list == 2)
 -- equal bids and equal standings: a tie, and "Nochmal" rolls among them (ten minutes on: Chorf's
 -- won and not handed out 50 no longer count against his standing)
 STUB.now = STUB.now + 601
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG mode=bid seal=1 min=10 step=5\nP Vuloo 100\nP Fraktur 100\nP Chorf 100\n#END"))
+assert(STUB.points("dkp\nCFG mode=bid seal=1 min=10 step=5\nP Vuloo 100\nP Fraktur 100\nP Chorf 100"))
 assert(NS.StartRoll(link, 20))
 r = NS.CurrentRoll()
 whisper("!bid 70", "Fraktur"); whisper("!bid 70", "Chorf")
@@ -176,7 +176,7 @@ NS.Set("points.sealed", false)
 ---------------------------------------------------------------------------
 -- EPGP: need and greed by PR
 ---------------------------------------------------------------------------
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 epgp 1791300000\nCFG " .. ZERO .. "base=100 minep=50 scale=100 ref=66 os=50\nP Vuloo 500 100\nP Fraktur 300 50\nP Chorf 40 0\nP Kim_Eisherz 600 200\nP Anna 400 100\n#END"))
+assert(STUB.points("epgp\nCFG " .. ZERO .. "base=100 minep=50 scale=100 ref=66 os=50\nP Vuloo 500 100\nP Fraktur 300 50\nP Chorf 40 0\nP Kim_Eisherz 600 200\nP Anna 400 100"))
 s = newRaid()
 assert(s.points.sys == "epgp")
 before = #STUB.chat
@@ -251,7 +251,7 @@ NS.StopRoll()
 ---------------------------------------------------------------------------
 -- DKP with fixed prices: need/greed by standing, the price from the formula
 ---------------------------------------------------------------------------
-assert(NS.SetPointsSite("#AMISIA-PTS 1 forever 2026-10-08 dkp 1791300000\nCFG " .. ZERO .. "mode=fixed price=50 ref=66 os=50\nP Vuloo 100\nP Fraktur 300\nP Chorf 300\n#END"))
+assert(STUB.points("dkp\nCFG " .. ZERO .. "mode=fixed price=50 ref=66 os=50\nP Vuloo 100\nP Fraktur 300\nP Chorf 300"))
 s = newRaid()
 assert(NS.StartRoll(link, 20))
 r = NS.CurrentRoll()

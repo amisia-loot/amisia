@@ -76,19 +76,16 @@ assert(award(71002) and award(71002).name == "Mira Sturmwind")
 STUB.fire("LOOT_CLOSED")
 
 ---------------------------------------------------------------------------
--- a reservation or wish by a first name two raiders share: the rules leave the item
+-- a reservation by a first name two raiders share: the rules leave the item
 ---------------------------------------------------------------------------
 local BLUE_SR = STUB.item(71003, "Blaues Siegel", 3)
-local BLUE_WISH = STUB.item(71004, "Blaue Feder", 3)
 NS.SetSoftRes("Mira 71003\n")
-assert(NS.SetGuildWishes("#AMISIA-WL 1 forever 2026-10-09\nW 71004 3 Mira\n#END"))
-corpse({ BLUE_SR, BLUE_WISH, BLUE })
+corpse({ BLUE_SR, BLUE })
 open(); STUB.tick(1.5)
 local plan = NS.LootRulesPlan()
 assert(plan[1].why == "reserviert", tostring(plan[1].why))
-assert(plan[2].why == "Gildenwunsch", tostring(plan[2].why))
-assert(#gives == 1 and gives[1].slot == 3, "only the free blue item goes")
-clear(3)
+assert(#gives == 1 and gives[1].slot == 2, "only the free blue item goes")
+clear(2)
 STUB.fire("LOOT_CLOSED")
 -- a member's name is secret: a reservation by someone not readable in the raid holds as well
 NS.SetSoftRes("Gustav 71005\n")
