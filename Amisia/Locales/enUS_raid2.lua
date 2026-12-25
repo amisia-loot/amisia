@@ -2271,9 +2271,7 @@ L["Noch keine Loot-Prio. /amisia prio [Item-Link] legt sie für ein Item fest."]
 L["Raider sehen alle Stände"] = "Raiders see all standings"
 L["So viele Raids bleiben gespeichert, die ältesten gehen zuerst."] = "This many raids stay saved, the oldest go first."
 L["Würfeln, oder Punkte: Amisia zählt sie aus den aufgezeichneten Raids, den Vergaben und deinen Korrekturen. Ein laufender Raid behält sein System."] = "Rolling, or points: Amisia counts them from the recorded raids, the awards and your corrections. A running raid keeps its system."
-L["%s hat die Punkte der Gilde neu begonnen (%s)."] = "%s began the guild's points anew (%s)."
 L["Alle Offiziere der Gilde sehen denselben Stand: Raids, Preise, Korrekturen, Twinks und diese Einstellungen gleichen sich von selbst ab, nur unter Offizieren."] = "All officers of the guild see the same standings: raids, prices, corrections, alts and these settings are kept alike by themselves, only among officers."
-L["Alle in der Gilde stehen danach auf 0, bei allen Offizieren. Raids und Korrekturen bis jetzt zählen nicht mehr; die Raids, die Vergaben und das Lootsystem bleiben. 30 Tage lang holt /amisia punkte zurück den Stand wieder."] = "Everybody in the guild stands at 0 then, at every officer. Raids and corrections up to now no longer count; the raids, the awards and the loot system stay. For 30 days /amisia points undo brings the standings back."
 L["Beginnt für die ganze Gilde neu bei 0, nach einer Frage. Raids und Vergaben bleiben gespeichert."] = "Begins anew at 0 for the whole guild, after a question. Raids and awards stay saved."
 L["Der alte Punktestand ist wieder da, mit dem, was seitdem dazukam."] = "The old standings are back, with what came since."
 L["Es gibt keinen Stand zum Zurückholen."] = "There are no standings to bring back."
@@ -2286,4 +2284,8 @@ L["Punkte-Einstellungen von %s übernommen: %s."] = "Took over the points settin
 L["Startstand"] = "Start standing"
 L["[Name|löschen|zurück]"] = "[name|clear|undo]"
 L["gleich mit %s (%s)"] = "same as %s (%s)"
+L["%s hat den alten Punktestand der Gilde zurückgeholt."] = "%s brought the guild's old standings back."
+L["%s hat die Punkte der Gilde neu begonnen."] = "%s began the guild's points anew."
+L["Alle in der Gilde stehen danach auf 0, bei allen Offizieren. Raids und Korrekturen bis jetzt zählen nicht mehr, nur ein Raid, den ein anderer Offizier gerade aufnimmt, zählt ganz. Raids, Vergaben und Lootsystem bleiben. 30 Tage lang holt /amisia punkte zurück den Stand wieder."] = "Everybody in the guild stands at 0 then, at every officer. Raids and corrections up to now no longer count, only a raid another officer is recording right now counts whole. Raids, awards and the loot system stay. For 30 days /amisia points undo brings the standings back."
+L["Die Punkte-Einstellungen gehören der Gilde und bleiben."] = "The points settings belong to the guild and stay."
 end)

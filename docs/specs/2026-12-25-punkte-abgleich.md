@@ -14,7 +14,8 @@ Jeder Offizier der Gilde darf Punkte vergeben, korrigieren und Raids aufnehmen, 
 - **Korrekturen** beider Offiziere zählen beide, jede genau einmal (feste Kennung).
 - **"Zählt für Punkte"**: die zuletzt getroffene Wahl eines Offiziers gilt für den Raid.
 - **Einstellungen** (Lootsystem, Punkte je Raid und Boss, Preise ...) gelten für die Gilde: die letzte Änderung eines Offiziers kommt bei den anderen an, der Chat nennt ihn.
-- **"Punkte entfernen"** wird zum Neuanfang für alle: ab dann steht jeder auf 0, auch die Raids davor zählen nicht mehr. Nicht während eines Raids. Die Frage davor sagt das.
+- **"Punkte entfernen"** wird zum Neuanfang für alle: ab dann steht jeder auf 0, auch die Raids davor zählen nicht mehr. Nicht während des eigenen Raids; ein Raid, den ein
+  anderer Offizier gerade aufnimmt, zählt ganz. `/amisia punkte zurück` nimmt ihn 30 Tage lang zurück.
 - Die Seite Punkte zeigt, wann zuletzt mit wem abgeglichen wurde; die Geschichte eines Spielers nennt bei fremden Einträgen den Offizier.
 
 ## Was es ausdrücklich nicht tut
@@ -45,7 +46,7 @@ Gehört wird nur, wer im eigenen Gildenkader Offiziersrang hat (`ns.TrustWait "o
 der Zukunft), ein schlechter fällt weg, ohne die anderen mitzunehmen. Ein Offizier kann Punkte fälschen; das konnte er immer, jede Korrektur nennt jetzt ihren Urheber.
 
 ## Daten
-- `points = { me, adj = {{id, name, n, pool, t, by, reason, x}}, raids = {[Kennung] = Eintrag}, own = {[Raid] = {id, h, at}}, base = {dkp/epgp = {asOf, list}}, cfg = {at, by, v}, alts, before, shared }`.
+- `points = { me, adj = {{id, name, n, pool, t, by, reason, x}}, raids = {[Kennung] = Eintrag}, own = {[Raid] = {id, h, at}}, base = {dkp/epgp = {asOf, list}}, reset, cfg = {[Einstellung] = {v, at, by}}, alts, shared }`.
 - Nachrichten: `KD` (Prüfsummen je Woche), Blob `KG` (eine Woche holen, mit dem, was man schon hat), Blob `KB` (was fehlt); Twinks, Startstand und Einstellungen reisen als Woche 0.
 - Twinks: je Eintrag die neuere Angabe (`points.alts`), auch das Entfernen.
 

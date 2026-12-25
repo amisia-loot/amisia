@@ -49,3 +49,19 @@ NS.PointsBook.Keep(AmisiaDB.sessions[1])
 AmisiaDB.sessions = {}
 NS.Fire("DATA_CHANGED")
 assert(NS.PointsOf("Anna").a == 55, tostring(NS.PointsOf("Anna").a))
+
+-- two guilds, each with a pasted standing: each one's raids stay its own; the settings and alts go to the guild in use, with the newest raid's time
+do
+    local function r(id, guild, start) return { id = id, guild = guild, date = "2026-10-0" .. id, instanceID = 533, start = start, members = {},
+        awards = { { id = "aaaaaaaaaaa" .. id, name = "Anna", item = 1, t = start } }, points = { sys = "dkp", cfg = {}, charges = { ["aaaaaaaaaaa" .. id] = { p = "D", n = 50, at = start } } } } end
+    local function site(asOf, held) return { site = { sys = "dkp", asOf = asOf, cfg = {}, list = { anna = { name = "Anna", a = 100, b = 0 } }, raids = held, keys = {}, ids = {} }, adj = {} } end
+    local two = { sessions = { r("1", "A", 100), r("2", "B", 200) }, points = site(150, { ["2"] = true }), alts = { list = { { alt = "Bob", main = "Anna" } } },
+        settings = { points = { system = "dkp", raid = 26 } }, guildData = { v = 1, cur = "A", parked = { B = { at = 1, data = { points = site(0, { ["1"] = true }) } } } } }
+    two.guildData.parked.B.data.points.site.at = 250
+    step(two)
+    assert(two.points.base.dkp.asOf == 150 and two.points.base.dkp.list.anna.a == 100, "B's raid costs nothing in A")
+    assert(two.sessions[1].points.x == 150 and two.sessions[2].points.x == 250, "each marked with its own guild's standing")
+    assert(two.guildData.parked.B.data.points.base.dkp.asOf == 250, "a standing without a time: when it was pasted")
+    assert(two.points.cfg.raid.v == 26 and two.points.cfg.raid.at == 100 and two.points.cfg.boss == nil and two.points.alts.bob.main == "Anna")
+    assert(two.guildData.parked.B.data.points.cfg == nil, "nothing of it in the other guild")
+end

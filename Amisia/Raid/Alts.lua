@@ -118,14 +118,11 @@ function ns.ClearAlts()
     ns.Fire("ALTS")
 end
 
--- The guild's alts from the points book ([lower alt] = { alt, main }) into the list; alts of other guilds stay. An alt of an alt counts for the
--- top one, a loop for nobody: the same at every officer.
+-- The guild's alts from the points book ([lower alt] = { alt, main }) as the list. An alt of an alt counts for the top one, a loop for nobody:
+-- the same at every officer.
 function ns.AltsFromBook(book)
     if not AmisiaDB then return end
-    local a, list = stored(), {}
-    for _, e in ipairs(a and a.list or {}) do
-        if type(e) == "table" and type(e.alt) == "string" and type(e.main) == "string" and not book[e.alt:lower()] then list[#list + 1] = e end
-    end
+    local list = {}
     for _, low in ipairs(ns.SortedKeys(book)) do
         local e, main, steps = book[low], book[low].main, 0
         while main ~= "" and steps < 6 do

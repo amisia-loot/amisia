@@ -125,19 +125,6 @@ local function store(make)
     return p
 end
 
--- The start standing of system sys in points table p: { asOf, by, list = { [lower name] = { name, a, b } } }, nil without one.
-local function startOf(p, sys)
-    local b = type(p) == "table" and type(p.base) == "table" and p.base[sys]
-    return type(b) == "table" and type(b.list) == "table" and b or nil
-end
-
--- Whether what happened at time t counts beside it; x: the start standing (from the removed site) that did not hold it.
-local function counts(p, sys, t, x)
-    local b = startOf(p, sys)
-    local s = b and tonumber(b.asOf) or 0
-    return (tonumber(t) or 0) > s or (x ~= nil and x ~= 0 and x == s)
-end
-
 local function settingsSys()
     local v = ns.Get("points.system")
     return SYSTEMS[v] and v or "roll"
@@ -185,15 +172,17 @@ end
 function ns.PointsStored()
     local p = store()
     if p then
-        if #p.adj > 0 or type(p.shared) == "table" or (type(p.raids) == "table" and next(p.raids) ~= nil) then return true end
+        if type(p.shared) == "table" then return true end
+        for _, e in ipairs(p.adj) do if ns.PointsBook.Counts(e.pool == "D" and "dkp" or "epgp", e.t, e.x) then return true end end
+        for _, r in pairs(type(p.raids) == "table" and p.raids or {}) do if ns.PointsBook.Counts(r.sys, r.t0, r.x, r.l) then return true end end
         for _, sys in ipairs({ "dkp", "epgp" }) do
-            local b = startOf(p, sys)
+            local b = ns.PointsBook.Start(sys)
             if b and next(b.list) ~= nil then return true end
         end
     end
     for _, s in ipairs(ns.Sessions()) do
         local rp = s.points
-        if type(rp) == "table" and not ns.OtherGuildRaid(s) and counts(p, rp.sys, s.start, rp.x) then return true end
+        if type(rp) == "table" and not ns.OtherGuildRaid(s) and ns.PointsBook.Counts(rp.sys, s.start, rp.x, s.last) then return true end
     end
     return false
 end
@@ -213,7 +202,7 @@ function ns.AskClearPoints()
         ns.msg(L["Neu beginnen geht erst nach dem Raid."])
         return nil
     end
-    return ns.W.Confirm(L["Punkte neu beginnen?"], L["Alle in der Gilde stehen danach auf 0, bei allen Offizieren. Raids und Korrekturen bis jetzt zählen nicht mehr; die Raids, die Vergaben und das Lootsystem bleiben. 30 Tage lang holt /amisia punkte zurück den Stand wieder."],
+    return ns.W.Confirm(L["Punkte neu beginnen?"], L["Alle in der Gilde stehen danach auf 0, bei allen Offizieren. Raids und Korrekturen bis jetzt zählen nicht mehr, nur ein Raid, den ein anderer Offizier gerade aufnimmt, zählt ganz. Raids, Vergaben und Lootsystem bleiben. 30 Tage lang holt /amisia punkte zurück den Stand wieder."],
         L["Neu beginnen"], function()
             ns.PointsBook.NewStart()
             fire()
@@ -488,10 +477,8 @@ function ns.PointsAdjust(name, n, reason, poolWord)
     if sys == "dkp" then pool = "D" elseif pool == "D" then pool = "E" end
     local p = store(true)
     if not p then return nil, L["Amisia ist noch nicht geladen."] end
-    -- after the start standing, or it would count as part of it
-    local start = startOf(p, sys)
-    local t = math.max(math.floor(ns.ServerTime()), (start and tonumber(start.asOf) or 0) + 1)
-    local e = { id = hexId(table.concat({ "adj", tostring(t), char, tostring(n), reason, tostring(math.random(0, 65535)) }, "\t")),
+    local t = ns.PointsBook.After(sys)
+    local e = { id = hexId(table.concat({ "adj", ns.PointsBook.Me(), tostring(t), char, tostring(n), reason, tostring(#p.adj), tostring(math.random(0, 65535)) }, "\t")),
                 name = ns.MainOf(char) or char, n = n, pool = pool, t = t, by = ns.UnitFullName("player") or "?", reason = reason }
     p.adj[#p.adj + 1] = e
     ns.PointsBook.Changed()
@@ -520,8 +507,8 @@ end
 -- Walks everything that makes the standings of system sys: fn(main, pool, n, entry), entry = { code, t, reason, src }
 -- (nil when bare: sums only). upto: only what happened until then.
 local function walk(sys, fn, bare, upto)
-    local own = store()
-    local base = startOf(own, sys)
+    local own, B = store(), ns.PointsBook
+    local base = B.Start(sys)
     if base then
         local t = tonumber(base.asOf) or 0
         for _, key in ipairs(ns.SortedKeys(base.list)) do
@@ -536,22 +523,25 @@ local function walk(sys, fn, bare, upto)
         end
     end
     local earns, pay = earnPool(sys), payPool(sys)
-    local function wanted(t, x) return counts(own, sys, t, x) and (not upto or (tonumber(t) or 0) <= upto) end
-    local function earned(s, list, only)
-        for _, e in ipairs(list) do
-            if not only or e.char == only then
-                fn(ns.MainOf(e.char) or e.char, earns, e.n, not bare and { code = e.code, t = e.t, boss = e.boss, src = "raid", s = s, char = e.char } or nil)
-            end
-        end
+    local function wanted(t, x, last) return B.Counts(sys, t, x, last) and (not upto or (tonumber(t) or 0) <= upto) end
+    local function earned(s, e)
+        fn(ns.MainOf(e.char) or e.char, earns, e.n, not bare and { code = e.code, t = e.t, boss = e.boss, src = "raid", s = s, char = e.char } or nil)
     end
-    -- the nights other officers recorded: their records and the own recording make one raid (PointsBook.lua)
-    local B = ns.PointsBook
-    local nights, mixed = B.Nights(), {}
-    for _, s in ipairs(ns.Sessions()) do
+    -- nights with several recordings, other officers' or two of this client: they may be one raid (PointsBook.lua)
+    local nights, mixed, times = B.Nights(), {}, {}
+    local function mine(s)
         local p = not ns.OtherGuildRaid(s) and ns.PointsSession(s)
-        if p and wanted(s.start, p.x) then
+        return p and wanted(s.start, p.x, s.last) and p or nil
+    end
+    for _, s in ipairs(ns.Sessions()) do
+        local key = ns.RaidKey(s)
+        if key and mine(s) then times[key] = (times[key] or 0) + 1 end
+    end
+    for _, s in ipairs(ns.Sessions()) do
+        local p = mine(s)
+        if p then
             local key = ns.RaidKey(s)
-            if key and nights[key] then
+            if key and (nights[key] or times[key] > 1) then
                 mixed[key] = mixed[key] or {}
                 table.insert(mixed[key], s)
             else
@@ -560,7 +550,7 @@ local function walk(sys, fn, bare, upto)
                     if sums then
                         for _, x in ipairs(sums) do fn(x[1], earns, x[2]) end
                     else
-                        earned(s, ns.PointsRaidEarnings(s))
+                        for _, e in ipairs(ns.PointsRaidEarnings(s)) do earned(s, e) end
                     end
                 end
                 for id, c in pairs(p.charges) do
@@ -573,23 +563,32 @@ local function walk(sys, fn, bare, upto)
             end
         end
     end
-    for _, key in ipairs(ns.SortedKeys(nights)) do
-        local mine = mixed[key]
+    local keys = {}
+    for key in pairs(nights) do keys[key] = true end
+    for key in pairs(mixed) do keys[key] = true end
+    for _, key in ipairs(ns.SortedKeys(keys)) do
         local earn, cost
-        if mine or upto then
+        local of = {}      -- [record id] = the own raid
+        if mixed[key] or upto then
             local list = {}
-            for _, r in ipairs(nights[key]) do if wanted(r.t0, r.x) then list[#list + 1] = r end end
-            for _, s in ipairs(mine or {}) do list[#list + 1] = B.Live(s) end
+            for _, r in ipairs(nights[key] or {}) do if wanted(r.t0, r.x, r.l) then list[#list + 1] = r end end
+            for _, s in ipairs(mixed[key] or {}) do
+                local r = B.Live(s)
+                if r then list[#list + 1], of[r.id] = r, s end
+            end
             earn, cost = B.Merge(list, sys)
         else
             earn, cost = B.Alone(key, sys)
         end
         for _, e in ipairs(earn) do
-            if mine and not bare and e.w == B.Me() then
+            if not bare and of[e.from] then
                 -- the own recording has the most of this player: its single entries
-                for _, s in ipairs(mine) do
+                for id in pairs(e.recs) do
+                    local s = of[id]
                     local p = ns.PointsSession(s)
-                    if p.sys == sys then earned(s, raidEarnings(s, { sys = p.sys, cfg = p.cfg }), e.name) end
+                    for _, x in ipairs(raidEarnings(s, { sys = p.sys, cfg = p.cfg })) do
+                        if x.char == e.name and (x.code == "B" or id == e.from) then earned(s, x) end
+                    end
                 end
             else
                 fn(ns.MainOf(e.name) or e.name, earns, e.n, not bare and { code = "R", t = e.t, src = "book", s = { zone = e.z }, by = e.by, char = e.name } or nil)
@@ -636,7 +635,7 @@ local function raiderList(sys)
     -- costs, so there only the start standing
     local cfg = { pub = ns.Get("points.pub") and 1 or 0 }
     if ns.MayOfficerView() then return computed(sys), cfg end
-    local list, base = {}, startOf(store(), sys)
+    local list, base = {}, ns.PointsBook.Start(sys)
     for _, key in ipairs(ns.SortedKeys(base and base.list or {})) do
         local e = base.list[key]
         local x = slot(list, ns.MainOf(e.name) or e.name, true)

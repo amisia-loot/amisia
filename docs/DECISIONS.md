@@ -8032,15 +8032,20 @@ hatte ("Nur die Webseite").
 dass Korrekturen nur ihr Urheber sieht: "Sollen aber alle kennen. Alle Offis.") Ohne die Website (D-282) führte nichts mehr die Stände der Offiziere zusammen.
 - **Einträge statt Summen:** das Buch hält jede Korrektur und je Raid einen kurzen Eintrag je Aufnahme. Jeder Client rechnet daraus selbst. Summen ließen sich nicht zusammenführen, ohne
   etwas doppelt zu zählen; Einträge mit fester Kennung kann man beliebig oft und in jeder Reihenfolge austauschen. Ein Raid, der aus dem Archiv fällt, bleibt als Eintrag.
-- **Ein Raid, mehrere Aufnahmen:** gleiche Nacht, gleiche Instanz, mindestens halb gleiche Spieler (wie D-260). Je Spieler zählt der Aufnehmende mit den meisten Punkten, je Vergabe der
+- **Ein Raid, mehrere Aufnahmen:** gleiche Nacht, gleiche Instanz, mindestens halb gleiche Spieler (wie D-260). Je Spieler zählt der Aufnehmende mit den meisten Punkten (mehrere Aufnahmen desselben sind
+  Teile: die Punkte fürs Dabeisein einmal, jeder Boss), je Vergabe der
   zuletzt gesetzte Preis, über "Zählt für Punkte" das letzte Wort. Gelöschte Vergaben kosten nichts.
-- **Neuanfang statt Löschen:** gelöschte Einträge kämen von den anderen zurück. "Punkte entfernen" setzt darum einen Startstand von 0, der bei allen gilt; `/amisia punkte zurück` holt den
-  alten 30 Tage lang wieder, mit allem, was seitdem dazukam. Nicht während eines Raids.
-- **Einstellungen und Twinks gehören dazu:** mit verschiedenen Werten oder Twinks käme trotz gleicher Einträge ein anderer Stand heraus. Es gilt die letzte Änderung; der Chat sagt, von wem.
+- **Neuanfang statt Löschen:** gelöschte Einträge kämen von den anderen zurück. "Punkte entfernen" setzt darum einen Zeitpunkt, vor dem nichts zählt. Die Einträge davor bleiben 30 Tage
+  liegen, und `/amisia punkte zurück` nimmt den Zeitpunkt zurück, einmal, bei allen. Ein Raid, den ein anderer Offizier gerade aufnimmt, zählt ganz.
+- **Einstellungen und Twinks gehören dazu:** mit verschiedenen Werten oder Twinks käme trotz gleicher Einträge ein anderer Stand heraus. Es gilt je
+  Einstellung die letzte Änderung; der Chat sagt, von wem. Nur was jemand gesetzt hat, wird verschickt, nie ein Vorgabewert, und "Alle zurücksetzen" lässt sie in Ruhe. Beim Wechsel in eine
+  andere Gilde gelten deren Werte und Twinks, nichts geht hinüber.
 - **Sofort** (Nutzer am selben Tag: "schneller ... nicht erst nach 'ner halben Minute"): eine eigene Änderung geht nach 0,3 s selbst an jeden Offizier, der online ist und dessen Amisia
   das Buch kennt; im Test war sie nach einer Sekunde da. Die Prüfsummen holen nur noch, was verloren ging oder verpasst wurde.
 - **Weg:** eine Prüfsumme an die Gilde (ohne Namen), alles andere nur per Flüstern an geprüfte Offiziere (`ns.TrustWait`). Verglichen wird je Woche, geschickt nur, was dem anderen fehlt:
   im Zufallstest ging ein ganzer Block vieler Raids mit einem verlorenen Teil jedes Mal ganz verloren.
 - **Grenzen:** Offiziere mit einer Version vor 2.170.0 nehmen nicht teil. Wer nie zugleich mit einem anderen Offizier online ist, bekommt nichts. Ein Offizier kann Punkte fälschen, jede
   Korrektur nennt ihren Urheber.
-**Durchgesetzt durch:** `tests/test_points_book.lua`, `tests/test_points.lua`, `tests/test_migrate_site.lua`.
+- **Absturz:** kennen die anderen einen neueren Stand eines eigenen Raids als die eigene Datei, kommt er herein, und die Aufnahme, wie sie hier steht, gilt danach bei allen.
+- **Zwei eingefügte Stände der alten Website:** der neuere gilt; was nur der andere Offizier noch nicht dorthin exportiert hatte, muss er noch einmal buchen.
+**Durchgesetzt durch:** `tests/test_points_book.lua`, `tests/test_points_book_cases.lua` (die Fälle der Gegenprüfung), `tests/test_points.lua`, `tests/test_migrate_site.lua`.

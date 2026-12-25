@@ -1,7 +1,8 @@
 -- The points book of the guild (F-372, D-283, docs/specs/2026-12-25-punkte-abgleich.md): what makes the DKP/EPGP standings, the same at every
 -- officer. AmisiaDB.points (one per guild, D-258) = { me = the recorder's mark, adj = corrections, raids = { [id] = record }, base = { dkp/epgp =
--- { asOf, by, list } } the start standing, cfg = { at, by, v } the settings, alts = { [lower alt] = { alt, main ("" = none), at } }, before = the
--- standings before the last new start }. Points.lua reckons with it. An entry counts when it is newer than the start standing.
+-- { asOf, by, list } } the start standing, reset = { t, on, at, by, floor } the last new start (on = 0: taken back; floor: the one before it),
+-- cfg = { [setting] = { v, at, by } }, alts = { [lower alt] = { alt, main ("" = none), at } } }. Points.lua reckons with it. An entry counts when it
+-- is newer than the start standing and than the last new start; what a new start covers is kept 30 days, so it can be taken back whole.
 -- An own change goes at once to every officer online (a blob KB with p = 1). What got lost or was missed comes by comparing checksums and
 -- fetching what differs, one week at a time. Names and reasons only go by whisper, only to officers:
 --   KD ? <digest>                      GUILD (a change, the login) or WHISPER: my book
@@ -11,7 +12,7 @@
 --                                      made with the salt s, so only the missing ones come
 --   blob KB { w, a, r, t, b, c, e, m } corrections, raid records, alts, start standings, settings; e = the last one of this answer, m = there is more
 -- Several recordings of one raid (same night and instance, half of the smaller one's players in both) count once: per player the recorder
--- with the most, per award the price set last; what one of them deleted costs nothing.
+-- with the most (a raid cut in two gives its bonus once), per award the price set last; what one of them deleted costs nothing.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -34,6 +35,8 @@ local POOLS = { D = "dkp", E = "epgp", G = "epgp" }
 local SYSTEMS = { dkp = true, epgp = true }
 local SETTINGS = { "system", "raid", "boss", "onTime", "bench", "dkpMode", "sealed", "minBid", "bidStep", "price", "gpScale", "gpRef", "gpBase",
                    "minEp", "osPct", "pub" }
+local KNOWN = {}
+for _, k in ipairs(SETTINGS) do KNOWN[k] = true end
 local MAX_SUM, MAX_AMOUNT = 9999999, 999999
 
 local stats = { sent = 0, taken = 0, refused = 0 }
@@ -61,7 +64,7 @@ local function limitTime() return ns.ServerTime() + LIM.future end
 ---------------------------------------------------------------------------
 local function shape(p)
     if not hex(p.me, 8) then p.me = ns.Checksum(("%s:%s:%s"):format(tostring({}), tostring(time()), tostring(math.random(0, 2147483647)))):sub(9, 16) end
-    for _, k in ipairs({ "adj", "raids", "base", "alts" }) do if type(p[k]) ~= "table" then p[k] = {} end end
+    for _, k in ipairs({ "adj", "raids", "base", "alts", "cfg" }) do if type(p[k]) ~= "table" then p[k] = {} end end
     return p
 end
 
@@ -95,12 +98,39 @@ local function startOf(p, sys)
     return type(b) == "table" and tonumber(b.asOf) or 0
 end
 
--- Whether an entry of time t counts beside the start standing; x: the start standing that did not hold it (from the removed site).
-local function counts(p, sys, t, x)
-    local s = startOf(p, sys)
-    return t > s or (x ~= nil and x ~= 0 and x == s)
+-- The time of the new start in force (0: none): nothing up to then counts.
+local function cutoff(p)
+    local z = p.reset
+    if type(z) ~= "table" then return 0 end
+    return z.on == 1 and z.t or z.floor or 0
 end
-PB.Counts = counts
+
+-- Whether the start standing already holds an entry of time t; x: the start standing that did not hold it (from the removed site).
+local function held(p, sys, t, x)
+    local s = startOf(p, sys)
+    return t <= s and not (x ~= nil and x ~= 0 and x == s)
+end
+
+-- Whether an entry of time t counts; last: when a raid ended (a raid that ran during a new start counts whole).
+local function counts(p, sys, t, x, last)
+    return (last or t) > cutoff(p) and not held(p, sys, t, x)
+end
+PB.Counts = function(sys, t, x, last)
+    local p = book()
+    return p == nil or counts(p, sys, tonumber(t) or 0, x, last)
+end
+
+-- The start standing that counts, or nil.
+function PB.Start(sys)
+    local p = book()
+    return p and startOf(p, sys) > cutoff(p) and p.base[sys] or nil
+end
+
+-- The first second a new entry may bear.
+function PB.After(sys)
+    local p = book(true)
+    return math.max(math.floor(ns.ServerTime()), startOf(p, sys) + 1, cutoff(p) + 1)
+end
 
 ---------------------------------------------------------------------------
 -- Raid records
@@ -109,8 +139,8 @@ local function idOf(p, sid) return ns.Checksum(p.me .. "|" .. tostring(sid)):sub
 
 local function hashOf(r)
     if r.del then return ns.Checksum("del\t" .. r.id):sub(9, 16) end
-    local out = { r.w, r.d, r.i, r.z, r.t0, r.sys, r.o, r.oa, r.x }
-    for _, m in ipairs(r.m) do out[#out + 1] = m[1] .. "\t" .. m[2] end
+    local out = { r.w, r.d, r.i, r.z, r.t0, r.l, r.sys, r.o, r.oa, r.x }
+    for _, m in ipairs(r.m) do out[#out + 1] = m[1] .. "\t" .. m[2] .. "\t" .. m[3] end
     for _, c in ipairs(r.c) do out[#out + 1] = table.concat(c, "\t") end
     out[#out + 1] = table.concat(r.g, ",")
     return ns.Checksum(table.concat(out, "\n")):sub(9, 16)
@@ -121,7 +151,7 @@ local function plain(v, max)
     return ns.CleanNote(v, max) or ""
 end
 
--- Raid s as its record: m { character, points earned }, c the prices { award, winner, item, seconds after the start, pool, price, price set, award
+-- Raid s as its record: m { character, points for being there, points for bosses }, c the prices { award, winner, item, seconds after the start, pool, price, price set, award
 -- changed, by }, g the ids of awards that went. nil for a raid without a point system.
 local function build(p, s)
     local rp = ns.PointsSession(s)
@@ -129,14 +159,18 @@ local function build(p, s)
     local t0 = math.floor(tonumber(s.start) or 0)
     if t0 < 1 then return nil end
     local r = { v = 1, id = idOf(p, s.id), w = p.me, by = ns.UnitFullName("player") or "?", d = s.date, i = math.floor(tonumber(s.instanceID) or 0),
-                z = plain(s.zone, 80), t0 = t0, sys = rp.sys, o = rp.off and 1 or 0, oa = math.floor(tonumber(rp.offAt) or (rp.off and 1) or 0),
+                z = plain(s.zone, 80), t0 = t0, l = math.max(t0, math.floor(tonumber(s.last) or t0)), sys = rp.sys, o = rp.off and 1 or 0, oa = math.floor(tonumber(rp.offAt) or (rp.off and 1) or 0),
                 x = math.floor(tonumber(rp.x) or 0), m = {}, c = {}, g = {} }
     local sum = {}
-    for name in pairs(s.members or {}) do if nameOk(name) then sum[name] = 0 end end
+    for name in pairs(s.members or {}) do if nameOk(name) then sum[name] = { 0, 0 } end end
     for _, e in ipairs(ns.PointsKit.earnings(s, { sys = rp.sys, cfg = rp.cfg })) do
-        if nameOk(e.char) then sum[e.char] = (sum[e.char] or 0) + math.floor(e.n) end
+        if nameOk(e.char) then
+            local x, i = sum[e.char] or { 0, 0 }, e.code == "B" and 2 or 1
+            x[i] = x[i] + math.floor(e.n)
+            sum[e.char] = x
+        end
     end
-    for _, name in ipairs(ns.SortedKeys(sum)) do if #r.m < LIM.members then r.m[#r.m + 1] = { name, sum[name] } end end
+    for _, name in ipairs(ns.SortedKeys(sum)) do if #r.m < LIM.members then r.m[#r.m + 1] = { name, sum[name][1], sum[name][2] } end end
     local gone = {}
     for _, a in ipairs(s.gone or {}) do if hex(a.id, 12) then gone[a.id] = true end end
     for _, a in ipairs(s.awards or {}) do
@@ -159,14 +193,15 @@ end
 
 local SPAN = 400 * 86400
 local function checkRaid(r)
-    if type(r) ~= "table" or r.v ~= 1 or not hex(r.id, 12) or not SYSTEMS[r.sys] or not int(r.t0, 1, limitTime()) or not int(r.at, 1, limitTime()) then return false end
+    if type(r) ~= "table" or r.v ~= 1 or not hex(r.id, 12) or not SYSTEMS[r.sys] or not int(r.t0, 1, limitTime()) or not int(r.at, 1, limitTime()) or not int(r.l, r.t0, limitTime())
+        or not int(r.x, 0, limitTime()) then return false end
     if r.del ~= nil then return r.del == 1 end
     if not hex(r.w, 8) or not (nameOk(r.by) or r.by == "?") or type(r.d) ~= "string" or not r.d:match("^%d%d%d%d%-%d%d%-%d%d$") or not int(r.i, 0, 99999999) or not textOk(r.z, 80)
-        or not (r.o == 0 or r.o == 1) or not int(r.oa, 0, limitTime()) or not int(r.x, 0, limitTime())
+        or not (r.o == 0 or r.o == 1) or not int(r.oa, 0, limitTime())
         or not isList(r.m, LIM.members) or not isList(r.c, LIM.costs) or not isList(r.g, LIM.gone) then return false end
     local seen = {}
     for _, m in ipairs(r.m) do
-        if not isList(m, 2) or not nameOk(m[1]) or seen[m[1]] or not int(m[2], 0, MAX_AMOUNT) then return false end
+        if not isList(m, 3) or not nameOk(m[1]) or seen[m[1]] or not int(m[2], 0, MAX_AMOUNT) or not int(m[3], 0, MAX_AMOUNT) then return false end
         seen[m[1]] = true
     end
     for _, c in ipairs(r.c) do
@@ -179,15 +214,11 @@ local function checkRaid(r)
     return true
 end
 
--- Whether raid s belongs into the guild's book: recorded in this guild; one without a guild's name when half of its players stand in the roster.
-local function ofGuild(s)
-    if type(s.guild) == "string" and s.guild ~= "" then return s.guild == ns.GuildDataName() end
-    local n, inside = 0, 0
-    for name in pairs(s.members or {}) do
-        n = n + 1
-        if ns.IsVerifiedMember(name) then inside = inside + 1 end
-    end
-    return n > 0 and inside * 2 >= n
+-- A raid with points that names no guild (from before F-355, or the client did not know it yet) belongs to the guild in use, from now on: else
+-- it would count at its recorder and nowhere else.
+local function claim(s)
+    if (type(s.guild) ~= "string" or s.guild == "") and ns.PointsSession(s) then s.guild = ns.GuildDataName() end
+    return not ns.OtherGuildRaid(s)
 end
 
 local function put(p, r)
@@ -216,8 +247,9 @@ function PB.Drop(s)
     if not data or type(data.points) ~= "table" or not SYSTEMS[rp.sys] then return end
     local p = shape(data.points)
     local id = idOf(p, s.id)
-    if p.raids[id] then
-        put(p, { v = 1, id = id, t0 = math.floor(tonumber(s.start) or 1), sys = rp.sys, del = 1 })
+    local old = p.raids[id]
+    if old then
+        put(p, { v = 1, id = id, t0 = old.t0, l = old.l, x = old.x, sys = old.sys, del = 1 })
         p.raids[id].h = hashOf(p.raids[id])
         touched(data == AmisiaDB)
     end
@@ -315,30 +347,39 @@ local function costRows(grp)
     return out
 end
 
--- What the records of one night make: earn { { name, n, w, by, t, z } } of system sys and cost { { id, name, item, t, pool, n } }.
+-- What the records of one night make: earn { { name, n, w, by, t, z, from = the record that gave the bonus, recs = { [id] = true } those that count } }
+-- of system sys and cost { { id, name, item, t, pool, n } }. A recorder's records of one raid are its parts: the bonus once, every boss.
 function PB.Merge(list, sys)
     local earn, cost = {}, {}
     for _, grp in ipairs(groups(list)) do
-        local sums, of = {}, {}
+        local parts, of = {}, {}
         for _, r in ipairs(grp) do
             if r.sys == sys and not isOff(r, grp) then
-                sums[r.w] = sums[r.w] or {}
-                of[r.w] = of[r.w] or r
-                for _, m in ipairs(r.m) do sums[r.w][m[1]] = (sums[r.w][m[1]] or 0) + m[2] end
+                parts[r.w] = parts[r.w] or {}
+                of[r.w] = of[r.w] or { first = r, recs = {} }
+                of[r.w].recs[r.id] = true
+                for _, m in ipairs(r.m) do
+                    local e = parts[r.w][m[1]] or { bonus = -1, boss = 0 }
+                    if m[2] > e.bonus then e.bonus, e.from = m[2], r.id end
+                    e.boss = e.boss + m[3]
+                    parts[r.w][m[1]] = e
+                end
             end
         end
         local best = {}
-        for _, w in ipairs(ns.SortedKeys(sums)) do
-            for name, n in pairs(sums[w]) do
-                local b = best[name]
-                if not b or n > b.n or (n == b.n and w == PB.Me()) then best[name] = { name = name, n = n, w = w, by = of[w].by, t = of[w].t0, z = of[w].z } end
+        for _, w in ipairs(ns.SortedKeys(parts)) do
+            for name, e in pairs(parts[w]) do
+                local b, n, o = best[name], e.bonus + e.boss, of[w]
+                if not b or n > b.n or (n == b.n and w == PB.Me()) then
+                    best[name] = { name = name, n = n, w = w, by = o.first.by, t = o.first.t0, z = o.first.z, from = e.from, recs = o.recs }
+                end
             end
         end
         for _, name in ipairs(ns.SortedKeys(best)) do if best[name].n ~= 0 then earn[#earn + 1] = best[name] end end
-        for _, c in ipairs(costRows(grp)) do
-            if POOLS[c.pool] == sys then
-                c.z = grp[1].z
-                cost[#cost + 1] = c
+        for _, x in ipairs(costRows(grp)) do
+            if POOLS[x.pool] == sys then
+                x.z = grp[1].z
+                cost[#cost + 1] = x
             end
         end
     end
@@ -361,7 +402,7 @@ function PB.Nights()
     for _, s in ipairs(sessions) do own[idOf(p, s.id)] = true end
     local nights = {}
     for id, r in pairs(p.raids) do
-        if not r.del and not own[id] and counts(p, r.sys, r.t0, r.x) then
+        if not r.del and not own[id] and counts(p, r.sys, r.t0, r.x, r.l) then
             local k = ("%s:%d"):format(r.d, r.i)
             nights[k] = nights[k] or {}
             table.insert(nights[k], r)
@@ -391,11 +432,16 @@ end
 ---------------------------------------------------------------------------
 -- Keeping: what the start standing holds goes, very long books are folded into it
 ---------------------------------------------------------------------------
+local DAY = 86400
 local function prune(p)
+    local z = type(p.reset) == "table" and p.reset or nil
+    -- gone for good: held by the start standing, before the last but one new start, or 30 days under a new start
+    local gone = z and (z.on == 1 and ns.ServerTime() - z.t > LIM.undoDays * DAY and z.t or z.floor) or 0
     local keep = {}
-    for _, e in ipairs(p.adj) do if counts(p, POOLS[e.pool] or "dkp", tonumber(e.t) or 0, e.x) then keep[#keep + 1] = e end end
+    for _, e in ipairs(p.adj) do if e.t > gone and not held(p, POOLS[e.pool], e.t, e.x) then keep[#keep + 1] = e end end
     if #keep ~= #p.adj then p.adj = keep end
-    for id, r in pairs(p.raids) do if not counts(p, r.sys, r.t0, r.x) then p.raids[id] = nil end end
+    for id, r in pairs(p.raids) do if r.l <= gone or held(p, r.sys, r.t0, r.x) then p.raids[id] = nil end end
+    for sys in pairs(SYSTEMS) do if startOf(p, sys) > 0 and startOf(p, sys) <= gone then p.base[sys] = nil end end
 end
 
 local function rowsOf(map)
@@ -414,6 +460,9 @@ local function listOf(rows)
 end
 
 local function fold(p)
+    -- not while a new start can be taken back
+    local z = p.reset
+    if type(z) == "table" and z.on == 1 and ns.ServerTime() - z.t <= LIM.undoDays * DAY then return end
     local times = {}
     if #p.adj > LIM.adj then
         for _, e in ipairs(p.adj) do times[#times + 1] = e.t end
@@ -424,6 +473,19 @@ local function fold(p)
     end
     table.sort(times)
     local t = times[math.ceil(#times / 4)]
+    -- never between two recordings of one night: the later one would count again
+    local last, moved = {}, true
+    for _, r in pairs(p.raids) do
+        local k = r.d and r.d .. ":" .. r.i
+        if k then last[k] = math.max(last[k] or 0, r.t0) end
+    end
+    while moved do
+        moved = false
+        for _, r in pairs(p.raids) do
+            local k = r.d and r.d .. ":" .. r.i
+            if k and r.t0 <= t and last[k] > t then t, moved = last[k], true end
+        end
+    end
     local new = {}
     for sys in pairs(SYSTEMS) do
         if startOf(p, sys) < t then new[sys] = { asOf = t, by = ns.UnitFullName("player") or "?", list = listOf(rowsOf(ns.PointsKit.standings(sys, t))) } end
@@ -438,26 +500,14 @@ end
 ---------------------------------------------------------------------------
 function PB.Changed() touched(true) end
 
--- A new start for the whole guild: everybody at 0, or (undo) at the standings before the last one plus what came since.
+-- A new start for the whole guild: everybody at 0. undo takes the last one back: everything it covered counts again, at every officer.
 function PB.NewStart(undo)
+    if undo and not PB.CanUndo() then return false end
     local p = book(true)
+    local z = type(p.reset) == "table" and p.reset or nil
     local t = math.floor(ns.ServerTime())
-    local lists = { dkp = {}, epgp = {} }
-    if undo then
-        local b = p.before
-        if type(b) ~= "table" or t - (tonumber(b.at) or 0) > LIM.undoDays * 86400 then return false end
-        for sys, map in pairs(lists) do
-            for _, r in ipairs(type(b[sys]) == "table" and b[sys] or {}) do map[r[1]:lower()] = { name = r[1], a = r[2], b = r[3] } end
-            for _, e in pairs(ns.PointsKit.standings(sys)) do
-                local x = ns.PointsEntryOf(map, e.name)
-                if x then x.a, x.b = x.a + e.a, x.b + e.b else map[e.name:lower()] = { name = e.name, a = e.a, b = e.b } end
-            end
-        end
-        p.before = nil
-    else
-        p.before = { at = t, dkp = rowsOf(ns.PointsKit.standings("dkp")), epgp = rowsOf(ns.PointsKit.standings("epgp")) }
-    end
-    for sys, map in pairs(lists) do p.base[sys] = { asOf = math.max(t, startOf(p, sys) + 1), by = ns.UnitFullName("player") or "?", list = map } end
+    local at = math.max(t, z and z.at + 1 or 1)
+    p.reset = { t = undo and z.t or t, on = undo and 0 or 1, at = at, by = ns.UnitFullName("player") or "?", floor = undo and z.floor or cutoff(p) }
     p.shared = nil
     prune(p)
     touched(true)
@@ -466,7 +516,8 @@ end
 
 function PB.CanUndo()
     local p = book()
-    return p ~= nil and type(p.before) == "table" and ns.ServerTime() - (tonumber(p.before.at) or 0) <= LIM.undoDays * 86400
+    local z = p and p.reset
+    return type(z) == "table" and z.on == 1 and ns.ServerTime() - z.t <= LIM.undoDays * DAY
 end
 
 -- An alt set (main) or taken off the list ("").
@@ -478,46 +529,66 @@ function PB.NoteAlt(alt, main)
     touched(true)
 end
 
-local function cfgNow()
-    local v = {}
-    for _, k in ipairs(SETTINGS) do v[k] = ns.Get("points." .. k) end
-    return v
-end
-
+-- The guild's settings on this client; without one of the guild its default (all: after a change of the guild).
 local applying = false
-local function applyCfg(p, say)
-    local c = p.cfg
-    if type(c) ~= "table" or type(c.v) ~= "table" then return end
-    local changed = false
+local function applyCfg(p, all)
+    local by
     applying = true
     for _, k in ipairs(SETTINGS) do
-        if c.v[k] ~= nil and c.v[k] ~= ns.Get("points." .. k) and ns.Set("points." .. k, c.v[k]) then changed = true end
+        local path = "points." .. k
+        local e = p and p.cfg[k]
+        if type(e) == "table" then
+            if e.v ~= ns.Get(path) and ns.Set(path, e.v) then by = e.by end
+        elseif all and ns.SettingItem(path) and ns.Get(path) ~= ns.SettingItem(path).default then
+            ns.Reset(path)
+        end
     end
     applying = false
-    if changed and say then ns.msg(L["Punkte-Einstellungen von %s übernommen: %s."]:format(c.by or "?", ns.PointsSystemName(c.v.system))) end
+    return by
 end
 
+-- An officer's own change: one time per setting, sent when a slider has come to rest.
+local changedCfg
+local function commitCfg()
+    local list = changedCfg
+    changedCfg = nil
+    local p = list and ns.MayOfficerView() and book(true)
+    if not p then return end
+    for k in pairs(list) do
+        local old = p.cfg[k]
+        p.cfg[k] = { v = ns.Get("points." .. k), at = math.max(math.floor(ns.ServerTime()), type(old) == "table" and old.at + 1 or 1), by = ns.UnitFullName("player") or "?" }
+    end
+    touched(true)
+end
+
+local settle
 ns.Listen("SETTING", function(path)
     if applying or type(path) ~= "string" then return end
     local key = path:match("^points%.(%w+)$")
-    local known = false
-    for _, k in ipairs(SETTINGS) do known = known or k == key end
-    if not known or not ns.MayOfficerView() then return end
-    local p = book(true)
-    if not p then return end
-    p.cfg = { at = math.max(math.floor(ns.ServerTime()), type(p.cfg) == "table" and (tonumber(p.cfg.at) or 0) + 1 or 1), by = ns.UnitFullName("player") or "?", v = cfgNow() }
-    touched(true)
+    if not KNOWN[key] then return end
+    -- "Alle zurücksetzen" of a section or of all: the guild's settings are not this client's to reset
+    if ns.resetting then
+        local p = book()
+        if p and next(p.cfg) ~= nil and not settle then
+            settle = true
+            C_Timer.After(0, function()
+                settle = nil
+                if applyCfg(book()) then ns.msg(L["Die Punkte-Einstellungen gehören der Gilde und bleiben."]) end
+            end)
+        end
+        return
+    end
+    if not ns.MayOfficerView() then return end
+    if not changedCfg then
+        changedCfg = {}
+        C_Timer.After(1, commitCfg)
+    end
+    changedCfg[key] = true
 end)
 
 ---------------------------------------------------------------------------
 -- Checksums per week
 ---------------------------------------------------------------------------
-local function cfgHash(c)
-    local out = {}
-    for _, k in ipairs(SETTINGS) do out[#out + 1] = k .. "=" .. tostring(c.v[k]) end
-    return ns.Checksum(table.concat(out, "\n")):sub(9, 16)
-end
-
 local function baseHash(b)
     local out = {}
     for _, r in ipairs(rowsOf(b.list)) do out[#out + 1] = table.concat(r, "\t") end
@@ -531,14 +602,21 @@ local function entries(p, wk)
     if wk == nil or wk == 0 then
         for _, sys in ipairs({ "dkp", "epgp" }) do
             local b = p.base[sys]
-            if startOf(p, sys) > 0 then
+            if startOf(p, sys) > cutoff(p) then
                 add(0, ("b%s%d%s"):format(sys, b.asOf, baseHash(b)), "b", function()
                     return { sys = sys, asOf = b.asOf, by = nameOk(b.by) and b.by or "?", list = rowsOf(b.list) }
                 end)
             end
         end
-        if type(p.cfg) == "table" then
-            add(0, ("c%d%s"):format(p.cfg.at, cfgHash(p.cfg)), "c", function() return { at = p.cfg.at, by = nameOk(p.cfg.by) and p.cfg.by or "?", v = p.cfg.v } end)
+        local z = p.reset
+        if type(z) == "table" then
+            add(0, ("z%d\t%d\t%d\t%d"):format(z.t, z.on, z.at, z.floor), "z", function()
+                return { t = z.t, on = z.on, at = z.at, floor = z.floor, by = nameOk(z.by) and z.by or "?" }
+            end)
+        end
+        for _, k in ipairs(SETTINGS) do
+            local e = p.cfg[k]
+            if e then add(0, ("c%s\t%s\t%d"):format(k, tostring(e.v), e.at), "c", function() return { k, e.v, e.at, nameOk(e.by) and e.by or "?" } end) end
         end
         for _, low in ipairs(ns.SortedKeys(p.alts)) do
             local e = p.alts[low]
@@ -546,12 +624,15 @@ local function entries(p, wk)
         end
     end
     if wk ~= 0 then
+        -- only what counts: what a new start covers waits here in silence
         for _, e in ipairs(p.adj) do
-            add(weekOf(e.t), "a" .. e.id, "a", function() return { e.id, e.name, e.pool, e.n, e.t, nameOk(e.by) and e.by or "?", e.reason or "", e.x or 0 } end)
+            if counts(p, POOLS[e.pool], e.t, e.x) then
+                add(weekOf(e.t), "a" .. e.id, "a", function() return { e.id, e.name, e.pool, e.n, e.t, nameOk(e.by) and e.by or "?", e.reason or "", e.x or 0 } end)
+            end
         end
         for _, id in ipairs(ns.SortedKeys(p.raids)) do
             local r = p.raids[id]
-            add(weekOf(r.t0), "r" .. id .. r.h, "r", function() return r end)
+            if counts(p, r.sys, r.t0, r.x, r.l) then add(weekOf(r.t0), "r" .. id .. r.h, "r", function() return r end) end
         end
     end
     return out
@@ -591,7 +672,7 @@ local function takeAdj(p, r)
     if not isList(r, 8) or #r ~= 8 or not hex(r[1], 12) or not nameOk(r[2]) or not POOLS[r[3]] or not int(r[4], -MAX_AMOUNT, MAX_AMOUNT) or r[4] == 0
         or not int(r[5], 1, limitTime()) or not (r[6] == "?" or nameOk(r[6])) or type(r[7]) ~= "string" or r[7]:find("|", 1, true) or ns.CleanNote(r[7], 80) ~= r[7]
         or not int(r[8], 0, limitTime()) then return nil end
-    if not counts(p, POOLS[r[3]], r[5], r[8]) then return false end
+    if held(p, POOLS[r[3]], r[5], r[8]) then return false end
     for _, e in ipairs(p.adj) do if e.id == r[1] then return false end end
     local at = #p.adj + 1
     while at > 1 and p.adj[at - 1].t > r[5] do at = at - 1 end
@@ -623,10 +704,23 @@ end
 
 local function takeRaid(p, r)
     if not checkRaid(r) then return nil end
-    if not counts(p, r.sys, r.t0, r.x) then return false end
-    for _, s in ipairs(ns.Sessions()) do if idOf(p, s.id) == r.id then return false end end
+    if held(p, r.sys, r.t0, r.x) then return false end
     r.h = hashOf(r)
     local old = p.raids[r.id]
+    for _, s in ipairs(ns.Sessions()) do
+        if idOf(p, s.id) == r.id then
+            -- an own raid as others have it, newer than here: this file is from before a crash. What they know comes in, and the raid as it stands
+            -- here now is the newest for everybody.
+            if s == ns.Active() or (type(old) == "table" and (old.h == r.h or old.at > r.at)) then return false end
+            if not r.del then adopt(r) end
+            local n = build(p, s)
+            if not n then return false end
+            n.at = r.at + 1
+            p.raids[r.id] = n
+            touched(true)
+            return true
+        end
+    end
     if type(old) == "table" and (old.at > r.at or (old.at == r.at and old.h >= r.h)) then return false end
     if type(old) == "table" and old.h == r.h then
         old.at = r.at
@@ -657,31 +751,36 @@ local function takeBase(p, r, name)
     local new = { asOf = r.asOf, by = r.by, list = listOf(r.list) }
     local own = startOf(p, r.sys)
     if r.asOf < own or (r.asOf == own and baseHash(new) <= baseHash(p.base[r.sys])) then return false end
-    if #r.list == 0 then
-        local rows = rowsOf(ns.PointsKit.standings(r.sys))
-        if #rows > 0 then
-            if type(p.before) ~= "table" or p.before.at < own then p.before = {} end
-            p.before.at, p.before[r.sys] = r.asOf, rows
-            ns.msg(L["%s hat die Punkte der Gilde neu begonnen (%s)."]:format(r.by ~= "?" and r.by or name, ns.PointsSystemName(r.sys)))
-        end
-    end
     p.base[r.sys] = new
     prune(p)
     return true
 end
 
 local function takeCfg(p, r)
-    if type(r) ~= "table" or not int(r.at, 1, limitTime()) or not (r.by == "?" or nameOk(r.by)) or type(r.v) ~= "table" then return nil end
-    local v = {}
-    for _, k in ipairs(SETTINGS) do
-        local x = r.v[k]
-        if type(x) == "number" and x == x and math.abs(x) <= 1000000 or type(x) == "boolean" or (type(x) == "string" and #x <= 16) then v[k] = x end
+    if not isList(r, 4) or #r ~= 4 or not KNOWN[r[1]] or not int(r[3], 1, limitTime()) or not (r[4] == "?" or nameOk(r[4])) then return nil end
+    local v = r[2]
+    if not ((type(v) == "number" and v == v and math.abs(v) <= 1000000) or type(v) == "boolean" or (type(v) == "string" and #v <= 16 and textOk(v, 16))) then return nil end
+    local old = p.cfg[r[1]]
+    if type(old) == "table" and (old.at > r[3] or (old.at == r[3] and tostring(old.v) >= tostring(v))) then return false end
+    p.cfg[r[1]] = { v = v, at = r[3], by = r[4] }
+    return true
+end
+
+-- A new start, or one taken back.
+local function takeReset(p, r, name)
+    if type(r) ~= "table" or not int(r.t, 1, limitTime()) or not (r.on == 0 or r.on == 1) or not int(r.at, r.t, limitTime()) or not int(r.floor, 0, r.t)
+        or not (r.by == "?" or nameOk(r.by)) then return nil end
+    local z = type(p.reset) == "table" and p.reset or nil
+    if z and (z.at > r.at or (z.at == r.at and (z.on > r.on or (z.on == r.on and z.t >= r.t)))) then return false end
+    local was = cutoff(p)
+    p.reset = { t = r.t, on = r.on, at = r.at, floor = r.floor, by = r.by }
+    local who = r.by ~= "?" and r.by or name
+    if cutoff(p) > was then
+        ns.msg(L["%s hat die Punkte der Gilde neu begonnen."]:format(who))
+    elseif cutoff(p) < was then
+        ns.msg(L["%s hat den alten Punktestand der Gilde zurückgeholt."]:format(who))
     end
-    local new = { at = r.at, by = r.by, v = v }
-    local old = p.cfg
-    if type(old) == "table" and (old.at > new.at or (old.at == new.at and cfgHash(old) >= cfgHash(new))) then return false end
-    p.cfg = new
-    applyCfg(p, true)
+    prune(p)
     return true
 end
 
@@ -696,7 +795,7 @@ local function take(tbl, name)
     -- an own change still on its way goes first: afterwards everything here counts as known
     if pushing then push() end
     local p = book(true)
-    local any, alts = false, false
+    local any, alts, cfg = false, false, false
     local function each(list, max, fn)
         if list == nil then return end
         if not isList(list, max) then stats.refused = stats.refused + 1 return end
@@ -705,18 +804,23 @@ local function take(tbl, name)
             if ok == nil then stats.refused = stats.refused + 1 elseif ok then
                 any = true
                 stats.taken = stats.taken + 1
-                if fn == takeAlt then alts = true end
+                if fn == takeAlt then alts = true elseif fn == takeCfg then cfg = true end
             end
         end
     end
     -- the start standing first: what it holds is not taken
+    each(tbl.z, 1, takeReset)
     each(tbl.b, 2, takeBase)
-    each(tbl.c, 1, takeCfg)
+    each(tbl.c, #SETTINGS, takeCfg)
     each(tbl.t, LIM.blobAlts, takeAlt)
     each(tbl.a, LIM.blobAdj, takeAdj)
     each(tbl.r, LIM.blobRaids, takeRaid)
     if not any then return false end
     touched(false)
+    if cfg then
+        local by = applyCfg(p)
+        if by then ns.msg(L["Punkte-Einstellungen von %s übernommen: %s."]:format(by ~= "?" and by or name, ns.PointsSystemName(ns.Get("points.system")))) end
+    end
     if alts and ns.AltsFromBook then ns.AltsFromBook(p.alts) end
     knowAll()
     fold(p)
@@ -745,10 +849,10 @@ local function lookOver(done)
             if again then again = false lookOver(done) elseif done then done() end
             return
         end
-        if s ~= ns.Active() and ofGuild(s) then
+        if s ~= ns.Active() and claim(s) then
             local r = build(p, s)
             local old = r and p.raids[r.id]
-            if r and counts(p, r.sys, r.t0, r.x) and not (type(old) == "table" and old.h == r.h) then
+            if r and not held(p, r.sys, r.t0, r.x) and not (type(old) == "table" and old.h == r.h) then
                 put(p, r)
                 gen = gen + 1
             end
@@ -771,7 +875,7 @@ PB.CanTalk = canTalk
 
 -- Whether there is anything to compare: a guild that rolls stays silent.
 local function hasBook(p)
-    return p ~= nil and (#p.adj > 0 or next(p.raids) ~= nil or next(p.base) ~= nil or next(p.alts) ~= nil or type(p.cfg) == "table")
+    return p ~= nil and (#p.adj > 0 or next(p.raids) ~= nil or next(p.base) ~= nil or next(p.alts) ~= nil or next(p.cfg) ~= nil or type(p.reset) == "table")
 end
 
 local EMPTY = "00000000"
@@ -827,7 +931,7 @@ local function mark(salt, text) return ns.Checksum(salt .. text):sub(13, 16) end
 local function pull()
     local p = book(true)
     job.salt = tostring(math.random(0, 999))
-    job.at, job.round = now(), job.round + 1
+    job.at, job.round, job.got = now(), job.round + 1, false
     local marks = {}
     for _, e in ipairs(entries(p, job.wk)) do marks[#marks + 1] = mark(job.salt, e.text) end
     return ns.CommSendBlob("KG", KEY .. job.wk, { w = job.wk, s = job.salt, k = table.concat(marks) }, "WHISPER", job.name, { low = true, ttl = 50, when = canTalk, key = "KG" })
@@ -850,7 +954,12 @@ local function nextWeek()
 end
 
 local function work()
-    if job and now() - job.at > LIM.wait then
+    if job and now() - job.at > LIM.wait and job.state == "W" and #job.weeks > 0 then
+        -- a week that does not come holds up no other
+        job.failed = true
+        nextWeek()
+        return
+    elseif job and now() - job.at > LIM.wait then
         -- no answer or a part lost: again after the others, a few times (what came is kept)
         local low, e = job.low, peers[job.low]
         finish(low)
@@ -892,7 +1001,7 @@ ns.CommOn("KD", function(sender, f, chan)
         if f[1] == "?" then
             local d = f[2]
             if d == own() then
-                synced = { name = name, at = time() }
+                if d ~= EMPTY then synced = { name = name, at = time() } end
                 if chan == "GUILD" then toldGuild = d end   -- said for me too
                 if job and job.low ~= low or not job then finish(low) end
                 return
@@ -959,10 +1068,10 @@ ns.CommOnBlob("KB", function(sender, tbl, chan)
     ns.TrustWait(name, "officer", function(ok)
         if not ok or not job or job.low ~= name:lower() or not ns.SelfIsOfficer(true) or not ns.GuildDataReady() then return end
         job.at = now()
-        take(tbl, name)
+        if take(tbl, name) and job then job.got = true end
         if not job or tbl.e ~= 1 then return end
         -- more of this week: asked for again with what is held now
-        if tbl.m == 1 and job.round < LIM.rounds then
+        if tbl.m == 1 and job.got and job.round < LIM.rounds then
             if not pull() then finish(job.low) end
         else
             nextWeek()
@@ -982,7 +1091,7 @@ local function sendWeeks(name)
 end
 
 -- Entries cut into blobs, LIM.answer of them at most; true when there are more.
-local PER = { b = 1, c = 1, t = LIM.blobAlts, a = LIM.blobAdj, r = LIM.blobRaids }
+local PER = { z = 1, b = 1, c = #SETTINGS, t = LIM.blobAlts, a = LIM.blobAdj, r = LIM.blobRaids }
 local function cut(list, w)
     local out, last = {}, nil
     for _, e in ipairs(list) do
@@ -1008,17 +1117,34 @@ local function pack(p, req)
 end
 
 local seq, servedAt = 0, 0
+-- One blob, or in halves when its raids are too big for one; a single raid too big for a blob stays here.
+local function sendBlob(tbl, name, opts)
+    seq = seq + 1
+    opts.key = ("KB:%d"):format(seq)
+    if ns.CommSendBlob("KB", KEY .. tbl.w, tbl, "WHISPER", name, opts) then
+        stats.sent = stats.sent + 1
+        return true
+    end
+    local n = tbl.r and #tbl.r or 0
+    if n < 2 then return false end
+    local a, b = { w = tbl.w, p = tbl.p, r = {} }, { w = tbl.w, p = tbl.p, r = {} }
+    for i, x in ipairs(tbl.r) do table.insert(i <= n / 2 and a.r or b.r, x) end
+    local one = sendBlob(a, name, { low = opts.low, ttl = opts.ttl, when = opts.when })
+    return sendBlob(b, name, { low = opts.low, ttl = opts.ttl, when = opts.when }) or one
+end
+
 local function serveOne()
     if #serve == 0 or now() - servedAt < LIM.serveGap or not canTalk() then return end
     local e = table.remove(serve, 1)
     servedAt = now()
     if e.what == "L" then return sendWeeks(e.name) end
-    for _, tbl in ipairs(pack(book(true), e.req)) do
-        seq = seq + 1
-        if ns.CommSendBlob("KB", KEY .. tbl.w, tbl, "WHISPER", e.name, { low = true, ttl = 50, when = canTalk, key = ("KB:%s:%d"):format(e.low, seq) }) then
-            stats.sent = stats.sent + 1
-        end
-    end
+    local list = pack(book(true), e.req)
+    local last = list[#list]
+    local m = last.m
+    last.e, last.m = nil, nil
+    for _, tbl in ipairs(list) do sendBlob(tbl, e.name, { low = true, ttl = 50, when = canTalk }) end
+    -- the end mark by itself, so it comes whatever became of the others
+    sendBlob({ w = e.req.w, e = 1, m = m }, e.name, { low = true, ttl = 50, when = canTalk })
 end
 
 -- The officers online whose Amisia knows the book: heard of it, or their version says so.
@@ -1048,9 +1174,8 @@ push = function()
     if more then return end      -- a lot at once: the comparison brings it
     for _, name in ipairs(listeners()) do
         for _, tbl in ipairs(out) do
-            seq = seq + 1
             tbl.p = 1
-            if ns.CommSendBlob("KB", KEY .. "0", tbl, "WHISPER", name, { ttl = 30, when = canTalk, key = ("KBp:%d"):format(seq) }) then pushedAt = now() end
+            if sendBlob(tbl, name, { ttl = 30, when = canTalk }) then pushedAt = now() end
         end
     end
 end
@@ -1062,34 +1187,19 @@ local helloAt, tellAt
 ns.OnEvent("PLAYER_LOGIN", function() knowAll() helloAt = now() + LIM.login + ns.Spread(LIM.loginSpread, ns.UnitFullName("player")) end)
 ns.Listen("DATA_CHANGED", function()
     gen = gen + 1
-    local p = book()
-    if p and ns.PointsStored() and not dirtyAt then dirtyAt = now() + LIM.settle + ns.Spread(LIM.settleSpread, ns.UnitFullName("player")) end
+    if not dirtyAt and ns.PointsStored() then dirtyAt = now() + LIM.settle + ns.Spread(LIM.settleSpread, ns.UnitFullName("player")) end
 end)
 ns.Listen("POINTS", function() gen = gen + 1 end)
-ns.Listen("RECORDING", function(_, old) if old and book() then touched(true) end end)
-
--- What stands in the file from before the book: the alts and, where points were given, the settings.
-local function begin(p)
-    if p.v == 1 then return end
-    p.v = 1
-    local a = AmisiaDB.alts
-    for _, e in ipairs(type(a) == "table" and type(a.list) == "table" and a.list or {}) do
-        if type(e) == "table" and nameOk(e.alt) and nameOk(e.main) and not p.alts[e.alt:lower()] then
-            p.alts[e.alt:lower()] = { alt = e.alt, main = e.main, at = 1 }
-        end
-    end
-    if type(p.cfg) ~= "table" and ns.PointsStored() and ns.Get("points.system") ~= "roll" then p.cfg = { at = 1, by = "?", v = cfgNow() } end
-    gen = gen + 1
-end
+ns.Listen("RECORDING", function(_, old) if old and ns.PointsStored() then touched(true) end end)
 
 ns.Listen("GUILD_DATA", function()
     peers, order, job, serve, told, toldGuild, synced = {}, {}, nil, {}, {}, nil, nil
     gen = gen + 1
+    -- another guild's data: its settings (or the defaults) and its alts, nothing of the guild before
     local p = book()
-    if p then
-        applyCfg(p)
-        if ns.AltsFromBook then ns.AltsFromBook(p.alts) end
-    end
+    changedCfg = nil
+    applyCfg(p, true)
+    if ns.AltsFromBook then ns.AltsFromBook(p and p.alts or {}) end
     knowAll()
     helloAt = now() + LIM.settle
 end)
@@ -1099,10 +1209,9 @@ function PB.Tick()
         if canTalk() then
             local hello = helloAt and now() >= helloAt
             dirtyAt = nil
-            local p = book()
+            local p = book(ns.PointsStored())
             -- an empty book asks at the login only
             if hello then helloAt = own() ~= EMPTY and now() + LIM.again or nil end
-            if p then begin(p) end
             if p and ns.PointsStored() then
                 lookOver(function()
                     push()
@@ -1150,7 +1259,10 @@ function PB.Loaded(p)
         if type(e) ~= "table" or not nameOk(e.alt) or e.alt:lower() ~= low or type(e.main) ~= "string" or not int(e.at, 1) then p.alts[low] = nil end
     end
     for sys, b in pairs(p.base) do if not SYSTEMS[sys] or type(b) ~= "table" or type(b.list) ~= "table" or not int(b.asOf, 0) then p.base[sys] = nil end end
-    if type(p.cfg) ~= "table" or not int(p.cfg.at, 1) or type(p.cfg.v) ~= "table" then p.cfg = nil end
+    for k, e in pairs(p.cfg) do if not KNOWN[k] or type(e) ~= "table" or e.v == nil or not int(e.at, 1) then p.cfg[k] = nil end end
+    local z = p.reset
+    if z ~= nil and (type(z) ~= "table" or not int(z.t, 1) or not (z.on == 0 or z.on == 1) or not int(z.at, 1) or not int(z.floor, 0)) then p.reset = nil end
+    prune(p)
     gen = gen + 1
 end
 ns.OnEvent("ADDON_LOADED", function(name) if name == ns.ADDON and AmisiaDB and AmisiaDB.points ~= nil then PB.Loaded(AmisiaDB.points) end end)

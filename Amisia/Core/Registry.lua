@@ -380,6 +380,7 @@ end
 -- Sets the shown settings of the sections back to their defaults (all: hidden ones too, for "Alle Einstellungen zurücksetzen"). Returns how many changed.
 function ns.ResetSections(list, all)
     local n = 0
+    ns.resetting = true   -- the guild's points settings stay (Raid/PointsBook.lua)
     for _, sec in ipairs(list) do
         for _, it in ipairs(sec.items or {}) do
             if changedItem(it, all) then
@@ -388,6 +389,7 @@ function ns.ResetSections(list, all)
             end
         end
     end
+    ns.resetting = nil
     return n
 end
 

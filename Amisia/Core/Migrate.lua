@@ -146,8 +146,9 @@ end
 
 -- The site's standing s as the start standing of the points book (PointsBook.lua): it counts for everything up to its time. What it did not
 -- hold yet, by its lists of raids and ids, is marked with that time (x) and counts beside it; a price set in a raid it held goes into it.
-local function startStanding(d, p, s, sessions)
+local function startStanding(p, s, sessions, guild)
     local asOf = tonumber(s.asOf) or 0
+    if asOf < 1 then asOf = math.max(1, math.floor(tonumber(s.at) or 1)) end   -- a standing without a time: when it was pasted
     local raids, keys, ids = type(s.raids) == "table" and s.raids or {}, type(s.keys) == "table" and s.keys or {}, type(s.ids) == "table" and s.ids or {}
     local list = {}
     for low, e in pairs(s.list) do
@@ -160,7 +161,7 @@ local function startStanding(d, p, s, sessions)
     local pool = s.sys == "epgp" and "G" or "D"
     for _, r in ipairs(sessions) do
         local rp = type(r) == "table" and type(r.points) == "table" and r.points or nil
-        if rp and rp.sys == s.sys then
+        if rp and rp.sys == s.sys and (guild == nil or r.guild == nil or r.guild == guild) then
             local held = raids[r.id] or keys[("%s:%d"):format(tostring(r.date), tonumber(r.instanceID) or 0)]
             if not held then
                 if (tonumber(r.start) or 0) <= asOf then rp.x = asOf end
@@ -181,11 +182,11 @@ local function startStanding(d, p, s, sessions)
 end
 
 -- The points and the loot prio of one guild (d: AmisiaDB or the parked data of another guild). Returns the pasted "shown to all" switch.
-local function siteData(d, sessions)
+local function siteData(d, sessions, guild)
     local p, pub = d.points, nil
     local s = type(p) == "table" and p.site
     if type(s) == "table" and type(s.list) == "table" and (s.sys == "dkp" or s.sys == "epgp") then
-        startStanding(d, p, s, sessions)
+        startStanding(p, s, sessions, guild)
         pub = type(s.cfg) == "table" and tonumber(s.cfg.pub) == 1
     end
     if type(p) == "table" then p.site = nil end
@@ -207,16 +208,39 @@ local function siteData(d, sessions)
     return pub
 end
 
+-- The points settings and the alts of the file into the points book of the guild in use (PointsBook.lua): they belong to the guild now. Only what
+-- was set, with the time of the newest raid with points: at the first exchange the officer who used them last wins.
+local BOOK = { "system", "raid", "boss", "onTime", "bench", "dkpMode", "sealed", "minBid", "bidStep", "price", "gpScale", "gpRef", "gpBase", "minEp", "osPct", "pub" }
+local function toBook(db, sessions)
+    local set = type(db.settings) == "table" and type(db.settings.points) == "table" and db.settings.points or {}
+    local alts = type(db.alts) == "table" and type(db.alts.list) == "table" and db.alts.list or {}
+    local guild = type(db.guildData) == "table" and db.guildData.cur or nil
+    local at = 1
+    for _, r in ipairs(sessions) do
+        if type(r) == "table" and type(r.points) == "table" and (guild == nil or r.guild == nil or r.guild == guild) then at = math.max(at, math.floor(tonumber(r.start) or 1)) end
+    end
+    local cfg, list = {}, {}
+    for _, k in ipairs(BOOK) do if set[k] ~= nil then cfg[k] = { v = set[k], at = at, by = "?" } end end
+    for _, e in ipairs(alts) do
+        if type(e) == "table" and type(e.alt) == "string" and type(e.main) == "string" then list[e.alt:lower()] = { alt = e.alt, main = e.main, at = 1 } end
+    end
+    if next(cfg) == nil and next(list) == nil then return end
+    local p = type(db.points) == "table" and db.points or {}
+    db.points = p
+    p.cfg, p.alts = p.cfg or cfg, p.alts or list
+end
+
 function ns.MigrateSite(db)
     local sessions = type(db.sessions) == "table" and db.sessions or {}
-    local pub = siteData(db, sessions)
-    for _, g in pairs(type(db.guildData) == "table" and type(db.guildData.parked) == "table" and db.guildData.parked or {}) do
-        if type(g) == "table" and type(g.data) == "table" then siteData(g.data, sessions) end
+    local gd = type(db.guildData) == "table" and db.guildData or {}
+    local pub = siteData(db, sessions, gd.cur)
+    for guild, g in pairs(type(gd.parked) == "table" and gd.parked or {}) do
+        if type(g) == "table" and type(g.data) == "table" then siteData(g.data, sessions, guild) end
     end
     if type(db.bis) == "table" then db.bis.guild = nil end
     db.exported = nil
     local s = type(db.settings) == "table" and db.settings
-    if not s then return end
+    if not s then return toBook(db, sessions) end
     s.wishes = nil
     if type(s.bis) == "table" then
         if s.bis.view == "guild" then s.bis.view = nil end
@@ -234,6 +258,7 @@ function ns.MigrateSite(db)
         s.record = rec or {}
         s.record.keepSessions = math.min(200, math.ceil(n / 10) * 10)
     end
+    toBook(db, sessions)
 end
 
 -- The steps; step n brings the file from schema n - 1 to n. Never reorder or remove one: an unneeded step becomes an empty function.
