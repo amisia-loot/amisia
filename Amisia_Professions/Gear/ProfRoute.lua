@@ -554,16 +554,19 @@ end
 
 -- A recipe step in whole crafts (F-366): times and preTimes, what they take together (reagents: { [item] = pieces }, an intermediate by its base
 -- reagents, the pieces of it that come from the bags as themselves), and luck, how many crafts more a bad run of skill-ups may need.
-local function whole(s)
+-- held(item, n): how many of n pieces the own ones cover, the earlier steps first. The walk counted average crafts: rounded up they take a few pieces
+-- more, and those come from the bags as well while they last (else one craft of the intermediate stayed for ever, F-376).
+local function whole(s, held)
     local function up(n) return math.max(0, math.ceil(n - 1e-6)) end
     s.times = up(s.crafts)
     s.preTimes, s.reagents = 0, {}
     local pre, need = s.preEntry, s.reagents
     for _, p in ipairs(s.entry.parts) do
         local n = p.n * s.times
+        local own = held(p.item, n)
         if pre and p.item == pre.r.item then
             local per = math.max(1, pre.r.count)
-            s.preTimes = up((n - s.direct) / per)
+            s.preTimes = up((n - math.max(s.direct, own)) / per)
             local direct = math.max(0, n - s.preTimes * per)
             if direct > 0 then need[p.item] = (need[p.item] or 0) + direct end
             for _, q in ipairs(pre.parts) do need[q.item] = (need[q.item] or 0) + q.n * s.preTimes end
@@ -818,9 +821,16 @@ function R.Compute(skill, o)
         rank = rank + 1
     end
     out.sell = 0
+    local rest = {}
+    local function held(item, n)
+        if rest[item] == nil then rest[item] = o.stock and math.max(0, tonumber(o.stock(item)) or 0) or 0 end
+        local k = math.min(n, rest[item])
+        rest[item] = rest[item] - k
+        return k
+    end
     for _, s in ipairs(steps) do
         if s.kind == "recipe" then
-            whole(s)
+            whole(s, held)
             s.points = s.to - s.from
             local sp = s.recipe.item and s.recipe.item > 0 and R.SellPrice(s.recipe.item)
             if sp then
@@ -914,8 +924,9 @@ end
 -- comes with another limit, switch, known recipe, data or recipe taken out, and after R.Renew ("Neu rechnen"); it goes on with the recipe the player
 -- is at unless a change saves something. Never in combat or the lockdown (then the last route, and true as the second value). nil without a
 -- route. Steps behind the rank stay ticked, also across the switch.
-function R.Get(skill, vendor)
+function R.Get(skill, vendor, quiet)
     if not R.Has(skill) then return nil end
+    if not quiet then R.Mark(skill, "page", true) end
     local rank, max = Pr.Rank(skill)
     local skip = Pr.RouteSkip()
     local key = table.concat({ tostring(max), vendor and "v" or "t", knownSig(skill), tostring(data()), Pr.RouteSkipKey() }, "|")
@@ -953,6 +964,16 @@ function R.Get(skill, vendor)
     return route, false
 end
 
+-- Who shows the way of a skill line: "page" (Berufe) or "window" (UI/LevelWindow.lua, F-376). Only a way someone shows counts at the merchant and in
+-- the tooltips (R.Opened): a profession window opened for a moment is no wish to level.
+local marks = {}
+function R.Mark(skill, who, on)
+    marks[skill] = marks[skill] or {}
+    if (marks[skill][who] or false) == (on and true or false) then return end
+    marks[skill][who] = on and true or nil
+    if routes[skill] then ns.Fire("PROF_LISTS_CHANGED") end
+end
+
 -- The next R.Get plans anew with what the bags hold now.
 function R.Renew(skill)
     if routes[skill] then routes[skill].renew = true end
@@ -964,7 +985,8 @@ end
 function R.Opened()
     local out = {}
     for skill, st in pairs(routes) do
-        local rank, max = Pr.Rank(skill)
+        local rank, max
+        if marks[skill] and next(marks[skill]) then rank, max = Pr.Rank(skill) end
         local route = st.route
         if rank and rank ~= st.rank and route.plan and rank >= route.start and not blocked() then
             if not st.now or st.now.rank ~= rank or (st.now.route and st.now.stock ~= stockSig(st.now.route)) then
@@ -990,8 +1012,8 @@ function R.Opened()
     return out
 end
 
-function R._reset() routes = {} end
-function R._put(skill, route) routes[skill] = { route = route } end   -- tests
+function R._reset() routes, marks = {}, {} end
+function R._put(skill, route) routes[skill], marks[skill] = { route = route }, { page = true } end   -- tests
 
 function R.Current(route)
     for i, s in ipairs(route and route.steps or {}) do

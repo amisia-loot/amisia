@@ -195,6 +195,7 @@ function ns.ResetPositions()
     if ns.ResetLootToastPosition then ns.ResetLootToastPosition() end
     if ns.ResetRunTimerPosition then ns.ResetRunTimerPosition() end
     if ns.ResetDungeonBarPosition then ns.ResetDungeonBarPosition() end
+    if ns.ResetLevelWindowPosition then ns.ResetLevelWindowPosition() end
     if ns.ResetDungeonMapPosition then ns.ResetDungeonMapPosition() end
     if ns.ResetQuestItemsPosition then ns.ResetQuestItemsPosition() end
     if ns.ResetQuestStartPosition then ns.ResetQuestStartPosition() end

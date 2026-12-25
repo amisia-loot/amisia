@@ -213,7 +213,6 @@ L["Klick: Menü. Umschalt-Klick: Link in den Chat. Strg-Klick: Anprobe."] = "Cli
 L["Noch nichts bekannt"] = "Nothing known yet"
 L["Wer und wo"] = "Who and where"
 L["Wer von deinen Charakteren welches Item hat: Taschen, Bank, Post und Ausrüstung."] = "Which of your characters has which item: bags, bank, mail and gear."
-L["lädt ..."] = "loading ..."
 
 -- UI/Pages/CharLocks.lua
 L["%d bis %d von %d Charakteren"] = "%d to %d of %d characters"

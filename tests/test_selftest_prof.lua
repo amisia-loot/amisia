@@ -28,6 +28,7 @@ IsPlayerSpell = function(id) return id == 2663 end
 C_TradeSkillUI = {
     IsTradeSkillLinked = function() return false end, IsTradeSkillGuild = function() return false end,
     IsNPCCrafting = function() return false end,
+    OpenRecipe = function() end,
     GetBaseProfessionInfo = function() return { professionID = 164, skillLevel = 45, maxSkillLevel = 150 } end,
     GetAllRecipeIDs = function() return { 2663 } end,
     GetRecipeInfo = function(id) return { recipeID = id, learned = true } end,
@@ -38,7 +39,7 @@ C_TradeSkillUI = {
 STUB.fire("TRADE_SKILL_SHOW"); STUB.tick(1)
 R = ST.Run()
 s = section(R.text)
-assert(has(s, "OK     Funktionen: alle 11 vorhanden"), s)
+assert(has(s, "OK     Funktionen: alle 12 vorhanden"), s)
 assert(has(s, "GetAllRecipeIDs da, GetFilteredRecipeIDs fehlt, IsPlayerSpell da"), s)
 assert(has(s, 'FEHLT  Eigene Berufe: "Schmiedekunst" (164) 45/150, "Juwelierskunst" (755) 5/75; nicht in den Daten: 755'), s)
 assert(has(s, 'OK     Reagenzien ohne Fenster: "Kupferarmschienen": 2x 2840'), s)

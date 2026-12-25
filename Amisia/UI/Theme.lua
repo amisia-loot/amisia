@@ -1103,6 +1103,14 @@ T.MERCHANT = {
     FOOT_H = 38, ALL_W = 180, BOTTOM = 10,
 }
 
+-- the levelling window beside the profession window (UI/LevelWindow.lua, F-376): GAP after its outer tabs; FAR_X from the screen's middle without it
+T.LEVELWIN = {
+    W = 300, H = 220, GAP = 6, FAR_X = 420,
+    BAR_Y = 32, NOW_Y = 54, ICON = 32, TEXT_X = 40, LINE = 13, SEC = 6, BOTTOM = 10,
+    MATS = 6, MAT_H = 20, MAT_ICON = 16, MAT_SUB_Y = 17, MAT_SUB_H = 12, HAVE_W = 70, HOVER = 0.08, ACT_W = 170,
+    WAIT = 0.15, EVERY = 0.33, READ = 0.8, WATCH = 0.5,   -- seconds: before a refresh, between two, for the client's list of known recipes, between two looks at its overview
+}
+
 -- the window beside the auction house (UI/AuctionList.lua, F-369), rows as beside the merchant
 T.AUCTION = { W = 350, ROWS = 10, BUY_W = 84, FOOT_H = 58, SUM_Y = 42, HINT = 8 }   -- HINT: seconds the word on the list of hits stands
 

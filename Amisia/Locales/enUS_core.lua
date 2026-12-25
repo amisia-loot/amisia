@@ -1023,4 +1023,9 @@ L["[Twink = Main|löschen|Name]"] = "[alt = main|clear|name]"
 L["%d Twinks"] = "%d alts"
 L["1 Twink"] = "1 alt"
 L["%s heißen mehrere: bitte mit Nachnamen."] = "Several are called %s: please add the surname."
+
+-- used by several modules (the levelling window F-376 among them)
+L["lädt ..."] = "loading ..."
+L["Nächster Schritt"] = "Next step"
+L["Jetzt"] = "Now"
 end)

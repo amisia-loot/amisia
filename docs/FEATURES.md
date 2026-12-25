@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-376 Levelfenster neben dem Berufsfenster
+- Version: 2.171.0
+- Status: gebaut
+- Prüfung: Wenn du einen Beruf unter dem Höchstrang öffnest, dann steht rechts neben dem Berufsfenster und seinen Reitern "<Beruf> leveln" mit demselben Schritt wie unter Berufe > Leveln.
+- Prüfung: Wenn du ein Stück herstellst, dann ändern sich Material und Rest, und bei einem Skillpunkt der Balken.
+- Prüfung: Wenn du "Im Berufsfenster zeigen" klickst, dann ist das Rezept im Berufsfenster gewählt, und Herstellen geht danach ohne Fehlermeldung. Kommt eine Meldung ("Aktion blockiert" oder ähnlich), melde das.
+- Prüfung: Wenn du rechts am Berufsfenster den Beruf wechselst, dann wechselt das Levelfenster mit; bei der Berufsübersicht und bei Bergbau ist es weg.
+- Prüfung: Wenn du es mit dem X schließt, dann bleibt es zu, bis du das Berufsfenster neu öffnest; verschoben oder minimiert ist es auch nach `/reload` noch so.
+- Notiz: Spec `docs/specs/2026-12-25-levelfenster.md`, DECISIONS D-285. Neue Dateien: nach dem Update WoW einmal ganz neu starten.
+
 ### F-373 Gildenaufträge: Skillpunkte zeigen, mehrere auf einmal stellen
 - Version: 2.171.0
 - Status: gebaut

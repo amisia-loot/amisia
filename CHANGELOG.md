@@ -11,6 +11,12 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     has four tabs (Recipes, Level up, Crafting list, Favourites); orders, cooldowns, Merchant's Favor and camp have their own row. A recipe
     says in words how long it gives skill points, and a step of the way to the next rank says how often you craft it.
 
+- feat(professions): a small window beside the profession window shows your next step (F-376)
+
+    Open a profession below its highest rank and it says the one thing to do now: what to craft and how often, what you lack, what to learn
+    and where, or that it is time for the trainer. It follows every skill point, shows the recipe in the game's window on a click and never crafts
+    by itself. Move or minimise it as you like, or switch it off under Settings > Professions.
+
 - feat(professions): guild orders help you level, and the crafting list can be ordered at once (F-373)
 
     An order you can craft shows whether it still gives you a skill point, and those stand on top. "Order from the guild" on the
@@ -21,7 +27,8 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     Orders the requester no longer has leave your list instead of staying open for two weeks, and no longer block new ones. A profession you
     dropped is no longer yours, and the guild no longer sees its recipes. The way to the next rank keeps its recipe when you learn another one,
     ticks a bought recipe, leaves out recipes that also cost tokens and recipes of a specialisation you don't have, and follows what a trainer
-    says at once. No false "is ready" alarm the first time a cooldown is read; "Ask the guild" is answered again right after its 30 minutes; your
+    says at once. It no longer asks for one more bolt than you need when you
+    already have enough. No false "is ready" alarm the first time a cooldown is read; "Ask the guild" is answered again right after its 30 minutes; your
     own characters show as crafters right after the login; an alt entered later gets its recipes; only the open tab of Merchant's Favor is marked.
 
 ## [v2.170.0](https://github.com/amisia-loot/amisia/releases/tag/v2.170.0) (2026-12-25)

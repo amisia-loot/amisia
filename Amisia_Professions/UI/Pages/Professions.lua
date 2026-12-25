@@ -564,6 +564,8 @@ local function whereMenu(owner, item)
     W.Menu(owner, entries, { width = P.WHERE_W })
 end
 
+ns.ProfWhereMenu = whereMenu   -- the levelling window's materials too (F-376)
+
 local function reagentRow(box, i)
     local row = box.rows[i]
     if row then return row end
@@ -3443,6 +3445,18 @@ function ns.ShowProfessions(what)
                 end
             end
         end
+    end
+    if ns.ShowPage then ns.ShowPage("professions") end
+end
+
+-- Opens the way of a profession (the tab "Leveln"), tab "steps" or "shop" (the window of F-376).
+function ns.ShowProfRoute(skill, tab)
+    skill = tonumber(skill)
+    if AmisiaDB and AmisiaDB.settings and skill and Pr.Key(skill) then
+        local s = state()
+        chosen()
+        member = nil
+        s.view, s.mode, s.find, s.routeTab = skill, ROUTE, nil, tab == "shop" and "shop" or "steps"
     end
     if ns.ShowPage then ns.ShowPage("professions") end
 end

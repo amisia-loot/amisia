@@ -1,0 +1,257 @@
+-- What is to be done now to level a profession (F-376, docs/specs/2026-12-25-levelfenster.md), for the window beside the profession window
+-- (UI/LevelWindow.lua): one single thing out of the way Gear/ProfRoute.lua planned, the rank and the bags. No frames, nothing saved, nothing sent.
+-- LS.State(skill, route, vendor, main): { kind, label, name, sub, tone, icon = { item, spell }, mats, note, next, action, recipe, rank, max, skill }.
+-- kind: "top" (nothing left), "level" (the character's level holds the limit), "trainer" (the next tier), "use" (a bought recipe still in the bags),
+-- "buy", "learn", "craft", "part" (material for some of it), "bank" (enough, but not in the bags), "missing", "gap" (no planned recipe gives a point),
+-- "none" (no route). An intermediate the way planned comes first (pre = true); other materials that could be crafted are only missing ones.
+-- main: the spell of the recipe one already crafts from its intermediate (what the last state gave as main): it stays while the bags hold enough of the
+-- intermediate for one more craft, else a craft without a point sent one back to the intermediate and forth again.
+-- unnamed: a recipe's name is not loaded yet.
+-- mats: { { item, need, bags, bank, twinks } }. action: { kind = "open", spell } | { kind = "way", point, name } | { kind = "shop" } | { kind = "vendor" }.
+local ADDON, ns = ...
+ns.Load(function()
+local L = ns.L
+local Pr, Route = ns.Prof, ns.ProfRoute
+
+local LS = {}
+ns.LevelStep = LS
+
+local GAIN = { orange = L["sicher ein Skillpunkt"], yellow = L["oft ein Skillpunkt"], green = L["selten ein Skillpunkt"], grey = L["kein Skillpunkt mehr"] }
+
+local unnamed = false
+local function nameOf(r)
+    if not Pr.SpellName(r.spell) then
+        unnamed = true
+        Pr.LoadSpell(r.spell)
+    end
+    return Pr.RecipeName(r)
+end
+
+local function whole(n) return math.max(0, math.ceil((tonumber(n) or 0) - 1e-6)) end
+
+-- The own pieces in the bags alone (the way counts the bank too, but one crafts from the bags).
+local function inBags(item)
+    local f = C_Item and C_Item.GetItemCount
+    if type(f) ~= "function" then return 0 end
+    local ok, n = pcall(f, item, false)
+    return ok and tonumber(ns.Plain(n)) or 0
+end
+LS.InBags = inBags
+
+-- What times crafts of an entry take, and for how many of them the bags and all own pieces are enough.
+local function materials(parts, times)
+    local out, now, all = {}, times, times
+    for _, p in ipairs(parts or {}) do
+        local bags, have = inBags(p.item), Route.Have(p.item)
+        have = math.max(have, bags)
+        local each = math.max(1, p.n)
+        now, all = math.min(now, math.floor(bags / each)), math.min(all, math.floor(have / each))
+        out[#out + 1] = { item = p.item, need = whole(p.n * times), bags = bags, bank = have - bags, twinks = Route.Twinks(p.item) }
+    end
+    return out, now, all
+end
+
+local function placeName(npc)
+    if not npc then return nil end
+    local zone = npc.point and Pr.ZoneName(npc.point.map) or (npc.zone and Pr.ZoneName(npc.zone))
+    return (npc.name or ("NPC " .. tostring(npc.id))) .. (zone and (", " .. zone) or "")
+end
+
+-- The nearest of some NPCs with a place, else the first one.
+local function nearest(list)
+    local points, owner = {}, {}
+    for _, npc in ipairs(list or {}) do
+        if npc.point then
+            points[#points + 1] = npc.point
+            owner[npc.point] = npc
+        end
+    end
+    local point = ns.MapNearest and ns.MapNearest(points) or points[1]
+    return point and owner[point] or (list and list[1]) or nil
+end
+
+-- Who teaches a recipe: the trainers the data names for it (own side or neutral), else the nearest of the profession and true (whether he does is open).
+local function teacher(r)
+    local mine, list = ns.OwnFaction and ns.OwnFaction(), {}
+    for _, id in ipairs(r.trainers or {}) do
+        local n = Pr.Npc(id)
+        if n and n.point and (not mine or not n.faction or n.faction == "" or n.faction == mine) then list[#list + 1] = n end
+    end
+    if #list > 0 then return nearest(list) end
+    return Pr.NearestTrainer(r.skill), true
+end
+
+-- Who teaches the next tier: from the third one on those in the capitals first, a village trainer may not know it.
+local function tierTeacher(skill, tier)
+    local list = {}
+    if (tonumber(tier) or 0) >= 3 then
+        for _, n in ipairs(Pr.Trainers(skill)) do if n.order == 1 then list[#list + 1] = n end end
+    end
+    return nearest(list) or Pr.NearestTrainer(skill)
+end
+
+-- Whether a trainer or vendor recipe follows a gap, so it is no end of the way.
+local function goesOn(route, i)
+    for k = i + 1, #route.steps do if route.steps[k].kind == "recipe" then return true end end
+    return false
+end
+
+local function gapText(s, vendor)
+    if s.why == "low" then
+        return vendor and L["Von %d bis %d geben die planbaren Rezepte kaum noch Punkte."]:format(s.from, s.to)
+            or L["Von %d bis %d geben Lehrerrezepte kaum noch Punkte."]:format(s.from, s.to)
+    end
+    return vendor and L["Von %d bis %d gibt kein planbares Rezept Punkte."]:format(s.from, s.to)
+        or L["Von %d bis %d gibt kein Lehrerrezept Punkte."]:format(s.from, s.to)
+end
+
+local function way(npc) return npc and npc.point and { kind = "way", point = npc.point, name = npc.name } or nil end
+
+-- The grey line about the step after this one.
+local function after(route, i, vendor)
+    for k = i + 1, #route.steps do
+        local s = route.steps[k]
+        if not s.done then
+            if s.kind == "recipe" then return L["Danach: etwa %dx %s"]:format(s.times, nameOf(s.recipe)) end
+            if s.kind == "trainer" then return L["Danach: zum Lehrer, %s lernen"]:format(s.name or L["nächste Stufe"]) end
+            if s.kind == "buy" then return L["Danach: Rezept kaufen, %s"]:format(nameOf(s.recipe)) end
+            if s.kind == "gap" then
+                if vendor then return L["Danach: von %d bis %d kaum Punkte"]:format(s.from, s.to) end
+                return goesOn(route, k) and L["Danach: von %d bis %d Rezepte vom Händler"]:format(s.from, s.to)
+                    or L["Danach: ab %d nur noch Rezepte vom Händler"]:format(s.from)
+            end
+        end
+    end
+    if route.levelCap then return L["Danach: mehr geht erst mit höherer Stufe"] end
+    return L["Danach: geschafft, Höchstrang %d"]:format(route.top)
+end
+
+-- What a trainer teaches for this step: one recipe, or the intermediate and the recipe in one visit.
+local function learn(out, list, guess)
+    local r, names, cost = list[1], {}, 0
+    local npc, open
+    for i, x in ipairs(list) do
+        names[i] = nameOf(x)
+        -- one price unknown: no sum, it would be too low
+        local c = Route.LearnCost(x.spell)
+        cost = cost and c and cost + c or nil
+        local who, unsure = teacher(x)
+        npc, open = npc or who, open or unsure
+    end
+    out.kind, out.label, out.name = "learn", L["Beim Lehrer lernen"], table.concat(names, L[" und "])
+    out.icon = { item = r.item, spell = r.spell }
+    local parts = {}
+    if cost and cost > 0 then parts[#parts + 1] = Pr.Money(math.floor(cost + 0.5)) end
+    parts[#parts + 1] = placeName(npc)
+    out.sub = table.concat(parts, " · ")
+    out.action = way(npc)
+    if guess then
+        out.note = L["Lehrer unbestätigt. Kennt er es nicht, nimm ein anderes Rezept."]
+    elseif open and npc then
+        out.note = L["Kennt er es nicht: die Lehrer in den Hauptstädten können am meisten."]
+    end
+    return out
+end
+
+-- One craft step: entry's recipe times times, as an intermediate (pre) or the recipe itself.
+local function craft(out, s, entry, times, pre)
+    local r = entry.r
+    local mats, now, all = materials(entry.parts, times)
+    local name = nameOf(r)
+    out.mats, out.times, out.pre = mats, times, pre or nil
+    out.icon = { item = r.item, spell = r.spell }
+    out.action = { kind = "open", spell = r.spell }
+    if now >= times then
+        out.kind, out.label = "craft", pre and L["Zuerst"] or L["Jetzt"]
+        out.name = pre and L["%dx %s"]:format(times, name) or L["noch etwa %dx %s"]:format(times, name)
+    elseif now > 0 then
+        out.kind, out.label = "part", pre and L["Zuerst"] or L["Jetzt"]
+        out.name = L["%d von etwa %dx %s"]:format(now, times, name)
+    elseif all > 0 then
+        out.kind, out.label, out.name = "bank", L["Material aus der Bank holen"], L["für %dx %s"]:format(math.min(all, times), name)
+        out.action = nil
+    else
+        out.kind, out.label, out.name = "missing", L["Es fehlt Material"], L["für etwa %dx %s"]:format(times, name)
+        out.action = { kind = "shop" }
+    end
+    if pre then
+        out.sub = L["dann etwa %dx %s"]:format(s.times, nameOf(s.recipe))
+    else
+        local d = Pr.Difficulty(r, out.rank, true)
+        out.tone = GAIN[d] and d or nil
+        out.sub = (GAIN[d] and (GAIN[d] .. " · ") or "") .. L["bis Rang %d"]:format(s.to)
+    end
+    out.luck = not pre and s.luck or nil
+    if entry.station then out.note = L["Braucht eine Station: %s"]:format(entry.station) end
+    return out
+end
+
+local function stateOf(skill, route, vendor, main)
+    local rank, max = Pr.Rank(skill)
+    local out = { skill = skill, rank = rank or 0, max = max or 0 }
+    if not route or not rank then
+        out.kind = "none"
+        return out
+    end
+    local i = Route.Current(route)
+    local s = i and route.steps[i]
+    if not s then
+        if route.levelCap and rank >= route.levelCap then
+            out.kind, out.label, out.name = "level", L["Für deine Stufe fertig"], L["Mehr geht erst mit höherer Stufe."]
+        else
+            out.kind, out.label, out.name = "top", L["Geschafft"], L["Höchstrang %d"]:format(math.max(rank, route.top))
+        end
+        return out
+    end
+    out.next = after(route, i, vendor)
+    if s.kind == "trainer" then
+        local npc = tierTeacher(skill, s.tier)
+        out.note = npc and L["Kennt er es nicht: die Lehrer in den Hauptstädten können am meisten."] or nil
+        out.kind, out.label, out.name = "trainer", L["Zum Lehrer"], L["%s lernen (bis %d)"]:format(s.name or L["nächste Stufe"], s.cap)
+        out.sub, out.action = placeName(npc) or L["Kein Lehrer mit bekanntem Ort."], way(npc)
+        return out
+    end
+    if s.kind == "gap" then
+        out.kind, out.label = "gap", L["Hier fehlt ein Rezept"]
+        out.name = gapText(s, vendor)
+        if not vendor then out.action = { kind = "vendor" } end
+        out.next = nil
+        return out
+    end
+    out.recipe = s.recipe
+    if s.kind == "buy" then
+        out.icon = { item = s.item }
+        if Pr.Count(s.item) > 0 then
+            out.kind, out.label, out.name = "use", L["Rezept benutzen"], nameOf(s.recipe)
+            out.sub = inBags(s.item) > 0 and L["Es liegt in deiner Tasche: Rechtsklick lernt es."] or L["Es liegt in deiner Bank."]
+            return out
+        end
+        local npc = nearest(s.vendors)
+        out.kind, out.label, out.name = "buy", L["Rezept kaufen"], nameOf(s.recipe)
+        local parts = { Pr.Money(s.price) }
+        parts[#parts + 1] = placeName(npc)
+        out.sub, out.action = table.concat(parts, " · "), way(npc)
+        return out
+    end
+    local pre = s.preEntry
+    -- first what a trainer still teaches, both in one visit; then an intermediate that must be crafted; then the recipe
+    local teach = {}
+    if pre and s.preTimes > 0 and not s.preKnown then teach[1] = pre.r end
+    if not s.known then teach[#teach + 1] = s.recipe end
+    if #teach > 0 then return learn(out, teach, s.guess) end
+    if pre and s.preTimes > 0 then
+        local each = 1
+        for _, p in ipairs(s.entry.parts) do if p.item == pre.r.item then each = math.max(1, p.n) end end
+        if main ~= s.recipe.spell or inBags(pre.r.item) < each then return craft(out, s, pre, s.preTimes, true) end
+    end
+    out.main = pre and s.recipe.spell or nil
+    return craft(out, s, s.entry, s.times)
+end
+
+function LS.State(skill, route, vendor, main)
+    unnamed = false
+    local out = stateOf(skill, route, vendor, main)
+    out.unnamed = unnamed or nil
+    return out
+end
+end)

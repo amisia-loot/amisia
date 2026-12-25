@@ -823,6 +823,37 @@ function S.accounts()
     NS.CharLinksLoaded(AmisiaDB)
 end
 
+-- The levelling window (F-376) with a made-up state: the own tailoring window is open.
+function S.level(state)
+    S.ownProfs(true)
+    local T, keep = C_TradeSkillUI, NS.LevelStep.State
+    C_TradeSkillUI = { GetBaseProfessionInfo = function() return { professionID = 197 } end, OpenRecipe = function() end }
+    NS.LevelStep.State = function() return state end
+    local me = NS.UnitFullName("player")
+    AmisiaDB.prof = AmisiaDB.prof or {}
+    AmisiaDB.prof.chars = AmisiaDB.prof.chars or {}
+    AmisiaDB.prof.chars[me] = AmisiaDB.prof.chars[me] or {}
+    AmisiaDB.prof.chars[me][197] = AmisiaDB.prof.chars[me][197] or { rank = 120, max = 150, day = NS.DropsToday(), known = {} }
+    state.skill, state.rank, state.max = 197, 120, 150
+    STUB.fire("TRADE_SKILL_CLOSE")
+    STUB.tick(1)
+    -- a top reached while the window was open
+    if state.kind == "top" then
+        NS.LevelStep.State = function() return { kind = "gap", label = "", name = "", skill = 197 } end
+        STUB.fire("TRADE_SKILL_SHOW")
+        STUB.tick(1)
+        NS.LevelStep.State = function() return state end
+        STUB.fire("BAG_UPDATE_DELAYED")
+        STUB.tick(1)
+    else
+        STUB.fire("TRADE_SKILL_SHOW")
+        STUB.tick(1)
+    end
+    C_TradeSkillUI, NS.LevelStep.State = T, keep
+    S.ownProfs(false)
+    return AmisiaLevelFrame
+end
+
 -- Three own professions in the spell book, or none again.
 function S.ownProfs(on)
     S.book = S.book or { GetProfessions, GetProfessionInfo }
@@ -1403,6 +1434,26 @@ S.WINDOWS = {
         NS.Prof.QueueRemove(nil)
         return d
     end },
+    -- the levelling window (F-376) in the states that differ in what they show; the names are the longest of the data
+    { key = "levelwindow-craft", view = "raider", open = function()
+        return S.level({ kind = "craft", label = NS.L["Jetzt"], name = NS.L["noch etwa %dx %s"]:format(14, "Schwere Schieferlederstiefel des Wächters"),
+            sub = NS.L["oft ein Skillpunkt"] .. " · " .. NS.L["bis Rang %d"]:format(150), tone = "yellow", icon = { item = 2320 }, recipe = NS.Prof.Recipes(197)[2],
+            mats = { { item = 2320, need = 14, bags = 20, bank = 0, twinks = 0 }, { item = 14047, need = 140, bags = 12, bank = 60, twinks = 240 },
+                { item = 2321, need = 28, bags = 3, bank = 0, twinks = 0 } },
+            note = NS.L["Braucht eine Station: %s"]:format("Spinnrad"), next = NS.L["Danach: zum Lehrer, %s lernen"]:format("Fachmann"), action = { kind = "open", spell = 1 } })
+    end },
+    { key = "levelwindow-learn", view = "raider", open = function()
+        return S.level({ kind = "learn", label = NS.L["Beim Lehrer lernen"], name = "Schwerer Magiestoffballen und Rotes Magiestoffgewand", icon = {}, recipe = NS.Prof.Recipes(197)[2],
+            sub = "2g 50s · Georgio Bolero, Sturmwind", note = NS.L["Lehrer unbestätigt. Kennt er es nicht, nimm ein anderes Rezept."],
+            next = NS.L["Danach: etwa %dx %s"]:format(12, "Rotes Magiestoffgewand"), action = { kind = "way", point = { map = 1453, x = 0.5, y = 0.5 } } })
+    end },
+    { key = "levelwindow-gap", view = "raider", open = function()
+        return S.level({ kind = "gap", label = NS.L["Hier fehlt ein Rezept"], name = NS.L["Von %d bis %d gibt kein Lehrerrezept Punkte."]:format(255, 300),
+            icon = {}, action = { kind = "vendor" } })
+    end },
+    { key = "levelwindow-top", view = "raider", open = function()
+        return S.level({ kind = "top", label = NS.L["Geschafft"], name = NS.L["Höchstrang %d"]:format(300) })
+    end },
     -- the window "Fehlt dir noch" beside a merchant (F-368): packs, too dear, sold out, other currency, a long name
     { key = "merchantlist", view = "raider", open = function()
         local keep = { NS.ProfNeeds.Merchant, GetMoney }
@@ -1812,7 +1863,7 @@ S.WINDOWS = {
 local WINDOW_MODULE = {
     gearframe = "gear", weightsframe = "gear", weightspaste = "gear", talentframe = "talents", runtimer = "dungeons", routebar = "dungeons",
     questitems = "quests", queststart = "quests", targetwin = "dungeons", dungeonbar = "dungeons", dungeonmap = "dungeons",
-    charlink = "characters", orderdialog = "professions", orderlistdialog = "professions", merchantlist = "professions", auctionlist = "professions",
+    charlink = "characters", orderdialog = "professions", orderlistdialog = "professions", levelwindow = "professions", merchantlist = "professions", auctionlist = "professions",
 }
 for _, w in ipairs(S.WINDOWS) do
     w.module = WINDOW_MODULE[w.key:match("^[^-]+")] or "core"

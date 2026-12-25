@@ -249,7 +249,7 @@ FOREVER_DIRS = ('Data/', 'Collect/', 'Gear/')
 FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua', 'Raid/GroupLoot.lua', 'Raid/GroupLootWindow.lua',
                  'Raid/SoftResRound.lua', 'Raid/SoftResWatch.lua', 'UI/SoftResWindow.lua', 'UI/SoftResChanges.lua',   # F-309: the SR round reads the raid facts (Data/)
                  'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
-                 'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua'} | {
+                 'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/LevelWindow.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua'} | {
     f'UI/Pages/{p}.lua' for p in ('Gear', 'JournalParts', 'Dungeons', 'RaidJournal', 'Map', 'Professions', 'Quests', 'Talents',
                                   'MageScrolls', 'Duels', 'Tools', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharAccounts')}
 # generated data every client reads: the news after an update (F-236, D-168)

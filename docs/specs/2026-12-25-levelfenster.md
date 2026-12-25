@@ -1,6 +1,6 @@
 # Spec: Levelfenster neben dem Berufsfenster
 
-Stand: 2026-12-25 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-25 · Status: freigegeben ·
 Feature: F-376
 
 ## Ziel
@@ -138,4 +138,12 @@ entfällt der Knopf; das Rezept steht dann nur mit Symbol und Namen da, alles an
 
 ## Entscheidungen
 
-Noch keine.
+2026-12-25, Nutzer: "Passt, bauen" zu allen fünf Vorschlägen:
+1. Es geht von selbst auf, bei jedem Beruf unter dem Höchstrang; abschaltbar.
+2. Rechts neben dem Berufsfenster, verschiebbar.
+3. Knopf "Im Berufsfenster zeigen": ja, er wählt das Rezept nur aus.
+4. Das Material zählt beim Händler, solange das Fenster nicht mit dem X geschlossen wurde.
+5. Runenruten: ohne Antwort gebaut, wird ergänzt, wenn Verzauberkunst sie in Forever braucht.
+
+Beim Bauen dazugekommen (kein neuer Umfang): ein gekauftes, noch nicht benutztes Rezept steht als "Rezept benutzen" da; lehrt ein Lehrer Zwischenprodukt und Rezept,
+stehen beide in einem Besuch; am Ende des Wegs holt "Herausgenommene zurück" weggelassene Rezepte wieder.

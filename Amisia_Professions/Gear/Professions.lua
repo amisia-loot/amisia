@@ -222,6 +222,15 @@ local function tradeSkillOwn()
     return true
 end
 
+-- The skill line of the own profession whose window is open; nil for a linked one, the guild's, an NPC's, the client's overview or none.
+function Pr.OpenSkill()
+    local T = C_TradeSkillUI
+    if type(T) ~= "table" or not tradeSkillOwn() then return nil end
+    local info = call(T.GetBaseProfessionInfo)
+    local skill = type(info) == "table" and tonumber(ns.Plain(info.professionID)) or nil
+    return skill and Pr.Key(skill) and skill or nil
+end
+
 function Pr.ReadTradeSkill()
     local T = C_TradeSkillUI
     if type(T) ~= "table" or not AmisiaDB or not tradeSkillOwn() then return false end
@@ -1350,6 +1359,8 @@ ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "pro
       tip = L["Eine graue Zeile an Berufsmaterialien: der zuletzt gesehene Preis je Stück und wie alt er ist."] },
     { key = "prof.needTooltip", type = "toggle", label = L["Wofür du ein Item brauchst im Item-Tooltip"], default = true,
       tip = L["Wie viel du von einem Material brauchst und hast, und wofür: Herstellliste, Route, Gildenauftrag, Kisten und Handwerksaufträge, die du bei dir hast."] },
+    { key = "prof.levelWindow", type = "toggle", label = L["Levelfenster neben dem Berufsfenster"], default = true,
+      tip = L["Öffnest du einen Beruf unter dem Höchstrang, zeigt ein kleines Fenster daneben den nächsten Schritt: was du wie oft herstellst, was dir fehlt oder wann du zum Lehrer musst. Es stellt nichts selbst her."] },
     { key = "prof.watchChat", type = "toggle", label = L["Chatzeile bei gesuchten Rezepten"], default = true,
       tip = L["Sagt einmal im Chat, wenn jemand aus der Gilde ein Rezept lernt, das du mit der Glocke gesucht hast."] },
     { key = "prof.bopShare", type = "toggle", label = L["Gebundene Materialien mit der Gilde teilen"], default = true,

@@ -1,0 +1,458 @@
+-- The levelling window beside the client's profession window (F-376, docs/specs/2026-12-25-levelfenster.md, D-285): the one thing to do now for the
+-- open profession (Gear/LevelStep.lua out of Gear/ProfRoute.lua), its materials and what comes next. It opens and closes with an own profession
+-- that has a way and stands below its top (prof.levelWindow). It reads only the client window's edge: no hook, no button in it. A plain frame.
+-- Place and folded in settings.levelWindow ({ point, x, y, folded }); without a place it stands right of the profession window's outer tabs.
+local ADDON, ns = ...
+ns.Load(function()
+local L = ns.L
+local W, T, Pr, Route, LS = ns.W, ns.Theme, ns.Prof, ns.ProfRoute, ns.LevelStep
+local S = T.LEVELWIN
+local GREY, GREEN = T.GREY, "|cff40bf40"
+
+local LW = {}
+ns.LevelWindow = LW
+
+local F
+local open = false          -- an own trade skill is open (TRADE_SKILL_SHOW .. _CLOSE)
+local since = 0             -- when it opened
+local closed = false        -- the player closed the window by its x: it stays away until the profession window opens anew
+local shown                 -- the skill line on show
+local state                 -- what LS.State said of it
+local nameMissing = false
+local began = {}            -- skill -> the recipe one crafts from its intermediate already (LS.State's main)
+local refresh
+
+local function windowState()
+    if not (AmisiaDB and AmisiaDB.settings) then return nil end
+    if type(AmisiaDB.settings.levelWindow) ~= "table" then AmisiaDB.settings.levelWindow = {} end
+    return AmisiaDB.settings.levelWindow
+end
+
+local function vendorOn()
+    local p = AmisiaDB and AmisiaDB.settings and AmisiaDB.settings.professions
+    return type(p) == "table" and p.routeVendor and true or false
+end
+
+-- The client's window while it is on the screen.
+local function host()
+    local f = _G.ProfessionsFrame
+    return type(f) == "table" and type(f.IsShown) == "function" and f:IsShown() and f or nil
+end
+
+-- The client's overview of all professions: the same window; whether it closes the open trade skill is the client's business.
+local function overview()
+    local f = host()
+    local page = f and f.BookPage
+    return type(page) == "table" and type(page.IsShown) == "function" and page:IsShown() and true or false
+end
+
+-- How far the tabs at its right edge reach over that edge (the overview's and the professions' own), in its scale.
+local function tabsRoom(f)
+    local edge = f:GetRight()
+    local room = 0
+    local function look(tab)
+        if type(tab) ~= "table" or type(tab.IsShown) ~= "function" or not tab:IsShown() then return end
+        local r = tab:GetRight()
+        if edge and r and r > edge then room = math.max(room, r - edge) end
+    end
+    look(f.ProfessionsOverviewTab)
+    for _, tab in ipairs(type(f.rightProfessionTabs) == "table" and f.rightProfessionTabs or {}) do look(tab) end
+    return room
+end
+
+local function place()
+    local f = host()
+    if f then
+        local own, its = F:GetEffectiveScale() or 1, f:GetEffectiveScale() or 1
+        W.PlaceWindow(F, windowState(), "TOPLEFT", f, "TOPRIGHT", tabsRoom(f) * its / (own > 0 and own or 1) + S.GAP, 0)
+    else
+        W.PlaceWindow(F, windowState(), "CENTER", UIParent, "CENTER", S.FAR_X, 0)
+    end
+end
+
+function ns.ResetLevelWindowPosition()
+    local st = windowState()
+    if st then st.point, st.x, st.y = nil, nil, nil end
+    if F then place() end
+end
+
+local function itemName(id)
+    local name = Pr.ItemInfo(id)
+    if not name then nameMissing = true end
+    return name or L["lädt ..."]
+end
+
+local function run(a)
+    if not a then return end
+    if a.kind == "open" then
+        local C = _G.C_TradeSkillUI
+        if type(C) == "table" and type(C.OpenRecipe) == "function" then pcall(C.OpenRecipe, a.spell) end
+    elseif a.kind == "way" then
+        if ns.MapSetPoint then
+            local ok, why = ns.MapSetPoint(a.point, a.name or L["Zum Lehrer"])
+            if not ok and why then ns.msg(why) end
+        end
+    elseif a.kind == "shop" then
+        ns.ShowProfRoute(shown, "shop")
+    elseif a.kind == "vendor" then
+        AmisiaDB.settings.professions = type(AmisiaDB.settings.professions) == "table" and AmisiaDB.settings.professions or {}
+        AmisiaDB.settings.professions.routeVendor = true
+        ns.Fire("PROF_LISTS_CHANGED")
+    end
+end
+
+-- { word, tooltip } of the button for an action; nil where nothing can be clicked.
+local function actionText(a)
+    if not a then return nil end
+    if a.kind == "open" then
+        local C = _G.C_TradeSkillUI
+        if not (type(C) == "table" and type(C.OpenRecipe) == "function") then return nil end
+        return L["Im Berufsfenster zeigen"], L["Wählt das Rezept im Berufsfenster aus. Herstellen klickst du dort selbst."]
+    elseif a.kind == "way" then
+        if not ns.MapSetPoint then return nil end
+        return L["Wegpunkt"], L["Setzt den Wegpunkt dorthin."]
+    elseif a.kind == "shop" then
+        return L["Einkaufsliste"], L["Öffnet Berufe > Leveln mit allem, was auf dem Weg noch fehlt."]
+    elseif a.kind == "vendor" then
+        return L["Auch Händlerrezepte"], L["Der Weg nimmt dann auch Rezepte, die ein Händler verkauft. Umstellen kannst du es unter Berufe > Leveln."]
+    end
+end
+
+local function matRow(i)
+    local r = F.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, F)
+    r:SetSize(S.W - 2 * T.WINDOW_PAD, S.MAT_H)
+    r:RegisterForClicks("LeftButtonUp")
+    r.hl = r:CreateTexture(nil, "HIGHLIGHT")
+    r.hl:SetAllPoints()
+    r.hl:SetColorTexture(1, 1, 1, S.HOVER)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(S.MAT_ICON, S.MAT_ICON)
+    r.icon:SetPoint("TOPLEFT", 0, -1)
+    r.have = W.Text(r, T.FONT.text, S.HAVE_W)
+    r.have:SetJustifyH("RIGHT")
+    r.have:SetPoint("TOPRIGHT", 0, -3)
+    r.name = W.Text(r, T.FONT.text, S.W - 2 * T.WINDOW_PAD - S.MAT_ICON - S.HAVE_W - 8)
+    r.name:SetPoint("TOPLEFT", S.MAT_ICON + 4, -3)
+    r.sub = W.Text(r, T.FONT.hint, S.W - 2 * T.WINDOW_PAD - S.MAT_ICON - 4)
+    r.sub:SetPoint("TOPLEFT", S.MAT_ICON + 4, -S.MAT_SUB_Y)
+    r:SetScript("OnClick", function(self) if self.item and ns.ProfWhereMenu then ns.ProfWhereMenu(self, self.item) end end)
+    r:SetScript("OnEnter", function(self)
+        if not (self.item and GameTooltip) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        local ok = GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, self.item)
+        if not ok then GameTooltip:AddLine(itemName(self.item)) end
+        GameTooltip:AddLine(L["Klick: woher es kommt (Händler, Sammeln, Drop, Rezept)."], 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    F.rows[i] = r
+    return r
+end
+
+-- The height of a wrapped text: the client's, or what its width and line height give before it was drawn.
+local function height(fs, width, line)
+    local full = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
+    return math.max(math.ceil(fs:GetStringHeight() or 0), math.ceil(full / width) * line)
+end
+
+local function setFolded(on)
+    local st = windowState()
+    if st then st.folded = on and true or nil end
+end
+
+local function byHand()
+    closed = true
+    if shown then Route.Mark(shown, "window", false) end
+end
+
+local function build()
+    local inner = S.W - 2 * T.WINDOW_PAD
+    F = W.Window("AmisiaLevelFrame", S.W, S.H, { title = L["Beruf leveln"], strata = "HIGH", escape = false, resize = false,
+        onDragStop = function(self) W.SaveWindowPlace(self, windowState()) end })
+    F.rows = {}
+    F.bar = W.ProgressBar(F, inner)
+    F.bar:SetPoint("TOPLEFT", T.WINDOW_PAD, -S.BAR_Y)
+    F.rank = W.Text(F.bar, T.FONT.text)
+    F.rank:SetPoint("CENTER", 0, 0)
+    F.icon = F:CreateTexture(nil, "ARTWORK")
+    F.icon:SetSize(S.ICON, S.ICON)
+    F.icon:SetPoint("TOPLEFT", T.WINDOW_PAD, -S.NOW_Y)
+    F.label = W.Text(F, T.FONT.head, inner - S.TEXT_X)
+    F.name = W.Text(F, T.FONT.body, inner - S.TEXT_X, true)
+    F.sub = W.Text(F, T.FONT.text, inner - S.TEXT_X, true)
+    F.note = W.Text(F, T.FONT.text, inner, true)
+    F.next = W.Text(F, T.FONT.hint, inner, true)
+    F.act = W.Button(F, "", S.ACT_W, function() run(state and state.action) end)
+    W.Tooltip(F.act, L["Nächster Schritt"], function() return select(2, actionText(state and state.action)) or "" end)
+    F.other = W.Link(F, L["Anderes Rezept"], function()
+        if not shown then return end
+        if state and state.recipe then
+            Pr.SetRouteSkip(state.recipe.spell, true)
+        else
+            for _, r in ipairs(Pr.RouteSkipped(shown)) do Pr.SetRouteSkip(r.spell, false) end
+        end
+        ns.Fire("PROF_LISTS_CHANGED")
+    end)
+    W.Tooltip(F.other, L["Anderes Rezept"], function()
+        return state and state.recipe and L["Plant ohne dieses Rezept. Zurückholen kannst du es unter Berufe > Leveln, ganz oben."]
+            or L["Plant wieder mit allen Rezepten, die du herausgenommen hast."]
+    end)
+    F.whole = W.Link(F, L["Ganzer Weg"], function() ns.ShowProfRoute(shown, "steps") end)
+    W.FitChip(F.whole)
+    W.Tooltip(F.whole, L["Ganzer Weg"], L["Öffnet Berufe > Leveln: alle Schritte bis zum Höchstrang."])
+    F.CloseButton:HookScript("OnClick", byHand)
+    F.minBtn = W.MinButton(F, function()
+        setFolded(true)
+        F.mini:Fold()
+    end)
+    F.mini = W.MiniBar(F, "AmisiaLevelMiniBar", { title = L["Beruf leveln"],
+        moved = function(right, top)
+            F:ClearAllPoints()
+            F:SetPoint("TOPLEFT", UIParent, "TOPLEFT", right - F:GetWidth(), top - (UIParent:GetHeight() or 0))
+            W.SaveWindowPlace(F, windowState())
+        end,
+        closeTip = L["Schließt die Leiste, bis du das Berufsfenster neu öffnest. Ganz aus: Einstellungen, Berufe."],
+        back = function()
+            setFolded(false)
+            F:Show()
+        end })
+    F.mini.close:HookScript("OnClick", byHand)
+    F:HookScript("OnShow", function() F.mini:Hide() end)
+end
+
+local ACT_NONE = { top = true, level = true }
+
+-- Draws state; wait: the way is being worked out (nothing known yet); stale: a fight holds the plan back.
+local function draw(skill, wait, stale)
+    local st = state
+    local inner = S.W - 2 * T.WINDOW_PAD
+    nameMissing = false
+    F:SetTitle(L["%s leveln"]:format(Pr.Name(skill)))
+    local rank, max = Pr.Rank(skill)
+    rank, max = rank or 0, max or 0
+    F.rank:SetText(max > 0 and L["Rang %d / %d"]:format(rank, max) or L["Rang %d"]:format(rank))
+    F.bar:SetValue(max > 0 and rank / max or 0)
+    F.mini.name:SetText(L["%s leveln"]:format(Pr.Name(skill)))
+    local icon
+    if wait or not st then
+        F.label:SetText("")
+        F.name:SetText(wait == "fight" and L["Amisia rechnet nach dem Kampf."] or L["Amisia rechnet ..."])
+        F.sub:SetText("")
+    else
+        icon = st.icon
+        F.label:SetText(T.LABEL .. (st.label or "") .. "|r")
+        F.name:SetText(st.name or "")
+        F.sub:SetText(st.tone and ("|c" .. Pr.COLORS[st.tone] .. (st.sub or "") .. "|r") or (GREY .. (st.sub or "") .. "|r"))
+    end
+    local tex = icon and icon.item and icon.item > 0 and C_Item and C_Item.GetItemIconByID and ns.Plain((C_Item.GetItemIconByID(icon.item)))
+        or icon and icon.spell and C_Spell and C_Spell.GetSpellTexture and ns.Plain((C_Spell.GetSpellTexture(icon.spell)))
+    F.icon:SetTexture(tex or Pr.ICONS[Pr.Key(skill) or ""] or Pr.ICON_UNKNOWN)
+    F.mini.page:SetText((max > 0 and ("%d / %d"):format(rank, max) or tostring(rank)) .. ((st and not wait) and (" · " .. (st.label or "")) or ""))
+    -- label, name, sub beside the icon
+    local x, w = T.WINDOW_PAD + S.TEXT_X, inner - S.TEXT_X
+    local y = -S.NOW_Y
+    local function put(fs, left, width, line, gap)
+        local on = (fs:GetText() or "") ~= ""
+        fs:SetShown(on)
+        if not on then return end
+        fs:ClearAllPoints()
+        fs:SetPoint("TOPLEFT", F, "TOPLEFT", left, y)
+        y = y - height(fs, width, line) - gap
+    end
+    put(F.label, x, w, S.LINE, 1)
+    put(F.name, x, w, S.LINE, 2)
+    put(F.sub, x, w, S.LINE, 0)
+    y = math.min(y, -S.NOW_Y - S.ICON) - S.SEC
+    local n = 0
+    for i, m in ipairs(not wait and st and st.mats or {}) do
+        if i > S.MATS then break end
+        n = i
+        local r = matRow(i)
+        r.item = m.item
+        r.icon:SetTexture(C_Item and C_Item.GetItemIconByID and ns.Plain((C_Item.GetItemIconByID(m.item))) or Pr.ICON_UNKNOWN)
+        r.name:SetText(itemName(m.item))
+        r.have:SetText((m.bags >= m.need and GREEN or T.RED) .. ("%d / %d"):format(m.bags, m.need) .. "|r")
+        local more = {}
+        if m.bags < m.need then
+            if m.bank > 0 then more[1] = L["%d in der Bank"]:format(m.bank) end
+            if m.twinks > 0 then more[#more + 1] = L["Twinks: %d"]:format(m.twinks) end
+        end
+        r.sub:SetText(#more > 0 and (GREY .. table.concat(more, " · ") .. "|r") or "")
+        r.sub:SetShown(#more > 0)
+        local h = S.MAT_H + (#more > 0 and S.MAT_SUB_H or 0)
+        r:SetHeight(h)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", F, "TOPLEFT", T.WINDOW_PAD, y)
+        r:Show()
+        y = y - h
+    end
+    for i = n + 1, #F.rows do F.rows[i]:Hide() end
+    if n > 0 then y = y - S.SEC end
+    local notes = {}
+    if stale then notes[1] = GREY .. L["Rechnet nach dem Kampf weiter."] .. "|r" end
+    if not wait and st and st.note then notes[#notes + 1] = T.ORANGE .. st.note .. "|r" end
+    F.note:SetText(table.concat(notes, " "))
+    put(F.note, T.WINDOW_PAD, inner, S.LINE, S.SEC)
+    F.next:SetText(not wait and st and st.next or "")
+    put(F.next, T.WINDOW_PAD, inner, S.LINE, S.SEC)
+    -- the button that fits, then the two links
+    local word = not wait and st and actionText(st.action)
+    F.act:SetShown(word ~= nil and word ~= false)
+    if word then
+        F.act:SetText(word)
+        W.FitChip(F.act, S.ACT_W)
+        F.act:ClearAllPoints()
+        F.act:SetPoint("TOPLEFT", F, "TOPLEFT", T.WINDOW_PAD, y)
+        y = y - T.CHIP_H - S.SEC
+    end
+    local links = {}
+    local gone = not wait and st and not st.recipe and st.kind == "gap" and #Pr.RouteSkipped(skill) > 0
+    local swap = not wait and st and (st.recipe ~= nil and not ACT_NONE[st.kind] or gone)
+    F.other:SetShown(swap and true or false)
+    if swap then
+        F.other.label:SetText(gone and L["Herausgenommene zurück"] or L["Anderes Rezept"])
+        W.FitChip(F.other)
+        links[1] = F.other
+    end
+    links[#links + 1] = F.whole
+    W.Row(F, links, T.TAB_GAP, T.WINDOW_PAD - T.TAB_PAD, y)
+    y = y - T.CHIP_H - S.BOTTOM
+    F:SetHeight(-y)
+end
+
+local function hide()
+    shown, state = nil, nil
+    ns.Slices.Stop("levelwindow")
+    if F then
+        F:Hide()
+        F.mini:Hide()
+    end
+end
+
+local function show(skill)
+    if F:IsShown() or F.mini:IsShown() then return end
+    place()
+    local st = windowState()
+    if st and st.folded then F.mini:Fold() else F:Show() end
+end
+
+-- The profession whose way the window shows now, or nil: an own one with a way, below its top, the switch on, not closed by hand.
+local function wanted()
+    if not open or closed or overview() or not ns.Get("prof.levelWindow") or not Pr.Available() then return nil end
+    local skill = Pr.OpenSkill()
+    local rank, max = Pr.Rank(skill or 0)
+    if not skill or not rank or not Route.Has(skill) then return nil end
+    -- at the top already: nothing to show, not even that it is worked out; reached while the window is open it is said until that closes
+    if shown ~= skill and rank >= select(2, Route.Caps(skill, max)) then return nil end
+    return skill
+end
+
+refresh = function()
+    local skill = wanted()
+    if not skill then return hide() end
+    -- the client's list of known recipes is read half a second after the opening: a plan made before would keep to a recipe that no longer fits
+    local early = not Pr.HasSnapshot(skill) and GetTime() - since < S.READ
+    if not F then build() end
+    if shown ~= skill then
+        state = nil
+        F.mini:Hide()
+        F:Hide()
+    end
+    shown = skill
+    if early then
+        draw(skill, "calc")
+        show(skill)
+        return LW.Soon(S.READ)
+    end
+    local route, stale
+    local function work() route, stale = Route.Get(skill, vendorOn(), true) end
+    local function done()
+        if shown ~= skill or wanted() ~= skill then return LW.Soon() end
+        route, stale = Route.Get(skill, vendorOn(), true)
+        if not route then
+            state = nil
+            draw(skill, stale and "fight" or "calc")
+            return show(skill)
+        end
+        state = LS.State(skill, route, vendorOn(), began[skill])
+        began[skill] = state.main
+        if state.kind == "none" then return hide() end
+        draw(skill, nil, stale)
+        nameMissing = nameMissing or state.unnamed or false
+        show(skill)
+        Route.Mark(skill, "window", true)
+    end
+    if ns.Slices.Run("levelwindow", skill, work, done, function() return shown == skill end) then
+        done()
+    elseif not state then
+        draw(skill, "calc")
+        show(skill)
+    end
+end
+
+-- A refresh soon, never more often than every S.EVERY seconds (crafting many changes the bags with each piece).
+local due, last, seq = nil, -10, 0
+function LW.Soon(wait)
+    local now = GetTime()
+    local at = math.max(now + (wait or S.WAIT), last + S.EVERY)
+    if due and due <= at then return end
+    seq = seq + 1
+    local mine = seq   -- an earlier one takes the place of a later one still waiting
+    due = at
+    C_Timer.After(at - now, ns.Perf.Wrap("LevelWindow", function()
+        if mine ~= seq then return end
+        due, last = nil, GetTime()
+        refresh()
+    end))
+end
+local soon = LW.Soon
+local function whileOpen() if open then soon() end end
+
+-- While the client's window is there: the overview comes and goes without an event of its own, and closing the window from it tells nothing either.
+-- Only when the window itself is gone the visit is over, and one closed by its x may come again.
+local watching, book = false, false
+local function watch()
+    if not open and not host() then
+        watching, closed = false, false
+        return
+    end
+    if overview() ~= book then
+        book = not book
+        soon()
+    end
+    C_Timer.After(S.WATCH, watch)
+end
+
+ns.OnEvent("TRADE_SKILL_SHOW", function()
+    open, since = true, GetTime()
+    if not watching then
+        watching, book = true, overview()
+        C_Timer.After(S.WATCH, watch)
+    end
+    soon()
+end)
+-- Another profession closes the first and opens the next at once: hidden only when none is open a moment later.
+ns.OnEvent("TRADE_SKILL_CLOSE", function()
+    open = false
+    C_Timer.After(S.WAIT, function()
+        if open then return end
+        if not host() then closed = false end
+        began = {}
+        hide()
+    end)
+end)
+for _, event in ipairs({ "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_LIST_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }) do
+    ns.OnEvent(event, whileOpen)
+end
+ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
+    if open and nameMissing and ns.Plain(success) ~= false then soon() end
+end)
+ns.Listen("PROF_SPELL_LOADED", function() if open and nameMissing then soon() end end)
+for _, name in ipairs({ "PROF_CHANGED", "PROF_LISTS_CHANGED", "AH_PRICES", "SETTING" }) do ns.Listen(name, whileOpen) end
+
+-- tests and pictures
+function LW.Frame() return F end
+function LW.StateNow() return state end
+end)

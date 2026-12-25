@@ -8082,3 +8082,19 @@ irgendwie optisch simpler, einfacher, verständlicher zu machen für alle".) Än
   Ein leeres Buch sagt nichts (es ist nach dem Einloggen erst einen Moment später da).
 
 **Durchgesetzt durch:** `tests/test_professions_page.lua`, `tests/test_guild_orders_help.lua`, `tests/test_guild_orders_page.lua`, `tests/test_prof_review_1225.lua`, `tests/test_prof_review_1225_route.lua`.
+
+## D-285 Levelfenster: eine Sache zur Zeit, dieselbe Rechnung wie die Seite, das Berufsfenster bleibt unberührt
+
+**Datum:** 2026-12-25
+**Entscheidung:** (F-376, Spec `docs/specs/2026-12-25-levelfenster.md`; Nutzer: "baue 'n genauen Plan und durchdenke das genau mit allen eventlichen Möglichkeiten", dann "Passt, bauen".)
+- **Eine Rechnung:** das Fenster hat keinen eigenen Weg. `Gear/LevelStep.lua` liest aus dem Weg von `ProfRoute.lua` nur, was jetzt dran ist; Seite und Fenster können sich nicht widersprechen.
+- **Taschen entscheiden, nicht die Bank:** der Weg zählt die Bank mit, das Fenster sagt "Jetzt" nur für das, was in den Taschen liegt, und nennt den Rest "in der Bank".
+- **"Zuerst" nur für geplante Zwischenprodukte.** Viele Materialien ließen sich auch herstellen (Leder aus Resten); sonst stünde in Lederverarbeitung fast immer "Zuerst".
+- **Kein Eingriff ins Berufsfenster:** keine Hooks, keine Knöpfe darin, nur die rechte Kante samt Reitern wird gelesen. Der eine Knopf ruft `C_TradeSkillUI.OpenRecipe` nach einem Klick;
+  hergestellt wird nie von Amisia (wie D-277).
+- **Besuch statt Ereignis:** das Spiel schließt beim Berufswechsel kurz und zeigt die Übersicht im selben Fenster. Das X gilt darum, bis das Fenster des Spiels wirklich zu war.
+- **Händler (ändert F-368):** ein Weg zählt dort nur, wenn die Seite oder das Levelfenster ihn zeigt (`R.Mark`), nicht schon, weil ein Berufsfenster offen war.
+- **Ganze Herstellungen (ändert D-277):** der Weg rechnet mit Durchschnitten und rundet auf. Die paar Stücke mehr kommen jetzt auch aus dem eigenen Vorrat, die früheren Schritte zuerst;
+  vorher blieb "1x Zwischenprodukt" stehen, egal wie viele man hatte (Gegenprüfung 2026-12-25: 426 statt 50 Herstellungen, hätte man dem Fenster gehorcht).
+- **Kein Hin und Her:** wer aus dem Zwischenprodukt schon herstellt, bleibt dabei, solange die Taschen für ein weiteres Stück reichen, auch wenn ein Punkt ausbleibt.
+**Durchgesetzt durch:** `tests/test_level_step.lua`, `tests/test_level_step_data.lua`, `tests/test_level_step_play.lua` (spielt nach, was das Fenster sagt), `tests/test_level_window.lua`, die Layoutregeln (vier Lagen).
