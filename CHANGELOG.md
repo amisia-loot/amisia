@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.171.0](https://github.com/amisia-loot/amisia/releases/tag/v2.171.0) (2026-12-25)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.170.0...v2.171.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(professions): the professions tab is simpler, with a button "Level up" at your own professions (F-374)
 
     Your professions stand first, on the page and in the bar on the left, with how many recipes you can learn right now. A profession

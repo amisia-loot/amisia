@@ -7,8 +7,14 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.170.0",
+version="2.171.0",
 versions={
+{"2.171.0",{
+{"F-374","Berufe einfacher: weniger Reiter, eigene Berufe zuerst, Knopf \"Leveln\"","The professions tab is simpler, with a button \"Level up\" at your own professions","professions"},
+{"F-376","Levelfenster neben dem Berufsfenster","A small window beside the profession window shows your next step","professions"},
+{"F-373","Gildenaufträge: Skillpunkte zeigen, mehrere auf einmal stellen","Guild orders help you level, and the crafting list can be ordered at once","professions"},
+{"F-375","Berufe: Fehler aus der Durchsicht vom 2026-12-25","What a review of the whole module found","professions"},
+}},
 {"2.170.0",{
 {"F-370","Berufe als eigenes Modul","The professions are a module of their own","professions"},
 {"F-232","Berufs-Abklingzeiten (eigene Charaktere und Gilde)","The cooldowns show the symbols of what they are about","professions"},
@@ -33,11 +39,6 @@ versions={
 {"F-362","Raid-Check: Icons der Fläschchen, Elixiere und des Essens","The raid check shows the icons of flasks, elixirs and food","all"},
 {"F-361","Pause mit wählbarer Dauer, sichtbar für alle Raider","Choose how long a break lasts, and every raider sees the time left","all"},
 {"F-360","SR-Runde wieder geöffnet: Tausche fallen auf","Swaps show after the SR round is opened again","all"},
-}},
-{"2.167.0",{
-{"F-359","Item-Werte täglich nachprüfen","Item values are checked once a day by themselves","all"},
-{"F-358","Effekte zählen mit: Procs, Benutzen, Setboni, Verzauberungen","Procs, use effects, set bonuses and enchantments count in the planner","gear"},
-{"F-349","Questweg für jede Quest, Schritt für Schritt","The quest path knows who takes 1,200 more quests back","dungeons"},
 }},
 },
 }
