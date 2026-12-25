@@ -189,6 +189,13 @@ do
     assert(NS.PointsOf("Kimtwink").a ~= 0 and NS.PointsOf("Kim Eisherz").a + NS.PointsOf("Kimtwink").a == 245, "taken apart")
     NS.SetAlt("Kimtwink", "Kim Eisherz")
     assert(NS.PointsOf("Kim Eisherz").a == 245, "an alt set later brings its old points along")
+    -- names alike: each keeps its own, a list of alts decides at reading
+    NS.ClearAlts()
+    for i, c in ipairs({ "Mia", "Mia Sturm" }) do
+        NS.PointsKeepRaid({ id = "z" .. i, start = 5, members = { [c] = { class = "PRIEST" } }, points = { sys = "dkp", cfg = { raid = 10, time = 0 }, charges = {} } })
+    end
+    STUB.alts("Mia Anna\nMia_Sturm Bob\nKimtwink Kim_Eisherz")
+    assert(NS.PointsOf("Anna").a == 10 and NS.PointsOf("Bob").a == 10, NS.PointsOf("Anna").a .. "/" .. NS.PointsOf("Bob").a)
     -- the officer's own raider view shows what this client holds
     NS.Set("ui.view", "raider")
     assert(NS.PointsOf("Kim Eisherz").a == 245, tostring(NS.PointsOf("Kim Eisherz").a))

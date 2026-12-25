@@ -461,7 +461,8 @@ local function addCarry(p, name, pool, n, t)
     local sys = SYS_OF[pool]
     local c = sys and carry(p, sys, true)
     if not c then return end
-    local e = ns.PointsEntryOf(c.list, name)
+    -- by the exact name: "Kim" and "Kim Sturm" may be alts of two players
+    local e = c.list[name:lower()]
     if not e then
         e = { name = name, a = 0, b = 0 }
         c.list[name:lower()] = e
@@ -525,7 +526,8 @@ local function walk(sys, fn, bare)
     local base = carry(own, sys)
     if base then
         local t = tonumber(base.asOf) or 0
-        for _, e in pairs(base.list) do
+        for _, key in ipairs(ns.SortedKeys(base.list)) do
+            local e = base.list[key]
             local main = ns.MainOf(e.name) or e.name
             if sys == "epgp" then
                 fn(main, "E", e.a, { code = "S", t = t, src = "base" })
@@ -615,8 +617,17 @@ end
 local function raiderList(sys)
     local sh = ns.PointsSharedList and ns.PointsSharedList()
     if sh and sh.sys == sys then return sh.list, sh.cfg end
-    -- no list from the officers: what this client holds itself (an officer in the raider view)
-    return computed(sys), { pub = ns.Get("points.pub") and 1 or 0 }
+    -- no list from the officers: an officer in the raider view sees what this client holds; a raider's client never hears of the
+    -- costs, so there only the carry (a standing pasted once)
+    local cfg = { pub = ns.Get("points.pub") and 1 or 0 }
+    if ns.MayOfficerView() then return computed(sys), cfg end
+    local list, base = {}, carry(store(), sys)
+    for _, key in ipairs(ns.SortedKeys(base and base.list or {})) do
+        local e = base.list[key]
+        local x = slot(list, ns.MainOf(e.name) or e.name, true)
+        x.a, x.b = x.a + (tonumber(e.a) or 0), x.b + (tonumber(e.b) or 0)
+    end
+    return list, cfg
 end
 
 local function finish(e, cfg)

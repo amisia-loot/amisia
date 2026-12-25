@@ -1023,4 +1023,5 @@ L["Twinks und ihre Mains eintragen und ansehen"] = "enter and view alts and thei
 L["[Twink = Main|löschen|Name]"] = "[alt = main|clear|name]"
 L["%d Twinks"] = "%d alts"
 L["1 Twink"] = "1 alt"
+L["%s heißen mehrere: bitte mit Nachnamen."] = "Several are called %s: please add the surname."
 end)

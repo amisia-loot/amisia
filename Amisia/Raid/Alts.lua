@@ -57,12 +57,39 @@ local function without(low)
     return out, hit
 end
 
+-- A typed name as the guild roster or a saved raid spells it: any case, umlauts too, a first name alone when one character has it.
+-- nil and why when several have it; the typed name when nobody has.
+local function spelled(name)
+    local fold, hits, n = ns.Fold(name), {}, 0
+    local short = not name:find(" ", 1, true)
+    local exact
+    local function look(full)
+        if type(full) ~= "string" or full == "" then return end
+        local f = ns.Fold(full)
+        if f == fold then exact = exact or full
+        elseif short and f:match("^(%S+)") == fold and not hits[f] then
+            hits[f] = full
+            n = n + 1
+        end
+    end
+    for _, m in ipairs(ns.GuildRoster and ns.GuildRoster() or {}) do look(m.name) end
+    for _, s in ipairs(ns.Sessions()) do for full in pairs(s.members or {}) do look(full) end end
+    if exact or n == 0 then return exact or name end
+    if n > 1 then return nil, L["%s heißen mehrere: bitte mit Nachnamen."]:format(name) end
+    return (select(2, next(hits)))
+end
+
 -- Makes alt the alt of main (an earlier main is replaced). A main that is an alt itself counts for its own main; an alt that
 -- has alts is refused, so the list never holds chains. Returns the entry, or nil and why.
 function ns.SetAlt(alt, main)
     if not AmisiaDB then return nil, L["Amisia ist noch nicht geladen."] end
     alt, main = cleanName(alt), cleanName(main)
     if not alt or not main then return nil, L["Kein gültiger Name."] end
+    local why
+    alt, why = spelled(alt)
+    if not alt then return nil, why end
+    main, why = spelled(main)
+    if not main then return nil, why end
     main = ns.MainOf(main) or main
     if alt:lower() == main:lower() then return nil, L["Das ist derselbe Spieler."] end
     if #ns.AltsOf(alt) > 0 then return nil, L["%s hat selbst Twinks und kann keiner sein."]:format(alt) end

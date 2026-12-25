@@ -140,12 +140,13 @@ function ns.OtherGuildRaid(s)
 end
 
 -- The table that holds a guild's data: AmisiaDB for the guild in use (or no name), else its parked data, made when there are none.
--- By the data's owner, not the character's guild: a guildless character sees the last guild's data.
+-- For writing: the parked data count as used now. By the data's owner, not the character's guild: a guildless character sees the last guild's data.
 function ns.GuildDataOf(guild)
     local d = root()
     if not d then return nil end
     if type(guild) ~= "string" or guild == "" or not d.cur or guild == d.cur then return AmisiaDB end
-    d.parked[guild] = d.parked[guild] or { at = time(), data = {} }
+    d.parked[guild] = d.parked[guild] or { data = {} }
+    d.parked[guild].at = time()
     return d.parked[guild].data
 end
 

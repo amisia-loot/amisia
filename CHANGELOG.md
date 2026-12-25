@@ -16,7 +16,7 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
     The page Export, its reminder after a raid, the texts for the website and the fields to paste its lists in are removed, and with
     them the guild wish list that could only come from there; "Who needs this?" still shows what raiders wish for. Your raids, awards,
     loot priority, points and alts stay. DKP and EPGP are counted by Amisia alone: a raid too old for the archive leaves its points as
-    a carry-over, and officers choose whether raiders see all standings. Officers set alts with /amisia alts <alt> = <main>.
+    a carry-over (deleting a raid by hand takes its points away), and officers choose whether raiders see all standings. Officers set alts with /amisia alts <alt> = <main>.
 
 ## [v2.169.0](https://github.com/amisia-loot/amisia/releases/tag/v2.169.0) (2026-12-24)
 

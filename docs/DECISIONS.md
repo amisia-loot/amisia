@@ -8023,6 +8023,7 @@ hatte ("Nur die Webseite").
 - **Grenze:** Korrekturen und Übertrag stehen nur beim Offizier, der sie gemacht hat; früher führte die Seite die Stände mehrerer Offiziere zusammen. Die Punkte führt darum am besten einer.
 - **Nichts geht verloren** (Migration 14): ein eingefügter Punktestand wird zum Übertrag, eine eingefügte Loot-Prio zu eigenen Einträgen, die Twink-Liste bleibt, auch in den geparkten Daten
   anderer Gilden. "Raids aufbewahren" wächst auf die Zahl der Raids, die Offiziere bisher über die Grenze hinaus behielten.
+  Geparkte Daten einer Gilde verfallen wie bisher nach 180 Tagen (D-258). Ein Raid ohne Gildennamen (vor F-355) zählt nach dem Archiv nur noch für die Gilde, in der er herausfiel.
 - **"Raider sehen alle Stände"** (`points.pub`) ist eine Einstellung der Offiziere, das sagte vorher die Seite. Der Verfall (Decay) lag ganz auf der Seite und entfällt.
 - **Unverändert:** softres.it, der Discord-Text, die Anwesenheits-CSV und der Aufstellungsblock `#AMISIA-RAID`, den Amisia selbst schreibt und liest.
 **Durchgesetzt durch:** `tests/test_migrate_site.lua`, `tests/test_points.lua`, `tests/test_alts.lua`, `tools/tests/test_contracts.py::test_paste_in_blocks`.

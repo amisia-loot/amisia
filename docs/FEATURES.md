@@ -1941,7 +1941,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn du als Offizier unter Einstellungen, Punkte (DKP/EPGP) "DKP" wählst und einen Raid aufnimmst, dann zeigt die Seite Punkte den Stand jedes Spielers; ein Klick auf einen Namen zeigt, woraus er besteht.
-- Prüfung: Wenn du `/amisia punkte` eingibst, dann nennt der Chat deinen Punktestand; flüstert dir ein Raider von einem verbundenen Realm `!dkp`, dann antwortet Amisia ihm mit seinen Punkten.
+- Prüfung: Wenn du `/amisia punkte` eingibst, dann öffnet sich die Seite Punkte, `/amisia punkte <Name>` nennt den Stand im Chat; flüstert dir ein Raider von einem verbundenen Realm `!dkp`, dann antwortet Amisia ihm mit seinen Punkten.
 - Prüfung: Wenn du als Offizier auf der Seite Punkte oben rechts "Punkte entfernen" klickst, dann fragt ein Fenster "Punktestand entfernen?"; "Abbrechen" ändert nichts, "Entfernen" löscht Korrekturen und Übertrag, die gespeicherten Raids zählen weiter.
 - Prüfung: Wenn du als Offizier `/amisia korrektur <Name> +10 <Grund>` eingibst, dann steht die Korrektur auf der Seite Punkte.
 - Prüfung: Wenn ein Raid mit Punkten läuft und ein Item verteilt wird, dann bieten die Raider (offen oder verdeckt) bzw. würfeln nach PR, und ein laufender Raid behält sein System, auch wenn du das Lootsystem umstellst.
@@ -1970,7 +1970,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Braucht: Gruppe
 - Prüfung: Wenn du als Plündermeister (Master Loot, Offiziersansicht) mit Regel "Qualität bis Selten -> Entzaubern" die erste Leiche des Raids öffnest, dann sagt dein Chat einmal "Lootregeln aktiv: 1 (Pause: /amisia regeln pause)", eine Sekunde später bekommt der Entzauberer das grüne Item, die Seite Vergaben zeigt "zum Entzaubern" mit Notiz "Regel: Qualität bis Selten -> Entzaubern", und im Raidchat steht "Amisia-Regeln: [Item] zum Entzaubern (Name)."
-- Prüfung: Wenn ein Item reserviert ist (oder eine Loot-Prio, einen Gildenwunsch oder eine Upgrade-Antwort hat), dann fasst keine Regel es an, und es steht in der normalen Ansage. Gilt im Modus Automatisch eine Regel "[Episches Item] -> Spieler", dann nennt die Ansage dieses Item nicht, und die Zeile "Amisia-Regeln: ..." sagt, wer es bekam.
+- Prüfung: Wenn ein Item reserviert ist (oder eine Loot-Prio oder eine Upgrade-Antwort hat), dann fasst keine Regel es an, und es steht in der normalen Ansage. Gilt im Modus Automatisch eine Regel "[Episches Item] -> Spieler", dann nennt die Ansage dieses Item nicht, und die Zeile "Amisia-Regeln: ..." sagt, wer es bekam.
 - Prüfung: Wenn der Entzauberer zu weit weg ist, dann bleibt das Item liegen und dein Chat sagt "Name ist kein Kandidat für [Item]. Das Item bleibt liegen." (oder, wenn das Item nicht ankommt, "[Item] an Name ist nicht bestätigt ..."); im Raidchat steht nur, was angekommen ist.
 - Prüfung: Wenn du unter Lootregeln den Modus "Ein Klick" wählst und eine Leiche öffnest, dann steht neben dem Lootfenster die Leiste "Lootregeln: 2 Items nach Regeln verteilen" mit dem Knopf "Verteilen"; erst der Klick gibt die Items aus. Im Modus Automatisch zeigt die Leiste nur, was verteilt wurde ("Verteilt: ...").
 - Prüfung: Wenn du eine Leiche direkt nach einem Bosskill noch in der Kampfsperre öffnest, dann sagt der Chat "Lootregeln warten bis nach dem Kampf (Kampfsperre)." und verteilt, sobald die Sperre endet, solange das Lootfenster offen ist.

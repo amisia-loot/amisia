@@ -40,6 +40,20 @@ refused("Bob", "", "Kein gültiger Name")
 refused("Neu", "Anna (Tank)", "Kein gültiger Name")   -- the shared points list takes no such name
 refused("Neu", "Bob = Anna", "Kein gültiger Name")
 assert(NS.AltsInfo().n == 3 and fired == 3)
+-- the roster's and the raids' spelling: case and umlauts, a first name alone only when one has it
+do
+    local roster = NS.GuildRoster
+    NS.GuildRoster = function() return { { name = "Ängus Fels" }, { name = "Mia Sturm" }, { name = "Mia Öl" }, { name = "Dora" }, { name = "Dora Stein" } } end
+    local e = NS.SetAlt("dora stein", "ängus")
+    assert(e and e.alt == "Dora Stein" and e.main == "Ängus Fels", e and (e.alt .. "/" .. e.main))
+    NS.ClearAlt("Dora Stein")
+    refused("Mia", "Anna", "heißen mehrere")
+    refused("Neu", "mia", "heißen mehrere")
+    assert(NS.SetAlt("Dora", "Anna").alt == "Dora", "the exact name first")
+    NS.ClearAlt("Dora")
+    NS.GuildRoster = roster
+    fired = 3
+end
 -- a main that is an alt counts for its own main: no chains; another main replaces the first
 assert(NS.SetAlt("Neu", "Bob").main == "Anna")
 assert(NS.SetAlt("Neu", "Chorf").main == "Chorf" and NS.MainOf("Neu") == "Chorf" and NS.AltsInfo().n == 4)

@@ -26,7 +26,7 @@ assert(db.settings.record.keepSessions == 80, "73 raids stay: " .. tostring(db.s
 assert(db.settings.points.pub == true, "shown to all as before")
 assert(db.points.site == nil and db.points.base.dkp.list.anna.a == 50 and db.points.base.dkp.raids["1-533"] and db.points.base.ids.aaaaaaaaaaaa)
 assert(db.prio.site == nil and db.prio.edits[1].prio[1].name == "Anna" and db.prio.edits[1].by == "Vuloo", "taken over")
-assert(db.prio.edits[2].prio[1].name == "Chorf" and db.prio.edits[3] == nil, "the newer own entry stays, a cleared one does not come back")
+assert(db.prio.edits[2].prio[1].name == "Chorf" and #db.prio.edits[3].prio == 0, "the newer own entry stays")
 assert(db.prio.edits[4] and #db.prio.edits[4].prio == 0, "a cleared one still hides the raid's older entry")
 assert(#db.alts.list == 1)
 local b = db.guildData.parked.B.data

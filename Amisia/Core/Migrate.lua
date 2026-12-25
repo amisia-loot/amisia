@@ -157,12 +157,11 @@ local function siteData(d)
     local prio = d.prio
     local list = type(prio) == "table" and type(prio.site) == "table" and prio.site.list
     if type(list) == "table" then
-        local shared = type(prio.shared) == "table" and type(prio.shared.list) == "table" and prio.shared.list or {}
         prio.edits = type(prio.edits) == "table" and prio.edits or {}
         for id, e in pairs(list) do
             local own = prio.edits[id]
-            -- a cleared item stays only where it hides an entry of the raid's list
-            if type(e) == "table" and type(e.prio) == "table" and (#e.prio > 0 or (e.note or "") ~= "" or shared[id])
+            -- a cleared item stays as an empty own entry: it hides an older one of the raid's list
+            if type(e) == "table" and type(e.prio) == "table"
                 and (type(own) ~= "table" or (tonumber(own.at) or 0) <= (tonumber(e.at) or 0)) then
                 prio.edits[id] = { at = tonumber(e.at) or 0, by = prio.site.by, note = e.note or "", prio = e.prio }
             end
