@@ -1274,7 +1274,8 @@ end
 local PROF_FUNCTIONS = {
     "GetProfessions", "GetProfessionInfo", "C_TradeSkillUI.GetRecipeSchematic", "C_TradeSkillUI.GetRecipeInfo",
     "C_TradeSkillUI.GetBaseProfessionInfo", "C_TradeSkillUI.IsTradeSkillLinked", "C_TradeSkillUI.IsTradeSkillGuild",
-    "C_TradeSkillUI.IsNPCCrafting", "C_TradeSkillUI.OpenRecipe", "C_Spell.GetSpellName", "C_Spell.GetSpellDescription", "C_CurrencyInfo.GetCurrencyInfo",
+    "C_TradeSkillUI.IsNPCCrafting", "C_TradeSkillUI.OpenRecipe", "C_TradeSkillUI.CraftRecipe",
+    "C_TradeSkillUI.GetRemainingRecasts", "C_TradeSkillUI.GetRecipeRequirements", "C_Spell.GetSpellName", "C_Spell.GetSpellDescription", "C_CurrencyInfo.GetCurrencyInfo",
 }
 ST.PROF_FUNCTIONS = PROF_FUNCTIONS
 local PROF_RECIPE = 2663      -- Copper Bracers, a trainer recipe of blacksmithing

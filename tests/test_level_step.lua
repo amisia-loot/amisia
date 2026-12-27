@@ -30,7 +30,7 @@ s = now()
 assert(s.kind == "part" and s.label == "Zuerst" and has(s.name, "2 von etwa"), s.name)
 bags[2589] = 400
 s = now()
-assert(s.kind == "craft" and s.pre and s.label == "Zuerst" and has(s.name, "x Leinenstoffballen") and s.action.kind == "open" and s.action.spell == 2963, s.name)
+assert(s.kind == "craft" and s.pre and s.label == "Zuerst" and has(s.name, "x Leinenstoffballen") and s.action.kind == "craft" and s.action.spell == 2963, s.name)
 -- with the bolts in the bags the shirt itself, its colour and how far it goes
 bags[2996], bags[2589] = 400, nil
 Pr.SetRouteSkip(2963, true)   -- (the bolt itself would give the points cheaper here)
@@ -38,6 +38,48 @@ s = now()
 assert(s.kind == "craft" and not s.pre and s.label == "Jetzt" and has(s.name, "noch etwa") and has(s.name, "Leinenhemd") and s.action.spell == 2393, s.name)
 assert(s.tone == "orange" and has(s.sub, "sicher ein Skillpunkt") and has(s.sub, "bis Rang"), s.sub)
 assert(has(s.next, "Danach: "), s.next)
+-- how many one click crafts (F-379): an orange recipe exactly to the rank, never more than the bags hold or the step plans; an intermediate in full
+assert(s.to > rank and LS.Crafts(s) >= s.to - rank and LS.Crafts(s) <= s.times, ("%d of %d"):format(LS.Crafts(s), s.to - rank))
+assert(LS.Crafts({ parts = {}, times = 99, skill = SKILL, to = rank + 9, recipe = { yellow = 60, grey = 80 } }) == 9, "every craft a point")
+local bolts = 0
+for _, p in ipairs(s.parts) do if p.item == 2996 then bolts = p.n end end
+bags[2996] = 3 * bolts + (bolts > 1 and 1 or 0)
+assert(LS.Crafts(s) == 3, "the bags hold three")
+bags[2996] = 0
+assert(LS.Crafts(s) == 0)
+bags[2996] = 400
+rank = s.to
+assert(LS.Crafts(s) == 0, "the rank reached meanwhile")
+rank = 1
+assert(LS.Crafts({ parts = s.parts, times = 7, skill = SKILL }) == 7 and LS.Crafts(nil) == 0 and LS.Crafts({ kind = "trainer" }) == 0)
+-- a recipe that seldom gives a point: a longer series than the points missing, wasted in at most one of ten
+do
+    local keep = R.Chance
+    R.Chance = function() return 0.25 end
+    local n = LS.Crafts({ parts = {}, times = 200, skill = SKILL, to = rank + 10, recipe = s.recipe })
+    math.randomseed(11)
+    local over = 0
+    for _ = 1, 4000 do
+        local points = 0
+        for _ = 1, n - 1 do if math.random() < 0.25 then points = points + 1 end end
+        if points >= 10 then over = over + 1 end
+    end
+    assert(n > 20 and n < 40 and over / 4000 <= LS.WASTE + 0.02 and over > 0, n .. " crafts, wasted " .. over)
+    -- a series that can be ended at the rank is long enough for it in nearly every case, whatever the step plans
+    local sure = LS.Crafts({ parts = {}, times = 40, skill = SKILL, to = rank + 10, recipe = s.recipe }, true)
+    assert(sure == 40, "without materials no more than planned")
+    bags[2589] = 1000
+    sure = LS.Crafts({ parts = { { item = 2589, n = 1 } }, times = 40, skill = SKILL, to = rank + 10, recipe = s.recipe }, true)
+    local reached = 0
+    for _ = 1, 4000 do
+        local points = 0
+        for _ = 1, sure do if math.random() < 0.25 then points = points + 1 end end
+        if points >= 10 then reached = reached + 1 end
+    end
+    assert(sure > 50 and sure < 75 and reached / 4000 >= LS.SURE - 0.02, sure .. " crafts, reached " .. reached)
+    bags[2589] = nil
+    R.Chance = keep
+end
 Pr.SetRouteSkip(2963, false)
 -- a recipe a trainer still teaches: where, for how much
 rank, bags[2589] = 47, 400

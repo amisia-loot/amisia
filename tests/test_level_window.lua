@@ -1,17 +1,26 @@
+--[[preload
+-- the world's frame, as the client has it before the addons load
+WORLD = {}
+WorldFrame = CreateFrame("Frame", "WorldFrame")
+WorldFrame.HookScript = function(_, script, fn) if script == "OnMouseDown" then WORLD[#WORLD + 1] = fn end end
+]]
 -- The levelling window beside the profession window (UI/LevelWindow.lua, F-376): it opens with an own profession that has a way, right of the client
 -- window's outer tabs, follows the rank and the bags, goes with the window, the client's overview, a profession without a way, somebody else's window
--- and the switch; its x keeps it away until the profession window opens anew; place and folded are kept; the button only shows the recipe.
+-- and the switch; its x keeps it away until the profession window opens anew; place and folded are kept; the button crafts one series per click (F-379).
 local function has(text, part) return type(text) == "string" and text:find(part, 1, true) ~= nil end
 dofile(ADDON_DIR .. "/../tests/route_fixture.lua")
 local LW, R, Pr = NS.LevelWindow, NS.ProfRoute, NS.Prof
 local me = NS.UnitFullName("player")
 local ranks, open, linked, opened = { [197] = { 1, 75 }, [182] = { 1, 75 } }, 0, false, {}
+local crafted, recasts, casting, anvil = {}, 0, false, true
 GetProfessions = function() return 1, 2 end
 GetProfessionInfo = function(i) local s = i == 1 and 197 or 182 return "x", 1, ranks[s][1], ranks[s][2], 0, 0, s end
 C_TradeSkillUI = { GetBaseProfessionInfo = function() return { professionID = open, skillLevel = 1, maxSkillLevel = 75 } end,
     IsTradeSkillLinked = function() return linked end, GetAllRecipeIDs = function() return { 2963, 2393 } end,
     GetRecipeInfo = function(id) return { recipeID = id, learned = true } end, OpenRecipe = function(id) opened[#opened + 1] = id end,
-    CraftRecipe = function() error("Amisia never crafts") end }
+    CraftRecipe = function(id, n) crafted[#crafted + 1] = { id, n } end, GetRemainingRecasts = function() return recasts end,
+    GetRecipeRequirements = function() return { { name = "Amboss", met = anvil, type = 0 } } end }
+UnitCastingInfo = function() if casting then return "x", "x", 1, 0, 0, true, "id", false, 1 end end
 local bags = {}
 C_Item.GetItemCount = function(item) return bags[item] or 0 end
 STUB.item(2589, "Leinenstoff", 1)
@@ -49,9 +58,144 @@ assert(F.rows[1]:IsShown() and has(F.rows[1].name:GetText(), "Leinenstoff") and 
 bags[2589], bags[2320] = 500, 500
 STUB.fire("BAG_UPDATE_DELAYED")
 STUB.tick(1)
-assert(has(F.label:GetText(), "Zuerst") and F.act:IsShown() and F.act:GetText() == "Im Berufsfenster zeigen", F.label:GetText())
+assert(has(F.label:GetText(), "Zuerst") and F.act:IsShown() and has(F.act:GetText(), " herstellen") and F.act:IsEnabled(), F.act:GetText())
+-- nothing is crafted before the click; the click crafts the whole series, its number is the button's
+assert(#crafted == 0, "crafted by itself")
+local many = NS.LevelStep.Crafts(LW.StateNow())
+assert(many > 1 and F.act:GetText() == many .. " herstellen", F.act:GetText())
 F.act:Click()
-assert(#opened == 1 and opened[1] == 2963, "the recipe chosen")
+assert(#opened == 0 and #crafted == 1 and crafted[1][1] == 2963 and crafted[1][2] == many, "one series")
+F.act:Click()
+assert(#crafted == 1, "a second click at once starts nothing")
+casting, recasts = true, many - 1
+STUB.fire("TRADE_SKILL_CRAFT_BEGIN", 2963)
+STUB.tick(0.5)
+assert(F.act:GetText() == "Stellt her, noch " .. many and not F.act:IsEnabled(), F.act:GetText())
+casting, recasts = true, 1
+STUB.tick(0.6)
+STUB.tick(0.6)
+assert(F.act:GetText() == "Stellt her, noch 2", F.act:GetText())
+-- between two pieces it stays; the end of the series gives the button back, with no click of its own nothing goes on
+casting = false
+STUB.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+STUB.tick(0.4)
+assert(not F.act:IsEnabled(), "still crafting")
+recasts = 0
+STUB.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+STUB.tick(0.5)
+assert(F.act:IsEnabled() and has(F.act:GetText(), " herstellen") and #crafted == 1, F.act:GetText())
+-- the end nobody told of
+casting = true
+STUB.tick(0.6)
+STUB.tick(0.6)
+assert(not F.act:IsEnabled())
+casting = false
+for _ = 1, 5 do STUB.tick(0.6) end
+assert(F.act:IsEnabled(), "given back by itself")
+-- no anvil near: said, nothing to click; there again once one stands at it, without an event
+anvil = false
+for _ = 1, 3 do STUB.tick(0.6) end
+assert(has(F.note:GetText(), "Dir fehlt noch: Amboss") and not F.act:IsEnabled(), F.note:GetText())
+anvil = true
+for _ = 1, 3 do STUB.tick(0.6) end
+assert(F.act:IsEnabled() and not has(F.note:GetText(), "Amboss"))
+-- not in a fight; fewer pieces in the bags than a moment ago: as many as are there
+_G.InCombatLockdown = function() return true end
+F.act:Click()
+assert(#crafted == 1, "in a fight")
+_G.InCombatLockdown = function() return false end
+bags[2589] = 6
+F.act:Click()
+assert(#crafted == 2 and crafted[2][2] == 3, "counted at the click: " .. crafted[2][2])
+bags[2589] = 500
+STUB.fire("PLAYER_STARTED_MOVING")
+for _ = 1, 3 do STUB.tick(0.6) end
+-- a click into the world goes on, but only after the button, never while something is cast, and no more once one moved, fought or switched it off
+local function world(button) for _, fn in ipairs(WORLD) do fn(WorldFrame, button or "LeftButton") end end
+world()
+assert(#crafted == 2 and not F.note:IsShown(), "not before the button")
+F.act:Click()
+assert(#crafted == 3)
+world()
+assert(#crafted == 3, "still crafting")
+STUB.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+world()
+assert(#crafted == 3, "the step on show is still the last one")
+STUB.tick(0.5)
+assert(has(F.note:GetText(), "Klick in die Spielwelt"), F.note:GetText())
+world("RightButton")
+assert(#crafted == 3, "the right button turns the camera")
+world()
+assert(#crafted == 4, "it goes on")
+STUB.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+STUB.tick(0.5)
+NS.Set("prof.levelGo", false)
+world()
+assert(#crafted == 4, "switched off")
+NS.Set("prof.levelGo", true)
+STUB.fire("UNIT_SPELLCAST_INTERRUPTED", "target")
+world()
+assert(#crafted == 5, "somebody else's cast")
+for _, event in ipairs({ "PLAYER_STARTED_MOVING", "PLAYER_REGEN_DISABLED", "UNIT_SPELLCAST_INTERRUPTED" }) do
+    STUB.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+    STUB.tick(0.5)
+    local n = #crafted
+    if n > 5 then world() end
+    STUB.fire(event, "player")
+    STUB.tick(0.5)
+    n = #crafted
+    world()
+    assert(#crafted == n and not F.note:IsShown(), event)
+    for _ = 1, 3 do STUB.tick(0.6) end
+    F.act:Click()
+    assert(#crafted == n + 1)
+end
+STUB.fire("PLAYER_STARTED_MOVING")
+STUB.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+STUB.tick(0.5)
+-- where the client can end a series, it is longer and ended at the rank; a client that refuses is asked once
+do
+    local C, LS = C_TradeSkillUI, NS.LevelStep
+    local keep, stops, refuse = LS.State, 0, false
+    C.StopRecipeRepeat = function() stops = stops + 1 if not refuse then recasts = 0 end end
+    LS.State = function(...)
+        local s = keep(...)
+        s.recipe = { spell = 2963, item = 2996, yellow = 0, grey = 100 }
+        s.kind, s.to, s.times, s.parts, s.action = "craft", ranks[197][1] + 3, 4, { { item = 2589, n = 1 } }, { kind = "craft", spell = 2963 }
+        return s
+    end
+    local function series()
+        STUB.fire("BAG_UPDATE_DELAYED")
+        for _ = 1, 3 do STUB.tick(0.6) end
+        local n = #crafted
+        F.act:Click()
+        assert(#crafted == n + 1, "a series")
+        recasts = crafted[n + 1][2] - 1
+        for _ = 1, 3 do
+            ranks[197][1] = ranks[197][1] + 1
+            STUB.fire("SKILL_LINES_CHANGED")
+            STUB.tick(0.2)
+        end
+        local many = crafted[n + 1][2]
+        recasts = 0
+        STUB.fire("UPDATE_TRADESKILL_CAST_STOPPED", false)
+        STUB.tick(0.5)
+        return many
+    end
+    local long = series()
+    assert(stops == 1, "ended at the rank: " .. stops)
+    assert(long > 3, "long enough for bad luck: " .. long)
+    ranks[197][1], refuse = 1, true
+    series()
+    assert(stops == 2, "tried again: " .. stops)
+    ranks[197][1] = 1
+    local short = series()
+    assert(stops == 2 and short < long, "refused once: short series, no more asking " .. short .. " " .. long)
+    LS.State, C.StopRecipeRepeat = keep, nil
+    ranks[197][1] = 1
+    STUB.fire("SKILL_LINES_CHANGED")
+    for _ = 1, 3 do STUB.tick(0.6) end
+end
 -- many changes at once: at most every third of a second
 local runs, get = 0, R.Get
 R.Get = function(...) runs = runs + 1 return get(...) end

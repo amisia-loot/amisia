@@ -828,7 +828,10 @@ function S.level(state)
     S.ownProfs(true)
     local T, keep, open = C_TradeSkillUI, NS.LevelStep.State, NS.ProfTour.Open
     NS.ProfTour.Open = function() return state.shop and 2 or 0 end
-    C_TradeSkillUI = { GetBaseProfessionInfo = function() return { professionID = 197 } end, OpenRecipe = function() end }
+    C_TradeSkillUI = { GetBaseProfessionInfo = function() return { professionID = 197 } end, OpenRecipe = function() end,
+        CraftRecipe = function() end, GetRemainingRecasts = function() return state.busy or 0 end, GetRecipeRequirements = function() return {} end }
+    local cast = UnitCastingInfo
+    UnitCastingInfo = function() if state.busy then return "x", "x", 1, 0, 0, true, "id", false, 1 end end
     NS.LevelStep.State = function() return state end
     local me = NS.UnitFullName("player")
     AmisiaDB.prof = AmisiaDB.prof or {}
@@ -851,6 +854,7 @@ function S.level(state)
         STUB.tick(1)
     end
     C_TradeSkillUI, NS.LevelStep.State, NS.ProfTour.Open = T, keep, open
+    UnitCastingInfo = cast
     S.ownProfs(false)
     return AmisiaLevelFrame
 end
@@ -1441,7 +1445,7 @@ S.WINDOWS = {
             sub = NS.L["oft ein Skillpunkt"] .. " · " .. NS.L["bis Rang %d"]:format(150), tone = "yellow", icon = { item = 2320 }, recipe = NS.Prof.Recipes(197)[2],
             mats = { { item = 2320, need = 14, bags = 20, bank = 0, twinks = 0 }, { item = 14047, need = 140, bags = 12, bank = 60, twinks = 240 },
                 { item = 2321, need = 28, bags = 3, bank = 0, twinks = 0 } },
-            note = NS.L["Braucht eine Station: %s"]:format("Spinnrad"), next = NS.L["Danach: zum Lehrer, %s lernen"]:format("Fachmann"), action = { kind = "open", spell = 1 } })
+            note = NS.L["Braucht eine Station: %s"]:format("Spinnrad"), next = NS.L["Danach: zum Lehrer, %s lernen"]:format("Fachmann"), action = { kind = "craft", spell = 1 }, times = 14, parts = {} })
     end },
     { key = "levelwindow-learn", view = "raider", open = function()
         return S.level({ kind = "learn", label = NS.L["Beim Lehrer lernen"], name = "Schwerer Magiestoffballen und Rotes Magiestoffgewand", icon = {}, recipe = NS.Prof.Recipes(197)[2],
@@ -1464,7 +1468,7 @@ S.WINDOWS = {
     { key = "levelwindow-shop", view = "raider", open = function()
         return S.level({ kind = "craft", label = NS.L["Jetzt"], name = NS.L["noch etwa %dx %s"]:format(5, "Leinentasche"), sub = NS.L["bis Rang %d"]:format(50), tone = "green",
             icon = { item = 2320 }, recipe = NS.Prof.Recipes(197)[2], mats = { { item = 2320, need = 5, bags = 20, bank = 0, twinks = 0 } }, shop = true,
-            next = NS.L["Danach: geschafft, Höchstrang %d"]:format(300), action = { kind = "open", spell = 1 } })
+            next = NS.L["Danach: geschafft, Höchstrang %d"]:format(300), action = { kind = "craft", spell = 1 }, times = 5, parts = {}, busy = 4 })
     end },
     { key = "levelwindow-top", view = "raider", open = function()
         return S.level({ kind = "top", label = NS.L["Geschafft"], name = NS.L["Höchstrang %d"]:format(300) })

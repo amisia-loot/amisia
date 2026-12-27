@@ -38,6 +38,7 @@ R.TIER_NAMES = { L["Lehrling"], L["Geselle"], L["Experte"], L["Fachmann"] }
 R.EST_FACTOR, R.EST_MIN, R.EST_NONE, R.CRAFT_PENALTY, R.MIN_CHANCE = 4, 20, 2000, 30, 0.25
 R.GONE = 3                 -- times its estimate counts a material that was not on offer at a look of the last days
 R.SWITCH, R.OWN, R.LOOKS = 100, 1 / R.EST_FACTOR, 12
+R.FAR, R.VENDORS = 2, 6    -- FAR: times its price counts a material only vendors of the other continent sell (F-380); VENDORS: so many the data names at most
 
 local ENCHANTING, MINING = 333, 186
 local BAGS_CHARS, BAGS_ITEMS = 40, 1500
@@ -244,9 +245,18 @@ end
 
 -- What a material costs that the route does not make: the vendor price, else its sell estimate or smelting it; second value: whether nothing but
 -- making it in the profession itself gives a worth (then the route makes it where it can).
-local function boughtWorth(item, skill)
-    local price = R.Price(item)
-    if price then return price, false end
+-- me: the player's place, nil: unknown (then no vendor is far).
+local function boughtWorth(item, skill, me)
+    local price, vendors = R.Price(item)
+    if price then
+        -- a full list of vendors may only lack the near ones
+        if me and me.cont and #vendors > 0 and #vendors < R.VENDORS then
+            local near, distance = false, ns.Map and ns.Map.Distance
+            for _, npc in ipairs(vendors) do near = near or not npc.point or distance == nil or distance(npc.point, me) ~= nil end
+            if not near then price = price * R.FAR end
+        end
+        return price, false
+    end
     local out = sellEstimate(item)
     if skill ~= MINING and #(makersOf(MINING)[item] or {}) > 0 then
         local smelted = R.Worth(item, MINING)
@@ -371,6 +381,7 @@ end
 local function prepare(skill, o)
     local list, noReagents = {}, {}
     local S = ns.ProfStatus
+    local me = ns.Map and ns.Map.PlayerPosition and ns.Map.PlayerPosition() or nil
     for _, r in ipairs(Pr.Recipes(skill)) do
         if not R.Cooldown(r.spell) and not (o.skip and o.skip[r.spell]) and not (S and S.Later(r) == 1) then
             local known = o.known(r) or isAuto(r)
@@ -390,7 +401,7 @@ local function prepare(skill, o)
                     local sum = 0
                     for _, g in ipairs(reagents) do
                         local price = R.Price(g[1])
-                        local worth, only = boughtWorth(g[1], skill)
+                        local worth, only = boughtWorth(g[1], skill, me)
                         local p = { item = g[1], n = g[2], price = price, worth = worth, only = only }
                         if not price then p.market, p.marketAge = R.Market(g[1]) end
                         e.parts[#e.parts + 1] = p
@@ -430,7 +441,7 @@ end
 
 -- One craft of e at a rank: the expected points (pts), the cost measure per point (pp, without one-time costs), the real vendor copper, the
 -- pieces without a vendor price, the intermediate used ({ e, k = crafts per main craft, part }) and its one-time cost still to pay (preOnce).
--- share(item): the part of a material the own bags cover (0 to 1); those pieces count OWN of their worth, and an intermediate the
+-- share(item, rank): the part of a material the own bags cover (0 to 1); those pieces count OWN of their worth, and an intermediate the
 -- bags cover whole is not crafted.
 -- want: nil decides whether the intermediate is made; in a kept plan the spell that makes it, false for none (another price or stock changes the
 -- costs, not the plan). latent: where nothing else is made, the maker that joins once the bags
@@ -447,13 +458,13 @@ local function evaluate(e, rank, tier, share, want)
     local function made(m)
         local sum = 0
         for _, q in ipairs(m.parts) do
-            local own = share(q.item)
+            local own = share(q.item, rank)
             sum = sum + q.n * q.worth * (1 - own + own * R.OWN)
         end
         return sum / math.max(1, m.r.count)
     end
     local function add(p, n)
-        local own = share(p.item)
+        local own = share(p.item, rank)
         worth = worth + n * p.worth * (1 - own + own * R.OWN)
         local price = p.price or p.market
         if price then priced = priced + n * price else unpriced = unpriced + n end
@@ -471,7 +482,7 @@ local function evaluate(e, rank, tier, share, want)
                 end
             end
             -- held whole it needs no craft: the next part may have its own maker
-            if maker and share(p.item) >= 1 then latent, maker = latent or maker, nil end
+            if maker and share(p.item, rank) >= 1 then latent, maker = latent or maker, nil end
         end
         if maker then
             local k = p.n / math.max(1, maker.r.count)
@@ -770,25 +781,36 @@ function R.Compute(skill, o)
     end
     local share
     if o.stock then
-        -- what one recipe would take over all its ranks on the way (the largest of them), an intermediate by its base reagents too
-        local use = {}
+        -- what one recipe would take over its ranks (the largest of them), an intermediate by its base reagents too. Up to the next trainer it is measured by
+        -- itself (F-380): what is enough until there counts as enough, though the recipe would go on giving points behind it.
+        local near, all, use = {}, {}, nil
         local function count(item, n) use[item] = math.max(use[item] or 0, n) end
-        for _, e in ipairs(list) do
-            local crafts = 0
-            for rank = math.max(start, e.learn), math.min(top, e.r.grey) - 1 do
-                local ch = R.Chance(e.r, rank)
-                if ch >= R.MIN_CHANCE then crafts = crafts + 1 / ch end
-            end
-            if crafts > 0 then
-                for _, p in ipairs(e.parts) do
-                    count(p.item, crafts * p.n)
-                    for _, maker in ipairs(p.makers or {}) do
-                        for _, q in ipairs(maker.parts) do count(q.item, crafts * p.n / math.max(1, maker.r.count) * q.n) end
+        local function measure(from, to)
+            for _, e in ipairs(list) do
+                local crafts = 0
+                for rank = math.max(from, e.learn), math.min(to, e.r.grey) - 1 do
+                    local ch = R.Chance(e.r, rank)
+                    if ch >= R.MIN_CHANCE then crafts = crafts + 1 / ch end
+                end
+                if crafts > 0 then
+                    for _, p in ipairs(e.parts) do
+                        count(p.item, crafts * p.n)
+                        for _, maker in ipairs(p.makers or {}) do
+                            for _, q in ipairs(maker.parts) do count(q.item, crafts * p.n / math.max(1, maker.r.count) * q.n) end
+                        end
                     end
                 end
             end
         end
-        share = function(item) return use[item] and math.min(1, pool(item) / use[item]) or 0 end
+        use = near
+        measure(start, math.min(cap, top))
+        use = all
+        measure(start, top)
+        local first = cap   -- (the walk below moves cap on)
+        share = function(item, rank)
+            local n = (rank < first and near or all)[item]
+            return n and math.min(1, pool(item) / n) or 0
+        end
     end
     -- a plan made before stays (R.Get): the same recipe for every rank, only the amounts new; false when it no longer works
     local pick, gapWhy

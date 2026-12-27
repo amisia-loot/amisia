@@ -60,6 +60,34 @@ assert(way(R.Compute(197, { rank = 1, max = 74, known = none })) == "5001:1-74",
 route = R.Compute(197, { rank = 1, max = 74, known = none, stock = function(item) return item == 2589 and 219 or 0 end })
 rs = recipes(route)
 assert(#rs == 1 and rs[1].recipe.spell == 5005 and rs[1].unpriced == 0 and rs[1].reagents[2589] == 219, "the own linen first: " .. way(route))
+-- F-380: what is enough until the next trainer counts as enough, though the recipe would take far more to the end of the way; too little stays too little
+do
+    data({ "5001:6001:1:1:300:310:A", "5005:6005:1:1:300:310:A" }, { G = { [5001] = "2320:2", [5005] = "2589:3" }, T = { [197] = { "1:75:10", "2:150:500" } } })
+    local function first(n)
+        return recipes(R.Compute(197, { rank = 40, max = 75, known = none, stock = function(item) return item == 2589 and n or 0 end }))[1].recipe.spell
+    end
+    assert(first(0) == 5001 and first(20) == 5001, "too little")
+    assert(first(105) == 5005 and first(80) == 5005, "enough for the 35 ranks to the trainer")
+    -- a vendor on the other continent only: his material counts twice, one near by or a full list of vendors does not
+    local worth = {}
+    local place, dist = NS.Map.PlayerPosition, NS.Map.Distance
+    NS.Map.PlayerPosition = function() return { cont = 1, wx = 0, wy = 0 } end
+    local near = false
+    NS.Map.Distance = function() return near and 10 or nil end
+    local function taken(v)
+        worth[2320] = v
+        data({ "5001:6001:1:1:300:310:A", "5005:6005:1:1:300:310:A" }, { G = { [5001] = "2320:2", [5005] = "2589:3" }, V = worth })
+        return way(R.Compute(197, { rank = 1, max = 74, known = none }))
+    end
+    assert(taken("100:90001") == "5005:1-74", "a far vendor")
+    near = true
+    assert(taken("100:90001") == "5001:1-74", "a near one")
+    near = false
+    assert(taken("100:90001,90001,90001,90001,90001,90001") == "5001:1-74", "the data names six at most: one may be near")
+    NS.Map.PlayerPosition = function() return nil end
+    assert(taken("100:90001") == "5001:1-74", "the place unknown")
+    NS.Map.PlayerPosition, NS.Map.Distance = place, dist
+end
 -- half the thread in the bags: only the rest costs
 data({ "5001:6001:1:1:300:310:A" }, { G = { [5001] = "2320:2" } })
 route = R.Compute(197, { rank = 1, max = 74, known = none, stock = function(item) return item == 2320 and 48 or 0 end })

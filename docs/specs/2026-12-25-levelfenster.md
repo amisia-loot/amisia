@@ -42,7 +42,7 @@ bringen kann, ohne die Amisia-Seite noch einmal zu öffnen.
 
 ## Was es ausdrücklich nicht tut
 
-- Es stellt nichts her und kauft nichts, auch nicht per Klick (Nutzer 2026-11-06, D-277, D-280).
+- Es stellt nichts von selbst her und kauft nichts (Nutzer 2026-11-06, D-277, D-280). Seit dem 2026-12-27 stellt ein Klick her, siehe Nachtrag.
 - Kein eigener Weg: es zeigt, was Berufe > Leveln rechnet. Beide sagen immer dasselbe.
 - Kein Fenster für Berufe ohne Weg: Bergbau, Kräuterkunde, Kürschnerei, Angeln.
 - Keine Herstellliste und keine Gildenaufträge darin; dafür gibt es die Seite. Sonst ist es kein kleines Fenster mehr.
@@ -147,3 +147,9 @@ entfällt der Knopf; das Rezept steht dann nur mit Symbol und Namen da, alles an
 
 Beim Bauen dazugekommen (kein neuer Umfang): ein gekauftes, noch nicht benutztes Rezept steht als "Rezept benutzen" da; lehrt ein Lehrer Zwischenprodukt und Rezept,
 stehen beide in einem Besuch; am Ende des Wegs holt "Herausgenommene zurück" weggelassene Rezepte wieder.
+
+## Nachtrag 2026-12-27: Herstellen per Klick (F-379, D-289)
+
+Der Nutzer will, dass ein Klick "automatisch bis zum perfekten Punkt" herstellt und das Fenster danach den nächsten Schritt anbietet und weitermacht. Statt "Im Berufsfenster zeigen" steht bei "Jetzt" und "Zuerst" der Knopf
+"12 herstellen": ein Klick, eine Reihe, bis zum Rang. Danach macht ein Linksklick irgendwo in die Spielwelt mit dem nächsten Schritt weiter, bis man sich bewegt; ganz ohne Klick lässt das Spiel keine neue Reihe zu.
+Neue Einstellung `prof.levelGo` "Levelfenster: weiter mit Klick in die Spielwelt", an. Keine Nachricht, nichts sonst gespeichert.

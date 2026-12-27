@@ -7,7 +7,7 @@
 -- main: the spell of the recipe one already crafts from its intermediate (what the last state gave as main): it stays while the bags hold enough of the
 -- intermediate for one more craft, else a craft without a point sent one back to the intermediate and forth again.
 -- unnamed: a recipe's name is not loaded yet.
--- mats: { { item, need, bags, bank, twinks } }. action: { kind = "open", spell } | { kind = "way", point, name } | { kind = "tour" } | { kind = "vendor" }.
+-- mats: { { item, need, bags, bank, twinks } }. action: { kind = "craft", spell } (F-379: LS.Crafts says how many) | { kind = "open", spell } (an enchantment needs its item chosen) | { kind = "way", point, name } | { kind = "tour" } | { kind = "vendor" }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -155,6 +155,33 @@ local function learn(out, list, guess)
     return out
 end
 
+-- How many crafts one click may start (F-379, D-289): as many as the bags allow and the rank needs. stop: a series can be ended when the rank is reached, so it is
+-- long enough for the rank in LS.SURE of the cases; else it is only so long that its last piece comes after the rank is reached in LS.WASTE of them, and no
+-- longer than the step plans. An orange recipe ends exactly at the rank either way; an intermediate (no st.to) is made in full.
+LS.WASTE, LS.SURE = 0.1, 0.95
+function LS.Crafts(st, stop)
+    if not (st and st.parts and st.times) then return 0 end
+    local most = stop and st.to and math.huge or st.times
+    local enough = stop and LS.SURE or LS.WASTE
+    for _, p in ipairs(st.parts) do most = math.min(most, math.floor(inBags(p.item) / math.max(1, p.n))) end
+    if most <= 0 or not st.to then return math.max(0, most) end
+    local rank = Pr.Rank(st.skill) or st.rank
+    local left = st.to - rank
+    if left <= 0 then return 0 end
+    if most == math.huge then most = st.times end   -- (a recipe without materials)
+    -- at[k]: the chance of k points after n crafts; n more only while the rank is hardly reached yet
+    local at, n = { [0] = 1 }, 0
+    while n < most and (at[left] or 0) <= enough do
+        for k = math.min(left, n + 1), 1, -1 do
+            local up = (at[k - 1] or 0) * Route.Chance(st.recipe, rank + k - 1)
+            at[k] = (at[k] or 0) + up
+            at[k - 1] = at[k - 1] - up
+        end
+        n = n + 1
+    end
+    return n
+end
+
 -- One craft step: entry's recipe times times, as an intermediate (pre) or the recipe itself.
 local function craft(out, s, entry, times, pre)
     local r = entry.r
@@ -162,7 +189,8 @@ local function craft(out, s, entry, times, pre)
     local name = nameOf(r)
     out.mats, out.times, out.pre = mats, times, pre or nil
     out.icon = { item = r.item, spell = r.spell }
-    out.action = { kind = "open", spell = r.spell }
+    out.action = { kind = r.item > 0 and "craft" or "open", spell = r.spell }
+    out.parts, out.to = entry.parts, not pre and s.to or nil
     if now >= times then
         out.kind, out.label = "craft", pre and L["Zuerst"] or L["Jetzt"]
         out.name = pre and L["%dx %s"]:format(times, name) or L["noch etwa %dx %s"]:format(times, name)
@@ -184,7 +212,7 @@ local function craft(out, s, entry, times, pre)
         out.sub = (GAIN[d] and (GAIN[d] .. " · ") or "") .. L["bis Rang %d"]:format(s.to)
     end
     out.luck = not pre and s.luck or nil
-    if entry.station then out.note = L["Braucht eine Station: %s"]:format(entry.station) end
+    if entry.station then out.station, out.note = entry.station, L["Braucht eine Station: %s"]:format(entry.station) end
     return out
 end
 

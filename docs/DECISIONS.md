@@ -8149,3 +8149,31 @@ Die Preise, die der Spieler beim Suchen selbst sieht, merkt sich Amisia weiter s
 
 Ändert D-54 (Modell), D-150 (Raid rechnet mit denselben Umrechnungen), D-265 (Effektwerte je Charakter der Simulation statt des kleinsten).
 **Durchgesetzt durch:** `tools/tests/test_talent_model.py`, `tools/tests/test_build_bis.py`, `tools/tests/test_build_gear.py`, `tools/tests/test_upgrade_model.py`, `tests/test_own_talents.lua`, `tests/test_bag_judge.lua`.
+
+## D-289 Das Levelfenster stellt her: ein Klick, eine Reihe, und der nächste Klick darf irgendwo in die Spielwelt gehen
+
+**Datum:** 2026-12-27
+**Entscheidung:** (F-379; Nutzer im Sprachanruf zum Levelfenster: "wenn ich drauf drücke, dass er automatisch bis zum perfekten Punkt" skillt "und dann den nächsten vorschlägt und dann wieder selber skillt"; "Es gibt 'n Weg. Finde ihn.")
+Ändert D-277 und D-285 ("hergestellt wird nie von Amisia"): der Knopf im Levelfenster ruft nach einem Klick `C_TradeSkillUI.CraftRecipe(rezept, anzahl)`. Ohne Klick stellt Amisia weiter nichts her.
+- **Ganz ohne Klick geht es nicht:** das Spiel nimmt eine neue Reihe nur aus einem echten Klick. Aus einem Ereignis oder Timer meldet Forever ADDON_ACTION_BLOCKED (im Spiel gesehen von mehreren anderen Addons, 2026-10-01 und später).
+- **Der Weg:** der Klick muss nicht auf dem Knopf landen. Hat der Spieler einmal auf Herstellen geklickt, macht nach jeder Reihe ein Linksklick in die Spielwelt (`WorldFrame`) mit dem nächsten Schritt weiter; das Fenster sagt es.
+  Bewegen, ein abgebrochener Zauber, ein Kampf, ein Schritt ohne Herstellen und das Schließen beenden das. Abschaltbar: `prof.levelGo`, an, denn ohne den Klick auf den Knopf passiert nie etwas.
+- **Bis zum Rang:** kann der Client eine Reihe beenden (`StopRecipeRepeat`, nicht in seiner Dokumentation, aber in 1.60.1 vorhanden), ist sie so lang, dass sie in 95 Prozent der Fälle reicht (`LS.SURE`), und endet beim Rang,
+  höchstens ein Stück zu spät. Lehnt er das einmal ab, fragt Amisia bis zum nächsten Laden nicht wieder, und die Reihe ist nur so lang, dass das letzte Stück mit höchstens 10 Prozent zu viel ist (`LS.WASTE`).
+  Orange Rezepte enden immer genau auf dem Rang, Zwischenprodukte entstehen in voller Zahl. Gezählt wird beim Klick.
+- **Kein `OpenRecipe` vor dem Herstellen:** es kann das Berufsfenster schließen (Bericht eines anderen Addons aus dem Spiel), und ohne offenes Fenster entsteht nichts.
+- **Während einer Reihe** zählt der Knopf herunter und nimmt keinen Klick an. Ob sie läuft, sagen `UnitCastingInfo` und `GetRemainingRecasts`, nicht nur ein Ereignis: bleibt eines aus, ist der Knopf nach einer Sekunde wieder frei.
+- **Amboss, Feuer, Werkzeug:** was laut Client fehlt (`GetRecipeRequirements`), steht da, und der Knopf wartet, wie der des Spiels.
+- **Verzauberungen** brauchen ein gewähltes Item: dort bleibt "Im Berufsfenster zeigen". Im Kampf stellt der Knopf nichts her.
+**Durchgesetzt durch:** `tests/test_level_step.lua` (Anzahl), `tests/test_level_step_play.lua` (spielt nur mit Klicks), `tests/test_level_window.lua` (nichts ohne Klick, Klick in die Welt, Ende beim Rang, abgelehntes Ende, Amboss, Kampf).
+
+## D-290 Berufsweg: was bis zum nächsten Lehrer reicht, reicht; Material von drüben zählt doppelt
+
+**Datum:** 2026-12-27
+**Entscheidung:** (F-380; Nutzer: "Ja," auf die Frage, ob der Weg vorhandenen Leinenstoff stärker bevorzugen soll. Anlass: Erste Hilfe riet auf Rang 40 zum Heiltrank, mit 80 Leinenstoff in der Tasche.)
+Ergänzt D-277.
+- **Eigener Vorrat** wurde an dem gemessen, was ein Rezept über alle Ränge verbrauchen könnte, auch weit hinter dem nächsten Lehrer. Jetzt gilt bis zum nächsten Lehrer nur der Bedarf bis dorthin (`near` in `R.Compute`), dahinter wie bisher.
+  Im Beispiel kommen die Verbände ab rund 70 statt 130 Leinenstoff zuerst (bis Rang 75 braucht es etwa 90).
+- **Ferne Händler:** gibt es ein Material nur bei Händlern des anderen Kontinents, zählt es bei der Wahl das Doppelte (`R.FAR`); die angezeigten Kosten bleiben die echten. Nennen die Daten sechs Händler (mehr stehen nie darin), oder ist der eigene Ort unbekannt, gilt es nicht.
+- Ein bestehender Plan bleibt wie immer stehen (D-277): bis "Neu rechnen" oder dem nächsten Laden.
+**Durchgesetzt durch:** `tests/test_prof_route_path.lua`.

@@ -1,6 +1,8 @@
 -- The levelling window beside the client's profession window (F-376, docs/specs/2026-12-25-levelfenster.md, D-285): the one thing to do now for the
 -- open profession (Gear/LevelStep.lua out of Gear/ProfRoute.lua), its materials and what comes next. It opens and closes with an own profession
 -- that has a way and stands below its top (prof.levelWindow). It reads only the client window's edge: no hook, no button in it. A plain frame.
+-- Its button crafts the step (F-379, D-289): one click, one series of LS.Crafts pieces. The client takes a new series only from a click, but from any: once the
+-- button was clicked, the next left click into the world goes on with the next step (going), until one moves, fights, or there is nothing to craft.
 -- Place and folded in settings.levelWindow ({ point, x, y, folded }); without a place it stands right of the profession window's outer tabs.
 local ADDON, ns = ...
 ns.Load(function()
@@ -82,11 +84,84 @@ local function itemName(id)
     return name or L["lädt ..."]
 end
 
+local function tradeSkill(name)
+    local C = _G.C_TradeSkillUI
+    return type(C) == "table" and type(C[name]) == "function" and C[name] or nil
+end
+
+-- The pieces of a series after the one being cast.
+local function remaining()
+    local ask = tradeSkill("GetRemainingRecasts")
+    local ok, n = pcall(ask or function() end)
+    return ok and tonumber(ns.Plain(n)) or 0
+end
+
+-- Whether a series is being crafted, and how many pieces it still makes. Between two pieces nothing is cast for a moment: castAt bridges it.
+local castAt = -10
+local function crafting()
+    local now = GetTime()
+    local name, trade
+    if UnitCastingInfo then
+        local _
+        name, _, _, _, _, trade = UnitCastingInfo("player")
+    end
+    local on = ns.Plain(name) ~= nil and ns.Plain(trade) and true or false
+    if on then castAt = now end
+    if now - castAt >= S.CAST_GAP then return nil end
+    return remaining() + (on and 1 or 0)
+end
+
+-- What a recipe needs around one or in the bags and has not (anvil, fire, hammer), as the client says it; nil: nothing.
+local function lacking(spell)
+    local ask = tradeSkill("GetRecipeRequirements")
+    local ok, list = pcall(ask or function() end, spell)
+    if not ok or type(list) ~= "table" then return nil end
+    local out = {}
+    for _, q in ipairs(list) do
+        if ns.Plain(q.met) == false then out[#out + 1] = ns.Plain(q.name) or "?" end
+    end
+    return #out > 0 and table.concat(out, ", ") or nil
+end
+
+-- Ending a series after the piece being cast. The call is not in the client's documentation, so what it does decides: refused once, it is not asked again.
+local target               -- { skill, to } the rank the series is made for
+local noStop = false
+local function canStop() return not noStop and tradeSkill("StopRecipeRepeat") ~= nil end
+local function stopAtRank()
+    if not target then return end
+    local rank = Pr.Rank(target.skill)
+    if not rank or rank < target.to then return end
+    target = nil
+    if not canStop() or remaining() == 0 then return end
+    if not pcall(tradeSkill("StopRecipeRepeat")) or remaining() > 0 then noStop = true end
+end
+
+local going = false        -- the player crafts step after step: a click into the world goes on
+local ended = false        -- a series ended and the step on show is still the one before
+-- One click, one series: counted anew at the click, the window may be a moment behind. The recipe is not opened first: that can close the client's window,
+-- and without it nothing is crafted.
+local function craft(a)
+    if InCombatLockdown and InCombatLockdown() then return ns.msg(L["Im Kampf stellt Amisia nichts her."]) end
+    if not open or Pr.OpenSkill() ~= shown or ended or crafting() or lacking(a.spell) then return LW.Soon() end
+    local n = LS.Crafts(state, canStop())
+    if n <= 0 then return LW.Soon() end
+    castAt, going = GetTime(), true
+    target = state.to and { skill = shown, to = state.to } or nil
+    local ok, err = pcall(tradeSkill("CraftRecipe"), a.spell, n)
+    if not ok then
+        castAt, going, target = -10, false, nil
+        ns.msg(L["Das Herstellen ging nicht: %s"]:format(tostring(err)))
+    end
+    LW.Soon()
+end
+
 local function run(a)
     if not a then return end
-    if a.kind == "open" then
-        local C = _G.C_TradeSkillUI
-        if type(C) == "table" and type(C.OpenRecipe) == "function" then pcall(C.OpenRecipe, a.spell) end
+    if a.kind == "craft" and tradeSkill("CraftRecipe") then
+        craft(a)
+    elseif a.kind == "open" or a.kind == "craft" then
+        local fn = tradeSkill("OpenRecipe")
+        if fn then pcall(fn, a.spell) end
     elseif a.kind == "way" then
         if ns.MapSetPoint then
             local ok, why = ns.MapSetPoint(a.point, a.name or L["Zum Lehrer"])
@@ -104,9 +179,13 @@ end
 -- { word, tooltip } of the button for an action; nil where nothing can be clicked.
 local function actionText(a)
     if not a then return nil end
-    if a.kind == "open" then
-        local C = _G.C_TradeSkillUI
-        if not (type(C) == "table" and type(C.OpenRecipe) == "function") then return nil end
+    if a.kind == "craft" and tradeSkill("CraftRecipe") then
+        local left = crafting()
+        if left then return left > 0 and L["Stellt her, noch %d"]:format(left) or L["Stellt her ..."], L["Bewegen bricht ab."] end
+        return L["%d herstellen"]:format(LS.Crafts(state, canStop())),
+            L["Ein Klick stellt die ganze Reihe her: so viele, wie dein Material hergibt und der Rang noch braucht. Danach macht jeder Linksklick in die Spielwelt mit dem nächsten Schritt weiter, bis du dich bewegst. Ganz ohne Klick lässt das Spiel keine neue Reihe zu."]
+    elseif a.kind == "open" or a.kind == "craft" then
+        if not tradeSkill("OpenRecipe") then return nil end
         return L["Im Berufsfenster zeigen"], L["Wählt das Rezept im Berufsfenster aus. Herstellen klickst du dort selbst."]
     elseif a.kind == "way" then
         if not ns.MapSetPoint then return nil end
@@ -235,6 +314,18 @@ end
 
 local ACT_NONE = { top = true, level = true }
 
+-- Whether a click into the world goes on now: begun with the button, a step to craft on show, nothing being cast, nothing missing.
+function LW.CanGoOn()
+    local a = state and state.action
+    return going and open and ns.Get("prof.levelGo") and F and F:IsShown() and a and a.kind == "craft" and not crafting() and not lacking(a.spell) or false
+end
+
+local function goOn(_, button)
+    if not going or button ~= "LeftButton" or (InCombatLockdown and InCombatLockdown()) then return end
+    if LW.CanGoOn() then craft(state.action) end
+end
+if WorldFrame and WorldFrame.HookScript then WorldFrame:HookScript("OnMouseDown", ns.Perf.Wrap("LevelWindow", goOn)) end
+
 -- Draws state; wait: the way is being worked out (nothing known yet); stale: a fight holds the plan back.
 local function draw(skill, wait, stale)
     local st = state
@@ -305,7 +396,12 @@ local function draw(skill, wait, stale)
     if stale then notes[1] = GREY .. L["Rechnet nach dem Kampf weiter."] .. "|r" end
     local over = not wait and st and st.mats and #st.mats - S.MATS or 0
     if over > 0 then notes[#notes + 1] = GREY .. L["... und %d weitere"]:format(over) .. "|r" end
-    if not wait and st and st.note then notes[#notes + 1] = T.ORANGE .. st.note .. "|r" end
+    -- a station the client itself reports as missing is named once
+    local needs = not wait and st and st.action and st.action.kind == "craft" and lacking(st.action.spell) or nil
+    F.needs, F.left = needs, crafting()
+    if needs then notes[#notes + 1] = T.ORANGE .. L["Dir fehlt noch: %s"]:format(needs) .. "|r" end
+    if not wait and st and st.note and not (needs and st.station) then notes[#notes + 1] = T.ORANGE .. st.note .. "|r" end
+    if LW.CanGoOn() then notes[#notes + 1] = GREEN .. L["Klick in die Spielwelt: es geht weiter."] .. "|r" end
     F.note:SetText(table.concat(notes, " "))
     put(F.note, T.WINDOW_PAD, inner, S.LINE, S.SEC)
     F.next:SetText(not wait and st and st.next or "")
@@ -315,6 +411,7 @@ local function draw(skill, wait, stale)
     F.act:SetShown(word ~= nil and word ~= false)
     if word then
         F.act:SetText(word)
+        F.act:SetEnabled(not (st.action.kind == "craft" and (F.left or needs)))
         W.FitChip(F.act, S.ACT_W)
         F.act:ClearAllPoints()
         F.act:SetPoint("TOPLEFT", F, "TOPLEFT", T.WINDOW_PAD, y)
@@ -343,7 +440,7 @@ local function draw(skill, wait, stale)
 end
 
 local function hide()
-    shown, state = nil, nil
+    shown, state, going, target, ended = nil, nil, false, nil, false
     ns.Slices.Stop("levelwindow")
     if F then
         F:Hide()
@@ -415,6 +512,8 @@ refresh = function()
         -- the button of a missing material starts the tour; else a link does, while something of this part is still to be had
         state.shop = not (state.action and state.action.kind == "tour") and ns.ProfTour.Open(skill, route) > 0 or nil
         began[skill] = state.main
+        ended = false
+        if not (state.action and state.action.kind == "craft") then going = false end
         if state.kind == "none" then return hide() end
         draw(skill, nil, stale)
         nameMissing = nameMissing or state.unnamed or false
@@ -459,6 +558,9 @@ local function watch()
         book = not book
         soon()
     end
+    -- the way to an anvil and the end of a series: the client says neither for certain
+    local a = F and F:IsShown() and state and state.action
+    if a and a.kind == "craft" and (lacking(a.spell) ~= F.needs or crafting() ~= F.left) then soon() end
     C_Timer.After(S.WATCH, watch)
 end
 
@@ -481,15 +583,30 @@ ns.OnEvent("TRADE_SKILL_CLOSE", function()
         hide()
     end)
 end)
-for _, event in ipairs({ "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_LIST_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }) do
+for _, event in ipairs({ "TRADE_SKILL_DATA_SOURCE_CHANGED", "TRADE_SKILL_LIST_UPDATE", "BAG_UPDATE_DELAYED", "TRADE_SKILL_CRAFT_BEGIN", "PLAYER_REGEN_ENABLED", "ADDON_RESTRICTION_STATE_CHANGED" }) do
     ns.OnEvent(event, whileOpen)
 end
+-- A series over, done or broken off: the next click may come at once.
+ns.OnEvent("UPDATE_TRADESKILL_CAST_STOPPED", function()
+    if remaining() == 0 then castAt, target, ended = -10, nil, open end
+    whileOpen()
+end)
+-- Moving, a broken off cast or a fight ends the going on.
+local function halt()
+    if not going then return end
+    going, target = false, nil
+    whileOpen()
+end
+ns.OnEvent("PLAYER_STARTED_MOVING", halt)
+ns.OnEvent("PLAYER_REGEN_DISABLED", halt)
+ns.OnEvent("UNIT_SPELLCAST_INTERRUPTED", function(unit) if going and ns.Plain(unit) == "player" then halt() end end)
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
     if nameMissing and ns.Plain(success) ~= false then whileOpen() end
 end)
 ns.Listen("PROF_SPELL_LOADED", function() if nameMissing then whileOpen() end end)
 -- the tour has its own look at things; its end closes the window where no profession is open
 ns.Listen("PROF_TOUR", function() soon() end)
+ns.Listen("PROF_CHANGED", stopAtRank)
 for _, name in ipairs({ "PROF_CHANGED", "PROF_LISTS_CHANGED", "AH_PRICES", "SETTING" }) do ns.Listen(name, whileOpen) end
 
 -- tests and pictures

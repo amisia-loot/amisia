@@ -53,7 +53,7 @@ read_globals = {
     "time", "tinsert", "ToggleWorldMap", "TooltipDataProcessor", "TooltipUtil", "UiMapPoint", "UIParent",
     "UISpecialFrames", "UnitClass", "UnitClassification", "UnitExists", "UnitIsPlayer", "GetSubZoneText", "HideUIPanel", "UnitFactionGroup", "UnitFullName", "GetRealmName",
     "UnitGUID", "UnitIsDead", "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsUnit", "UnitLevel", "UnitXP", "UnitXPMax",
-    "UnitName", "UnitPosition", "UnitRace", "wipe",
+    "UnitCastingInfo", "UnitName", "UnitPosition", "UnitRace", "wipe", "WorldFrame",
     -- the trade helper (Handover.lua)
     "ClickTradeButton", "ClearCursor", "GetCursorInfo", "C_Cursor", "CursorHasItem", "GetMouseButtonClicked", "GetGameMessageInfo", "GetTradePlayerItemLink",
     -- the bottom tabs of the main window and the calendar page's first weekday (2.27.0)
