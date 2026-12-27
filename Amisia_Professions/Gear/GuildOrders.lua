@@ -946,14 +946,18 @@ function GO.TellKill(sender, id)
     if not owedOX[key] then owedOX[key] = { name = sender, id = id, at = GetTime() + 1 + spread(19) * 5, to = sender } end
 end
 
+local killsSent = {}          -- when the own deletions went out: the others take killMinute a minute, the rest waits
 local function sendKills(t)
+    for i = #killsSent, 1, -1 do if t - killsSent[i] >= 65 then table.remove(killsSent, i) end end
     for key, x in pairs(owedOX) do
+        if #killsSent >= LIM.killMinute then return end
         local m = member(x.name)
         if x.to and not (m and m.online) or not m or not GO.MayDelete() then
             owedOX[key] = nil
         elseif t >= x.at and ns.CommSend("OX", { m.name, x.id }, x.to and "WHISPER" or "GUILD", x.to and m.name or nil,
             { key = "OX:" .. key, ttl = 60, when = canTalk }) then
             owedOX[key] = nil
+            killsSent[#killsSent + 1] = t
         end
     end
 end

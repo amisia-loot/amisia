@@ -8,6 +8,7 @@ local W, T = ns.W, ns.Theme
 local ROWS, ROW_H = 16, 22
 local GREY, ORANGE, RED = T.GREY, T.ORANGE, "|cffff5050"
 local MAX_CHIPS, CHIP_MAX_W = 3, 100
+local SEARCH_W = 200
 -- columns of a row; the list is 590 px wide (602 less 12 for its scroll bar)
 local COL_A, COL_A_W, COL_B, COL_B_W, COL_C, COL_C_W = 6, 228, 238, 30, 272, 312
 -- the raider view takes the plus-one out of the end of the name column (F-298)
@@ -18,6 +19,7 @@ local COLS = { { "a", COL_A, COL_A_W }, { "p", COL_P, COL_P_W }, { "b", COL_B, C
 
 local page
 local view = "items" -- the chosen view, kept until logout
+local search = "" -- F-386: the search over the list's items, names and classes, kept until logout
 local oldOpen = {} -- F-318: old raids opened or closed by a click (aside -> true|false; the newest starts open)
 
 local function plural(n, one, many) return n == 1 and one or many end
@@ -134,6 +136,26 @@ local function raiderRows(ctx, me)
         if la ~= lb then return la < lb end
         return a.n > b.n
     end)
+    return out
+end
+
+-- F-386: the rows a search leaves: the item's or raider's name, who reserved it or what he reserved, or the class of one of them.
+local function found(ctx, rows)
+    if search == "" then return rows end
+    local q, out = ns.Fold(search), {}
+    local function has(text) return type(text) == "string" and ns.Fold(ns.StripCodes(text)):find(q, 1, true) ~= nil end
+    local function class(name)
+        local token = classOf(ctx, name) or ns.SoftResClassToken(ctx.sr and ctx.sr.classes and ctx.sr.classes[name])
+        return token and has(ns.SoftResClassName(token))
+    end
+    for _, row in ipairs(rows) do
+        local hit = has(row.name) or has(row.sort) or has(row.text)
+        if not hit and row.name then hit = class(row.name) end
+        if not hit and row.item and ctx.sr then
+            for _, name in ipairs(ctx.sr.byItem[row.item] or {}) do hit = hit or class(name) end
+        end
+        if hit then out[#out + 1] = row end
+    end
     return out
 end
 
@@ -394,7 +416,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         local f = W.Page(parent)
         page = f
         -- head row: the list, import and clear on the right; then the check; then the views with remind and post (officers)
-        f:Bands({ "row", "line", "row" })
+        f:Bands({ "row", "row", "row" })
         f.state = W.Text(f, T.FONT.body)
         f.clear = W.Link(f, L["Löschen##Knopf"], function() ns.ClearSoftRes() end)
         f.import = W.Button(f, L["Importieren"], 110, function() ns.ToggleSoftResFrame() end)
@@ -420,7 +442,13 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         f.toOld = W.Link(f, L["Zu den alten Raids"], function() oldOpen = {}; chooseView("old") end)
         W.FitChip(f.toOld)
         f:Place(1, { { f.state, fill = true } }, { f.take, f.toOld, f.round, f.window, f.import, f.clear }, { shown = true })
-        f.check = f:Line(2)
+        f.check = W.Text(f, T.FONT.text)
+        f.search = W.SearchBox(f, SEARCH_W, function(text)
+            search = (text or ""):match("^%s*(.-)%s*$")
+            f.list.offset = 0
+            ns.Refresh()
+        end, L["Item, Name oder Klasse"])
+        f:Place(2, { { f.check, fill = true } }, { f.search }, { shown = true })
         f.views = {}
         f.views.items = W.Tab(f, "Items", function() chooseView("items") end)
         f.views.raider = W.Tab(f, L["Raider##Spalte"], function() chooseView("raider") end)
@@ -524,13 +552,19 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         local me = ns.UnitFullName("player")
         local list
         if shown == "raider" then
-            list = raiderRows(ctx, me)
+            list = found(ctx, raiderRows(ctx, me))
         elseif shown == "check" then
             list = checkRows(ctx)
         elseif shown == "old" then
             list = oldRows(me)
         else
-            list = itemRows(ctx, me)
+            list = found(ctx, itemRows(ctx, me))
+        end
+        f.search:SetShown(sr ~= nil and (shown == "items" or shown == "raider"))
+        f:Place(2, { { f.check, fill = true } }, { f.search }, { shown = true })
+        if #list == 0 and search ~= "" and f.search:IsShown() then
+            f.empty:Set(L["Nichts gefunden."], L["Gesucht wird in Items, Namen und Klassen der Liste."])
+            f.empty:Show()
         end
         f.list:SetItems(list)
         if shown == "old" then

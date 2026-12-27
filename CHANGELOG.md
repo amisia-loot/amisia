@@ -17,6 +17,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     "Delete" on an order of somebody else, after a question. It is gone for the whole guild, and the one who ordered reads who did it, after the next login if offline.
 
+- perf(softres): reserving in an SR round is quick with a full raid too (F-385)
+
+    A click shows at once, and the next one no longer waits for the loot lead's answer. With 40 raiders reserving at the same time an answer took half a minute, now about three seconds: only the change is sent, and a list many lost goes out once instead of to each.
+
+- feat(softres): a class filter in the SR window and a search on the page Soft-Reserves (F-386)
+
+    The filter shows what a class can wear and its set tokens. The search finds items, raiders and classes.
+
+- feat(softres): set tokens in the SR window fold out to their pieces (F-387)
+
+    The list shows only the token. Its plus lists which piece each class and specialization gets, with the class filter only yours. Before, all 18 pieces stood beside the three tokens.
+
 - fix(professions): 25 recipes from the trash of Barrow Deeps and Hyjal Summit name their raid (F-383)
 
     They had no source or were called world drops, and Enchant Weapon - Spell Power was marked "unconfirmed".

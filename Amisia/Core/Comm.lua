@@ -472,8 +472,17 @@ local VALID = {
         or f[2] == "k" and type(f[3]) == "string" and #f[3] >= 1 and #f[3] <= 48 and not f[3]:find("[%d,;:=|%c]")) end,
     -- BR <n|r|x> <seconds left> <all seconds> (F-361, PullTimer.lua): the raid lead's break: new, still running, over
     BR = function(f) return #f >= 3 and (f[1] == "n" or f[1] == "r" or f[1] == "x") and isNum(f[2], 0, 3600) and isNum(f[3], 0, 3600) end,
+    -- the 4th field numbers a raider's clicks, a hidden round answers with SC: <round id> <name>=<number>... (F-385)
+    SC = function(f)
+        if #f < 2 or #f > 42 or not isNum(f[1], 1, 4e9) then return false end
+        for i = 2, #f do
+            local name, n = f[i]:match("^(.+)=(%d+)$")
+            if not charName(name) or not isNum(n, 1, 9999) then return false end
+        end
+        return true
+    end,
     SW = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "+" or f[2] == "-" or f[2] == "n" or f[2] == "?")
-        and isNum(f[3], 0, 9999999) end,
+        and isNum(f[3], 0, 9999999) and (f[4] == nil or isNum(f[4], 1, 9999)) end,
     SA = function(f) return #f >= 6 and isNum(f[1], 1, 4e9) and isNum(f[2], 0, 9999999) and isNum(f[3], 0, 8) and isNum(f[4], 0, 5)
         and (f[5] == "-" or (#f[5] <= 200 and f[5]:match("^%d+[%d,]*$") ~= nil)) and (f[6] == "0" or f[6] == "1") end,
     SH = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and (f[2] == "r" or f[2] == "a")
@@ -1081,8 +1090,9 @@ local function enqueue(entries, key)
     end
     for _, e in ipairs(entries) do
         if e.first then
+            -- the higher rank before the lower, each in its order: a roll's start (2) never waits behind an SR round (1)
             local at = 1
-            while queue[at] and queue[at].first do at = at + 1 end
+            while queue[at] and (queue[at].first or 0) >= e.first do at = at + 1 end
             table.insert(queue, at, e)
         else
             queue[#queue + 1] = e
@@ -1121,7 +1131,7 @@ local function entry(kind, text, chan, target, opts, desc)
              expires = t + (tonumber(opts.ttl) or (low and LOW_TTL or DEFAULT_TTL)), ready = t + (jitter > 0 and math.random() * jitter or 0),
              tries = 0, desc = desc, low = low, when = type(opts.when) == "function" and opts.when or nil,
              sent = type(opts.sent) == "function" and opts.sent or nil, anyone = opts.anyone and true or nil,
-             first = opts.first and true or nil, lost = type(opts.lost) == "function" and opts.lost or nil }
+             first = opts.first and (tonumber(opts.first) or 2) or nil, lost = type(opts.lost) == "function" and opts.lost or nil }
 end
 
 local function envelope(kind, fields)
@@ -1141,7 +1151,7 @@ end
 -- Sends one control message. kind: "HI", "VQ", ...; fields: list of strings; chan "GUILD", "RAID", "PARTY" (only routes D-97, group
 -- quest state D-110, group note D-138) or "WHISPER" with target. opts: ttl (s, default 60), key (a waiting entry with the same key is
 -- replaced), jitter (random 0 to n s before the first try), low (lowest priority, only while nothing else waits, ttl 120), when (entry
--- waits until it returns true), sent (called once it went), first (goes before every waiting message that does not, F-338), lost (called
+-- waits until it returns true), sent (called once it went), first (goes before every waiting message that does not, F-338; 1 instead of true: behind those with true, the SR round's, F-385), lost (called
 -- once when it falls without going out: expired, dropped, refused, F-338), anyone (a whisper outside group and guild: only Feedback's FB and FA, D-61, and the finds' UH, UW and UK, D-259).
 function ns.CommSend(kind, fields, chan, target, opts)
     if not available then return nil, L["Addon-Nachrichten sind nicht verfügbar."] end

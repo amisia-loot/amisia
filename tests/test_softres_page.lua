@@ -320,3 +320,30 @@ NS.Reset("softres.remindText")
 NS.Set("ui.view", "raider")
 assert(not NS.Visible(chat) and not NS.Visible(rt) and NS.Visible(lm), "officer settings stay hidden for raiders")
 NS.Reset("ui.view")
+
+---------------------------------------------------------------------------
+-- F-386: the search over items, names and classes of the list
+---------------------------------------------------------------------------
+STUB.roster = { { name = "Vuloo", class = "PRIEST" }, { name = "Fraktur", class = "SHAMAN" }, { name = "Chorf", class = "WARRIOR" } }
+STUB.party = false
+STUB.fire("GROUP_ROSTER_UPDATE")
+STUB.tick(2)
+NS.SetSoftRes(LIST)
+NS.ShowSoftRes("items")
+local all = #f.list.items
+assert(all == 2 and f.search:IsShown(), "two items: " .. all)
+local function find(text)
+    f.search:SetText(text)
+    f.search:GetScript("OnEnterPressed")(f.search)
+    return #f.list.items
+end
+assert(find("warglaive") == 1 and f.list.items[1].item == 32837, "an item's name")
+assert(find("fraktur") == 1 and f.list.items[1].item == 32235, "who reserved it")
+assert(find("gibtesnicht") == 0 and f.empty:IsShown(), "nothing found says so")
+NS.ShowSoftRes("raider")
+assert(find("cursed") == 2, "what he reserved: " .. #f.list.items)
+assert(find("schamane") == 1 or find("shaman") == 1, "the class")
+NS.ShowSoftRes("old")
+assert(not f.search:IsShown(), "not over the old raids")
+NS.ShowSoftRes("items")
+assert(find("") == all and not f.empty:IsShown(), "everything again")

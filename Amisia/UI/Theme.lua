@@ -751,7 +751,8 @@ T.SRIMPORT = {
 T.SRROUND = {
     W = 680, H = 560, STATE_Y = -30, TEXT_H = 26,
     LEFT_W = 200, SEARCH_Y = -58, CAT_Y = -86, CAT_ROWS = 18, CAT_ROW_H = 22, CAT_PAD = 8,
-    ITEM_X = 220, ITEM_Y = -58, ITEM_ROWS = 13, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
+    FOLD = 16, FOLD_STEP = 20, PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up",   -- a set token's pieces (F-387)
+    ITEM_X = 220, ITEM_Y = -86, FILTER_Y = -58, ITEM_ROWS = 12, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
     ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10, HINT_LINE_Y = 14,
     LIST_BOTTOM = 72, PICK_BOTTOM = 50, XPICK_BOTTOM = 60, MIN_W = 560, MIN_H = 360, MAX_W = 1400, MAX_H = 1100,   -- the grip sizes it within these
     START_W = 380, START_H = 360, ROWS_Y = -40, ROW_H = 30, LABEL_W = 170, FIELD_X = 190, FIELD_W = 150,

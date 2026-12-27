@@ -22,8 +22,12 @@ local place, buildGrip
 local xF, xAdd -- the window "Eigene Items" and its add (further down)
 local chosen = { kind = "mine" } -- the shown view: { kind = mine/all/search/boss/trash/extra/recipe, i = index }
 local search = ""
+local onlyClass                 -- the class filter (F-386), kept until /reload; nil: every class
+local unfolded = {}             -- the set tokens whose pieces show (F-387), kept until /reload
+local WAITS = 3                 -- seconds after which a click without an answer says "wartet ..."
 
 local RESULT_TEXT = {
+    [RES.LOST] = L["Nicht angekommen, die Lootleitung hat nicht geantwortet. Klick noch einmal."],
     [RES.OK] = nil,
     [RES.FULL] = L["Du hast schon %d von %d."],
     [RES.DUP] = L["Das Item hast du schon reserviert."],
@@ -76,6 +80,32 @@ local function bossLabel(b)
     return b.bonus and (b.name .. " " .. GREY .. L["(Bonus-Boss)"] .. "|r") or b.name
 end
 
+local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+
+-- The items of a list the chosen class can use.
+local function forClass(ids)
+    if not onlyClass then return ids end
+    local out = {}
+    for _, id in ipairs(ids) do if R.ForClass(id, onlyClass) then out[#out + 1] = id end end
+    return out
+end
+
+local function filterText()
+    return onlyClass and L["Klasse: %s"]:format(ns.SoftResClassName(onlyClass)) or L["Klasse: alle"]
+end
+
+local function filterMenu(owner)
+    local function pick(class) return function() onlyClass = class RW.Refresh() end end
+    local _, own = UnitClass("player")
+    own = ns.Plain(own)
+    local entries = { { L["Alle Klassen"], pick(nil) } }
+    if own then entries[2] = { L["Meine Klasse: %s"]:format(ns.ClassColored(ns.SoftResClassName(own), own)), pick(own) } end
+    for _, class in ipairs(CLASSES) do
+        if class ~= own then entries[#entries + 1] = { ns.ClassColored(ns.SoftResClassName(class), class), pick(class) } end
+    end
+    W.Menu(owner, entries)
+end
+
 local function categories(v)
     local out = { { kind = "mine", label = L["Meine SRs"], count = #v.mine } }
     if not v.hidden or v.host then
@@ -87,15 +117,15 @@ local function categories(v)
     if search ~= "" then out[#out + 1] = { kind = "search", label = L["Suche"] } end
     out[#out + 1] = { kind = "head", label = R.RaidName(v.key) }
     local loot = R.Loot(v.key)
-    for i, b in ipairs(loot.bosses) do out[#out + 1] = { kind = "boss", i = i, label = bossLabel(b), count = #b.items } end
-    if #loot.trash > 0 then out[#out + 1] = { kind = "trash", label = L["Trash##SR"], count = #loot.trash } end
+    for i, b in ipairs(loot.bosses) do out[#out + 1] = { kind = "boss", i = i, label = bossLabel(b), count = #forClass(b.items) } end
+    if #loot.trash > 0 then out[#out + 1] = { kind = "trash", label = L["Trash##SR"], count = #forClass(loot.trash) } end
     -- the loot lead's own items of the round (F-311, as "Custom Items" elsewhere)
-    if v.extra and #v.extra > 0 then out[#out + 1] = { kind = "extra", label = L["Eigene Items"], count = #v.extra } end
+    if v.extra and #v.extra > 0 then out[#out + 1] = { kind = "extra", label = L["Eigene Items"], count = #forClass(v.extra) } end
     -- the recipes by profession, under a grey head as the raid's other groups
     if #loot.recipes > 0 then
         out[#out + 1] = { kind = "head", grey = true, label = L["Rezepte"] }
         for i, g in ipairs(loot.recipes) do
-            out[#out + 1] = { kind = "recipe", i = i, label = "- " .. g.name, count = #g.items }
+            out[#out + 1] = { kind = "recipe", i = i, label = "- " .. g.name, count = #forClass(g.items) }
         end
     end
     return out
@@ -112,7 +142,7 @@ local function sortedIds(set)
     return out
 end
 
-local function itemIds(v)
+local function shownIds(v)
     local loot = R.Loot(v.key)
     if chosen.kind == "mine" then
         local set = {}
@@ -136,7 +166,8 @@ local function itemIds(v)
         local q, set = ns.Fold and ns.Fold(search) or search:lower(), {}
         local function look(id)
             local n = ns.ItemName(id)
-            if (ns.Fold and ns.Fold(n) or n:lower()):find(q, 1, true) then set[id] = true end
+            -- a set piece is found as the token it comes from
+            if (ns.Fold and ns.Fold(n) or n:lower()):find(q, 1, true) then set[loot.piece[id] or id] = true end
         end
         for id in pairs(loot.all) do look(id) end
         for id in pairs(v.items or {}) do look(id) end
@@ -144,6 +175,13 @@ local function itemIds(v)
         return sortedIds(set)
     end
     return {}
+end
+
+-- The shown view's items; the class filter leaves the own SRs and a linked item alone.
+local function itemIds(v)
+    local ids = shownIds(v)
+    if chosen.kind == "mine" or (chosen.kind == "search" and ns.ItemID(search)) then return ids end
+    return forClass(ids)
 end
 
 -- The rows
@@ -184,6 +222,7 @@ local function request(e, op)
         showResult(ORANGE .. (text or "") .. "|r")
     else
         showResult("")
+        C_Timer.After(WAITS + 0.1, function() if RW.Refresh then RW.Refresh() end end)
     end
 end
 
@@ -200,6 +239,21 @@ local function back(self)
     if e then request(e, "-") end
 end
 
+local function toggle(e)
+    if not e or not e.token then return end
+    unfolded[e.id] = not unfolded[e.id] or nil
+    GameTooltip:Hide()
+    RW.Refresh()
+end
+
+-- The icon and texts of a row: step 1 for a set piece under its token; the name of a token makes room for the plus.
+local function indent(r, step, plus)
+    local x = step * S.FOLD_STEP
+    r.icon:SetPoint("LEFT", S.ICON_X + x, 0)
+    r.name:SetPoint("TOPLEFT", S.NAME_X + x + (plus and S.FOLD_STEP or 0), -3)
+    r.who:SetPoint("TOPLEFT", S.NAME_X + x, S.WHO_Y)
+end
+
 local function buildItem(r)
     r.icon = CreateFrame("Button", nil, r)
     r.icon:SetSize(S.ICON, S.ICON)
@@ -207,6 +261,13 @@ local function buildItem(r)
     r.icon.tex = r.icon:CreateTexture(nil, "ARTWORK")
     r.icon.tex:SetAllPoints()
     r.icon.edges = W.Border(r.icon, 1, 1, 1, 1)
+    -- F-387: a set token's plus: its pieces by class and spec
+    r.fold = CreateFrame("Button", nil, r)
+    r.fold:SetSize(S.FOLD, S.FOLD)
+    r.fold:SetPoint("TOPLEFT", S.NAME_X, -2)
+    r.fold:SetScript("OnClick", function(self) toggle(self:GetParent().item) end)
+    W.Tooltip(r.fold, L["Set-Marke"], L["Zeigt, welches Teil welche Klasse und Spezialisierung dafür bekommt. Reserviert wird die Marke."])
+    r.fold:Hide()
     r.name = W.Text(r, T.FONT.body)
     r.name:SetPoint("TOPLEFT", S.NAME_X, -3)
     r.name:SetPoint("RIGHT", -(S.ACT_W + S.BACK_W + 12), 0)
@@ -237,6 +298,7 @@ local function buildItem(r)
             if link then W.InsertLink(link) end
             return
         end
+        if button ~= "RightButton" and e.token then return toggle(e) end
         -- the host takes a raider's SR back (right click): one entry per reserver
         if button == "RightButton" and e.host and #e.names > 0 then
             local entries, seen = {}, {}
@@ -272,6 +334,8 @@ local function fillRaider(r, e)
 end
 
 local function fillItem(r, e)
+    r.fold:SetShown(e.token and true or false)
+    indent(r, e.piece and 1 or 0, e.token)
     if e.raider then return fillRaider(r, e) end
     r.icon.tex:SetTexCoord(0, 1, 0, 1)
     r.act:Show()
@@ -279,6 +343,13 @@ local function fillItem(r, e)
     local c = T.QUALITY_RGB[R.Quality(e.id) or 1] or T.QUALITY_RGB[1]
     W.SetBorderColor(r.icon.edges, c[1], c[2], c[3], 1)
     r.name:SetText(W.ItemText(e.id))
+    if e.token then r.fold:SetNormalTexture(e.unfolded and S.MINUS or S.PLUS) end
+    if e.piece then
+        r.who:SetText(ns.ClassColored(ns.SoftResClassName(e.piece.class), e.piece.class) .. (e.spec ~= "" and (GREY .. " · " .. e.spec .. "|r") or ""))
+        r.act:Hide()
+        r.back:Hide()
+        return
+    end
     if e.hard then
         r.who:SetText(RED .. L["Hard-Reserve: nicht reservierbar"] .. "|r")
         r.act.label:SetText(L["Hard-Reserve"])
@@ -292,11 +363,11 @@ local function fillItem(r, e)
     else
         r.who:SetText(#e.names > 0 and whoText(e.names) or (GREY .. L["noch niemand"] .. "|r"))
     end
+    -- shown as done at once (F-385); only an answer that takes long is worth a word
+    if e.waits then r.who:SetText(GREY .. L["wartet ..."] .. "|r " .. (r.who:GetText() or "")) end
     local again = e.dup and e.mineN > 0 and e.left > 0
     local label
-    if e.pending then
-        label = L["wartet ..."]
-    elseif again then
+    if again then
         label = L["Nochmal (%dx)"]:format(e.mineN)
     elseif e.mineN > 0 then
         label = L["Zurücknehmen"]
@@ -305,8 +376,8 @@ local function fillItem(r, e)
     end
     r.act.label:SetText(label)
     r.act:SetOn(e.mineN > 0 and not again)
-    r.act:SetEnabled(e.open and not e.pending and (e.mineN > 0 or e.left > 0))
-    r.back:SetShown(again and not e.pending and e.open and true or false)
+    r.act:SetEnabled(e.open and (e.mineN > 0 or e.left > 0))
+    r.back:SetShown(again and e.open and true or false)
 end
 
 -- The window
@@ -407,6 +478,9 @@ local function refresh()
     for _, e in ipairs(cats) do if e.kind == chosen.kind and e.i == chosen.i then found = true end end
     if not found then chosen = { kind = "mine" } end
     F.cats:SetItems(cats)
+    F.filter:SetText(filterText())
+    W.FitChip(F.filter)
+    F.filter:SetShown(chosen.kind ~= "raiders" and chosen.kind ~= "mine")
     local rows = {}
     if chosen.kind == "raiders" then
         local kindOf = ns.SRWatch and ns.SRWatch.Kinds() or nil
@@ -420,9 +494,21 @@ local function refresh()
     end
     for _, id in ipairs(itemIds(v)) do
         local mineN = R.MineCount(v, id)
-        rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, pending = v.pending and v.pending[id] ~= nil,
+        rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, waits = v.pending and v.pending[id] ~= nil and GetTime() - v.pending[id].t >= WAITS,
             open = v.open and not v.locked, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
             hard = v.hard and v.hard[id] and true or nil }
+        local pieces = R.Pieces(id)
+        if #pieces > 0 then
+            local row = rows[#rows]
+            row.token, row.unfolded = true, unfolded[id] or nil
+            for _, class in ipairs(unfolded[id] and CLASSES or {}) do
+                for _, p in ipairs(pieces) do
+                    if p.class == class and (not onlyClass or onlyClass == class) then
+                        rows[#rows + 1] = { id = p.id, piece = p, spec = R.PieceSpecs(p), names = {}, mineN = 0 }
+                    end
+                end
+            end
+        end
     end
     F.items:SetItems(rows)
     local emptyText = ""
@@ -432,7 +518,9 @@ local function refresh()
         elseif chosen.kind == "all" then
             emptyText = L["Noch hat niemand reserviert."]
         elseif chosen.kind == "search" then
-            emptyText = L["Nichts gefunden."]
+            emptyText = onlyClass and L["Nichts gefunden für diese Klasse."] or L["Nichts gefunden."]
+        elseif onlyClass and #shownIds(v) > 0 then
+            emptyText = L["Hier ist nichts für diese Klasse dabei."]
         else
             emptyText = L["Für diesen Boss kennt Amisia keine Beute. Ein Item-Link in der Suche geht auch."]
         end
@@ -545,6 +633,9 @@ local function build()
         refresh()
     end)
     F.search:SetPoint("TOPLEFT", pad, S.SEARCH_Y)
+    F.filter = W.FramedLink(F, filterText(), filterMenu)
+    F.filter:SetPoint("TOPLEFT", S.ITEM_X, S.FILTER_Y)
+    W.Tooltip(F.filter, L["Klasse"], L["Zeigt nur, was die Klasse tragen und brauchen kann, und die Set-Marken für sie. Rezepte und Anderes bleiben für alle. Deine eigenen SRs stehen immer da."])
 
     F.cats = W.List(F, S.CAT_ROWS, S.CAT_ROW_H, buildCat, fillCat)
     F.cats:SetPoint("TOPLEFT", pad, S.CAT_Y)

@@ -20,15 +20,18 @@ end
 
 local MAX_SR = 5
 local MAX_ITEM = 9999999
-local SS_OPEN_EVERY, SS_CLOSED_EVERY, SS_GAP = 60, 240, 2
+local SS_OPEN_EVERY, SS_CLOSED_EVERY, SS_GAP, SS_BUSY = 60, 240, 2, 8
 local ASK_GAP = 10
 local PENDING_FOR = 30
 local REQ_PER_MIN = 30
 local SI_BYTES = 230
-local SI_DELAY = 1                -- changes within this many seconds go out in one SI (many raiders at once: user 2026-12-16)
+local LANE = 1                    -- CommSend's opts.first of every round message: before the rest, behind roll starts
+local SI_FIRST, SI_GAP, SI_WAIT = 0.1, 1.5, 0.5   -- seconds from a change to its SI: after a pause, after another SI, while one waits
+local WHOLE_TIME = 1.2            -- about so long the group's list takes for every ten entries
+local ASK_COLLECT, ASK_MANY, WHOLE_GAP = 1.5, 3, 5   -- askers within this many seconds; from so many on the group gets the list once; at most every
 local MAX_NAME = 48
 
-R.RESULT = { OK = 0, FULL = 1, DUP = 2, CLOSED = 3, ITEM = 4, RAID = 5, NOTRES = 6, BUSY = 7, HARD = 8 }
+R.RESULT = { OK = 0, FULL = 1, DUP = 2, CLOSED = 3, ITEM = 4, RAID = 5, NOTRES = 6, BUSY = 7, HARD = 8, LOST = 9 }
 local RES = R.RESULT
 
 local function now() return GetTime() end
@@ -132,7 +135,20 @@ local function recipeProf(id)
 end
 R.RecipeProf = recipeProf
 ns.Listen("DROPS_CHANGED", function() lootCache = {} end)
--- The raid's loot as the round window shows it: { bosses = { { name, npc, items } }, trash = { ids }, all = { [id] = true } }.
+-- The set pieces of a token: { { id, class, list = spec keys } }; empty for any other item (or without the module Dungeons & Raids).
+function R.Pieces(token)
+    local TT = ns.TierTokens
+    return TT and TT.Pieces and TT.Pieces(token) or {}
+end
+
+-- The specs a set piece is made for, as text; "" for every spec.
+function R.PieceSpecs(p)
+    local TT = ns.TierTokens
+    return TT and TT.SpecText and TT.SpecText(p) or ""
+end
+
+-- The raid's loot as the round window shows it: { bosses = { { name, npc, items } }, trash = { ids }, all = { [id] = true }, piece = { [set
+-- piece] = its token } }: a piece whose token the raid drops stands only under the token (F-387), it stays reservable.
 -- Bosses in game order; an item whose source names no boss of the order goes to trash. Grey items and the other faction's
 -- boss heads never show (F-337). Kept until the item data changes; without item data only the drop records.
 function R.Loot(key)
@@ -142,7 +158,7 @@ function R.Loot(key)
     local c = lootCache[key]
     if c and c.fac == fac and now() - c.t < LOOT_KEEP then return c.res end
     local e = factOf(key)
-    local res = { bosses = {}, trash = {}, recipes = {}, all = {} }
+    local res = { bosses = {}, trash = {}, recipes = {}, all = {}, piece = {} }
     if not e then return res end
     local byName, seen = {}, {}
     for i, name in ipairs(type(e.order) == "table" and e.order or {}) do
@@ -217,6 +233,18 @@ function R.Loot(key)
         table.sort(more)
         for _, id in ipairs(more) do add(res.trash, id) end
     end
+    for id in pairs(res.all) do
+        for _, p in ipairs(R.Pieces(id)) do res.piece[p.id] = id end
+    end
+    if next(res.piece) then
+        local function tokensOnly(list)
+            local out = {}
+            for _, id in ipairs(list) do if not res.piece[id] then out[#out + 1] = id end end
+            return out
+        end
+        for _, b in ipairs(res.bosses) do b.items = tokensOnly(b.items) end
+        res.trash = tokensOnly(res.trash)
+    end
     local recipeIds = {}
     for id in pairs(res.all) do recipeIds[#recipeIds + 1] = id end
     local P = ns.HasData and ns.HasData("PROFESSIONS") and ns.Data("PROFESSIONS") or nil
@@ -265,6 +293,51 @@ function R.Allowed(key, item)
         return ok and ns.Plain(id) ~= nil
     end
     return GetItemInfo(item) ~= nil
+end
+
+-- Whether an item is something for a class (F-386, the window's class filter): a set token by its pieces, an item with a class limit by it, a weapon
+-- or armour by what the class can use at 60 and has a use for: no pure spell gear for warriors, rogues and hunters, no pure physical gear for mages,
+-- priests and warlocks. Anything else (recipes, trophies, an item the data lacks) is for everyone.
+local PHYSICAL = { "STR", "AGI", "AP", "RAP", "EXP", "DEF", "BLOCK", "BLOCKVAL", "DODGE", "PARRY" }
+local SPELL = { "SPP", "SPD", "HEAL", "SPEN", "MP5", "SP_ARCANE", "SP_FIRE", "SP_FROST", "SP_HOLY", "SP_NATURE", "SP_SHADOW" }
+local NO_SPELLS = { WARRIOR = true, ROGUE = true, HUNTER = true }
+local NO_BLOWS = { MAGE = true, PRIEST = true, WARLOCK = true }
+local function useful(item, class)
+    if not NO_SPELLS[class] and not NO_BLOWS[class] then return true end
+    local s = ns.Gear.ScannedStats(item) or ns.Gear.ComputedStats(item)
+    if not s then return true end
+    local function any(keys)
+        for _, k in ipairs(keys) do if (tonumber(s[k]) or 0) ~= 0 then return true end end
+        return false
+    end
+    local blows, spells = any(PHYSICAL), any(SPELL) or (class ~= "HUNTER" and (tonumber(s.INT) or 0) ~= 0)
+    if NO_SPELLS[class] then return blows or not spells end
+    return spells or not blows
+end
+local classKept = {}           -- the answers by class and item (the item data does not change in a session)
+local forClass
+function R.ForClass(item, class)
+    if not class then return true end
+    local kept = classKept[class]
+    if not kept then
+        kept = {}
+        classKept[class] = kept
+    end
+    if kept[item] == nil then kept[item] = forClass(item, class) end
+    return kept[item]
+end
+forClass = function(item, class)
+    local pieces = R.Pieces(item)
+    if #pieces > 0 then
+        for _, p in ipairs(pieces) do if p.class == class then return true end end
+        return false
+    end
+    local Gear = ns.Gear
+    local row = Gear and Gear.Item and Gear.Item(item)
+    if not row then return true end
+    if (tonumber(row[8]) or 0) > 0 and not Gear.HasClassBit(row[8], class) then return false end
+    if row[2] ~= 2 and row[2] ~= 4 then return true end
+    return Gear.Usable(class, row, 60) and useful(item, class) or false
 end
 
 local function srTimes(sr, item, name) return ns.SoftResTimes(sr, item, name) end
@@ -452,11 +525,13 @@ local function sendSO(round, target)
     local channel = target and "WHISPER" or chan()
     if channel then
         ns.CommSend("SO", { tostring(round.id), round.late and "l" or "r", tostring(round.reopened) }, channel, target,
-            { ttl = 60, key = not target and "SO" or nil })
+            { ttl = 60, key = not target and "SO" or nil, first = LANE })
     end
 end
 
-local function sendSS(force)
+local flushSI, entriesDue
+local ssOut = 0                   -- SS that wait in the send queue
+local function sendSS(force, key)
     local round, sr = hosted()
     local channel = chan()
     if not round or not channel then return end
@@ -475,9 +550,21 @@ local function sendSS(force)
     local sig = table.concat(fields, " ")
     local t = now()
     local every = state == "o" and SS_OPEN_EVERY or SS_CLOSED_EVERY
+    -- one that waits still fits the entries before it; replacing it with every change kept it waiting for good
+    if not force and ssOut > 0 then return end
     if not force and lastSS and lastSS.sig == sig and t - lastSS.t < every then return end
     if lastSS and t - lastSS.t < SS_GAP and not force then return end
-    if ns.CommSend("SS", fields, channel, nil, { ttl = 30, key = "SS" }) then
+    -- while entries still go out they say what changed: the state after them, at the latest after SS_BUSY
+    if lastSS and not force and entriesDue() and t - lastSS.t < SS_BUSY then return end
+    -- behind every entry it counts: a hash that overtakes its SI made the whole raid ask for the list (F-385)
+    flushSI()
+    local gone = false
+    local function out() if not gone then gone = true; ssOut = math.max(0, ssOut - 1) end end
+    ns.CommCancel(key or "SS")
+    ssOut = key and ssOut + 1 or 1
+    if not ns.CommSend("SS", fields, channel, nil, { ttl = 60, key = key or "SS", first = LANE, sent = out, lost = out }) then
+        out()
+    else
         lastSS = { t = t, sig = sig }
         stats.ss = stats.ss + 1
         sendSO(round)
@@ -494,8 +581,10 @@ local function soon()
 end
 
 -- One or more SI messages with the entries of items (ids) on chan; full: the first starts the receiver empty. An item whose
--- names do not fit one message goes over several: its first part replaces ("u"/"r"), the others add ("a").
-local function sendSI(sr, round, ids, channel, target, full, head)
+-- names do not fit one message goes over several: its first part replaces ("u"/"r"), the others add ("a"). adds: { [item] = { names } },
+-- only these are sent, to add ("a").
+local siOut = 0                   -- SI messages that wait in the send queue
+local function sendSI(sr, round, ids, channel, target, full, head, adds)
     local batch, bytes = {}, 0
     local first = full
     local kind = head and "SG" or "SI"
@@ -505,15 +594,25 @@ local function sendSI(sr, round, ids, channel, target, full, head)
         for _, h in ipairs(head or {}) do fields[#fields + 1] = h end
         fields[#fields + 1] = marker
         for _, e in ipairs(entries) do fields[#fields + 1] = e end
-        if ns.CommSend(kind, fields, channel, target, { ttl = 120 }) and not head then stats.si = stats.si + 1 end
+        if head then
+            ns.CommSend(kind, fields, channel, target, { ttl = 120, first = LANE })
+            return
+        end
+        siOut = siOut + 1
+        local function out() siOut = math.max(0, siOut - 1) end
+        if ns.CommSend(kind, fields, channel, target, { ttl = 120, first = LANE, sent = out, lost = out }) then
+            stats.si = stats.si + 1
+        else
+            out()
+        end
     end
     local function flush(force)
         if #batch == 0 and not force then return end
-        send(first and "r" or "u", batch)
+        send(adds and "a" or first and "r" or "u", batch)
         first, batch, bytes = false, {}, 0
     end
     for _, item in ipairs(ids) do
-        local names = expanded(sr, item)
+        local names = adds and adds[item] or expanded(sr, item)
         local entry = item .. "=" .. table.concat(names, ",")
         if #entry <= limit then
             if bytes + #entry + 1 > limit then flush(false) end
@@ -533,7 +632,7 @@ local function sendSI(sr, round, ids, channel, target, full, head)
             end
             chunks[#chunks + 1] = chunk
             for k, c in ipairs(chunks) do
-                send(k == 1 and (first and "r" or "u") or "a", { item .. "=" .. table.concat(c, ",") })
+                send(k == 1 and not adds and (first and "r" or "u") or "a", { item .. "=" .. table.concat(c, ",") })
                 first = false
             end
         end
@@ -561,7 +660,7 @@ local function sendIds(kind, round, ids, channel, target, head)
         for _, h in ipairs(head or {}) do fields[#fields + 1] = h end
         fields[#fields + 1] = i == 1 and "r" or "a"
         fields[#fields + 1] = text
-        ns.CommSend(kind, fields, channel, target, { ttl = 120 })
+        ns.CommSend(kind, fields, channel, target, { ttl = 120, first = LANE })
     end
 end
 
@@ -585,28 +684,78 @@ local function cleanIds(list)
     return out
 end
 
--- The items changed since the last SI; they go out together SI_DELAY after the first change. The game lets an addon send
--- about one message a second: one SI per change and an answer per request kept a full raid waiting for minutes.
-local siDue, siSoon = {}, false
-local function flushSI()
-    siSoon = false
+-- The items changed since the last SI: { [item] = { names added } or true (something went: the whole entry) }. The game lets an addon send
+-- about one message a second, so (F-385, D-295): the first change goes out at once, the next ones together SI_GAP later and never while an SI
+-- still waits (what changes meanwhile joins the next one); a reservation sends only the new name, not everybody on the item.
+local siDue, siSoon, siAt = {}, false, -1e9
+local ackDue = {}                 -- a hidden round: the last click taken, by raider ({ [name] = number })
+entriesDue = function() return siOut > 0 or next(siDue) ~= nil end
+
+-- A hidden round's answers: which click of whom was the last one taken, many raiders in one message. It says nothing of the items.
+local function sendAcks(round)
+    local batch, bytes = {}, 0
+    local names = ns.SortedKeys(ackDue)
+    local due = ackDue
+    ackDue = {}
+    local function send()
+        if #batch == 0 then return end
+        siOut = siOut + 1
+        local function out() siOut = math.max(0, siOut - 1) end
+        table.insert(batch, 1, tostring(round.id))
+        if not ns.CommSend("SC", batch, chan(), nil, { ttl = 60, first = LANE, sent = out, lost = out }) then out() end
+        batch, bytes = {}, 0
+    end
+    for _, name in ipairs(names) do
+        local entry = name .. "=" .. due[name]
+        if bytes + #entry + 1 > SI_BYTES or #batch >= 40 then send() end
+        batch[#batch + 1] = entry
+        bytes = bytes + #entry + 1
+    end
+    send()
+end
+flushSI = function()
     local round, sr = hosted()
-    local ids = ns.SortedKeys(siDue)
+    local due = siDue
     siDue = {}
-    if not round or round.hidden or not chan() or #ids == 0 then return end
-    sendSI(sr, round, ids, chan())
+    if round and round.hidden and chan() and next(ackDue) then
+        siAt = now()
+        sendAcks(round)
+    end
+    if not round or round.hidden or not chan() or next(due) == nil then return end
+    siAt = now()
+    local whole, adds = {}, {}
+    for item, x in pairs(due) do
+        if x == true then whole[item] = true else adds[item] = x end
+    end
+    if next(whole) then sendSI(sr, round, ns.SortedKeys(whole), chan()) end
+    if next(adds) then sendSI(sr, round, ns.SortedKeys(adds), chan(), nil, nil, nil, adds) end
 end
 
-local function changed(sr, item)
+local function siLater(delay)
+    if siSoon then return end
+    siSoon = true
+    C_Timer.After(delay, function()
+        siSoon = false
+        if siOut > 0 and (next(siDue) or next(ackDue)) then return siLater(SI_WAIT) end
+        flushSI()
+    end)
+end
+
+-- added: the name that was added to item; nil: anything else changed there.
+local function changed(sr, item, added)
     local round = sr.round
     gen = gen + 1
     ns.MarkSoftResLoot()
     if not round.hidden and item then
-        siDue[item] = true
-        if not siSoon then
-            siSoon = true
-            C_Timer.After(SI_DELAY, flushSI)
+        local due = siDue[item]
+        if not added or due == true then
+            siDue[item] = true
+        else
+            due = due or {}
+            due[#due + 1] = added
+            siDue[item] = due
         end
+        siLater(math.max(SI_FIRST, siAt + SI_GAP - now()))
     end
     soon()
     if giveChanged then giveChanged(sr, item) end
@@ -667,11 +816,7 @@ function R.Start(o)
     sr.date, sr.at = date("%Y-%m-%d"), t
     lastSS, gen = nil, gen + 1
     sendSS(true)
-    if chan() then
-        sendSH(sr, sr.round, chan())
-        sendSX(sr.round, chan())
-    end
-    if not hidden and chan() then sendSI(sr, sr.round, ns.SortedKeys(sr.byItem), chan(), nil, true) end
+    if chan() then R.TellWhole() end
     local until_ = sr.round.ends and L[", bis %s"]:format(clock(sr.round.ends)) or ""
     local raid, host = R.RaidName(o.key), me() or "?"
     sayRaid(L["Amisia SR-Runde für %s offen: %d SRs je Raider%s. Fenster: /amisia sr fenster. Ohne Amisia: '!sr [Item]' an %s flüstern."]
@@ -827,9 +972,10 @@ local function apply(sr, round, name, op, item)
         if ns.HardReserveOf(item) then return RES.HARD end
         if total >= round.max then return RES.FULL end
         if here > 0 and not round.dup then return RES.DUP end
-        addOne(sr, item, spellingIn(sr, name))
+        local spelled = spellingIn(sr, name)
+        addOne(sr, item, spelled)
         if round.none then round.none[name] = nil end
-        return RES.OK, true, item
+        return RES.OK, true, item, spelled
     end
     if not removeOne(sr, item, name) then return RES.NOTRES end
     return RES.OK, true, item
@@ -849,11 +995,11 @@ function R.Handle(name, op, item)
     local round, sr = hosted()
     if not round then return RES.CLOSED, 0, {} end
     if name ~= me() and limited(name) then return RES.BUSY, 0, itemsOf(sr, name) end
-    local ok, res, did, which = pcall(apply, sr, round, name, op, item)
+    local ok, res, did, which, added = pcall(apply, sr, round, name, op, item)
     if not ok then report(res); res = RES.CLOSED end
     if did then
         stats.taken = stats.taken + 1
-        changed(sr, which)
+        changed(sr, which, added)
     elseif res ~= RES.OK then
         stats.refused = stats.refused + 1
     end
@@ -865,9 +1011,68 @@ local function sendSA(target, round, sr, name, item, res, left, mine)
     local list = #mine > 0 and table.concat(mine, ",") or "-"
     if #list > 200 then list = list:sub(1, 200):gsub(",[^,]*$", "") end
     if ns.CommSend("SA", { tostring(round.id), tostring(item or 0), tostring(res), tostring(left), list,
-                           round.none and round.none[name] and "1" or "0" }, "WHISPER", target, { ttl = 60 }) then
+                           round.none and round.none[name] and "1" or "0" }, "WHISPER", target, { ttl = 60, first = LANE }) then
         stats.sa = stats.sa + 1
     end
+end
+
+-- Who asked for the whole list: a few get it by whisper; when many ask at once (a list a whole raid lost) it goes to the group once, not to each (F-385).
+local askers, askersSoon, wholeAt = {}, false, -1e9
+local tellAskers
+local function sendWhole(sr, round)
+    wholeAt = now()
+    sendSH(sr, round, chan())
+    sendSX(round, chan())
+    if not round.hidden then sendSI(sr, round, ns.SortedKeys(sr.byItem), chan(), nil, true) end
+    sendSS(true, "SS2")               -- behind the list: who has another one then, asks
+end
+
+function R.TellWhole()
+    local round, sr = hosted()
+    if round and chan() then sendWhole(sr, round) end
+end
+
+local function answerAskers()
+    local round, sr = hosted()
+    local list = askers
+    askers = {}
+    if not round then return end
+    flushSI()                         -- first what is still due: an added name must not come after a list that holds it
+    if chan() and now() - wholeAt < WHOLE_GAP + WHOLE_TIME * math.ceil((tonumber(sr.count) or 0) / 10) and not round.hidden then
+        -- the list is on its way to the group; who lacks something after it asks again
+        for k in pairs(list) do askedBy[k] = nil end
+        return
+    end
+    local many = chan() and ns.Count(list) >= ASK_MANY
+    if many then
+        if not round.hidden then
+            sendWhole(sr, round)
+        elseif now() - wholeAt >= WHOLE_GAP then
+            wholeAt = now()
+            sendSH(sr, round, chan())
+            sendSX(round, chan())
+        end
+    end
+    for _, x in pairs(list) do
+        local mine = itemsOf(sr, x.name)
+        if not many or round.hidden or (round.none and round.none[x.name]) then
+            sendSA(x.target, round, sr, x.name, 0, RES.OK, math.max(0, round.max - #mine), mine)
+        end
+        if not many then
+            sendSH(sr, round, "WHISPER", x.target)
+            sendSX(round, "WHISPER", x.target)
+            sendSO(round, x.target)
+            if not round.hidden then sendSI(sr, round, ns.SortedKeys(sr.byItem), "WHISPER", x.target, true) end
+        end
+    end
+end
+tellAskers = function(delay)
+    if askersSoon then return end
+    askersSoon = true
+    C_Timer.After(delay or ASK_COLLECT, function()
+        askersSoon = false
+        answerAskers()
+    end)
 end
 
 ns.CommOn("SW", function(sender, f)
@@ -885,18 +1090,18 @@ ns.CommOn("SW", function(sender, f)
         local prev = askedBy[k]
         if prev and t - prev.t < ((prev.h == h) and ASKED_SAME_GAP or ASKED_GAP) then return end
         askedBy[k] = { t = t, h = h }
-        local mine = itemsOf(sr, name)
-        sendSA(sender, round, sr, name, 0, RES.OK, math.max(0, round.max - #mine), mine)
-        sendSH(sr, round, "WHISPER", sender)
-        sendSX(round, "WHISPER", sender)
-        sendSO(round, sender)
-        if not round.hidden then sendSI(sr, round, ns.SortedKeys(sr.byItem), "WHISPER", sender, true) end
+        askers[k] = { target = sender, name = name }
+        tellAskers()
         return
     end
     local res, left, mine = R.Handle(name, op, item)
     -- a reservation that worked reaches the raider with the raid's next SI (his name on the item); only a refusal, a hidden
     -- round (no SI) and "nothing wanted" get their own answer
-    if res ~= RES.OK or round.hidden or op == "n" then
+    local click = tonumber(f[4])
+    if res == RES.OK and round.hidden and op ~= "n" and click then
+        ackDue[name] = click
+        siLater(math.max(SI_FIRST, siAt + SI_GAP - now()))
+    elseif res ~= RES.OK or round.hidden or op == "n" then
         sendSA(sender, round, sr, name, item or 0, res, left, mine)
     end
 end)
@@ -971,16 +1176,31 @@ local function viewHash()
     return hashOf(view and view.items or {}, view and view.hard, view and view.extra)
 end
 
+local checkLater
 local function ask()
-    if not view or (askedAt and now() - askedAt < ASK_GAP) then return end
+    if not view then return end
+    if askedAt and now() - askedAt < ASK_GAP then
+        checkLater(askedAt + ASK_GAP - now(), askedAt + ASK_GAP - now() + 1)
+        return
+    end
     askedAt = now()
-    ns.CommSend("SW", { tostring(view.id), "?", "0" }, "WHISPER", view.host, { ttl = 30 })
+    ns.CommSend("SW", { tostring(view.id), "?", "0" }, "WHISPER", view.host, { ttl = 30, first = LANE })
 end
 
 -- Whether the entries here are the host's (a hidden round: whether the own ones are known).
 local function whole()
     if view.hidden then return view.left ~= nil end
     return not view.hash or view.hash == viewHash()
+end
+
+-- A whole list that came in parts (view.incoming) takes the place of the old one once it is the lead's: until then the old one stays, brought up to date.
+local function swapWhole()
+    if not view or not view.incoming then return end
+    if view.hash == viewHash() then
+        view.incoming = nil
+    elseif view.hash and view.hash == hashOf(view.incoming, view.hard, view.extra) then
+        view.items, view.incoming = view.incoming, nil
+    end
 end
 
 -- The own copy of the stand at the reopening (F-360), once the entries are whole.
@@ -1010,7 +1230,7 @@ end
 -- Asks for the whole state only where still missing: a hidden round's own SRs, or entries whose hash is not the host's.
 -- Checked a moment later, so the raid does not ask at once and entries on their way arrive first.
 local checkGen = 0
-local function checkLater(lo, hi)
+checkLater = function(lo, hi)
     checkGen = checkGen + 1
     local g = checkGen
     C_Timer.After(lo + math.random() * (hi - lo), function()
@@ -1084,6 +1304,8 @@ ns.CommOn("SS", function(sender, f)
         if not view.open then view.mode, view.sawClosed = nil, true end
         view.hash, view.count, view.heard = f[7] ~= "-" and f[7] or nil, tonumber(f[8]) or 0, now()
         if fresh then askedAt = nil end
+        if fresh and view.hidden and view.count == 0 then view.left = view.max end   -- nobody reserved yet: nothing to ask for
+        swapWhole()
         takeBase()
         deriveMine()
         if fresh then
@@ -1107,8 +1329,13 @@ ns.CommOn("SA", function(sender, f)
     view.mine = mine
     view.none = f[6] == "1"
     if item and item > 0 then
-        view.pending[item] = nil
+        -- a refusal, or the answer to the last click on the item: one to an earlier click leaves it waiting
+        local p = view.pending[item]
+        if p and res ~= RES.OK then view.pending[item] = nil end
         view.result = { item = item, res = res, t = now() }
+    end
+    for id, p in pairs(view.pending) do
+        if R.MineCount(view, id) == p.want then view.pending[id] = nil end
     end
     if view.hidden then
         view.items = {}
@@ -1118,6 +1345,37 @@ ns.CommOn("SA", function(sender, f)
             table.insert(view.items[id], who)
         end
     end
+    ns.Fire("SRROUND", "view")
+end)
+
+-- A hidden round's lead took this raider's clicks up to a number: what they were to bring counts now.
+ns.CommOn("SC", function(sender, f)
+    if not view or not view.hidden or not fromHost(sender) or tonumber(f[1]) ~= view.id then return end
+    local self, roster, upTo = me(), ns.GroupRoster(), nil
+    for i = 2, #f do
+        local name, n = f[i]:match("^(.+)=(%d+)$")
+        if name and ns.SameNameIn(name, self, roster) then upTo = tonumber(n) end
+    end
+    if not upTo then return end
+    local count = {}
+    for _, id in ipairs(view.mine) do count[id] = (count[id] or 0) + 1 end
+    for id, p in pairs(view.pending) do
+        if p.n <= upTo then
+            count[id] = p.want
+            view.pending[id] = nil
+            view.result = { item = id, res = RES.OK, t = now() }
+        end
+    end
+    view.mine, view.items = {}, {}
+    for id, n in pairs(count) do
+        for _ = 1, n do
+            view.mine[#view.mine + 1] = id
+            view.items[id] = view.items[id] or {}
+            table.insert(view.items[id], self)
+        end
+    end
+    table.sort(view.mine)
+    if view.max then view.left = math.max(0, view.max - #view.mine) end
     ns.Fire("SRROUND", "view")
 end)
 
@@ -1151,7 +1409,7 @@ end)
 
 -- The raid leader's side of R.Compared: from the entries he hears.
 function R.ComparedHeard()
-    if not view or view.hidden or not view.base then return nil end
+    if not view or view.hidden or not view.base or not whole() then return nil end
     if not ns.HomeGroup() or ns.Plain(UnitIsGroupLeader("player")) ~= true then return nil end
     return { base = view.base, now = snapshot(view.items), host = false, id = view.id }
 end
@@ -1181,23 +1439,31 @@ end)
 
 ns.CommOn("SI", function(sender, f)
     if not view or not fromHost(sender) or tonumber(f[1]) ~= view.id or view.hidden then return end
-    if f[2] == "r" then view.items = {} end
+    local touched = {}
+    if f[2] == "r" then view.incoming = {} end
+    local function put(items, id, names, add)
+        local list, there = {}, {}
+        if add then for _, n in ipairs(items[id] or {}) do list[#list + 1] = n; there[n] = true end end
+        for n in names:gmatch("[^,]+") do
+            if view.dup or not there[n] then list[#list + 1] = n end
+        end
+        table.sort(list)
+        items[id] = #list > 0 and list or nil
+    end
     for i = 3, #f do
         local id, names = f[i]:match("^(%d+)=(.*)$")
         id = tonumber(id)
         if id then
-            local list = {}
-            if f[2] == "a" then for _, n in ipairs(view.items[id] or {}) do list[#list + 1] = n end end
-            for n in names:gmatch("[^,]+") do list[#list + 1] = n end
-            table.sort(list)
-            view.items[id] = #list > 0 and list or nil
+            touched[id] = true
+            put(view.items, id, names, f[2] == "a")
+            if view.incoming then put(view.incoming, id, names, f[2] == "a") end
         end
     end
+    swapWhole()
     takeBase()
     deriveMine()
     for id, p in pairs(view.pending) do
-        local n = R.MineCount(view, id)
-        if (p.op == "+" and n > (p.before or 0)) or (p.op == "-" and n < (p.before or 1)) then
+        if touched[id] and R.MineCount(view, id) == p.want then
             view.pending[id] = nil
             view.result = { item = id, res = RES.OK, t = now() }
         end
@@ -1216,9 +1482,34 @@ function R.Request(op, item)
     if viewLocked() then return nil, L["Die SR-Runde ist nur noch für Nachzügler offen; deine Reservierung steht."] end
     if op == "+" and item and view.hard and view.hard[item] then return false, RES.HARD end
     if ns.CommHeld() then return nil, L["Im Bosskampf nicht möglich."] end
-    local ok, why = ns.CommSend("SW", { tostring(view.id), op, tostring(item or 0) }, "WHISPER", view.host, { ttl = 20 })
-    if not ok then return nil, why end
-    if item and item > 0 then view.pending[item] = { op = op, t = now(), before = R.MineCount(view, item) } end
+    -- what the raider sees counts, with the clicks still on their way: the lead gets them in their order
+    local v = R.View()
+    local have = R.MineCount(v, item)
+    if whole() then
+        if op == "+" and v.left and v.left <= 0 then return false, RES.FULL end
+        if op == "+" and have > 0 and not v.dup then return false, RES.DUP end
+        if op == "-" and have == 0 and v.left then return false, RES.NOTRES end
+    end
+    local held, p = view, nil
+    if item and item > 0 then
+        view.clicks = (view.clicks or 0) % 9999 + 1
+        p = { op = op, t = now(), n = view.clicks, want = math.max(0, have + (op == "+" and 1 or -1)) }
+    end
+    -- it never went out (a boss fight began): the row goes back at once and says so
+    local function lost()
+        if not p or view ~= held or held.pending[item] ~= p then return end
+        held.pending[item] = nil
+        held.result = { item = item, res = RES.LOST, t = now() }
+        ns.Fire("SRROUND", "view")
+    end
+    local before = p and view.pending[item]
+    if p then view.pending[item] = p end
+    local ok, why = ns.CommSend("SW", { tostring(view.id), op, tostring(item or 0), p and tostring(p.n) or nil }, "WHISPER", view.host,
+        { ttl = 20, first = LANE, lost = lost })
+    if not ok then
+        if p then view.pending[item] = before end
+        return nil, why
+    end
     ns.Fire("SRROUND", "view")
     return true
 end
@@ -1370,6 +1661,29 @@ function R.Remove(item, name)
     return true
 end
 
+-- The heard entries as they will be once the lead answered the clicks still on their way (F-385): items, mine, left.
+local function expected()
+    if next(view.pending) == nil then return view.items, view.mine, view.left end
+    local self, roster = me(), ns.GroupRoster()
+    local items, count = {}, {}
+    for id, names in pairs(view.items) do items[id] = names end
+    for _, id in ipairs(view.mine) do count[id] = (count[id] or 0) + 1 end
+    for id, p in pairs(view.pending) do
+        local list = {}
+        for _, n in ipairs(view.items[id] or {}) do
+            if not ns.SameNameIn(n, self, roster) then list[#list + 1] = n end
+        end
+        for _ = 1, p.want do list[#list + 1] = self end
+        table.sort(list)
+        items[id] = #list > 0 and list or nil
+        count[id] = p.want
+    end
+    local mine = {}
+    for id, n in pairs(count) do for _ = 1, n do mine[#mine + 1] = id end end
+    table.sort(mine)
+    return items, mine, view.left and view.max and math.max(0, view.max - #mine) or view.left
+end
+
 -- What the window shows: the own round as host, else the heard one { host (true: this client), hostName, key, max, dup,
 -- hidden, ends, open, items = { [id] = { names } }, mine, left, none, pending = { [id] = { op } }, result }, or nil.
 function R.View()
@@ -1387,12 +1701,17 @@ function R.View()
     if not view then return nil end
     local t = now()
     for item, p in pairs(view.pending) do
-        if t - p.t >= PENDING_FOR then view.pending[item] = nil end
+        if t - p.t >= PENDING_FOR then
+            view.pending[item] = nil
+            view.result = { item = item, res = RES.LOST, t = t }
+            ask()                      -- no answer: what the lead has
+        end
     end
+    local items, mine, left = expected()
     local open = view.open and (not view.ends or ns.ServerTime() < view.ends)
     local stale = open and view.heard and t - view.heard > SS_OPEN_EVERY * 2.5 or false
     return { host = false, stale = stale, hostName = view.hostName, key = view.key, max = view.max, dup = view.dup, hidden = view.hidden,
-             ends = view.ends, open = open, items = view.items, mine = view.mine, left = view.left, none = view.none,
+             ends = view.ends, open = open, items = items, mine = mine, left = left, none = view.none,
              pending = view.pending, result = view.result, count = view.count, hard = view.hard or {}, extra = view.extra or {},
              reopened = open and view.mode ~= nil, late = open and view.mode == "l",
              locked = open and viewLocked() or false }
@@ -1507,15 +1826,31 @@ local function sendGive(round, sr)
     sendIds("SG", round, ns.SortedKeys(type(sr.hard) == "table" and sr.hard or {}), "WHISPER", g.to, { no, "h" })
     sendIds("SG", round, type(round.extra) == "table" and round.extra or {}, "WHISPER", g.to, { no, "x" })
     sendIds("SG", round, noneNames(round), "WHISPER", g.to, { no, "n" })
-    ns.CommSend("SG", { tostring(round.id), no, "z" }, "WHISPER", g.to, { ttl = 120 })
+    ns.CommSend("SG", { tostring(round.id), no, "z" }, "WHISPER", g.to, { ttl = 120, first = LANE })
 end
 
+-- What changed while the offer waits, together every SI_GAP seconds: two messages per change never let the new host catch up (F-385).
+local giveDue, giveSoon, giveNone = {}, false, nil
 giveChanged = function(sr, item)
     local round = sr.round
     if not giving or not round or giving.id ~= round.id then return end
-    local no = tostring(giving.n)
-    if item then sendSI(sr, round, { item }, "WHISPER", giving.to, false, { no, "e" }) end
-    sendIds("SG", round, noneNames(round), "WHISPER", giving.to, { no, "n" })
+    if item then giveDue[item] = true end
+    if giveSoon then return end
+    giveSoon = true
+    C_Timer.After(SI_GAP, function()
+        giveSoon = false
+        local ids = ns.SortedKeys(giveDue)
+        giveDue = {}
+        local r, list = hosted()
+        if not giving or not r or giving.id ~= r.id then return end
+        local no = tostring(giving.n)
+        if #ids > 0 then sendSI(list, r, ids, "WHISPER", giving.to, false, { no, "e" }) end
+        local none = giving.n .. ":" .. table.concat(noneNames(r), ",")
+        if none ~= giveNone then
+            giveNone = none
+            sendIds("SG", r, noneNames(r), "WHISPER", giving.to, { no, "n" })
+        end
+    end)
 end
 
 -- Who in the group could take the round over (F-317): with an Amisia that knows the handover, and an officer of the own
@@ -1585,7 +1920,7 @@ function R.Handover(name)
     giving = { to = name, name = name, n = offerNo, id = round.id, at = now() }
     ns.CommSend("SG", { tostring(round.id), tostring(offerNo), "o", round.key, tostring(round.max), flags(round),
         round.ends and tostring(round.ends) or "-", isOpen(round) and "o" or "c", hashOf(hostItems(sr), sr.hard, round.extra),
-        tostring(math.min(tonumber(sr.count) or 0, 9999)) }, "WHISPER", name, { ttl = OFFER_FOR })
+        tostring(math.min(tonumber(sr.count) or 0, 9999)) }, "WHISPER", name, { ttl = OFFER_FOR, first = LANE })
     sendSO(round, name)   -- F-360: he goes on with the same rule
     sendGive(round, sr)
     ns.msg(L["SR-Runde an %s angeboten, warte auf die Antwort."]:format(name))
@@ -1614,7 +1949,7 @@ ns.CommOn("SK", function(sender, f)
     sr.from, sr.live, sr.src = to, true, "shared"
     prevList, lastSS, hashCache = nil, nil, nil
     gen = gen + 1
-    if chan() then ns.CommSend("SG", { tostring(handedTo.id), f[2], "t", to }, chan(), nil, { ttl = 30 }) end
+    if chan() then ns.CommSend("SG", { tostring(handedTo.id), f[2], "t", to }, chan(), nil, { ttl = 30, first = LANE }) end
     ns.MarkSoftResLoot()
     ns.msg(L["SR-Runde an %s übergeben."]:format(to))
     ns.Fire("SRROUND", "state")
@@ -1754,11 +2089,7 @@ function R.BecomeHost(t)
     gen = gen + 1
     sendSS(true)
     local channel = chan()
-    if channel then
-        sendSH(sr, sr.round, channel)
-        sendSX(sr.round, channel)
-        if not sr.round.hidden then sendSI(sr, sr.round, ns.SortedKeys(sr.byItem), channel, nil, true) end
-    end
+    if channel then R.TellWhole() end
     C_Timer.After(4, function() if hosted() then sendSS(true) end end)
     local host = me() or "?"
     sayRaid(L["SR-Runde jetzt bei %s: '!sr [Item]' an %s flüstern."]:format(host, host),

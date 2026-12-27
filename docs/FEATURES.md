@@ -116,6 +116,30 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-387 Set-Marken im SR-Fenster aufklappen
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du im SR-Fenster "Torment of the Sayaad" wählst, dann stehen dort die drei Marken, aber keine einzelnen Set-Teile.
+- Prüfung: Wenn du auf das Plus einer Marke klickst, dann steht darunter je Klasse und Spezialisierung, welches Teil es dafür gibt (z. B. "Krieger · Schutz"); ein weiterer Klick klappt sie zu.
+- Prüfung: Wenn du den Namen eines Set-Teils suchst, dann kommt seine Marke.
+- Notiz: Wunsch des Nutzers im Sprachanruf 2026-12-27. Noch in keinem Release. Braucht das Modul Dungeons & Raids; reserviert wird die Marke.
+
+### F-386 SRs: Klassenfilter im Fenster, Suche auf der Seite
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du im SR-Fenster einen Boss wählst und auf "Klasse: alle" klickst, dann kannst du deine Klasse wählen, und es bleiben nur Items, die sie tragen kann, und ihre Set-Marken.
+- Prüfung: Wenn du auf der Seite Soft-Reserves oben rechts ein Item, einen Namen oder eine Klasse eintippst, dann bleiben nur die passenden Zeilen, unter "Items" wie unter "Raider".
+- Notiz: Wunsch aus der Gilde (Rückmeldung 2026-12-27). Gebaut am 2026-12-27, noch in keinem Release. Die Suche nach einem Item gab es im SR-Fenster schon.
+
+### F-385 Schnell reservieren und zurücknehmen, auch zu 40
+- Version: -
+- Status: geplant
+- Braucht: Raid
+- Prüfung: Wenn du im SR-Fenster "Reservieren" klickst, dann steht dein Name sofort beim Item, und du kannst gleich weiterklicken oder zurücknehmen.
+- Prüfung: Wenn viele gleichzeitig reservieren, dann sieht die Lootleitung jede Reservierung nach wenigen Sekunden, und nach dem Schließen haben alle dieselbe Liste.
+- Prüfung: Wenn die Lootleitung länger als drei Sekunden nicht antwortet, dann steht "wartet ..." beim Item.
+- Notiz: DECISIONS D-295. Gebaut am 2026-12-27, noch in keinem Release. Es zählt vor allem die Version der Lootleitung.
+
 ### F-383 Rezepte aus dem Raid-Trash nennen ihren Raid
 - Version: -
 - Status: geplant

@@ -308,3 +308,87 @@ assert(CF and CF:IsShown() and has(CF.text:GetText(), "Fremder"), "asked before 
 CF.ok:Click()
 assert(#NS.ReservedBy(900001) == 0 and not R.Hosted().open, "taken out, then closed")
 R.Finish()
+
+---------------------------------------------------------------------------
+-- F-386: the class filter: what the class can wear and its tokens; own SRs, links and recipes stay
+---------------------------------------------------------------------------
+assert(R.Start({ key = "barrow", max = 2 }) == true)
+R.Window.Show()
+F.search:SetText("")
+F.search:GetScript("OnEnterPressed")(F.search)
+F.cats.rows[1]:Click()
+assert(not F.filter:IsShown(), "no filter over the own SRs")
+F.cats.rows[4]:Click()
+assert(F.filter:IsShown() and F.filter:GetText() == "Klasse: alle", F.filter:GetText())
+local loot = R.Loot("barrow")
+local function count(class) local n = 0 for _, id in ipairs(loot.bosses[1].items) do if R.ForClass(id, class) then n = n + 1 end end return n end
+local total, priest, warrior = #loot.bosses[1].items, count("PRIEST"), count("WARRIOR")
+assert(priest > 0 and priest < total and warrior > 0 and warrior < total, ("%d: priest %d, warrior %d"):format(total, priest, warrior))
+-- cloth for all, plate only for those who wear it
+local Gear = NS.Gear
+for _, b in ipairs(loot.bosses) do
+    for _, id in ipairs(b.items) do
+        local row = Gear.Item(id)
+        local st = Gear.ScannedStats(id) or {}
+        if row and row[2] == 4 and st.SPD and not (st.STR or st.AGI or st.AP or st.DEF) then assert(not R.ForClass(id, "WARRIOR"), "spell gear " .. id) end
+        if row and row[2] == 4 and st.STR and st.HIT and row[3] == 4 and not st.INT and (row[8] or 0) == 0 then assert(R.ForClass(id, "WARRIOR"), "his " .. id) end
+        if row and row[2] == 4 and row[3] == 4 and st.STR and (row[8] or 0) == 0 then
+            assert(R.ForClass(id, "WARRIOR") and not R.ForClass(id, "PRIEST"), "plate " .. id)
+        end
+    end
+end
+assert(R.ForClass(900010, "PRIEST") and R.ForClass(1, "MAGE") and R.ForClass(first, nil), "recipes, unknown items and no filter")
+-- through the menu's entries (W.Menu)
+local menu, keep = nil, NS.W.Menu
+NS.W.Menu = function(_, list) menu = list end
+F.filter:Click()
+NS.W.Menu = keep
+assert(#menu == 10 and menu[1][1] == "Alle Klassen" and has(menu[2][1], "Meine Klasse"), "all, the own first, the others: " .. #menu)
+local _, OWN = UnitClass("player")
+menu[2][2]()
+assert(#F.items.items == count(OWN) and has(F.filter:GetText(), "Klasse: "), "the own class: " .. #F.items.items)
+assert(F.cats.items[4].count == count(OWN), "the boss counts them too")
+F.search:SetText("|cffa335ee|Hitem:900001::::::::60:::::|h[Kette des Frostes]|h|r")
+F.search:GetScript("OnEnterPressed")(F.search)
+assert(#F.items.items == 1, "a linked item shows whatever the class")
+menu[1][2]()
+F.cats.rows[5]:Click()
+assert(#F.items.items == #loot.bosses[1].items, "all again")
+
+---------------------------------------------------------------------------
+-- F-387: a set token stands alone; its plus shows the piece of each class and spec
+---------------------------------------------------------------------------
+local bi
+for i, b in ipairs(loot.bosses) do if b.name == "Torment of the Sayaad" then bi = i end end
+local boss = loot.bosses[bi]
+local tokens = {}
+for _, id in ipairs(boss.items) do
+    assert(not loot.piece[id], "no single set piece: " .. id)
+    if #R.Pieces(id) > 0 then tokens[#tokens + 1] = id end
+end
+assert(#tokens == 3 and loot.all[280905] and loot.piece[280905] == 279036, "three tokens; a piece stays reservable")
+F.items:Fit(40)
+for _, r in ipairs(F.cats.rows) do if r.item and r.item.kind == "boss" and r.item.i == bi then r:Click() break end end
+local shown = #F.items.items
+assert(shown == #boss.items, "tokens only")
+local function tokenRow(id) for _, r in ipairs(F.items.rows) do if r:IsShown() and r.item.id == id then return r end end end
+local tr = tokenRow(279036)
+assert(tr.fold:IsShown() and tr.act:IsShown(), "a plus, and the token to reserve")
+tr.fold:Click()
+local pieces = {}
+for _, e in ipairs(F.items.items) do if e.piece then pieces[#pieces + 1] = e.piece.class .. ":" .. e.spec end end
+assert(#F.items.items == shown + #R.Pieces(279036) and pieces[1]:find("^WARRIOR:"), table.concat(pieces, ", "))
+local pr = tokenRow(280905)
+assert(pr and has(pr.who:GetText(), "Schutz") and not pr.act:IsShown() and not pr.fold:IsShown(), "warrior tank: his piece, nothing to click")
+menu = nil
+NS.W.Menu = function(_, list) menu = list end
+F.filter:Click()
+NS.W.Menu = keep
+for _, e in ipairs(menu) do if has(e[1], "WARRIOR") or has(e[1], "Krieger") then e[2]() end end
+local other = 0
+for _, e in ipairs(F.items.items) do if e.piece and e.piece.class ~= "WARRIOR" then other = other + 1 end end
+assert(other == 0 and tokenRow(279036) and not tokenRow(279034), "the filter: only his token and pieces")
+menu[1][2]()
+tokenRow(279036):Click()
+assert(#F.items.items == shown, "a click on the row folds it again")
+R.Finish()

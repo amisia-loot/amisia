@@ -98,4 +98,31 @@ for i = 1, 14 do
     if C(B, ("return NS.GuildOrders.TakeKill(%q, { %q, %q }, 'GUILD')"):format(O, A, ("%04x"):format(i))) == "marked" then n = n + 1 end
 end
 assert(n == 10, "ten a minute: " .. n)
+
+-- more deletions than the others take in a minute: the rest waits at the officer instead of getting lost
+BUS.tick(70)
+local many = {}
+for i = 1, 13 do
+    many[i] = ("%04x"):format(0xe000 + i)
+    local who = ("Gast %s"):format(("abc"):sub(i % 3 + 1, i % 3 + 1))
+    many[i] = { who = who, id = many[i] }
+end
+local list = {}
+for _, name in ipairs(ALL) do list[#list + 1] = { name = name, rank = RANK[name], online = true } end
+for _, n in ipairs({ "Gast a", "Gast b", "Gast c" }) do list[#list + 1] = { name = n, rank = 5, online = false } end
+BUS.setGuild(list)
+BUS.guild = ALL
+for _, name in ipairs(ALL) do C(name, [[STUB.fire("GUILD_ROSTER_UPDATE")]]) end
+BUS.tick(11)
+for _, name in ipairs({ O, B }) do
+    for _, x in ipairs(many) do
+        C(name, ("return NS.GuildOrders.Take(%q, { %q, '1', '2330', '1', 'B', 'O', '-', '0', '-', '118' })"):format(x.who, x.id))
+    end
+end
+for _, x in ipairs(many) do C(O, ("return NS.GuildOrders.Delete(%q, %q)"):format(x.who, x.id)) end
+local function left() local n = 0 for _, x in ipairs(many) do if C(B, ("return NS.GuildOrders.Heard(%q, %q) ~= nil"):format(x.who, x.id)) then n = n + 1 end end return n end
+BUS.tick(20)
+assert(left() == 3, "ten in the first minute: " .. left())
+BUS.tick(75)
+assert(left() == 0, "the rest after it: " .. left())
 print("guild orders delete ok")

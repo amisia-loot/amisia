@@ -8220,5 +8220,20 @@ Ergänzt D-277.
 - **Wer:** jeder Offiziersrang nach der Gildenliste des Empfängers, nie nach einem Feld der Nachricht. Immer mit Rückfrage, und der Auftraggeber liest den Namen.
 - **Offline:** jeder Client merkt sich die Löschung 14 Tage und nimmt den Auftrag auch vom Auftraggeber nicht wieder an; meldet der ihn als offen, sagen es ihm die Offiziere, die davon wissen, geflüstert.
   Darum bleibt ein gelöschter Auftrag auch bei einem Auftraggeber mit alter Version für die anderen weg.
-- **Kein Ändern, kein "alle löschen":** nur ein Auftrag je Klick, höchstens zehn in der Minute je Offizier.
+- **Kein Ändern, kein "alle löschen":** nur ein Auftrag je Klick, höchstens zehn in der Minute je Offizier; weitere warten bei ihm.
 **Durchgesetzt durch:** `tests/test_guild_orders_delete.lua`, `tests/test_guild_orders_page.lua`.
+
+## D-295 SR-Runde: nur die Änderung senden, nie den ganzen Raid einzeln beliefern
+
+**Datum:** 2026-12-27
+**Entscheidung:** (F-385; Nutzer: "dass es nicht so lange dauert", "für 40 Leute ausgelegt, dass alle das smooth reservieren können und wieder zurücknehmen können".) Ergänzt D-233.
+- **Gemessen** mit 40 Clients im Testaufbau: vorher im Mittel 30 s bis zur Antwort, höchstens 45 s, und 39 von 40 hatten danach eine andere Liste; jetzt 3 s und 6 s, alle gleich.
+- **Die Ursache:** das Spiel lässt ein Addon etwa eine Nachricht je Sekunde senden. Je Änderung ging die ganze Namensliste des Items hinaus, die Prüfsumme (`SS`) überholte die Einträge (`SI`), darum fragte jeder Raider nach dem ganzen Stand, und die Antworten an jeden einzeln verstopften den Sender.
+- **Jetzt:** eine Reservierung sendet nur den neuen Namen (Marke `a`, die auch ältere Versionen verstehen), nur eine Rücknahme das ganze Item. Die erste Änderung geht sofort, die nächsten gesammelt alle 1,5 s und nie, solange ein `SI` wartet. `SS` steht immer hinter den Einträgen.
+  Fragen drei oder mehr zugleich nach dem Stand, geht er einmal an die Gruppe.
+- **Sofort sichtbar:** der Raider sieht seinen Klick gleich und kann weiterklicken; es gilt, was die Lootleitung bestätigt. Was sicher abgelehnt würde (voll, doppelt), sagt sein Client selbst.
+- **Rollstart zuerst:** die Nachrichten der Runde gehen vor allem anderen, aber hinter dem Start und Ende eines Rolls und dem Pull-Timer (`first = 1` statt `true`): die leben nur wenige Sekunden (F-338).
+- **Versteckte Runde:** statt jedem zu antworten sagt die Lootleitung der Gruppe, wessen Klicks bis zu welcher Nummer gelten (`SC`), ohne Items. Vorher liefen dort bei 40 Raidern alle Klicks in die 30 s, jetzt 3 s im Mittel.
+- **Eine Liste in Teilen** ersetzt die alte erst, wenn sie vollständig ist; bis dahin lehnt der eigene Client nichts selbst ab. Ein Klick, der nie hinausging, geht zurück und sagt es.
+- **Nicht gewählt:** mehrere Präfixe, um das Limit zu umgehen, wie es ein anderes Addon tut: ältere Amisia-Versionen hören nur die bekannten (D-19), und es geht ohne.
+**Durchgesetzt durch:** `tests/test_softres_round_full.lua`, `tests/test_softres_round_busy.lua`, `tests/test_softres_round.lua`.
