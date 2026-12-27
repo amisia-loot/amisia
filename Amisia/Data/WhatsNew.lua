@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.173.0",
+version="2.174.0",
 versions={
+{"2.174.0",{
+{"F-379","Levelfenster stellt per Klick her","The levelling window crafts the step on a click","professions"},
+{"F-380","Berufsweg nimmt den eigenen Stoff zuerst","The way uses your own materials first where they last to the next trainer","professions"},
+}},
 {"2.173.0",{
 {"F-378","Richtige Werte je Level, jede Spezialisierung einzeln, Talente und Taschenpfeil","Every specialization has its own values, and talents count","gear"},
 }},
@@ -28,13 +32,6 @@ versions={
 {"F-371","Ohne Website: Export und Einfügen entfernt, Punkte und Twinks im Spiel","Everything that only served the old website is gone, points and alts now stand on their own","all"},
 {"F-028","Twinks zählen für ihren Main","Twinks zählen für ihren Main","forever"},
 {"F-032","DKP und EPGP","DKP und EPGP","forever"},
-}},
-{"2.169.0",{
-{"F-366","Berufsroute: Stationen, ein billigster Weg, eigene Vorräte, Lehrer auf der Karte","The levelling route plans one cheapest way and only what you can craft","professions"},
-{"F-369","Auktionshaus: fehlende Materialien mit Preisen","Missing materials and prices at the auction house, and a route that reckons with them","professions"},
-{"F-368","Fehlende Materialien am Händler, \"Gebraucht für\" im Tooltip","Missing materials at the vendor, and what you need an item for in its tooltip","professions"},
-{"F-367","Rezeptkarte sagt, was dir noch fehlt","The recipe card says whether you can learn it now or what is missing","professions"},
-{"F-015","Vergaben, Vergabe-Dialog und Rückgängig","Items stand with their icon, name and quality colour in every list","all"},
 }},
 },
 }

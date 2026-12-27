@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.174.0](https://github.com/amisia-loot/amisia/releases/tag/v2.174.0) (2026-12-27)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.173.0...v2.174.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(professions): the levelling window crafts the step on a click (F-379)
 
     One click makes the whole series, up to the rank the step ends at. After that a left click anywhere into the world goes on with the next step, until you move (Settings, Professions). The game takes no new series without a click. While it crafts, the button counts down; a missing anvil or fire is named.
