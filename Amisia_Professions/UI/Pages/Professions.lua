@@ -69,6 +69,7 @@ end
 -- The first open of a session shows the overview whatever view is saved (D-78); a mark, card, picker, command or ns.ShowRecipe choose a view and end it. Memory only.
 local atStart = true
 local function chosen() atStart = false end
+local orderFocus, orderJump = nil, false -- the order a click in the chat asked for (F-381): marked, scrolled to once
 local toGuild = false -- /amisia berufe gilde: scroll to the guild's cards once (F-233)
 
 local function view()
@@ -2436,8 +2437,8 @@ local function orderLine(e)
         end
     end
     parts[#parts + 1] = GO.AgeText(o.at)
-    parts[#parts + 1] = GO.MAT_NAMES[o.mats] or ""
-    if o.note then parts[#parts + 1] = o.note end
+    parts[#parts + 1] = GO.MatText(o, e.mine)
+    if o.note then parts[#parts + 1] = L["Notiz: \"%s\""]:format(o.note) end
     if not e.mine and o.crafter and not ns.SameName(o.crafter, ns.UnitFullName("player") or "") then
         parts[#parts + 1] = L["kann: %s"]:format(o.crafter)
     end
@@ -2453,8 +2454,14 @@ local function orderClick(row, i)
     ns.Refresh()
 end
 
+local function isFocus(e)
+    local o = orderFocus and e.order
+    return o ~= nil and not e.mine and o.id == orderFocus.id and ns.SameName(o.sender, orderFocus.sender)
+end
+
 local function fillOrder(r, e)
     r.acts = nil
+    r.sel:SetShown(isFocus(e))
     local plain = e.head or e.note
     r.head:SetShown(plain ~= nil)
     r.iconFrame:SetShown(not plain)
@@ -2488,15 +2495,34 @@ end
 local function orderTooltip(owner, e)
     if not e or not e.order or not GameTooltip then return end
     local GO, o = ns.GuildOrders, e.order
-    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:SetOwner(owner, "ANCHOR_CURSOR_RIGHT", P.ORDER_TIP_X, 0)   -- at the mouse: the row is as wide as the page
     GameTooltip:SetText(GO.What(o))
     GameTooltip:AddLine(orderLine(e), 1, 1, 1, true)
+    -- F-381: whether one can make it (this character, else another own one), then who else of the guild, online first and green
+    local own = GO.Crafter(o.spell)
+    local me = own and ns.SameName(own, ns.UnitFullName("player") or "")
+    GameTooltip:AddLine(me and (T.GREEN .. L["Du kannst es herstellen."] .. "|r")
+        or own and (T.GREEN .. L["Dein Charakter %s kann es herstellen."]:format(own) .. "|r")
+        or (T.RED .. L["Du kannst es nicht herstellen."] .. "|r"), 1, 1, 1, true)
+    local makers = {}
+    for _, c in ipairs(Cr.ForSpell(o.spell)) do
+        if not c.own then makers[#makers + 1] = c end
+    end
+    GameTooltip:AddLine(#makers > 0 and L["In der Gilde kann es: %s"]:format(Cr.Text(makers, P.ORDER_MAKERS, true))
+        or own and L["Sonst kann es niemand aus der Gilde, soweit bekannt."]
+        or L["Niemand aus der Gilde kann es, soweit bekannt."], 0.85, 0.85, 0.85, true)
     GameTooltip:AddLine(L["Klick: das Rezept mit seinen Reagenzien."], 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
 end
 
 local function refreshOrders(f)
     local list, mine, forMe, rest = orderEntries()
+    if orderJump then
+        orderJump = false
+        for i, e in ipairs(list) do
+            if isFocus(e) then f.orList.offset = i - 1 end   -- SetItems keeps it within the list
+        end
+    end
     f.orList:SetItems(list)
     f.orCounts:SetText(L["%d eigene · %d für dich · %d weitere"]:format(mine, forMe, rest))
 end
@@ -2507,6 +2533,7 @@ local function buildOrders(f)
     ov:Bands({ "line" })
     f.orCounts = ov:Line(1)
     f.orList = ov:List(P.ORDER_ROWS, P.ORDER_H, function(r)
+        r.sel = W.SelectBar(r)
         r.iconFrame = roundFrame(r, P.ROW_ICON, P.ROW_ICON_X)
         r.a2 = W.Link(r, "", function(self) orderClick(self:GetParent(), self.index) end)
         r.a2:SetPoint("RIGHT", -T.LAYOUT.TEXT_X + T.TAB_PAD, 0)
@@ -2897,6 +2924,7 @@ local function refresh(f)
     f.ovView:SetShown(over)
     f.cdView:SetShown(v == COOLDOWNS)
     f.orView:SetShown(v == ORDERS)
+    if v ~= ORDERS then orderFocus = nil end
     f.fvView:SetShown(v == CRATES or v == WRITS or v == SPECS)
     if over then
         for _, w in ipairs(f.chrome) do w:Hide() end
@@ -3447,8 +3475,9 @@ ns.RegisterPanel{ key = "professions", label = L["Berufe"], sub = L["Rezepte, de
     available = function() return Pr.Available() end, create = create, refresh = refresh, prepare = prepare,
     jumps = function() return marks() end, jump = function(_, key) openView(key) end }
 
--- Opens the page; what: a profession (German name or key, a prefix is enough), "übersicht", "lager" or "gunst".
-function ns.ShowProfessions(what)
+-- Opens the page; what: a profession (German name or key, a prefix is enough), "übersicht", "lager" or "gunst"; order { sender, id }: the guild order to mark (F-381).
+function ns.ShowProfessions(what, order)
+    orderFocus, orderJump = order, order ~= nil
     if AmisiaDB and AmisiaDB.settings and type(what) == "string" and what ~= "" then
         local w = ns.Fold(what)
         chosen()

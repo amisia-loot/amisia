@@ -38,13 +38,15 @@ assert(table.concat(got, ", ") == table.concat(want, ", "), table.concat(got, ",
 assert(has(f.orCounts:GetText(), "1 eigene · 2 für dich · 1 weitere"), f.orCounts:GetText())
 local rows = f.orList.rows
 -- the own order: offen, its note, "Zurückziehen"
-assert(has(rows[2].line:GetText(), "offen") and has(rows[2].line:GetText(), "zahle 5g") and has(rows[2].line:GetText(), "bringe ich mit"))
+assert(has(rows[2].line:GetText(), "offen") and has(rows[2].line:GetText(), 'Notiz: "zahle 5g"') and has(rows[2].line:GetText(), "Material: bringe ich mit"))
 assert(rows[2].a2:IsShown() and rows[2].a2:GetText() == "Zurückziehen" and not rows[2].a1:IsShown())
 -- Anna's: online, "Annehmen" on; Cleo's: offline, grey
 assert(has(rows[4].what:GetText(), "4x") and has(rows[4].line:GetText(), "Anna Amboss") and has(rows[4].line:GetText(), "Stoff hab ich"))
 assert(rows[4].a2:GetText() == "Annehmen" and rows[4].a2:IsEnabled(), "Annehmen")
 assert(rows[5].a2:GetText() == "Annehmen" and not rows[5].a2:IsEnabled(), "grey while Cleo is offline")
 assert(has(rows[5].line:GetText(), "offline, zuletzt gehört"), rows[5].line:GetText())
+-- who brings the material is said from the reader's side
+assert(has(rows[4].line:GetText(), "Material: vom Hersteller") and has(rows[5].line:GetText(), "Material: bringt der Auftraggeber"), rows[5].line:GetText())
 -- Bob's: accepted by Anna, no button
 assert(has(rows[7].line:GetText(), "angenommen von Anna Amboss") and not rows[7].a2:IsShown())
 -- the heads have no button
@@ -99,6 +101,68 @@ rd.order:Click()
 d.ok:Click()
 assert(d:IsShown() and has(d.hint:GetText(), "schon 5 offene"), d.hint:GetText())
 d:Hide()
+
+---------------------------------------------------------------------------
+-- F-381: over an order the tooltip names who can make it, whoever ordered it
+---------------------------------------------------------------------------
+NS.ShowProfessions("auftraege")
+AmisiaDB.crafters = { v = 1, src = {}, c = {
+    ["Anna Amboss"] = { via = "Anna Amboss", seen = D, p = { [171] = { r = 80, m = 150, l = "2330" } } },
+    ["Cleo Kessel"] = { via = "Cleo Kessel", seen = D, p = { [171] = { r = 90, m = 150, l = "2330" } } } } }
+NS.Crafters.Changed()
+local function tipOf(id)
+    local tip, keep = {}, GameTooltip.AddLine
+    GameTooltip.AddLine = function(_, t) tip[#tip + 1] = t end
+    for _, r in ipairs(rows) do
+        if r.item and r.item.order and r.item.order.id == id then r.scripts.OnEnter(r) end
+    end
+    GameTooltip.AddLine = keep
+    return table.concat(tip, "\n")
+end
+local tip = tipOf("c001")
+assert(has(tip, "Du kannst es herstellen.") and has(tip, "In der Gilde kann es: ") and not has(tip, "Vulo Sturmwind (") and has(tip, "Anna Amboss (80)") and has(tip, "Cleo Kessel (90)"), tip)
+assert(tip:find("Anna Amboss", 1, true) < tip:find("Cleo Kessel (90)", 1, true), "online first")
+assert(has(tipOf("b001"), "Du kannst es nicht herstellen.") and has(tipOf("b001"), "Niemand aus der Gilde kann es"), tipOf("b001"))
+AmisiaDB.prof.chars["Vulo Sturmwind"][171].known[1234001] = true
+NS.Crafters.Changed()
+assert(has(tipOf("b001"), "Du kannst es herstellen.") and has(tipOf("b001"), "Sonst kann es niemand"), tipOf("b001"))
+AmisiaDB.prof.chars["Vulo Sturmwind"][171].known[1234001] = nil
+NS.Crafters.Changed()
+
+---------------------------------------------------------------------------
+-- F-381: the chat line's link opens the tab at its order and marks it; another view ends the mark
+---------------------------------------------------------------------------
+local function marked()
+    local out = {}
+    for _, r in ipairs(rows) do
+        if r:IsShown() and r.sel:IsShown() then out[#out + 1] = r.item.order and r.item.order.id or "?" end
+    end
+    return table.concat(out, ",")
+end
+assert(marked() == "", "nothing marked before")
+NS.ShowProfessions("schmied")
+GO.OnLink(nil, "addon:Amisia:order:c001:Cleo Kessel")
+assert(f.orView:IsShown() and marked() == "c001", "the order marked: " .. marked())
+NS.Refresh()
+assert(marked() == "c001", "a refresh keeps it")
+NS.ShowProfessions("schmied")
+GO.OnLink(nil, "addon:Other:order:c001:Cleo Kessel")
+GO.OnLink(nil, "item:118")
+assert(not f.orView:IsShown(), "other links do nothing")
+GO.OnLink(nil, "addon:Amisia:order:")
+assert(f.orView:IsShown() and marked() == "", "the login line's link: the tab alone")
+STUB.messages = {}
+GO.OnLink(nil, "addon:Amisia:order:beef:Cleo Kessel")
+assert(f.orView:IsShown() and marked() == "" and has(table.concat(STUB.messages, "\n"), "Den Auftrag gibt es nicht mehr."), "an order that is gone")
+-- the last of a long list is scrolled into view
+for i = 1, 5 do recv("Anna Amboss", "a10" .. i, "1", "2330", "1", "B", "O", "-", "0", "-", "118") end
+for i = 1, 5 do recv("Bob Hammer", "b10" .. i, "1", "1234001", "1", "A", "O", "-", tostring(100 - i), "-") end
+local last
+for _, o in ipairs(select(2, GO.Others())) do last = o end
+f.orList:Fit(4)
+NS.ShowProfessions("schmied")
+GO.OnLink(nil, "addon:Amisia:order:" .. last.id .. ":" .. last.sender)
+assert(marked() == last.id, "scrolled to it: " .. marked())
 
 ---------------------------------------------------------------------------
 -- off: the tab says so, no button

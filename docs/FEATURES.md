@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-381 Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag
+- Version: -
+- Status: geplant
+- Braucht: Gilde
+- Prüfung: Wenn du unter Berufe > Aufträge mit der Maus über einen Auftrag fährst (auch einen eigenen), dann steht der Tooltip neben dem Mauszeiger und sagt, ob du es herstellen kannst und wer in der Gilde es kann ("In der Gilde kann es: ..." mit Rang, wer online ist zuerst und grün).
+- Prüfung: Wenn ein Auftrag eine Notiz hat, dann steht in seiner Zeile "Notiz: "..."", und davor "Material: bringt der Auftraggeber", wenn der andere die Materialien mitbringt.
+- Prüfung: Wenn im Chat "Gildenauftrag von <Name>: ..." steht und du darauf klickst, dann öffnet sich Berufe > Aufträge, und dieser Auftrag ist markiert (ein Item in der Zeile zeigt beim Klick weiter das Item).
+- Prüfung: Wenn du nach dem Einloggen auf "[Berufe > Aufträge]" hinter "... Gildenaufträge kannst du herstellen." klickst, dann öffnet sich die Seite.
+- Notiz: Gebaut am 2026-12-27, noch in keinem Release. Der Tooltip kennt nur Gildenmitglieder, die ihre Rezepte mit Amisia teilen, und die eigenen Charaktere. Keine neue Nachricht, kein neuer gespeicherter Schlüssel.
+
 ### F-380 Berufsweg nimmt den eigenen Stoff zuerst
 - Version: 2.174.0
 - Status: gebaut

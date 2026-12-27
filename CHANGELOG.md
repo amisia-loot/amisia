@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(professions): guild orders name who can craft them, and the chat line opens them (F-381)
+
+    Point at an order and the tooltip, now at the mouse, says whether you can craft it and who in the guild can, those online first. The line names the note as a note and says who brings the materials. A click on "Guild order from ..." in the chat opens the orders with that one marked; the line at the login opens the page too.
+
 ## [v2.174.0](https://github.com/amisia-loot/amisia/releases/tag/v2.174.0) (2026-12-27)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.173.0...v2.174.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

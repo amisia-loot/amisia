@@ -50,6 +50,9 @@ GO.LIM = LIM
 
 GO.MATS = { "B", "H", "A" }
 GO.MAT_NAMES = { B = L["bringe ich mit"], H = L["vom Hersteller"], A = L["nach Absprache"] }
+-- the same as others read it in a requester's order
+local MAT_THEIRS = { B = L["bringt der Auftraggeber"], H = GO.MAT_NAMES.H, A = GO.MAT_NAMES.A }
+function GO.MatText(o, own) return L["Material: %s"]:format((own and GO.MAT_NAMES or MAT_THEIRS)[o.mats] or "?") end
 local VALID_MAT = { B = true, H = true, A = true }
 local VALID_STATE = { O = true, T = true, D = true, X = true }
 
@@ -550,6 +553,31 @@ function GO.LoginLine()
     return L["%d Gildenaufträge kannst du herstellen."]:format(n)
 end
 
+-- The chat link (F-381): a click opens the page Aufträge, at the order it names ("<id>:<requester>") or, with none, as it is.
+local LINK = "addon:Amisia:order:"
+local LINK_COLOUR = "|cff4fb8ff"
+-- text may hold a coloured name: every colour ends inside the link
+local function orderLink(text, target) return ("|H%s%s|h%s%s|r|h"):format(LINK, target or "", LINK_COLOUR, text) end
+local function pageLink(target) return orderLink(L["[Berufe > Aufträge]"], target) end
+
+function GO.OnLink(_, link)
+    if type(link) ~= "string" or link:sub(1, #LINK) ~= LINK or not ns.ShowProfessions then return end
+    local id, sender = link:sub(#LINK + 1):match("^(%x%x%x%x):(.+)$")
+    local e = id and heardOrder(sender, id)
+    if id and not (type(e) == "table" and e.state ~= "X") then
+        ns.msg(L["Den Auftrag gibt es nicht mehr."])
+        id = nil
+    end
+    ns.ShowProfessions("auftraege", id and { sender = sender, id = id } or nil)   -- l10n-ok: command word
+end
+
+do
+    local reg = _G.EventRegistry
+    if type(reg) == "table" and type(reg.RegisterCallback) == "function" then
+        pcall(reg.RegisterCallback, reg, "SetItemRef", GO.OnLink, GO)
+    end
+end
+
 local told, chatTimes = {}, {}
 local function crafterLine(sender, id, e)
     if not ns.Get("orders.chat") then return end
@@ -565,7 +593,12 @@ local function crafterLine(sender, id, e)
     told[key] = true
     chatTimes[#chatTimes + 1] = t
     local m = member(sender)
-    ns.msg(L["Gildenauftrag von %s: %s. Seite Berufe > Aufträge."]:format(ns.ClassColored(sender, m and m.class), GO.What(e)))
+    local target = id .. ":" .. sender
+    local what = GO.What(e)
+    -- an item keeps its own link (its tooltip); an enchantment has none and opens the order
+    if not what:find("|H", 1, true) then what = orderLink(what, target) end
+    ns.msg(("%s: %s. %s"):format(orderLink(L["Gildenauftrag von %s"]:format("|r" .. ns.ClassColored(sender, m and m.class)), target),
+        what, pageLink(target)))
 end
 
 local function countOpen(orders)
@@ -860,7 +893,7 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, isReload)
     C_Timer.After(LIM.loginLine, function()
         if not on() or not ns.Get("orders.login") then return end
         local line = GO.LoginLine()
-        if line then ns.msg(line) end
+        if line then ns.msg(line .. " " .. pageLink()) end
     end)
 end)
 
