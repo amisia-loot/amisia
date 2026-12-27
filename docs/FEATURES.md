@@ -117,19 +117,19 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-380 Berufsweg nimmt den eigenen Stoff zuerst
-- Version: -
-- Status: geplant
+- Version: 2.174.0
+- Status: gebaut
 - Prüfung: Wenn du auf Rang 40 in Erster Hilfe etwa 90 Leinenstoff in der Tasche hast und unter Berufe > Leveln "Neu rechnen" klickst, dann kommt zuerst der Schwere Leinenverband, nicht der Schwache Heiltrank.
-- Notiz: DECISIONS D-290. Gebaut am 2026-12-27, noch in keinem Release.
+- Notiz: DECISIONS D-290.
 
 ### F-379 Levelfenster stellt per Klick her
-- Version: -
-- Status: geplant
+- Version: 2.174.0
+- Status: gebaut
 - Prüfung: Wenn du im Levelfenster auf "12 herstellen" klickst, dann stellt das Spiel die ganze Reihe her, der Knopf zählt herunter, und beim genannten Rang ist Schluss (höchstens ein Stück mehr).
 - Prüfung: Wenn die Reihe fertig ist, dann steht "Klick in die Spielwelt: es geht weiter." da, und ein Linksklick irgendwo in die Welt stellt den nächsten Schritt her, ohne Fehlermeldung ("Aktion blockiert" oder ähnlich: melden).
 - Prüfung: Wenn du während einer Reihe losläufst, dann bricht sie ab, ein Klick in die Welt macht nichts mehr, und der Knopf nennt die neue Zahl.
 - Prüfung: Wenn ein Rezept einen Amboss oder ein Feuer braucht und keins da ist, dann steht "Dir fehlt noch: ..." da; stellst du dich daneben, geht der Knopf nach einem Moment.
-- Notiz: DECISIONS D-289, Nachtrag in `docs/specs/2026-12-25-levelfenster.md`. Gebaut am 2026-12-27, noch in keinem Release. Verzauberungen behalten "Im Berufsfenster zeigen"; bitte einmal schauen, ob das Berufsfenster dabei offen bleibt. Aus: Einstellungen > Berufe > "Levelfenster: weiter mit Klick in die Spielwelt".
+- Notiz: DECISIONS D-289, Nachtrag in `docs/specs/2026-12-25-levelfenster.md`. Verzauberungen behalten "Im Berufsfenster zeigen"; bitte einmal schauen, ob das Berufsfenster dabei offen bleibt. Aus: Einstellungen > Berufe > "Levelfenster: weiter mit Klick in die Spielwelt".
 
 ### F-378 Richtige Werte je Level, jede Spezialisierung einzeln, Talente und Taschenpfeil
 - Version: 2.173.0
