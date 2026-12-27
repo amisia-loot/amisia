@@ -117,79 +117,79 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-389 SR-Fenster: eigene Klasse mit einem Klick
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Prüfung: Wenn du im SR-Fenster auf das Klassensymbol über der Liste klickst, dann steht oben, was für deine Klasse ist, und der Rest abgedunkelt darunter; ein weiterer Klick hebt das auf.
 - Prüfung: Wenn du danach `/reload` machst, dann ist der Filter für deine Klasse noch an (auch auf einem anderen Charakter für dessen Klasse).
 - Prüfung: Wenn du mit der Maus über ein abgedunkeltes Item fährst, dann steht es normal hell da, und "Reservieren" geht auch dort.
-- Notiz: DECISIONS D-296. Noch in keinem Release.
+- Notiz: DECISIONS D-296.
 
 ### F-388 SR-Fenster: Items sortiert und benannt
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Prüfung: Wenn du im SR-Fenster einen Boss wählst, dann stehen zuerst Set-Marken, dann Waffen, Rüstung von Kopf bis Fuß, Umhänge und Schmuck, und unter dem Namen steht z. B. "Kopf, Platte".
 - Prüfung: Wenn du als Klasse Krieger wählst, dann steht Platte vor Kette und Leder; bei Magier sind Heilerteile abgedunkelt, bei Schurke Tankteile.
-- Notiz: Wunsch des Nutzers im Sprachanruf 2026-12-27 ("richtig ordentlich und sauber"). DECISIONS D-296. Noch in keinem Release.
+- Notiz: Wunsch des Nutzers im Sprachanruf 2026-12-27 ("richtig ordentlich und sauber"). DECISIONS D-296.
 
 ### F-387 Set-Marken im SR-Fenster aufklappen
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Prüfung: Wenn du im SR-Fenster "Torment of the Sayaad" wählst, dann stehen dort die drei Marken, aber keine einzelnen Set-Teile.
 - Prüfung: Wenn du auf das Plus einer Marke klickst, dann steht darunter je Klasse und Spezialisierung, welches Teil es dafür gibt (z. B. "Krieger · Schutz"); ein weiterer Klick klappt sie zu.
 - Prüfung: Wenn du den Namen eines Set-Teils suchst, dann kommt seine Marke.
-- Notiz: Wunsch des Nutzers im Sprachanruf 2026-12-27. Noch in keinem Release. Braucht das Modul Dungeons & Raids; reserviert wird die Marke.
+- Notiz: Wunsch des Nutzers im Sprachanruf 2026-12-27. Braucht das Modul Dungeons & Raids; reserviert wird die Marke.
 
 ### F-386 SRs: Klassenfilter im Fenster, Suche auf der Seite
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Prüfung: Wenn du im SR-Fenster einen Boss wählst und auf "Klasse: alle" klickst, dann kannst du deine Klasse wählen, und oben stehen die Items, die sie tragen und brauchen kann, und ihre Set-Marken.
 - Prüfung: Wenn du auf der Seite Soft-Reserves oben rechts ein Item, einen Namen oder eine Klasse eintippst, dann bleiben nur die passenden Zeilen, unter "Items" wie unter "Raider".
-- Notiz: Wunsch aus der Gilde (Rückmeldung 2026-12-27). Gebaut am 2026-12-27, noch in keinem Release. Die Suche nach einem Item gab es im SR-Fenster schon.
+- Notiz: Wunsch aus der Gilde (Rückmeldung 2026-12-27). Die Suche nach einem Item gab es im SR-Fenster schon.
 
 ### F-385 Schnell reservieren und zurücknehmen, auch zu 40
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn du im SR-Fenster "Reservieren" klickst, dann steht dein Name sofort beim Item, und du kannst gleich weiterklicken oder zurücknehmen.
 - Prüfung: Wenn viele gleichzeitig reservieren, dann sieht die Lootleitung jede Reservierung nach wenigen Sekunden, und nach dem Schließen haben alle dieselbe Liste.
 - Prüfung: Wenn die Lootleitung länger als drei Sekunden nicht antwortet, dann steht "wartet ..." beim Item.
-- Notiz: DECISIONS D-295. Gebaut am 2026-12-27, noch in keinem Release. Es zählt vor allem die Version der Lootleitung.
+- Notiz: DECISIONS D-295. Es zählt vor allem die Version der Lootleitung.
 
 ### F-383 Rezepte aus dem Raid-Trash nennen ihren Raid
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Prüfung: Wenn du unter Berufe > Verzauberkunst "Waffe - Zauberkraft" ansiehst, dann steht dort "Drop: Barrow Deeps (Trash)" und "Drop: Hyjal Summit (Trash)", nicht mehr "unbestätigt".
-- Notiz: DECISIONS D-292. Gebaut am 2026-12-27, noch in keinem Release. 25 Rezepte.
+- Notiz: DECISIONS D-292. 25 Rezepte.
 
 ### F-384 Offiziere löschen Gildenaufträge
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Braucht: Gilde
 - Prüfung: Wenn du als Offizier unter Berufe > Aufträge bei einem fremden Auftrag "Löschen" klickst, dann fragt ein kleines Fenster nach, und "Abbrechen" ändert nichts.
 - Prüfung: Wenn du dort "Löschen" klickst, dann ist der Auftrag bei allen weg, und der Auftraggeber liest im Chat, wer ihn gelöscht hat.
 - Prüfung: Wenn der Auftraggeber dabei offline war, dann ist der Auftrag etwa eine Minute nach seinem Einloggen auch bei ihm weg.
 - Prüfung: Wenn du kein Offizier bist, dann steht "Löschen" nirgends.
-- Notiz: Spec `docs/specs/2026-12-27-gildenauftraege-loeschen.md`, DECISIONS D-294. Gebaut am 2026-12-27, noch in keinem Release. Alle Beteiligten brauchen diese Version.
+- Notiz: Spec `docs/specs/2026-12-27-gildenauftraege-loeschen.md`, DECISIONS D-294. Alle Beteiligten brauchen diese Version.
 
 ### F-382 Gildenaufträge kommen an, auch wenn der Auftraggeber offline ist
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Braucht: Gilde
 - Prüfung: Wenn ein Gildenmitglied einen Auftrag stellt und offline geht und du dich danach einloggst, während ein drittes Mitglied mit dieser Version online ist, dann steht der Auftrag nach etwa zwei Minuten unter Berufe > Aufträge, mit "offline, zuletzt gehört ... laut <Name>".
 - Prüfung: Wenn du das Rezept kannst, dann zählt die Zeile nach dem Einloggen ihn mit, und in der Liste ist er leicht grün hinterlegt.
 - Prüfung: Wenn der Auftraggeber wieder online ist, dann verschwindet "laut <Name>", und "Annehmen" geht.
 - Prüfung: Wenn er den Auftrag zurückzieht und offline geht, dann kommt er bei niemandem wieder, der das gehört hat.
-- Notiz: Spec `docs/specs/2026-12-27-gildenauftraege-weitergabe.md`, DECISIONS D-293. Gebaut am 2026-12-27, noch in keinem Release. Alle Beteiligten brauchen diese Version.
+- Notiz: Spec `docs/specs/2026-12-27-gildenauftraege-weitergabe.md`, DECISIONS D-293. Alle Beteiligten brauchen diese Version.
 
 ### F-381 Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag
-- Version: -
-- Status: geplant
+- Version: 2.175.0
+- Status: gebaut
 - Braucht: Gilde
 - Prüfung: Wenn du unter Berufe > Aufträge mit der Maus über einen Auftrag fährst (auch einen eigenen), dann steht der Tooltip neben dem Mauszeiger und sagt, ob du es herstellen kannst und wer in der Gilde es kann ("In der Gilde kann es: ..." mit Rang, wer online ist zuerst und grün).
 - Prüfung: Wenn ein Auftrag eine Notiz hat, dann steht in seiner Zeile "Notiz: "..."", und davor "Material: bringt der Auftraggeber", wenn der andere die Materialien mitbringt.
 - Prüfung: Wenn im Chat "Gildenauftrag von <Name>: ..." steht und du darauf klickst, dann öffnet sich Berufe > Aufträge, und dieser Auftrag ist markiert (ein Item in der Zeile zeigt beim Klick weiter das Item).
 - Prüfung: Wenn du nach dem Einloggen auf "[Berufe > Aufträge]" hinter "... Gildenaufträge kannst du herstellen." klickst, dann öffnet sich die Seite.
-- Notiz: Gebaut am 2026-12-27, noch in keinem Release. Der Tooltip kennt nur Gildenmitglieder, die ihre Rezepte mit Amisia teilen, und die eigenen Charaktere. Keine neue Nachricht, kein neuer gespeicherter Schlüssel.
+- Notiz: Der Tooltip kennt nur Gildenmitglieder, die ihre Rezepte mit Amisia teilen, und die eigenen Charaktere. Keine neue Nachricht, kein neuer gespeicherter Schlüssel.
 
 ### F-380 Berufsweg nimmt den eigenen Stoff zuerst
 - Version: 2.174.0
