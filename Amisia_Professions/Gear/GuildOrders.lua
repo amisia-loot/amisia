@@ -11,6 +11,9 @@
 -- falls), note 60 bytes without bar or control characters, count 1-20; an order of a recipe the profession data lacks is
 -- dropped once that data is built (never built for it, D-28). An order unchanged for 14 days closes; one not heard for 14 days falls out.
 -- Like the recipe exchange (D-12, F-035): nothing in the chat lockdown or a battleground; inside an instance it waits until 5-15 s after the way out. Combat holds nothing back.
+-- OR (F-382, D-293): after an OQ the members also tell the guild the orders they heard whose requester is offline, 3-25 s later and only what nobody
+-- else told since; whoever knows such an order is closed answers with an X. A relayed state never outweighs what the requester says itself.
+-- gone = { [requester] = { [id] = when it closed } } (14 days, 100), heard entries told by another member carry via = its name.
 -- AmisiaDB.orders = { v = 1, own = { [id] = { rev, spell, item, n, mats, state, by, at, changed, note } },
 -- heard = { [sender] = { [id] = { rev, spell, item, n, mats, state, by, at, changed, note, seen } } } }
 local ADDON, ns = ...
@@ -42,7 +45,13 @@ local LIM = {
     closedMax = 5,
     askedFor = 120,
     outWait = 5, outSpread = 10,
-    loginLine = 90,
+    loginLine = 110,        -- after the question (30-60 s), the wait for the relay (3-25 s) and its up to 20 messages
+    loginLate = 120,
+    relayMin = 3, relaySpread = 22,
+    relayMax = 20,          -- orders one member passes on per round, and at most kept from one member
+    relayDrop = 180,        -- seconds a requester is back online after which what others told of it falls: it spoke for itself
+    relayGap = 60,         -- seconds between two rounds of one member
+    goneMax = 100, gonePer = 20,
     tick = 1,
     sweep = 60,
 }
@@ -502,7 +511,7 @@ function GO.Others()
             for id, e in pairs(orders) do
                 if type(e) == "table" and e.state ~= "X" and (not built or not Pr or Pr.Recipe(e.spell)) then
                     local x = { sender = m.name, class = m.class, online = m.online, id = id, spell = e.spell, item = e.item,
-                        n = e.n, mats = e.mats, state = e.state, by = e.by, at = e.at, note = e.note, seen = e.seen,
+                        n = e.n, mats = e.mats, state = e.state, by = e.by, at = e.at, note = e.note, seen = e.seen, via = e.via,
                         crafter = GO.Crafter(e.spell) }
                     x.gain = x.crafter and GO.Gain(e.spell, x.crafter) or nil
                     local atMe = mine(e.by)
@@ -546,8 +555,8 @@ function GO.TooltipLine()
     return L["Gildenaufträge für dich: %d"]:format(n)
 end
 
-function GO.LoginLine()
-    local n = GO.ForMeCount()
+function GO.LoginLine(n)
+    n = n or GO.ForMeCount()
     if n <= 0 then return nil end
     if n == 1 then return L["1 Gildenauftrag kannst du herstellen."] end
     return L["%d Gildenaufträge kannst du herstellen."]:format(n)
@@ -609,14 +618,20 @@ local function countOpen(orders)
     return n
 end
 
--- Drops the order of one sender not heard for the longest time (one taken by the own character last).
+-- Which order goes first when a list is full: what another member told (F-382), then the one not heard for the longest time.
+local function lastSaid(e)
+    if type(e) ~= "table" then return -1e12 end
+    return (e.seen or 0) - (e.via and 1e11 or 0)
+end
+
+-- Drops the order of one sender that goes first (one taken by the own character last).
 local function dropSilent(orders)
     local pick, pickMine
     for id, e in pairs(orders) do
         if type(e) == "table" and e.state ~= "X" then
             local m = mine(e.by)
             local p = pick and orders[pick]
-            if not p or (pickMine and not m) or (pickMine == m and ((e.seen or 0) < (p.seen or 0) or ((e.seen or 0) == (p.seen or 0) and id < pick))) then
+            if not p or (pickMine and not m) or (pickMine == m and (lastSaid(e) < lastSaid(p) or (lastSaid(e) == lastSaid(p) and id < pick))) then
                 pick, pickMine = id, m
             end
         end
@@ -630,7 +645,7 @@ local function dropOldest()
     for name, orders in pairs(list) do
         for id, e in pairs(type(orders) == "table" and orders or {}) do
             total = total + 1
-            local s = type(e) == "table" and e.seen or 0
+            local s = lastSaid(e)
             if not oldest or s < oldest or (s == oldest and name .. id < oldName .. oldId) then
                 oldest, oldName, oldId = s, name, id
             end
@@ -645,36 +660,91 @@ local function dropOldest()
     return false
 end
 
+-- The closed orders of others: a relay by somebody who missed the end does not bring them back.
+local function goneAt(sender, id)
+    local o = store(false)
+    for name, ids in pairs(o and type(o.gone) == "table" and o.gone or {}) do
+        if type(ids) == "table" and ns.SameName(name, sender) then return ids[id], ids end
+    end
+    return nil
+end
+
+local function markGone(sender, id)
+    local o = store(true)
+    if not o then return end
+    if type(o.gone) ~= "table" then o.gone = {} end
+    local _, ids = goneAt(sender, id)
+    if not ids then
+        ids = o.gone[sender] or {}
+        o.gone[sender] = ids
+    end
+    ids[id] = now()
+    while ns.Count(ids) > LIM.gonePer do
+        local first
+        for x, at in pairs(ids) do
+            if not first or at < ids[first] or (at == ids[first] and x < first) then first = x end
+        end
+        ids[first] = nil
+    end
+    local total, oldName, oldId, oldAt = 0, nil, nil, nil
+    for name, list in pairs(o.gone) do
+        for x, at in pairs(list) do
+            total = total + 1
+            if not oldAt or at < oldAt or (at == oldAt and name .. x < oldName .. oldId) then oldName, oldId, oldAt = name, x, at end
+        end
+    end
+    if total > LIM.goneMax then
+        o.gone[oldName][oldId] = nil
+        if next(o.gone[oldName]) == nil then o.gone[oldName] = nil end
+    end
+end
+
+-- The fields of an OA as an order, nil when one is out of its bounds.
+local function parse(f)
+    local e = { rev = tonumber(f[2]), spell = tonumber(f[3]), n = tonumber(f[4]), mats = f[5], state = f[6], by = f[7] ~= "-" and f[7] or nil,
+        note = f[9] ~= "-" and f[9] or nil }
+    local age, item = tonumber(f[8]), tonumber(f[10]) or 0
+    if not validId(f[1]) or not ns.Int(e.rev, 1, LIM.revMax) or not ns.Int(e.spell, 1) or not ns.Int(e.n, 1, LIM.nMax)
+        or not VALID_MAT[e.mats] or not VALID_STATE[e.state] or not ns.Int(age, 0, LIM.ageMax) then return nil end
+    if (e.state == "T" or e.state == "D") and not validName(e.by) then return nil end
+    if e.note ~= nil and not validNote(e.note) then return nil end
+    e.item = ns.Int(item, 1, 99999999) and item or nil
+    e.at = now() - age
+    return e, f[1], age
+end
+
+local function drop(o, sender, id)
+    o.heard[sender][id] = nil
+    if next(o.heard[sender]) == nil then o.heard[sender] = nil end
+end
+
 -- A member's OA (fields checked by Comm): only the sender's orders; a revision not newer is only "seen"; X drops it; 5 open per sender, 100 in all (the oldest falls); a recipe the built profession data lacks is dropped. Returns "new", "update", "seen", "closed" or nil.
 function GO.Take(sender, f)
     if not on() or type(f) ~= "table" or not validName(sender) then return nil end
-    local id, r, spell, n = f[1], tonumber(f[2]), tonumber(f[3]), tonumber(f[4])
-    local mats, st, by, age = f[5], f[6], f[7] ~= "-" and f[7] or nil, tonumber(f[8])
-    if not validId(id) or not ns.Int(r, 1, LIM.revMax) or not ns.Int(spell, 1) or not ns.Int(n, 1, LIM.nMax)
-        or not VALID_MAT[mats] or not VALID_STATE[st] or not ns.Int(age, 0, LIM.ageMax) then return nil end
-    if (st == "T" or st == "D") and not validName(by) then return nil end
-    local note = f[9] ~= "-" and f[9] or nil
-    if note ~= nil and not validNote(note) then return nil end
-    local item = tonumber(f[10]) or 0
-    if not ns.Int(item, 0, 99999999) then item = 0 end
+    local new, id = parse(f)
+    if not new then return nil end
+    local st, by = new.state, new.by
     local o = store(st ~= "X")
     if not o then return nil end
     local orders = o.heard[sender]
     local e = type(orders) == "table" and orders[id] or nil
     local t = now()
     if st == "X" then
+        markGone(sender, id)
         if not e then return nil end
-        orders[id] = nil
-        if next(orders) == nil then o.heard[sender] = nil end
+        drop(o, sender, id)
         changed()
         return "closed"
     end
-    if e and r <= e.rev then
+    local _, ids = goneAt(sender, id)
+    if ids then ids[id] = nil end
+    -- what another member told of it gives way to the requester's own word, whatever its revision
+    if e and not e.via and new.rev <= e.rev then
         e.seen = t
         return "seen"
     end
     local Pr = ns.Prof
-    if ns.DataLoaded("PROFESSIONS") and Pr and not Pr.Recipe(spell) then return nil end
+    if ns.DataLoaded("PROFESSIONS") and Pr and not Pr.Recipe(new.spell) then return nil end
     if not e then
         -- the sender keeps to its own cap: when the list is full, what it was silent about longest is gone there
         if type(orders) == "table" and countOpen(orders) >= LIM.perSender then dropSilent(orders) end
@@ -687,10 +757,11 @@ function GO.Take(sender, f)
     end
     local fresh = e == nil
     e = e or {}
-    e.rev, e.spell, e.item, e.n, e.mats, e.state, e.by = r, spell, item > 0 and item or nil, n, mats, st, by
-    e.at, e.changed, e.seen, e.note = t - age, t, t, note
+    wipe(e)
+    for k, v in pairs(new) do e[k] = v end
+    e.changed, e.seen = t, t
     orders[id] = e
-    if fresh and st == "O" and GO.Crafter(spell) then crafterLine(sender, id, e) end
+    if fresh and st == "O" and GO.Crafter(e.spell) then crafterLine(sender, id, e) end
     local key = sender:lower() .. ":" .. id
     if asked[key] == "T" and st ~= "O" and not mine(by) then
         ns.msg(L["Schon angenommen von %s: %s."]:format(by or "?", GO.What(e)))
@@ -708,6 +779,134 @@ ns.CommOn("OA", function(sender, f, chan)
         if ok and not isOwn(name) then GO.Take(name, f) end
     end)
 end)
+
+-- Passing on (F-382). heardNow: what was told of an order since the last question, by "requester:id" ({ rev, x = closed }).
+local relayAt, relayed, roundN = nil, -1e9, 0
+local relay = {}
+local heardNow = {}
+local function orderKey(sender, id) return sender:lower() .. ":" .. id end
+
+-- A member's OR about a requester who is offline: taken only while the roster says so, never for an own character, never over a state the
+-- requester told itself in the same or a newer revision; seen is the time the requester last said it, so passing on never keeps an order
+-- alive. A full list takes nothing. Returns "new", "update", "seen", "closed", "gone" (known as closed here) or nil.
+function GO.TakeRelay(sender, f)
+    if not on() or type(f) ~= "table" or not validName(sender) then return nil end
+    local name = validName(f[1]) and ns.TrustName(f[1])
+    if not name or isOwn(name) or ns.SameName(name, sender) then return nil end
+    local m = member(name)
+    if not m or m.online then return nil end
+    local new, id, age = parse({ unpack(f, 2, 11) })
+    local quiet = tonumber(f[12])
+    if not new or not ns.Int(quiet, 0, LIM.days * 86400) or quiet > age + LIM.sweep then return nil end
+    local key = orderKey(name, id)
+    local h = heardNow[key]
+    if not h or h.rev < new.rev or (h.rev == new.rev and new.state == "X") then heardNow[key] = { rev = new.rev, x = new.state == "X" } end
+    local e, listed = heardOrder(name, id)
+    if new.state == "X" then
+        if not e or new.rev < e.rev or (new.rev == e.rev and not e.via) then return nil end
+        markGone(listed, id)
+        drop(store(true), listed, id)
+        changed()
+        return "closed"
+    end
+    if goneAt(name, id) then
+        local waiting = 0
+        for _, x in pairs(relay) do if x.x then waiting = waiting + 1 end end
+        if waiting < LIM.relayMax then
+            relay[key] = { name = name, id = id, x = new, at = GetTime() + 1 + spread(13) * 5 }
+        end
+        return "gone"
+    end
+    local seen = now() - quiet
+    if e and new.rev <= e.rev then
+        if new.rev == e.rev and seen > (e.seen or 0) then e.seen = seen end
+        return "seen"
+    end
+    local Pr = ns.Prof
+    if ns.DataLoaded("PROFESSIONS") and Pr and not Pr.Recipe(new.spell) then return nil end
+    local o = store(true)
+    if not o then return nil end
+    if not e then
+        local total, from = 0, 0
+        for _, orders in pairs(o.heard) do
+            for _, x in pairs(orders) do
+                total = total + 1
+                if x.via == sender then from = from + 1 end
+            end
+        end
+        if total >= LIM.heardMax or from >= LIM.relayMax or countOpen(type(o.heard[name]) == "table" and o.heard[name] or {}) >= LIM.perSender then return nil end
+    end
+    listed = listed or name
+    if type(o.heard[listed]) ~= "table" then o.heard[listed] = {} end
+    new.changed, new.seen, new.via = now(), seen, sender
+    o.heard[listed][id] = new
+    changed()
+    return e and "update" or "new"
+end
+
+ns.CommOn("OR", function(sender, f, chan)
+    if chan ~= "GUILD" then return end
+    local name = ns.TrustName(sender)
+    if not name then return end
+    ns.TrustWait(name, "member", function(ok)
+        if ok and not isOwn(name) then GO.TakeRelay(name, f) end
+    end)
+end)
+
+-- What this member can pass on now: heard orders of requesters who are offline, the newest first.
+local function relayList()
+    local list, t = {}, now()
+    for name, orders in pairs(heardList()) do
+        local m = type(orders) == "table" and not isOwn(name) and member(name)
+        if m and not m.online then
+            for id, e in pairs(orders) do
+                if type(e) == "table" and t - (e.seen or 0) <= LIM.days * 86400 then list[#list + 1] = { name = name, id = id, at = e.at } end
+            end
+        end
+    end
+    table.sort(list, function(a, b)
+        if a.at ~= b.at then return a.at > b.at end
+        return a.name .. a.id < b.name .. b.id
+    end)
+    return list
+end
+
+-- One message a second: the next order nobody has told since the question; of a closed one (x: the open state somebody told) its end.
+local function relayNext(t)
+    if relayAt and t >= relayAt then
+        relayAt, relayed, roundN = nil, t, 0
+        for i, x in ipairs(relayList()) do
+            local key = orderKey(x.name, x.id)
+            relay[key] = relay[key] or { name = x.name, id = x.id, at = t + (i - 1) * LIM.tick }
+        end
+    end
+    local pick
+    for key, x in pairs(relay) do
+        if t >= x.at and (not pick or x.at < relay[pick].at or (x.at == relay[pick].at and key < pick)) then pick = key end
+    end
+    if not pick then return end
+    local x = relay[pick]
+    relay[pick] = nil
+    local m = member(x.name)
+    if not m or m.online then return end
+    local e, was = x.x or heardOrder(x.name, x.id), heardNow[pick]
+    if not e then return end
+    local fields
+    if x.x then
+        if was and was.x then return end
+        fields = GO.Fields(x.id, e)
+        fields[2], fields[6], fields[7], fields[9] = tostring(math.min(LIM.revMax, e.rev + 1)), "X", "-", "-"
+    else
+        -- the first 20 nobody told yet: the next member goes on after them
+        if (was and was.rev >= e.rev) or roundN >= LIM.relayMax then return end
+        roundN = roundN + 1
+        fields = GO.Fields(x.id, e)
+    end
+    table.insert(fields, 1, m.name)
+    fields[12] = tostring(math.max(0, now() - (e.seen or now())))
+    heardNow[pick] = { rev = tonumber(fields[3]), x = x.x ~= nil }
+    ns.CommSend("OR", fields, "GUILD", nil, { key = "OR:" .. pick, ttl = 60, low = true, when = canTalk })
+end
 
 -- A crafter's step on an own order: only by whisper, only from a member, only an own open order; the first T wins (the crafter is the sender); R and D only from that crafter. A step that does not fit gets the order's state back by whisper. Returns whether the order changed.
 function GO.TakeStep(sender, f)
@@ -770,7 +969,15 @@ ns.CommOn("OQ", function(sender, f, chan)
     local name = ns.TrustName(sender)
     if not name then return end
     ns.TrustWait(name, "member", function(ok)
-        if not ok or not on() or not hasOwn() then return end
+        if not ok or not on() then return end
+        ns.RequestGuildRoster()
+        -- what others ordered and cannot say themselves now (F-382); a round of one's own at most every relayGap
+        if not relayAt then
+            heardNow = {}
+            local t = GetTime()
+            if #relayList() > 0 then relayAt = math.max(t, relayed + LIM.relayGap) + LIM.relayMin + spread(17) * LIM.relaySpread end
+        end
+        if not hasOwn() then return end
         if ns.Count(answers) >= LIM.answersMax then return end
         answers[name:lower()] = name
     end)
@@ -780,11 +987,25 @@ end)
 local lastSweep = -1e9
 local askAt
 
+local backSince = {}       -- since when a requester is seen online
+
 -- Closes own orders unchanged for 14 days, forgets closed ones after 3 days and heard ones not heard for 14.
 function GO.Sweep()
     local o = store(false)
     if not o then return end
     local t, limit, any = now(), LIM.days * 86400, false
+    for name, orders in pairs(o.heard) do
+        local m, low = member(name), name:lower()
+        backSince[low] = m and m.online and (backSince[low] or t) or nil
+        if backSince[low] and t - backSince[low] >= LIM.relayDrop then
+            for id, e in pairs(type(orders) == "table" and orders or {}) do
+                if type(e) == "table" and e.via then
+                    orders[id] = nil
+                    any = true
+                end
+            end
+        end
+    end
     for id, e in pairs(o.own) do
         if type(e) ~= "table" then
             o.own[id] = nil
@@ -808,6 +1029,12 @@ function GO.Sweep()
         end
         if type(orders) ~= "table" or next(orders) == nil then o.heard[name] = nil end
     end
+    for name, ids in pairs(type(o.gone) == "table" and o.gone or {}) do
+        for id, at in pairs(ids) do
+            if t - at > limit then ids[id] = nil end
+        end
+        if next(ids) == nil then o.gone[name] = nil end
+    end
     pruneClosed()
     if any then changed() end
 end
@@ -818,10 +1045,15 @@ local function tick()
         lastSweep = t
         GO.Sweep()
     end
-    if not next(due) and not next(answers) and not next(backs) and not next(owedOT) and not askAt then return end
+    if not next(due) and not next(answers) and not next(backs) and not next(owedOT) and not askAt and not relayAt and not next(relay) then return end
     if not canTalk() then return end
+    relayNext(t)
     if askAt and t >= askAt then
         askAt = nil
+        ns.RequestGuildRoster()
+        -- the own list after the answers: what is outdated here gets its end told by those who know it (F-382)
+        heardNow = {}
+        if #relayList() > 0 then relayAt = t + LIM.relayMin + LIM.relaySpread + 2 end
         ns.CommSend("OQ", { ("%04x"):format(math.floor(t * 1000) % 65536) }, "GUILD", nil, { key = "OQ", ttl = 60, low = true })
     end
     local own = ownList()
@@ -843,8 +1075,10 @@ local function tick()
             local tt = now()
             for id, e in pairs(own) do
                 if type(e) == "table" and (e.state ~= "X" or tt - (e.changed or 0) <= LIM.closedKeep) then
+                    -- a state that changed while the answer waits is told by its own OA, not by this one
+                    local rev = e.rev
                     ns.CommSend("OA", GO.Fields(id, e), "WHISPER", m.name, { key = "OA:W:" .. low .. ":" .. id,
-                        jitter = LIM.answerJitter, ttl = 60, low = true, when = canTalk })
+                        jitter = LIM.answerJitter, ttl = 60, low = true, when = function() return canTalk() and e.rev == rev end })
                 end
             end
         end
@@ -890,11 +1124,21 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, isReload)
     if entered then return end
     entered = true
     if ns.Plain(isReload) == true then return end
-    C_Timer.After(LIM.loginLine, function()
+    local said = {}
+    -- late: only the orders passed on that came in after the first line (many logins at once); one heard live has its own line
+    local function say(late)
         if not on() or not ns.Get("orders.login") then return end
-        local line = GO.LoginLine()
+        local n = 0
+        for _, x in ipairs((GO.Others())) do
+            local key = orderKey(x.sender, x.id)
+            if x.state == "O" and x.crafter and not said[key] and (x.via or not late) then n = n + 1 end
+            said[key] = true
+        end
+        local line = GO.LoginLine(n)
         if line then ns.msg(line .. " " .. pageLink()) end
-    end)
+    end
+    C_Timer.After(LIM.loginLine, function() say(false) end)
+    C_Timer.After(LIM.loginLine + LIM.loginLate, function() say(true) end)
 end)
 
 function GO.Check()
@@ -951,7 +1195,7 @@ local function cleanEntry(e, heard)
     if e.item ~= nil and not (ns.Int(e.item, 1, 99999999)) then e.item = nil end
     if not heard and not validName(e.owner) then return nil end
     local keep = { owner = not heard or nil, rev = true, spell = true, item = true, n = true, mats = true, state = true, by = true, at = true,
-        changed = true, note = true, seen = heard or nil }
+        changed = true, note = true, seen = heard or nil, via = heard and validName(e.via) or nil }
     for k in pairs(e) do
         if not keep[k] then e[k] = nil end
     end
@@ -1019,7 +1263,16 @@ function ns.GuildOrdersLoaded(root)
             if next(heard[x.name]) == nil then heard[x.name] = nil end
         end
     end
-    root.orders = { v = 1, own = own, heard = heard }
+    local gone, n = {}, 0
+    for name, ids in pairs(type(o.gone) == "table" and o.gone or {}) do
+        for id, at in pairs(validName(name) and type(ids) == "table" and ids or {}) do
+            if n < LIM.goneMax and validId(id) and whole(at) and t - at <= limit then
+                gone[name] = gone[name] or {}
+                gone[name][id], n = at, n + 1
+            end
+        end
+    end
+    root.orders = { v = 1, own = own, heard = heard, gone = next(gone) and gone or nil }
 end
 
 ns.OnEvent("ADDON_LOADED", function(name)

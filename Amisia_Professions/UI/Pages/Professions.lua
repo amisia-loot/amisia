@@ -2429,6 +2429,7 @@ local function orderLine(e)
     else
         local who = L["von %s"]:format(ns.ClassColored(o.sender, o.class) .. GREY)
         if not o.online then who = who .. " " .. L["(offline, zuletzt gehört %s)"]:format(GO.AgeText(o.seen)) end
+        if o.via then who = who .. " " .. L["laut %s##Auftrag"]:format(o.via) end
         parts[#parts + 1] = who
         if o.gain and GAIN_WORDS[o.gain] then parts[#parts + 1] = color(Pr.COLORS[o.gain], GAIN_WORDS[o.gain]) .. GREY end
         if o.state ~= "O" then
@@ -2462,6 +2463,7 @@ end
 local function fillOrder(r, e)
     r.acts = nil
     r.sel:SetShown(isFocus(e))
+    r.can:SetShown(e.order ~= nil and not e.mine and e.order.crafter ~= nil and e.order.state == "O")
     local plain = e.head or e.note
     r.head:SetShown(plain ~= nil)
     r.iconFrame:SetShown(not plain)
@@ -2533,6 +2535,7 @@ local function buildOrders(f)
     ov:Bands({ "line" })
     f.orCounts = ov:Line(1)
     f.orList = ov:List(P.ORDER_ROWS, P.ORDER_H, function(r)
+        r.can = W.Flat(r, P.ORDER_CAN[1], P.ORDER_CAN[2], P.ORDER_CAN[3], P.ORDER_CAN[4], "BORDER")   -- one can make it (F-382)
         r.sel = W.SelectBar(r)
         r.iconFrame = roundFrame(r, P.ROW_ICON, P.ROW_ICON_X)
         r.a2 = W.Link(r, "", function(self) orderClick(self:GetParent(), self.index) end)

@@ -122,6 +122,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du unter Berufe > Verzauberkunst "Waffe - Zauberkraft" ansiehst, dann steht dort "Drop: Barrow Deeps (Trash)" und "Drop: Hyjal Summit (Trash)", nicht mehr "unbestätigt".
 - Notiz: DECISIONS D-292. Gebaut am 2026-12-27, noch in keinem Release. 25 Rezepte.
 
+### F-382 Gildenaufträge kommen an, auch wenn der Auftraggeber offline ist
+- Version: -
+- Status: geplant
+- Braucht: Gilde
+- Prüfung: Wenn ein Gildenmitglied einen Auftrag stellt und offline geht und du dich danach einloggst, während ein drittes Mitglied mit dieser Version online ist, dann steht der Auftrag nach etwa zwei Minuten unter Berufe > Aufträge, mit "offline, zuletzt gehört ... laut <Name>".
+- Prüfung: Wenn du das Rezept kannst, dann zählt die Zeile nach dem Einloggen ihn mit, und in der Liste ist er leicht grün hinterlegt.
+- Prüfung: Wenn der Auftraggeber wieder online ist, dann verschwindet "laut <Name>", und "Annehmen" geht.
+- Prüfung: Wenn er den Auftrag zurückzieht und offline geht, dann kommt er bei niemandem wieder, der das gehört hat.
+- Notiz: Spec `docs/specs/2026-12-27-gildenauftraege-weitergabe.md`, DECISIONS D-293. Gebaut am 2026-12-27, noch in keinem Release. Alle Beteiligten brauchen diese Version.
+
 ### F-381 Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag
 - Version: -
 - Status: geplant

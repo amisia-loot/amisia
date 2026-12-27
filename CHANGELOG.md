@@ -9,6 +9,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Point at an order and the tooltip, now at the mouse, says whether you can craft it and who in the guild can, those online first. The line names the note as a note and says who brings the materials. A click on "Guild order from ..." in the chat opens the orders with that one marked; the line at the login opens the page too.
 
+- feat(professions): guild orders reach you while the one who ordered is offline (F-382)
+
+    After the login other members with Amisia pass on the orders they know of; the line says from whom. Accepting still waits until the requester is online. Orders one of your characters can craft have a light green background.
+
 - fix(professions): 25 recipes from the trash of Barrow Deeps and Hyjal Summit name their raid (F-383)
 
     They had no source or were called world drops, and Enchant Weapon - Spell Power was marked "unconfirmed".

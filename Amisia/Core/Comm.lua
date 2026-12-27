@@ -42,7 +42,7 @@ local KIND_GAP = { UH = 3, VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60
 -- request per kind and bucket; a roll window answer and bags-full note per round; a raid sign-up per night; raid IDs
 -- per character; a soft-reserve question per list; a feedback answer per report id; group quest state per dungeon; a
 -- raid note question per note; a guild order's state per order id and revision; a departure time per route (F-267)
-local KEYED_GAP = { DQ = 60, DR = 60, CQ = 60, CR = 60, WA = 2, WF = 10, AN = 10, IV = 60, SQ = 5, FA = 5, QS = 3, NQ = 5, EJ = 5, OA = 2, OT = 3, ZA = 60 }
+local KEYED_GAP = { DQ = 60, DR = 60, CQ = 60, CR = 60, WA = 2, WF = 10, AN = 10, IV = 60, SQ = 5, FA = 5, QS = 3, NQ = 5, EJ = 5, OA = 2, OR = 2, OT = 3, ZA = 60 }
 local KEYED_MAX = 64        -- keyed gaps remembered per sender before the old ones are cleared
 -- the longest keyed gap: an older mark holds nothing back, so a full list drops it
 local KEYED_GAP_MAX = 0
@@ -386,6 +386,21 @@ local function roleTriple(v)
     t, h, s = tonumber(t), tonumber(h), tonumber(s)
     if not t or t > 40 or h > 40 or s > 40 then return nil end
     return t, h, s
+end
+-- the fields of a guild order's state (OA, and in an OR)
+local function orderFields(f)
+    if #f < 9 or not isHex(f[1], 4) or not isNum(f[2], 1, 999999) or not isNum(f[3], 1, 99999999) then return false end
+    if not isNum(f[4], 1, 20) or not ORDER_MAT[f[5]] or not isNum(f[8], 0, 99999999) then return false end
+    local st, by = f[6], f[7]
+    if st == "O" then
+        if by ~= "-" then return false end
+    elseif st == "T" or st == "D" then
+        if not charName(by) then return false end
+    elseif st ~= "X" or not (by == "-" or charName(by)) then
+        return false
+    end
+    if not (f[9] == "-" or callText(f[9], 60)) then return false end
+    return f[10] == nil or isNum(f[10], 0, 99999999)
 end
 
 local VALID = {
@@ -735,21 +750,12 @@ local VALID = {
     end,
     -- the guild orders (Gear/GuildOrders.lua, F-231, D-164): OA <order id> <rev> <spell> <count 1-20> <B|H|A>
     -- <O|T|D|X> <crafter|-> <age in seconds> <note|-> [<item>]: O without a crafter, T and D with one; OT <order id>
-    -- <T|R|D>; OQ <nonce>; a field out of its bounds drops the whole message
-    OA = function(f)
-        if #f < 9 or not isHex(f[1], 4) or not isNum(f[2], 1, 999999) or not isNum(f[3], 1, 99999999) then return false end
-        if not isNum(f[4], 1, 20) or not ORDER_MAT[f[5]] or not isNum(f[8], 0, 99999999) then return false end
-        local st, by = f[6], f[7]
-        if st == "O" then
-            if by ~= "-" then return false end
-        elseif st == "T" or st == "D" then
-            if not charName(by) then return false end
-        elseif st ~= "X" or not (by == "-" or charName(by)) then
-            return false
-        end
-        if not (f[9] == "-" or callText(f[9], 60)) then return false end
-        return f[10] == nil or isNum(f[10], 0, 99999999)
+    -- <T|R|D>; OQ <nonce>; OR <requester> <the ten fields of OA> <seconds since the requester last said it> (F-382, D-293);
+    -- a field out of its bounds drops the whole message
+    OR = function(f)
+        return #f >= 12 and charName(f[1]) and isNum(f[12], 0, 99999999) and orderFields({ unpack(f, 2, 11) })
     end,
+    OA = orderFields,
     OT = function(f) return #f >= 2 and isHex(f[1], 4) and (f[2] == "T" or f[2] == "R" or f[2] == "D") end,
     OQ = function(f) return #f >= 1 and isHex(f[1], 4) end,
     -- the guild calls (Raid/GuildCalls.lua, F-211, D-136): EA <call id> <rev> <D|Q|H|S> <dungeon key|-> <title>
@@ -1497,7 +1503,8 @@ local function onMessage(prefix, text, chan, sender)
     local keyed = KEYED_GAP[kind]
     if keyed then
         -- a guild order per id and revision: a newer state of one order is never held back by the older one
-        local t, k = now(), kind .. ":" .. fields[1] .. (kind == "OA" and ":" .. tostring(fields[2]) or "")
+        local t, k = now(), kind .. ":" .. fields[1] .. (kind == "OA" and ":" .. tostring(fields[2])
+            or kind == "OR" and ":" .. tostring(fields[2]) .. ":" .. tostring(fields[3]) or "")
         s.keyed = s.keyed or { n = 0, at = {} }
         if s.keyed.at[k] and t - s.keyed.at[k] < keyed then return end
         if not s.keyed.at[k] then

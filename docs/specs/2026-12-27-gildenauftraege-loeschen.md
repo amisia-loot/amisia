@@ -63,7 +63,7 @@ kleines Fenster aufgeht, bist du dir sicher, dass du es löschen willst".
 
 - **Nachrichtenart `OX`** (Löschung), Offizier -> GUILD nach der Bestätigung, WHISPER beim Nachreichen: Auftraggeber,
   Auftrags-ID, Revision, die der Offizier sah. Eine neuere Fassung desselben Auftrags wird auch gelöscht.
-- **`AmisiaDB.orders.gone`** aus F-382 (`{[Auftraggeber] = {[id] = {rev, at}}}`, 14 Tage), dazu `by` für den Offizier. Baut
+- **`AmisiaDB.orders.gone`** aus F-382 (`{[Auftraggeber] = {[id] = Zeitpunkt}}`, 14 Tage), dazu der Name des Offiziers. Baut
   auf F-382 auf oder bringt den Schlüssel selbst mit, je nachdem, was zuerst gebaut wird.
 - Keine neue Einstellung. ARCHITECTURE und eine Entscheidung, die D-164 ergänzt, im selben Commit.
 

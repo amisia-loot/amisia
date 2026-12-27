@@ -8200,3 +8200,15 @@ Ergänzt D-277.
 - AllTheThings nennt für die Formel nur den Geschmolzenen Kern von Classic. Die Daten von Forever gehen vor; Rezepte, die nur dort stehen, bleiben ohne Quelle.
 - Fehlt LootReserve, bricht der Bau ab wie bei den anderen offenen Quellen.
 **Durchgesetzt durch:** `tools/tests/test_build_professions.py::test_the_recipes_of_the_raids_trash`, `tools/tests/test_build_professions.py::test_the_shipped_raid_recipes`, `tests/test_prof_status.lua`.
+
+## D-293 Gildenaufträge werden weitergegeben, solange der Auftraggeber offline ist
+
+**Datum:** 2026-12-27
+**Entscheidung:** (F-382, Spec `docs/specs/2026-12-27-gildenauftraege-weitergabe.md`; Nutzer: "damit ich da auch so Benachrichtigungen bekomme und nicht erst, wenn er online kommt".) Ergänzt D-164.
+- **Eine Quelle bleibt:** was der Auftraggeber selbst sagt, ersetzt jede weitergegebene Fassung, egal welche Revision sie trägt. Annehmen geht nur, wenn er online ist.
+- **An die Gilde, nicht geflüstert:** so hören alle mit, und wer dieselbe Fassung noch sagen wollte, schweigt. Je Mitglied eine Runde in der Minute, nicht in fünf: sonst bekämen von mehreren, die sich kurz nacheinander einloggen, nur die Ersten Antwort.
+- **Das Ende bleibt das Ende:** wer weiß, dass ein Auftrag zu ist, merkt es sich 14 Tage, nimmt ihn nicht wieder an und sagt es dem, der ihn noch verbreitet.
+- **Keine Verlängerung:** jede Weitergabe nennt, wann der Auftraggeber zuletzt sprach; danach laufen die 14 Tage.
+- **Eine erfundene Weitergabe** kostet niemanden etwas: "laut <Name>" steht dabei, es gibt keine Chatzeile je Auftrag, von einem Mitglied bleiben höchstens 20, und aus einer vollen Liste fallen sie zuerst.
+- **Ist der Auftraggeber drei Minuten zurück**, fällt weg, was er nicht selbst bestätigt hat. Auch wer sich einloggt, sagt, was er noch von Offline-Spielern hat: so erfährt er, was inzwischen zu ist (Review 2026-12-27).
+**Durchgesetzt durch:** `tests/test_guild_orders_relay.lua`, `tests/test_guild_orders.lua`.

@@ -476,7 +476,7 @@ function ns.TrustWait(name, need, fn)
 end
 
 for _, event in ipairs({ "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE", "CLUB_MEMBER_ADDED", "CLUB_MEMBER_REMOVED",
-                         "CLUB_MEMBER_UPDATED", "CLUB_MEMBERS_UPDATED" }) do
+                         "CLUB_MEMBER_UPDATED", "CLUB_MEMBERS_UPDATED", "CLUB_MEMBER_PRESENCE_UPDATED" }) do
     ns.OnEvent(event, function() dirty = true end)
 end
 

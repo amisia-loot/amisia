@@ -66,6 +66,7 @@ L["Eine Zeile im Chat, wenn jemand aus der Gilde einen Auftrag stellt, den einer
 L["Geht an %s, sobald es wieder geht."] = "Goes to %s as soon as it can."
 L["Gildenauftrag von %s"] = "Guild order from %s"
 L["[Berufe > Aufträge]"] = "[Professions > Orders]"
+L["laut %s##Auftrag"] = "by %s"
 L["Den Auftrag gibt es nicht mehr."] = "That order no longer exists."
 L["Gildenaufträge"] = "Guild orders"
 L["Gildenaufträge für dich: %d"] = "Guild orders for you: %d"
