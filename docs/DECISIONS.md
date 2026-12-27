@@ -8212,3 +8212,13 @@ Ergänzt D-277.
 - **Eine erfundene Weitergabe** kostet niemanden etwas: "laut <Name>" steht dabei, es gibt keine Chatzeile je Auftrag, von einem Mitglied bleiben höchstens 20, und aus einer vollen Liste fallen sie zuerst.
 - **Ist der Auftraggeber drei Minuten zurück**, fällt weg, was er nicht selbst bestätigt hat. Auch wer sich einloggt, sagt, was er noch von Offline-Spielern hat: so erfährt er, was inzwischen zu ist (Review 2026-12-27).
 **Durchgesetzt durch:** `tests/test_guild_orders_relay.lua`, `tests/test_guild_orders.lua`.
+
+## D-294 Offiziere dürfen Gildenaufträge anderer löschen
+
+**Datum:** 2026-12-27
+**Entscheidung:** (F-384, Spec `docs/specs/2026-12-27-gildenauftraege-loeschen.md`; Nutzer: "Passt".) Die eine Ausnahme von D-164: neben dem Auftraggeber beendet auch ein Offizier einen Auftrag.
+- **Wer:** jeder Offiziersrang nach der Gildenliste des Empfängers, nie nach einem Feld der Nachricht. Immer mit Rückfrage, und der Auftraggeber liest den Namen.
+- **Offline:** jeder Client merkt sich die Löschung 14 Tage und nimmt den Auftrag auch vom Auftraggeber nicht wieder an; meldet der ihn als offen, sagen es ihm die Offiziere, die davon wissen, geflüstert.
+  Darum bleibt ein gelöschter Auftrag auch bei einem Auftraggeber mit alter Version für die anderen weg.
+- **Kein Ändern, kein "alle löschen":** nur ein Auftrag je Klick, höchstens zehn in der Minute je Offizier.
+**Durchgesetzt durch:** `tests/test_guild_orders_delete.lua`, `tests/test_guild_orders_page.lua`.

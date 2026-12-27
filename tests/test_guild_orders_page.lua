@@ -7,7 +7,8 @@ local function has(text, part) return type(text) == "string" and text:find(part,
 dofile(ADDON_DIR .. "/../tests/prof_fixture.lua")
 STUB.player = "Vulo Sturmwind"
 STUB.instance = { name = "Durotar", type = "none", id = 0 }
-STUB.guild = { { name = "Vulo Sturmwind", rank = 1, online = true }, { name = "Anna Amboss", rank = 3, online = true, class = "MAGE" },
+STUB.officer = false
+STUB.guild = { { name = "Vulo Sturmwind", rank = 5, online = true }, { name = "Anna Amboss", rank = 3, online = true, class = "MAGE" },
     { name = "Bob Hammer", rank = 3, online = true }, { name = "Cleo Kessel", rank = 3, online = false } }
 STUB.fire("GUILD_ROSTER_UPDATE")
 local D = NS.DropsToday()
@@ -163,6 +164,48 @@ f.orList:Fit(4)
 NS.ShowProfessions("schmied")
 GO.OnLink(nil, "addon:Amisia:order:" .. last.id .. ":" .. last.sender)
 assert(marked() == last.id, "scrolled to it: " .. marked())
+
+---------------------------------------------------------------------------
+-- F-384: "Löschen" on every order of others, for officers only, with a question before
+---------------------------------------------------------------------------
+recv("Cleo Kessel", "c0ff", "1", "2330", "1", "B", "O", "-", "0", "-", "118")
+recv("Bob Hammer", "b0ff", "1", "1234001", "1", "A", "T", "Anna Amboss", "0", "-")
+NS.ShowProfessions("auftraege")
+f.orList:Fit(20)
+local function row(id)
+    for _, r in ipairs(f.orList.rows) do if r:IsShown() and r.item and r.item.order and r.item.order.id == id then return r end end
+end
+local function labels(r)
+    local out = {}
+    for _, b in ipairs(r.links) do if b:IsShown() then out[#out + 1] = b:GetText() end end
+    return table.concat(out, ",")
+end
+assert(not labels(row("c0ff")):find("Löschen", 1, true), "no officer, no button: " .. labels(row("c0ff")))
+local isOfficer = NS.SelfIsOfficer
+NS.SelfIsOfficer = function() return true end
+NS.Refresh()
+assert(labels(row("c0ff")) == "Löschen,Annehmen" and labels(row("b0ff")) == "Löschen", labels(row("c0ff")) .. " / " .. labels(row("b0ff")))
+assert(row("c0ff").a1:IsEnabled() and not row("c0ff").a2:IsEnabled(), "while its requester is offline too")
+local c0ff = row("c0ff")
+c0ff.a1:Click()
+local ask = _G.AmisiaConfirmFrame
+assert(ask and ask:IsShown() and has(ask.text:GetText(), "Cleo Kessel") and has(ask.text:GetText(), "bei allen in der Gilde"), "the question")
+ask.cancel:Click()
+assert(not ask:IsShown() and GO.Heard("Cleo Kessel", "c0ff"), "Abbrechen changes nothing")
+c0ff.a1:Click()
+STUB.addon = {}
+ask.ok:Click()
+assert(not GO.Heard("Cleo Kessel", "c0ff") and not row("c0ff"), "gone here at once")
+STUB.tick(2)
+local ox = 0
+for _, m in ipairs(STUB.addon) do if m.text == "1OX\tCleo Kessel\tc0ff" and m.chan == "GUILD" then ox = ox + 1 end end
+assert(ox == 1, "one OX to the guild")
+row("b0ff").a2:Click()
+assert(has(ask.text:GetText(), "Angenommen hat ihn Anna Amboss."), ask.text:GetText())
+ask.cancel:Click()
+NS.SelfIsOfficer = isOfficer
+local ok, why = GO.Delete("Bob Hammer", "b0ff")
+assert(not ok and has(why, "nur ein Offizier"))
 
 ---------------------------------------------------------------------------
 -- off: the tab says so, no button

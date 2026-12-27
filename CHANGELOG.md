@@ -13,6 +13,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     After the login other members with Amisia pass on the orders they know of; the line says from whom. Accepting still waits until the requester is online. Orders one of your characters can craft have a light green background.
 
+- feat(professions): officers can delete guild orders (F-384)
+
+    "Delete" on an order of somebody else, after a question. It is gone for the whole guild, and the one who ordered reads who did it, after the next login if offline.
+
 - fix(professions): 25 recipes from the trash of Barrow Deeps and Hyjal Summit name their raid (F-383)
 
     They had no source or were called world drops, and Enchant Weapon - Spell Power was marked "unconfirmed".

@@ -42,7 +42,7 @@ local KIND_GAP = { UH = 3, VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60
 -- request per kind and bucket; a roll window answer and bags-full note per round; a raid sign-up per night; raid IDs
 -- per character; a soft-reserve question per list; a feedback answer per report id; group quest state per dungeon; a
 -- raid note question per note; a guild order's state per order id and revision; a departure time per route (F-267)
-local KEYED_GAP = { DQ = 60, DR = 60, CQ = 60, CR = 60, WA = 2, WF = 10, AN = 10, IV = 60, SQ = 5, FA = 5, QS = 3, NQ = 5, EJ = 5, OA = 2, OR = 2, OT = 3, ZA = 60 }
+local KEYED_GAP = { DQ = 60, DR = 60, CQ = 60, CR = 60, WA = 2, WF = 10, AN = 10, IV = 60, SQ = 5, FA = 5, QS = 3, NQ = 5, EJ = 5, OA = 2, OR = 2, OT = 3, OX = 5, ZA = 60 }
 local KEYED_MAX = 64        -- keyed gaps remembered per sender before the old ones are cleared
 -- the longest keyed gap: an older mark holds nothing back, so a full list drops it
 local KEYED_GAP_MAX = 0
@@ -758,6 +758,8 @@ local VALID = {
     OA = orderFields,
     OT = function(f) return #f >= 2 and isHex(f[1], 4) and (f[2] == "T" or f[2] == "R" or f[2] == "D") end,
     OQ = function(f) return #f >= 1 and isHex(f[1], 4) end,
+    -- an officer deletes a guild order (F-384, D-294): <requester> <order id>
+    OX = function(f) return #f >= 2 and charName(f[1]) and isHex(f[2], 4) end,
     -- the guild calls (Raid/GuildCalls.lua, F-211, D-136): EA <call id> <rev> <D|Q|H|S> <dungeon key|-> <title>
     -- <level from> <epoch|0> <wanted T/H/S> <signed T/H/S> <in group T/H/S> <O|F> <note|->; EJ <call id> <T|H|S>
     -- <level> or <call id> -; EX <call id>; EQ <nonce>; a field out of its bounds drops the whole message
@@ -1504,7 +1506,8 @@ local function onMessage(prefix, text, chan, sender)
     if keyed then
         -- a guild order per id and revision: a newer state of one order is never held back by the older one
         local t, k = now(), kind .. ":" .. fields[1] .. (kind == "OA" and ":" .. tostring(fields[2])
-            or kind == "OR" and ":" .. tostring(fields[2]) .. ":" .. tostring(fields[3]) or "")
+            or kind == "OR" and ":" .. tostring(fields[2]) .. ":" .. tostring(fields[3])
+            or kind == "OX" and ":" .. tostring(fields[2]) or "")
         s.keyed = s.keyed or { n = 0, at = {} }
         if s.keyed.at[k] and t - s.keyed.at[k] < keyed then return end
         if not s.keyed.at[k] then

@@ -2418,6 +2418,19 @@ local function orderActions(e)
     for _, a in ipairs(acts) do
         if a[4] and not o.online then a[3] = L["%s ist offline."]:format(o.sender) end
     end
+    if GO.MayDelete() then
+        table.insert(acts, 1, { L["Löschen"], function()
+            local text = L["%s von %s löschen? Der Auftrag verschwindet bei allen in der Gilde, und %s liest, dass du es warst."]:format(
+                GO.What(o), o.sender, o.sender)
+            if o.by then text = text .. " " .. L["Angenommen hat ihn %s."]:format(o.by) end
+            W.Confirm(L["Auftrag löschen"], text, L["Löschen"], function()
+                local ok, why = GO.Delete(o.sender, o.id)
+                if not ok and why then ns.msg(why) end
+                ns.Refresh()
+            end)
+            return true
+        end, L["Offiziere: löscht den Auftrag bei allen in der Gilde, nach einer Rückfrage."] })
+    end
     return acts
 end
 
@@ -2469,8 +2482,7 @@ local function fillOrder(r, e)
     r.iconFrame:SetShown(not plain)
     r.what:SetShown(not plain)
     r.line:SetShown(not plain)
-    r.a1:Hide()
-    r.a2:Hide()
+    for _, b in ipairs(r.links) do b:Hide() end
     if plain then
         r.head:SetText(e.head and (T.LABEL .. e.head .. "|r") or (GREY .. e.note .. "|r"))
         return
@@ -2483,9 +2495,8 @@ local function fillOrder(r, e)
     r.line:SetText(orderLine(e))
     local acts = orderActions(e)
     r.acts = acts
-    local btns = #acts == 2 and { r.a1, r.a2 } or { r.a2 }
     for i, a in ipairs(acts) do
-        local b = btns[i]
+        local b = r.links[#r.links - #acts + i]   -- the last one at the right edge
         b.index = i
         b:SetText(a[1])
         W.FitChip(b)
@@ -2542,7 +2553,10 @@ local function buildOrders(f)
         r.a2:SetPoint("RIGHT", -T.LAYOUT.TEXT_X + T.TAB_PAD, 0)
         r.a1 = W.Link(r, "", function(self) orderClick(self:GetParent(), self.index) end)
         r.a1:SetPoint("RIGHT", r.a2, "LEFT", -P.ORDER_ACT_GAP, 0)
-        for _, b in ipairs({ r.a1, r.a2 }) do
+        r.a0 = W.Link(r, "", function(self) orderClick(self:GetParent(), self.index) end)
+        r.a0:SetPoint("RIGHT", r.a1, "LEFT", -P.ORDER_ACT_GAP, 0)
+        r.links = { r.a0, r.a1, r.a2 }
+        for _, b in ipairs(r.links) do
             W.Tooltip(b, L["Gildenauftrag"], function()
                 local a = r.acts and r.acts[b.index]
                 return a and a[3] or ""

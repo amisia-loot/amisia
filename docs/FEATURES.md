@@ -122,6 +122,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du unter Berufe > Verzauberkunst "Waffe - Zauberkraft" ansiehst, dann steht dort "Drop: Barrow Deeps (Trash)" und "Drop: Hyjal Summit (Trash)", nicht mehr "unbestätigt".
 - Notiz: DECISIONS D-292. Gebaut am 2026-12-27, noch in keinem Release. 25 Rezepte.
 
+### F-384 Offiziere löschen Gildenaufträge
+- Version: -
+- Status: geplant
+- Braucht: Gilde
+- Prüfung: Wenn du als Offizier unter Berufe > Aufträge bei einem fremden Auftrag "Löschen" klickst, dann fragt ein kleines Fenster nach, und "Abbrechen" ändert nichts.
+- Prüfung: Wenn du dort "Löschen" klickst, dann ist der Auftrag bei allen weg, und der Auftraggeber liest im Chat, wer ihn gelöscht hat.
+- Prüfung: Wenn der Auftraggeber dabei offline war, dann ist der Auftrag etwa eine Minute nach seinem Einloggen auch bei ihm weg.
+- Prüfung: Wenn du kein Offizier bist, dann steht "Löschen" nirgends.
+- Notiz: Spec `docs/specs/2026-12-27-gildenauftraege-loeschen.md`, DECISIONS D-294. Gebaut am 2026-12-27, noch in keinem Release. Alle Beteiligten brauchen diese Version.
+
 ### F-382 Gildenaufträge kommen an, auch wenn der Auftraggeber offline ist
 - Version: -
 - Status: geplant

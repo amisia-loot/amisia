@@ -641,7 +641,7 @@ T.PROFPAGE = {
     CD_ROWS = 15, CD_H = 22,
     CD_COLS = { { "name", 4, 176 }, { "what", 184, 146 }, { "state", 334, 98 }, { "recipe", 436, 142 } },
     -- the tab Aufträge (F-231): rows ORDER_H high
-    ORDER_ROWS = 9, ORDER_MAKERS = 8, ORDER_TIP_X = 16, ORDER_CAN = { 0.31, 0.75, 0.48, 0.12 }, ORDER_H = 34, ORDER_ACT_GAP = 4, ORDER_ACT_W = 190,
+    ORDER_ROWS = 9, ORDER_MAKERS = 8, ORDER_TIP_X = 16, ORDER_CAN = { 0.31, 0.75, 0.48, 0.12 }, ORDER_H = 34, ORDER_ACT_GAP = 4, ORDER_ACT_W = 250,
     -- Kisten, Handwerksaufträge, Spezialisierung (F-345)
     FAVOR_ACT_W = 70,
     -- "Auftrag stellen" beside "Fragen" in the recipe's guild box, ORDER_BTN_GAP after it

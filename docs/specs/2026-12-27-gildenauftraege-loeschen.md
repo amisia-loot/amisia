@@ -1,6 +1,6 @@
 # Spec: Offiziere löschen Gildenaufträge
 
-Stand: 2026-12-27 · Status: Entwurf (wird "freigegeben", sobald der Nutzer "passt" sagt) ·
+Stand: 2026-12-27 · Status: freigegeben (Nutzer 2026-12-27) ·
 Feature: F-384
 
 ## Ziel
@@ -62,9 +62,8 @@ kleines Fenster aufgeht, bist du dir sicher, dass du es löschen willst".
 ## Daten
 
 - **Nachrichtenart `OX`** (Löschung), Offizier -> GUILD nach der Bestätigung, WHISPER beim Nachreichen: Auftraggeber,
-  Auftrags-ID, Revision, die der Offizier sah. Eine neuere Fassung desselben Auftrags wird auch gelöscht.
-- **`AmisiaDB.orders.gone`** aus F-382 (`{[Auftraggeber] = {[id] = Zeitpunkt}}`, 14 Tage), dazu der Name des Offiziers. Baut
-  auf F-382 auf oder bringt den Schlüssel selbst mit, je nachdem, was zuerst gebaut wird.
+  Auftrags-ID. Ohne Revision: auch eine neuere Fassung desselben Auftrags wird gelöscht.
+- **`AmisiaDB.orders.killed`** (`{[Auftraggeber] = {[id] = Zeitpunkt}}`, 14 Tage, Deckel wie `gone` aus F-382).
 - Keine neue Einstellung. ARCHITECTURE und eine Entscheidung, die D-164 ergänzt, im selben Commit.
 
 ## Offene Fragen
@@ -74,5 +73,5 @@ kleines Fenster aufgeht, bist du dir sicher, dass du es löschen willst".
 
 ## Entscheidungen
 
-Der Nutzer im Sprachanruf vom 2026-12-27, noch ohne "passt" zum ganzen Entwurf: Löschen nur mit Rückfrage in einem kleinen
-Fenster. Ob ein X oder das Wort "Löschen" ließ er offen; gewählt ist das Wort.
+2026-12-27, Nutzer: "Passt" zu beiden Vorschlägen: alle Offiziersränge, und der Auftraggeber liest, wer gelöscht hat. Vorher im
+Sprachanruf: nur mit Rückfrage in einem kleinen Fenster; statt eines X das Wort "Löschen".

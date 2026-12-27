@@ -52,6 +52,7 @@ local LIM = {
     relayDrop = 180,        -- seconds a requester is back online after which what others told of it falls: it spoke for itself
     relayGap = 60,         -- seconds between two rounds of one member
     goneMax = 100, gonePer = 20,
+    killMinute = 10,        -- deletions of one officer taken in a minute
     tick = 1,
     sweep = 60,
 }
@@ -660,23 +661,26 @@ local function dropOldest()
     return false
 end
 
--- The closed orders of others: a relay by somebody who missed the end does not bring them back.
-local function goneAt(sender, id)
+-- Marks of others' orders by requester and id, { [requester] = { [id] = when } }: "gone" the closed ones (a relay by somebody who missed the end does
+-- not bring them back), "killed" those an officer deleted (F-384: not even the requester's own word does, until its client heard of it).
+local function markAt(kind, sender, id)
     local o = store(false)
-    for name, ids in pairs(o and type(o.gone) == "table" and o.gone or {}) do
+    for name, ids in pairs(o and type(o[kind]) == "table" and o[kind] or {}) do
         if type(ids) == "table" and ns.SameName(name, sender) then return ids[id], ids end
     end
     return nil
 end
+local function goneAt(sender, id) return markAt("gone", sender, id) end
 
-local function markGone(sender, id)
+local function mark(kind, sender, id)
     local o = store(true)
     if not o then return end
-    if type(o.gone) ~= "table" then o.gone = {} end
-    local _, ids = goneAt(sender, id)
+    if type(o[kind]) ~= "table" then o[kind] = {} end
+    local marks = o[kind]
+    local _, ids = markAt(kind, sender, id)
     if not ids then
-        ids = o.gone[sender] or {}
-        o.gone[sender] = ids
+        ids = marks[sender] or {}
+        marks[sender] = ids
     end
     ids[id] = now()
     while ns.Count(ids) > LIM.gonePer do
@@ -687,17 +691,18 @@ local function markGone(sender, id)
         ids[first] = nil
     end
     local total, oldName, oldId, oldAt = 0, nil, nil, nil
-    for name, list in pairs(o.gone) do
+    for name, list in pairs(marks) do
         for x, at in pairs(list) do
             total = total + 1
             if not oldAt or at < oldAt or (at == oldAt and name .. x < oldName .. oldId) then oldName, oldId, oldAt = name, x, at end
         end
     end
     if total > LIM.goneMax then
-        o.gone[oldName][oldId] = nil
-        if next(o.gone[oldName]) == nil then o.gone[oldName] = nil end
+        marks[oldName][oldId] = nil
+        if next(marks[oldName]) == nil then marks[oldName] = nil end
     end
 end
+local function markGone(sender, id) return mark("gone", sender, id) end
 
 -- The fields of an OA as an order, nil when one is out of its bounds.
 local function parse(f)
@@ -735,6 +740,12 @@ function GO.Take(sender, f)
         drop(o, sender, id)
         changed()
         return "closed"
+    end
+    -- deleted by an officer while the requester was away: an officer's client tells it now (F-384)
+    if markAt("killed", sender, id) then
+        if e then drop(o, sender, id) end
+        GO.TellKill(sender, id)
+        return "killed"
     end
     local _, ids = goneAt(sender, id)
     if ids then ids[id] = nil end
@@ -908,6 +919,86 @@ local function relayNext(t)
     ns.CommSend("OR", fields, "GUILD", nil, { key = "OR:" .. pick, ttl = 60, low = true, when = canTalk })
 end
 
+-- An officer deletes an order (F-384, D-294)
+local owedOX = {}         -- { [key] = { name, id, at, to = the requester (by whisper) or nil (the guild) } }
+local killsBy = {}        -- the times of an officer's deletions taken in the last minute
+
+function GO.MayDelete() return on() and ns.SelfIsOfficer(true) end
+
+-- Deletes a heard order for the whole guild; only an officer of the guild. True, or nil and why.
+function GO.Delete(sender, id)
+    if not GO.MayDelete() then return nil, L["Das kann nur ein Offizier."] end
+    local e, name = heardOrder(sender, id)
+    if not e then return nil, L["Der Auftrag ist nicht mehr da."] end
+    mark("killed", name, id)
+    markGone(name, id)
+    drop(store(true), name, id)
+    owedOX[orderKey(name, id)] = { name = name, id = id, at = GetTime() }
+    if not GO.CanTalk() then ns.msg(L["Geht an %s, sobald es wieder geht."]:format(L["die Gilde"])) end
+    changed()
+    return true
+end
+
+-- The requester still tells a deleted order: every officer who knows of it answers by whisper, 1-6 s later.
+function GO.TellKill(sender, id)
+    if not GO.MayDelete() then return end
+    local key = orderKey(sender, id)
+    if not owedOX[key] then owedOX[key] = { name = sender, id = id, at = GetTime() + 1 + spread(19) * 5, to = sender } end
+end
+
+local function sendKills(t)
+    for key, x in pairs(owedOX) do
+        local m = member(x.name)
+        if x.to and not (m and m.online) or not m or not GO.MayDelete() then
+            owedOX[key] = nil
+        elseif t >= x.at and ns.CommSend("OX", { m.name, x.id }, x.to and "WHISPER" or "GUILD", x.to and m.name or nil,
+            { key = "OX:" .. key, ttl = 60, when = canTalk }) then
+            owedOX[key] = nil
+        end
+    end
+end
+
+-- An officer's OX: closes an own order (also of another own character) and says who did it, drops a heard one and tells the crafter it was at.
+-- By whisper only about an own order. Returns "own", "closed", "marked" or nil.
+function GO.TakeKill(sender, f, chan)
+    if not on() or type(f) ~= "table" or not validId(f[2]) then return nil end
+    local name, id = validName(f[1]) and ns.TrustName(f[1]), f[2]
+    if not name then return nil end
+    local t = GetTime()
+    local times = {}
+    for _, at in ipairs(killsBy[sender] or {}) do if t - at < 60 then times[#times + 1] = at end end
+    killsBy[sender] = times
+    if #times >= LIM.killMinute then return nil end
+    times[#times + 1] = t
+    if isOwn(name) then
+        local o = store(false)
+        local e = o and o.own[id]
+        if type(e) ~= "table" or not ns.SameName(e.owner, name) or e.state == "X" then return nil end
+        ns.msg(L["%s hat deinen Gildenauftrag gelöscht: %s."]:format(sender, GO.What(e)))
+        e.state = "X"
+        bump(id, e)
+        return "own"
+    end
+    if chan ~= "GUILD" or not member(name) then return nil end
+    mark("killed", name, id)
+    markGone(name, id)
+    local e, listed = heardOrder(name, id)
+    if not e then return "marked" end
+    if mine(e.by) then ns.msg(L["%s hat den Gildenauftrag von %s gelöscht: %s."]:format(sender, listed, GO.What(e))) end
+    drop(store(true), listed, id)
+    changed()
+    return "closed"
+end
+
+ns.CommOn("OX", function(sender, f, chan)
+    if chan ~= "GUILD" and chan ~= "WHISPER" then return end
+    local name = ns.TrustName(sender)
+    if not name then return end
+    ns.TrustWait(name, "officer", function(ok)
+        if ok and not isOwn(name) then GO.TakeKill(name, f, chan) end
+    end)
+end)
+
 -- A crafter's step on an own order: only by whisper, only from a member, only an own open order; the first T wins (the crafter is the sender); R and D only from that crafter. A step that does not fit gets the order's state back by whisper. Returns whether the order changed.
 function GO.TakeStep(sender, f)
     if not on() or type(f) ~= "table" then return false end
@@ -1029,11 +1120,13 @@ function GO.Sweep()
         end
         if type(orders) ~= "table" or next(orders) == nil then o.heard[name] = nil end
     end
-    for name, ids in pairs(type(o.gone) == "table" and o.gone or {}) do
-        for id, at in pairs(ids) do
-            if t - at > limit then ids[id] = nil end
+    for _, marks in ipairs({ type(o.gone) == "table" and o.gone or {}, type(o.killed) == "table" and o.killed or {} }) do
+        for name, ids in pairs(marks) do
+            for id, at in pairs(ids) do
+                if t - at > limit then ids[id] = nil end
+            end
+            if next(ids) == nil then marks[name] = nil end
         end
-        if next(ids) == nil then o.gone[name] = nil end
     end
     pruneClosed()
     if any then changed() end
@@ -1045,8 +1138,9 @@ local function tick()
         lastSweep = t
         GO.Sweep()
     end
-    if not next(due) and not next(answers) and not next(backs) and not next(owedOT) and not askAt and not relayAt and not next(relay) then return end
+    if not next(due) and not next(answers) and not next(backs) and not next(owedOT) and not askAt and not relayAt and not next(relay) and not next(owedOX) then return end
     if not canTalk() then return end
+    sendKills(t)
     relayNext(t)
     if askAt and t >= askAt then
         askAt = nil
@@ -1263,16 +1357,19 @@ function ns.GuildOrdersLoaded(root)
             if next(heard[x.name]) == nil then heard[x.name] = nil end
         end
     end
-    local gone, n = {}, 0
-    for name, ids in pairs(type(o.gone) == "table" and o.gone or {}) do
-        for id, at in pairs(validName(name) and type(ids) == "table" and ids or {}) do
-            if n < LIM.goneMax and validId(id) and whole(at) and t - at <= limit then
-                gone[name] = gone[name] or {}
-                gone[name][id], n = at, n + 1
+    local function marks(kind)
+        local out, n = {}, 0
+        for name, ids in pairs(type(o[kind]) == "table" and o[kind] or {}) do
+            for id, at in pairs(validName(name) and type(ids) == "table" and ids or {}) do
+                if n < LIM.goneMax and validId(id) and whole(at) and t - at <= limit then
+                    out[name] = out[name] or {}
+                    out[name][id], n = at, n + 1
+                end
             end
         end
+        return next(out) and out or nil
     end
-    root.orders = { v = 1, own = own, heard = heard, gone = next(gone) and gone or nil }
+    root.orders = { v = 1, own = own, heard = heard, gone = marks("gone"), killed = marks("killed") }
 end
 
 ns.OnEvent("ADDON_LOADED", function(name)
