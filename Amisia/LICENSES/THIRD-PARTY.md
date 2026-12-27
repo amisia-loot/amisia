@@ -182,7 +182,8 @@ LootReserve (https://github.com/Anonomit/LootReserve), MIT, Copyright (c) 2022 A
   not taken (Amisia has them from the set tokens and the quests). Its boss names are matched to the game's encounter
   names.
 - Used in: `Amisia/Data/GearData.lua` (raid sources `X` of the items, the trash records, and `RB`, the items of a boss
-  that no item table describes yet).
+  that no item table describes yet); `Amisia_Professions/Data/ProfessionData.lua` (the raids whose trash drops a recipe
+  no other source places, F-383).
 
 ### WoW Forever Community Data Pack (CC BY 4.0): drop counts
 

@@ -556,9 +556,9 @@ def test_a_trainers_rank_stands_beside_a_recipe_items(plain):
     assert bp.OLD_ITEM.search('Pattern: Double-stitched Leather Gloves OLD') and not bp.OLD_ITEM.search('Pattern: Gold Belt')
 
 
-@pytest.mark.skipif(not os.path.exists(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua')), reason='no data')
+@pytest.mark.skipif(not os.path.exists(os.path.join(bp.ROOT, 'Amisia_Professions', 'Data', 'ProfessionData.lua')), reason='no data')
 def test_the_shipped_stations_and_ranks():
-    with open(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua'), encoding='utf-8') as fh:
+    with open(os.path.join(bp.ROOT, 'Amisia_Professions', 'Data', 'ProfessionData.lua'), encoding='utf-8') as fh:
         d = lua_load(fh.read())
     ranks = {l.split(':')[0]: int(l.split(':')[3]) for sl in d.R for l in d.R[sl].values()}
     assert ranks['8895'] == 225 and ranks['7153'] == 160 and ranks['1257426'] == 150
@@ -595,6 +595,28 @@ def test_the_open_sources_only_fill_gaps(plain):
         assert d['report']['open sources'] == len(bare) and d['EV'] == {999001: 'W'} and d['VC'][bare[0]] == '999001=i500:8'
 
 
+def test_the_recipes_of_the_raids_trash(plain):
+    """F-383: a raid's trash fills a recipe item without a source or with "world drop" only; a named mob, vendor or quest stays."""
+    raids = {i: ['Khyjal', 'Kbarrow'] for i in plain['I']}
+    d = bp.combine(bp.read_client(WAGO), bp.read_att(ATT), more={'raids': raids})
+    for i, line in plain['I'].items():
+        toks = [t for t in line.split(':', 4)[4].split(',') if t]
+        if all(t == 'W' or t[0] == 'K' for t in toks):
+            assert d['I'][i].split(':', 4)[4] == 'Kbarrow,Khyjal'
+        else:
+            assert d['I'][i] == line
+
+
+def test_the_shipped_raid_recipes():
+    path = os.path.join(bp.ROOT, 'Amisia_Professions', 'Data', 'ProfessionData.lua')
+    with open(path, encoding='utf-8') as fh:
+        d = lua_load(fh.read())
+    keys = {f['key'] for f in bp.raid_facts()}
+    of = {i: re.findall(r'K(\w+)', d.I[i].split(':', 4)[4]) for i in d.I}
+    assert of[18259] == ['barrow', 'hyjal'] and not d.LATER[22749], 'Enchant Weapon - Spell Power'
+    assert sum(1 for v in of.values() if v) >= 20 and {k for v in of.values() for k in v} <= keys
+
+
 def test_the_reputations_names(tmp_path):
     (tmp_path / 'Faction.1.60.1.1.csv').write_text('Name_lang,ID\nThorium Brotherhood,59\nNobody,5\n', encoding='utf-8')
     (tmp_path / 'Faction.1.60.1.1.deDE.csv').write_text('Name_lang,ID\nThoriumbruderschaft,59\n', encoding='utf-8')
@@ -602,9 +624,9 @@ def test_the_reputations_names(tmp_path):
     assert c['factions'][59] == ('Thorium Brotherhood', 'Thoriumbruderschaft') and c['factions'][5] == ('Nobody', 'Nobody')
 
 
-@pytest.mark.skipif(not os.path.exists(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua')), reason='no data')
+@pytest.mark.skipif(not os.path.exists(os.path.join(bp.ROOT, 'Amisia_Professions', 'Data', 'ProfessionData.lua')), reason='no data')
 def test_the_shipped_later_recipes():
-    with open(os.path.join(bp.ROOT, 'Amisia', 'Data', 'ProfessionData.lua'), encoding='utf-8') as fh:
+    with open(os.path.join(bp.ROOT, 'Amisia_Professions', 'Data', 'ProfessionData.lua'), encoding='utf-8') as fh:
         d = lua_load(fh.read())
     assert dict(d.LATER) == bp.load_later() and d.FN[59] == 'Thorium Brotherhood|Thoriumbruderschaft'
     assert d.LATER[24399] == 1 and d.LATER[24365] == 1 and d.LATER[25146] == 1 and not d.LATER[27590], 'what Mishta sells is there'

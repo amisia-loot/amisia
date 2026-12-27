@@ -116,6 +116,12 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-383 Rezepte aus dem Raid-Trash nennen ihren Raid
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du unter Berufe > Verzauberkunst "Waffe - Zauberkraft" ansiehst, dann steht dort "Drop: Barrow Deeps (Trash)" und "Drop: Hyjal Summit (Trash)", nicht mehr "unbestätigt".
+- Notiz: DECISIONS D-292. Gebaut am 2026-12-27, noch in keinem Release. 25 Rezepte.
+
 ### F-381 Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag
 - Version: -
 - Status: geplant

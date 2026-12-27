@@ -119,3 +119,12 @@ local p = S.Progress(164)
 assert(p.known == 1 and p.later == 1 and p.unsure == 2 and p.all == 15 and p.known + p.ready + p.find + p.source + p.missing == p.all, p.all)
 assert(S.Progress(165) == nil)
 print("prof status ok")
+
+-- F-383: a recipe of a raid's trash (token K<raid key>) names the raid, counts as a drop and is no longer "no source"
+D.I[904], D.LATER[4] = "4:90:0:0:Kbarrow,Khyjal", nil
+Pr._reset()
+local lines = {}
+for _, s in ipairs(Pr.Sources(r(4))) do lines[#lines + 1] = s.text end
+assert(table.concat(lines, "; ") == "Drop: Barrow Deeps (Trash); Drop: Hyjal Summit (Trash)", table.concat(lines, "; "))
+assert(Pr.SourceKinds(r(4)).D and not Pr.SourceKinds(r(4)).K, "the filter Drop")
+assert(S.Of(r(4)).state == "find" and has(text(4), "Drop"), text(4))

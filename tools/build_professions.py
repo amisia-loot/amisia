@@ -66,6 +66,7 @@ import build_scan  # noqa: E402  (parse_note: the collector's merchant notes)
 import build_scan_archive  # noqa: E402  (the scan archive: those notes for good)
 import lua_data  # noqa: E402  (the lazy form of the data file)
 import modules  # noqa: E402  (where each Data/* file stands, F-228)
+import open_raidloot  # noqa: E402  (the raids' loot tables, LootReserve)
 
 OUT = modules.data_file('ProfessionData.lua')
 TRAINERS = os.path.join(HERE, 'trainer_archive.json')
@@ -118,7 +119,8 @@ TRADE_FACTION_NAMES = {'A': 'Azeroth Commerce Authority', 'H': 'Durotar Supply a
 MAX_BUNDLES = 8
 MAX_SOURCES = 6     # sources per recipe item
 MAX_QUESTS = 12     # quests per recipe a quest teaches itself (Q<quest> in R; Camping 101: one per start zone)
-SOURCE_ORDER = {'F': 0, 'V': 1, 'Q': 2, 'D': 3, 'Z': 4, 'W': 5}
+RAID_CREDIT = open_raidloot.CREDIT
+SOURCE_ORDER = {'F': 0, 'V': 1, 'Q': 2, 'D': 3, 'K': 4, 'Z': 4, 'W': 5}
 OPEN_DROPS = 3             # drops of a recipe item only the open sources place (F-367)
 MAX_VENDORS = 6     # vendors per item of the price list V
 MAX_REAGENT_SOURCES = 6   # sources per reagent in RS (besides V and the recipes that make it)
@@ -410,6 +412,7 @@ def read_att(base, db=None):
             lst.append(token)
     other_cost = db.get('sold_cost') or {}
     sold = {}
+    raids = {f['name']: f['key'] for f in raid_facts()}
     for item, vendor, _old in db['sold']:
         add(item, f'V{vendor}')
         # the price list: only what the vendor sells for gold (not for another currency or items)
@@ -425,7 +428,9 @@ def read_att(base, db=None):
             for c in crs[:3]:
                 add(item, f'D{c}')
         else:
-            add(item, f'Z{zone}' if zone else 'W')
+            # the trash of a Forever raid (F-383): the raid, not "world drop"
+            raid = None if zone else raids.get(((db.get('instances') or {}).get(_inst) or {}).get('name'))
+            add(item, f'Z{zone}' if zone else f'K{raid}' if raid else 'W')
     for item in db['world']:
         add(item, 'W')
     npcs = {}
@@ -980,6 +985,11 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
         if not toks and not rest and more_of.get(item):
             rest = more_of[item]
             report['open sources'] = report.get('open sources', 0) + 1
+        # the raids whose trash drops it, unless a source names its mob or vendor (F-383)
+        raids = (more.get('raids') or {}).get(item) or []
+        if raids and all(t == 'W' or t[0] == 'K' for t in toks + rest):
+            rest = sorted({*raids, *(t for t in rest if t[0] == 'K')})
+            report['raid recipes'] = report.get('raid recipes', 0) + 1
         toks += rest
         toks = toks[:MAX_SOURCES]
         for t in toks:
@@ -1015,7 +1025,7 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
         if g and GATHER_SKILL.get(g['skill']):
             maps = [m for m in g['maps'] if isinstance(m, int) and m > 0][:MAX_GATHER_MAPS]
             toks.append(f'H{GATHER_SKILL[g["skill"]]}' + ('@' + '.'.join(str(m) for m in maps) if maps else ''))
-        rest = [t for t in sorted(att['sources'].get(item, []), key=_source_key) if t[0] in 'DZWQ']
+        rest = [t for t in sorted({'W' if t[0] == 'K' else t for t in att['sources'].get(item, [])}, key=_source_key) if t[0] in 'DZWQ']
         toks += rest[:MAX_REAGENT_SOURCES - len(toks)]
         for t in toks:
             if t[0] == 'D':
@@ -1139,6 +1149,21 @@ def trade_factions(client):
 EVENT_VENDORS = (('W', re.compile(r'Smokywood Pastures| (?:Copperpinch|Jinglepocket)$')), ('D', re.compile(r'Darkmoon')))
 
 
+def raid_facts():
+    """The raids of tools/forever_dungeons.json."""
+    with open(os.path.join(HERE, 'forever_dungeons.json'), encoding='utf-8') as fh:
+        return [f for f in json.load(fh)['dungeons'] if f.get('kind') == 'raid']
+
+
+def raid_recipes(cache=None):
+    """{recipe item: ['K<raid key>', ...]} of the recipes the raids' trash drops, by LootReserve's tables (MIT, tools/open_raidloot.py; F-383)."""
+    out = {}
+    for r in open_raidloot.raid_loot(raid_facts(), cache):
+        for item in r['recipes']:
+            out.setdefault(item, []).append(f'K{r["key"]}')
+    return out
+
+
 def open_sources():
     """What players recorded in Forever about who has an item (tools/open_world.py, tools/open_drops.py; D-201), for F-367:
     tokens {item: ['V<npc>', 'F<price>@<standing><side>', 'D<npc>', ...]} for the recipe items AllTheThings has no source of, npcs {npc: (name,
@@ -1181,7 +1206,10 @@ def open_sources():
         tokens[item] = [f'F{p}@{st}{side}' for p, st, side in sorted(favor.get(item, ()))] + \
             [f'V{n}' for n in pick_vendors(vendors.get(item, []), npcs)] + \
             [f'D{n}' for _, n in sorted(drops.get(item, []))[:OPEN_DROPS] if npcs[n][0]]
-    return {'tokens': {k: v for k, v in tokens.items() if v}, 'npcs': npcs, 'costs': costs, 'events': events}
+    raids = raid_recipes()
+    if not raids:
+        return None
+    return {'tokens': {k: v for k, v in tokens.items() if v}, 'npcs': npcs, 'costs': costs, 'events': events, 'raids': raids}
 
 
 def later_recipes(data, phases, seen, enchants=()):
@@ -1512,6 +1540,7 @@ def render(data, built):
            f'-- ({att_data.ATT_LICENSE}; see LICENSES/) at {data.get("source") or "none"}.',
            '-- Recipe items AllTheThings has no source of: vendors and drops players recorded in Forever (tools/open_world.py,',
            '-- tools/open_drops.py; licences in LICENSES/THIRD-PARTY.md, D-201).',
+           "-- The recipes of the raids' trash (token K<raid key>, F-383): " + RAID_CREDIT + '; see LICENSES/THIRD-PARTY.md.',
            *(line if line.startswith('--') else '-- ' + line for line in data.get('credits') or ()),
            '-- Where auctioneers, bankers and mailboxes stand (SVC): QuestieDB (GPL-3.0, see LICENSES/THIRD-PARTY.md; F-377).',
            'local _, ns = ...',
@@ -1522,7 +1551,7 @@ def render(data, built):
            '-- recipe item (its own rank in I), N<npc> a trainer read in the game (then learn is that trainer\'s rank), Q<quest> a quest that',
            '-- teaches it itself (in Q; learn its learnedAt where the recipe has no other rank), empty unknown).',
            '-- I: [recipe item] = "spell:rank:faction:standing:sources" (F<price>@<standing><A|H> Merchant\'s Favor,',
-           '-- V<npc> vendor, Q<quest> quest, D<npc> drop, Z<uiMapID> zone drop, W world drop). G: [spell] =',
+           '-- V<npc> vendor, Q<quest> quest, D<npc> drop, Z<uiMapID> zone drop, K<raid key> trash of a raid, W world drop). G: [spell] =',
            '-- "item:n,..." reagents (only with the SpellReagents table). V: [item] = "copper:npc,..." a reagent or',
            '-- recipe item a vendor sells for gold: the price of one (BuyPrice / VendorStackCount, rounded up) and up',
            '-- to 6 vendors (known position first, both factions), each in N; an item without a vendor is not in V.',
@@ -1701,7 +1730,7 @@ def main(argv=None):
     log(f'  crates: {tr2.get("crates", 0)} (without bundles: {tr2.get("crates without bundles") or "none"}, without favor: '
         f'{tr2.get("crates without favor") or "none"}), writs: '
         f'{tr2.get("writs", 0)} ({tr2.get("writs with reputation", 0)} with reputation), specialisations: {tr2.get("specs", 0)}')
-    log(f'  recipe items only the open sources place: {rep.get("open sources", 0)}')
+    log(f'  recipe items only the open sources place: {rep.get("open sources", 0)}, of the raids\' trash: {rep.get("raid recipes", 0)}')
     marks = list((data.get('LATER') or {}).values())
     log(f'  recipes one cannot have yet: {marks.count(1)}, nobody knows: {len(marks) - marks.count(1)}')
     cd = rep.get('cooldowns') or {}

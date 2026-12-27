@@ -8190,3 +8190,13 @@ Ergänzt D-277.
 - **ForeverDB** verpackt seine Dateien seit dem 2026-12-27 als Text, den sie selbst laden. Der Leser kannte `rawget` nicht und ließ sie still weg: Beutechancen und Questgeber hätten gefehlt. Er liest sie jetzt in demselben leeren Raum wie vorher.
 - **Der Test** `test_dungeon_notes.lua` hing an einem einzelnen Zufallsfund und prüft jetzt nur noch die Reihenfolge.
 **Durchgesetzt durch:** `tools/tests/test_scan_archive.py`, `tools/tests/test_open_sources.py`, `tools/tests/test_open_drops.py`, `tests/test_drops.lua`.
+
+## D-292 Rezepte aus dem Raid-Trash: LootReserve füllt auch die Berufsdaten
+
+**Datum:** 2026-12-27
+**Entscheidung:** (F-383; Nutzer mit einem Bild von "Waffe - Zauberkraft", "soll angeblich" beim Trash der Barrow Deeps droppen.) Ergänzt D-239 und D-278.
+- `build_professions.py` liest die Rezeptlisten der Raids aus LootReserve (MIT), die der Ausrüstungsbau schon nutzt. Steht ein Rezept-Item sonst ohne Quelle oder nur als Weltdrop da, nennt es die Raids (`K<Raid>`);
+  einen genannten Mob, Händler oder eine Quest ersetzt das nie. Auch was AllTheThings nur als Beute irgendwo im Raid führt, hieß bisher "Weltdrop".
+- AllTheThings nennt für die Formel nur den Geschmolzenen Kern von Classic. Die Daten von Forever gehen vor; Rezepte, die nur dort stehen, bleiben ohne Quelle.
+- Fehlt LootReserve, bricht der Bau ab wie bei den anderen offenen Quellen.
+**Durchgesetzt durch:** `tools/tests/test_build_professions.py::test_the_recipes_of_the_raids_trash`, `tools/tests/test_build_professions.py::test_the_shipped_raid_recipes`, `tests/test_prof_status.lua`.

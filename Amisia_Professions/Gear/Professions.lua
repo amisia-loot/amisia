@@ -185,6 +185,15 @@ function Pr.ZoneName(map)
     return type(info) == "table" and type(info.name) == "string" and info.name or nil
 end
 
+-- The name of a raid by its key in the dungeon facts (source token K, F-383).
+function Pr.RaidName(key)
+    local F = ns.DUNGEON_FACTS
+    for _, e in ipairs(type(F) == "table" and type(F.list) == "table" and F.list or {}) do
+        if e.key == key then return ns.Dungeons and ns.Dungeons.Name and ns.Dungeons.Name(e) or e.name end
+    end
+    return key
+end
+
 function Pr.RecipeName(r)
     return Pr.SpellName(r.spell) or (r.item > 0 and (Pr.ItemInfo(r.item))) or L["Rezept %s"]:format(r.spell)
 end
@@ -611,6 +620,8 @@ function Pr.Sources(r)
                 add("Q", text, point, { quest = num(rest), item = itemId })
             elseif k == "Z" then
                 add("Z", L["Zonendrop: %s"]:format(Pr.ZoneName(num(rest)) or ("Zone " .. rest)), nil, { item = itemId })
+            elseif k == "K" then
+                add("D", ("Drop: %s (Trash)"):format(Pr.RaidName(rest)), nil, { item = itemId })
             elseif k == "W" then
                 add("W", L["Weltdrop"], nil, { item = itemId })
             end
@@ -678,7 +689,7 @@ function Pr.SourceKinds(r)
         local ri = Pr.RecipeItem(itemId)
         for _, tok in ipairs(ri and ri.sources or {}) do
             local k = tok:sub(1, 1)
-            if k == "Z" or k == "W" then k = "D" end
+            if k == "Z" or k == "W" or k == "K" then k = "D" end
             set[k] = true
         end
         local obs = Pr.Observed(itemId)
