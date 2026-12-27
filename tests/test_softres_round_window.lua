@@ -346,8 +346,25 @@ NS.W.Menu = keep
 assert(#menu == 10 and menu[1][1] == "Alle Klassen" and has(menu[2][1], "Meine Klasse"), "all, the own first, the others: " .. #menu)
 local _, OWN = UnitClass("player")
 menu[2][2]()
-assert(#F.items.items == count(OWN) and has(F.filter:GetText(), "Klasse: "), "the own class: " .. #F.items.items)
-assert(F.cats.items[4].count == count(OWN), "the boss counts them too")
+local lighter = 0
+for _, id in ipairs(loot.bosses[1].items) do if R.ForClass(id, OWN) and R.IsLighter(id, OWN) then lighter = lighter + 1 end end
+assert(lighter > 0 and #F.items.items == count(OWN) - lighter + 1 and has(F.filter:GetText(), "Klasse: "), "the own class: " .. #F.items.items)
+assert(F.cats.items[4].count == count(OWN) - lighter, "the boss counts its own armour")
+-- F-389: the lighter armour under one line at the end; a click folds it out and in
+F.items:Fit(40)
+local lr
+for _, x in ipairs(F.items.rows) do if x:IsShown() and x.item.lighter then lr = x end end
+assert(lr and has(lr.name:GetText(), ("Leichtere Rüstung (%d)"):format(lighter)) and lr.fold:IsShown() and not lr.act:IsShown() and not lr.icon:IsShown())
+lr:Click()
+assert(#F.items.items == count(OWN) + 1, "folded out")
+lr:Click()
+assert(#F.items.items == count(OWN) - lighter + 1, "and in")
+-- the class icon: one click off, one click on; the own class is kept, another class not
+assert(AmisiaDB.settings.srOwnClass == true, "kept")
+F.own:Click()
+assert(has(F.filter:GetText(), "alle") and #F.items.items == total and AmisiaDB.settings.srOwnClass == nil, "off")
+F.own:Click()
+assert(AmisiaDB.settings.srOwnClass == true and #F.items.items == count(OWN) - lighter + 1, "on")
 F.search:SetText("|cffa335ee|Hitem:900001::::::::60:::::|h[Kette des Frostes]|h|r")
 F.search:GetScript("OnEnterPressed")(F.search)
 assert(#F.items.items == 1, "a linked item shows whatever the class")

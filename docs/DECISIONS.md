@@ -8244,6 +8244,8 @@ Ergänzt D-277.
 **Entscheidung:** (F-386, F-388; Nutzer: "wirklich richtig ordentlich und sauber. Gefiltert und sortiert.") "Tragbar" allein genügt nicht: Krieger und Paladine können fast alles tragen und sahen fast alles.
 - **Rollen statt Gewichte:** Tankwerte nur für Krieger, Paladin und Druide; reine Heilung nur für Heiler; Schaden einer Schule nur für Klassen, die sie wirken; Zauberwerte nicht für Krieger, Schurke und Jäger, Nahkampfwerte nicht für Stoffträger; bloße Beweglichkeit nicht für Paladine.
   Feste Regeln statt der Gewichte des Planers, weil jeder nachsehen kann, warum etwas fehlt, und weil sie für jede Spezialisierung gelten.
-- **Leichtere Rüstung** bleibt, aber hinter der eigenen Art. Items ohne bekannte Werte bleiben immer stehen: lieber eins zu viel als ein fehlendes.
-- **Reihenfolge:** Set-Marken, Waffen, Schilde und Nebenhand, Rüstung von Kopf bis Fuß, Umhang, Hals, Ring, Schmuckstück, der Rest; dann Qualität und Name.
+- **Leichtere Rüstung** steht zugeklappt unter einer Zeile am Ende, nicht weg: Heiler-Paladine tragen auch Stoff. (Nachgesehen bei einem anderen Addon, das sie ganz ausschließt und Unpassendes nur abdunkelt, ohne Rollen zu trennen.)
+- **Ein Klick** auf das Klassensymbol schaltet die eigene Klasse an und aus; gemerkt wird nur "eigene Klasse" (`settings.srOwnClass`), damit es auf jedem Charakter stimmt.
+- Items ohne bekannte Werte bleiben immer stehen: lieber eins zu viel als ein fehlendes.
+- **Reihenfolge:** Set-Marken, Waffen, Schilde und Nebenhand, Rüstung von Kopf bis Fuß, Umhang, Hals, Ring, Schmuckstück, der Rest, leichtere Rüstung; dann Qualität und Name.
 **Durchgesetzt durch:** `tests/test_softres_class_filter.lua`, `tests/test_softres_round_window.lua`.

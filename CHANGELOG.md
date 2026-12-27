@@ -29,6 +29,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Set tokens, weapons, armour from head to feet, cloaks and jewellery, with a class chosen its own kind of armour before lighter pieces. Under the name stand slot and kind.
 
+- feat(softres): one click for your own class in the SR window (F-389)
+
+    The class icon over the list switches the filter to your class and off again, and Amisia remembers it. Lighter armour the class could wear too stands under one line at the end.
+
 - feat(softres): set tokens in the SR window fold out to their pieces (F-387)
 
     The list shows only the token. Its plus lists which piece each class and specialization gets, with the class filter only yours. Before, all 18 pieces stood beside the three tokens.

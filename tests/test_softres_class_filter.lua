@@ -21,13 +21,14 @@ local function of(class)
     return table.concat(R.Sorted(ids, class), " ")
 end
 local want = {
-    WARRIOR = "7 1 12 10 5 6 9 8 11 99",       -- plate first, then the lighter belt, trousers and boots
+    WARRIOR = "7 1 12 9 8 11 99 10 5 6",       -- the lighter belt, trousers and boots last
     MAGE = "2 11 99", WARLOCK = "2 4 11 99", PRIEST = "2 3 4 11 99",
     ROGUE = "6 9 8 11 99",                     -- no tank trousers
-    PALADIN = "7 1 12 2 3 10 5 9 8 11 99",     -- no bare agility, no shadow damage
-    DRUID = "5 6 2 3 9 8 11 99",
+    PALADIN = "7 1 12 9 8 11 99 2 3 10 5",     -- no bare agility, no shadow damage
+    DRUID = "5 6 9 8 11 99 2 3",
 }
 for class, list in pairs(want) do assert(of(class) == list, class .. ": " .. of(class)) end
+assert(R.IsLighter(10, "WARRIOR") and not R.IsLighter(1, "WARRIOR") and not R.IsLighter(9, "WARRIOR") and not R.IsLighter(10, nil))
 -- without a class: by place alone, the heavier first
 assert(table.concat(R.Sorted({ 99, 8, 9, 2, 1, 7 }), " ") == "7 1 2 9 8 99", "no filter")
 -- the kind in the client's words

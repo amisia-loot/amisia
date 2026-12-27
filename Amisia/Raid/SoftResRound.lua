@@ -358,11 +358,11 @@ forClass = function(item, class)
 end
 
 -- The order and the kind of the window's items (F-388): set tokens, weapons, shields and off-hands, armour from head to feet, cloaks, jewellery, the rest;
--- with a class its own armour before lighter pieces; then quality and name.
+-- with a class the lighter pieces it can wear too come last; then quality and name.
 local MAIN_ARMOR = { WARRIOR = 4, PALADIN = 4, HUNTER = 3, SHAMAN = 3, ROGUE = 2, DRUID = 2, PRIEST = 1, MAGE = 1, WARLOCK = 1 }
 local PLACE = { ["2HWEAPON"] = 11, WEAPON = 12, WEAPONMAINHAND = 13, WEAPONOFFHAND = 14, RANGED = 15, RANGEDRIGHT = 15, THROWN = 16, RELIC = 17, SHIELD = 18, HOLDABLE = 19,
     HEAD = 31, SHOULDER = 32, CHEST = 33, ROBE = 33, WRIST = 34, HAND = 35, WAIST = 36, LEGS = 37, FEET = 38, CLOAK = 71, NECK = 72, FINGER = 73, TRINKET = 74 }
-local LIGHTER = 20                -- added to armour below the class's own kind: after all of its own (31-38), before cloaks (71)
+local LIGHTER = 60                -- added to armour below the class's own kind: behind everything else (91-98)
 local function armorKind(row)
     local sub = tonumber(row[3])
     return row[2] == 4 and row[1] ~= "CLOAK" and sub and sub >= 1 and sub <= 4 and sub or nil
@@ -375,6 +375,9 @@ function R.Place(item, class)
     if class and kind and kind < (MAIN_ARMOR[class] or 0) then place = place + LIGHTER end
     return place
 end
+
+-- Armour below the class's own kind ("cloth" for a paladin): it can wear it, but looks for it last.
+function R.IsLighter(item, class) return class ~= nil and R.Place(item, class) > 90 end
 
 function R.Sorted(ids, class)
     local list = {}

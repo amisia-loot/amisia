@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-389 SR-Fenster: eigene Klasse mit einem Klick
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du im SR-Fenster auf das Klassensymbol über der Liste klickst, dann bleibt nur, was für deine Klasse ist; ein weiterer Klick zeigt wieder alles.
+- Prüfung: Wenn du danach `/reload` machst, dann ist der Filter für deine Klasse noch an (auch auf einem anderen Charakter für dessen Klasse).
+- Prüfung: Wenn deine Klasse leichtere Rüstung tragen könnte, dann steht am Ende "Leichtere Rüstung (3)"; ein Klick klappt sie auf.
+- Notiz: DECISIONS D-296. Noch in keinem Release.
+
 ### F-388 SR-Fenster: Items sortiert und benannt
 - Version: -
 - Status: geplant
