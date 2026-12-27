@@ -7,8 +7,19 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.174.0",
+version="2.175.0",
 versions={
+{"2.175.0",{
+{"F-381","Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag","Guild orders name who can craft them, and the chat line opens them","professions"},
+{"F-382","Gildenaufträge kommen an, auch wenn der Auftraggeber offline ist","Guild orders reach you while the one who ordered is offline","professions"},
+{"F-384","Offiziere löschen Gildenaufträge","Officers can delete guild orders","professions"},
+{"F-386","SRs: Klassenfilter im Fenster, Suche auf der Seite","A class filter in the SR window and a search on the page Soft-Reserves","all"},
+{"F-388","SR-Fenster: Items sortiert und benannt","The items of the SR window are sorted and say what they are","all"},
+{"F-389","SR-Fenster: eigene Klasse mit einem Klick","One click for your own class in the SR window","all"},
+{"F-387","Set-Marken im SR-Fenster aufklappen","Set tokens in the SR window fold out to their pieces","all"},
+{"F-385","Schnell reservieren und zurücknehmen, auch zu 40","Reserving in an SR round is quick with a full raid too","all"},
+{"F-383","Rezepte aus dem Raid-Trash nennen ihren Raid","25 recipes from the trash of Barrow Deeps and Hyjal Summit name their raid","professions"},
+}},
 {"2.174.0",{
 {"F-379","Levelfenster stellt per Klick her","The levelling window crafts the step on a click","professions"},
 {"F-380","Berufsweg nimmt den eigenen Stoff zuerst","The way uses your own materials first where they last to the next trainer","professions"},
@@ -24,14 +35,6 @@ versions={
 {"F-376","Levelfenster neben dem Berufsfenster","A small window beside the profession window shows your next step","professions"},
 {"F-373","Gildenaufträge: Skillpunkte zeigen, mehrere auf einmal stellen","Guild orders help you level, and the crafting list can be ordered at once","professions"},
 {"F-375","Berufe: Fehler aus der Durchsicht vom 2026-12-25","What a review of the whole module found","professions"},
-}},
-{"2.170.0",{
-{"F-370","Berufe als eigenes Modul","The professions are a module of their own","professions"},
-{"F-232","Berufs-Abklingzeiten (eigene Charaktere und Gilde)","The cooldowns show the symbols of what they are about","professions"},
-{"F-372","DKP und EPGP von mehreren Offizieren","Several officers can keep the DKP and EPGP together","all"},
-{"F-371","Ohne Website: Export und Einfügen entfernt, Punkte und Twinks im Spiel","Everything that only served the old website is gone, points and alts now stand on their own","all"},
-{"F-028","Twinks zählen für ihren Main","Twinks zählen für ihren Main","forever"},
-{"F-032","DKP und EPGP","DKP und EPGP","forever"},
 }},
 },
 }
