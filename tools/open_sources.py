@@ -615,7 +615,7 @@ def size_of(folder):
 # `...` = ("ForeverDB", ns), the dangerous globals gone, string methods out of reach, an instruction budget, a
 # precompiled chunk refused) and gives back the table ns the file filled, turned into Python (to_py).
 LUA_SANDBOX = r"""
-local loadstring, setfenv, pcall, tostring, error = loadstring, setfenv, pcall, tostring, error
+local loadstring, setfenv, pcall, tostring, error, rawget, type = loadstring, setfenv, pcall, tostring, error, rawget, type
 local byte = string.byte
 local sethook = debug.sethook
 local strmeta = getmetatable("")
@@ -628,7 +628,15 @@ return function(src, name, budget)
     local f, err = loadstring(src, "@" .. name)
     if not f then return nil, tostring(err) end
     local ns = {}
-    setfenv(f, {})
+    -- since 2026-12-27 a file may hold its data as a text it loads itself: text only, in the same empty room
+    local env = { rawget = rawget }
+    env.loadstring = function(text, chunk)
+        if type(text) ~= "string" or byte(text, 1) == 27 then return nil, "no text" end
+        local g, e = loadstring(text, chunk)
+        if g then setfenv(g, env) end
+        return g, e
+    end
+    setfenv(f, env)
     local index = strmeta.__index
     strmeta.__index = nil
     sethook(function() error("the file runs too long", 0) end, "", budget)

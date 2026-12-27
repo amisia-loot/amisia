@@ -538,6 +538,42 @@ local function isBoss(npc)
 end
 ns.DropsIsBoss = isBoss
 
+-- The NPC of an encounter as the dungeon facts name it, nil where they do not.
+local encNpc, encBoss, encOf
+local function npcOfEnc(enc)
+    local F = ns.DUNGEON_FACTS
+    if F ~= encOf or not encNpc then
+        encOf, encNpc, encBoss = F, {}, {}
+        for _, e in ipairs(type(F) == "table" and type(F.list) == "table" and F.list or {}) do
+            local npcs = type(e.npcs) == "table" and e.npcs or {}
+            for i, id in ipairs(type(e.enc) == "table" and e.enc or {}) do
+                local n = tonumber(npcs[i])
+                if n and n > 0 then encNpc[id], encBoss[n] = n, true end
+            end
+        end
+    end
+    return enc and encNpc[enc] or nil
+end
+
+-- Names trash got from a boss whose own corpse was never opened (until 2.173.0): an own record says which encounter it was taken for.
+local function dropWrongNames(d)
+    npcOfEnc()
+    local taken = {}
+    for npc in pairs(encBoss) do if d.npc[npc] then taken[d.npc[npc]] = true end end
+    for _, name in pairs(d.enc) do taken[name] = true end
+    for _, r in pairs(d.k) do
+        if r.npc > 0 and npcOfEnc(r.enc) and not encBoss[r.npc] and d.npc[r.npc] and taken[d.npc[r.npc]] then
+            d.npc[r.npc] = nil
+            nameless[r.npc] = true
+        end
+    end
+end
+-- After the login: the files' order does not matter then.
+ns.OnEvent("PLAYER_LOGIN", function()
+    local d = ns.DropsDB()
+    if d then dropWrongNames(d) end
+end)
+
 local function itemClass(id)
     local instant = C_Item and C_Item.GetItemInfoInstant
     if type(instant) ~= "function" then return nil end
@@ -614,7 +650,7 @@ end
 -- Called by Collect.lua on LOOT_OPENED: boss corpses of the window become records (or add items to a record opened before).
 -- Which corpse a kill event belongs to: a known boss or a corpse with a rare item takes it at once. A corpse with
 -- neither takes it only for the time being; a known boss or rare-item corpse opened later within 120 s takes the
--- event over, and the first one (trash after all) loses its record and the name it got. So trash looted between a
+-- event over, and the first one (trash after all) loses its record and the name it got. It gets no name where the dungeon facts know the boss as another NPC. So trash looted between a
 -- boss kill and its corpse never becomes the kill.
 function ns.DropsFromLoot()
     if not AmisiaDB or not ns.Get("drops.record") then return end
@@ -696,7 +732,8 @@ function ns.DropsFromLoot()
             end
             if r then
                 local name = nameOfGUID(g.guid)
-                if not name and kill and kill.used == g.id and r.enc == kill.enc and kill.name and d.npc[g.npc] == nil then
+                if not name and kill and kill.used == g.id and r.enc == kill.enc and kill.name and d.npc[g.npc] == nil
+                    and (npcOfEnc(kill.enc) or g.npc) == g.npc then
                     name, kill.named = kill.name, g.npc
                 end
                 if name then setName(d, g.npc, name) elseif d.npc[g.npc] == nil then nameless[g.npc] = true end

@@ -194,7 +194,7 @@ def test_data_steps_order():
     assert steps['dungeon quests'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua'], \
         "the collector's own quest observations; the client tables for the scanned dungeon quests (D-109)"
     assert steps['quest items'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua'], 'the own item links (F-173)'
-    assert steps['scan archive'][2] == ['update', '--wago', '/w', '--sv', '/x/Amisia.lua']
+    assert steps['scan archive'][2] == ['update', '--branches', '--wago', '/w', '--sv', '/x/Amisia.lua']
     # the scans by id (D-104): boss NPCs from the NPC scan, the lists and names last
     assert steps['dungeons'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua']
     assert steps['scan lists'][2] == ['--wago', '/w', '--sv', '/x/Amisia.lua']

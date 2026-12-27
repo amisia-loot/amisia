@@ -251,6 +251,16 @@ def test_read_lua_runs_a_data_file_in_the_sandbox(tmp_path):
         (d / 'Bad.lua').write_text(body)
         with pytest.raises(osrc.Failed):
             osrc.read_lua(str(d / 'Bad.lua'), budget=100000)
+    # a file that holds its data as a text of its own (ForeverDB since 2026-12-27): read alike, in the same empty room
+    lazy = ('local a, ns = ...\nlocal text = [=====[\nlocal _, ns = ...\n%s\n]=====]\nlocal lazy = rawget(ns, "lazyData")\n'
+            'if lazy then lazy("X", "x", text) else (loadstring or load)(text, "=X")(a, ns) end\n')
+    (d / 'Lazy.lua').write_text(lazy % 'ns.x = {5, 6}')
+    assert osrc.read_lua(str(d / 'Lazy.lua')) == {'x': [5, 6]}
+    for body in (lazy % 'os.execute("true")', lazy % 'while true do end', lazy % 'ns.x = ("a"):rep(3)',
+                 'loadstring("\\27Lua")()'):
+        (d / 'Bad.lua').write_text(body)
+        with pytest.raises(osrc.Failed):
+            osrc.read_lua(str(d / 'Bad.lua'), budget=100000)
     (d / 'Bin.lua').write_bytes(b'\x1bLua\x51')
     with pytest.raises(osrc.Failed):
         osrc.read_lua(str(d / 'Bin.lua'))

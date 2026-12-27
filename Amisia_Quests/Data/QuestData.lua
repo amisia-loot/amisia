@@ -20,7 +20,7 @@ local _, ns = ...
 -- "name;npcs;objects" who drops it and what holds it.
 ns.LazyData("QUEST_DATA", [=[
 return {
-built="2026-12-25",source="3329f27751",count=4658,
+built="2026-12-27",source="3329f27751",count=4658,
 Z={
 [33]="Blackrock Mountain",
 [213]="Ragefire Chasm",
@@ -12575,7 +12575,7 @@ M={
 [11056]="Alchemist Arbington;1422:4266:8377;0",
 [11057]="Apothecary Dithers;1420:8328:6923;0",
 [11058]="Fras Siabi;;0",
-[11064]="Darrowshire Spirit;1423:5750:3180;0",
+[11064]="Darrowshire Spirit;1423:2860:5110;0",
 [11065]="Thonys Pillarstone;1455:5900:4520;0",
 [11066]="Jhag;1454:5360:3820;0",
 [11068]="Betty Quin;1453:5300:7380;0",
@@ -12847,7 +12847,7 @@ M={
 [268682]="Migi;1454:3680:2900;0",
 [270112]="NPC 270112;;0",
 [271181]="Eye of Kilrogg;1440:4080:5800;0",
-[272526]="Glix Xizzix;1458:6980:4690;0",
+[272526]="Glix Xizzix;1458:7020:4710;0",
 [278088]="Abigail Lawson;1453:5020:5170;0",
 },
 O={

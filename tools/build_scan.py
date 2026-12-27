@@ -810,7 +810,31 @@ def obs_from_sv(db):
     _names(names, d.get('npc'), d.get('inst'), d.get('enc'))
     for kind in ('npc', 'inst', 'enc'):
         part[kind].update({k: v for k, v in names[kind].items() if k in used[kind]})
+    drop_wrong_names(part, enc_npcs(), names)
     return part
+
+
+def enc_npcs(path=os.path.join(HERE, 'forever_dungeons_client.json')):
+    """{encounter id: NPC id of its boss} of the dungeon facts; {} without them."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            facts = json.load(fh).get('dungeons') or {}
+    except (OSError, ValueError):
+        return {}
+    return {e: n for f in facts.values() for e, n in zip(f.get('enc') or [], f.get('npcs') or []) if e and n}
+
+
+def drop_wrong_names(part, bosses, names=None):
+    """Takes out the names trash got from a boss whose corpse this client never opened (the addon until 2.173.0): the
+    record's encounter has another NPC, and the name is a boss's or an encounter's (names: all the file knows, a part;
+    the trash of one boss was looted again after another). In place."""
+    own = set(bosses.values())
+    names = names or part
+    taken = {n for k, n in names['npc'].items() if k in own} | set(names['enc'].values())
+    for r in part['k'].values():
+        npc = r['npc']
+        if r.get('enc') in bosses and npc not in own and part['npc'].get(npc) in taken:
+            del part['npc'][npc]
 
 
 def empty_archive():

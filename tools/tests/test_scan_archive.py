@@ -262,3 +262,57 @@ def test_a_build_after_the_trim_gives_the_same_data(tmp_path):
     # the scan as build_scan.collect reads it under the archive (items, sessions, notes)
     reads = [build_scan.collect(sa.with_archive([build_scan.load_sv(path)], str(archive))) for path in (sv, str(trimmed_path))]
     assert reads[0] == reads[1], 'the scan reads differently after the trim'
+
+
+def test_what_only_an_automatic_branch_holds_comes_back(tmp_path):
+    """The game gets a branch's data, trims its file by it, and the next build starts from main (2026-12-27)."""
+    import subprocess
+    repo = tmp_path / 'repo'
+    (repo / 'tools').mkdir(parents=True)
+    path = repo / 'tools' / 'scan_archive.json'
+
+    def git(*a):
+        subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *a], cwd=repo, check=True, capture_output=True)
+
+    main = sa.empty()
+    sa.absorb(main, sv({1: 'Eins\t1'}, {1: ['Auktionshaus']}))
+    sa.save(str(path), main)
+    git('init', '-q', '-b', 'main')
+    git('add', '-A')
+    git('commit', '-qm', 'main')
+    git('checkout', '-qb', 'auto/sv-2026-12-26')
+    day = sa.load(str(path))
+    sa.absorb(day, sv({1: 'Eins alt\t1', 2: 'Zwei\t2'}, {1: ['Drop: ? [7247] @Zul'], 2: ['Auktionshaus']}, {2: {7: 'STRENGTH=1'}}))
+    sa.save(str(path), day)
+    git('commit', '-qam', 'day')
+    git('branch', 'auto/sv-2026-12-27')   # the same archive twice is read once
+    git('checkout', '-q', 'main')
+    others = sa.branch_archives(str(repo))
+    assert len(others) == 1 and others[0][0].startswith('auto/sv-')
+    said = []
+    sa.update(str(path), [], None, None, others=others, log=said.append)
+    got = sa.load(str(path))
+    assert got['items'] == {1: 'Eins\t1', 2: 'Zwei\t2'}, 'what main has stays, what it lacks comes'
+    assert got['sources'] == {1: ['Auktionshaus', 'Drop: ? [7247] @Zul'], 2: ['Auktionshaus']}
+    assert got['suffix'] == {2: {7: 'STRENGTH=1'}} and any('only this branch held' in x for x in said)
+    sa.update(str(path), [], None, None, others=sa.branch_archives(str(repo)), log=said.append)
+    assert sa.load(str(path)) == got, 'a second time changes nothing'
+
+
+def test_the_data_build_joins_the_branches():
+    import build
+    args = {name: a for name, _, a, _, _ in build.data_steps()}
+    assert '--branches' in args['scan archive']
+
+
+def test_trash_keeps_no_name_of_a_boss_it_was_taken_for():
+    rec = lambda npc, enc: {'npc': npc, 'inst': 209, 'diff': 1, 'day': 358, 'o': 'e8210148', 'src': 'G', 'enc': enc, 'it': {}}  # noqa: E731
+    part = {'k': {'a': rec(7247, 595), 'b': rec(8127, 595), 'c': rec(9, 595)},
+            'npc': {7247: "Antu'sul", 8127: "Antu'sul", 9: 'Sandfury Troll'}, 'inst': {}, 'enc': {}}
+    build_scan.drop_wrong_names(part, {595: 8127})
+    assert part['npc'] == {8127: "Antu'sul", 9: 'Sandfury Troll'}
+    # looted again after another boss: the name is still the first one's, which only the whole file knows
+    part = {'k': {'a': rec(7247, 596)}, 'npc': {7247: "Antu'sul"}, 'inst': {}, 'enc': {}}
+    build_scan.drop_wrong_names(part, {595: 8127, 596: 7272}, {'npc': {8127: "Antu'sul", 7247: "Antu'sul"}, 'enc': {}})
+    assert part['npc'] == {}
+    assert build_scan.enc_npcs()[595] == 8127

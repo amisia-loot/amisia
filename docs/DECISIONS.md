@@ -8177,3 +8177,16 @@ Ergänzt D-277.
 - **Ferne Händler:** gibt es ein Material nur bei Händlern des anderen Kontinents, zählt es bei der Wahl das Doppelte (`R.FAR`); die angezeigten Kosten bleiben die echten. Nennen die Daten sechs Händler (mehr stehen nie darin), oder ist der eigene Ort unbekannt, gilt es nicht.
 - Ein bestehender Plan bleibt wie immer stehen (D-277): bis "Neu rechnen" oder dem nächsten Laden.
 **Durchgesetzt durch:** `tests/test_prof_route_path.lua`.
+
+## D-291 Der Scan-Bestand sammelt auch ein, was nur ein automatischer Branch hält
+
+**Datum:** 2026-12-27
+**Entscheidung:** (Nutzer: "Ja, untersuchen" zur roten Prüfung des Spielstands vom 2026-12-27.) Ergänzt D-34 und D-253.
+- **Der Fehler:** Schritt E kopiert morgens den neuesten grünen Branch auf den PC. Das Addon kürzt seinen Spielstand nach dessen `ScanDone.lua`, der nächste Bau startete aber von `main`, ohne die Zeilen dieses Branchs. Was nur er hielt,
+  stand danach nirgends mehr: 46 Einträge der Branches vom 2026-12-25 und 2026-12-26, darunter Fundorte aus Zul'Farrak. Nur fünf Branches bleiben, danach wäre es endgültig weg gewesen.
+- **Jetzt** nimmt `build.py data` in `build_scan_archive.py --branches` aus allen `auto/*` dazu, was dem Bestand fehlt; Vorhandenes ändert es nie. Jeder Bau trägt so die früheren weiter, bis `main` sie hat.
+- **Bossnamen an normalen Gegnern:** öffnet man nach einem Boss, den ein anderer geplündert hat, zuerst eine andere Leiche, bekam deren NPC den Namen des Bosses. Kennen die Dungeondaten den Boss als anderen NPC, bleibt der Name jetzt weg;
+  falsche verschwinden beim Einloggen (`Collect/Drops.lua`) und beim Bau (`build_scan.drop_wrong_names`).
+- **ForeverDB** verpackt seine Dateien seit dem 2026-12-27 als Text, den sie selbst laden. Der Leser kannte `rawget` nicht und ließ sie still weg: Beutechancen und Questgeber hätten gefehlt. Er liest sie jetzt in demselben leeren Raum wie vorher.
+- **Der Test** `test_dungeon_notes.lua` hing an einem einzelnen Zufallsfund und prüft jetzt nur noch die Reihenfolge.
+**Durchgesetzt durch:** `tools/tests/test_scan_archive.py`, `tools/tests/test_open_sources.py`, `tools/tests/test_open_drops.py`, `tests/test_drops.lua`.

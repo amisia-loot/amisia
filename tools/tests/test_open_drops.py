@@ -152,3 +152,11 @@ def test_the_rares_short_loot_entries_are_written_out():
     assert rows[50].split('|')[15] == '700,1,12.5,c,Plain, Name~701,2,3,s,Seen Thing~702,0,1,s,Junk'
     head = open_drops.RARE_LEGEND + '\n' + open_drops.RARE_SOURCES
     assert open_drops.foreverdb_rares({'rareRows': rows}, head) == {50: {700: 12.5}}
+
+
+def test_the_head_of_a_file_that_loads_its_own_text(tmp_path):
+    p = tmp_path / 'Loot.lua'
+    p.write_text('-- Data: x\n-- lazy\nlocal a, n = ...\nlocal FDB_text = [=====[\n-- Data: x\nlocal _, ns = ...\n-- the legend\nns.x = 1\n]=====]\n')
+    assert open_drops.head_of(str(p)) == '-- Data: x\n-- the legend'
+    p.write_text('-- Data: x\nlocal _, ns = ...\n-- the legend\nns.x = 1\n-- later\n')
+    assert open_drops.head_of(str(p)) == '-- Data: x\n-- the legend'

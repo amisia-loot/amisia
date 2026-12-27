@@ -9,6 +9,14 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     One click makes the whole series, up to the rank the step ends at. After that a left click anywhere into the world goes on with the next step, until you move (Settings, Professions). The game takes no new series without a click. While it crafts, the button counts down; a missing anvil or fire is named.
 
+- fix(drops): trash looted after a boss no longer gets the boss's name
+
+    When somebody else looted the boss, the next corpse you opened was named after it. Names given wrongly before are taken back at the login.
+
+- chore(data): item sources seen in the game are no longer lost between two data builds
+
+    What only an automatic build held came back: 46 sightings.
+
 - fix(professions): the way uses your own materials first where they last to the next trainer (F-380)
 
     80 linen cloth in the bags were hardly counted, and First Aid suggested potions instead of bandages. Materials only vendors of the other continent sell count as dearer.

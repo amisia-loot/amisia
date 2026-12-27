@@ -158,13 +158,15 @@ assert(not D.pathView:IsShown() and D.bossView:IsShown(), "a boss asked for leav
 local chosen
 for _, h in ipairs(D.bossView.list.items) do if h.on then chosen = h end end
 assert(chosen and chosen.n == 2 and chosen.rank == 2, "the bar's boss 2 is the second boss: " .. tostring(chosen and chosen.text))
--- after the game's bosses: the ones without an encounter (Ruuzlu), then the rares, then the other NPCs (NPC 7247,
--- seen by the collector)
+-- after the game's bosses: the ones without an encounter (Ruuzlu), then the rares, then the other NPCs the data
+-- happens to know a drop of (the collector's, so not always the same ones, and maybe none)
 NS.ShowDungeon("zf", "bosses")
 local at = {}
 for i, h in ipairs(D.bossView.list.items) do at[h.text] = at[h.text] or i end
-assert(at["Ruuzlu"] and at["Chief Ukorz Sandscalp"] < at["Ruuzlu"] and at["Ruuzlu"] < at["Sandarr Dunereaver"]
-    and at["Sandarr Dunereaver"] < at["Sandfury Soul Eater"], "boss without encounter before the rares, other NPCs last")
+assert(at["Ruuzlu"] and at["Chief Ukorz Sandscalp"] < at["Ruuzlu"] and at["Ruuzlu"] < at["Sandarr Dunereaver"], "boss without encounter before the rares")
+for _, name in ipairs({ "Sandfury Soul Eater", "Sandfury Witch Doctor", "Sandfury Shadowcaster" }) do
+    assert(not at[name] or at["Sandarr Dunereaver"] < at[name], "other NPCs last: " .. name)
+end
 -- a boss without an encounter (D-152): killed once seen dead or looted, by hand too; no count in n/m
 local function headOf(name) for _, h in ipairs(D.bossView.list.items) do if h.text == name then return h end end end
 local R = NS.Runs

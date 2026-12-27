@@ -107,6 +107,25 @@ local G6 = "Creature-0-3110-2834-47-213471-0000000001"
 STUB.loot = { { link = ring, name = "Ring", src = G6 } }
 STUB.fire("LOOT_OPENED")
 assert(d.k[NS.DropsKillID(G6)] == nil, "one kill event, one corpse")
+-- trash looted after a boss somebody else looted takes no name of a boss the dungeon facts know as another NPC, and loses one it got before
+do
+    local keep = NS.DUNGEON_FACTS
+    NS.DUNGEON_FACTS = { list = { { key = "zf", enc = { 595 }, npcs = { 8127 } } } }
+    STUB.fire("ENCOUNTER_END", 595, "Antu'sul", 1, 5, 1)
+    local T1 = "Creature-0-3110-2834-47-7247-0000000001"
+    STUB.loot = { { link = ring, name = "Ring", src = T1 } }
+    STUB.fire("LOOT_OPENED")
+    assert(d.npc[7247] == nil, "no boss's name: " .. tostring(d.npc[7247]))
+    local r = d.k[NS.DropsKillID(T1)]
+    assert(r and r.enc == 595, "the record as before")
+    d.npc[7247], d.npc[8127] = "Antu'sul", "Antu'sul"
+    d.k["00000abc"] = { npc = 8127, inst = 209, diff = 1, day = r.day, o = r.o, src = "G", enc = 595, it = {} }
+    STUB.fire("PLAYER_LOGIN")
+    assert(d.npc[7247] == nil and d.npc[8127] == "Antu'sul", "only the wrong one goes")
+    d.k["00000abc"], d.k[NS.DropsKillID(T1)], d.npc[8127] = nil, nil, nil
+    NS.DUNGEON_FACTS = keep
+    STUB.tick(121)
+end
 -- a wipe is no kill, and an event older than 120 s is not used
 STUB.fire("ENCOUNTER_END", 3013, "Brakka", 1, 5, 0)
 local G7 = "Creature-0-3110-2834-47-213472-0000000001"

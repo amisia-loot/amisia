@@ -40,6 +40,7 @@ import glob
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import modules  # noqa: E402  (where each Data/* file stands, F-228)
 
@@ -55,6 +56,7 @@ WOW_ROOT = os.environ.get('AMISIA_WOW_ROOT', r'C:\Program Files (x86)\World of W
 HASH_MOD = 1000000007
 MAX_ID = 9999999
 
+AUTO_BRANCHES = 'refs/heads/auto/'
 ABOUT = ('Amisia scan archive (tools/build_scan_archive.py): every item line of /amisia scan and the collector '
          '(items), the collector notes (sources) and random suffixes (suffix) any SavedVariables delivered; '
          'client: the ids the client table ItemSparse knows, as ranges. Never edit by hand.')
@@ -92,7 +94,12 @@ def load(path=ARCHIVE):
     if not path or not os.path.exists(path):
         return arch
     with open(path, encoding='utf-8') as fh:
-        raw = json.load(fh)
+        return read(json.load(fh))
+
+
+def read(raw):
+    """The archive of a committed file's JSON, with int keys."""
+    arch = empty()
     arch['updated'] = str(raw.get('updated') or '')
     arch['client'] = raw.get('client') or None
     for k, v in (raw.get('items') or {}).items():
@@ -241,6 +248,60 @@ def absorb(arch, db):
         if arch[gone].get(loc) and have:
             arch[gone][loc] = ranges(i for a, b in arch[gone][loc] for i in range(a, b + 1) if i not in have)
     return stats
+
+
+def join(arch, other):
+    """Adds to arch what only the archive other holds: items, notes, suffixes, quest and NPC lines. Nothing arch has is
+    changed. Returns how many entries came."""
+    n = 0
+    for k, line in other['items'].items():
+        if k not in arch['items']:
+            arch['items'][k] = line
+            n += 1
+    for k, notes in other['sources'].items():
+        have = arch['sources'].setdefault(k, [])
+        new = [x for x in notes if x not in have]
+        have.extend(new)
+        n += len(new)
+        if not have:
+            del arch['sources'][k]
+    for k, seen in other['suffix'].items():
+        for s, t in seen.items():
+            if s not in arch['suffix'].setdefault(k, {}):
+                arch['suffix'][k][s] = t
+                n += 1
+    for lines, gone, _ in ID_PARTS:
+        for loc, part in other[lines].items():
+            have = arch[lines].setdefault(loc, {})
+            for k, line in part.items():
+                if k not in have:
+                    have[k] = line
+                    n += 1
+        for loc, rs in other[gone].items():
+            have = arch[lines].get(loc) or {}
+            both = (arch[gone].get(loc) or []) + rs
+            arch[gone][loc] = ranges(i for a, b in both for i in range(a, b + 1) if i not in have)
+    return n
+
+
+def branch_archives(root=ROOT, pattern=AUTO_BRANCHES):
+    """[(branch, archive)] of the automatic builds' branches, each different archive once, the newest first. The game may get
+    a branch's data (auto_data.py, step E) and trims its file by it, while the next build starts from main: what only
+    that branch holds is then in no file any more (2026-12-27: 37 notes were gone from the next day's data)."""
+    def git(*a):
+        p = subprocess.run(['git', *a], cwd=root, capture_output=True, text=True, encoding='utf-8')
+        return p.stdout if p.returncode == 0 else ''
+    out, seen = [], set()
+    for name in git('for-each-ref', '--sort=-committerdate', '--format=%(refname)', pattern).split():
+        blob = git('rev-parse', '--verify', '-q', f'{name}:tools/scan_archive.json').strip()
+        if not blob or blob in seen:
+            continue
+        seen.add(blob)
+        try:
+            out.append((name.replace('refs/heads/', '', 1), read(json.loads(git('cat-file', 'blob', blob)))))
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return out
 
 
 def parse_ranges(text):
@@ -465,8 +526,9 @@ def default_svs():
     return [p for p in paths if os.path.exists(p)]
 
 
-def update(archive=ARCHIVE, svs=None, wago=WAGO, marker=MARKER, today=None, log=print):
-    """Merges the SavedVariables into the archive, refreshes the client ids, writes both files."""
+def update(archive=ARCHIVE, svs=None, wago=WAGO, marker=MARKER, today=None, log=print, others=()):
+    """Merges the SavedVariables into the archive, then what only the archives others hold ([(name, archive)],
+    branch_archives), refreshes the client ids, writes both files."""
     import build_scan
     arch = load(archive)
     before = text(arch)
@@ -474,6 +536,10 @@ def update(archive=ARCHIVE, svs=None, wago=WAGO, marker=MARKER, today=None, log=
         s = absorb(arch, build_scan.load_sv(p))
         log(f'{p}: {s["items"]} new items, {s["changed"]} changed, {s["sources"]} new notes, {s["suffix"]} suffixes'
             + (f', {s.get("quests", 0)} quest lines, {s.get("npcs", 0)} NPC lines' if s.get('quests') or s.get('npcs') else ''))
+    for name, other in others:
+        n = join(arch, other)
+        if n:
+            log(f'{name}: {n} entries only this branch held')
     got = client_ids(wago)
     if got:
         build, ids = got
@@ -498,6 +564,8 @@ def main(argv=None):
     ap.add_argument('--wago', default=None, help='folder with the client table ItemSparse (default: the newest copy of each table, tools/client_tables.py)')
     ap.add_argument('--archive', default=ARCHIVE)
     ap.add_argument('--marker', default=MARKER)
+    ap.add_argument('--branches', action='store_true', help='join what only the archives of the auto/* branches hold '
+                                                            '(build.py data does)')
     args = ap.parse_args(argv)
     if args.wago is None:
         import client_tables
@@ -506,7 +574,7 @@ def main(argv=None):
         wrote = write_marker(args.marker, load(args.archive))
         print(f'marker: {args.marker}' + ('' if wrote else ' (unchanged)'))
         return 0
-    update(args.archive, args.sv, args.wago, args.marker)
+    update(args.archive, args.sv, args.wago, args.marker, others=branch_archives() if args.branches else ())
     return 0
 
 

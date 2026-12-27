@@ -53,10 +53,13 @@ class FormatError(ValueError):
 
 
 def head_of(path):
-    """The leading comment lines of a Lua file, one string."""
+    """The leading comment lines of a Lua file, one string; of a file that holds its data as a text it loads itself (ForeverDB
+    since 2026-12-27) those of that text."""
     out = []
     with open(path, encoding='utf-8') as fh:
-        for line in fh:
+        lines = fh.read().split('\n')
+        start = next((i for i, x in enumerate(lines[:12]) if re.match(r'local \w+ = \[=+\[$', x)), -1)
+        for line in lines[start + 1:]:
             if line.startswith('--'):
                 out.append(line.rstrip('\n'))
             elif out and line.strip() == 'local _, ns = ...':
