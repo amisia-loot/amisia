@@ -1784,6 +1784,32 @@ S.WINDOWS = {
         NS.SRRound.Window.Show()
         return AmisiaSRRoundFrame
     end },
+    -- the class filter and a set token folded out (F-386..F-388), in a running round with reservations
+    { key = "srwindow-class", view = "officer", open = function()
+        local R = NS.SRRound
+        STUB.leader = true
+        -- the words the client has for places, kinds and classes (their lengths count for the layout)
+        for k, v in pairs({ INVTYPE_WEAPON = "Einhändig", INVTYPE_SHOULDER = "Schultern", INVTYPE_WAIST = "Taille", INVTYPE_NECK = "Hals", INVTYPE_HAND = "Hände",
+            LOCALIZED_CLASS_NAMES_MALE = { WARRIOR = "Krieger", PALADIN = "Paladin", HUNTER = "Jäger", ROGUE = "Schurke", PRIEST = "Priester", SHAMAN = "Schamane",
+                MAGE = "Magier", WARLOCK = "Hexenmeister", DRUID = "Druide" } }) do _G[k] = v end
+        local kinds = { [4] = { "Stoff", "Leder", "Kette", "Platte" }, [2] = { [15] = "Dolche" } }
+        C_Item.GetItemSubClassInfo = function(class, sub) return kinds[class] and kinds[class][sub] or nil end
+        STUB.item(279036, "Verderbte Stulpen der Verteidigung", 4)
+        if not R.Hosted() then R.Start({ key = "barrow", max = 2 }) end
+        R.Request("+", 278968)
+        R.Window.Show()
+        local F = AmisiaSRRoundFrame
+        local loot, at = R.Loot("barrow"), nil
+        for i, b in ipairs(loot.bosses) do if b.name == "Torment of the Sayaad" then at = i end end
+        for _, r in ipairs(F.cats.rows) do if r.item and r.item.kind == "boss" and r.item.i == at then r:Click() break end end
+        local menu, keep = nil, NS.W.Menu
+        NS.W.Menu = function(_, list) menu = list end
+        F.filter:Click()
+        NS.W.Menu = keep
+        for _, e in ipairs(menu) do if e[1]:find(NS.SoftResClassName("WARRIOR"), 1, true) then e[2]() end end
+        for _, r in ipairs(F.items.rows) do if r:IsShown() and r.item and r.item.token then r.fold:Click() break end end
+        return F
+    end },
     -- the bar of a break another one announced (F-361): the longest line
     { key = "breakbar", view = "raider", open = function()
         NS.PullTimer.BreakNow = function() return 3599, 3600, "Fraktur Winterkirsch", NS end

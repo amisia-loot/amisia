@@ -23,7 +23,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 - feat(softres): a class filter in the SR window and a search on the page Soft-Reserves (F-386)
 
-    The filter shows what a class can wear and its set tokens. The search finds items, raiders and classes.
+    The filter shows what a class can wear and use, and its set tokens: no tank gear for rogues, no healing gear for mages. The search finds items, raiders and classes.
+
+- feat(softres): the items of the SR window are sorted and say what they are (F-388)
+
+    Set tokens, weapons, armour from head to feet, cloaks and jewellery, with a class chosen its own kind of armour before lighter pieces. Under the name stand slot and kind.
 
 - feat(softres): set tokens in the SR window fold out to their pieces (F-387)
 

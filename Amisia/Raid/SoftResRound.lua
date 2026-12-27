@@ -296,23 +296,40 @@ function R.Allowed(key, item)
 end
 
 -- Whether an item is something for a class (F-386, the window's class filter): a set token by its pieces, an item with a class limit by it, a weapon
--- or armour by what the class can use at 60 and has a use for: no pure spell gear for warriors, rogues and hunters, no pure physical gear for mages,
--- priests and warlocks. Anything else (recipes, trophies, an item the data lacks) is for everyone.
-local PHYSICAL = { "STR", "AGI", "AP", "RAP", "EXP", "DEF", "BLOCK", "BLOCKVAL", "DODGE", "PARRY" }
-local SPELL = { "SPP", "SPD", "HEAL", "SPEN", "MP5", "SP_ARCANE", "SP_FIRE", "SP_FROST", "SP_HOLY", "SP_NATURE", "SP_SHADOW" }
+-- or armour by what the class can use at 60 and has a use for. Anything else (recipes, trophies, an item the data lacks) is for everyone.
+local BLOWS = { "STR", "AGI", "AP", "RAP", "EXP" }
+local TANKING = { "DEF", "BLOCK", "BLOCKVAL", "DODGE", "PARRY" }
+local SPELL = { "SPP", "SPD", "HEAL", "SPEN", "MP5" }
+local SCHOOLS = { SP_HOLY = { PALADIN = true, PRIEST = true }, SP_SHADOW = { PRIEST = true, WARLOCK = true }, SP_FIRE = { MAGE = true, WARLOCK = true, SHAMAN = true },
+    SP_FROST = { MAGE = true, SHAMAN = true }, SP_NATURE = { SHAMAN = true, DRUID = true }, SP_ARCANE = { MAGE = true, DRUID = true } }
+local TANKS = { WARRIOR = true, PALADIN = true, DRUID = true }
+local HEALERS = { PRIEST = true, PALADIN = true, SHAMAN = true, DRUID = true }
 local NO_SPELLS = { WARRIOR = true, ROGUE = true, HUNTER = true }
 local NO_BLOWS = { MAGE = true, PRIEST = true, WARLOCK = true }
+
+-- What an item's stats are for: no tank gear for who does not tank, no healing gear for who does not heal, one school's damage only for who casts it,
+-- no pure spell gear for warriors, rogues and hunters, no pure physical gear for the cloth casters, no bare agility for paladins.
 local function useful(item, class)
-    if not NO_SPELLS[class] and not NO_BLOWS[class] then return true end
     local s = ns.Gear.ScannedStats(item) or ns.Gear.ComputedStats(item)
     if not s then return true end
+    local function has(k) return (tonumber(s[k]) or 0) ~= 0 end
     local function any(keys)
-        for _, k in ipairs(keys) do if (tonumber(s[k]) or 0) ~= 0 then return true end end
+        for _, k in ipairs(keys) do if has(k) then return true end end
         return false
     end
-    local blows, spells = any(PHYSICAL), any(SPELL) or (class ~= "HUNTER" and (tonumber(s.INT) or 0) ~= 0)
-    if NO_SPELLS[class] then return blows or not spells end
-    return spells or not blows
+    if any(TANKING) and not TANKS[class] then return false end
+    local blows = any(BLOWS)
+    local school, own = false, false
+    for k, classes in pairs(SCHOOLS) do
+        if has(k) then school, own = true, own or classes[class] == true end
+    end
+    if school and not own and not any({ "SPP", "SPD", "HEAL" }) then return blows and not NO_BLOWS[class] end
+    if has("HEAL") and not has("SPP") and s.HEAL >= 2 * (s.SPD or 0) and not blows and not HEALERS[class] then return false end
+    if class == "PALADIN" and has("AGI") and not any({ "STR", "AP", "INT" }) and not any(TANKING) then return false end
+    local spells = school or any(SPELL) or (class ~= "HUNTER" and has("INT"))
+    if NO_SPELLS[class] then return blows or any(TANKING) or not spells end
+    if NO_BLOWS[class] then return spells or not blows end
+    return true
 end
 local classKept = {}           -- the answers by class and item (the item data does not change in a session)
 local forClass
@@ -338,6 +355,60 @@ forClass = function(item, class)
     if (tonumber(row[8]) or 0) > 0 and not Gear.HasClassBit(row[8], class) then return false end
     if row[2] ~= 2 and row[2] ~= 4 then return true end
     return Gear.Usable(class, row, 60) and useful(item, class) or false
+end
+
+-- The order and the kind of the window's items (F-388): set tokens, weapons, shields and off-hands, armour from head to feet, cloaks, jewellery, the rest;
+-- with a class its own armour before lighter pieces; then quality and name.
+local MAIN_ARMOR = { WARRIOR = 4, PALADIN = 4, HUNTER = 3, SHAMAN = 3, ROGUE = 2, DRUID = 2, PRIEST = 1, MAGE = 1, WARLOCK = 1 }
+local PLACE = { ["2HWEAPON"] = 11, WEAPON = 12, WEAPONMAINHAND = 13, WEAPONOFFHAND = 14, RANGED = 15, RANGEDRIGHT = 15, THROWN = 16, RELIC = 17, SHIELD = 18, HOLDABLE = 19,
+    HEAD = 31, SHOULDER = 32, CHEST = 33, ROBE = 33, WRIST = 34, HAND = 35, WAIST = 36, LEGS = 37, FEET = 38, CLOAK = 71, NECK = 72, FINGER = 73, TRINKET = 74 }
+local LIGHTER = 20                -- added to armour below the class's own kind: after all of its own (31-38), before cloaks (71)
+local function armorKind(row)
+    local sub = tonumber(row[3])
+    return row[2] == 4 and row[1] ~= "CLOAK" and sub and sub >= 1 and sub <= 4 and sub or nil
+end
+function R.Place(item, class)
+    if #R.Pieces(item) > 0 then return 1 end
+    local row = ns.Gear and ns.Gear.Item and ns.Gear.Item(item)
+    local place = row and (row[2] == 2 or row[2] == 4) and PLACE[row[1]] or 90
+    local kind = place < 90 and armorKind(row)
+    if class and kind and kind < (MAIN_ARMOR[class] or 0) then place = place + LIGHTER end
+    return place
+end
+
+function R.Sorted(ids, class)
+    local list = {}
+    for _, id in ipairs(ids) do
+        local row = ns.Gear and ns.Gear.Item and ns.Gear.Item(id)
+        list[#list + 1] = { id = id, place = R.Place(id, class), kind = row and armorKind(row) or 0, q = quality(id) or 1, name = ns.ItemName(id) }
+    end
+    table.sort(list, function(a, b)
+        if a.place ~= b.place then return a.place < b.place end
+        if a.kind ~= b.kind then return a.kind > b.kind end
+        if a.q ~= b.q then return a.q > b.q end
+        if a.name ~= b.name then return a.name < b.name end
+        return a.id < b.id
+    end)
+    local out = {}
+    for i, x in ipairs(list) do out[i] = x.id end
+    return out
+end
+
+-- "Kopf, Platte", "Zweihand, Schwerter", "Hals" in the client's words; "" for what is no gear.
+function R.KindText(item)
+    if #R.Pieces(item) > 0 then return L["Set-Marke"] end
+    local row = ns.Gear and ns.Gear.Item and ns.Gear.Item(item)
+    if not row or (row[2] ~= 2 and row[2] ~= 4) then return "" end
+    local slot = _G["INVTYPE_" .. tostring(row[1])]
+    local info = (C_Item and C_Item.GetItemSubClassInfo) or _G.GetItemSubClassInfo
+    local kind
+    if info and (row[2] == 2 or armorKind(row)) then
+        local ok, name = pcall(info, row[2], tonumber(row[3]) or 0)
+        name = ok and ns.Plain(name)
+        kind = type(name) == "string" and name ~= "" and name or nil
+    end
+    slot = type(slot) == "string" and slot ~= "" and slot or nil
+    return slot and kind and slot ~= kind and (slot .. ", " .. kind) or slot or kind or ""
 end
 
 local function srTimes(sr, item, name) return ns.SoftResTimes(sr, item, name) end

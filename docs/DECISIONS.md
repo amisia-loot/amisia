@@ -8237,3 +8237,13 @@ Ergänzt D-277.
 - **Eine Liste in Teilen** ersetzt die alte erst, wenn sie vollständig ist; bis dahin lehnt der eigene Client nichts selbst ab. Ein Klick, der nie hinausging, geht zurück und sagt es.
 - **Nicht gewählt:** mehrere Präfixe, um das Limit zu umgehen, wie es ein anderes Addon tut: ältere Amisia-Versionen hören nur die bekannten (D-19), und es geht ohne.
 **Durchgesetzt durch:** `tests/test_softres_round_full.lua`, `tests/test_softres_round_busy.lua`, `tests/test_softres_round.lua`.
+
+## D-296 Klassenfilter der SRs: was die Klasse trägt und braucht, nach festen Regeln
+
+**Datum:** 2026-12-27
+**Entscheidung:** (F-386, F-388; Nutzer: "wirklich richtig ordentlich und sauber. Gefiltert und sortiert.") "Tragbar" allein genügt nicht: Krieger und Paladine können fast alles tragen und sahen fast alles.
+- **Rollen statt Gewichte:** Tankwerte nur für Krieger, Paladin und Druide; reine Heilung nur für Heiler; Schaden einer Schule nur für Klassen, die sie wirken; Zauberwerte nicht für Krieger, Schurke und Jäger, Nahkampfwerte nicht für Stoffträger; bloße Beweglichkeit nicht für Paladine.
+  Feste Regeln statt der Gewichte des Planers, weil jeder nachsehen kann, warum etwas fehlt, und weil sie für jede Spezialisierung gelten.
+- **Leichtere Rüstung** bleibt, aber hinter der eigenen Art. Items ohne bekannte Werte bleiben immer stehen: lieber eins zu viel als ein fehlendes.
+- **Reihenfolge:** Set-Marken, Waffen, Schilde und Nebenhand, Rüstung von Kopf bis Fuß, Umhang, Hals, Ring, Schmuckstück, der Rest; dann Qualität und Name.
+**Durchgesetzt durch:** `tests/test_softres_class_filter.lua`, `tests/test_softres_round_window.lua`.

@@ -181,7 +181,8 @@ end
 local function itemIds(v)
     local ids = shownIds(v)
     if chosen.kind == "mine" or (chosen.kind == "search" and ns.ItemID(search)) then return ids end
-    return forClass(ids)
+    if chosen.kind == "extra" then return forClass(ids) end   -- the lead's own order
+    return R.Sorted(forClass(ids), onlyClass)
 end
 
 -- The rows
@@ -247,11 +248,14 @@ local function toggle(e)
 end
 
 -- The icon and texts of a row: step 1 for a set piece under its token; the name of a token makes room for the plus.
-local function indent(r, step, plus)
+-- right: what stands at the right end of the row.
+local function indent(r, step, plus, right)
     local x = step * S.FOLD_STEP
     r.icon:SetPoint("LEFT", S.ICON_X + x, 0)
     r.name:SetPoint("TOPLEFT", S.NAME_X + x + (plus and S.FOLD_STEP or 0), -3)
     r.who:SetPoint("TOPLEFT", S.NAME_X + x, S.WHO_Y)
+    r.name:SetPoint("RIGHT", -(right + 12), 0)
+    r.who:SetPoint("RIGHT", -(right + 12), 0)
 end
 
 local function buildItem(r)
@@ -335,7 +339,8 @@ end
 
 local function fillItem(r, e)
     r.fold:SetShown(e.token and true or false)
-    indent(r, e.piece and 1 or 0, e.token)
+    -- "Zurück" stands beside the action only in a round with doubles
+    indent(r, e.piece and 1 or 0, e.token, (e.raider or e.piece) and 0 or S.ACT_W + (e.dup and S.BACK_W + T.CHIP_GAP or 0))
     if e.raider then return fillRaider(r, e) end
     r.icon.tex:SetTexCoord(0, 1, 0, 1)
     r.act:Show()
@@ -363,6 +368,7 @@ local function fillItem(r, e)
     else
         r.who:SetText(#e.names > 0 and whoText(e.names) or (GREY .. L["noch niemand"] .. "|r"))
     end
+    if e.kind and e.kind ~= "" then r.who:SetText(GREY .. e.kind .. " · |r" .. (r.who:GetText() or "")) end
     -- shown as done at once (F-385); only an answer that takes long is worth a word
     if e.waits then r.who:SetText(GREY .. L["wartet ..."] .. "|r " .. (r.who:GetText() or "")) end
     local again = e.dup and e.mineN > 0 and e.left > 0
@@ -496,7 +502,7 @@ local function refresh()
         local mineN = R.MineCount(v, id)
         rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, waits = v.pending and v.pending[id] ~= nil and GetTime() - v.pending[id].t >= WAITS,
             open = v.open and not v.locked, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
-            hard = v.hard and v.hard[id] and true or nil }
+            hard = v.hard and v.hard[id] and true or nil, kind = R.KindText(id) }
         local pieces = R.Pieces(id)
         if #pieces > 0 then
             local row = rows[#rows]

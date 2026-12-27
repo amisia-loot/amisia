@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-388 SR-Fenster: Items sortiert und benannt
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du im SR-Fenster einen Boss wählst, dann stehen zuerst Set-Marken, dann Waffen, Rüstung von Kopf bis Fuß, Umhänge und Schmuck, und unter dem Namen steht z. B. "Kopf, Platte".
+- Prüfung: Wenn du als Klasse Krieger wählst, dann steht Platte vor Kette und Leder; bei Magier stehen keine Heilerteile, bei Schurke keine Tankteile.
+- Notiz: Wunsch des Nutzers im Sprachanruf 2026-12-27 ("richtig ordentlich und sauber"). DECISIONS D-296. Noch in keinem Release.
+
 ### F-387 Set-Marken im SR-Fenster aufklappen
 - Version: -
 - Status: geplant
