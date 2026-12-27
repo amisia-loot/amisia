@@ -23,7 +23,7 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 - feat(softres): a class filter in the SR window and a search on the page Soft-Reserves (F-386)
 
-    The filter shows what a class can wear and use, and its set tokens: no tank gear for rogues, no healing gear for mages. The search finds items, raiders and classes.
+    The filter picks out what a class can wear and use, and its set tokens: no tank gear for rogues, no healing gear for mages. The search finds items, raiders and classes.
 
 - feat(softres): the items of the SR window are sorted and say what they are (F-388)
 
@@ -31,7 +31,7 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 - feat(softres): one click for your own class in the SR window (F-389)
 
-    The class icon over the list switches the filter to your class and off again, and Amisia remembers it. Lighter armour the class could wear too stands under one line at the end.
+    The class icon over the list switches the filter to your class and off again, and Amisia remembers it. What is not for the class stays in the list, below and dimmed; lighter armour it could wear stands between, slightly dimmed.
 
 - feat(softres): set tokens in the SR window fold out to their pieces (F-387)
 

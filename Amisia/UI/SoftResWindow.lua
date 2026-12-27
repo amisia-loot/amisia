@@ -23,7 +23,6 @@ local xF, xAdd -- the window "Eigene Items" and its add (further down)
 local chosen = { kind = "mine" } -- the shown view: { kind = mine/all/search/boss/trash/extra/recipe, i = index }
 local search = ""
 local onlyClass                 -- the class filter (F-386); nil: every class. The own class is kept (settings.srOwnClass), another until /reload
-local lighterOpen = false       -- whether the lighter armour of the chosen class shows (F-389)
 local unfolded = {}             -- the set tokens whose pieces show (F-387), kept until /reload
 local WAITS = 3                 -- seconds after which a click without an answer says "wartet ..."
 
@@ -83,18 +82,17 @@ end
 
 local CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 
--- The items of a list the chosen class can use.
-local function forClass(ids)
-    if not onlyClass then return ids end
-    local out = {}
-    for _, id in ipairs(ids) do if R.ForClass(id, onlyClass) then out[#out + 1] = id end end
-    return out
+-- What the class filter does to an item (F-389): 1 is for the class, 2 lighter armour it can wear too, 3 not for it.
+local function fits(id)
+    if not onlyClass then return 1 end
+    if not R.ForClass(id, onlyClass) then return 3 end
+    return R.IsLighter(id, onlyClass) and 2 or 1
 end
 
--- How many of a list the left side counts: without the lighter armour, which stands folded.
+-- How many of a list the left side counts: what is for the class, without the lighter armour.
 local function countOf(ids)
     local n = 0
-    for _, id in ipairs(forClass(ids)) do if not R.IsLighter(id, onlyClass) then n = n + 1 end end
+    for _, id in ipairs(ids) do if fits(id) == 1 then n = n + 1 end end
     return n
 end
 
@@ -104,7 +102,7 @@ local function ownClass()
 end
 
 local function setClass(class)
-    onlyClass, lighterOpen = class, false
+    onlyClass = class
     AmisiaDB.settings = AmisiaDB.settings or {}
     AmisiaDB.settings.srOwnClass = class ~= nil and class == ownClass() or nil
     RW.Refresh()
@@ -196,12 +194,17 @@ local function shownIds(v)
     return {}
 end
 
--- The shown view's items; the class filter leaves the own SRs and a linked item alone.
+-- The shown view's items in their order: with a class what is for it, its lighter armour, then the rest (dimmed, fillItem).
 local function itemIds(v)
     local ids = shownIds(v)
-    if chosen.kind == "mine" or (chosen.kind == "search" and ns.ItemID(search)) then return ids end
-    if chosen.kind == "extra" then return forClass(ids) end   -- the lead's own order
-    return R.Sorted(forClass(ids), onlyClass)
+    if chosen.kind == "mine" or chosen.kind == "extra" then return ids end   -- "extra": the lead's own order
+    ids = R.Sorted(ids, onlyClass)
+    if not onlyClass then return ids end
+    local out = {}
+    for step = 1, 3 do
+        for _, id in ipairs(ids) do if fits(id) == step then out[#out + 1] = id end end
+    end
+    return out
 end
 
 -- The rows
@@ -260,8 +263,8 @@ local function back(self)
 end
 
 local function toggle(e)
-    if not e or not (e.token or e.lighter) then return end
-    if e.lighter then lighterOpen = not lighterOpen else unfolded[e.id] = not unfolded[e.id] or nil end
+    if not e or not e.token then return end
+    unfolded[e.id] = not unfolded[e.id] or nil
     GameTooltip:Hide()
     RW.Refresh()
 end
@@ -303,20 +306,24 @@ local function buildItem(r)
     r.back:SetPoint("RIGHT", r.act, "LEFT", -T.CHIP_GAP, 0)
     local function enter(self)
         local e = (self.item or self:GetParent().item)
-        if not e or e.raider or e.lighter then return end
+        if not e or e.raider then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(W.ItemLink(e.id))
         GameTooltip:Show()
     end
-    r:SetScript("OnEnter", enter)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    r.icon:SetScript("OnEnter", enter)
-    r.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    -- a dimmed row shows in full under the mouse
+    local function leave()
+        GameTooltip:Hide()
+        r:SetAlpha(r.dim or 1)
+    end
+    r:SetScript("OnEnter", function(self) r:SetAlpha(1) enter(self) end)
+    r:SetScript("OnLeave", leave)
+    r.icon:SetScript("OnEnter", function(self) r:SetAlpha(1) enter(self) end)
+    r.icon:SetScript("OnLeave", leave)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(self, button)
         local e = self.item
         if not e or e.raider then return end
-        if e.lighter then return toggle(e) end
         if IsShiftKeyDown and IsShiftKeyDown() then
             local _, link = GetItemInfo(e.id)
             if link then W.InsertLink(link) end
@@ -358,19 +365,12 @@ local function fillRaider(r, e)
 end
 
 local function fillItem(r, e)
-    r.fold:SetShown((e.token or e.lighter) and true or false)
-    r.icon:SetShown(not e.lighter)
+    r.fold:SetShown(e.token and true or false)
+    r.dim = S.DIM[e.fits or 1]
+    r:SetAlpha(r.dim)
     -- "Zurück" stands beside the action only in a round with doubles
-    indent(r, e.piece and 1 or 0, e.token or e.lighter, (e.raider or e.piece or e.lighter) and 0 or S.ACT_W + (e.dup and S.BACK_W + T.CHIP_GAP or 0))
+    indent(r, e.piece and 1 or 0, e.token, (e.raider or e.piece) and 0 or S.ACT_W + (e.dup and S.BACK_W + T.CHIP_GAP or 0))
     if e.raider then return fillRaider(r, e) end
-    if e.lighter then
-        r.fold:SetNormalTexture(lighterOpen and S.MINUS or S.PLUS)
-        r.name:SetText(T.GOLD_TEXT .. L["Leichtere Rüstung (%d)"]:format(e.lighter) .. "|r")
-        r.who:SetText(GREY .. L["Kann die Klasse auch tragen."] .. "|r")
-        r.act:Hide()
-        r.back:Hide()
-        return
-    end
     r.icon.tex:SetTexCoord(0, 1, 0, 1)
     r.act:Show()
     r.icon.tex:SetTexture(itemIcon(e.id))
@@ -532,38 +532,20 @@ local function refresh()
         F.empty:SetText("")
         return
     end
-    local ids = itemIds(v)
-    -- F-389: the lighter armour under one line that folds out; a search, "Alle SRs" and the own SRs show everything
-    if onlyClass and chosen.kind ~= "mine" and chosen.kind ~= "all" and chosen.kind ~= "search" and chosen.kind ~= "extra" then
-        local own, lighter = {}, {}
-        for _, id in ipairs(ids) do
-            local list = R.IsLighter(id, onlyClass) and lighter or own
-            list[#list + 1] = id
-        end
-        if #lighter > 0 then
-            own[#own + 1] = false     -- the line's place
-            for _, id in ipairs(lighterOpen and lighter or {}) do own[#own + 1] = id end
-            ids = own
-            ids.lighter = #lighter
-        end
-    end
-    for _, id in ipairs(ids) do
-        if id == false then
-            rows[#rows + 1] = { lighter = ids.lighter }
-        else
-            local mineN = R.MineCount(v, id)
-            rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, waits = v.pending and v.pending[id] ~= nil and GetTime() - v.pending[id].t >= WAITS,
-                open = v.open and not v.locked, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
-                hard = v.hard and v.hard[id] and true or nil, kind = R.KindText(id) }
-            local pieces = R.Pieces(id)
-            if #pieces > 0 then
-                local row = rows[#rows]
-                row.token, row.unfolded = true, unfolded[id] or nil
-                for _, class in ipairs(unfolded[id] and CLASSES or {}) do
-                    for _, p in ipairs(pieces) do
-                        if p.class == class and (not onlyClass or onlyClass == class) then
-                            rows[#rows + 1] = { id = p.id, piece = p, spec = R.PieceSpecs(p), names = {}, mineN = 0 }
-                        end
+    for _, id in ipairs(itemIds(v)) do
+        local mineN = R.MineCount(v, id)
+        rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, waits = v.pending and v.pending[id] ~= nil and GetTime() - v.pending[id].t >= WAITS,
+            open = v.open and not v.locked, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
+            hard = v.hard and v.hard[id] and true or nil, kind = R.KindText(id),
+            fits = (mineN > 0 or chosen.kind == "mine") and 1 or fits(id) }
+        local pieces = R.Pieces(id)
+        if #pieces > 0 then
+            local row = rows[#rows]
+            row.token, row.unfolded = true, unfolded[id] or nil
+            for _, class in ipairs(unfolded[id] and CLASSES or {}) do
+                for _, p in ipairs(pieces) do
+                    if p.class == class and (not onlyClass or onlyClass == class or fits(id) == 3) then
+                        rows[#rows + 1] = { id = p.id, piece = p, spec = R.PieceSpecs(p), names = {}, mineN = 0, fits = row.fits }
                     end
                 end
             end
@@ -577,9 +559,7 @@ local function refresh()
         elseif chosen.kind == "all" then
             emptyText = L["Noch hat niemand reserviert."]
         elseif chosen.kind == "search" then
-            emptyText = onlyClass and L["Nichts gefunden für diese Klasse."] or L["Nichts gefunden."]
-        elseif onlyClass and #shownIds(v) > 0 then
-            emptyText = L["Hier ist nichts für diese Klasse dabei."]
+            emptyText = L["Nichts gefunden."]
         else
             emptyText = L["Für diesen Boss kennt Amisia keine Beute. Ein Item-Link in der Suche geht auch."]
         end
@@ -701,12 +681,12 @@ local function build()
     F.own.edges = W.Border(F.own, 1, 1, 1, 1)
     F.own:SetScript("OnClick", function() setClass(not onlyClass and ownClass() or nil) end)
     W.Tooltip(F.own, L["Klasse"], function()
-        return onlyClass and L["Klick: wieder alle Klassen."] or L["Klick: nur, was für deine Klasse ist. Amisia merkt es sich."]
+        return onlyClass and L["Klick: wieder alle Klassen."] or L["Klick: was für deine Klasse ist, nach oben, der Rest abgedunkelt. Amisia merkt es sich."]
     end)
     if AmisiaDB.settings and AmisiaDB.settings.srOwnClass == true then onlyClass = onlyClass or ownClass() end
     F.filter = W.FramedLink(F, filterText(), filterMenu)
     F.filter:SetPoint("LEFT", F.own, "RIGHT", T.CHIP_GAP, 0)
-    W.Tooltip(F.filter, L["Klasse"], L["Zeigt nur, was die Klasse tragen und brauchen kann, und die Set-Marken für sie. Rezepte und Anderes bleiben für alle. Deine eigenen SRs stehen immer da."])
+    W.Tooltip(F.filter, L["Klasse"], L["Was die Klasse tragen und brauchen kann, steht oben, dazu ihre Set-Marken. Der Rest steht abgedunkelt darunter und bleibt reservierbar. Rezepte und Anderes sind für alle."])
 
     F.cats = W.List(F, S.CAT_ROWS, S.CAT_ROW_H, buildCat, fillCat)
     F.cats:SetPoint("TOPLEFT", pad, S.CAT_Y)

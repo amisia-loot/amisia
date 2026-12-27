@@ -119,16 +119,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 ### F-389 SR-Fenster: eigene Klasse mit einem Klick
 - Version: -
 - Status: geplant
-- Prüfung: Wenn du im SR-Fenster auf das Klassensymbol über der Liste klickst, dann bleibt nur, was für deine Klasse ist; ein weiterer Klick zeigt wieder alles.
+- Prüfung: Wenn du im SR-Fenster auf das Klassensymbol über der Liste klickst, dann steht oben, was für deine Klasse ist, und der Rest abgedunkelt darunter; ein weiterer Klick hebt das auf.
 - Prüfung: Wenn du danach `/reload` machst, dann ist der Filter für deine Klasse noch an (auch auf einem anderen Charakter für dessen Klasse).
-- Prüfung: Wenn deine Klasse leichtere Rüstung tragen könnte, dann steht am Ende "Leichtere Rüstung (3)"; ein Klick klappt sie auf.
+- Prüfung: Wenn du mit der Maus über ein abgedunkeltes Item fährst, dann steht es normal hell da, und "Reservieren" geht auch dort.
 - Notiz: DECISIONS D-296. Noch in keinem Release.
 
 ### F-388 SR-Fenster: Items sortiert und benannt
 - Version: -
 - Status: geplant
 - Prüfung: Wenn du im SR-Fenster einen Boss wählst, dann stehen zuerst Set-Marken, dann Waffen, Rüstung von Kopf bis Fuß, Umhänge und Schmuck, und unter dem Namen steht z. B. "Kopf, Platte".
-- Prüfung: Wenn du als Klasse Krieger wählst, dann steht Platte vor Kette und Leder; bei Magier stehen keine Heilerteile, bei Schurke keine Tankteile.
+- Prüfung: Wenn du als Klasse Krieger wählst, dann steht Platte vor Kette und Leder; bei Magier sind Heilerteile abgedunkelt, bei Schurke Tankteile.
 - Notiz: Wunsch des Nutzers im Sprachanruf 2026-12-27 ("richtig ordentlich und sauber"). DECISIONS D-296. Noch in keinem Release.
 
 ### F-387 Set-Marken im SR-Fenster aufklappen
@@ -142,7 +142,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 ### F-386 SRs: Klassenfilter im Fenster, Suche auf der Seite
 - Version: -
 - Status: geplant
-- Prüfung: Wenn du im SR-Fenster einen Boss wählst und auf "Klasse: alle" klickst, dann kannst du deine Klasse wählen, und es bleiben nur Items, die sie tragen kann, und ihre Set-Marken.
+- Prüfung: Wenn du im SR-Fenster einen Boss wählst und auf "Klasse: alle" klickst, dann kannst du deine Klasse wählen, und oben stehen die Items, die sie tragen und brauchen kann, und ihre Set-Marken.
 - Prüfung: Wenn du auf der Seite Soft-Reserves oben rechts ein Item, einen Namen oder eine Klasse eintippst, dann bleiben nur die passenden Zeilen, unter "Items" wie unter "Raider".
 - Notiz: Wunsch aus der Gilde (Rückmeldung 2026-12-27). Gebaut am 2026-12-27, noch in keinem Release. Die Suche nach einem Item gab es im SR-Fenster schon.
 

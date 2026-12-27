@@ -348,23 +348,34 @@ local _, OWN = UnitClass("player")
 menu[2][2]()
 local lighter = 0
 for _, id in ipairs(loot.bosses[1].items) do if R.ForClass(id, OWN) and R.IsLighter(id, OWN) then lighter = lighter + 1 end end
-assert(lighter > 0 and #F.items.items == count(OWN) - lighter + 1 and has(F.filter:GetText(), "Klasse: "), "the own class: " .. #F.items.items)
-assert(F.cats.items[4].count == count(OWN) - lighter, "the boss counts its own armour")
--- F-389: the lighter armour under one line at the end; a click folds it out and in
+assert(lighter > 0 and #F.items.items == total and has(F.filter:GetText(), "Klasse: "), "nothing is hidden: " .. #F.items.items)
+assert(F.cats.items[4].count == count(OWN) - lighter, "the boss counts what is for the class, without lighter armour")
+-- F-389: first what is for the class, then its lighter armour, then the rest; the last two dimmed, all of it to reserve
 F.items:Fit(40)
-local lr
-for _, x in ipairs(F.items.rows) do if x:IsShown() and x.item.lighter then lr = x end end
-assert(lr and has(lr.name:GetText(), ("Leichtere Rüstung (%d)"):format(lighter)) and lr.fold:IsShown() and not lr.act:IsShown() and not lr.icon:IsShown())
-lr:Click()
-assert(#F.items.items == count(OWN) + 1, "folded out")
-lr:Click()
-assert(#F.items.items == count(OWN) - lighter + 1, "and in")
+local dims, steps = NS.Theme.SRROUND.DIM, {}
+for _, x in ipairs(F.items.rows) do
+    if x:IsShown() and x.item then
+        steps[#steps + 1] = x.item.fits
+        assert(math.abs(x:GetAlpha() - dims[x.item.fits]) < 0.001 and x.act:IsShown(), "dimmed by its step")
+        assert(#steps == 1 or steps[#steps] >= steps[#steps - 1], "in this order")
+    end
+end
+local per = { 0, 0, 0 }
+for _, x in ipairs(steps) do per[x] = per[x] + 1 end
+assert(per[1] == count(OWN) - lighter and per[2] == lighter and per[3] == total - count(OWN) and per[3] > 0, table.concat(per, " "))
+local far = F.items.rows[total]
+far.scripts.OnEnter(far)
+assert(far:GetAlpha() == 1, "in full under the mouse")
+far.scripts.OnLeave(far)
+assert(math.abs(far:GetAlpha() - dims[3]) < 0.001)
+far.act:Click()
+for _, x in ipairs(F.items.rows) do if x:IsShown() and x.item.mineN > 0 then assert(x:GetAlpha() == 1, "an own SR is never dimmed") x.act:Click() end end
 -- the class icon: one click off, one click on; the own class is kept, another class not
 assert(AmisiaDB.settings.srOwnClass == true, "kept")
 F.own:Click()
 assert(has(F.filter:GetText(), "alle") and #F.items.items == total and AmisiaDB.settings.srOwnClass == nil, "off")
 F.own:Click()
-assert(AmisiaDB.settings.srOwnClass == true and #F.items.items == count(OWN) - lighter + 1, "on")
+assert(AmisiaDB.settings.srOwnClass == true and F.items.items[total].fits == 3, "on")
 F.search:SetText("|cffa335ee|Hitem:900001::::::::60:::::|h[Kette des Frostes]|h|r")
 F.search:GetScript("OnEnterPressed")(F.search)
 assert(#F.items.items == 1, "a linked item shows whatever the class")
@@ -404,7 +415,8 @@ NS.W.Menu = keep
 for _, e in ipairs(menu) do if has(e[1], "WARRIOR") or has(e[1], "Krieger") then e[2]() end end
 local other = 0
 for _, e in ipairs(F.items.items) do if e.piece and e.piece.class ~= "WARRIOR" then other = other + 1 end end
-assert(other == 0 and tokenRow(279036) and not tokenRow(279034), "the filter: only his token and pieces")
+assert(other == 0 and tokenRow(279036):GetAlpha() == 1 and tokenRow(279034):GetAlpha() < 0.5, "the filter: his token and pieces, the others dimmed")
+assert(F.items.items[1].id == 279036, "his token first")
 menu[1][2]()
 tokenRow(279036):Click()
 assert(#F.items.items == shown, "a click on the row folds it again")

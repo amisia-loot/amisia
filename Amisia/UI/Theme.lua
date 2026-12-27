@@ -751,6 +751,7 @@ T.SRIMPORT = {
 T.SRROUND = {
     W = 680, H = 560, STATE_Y = -30, TEXT_H = 26,
     LEFT_W = 200, SEARCH_Y = -58, CAT_Y = -86, CAT_ROWS = 18, CAT_ROW_H = 22, CAT_PAD = 8,
+    DIM = { 1, 0.7, 0.35 },   -- a row's alpha with the class filter: for the class, its lighter armour, not for it (F-389)
     FOLD = 16, FOLD_STEP = 20, PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up",   -- a set token's pieces (F-387)
     ITEM_X = 220, ITEM_Y = -86, FILTER_Y = -58, ITEM_ROWS = 12, ITEM_ROW_H = 34, ICON = 26, ICON_X = 4, NAME_X = 36, WHO_Y = -18,
     ACT_W = 104, BACK_W = 64, RESULT_Y = 38, BUTTON_Y = 10, HINT_LINE_Y = 14,
