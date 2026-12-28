@@ -95,6 +95,7 @@ perf     Amisia's measurements of its own CPU time (/amisia leistung in the game
 The tests need lupa: without it in this Python, the build starts again in ~/.venvs/amisia.
 """
 import argparse
+import contextlib
 import os
 import re
 import shutil
@@ -102,6 +103,11 @@ import subprocess
 import sys
 import time
 import zipfile
+
+try:
+    import fcntl
+except ImportError:     # Windows: no lock there
+    fcntl = None
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
@@ -610,7 +616,46 @@ def run_long(quick, long_, timed, report, out=None):
 CHECK_JOBS = 3
 
 
+# Only one check at a time on the machine (D-301): a release and the timer's data run checked side by side on
+# 2026-12-28, six long steps of several GB each, and the N100 (16 GB) froze. The system frees the lock when its
+# process ends, however it ends.
+CHECK_LOCK = os.path.expanduser('~/.cache/amisia-check.lock')
+CHECK_LOCK_ENV = 'AMISIA_CHECK_LOCK_HELD'
+
+
+@contextlib.contextmanager
+def one_check(path=None, out=None):
+    """Holds the machine's check lock; waits, and says so once, while another check holds it. A check started from
+    within one (the mark in the environment) does not wait; without fcntl (Windows) there is no lock."""
+    if fcntl is None or os.environ.get(CHECK_LOCK_ENV):
+        yield
+        return
+    path = path or CHECK_LOCK
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'a+', encoding='utf-8') as fh:
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            fh.seek(0)
+            (out or say)(f'... waiting: another check is running ({fh.read().strip() or "unknown"})')
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        fh.seek(0)
+        fh.truncate()
+        fh.write(f'pid {os.getpid()} in {ROOT}\n')
+        fh.flush()
+        os.environ[CHECK_LOCK_ENV] = '1'
+        try:
+            yield
+        finally:
+            os.environ.pop(CHECK_LOCK_ENV, None)
+
+
 def cmd_check(args=None):
+    with one_check():
+        return run_check()
+
+
+def run_check():
     py = sys.executable
     node, env = node_env()
     results = []

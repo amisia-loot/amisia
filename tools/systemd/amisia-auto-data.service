@@ -8,4 +8,9 @@ Type=oneshot
 WorkingDirectory=%h/addons/Amisia
 ExecStart=/usr/bin/python3 %h/addons/Amisia/tools/auto_data.py
 Nice=10
-TimeoutStartSec=45min
+# it may wait for another check first (D-301)
+TimeoutStartSec=90min
+# one check needs about 13 GB (measured 2026-12-29): beyond this a step of the run dies, not the machine (D-301)
+MemoryMax=12G
+MemorySwapMax=4G
+OOMPolicy=continue

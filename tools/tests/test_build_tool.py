@@ -416,3 +416,74 @@ def test_check_stops_before_the_long_steps_after_a_quick_failure():
                    lambda name, status, detail, took: seen.append((name, status)), out=lambda msg: None)
     assert ran == [], 'the long step never ran'
     assert seen == [('q1', 'FAIL'), ('q2', 'ok'), ('a', 'skip')], 'every quick step still reports, the long one as skipped'
+
+
+# ---------------------------------------------------------------- one check at a time on the machine (D-301)
+HOLD = """import sys, time
+sys.path.insert(0, sys.argv[1])
+import build
+with build.one_check(sys.argv[2]):
+    print('in', flush=True)
+    time.sleep(float(sys.argv[3]))
+"""
+
+
+def _holder(path, seconds):
+    pytest.importorskip('fcntl')
+    env = {k: v for k, v in os.environ.items() if k != build.CHECK_LOCK_ENV}
+    p = subprocess.Popen([sys.executable, '-c', HOLD, TOOLS, path, str(seconds)], stdout=subprocess.PIPE, text=True, env=env)
+    assert p.stdout.readline().strip() == 'in'
+    return p
+
+
+def test_a_second_check_waits_for_the_first(tmp_path, monkeypatch):
+    import time
+    monkeypatch.delenv(build.CHECK_LOCK_ENV, raising=False)
+    path = str(tmp_path / 'check.lock')
+    p = _holder(path, 1.5)
+    said, t0 = [], time.time()
+    with build.one_check(path, out=said.append):
+        waited = time.time() - t0
+        assert os.environ[build.CHECK_LOCK_ENV] == '1', 'a check started by this one does not wait for it'
+    p.wait()
+    assert waited > 0.5
+    assert len(said) == 1 and str(p.pid) in said[0], 'it says once which check it waits for'
+    assert build.CHECK_LOCK_ENV not in os.environ
+
+
+def test_a_killed_check_frees_the_lock(tmp_path, monkeypatch):
+    monkeypatch.delenv(build.CHECK_LOCK_ENV, raising=False)
+    path = str(tmp_path / 'check.lock')
+    p = _holder(path, 60)
+    p.kill()
+    p.wait()
+    said = []
+    with build.one_check(path, out=said.append):
+        pass
+    assert said == []
+
+
+def test_a_check_inside_a_check_does_not_wait(tmp_path, monkeypatch):
+    monkeypatch.delenv(build.CHECK_LOCK_ENV, raising=False)
+    path = str(tmp_path / 'check.lock')
+    said = []
+    with build.one_check(path, out=said.append):
+        with build.one_check(path, out=said.append):
+            pass
+        assert os.environ[build.CHECK_LOCK_ENV] == '1', 'the inner one leaves the mark of the outer one'
+    assert said == []
+
+
+def test_the_check_runs_under_the_lock(monkeypatch):
+    import contextlib
+    order = []
+
+    @contextlib.contextmanager
+    def lock(*a, **kw):
+        order.append('lock')
+        yield
+        order.append('free')
+    monkeypatch.setattr(build, 'one_check', lock)
+    monkeypatch.setattr(build, 'run_check', lambda: order.append('check') or 0)
+    assert build.cmd_check() == 0
+    assert order == ['lock', 'check', 'free']

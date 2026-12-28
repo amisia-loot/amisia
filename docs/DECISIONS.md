@@ -8301,3 +8301,15 @@ dort), "Dreamless Sky Epaulets" zu Nythus the Dreambound. Zwei unabhängige Quel
 **Grund:** Ein kleines Werkzeug für das, was man täglich braucht; alles, was Werte im Kampf vergleichen müsste, ginge auf Forever ohnehin nicht.
 **Folge:** Änderungen an einer laufenden Anzeige gelten erst nach dem Kampf, neue Anzeigen sofort. Bisher nur gegen einen nachgebauten Behälter geprüft, nicht im Spiel.
 **Durchgesetzt durch:** `tests/test_auras.lua`, `tests/test_auras_page.lua`, `tests/test_without_auras.lua`, `tools/tests/test_build_auras.py`, `tools/tests/test_module_deps.py::test_the_characters_are_on_from_the_start`.
+
+## D-301 Nur eine Gesamtprüfung gleichzeitig, der Datenlauf mit Speichergrenze
+
+**Datum:** 2026-12-29
+**Entscheidung:** (Nutzer: "Erst absichern".) `build.py check` hält eine Sperre für den ganzen Rechner (`~/.cache/amisia-check.lock`); eine zweite Prüfung, egal ob
+aus einem Release, einer Sitzung oder dem Datenlauf, sagt, auf wen sie wartet, und beginnt danach. Das System löst die Sperre mit dem Ende des Prozesses, auch nach
+einem Absturz. Der Dienst `amisia-auto-data` darf höchstens 12 GB Arbeitsspeicher und 4 GB Auslagerung nehmen und hat 90 statt 45 Minuten Zeit, weil er warten kann.
+**Grund:** Am 2026-12-28 fror der N100 um 23:45 ein, nachdem 25 Sekunden auseinander ein Release und der Datenlauf ihre Prüfung begonnen hatten. Eine Prüfung allein
+braucht rund 13 GB (gemessen 2026-12-29), der Rechner hat 16. Das Kernel-Protokoll wurde nicht gelesen; die Ursache ist aus Zeiten und Messung geschlossen.
+**Folge:** Ein Release kann eine Prüfung lang warten (etwa 18 Minuten). Direkt gestartete `tests/run.py` und `tools/ui_layout.py` nehmen die Sperre nicht; wer sie neben
+einer Prüfung startet, muss auf den Speicher achten. Unter Windows gibt es keine Sperre.
+**Durchgesetzt durch:** `tools/tests/test_build_tool.py::test_a_second_check_waits_for_the_first`, `tools/tests/test_build_tool.py::test_the_check_runs_under_the_lock`.
