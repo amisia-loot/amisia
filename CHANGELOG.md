@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.175.1](https://github.com/amisia-loot/amisia/releases/tag/v2.175.1) (2026-12-28)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.175.0...v2.175.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - fix(data): raid loot stands at the right boss, and four missing items are there (F-390)
 
     Compared with the newest raid loot tables: a cloak and a ring of Hyjal Summit belong to the Time-Lost Battalion, a pair of shoulders to Nythus the Dreambound. Umbrinoth has three more items and Sonya Darkhallow one. The weapons of the quests that start with a boss's drop name their quest.

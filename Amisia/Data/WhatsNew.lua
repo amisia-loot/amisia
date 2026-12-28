@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.175.0",
+version="2.175.1",
 versions={
+{"2.175.1",{
+{"F-390","Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt","Raid loot stands at the right boss, and four missing items are there","forever"},
+}},
 {"2.175.0",{
 {"F-381","Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag","Guild orders name who can craft them, and the chat line opens them","professions"},
 {"F-382","Gildenaufträge kommen an, auch wenn der Auftraggeber offline ist","Guild orders reach you while the one who ordered is offline","professions"},
@@ -29,12 +32,6 @@ versions={
 }},
 {"2.172.0",{
 {"F-377","Günstigster Weg mit echten Preisen, Reserve und Einkaufstour","The way to the next rank uses real auction house prices, and a shopping tour leads you to everything it needs","professions"},
-}},
-{"2.171.0",{
-{"F-374","Berufe einfacher: weniger Reiter, eigene Berufe zuerst, Knopf \"Leveln\"","The professions tab is simpler, with a button \"Level up\" at your own professions","professions"},
-{"F-376","Levelfenster neben dem Berufsfenster","A small window beside the profession window shows your next step","professions"},
-{"F-373","Gildenaufträge: Skillpunkte zeigen, mehrere auf einmal stellen","Guild orders help you level, and the crafting list can be ordered at once","professions"},
-{"F-375","Berufe: Fehler aus der Durchsicht vom 2026-12-25","What a review of the whole module found","professions"},
 }},
 },
 }
