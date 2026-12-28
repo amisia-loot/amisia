@@ -5,6 +5,14 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(quests): quest givers in Stormwind and Mulgore stand where they stand in Forever (F-391)
+
+    Forever drew the maps of these zones anew. 41 characters still had their place from the Classic map, in Stormwind up to a fifth of the map away. Pins, routes and the quest pages show the right place now.
+
+- fix(quests): Amisia knows the Skyborne (F-391)
+
+    Quests for the Skyborne alone no longer show up for other races, and a Skyborne character no longer gets quests only another race can take. Quests with a list of races that names the Skyborne show that list, such as the shaman quests of the Horde.
+
 ## [v2.175.2](https://github.com/amisia-loot/amisia/releases/tag/v2.175.2) (2026-12-28)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.175.1...v2.175.2) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

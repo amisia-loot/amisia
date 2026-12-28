@@ -297,10 +297,10 @@ env.appendAllGroups = function(...)
 end
 
 local MAPS = {}
-local RACE = { HUMAN = 1, ORC = 2, DWARF = 3, NIGHTELF = 4, UNDEAD = 5, SCOURGE = 5, TAUREN = 6, GNOME = 7, TROLL = 8 }
-local ALLIANCE = { [1] = true, [3] = true, [4] = true, [7] = true }
--- races without a known race id (Forever's Skyborne): their faction only
-local SIDE = { SKYBORNE_ALLIANCE = "A", SKYBORNE_HORDE = "H" }
+local RACE = { HUMAN = 1, ORC = 2, DWARF = 3, NIGHTELF = 4, UNDEAD = 5, SCOURGE = 5, TAUREN = 6, GNOME = 7, TROLL = 8,
+               -- Forever's Skyborne: Amisia's own numbers (F-391), the client's race ids are 95 and 96: too high for a mask
+               SKYBORNE_ALLIANCE = 9, SKYBORNE_HORDE = 10 }
+local ALLIANCE = { [1] = true, [3] = true, [4] = true, [7] = true, [9] = true }
 local CLASS = { WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5, SHAMAN = 7, MAGE = 8, WARLOCK = 9, DRUID = 11 }
 -- skill lines by the data's constant names (requireSkill)
 local SKILL = { ALCHEMY = 171, BLACKSMITHING = 164, COOKING = 185, ENCHANTING = 333, ENGINEERING = 202, FIRST_AID = 129,
@@ -308,7 +308,8 @@ local SKILL = { ALCHEMY = 171, BLACKSMITHING = 164, COOKING = 185, ENCHANTING = 
                 JEWELCRAFTING = 755, LOCKPICKING = 633, POISONS = 40,
                 -- a specialization counts as its profession (the client checks the specialization itself)
                 ARMORSMITH = 164, WEAPONSMITH = 164, GNOMISH_ENGINEERING = 202, GOBLIN_ENGINEERING = 202 }
-local ALL_ALLIANCE, ALL_HORDE = 1 + 4 + 8 + 64, 2 + 16 + 32 + 128
+local ALL_ALLIANCE, ALL_HORDE = 1 + 4 + 8 + 64, 2 + 16 + 32 + 128   -- without the Skyborne
+local SKY_ALLIANCE, SKY_HORDE = 2 ^ 8, 2 ^ 9
 
 local S = {}
 -- runs the map constants file; MAP for the data files (an unknown key gives nil, so its
@@ -386,14 +387,12 @@ end
 local function raceCode(v, inherited)
     if v == "A" or v == "H" then return v end
     -- one race without a list: races = SKYBORNE_ALLIANCE
-    if v ~= nil and (RACE[NAMED[v] or ""] or SIDE[NAMED[v] or ""]) then v = { v } end
+    if v ~= nil and RACE[NAMED[v] or ""] then v = { v } end
     if not plain(v) then return inherited end
     local a, h = false, false
     for _, r in ipairs(v) do
         local id = type(r) == "number" and r or RACE[NAMED[r] or ""]
-        local side = SIDE[NAMED[r] or ""]
-        if id then if ALLIANCE[id] then a = true else h = true end
-        elseif side == "A" then a = true elseif side == "H" then h = true end
+        if id then if ALLIANCE[id] then a = true else h = true end end
     end
     if a and not h then return "A" elseif h and not a then return "H" end
     return ""
@@ -402,17 +401,19 @@ end
 -- mask where the thing names none.
 local function raceMask(v, inherited)
     if v == "A" or v == "H" then return 0 end
-    if v ~= nil and (RACE[NAMED[v] or ""] or SIDE[NAMED[v] or ""]) then v = { v } end
+    if v ~= nil and RACE[NAMED[v] or ""] then v = { v } end
     if not plain(v) then return inherited or 0 end
     local mask, seen = 0, {}
     for _, r in ipairs(v) do
         local id = type(r) == "number" and r or RACE[NAMED[r] or ""]
-        -- a race without an id (Skyborne) cannot be named in the mask: rather any race of the faction
-        -- than one shut out
-        if not id and SIDE[NAMED[r] or ""] then return 0 end
         if id and not seen[id] then seen[id] = true; mask = mask + 2 ^ (id - 1) end
     end
-    if mask == ALL_ALLIANCE or mask == ALL_HORDE or mask == ALL_ALLIANCE + ALL_HORDE then return 0 end
+    -- all the old races of a faction are the whole faction, with or without its Skyborne: rather one race too many
+    -- than one shut out
+    local old = mask
+    if seen[9] then old = old - SKY_ALLIANCE end
+    if seen[10] then old = old - SKY_HORDE end
+    if old == ALL_ALLIANCE or old == ALL_HORDE or old == ALL_ALLIANCE + ALL_HORDE then return 0 end
     return mask
 end
 local function skillOf(v)
@@ -1045,6 +1046,16 @@ def read_itemdb(base, lua_S=None, db=None):
 
 
 def load(base=ATT_CACHE, items=True, wago=None, dirs=DATA_DIRS):
+    """read_download()'s neutral form; of the builds' own download with the places in percent of the Classic maps moved
+    to Forever's (questie_data.fix_old_maps, F-391)."""
+    db = read_download(base, items, wago, dirs)
+    if os.path.abspath(base) == os.path.abspath(ATT_CACHE):
+        import questie_data   # it imports this module too
+        questie_data.fix_old_maps(db)
+    return db
+
+
+def read_download(base=ATT_CACHE, items=True, wago=None, dirs=DATA_DIRS):
     """The neutral form of a download (see NEUTRAL in tools/README.md, section att_data.py):
 
     {'commit', 'files', 'errors': {file: text}, 'maps': {MAP constant: uiMapID},
@@ -1053,7 +1064,7 @@ def load(base=ATT_CACHE, items=True, wago=None, dirs=DATA_DIRS):
                      'startItem', 'inside', 'zone', 'inst', 'pre', 'sqreq' (how many of pre are needed:
                      0 all, else ATT's sourceQuestNumRequired), 'alt', 'rewards', 'recipes' (the
                      recipe spells it teaches itself: recipe() or r() in its groups), 'file', 'old',
-                     'races' (mask, bit race id - 1, 0 any of the faction), 'skill' (skill line or 0),
+                     'races' (mask, bit race id - 1, 9 and 10 the Skyborne, 0 any of the faction), 'skill' (skill line or 0),
                      'learnedAt' (the profession rank it asks, ATT's learnedAt, or 0),
                      'breadcrumb', 'repeatable', 'maps' (uiMapIDs the data names for the quest),
                      'startItems' (the items that start it), 'items' (the items it works with, F-173:

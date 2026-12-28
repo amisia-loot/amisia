@@ -579,8 +579,8 @@ the licence text ships in `Amisia/LICENSES/AllTheThings-MIT.txt`, approved by th
 - Two forms of the files are read (tests on both): the older one (`root(ROOTS.Instances, inst(63, {...}))`,
   `["zone-text-areaID"]`, bracketed keys) and the one since 2026-11-05 (`instanceroot(63, {...})`,
   `zoneTextAreaID`, plain keys, `maproot(MAP.X, {...})` naming one map, the race lists of class quests
-  such as `ALLIANCE_PALADINS` from `.config/constants/races.lua`, run before the data files). A race
-  without a race id (Skyborne) gives its faction and no race mask; a blacksmith or engineer
+  such as `ALLIANCE_PALADINS` from `.config/constants/races.lua`, run before the data files). The
+  Skyborne are the races 9 (Alliance) and 10 (Horde) of a mask (D-298); a blacksmith or engineer
   specialization (`ARMORSMITH`, `GNOMISH_ENGINEERING`, ...) counts as its profession. `qs` is the item
   that starts a quest; `qi`/`qis` are items it hands out (no start). A quest's `items` (F-173) are the items it
   works with: its own provider items, `qi`/`qis` and the provider items of its `objective(...)` entries (a

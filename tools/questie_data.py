@@ -465,6 +465,76 @@ def places(base=QUESTIE_CACHE, quests=(), npcs=(), objects=()):
     return out
 
 
+# Forever drew the maps of Mulgore and Stormwind (and of the Eastern Plaguelands) anew: uiMapID -> (AreaTable id, x scale,
+# x offset, y scale, y offset) from percent of the Classic map to percent of Forever's (QuestieDB's figures, from the
+# clients' map tables, 1.15.9.69722 -> 1.60.1.69893).
+OLD_MAPS = {1412: (215, 0.8348002, 7.0074531, 0.8349418, 13.1538733),
+            1423: (139, 0.8997578, -1.6464926, 0.9004359, -3.7790495),
+            1453: (1519, 0.7736792, 19.6804496, 0.7738269, 24.4332878)}
+SAME_PLACE = 1.5       # percent of the map: this near a spawn a point means it
+
+
+def npc_spawns(base=QUESTIE_CACHE):
+    """{npc id: [(AreaTable id, x, y), ...]} of QuestieDB's NPC file (0-100), {} without a download."""
+    path = os.path.join(base, *QUESTIE_PATH.split('/'), FILES['npc'])
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        db, err = run(fh.read(), os.path.basename(path))
+    if db is None:
+        raise SystemExit(f'{path}: {err}')
+    keys, data = _rows(db, 'npc')
+    if 'spawns' not in keys:
+        return {}
+    return {nid: _spawns(rec[keys['spawns']]) for nid, rec in data.items()
+            if isinstance(nid, int) and rec is not None and hasattr(rec, 'keys')}
+
+
+def fix_old_maps(db, base=QUESTIE_CACHE):
+    """AllTheThings (att_data's neutral form) still gives some places on the maps of OLD_MAPS in percent of the Classic
+    map (F-391). A point moves only with proof: QuestieDB has no spawn of that NPC near it, but one where the point lies
+    once converted. A right place the record has already makes the old one go. A quest's own places follow its givers.
+    In place; returns the ids of the NPCs whose points moved."""
+    spawns = npc_spawns(base)
+
+    def near(nids, area, x, y):
+        return any(a == area and (sx - x) ** 2 + (sy - y) ** 2 < SAME_PLACE ** 2
+                   for n in nids for a, sx, sy in spawns.get(n) or ())
+
+    def fixed(points, nids):
+        out, moved = [], []
+        for p in points:
+            m = OLD_MAPS.get(p[0])
+            if m:
+                x, y = p[1] / 100, p[2] / 100
+                nx, ny = x * m[1] + m[2], y * m[3] + m[4]
+                if not near(nids, m[0], x, y) and near(nids, m[0], nx, ny):
+                    moved.append((p[0], round(nx * 100), round(ny * 100)))
+                    continue
+            out.append(p)
+        for p in moved:
+            if not any(o[0] == p[0] and (o[1] - p[1]) ** 2 + (o[2] - p[2]) ** 2 < (SAME_PLACE * 100) ** 2 for o in out):
+                out.append(p)
+        return out, bool(moved)
+
+    if not spawns:
+        return set()
+    npcs, quests = set(), 0
+    for nid, rec in db['npcs'].items():
+        pts, moved = fixed(rec.get('points') or [], [nid])
+        if moved:
+            rec['points'] = pts
+            npcs.add(nid)
+    for rec in db['quests'].values():
+        pts, moved = fixed(rec.get('points') or [], rec.get('givers') or [])
+        if moved:
+            rec['points'] = pts
+            quests += 1
+    if npcs or quests:
+        log(f'places on the Classic maps moved to the Forever maps: {len(npcs)} NPCs, {quests} quests (F-391)')
+    return npcs
+
+
 MAX_DROPPERS = 4       # the NPCs named for an item a quest asks for (F-349)
 MAX_DROP_OBJECTS = 2   # the objects (chests, plants) named for it
 

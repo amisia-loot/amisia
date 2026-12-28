@@ -8260,3 +8260,15 @@ Ergänzt D-277.
 **Grund:** Drei Items aus Hyjal standen nach AllTheThings beim falschen Boss: "Phantom Commander Cloak" und "Basaltus' Seal" gehören zum Time-Lost Battalion (ein eigener Kill zeigt den Umhang
 dort), "Dreamless Sky Epaulets" zu Nythus the Dreambound. Zwei unabhängige Quellen sagen es übereinstimmend.
 **Durchgesetzt durch:** `tools/tests/test_open_raidloot.py`.
+
+## D-298 Alte Kartenpunkte wandern nur mit Beweis, Himmelsgeborene sind die Völker 9 und 10
+
+**Datum:** 2026-12-28
+**Entscheidung:** (F-391; Nutzer: "Ja, korrigieren".)
+- **Karten:** Forever hat die Karten von Mulgore, Sturmwind und den Östlichen Pestländern neu geschnitten; AllTheThings nennt manche Orte noch in Prozent der Classic-Karte. `questie_data.fix_old_maps` rechnet einen Punkt nur um,
+  wenn QuestieDB dort keinen Standort des NPCs kennt, am umgerechneten Ort aber schon (je 1,5 Prozent der Karte). Steht der richtige Ort schon dabei, fällt der alte weg. Ohne Vergleich bleibt der Punkt, wie er ist.
+  Das geschieht in `att_data.load` für den eigenen Download, also für alle Bauskripte gleich; die Testdaten bleiben unberührt.
+- **Völker:** Die Himmelsgeborenen haben im Client die IDs 95 (Allianz) und 96 (Horde). Als Bit einer Maske verlöre eine Lua-Zahl dabei die kleinen Bits, darum zählt Amisia sie als 9 und 10. AllTheThings nennt sie in seinen Listen ausdrücklich;
+  bisher fiel eine solche Liste ganz weg. Alle alten Völker einer Seite gelten weiter als die ganze Fraktion, mit oder ohne Himmelsgeborene: lieber ein Volk zu viel als eins ausgesperrt.
+**Folge:** Eine Quest, deren Liste die Himmelsgeborenen nicht nennt, gilt für sie als fremd.
+**Durchgesetzt durch:** `tools/tests/test_questie_data.py::test_points_of_the_old_maps_move_to_the_forever_maps`, `tools/tests/test_att_data.py::test_race_lists_specializations_start_items_and_objects`, `tests/test_quest_opts.lua`.

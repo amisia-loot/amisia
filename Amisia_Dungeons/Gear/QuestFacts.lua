@@ -11,8 +11,12 @@ local QF = {}
 ns.QuestFacts = QF
 
 -- German keys, shown through L
-QF.RACE_NAMES = { N_("Mensch"), N_("Orc"), N_("Zwerg"), N_("Nachtelf"), N_("Untoter"), N_("Tauren"), N_("Gnom"), N_("Troll") }
+QF.RACE_NAMES = { N_("Mensch"), N_("Orc"), N_("Zwerg"), N_("Nachtelf"), N_("Untoter"), N_("Tauren"), N_("Gnom"), N_("Troll"),
+                  -- 9 and 10: the Skyborne of the Alliance and of the Horde (F-391)
+                  N_("Himmelsgeborener"), N_("Himmelsgeborener") }
 local RACE_IDS = { Human = 1, Orc = 2, Dwarf = 3, NightElf = 4, Scourge = 5, Undead = 5, Tauren = 6, Gnome = 7, Troll = 8 }
+-- the client's race ids of the Skyborne -> Amisia's: a mask with bit 95 would lose its low bits
+local SKYBORNE = { [95] = 9, [96] = 10 }
 QF.CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
 -- skill lines the data names (requireSkill) and their German names (the German client's skill line
 -- names match them; shown through L, the English client's names match the English text)
@@ -43,7 +47,7 @@ local function hasBit(mask, i) return math.floor(mask / 2 ^ (i - 1)) % 2 == 1 en
 function QF.RaceText(mask)
     local out = {}
     for i, name in ipairs(QF.RACE_NAMES) do
-        if hasBit(mask, i) then out[#out + 1] = L[name] end
+        if hasBit(mask, i) and out[#out] ~= L[name] then out[#out + 1] = L[name] end
     end
     return table.concat(out, "/")
 end
@@ -62,7 +66,7 @@ function QF.Skills()
     return out
 end
 
--- The own character: { level, faction ("A"/"H"), class, race (1-8 or nil), skills ({ [skill line] = rank } or nil) }; made once
+-- The own character: { level, faction ("A"/"H"), class, race (1-10 or nil), skills ({ [skill line] = rank } or nil) }; made once
 -- per state (QF.Bump: quest event, level, skill) and again when the client tells another level (PLAYER_LEVEL_UP may come
 -- while UnitLevel still says the old).
 local optsCache, gen, optsGen = nil, 0, nil
@@ -76,7 +80,7 @@ function ns.QuestOpts()
     if UnitRace then
         local _, file, id = UnitRace("player")
         id = tonumber(plain(id))
-        o.race = (id and id >= 1 and id <= 8) and id or RACE_IDS[plain(file) or ""]
+        o.race = (id and id >= 1 and id <= 8) and id or SKYBORNE[id or 0] or RACE_IDS[plain(file) or ""]
     end
     o.skills = QF.Skills()
     optsCache, optsGen = o, gen

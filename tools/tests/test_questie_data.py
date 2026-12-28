@@ -184,3 +184,30 @@ def test_quest_sides_by_races_and_givers(tmp_path, capsys):
     assert questie_data.quest_sides(str(tmp_path)) == {1: 'H', 2: 'A', 8: 'H'}
     assert questie_data.quest_sides(str(tmp_path / 'none')) == {}
     assert 'build.py questie' in capsys.readouterr().err
+
+
+def test_points_of_the_old_maps_move_to_the_forever_maps(monkeypatch):
+    """F-391: AllTheThings still gives some places in Stormwind and Mulgore in percent of the Classic map."""
+    spawns = {376: [(1519, 49.53, 44.6)], 466: [(1519, 69.17, 82.72)], 7: [(1519, 30.0, 30.0)], 8: [(12, 40.0, 40.0)]}
+    monkeypatch.setattr(questie_data, 'npc_spawns', lambda base=None: spawns)
+    db = {'npcs': {376: {'name': 'Laurena', 'points': [(1453, 3880, 2640)]},
+                   466: {'name': 'Marcus', 'points': [(1453, 6380, 7540), (1453, 6920, 8270)]},
+                   7: {'name': 'elsewhere', 'points': [(1453, 9000, 1000)]},
+                   8: {'name': 'other map', 'points': [(1429, 1000, 1000), (1453, 3880, 2640)]},
+                   9: {'name': 'unknown', 'points': [(1453, 3880, 2640)]}},
+          'quests': {1: {'givers': [376], 'points': [(1453, 3880, 2640)]}, 2: {'givers': [], 'points': [(1453, 3880, 2640)]}}}
+    moved = questie_data.fix_old_maps(db)
+    m, x, y = db['npcs'][376]['points'][0]
+    assert m == 1453 and abs(x - 4953) < 60 and abs(y - 4460) < 60, 'moved to where he stands in Forever'
+    assert db['npcs'][466]['points'] == [(1453, 6920, 8270)], 'the right place was there already: the old one goes'
+    assert db['npcs'][7]['points'] == [(1453, 9000, 1000)], 'neither place fits: left alone'
+    assert db['npcs'][8]['points'][1] == (1453, 3880, 2640) and db['npcs'][9]['points'] == [(1453, 3880, 2640)], 'nothing to compare with'
+    assert db['quests'][1]['points'] == [(m, x, y)], "the quest's own place follows its giver"
+    assert db['quests'][2]['points'] == [(1453, 3880, 2640)], 'no giver, no proof'
+    assert moved == {376, 466}
+    assert questie_data.fix_old_maps(db) == set(), 'a second run changes nothing'
+
+
+def test_no_download_moves_nothing(tmp_path):
+    db = {'npcs': {376: {'points': [(1453, 3880, 2640)]}}, 'quests': {}}
+    assert questie_data.fix_old_maps(db, str(tmp_path)) == set() and db['npcs'][376]['points'] == [(1453, 3880, 2640)]

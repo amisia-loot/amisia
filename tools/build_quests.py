@@ -352,7 +352,7 @@ def render(data, built):
         '-- Z: [uiMapID] = English zone name (the fallback; the client\'s own name wins).',
         '-- N: [NPC id] = "name;points", points "uiMapID:x:y" apart by spaces, x and y in hundredths of a percent.',
         '-- Q: [quest id] = "zone;name;minLevel;faction;classes;races;skill;giver;points;start;pre;alt;rewards;flags":',
-        '-- zone uiMapID (0 unknown); faction A, H or empty (both); classes and races as masks (bit id - 1, 0 all);',
+        '-- zone uiMapID (0 unknown); faction A, H or empty (both); classes and races as masks (bit id - 1, 0 all; races 9 and 10 the Skyborne);',
         '-- skill the skill line it needs (0 none); giver an NPC id of N (0 none); points the quest\'s own start where',
         '-- the giver\'s differ; start O outside, I inside a dungeon, X by an item, empty unknown; pre the quests to',
         '-- finish first (all of them, or as many as the flag N<n> says); alt the quests that exclude this one; rewards',

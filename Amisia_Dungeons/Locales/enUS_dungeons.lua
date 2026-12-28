@@ -453,6 +453,7 @@ L["Untoter"] = "Undead"
 L["Tauren"] = true
 L["Gnom"] = "Gnome"
 L["Troll"] = true
+L["Himmelsgeborener"] = "Skyborne"
 L["Schlossknacken"] = "Lockpicking"
 L["im Log"] = "in log"
 L["nur Horde"] = "Horde only"
