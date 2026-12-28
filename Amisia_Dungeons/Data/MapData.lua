@@ -3,6 +3,7 @@
 -- Client tables Map, UiMapAssignment, AreaTable (Blizzard game data): entrances, area ids. Learned entrances: tools/entrance_archive.json.
 -- Client table TaxiNodes (Blizzard game data): flight points, their side and place; the flight masters' names from AllTheThings.
 -- Own observations of the source collector (tools/quest_obs.json, tools/scan_archive.json): where a quest was taken or a mob looted, for what AllTheThings does not place.
+-- Places in Mulgore, Stormwind and the Eastern Plaguelands moved to Forever's maps with QuestieDB (GPL-3.0, see LICENSES/THIRD-PARTY.md; F-391).
 -- Docks by hand: tools/forever_transports.json.
 -- Timetables of the routes nobody measured yet, calculated, not measured: Shortest Path Forever (https://github.com/cjber/shortest-path-forever), GPL-3.0-or-later; see LICENSES/THIRD-PARTY.md.
 local _, ns = ...

@@ -1328,6 +1328,7 @@ def main(argv=None):
     if report['observed quests'] or report['observed npcs']:
         sources.append('Own observations of the source collector (tools/quest_obs.json, tools/scan_archive.json): '
                        'where a quest was taken or a mob looted, for what AllTheThings does not place.')
+    sources.append(att_data.MOVED_CREDIT)
     sources.append('Docks by hand: tools/forever_transports.json.' if nodes else
                    'Docks and the flight masters AllTheThings lacks by hand: tools/forever_transports.json.')
     if spf_source(R, RT):

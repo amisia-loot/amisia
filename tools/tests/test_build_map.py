@@ -381,7 +381,9 @@ def test_the_shipped_map_data_has_its_places():
     assert m.F is not None and m.T is not None and m.E is not None, 'MapData.lua carries F, T and E'
     head = text.split('local _, ns')[0]
     assert 'Client tables' in head and 'forever_transports.json' in head
-    assert 'GPL' not in re.sub(r'.*Shortest Path Forever.*', '', head), 'GPL data only the calculated timetables (F-268)'
+    assert att_data.MOVED_CREDIT in head, 'the places moved to the Forever maps name their source (F-391)'
+    assert 'GPL' not in re.sub(r'.*Shortest Path Forever.*', '', head).replace(att_data.MOVED_CREDIT, ''), \
+        'GPL data only the calculated timetables (F-268) and the places moved to the Forever maps (F-391, D-298)'
     assert len(build_map.seq(build_map.py(m.T))) >= 11 and len(build_map.seq(build_map.py(m.F))) >= 60, 'the docks by hand, the flight masters'
     assert 'TaxiNodes' in head, 'the flight points from the client table (F-171)'
     places = [f.get(6) for f in build_map.seq(build_map.py(m.F))]

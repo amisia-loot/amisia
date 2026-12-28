@@ -1045,6 +1045,11 @@ def read_itemdb(base, lua_S=None, db=None):
     return out
 
 
+# the credit of a generated file with places load() moved (D-298)
+MOVED_CREDIT = ("Places in Mulgore, Stormwind and the Eastern Plaguelands moved to Forever's maps with QuestieDB (GPL-3.0, "
+                "see LICENSES/THIRD-PARTY.md; F-391).")
+
+
 def load(base=ATT_CACHE, items=True, wago=None, dirs=DATA_DIRS):
     """read_download()'s neutral form; of the builds' own download with the places in percent of the Classic maps moved
     to Forever's (questie_data.fix_old_maps, F-391)."""

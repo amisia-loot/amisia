@@ -8268,6 +8268,7 @@ dort), "Dreamless Sky Epaulets" zu Nythus the Dreambound. Zwei unabhängige Quel
 - **Karten:** Forever hat die Karten von Mulgore, Sturmwind und den Östlichen Pestländern neu geschnitten; AllTheThings nennt manche Orte noch in Prozent der Classic-Karte. `questie_data.fix_old_maps` rechnet einen Punkt nur um,
   wenn QuestieDB dort keinen Standort des NPCs kennt, am umgerechneten Ort aber schon (je 1,5 Prozent der Karte). Steht der richtige Ort schon dabei, fällt der alte weg. Ohne Vergleich bleibt der Punkt, wie er ist.
   Das geschieht in `att_data.load` für den eigenen Download, also für alle Bauskripte gleich; die Testdaten bleiben unberührt.
+  `Data/MapData.lua` nennt QuestieDB darum jetzt im Kopf und in `LICENSES/THIRD-PARTY.md`.
 - **Völker:** Die Himmelsgeborenen haben im Client die IDs 95 (Allianz) und 96 (Horde). Als Bit einer Maske verlöre eine Lua-Zahl dabei die kleinen Bits, darum zählt Amisia sie als 9 und 10. AllTheThings nennt sie in seinen Listen ausdrücklich;
   bisher fiel eine solche Liste ganz weg. Alle alten Völker einer Seite gelten weiter als die ganze Fraktion, mit oder ohne Himmelsgeborene: lieber ein Volk zu viel als eins ausgesperrt.
 **Folge:** Eine Quest, deren Liste die Himmelsgeborenen nicht nennt, gilt für sie als fremd.

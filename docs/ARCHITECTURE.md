@@ -409,6 +409,7 @@ CMaNGOS classic-db, mangos-classic, MyBossSuite (build.py bossdb) -> ~/addons/_c
                                              + tools/boss_spells_hand.json -> Amisia_Dungeons/Data/BossSpellData.lua (F-352, D-256)
 QuestieDB (GPL-3.0, build.py questie)     -> ~/addons/_cache/questiedb -> tools/questie_data.py (sandbox) -> build_gear.py
                                              (questie_sources: only items no other source names) -> Data/GearData.lua (S, D-157)
+                                             -> att_data.py (fix_old_maps: places on the Classic maps, F-391, D-298) -> MapData, quest data
                                              -> build_quests.py, build_dungeonquests.py (quest_levels: quest and required
                                              levels; the game's first, then QuestieDB, then ATT) -> Data/QuestData.lua,
                                              Data/DungeonQuestData.lua (D-198)

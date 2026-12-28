@@ -117,8 +117,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-391 Quest-Positionen auf den neuen Karten, Quests der Himmelsgeborenen
-- Version: -
-- Status: geplant
+- Version: 2.175.3
+- Status: gebaut
 - Prüfung: Wenn du unter Quests in Mulgore "Dangers of the Windfury" oder "Poison Water" auswählst und den Wegpunkt setzt, dann führt er dich genau zum Questgeber im Dorf der Bluthufe.
 - Prüfung: Wenn du als Orc, Troll, Tauren oder Untoter nach "The Gift of Skysight" suchst, dann steht dort "nur Himmelsgeborener", und die Quest zählt nicht zu deinen möglichen.
 - Prüfung: Wenn du mit einem Himmelsgeborenen die Quests öffnest, dann stehen die Quests für Himmelsgeborene da, und die Druidenquests nur für Tauren oder Nachtelfen nicht.
