@@ -7,10 +7,10 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.175.1",
+version="2.175.2",
 versions={
-{"2.175.1",{
-{"F-390","Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt","Raid loot stands at the right boss, and four missing items are there","forever"},
+{"2.175.2",{
+{"F-390","Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt","The new raid items have their stats","forever"},
 }},
 {"2.175.0",{
 {"F-381","Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag","Guild orders name who can craft them, and the chat line opens them","professions"},
