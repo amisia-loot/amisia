@@ -107,9 +107,9 @@ local function to(id)
     error("no row for " .. id)
 end
 local shadow = to(280924)
-assert(plain(shadow.name:GetText()) == "Helm 280924" and plain(shadow.sub:GetText()) == "Priester · Schatten", plain(shadow.sub:GetText()))
+assert(plain(shadow.name:GetText()) == "Helm 280924" and plain(shadow.sub:GetText()) == "iLvl 141 · Priester · Schatten", plain(shadow.sub:GetText()))
 assert(not shadow.fold:IsShown() and shadow.indent == BV.PIECE_X)
-assert(plain(to(280877).sub:GetText()) == "Schurke")
+assert(plain(to(280877).sub:GetText()) == "iLvl 141 · Schurke", plain(to(280877).sub:GetText()))
 -- Shift links the token, it does not fold it; the right button opens the item's menu
 STUB.shift = true
 to(HELM):Click()
