@@ -1,4 +1,25 @@
 {
-  "_comment": "Spells of dungeon and raid bosses no open source knows (F-352, D-256), kept by hand: only what the user named from the game, each with its source note (who, when). Fields: npcs: {\"<NPC id>\": {\"name\": the boss, \"spells\": [spell ids of the WoW Forever client, the most important first], \"src\": \"user, YYYY-MM-DD\"}}. tools/build_boss_spells.py puts these before the sources' spells; a spell the client does not know is left out.",
-  "npcs": {}
+  "_comment": "Spells of dungeon and raid bosses no open source knows (F-352, D-256), kept by hand: what the user named from the game, or what the client's own spell texts say about the boss (F-392, D-299). Fields: npcs: {\"<NPC id>\": {\"name\": the boss, \"spells\": [spell ids of the WoW Forever client, the most important first], \"src\": \"user, YYYY-MM-DD\" or \"client <build>: the proof\"}}. Never from boss mods (BigWigs, LittleWigs, DBM: all rights reserved). tools/build_boss_spells.py puts these before the sources' spells; a spell the client does not know is left out.",
+  "npcs": {
+    "259906": {
+      "name": "Torment of the Sayaad (Ravus and Darlissa)",
+      "spells": [1292375],
+      "src": "client 1.60.1.71619: the aura of Primal Attraction says 'Drawn towards Ravus.'"
+    },
+    "259911": {
+      "name": "Del'lynar Songwood",
+      "spells": [1297966, 1295764, 1297898, 1295651, 1297904],
+      "src": "client 1.60.1.71619: each description names Del'lynar"
+    },
+    "259912": {
+      "name": "Sonya Darkhallow",
+      "spells": [1292989, 1305053, 1292396],
+      "src": "client 1.60.1.71619: each description says 'The Warden ... her'; Sonya drops Warden's Resolve and the Signet of Darkhallow (LootReserve)"
+    },
+    "259913": {
+      "name": "Umbrinoth",
+      "spells": [1296016, 1295704, 1295767, 1295984],
+      "src": "client 1.60.1.71619: Marks of the Legion and Nether Tear name Umbrinoth; Marks of the Legion marks for Doom and Chaos, which are Mark of Doom (its duration is read from 1295704) and Mark of Chaos"
+    }
+  }
 }

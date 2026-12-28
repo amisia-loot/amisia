@@ -6,8 +6,8 @@ the spell's icon. Names and descriptions come in the game from the client itself
 
 - --bossdb DIR (default ~/addons/_cache/bossdb): the spells per NPC from CMaNGOS classic-db, the ScriptDevAI scripts
   of mangos-classic and MyBossSuite's Warcraft Logs files (tools/boss_db.py; `build.py bossdb` downloads them).
-- tools/boss_spells_hand.json: spells of bosses no source knows, as the user names them from the game (each with its
-  source note); they go first.
+- tools/boss_spells_hand.json: spells of bosses no source knows, as the user names them from the game or as the client's
+  own spell texts name the boss (F-392, D-299; each with its source note); they go first.
 - --wago DIR: the client tables SpellName, SpellMisc, SpellEffect of WoW Forever (default: the newest copy of each,
   tools/client_tables.py). A spell the client does not know is left out (Forever changed it or dropped it).
 
@@ -221,7 +221,7 @@ def main(argv=None):
     spells = build(db, client, boss_npcs, kept)
     sources = list((db or {}).get('sources') or [])
     if kept:
-        sources.append('spells the user named from the game (tools/boss_spells_hand.json)')
+        sources.append('spells the client\'s own texts or the user name for a boss (tools/boss_spells_hand.json)')
     text = render(spells, time.strftime('%Y-%m-%d'), sources)
     old = None
     if os.path.exists(args.out):

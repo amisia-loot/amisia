@@ -3,7 +3,9 @@ casts in combat, spell lists, template spells), the ScriptDevAI scripts (the SPE
 script name the file registers), MyBossSuite (only its Warcraft Logs files), the choice of the five most important
 against the client's spell tables, the hand-kept file first, and the shipped file."""
 import gzip
+import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -218,3 +220,23 @@ def test_the_shipped_file():
     with open(os.path.join(ROOT, 'Amisia', 'LICENSES', 'THIRD-PARTY.md'), encoding='utf-8') as fh:
         third = fh.read()
     assert 'BossSpellData.lua' in third and 'MyBossSuite' in third and 'cmangos/classic-db' in third
+
+
+def test_the_hand_kept_spells_say_where_they_come_from():
+    with open(bb.HAND, encoding='utf-8') as fh:
+        npcs = json.load(fh)['npcs']
+    for npc, v in npcs.items():
+        assert v['name'] and re.match(r'user, \d{4}-\d\d-\d\d|client \d+\.\d+\.\d+\.\d+: .', v['src']), npc
+        assert not re.search(r'big ?wigs|little ?wigs|\bdbm\b', v['src'], re.I), 'no boss mods (D-256, D-299)'
+        assert 0 < len(v['spells']) == len(set(v['spells'])) <= bb.MAX_SPELLS, npc
+
+
+def test_every_barrow_deeps_boss_has_spells():
+    with open(bb.CLIENT, encoding='utf-8') as fh:
+        barrow = json.load(fh)['dungeons']['barrow']['npcs']
+    with open(modules.data_file('BossSpellData.lua'), encoding='utf-8') as fh:
+        d = lua_data.load(fh.read(), 'BossSpellData.lua').BOSS_SPELLS
+    assert len(barrow) == 9 and all(d.B[npc] for npc in barrow), 'F-392'
+    kept = bb.hand()
+    for npc in (259906, 259911, 259912, 259913):
+        assert [int(s.split(':')[0]) for s in d.B[npc].split()] == kept[npc]

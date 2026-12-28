@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(dungeons): abilities for the last four bosses of the Barrow Deeps (F-392)
+
+    Torment of the Sayaad, Del'lynar Songwood, Sonya Darkhallow and Umbrinoth now show their abilities in the dungeon journal, so every boss of the raid has some. Only what the game's own texts tie to the boss is listed, so a boss may have more.
+
 ## [v2.175.3](https://github.com/amisia-loot/amisia/releases/tag/v2.175.3) (2026-12-28)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.175.2...v2.175.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

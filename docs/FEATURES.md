@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-392 Fähigkeiten der letzten vier Bosse in den Tiefengrabhügeln
+- Version: 2.176.0
+- Status: gebaut
+- Prüfung: Wenn du unter Dungeons & Raids in den Tiefengrabhügeln Sonya Darkhallow aufklappst, dann stehen dort drei Fähigkeiten mit Symbol und einem Satz.
+- Prüfung: Wenn du dort Del'lynar Songwood, Umbrinoth und die Qual der Sayaad aufklappst, dann stehen bei jedem Fähigkeiten statt "Noch keine Fähigkeiten bekannt.", und kein Satz enthält Platzhalter wie "$s1".
+- Notiz: DECISIONS D-299. Nur, was die Texte des Clients dem Boss zuordnen: Del'lynar 5, Umbrinoth 4, Sonya 3, Qual der Sayaad 1. Weitere kann der Nutzer aus dem Spiel nennen.
+
 ### F-391 Quest-Positionen auf den neuen Karten, Quests der Himmelsgeborenen
 - Version: 2.175.3
 - Status: gebaut

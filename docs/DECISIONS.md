@@ -8273,3 +8273,14 @@ dort), "Dreamless Sky Epaulets" zu Nythus the Dreambound. Zwei unabhängige Quel
   bisher fiel eine solche Liste ganz weg. Alle alten Völker einer Seite gelten weiter als die ganze Fraktion, mit oder ohne Himmelsgeborene: lieber ein Volk zu viel als eins ausgesperrt.
 **Folge:** Eine Quest, deren Liste die Himmelsgeborenen nicht nennt, gilt für sie als fremd.
 **Durchgesetzt durch:** `tools/tests/test_questie_data.py::test_points_of_the_old_maps_move_to_the_forever_maps`, `tools/tests/test_att_data.py::test_race_lists_specializations_start_items_and_objects`, `tests/test_quest_opts.lua`.
+
+## D-299 Boss-Zauber auch aus den Texten des Clients, wenn sie den Boss nennen; Bossmods bleiben draußen
+
+**Datum:** 2026-12-28
+**Entscheidung:** (F-392; Nutzer: "ich will nur die wichtigesn fähigkeiten von den bossen in barrow deeps", "mach die die fehlen noch".) Ergänzt D-256.
+- **Neue Quelle:** `tools/boss_spells_hand.json` nimmt neben dem, was der Nutzer meldet, auch Zauber auf, die der Client selbst dem Boss zuordnet: Beschreibung oder Aura nennt ihn beim Namen, oder ein solcher Text verweist auf den Zauber. `src` nennt Build und Beleg.
+- **Sonya Darkhallow:** Ihre Zauber sagen nur "The Warden". Dass sie das ist, folgt aus ihrer Beute ("Entschlossenheit der Wächterin", "Siegelring der Darkhallows").
+- **Nicht:** BigWigs und LittleWigs, auch nicht deren Zaubernummern: BigWigs_Forever steht unter "All Rights Reserved". Die Module wurden am 2026-12-28 auf Wunsch des Nutzers angesehen; was nur dort steht (etwa Passion Nova, Infernal Slash, Shadow Strike), fehlt darum.
+**Grund:** Für diese vier Bosse hat keine offene Quelle Daten (MyBossSuite: "Aucun log disponible").
+**Folge:** 204 von 268 Bossen mit Zaubern, die Tiefengrabhügel 9 von 9. Neun Bosse der Forever-Dungeons ließen sich ebenso belegen; der Nutzer wollte vorerst nur die Tiefengrabhügel.
+**Durchgesetzt durch:** `tools/tests/test_build_boss_spells.py` (test_the_hand_kept_spells_say_where_they_come_from, test_every_barrow_deeps_boss_has_spells).
