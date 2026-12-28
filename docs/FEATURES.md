@@ -117,12 +117,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-390 Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt
-- Version: 2.175.1
+- Version: 2.175.2
 - Status: gebaut
 - Prüfung: Wenn du unter Dungeons & Raids > Raids bei Hyjal Summit das Time-Lost Battalion öffnest, dann stehen dort "Umhang des Phantomkommandanten" und "Basaltus' Siegel", und bei Council of Thorns nicht mehr.
 - Prüfung: Wenn du dort Nythus the Dreambound öffnest, dann stehen dort "Traumlose Schulterklappen des Himmels", und bei Gharalis nicht mehr.
 - Prüfung: Wenn du bei Barrow Deeps Umbrinoth öffnest, dann stehen drei Teile mehr da (Kapuze, Plattenstiefel, Plattengürtel), bei Sonya Darkhallow Lederschultern; das SR-Fenster zeigt sie auch.
-- Notiz: DECISIONS D-297. Werte der vier neuen Teile und der beiden Questwaffen seit dem Scan vom 2026-12-28 (ab dem Release nach 2.175.1).
+- Prüfung: Wenn du bei Umbrinoth mit der Maus auf "Weltenbrechergürtel" zeigst, dann stehen seine Werte da, und der Planer bietet ihn als Gürtel an.
+- Notiz: DECISIONS D-297. Werte der vier neuen Teile und der beiden Questwaffen seit dem Scan vom 2026-12-28 (ab 2.175.2).
 
 ### F-389 SR-Fenster: eigene Klasse mit einem Klick
 - Version: 2.175.0
