@@ -203,6 +203,7 @@ T.NAV_ICONS = {
     charitems = own("charitems"),
     charlocks = own("charlocks"),
     characcounts = own("characcounts"),
+    auras = own("auras"),
     ["win:talents"] = own("win_talents"),
     ["win:rolls"] = own("win_rolls"),
     ["win:softres"] = own("win_softres"),
@@ -211,7 +212,7 @@ T.NAV_ICONS = {
 -- The symbol of each tab (D-73, D-81), the same gold line art as the side bar's.
 T.TAB_ICONS = {
     gear = own("tab_gear"), dungeons = own("tab_dungeons"), prof = own("tab_prof"), talents = own("tab_talents"),
-    raid = own("tab_raid"), guild = own("tab_guild"), characters = own("tab_characters"), amisia = own("tab_amisia"),
+    raid = own("tab_raid"), guild = own("tab_guild"), characters = own("tab_characters"), auras = own("tab_auras"), amisia = own("tab_amisia"),
 }
 
 -- A bar of the auction house's category list
@@ -728,6 +729,21 @@ T.CHARS = {
     CRESTS = { A = "|TInterface\\TargetingFrame\\UI-PVP-Alliance:14:14:0:0:64:64:0:40:0:40|t",
         H = "|TInterface\\TargetingFrame\\UI-PVP-Horde:14:14:0:0:64:64:0:40:0:40|t" },
     MARKS = { lock = own("mark_lock"), ready = own("mark_ready"), mail = own("mark_mail") },
+}
+
+-- the own auras (F-393, the module Auras): the displays on the screen (text sizes as shares of the icon's or bar's height) and the page
+T.AURAS = {
+    FONT_MIN = 6, TIME = 0.42, COUNT = 0.36, BAR_TEXT = 0.52, BAR_COUNT = 0.5, PAD = 4, TIME_W = 2.2, PUSH = 8, ROOM = 24, CHECK = 1,
+    LEVEL = 20, COVER = 30, GLOW = 0.12, PULSE = 0.6, SHADOW = { none = 0, soft = 1, strong = 2 },
+    OUTLINE = { none = "", thin = "OUTLINE", thick = "THICKOUTLINE" }, EDGE = { 0.89, 0.72, 0.34, 0.9 },
+    GLOW_TEX = "Interface\\Buttons\\ButtonHilight-Square",
+    BARS = { classic = "Interface\\TargetingFrame\\UI-StatusBar", flat = "Interface\\Buttons\\WHITE8X8",
+        smooth = "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill", relief = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" },
+    COLOR = { buff = "408ce6", debuff = "cc4033", cd = "d9a633" },
+    -- the page: the list of auras, the inset with an aura's fields or the spells to choose from
+    CROP = 0.07, ROWS = 10, ROW_H = 36, ICON = 26, ICON_X = 5, TEXT_X = 38, LINE1_Y = 8, LINE2_Y = -8,
+    INSET_X = 306, INSET_PAD = 10, HEAD_ICON = 28, TABS_Y = 46, FIELDS_Y = 72, FIELD_ROW = 23, LABEL_W = 92, FIELD_W = 178, PLACE_W = 86,
+    SWATCH = 18, SWATCH_ROOM = 24, SPELL_ROWS = 12, SPELL_H = 24, SPELL_ICON = 18, FROM_W = 80,
 }
 
 -- the soft-reserve import window (F-108)

@@ -830,6 +830,7 @@ local function region(parent, kind, layer, template)
     f.SetFont = function(self, file, size, flags) self.fontFile, self.fontSize, self.fontFlags = file, size, flags; return true end
     f.GetFont = function(self) return self.fontFile, self.fontSize, self.fontFlags end
     f.SetShadowOffset = function(self, x, y) self.shadowX, self.shadowY = x, y end
+    f.SetShadowColor = function(self, r, g, b, a) self.shadowColor = { r, g, b, a } end
     f.GetNumPoints, f.GetPoint = getNumPoints, getPoint
     f.GetSize = function(self) return self._w, self._h end
     f.ClearAllPoints = function(self) self.points = {} end
@@ -1372,6 +1373,93 @@ local function protectFrame(fr)
     end
 end
 STUB.protectFrame = protectFrame
+-- The client's aura parts for addons (Blizzard_AuraContainer, Forever 1.60.1.71619; F-393). STUB.auras[unit] = { { id =, name =, icon =,
+-- harmful =, mine =, stacks = }, ... } is what is on a unit. A container looks at it on UpdateAllAuras (the client: when its unit's auras
+-- change), never on another target by itself. Its buttons may be touched in initializeFrame, later only while auras are not secret.
+STUB.auras = {}
+TEMPLATES.CooldownFrameTemplate = function(f)
+    for _, m in ipairs({ "SetHideCountdownNumbers", "SetDrawEdge", "SetDrawBling" }) do f[m] = function() end end
+    f.SetReverse = function(self, on) self.reverse = on end
+    f.SetCooldownFromDurationObject = function(self, d) self.duration = assert(d, "a duration object") end
+end
+TEMPLATES.DisableUntrustedLayoutScriptsTemplate = function(f) f.layoutScriptsOff = true end
+_G.CustomAuraContainerLayoutDefaults = {}
+TEMPLATES.CustomAuraContainerTemplate = function(f, kind)
+    assert(kind == "AuraContainer", "CustomAuraContainerTemplate is an AuraContainer")
+    f.unit, f.parts = "none", {}
+    local function check(filter, options)
+        assert(filter == "HELPFUL" or filter == "HARMFUL" or filter == "HELPFUL|PLAYER" or filter == "HARMFUL|PLAYER", "filter " .. tostring(filter))
+        local ids = options.candidateFilters and options.candidateFilters.includeSpellIDs
+        assert(type(ids) == "table" and next(ids) ~= nil, "includeSpellIDs is a map")
+        for id, on in pairs(ids) do assert(type(id) == "number" and on == true, "includeSpellIDs is a map") end
+        return ids
+    end
+    local function button(options)
+        local b = CreateFrame("Button", nil, f)
+        b.shown = false
+        for _, m in ipairs({ "SetIcon", "SetDurationCooldown", "SetDurationText", "SetApplicationCount", "SetSpellName", "SetDurationBar" }) do
+            b[m] = function(self, part, o)
+                assert(type(part) == "table", m .. " needs a part")
+                self[m:sub(4)] = part
+                part.handed = true
+                self.barOptions = m == "SetDurationBar" and o or self.barOptions
+            end
+        end
+        b.anims = {}
+        b.AddAuraShownAnimation = function(self, g) assert(not self.anims[g], "added already") self.anims[g] = true end
+        b.RemoveAuraShownAnimation = function(self, g) self.anims[g] = nil end
+        if options.initializeFrame then options.initializeFrame(b) end
+        for _, m in ipairs({ "SetSize", "SetPoint", "SetAllPoints", "ClearAllPoints", "SetAlpha", "Show", "Hide", "EnableMouse", "CreateTexture" }) do
+            local orig = b[m]
+            b[m] = function(...)
+                assert(not InCombatLockdown(), "aura button: access denied while auras are secret (" .. m .. ")")
+                return orig(...)
+            end
+        end
+        return b
+    end
+    f.SetEditModePreviewEnabled = function() end
+    f.SetUnit = function(self, unit) self.unit = unit self:UpdateAllAuras() end
+    f.AddAuraSlot = function(self, key, filter, options)
+        assert(not self.parts[key], "aura slot exists")
+        self.parts[key] = { filter = filter, ids = check(filter, options), button = button(options) }
+        self:UpdateAllAuras()
+        return self.parts[key].button
+    end
+    f.AddAuraGroup = function(self, key, filter, options)
+        assert(not self.parts[key], "aura group exists")
+        self.parts[key] = { filter = filter, ids = check(filter, options), button = button(options), layout = options.layout }
+        self:UpdateAllAuras()
+    end
+    for _, what in ipairs({ "Slot", "Group" }) do
+        f["SetAura" .. what .. "FilterString"] = function(self, key, filter) self.parts[key].filter = filter self:UpdateAllAuras() end
+        f["SetAura" .. what .. "CandidateFilters"] = function(self, key, c)
+            self.parts[key].ids = check(self.parts[key].filter, { candidateFilters = c })
+            self:UpdateAllAuras()
+        end
+    end
+    f.SetAuraSlotEnabled = function(self, key, on)
+        assert(type(on) == "boolean", "enabled must be a boolean")
+        self.parts[key].off = not on
+        self:UpdateAllAuras()
+    end
+    f.SetAuraGroupLayout = function(self, key, layout) self.parts[key].layout = layout self:UpdateAllAuras() end
+    -- by spell only a helpful aura of a friend or a harmful one of an enemy (CanApplyIdentityCandidateFilters)
+    f.UpdateAllAuras = function(self)
+        self.looks = (self.looks or 0) + 1
+        for _, p in pairs(self.parts) do
+            local harmful, own, found = p.filter:find("HARMFUL", 1, true) ~= nil, p.filter:find("PLAYER", 1, true) ~= nil, nil
+            for _, a in ipairs(STUB.auras[self.unit] or {}) do
+                if p.ids[a.id] and (a.harmful == true) == harmful and (a.mine or not own) and harmful == (STUB.auras[self.unit].enemy == true) then
+                    found = found or a
+                end
+            end
+            if p.off then found = nil end
+            p.found, p.button.shown = found, found ~= nil
+            if p.layout then self._w = found and p.layout.elementWidth or 1 end
+        end
+    end
+end
 TEMPLATES.SecureActionButtonTemplate = function(f, kind)
     if kind ~= "Button" and kind ~= "CheckButton" then error("SecureActionButtonTemplate needs a button", 3) end
     f.attrs, f.secure = {}, true
@@ -1451,6 +1539,33 @@ function _G.CreateFrame(kind, name, parent, template)
             if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v, false) end
         end
     end
+    -- a status bar that runs with a duration object (F-393)
+    if kind == "StatusBar" then
+        f.SetReverseFill = function(self, on) self.reverseFill = on end
+        f.SetStatusBarTexture = function(self, t)
+            assert(not self.handed, "the client may refuse this once it has the bar")
+            self.fill = self.fill or self:CreateTexture()
+            self.fill:SetTexture(t)
+        end
+        f.GetStatusBarTexture = function(self) return self.fill end
+        f.min, f.max, f.value = 0, 1, 0
+        f.SetMinMaxValues = function(self, lo, hi) self.min, self.max = lo, hi end
+        f.SetValue = function(self, v) self.value = v end
+        f.SetStatusBarColor = function(self, r, g, b) self.barColor = { r, g, b } end
+        f.SetTimerDuration = function(self, d, _, direction) self.duration, self.direction = assert(d, "a duration object"), direction end
+    end
+    f.RegisterUnitEvent = f.RegisterUnitEvent or function(self, event, unit)
+        assert(type(unit) == "string", "RegisterUnitEvent needs a unit")
+        self:RegisterEvent(event)
+    end
+    if kind ~= "GameTooltip" and not f.CreateAnimationGroup then
+        f.CreateAnimationGroup = function()
+            local g = { SetLooping = function(self, how) self.looping = how end, Play = function(self) self.playing = true end, Stop = function(self) self.playing = false end }
+            g.CreateAnimation = function() return { SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end } end
+            return g
+        end
+    end
+    f.SetClipsChildren = f.SetClipsChildren or function(self, on) self.clips = on end
     -- an edit box keeps at most its max letters (characters, not bytes), as the client does
     f.SetMaxLetters = function(self, n) self.maxLetters = n; if n and n > 0 then self:SetText(self.text) end end
     f.GetMaxLetters = function(self) return self.maxLetters or 0 end

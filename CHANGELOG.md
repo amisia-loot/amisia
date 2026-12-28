@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(auras): a module for your own auras (F-393)
+
+    The new module Auras, off from the start (Settings > Modules), has its own tab. Make an icon or a bar for a buff, a debuff on your target or a cooldown, shown when it is active, missing or always, and drag it where you want it. Set size, font, outline, shadow, colours, border, glow and bar style for each, or give one look to all. It listens only to what your auras need and costs nothing without any. All ranks of a spell count, and it works in boss fights. The game lets no addon pick single debuffs on yourself, so these are not offered.
+
 - feat(dungeons): abilities for the last four bosses of the Barrow Deeps (F-392)
 
     Torment of the Sayaad, Del'lynar Songwood, Sonya Darkhallow and Umbrinoth now show their abilities in the dungeon journal, so every boss of the raid has some. Only what the game's own texts tie to the boss is listed, so a boss may have more.

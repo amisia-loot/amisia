@@ -1,5 +1,5 @@
 -- luacheck configuration of the Amisia addon (WoW Forever, Lua 5.1).
--- Run: luacheck Amisia Amisia_Gear Amisia_Dungeons Amisia_Talents Amisia_Quests Amisia_Characters   (python tools/build.py check runs it too; the core and its modules)
+-- Run: luacheck Amisia Amisia_Gear Amisia_Dungeons Amisia_Talents Amisia_Quests Amisia_Characters Amisia_Professions Amisia_Auras   (python tools/build.py check runs it too; the core and its modules)
 std = "lua51"
 max_line_length = false          -- long lines are the house style; not reflowed
 codes = true
@@ -66,6 +66,8 @@ read_globals = {
     "GetParryChance", "GetBlockChance", "GetShieldBlock", "UnitDefense", "GetShapeshiftFormID", "ENCHANTED_TOOLTIP_LINE",
     -- the duellists' specialisation by inspecting them (Duels.lua)
     "CanInspect", "ClearInspectPlayer", "UnitAffectingCombat",
+    -- the module Auras (F-393)
+    "C_DurationUtil", "C_Secrets", "C_SpellBook", "C_StringUtil", "C_UnitAuras", "UnitCanAssist", "UnitCanAttack",
     -- the departure times (Gear/TransportTimes.lua, F-267): standing on a moving transport
     "GetUnitSpeed", "UnitOnTaxi", "IsFalling", "UnitIsDeadOrGhost", "UnitIsGhost",
 }

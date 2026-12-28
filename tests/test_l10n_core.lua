@@ -44,7 +44,7 @@ assert(has(navText(), "Overview") and has(navText(), "Raid log"), navText())
 -- the tabs carry the English names (D-73)
 local tabNames = {}
 for _, b in ipairs(F.tabOrder) do tabNames[#tabNames + 1] = b.label and b.label:GetText() or b.key end
-assert(table.concat(tabNames, ",") == "Gear,Dungeons & Raids,Professions,Talents,Raid,Guild,Characters,amisia", table.concat(tabNames, ","))
+assert(table.concat(tabNames, ",") == "Gear,Dungeons & Raids,Professions,Talents,Raid,Guild,Characters,Auras,amisia", table.concat(tabNames, ","))
 NS.ShowTab("guild")
 assert(has(navText(), "Guild bank"), navText())
 -- under Settings its tabs and sections: more than fit, the rest of the group is under them (it scrolls)

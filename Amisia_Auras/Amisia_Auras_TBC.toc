@@ -1,0 +1,15 @@
+## Interface: 20506
+## Title: Amisia: Auras
+## Title-deDE: Amisia: Auras
+## Notes: Amisia's aura module, WoW Forever only: your own icons and bars for buffs, debuffs and cooldowns, placed where you want them. Needs Amisia.
+## Notes-deDE: Auren-Modul von Amisia, nur WoW Forever: eigene Symbole und Balken für Stärkungszauber, Schwächungszauber und Abklingzeiten, dort wo du sie haben willst. Braucht Amisia.
+## Author: mrvulo
+## Version: 2.175.3
+## Category: VuloUI
+## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Auras
+## Dependencies: Amisia
+## DefaultState: disabled
+## OptionalDeps: Amisia_Gear, Amisia_Dungeons, Amisia_Talents, Amisia_Quests, Amisia_Characters, Amisia_Professions
+## X-License: GPL-3.0
+# Written by tools/build.py from Amisia_Auras.toc (D-57, D-130): Amisia_Auras loads on WoW Forever only, this client gets no file. Edit Amisia_Auras.toc.
+

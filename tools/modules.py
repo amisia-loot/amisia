@@ -9,7 +9,8 @@ The parts, each an addon folder of its own with its TOC (F-202, D-130; F-228, D-
 with the raid part, professions, the guild's Forever pages and the collecting), "gear" (Amisia_Gear/,
 Ausrüstung), "dungeons" (Amisia_Dungeons/, Dungeons & Raids), "talents" (Amisia_Talents/, Talente),
 "quests" (Amisia_Quests/, the page Quests, F-253, D-187) and "characters" (Amisia_Characters/, the own characters,
-F-292, D-219). A file belongs to the part whose folder holds it.
+F-292, D-219), "professions" (Amisia_Professions/, F-370, D-281) and "auras" (Amisia_Auras/, own icons
+and bars for spells, F-393, D-300). A file belongs to the part whose folder holds it.
 A module may use the core freely and the modules it needs (DEPENDS: Quests needs Dungeons & Raids); the
 core may use no module; the modules may use each other otherwise only guarded. The rules of the check
 are in check() below; tools/tests/test_module_deps.py runs it.
@@ -19,12 +20,13 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PARTS = ('core', 'gear', 'dungeons', 'talents', 'quests', 'characters', 'professions')
+PARTS = ('core', 'gear', 'dungeons', 'talents', 'quests', 'characters', 'professions', 'auras')
 # the order in which the client loads the parts and their bodies run (the core, then the modules)
 ORDER = {m: i for i, m in enumerate(PARTS)}
 # the addon folder of each part, with its TOC <folder>.toc at its root
 FOLDERS = {'core': 'Amisia', 'gear': 'Amisia_Gear', 'dungeons': 'Amisia_Dungeons', 'talents': 'Amisia_Talents',
-           'quests': 'Amisia_Quests', 'characters': 'Amisia_Characters', 'professions': 'Amisia_Professions'}
+           'quests': 'Amisia_Quests', 'characters': 'Amisia_Characters', 'professions': 'Amisia_Professions',
+           'auras': 'Amisia_Auras'}
 # the modules another module needs (its TOC's ## Dependencies besides the core, F-253, D-187): the client loads
 # it only with them, so it may use their code without a guard
 DEPENDS = {'quests': ('dungeons',)}
@@ -32,7 +34,7 @@ DEPENDS = {'quests': ('dungeons',)}
 # its own at it (Gear/Module.lua etc., F-202, D-130)
 FIRST_FILE = {'core': 'Locales/Locale.lua', 'gear': 'Gear/Module.lua', 'dungeons': 'Dungeons/Module.lua',
               'talents': 'Talents/Module.lua', 'quests': 'Quests/Module.lua', 'characters': 'Characters/Module.lua',
-              'professions': 'Professions/Module.lua'}
+              'professions': 'Professions/Module.lua', 'auras': 'Auras/Module.lua'}
 # where each generated Data/* file stands (tools/build_*.py write there, F-228, D-158): data more than one
 # part reads is the core's (Forever only, behind its camelot mark)
 DATA_HOME = {
@@ -47,6 +49,7 @@ DATA_HOME = {
     'TierTokens.lua': 'dungeons',   # F-295, D-221
     'BossSpellData.lua': 'dungeons',   # F-352, D-256: the bosses' spells
     'TalentData.lua': 'talents',
+    'AuraData.lua': 'auras',   # F-393, D-300
     'WhatsNew.lua': 'core',   # the news after an update (F-236, tools/build_whatsnew.py): every client, no camelot mark
 }
 

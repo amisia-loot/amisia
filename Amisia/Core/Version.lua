@@ -68,11 +68,12 @@ local function ownKey()
 end
 
 -- The loaded parts (F-202, D-130; F-228, D-158): "r" the raid part (the core's since F-228, always there), then a letter per module: "g" Ausrüstung,
--- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187), "c" Charaktere (F-292), "p" Berufe (F-370, the core's before 2.170.0; "rgdtqcp" all). Before F-228 "g" stood for all three; before F-253 quests were part of "d".
+-- "d" Dungeons & Raids, "t" Talente, "q" Quests (F-253, D-187), "c" Charaktere (F-292), "p" Berufe (F-370, the core's before 2.170.0), "a" Auras (F-393; "rgdtqcpa" all). Before F-228 "g" stood for all three; before F-253 quests were part of "d".
 local function ownModules()
     return "r" .. (ns.HasModule("gear") and "g" or "") .. (ns.HasModule("dungeons") and "d" or "")
         .. (ns.HasModule("talents") and "t" or "") .. (ns.HasModule("quests") and "q" or "")
         .. (ns.HasModule("characters") and "c" or "") .. (ns.HasModule("professions") and "p" or "")
+        .. (ns.HasModule("auras") and "a" or "")
 end
 ns.VersionModules = ownModules
 
@@ -444,9 +445,9 @@ function ns.VersionRows()
     return rows
 end
 
--- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests", "characters", "professions". No field (before F-202) is every module of that time; before F-228 "g" stood for all three.
+-- The modules a row's Amisia runs (F-237): a list of "gear", "dungeons", "talents", "quests", "characters", "professions", "auras". No field (before F-202) is every module of that time; before F-228 "g" stood for all three.
 local MODULE_KEYS = { { "g", "gear" }, { "d", "dungeons" }, { "t", "talents" }, { "q", "quests" }, { "c", "characters", new = true },
-    { "p", "professions", new = true, core = "2.170.0" } }   -- core: the core's before that version, so everyone had it
+    { "p", "professions", new = true, core = "2.170.0" }, { "a", "auras", new = true } }   -- core: the core's before that version, so everyone had it
 function ns.VersionModuleKeys(r)
     local out = {}
     if type(r) ~= "table" or not r.v then return out end

@@ -8284,3 +8284,20 @@ dort), "Dreamless Sky Epaulets" zu Nythus the Dreambound. Zwei unabhängige Quel
 **Grund:** Für diese vier Bosse hat keine offene Quelle Daten (MyBossSuite: "Aucun log disponible").
 **Folge:** 204 von 268 Bossen mit Zaubern, die Tiefengrabhügel 9 von 9. Neun Bosse der Forever-Dungeons ließen sich ebenso belegen; der Nutzer wollte vorerst nur die Tiefengrabhügel.
 **Durchgesetzt durch:** `tools/tests/test_build_boss_spells.py` (test_the_hand_kept_spells_say_where_they_come_from, test_every_barrow_deeps_boss_has_spells).
+
+## D-300 Modul "Auras": klein, ab Werk aus, das Spiel zeichnet die Auren selbst
+
+**Datum:** 2026-12-28
+**Entscheidung:** (F-393, Spec `docs/specs/2026-12-28-modul-auras.md`; Nutzer im Sprachanruf: "noch 'n Modul dazu machen, 'n eigenes", "nicht so groß. Man sollte halt Auren erstellen können und auf 'ne Position machen können", Name "Auras".)
+- **Umfang:** Symbole und Balken für Stärkungszauber (ich, Begleiter, freundliches Ziel), Schwächungszauber auf einem feindlichen Ziel und Abklingzeiten aus dem Zauberbuch.
+  Dazu viele Einstellungen fürs Aussehen (Nutzer: "richtig lightweight performancemäßig gut", "schon viele Einstellmöglichkeiten von Größe, Style, Schriftart. Schatten"): Schriftart, -größe, -farbe, Umriss, Schatten, Rahmen, Leuchten, Farben, Balkenart, Zuschnitt, Deckkraft, Ort der Zeit. Keine Gruppen, Animationen, eigener Code, Töne, kein Import und Export.
+- **Ab Werk aus,** wie die anderen Zusatzmodule (D-158). Die Spracherkennung schrieb "das soll standardmäßig auch sein"; gelesen als "aus". Sagt der Nutzer "an", fällt nur `## DefaultState: disabled` weg.
+- **Nichts Geheimes lesen:** Im Kampf sind Auren und Abklingzeiten geheim. Der Behälter des Spiels (`CustomAuraContainerTemplate`) sucht den Zauber nach seinen Nummern und füllt Symbol, Zeit, Stapel und Balken; das Zeitobjekt einer Abklingzeit
+  geht ungelesen in die Anzeige, "bereit" ungelesen in die Deckkraft. "Fehlt" entsteht, weil der Behälter mit einer Aura breiter wird und das Symbol aus seinem Ausschnitt schiebt.
+- **Wenig Last:** Auren derselben Einheit teilen sich einen Behälter, damit eine Änderung nur einmal durchgesehen wird. Kein OnUpdate; ein Ereignis wird nur abonniert, solange eine Aura es braucht, ohne Auren keines. Viele Abklingzeit-Ereignisse
+  in einem Bild sind ein Blick; das Ende meldet die Uhr des Spiels, zur Sicherheit wird einmal je Sekunde nachgesehen. Rahmen und Leuchten entstehen erst für die Aura, die sie hat; das Pulsieren spielt das Spiel ab.
+- **Grenzen des Spiels:** nach Zauber filtern darf ein Addon nur Hilfreiches bei Freunden und Schädliches bei Feinden. Darum gibt es keine Schwächungszauber auf einem selbst; die Seite sagt es.
+- **Eigene Arbeit:** das große Auren-Addon, das der Nutzer als Vorbild nannte, wurde angesehen, aber kein Code und keine Daten daraus übernommen (GPL-2.0, passt nicht zu GPL-3.0; D-04). Grundlage sind Blizzards eigene Quellen und die Tabellen des Clients.
+**Grund:** Ein kleines Werkzeug für das, was man täglich braucht; alles, was Werte im Kampf vergleichen müsste, ginge auf Forever ohnehin nicht.
+**Folge:** Änderungen an einer laufenden Anzeige gelten erst nach dem Kampf, neue Anzeigen sofort. Bisher nur gegen einen nachgebauten Behälter geprüft, nicht im Spiel.
+**Durchgesetzt durch:** `tests/test_auras.lua`, `tests/test_auras_page.lua`, `tests/test_without_auras.lua`, `tools/tests/test_build_auras.py`, `tools/tests/test_module_deps.py::test_the_characters_are_on_from_the_start`.

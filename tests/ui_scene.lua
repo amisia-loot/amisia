@@ -739,6 +739,42 @@ end
 -- The module Charaktere (F-292, F-293): eight own characters, two of level 60, one the module never saw (the core knows
 -- it), three bank characters of level 1 (one of the Horde on another realm), with raid IDs, cooldowns, mail and items.
 local charsDone
+-- the own auras (F-393): four of them and the client's spells; the row n of the page's list chosen
+local aurasDone = false
+function S.auras(n)
+    if not NS.Auras then return end
+    if not aurasDone then
+        aurasDone = true
+        local names = { [139] = "Erneuerung", [589] = "Schattenwort: Schmerz", [8092] = "Gedankenschlag", [1244] = "Machtwort: Seelenstärke",
+            [10060] = "Seele der Macht", [588] = "Inneres Feuer", [17] = "Machtwort: Schild", [586] = "Verblassen" }
+        local book = { 139, 589, 8092, 1244, 588, 17, 586 }
+        _G.C_Spell = _G.C_Spell or {}
+        local name = C_Spell.GetSpellName
+        C_Spell.GetSpellName = function(id) return names[id] or name and name(id) or nil end
+        C_Spell.GetSpellCooldownDuration = function() return { IsZero = function() return true end } end
+        _G.C_SpellBook = { GetNumSpellBookSkillLines = function() return 1 end,
+            GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #book } end,
+            GetSpellBookItemInfo = function(i) return { spellID = book[i], name = names[book[i]], itemType = 1, isPassive = false } end,
+            IsSpellKnown = function() return false end }
+        local make = _G.CreateFrame
+        _G.CreateFrame = function(...)
+            local f = make(...)
+            f.SetAlphaFromBoolean = f.SetAlphaFromBoolean or function(self, v, a, b) self:SetAlpha(v and a or b) end
+            return f
+        end
+        _G.UnitExists = _G.UnitExists or function(u) return u == "player" end
+        STUB.fire("SPELLS_CHANGED")
+        local A = NS.Auras
+        A.Add("buff", 588, { show = "off" })
+        A.Add("debuff", 589, { look = "bar", show = "always", x = -220, y = -140 })
+        A.Add("cd", 8092, { off = true })
+        A.Add("buff", 1244, { who = "class", owner = "MAGE", show = "always" })
+    end
+    NS.ShowPage("auras")
+    NS.PageFrame("auras").edit.tabs.main:Click()
+    NS.PageFrame("auras").list.rows[n]:Click()
+end
+
 function S.characters()
     if charsDone or not NS.Chars then return end
     charsDone = true
@@ -873,7 +909,7 @@ end
 
 -- Further states of pages, shot after the pages themselves (in every view the page shows in):
 -- { page, name, open = fn() } opens the page in that state through its public entry point; module =
--- "gear", "dungeons", "talents", "quests", "characters" or "professions" marks a state of a core page that needs that module
+-- "gear", "dungeons", "talents", "quests", "characters", "professions" or "auras" marks a state of a core page that needs that module
 -- (tests/module_scene.lua, F-202, F-228).
 S.STATES = {
     { page = "gear", name = "gear-here", open = function() NS.ShowGear("here") end },
@@ -1411,6 +1447,16 @@ S.STATES = {
     { page = "overview", name = "overview-characters", module = "characters", open = function()
         S.characters()
         NS.ShowPage("overview")
+    end },
+    -- the module Auras (F-393): the first page, an icon's and a bar's fields, the spells to choose from
+    { page = "auras", name = "auras-icon", module = "auras", open = function() S.auras(1) end },
+    { page = "auras", name = "auras-icon-look", module = "auras", open = function() S.auras(4) NS.PageFrame("auras").edit.tabs.look:Click() end },
+    { page = "auras", name = "auras-icon-text", module = "auras", open = function() S.auras(4) NS.PageFrame("auras").edit.tabs.text:Click() end },
+    { page = "auras", name = "auras-bar-look", module = "auras", open = function() S.auras(2) NS.PageFrame("auras").edit.tabs.look:Click() end },
+    { page = "auras", name = "auras-bar-text", module = "auras", open = function() S.auras(2) NS.PageFrame("auras").edit.tabs.text:Click() end },
+    { page = "auras", name = "auras-pick", module = "auras", open = function()
+        S.auras(1)
+        NS.PageFrame("auras").edit.spell:Click()
     end },
 }
 

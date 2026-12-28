@@ -56,7 +56,7 @@ def test_every_file_has_a_part():
     by = modules.files_by_module()
     assert sum(len(v) for v in by.values()) == sum(1 for n, _, _ in modules.toc_entries() if n.endswith('.lua'))
     assert len(by['core']) > 80 and len(by['gear']) > 15 and len(by['dungeons']) > 20 and len(by['talents']) >= 4
-    assert len(by['quests']) >= 7 and len(by['characters']) >= 7 and len(by['professions']) >= 17
+    assert len(by['quests']) >= 7 and len(by['characters']) >= 7 and len(by['professions']) >= 17 and len(by['auras']) == 6
     # a path stands in one folder only (module_of and the tests' ADDON_FILE find a file by it)
     seen = {}
     for name, _, module in modules.toc_entries():

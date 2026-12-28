@@ -52,7 +52,7 @@ return function(missing)
                    gear = { "gear", "planner" }, dungeons = { "dungeons", "raidjournal", "map" },
                    talents = { "talents" }, quests = { "quests" },
                    characters = { "characters", "charitems", "charlocks", "characcounts" },
-                   professions = { "professions", "scrolls" } }
+                   professions = { "professions", "scrolls" }, auras = { "auras" } }
     for part, keys in pairs(mine) do
         for _, key in ipairs(keys) do
             if gone[part] then

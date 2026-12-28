@@ -56,6 +56,7 @@ for _where, _scopes in {
     'talents': 'talents',
     'characters': 'characters',   # F-292
     'professions': 'professions prof',   # F-370
+    'auras': 'auras',   # F-393
 }.items():
     for _scope in _scopes.split():
         WHERE[_scope] = _where

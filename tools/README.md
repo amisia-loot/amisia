@@ -24,7 +24,7 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   `Data/FindsDone.lua`, and what the gear, map and dungeon quest builds may use of them (two senders); `build_finds.py report` sums them up.
 - `data` runs the data builds in dependency order: `build_scan_archive.py update`, `build_dungeons.py --wago`, `build_gear.py`,
   `build_map.py`, `build_dungeonquests.py`, `build_quests.py`, `build_questitems.py`, `build_professions.py`,
-  `build_talents.py`, `build_magescrolls.py`, `build_raidcheck.py`, `build_raidbuffs.py` (F-224, below), `build_enchants.py`, `build_dungeonart.py --wago`, `build_dungeonmaps.py` (F-270, below), `build_navanchors.py`, `build_tiertokens.py`, `build_scan.py` (the drop archive, F-187, below), `build_bis.py`,
+  `build_talents.py`, `build_auras.py` (F-393, below), `build_magescrolls.py`, `build_raidcheck.py`, `build_raidbuffs.py` (F-224, below), `build_enchants.py`, `build_dungeonart.py --wago`, `build_dungeonmaps.py` (F-270, below), `build_navanchors.py`, `build_tiertokens.py`, `build_scan.py` (the drop archive, F-187, below), `build_bis.py`,
   `build_scan_lists.py` (last: it reads the NPC ids of the files before it). It stops at the first build
   that fails and ends with `git diff --stat` of every part's `Data` and `tools`. Without `--wago` it first
   chooses the newest, fullest copy of every client table (`client_tables.py`, below) and prints per table
@@ -67,7 +67,7 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   run. Otherwise the long steps (the addon tests in German and in English, the layout rules; 6 to 10 min each) run side
   by side (`CHECK_JOBS`, 3), each line printed as it ends: the check takes about as long as the layout rules.
 - `tocs` writes the core's `## Version` into the modules' TOCs (`Amisia_Gear.toc`, `Amisia_Dungeons.toc`,
-  `Amisia_Talents.toc`, `Amisia_Quests.toc`, `Amisia_Characters.toc`, `Amisia_Professions.toc`; D-16, D-130, D-158, D-187, D-219, D-281) and, for each of the seven folders, `<folder>_TBC.toc` (20506) and `<folder>_Vanilla.toc` (11509): the
+  `Amisia_Talents.toc`, `Amisia_Quests.toc`, `Amisia_Characters.toc`, `Amisia_Professions.toc`, `Amisia_Auras.toc`; D-16, D-130, D-158, D-187, D-219, D-281, D-300) and, for each of the eight folders, `<folder>_TBC.toc` (20506) and `<folder>_Vanilla.toc` (11509): the
   folder's TOC without the lines tagged `[AllowLoadGameType camelot]`, because TBC Anniversary loads those anyway
   (D-57), and without any file when the folder's `## Interface` does not name that client (the modules, Forever
   only). The classic clients
@@ -77,7 +77,7 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   unless `--no-push`, a branch other than main. It sets `## Version:` in the TOC (the only place the
   version stands; `Core/Core.lua` reads it with `C_AddOns.GetAddOnMetadata`), runs `check` and puts
   everything back when it fails, builds `dist/Amisia.zip` (never committed: `dist/` is in `.gitignore`, and a release
-  that fails after it removes it again; D-251; tracked files under `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/`, `Amisia_Characters/` and `Amisia_Professions/`, one top folder each, no
+  that fails after it removes it again; D-251; tracked files under `Amisia/`, `Amisia_Gear/`, `Amisia_Dungeons/`, `Amisia_Talents/`, `Amisia_Quests/`, `Amisia_Characters/`, `Amisia_Professions/` and `Amisia_Auras/`, one top folder each, no
   dotfiles), turns the English notes under `## Unreleased` in `CHANGELOG.md` into the version's
   section (D-60): heading `## [vX.Y.Z](<repo>/releases/tag/vX.Y.Z) (date)`, a line `[Full Changelog]`
   (compare with the last version) `[Previous Releases]`, then the notes; it stops before anything
@@ -111,7 +111,7 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
   `--look-now`, `--sv`, `--force-sv`.
   On the PC `tools/install_junctions.ps1` (once, as administrator, after a release with a new set of folders;
   F-202, F-228, F-253) makes one junction per folder: `Amisia` in `_forever_`, `_anniversary_` and `_classic_era_`, the
-  modules `Amisia_Gear`, `Amisia_Dungeons`, `Amisia_Talents`, `Amisia_Quests`, `Amisia_Characters`, `Amisia_Professions` in `_forever_` only, and removes the junctions of
+  modules `Amisia_Gear`, `Amisia_Dungeons`, `Amisia_Talents`, `Amisia_Quests`, `Amisia_Characters`, `Amisia_Professions`, `Amisia_Auras` in `_forever_` only, and removes the junctions of
   `Amisia_Raid` (the core's since F-228). It removes junctions only, never a real folder, changes nothing while a subfolder is missing,
   prints each step, and a second run says "ok" (`-DryRun` only prints; `tools/tests/test_install_junctions.py`).
   On the PC `tools/install_export_task.ps1` (once, as administrator) sets up the task that runs
@@ -320,6 +320,7 @@ Five addon folders (F-202, D-130; F-228, D-158; F-253, D-187), each with its TOC
 - `Amisia_Quests/`, the module "Amisia: Quests" (WoW Forever only, needs Dungeons & Raids, off by default, F-253):
   `Quests/Module.lua`, `Gear/` (quests, quest items to clear away and their window, quest start), the quest page,
   `Data/QuestData.lua`, `Data/QuestItemData.lua`, `Locales/enUS_quests.lua`.
+- `Amisia_Auras/`, the module "Amisia: Auras" (WoW Forever only, off from the start, F-393): own icons and bars for buffs, debuffs and cooldowns.
 - `Amisia_Professions/`, the module "Amisia: Berufe" (WoW Forever only, on from the start, F-370): the pages Berufe and Schriftrollen, crafters, orders,
   cooldowns, route, needs and prices, with `ProfessionData` and `MageScrollData`; what every part needs of the professions is the core's `Gear/ProfBase.lua`.
 - `Amisia_Characters/`, the module "Amisia: Charaktere" (WoW Forever only, on from the start, F-292, F-293):
@@ -1665,6 +1666,18 @@ Tests: `tools/tests/test_build_professions.py` on hand-made CSVs (`tools/tests/f
 a hand-made AllTheThings fixture (`tools/tests/fixtures/att_prof`) and hand-made collector notes
 (`tools/tests/fixtures/scan_archive_prof.json`).
 
+## build_auras.py
+
+Builds `Amisia_Auras/Data/AuraData.lua` (`ns.AURA_RANKS`, lazy) for the module Auras (F-393, D-300): the ranks of every class
+spell that leaves an aura and whether it is for friends, for enemies or both. Only the client tables `SkillLine`,
+`SkillLineAbility`, `SpellName`, `SpellMisc` and `SpellEffect`; names and icons come in the game from the client.
+
+```
+python tools/build_auras.py [--wago DIR] [--out FILE]
+```
+
+Tests: `tools/tests/test_build_auras.py`.
+
 ## build_talents.py
 
 Builds `Amisia_Talents/Data/TalentData.lua` (`ns.TALENTS`, Forever only: the gear module)
@@ -1795,7 +1808,7 @@ Makes the addon's icon `Amisia.tga` (128x128, genuine 32-bit TGA) from the pictu
 it shows: window portraits, addon list and compartment, minimap button. The picture is scaled so every
 visible pixel sits inside the round portrait; the windows and the minimap button lay a black disc under
 it (`W.DISC`). The modules' icons in the addon list (F-202, F-228), `Amisia_Gear.tga`, `Amisia_Dungeons.tga`,
-`Amisia_Talents.tga`, `Amisia_Quests.tga`, `Amisia_Characters.tga` and `Amisia_Professions.tga`, are the same picture with a round badge at the bottom right (a dark disc, a gold ring and the
+`Amisia_Talents.tga`, `Amisia_Quests.tga`, `Amisia_Characters.tga`, `Amisia_Professions.tga` and `Amisia_Auras.tga`, are the same picture with a round badge at the bottom right (a dark disc, a gold ring and the
 line art of the tab: Lucide `shield`, `swords`, `sparkles`, `scroll` from `tools/art/lucide`, drawn by `make_ui_icons.py`). `--preview DIR` also writes PNGs
 to look at (one on the black disc). A changed texture needs a full client restart before WoW shows it;
 `/reload` is not enough. Requires Pillow (and resvg-py for the badges).

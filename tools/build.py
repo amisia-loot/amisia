@@ -286,6 +286,9 @@ RAIDBUFF_TABLES = ['SpellName', 'SkillLineAbility', 'SkillRaceClassInfo', 'ChrCl
 ENCHANT_TABLES = ['SpellEffect', 'SpellItemEnchantment', 'SpellEquippedItems', 'SkillLineAbility', 'ItemEffect',
                   'ItemXItemEffect', 'Item', 'ItemSparse']
 
+# the client tables tools/build_auras.py needs (its REQUIRED)
+AURA_TABLES = ['SkillLine', 'SkillLineAbility', 'SpellName', 'SpellMisc', 'SpellEffect']
+
 
 def data_steps(sv=None, wago=WAGO, refresh_att=False):
     """The data builds in dependency order: (name, script, args, client tables it needs or None,
@@ -309,6 +312,8 @@ def data_steps(sv=None, wago=WAGO, refresh_att=False):
         ('quest items', 'build_questitems.py', ['--wago', wago] + sv_args, None, None),
         ('professions', 'build_professions.py', ['--wago', wago] + sv_args, ['ItemSparse', 'SkillLineAbility'], 'skip'),
         ('talents', 'build_talents.py', ['--wago', wago], 'talents', 'skip'),
+        # the ranks of the class spells for the module Auras (F-393, D-300)
+        ('auras', 'build_auras.py', ['--wago', wago], AURA_TABLES, 'skip'),
         # after the gear build's --refresh-att: the library books and world drops of the AllTheThings cache
         ('mage scrolls', 'build_magescrolls.py', ['--wago', wago], MAGESCROLL_TABLES, 'skip'),
         # the raid check's flasks, elixirs, food and class buffs (SpellEquippedItems optional)
@@ -794,7 +799,7 @@ def release_test_list(root, version):
 def build_zip(root, out=None):
     """dist/Amisia.zip (untracked, .gitignore; D-251) from the tracked files of the addon folders (the core and its modules, one
     top folder each: Amisia/, Amisia_Gear/, Amisia_Dungeons/, Amisia_Talents/,
-    Amisia_Quests/, Amisia_Characters/, Amisia_Professions/), without dotfiles."""
+    Amisia_Quests/, Amisia_Characters/, Amisia_Professions/, Amisia_Auras/), without dotfiles."""
     out = out or os.path.join(root, ZIP_REL)
     n = 0
     os.makedirs(os.path.dirname(out), exist_ok=True)

@@ -9,7 +9,7 @@ local L = ns.L
 local NOTE_AFTER = 8   -- seconds after the login: the chat is there and the login's lines have passed
 
 local MODULE_NAME = { gear = L["Ausrüstung##Modul"], dungeons = L["Dungeons & Raids##Modul"], talents = L["Talente##Modul"],
-    quests = L["Quests##Modul"], characters = L["Charaktere"], professions = L["Berufe"] }
+    quests = L["Quests##Modul"], characters = L["Charaktere"], professions = L["Berufe"], auras = "Auras" }
 
 -- The client's function: C_AddOns on every client of Amisia, the old global as fallback.
 local function api(key)
@@ -226,5 +226,8 @@ ns.RegisterSettings{ key = "modules", label = L["Module"], order = 86, group = "
     { key = "modules.professions", type = "custom", label = ns.ModuleName("professions"),
       tip = L["Das Modul Amisia: Berufe (Ordner Amisia_Professions, nur WoW Forever): Rezepte, der Weg bis 300, Hersteller und Aufträge der Gilde, Abklingzeiten, Schriftrollen, fehlende Materialien am Händler und im Auktionshaus. Ausgeschaltet sieht die Gilde deine Rezepte und Abklingzeiten nicht mehr; was schon gespeichert ist, bleibt. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."],
       build = buildRow("professions"), fill = fillRow("professions") },
+    { key = "modules.auras", type = "custom", label = ns.ModuleName("auras"),
+      tip = L["Das Modul Amisia: Auras (Ordner Amisia_Auras, nur WoW Forever): eigene Symbole und Balken für Stärkungszauber, Schwächungszauber und Abklingzeiten, frei auf dem Bildschirm platziert. Ausgeschaltet bleiben deine Auren gespeichert. Schaltet das Addon für diesen Charakter an oder aus; gilt nach dem Neuladen."],
+      build = buildRow("auras"), fill = fillRow("auras") },
 }}
 end)

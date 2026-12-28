@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-393 Modul Auras: eigene Anzeigen für Zauber
+- Version: 2.176.0
+- Status: gebaut
+- Prüfung: Wenn du unter Einstellungen > Module "Auras" anschaltest und neu lädst, dann gibt es den Reiter Auras; "Neue Aura" > "Stärkungszauber" und ein Zauber aus der Liste legen ein Symbol an.
+- Prüfung: Wenn du diesen Zauber vor und in einem Kampf wirkst, dann erscheint das Symbol mit Restzeit und verschwindet am Ende, ohne Fehlermeldung.
+- Prüfung: Wenn du bei der Aura "Zu sehen" auf "wenn er fehlt" stellst, dann siehst du das Symbol nur, solange der Zauber nicht auf dir ist, auch im Kampf.
+- Prüfung: Wenn du einen Schwächungszauber als Balken anlegst und im Kampf das Ziel wechselst, dann zeigt der Balken den Stand des neuen Ziels.
+- Prüfung: Wenn du "Verschieben" anklickst, ein Muster an eine andere Stelle ziehst und neu lädst, dann steht die Aura dort. Unter "Aussehen" und "Text" ändern Rahmen, Leuchten, Farbe, Schriftart und Schatten sie sofort; eine Abklingzeit auf "wenn bereit" verschwindet beim Wirken und kommt wieder.
+- Notiz: Spec `docs/specs/2026-12-28-modul-auras.md`, DECISIONS D-300. Ab Werk aus. Neuer Ordner `Amisia_Auras`: auf dem PC einmal die Verknüpfung anlegen und WoW ganz neu starten. Bisher nur gegen einen nachgebauten Spielbaustein geprüft.
+
 ### F-392 Fähigkeiten der letzten vier Bosse in den Tiefengrabhügeln
 - Version: 2.176.0
 - Status: gebaut

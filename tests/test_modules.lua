@@ -17,7 +17,7 @@ assert(NS.ModuleInfo("raid") == nil, "the raid part is the core's (F-228)")
 assert(gear.installed and gear.enabled and gear.loaded and gear.here and gear.version == V and gear.addon == "Amisia_Gear")
 assert(NS.ModuleStateText(gear) == "an")
 assert(#NS.ModuleProblems() == 0, "a full install: nothing to say")
-assert(NS.VersionModules() == "rgdtqcp")
+assert(NS.VersionModules() == "rgdtqcpa")
 
 -- the section: in "Allgemein", one row per module, stores nothing
 local found
@@ -77,6 +77,7 @@ assert(msgsWith("Talente (Amisia_Talents) · " .. V .. " · an") == 1)
 assert(msgsWith("Quests (Amisia_Quests) · " .. V .. " · an") == 1)
 assert(msgsWith("Charaktere (Amisia_Characters) · " .. V .. " · an") == 1)
 assert(msgsWith("Berufe (Amisia_Professions) · " .. V .. " · an") == 1)
+assert(msgsWith("Auras (Amisia_Auras) · " .. V .. " · an") == 1)
 SlashCmdList.AMISIA("modules")
 assert(msgsWith("Amisia (Kern)") == 2, "the English word works too")
 -- back on: what runs now, no question

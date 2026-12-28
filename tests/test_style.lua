@@ -419,7 +419,7 @@ assert(MF.search.inherits.SearchBoxTemplate and MF.search._w == M.SEARCH_W, "the
 -- the tabs under the head, left to right, the gear at the right end; inside the window
 local order = {}
 for _, b in ipairs(MF.tabOrder) do order[#order + 1] = b.key end
-assert(table.concat(order, " ") == "gear dungeons prof talents raid guild characters amisia", table.concat(order, " "))
+assert(table.concat(order, " ") == "gear dungeons prof talents raid guild characters auras amisia", table.concat(order, " "))
 local left = {}
 for _, b in ipairs(MF.tabOrder) do if b.key ~= "amisia" then left[#left + 1] = b end end
 ML.row("tabs", unpack(left))
@@ -873,8 +873,8 @@ for lead in rsrc:gmatch("[\192-\255]") do assert(lead:byte() <= 195, "beyond Lat
 -- the tabs of the window (D-73)
 local groupKeys, groupNames, known = {}, {}, {}
 for _, g in ipairs(NS.PANEL_GROUPS) do groupKeys[#groupKeys + 1], groupNames[#groupNames + 1], known[g.key] = g.key, g.label, true end
-assert(table.concat(groupKeys, " ") == "gear dungeons prof talents raid guild characters amisia"
-    and table.concat(groupNames, ",") == "Ausrüstung,Dungeons & Raids,Berufe,Talente,Raid,Gilde,Charaktere,Amisia", table.concat(groupNames, ","))
+assert(table.concat(groupKeys, " ") == "gear dungeons prof talents raid guild characters auras amisia"
+    and table.concat(groupNames, ",") == "Ausrüstung,Dungeons & Raids,Berufe,Talente,Raid,Gilde,Charaktere,Auras,Amisia", table.concat(groupNames, ","))
 -- every page names its tab
 for _, p in ipairs(NS.panels) do
     assert(known[p.group],

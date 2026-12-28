@@ -41,7 +41,7 @@ RIM_GROW, RIM_BLUR, RIM_ALPHA = 13, 4, 0.85
 ICONS = {
     # the tabs (T.TAB_ICONS)
     'tab_gear': 'shield', 'tab_dungeons': 'swords', 'tab_prof': 'hammer', 'tab_talents': 'sparkles',
-    'tab_raid': 'dices', 'tab_guild': 'users', 'tab_characters': 'circle-user-round', 'tab_amisia': 'settings',
+    'tab_raid': 'dices', 'tab_guild': 'users', 'tab_characters': 'circle-user-round', 'tab_auras': 'sun', 'tab_amisia': 'settings',
     # Raid
     'overview': 'layout-dashboard', 'lineup': 'list-ordered', 'raidcheck': 'clipboard-check', 'softres': 'bookmark',
     'rolls': 'dices', 'awards': 'gift', 'raidlog': 'scroll-text', 'points': 'coins', 'stats': 'chart-column',
@@ -55,6 +55,8 @@ ICONS = {
     # Charaktere (F-292, F-305): its four pages and a row's marks (a raid ID, a cooldown that is ready, mail that expires)
     'characters': 'circle-user-round', 'charitems': 'backpack', 'charlocks': 'calendar-clock',
     'characcounts': 'link',
+    # Auras (F-393)
+    'auras': 'sun',
     'mark_lock': 'lock', 'mark_ready': 'hourglass', 'mark_mail': 'mail',
     'settings': 'settings', 'about': 'info', 'feedback': 'message-square',
     # the side windows

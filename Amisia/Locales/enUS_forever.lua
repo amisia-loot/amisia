@@ -698,4 +698,9 @@ L["Kampf"] = "Combat"
 L["Waffen"] = "Arms"
 L["Braucht Dolche"] = "Needs daggers"
 L["Deine Spezialisierung braucht Dolche"] = "Your specialization needs daggers"
+-- used by more than one module (F-393: Auras)
+L["Größe"] = "Size"
+L["Position"] = "Position"
+L["Kopieren"] = "Copy"
+
 end)

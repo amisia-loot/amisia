@@ -251,7 +251,7 @@ FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua'
                  'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
                  'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/LevelWindow.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua'} | {
     f'UI/Pages/{p}.lua' for p in ('Gear', 'JournalParts', 'Dungeons', 'RaidJournal', 'Map', 'Professions', 'Quests', 'Talents',
-                                  'MageScrolls', 'Duels', 'Tools', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharAccounts')}
+                                  'MageScrolls', 'Duels', 'Tools', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharAccounts', 'Auras')}
 # generated data every client reads: the news after an update (F-236, D-168)
 ALL_CLIENTS = {'Data/WhatsNew.lua'}
 
@@ -805,7 +805,7 @@ def test_every_decision_says_how_it_is_kept():
 
 def test_every_test_the_decisions_name_exists():
     text = read(DECISIONS)
-    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia_Characters|Amisia_Professions)/[\w./-]+?)(?:::(\w+))?`', text)
+    named = re.findall(r'`((?:tools|tests|Amisia|Amisia_Gear|Amisia_Dungeons|Amisia_Talents|Amisia_Quests|Amisia_Characters|Amisia_Professions|Amisia_Auras)/[\w./-]+?)(?:::(\w+))?`', text)
     assert named
     for path, func in named:
         full = os.path.join(ROOT, path)
