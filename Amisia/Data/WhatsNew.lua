@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.175.3",
+version="2.176.0",
 versions={
+{"2.176.0",{
+{"F-393","Modul Auras: eigene Anzeigen für Zauber","A module for your own auras","auras"},
+{"F-394","Gegenstandsstufe in der Beute der Bosse","The loot of a boss shows each item's level","dungeons"},
+{"F-392","Fähigkeiten der letzten vier Bosse in den Tiefengrabhügeln","Abilities for the last four bosses of the Barrow Deeps","dungeons"},
+}},
 {"2.175.3",{
 {"F-391","Quest-Positionen auf den neuen Karten, Quests der Himmelsgeborenen","Quest givers in Stormwind and Mulgore stand where they stand in Forever","dungeons"},
 }},
@@ -29,9 +34,6 @@ versions={
 {"2.174.0",{
 {"F-379","Levelfenster stellt per Klick her","The levelling window crafts the step on a click","professions"},
 {"F-380","Berufsweg nimmt den eigenen Stoff zuerst","The way uses your own materials first where they last to the next trainer","professions"},
-}},
-{"2.173.0",{
-{"F-378","Richtige Werte je Level, jede Spezialisierung einzeln, Talente und Taschenpfeil","Every specialization has its own values, and talents count","gear"},
 }},
 },
 }
