@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(data): the new raid items have their stats (F-390)
+
+    The four items added in 2.175.1 (Umbrinoth, Sonya Darkhallow) and the weapons of the quests Taldramir and Quel'Shalla now count in the gear planner and in the loot lists' upgrades.
+
 ## [v2.175.1](https://github.com/amisia-loot/amisia/releases/tag/v2.175.1) (2026-12-28)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.175.0...v2.175.1) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
