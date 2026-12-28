@@ -580,7 +580,7 @@ local BTEXT = {
     noBosses = L["Für diese Instanz kennt Amisia keine Bosse."],
     bossTip = L["Klick: seine Beute rechts. Rechtsklick: als getötet markieren oder nicht."],
     wishOn = L["Von der Wunschliste nehmen"], wishOff = L["Auf die Wunschliste"],
-    level = L["Stufe %s"], recipes = L["Rezepte (%d)"],
+    level = L["Stufe %s"], itemLevel = L["iLvl %s"], recipes = L["Rezepte (%d)"],
     recipesTip = L["Rezepte, die dieser Boss laut den Daten fallen lässt. Klick: auf- oder zuklappen."],
     abilities = L["Fähigkeiten (%d)"], noAbilities = L["Noch keine Fähigkeiten bekannt."], loot = L["Beute (%d)"],
     abilitiesTip = L["Die wichtigsten Fähigkeiten dieses Bosses, Namen und Texte vom Spiel. Klick: auf- oder zuklappen."],
@@ -725,6 +725,19 @@ local function placeLine(id, slotKey)
     if type(sub) == "string" and sub ~= "" and (class == 2 or (class == 4 and subclass ~= 0)) then kind = sub end
     if place and kind then return place .. ", " .. kind end
     return place or kind or ""
+end
+
+-- The item level before a loot row's place (F-394): "iLvl 66 · Kopf, Platte", the number white; place alone where neither the
+-- data nor the client knows it.
+local function withItemLevel(id, place)
+    local row = ns.Gear.Item and ns.Gear.Item(id)
+    local lvl = row and tonumber(row[7]) or 0
+    if lvl <= 0 then
+        local f = C_Item and C_Item.GetItemInfo
+        lvl = type(f) == "function" and tonumber(ns.Plain((select(4, f(id))))) or 0
+    end
+    if lvl <= 0 then return place end
+    return GREY .. BTEXT.itemLevel:format("|r|cffffffff" .. lvl .. "|r" .. GREY) .. DOT .. "|r" .. place
 end
 
 -- Drop chance of a loot row (F-250): "32 %" where the guild's records, community counts (F-268) or the source give one, a grey
@@ -903,12 +916,12 @@ local function fillLootRow(r, e)
     r.name:SetText(marks({ owned = it.owned }) .. itemText(it.id))
     local place
     if e.piece then
-        place = pieceLine(e.piece)
+        place = withItemLevel(it.id, pieceLine(e.piece))
     elseif token then
         place = GREY .. tokenLine(token) .. "|r"
     else
         place = placeLine(it.id, it.slotKey)
-        place = place ~= "" and (GREY .. place .. "|r") or ""
+        place = place ~= "" and withItemLevel(it.id, GREY .. place .. "|r") or ""
     end
     r.sub:SetText(place)
     r.rate:SetText(chanceText(it))

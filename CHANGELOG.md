@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(dungeons): the loot of a boss shows each item's level (F-394)
+
+    In the boss lists of dungeons and raids the grey line under an item's name starts with its item level, such as "iLvl 66", also for the set pieces under a token.
+
 - feat(dungeons): abilities for the last four bosses of the Barrow Deeps (F-392)
 
     Torment of the Sayaad, Del'lynar Songwood, Sonya Darkhallow and Umbrinoth now show their abilities in the dungeon journal, so every boss of the raid has some. Only what the game's own texts tie to the boss is listed, so a boss may have more.

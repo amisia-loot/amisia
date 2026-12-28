@@ -116,6 +116,13 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-394 Gegenstandsstufe in der Beute der Bosse
+- Version: 2.176.0
+- Status: gebaut
+- Prüfung: Wenn du unter Dungeons & Raids einen Boss wählst, dann steht unter jedem Ausrüstungsteil "iLvl" mit derselben Zahl wie im Tooltip des Items, danach Platz und Art.
+- Prüfung: Wenn du bei einem Raidboss eine Set-Marke aufklappst, dann haben die Set-Teile ihr iLvl, die Marke selbst nicht.
+- Notiz: Aus den Item-Daten, sonst vom Client. Rezepte und Material haben keins.
+
 ### F-392 Fähigkeiten der letzten vier Bosse in den Tiefengrabhügeln
 - Version: 2.176.0
 - Status: gebaut

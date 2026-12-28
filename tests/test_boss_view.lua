@@ -146,8 +146,20 @@ NS.Refresh()
 _G.INVTYPE_HEAD = "Kopf"
 NS.Refresh()
 local ar = V.loot.rows[1]
-assert(ar.item.id == 501 and plain(ar.sub:GetText()) == "Kopf, Cloth", plain(ar.sub:GetText()))
+assert(ar.item.id == 501 and plain(ar.sub:GetText()) == "iLvl 20 · Kopf, Cloth", plain(ar.sub:GetText()))
 assert(plain(ar.rate:GetText()) == "20 %", plain(ar.rate:GetText()))
+-- the item level (F-394): the data's, else the client's; without either the place alone
+do
+    local row, it = NS.GEAR.I[501], STUB.items[501]
+    row[7], it.ilvl = 0, 23
+    NS.Refresh()
+    assert(plain(ar.sub:GetText()) == "iLvl 23 · Kopf, Cloth", plain(ar.sub:GetText()))
+    it.ilvl = 0
+    NS.Refresh()
+    assert(plain(ar.sub:GetText()) == "Kopf, Cloth", plain(ar.sub:GetText()))
+    row[7], it.ilvl = 20, nil
+    NS.Refresh()
+end
 assert(has(ar.gain:GetText(), "|cff4fd06a+") , "an upgrade's gain in green: " .. tostring(ar.gain:GetText()))
 assert(has(tipOf(ar), "Chance 20 %"), "the whole chance in the tooltip: " .. tipOf(ar))
 _G.INVTYPE_HEAD = nil
@@ -435,6 +447,12 @@ assert(not P.bossView.none:IsShown(), "no empty text over the abilities")
 P.bossView.loot.rows[1]:Click()
 assert(kindsOf(P.bossView):find("^abilities,loothead"), "folded: " .. kindsOf(P.bossView))
 P.bossView.loot.rows[1]:Click()
+-- a boss without known abilities: every raid boss has some since F-392, so Sonya's are taken away here
+local spellsOf = NS.BossSpells.Of
+NS.BossSpells.Of = function(npc)
+    if npc == 259912 then return {} end
+    return spellsOf(npc)
+end
 for i, h in ipairs(P.bossView.list.items) do
     if h.text == "Sonya Darkhallow" then P.bossView.list.offset = i - 1 end
 end
@@ -444,6 +462,9 @@ P.bossView.list.rows[1]:Click()
 assert(kindsOf(P.bossView):find("^note,"), "none known: one line, the loot under it: " .. kindsOf(P.bossView))
 assert(not kindsOf(P.bossView):find("abilities", 1, true) and not kindsOf(P.bossView):find("loothead", 1, true))
 assert(plain(P.bossView.loot.rows[1].name:GetText()) == "Noch keine Fähigkeiten bekannt.", plain(P.bossView.loot.rows[1].name:GetText()))
+NS.BossSpells.Of = spellsOf
+P.bossView.list.rows[1]:Click()
+assert(kindsOf(P.bossView):find("^abilities,ability"), "Sonya's own abilities (F-392): " .. kindsOf(P.bossView))
 P.back:Click()
 assert(not P.bossView:IsShown(), "no boss view on the raids' table")
 
