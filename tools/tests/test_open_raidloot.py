@@ -80,6 +80,17 @@ LootReserve.Data = {
             },
         }),
     },
+    QuestStarters = {
+        -- a sword
+        [501] = 9001,
+        [777] = 9002, -- [778] = 9003,
+    },
+}
+
+local tokenMap = {
+    [501] = {550, 551},
+    [502] = {552},
+    [777] = UnitFactionGroup("player") == "Alliance" and {553} or nil,
 }
 '''
 
@@ -133,3 +144,52 @@ def test_the_build_adds_their_items_where_no_source_has_them():
     # what no item table describes yet stands in RB by boss (Umbrinoth has no NPC id), the trash under ""
     assert src.raid_list == {'hyjal': {'Council of Thorns': [503], 'Umbrinoth': [505, 506], '': [510, 520, 521]}}
     assert 503 in src.named and 510 in src.named, 'they count as named (the gear scan asks for them)'
+
+
+def test_the_rewards_of_a_quest_a_boss_item_starts():
+    """F-390: only an item their list says starts a quest, with a plain list of rewards."""
+    starters = open_raidloot.quest_items(DATA)
+    assert starters == {501: (9001, [550, 551])}
+    assert open_raidloot.quest_items('') == {}
+    raid = open_raidloot.match(open_raidloot.parse(DATA), FACTS, starters)
+    assert raid[0]['quests'] == [(9001, 501, [550, 551])]
+    scan = {i: scan_row(i) for i in (550, 551)}
+    # 551 has a source already: it keeps that one alone
+    other = [('Hyjal Summit', 'Umbrinoth', 551, 2981, 16597)]
+    src, keep, *_ = build_gear.build(scan, {}, att_data.empty_db(), forever_raids=other, facts=FACTS,
+                                     world={'raidloot': raid})
+    rows = [src.rows[n - 1] for n in keep[550][1]]
+    assert [(r[0], r[6], r[8]) for r in rows] == [('Q', 9001, 'Hyjal Summit')]
+    assert [src.rows[n - 1][0] for n in keep[551][1]] == ['X']
+
+
+def scan_row(i):
+    return {'name': f'I{i}', 'q': 4, 'ilvl': 60, 'min': 60, 'classID': 4, 'subclassID': 2,
+            'equipLoc': 'INVTYPE_HEAD', 'icon': '', 'bind': 1}
+
+
+def bosses_of(items, wowsims=None, observed=None):
+    """{item: [its bosses]} after a build where another source has every item at the Restoration of Ala'ro."""
+    raid = open_raidloot.match(open_raidloot.parse(DATA), FACTS)
+    other = [('Hyjal Summit', 'The Restoration of Ala\'ro', i, 2981, 16597) for i in items]
+    src, keep, *_ = build_gear.build({i: scan_row(i) for i in items}, {}, att_data.empty_db(), forever_raids=other,
+                                     facts=FACTS, world={'raidloot': raid}, wowsims=wowsims, observed=observed)
+    return {i: [src.rows[n - 1][2] for n in keep[i][1]] for i in items}
+
+
+def test_two_sources_that_agree_move_an_item_to_their_boss():
+    """F-390, D-297: LootReserve alone never overrules another source, with WoWSims or a kill of our own it does."""
+    alaro, council = "The Restoration of Ala'ro", 'Council of Thorns'
+
+    def sims(npc=None, name=None):
+        return {'items': {i: [{'k': 'drop', 'npc': npc, 'name': name, 'area': 16597}] for i in (501, 503)},
+                'npcs': {}, 'zones': {16597: ('Hyjal Summit', 2)}, 'classes': {}, 'commit': None}
+
+    assert bosses_of([501]) == {501: [alaro]}, 'one voice is not enough'
+    assert bosses_of([501, 503], sims(npc=250080)) == {501: [council], 503: [alaro]}, 'never an unconfirmed one (503)'
+    assert bosses_of([501], sims(name=council)) == {501: [council]}, 'WoWSims names a chest or fight without an NPC'
+    assert bosses_of([501], sims(npc=253861)) == {501: [alaro]}, 'WoWSims agrees with the other source'
+    seen = {'w': {250080: {'name': None, 'inst': 2981, 'items': {501: 1}}}}
+    assert bosses_of([501], observed=seen) == {501: [council]}, 'a kill of our own'
+    seen['w'][253861] = {'name': None, 'inst': 2981, 'items': {501: 1}}
+    assert alaro in bosses_of([501], observed=seen)[501], 'a boss a kill of our own saw drop it keeps it'

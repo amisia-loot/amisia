@@ -25,7 +25,7 @@ local _, ns = ...
 -- a loading screen), calculated: tells the phase from a ride wherever the player walks on deck (F-278).
 ns.LazyData("MAP", [=[
 return {
-game="forever",built="2026-12-27",source="3329f27751",
+game="forever",built="2026-12-28",source="3329f27751",
 P={
 ["I:109"]="1435:7730:3592",
 ["I:129"]="1413:5091:9288",

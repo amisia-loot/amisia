@@ -441,7 +441,7 @@ client tables of two builds on disk     -> tools/build_diff.py (build.py diff, a
 MapPlaces.lua (entering an instance)    -> AmisiaDB.entrances -> build_map.py -> tools/entrance_archive.json -> Data/MapData.lua
 TransportTimes.lua (riding a ship, by hand) -> AmisiaDB.transports.obs -> build_map.py -> tools/transport_archive.json -> Data/MapData.lua (R: period, depB, dwells; F-267)
 tools/forever_transports.json (docks, routes) -> build_map.py (--transports-only: only T and R of the built file) -> Data/MapData.lua (T with route and side)
-~/addons/_cache/lootreserve Data.lua (LootReserve, MIT) -> open_raidloot.py (the Forever blocks, read as text) -> build_gear.py -> Data/GearData.lua (X at the boss, trash W, RB; F-319, D-239)
+~/addons/_cache/lootreserve Data.lua (LootReserve, MIT) -> open_raidloot.py (the Forever blocks, read as text) -> build_gear.py -> Data/GearData.lua (X at the boss, trash W, RB; F-319, D-239; with WoWSims or an own kill it overrules another boss, F-390, D-297)
 ~/addons/_cache/spf Data/Routes.lua (Shortest Path Forever) -> open_travel.py (routes[].spf, docks by world place) -> build_map.py -> Data/MapData.lua (R "c": calculated, only routes without a period; F-268; RT the paths, F-278)
 Collector.lua (a quest taken, a mob looted) -> tools/quest_obs.json, tools/scan_archive.json -> build_map.py -> Data/MapData.lua (Q:/U: places ATT lacks)
 ProfTrainers.lua (a trainer opened)     -> AmisiaDB.trainers -> build_professions.py -> tools/trainer_archive.json -> Data/ProfessionData.lua

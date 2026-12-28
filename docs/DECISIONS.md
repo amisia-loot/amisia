@@ -7179,7 +7179,7 @@ Questbelohnungen nicht (Amisia hat sie über die Marken und Quests).
 Addons wird laufend gepflegt und steht unter einer mit GPL-3.0 verträglichen Lizenz.
 **Folge:** Ausnahme von D-05 wie bei jeder Datenquelle, deren Lizenz die Nennung verlangt: LootReserve steht in
 `Amisia/LICENSES/THIRD-PARTY.md`, `LICENSES/LootReserve-MIT.txt` und im Kopf von `Data/GearData.lua`, sonst nirgends im Addon. Wo eine
-andere Quelle ein Item einem anderen Boss desselben Raids gibt, bleibt es dort (am 2026-12-18 drei Items von Hyjal).
+andere Quelle ein Item einem anderen Boss desselben Raids gibt, bleibt es dort (am 2026-12-18 drei Items von Hyjal). Geändert durch D-297.
 **Durchgesetzt durch:** `tools/tests/test_open_raidloot.py`, `tools/tests/test_contracts.py` (Quelle, Leser, Kopfzeile),
 `tests/test_raid_boss_loot.lua`, `tests/test_softres_round.lua`.
 
@@ -8249,3 +8249,14 @@ Ergänzt D-277.
 - Items ohne bekannte Werte bleiben immer stehen: lieber eins zu viel als ein fehlendes.
 - **Reihenfolge:** Set-Marken, Waffen, Schilde und Nebenhand, Rüstung von Kopf bis Fuß, Umhang, Hals, Ring, Schmuckstück, der Rest, leichtere Rüstung; dann Qualität und Name.
 **Durchgesetzt durch:** `tests/test_softres_class_filter.lua`, `tests/test_softres_round_window.lua`.
+
+## D-297 Welcher Boss ein Raid-Item fallen lässt: zwei Quellen, die sich einig sind, schlagen eine
+
+**Datum:** 2026-12-28
+**Entscheidung:** (F-390; Nutzer: "die neueste Version von Loot Reserve runterladen und checken, was für Loot da drin ist bei den Bossen, was bei uns fehlt ... Dann abgleichen und verbessern.") Ändert D-239.
+- **Regel:** Nennt LootReserve für ein Item einen anderen Boss desselben Raids als unsere Quellen, gilt LootReserve, sobald WoWSims oder ein eigener Kill denselben Boss nennt. Allein überstimmt
+  LootReserve niemanden, und ein dort als "unconfirmed" markiertes Item zählt nie. Ein Boss, an dem ein eigener Kill das Item gezeigt hat, behält es immer.
+- **Questbelohnungen:** Was eine Quest gibt, die mit einem Bossitem beginnt (`QuestStarters` und `tokenMap`), bekommt diese Quest als Quelle, nur wo keine andere Quelle das Item nennt.
+**Grund:** Drei Items aus Hyjal standen nach AllTheThings beim falschen Boss: "Phantom Commander Cloak" und "Basaltus' Seal" gehören zum Time-Lost Battalion (ein eigener Kill zeigt den Umhang
+dort), "Dreamless Sky Epaulets" zu Nythus the Dreambound. Zwei unabhängige Quellen sagen es übereinstimmend.
+**Durchgesetzt durch:** `tools/tests/test_open_raidloot.py`.

@@ -2076,7 +2076,8 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
 
     # --- the Forever raids' loot tables of LootReserve (tools/open_raidloot.py, MIT, F-319, D-239): an item at the
     # boss they name where no source above has it in that raid yet (after QuestieDB and ForeverDB, whose NPC drops
-    # are more exact; one another source places at another boss of the raid stays there); their trash and recipes
+    # are more exact; one another source places at another boss of the raid stays there, unless WoWSims or a kill of
+    # our own names their boss too, F-390, D-297); their trash and recipes
     # as the raid's trash. src.raid_list keeps every item they name, by raid (the facts' key) and boss ("" the
     # trash), for those no item table describes yet and no boss list (BL) shows (GEAR RB)
     def in_raid(iid, rk, trash):
@@ -2087,6 +2088,33 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
             if row[0] == 'W' and row[1] == trash:
                 return True
         return False
+
+    def drops_at(rf, boss, iid):
+        """Whether a kill the collector saw dropped item iid at this boss of raid fact rf."""
+        return any(iid in w['items'] and raid_boss(rf, nid) == boss for nid, w in (obs.get('w') or {}).items())
+
+    def seconded(rf, boss, iid):
+        """Whether a source beside LootReserve names this boss for item iid: a kill of our own, or WoWSims."""
+        if drops_at(rf, boss, iid):
+            return True
+        for d in ((wowsims or {}).get('items') or {}).get(iid) or ():
+            if d['k'] == 'drop' and (raid_boss(rf, d['npc']) if d.get('npc') else d.get('name')) == boss:
+                return True
+        return False
+
+    def move_to(rf, boss, iid):
+        """Takes item iid from the other bosses of the raid where LootReserve and a second source agree on boss; a boss
+        a kill of our own saw drop it keeps it."""
+        lst = found.get(iid) or []
+        wrong = [n for n in lst if src.rows[n - 1][0] == 'X' and dungeon_key(src.rows[n - 1][1]) == dungeon_key(rf['name'])
+                 and src.rows[n - 1][2] != boss and not drops_at(rf, src.rows[n - 1][2], iid)]
+        if not wrong or not seconded(rf, boss, iid):
+            return
+        npc_at = dict(zip(rf.get('order') or [], rf.get('npcs') or []))
+        for n in wrong:
+            lst.remove(n)
+            raid_loot.get(npc_at.get(src.rows[n - 1][2]), set()).discard(iid)
+        stats['lootreserve moved'] = stats.get('lootreserve moved', 0) + 1
 
     for r in (world or {}).get('raidloot') or ():
         f = fact_by_key.get(r.get('key'))
@@ -2103,6 +2131,8 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
             for iid in r['bosses'].get(boss) or ():
                 if not any(iid in ids for ids in added.values()):
                     added.setdefault(boss, []).append(iid)
+                if iid not in r['unconfirmed']:
+                    move_to(f, boss, iid)
                 if in_raid(iid, rk, trash):
                     stats['lootreserve, known already'] = stats.get('lootreserve, known already', 0) + 1
                     continue
@@ -2116,6 +2146,14 @@ def build(scan_items, collected, att, crafts=None, wowsrc=None,
                 stats['lootreserve, known already'] = stats.get('lootreserve, known already', 0) + 1
                 continue
             note(iid, src.add('W', trash, 0, 0), 'lootreserve trash')
+        # what the quest gives that starts with a boss's item, where no source names it yet (F-390)
+        for qid, _starter, rewards in r.get('quests') or ():
+            todo = [i for i in rewards if not found.get(i)]
+            if todo:
+                num = (quest_rec(qid, quests[qid]) if quests.get(qid) else None) \
+                    or src.add('Q', f'Quest {qid}', 60, 60, None, None, qid, 0, f['name'])
+                for iid in todo:
+                    note(iid, num, 'lootreserve quest')
 
     # --- the set pieces of a Forever raid (D-263): the boss that drops a set token is a source of every piece it stands for,
     # first in the piece's list, whatever else names the piece (the quest that takes the token)

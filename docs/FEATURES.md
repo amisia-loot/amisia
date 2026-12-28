@@ -116,6 +116,14 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-390 Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt
+- Version: -
+- Status: geplant
+- Prüfung: Wenn du unter Dungeons & Raids > Raids bei Hyjal Summit das Time-Lost Battalion öffnest, dann stehen dort "Umhang des Phantomkommandanten" und "Basaltus' Siegel", und bei Council of Thorns nicht mehr.
+- Prüfung: Wenn du dort Nythus the Dreambound öffnest, dann stehen dort "Traumlose Schulterklappen des Himmels", und bei Gharalis nicht mehr.
+- Prüfung: Wenn du bei Barrow Deeps Umbrinoth öffnest, dann stehen drei Teile mehr da (Kapuze, Plattenstiefel, Plattengürtel), bei Sonya Darkhallow Lederschultern; das SR-Fenster zeigt sie auch.
+- Notiz: DECISIONS D-297. Noch in keinem Release. Werte haben die vier neuen Teile erst, wenn jemand im Spiel `/amisia scan gear` laufen lässt.
+
 ### F-389 SR-Fenster: eigene Klasse mit einem Klick
 - Version: 2.175.0
 - Status: gebaut

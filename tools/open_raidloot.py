@@ -9,10 +9,12 @@ the numbers of the `Loot = { ... }` after it are its items (0 is a line break th
 comment "unconfirmed: <ids>" (or "unconfirmed: all") on a section's name marks items the authors have not seen drop
 yet. Sections: a boss (its name as the authors write it), "Trash", the recipes under the header "Recipes" (one
 section per profession), "Set Pieces" (what the set tokens turn into; Amisia has them from the tokens, F-295) and
-"Quest Rewards" (Amisia has them from the quests); the last two are not read.
+"Quest Rewards" (Amisia has them from the quests); the last two are not read. What a quest gives that starts with a boss's
+item (their QuestStarters and tokenMap) comes as 'quests', for the rewards no other source names (F-390).
 
 raid_loot() gives per raid of the facts (tools/forever_dungeons.json): {'key', 'name', 'bosses': {facts boss name:
-[item, ...]}, 'trash': [...], 'recipes': [...], 'unconfirmed': {item, ...}, 'unmatched': [their boss name, ...]}.
+[item, ...]}, 'trash': [...], 'recipes': [...], 'unconfirmed': {item, ...}, 'unmatched': [their boss name, ...],
+'quests': [(quest id, the boss item that starts it, [reward, ...]), ...]}.
 Their raid and boss names are matched to the facts' names (BOSS_NAMES, RAID_NAMES); a boss no name matches stays out
 (unmatched) and the build says so.
 """
@@ -129,6 +131,19 @@ def sections(lines):
     return raid, out
 
 
+def quest_items(text):
+    """{item: (quest id, [reward, ...])}: the items their QuestStarters say start a quest and whose rewards their
+    tokenMap lists; plain lists only (one that asks for the player's faction is left out)."""
+    m = re.search(r'\bQuestStarters\s*=\s*\{(.*?)^\s*\}', text, re.S | re.M)
+    code = '\n'.join(_code(line) for line in (m.group(1) if m else '').splitlines())
+    starts = {int(a): int(b) for a, b in re.findall(r'\[(\d+)\]\s*=\s*(\d+)\s*,', code)}
+    m = re.search(r'^local tokenMap\s*=\s*\{(.*?)^\}', text, re.S | re.M)
+    code = '\n'.join(_code(line) for line in (m.group(1) if m else '').splitlines())
+    gives = {int(a): [int(x) for x in re.findall(r'\d+', b)]
+             for a, b in re.findall(r'\[(\d+)\]\s*=\s*\{([\d,\s]+)\}', code)}
+    return {i: (starts[i], gives[i]) for i in starts if gives.get(i)}
+
+
 def parse(text):
     """{their raid name: {'bosses': {their boss name: [items]}, 'trash': [...], 'recipes': [...], 'unconfirmed':
     set}} of every Forever block of text."""
@@ -158,8 +173,8 @@ def _key(s):
     return re.sub(r'[^a-z0-9]', '', (s or '').lower())
 
 
-def match(parsed, facts):
-    """raid_loot()'s list from parse()'s result and the facts' raids."""
+def match(parsed, facts, starters=None):
+    """raid_loot()'s list from parse()'s result, the facts' raids and quest_items()'s result."""
     raids = {_key(f['name']): f for f in facts or () if f.get('kind') == 'raid' and f.get('name')}
     out = []
     for raid in sorted(parsed):
@@ -177,6 +192,8 @@ def match(parsed, facts):
                 res['unmatched'].append(boss)
                 continue
             res['bosses'].setdefault(b, []).extend(i for i in items if i not in res['bosses'].get(b, ()))
+        res['quests'] = [(starters[i][0], i, list(starters[i][1])) for items in res['bosses'].values() for i in items
+                         if i in (starters or {})]
         out.append(res)
     return out
 
@@ -188,4 +205,4 @@ def raid_loot(facts, cache=None):
         return []
     with open(p, encoding='utf-8', errors='replace') as fh:
         text = fh.read()
-    return match(parse(text), facts)
+    return match(parse(text), facts, quest_items(text))
