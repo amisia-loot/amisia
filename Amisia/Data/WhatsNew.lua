@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.175.2",
+version="2.175.3",
 versions={
+{"2.175.3",{
+{"F-391","Quest-Positionen auf den neuen Karten, Quests der Himmelsgeborenen","Quest givers in Stormwind and Mulgore stand where they stand in Forever","dungeons"},
+}},
 {"2.175.2",{
 {"F-390","Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt","The new raid items have their stats","forever"},
 }},
@@ -29,9 +32,6 @@ versions={
 }},
 {"2.173.0",{
 {"F-378","Richtige Werte je Level, jede Spezialisierung einzeln, Talente und Taschenpfeil","Every specialization has its own values, and talents count","gear"},
-}},
-{"2.172.0",{
-{"F-377","Günstigster Weg mit echten Preisen, Reserve und Einkaufstour","The way to the next rank uses real auction house prices, and a shopping tour leads you to everything it needs","professions"},
 }},
 },
 }

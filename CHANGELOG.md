@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.175.3](https://github.com/amisia-loot/amisia/releases/tag/v2.175.3) (2026-12-28)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.175.2...v2.175.3) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - fix(quests): quest givers in Stormwind and Mulgore stand where they stand in Forever (F-391)
 
     Forever drew the maps of these zones anew. 41 characters still had their place from the Classic map, in Stormwind up to a fifth of the map away. Pins, routes and the quest pages show the right place now.
