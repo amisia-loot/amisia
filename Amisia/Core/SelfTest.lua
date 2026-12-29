@@ -907,6 +907,9 @@ local OPTIONAL = {
     "GetMoney", "GetXPExhaustion", "IsResting", "GetInboxNumItems", "GetInboxHeaderInfo", "GetInboxItem",
     "GetInventoryItemDurability", "C_Container.GetContainerNumFreeSlots",
     "GetBindLocation", "SendMail", "ReturnInboxItem", "GetSendMailItem", "GetSendMailMoney", "GetSendMailCOD",
+    "C_AuctionHouse.QueryOwnedAuctions", "C_AuctionHouse.GetNumOwnedAuctions", "C_AuctionHouse.GetOwnedAuctionInfo",
+    "C_Reputation.GetNumFactions", "C_Reputation.GetFactionDataByIndex", "C_Reputation.GetFactionDataByID", "C_CurrencyInfo.GetCurrencyListSize",
+    "C_CurrencyInfo.GetCurrencyListInfo",
 }
 ST.OPTIONAL = OPTIONAL
 
@@ -973,7 +976,8 @@ local EVENTS = {
     "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "TRADE_PLAYER_ITEM_CHANGED", "UI_INFO_MESSAGE",
     "LOADING_SCREEN_ENABLED", "PLAYER_LEAVING_WORLD", "CONFIRM_SUMMON",
     "PLAYER_MONEY", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "PLAYER_UPDATE_RESTING", "UPDATE_INVENTORY_DURABILITY",
-    "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "HEARTHSTONE_BOUND", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "MAIL_SEND_SUCCESS", "MAIL_FAILED", "HEARTHSTONE_BOUND", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_CANCELED",
+    "UPDATE_FACTION", "CURRENCY_DISPLAY_UPDATE", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
 }
 ST.EVENTS = EVENTS
 

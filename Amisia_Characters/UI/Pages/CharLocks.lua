@@ -10,29 +10,16 @@ local C = ns.Chars
 local S = T.CHARS
 local GREY, RED, GREEN = T.GREY, T.RED, T.GREEN
 local NONE = GREY .. "-|r"
-local FIRST_X = 6 + S.INST_W
-local MAX_COLS = math.floor((T.MAIN.W_MAX - T.MAIN.W + T.PAGE_W - T.SCROLL_ROOM - FIRST_X) / S.COL_W)
 
-local page
-local first = 0   -- characters turned past
-local shownChars = {}
-
-local function columns()
-    return math.max(1, math.min(MAX_COLS, math.floor(((T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM - FIRST_X) / S.COL_W)))
-end
+local page, cols   -- cols: C.CharColumns
 
 -- The characters with a column: those of the highest level and everyone with an ID, the pinned one first, then by level.
 local function raiders()
-    local out, max, pin = {}, C.MaxLevel(), C.PageState().pin
+    local out, max = {}, C.MaxLevel()
     for _, r in ipairs(C.All()) do
         if (r.level or 0) >= max or (r.ids and #r.ids > 0) then out[#out + 1] = r end
     end
-    table.sort(out, function(a, b)
-        if (a.name == pin) ~= (b.name == pin) then return a.name == pin end
-        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) > (b.level or 0) end
-        return a.name < b.name
-    end)
-    return out
+    return C.ByLevel(out)
 end
 
 -- The instances: the open raids (Data/DungeonData.lua), then every other one with an ID, by name: { { m, name } }.
@@ -69,7 +56,7 @@ local function idOf(r, m)
 end
 
 local function cellTooltip(self)
-    local r, inst = shownChars[self.col], self:GetParent().item
+    local r, inst = cols.shown[self.col], self:GetParent().item
     if not r or not inst then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine(inst.name, 1, 0.82, 0)
@@ -91,10 +78,10 @@ local function buildLock(row)
     row.inst = W.Text(row, T.FONT.text, S.INST_W - 8)
     row.inst:SetPoint("LEFT", 6, 0)
     row.cells = {}
-    for i = 1, MAX_COLS do
+    for i = 1, cols.MAX do
         local c = CreateFrame("Frame", nil, row)
         c:SetSize(S.COL_W - 4, S.LOCK_H - 1)
-        c:SetPoint("LEFT", FIRST_X + (i - 1) * S.COL_W, 0)
+        c:SetPoint("LEFT", cols.X + (i - 1) * S.COL_W, 0)
         c:EnableMouse(true)
         c.col = i
         c.top = W.Text(c, T.FONT.text, S.COL_W - 4)
@@ -115,9 +102,8 @@ end
 
 local function fillLock(row, inst)
     row.inst:SetText(inst.name)
-    local n = columns()
     for i, c in ipairs(row.cells) do
-        local r = i <= n and shownChars[i] or nil
+        local r = cols.shown[i]
         c:SetShown(r ~= nil)
         if r then
             local x = idOf(r, inst.m)
@@ -172,43 +158,15 @@ local function fillCd(row, e)
     row.when:SetText(PC.TimeText(e.line.at) .. (miss and (" " .. GREY .. miss .. "|r") or ""))
 end
 
-local function turn(by)
-    first = first + by
-    ns.Refresh()
-end
-
 local function build(parent)
     local f = W.Page(parent)
     page = f
     local top = f:Bands({ "row" })
     f.count = W.Text(f, T.FONT.title, 240)
     f.count:SetText(L["Raid-IDs"])
-    f.range = W.Text(f, T.FONT.hint, 170)
-    f.range:SetJustifyH("RIGHT")
-    f.prev = W.ArrowButton(f, "left", T.ARROW_SMALL, function() turn(-columns()) end)
-    f.next = W.ArrowButton(f, "right", T.ARROW_SMALL, function() turn(columns()) end)
-    W.Tooltip(f.prev, L["Vorherige Charaktere"])
-    W.Tooltip(f.next, L["Weitere Charaktere"])
+    cols = C.CharColumns(f, L["Instanz"], S.INST_W)
     f:Place(1, { f.count }, { f.range, f.prev, f.next })
-    local cols = { { "inst", 6, S.INST_W - 8, L["Instanz"] } }
-    for i = 1, MAX_COLS do cols[#cols + 1] = { "c" .. i, FIRST_X + (i - 1) * S.COL_W, S.COL_W - 4, "" } end
-    local _, heads = f:Columns(cols, { sort = function(key)
-        local r = shownChars[tonumber(key:match("%d+")) or 0]
-        if r then ns.ShowCharacter(r.name) end
-    end })
-    f.heads = heads
-    for i = 1, MAX_COLS do
-        local b = heads["c" .. i]
-        b:SetScript("OnEnter", function(self)
-            local r = shownChars[i]
-            if not r then return end
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:AddLine(C.NameText(r), 1, 1, 1)
-            GameTooltip:AddLine(L["Klick: Einzelheiten des Charakters"], 0.6, 0.6, 0.6)
-            GameTooltip:Show()
-        end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
+    cols.Heads()
     f.locks = f:List(S.LOCK_ROWS, S.LOCK_H, buildLock, fillLock)
     f.noLocks = W.Text(f, T.FONT.hint, T.PAGE_W - 2 * T.LAYOUT.TEXT_X, true)
     f.noLocks:SetPoint("TOPLEFT", T.LAYOUT.TEXT_X, top - T.LAYOUT.COLHEAD_H - 8)
@@ -235,31 +193,13 @@ local function build(parent)
 end
 
 local function refresh(f)
-    local all, n = raiders(), columns()
-    -- whole pages: the last one starts where the arrows bring it
-    if first >= #all then first = math.max(0, math.floor((#all - 1) / n) * n) end
-    first = math.max(0, first)
-    shownChars = {}
-    for i = 1, n do shownChars[i] = all[first + i] end
-    for i = 1, MAX_COLS do
-        local b, r = f.heads["c" .. i], shownChars[i]
-        b:SetShown(r ~= nil)
-        -- crest and realm stand in the tooltip
-        if r then b.label:SetText(ns.ClassColored(r.name, r.class)) end
-    end
+    local all = raiders()
     local list = instances(all)
     local any = #all > 0 and #list > 0
-    f.heads.inst:SetShown(any)
+    cols.Set(all, any)
     f.locks:SetShown(any)
     f.locks:SetItems(any and list or {})
     f.noLocks:SetShown(not any)
-    local more = #all > n
-    f.range:SetShown(any and more)
-    f.prev:SetShown(any and more)
-    f.next:SetShown(any and more)
-    f.prev:SetEnabled(first > 0)
-    f.next:SetEnabled(first + n < #all)
-    f.range:SetText(L["%d bis %d von %d Charakteren"]:format(math.min(first + 1, #all), math.min(first + n, #all), #all))
     local cds = cdLines()
     f.cds.list:SetItems(cds)
     f.cds.none:SetShown(#cds == 0)

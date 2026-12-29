@@ -321,7 +321,7 @@ local function refresh(f)
 end
 
 ns.RegisterPanel{ key = "characcounts", label = "Accounts", sub = L["Die Charaktere deiner anderen Accounts in derselben Übersicht: gekoppelt oder per Code."],
-    icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", order = 83, group = "characters", forever = true, create = build, refresh = refresh }
+    icon = "Interface\\Icons\\INV_Misc_GroupNeedMore", order = 84, group = "characters", forever = true, create = build, refresh = refresh }
 
 local function shown() return page ~= nil and page:IsVisible() and ns.CurrentPage and ns.CurrentPage() == "characcounts" end
 for _, event in ipairs({ "CHAR_LINKS", "CHARS_CHANGED" }) do ns.Listen(event, W.RefreshWhileShown(shown, 1)) end

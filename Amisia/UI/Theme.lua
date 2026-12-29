@@ -202,6 +202,7 @@ T.NAV_ICONS = {
     characters = own("characters"),
     charitems = own("charitems"),
     charlocks = own("charlocks"),
+    charrep = own("charrep"),
     characcounts = own("characcounts"),
     auras = own("auras"),
     ["win:talents"] = own("win_talents"),
@@ -710,7 +711,7 @@ T.CHARS = {
     NAME = { "name", 42, 178 },
     COLS = {
         main = { { "level", 230, 84 }, { "rest", 320, 90 }, { "il", 414, 36, justify = "RIGHT" }, { "gold", 456, 68, justify = "RIGHT" }, { "marks", 536, 50 } },
-        bags = { { "free", 230, 84 }, { "bank", 320, 84 }, { "dur", 410, 60 }, { "mail", 476, 112 } },
+        bags = { { "free", 230, 70 }, { "bank", 306, 70 }, { "dur", 382, 44 }, { "mail", 432, 114 }, { "ah", 546, 36, justify = "RIGHT" } },
         profs = { { "prof1", 230, 64 }, { "prof2", 300, 64 }, { "cooking", 376, 60 }, { "firstaid", 442, 60 }, { "fishing", 508, 60 } },
         place = { { "zone", 230, 130 }, { "home", 366, 124 }, { "last", 496, 92 } },
     },
@@ -724,7 +725,8 @@ T.CHARS = {
     TILES = 15, WORN = 28, WORN_GAP = 3,
     GRID = 34, GRID_GAP = 6, GRID_X = 4, GRID_ROWS = 6, LINE_ROWS = 8, LINE_H = 34, LINE_ICON = 26, LINE_X = 6, LINE_TEXT_X = 42, LINE_W = 420, LINE_RIGHT_W = 110,
     TAB_ICONS = { info = "Interface\\Icons\\INV_Misc_Note_01", items = "Interface\\Icons\\INV_Misc_Bag_08", profs = "Interface\\Icons\\Trade_BlackSmithing",
-        mail = "Interface\\Icons\\INV_Letter_15", ids = "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+        mail = "Interface\\Icons\\INV_Letter_15", ids = "Interface\\Icons\\INV_Misc_Head_Dragon_01",
+        rep = "Interface\\Icons\\INV_Jewelry_Talisman_07", ah = "Interface\\Icons\\INV_Misc_Coin_02", coins = "Interface\\Icons\\INV_Misc_Coin_01" },
     FACT_ICONS = { level = "Interface\\Icons\\INV_Misc_Book_09", rest = "Interface\\Icons\\Spell_Nature_Sleep", il = "Interface\\Icons\\INV_Chest_Chain_05",
         gold = "Interface\\Icons\\INV_Misc_Coin_01", free = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
         dur = "Interface\\Icons\\INV_Misc_ArmorKit_17", zone = "Interface\\Icons\\INV_Misc_Map_01", home = "Interface\\Icons\\INV_Misc_Rune_01",
@@ -733,10 +735,13 @@ T.CHARS = {
     -- the items: the icon, the name, how many, whose
     ITEM_ROWS = 14, ITEM_H = 24, ITEM_ICON = 20, SEARCH_W = 170, PICK_W = 136, COUNT_W = 200,
     PLACE_ICONS = { all = "Interface\\Icons\\INV_Misc_GroupLooking", bags = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
-        mail = "Interface\\Icons\\INV_Letter_15", worn = "Interface\\Icons\\INV_Chest_Chain_05" },
+        mail = "Interface\\Icons\\INV_Letter_15", ah = "Interface\\Icons\\INV_Misc_Coin_02", worn = "Interface\\Icons\\INV_Chest_Chain_05" },
     ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
     -- raid IDs and cooldowns: the instance INST_W wide
-    INST_W = 140, COL_W = 74, LOCK_ROWS = 5, LOCK_H = 30, CD_ROWS = 6, CD_H = 20,
+    INST_W = 140, COL_W = 74, REP_W = 210, REP_SUM_W = 60, REP_ROWS = 14, REP_H = 24, REP_ICON = 18,
+    -- the standings 1 hated to 8 exalted
+    REP_COLORS = { "|cffcc4a3a", "|cffcc4a3a", "|cffd98a4a", "|cffd8c860", "|cff5fbf5a", "|cff45c08a", "|cff4ab0d0", "|cffc08cf0" },
+    LOCK_ROWS = 5, LOCK_H = 30, CD_ROWS = 6, CD_H = 20,
     CD_COLS = { { "who", 6, 160 }, { "what", 172, 190 }, { "when", 368, 216 } },
     -- the accounts (F-305): one row per account or request
     ACC_ROWS = 12, ACC_H = 24,

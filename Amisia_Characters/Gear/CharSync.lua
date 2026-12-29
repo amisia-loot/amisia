@@ -376,7 +376,7 @@ ns.CommOn("JW", function(sender, f, chan)
                 local c = {}
                 for k, v in pairs(x.c) do c[k] = v end
                 -- too big for one message: without the mail, then without the bank
-                for _, drop in ipairs({ false, "mail", "bank" }) do
+                for _, drop in ipairs({ false, "ah", "reps", "coins", "mail", "bank" }) do
                     if drop then c[drop], c[drop .. "At"] = nil, nil end
                     if ns.CommSendBlob("JC", KEY_PREFIX .. tonumber(f[2], 16), { v = 1, n = x.name, c = c, h = x.h }, "WHISPER", name, { ttl = 80 }) then return end
                 end

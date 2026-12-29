@@ -15,7 +15,8 @@ local query = ""
 local missing = false   -- items without a name at the last look
 
 local PLACES = { { "all", L["Alle Orte"], S.PLACE_ICONS.all }, { "bags", L["Taschen##Filter"], S.PLACE_ICONS.bags }, { "bank", L["Bank##Filter"], S.PLACE_ICONS.bank },
-    { "mail", L["Post##Filter"], S.PLACE_ICONS.mail }, { "worn", L["Getragen"], S.PLACE_ICONS.worn } }
+    { "mail", L["Post##Filter"], S.PLACE_ICONS.mail }, { "ah", L["Auktionshaus##Charaktere"], S.PLACE_ICONS.ah },
+    { "worn", L["Getragen"], S.PLACE_ICONS.worn } }
 local QUALITIES = { { value = "all", text = L["Alle Qualitäten"] }, { value = "grey", text = L["nur graue"] }, { value = 2, text = L["ab grün"] },
     { value = 3, text = L["ab blau"] }, { value = 4, text = L["ab lila"] } }
 -- the gear slots by the names of the planner, both rings and trinkets once

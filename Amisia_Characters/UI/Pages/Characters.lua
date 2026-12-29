@@ -3,7 +3,7 @@
 -- expiring mail), bags (free places, durability, mail), profs, place. A head click sorts, a row click opens the character's
 -- details (a view of this page, again with pictures: facts, items, professions, mail, raid IDs), a right click the menu: pin,
 -- hide, forget. Also the card "Charaktere" on the Raid overview and /amisia charaktere.
--- Page state (no settings): settings.window.chars = { sort, desc, pin, hidden, view, tab, who, place, quality, slot }.
+-- Page state (no settings): settings.window.chars = { sort, desc, pin, hidden, view, tab, who, place, quality, slot, rep }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -16,7 +16,7 @@ local NONE = GREY .. "-|r"
 local SORTS = { name = true, last = true, level = true, rest = true, il = true, gold = true, free = true, dur = true,
     bank = true, zone = true, home = true }
 local DOWN = { last = true, level = true, rest = true, il = true, gold = true, free = true, bank = true }   -- the most first
-local TAB_KEYS = { items = true, profs = true, mail = true, ids = true }
+local TAB_KEYS = { items = true, profs = true, mail = true, ids = true, rep = true }
 local RED_ICON = { 1, 0.45, 0.4 }
 
 local page
@@ -34,6 +34,7 @@ local function state()
     d.hidden = d.hidden == true or nil
     if d.view == "main" or not S.COLS[d.view or ""] then d.view = nil end
     if not TAB_KEYS[d.tab or ""] then d.tab = nil end
+    if d.rep ~= "coins" then d.rep = nil end
     if type(d.pin) ~= "string" then d.pin = nil end
     return d
 end
@@ -331,6 +332,9 @@ local FILL = {
         v.bank:SetText(roomText(e and e.bankFree, e and e.bankSlots))
         v.dur:SetText(durText(e and e.dur))
         v.mail:SetText(mailShort(e))
+        local run, ended = C.Auctions(e)
+        local n = tostring(#run)
+        v.ah:SetText(not (e and e.ahAt) and NONE or #ended > 0 and (ORANGE .. n .. "|r") or #run == 0 and (GREY .. n .. "|r") or n)
     end,
     profs = function(v, r)
         local by, n = {}, 0
@@ -407,7 +411,8 @@ local function facts(r)
 end
 
 local TABS = { { "info", L["Überblick"], S.TAB_ICONS.info }, { "items", L["Taschen & Bank"], S.TAB_ICONS.items },
-    { "profs", L["Berufe & Abklingzeiten"], S.TAB_ICONS.profs }, { "mail", L["Post"], S.TAB_ICONS.mail }, { "ids", L["Raid-IDs"], S.TAB_ICONS.ids } }
+    { "profs", L["Berufe & Abklingzeiten"], S.TAB_ICONS.profs }, { "mail", L["Post & Auktionen"], S.TAB_ICONS.mail }, { "ids", L["Raid-IDs"], S.TAB_ICONS.ids },
+    { "rep", L["Ruf & Währungen"], S.TAB_ICONS.rep } }
 
 -- The rows of a list part: { icon, text, sub, right, tip = lines }; head = a gold line.
 local function mailLines(r)
@@ -424,6 +429,33 @@ local function mailLines(r)
             right = (soon and RED or GREY) .. C.InText(m[1]) .. "|r", tip = parts }
     end
     if r.e and r.e.mailMore then out[#out + 1] = { text = GREY .. L["und weitere im Briefkasten"] .. "|r" } end
+    local run, ended = C.Auctions(r.e)
+    if #run + #ended > 0 then
+        if #out > 0 then table.insert(out, 1, { head = L["Post"] }) end
+        out[#out + 1] = { head = L["Auktionen (%d)"]:format(#run) }
+        for i, list in ipairs({ run, ended }) do
+            for _, a in ipairs(list) do
+                out[#out + 1] = { icon = ns.CharItems.Icon(a[2]), text = W.ItemText(a[2]) .. (a[3] > 1 and (" x" .. a[3]) or ""), sub = a[4] > 0 and C.MoneyText(a[4]) or nil,
+                    right = GREY .. (i == 1 and C.InText(a[1]) or L["zu Ende"]) .. "|r", tip = i == 2 and { W.ItemText(a[2]), L["Verkauft oder in der Post."] } or nil }
+            end
+        end
+    end
+    return out
+end
+local function repLines(r)
+    local out, one = {}, { r }
+    for _, c in ipairs(C.CoinRows(one)) do out[#out + 1] = { icon = c.icon, text = c.name, right = C.Thousands(c.sum) } end
+    local reps = C.RepRows(one)
+    if #reps > 0 then
+        if #out > 0 then
+            table.insert(out, 1, { head = L["Währungen"] })
+            out[#out + 1] = { head = L["Ruf##Charaktere"] }
+        end
+        for _, f in ipairs(reps) do
+            local x = f.by[r.name]
+            out[#out + 1] = { text = f.name, right = C.RepText(x), sub = x[3] > 0 and (C.Thousands(x[2]) .. " / " .. C.Thousands(x[3])) or nil }
+        end
+    end
     return out
 end
 local function idLines(r)
@@ -450,7 +482,7 @@ local function profLines(r)
     end
     return out
 end
-local LINES = { profs = profLines, mail = mailLines, ids = idLines }
+local LINES = { profs = profLines, mail = mailLines, ids = idLines, rep = repLines }
 local function emptyText(key, r)
     if key == "profs" then return L["Keine Berufe"], r.e and r.e.bags and L["Dieser Charakter hat noch keinen Beruf gelernt."] or L["Einmal einloggen, dann kennt Amisia es."] end
     if key == "ids" then
@@ -459,8 +491,9 @@ local function emptyText(key, r)
     end
     if key == "mail" then
         if not (r.e and r.e.mailAt) then return L["Briefkasten noch nie geöffnet"], L["Geh mit %s einmal zum Briefkasten, dann steht hier, was darin liegt."]:format(r.name) end
-        return L["Keine Post"], L["Im Briefkasten liegt nichts mit Gold oder Items."]
+        return L["Keine Post"], r.e.ahAt and L["Im Briefkasten liegt nichts mit Gold oder Items, und im Auktionshaus läuft nichts."] or L["Im Briefkasten liegt nichts mit Gold oder Items."]
     end
+    if key == "rep" then return L["Noch nichts bekannt"], L["Amisia liest Ruf und Währungen, sobald du einen Charakter spielst."] end
     return L["Noch nichts bekannt"], L["Amisia merkt sich Taschen und Ausrüstung jedes Charakters, sobald du ihn spielst, seine Bank und seine Post, sobald du sie öffnest."]
 end
 
@@ -490,6 +523,7 @@ local function fillLine(row, x)
     row.text:ClearAllPoints()
     row.text:SetPoint("LEFT", x.icon and S.LINE_TEXT_X or S.LINE_X, x.sub and S.LINE1_Y or 0)
     row.text:SetText(x.head and (T.GOLD_TEXT .. x.head .. "|r") or x.text or "")
+    row.sub:SetPoint("LEFT", x.icon and S.LINE_TEXT_X or S.LINE_X, S.LINE2_Y)
     row.sub:SetText(x.sub or "")
     row.right:SetText(x.right or "")
 end
@@ -682,6 +716,9 @@ local function fillDetail(d, r)
     missing = false
     local list = tab == "items" and gridRows(r) or LINES[tab] and LINES[tab](r) or nil
     if tab == "mail" then
+        for _, auctions in ipairs({ C.Auctions(r.e) }) do
+            for _, a in ipairs(auctions) do if not ns.CharItems.NameOf(a[2], true) then missing = true end end
+        end
         for _, m in ipairs(C.Mail(r.e)) do
             for item in m[3]:gmatch("(%d+):%d+") do
                 if not ns.CharItems.NameOf(tonumber(item), true) then missing = true end
@@ -705,7 +742,7 @@ local function fillDetail(d, r)
 end
 
 local HEADS = { name = L["Name"], last = L["Zuletzt##Charaktere"], level = L["Stufe"], rest = L["Ruhe##Charaktere"], il = L["iLvl"], gold = "Gold",
-    free = L["Taschen frei"], bank = L["Bank frei"], dur = L["Haltb."], mail = L["Post läuft ab"], marks = L["Marken##Charaktere"],
+    free = L["Taschen frei"], bank = L["Bank frei"], dur = L["Haltb."], mail = L["Post läuft ab"], ah = L["AH"], marks = L["Marken##Charaktere"],
     zone = L["Ort##Charaktere"], home = L["Ruhestein"], prof1 = L["Berufe"], prof2 = "", cooking = ns.Prof.NAMES.cooking, firstaid = ns.Prof.NAMES.firstaid,
     fishing = ns.Prof.NAMES.fishing }
 local HEAD_TIPS = {
@@ -716,9 +753,10 @@ local HEAD_TIPS = {
     bank = L["Freie Bankplätze, beim letzten Besuch der Bank."],
     dur = L["Die niedrigste Haltbarkeit der angelegten Ausrüstung; unter 30 % rot."],
     mail = L["Briefe mit Gold oder Items und wann der erste abläuft; rot in höchstens 3 Tagen."],
+    ah = L["Laufende Auktionen im Auktionshaus. Orange: Mindestens eine ist zu Ende, und der Briefkasten war seitdem nicht offen."],
 }
 local VIEWS = { { "main", L["Überblick"], S.VIEW_ICONS.main, L["Stufe, Ruhe, Itemstufe, Gold und was ansteht."] },
-    { "bags", L["Taschen & Post"], S.VIEW_ICONS.bags, L["Freie Plätze, Haltbarkeit und Briefe."] },
+    { "bags", L["Taschen & Post"], S.VIEW_ICONS.bags, L["Freie Plätze, Haltbarkeit, Briefe und Auktionen."] },
     { "profs", L["Berufe"], S.VIEW_ICONS.profs, L["Die Berufe mit ihrer Fertigkeit; grün, wer am Ende seiner Stufe ist."] },
     { "place", L["Ort##Charaktere"], S.VIEW_ICONS.place, L["Wo der Charakter steht, wohin sein Ruhestein führt und wann du ihn zuletzt gespielt hast."] } }
 

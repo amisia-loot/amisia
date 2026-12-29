@@ -251,7 +251,7 @@ FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua'
                  'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
                  'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/LevelWindow.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua', 'UI/AuraEdit.lua', 'UI/CharTabs.lua'} | {
     f'UI/Pages/{p}.lua' for p in ('Gear', 'JournalParts', 'Dungeons', 'RaidJournal', 'Map', 'Professions', 'Quests', 'Talents',
-                                  'MageScrolls', 'Duels', 'Tools', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharAccounts', 'Auras')}
+                                  'MageScrolls', 'Duels', 'Tools', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharRep', 'CharAccounts', 'Auras')}
 # generated data every client reads: the news after an update (F-236, D-168)
 ALL_CLIENTS = {'Data/WhatsNew.lua'}
 

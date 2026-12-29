@@ -8,6 +8,7 @@
 ## Category: VuloUI
 ## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Characters
 ## Dependencies: Amisia
+## DefaultState: disabled
 ## OptionalDeps: Amisia_Gear, Amisia_Dungeons, Amisia_Talents, Amisia_Quests
 ## X-License: GPL-3.0
 # Written by tools/build.py from Amisia_Characters.toc (D-57, D-130): Amisia_Characters loads on WoW Forever only, this client gets no file. Edit Amisia_Characters.toc.

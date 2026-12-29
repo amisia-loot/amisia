@@ -23,7 +23,7 @@ NS.ShowTab("characters")
 assert(NS.CurrentPage() == "characters", "the tab opens its first page")
 local keys = {}
 for _, e in ipairs(AmisiaFrame.navOrder) do if e.entry.kind == "page" then keys[#keys + 1] = e.entry.label end end
-assert(table.concat(keys, ",") == "Übersicht,Gegenstände,IDs & Abklingzeiten,Accounts", table.concat(keys, ","))
+assert(table.concat(keys, ",") == "Übersicht,Gegenstände,IDs & Abklingzeiten,Ruf & Währungen,Accounts", table.concat(keys, ","))
 
 local f = assert(NS.PageFrame("characters"))
 local v = f.main
@@ -60,7 +60,9 @@ c = cells(vx)
 assert(plain(c.free:GetText()) == "2 von 80" and plain(c.bank:GetText()) == "41 von 96" and plain(c.mail:GetText()) == "keine", plain(c.bank:GetText()))
 assert(c.dur:GetText():find(T.RED, 1, true) and not cells(pala).dur:GetText():find(T.RED, 1, true), "red below 30 %")
 assert(plain(cells(lager).mail:GetText()):find("^3 Briefe, in ") and cells(lager).mail:GetText():find(T.RED, 1, true), plain(cells(lager).mail:GetText()))
-for _, k in ipairs({ "free", "bank", "dur", "mail" }) do assert(plain(cells(klinge)[k]:GetText()) == "-", "unknown: " .. k) end
+assert(plain(c.ah:GetText()) == "2" and c.ah:GetText():find(T.ORANGE, 1, true), "one ended since the mailbox was open: " .. c.ah:GetText())
+assert(plain(cells(row("Vulo Frost")).ah:GetText()) == "0")
+for _, k in ipairs({ "free", "bank", "dur", "mail", "ah" }) do assert(plain(cells(klinge)[k]:GetText()) == "-", "unknown: " .. k) end
 v.heads.bags.cells.bank:Click()
 assert(names():find("^Vulo Vultrox,Vulo Lager,"), "by the free places of the bank: " .. names())
 v.heads.bags.cells.mail:Click()
@@ -145,6 +147,8 @@ local dt = tooltip(function() for _, t in ipairs(d.info.tiles) do if t.fact and 
 assert(dt:find("61 % im Schnitt, niedrigste 24 %", 1, true), dt)
 d.tabs.buttons.profs:Click()
 assert(d.lines:IsShown() and not d.info:IsShown() and lines():find("Schmiedekunst//300/300", 1, true) and lines():find("Erste Hilfe//225/225", 1, true), lines())
+d.tabs.buttons.mail:Click()
+assert(lines():find("^Auktionen %(2%)//\nArkankristall x4/18/in 2 Std%.") and lines():find("Traumblatt x20/4 40/zu Ende", 1, true), lines())
 d.tabs.buttons.ids:Click()
 assert(lines():find("Hyjalgipfel/frei ab ", 1, true) and lines():find("/4/10", 1, true), lines())
 d.back:Click()
@@ -259,7 +263,7 @@ NS.Dispatch("charaktere " .. STUB.link(12360, "Arkanitbarren", 2))
 assert(p.search:GetText() == "Arkanitbarren" and #p.list.items == 1)
 
 -- the settings, from the gear of each page; the menu of the minimap lists the tab
-for _, page in ipairs({ "characters", "charitems", "charlocks" }) do
+for _, page in ipairs({ "characters", "charitems", "charlocks", "charrep" }) do
     assert(NS.SettingsSectionsOf(page)[1].key == "chars", page)
 end
 local found

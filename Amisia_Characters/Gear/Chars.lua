@@ -135,6 +135,17 @@ local function cleanItems(v)
     return pack(entries)
 end
 
+-- "a:b:...,..." of n whole numbers each, at most max of them; the broken ones go. (e.ah, e.coins, e.reps: CharAuctions.lua, CharRep.lua)
+local function cleanRows(v, n, max)
+    if type(v) ~= "string" or #v > 6000 then return nil end
+    local pattern = "^" .. ("%d+:"):rep(n - 1) .. "%d+$"
+    local out = {}
+    for part in v:gmatch("[^,]+") do
+        if #out < max and #part <= 60 and part:find(pattern) then out[#out + 1] = part end
+    end
+    return table.concat(out, ",")
+end
+
 -- The fields of an entry in their bounds, in place; the rest goes, expired mail too. (CharLinks.lua checks another account's characters with it.)
 function C.CleanEntry(e, t)
     e.at = math.min(e.at, t)
@@ -144,13 +155,14 @@ function C.CleanEntry(e, t)
     if e.faction ~= "A" and e.faction ~= "H" then e.faction = nil end
     if not CLASSES[e.class or ""] then e.class = nil end
     if not (whole(e.level, 99) and e.level > 0) then e.level = nil end
-    for _, k in ipairs({ "money", "xp", "xpMax", "rested", "bankAt", "mailAt" }) do
+    for _, k in ipairs({ "money", "xp", "xpMax", "rested", "bankAt", "mailAt", "ahAt" }) do
         if not whole(e[k]) then e[k] = nil end
     end
     if not (e.xp and e.xpMax) then e.xp, e.xpMax, e.rested = nil, nil, nil end
     for _, k in ipairs({ "dur", "durAvg" }) do if not whole(e[k], 100) then e[k] = nil end end
     for _, k in ipairs({ "free", "slots", "bankFree", "bankSlots" }) do if not whole(e[k], 999) then e[k] = nil end end
     for _, k in ipairs({ "bags", "bank", "worn" }) do e[k] = cleanItems(e[k]) end
+    e.ah, e.coins, e.reps = cleanRows(e.ah, 4, 100), cleanRows(e.coins, 2, 100), cleanRows(e.reps, 4, 100)
     for _, k in ipairs({ "resting", "mailMore", "hidden" }) do e[k] = e[k] == true or nil end
     local mail
     for _, m in ipairs(type(e.mail) == "table" and e.mail or {}) do
@@ -401,6 +413,9 @@ local function ownEntry()
     e.at = now()
     return e, d
 end
+
+-- for the other collectors of the module (CharAuctions.lua, CharRep.lua)
+C.Kit = { ask = ask, askNumber = askNumber, combat = combat, entry = ownEntry, changed = function() changed(true) end }
 
 local dirty = { bags = true, worn = true, dur = true, profs = true }
 local due, tries = false, 0
@@ -933,9 +948,9 @@ end
 
 -- Settings
 ns.RegisterSettings{ key = "chars", label = L["Charaktere"], order = 70, group = "characters",
-    pages = { "characters", "charitems", "charlocks", "characcounts" }, items = {
+    pages = { "characters", "charitems", "charlocks", "charrep", "characcounts" }, items = {
     { key = "chars.tooltip", type = "toggle", label = L["Deine Charaktere im Item-Tooltip"], default = true,
-      tip = L["Zeigt im Tooltip eines Items, welcher deiner Charaktere es hat und wo: Taschen, Bank, Post oder angelegt. Nur, wenn ein anderer Charakter es hat oder es bei dir auf der Bank oder in der Post liegt. Zeigt ein anderes Addon das schon, hält Amisia sich zurück."] },
+      tip = L["Zeigt im Tooltip eines Items, welcher deiner Charaktere es hat und wo: Taschen, Bank, Post, Auktionshaus oder angelegt. Nur, wenn ein anderer Charakter es hat oder es bei dir auf der Bank, in der Post oder im Auktionshaus liegt. Zeigt ein anderes Addon das schon, hält Amisia sich zurück."] },
     { key = "chars.mailHint", type = "toggle", label = L["Hinweis auf Post, die bald abläuft"], default = true,
       tip = L["Eine Chatzeile nach dem Login, wenn bei einem deiner Charaktere Post mit Gold oder Items in höchstens 3 Tagen abläuft."] },
     { key = "chars.sync", type = "toggle", label = L["Gekoppelte Accounts automatisch abgleichen"], default = true,

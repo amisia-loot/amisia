@@ -11,7 +11,7 @@ Gelöst ist es, wenn ein Reiter das alles zeigt und der Tooltip eines Items sagt
 
 ## Was es tut
 
-- **Neues Modul** `Amisia_Characters` ("Amisia: Charaktere"), nur WoW Forever, an ab Werk, braucht nur den Kern. Reiter
+- **Neues Modul** `Amisia_Characters` ("Amisia: Charaktere"), nur WoW Forever, ab Werk aus (bis 2.178.0 an, D-307), braucht nur den Kern. Reiter
   "Charaktere" im Hauptfenster, drei Seiten in der Leiste:
   - **Übersicht:** eine Zeile je Charakter: Klassensymbol und Name in Klassenfarbe, Stufe (unter 60 mit EP in
     Prozent), Ruhe ("ausgeruht 120 %", hochgerechnet mit "etwa"), Itemstufe, Gold, freie Taschenplätze, Haltbarkeit (rot unter 30 %),

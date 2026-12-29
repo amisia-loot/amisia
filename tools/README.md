@@ -332,7 +332,7 @@ Five addon folders (F-202, D-130; F-228, D-158; F-253, D-187), each with its TOC
 - `Amisia_Auras/`, the module "Amisia: Auras" (WoW Forever only, off from the start, F-393): own icons and bars for buffs, debuffs and cooldowns.
 - `Amisia_Professions/`, the module "Amisia: Berufe" (WoW Forever only, on from the start, F-370): the pages Berufe and Schriftrollen, crafters, orders,
   cooldowns, route, needs and prices, with `ProfessionData` and `MageScrollData`; what every part needs of the professions is the core's `Gear/ProfBase.lua`.
-- `Amisia_Characters/`, the module "Amisia: Charaktere" (WoW Forever only, on from the start, F-292, F-293):
+- `Amisia_Characters/`, the module "Amisia: Charaktere" (WoW Forever only, off by default, F-292, F-293):
   `Characters/Module.lua`, `Gear/` (the collector of the own characters, who has which item), its three pages,
   `Locales/enUS_characters.lua`; no generated data.
 

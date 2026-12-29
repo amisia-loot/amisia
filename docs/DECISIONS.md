@@ -6650,6 +6650,7 @@ unberührt), `tests/test_pos_track.lua`, `tests/test_pos_solve.lua`, `tests/test
 ## D-219 Modul Charaktere: die eigenen Charaktere, rein lokal, an ab Werk
 
 **Datum:** 2026-12-12
+**Geändert durch D-307 (2026-12-29):** Das Modul ist ab Werk aus.
 **Geändert durch D-229 (2026-12-14):** "Rein lokal" gilt weiter gegenüber Gilde, Raid, Website und Export; an einen selbst gekoppelten eigenen Account gehen die Daten.
 **Entscheidung:** (F-292, F-293, Spec `docs/specs/2026-12-12-charaktere.md`; der Nutzer wählte aus fünf Vorschlägen für neue
 Module "mach 2") Amisia hat sechs Teile; der sechste ist **Charaktere** `Amisia_Characters/` (nur Forever, eigener Reiter nach
@@ -8300,7 +8301,7 @@ dort), "Dreamless Sky Epaulets" zu Nythus the Dreambound. Zwei unabhängige Quel
 - **Eigene Arbeit:** das große Auren-Addon, das der Nutzer als Vorbild nannte, wurde angesehen, aber kein Code und keine Daten daraus übernommen (GPL-2.0, passt nicht zu GPL-3.0; D-04). Grundlage sind Blizzards eigene Quellen und die Tabellen des Clients.
 **Grund:** Ein kleines Werkzeug für das, was man täglich braucht; alles, was Werte im Kampf vergleichen müsste, ginge auf Forever ohnehin nicht.
 **Folge:** Änderungen an einer laufenden Anzeige gelten erst nach dem Kampf, neue Anzeigen sofort. Bisher nur gegen einen nachgebauten Behälter geprüft, nicht im Spiel.
-**Durchgesetzt durch:** `tests/test_auras.lua`, `tests/test_auras_page.lua`, `tests/test_without_auras.lua`, `tools/tests/test_build_auras.py`, `tools/tests/test_module_deps.py::test_the_characters_are_on_from_the_start`.
+**Durchgesetzt durch:** `tests/test_auras.lua`, `tests/test_auras_page.lua`, `tests/test_without_auras.lua`, `tools/tests/test_build_auras.py`, `tools/tests/test_module_deps.py::test_only_the_professions_are_on_from_the_start`.
 
 ## D-301 Nur eine Gesamtprüfung gleichzeitig, der Datenlauf mit Speichergrenze
 
@@ -8376,3 +8377,22 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Der Nutzer fand die Seiten zu voll; ein Vergleich zeigte die drei Lücken.
 **Folge:** Das Gold jedes Charakters fehlt ("-"), bis man ihn einmal gespielt hat. Neue Dateien: WoW einmal ganz neu starten. Bisher nicht im Spiel geprüft.
 **Durchgesetzt durch:** `tests/test_chars.lua`, `tests/test_chars_page.lua`, `tests/test_char_mail.lua`, `tests/test_recipe_owners.lua`, `tests/test_char_items.lua`.
+
+## D-307 Modul Charaktere: ab Werk aus
+
+**Datum:** 2026-12-29
+**Entscheidung:** (Nutzer am Telefon: das Modul soll "standardmäßig ausgeschaltet sein".) Ändert D-219: `Amisia_Characters` trägt wie die meisten Module `## DefaultState: disabled`; nur Berufe (D-281) bleibt an.
+**Grund:** Wer keine Twinks spielt, braucht es nicht; Amisia soll klein anfangen.
+**Folge:** Wer das Modul nie selbst an- oder ausgeschaltet hat, für den kann der Reiter mit dem Update verschwinden. `AmisiaDB.chars` bleibt; unter Einstellungen > Module ist es je Charakter wieder an. Es schreibt nur bei Charakteren mit, bei denen es an ist, darum am besten bei allen einschalten.
+**Durchgesetzt durch:** `tools/tests/test_module_deps.py`.
+
+## D-308 Charaktere: eigene Auktionen, Ruf und Währungen
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-401, F-402, Spec `docs/specs/2026-12-29-charaktere-auktionen-ruf.md`; Nutzer am Telefon: "Paket 2".) Ergänzt D-219 und D-306, ergänzt D-280.
+- **Auktionen:** Amisia fragt im Auktionshaus von selbst nur nach den eigenen, einmal nach dem Öffnen und einmal 3 Sekunden nach dem letzten Einstellen oder Abbrechen, wenn der Client frei ist, keine Preissuche läuft und der Spieler nicht gerade seine Auktionen ansieht (jede Antwort verwirft dort seine Auswahl). Preise fragt es weiter nur auf Klick (D-280). Laufende zählen als Besitz am Ort "Auktionshaus", verkaufte und abgelaufene nicht. Kein Vermögenswert (D-219).
+- **Ruf und Währungen** liest es, ohne die Fenster des Spielers zu verändern: Zugeklappte Überschriften bleiben zu, bekannte Fraktionen fragt es über ihre Nummer. Die Liste der Nummern steht im Code (Tabelle Faction des Clients), neue lernt es von jedem Charakter, der sie aufgeklappt hat.
+- **Eine Seite** für beides, Symbole wählen; der Rang steht in Farbe da, die Zahlen im Tooltip (D-306: wenig auf einmal).
+**Grund:** Beides sah man bisher nur mit dem jeweiligen Charakter.
+**Folge:** Eine neue Fraktion oder Währung fehlt, solange ihre Überschrift bei jedem Charakter zugeklappt ist; die Seite sagt es. Bisher nicht im Spiel geprüft.
+**Durchgesetzt durch:** `tests/test_char_auctions.lua`, `tests/test_char_rep.lua`, `tests/test_chars_page.lua`.

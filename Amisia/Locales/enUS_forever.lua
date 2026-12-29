@@ -707,4 +707,13 @@ L["Teilen"] = "Share"
 L["Eingefügt"] = "Pasted"
 L["Zeiten"] = "Times"
 
+-- the reputation standings (Gear/ProfBase.lua)
+L["Feindselig"] = "Hostile"
+L["Freundlich"] = "Friendly"
+L["Hasserfüllt"] = "Hated"
+L["Respektvoll"] = "Revered"
+L["Unfreundlich"] = "Unfriendly"
+L["Wohlwollend"] = "Honored"
+L["Ehrfürchtig"] = "Exalted"
+
 end)

@@ -52,8 +52,8 @@ ICONS = {
     'dungeons': 'castle', 'raidjournal': 'skull', 'quests': 'flag', 'map': 'map',
     # Gilde, Amisia
     'members': 'users', 'calls': 'megaphone', 'versions': 'badge-check', 'calendar': 'calendar-days', 'bank': 'landmark', 'duels': 'swords', 'tools': 'wrench',
-    # Charaktere (F-292, F-305): its four pages and a row's marks (a raid ID, a cooldown that is ready, mail that expires)
-    'characters': 'circle-user-round', 'charitems': 'backpack', 'charlocks': 'calendar-clock',
+    # Charaktere (F-292, F-305): its five pages and a row's marks (a raid ID, a cooldown that is ready, mail that expires)
+    'characters': 'circle-user-round', 'charitems': 'backpack', 'charlocks': 'calendar-clock', 'charrep': 'medal',
     'characcounts': 'link',
     # Auras (F-393)
     'auras': 'sun', 'aura_eye': 'eye',

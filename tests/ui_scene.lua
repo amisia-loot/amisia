@@ -789,6 +789,13 @@ end
 function S.characters()
     if charsDone or not NS.Chars then return end
     charsDone = true
+    local factions = { [21] = "Beutebucht", [72] = "Sturmwind", [87] = "Blutsegelbukaniere", [529] = "Argentumdämmerung", [749] = "Hydraxianer" }
+    local coins = { [1792] = "Ehre", [3402] = "Händlergunst", [3485] = "Marke der Kriegsherren" }
+    C_Reputation = C_Reputation or {}
+    C_Reputation.GetFactionDataByID = C_Reputation.GetFactionDataByID or function(id) return factions[id] and { name = factions[id] } or nil end
+    C_CurrencyInfo = C_CurrencyInfo or {}
+    local info = C_CurrencyInfo.GetCurrencyInfo
+    C_CurrencyInfo.GetCurrencyInfo = function(id) return coins[id] and { name = coins[id], iconFileID = 134 } or info and info(id) or nil end
     local t = math.floor(time())
     local day = 86400
     for _, x in ipairs({ { 14047, "Runenstoff", 1 }, { 4306, "Seidenstoff", 1 }, { 2589, "Leinenstoff", 1 }, { 12360, "Arkanitbarren", 2 },
@@ -807,9 +814,12 @@ function S.characters()
     AmisiaDB.chars = { v = 1, list = {
         ["Vulo Vultrox"] = char({ class = "WARRIOR", level = 60, money = 18734210, zone = "Eisenschmiede", resting = true, dur = 24, durAvg = 61,
             free = 2, slots = 80, worn = "17182:1," .. worn, bags = "6948:1,14047:3,13444:10,12360:2", bank = "12363:4,7076:12,14047:20", home = "Eisenschmiede", bankFree = 41, bankSlots = 96,
-            bankAt = t - 2 * day, mail = {}, mailAt = t - day }, 5 * 3600),
+            bankAt = t - 2 * day, mail = {}, mailAt = t - day,
+            ah = ("%d:12363:4:180000,%d:17182:1:99000000,%d:13463:20:44000"):format(t + 7200, t + 90000, t - 3600), ahAt = t - 5 * 3600,
+            coins = "1792:7753,3402:90,3485:21", reps = "72:7:3400:21000,529:6:11900:12000,749:8:0:0,87:1:200:36000,21:5:10:6000" }, 5 * 3600),
         ["Vulo Frost"] = char({ class = "MAGE", level = 60, money = 4120533, zone = "Feralas", dur = 88, durAvg = 93, free = 31, slots = 72,
-            worn = worn, bags = "6948:1,14047:40,13444:5,13463:8", bank = "13467:30", bankAt = t - 9 * day }, 2 * day),
+            worn = worn, bags = "6948:1,14047:40,13444:5,13463:8", bank = "13467:30", bankAt = t - 9 * day,
+            coins = "3402:12", reps = "72:6:500:12000,529:4:120:3000", ah = "", ahAt = t - 3 * day }, 2 * day),
         ["Vulo Pala"] = char({ class = "PALADIN", level = 52, money = 812044, xp = 61200, xpMax = 147000, rested = 88000, resting = true, zone = "Gadgetzan", home = "Gadgetzan",
             dur = 47, durAvg = 70, free = 11, slots = 64, worn = worn, bags = "6948:1,2589:7,8170:14" }, 6 * day),
         ["Vulo Lager"] = char({ class = "WARRIOR", level = 1, money = 2450000, xp = 0, xpMax = 400, rested = 600, resting = true, zone = "Sturmwind",
@@ -1447,6 +1457,10 @@ S.STATES = {
     { page = "characters", name = "characters-detail-mail", module = "characters", open = function() S.charView(nil, "Vulo Lager", "mail") end },
     { page = "characters", name = "characters-detail-ids", module = "characters", open = function() S.charView(nil, "Vulo Vultrox", "ids") end },
     { page = "characters", name = "characters-detail-empty", module = "characters", open = function() S.charView(nil, "Vulo Klinge", "mail") end },
+    { page = "characters", name = "characters-detail-auctions", module = "characters", open = function() S.charView(nil, "Vulo Vultrox", "mail") end },
+    { page = "characters", name = "characters-detail-rep", module = "characters", open = function() S.charView(nil, "Vulo Vultrox", "rep") end },
+    { page = "charrep", name = "charrep-rep", module = "characters", open = function() S.characters() AmisiaDB.settings.window.chars.rep = nil NS.ShowPage("charrep") end },
+    { page = "charrep", name = "charrep-coins", module = "characters", open = function() S.characters() AmisiaDB.settings.window.chars.rep = "coins" NS.ShowPage("charrep") end },
     { page = "characters", name = "characters-detail-bank", module = "characters", open = function() NS.ShowCharacter("Vulo Lager") end },
     { page = "characters", name = "characters-detail-unknown", module = "characters", open = function() NS.ShowCharacter("Vulo Klinge") end },
     { page = "charitems", name = "charitems-all", module = "characters", open = function()

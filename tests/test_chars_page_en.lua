@@ -24,6 +24,11 @@ for _, b in pairs(p.places) do b:Click() end
 p.places.worn:Click()
 assert(p.tabs.name:GetText() == "Worn")
 NS.ShowCharItems("nothing like it")
+for _, k in ipairs({ "coins", "rep" }) do
+    NS.ShowPage("charrep")
+    NS.PageFrame("charrep").tabs.buttons[k]:Click()
+    for _, r in ipairs(NS.PageFrame("charrep").list.rows) do if r.item then r.cells[1]:GetScript("OnEnter")(r.cells[1]) end end
+end
 NS.ShowPage("charlocks")
 local q = NS.PageFrame("charlocks")
 local free

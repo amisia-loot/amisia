@@ -66,7 +66,7 @@ local FOREVER_FILES = { ["Core/Duels.lua"] = true, ["Raid/Handover.lua"] = true,
                         ["UI/SlotCard.lua"] = true, ["UI/DuelInfo.lua"] = true,
                         ["UI/ItemKit.lua"] = true, ["UI/MerchantList.lua"] = true, ["UI/AuctionList.lua"] = true, ["UI/LevelWindow.lua"] = true, ["UI/DungeonMapView.lua"] = true, ["UI/DungeonMapPlayer.lua"] = true }
 for _, page in ipairs({ "Gear", "JournalParts", "Dungeons", "RaidJournal", "Map", "Professions", "Quests", "Talents", "MageScrolls", "Duels",
-                        "Tools", "Planner", "Characters", "CharItems", "CharLocks", "CharAccounts", "Auras" }) do
+                        "Tools", "Planner", "Characters", "CharItems", "CharLocks", "CharRep", "CharAccounts", "Auras" }) do
     FOREVER_FILES["UI/Pages/" .. page .. ".lua"] = true
 end
 -- the news after an update (F-236): generated data every client reads

@@ -56,7 +56,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du auf seine Zeile klickst, dann siehst du Ort, Gasthaus, Berufe, Raid-IDs, Abklingzeiten, Post mit Ablauf und die angelegte Ausrüstung; ein Rechtsklick auf die Zeile heftet ihn oben an, blendet ihn aus oder vergisst ihn nach einer Rückfrage.
 - Prüfung: Wenn ein Charakter eine Raid-ID oder eine Berufs-Abklingzeit hat, dann steht sie auf der Seite "IDs & Abklingzeiten" mit Reset oder Restzeit.
 - Prüfung: Wenn ein Twink ausgeruht ist und du dich nach einigen Stunden mit ihm einloggst, dann liegt der neue Wert bei "Ruhe" nahe an dem, der vorher mit "etwa" dort stand.
-- Notiz: Spec `docs/specs/2026-12-12-charaktere.md`, DECISIONS D-219. Eigenes Addon `Amisia_Characters` (an ab Werk), auch `/amisia charaktere`. Auf der Übersicht im Reiter Raid steht die Karte "Charaktere", nach dem Login eine Chatzeile, wenn Post mit Inhalt in höchstens 3 Tagen abläuft.
+- Notiz: Spec `docs/specs/2026-12-12-charaktere.md`, DECISIONS D-219. Eigenes Addon `Amisia_Characters`, seit 2.179.0 ab Werk aus (D-307): an unter Einstellungen > Module, dann `/reload`; auch `/amisia charaktere`. Auf der Übersicht im Reiter Raid steht die Karte "Charaktere", nach dem Login eine Chatzeile, wenn Post mit Inhalt in höchstens 3 Tagen abläuft.
 - Notiz: Einmal auf dem PC die Verknüpfung des neuen Ordners anlegen und WoW ganz neu starten; `/reload` reicht nicht.
 - Notiz: `/amisia selbsttest` zeigt in der Zeile "Charaktere", was das Spiel zu Gold, Ruhe, Taschen, Bank und Post antwortet.
 
@@ -115,6 +115,23 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du unter "Stil der Karten" auf "Spielgrafik" stellst, dann kommen die alten Karten mit ihren Ebenen sofort zurück.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
+
+### F-402 Ruf und Währungen aller Charaktere
+- Version: 2.179.0
+- Status: gebaut
+- Prüfung: Wenn du unter Charaktere die Seite "Ruf & Währungen" öffnest, dann steht je Fraktion eine Zeile und je Charakter sein Rang in Farbe; die Maus auf dem Rang zeigt den genauen Stand, und er stimmt mit dem Ruffenster des Spiels überein.
+- Prüfung: Wenn du oben auf die Münze klickst, dann stehen dort deine Währungen mit der Summe aller Charaktere.
+- Prüfung: Wenn du bei einem Charakter das Symbol "Ruf & Währungen" wählst, dann steht dort nur seine Liste.
+- Notiz: Spec `docs/specs/2026-12-29-charaktere-auktionen-ruf.md`, DECISIONS D-308. Jeder Charakter erscheint, sobald du ihn einmal mit eingeschaltetem Modul gespielt hast. Neue Dateien: WoW einmal ganz neu starten.
+
+### F-401 Eigene Auktionen je Charakter
+- Version: 2.179.0
+- Status: gebaut
+- Prüfung: Wenn du etwas ins Auktionshaus stellst, ein paar Sekunden wartest und dann Charaktere > Übersicht > Taschen & Post öffnest, dann steht in der Spalte "AH" die Zahl deiner laufenden Auktionen.
+- Prüfung: Wenn du den Charakter anklickst und "Post & Auktionen" wählst, dann stehen dort Item, Anzahl, Sofortkaufpreis und wann die Auktion endet.
+- Prüfung: Wenn du mit einem anderen Charakter auf der Seite Gegenstände das Symbol "Auktionshaus" wählst, dann stehen dort die Items, die gerade verkauft werden, mit dem Namen des Verkäufers.
+- Prüfung: Wenn eine Auktion abgelaufen oder verkauft ist, dann ist die Zahl orange, bis du mit dem Charakter den Briefkasten geöffnet hast.
+- Notiz: DECISIONS D-308. Amisia stellt nichts ein, kauft nichts und bricht nichts ab. Wird etwas verkauft, während du nicht am Auktionshaus bist, zählt es bis zum angegebenen Ende oder deinem nächsten Besuch dort weiter.
 
 ### F-400 Rezept-Tooltip: welcher deiner Charaktere es kennt oder lernen kann
 - Version: 2.178.0

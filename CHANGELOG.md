@@ -5,6 +5,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(characters): your auctions on every character (F-401)
+
+    Amisia remembers what each character has up at the auction house, for how much and until when: as a number in the overview, in the character's part Mail & auctions, and as a place in the item search and tooltip. The number turns orange when an auction has ended and the mailbox has not been opened since. Amisia never posts, buys or cancels.
+
+- feat(characters): reputation and currencies of all characters on one page (F-402)
+
+    The new page Reputation & currencies shows one column per character: the standing with every faction in its colour, with the exact numbers when you hover it, or how much of each currency everyone has and what it adds up to. A character's own list is in its details.
+
+- feat(characters): the module Characters is off by default (F-292)
+
+    Switch it on under Settings > Modules on every character you want in the list; it only keeps track of characters it is on for. If the tab is gone after the update, this brings it back, and what Amisia already knew of your characters is still there.
+
 ## [v2.178.0](https://github.com/amisia-loot/amisia/releases/tag/v2.178.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.177.0...v2.178.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

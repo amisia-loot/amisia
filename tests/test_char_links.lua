@@ -122,16 +122,17 @@ AmisiaDB.charLinks = { v = 9, id = "nix", list = { ["cccccccc"] = { label = "Gut
     list = { ["Vulo Eins"] = { at = later, money = 3 }, ["bad|x"] = { at = 1 }, ["Vulo Zwei"] = "x" } }, nothex = { list = {} }, ["dddddddd"] = 5 } }
 NS.CharLinksLoaded(AmisiaDB)
 local d = AmisiaDB.charLinks
-assert(d.v == 2 and d.id == nil and d.list.nothex == nil and d.list.dddddddd == nil)
+assert(d.v == 3 and d.id == nil and d.list.nothex == nil and d.list.dddddddd == nil)
 local g = d.list.cccccccc
 assert(g.label == "Gut" and g.key == nil and g.via == nil and g.at <= math.floor(time()) and g.list["Vulo Eins"].money == 3 and g.list["Vulo Zwei"] == nil)
 assert(g.hidden["Vulo Eins"] and g.hidden.Weg == nil and #K.Id() == 8)
--- a file from before v 2 (D-306): 0 gold is unknown, the sender's checksum goes once; today's stay
+-- a file from before v 2 (D-306): 0 gold is unknown; before v 3 (D-308) the sender's checksum goes once; today's stay
 local function saved(v) AmisiaDB.charLinks = { v = v, list = { ["cccccccc"] = { label = "Gut", list = { ["Vulo Eins"] = { at = 5, money = 0, h = "0a0b0c0d" } } } } }
     NS.CharLinksLoaded(AmisiaDB)
     return AmisiaDB.charLinks.list.cccccccc.list["Vulo Eins"] end
 assert(saved(1).money == nil and saved(1).h == nil)
-assert(saved(2).money == 0 and saved(2).h == "0a0b0c0d")
+assert(saved(2).money == 0 and saved(2).h == nil)
+assert(saved(3).money == 0 and saved(3).h == "0a0b0c0d")
 AmisiaDB.charLinks = "kaputt"
 NS.CharLinksLoaded(AmisiaDB)
 assert(AmisiaDB.charLinks == nil and #K.Accounts() == 0)

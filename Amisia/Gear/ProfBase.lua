@@ -48,6 +48,9 @@ Pr.ICONS = {
     mining = "Interface\\Icons\\Trade_Mining", skinning = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
     poisons = "Interface\\Icons\\Trade_BrewPoison",
 }
+-- the names of the reputation standings 1 to 8 (professions, the module Charaktere)
+Pr.STANDING = { L["Hasserfüllt"], L["Feindselig"], L["Unfreundlich"], "Neutral", L["Freundlich"], L["Wohlwollend"], L["Respektvoll"],
+    L["Ehrfürchtig"] }
 Pr.ICON_UNKNOWN = "Interface\\Icons\\INV_Misc_QuestionMark"
 Pr.SECONDARY = { cooking = 1, firstaid = 2, fishing = 3, poisons = 4 }
 

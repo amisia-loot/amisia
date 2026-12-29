@@ -17,8 +17,8 @@ local LIM = {
     tipMisses = 5,        -- items in a row another addon says nothing about until Amisia's lines come back
 }
 I.LIM = LIM
-local PLACES = { "bags", "bank", "mail", "worn" }
-I.PLACE_TEXT = { bags = L["Taschen##Charaktere"], bank = L["Bank##Charaktere"], mail = L["Post##Charaktere"], worn = L["angelegt##Charaktere"] }
+local PLACES = { "bags", "bank", "mail", "ah", "worn" }
+I.PLACE_TEXT = { bags = L["Taschen##Charaktere"], bank = L["Bank##Charaktere"], mail = L["Post##Charaktere"], ah = L["Auktionshaus##Charaktere"], worn = L["angelegt##Charaktere"] }
 
 local PARSED, parsedN = {}, 0
 local EMPTY = {}
@@ -47,11 +47,16 @@ local function places(e)
             for item, n in pairs(parse(x[3])) do m[item] = (m[item] or 0) + n end
         end
     end
-    return { bags = parse(e.bags), bank = parse(e.bank), worn = parse(e.worn), mail = m }
+    local a = EMPTY
+    for _, x in ipairs((C.Auctions(e))) do
+        a = a == EMPTY and {} or a
+        a[x[2]] = (a[x[2]] or 0) + x[3]
+    end
+    return { bags = parse(e.bags), bank = parse(e.bank), worn = parse(e.worn), mail = m, ah = a }
 end
 
 -- The index
--- Owner record of a row for one item: { row, n, bags, bank, mail, worn } (nil: none).
+-- Owner record of a row for one item: { row, n, bags, bank, mail, ah, worn } (nil: none).
 local function owner(row, at, item)
     local o
     for _, p in ipairs(PLACES) do
@@ -75,6 +80,7 @@ local function others()
         if r.e and not r.me then
             local at, seen = places(r.e), {}
             for _, m in ipairs(C.Mail(r.e)) do indexTill = math.min(indexTill or m[1], m[1]) end
+            for _, a in ipairs((C.Auctions(r.e))) do indexTill = math.min(indexTill or a[1], a[1]) end
             for _, p in ipairs(PLACES) do
                 for item in pairs(at[p]) do
                     if not seen[item] then
@@ -136,7 +142,7 @@ local function tipOwners(item)
     if not ns.Get("chars.tooltip") then return nil end
     local list, sum = I.Owners(item)
     local first = list[1]
-    if not first or (#list == 1 and first.row.me and not first.bank and not first.mail) then return nil end
+    if not first or (#list == 1 and first.row.me and not first.bank and not first.mail and not first.ah) then return nil end
     return list, sum
 end
 
@@ -294,7 +300,7 @@ function I.SlotOf(item)
 end
 
 -- The page's list
--- Items of the shown characters: opts = { text, place = "bags"/"bank"/"mail"/"worn" or nil, char = a name or nil,
+-- Items of the shown characters: opts = { text, place = "bags"/"bank"/"mail"/"ah"/"worn" or nil, char = a name or nil,
 -- quality = the lowest one or "grey", slot = I.SlotOf or nil }:
 -- { { item, name (nil: not loaded), q, n, owners, guild = count in the guild bank } } by name; second: items still without a name.
 function I.List(opts)

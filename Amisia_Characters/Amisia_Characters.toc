@@ -8,6 +8,7 @@
 ## Category: VuloUI
 ## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Characters
 ## Dependencies: Amisia
+## DefaultState: disabled
 ## OptionalDeps: Amisia_Gear, Amisia_Dungeons, Amisia_Talents, Amisia_Quests
 ## X-License: GPL-3.0
 
@@ -15,6 +16,8 @@ Characters\Module.lua
 Locales\enUS_characters.lua
 Gear\Chars.lua
 Gear\CharMail.lua
+Gear\CharAuctions.lua
+Gear\CharRep.lua
 Gear\CharLinks.lua
 Gear\CharSync.lua
 Gear\CharItems.lua
@@ -22,4 +25,5 @@ UI\CharTabs.lua
 UI\Pages\Characters.lua
 UI\Pages\CharItems.lua
 UI\Pages\CharLocks.lua
+UI\Pages\CharRep.lua
 UI\Pages\CharAccounts.lua

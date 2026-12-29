@@ -144,13 +144,13 @@ def test_a_module_uses_what_it_needs():
         assert '## Dependencies: Amisia, Amisia_Dungeons' in fh.read()
 
 
-def test_the_characters_are_on_from_the_start():
-    # D-219, D-281: Charaktere (of use only when it writes along from the first login on) and Berufe (everyone had them before
-    # they were a module) need the core only and have no "## DefaultState: disabled"; the others are off on a fresh install (D-158)
+def test_only_the_professions_are_on_from_the_start():
+    # D-281: Berufe (everyone had them before they were a module) has no "## DefaultState: disabled"; the others are off on a fresh
+    # install (D-158), Charaktere too since D-307. Both need the core only
     for module in modules.MODULES:
         with open(modules.toc_path(module), encoding='utf-8') as fh:
             toc = fh.read()
-        assert ('## DefaultState: disabled' in toc) == (module not in ('core', 'characters', 'professions')), module
+        assert ('## DefaultState: disabled' in toc) == (module not in ('core', 'professions')), module
     for module in ('characters', 'professions'):
         with open(modules.toc_path(module), encoding='utf-8') as fh:
             assert '## Dependencies: Amisia\n' in fh.read()
