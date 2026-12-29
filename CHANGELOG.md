@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.181.0](https://github.com/amisia-loot/amisia/releases/tag/v2.181.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.180.0...v2.181.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(raid): loot table: who got what for which slot (F-417)
 
     A new page under Raid shows a row per character and a column per slot: the best item awarded there with its item level, the number when there were several, the count of all items and their average item level. The tooltip lists every item with boss and date, a click on a row lists them all below it, a click on a slot's symbol sorts by it. Set tokens stand on the slot of their piece. Pick a raid, a class or the last 4 weeks, search for a name or an item, or take it as CSV. Only officers have the page, with every character of all raid groups. The page's new symbol needs a restart of the game.
