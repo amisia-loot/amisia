@@ -5,6 +5,9 @@
 -- The place "Getragen" without a search text is a grid (F-410): a row per slot, a column per character that wears something (the
 -- class icon in its head, a click opens the character), each cell the item's icon in its quality's frame with its item level; as
 -- many columns as fit, arrows turn on. Character, quality and slot pickers go meanwhile; a search text brings the list back.
+-- Every other place without a search text is a grid of icons (F-414), as in a character's details: a head per kind of item (the
+-- client's own word and how many), under it the icons in their quality's frame with the count, the best quality first; the
+-- pickers filter it, the tooltip names the owners. With a search text the list with names and owners stands there. f.items: what is shown.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -40,6 +43,20 @@ local function state()
     return st
 end
 
+-- The tooltip of an item of the list or the icons: the item, then its owners unless the item tooltip names them itself (or another
+-- addon does, F-327), and what the guild bank holds.
+local function itemTip(owner, e)
+    ns.ItemKit.itemTooltip(owner, e.item)
+    if not I.TipShows(e.item) and not I.OtherShows() then
+        local g = S.TIP
+        for _, o in ipairs(e.owners) do
+            GameTooltip:AddDoubleLine(C.NameText(o.row), ("%d (%s)"):format(o.n, I.PlacesText(o)), 1, 1, 1, g[1], g[2], g[3])
+        end
+    end
+    if owner.inGrid and e.guild then GameTooltip:AddLine(L["Gildenbank %d"]:format(e.guild), 0.6, 0.6, 0.6) end
+    GameTooltip:Show()
+end
+
 local function buildRow(row)
     W.Cells(row, S.ITEM_COLS)
     row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -48,16 +65,7 @@ local function buildRow(row)
     row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     row:RegisterForClicks("LeftButtonUp")
     row:SetScript("OnEnter", function(self)
-        if not self.item then return end
-        ns.ItemKit.itemTooltip(self, self.item.item)
-        -- the owners where the row cut them, unless the item tooltip names them itself (or another addon does, F-327)
-        if not I.TipShows(self.item.item) and not I.OtherShows() then
-            local g = ns.Theme.CHARS.TIP
-            for _, o in ipairs(self.item.owners) do
-                GameTooltip:AddDoubleLine(C.NameText(o.row), ("%d (%s)"):format(o.n, I.PlacesText(o)), 1, 1, 1, g[1], g[2], g[3])
-            end
-            GameTooltip:Show()
-        end
+        if self.item then itemTip(self, self.item) end
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnClick", function(self)
@@ -80,8 +88,122 @@ local function fillRow(row, e)
     row.who:SetText(I.OwnersText(e, state().place))
 end
 
--- The grid of the worn gear (F-410)
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+
+-- The icons of bags, bank, mail and all places (F-414)
+local function iconColumns()
+    return math.max(1, math.floor(((T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM - S.GRID_X + S.GRID_GAP) / (S.GRID + S.GRID_GAP)))
+end
+
+-- The list's items as rows: { head = "Handwerkswaren (37)" }, then lines of at most as many items as fit; the kinds in
+-- I.KIND_ORDER, in a kind the best quality first, then by subclass (cloth with cloth) and name.
+local function iconRows(list)
+    local groups, by = {}, {}
+    for _, e in ipairs(list) do
+        local class, sub, title = I.KindOf(e.item)
+        local g = by[class]
+        if not g then
+            g = { class = class, title = title, items = {} }
+            by[class], groups[#groups + 1] = g, g
+        end
+        e.sub = sub
+        g.items[#g.items + 1] = e
+    end
+    table.sort(groups, function(a, b)
+        local x, y = I.KIND_ORDER[a.class] or 99, I.KIND_ORDER[b.class] or 99
+        if x ~= y then return x < y end
+        return a.class < b.class
+    end)
+    local out, n = {}, iconColumns()
+    for _, g in ipairs(groups) do
+        table.sort(g.items, function(a, b)
+            local x, y = a.q or -1, b.q or -1
+            if x ~= y then return x > y end
+            if a.sub ~= b.sub then return a.sub < b.sub end
+            x, y = a.low or "\255", b.low or "\255"
+            if x ~= y then return x < y end
+            return a.item < b.item
+        end)
+        out[#out + 1] = { head = ("%s (%d)"):format(g.title, #g.items) }
+        for i = 1, #g.items, n do
+            local line = {}
+            for k = i, math.min(#g.items, i + n - 1) do line[#line + 1] = g.items[k] end
+            out[#out + 1] = line
+        end
+    end
+    return out
+end
+
+local function countText(n)
+    if n <= 1 then return "" end
+    if n >= S.BAG_K then return ("%dk"):format(math.floor(n / 1000)) end
+    return tostring(n)
+end
+
+local function buildIconRow(row)
+    row.head = W.Text(row, T.FONT.head, S.LINE_W)
+    row.head:SetPoint("BOTTOMLEFT", S.GRID_X, S.GRID_GAP)
+    row.buttons = {}
+    row.hover:SetAlpha(0)
+    row.bg:Hide()
+end
+
+local function iconButton(row, i)
+    local b = CreateFrame("Button", nil, row)
+    b:SetSize(S.GRID, S.GRID)
+    b:SetPoint("LEFT", S.GRID_X + (i - 1) * (S.GRID + S.GRID_GAP), 0)
+    b.inGrid = true
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.edges = W.Border(b, 1, 1, 1, 1)
+    b.count = W.Text(b, "NumberFontNormal")
+    b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.15)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetScript("OnEnter", function(self) if self.e then itemTip(self, self.e) end end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+        if not self.e or ns.ItemKit.modifiedClick(self.e.item) then return end
+        W.Menu(self, ns.SearchIndex.ItemMenu(self.e.item))
+    end)
+    return b
+end
+
+local function fillIconRow(row, line)
+    row.head:SetText(line.head or "")
+    local n = line.head and 0 or #line
+    for i = 1, n do
+        local b = row.buttons[i]
+        if not b then
+            b = iconButton(row, i)
+            row.buttons[i] = b
+        end
+        local e = line[i]
+        b.e = e
+        b.icon:SetTexture(I.Icon(e.item) or QUESTION)
+        -- only the guild bank has it: dimmed
+        b.icon:SetAlpha(e.n > 0 and 1 or S.BAG_DIM)
+        local c = T.QUALITY_RGB[e.q or 1] or T.QUALITY_RGB[1]
+        W.SetBorderColor(b.edges, c[1], c[2], c[3], 1)
+        b.count:SetText(countText(e.n))
+        b:Show()
+    end
+    for i = n + 1, #row.buttons do row.buttons[i]:Hide() end
+end
+
+local function buildIcons(f)
+    local v = W.Page(f, { view = true })
+    -- the footer is the page's: its room stays free
+    v.Bottom = function() return f:Bottom() end
+    v.list = v:List(S.BAG_ROWS, S.GRID + S.GRID_GAP, buildIconRow, fillIconRow, { fill = true })
+    v:Hide()
+    return v
+end
+
+-- The grid of the worn gear (F-410)
 local FIRST_X = 6 + S.EQ_LABEL_W
 local MAX_COLS = math.floor((T.MAIN.W_MAX - T.MAIN.W + T.PAGE_W - T.SCROLL_ROOM - FIRST_X) / S.EQ_COL)
 local first = 0          -- characters turned past
@@ -127,9 +249,11 @@ local function wornLevel(r)
     return n > 0 and math.floor(sum / n + 0.5) or nil
 end
 
-local function gridOn(st)
+-- What the page shows: "list" with a search text, else "worn" (the grid of the worn gear) for that place and "icons" for every other.
+local function modeOf(st)
     local q = query:match("^%s*(.-)%s*$") or ""
-    return st.place == "worn" and #q < T.MAIN.SEARCH_MIN
+    if #q >= T.MAIN.SEARCH_MIN then return "list" end
+    return st.place == "worn" and "worn" or "icons"
 end
 
 local function cellTip(self)
@@ -329,7 +453,7 @@ local function build(parent)
     f.next:Hide()
     f:Place(1, f.tabs.items, { f.counts })
     f:Place(2, { f.search, f.who, f.quality, f.slot })
-    f.gridOn = false
+    f.mode = "list"
     f.head = f:Columns({ { "name", S.ITEM_COLS[1][2], S.ITEM_COLS[1][3], "Item" },
         { "n", S.ITEM_COLS[2][2], S.ITEM_COLS[2][3], L["Anzahl"], justify = "RIGHT" },
         { "who", S.ITEM_COLS[3][2], S.ITEM_COLS[3][3], L["Wer##Charaktere"] } })
@@ -337,8 +461,9 @@ local function build(parent)
     f.list = f:List(S.ITEM_ROWS, S.ITEM_H, buildRow, fillRow, { fill = true })
     f.empty = f:Empty()
     f.grid = buildGrid(f)
-    -- the grid has as many columns as the window is wide
-    W.FollowWidth(f, function() if page:IsVisible() and f.gridOn then ns.RefreshSoon() end end)
+    f.icons = buildIcons(f)
+    -- a grid has as many columns as the window is wide
+    W.FollowWidth(f, function() if page:IsVisible() and f.mode ~= "list" then ns.RefreshSoon() end end)
     return f
 end
 
@@ -357,23 +482,28 @@ local function refresh(f)
     f.slot:SetValue(st.slot or "all")
     f.tabs:Choose(st.place or "all")
     -- "Getragen" without a search text: the grid, with the arrows where the pickers stood
-    local grid = gridOn(st)
-    if f.gridOn ~= grid then
-        f.gridOn = grid
-        if grid then f:Place(2, { f.search }, { f.prev, f.next }) else f:Place(2, { f.search, f.who, f.quality, f.slot }) end
+    local mode = modeOf(st)
+    local worn = mode == "worn"
+    if (f.mode == "worn") ~= worn then
+        if worn then f:Place(2, { f.search }, { f.prev, f.next }) else f:Place(2, { f.search, f.who, f.quality, f.slot }) end
     end
-    for _, w in ipairs({ f.who, f.quality, f.slot, f.head, f.list }) do w:SetShown(not grid) end
-    f.grid:SetShown(grid)
-    if grid then return refreshGrid(f) end
+    f.mode = mode
+    for _, w in ipairs({ f.who, f.quality, f.slot }) do w:SetShown(not worn) end
+    for _, w in ipairs({ f.head, f.list }) do w:SetShown(mode == "list") end
+    f.grid:SetShown(worn)
+    f.icons:SetShown(mode == "icons")
+    f.items = nil
+    if worn then return refreshGrid(f) end
     f.prev:Hide()
     f.next:Hide()
     local list, unnamed = I.List({ text = query, place = st.place, char = st.who, quality = st.quality, slot = st.slot })
     missing = unnamed > 0
+    f.items = list
     -- another search or choice starts at its top
     local key = table.concat({ query, st.place or "", st.who or "", st.quality or "", st.slot or "" }, "\0")
-    if f.shownKey ~= key then f.list.offset = 0 end
+    if f.shownKey ~= key then f.list.offset, f.icons.list.offset = 0, 0 end
     f.shownKey = key
-    f.list:SetItems(list)
+    if mode == "list" then f.list:SetItems(list) else f.icons.list:SetItems(iconRows(list)) end
     f.counts:SetText(#list == 1 and L["1 Item"] or L["%d verschiedene Items"]:format(#list))
     f.counts:SetShown(#list > 0)
     local r = st.who and C.Find(st.who)
@@ -387,7 +517,8 @@ local function refresh(f)
         f.empty:Set(L["Nichts gefunden"], L["Kein Item passt. Bank und Post kennt Amisia nur, wenn du sie mit dem Charakter einmal geöffnet hast."])
     end
     f.empty:SetShown(#list == 0)
-    f.hint:SetText(L["Klick: Menü. Umschalt-Klick: Link in den Chat. Strg-Klick: Anprobe."])
+    f.hint:SetText(mode == "list" and L["Klick: Menü. Umschalt-Klick: Link in den Chat. Strg-Klick: Anprobe."]
+        or L["Klick: Menü. Umschalt-Klick: Link, Strg-Klick: Anprobe. Ein Suchtext zeigt die Liste mit Namen und Besitzern."])
 end
 
 ns.RegisterPanel{ key = "charitems", label = L["Gegenstände"], sub = L["Wer von deinen Charakteren welches Item hat: Taschen, Bank, Post und Ausrüstung."],

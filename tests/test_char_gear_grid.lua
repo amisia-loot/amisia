@@ -66,13 +66,14 @@ assert(I.ItemLevel(1001) == 66 and I.ItemLevel(1003) == 1, "the item level")
 assert(#I.WORN_SLOTS == 19, "nineteen slots")
 
 ---------------------------------------------------------------------------
--- the page: the list until "Getragen" is chosen, then the grid
+-- the page: the icons of all places until "Getragen" is chosen, then the grid
 ---------------------------------------------------------------------------
 NS.ShowCharItems()
 local p = assert(NS.PageFrame("charitems"))
-assert(p.list:IsShown() and not p.grid:IsShown() and p.who:IsShown() and not p.prev:IsShown(), "the list first")
+assert(p.icons:IsShown() and not p.list:IsShown() and not p.grid:IsShown() and p.who:IsShown() and not p.prev:IsShown(), "the icons first")
 p.places.worn:Click()
 local g = p.grid
+assert(g:IsShown() and not p.list:IsShown() and not p.icons:IsShown() and not p.head:IsShown(), "the grid in their place")
 assert(not p.who:IsShown() and not p.quality:IsShown() and not p.slot:IsShown(), "the pickers go")
 assert(#g.list.items == 19 and plain(g.list.rows[1].slot:GetText()) == "Kopf" and g.list.items[4].name == "Hemd", "a row per slot, as in the character window")
 assert(g.list.items[11].name == "Finger 1" and g.list.items[12].name == "Finger 2" and g.list.items[19].name == "Wappenrock", "both rings told apart; the tabard last")
@@ -141,9 +142,9 @@ assert(p.list:IsShown() and not g:IsShown() and p.who:IsShown() and not p.prev:I
 p.search:SetText("")
 p.search:GetScript("OnTextChanged")(p.search, true)
 assert(g:IsShown() and not p.list:IsShown(), "the grid again")
--- another place: the list
+-- another place: its icons
 p.places.bags:Click()
-assert(p.list:IsShown() and not g:IsShown() and p.who:IsShown() and p.head:IsShown() and not p.next:IsShown(), "the bags as a list")
+assert(p.icons:IsShown() and not g:IsShown() and not p.list:IsShown() and p.who:IsShown() and not p.next:IsShown(), "the bags as icons")
 
 -- nobody wears anything: the empty state
 p.places.worn:Click()

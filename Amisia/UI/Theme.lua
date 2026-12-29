@@ -738,6 +738,8 @@ T.CHARS = {
     PLACE_ICONS = { all = "Interface\\Icons\\INV_Misc_GroupLooking", bags = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
         mail = "Interface\\Icons\\INV_Letter_15", worn = "Interface\\Icons\\INV_Chest_Chain_05" },
     ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
+    -- bags, bank, mail and all places as icons by the items' kind (F-414): rows of GRID wide icons as in a character's details, at least BAG_ROWS
+    BAG_ROWS = 8, BAG_DIM = 0.45, BAG_K = 10000,
     -- the worn gear as a grid (F-410): a row per slot EQ_H high with its name EQ_LABEL_W wide, a column per character EQ_COL wide
     -- with the item's icon in its quality's frame and the item level on a dark plate; an empty slot is a dark square
     EQ_ROWS = 10, EQ_H = 32, EQ_ICON = 28, EQ_COL = 34, EQ_LABEL_W = 96, EQ_HEAD_ICON = 16, EQ_LVL_H = 11,

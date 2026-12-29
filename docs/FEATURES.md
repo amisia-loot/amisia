@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-414 Charaktere: Taschen, Bank und Post als Symbole nach Art des Items
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Charaktere > Gegenstände "Alle Orte", "Taschen", "Bank" oder "Post" wählst und das Suchfeld leer ist, dann stehen die Items als Symbole da, in Gruppen mit Überschrift ("Handwerkswaren (37)", "Rüstung (12)" ...), in jeder Gruppe die beste Qualität zuerst, mit der Anzahl unten rechts.
+- Prüfung: Wenn du mit der Maus auf ein Symbol gehst, dann nennt der Tooltip das Item und welcher Charakter wie viele davon wo hat; ein Klick öffnet das Menü, Umschalt-Klick verlinkt es.
+- Prüfung: Wenn du oben einen Charakter, "ab blau" oder einen Platz wählst, dann bleiben nur die passenden Symbole stehen.
+- Prüfung: Wenn du etwas ins Suchfeld tippst, dann steht wieder die Liste mit Namen, Anzahl und Besitzern da; leerst du es, kommen die Symbole zurück.
+- Notiz: Nutzer im Sprachanruf 2026-12-29 ("auch irgendwie so 'ne Raster", "besser sortieren und besser anzeigen"). Die Gruppen heißen so, wie das Spiel die Art des Items nennt; ein Item, das nur die Gildenbank hat, ist blasser. Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-410 Charaktere: angelegte Ausrüstung aller Charaktere als Raster
 - Version: 2.181.0
 - Status: gebaut
