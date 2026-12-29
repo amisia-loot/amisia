@@ -3,7 +3,7 @@
 -- the weapons under the model), the slots' quality frames and the green frame of a worn target, the
 -- enchant squares (an icon for the enchantment on it, "+" where one fits, the menu, none where nothing
 -- fits); the list: the chosen slot's suggestions with level and source, gain, source symbol and star;
--- a click makes a row the own pick (again: lifts it), the star toggles the wish; the wish list tab; the
+-- an Alt-click makes a row the own pick (again: lifts it; a plain click does not, D-310), the star toggles the wish; the wish list tab; the
 -- search; the level range (boxes, Meine Stufe, Alle above the own level); the side bar's set marks
 -- with their counts, a mark shows that category's sets, a set opens its pieces, back to the
 -- suggestions; Zurücksetzen asks first; the warning while an own pick is not used; 602 x 478. Since D-80
@@ -12,6 +12,8 @@
 local Gear = NS.Gear
 local PL = NS.Theme.PLANNER
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
+-- a row is chosen with Alt held (D-310)
+local function alt(row) STUB.alt = true; row:Click(); STUB.alt = false end
 -- the lines a tooltip got (the stub keeps none)
 local function tipOf(fn)
     local out, keep = {}, GameTooltip.AddLine
@@ -239,9 +241,62 @@ d.slots.HEAD:Click()
 assert(AmisiaDB.settings.bis.planSlot == "HEAD" and ids() == "pick,402,406", "back to the head")
 
 ---------------------------------------------------------------------------
--- a click: the own pick of the slot, shown on the doll; again: lifted
+-- an Alt-click: the own pick of the slot, shown on the doll; again: lifted. A plain click chooses nothing and says so once;
+-- the menu's first entry chooses too (D-310)
 ---------------------------------------------------------------------------
-rowOf(406):Click()
+do
+    local said, msg = {}, NS.msg
+    NS.msg = function(t) said[#said + 1] = t end
+    rowOf(406):Click()
+    rowOf(402):Click()
+    NS.msg = msg
+    assert(NS.BisPick("HEAD") == nil, "a plain click chooses nothing")
+    assert(#said == 1 and has(said[1], "Alt-Klick"), "said once: " .. table.concat(said, "|"))
+    rowOf(406):GetScript("OnClick")(rowOf(406), "RightButton")
+    local first = AmisiaMenu.buttons[1]
+    assert(plain(first.label:GetText()) == "Als deine Wahl nehmen", plain(first.label:GetText()))
+    first:Click()
+    assert(NS.BisPick("HEAD") == 406, "the menu chooses")
+    rowOf(406):GetScript("OnClick")(rowOf(406), "RightButton")
+    first = AmisiaMenu.buttons[1]
+    assert(plain(first.label:GetText()) == "Wahl entfernen", plain(first.label:GetText()))
+    first:Click()
+    assert(NS.BisPick("HEAD") == nil, "and lifts")
+    AmisiaMenu:Hide()
+    local lines = {}
+    local addLine = GameTooltip.AddLine
+    GameTooltip.AddLine = function(self, text, ...) lines[#lines + 1] = text; return addLine(self, text, ...) end
+    rowOf(406):GetScript("OnEnter")(rowOf(406))
+    GameTooltip.AddLine = addLine
+    assert(has(table.concat(lines, "|"), "Alt-Klick: deine Wahl für Kopf"), table.concat(lines, "|"))
+end
+-- the chip "Nach Stufe" left of "Alle Plätze" (F-409): the level an item needs, highest first, lowest first, by gain again; kept
+do
+    assert(f.sortLvl:IsShown() and not f.sortLvl.on and plain(f.sortLvl.label:GetText()) == "Nach Stufe", plain(f.sortLvl.label:GetText()))
+    assert(ids() == "pick,402,406", "by gain: " .. ids())
+    f.sortLvl:Click()
+    assert(AmisiaDB.settings.bis.planSort == "down" and f.sortLvl.on and plain(f.sortLvl.label:GetText()) == "Stufe absteigend")
+    assert(ids() == "pick,402,406", "the highest level first: " .. ids())
+    f.sortLvl:Click()
+    assert(AmisiaDB.settings.bis.planSort == "up" and f.sortLvl.on and plain(f.sortLvl.label:GetText()) == "Stufe aufsteigend")
+    assert(ids() == "pick,406,402", "the lowest level first: " .. ids())
+    f.slotAll:Click()
+    local at402, at406
+    for i, e in ipairs(f.list.items) do
+        if e.id == 402 then at402 = i elseif e.id == 406 then at406 = i end
+    end
+    assert(at402 and at406 and at406 < at402, "in every slot of Alle Plätze too")
+    f.slotAll:Click()
+    f.sortLvl:Click()
+    assert(AmisiaDB.settings.bis.planSort == nil and not f.sortLvl.on and ids() == "pick,402,406", "by gain again: " .. ids())
+    AmisiaDB.settings.bis.planSort = "nonsense"
+    NS.Refresh()
+    assert(not f.sortLvl.on and ids() == "pick,402,406", "a broken save is no order")
+    AmisiaDB.settings.bis.planSort = nil
+    local right = f.slotAll:GetLeft() or 0
+    assert((f.sortLvl:GetRight() or 0) <= right, "left of Alle Plätze")
+end
+alt(rowOf(406))
 assert(NS.BisPick("HEAD") == 406, "the beginner's helm is the own pick")
 assert(d.slots.HEAD.item.id == 406, "and on the doll")
 assert(rowOf(406).sel:IsShown() and has(rowOf(406).name:GetText(), "auctionhouse-icon-favorite"), "marked with the star")
@@ -266,8 +321,8 @@ if pr.take:IsShown() then
 end
 f.list.rows[1].del:Click()
 assert(NS.BisPick("HEAD") == nil, "the red X lifts it")
-rowOf(406):Click()
-rowOf(406):Click()
+alt(rowOf(406))
+alt(rowOf(406))
 assert(NS.BisPick("HEAD") == nil and d.slots.HEAD.item.id == 402, "a second click lifts it")
 assert(resetEntry():GetScript("OnClick") == nil, "nothing to reset: grey")
 
@@ -317,15 +372,15 @@ f.search:SetText("teufel")
 f.search:GetScript("OnEnterPressed")(f.search)
 assert(ids() == "405,404" or ids() == "404,405", "the hits: " .. ids())
 assert(has(f.title:GetText(), "2 Treffer") and not f.tabSuggest.on, f.title:GetText())
--- a hit's click is the own pick of its own slot
-f.list.rows[1]:Click()
+-- a hit's Alt-click is the own pick of its own slot
+alt(f.list.rows[1])
 assert(NS.BisPick(f.list.items[1].slotKey) == f.list.items[1].id, "the hit is the own pick of its slot")
 NS.BisSetPick(f.list.items[1].slotKey, nil)
 -- an item link or id: that item, a click makes it the own pick (the field "Item-Link oder ID")
 f.search:SetText(LINKS[406])
 f.search:GetScript("OnEnterPressed")(f.search)
 assert(ids() == "406" and f.title:GetText() == "Item-Link oder ID", ids())
-f.list.rows[1]:Click()
+alt(f.list.rows[1])
 assert(NS.BisPick("HEAD") == 406 and ids() == "pick,402,406", "taken; the box is free again: " .. ids())
 NS.BisSetPick("HEAD", nil)
 f.search:SetText(" 406 ")
@@ -349,26 +404,26 @@ assert(not f.tabSuggest.on and not f.tabWish.on, "neither tab while the sets sho
 f.list.rows[1]:Click()
 assert(ids() == "set1,402,403", "the set's pieces: " .. ids())
 assert(has(plain(f.list.rows[1].sub:GetText()), "1 von 2 Teilen"), plain(f.list.rows[1].sub:GetText()))
-f.list.rows[3]:Click()
+alt(f.list.rows[3])
 assert(NS.BisPick("CHEST") == 403, "a piece is the own pick of its slot")
 NS.BisSetPick("CHEST", nil)
 f.tabSuggest:Click()
 assert(f.tabSuggest.on and not mark("dungeon").entry.on and ids() == "pick,402,406", "the tab Vorschläge leads back")
 
 ---------------------------------------------------------------------------
--- the lines of the photo: a drop "Stufe 58 · Stratholme - Baron", crafted "Lederverarbeitung 300" with
+-- the lines of the photo: a drop "Stufe 58 · iLvl 60 · Stratholme - Baron" (the item level, F-409), crafted "Lederverarbeitung 300" with
 -- the profession's icon, a quest reward with "!" and "Quest: <title>" without the level, nothing
 -- worn: "neu"
 ---------------------------------------------------------------------------
-assert(has(plain(rowOf(402).sub:GetText()), "Stufe 58 · Stratholme - Baron Totenschwur"), plain(rowOf(402).sub:GetText()))
+assert(has(plain(rowOf(402).sub:GetText()), "Stufe 58 · iLvl 60 · Stratholme - Baron Totenschwur"), plain(rowOf(402).sub:GetText()))
 d.slots.LEGS:Click()
 assert(ids() == "pick,405", ids())
-assert(has(plain(rowOf(405).sub:GetText()), "Stufe 53 · Lederverarbeitung 300"), plain(rowOf(405).sub:GetText()))
+assert(has(plain(rowOf(405).sub:GetText()), "Stufe 53 · iLvl 60 · Lederverarbeitung 300"), plain(rowOf(405).sub:GetText()))
 assert(rowOf(405).src.texture == NS.Prof.ICONS.leatherworking, "the profession's icon: " .. tostring(rowOf(405).src.texture))
 assert(plain(rowOf(405).gain:GetText()) == "neu", "nothing worn: " .. plain(rowOf(405).gain:GetText()))
 d.slots.FEET:Click()
 assert(ids() == "pick,408", ids())
-assert(has(rowOf(408).name:GetText(), "!") and plain(rowOf(408).sub:GetText()) == "BiS · Quest: Endlich frei", plain(rowOf(408).sub:GetText()))
+assert(has(rowOf(408).name:GetText(), "!") and plain(rowOf(408).sub:GetText()) == "BiS · iLvl 60 · Quest: Endlich frei", plain(rowOf(408).sub:GetText()))
 -- F-348: a click on the quest's symbol opens the quest on the page Quests; without the module it says how
 do
     local qrow = rowOf(408)

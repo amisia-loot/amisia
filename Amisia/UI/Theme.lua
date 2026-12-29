@@ -317,8 +317,9 @@ T.VERSIONS = {
     MOD_ICON = 12, MOD_GAP = 2,                    -- a module's symbol and the room between two
     MOD_ART = { quests = own("quests"), professions = own("tab_prof") },   -- a module without a tab of its own, or with a tab of another key
     -- the columns: key, x, width on the list (the name's text starts at NAME_X, after the mark)
-    COLS = { { "name", 20, 136 }, { "ver", 160, 46 }, { "mods", 208, 82 }, { "lang", 292, 68 }, { "view", 362, 70 },
-        { "where", 436, 44 }, { "last", 484, 100 } },
+    -- mods: room for the symbols of all seven modules and one more (8 x MOD_ICON + 7 x MOD_GAP = 110)
+    COLS = { { "name", 20, 136 }, { "ver", 160, 46 }, { "mods", 208, 110 }, { "lang", 322, 62 }, { "view", 388, 62 },
+        { "where", 454, 44 }, { "last", 502, 88 } },
     VERSIONS = 3,                                  -- the summary names the most common versions, the rest as a count
 }
 

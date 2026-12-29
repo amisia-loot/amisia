@@ -4,6 +4,8 @@
 -- item by name and level range, the best for the own character first.
 local Gear = NS.Gear
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
+-- a row is chosen with Alt held (D-310)
+local function alt(row) STUB.alt = true; row:Click(); STUB.alt = false end
 local function plain(t) return (tostring(t or ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
 STUB.class, STUB.level = "WARRIOR", 60
@@ -118,7 +120,7 @@ GameTooltip.AddLine = function(self, text, ...) lines[#lines + 1] = text; return
 f.list.rows[1]:GetScript("OnEnter")(f.list.rows[1])
 GameTooltip.AddLine = addLine
 assert(has(table.concat(lines, "|"), "0 von 2 Teilen") and has(table.concat(lines, "|"), "(2) Stärke +10"), table.concat(lines, "|"))
-f.list.rows[2]:Click()
+alt(f.list.rows[2])
 assert(NS.BisPick("HEAD") == 402, "a piece is the own pick")
 NS.BisSetPick("HEAD", nil)
 NS.ShowPlanner("sets", "pvp")

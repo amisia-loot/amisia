@@ -320,6 +320,23 @@ function E.ForSlot(slotKey, opts)
     return out
 end
 
+-- E.ForSlot behind a pcall, for a display that must stand without it (the planner's squares, the slot card): ok, its data.
+-- The guild's crafter list is made in slices (Crafters.lua calls ns.Pause), and Lua 5.1 cannot end a slice inside a pcall: the
+-- yield is an error there, and the slot stood without its enchantments. So the list is made before the pcall, and no slice ends
+-- inside it (Core/Slices.lua). An error is shown once, not swallowed.
+local reported = {}
+function E.Safe(slotKey, opts)
+    if ns.Crafters then ns.Crafters.Has(0) end
+    ns.Slices.Hold()
+    local ok, res = pcall(E.ForSlot, slotKey, opts)
+    ns.Slices.Release()
+    if not ok and not reported[tostring(res)] then
+        reported[tostring(res)] = true
+        ns.ReportError(res)
+    end
+    return ok, res
+end
+
 function E.GainText(row)
     if not row.scored then return "" end
     if type(row.total) == "number" then return ns.UpgradePct(row.total) end
@@ -561,7 +578,7 @@ function E.Click(row)
 end
 
 function E.CardLine(slotKey)
-    local ok, res = pcall(E.ForSlot, slotKey)
+    local ok, res = E.Safe(slotKey)
     if not ok or not res then return nil end
     local now = res.current and res.current.name or (ns.Theme.RED .. L["Keine"] .. "|r")
     local best = res.list[1]

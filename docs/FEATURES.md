@@ -116,6 +116,22 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-409 Ausrüstungsplaner: Itemstufe in jeder Zeile, Vorschläge nach benötigter Stufe ordnen
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner einen Platz wählst, dann steht in jeder Zeile hinter "Stufe N" die Itemstufe, zum Beispiel "Stufe 39 · iLvl 44 · Das Scharlachrote Kloster".
+- Prüfung: Wenn du links neben "Alle Plätze" auf "Nach Stufe" klickst, dann stehen die Items mit der höchsten benötigten Stufe oben und der Knopf heißt "Stufe absteigend"; der zweite Klick dreht es um ("Stufe aufsteigend"), der dritte ordnet wieder nach Zuwachs.
+- Prüfung: Wenn du die Ordnung gewählt hast und `/reload` machst, dann gilt sie noch.
+- Notiz: Nutzer im Sprachanruf 2026-12-29. Gespeichert in `settings.bis.planSort`. In "Alle Plätze" ordnet der Knopf die besten Items jedes Platzes unter sich. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-408 Ausrüstungsplaner: eigene Wahl nur noch mit Alt-Klick oder über das Menü
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du in den Vorschlägen eine Zeile anklickst, dann ändert sich deine Wahl nicht, und im Chat steht einmal der Hinweis auf den Alt-Klick.
+- Prüfung: Wenn du eine Zeile mit gedrückter Alt-Taste anklickst, dann steht sie oben als "Deine Wahl"; ein zweiter Alt-Klick hebt sie auf.
+- Prüfung: Wenn du eine Zeile mit rechts anklickst, dann steht im Menü oben "Als deine Wahl nehmen" und bei deiner Wahl "Wahl entfernen".
+- Notiz: DECISIONS D-310 (ändert D-55 und D-77). Strg-Klick bleibt die Anprobe, Umschalt-Klick der Link, der Stern die Wunschliste. Die Verzauberungsliste wählt weiter mit einem Klick. Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-407 Auras: mehr Ladebedingungen, Bezugspunkte, Einrasten, Rückgängig
 - Version: 2.180.0
 - Status: gebaut
@@ -868,7 +884,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du im Ausrüstungsplaner über der Liste auf das Wappen des Kriegers klickst (deine Klasse steht vorne, das gewählte Wappen hat einen Goldrand; dieselbe Wahl auch über deinen Namen oben links) und daneben "Schutz" wählst, dann steht über der Liste "Plan für: Krieger · Schutz" in Kriegerfarbe.
 - Prüfung: Wenn du "Magier" wählst, dann steht kein Plattenteil in der Liste, und das Modell trägt nur die Ziele des Magiers, nichts von deiner Ausrüstung.
-- Prüfung: Wenn du dort einen Vorschlag anklickst, dann steht er oben als "Deine Wahl" und in seiner Zeile "gewählt", das Modell trägt ihn, und nach `/reload` (auch auf einem Twink) mit derselben Klasse steht die Wahl wieder da.
+- Prüfung: Wenn du dort einen Vorschlag mit gedrückter Alt-Taste anklickst (seit F-408), dann steht er oben als "Deine Wahl" und in seiner Zeile "gewählt", das Modell trägt ihn, und nach `/reload` (auch auf einem Twink) mit derselben Klasse steht die Wahl wieder da.
 - Prüfung: Wenn du "Meine (Name)" wählst, dann zeigt der Planer wieder deinen Charakter mit "angelegt", Wertung und deinen Wahlen, unverändert.
 - Prüfung: Wenn eine andere Klasse gewählt ist, dann sind Ziele und Wunschliste grau mit dem Tooltip "Nur für deinen Charakter.", und ein Item-Tooltip in den Taschen zeigt weiter deine eigenen Upgrades.
 - Notiz: Spec `docs/specs/2026-12-02-planer-andere-klasse.md`, DECISIONS D-188. Gespeichert in `AmisiaDB.bis.plans` (für alle Charaktere); die gewählte Klasse nur bis `/reload`.
@@ -1705,7 +1721,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du den Reiter Ausrüstung öffnest, dann siehst du zuerst den Ausrüstungsplaner: links dein Modell auf dem Bild der Anprobe (beim breiteren Fenster breiter) mit acht Plätzen links (mit Hemd und Wappenrock), acht rechts und den Waffen darunter, oben dein Name, deine Stufe und die Spezialisierung zum Wählen.
 - Prüfung: Wenn du einen Platz anklickst, dann zeigt die Liste rechts seine Vorschläge mit Symbol, Name in Qualitätsfarbe (Questbelohnung mit gelbem "!"), "Stufe 25 · Dungeon - Boss", "Stufe 32 · Schneiderei 150" oder "Quest: Titel", Zuwachs in Prozent ("neu" ohne angelegtes Item), Quellsymbol (Beruf: sein Symbol) und grauem Stern; "Quellen" schaltet Quellen ab; "Alle" oder andere Stufen zeigen die Items dieses Bereichs, "Alle Items suchen ..." findet Items nach Namen. Ein epischer Weltdrop (als Schattenpriester ab Stufe 57 in der Haupthand "Hand von Edgar dem Seltsamen") steht dort mit orangem "Weltdrop" hinter dem Namen und im Tooltip "Epischer Weltdrop: ..."; dein Ziel am Modell bleibt ein gezielt erreichbares Item; "Optionen" > "Epische Weltdrops vorschlagen" schaltet das aus.
-- Prüfung: Wenn du eine Zeile anklickst, dann wird sie deine Wahl für den Platz und steht am Modell; ein zweiter Klick hebt sie auf, "Zurücksetzen" fragt erst und nimmt dann alle deine Wahlen weg; der Stern wird beim Klick gold und das Item steht unter "Wunschliste".
+- Prüfung: Wenn du eine Zeile mit gedrückter Alt-Taste anklickst (seit F-408), dann wird sie deine Wahl für den Platz und steht am Modell; ein zweiter Alt-Klick hebt sie auf, "Zurücksetzen" fragt erst und nimmt dann alle deine Wahlen weg; der Stern wird beim Klick gold und das Item steht unter "Wunschliste".
 - Prüfung: Wenn du "Ziele" wählst, dann stehen "N/17 Ziele", der Balken, die Filter und deine Plätze nach Abschnitt; ein Klick auf einen Platz zeigt seine Vorschläge, oben "Deine Wahl" mit X und "Übernehmen". Unter dem Modell wechseln "Ziele | Angelegt | Wunsch" (Wunsch: je Platz dein wichtigster Wunsch, angelegt grün umrandet, in der Tasche mit gelbem Punkt; ohne Wunsch das Angelegte; rechts öffnet sich die Wunschliste nach Quelle, z. B. "Stratholme · 2 Wünsche" vor "Lederverarbeitung · 1 Wunsch", Erhaltene unter "Schon da"), die Wertung zeigt im Tooltip das Beste und die Wertänderungen; das Quadrat neben einem Platz listet die Verzauberungen.
 - Prüfung: Wenn du links unter den Seiten auf "Dungeon-Sets" (oder Raid-, PvP-, Handwerks-, Welt-Sets, Ruf) klickst, dann stehen rechts die Sets dieser Art; ein Klick öffnet ein Set, der Reiter "Vorschläge" führt zurück.
 - Notiz: Spec docs/specs/2026-11-08-hub-reiter.md; D-77. Im Spiel prüfen: der Hintergrund der Anprobe deiner Rasse und das Warnzeichen. Seit 2026-11-20 epische Weltdrops in den Vorschlägen (`bis.epicWorld`, D-59 Nachtrag).

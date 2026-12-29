@@ -8398,3 +8398,16 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Der Nutzer will alles einstellen können, ohne ein schweres Addon zu laden.
 **Folge:** Einiges folgt nur aus Blizzards Beschreibung und hat dort kein Beispiel (Leuchten ab X Stapeln, Zeitformate, Felder je Combopunkt); bisher nicht im Spiel geprüft.
 **Durchgesetzt durch:** `tests/test_auras_full.lua`, `tests/test_auras_full_review.lua`, `tests/test_auras_fields.lua`.
+
+## D-310 Eigene Wahl im Ausrüstungsplaner nur mit Alt-Klick oder über das Menü
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-408; Nutzer im Sprachanruf: "dass das nicht direkt als meine Wahl ausgewählt wird", "am besten noch mit STRG oder so was oder mit 'ner anderen Tastenkombination", "sonst, wenn ich auf irgend 'n Item klicke, dann ist direkt schon meine Auswahl, das will ich nicht".) Ändert D-55 (Nachtrag D-80) und D-77: Ein einfacher Klick auf eine Item-Zeile des Ausrüstungsplaners (Vorschläge, "Alle Plätze", Teile eines Sets, Suche, Item-Link oder ID) wählt nichts mehr.
+- **Alt-Klick** macht das Item zur eigenen Wahl seines Platzes, ein zweiter hebt sie auf (`ns.BisSetPick` wie bisher, auch im Plan einer anderen Klasse).
+- **Menü:** Der Rechtsklick hat als ersten Eintrag "Als deine Wahl nehmen", bei der eigenen Wahl "Wahl entfernen".
+- **Nicht Strg:** Strg-Klick ist im ganzen Spiel die Anprobe und bleibt es hier, Umschalt-Klick der Link (`K.modifiedClick`).
+- **Hinweis:** Der erste einfache Klick einer Sitzung schreibt eine Zeile in den Chat, der Tooltip der Zeile und die Fußzeile nennen den Alt-Klick.
+- **Unverändert:** der Stern (Wunschliste), das rote X und "Übernehmen" bei "Deine Wahl", "Übernehmen" eines Sets, und die Verzauberungsliste, in der ein Klick das Ziel des Platzes wählt (F-364): dort gibt es nichts anderes anzuklicken.
+**Grund:** Beim Durchsehen der Liste wurde ein Item mit jedem Klick zur Wahl, die dann die Ziele, das Modell und die Wertung änderte.
+**Folge:** Wer die Wahl bisher mit einem Klick traf, muss umlernen; der Hinweis im Chat sagt es einmal je Sitzung.
+**Durchgesetzt durch:** `tests/test_gear_planner.lua`, `tests/test_goals_picks.lua`, `tests/test_goals_catalog.lua`, `tests/test_planner_class.lua`, `tests/test_gear_nosource.lua`.

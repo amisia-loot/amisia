@@ -5,6 +5,22 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(gear): enchant squares of weapon, wrist, chest and other slots are back (F-364)
+
+    In the gear planner the squares beside a slot went missing where an enchantment exists that nobody can have yet: asking the guild's crafters for it took longer than one frame's share of work, and the slot then stood without its enchantments. The planner and the slot card now show them again, and an error in that calculation is reported instead of hiding the square.
+
+- feat(gear): your pick only with Alt-click or the menu (F-408)
+
+    A plain click on an item in the gear planner no longer makes it your pick. Hold Alt and click, or right-click and take "Als deine Wahl nehmen"; the same again lifts it. Ctrl-click stays the dressing room, Shift-click the link, the star the wish list.
+
+- feat(gear): item level in every row, suggestions ordered by required level (F-409)
+
+    Every row of the gear planner names the item level after the level an item needs. The new chip "Nach Stufe" left of "Alle Plätze" orders the suggestions by the level they need: highest first, lowest first with the second click, by gain again with the third.
+
+- fix(core): the module column of the page Amisia-Versionen fits all symbols (F-237)
+
+    With seven modules the last symbol ran into the language column. The column is wider now and the ones after it moved.
+
 ## [v2.180.0](https://github.com/amisia-loot/amisia/releases/tag/v2.180.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.179.0...v2.180.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

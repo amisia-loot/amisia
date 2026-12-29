@@ -8,6 +8,8 @@
 -- "Deine Wahl" with the red X, a link or id in the search box, Übernehmen, the weapon plan.
 local Gear = NS.Gear
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
+-- a row is chosen with Alt held (D-310)
+local function alt(row) STUB.alt = true; row:Click(); STUB.alt = false end
 local function plain(t) return (tostring(t or ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function ids(list)
     local out = {}
@@ -196,14 +198,14 @@ end
 local pr = function() return f.list.rows[1] end
 assert(f.list.items[1].pickRow and has(plain(pr().name:GetText()), "Keine eigene Wahl: Amisia nimmt das Beste."), "no pick yet")
 assert(f.title:GetText() == "Kopf", "the chosen slot")
-rowOf(603):Click()
+alt(rowOf(603))
 assert(NS.BisPick("HEAD") == 603, "a click makes it the own pick")
 assert(has(plain(pr().name:GetText()), "Deine Wahl: Helm Drei"), "Deine Wahl shows it")
 assert(NS.BisTargets().HEAD[1].id == 603 and NS.BisTargets().HEAD[1].own, "the head's target")
 assert(has(rowOf(603).name:GetText(), "|A:") or has(rowOf(603).name:GetText(), "|T"), "starred in the ranking")
-rowOf(603):Click()
+alt(rowOf(603))
 assert(NS.BisPick("HEAD") == nil, "a second click lifts it")
-rowOf(602):Click()
+alt(rowOf(602))
 assert(NS.BisPick("HEAD") == 602)
 pr().del:Click()
 assert(NS.BisPick("HEAD") == nil, "the red X lifts it")
@@ -213,12 +215,12 @@ local msg = NS.msg
 NS.msg = function(t) said[#said + 1] = t end
 f.search:SetText(LINKS[604])
 f.search:GetScript("OnEnterPressed")(f.search)
-f.list.rows[1]:Click()
+alt(f.list.rows[1])
 NS.msg = msg
 assert(said[1] == "Passt nicht in Kopf." and NS.BisPick("HEAD") == nil, "refused: " .. tostring(said[1]))
 f.search:SetText("602")
 f.search:GetScript("OnEnterPressed")(f.search)
-f.list.rows[1]:Click()
+alt(f.list.rows[1])
 assert(NS.BisPick("HEAD") == 602 and f.list.items[1].pickRow, "an id takes, the box is free again")
 f.search:SetText("")
 f.search:GetScript("OnEnterPressed")(f.search)
