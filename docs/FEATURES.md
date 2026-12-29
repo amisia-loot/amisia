@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-413 Eigene Notiz als eigenes Fenster, beide Notizfenster nur als Text
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Raid- und Gruppen-Notiz rechts neben "Eigene Notiz" auf "Fenster zeigen" klickst (oder `/amisia notiz eigene` eingibst), dann öffnet sich ein eigenes Fenster nur mit deiner Notiz, und es ändert sich mit, während du schreibst.
+- Prüfung: Wenn die Maus nicht über einem Notizfenster ist, dann steht nur der Text da, ohne Rahmen, Titel und Hintergrund; gehst du mit der Maus darüber, dann erscheinen Rahmen und Knöpfe, und du kannst es verschieben und die Größe ändern.
+- Prüfung: Wenn du ein Fenster mit dem Schloss sperrst, dann bringt die Maus nur noch Schloss und Schließen, und Klicks auf den Text gehen in die Spielwelt.
+- Prüfung: Wenn du beide Fenster verschiebst und `/reload` machst und sie wieder öffnest, dann steht jedes an seiner Stelle.
+- Prüfung: Wenn du in den Einstellungen "Notizfenster: nur der Text" ausschaltest, dann haben beide Fenster wieder Rahmen und Hintergrund.
+- Notiz: DECISIONS D-314 (ändert D-126). Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-410 Charaktere: angelegte Ausrüstung aller Charaktere als Raster
 - Version: 2.181.0
 - Status: gebaut
@@ -2080,7 +2090,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn ein Offizier im Raid unter Raid-Notiz Text mit `{totenkopf} Tank: Name` schreibt und "An Raid senden" klickt, dann sehen die anderen mit Amisia binnen Sekunden die Chatzeile und im Fenster den Totenkopf und den Namen in Klassenfarbe; ihre eigenen Zeilen sind gelb.
-- Prüfung: Wenn du das Fenster verschiebst, die Größe änderst, das Schloss schließt und `/reload` machst, dann steht es an derselben Stelle in derselben Größe, gesperrt, mit derselben Notiz und deiner eigenen Notiz darunter.
+- Prüfung: Wenn du das Fenster verschiebst, die Größe änderst, das Schloss schließt und `/reload` machst, dann steht es an derselben Stelle in derselben Größe, gesperrt, mit derselben Notiz (die eigene Notiz hat seit F-413 ihr eigenes Fenster).
 - Prüfung: Wenn du im Bosskampf `/amisia notiz` eingibst oder im Minimap-Menü "Raid-Notiz" klickst, dann öffnet und schließt sich das Fenster ohne Fehlermeldung und ohne "Aktion blockiert".
 - Prüfung: Wenn du mitten im Abend in den Raid kommst oder `/reload` machst, dann hast du nach spätestens etwa einer Minute die aktuelle Notiz.
 - Prüfung: Wenn ein Raider ohne Offiziersrang, der weder Raidleiter noch Assistent ist, die Seite öffnet, dann kann er die Raid-Notiz nicht senden; ein Assistent kann es.

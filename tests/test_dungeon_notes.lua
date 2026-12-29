@@ -278,18 +278,30 @@ assert(Rj.hint:GetText() == NS.JournalParts.NOTE_HINT, "the raid's hint")
 -- the note window (F-213): entering a dungeon with an own note opens it with "Deine Notiz zu"
 ---------------------------------------------------------------------------
 local RW = NS.RaidNote.Window
+local OW = NS.RaidNote.OwnWindow
 N.Set("thanes", "Links {totenkopf} zuerst")
 N.SetBoss("thanes", bk, "Adds zuerst")
 RW.Hide()
 RW._reset()
 enter(OUT)
 enter(THANES)
-local NW = _G.AmisiaRaidNote
-assert(NW and NW:IsShown(), "the window opened on entering")
+local NW = _G.AmisiaOwnNote
+assert(NW and NW:IsShown() and not RW.Shown(), "the own window opened on entering (F-413)")
 local wt = NW.note.fs:GetText()
-assert(has(wt, "Deine Notiz zu") and has(wt, "Links") and has(wt, "UI-RaidTargetingIcon_8") and has(wt, "Adds zuerst"), wt)
--- a /reload inside does not open it again; the switch keeps it closed
+assert(has(NW:GetTitleText():GetText(), "Deine Notiz zu") and has(wt, "Links") and has(wt, "UI-RaidTargetingIcon_8") and has(wt, "Adds zuerst"), wt)
+-- the group note's window already open: the own one still comes (F-413)
+local mode, party = NS.RaidNote.Mode, NS.RaidNote.Party
+NS.RaidNote.Mode = function() return "party" end
+NS.RaidNote.Party = function() return { id = 1, at = 1, by = "Vulo", text = "Gruppe" } end
+enter(OUT)
+RW.Show()
+OW.Hide()
+enter(THANES)
+assert(RW.Shown() and OW.Shown(), "both in the dungeon")
+NS.RaidNote.Mode, NS.RaidNote.Party = mode, party
 RW.Hide()
+-- a /reload inside does not open it again; the switch keeps it closed
+OW.Hide()
 STUB.fire("PLAYER_ENTERING_WORLD", false, true)
 STUB.tick(3.1)
 assert(not NW:IsShown(), "not after a reload")

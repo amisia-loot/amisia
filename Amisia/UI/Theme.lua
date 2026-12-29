@@ -553,7 +553,7 @@ T.DMAPWIN = { W = 360, H = 330, MIN_W = 290, MIN_H = 220, MAX_W = 1000, MAX_H = 
     PAD = 12, TOP = 28, FOOT_Y = 8, GRIP_ROOM = 8 }
 
 -- The window "Raid-Notiz" (F-196, F-198, D-166)
-T.RAIDNOTE = { W = 300, H = 220, EDGE_X = 220, MIN_W = 180, MIN_H = 90, MAX_W = 900, MAX_H = 800, GRIP = 16,
+T.RAIDNOTE = { W = 300, H = 220, OWN_WIN_H = 120, OWN_WIN_GAP = 10, HOVER = 0.1, EDGE_X = 220, MIN_W = 180, MIN_H = 90, MAX_W = 900, MAX_H = 800, GRIP = 16,
     TOP = 24, FROM_H = 16, PAD = 10, BAR = 10, LOCK = 16, LOCK_GAP = 2, LINK_W = 90,
     EDIT_H = 174, OWN_H = 64, GAP = 6, SET_W = 150, NAME_W = 120, COUNT_W = 140, MARK = 20, MARK_GAP = 4 }
 
