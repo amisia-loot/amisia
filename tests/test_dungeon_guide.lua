@@ -21,14 +21,14 @@ STUB.instance = { name = "Dun Morogh", type = "none", id = 0 }
 ---------------------------------------------------------------------------
 NS.DUNGEON_QUESTS = {
     built = "test", source = "test",
-    D = { thanes = { 99001, 99005 }, deadmines = { 99010 } },
+    D = { thanes = { 999001, 999005 }, deadmines = { 999010 } },
     Q = {
-        [99001] = { "Grudge of the Thanes", 14, 18, "A", 0, "O", "Thane Giver", "1436:5633:4752", { 99002 }, { 99003, 99004 }, "thanes" },
-        [99002] = { "Root Quest", 10, 12, "A", 0, "O", "Root Giver", "1436:1000:1000", nil, nil, nil },
-        [99003] = { "Horde Detour", 10, 12, "H", 0, "O", "Horde Giver", "1454:5000:5000", nil, nil, nil },
-        [99004] = { "Alliance Detour", 10, 12, "A", 0, "O", "Detour Giver", "1436:2000:2000", nil, { 99002 }, nil },
-        [99005] = { "Inside the Halls", 15, 17, "", 0, "I", "Halls Giver", "1436:4250:7170", nil, nil, "thanes" },
-        [99010] = { "Found Note", 15, 19, "", 0, "X", nil, nil, nil, nil, "deadmines", { 534 } },
+        [999001] = { "Grudge of the Thanes", 14, 18, "A", 0, "O", "Thane Giver", "1436:5633:4752", { 999002 }, { 999003, 999004 }, "thanes" },
+        [999002] = { "Root Quest", 10, 12, "A", 0, "O", "Root Giver", "1436:1000:1000", nil, nil, nil },
+        [999003] = { "Horde Detour", 10, 12, "H", 0, "O", "Horde Giver", "1454:5000:5000", nil, nil, nil },
+        [999004] = { "Alliance Detour", 10, 12, "A", 0, "O", "Detour Giver", "1436:2000:2000", nil, { 999002 }, nil },
+        [999005] = { "Inside the Halls", 15, 17, "", 0, "I", "Halls Giver", "1436:4250:7170", nil, nil, "thanes" },
+        [999010] = { "Found Note", 15, 19, "", 0, "X", nil, nil, nil, nil, "deadmines", { 534 } },
     },
 }
 
@@ -36,8 +36,8 @@ NS.GEAR = { built = "test-guide", Z = {}, I = {}, S = {
     { "D", "Hall of Thanes", "Faldrim Anvilmar", "50%" },          -- 1
     { "D", "Ruins of Lordaeron", "The Baron", "50%" },             -- 2
     { "D", "The Deadmines", "Cookie", "50%" },                     -- 3
-    { "Q", "Grudge of the Thanes", 18, 14, "A", 1436, 99001, 0 },   -- 4 (a quest of the item data without its dungeon)
-    { "Q", "Inside the Halls", 17, 15, nil, 1436, 99005, 0 },       -- 5
+    { "Q", "Grudge of the Thanes", 18, 14, "A", 1436, 999001, 0 },   -- 4 (a quest of the item data without its dungeon)
+    { "Q", "Inside the Halls", 17, 15, nil, 1436, 999005, 0 },       -- 5
     { "D", "Hall of Thanes", "Magmatus", "50%" },                  -- 6
 } }
 local function gear(id, name, loc, strength, level, sources)
@@ -80,7 +80,7 @@ assert(g(521) > 0 and g(520) > 0, "both rings beat the rusty one")
 local list = NS.DungeonList()
 local thanes, ruins, dm = find(list, "thanes"), find(list, "lordaeron"), find(list, "deadmines")
 assert(thanes and ruins and dm and dm.fit == "fit", "three dungeons fit at 16")
--- the quests of the quest data count for the thanes' value: the gloves (99001) and the boots (99005)
+-- the quests of the quest data count for the thanes' value: the gloves (999001) and the boots (999005)
 assert(near(thanes.once, g(530) + g(532)), "the best reward of each open quest: " .. tostring(thanes.once))
 assert(thanes.questUps == 2)
 local rank = NS.DungeonRanking()
@@ -120,16 +120,16 @@ assert(v.two and NS.Dungeons.VGain(v, "OFFHAND", "SHIELD", 30) == nil and NS.Dun
 ---------------------------------------------------------------------------
 -- the quest list
 ---------------------------------------------------------------------------
-STUB.questsActive[99005] = true
+STUB.questsActive[999005] = true
 NS.BisBump()
 local qs, status = NS.DungeonQuests("thanes")
 assert(status == "ok" and #qs == 2, tostring(status) .. " " .. #qs)
-local grudge, halls = byQid(qs, 99001), byQid(qs, 99005)
+local grudge, halls = byQid(qs, 999001), byQid(qs, 999005)
 assert(grudge.title == "Grudge of the Thanes" and grudge.minLevel == 14 and grudge.level == 18 and grudge.start == "O")
 assert(grudge.giver == "Thane Giver" and not grudge.done and not grudge.active)
 assert(halls.active and halls.start == "I", "in the log, starts inside")
 -- the chain from the root: the root, then the one-of choice of the own faction
-assert(#grudge.chain == 2 and grudge.chain[1].qid == 99002 and grudge.chain[2].qid == 99004, "root first, no Horde detour")
+assert(#grudge.chain == 2 and grudge.chain[1].qid == 999002 and grudge.chain[2].qid == 999004, "root first, no Horde detour")
 assert(grudge.chain[2].one, "one of several")
 -- rewards: the gloves an upgrade, the weak belt not
 local r1, r2 = grudge.rewards[1], grudge.rewards[2]
@@ -137,18 +137,18 @@ assert(r1.id == 530 and r1.upgrade and near(r1.gain, g(530)), "the upgrade first
 assert(r2.id == 531 and not r2.upgrade, "the weak belt is listed without the mark")
 assert(grudge.best.id == 530)
 -- a done root: the one-of choice prefers a done quest
-STUB.questsDone[99002], STUB.questsDone[99003] = true, true
-STUB.fire("QUEST_TURNED_IN", 99002)
+STUB.questsDone[999002], STUB.questsDone[999003] = true, true
+STUB.fire("QUEST_TURNED_IN", 999002)
 qs = NS.DungeonQuests("thanes")
-grudge = byQid(qs, 99001)
-assert(grudge.chain[1].done and grudge.chain[2].qid == 99004, "the Horde detour stays out even when flagged done")
-STUB.questsDone[99001] = true
-STUB.fire("QUEST_TURNED_IN", 99001)
+grudge = byQid(qs, 999001)
+assert(grudge.chain[1].done and grudge.chain[2].qid == 999004, "the Horde detour stays out even when flagged done")
+STUB.questsDone[999001] = true
+STUB.fire("QUEST_TURNED_IN", 999001)
 qs = NS.DungeonQuests("thanes")
-assert(qs[#qs].qid == 99001 and qs[#qs].done, "a done quest goes to the end")
+assert(qs[#qs].qid == 999001 and qs[#qs].done, "a done quest goes to the end")
 assert(near(find(NS.DungeonList(), "thanes").once, g(532)), "a done quest no longer counts")
-STUB.questsDone[99001], STUB.questsDone[99002], STUB.questsDone[99003] = nil, nil, nil
-STUB.fire("QUEST_TURNED_IN", 99001)
+STUB.questsDone[999001], STUB.questsDone[999002], STUB.questsDone[999003] = nil, nil, nil
+STUB.fire("QUEST_TURNED_IN", 999001)
 
 -- the mines: started by an item; the ruins: no quest data; no data file at all
 local mq, ms = NS.DungeonQuests("deadmines")
@@ -163,35 +163,35 @@ assert(NS.Dungeons.QuestStatusText(rs) == "Questdaten fehlen noch.")
 ---------------------------------------------------------------------------
 STUB.maps[1436] = { name = "Westfall", mapType = 3 }
 NS.Map._reset()
-assert(NS.DungeonQuestWaypoint(99001), "the giver's point")
+assert(NS.DungeonQuestWaypoint(999001), "the giver's point")
 assert(STUB.waypoint.point and STUB.waypoint.point.uiMapID == 1436 and NS.MapTarget().label == "Questgeber Thane Giver",
     NS.MapTarget() and NS.MapTarget().label)
 assert(near(NS.MapTarget().x, 0.5633))
 -- a start inside without a known entrance: the giver's point inside, named as the giver (the
 -- entrance case is in test_review24.lua)
 assert(NS.DungeonEntrance("thanes") == nil)
-assert(NS.DungeonQuestWaypoint(99005) and NS.MapTarget().label == "Questgeber Halls Giver (im Dungeon)", NS.MapTarget().label)
+assert(NS.DungeonQuestWaypoint(999005) and NS.MapTarget().label == "Questgeber Halls Giver (im Dungeon)", NS.MapTarget().label)
 assert(near(NS.MapTarget().x, 0.425) and near(NS.MapTarget().y, 0.717) and NS.MapTarget().map == 1436)
-local ok, reason = NS.DungeonQuestWaypoint(99010)
+local ok, reason = NS.DungeonQuestWaypoint(999010)
 assert(not ok and reason == "Diese Quest startet durch ein Item.", tostring(reason))
-ok, reason = NS.DungeonQuestWaypoint(99003)
+ok, reason = NS.DungeonQuestWaypoint(999003)
 assert(not ok and reason == "Für diese Quest kennt Amisia keinen Startort.", tostring(reason))
 -- what the collector saw stands in: the giver's place of a quest the data has no usable point for,
 -- and a quest the data does not know at all, with the giver's name
 local D0 = NS.DropsToday()
 -- only what this client saw itself: a giver heard from the guild gives no waypoint (one member
 -- could send everyone anywhere; the collector cannot tell how many senders agree)
-assert(NS.CollectPut("q", 99003, D0 .. ";0;555;1436:3000:4000;0;;;;0;10;H;0;Gehoerter Geber;;;Horde Detour", "heard") == "new")
-assert(NS.CollectPut("q", 99051, D0 .. ";0;557;1436:1500:2500;0;;;;0;10;A;0;Gehoerter Geber;;;Gehoerte Quest", "heard") == "new")
-ok, reason = NS.DungeonQuestWaypoint(99003)
+assert(NS.CollectPut("q", 999003, D0 .. ";0;555;1436:3000:4000;0;;;;0;10;H;0;Gehoerter Geber;;;Horde Detour", "heard") == "new")
+assert(NS.CollectPut("q", 999051, D0 .. ";0;557;1436:1500:2500;0;;;;0;10;A;0;Gehoerter Geber;;;Gehoerte Quest", "heard") == "new")
+ok, reason = NS.DungeonQuestWaypoint(999003)
 assert(not ok and reason == "Für diese Quest kennt Amisia keinen Startort.", "a heard giver's point is no waypoint: " .. tostring(reason))
-ok, reason = NS.DungeonQuestWaypoint(99051)
+ok, reason = NS.DungeonQuestWaypoint(999051)
 assert(not ok and reason == "Für diese Quest kennt Amisia keinen Startort.", "a heard quest's giver is no waypoint: " .. tostring(reason))
 -- what this client saw itself goes before the data: the name and the place of the giver (F-135)
-assert(NS.CollectPut("q", 99003, D0 .. ";0;555;1436:3000:4000;0;;;;0;10;H;0;Gesehener Geber;;;Horde Detour", "own"))
-assert(NS.DungeonQuestWaypoint(99003) and NS.MapTarget().label == "Questgeber Gesehener Geber" and near(NS.MapTarget().x, 0.3), NS.MapTarget().label)
-assert(NS.CollectPut("q", 99050, D0 .. ";0;556;1436:1200:3400;0;;;;0;10;A;0;Neuer Geber;;;Neue Quest", "own") == "new")
-assert(NS.DungeonQuestWaypoint(99050) and NS.MapTarget().label == "Questgeber Neuer Geber" and near(NS.MapTarget().y, 0.34), NS.MapTarget().label)
+assert(NS.CollectPut("q", 999003, D0 .. ";0;555;1436:3000:4000;0;;;;0;10;H;0;Gesehener Geber;;;Horde Detour", "own"))
+assert(NS.DungeonQuestWaypoint(999003) and NS.MapTarget().label == "Questgeber Gesehener Geber" and near(NS.MapTarget().x, 0.3), NS.MapTarget().label)
+assert(NS.CollectPut("q", 999050, D0 .. ";0;556;1436:1200:3400;0;;;;0;10;A;0;Neuer Geber;;;Neue Quest", "own") == "new")
+assert(NS.DungeonQuestWaypoint(999050) and NS.MapTarget().label == "Questgeber Neuer Geber" and near(NS.MapTarget().y, 0.34), NS.MapTarget().label)
 NS.MapClearTarget()
 
 ---------------------------------------------------------------------------
@@ -227,7 +227,7 @@ card(1):Click()
 B.parts.quests:Click()
 assert(B.header.ButtonText:GetText() == "Quests")
 local qrow
-for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.kind == "quest" and r.item.qid == 99001 then qrow = r end end
+for _, r in ipairs(B.qlist.rows) do if r:IsShown() and r.item and r.item.kind == "quest" and r.item.qid == 999001 then qrow = r end end
 -- the level in its colour before the title (F-350); its next step, the root, can be taken: "Verfügbar" and the "!"
 assert(qrow and plain(qrow.title:GetText()) == "18  " .. qrow.item.q.title, qrow and plain(qrow.title:GetText()))
 assert(qrow.item.group == "open" and has(qrow.mark.texture, "AvailableQuestIcon"), tostring(qrow.mark.texture))
