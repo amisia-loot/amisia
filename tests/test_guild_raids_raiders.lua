@@ -32,7 +32,8 @@ BUS.tick(1200)
 assert(shown(VULO) == "Rita Tal*:2,3", "the fuller recording of the group without an officer: " .. shown(VULO))
 assert(C(VULO, "NS.GuildRaids.Number(NS.Sessions()[1])") == 1 and C(VULO, "NS.GuildRaids.Number(NS.GuildRaids.Raids()[1])") == 2)
 assert(C(VULO, "NS.GuildRaids.More(NS.Sessions()[1]) == nil"), "a raider adds nothing to an officer's raid")
-assert(C(VULO, "NS.Count(AmisiaDB.guildRaids.list)") == 1, "one copy, not every raider's")
+-- Rita's recording of Vulo's own group holds one award more, so it is fetched (D-317); the award fell in Vulo's time, so it adds nothing
+assert(C(VULO, "NS.Count(AmisiaDB.guildRaids.list)") == 2, "the fullest of each group, not every raider's")
 -- names and items by whisper to an officer only
 for _, m in ipairs(BUS.sent) do
     if m.kind == "HM" and m.chan == "GUILD" then assert(not m.text:find("Bert") and not m.text:find("Anna")) end

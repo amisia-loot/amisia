@@ -57,7 +57,7 @@ assert(C(VULO, "NS.PlusCount('Ole Dorn', 'week') == 0 and NS.PlusCount('Ole Dorn
 -- 3. the page: both raids in the choice, the other one read only, the search over all
 C(VULO, "NS.ShowPage('awards')")
 local texts = C(VULO, "local O = NS.PageFrame('awards').officer; local out = {} for _, v in ipairs(O.raid.values) do out[#out + 1] = v.text end return out")
-assert(#texts == 3 and texts[1]:find("Gruppe 2", 1, true) and texts[2]:find("Gruppe 1", 1, true) and texts[3] == "Alle Raids", table.concat(texts, " | "))
+assert(#texts == 3 and texts[1]:find("Raid 2", 1, true) and texts[2]:find("Raid 1", 1, true) and texts[3] == "Alle Raids", table.concat(texts, " | "))
 C(VULO, "local O = NS.PageFrame('awards').officer; O.raid.onPick = O.raid.onPick; NS.ShowAwards(O.raid.values[1].value); NS.Refresh()")
 assert(C(VULO, "local O = NS.PageFrame('awards').officer; return O.list.rows[1].name:GetText():find('Ole Dorn', 1, true) ~= nil and O.list.rows[1].src:GetText() == 'Amethrax' and O.list.rows[1].plus:GetText() == ''"))
 assert(C(VULO, "NS.PageFrame('awards').officer.sync:GetText()") == "von Kim Eisherz, nur ansehen")

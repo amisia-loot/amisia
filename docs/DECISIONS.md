@@ -8478,6 +8478,19 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Folge:** Gibt ein Gewinner sein Item ohne Änderung der Vergabe weiter, steht es bei ihm.
 **Durchgesetzt durch:** `tests/test_loot_grid.lua`.
 
+## D-317 Raids anderer Gruppen zählen in der Statistik; ein Abend ist ein Raid für die Teilnahme; Raider füllen, was kein Offizier aufnahm
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-419; Nutzer: "jeder, der das Add-on hat und der Gilde ist, zeichnet die Vergabe mit auf", "dass auch nichts doppelt ist", "als Raid 1, Raid 2 benannt. Oder Raid 3", "in den Statistics alles so perfekt einsortiert", auf die Frage, ob fremde Raids in der Statistik zählen sollen: "Ja, bauen") Ändert D-260 ("sie zählen nirgends") und D-315 ("geholt nur für eine Gruppe, die kein Offizier aufgenommen hat").
+- **Statistik zählt mit:** `ns.StatsBuild` nimmt neben den eigenen Raids die Kopien (`GuildRaids.Raids`) und was andere von einem eigenen Raid mehr haben (`GuildRaids.More`). Plus-Eins, Punkte, Übergabe und Export zählen sie weiter nicht: Die entscheiden über Loot, und geprüft sind die Angaben nicht.
+- **Ein Abend, ein Raid:** Für Teilnahme, Serie und "Items pro Raid" ist ein Abend in einer Instanz ein Raid, egal in welcher Gruppe ein Spieler war. Sonst hätte jeder die Hälfte der Raids "verpasst". Die Seite nennt beide Zahlen ("3 Abende, 6 Raids").
+- **Name:** Mehrere Raids eines Abends heißen "Raid 1", "Raid 2", "Raid 3", nach dem Beginn (vorher "Gruppe").
+- **Bosskills** reisen mit der Aufnahme (`k`, Name und Zeit). Sie stehen nicht in der Prüfsumme, damit alte und neue Versionen dieselbe rechnen; eine ältere Version reicht sie nicht weiter.
+- **Raider füllen Lücken:** Hat ein Offizier die Gruppe aufgenommen, gilt in seiner Zeit (Beginn bis Ende seiner Aufnahme, je eine Minute Rand) nur sein Wort, auch für Gelöschtes. Aus der Aufnahme eines Raiders kommen nur Vergaben und Kills außerhalb dieser Zeit dazu; die Seite Vergaben nennt den Raider. Geholt wird eine Aufnahme eines Raiders nun auch, wenn sie mehr Vergaben hat als die der Offiziere (Gelöschtes mitgezählt).
+**Grund:** Mit zwei Zehnergruppen zeigte die Statistik eines Offiziers nur die eigene Gruppe. Und ging der Offizier einer Gruppe früher, fehlte der Rest des Raids, obwohl ein Raider ihn hatte.
+**Folge:** Ein Offizier oder Raider könnte erfundene Vergaben in die Statistik bringen; sie stehen mit seinem Namen da und entscheiden über kein Item. Offiziere und Raider sehen verschiedene Zahlen: Ein Raider hat nur die eigenen Raids. Zwei Durchgänge derselben Gruppe am selben Abend in derselben Instanz zählen als ein Abend. Je Gruppe und Abend holt ein Offizier bis zu eine Aufnahme eines Raiders mehr als bisher.
+**Durchgesetzt durch:** `tests/test_guild_raids_stats.lua`, `tests/test_guild_raids_raiders.lua`, `tests/test_stats.lua`.
+
 ## D-318 Auktionshaus: die Menge stellt der Spieler ein; das Levelfenster kommt dort auch ohne Tour, wenn man es einschaltet
 
 **Datum:** 2026-12-29

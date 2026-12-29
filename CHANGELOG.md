@@ -9,6 +9,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Above the button "Buy 64x ..." stands a field with the amount: type a number, use the arrows (steps of ten with Shift) or the mouse wheel. The button names the new amount and its price at once and buys exactly that; the rest stays on the list and comes up again after the other materials. New setting "Levelling window at the auction house too" (Settings > Professions, off by default): open the auction house and the window shows what your profession still lacks from there, with prices and the button to buy, without the profession window and without a shopping tour. With several professions to level a link goes to the next one.
 
+- feat(raid): the raids of every group count in the statistics, several raids of one night are Raid 1, 2, 3 (F-419)
+
+    An officer's page Statistik now counts the raids of the guild's other groups too: items with their MS, OS and SR split, attendance and bosses. One night in one instance is one raid for attendance, so nobody "missed" the other group's raid; the page shows both numbers ("3 nights, 6 raids"). On the page Vergaben several raids of a night are now called Raid 1, Raid 2, Raid 3 instead of Gruppe. And when a group's officer leaves before the end, the awards a raider with Amisia recorded after that are added, with the raider's name in the tooltip. Plus-one and points still count only your own raids.
+
 - feat(professions): Shift-click a material in the levelling window to search and buy it at the auction house (F-418)
 
     With the auction house open, Shift-click a missing material in the levelling window: it appears in the game's own list and Amisia reads what the missing amount costs, shown under the material. The next Shift-click buys exactly that amount at that price; if it got dearer meanwhile, nothing is bought. The row's tooltip says so, a plain click still opens "Woher?". It works with a shopping tour and without one.

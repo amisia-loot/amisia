@@ -1,6 +1,7 @@
 -- Loot statistics: per player from the saved raids and awards, every character counted together (Alts.lua: an alt counts for
 -- its main). Items won, attendance (bench counts as there), last item, bosses, streak, items per week; the hall of fame picks the
--- best of each. Only numbers the recordings hold.
+-- best of each. Only numbers the recordings hold. For an officer the raids of the guild's other groups count too (F-419, D-317):
+-- the read-only copies of Raid/RaidShare.lua. One evening in one instance is one raid for attendance, however many groups went.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -22,13 +23,32 @@ local function isPlayerAward(a)
         and ns.FullName(a.name) ~= nil
 end
 
+-- Every raid that counts, oldest first: the own ones, what others recorded of an own raid and this client did not, and the raids of
+-- the guild's other groups (both {} or nil for anyone but an officer).
 local function sessions()
-    local out = {}
+    local out, GR = {}, ns.GuildRaids
     for _, s in ipairs(ns.Sessions()) do
-        if type(s) == "table" then out[#out + 1] = s end
+        if type(s) == "table" then
+            out[#out + 1] = s
+            local more = GR and GR.More(s)
+            if more then out[#out + 1] = more end
+        end
     end
-    table.sort(out, function(a, b) return (a.start or 0) < (b.start or 0) end)
+    for _, s in ipairs(GR and GR.Raids() or {}) do out[#out + 1] = s end
+    for i, s in ipairs(out) do out[i] = { s, i } end
+    table.sort(out, function(a, b)
+        local x, y = a[1].start or 0, b[1].start or 0
+        if x ~= y then return x < y end
+        return a[2] < b[2]
+    end)
+    for i, e in ipairs(out) do out[i] = e[1] end
     return out
+end
+
+-- What changes when the raids of the other groups do: for the page's cache.
+function ns.StatsSources()
+    local GR = ns.GuildRaids
+    return GR and GR.Gen and ("%d:%d"):format(GR.Gen(), #GR.Raids()) or ""
 end
 
 local function phaseOf(all)
@@ -45,7 +65,7 @@ local function phaseOf(all)
 end
 
 -- Builds the statistics. opts: range ("4w", "phase", "all"), class (token), role ("dps", "unknown"), now (epoch). Returns {
--- raids, from, phase, players, all, awards }: players filtered, all unfiltered; a player is { key, name, class, role, chars,
+-- raids, runs, from, phase, players, all, awards }: players filtered, all unfiltered; a player is { key, name, class, role, chars,
 -- items, ms, os, sr, raids, total, rate, perRaid, late, bench, last, bosses, streak, weeks }.
 function ns.StatsBuild(opts)
     opts = opts or {}
@@ -119,9 +139,18 @@ function ns.StatsBuild(opts)
         if not p.class or ns.SameName(name, p.name) then p.class = class end
     end
 
-    local marks = {}
-    for i, s in ipairs(all) do
-        local m = {}
+    -- The evenings: one evening in one instance is one raid for attendance, whichever of its groups a player was in. A raid without
+    -- a date stands alone.
+    local nights, nightOf = {}, {}
+    for _, s in ipairs(all) do
+        local key = type(s.date) == "string" and (s.date .. ":" .. tostring(tonumber(s.instanceID) or s.zone or "?")) or s
+        local n = nightOf[key]
+        if not n then
+            n = { start = s.start or 0, m = {}, chars = {} }
+            nightOf[key] = n
+            nights[#nights + 1] = n
+        end
+        local m = n.m
         for name, mem in pairs(type(s.members) == "table" and s.members or {}) do
             local p, full = playerOf(name)
             if p then
@@ -133,7 +162,11 @@ function ns.StatsBuild(opts)
                 else
                     m[p] = "here"
                 end
-                if (s.start or 0) >= from then charOf(p, full).raids = charOf(p, full).raids + 1 end
+                local c = charOf(p, full)
+                if n.start >= from and not n.chars[c] then
+                    n.chars[c] = true
+                    c.raids = c.raids + 1
+                end
             end
         end
         for name, e in pairs(type(s.bench) == "table" and s.bench or {}) do
@@ -143,22 +176,20 @@ function ns.StatsBuild(opts)
                 if not m[p] then m[p] = "bench" end
             end
         end
-        marks[i] = m
-        for p in pairs(m) do
-            if not p.first then p.first = s.start or 0 end
-        end
     end
 
-    local res = { from = from, phase = phase, awards = {}, raids = 0 }
-    for i, s in ipairs(all) do
-        local m = marks[i]
-        local inRange = (s.start or 0) >= from
-        if inRange then
+    -- raids: the evenings in the range; runs: the raids in them, each group counted
+    local res = { from = from, phase = phase, awards = {}, raids = 0, runs = 0 }
+    for _, n in ipairs(nights) do
+        for p in pairs(n.m) do
+            if not p.first then p.first = n.start end
+        end
+        if n.start >= from then
             res.raids = res.raids + 1
             for _, p in ipairs(players) do
-                if p.first and (s.start or 0) >= p.first then
+                if p.first and n.start >= p.first then
                     p.total = p.total + 1
-                    local mk = m[p]
+                    local mk = n.m[p]
                     if mk then
                         p.raids = p.raids + 1
                         p.active = true
@@ -170,6 +201,12 @@ function ns.StatsBuild(opts)
                     end
                 end
             end
+        end
+    end
+    for _, s in ipairs(all) do
+        local inRange = (s.start or 0) >= from
+        if inRange then
+            if not s.of then res.runs = res.runs + 1 end
             for _, k in ipairs(type(s.kills) == "table" and s.kills or {}) do
                 if type(k) == "table" and k.ok and not k.wait then
                     local seen = {}
@@ -200,7 +237,7 @@ function ns.StatsBuild(opts)
                     if inRange then
                         p.active = true
                         p.items = p.items + 1
-                        local kind = ns.AwardKind(s, a)
+                        local kind = s.foreign and a.kind or ns.AwardKind(s, a)   -- a copy holds the kind as it was shown
                         if kind == "MS" then p.ms = p.ms + 1 elseif kind == "OS" then p.os = p.os + 1 elseif kind == "SR" then p.sr = p.sr + 1 end
                         local c = charOf(p, full)
                         c.items = c.items + 1
