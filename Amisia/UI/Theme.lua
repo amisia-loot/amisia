@@ -760,14 +760,22 @@ T.AURAS = {
     OUTLINE = { none = "", thin = "OUTLINE", thick = "THICKOUTLINE" }, EDGE = { 0.89, 0.72, 0.34, 0.9 },
     GLOW_TEX = "Interface\\Buttons\\ButtonHilight-Square",
     BARS = { classic = "Interface\\TargetingFrame\\UI-StatusBar", flat = "Interface\\Buttons\\WHITE8X8",
-        smooth = "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill", relief = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" },
-    COLOR = { buff = "408ce6", debuff = "cc4033", cd = "d9a633", boss = "c0451f", item = "7a5cc0", weapon = "3f9e8f", cast = "d98a1f" }, TEXT = 0.8,
+        smooth = "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill", relief = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
+        raid = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill", raidlow = "Interface\\RaidFrame\\Raid-Bar-Resource-Fill" },
+    COLOR = { buff = "408ce6", debuff = "cc4033", cd = "d9a633", boss = "c0451f", item = "7a5cc0", weapon = "3f9e8f", cast = "d98a1f",
+        power = "3f9a50", combo = "e0b030", swing = "b8b8b8", gcd = "e8e0c0", totem = "3a78c8", spell = "d9a633", state = "c0a060", list = "408ce6" }, TEXT = 0.8,
+    -- F-405: the power of a unit by the client's number (mana, rage, focus, energy); the width of a value in letters' heights; what stands on a bar
+    POWER = { [0] = "3f6fe0", [1] = "c8342c", [2] = "d08038", [3] = "e0c838" }, VALUE_W = { percent = 2.6, number = 3.2, both = 6.4 }, SPARK = "Interface\\CastingBar\\UI-CastingBar-Spark",
+    RANGE = { 1, 0.25, 0.2 }, POOR = { 0.35, 0.5, 1 }, TYPED_MIN = 2, TYPED_STYLE = 3, TYPED_PATTERN = { 0.2, 0.6, 1 }, SLIDE = 40, UNITS = { { 60, "m" }, { 3600, "h" }, { 86400, "d" } },
+    MOVE = { SCALE = 1.15, BOB = 8, WOBBLE = 10, BLINK = 0.25 }, SNAP = 6,
+    SAMPLE = { percent = "73 %", number = "4210", both = "4210 (73 %)" },
+    PROC = { ATLAS = "UI-HUD-ActionBar-Proc-Loop-Flipbook", ROWS = 6, COLS = 5, FRAMES = 30, TIME = 1, OUT = 0.2 },
     -- the page: the list of auras, the inset with an aura's fields or the spells to choose from
     CROP = 0.07, ROWS = 11, ROW_H = 34, ICON = 24, ICON_X = 5, TEXT_X = 36, INDENT = 14, LINE1_Y = 7, LINE2_Y = -8, EYE = 16, FOLD = 14, SEARCH_W = 160,
     PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up", EYE_ICON = own("aura_eye").file,
     INSET_X = 306, INSET_PAD = 10, HEAD_ICON = 28, TABS_Y = 46, TABS_GAP = 3, FIELDS_Y = 72, FIELDS_BOTTOM = 54, FIELD_ROW = 23, LABEL_W = 92, FIELD_W = 168, PLACE_W = 81, SEEN = 25, SEEN_H = 14,
     SHARE_W = 460, SHARE_H = 300, GROUP_ICON = "Interface\\Icons\\INV_Misc_Bag_08",
-    SWATCH = 18, SWATCH_ROOM = 24, SPELL_ROWS = 12, SPELL_H = 24, SPELL_ICON = 18, FROM_W = 90,
+    SWATCH = 18, SWATCH_ROOM = 24, HEAD_GAP = 8, SPELL_ROWS = 12, SPELL_H = 24, SPELL_ICON = 18, FROM_W = 90,
     BOSS_ICON = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull",
 }
 

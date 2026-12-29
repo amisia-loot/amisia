@@ -34,15 +34,16 @@ local function look(unit)
     local function read(fn, channel)
         if type(fn) ~= "function" then return nil end
         local ok, name, shown, icon = pcall(fn, unit)
-        if not (ok and name) then return nil end
-        return { channel = channel, name = shown or name, icon = icon, bar = ns.Plain((select(channel and BAR.channel or BAR.cast, fn(unit)))) }
+        if not (ok and A.There(name)) then return nil end
+        if not A.There(shown) then shown = name end
+        return { channel = channel, name = shown, icon = icon, bar = ns.Plain((select(channel and BAR.channel or BAR.cast, fn(unit)))) }
     end
     return read(_G.UnitCastingInfo, false) or read(_G.UnitChannelInfo, true)
 end
 
 local function aimed(unit)
     if type(_G.UnitSpellTargetName) ~= "function" then return false end
-    return _G.UnitSpellTargetName(unit) and true or false
+    return A.There(_G.UnitSpellTargetName(unit))
 end
 
 -- Whether unit is a boss of this fight: the skull's level in a raid; in a dungeon, where bosses have a level, the highest elite met.
@@ -246,7 +247,8 @@ function C.Duration(c)
     local fn = c.channel and _G.UnitChannelDuration or _G.UnitCastingDuration
     if type(fn) ~= "function" then return nil end
     local ok, d = pcall(fn, c.unit)
-    return ok and d or nil
+    -- the client may hide even the object: then no widget takes it from us, and the display stands without a time
+    return ok and ns.Plain(d) or nil
 end
 
 ns.OnEvent("PLAYER_ENTERING_WORLD", function()

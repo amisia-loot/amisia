@@ -9,7 +9,12 @@
 --   under), off, st = the looks that differ from A.STYLE; kind "boss" (F-395): boss = the encounter's id, first, every, lead = seconds,
 --   soundAt = "lead"/"due", src = "auto"/"own"/"mods", sign = "none"/"any"/"target"/"free"/"channel", long = tenths of a second (0: any) (F-397);
 --   kind "cast" (what a boss, the target or the focus casts, F-397): sign, onme = only on oneself, aim = the target's name too }
---   g = { id, name, way = "free"/"right"/"left"/"up"/"down", gap, x, y = its first aura's place, off, shut = folded in the list } (F-396)
+--   F-405: kind "power" (what = health/mana/..., cut = "none"/"below"/"above" with limit = percent), "combo" (from = that many points), "swing" (hand),
+--   "gcd", "totem" (slot), "spell" and "state" (what, Gear/AuraState.lua), "list" (many auras in a row: what, without, longest, order, back, max, line,
+--   gap, way, turn); on any aura: pic = own icon, note = a further text, anchor, anchorTo = what its place counts from, talk, channel, the conditions
+--   lvMin, lvMax, zone, needs (loading) and mount, alive, foe, form, stealth, enc (showing); few (item), useOnly, gcd (cd), stacks, soundMore, mouse
+--   g = { id, name, way = "free"/"right"/"left"/"up"/"down"/"midH"/"midV", gap, wrap = per line, scale, fade, anchor, anchorTo, x, y = its first
+--   aura's place, off, shut = folded in the list } (F-396, F-405)
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -17,12 +22,38 @@ local L = ns.L
 local A = {}
 ns.Auras = A
 
-local LIM = { max = 60, size = { 16, 128 }, width = { 60, 400 }, place = 3000, found = 100, active = 40,
-    more = 10, groups = 20, gap = { -20, 100 }, name = 40,
-    first = { 0, 900 }, every = { 0, 900 }, lead = { 0, 60 }, long = { 0, 200 }, say = 60 }
+local LIM = { max = 100, size = { 8, 400 }, width = { 20, 800 }, place = 3000, found = 100, active = 40,
+    more = 20, groups = 30, gap = { -20, 100 }, name = 40, wrap = { 0, 40 }, scale = { 40, 250 }, fade = { 10, 100 },
+    first = { 0, 900 }, every = { 0, 900 }, lead = { 0, 60 }, long = { 0, 200 }, say = 60, pic = 120, zone = 120, frame = 60,
+    limit = { 1, 100 }, from = { 0, 10 }, slot = { 1, 4 }, many = { 1, 40 }, longest = { 1, 3600 }, few = { 0, 999 }, stacks = { 0, 99 },
+    level = { 0, 60 }, form = { 0, 9 } }
 A.LIM = LIM
 
-local KINDS = { buff = true, debuff = true, cd = true, boss = true, item = true, weapon = true, cast = true }
+local KINDS = { buff = true, debuff = true, cd = true, boss = true, item = true, weapon = true, cast = true,
+    power = true, combo = true, swing = true, gcd = true, totem = true, spell = true, state = true, list = true }
+-- the kinds that name a spell; the others have 0
+local BY_SPELL = { buff = true, debuff = true, cd = true, spell = true }
+-- what a kind shows (a.what), the first one is the usual
+A.WHAT = {
+    power = { "health", "power", "mana", "rage", "energy" },
+    spell = { "usable", "glow", "range", "poor", "active" },
+    state = { "always", "fight", "stealth", "mount", "rest", "move", "attack", "shot", "aggro", "nopet", "pvp", "repair", "bags" },
+    list = { "all", "mine", "short", "dispel", "boss", "control", "important", "defensive", "steal" },
+}
+local WHAT = {}
+for kind, list in pairs(A.WHAT) do
+    WHAT[kind] = {}
+    for _, w in ipairs(list) do WHAT[kind][w] = true end
+end
+-- conditions that show and hide an aura that is loaded (Gear/AuraState.lua asks them)
+local GATES = { mount = { any = true, yes = true, no = true }, alive = { any = true, yes = true, no = true }, stealth = { any = true, yes = true, no = true },
+    foe = { any = true, some = true, enemy = true, friend = true, none = true } }
+-- what of a list there is only for harmful (true) or helpful (false) auras
+A.LIST_FOR = { dispel = true, control = true, steal = false, defensive = false }
+local ANCHOR = { screen = true, mouse = true, plate = true, player = true, target = true, frame = true }
+local CUT, ORDER = { none = true, below = true, above = true }, { usual = true, time = true, name = true, new = true }
+local LINES = { right = true, left = true, up = true, down = true }
+A.CHANNELS = { Master = true, SFX = true, Ambience = true, Music = true, Dialog = true }
 local CHOICES = {
     show = { on = true, off = true, always = true },
     look = { icon = true, bar = true, text = true },
@@ -35,29 +66,48 @@ local CHOICES = {
 -- The looks: key -> { its usual value, the allowed ones: a set, { lowest, highest }, "bool" or "color" (six hex digits; false: the kind's own) }.
 -- Only what differs is saved, so a plain aura stays small.
 A.STYLE = {
-    wide = { 100, { 50, 300 } }, layer = { "mid", { low = true, mid = true, high = true }, set = true }, tint = { "ffffff", "color" }, grey = { false, "bool" },
-    enter = { "none", { none = true, fade = true, zoom = true }, set = true }, barUp = { false, "bool" },
+    wide = { 100, { 20, 500 } }, layer = { "mid", { low = true, mid = true, high = true }, set = true }, tint = { "ffffff", "color" }, grey = { false, "bool" },
+    enter = { "none", { none = true, fade = true, zoom = true, slide = true, spin = true }, set = true }, barUp = { false, "bool" },
     alpha = { 100, { 10, 100 } }, faint = { 35, { 5, 90 } }, zoom = { 7, { 0, 40 } }, swipe = { true, "bool" },
-    border = { 0, { 0, 8 } }, borderColor = { "000000", "color" },
-    glow = { "none", { none = true, still = true, pulse = true }, set = true }, glowColor = { "ffd24a", "color" },
-    barTex = { "classic", { classic = true, flat = true, smooth = true, relief = true }, set = true }, barColor = { false, "color" },
-    barBack = { 50, { 0, 100 } }, barIcon = { "left", { left = true, right = true, none = true }, set = true }, barTurn = { false, "bool" },
+    -- F-405: the picture and its swipe
+    round = { false, "bool" }, turn = { 0, { -180, 180 } }, flip = { false, "bool" }, add = { false, "bool" },
+    swipeColor = { "000000", "color" }, swipeDark = { 80, { 0, 100 } }, swipeTurn = { false, "bool" }, swipeEdge = { false, "bool" },
+    -- the colours a cooldown's icon takes while it runs, out of range, without the power for it
+    greyRun = { false, "bool" }, tintRange = { false, "bool" }, tintPoor = { false, "bool" },
+    move = { "none", { none = true, pulse = true, bob = true, wobble = true, blink = true, spin = true }, set = true }, moveSpeed = { 100, { 20, 400 } },
+    border = { 0, { 0, 16 } }, borderColor = { "000000", "color" }, borderPad = { 0, { -20, 30 } }, borderFade = { 100, { 10, 100 } }, dispel = { false, "bool" },
+    glow = { "none", { none = true, still = true, pulse = true, proc = true }, set = true }, glowColor = { "ffd24a", "color" }, glowSize = { 100, { 50, 300 } },
+    barTex = { "classic", { classic = true, flat = true, smooth = true, relief = true, raid = true, raidlow = true }, set = true }, barColor = { false, "color" },
+    barBack = { 50, { 0, 100 } }, barBackColor = { "000000", "color" }, barFill = { false, "bool" }, barSpark = { false, "bool" }, barParts = { 0, { 0, 20 } },
+    barFade = { false, "bool" }, barEnd = { "ffffff", "color" }, barGap = { 1, { 0, 20 } },
+    barIcon = { "left", { left = true, right = true, none = true }, set = true }, barTurn = { false, "bool" },
     time = { true, "bool" }, timeAt = { "center", { center = true, top = true, bottom = true, above = true, below = true }, set = true },
-    count = { true, "bool" }, name = { true, "bool" },
+    timeAs = { "short", { short = true, clock = true, secs = true }, set = true }, timeTenths = { 0, { 0, 60 } }, timeFrom = { 0, { 0, 600 } },
+    valueAs = { "percent", { percent = true, number = true, both = true }, set = true },
+    count = { true, "bool" }, name = { true, "bool" }, nameColor = { false, "color" }, countColor = { false, "color" },
+    countAt = { "br", { br = true, bl = true, tr = true, tl = true, mid = true }, set = true }, nameSide = { "left", { left = true, center = true, right = true }, set = true },
     font = { "friz", { friz = true, arial = true, skurri = true, morpheus = true }, set = true }, text = { 100, { 50, 250 } },
     outline = { "thin", { none = true, thin = true, thick = true }, set = true }, shadow = { "none", { none = true, soft = true, strong = true }, set = true },
-    textColor = { "ffffff", "color" }, warn = { 0, { 0, 60 } }, warnColor = { "ff3020", "color" },
+    textColor = { "ffffff", "color" }, warn = { 0, { 0, 100 } }, warnColor = { "ff3020", "color" },
     -- the name beside an icon; the place (from the usual one) and the size of each text
-    nameAt = { "none", { none = true, below = true, above = true, right = true, left = true }, set = true },
+    nameAt = { "none", { none = true, below = true, above = true, right = true, left = true, mid = true }, set = true },
     timeX = { 0, { -300, 300 } }, timeY = { 0, { -300, 300 } }, timeSize = { 100, { 50, 250 } },
     countX = { 0, { -300, 300 } }, countY = { 0, { -300, 300 } }, countSize = { 100, { 50, 250 } },
     nameX = { 0, { -300, 300 } }, nameY = { 0, { -300, 300 } }, nameSize = { 100, { 50, 250 } },
+    noteAt = { "above", { below = true, above = true, right = true, left = true, mid = true }, set = true }, noteColor = { false, "color" },
+    noteX = { 0, { -300, 300 } }, noteY = { 0, { -300, 300 } }, noteSize = { 100, { 50, 400 } },
 }
 local UNITS = { buff = { player = true, pet = true, target = true, focus = true }, debuff = { target = true, focus = true }, cd = { player = true },
-    boss = { player = true }, item = { player = true }, weapon = { player = true }, cast = { boss = true, target = true, focus = true } }
+    boss = { player = true }, item = { player = true }, weapon = { player = true }, cast = { boss = true, target = true, focus = true },
+    power = { player = true, pet = true, target = true, focus = true }, list = { player = true, pet = true, target = true, focus = true },
+    combo = { player = true }, swing = { player = true }, gcd = { player = true }, totem = { player = true }, spell = { player = true }, state = { player = true } }
+-- the kinds with the choice between on, off and always (the others are there or not by themselves)
+local ALWAYS = { buff = true, debuff = true, weapon = true, cd = true, item = true }
+local ON_OFF = { totem = true, spell = true, state = true }
 -- the sounds: the client's sound kit and its file (SoundKitEntry of 1.60.1.71619; the client's own aura sounds want the file)
 A.SOUNDS = { none = false, warning = { 8959, 567397 }, ready = { 8960, 567409 }, alarm = { 12889, 567458 }, bell = { 12867, 567399 }, clock = { 18871, 567436 },
-    whisper = { 37666, 876098 }, ping = { 3175, 567416 }, emote = { 12197, 567394 }, tick = { 25477, 567474 }, queue = { 8459, 568011 } }
+    whisper = { 37666, 876098 }, ping = { 3175, 567416 }, emote = { 12197, 567394 }, tick = { 25477, 567474 }, queue = { 8459, 568011 },
+    quest = { 878, 567439 }, level = { 888, 567431 }, coin = { 865, 567501 }, invite = { 880, 567451 }, tell = { 3081, 567421 }, role = { 17317, 567513 }, loot = { 31578, 642829 } }
 local SOUND_AT = { lead = true, due = true }
 local SRC, SIGN = { auto = true, own = true, mods = true }, { none = true, any = true, target = true, free = true, channel = true }
 -- seconds between two uses the user named (never a boss mod's, D-299): Infernal Slash of Umbrinoth
@@ -83,6 +133,16 @@ local function clamp(v, lo, hi, default)
     return math.max(lo, math.min(hi, math.floor(v + 0.5)))
 end
 
+local function sound(v) return A.SOUNDS[v] ~= nil and v or "none" end
+-- An own icon: the client's number of a file, or a path below Interface.
+local function picture(v)
+    if ns.Int(v, 1, 2 ^ 31) then return v end
+    if type(v) ~= "string" or #v > LIM.pic then return nil end
+    if v:match("^%d+$") then return picture(tonumber(v)) end
+    v = v:gsub("/", "\\")
+    return v:lower():match("^interface\\[%w _%-%.\\'()&]+$") and v or nil
+end
+
 -- The looks st without unknown, wrong and usual ones; nil when nothing is left.
 local function cleanStyle(st)
     if type(st) ~= "table" then return nil end
@@ -105,11 +165,11 @@ end
 
 -- a with every field allowed and in its bounds, or nil when it names no spell or kind.
 local function clean(a)
-    if type(a) ~= "table" or not KINDS[a.kind] or not ns.Int(a.spell, (a.kind == "buff" or a.kind == "debuff" or a.kind == "cd") and 1 or 0, 2 ^ 31) then return nil end
+    if type(a) ~= "table" or not KINDS[a.kind] or not ns.Int(a.spell, BY_SPELL[a.kind] and 1 or 0, 2 ^ 31) then return nil end
     local out = { id = a.id, kind = a.kind, spell = a.spell }
     out.unit = UNITS[a.kind][a.unit] and a.unit or (a.kind == "debuff" and "target" or a.kind == "cast" and "boss" or "player")
     for key, allowed in pairs(CHOICES) do out[key] = allowed[a[key]] and a[key] or nil end
-    out.show = out.show or "on"
+    out.show = (ALWAYS[a.kind] or ON_OFF[a.kind] and out.show ~= "always") and out.show or "on"
     out.look = out.look or "icon"
     out.fight = out.fight or "always"
     out.who = out.who or "me"
@@ -130,14 +190,43 @@ local function clean(a)
     elseif a.kind == "cast" then
         out.sign = a.sign ~= "none" and SIGN[a.sign] and a.sign or "any"
         out.onme, out.aim, out.show, out.spell = a.onme == true or nil, a.aim == true or nil, "on", 0
-    elseif out.look == "text" then
+    elseif a.kind == "list" and out.look == "text" then
         out.look = "icon"
     end
     out.say = ns.CleanNote(a.say, LIM.say)
-    if a.kind ~= "weapon" then out.sound = A.SOUNDS[a.sound] ~= nil and a.sound or "none" end
+    if a.kind ~= "weapon" and a.kind ~= "list" and a.kind ~= "power" and a.kind ~= "combo" and a.kind ~= "totem" and a.kind ~= "gcd" then out.sound = sound(a.sound) end
     local aura = a.kind == "buff" or a.kind == "debuff"
+    if A.WHAT[a.kind] then out.what = WHAT[a.kind][a.what] and a.what or A.WHAT[a.kind][1] end
+    if a.kind == "power" then
+        out.cut = CUT[a.cut] and a.cut or "none"
+        out.limit = clamp(a.limit, LIM.limit[1], LIM.limit[2], 20)
+    elseif a.kind == "state" then
+        if out.what == "repair" or out.what == "bags" then out.limit = clamp(a.limit, LIM.limit[1], LIM.limit[2], out.what == "bags" and 4 or 30) end
+        if out.what == "always" then out.show = "on" end
+    elseif a.kind == "combo" then
+        out.from = clamp(a.from, LIM.from[1], LIM.from[2], 0)
+        out.gap = clamp(a.gap, 0, LIM.gap[2], 2)
+    elseif a.kind == "totem" then
+        out.slot = clamp(a.slot, LIM.slot[1], LIM.slot[2], 1)
+    elseif a.kind == "swing" then
+        out.hand = (a.hand == "off" or a.hand == "ranged") and a.hand or "main"
+    elseif a.kind == "list" then
+        out.harm = a.harm == true or nil
+        if A.LIST_FOR[out.what] ~= nil and A.LIST_FOR[out.what] ~= (a.harm == true) then out.what = "all" end
+        out.without = a.without == true or nil
+        out.longest = clamp(a.longest, LIM.longest[1], LIM.longest[2], 60)
+        out.order, out.back = ORDER[a.order] and a.order or "usual", a.back == true or nil
+        out.max, out.line = clamp(a.max, LIM.many[1], LIM.many[2], 8), clamp(a.line, LIM.many[1], LIM.many[2], 8)
+        out.gap, out.way, out.turn = clamp(a.gap, LIM.gap[1], LIM.gap[2], 3), LINES[a.way] and a.way or "right", a.turn == true or nil
+    elseif a.kind == "cd" then
+        out.useOnly, out.gcd = a.useOnly == true or nil, a.gcd == true or nil
+    end
+    if aura or a.kind == "list" then out.mouse = a.mouse == true or nil end
     if aura then
-        out.soundEnd = A.SOUNDS[a.soundEnd] ~= nil and a.soundEnd or "none"
+        out.stacks = clamp(a.stacks, LIM.stacks[1], LIM.stacks[2], 0)
+        out.soundEnd, out.soundMore = sound(a.soundEnd), sound(a.soundMore)
+    end
+    if aura or a.kind == "list" then
         if type(a.more) == "table" then
             local seen = { [a.spell] = true }
             for _, id in ipairs(a.more) do
@@ -151,13 +240,29 @@ local function clean(a)
     elseif a.kind == "item" then
         if not ns.Int(a.item, 1, 2 ^ 31) then return nil end
         out.item, out.spell = a.item, 0
+        out.few = clamp(a.few, LIM.few[1], LIM.few[2], 0)
     elseif a.kind == "weapon" then
         out.hand, out.spell = a.hand == "off" and "off" or "main", 0
     end
+    -- F-405: for every kind; only what is not the usual is saved
+    out.pic, out.note = picture(a.pic), ns.CleanNote(a.note, LIM.say)
+    out.talk = a.talk == true or nil
+    out.channel = A.CHANNELS[a.channel] and a.channel ~= "Master" and a.channel or nil
+    out.anchor = ANCHOR[a.anchor] and a.anchor ~= "screen" and a.anchor or nil
+    out.anchorTo = out.anchor == "frame" and type(a.anchorTo) == "string" and #a.anchorTo <= LIM.frame and a.anchorTo:match("^[%w_]+$") or nil
+    if out.anchor == "frame" and not out.anchorTo then out.anchor = nil end
+    for key, allowed in pairs(GATES) do out[key] = a[key] ~= "any" and allowed[a[key]] and a[key] or nil end
+    for key, lim in pairs({ lvMin = "level", lvMax = "level", form = "form" }) do
+        local v = clamp(a[key], LIM[lim][1], LIM[lim][2], 0)
+        out[key] = v > 0 and v or nil
+    end
+    out.zone = ns.CleanNote(a.zone, LIM.zone)
+    out.needs = ns.Int(a.needs, 1, 2 ^ 31) and a.needs or nil
+    out.enc = ns.Int(a.enc, 1, 1e6) and a.enc or nil
     out.group = ns.Int(a.group, 1, 1e9) and a.group or nil
     out.mine = aura and a.mine == true or nil
     out.off = a.off == true or nil
-    out.size = clamp(a.size, LIM.size[1], LIM.size[2], out.look == "bar" and 22 or out.look == "text" and 28 or 40)
+    out.size = clamp(a.size, LIM.size[1], LIM.size[2], out.look == "bar" and 22 or out.look == "text" and 28 or a.kind == "list" and 28 or 40)
     out.width = clamp(a.width, LIM.width[1], LIM.width[2], 160)
     out.st = cleanStyle(a.st)
     out.x = clamp(a.x, -LIM.place, LIM.place, 0)
@@ -165,10 +270,14 @@ local function clean(a)
     return out
 end
 
-local DIRS = { free = true, right = true, left = true, up = true, down = true }
+local DIRS = { free = true, right = true, left = true, up = true, down = true, midH = true, midV = true }
 function A.CleanGroup(g)
     if type(g) ~= "table" then return nil end
-    return { id = g.id, name = ns.CleanNote(g.name, LIM.name) or L["Gruppe"], way = DIRS[g.way] and g.way or "free", gap = clamp(g.gap, LIM.gap[1], LIM.gap[2], 4),
+    local anchor = ANCHOR[g.anchor] and g.anchor ~= "screen" and g.anchor or nil
+    local to = anchor == "frame" and type(g.anchorTo) == "string" and #g.anchorTo <= LIM.frame and g.anchorTo:match("^[%w_]+$") or nil
+    if anchor == "frame" and not to then anchor = nil end
+    return { anchor = anchor, anchorTo = to, wrap = clamp(g.wrap, LIM.wrap[1], LIM.wrap[2], 0), scale = clamp(g.scale, LIM.scale[1], LIM.scale[2], 100),
+        fade = clamp(g.fade, LIM.fade[1], LIM.fade[2], 100), id = g.id, name = ns.CleanNote(g.name, LIM.name) or L["Gruppe"], way = DIRS[g.way] and g.way or "free", gap = clamp(g.gap, LIM.gap[1], LIM.gap[2], 4),
         x = clamp(g.x, -LIM.place, LIM.place, 0), y = clamp(g.y, -LIM.place, LIM.place, 0), off = g.off == true or nil, shut = g.shut == true or nil }
 end
 
@@ -197,7 +306,7 @@ local function check()
         end
     end
     for _, a in ipairs(list) do if not known[a.group or 0] then a.group = nil end end
-    AmisiaDB.auras = { v = 1, next = math.max(top + 1, ns.Int(d.next, 1, 1e9) and d.next or 1), list = list, groups = #groups > 0 and groups or nil }
+    AmisiaDB.auras = { v = 1, next = math.max(top + 1, ns.Int(d.next, 1, 1e9) and d.next or 1), list = list, groups = #groups > 0 and groups or nil, snap = d.snap == true or nil }
 end
 ns.OnEvent("ADDON_LOADED", function(name) if name == ns.ADDON then check() end end)
 
@@ -221,10 +330,37 @@ function A.Mine(a)
     return a.owner == name or name ~= nil and ns.SameName(a.owner, name)
 end
 
+-- Undo (F-405): what the list and the groups held before each change. An aura or group is never changed in place, only replaced, so a step is two
+-- short lists of the same tables. Steps within a moment (a held arrow) are one. Not saved.
+local STEPS, MOMENT = 20, 0.7
+local back, now, last = {}, nil, -10
+local function picked(list) local out = {} for i, x in ipairs(list) do out[i] = x end return out end
+local function look() return { a = picked(A.List()), g = picked(A.Groups()) } end
+local function remember(quiet)
+    local t = GetTime()
+    if quiet then now = look() return end
+    if now and t - last > MOMENT then
+        back[#back + 1] = now
+        if #back > STEPS then table.remove(back, 1) end
+    end
+    now, last = look(), t
+end
+function A.CanUndo() return #back > 0 end
+ns.OnEvent("PLAYER_LOGIN", function() now = look() end)
+
 local hold, held = 0, false
-local function changed(id)
+local function changed(id, quiet)
     if hold > 0 then held = true return end
+    remember(quiet)
     ns.Fire("AURAS_CHANGED", id)
+end
+function A.Undo()
+    local s = table.remove(back)
+    if not s or type(AmisiaDB.auras) ~= "table" then return false end
+    AmisiaDB.auras.list, AmisiaDB.auras.groups = s.a, #s.g > 0 and s.g or nil
+    now, last = look(), -10
+    ns.Fire("AURAS_CHANGED")
+    return true
 end
 -- Several changes at once: everybody hears of them once, at the end. Returns what fn returns (two values).
 function A.Batch(fn)
@@ -275,11 +411,39 @@ local function sameStyle(a, b)
     return true
 end
 
+-- Whether two auras are the same in every field but those in except (a set).
+function A.Same(a, b, except)
+    for _, t in ipairs({ a, b }) do
+        for k in pairs(t) do
+            if k ~= "st" and k ~= "more" and a[k] ~= b[k] and not (except and except[k]) then return false end
+        end
+    end
+    return sameStyle(a.st, b.st) and table.concat(a.more or {}, ",") == table.concat(b.more or {}, ",")
+end
+
 -- n leaves the row g (or the row ends): it stays where the row had put it.
 function A.Land(n, g)
     if not g or g.way == "free" then return end
     local p = ns.AuraShow and ns.AuraShow.PlaceOf(n.id)
     n.x, n.y = math.floor((p and p[1] or g.x) + 0.5), math.floor((p and p[2] or g.y) + 0.5)
+    n.anchor, n.anchorTo = g.anchor, g.anchorTo
+end
+
+-- The aura as it is drawn: the size and the alpha of its group in it (the aura itself when the group changes neither).
+local views = setmetatable({}, { __mode = "k" })
+function A.View(a)
+    local g = a.group and A.Group(a.group)
+    if not g or g.scale == 100 and g.fade == 100 then return a end
+    local v = views[a]
+    if v and v.scale == g.scale and v.fade == g.fade then return v.a end
+    local n, st = {}, {}
+    for k, x in pairs(a) do n[k] = x end
+    for k, x in pairs(a.st or {}) do st[k] = x end
+    n.size, n.width = math.max(4, a.size * g.scale / 100), a.width * g.scale / 100
+    st.alpha = (st.alpha or A.STYLE.alpha[1]) * g.fade / 100
+    n.st = st
+    views[a] = { scale = g.scale, fade = g.fade, a = n }
+    return n
 end
 
 -- Changes one field; an unknown value leaves the aura as it is. Returns whether it changed.
@@ -293,18 +457,13 @@ function A.Set(id, key, value)
     if key == "who" then
         local name, class = A.Me()
         n.owner = value == "class" and class or value == "me" and name or nil
+    elseif key == "what" and a.kind == "state" then
+        n.limit = nil   -- a share of durability and a number of slots
     elseif key == "look" and value ~= a.look then
         n.size = nil   -- the usual height of an icon and of a bar differ
     end
     n = clean(n)
-    if not n then return false end
-    local same = true
-    for _, k in ipairs({ "spell", "unit", "show", "mine", "look", "size", "width", "x", "y", "fight", "who", "owner", "off",
-        "boss", "first", "every", "lead", "sound", "soundAt", "role", "say", "src", "sign", "long", "onme", "aim", "soundEnd", "item", "hand", "where", "party", "group" }) do
-        if n[k] ~= a[k] then same = false end
-    end
-    same = same and sameStyle(n.st, a.st) and table.concat(n.more or {}, ",") == table.concat(a.more or {}, ",")
-    if same then return false end
+    if not n or A.Same(n, a) then return false end
     A.List()[i] = n
     changed(id)
     return true
@@ -343,6 +502,26 @@ function A.Remove(id)
     changed(id)
 end
 
+-- Hangs an aura (or a group) on the frame called name.
+function A.SetAnchor(id, name, group)
+    local list = group and A.Groups() or A.List()
+    local x, i
+    if group then x, i = A.Group(id) else x, i = A.Get(id) end
+    if not x then return false end
+    local n = {}
+    for k, v in pairs(x) do n[k] = v end
+    n.anchor, n.anchorTo = "frame", name
+    n = group and A.CleanGroup(n) or clean(n)
+    if not n then return false end
+    list[i] = n
+    changed(not group and id or nil)
+    return true
+end
+
+-- Dragged displays snap to each other and to the middle of the screen (F-405).
+function A.Snap() return type(AmisiaDB) == "table" and type(AmisiaDB.auras) == "table" and AmisiaDB.auras.snap == true end
+function A.SetSnap(on) if type(AmisiaDB) == "table" and type(AmisiaDB.auras) == "table" then AmisiaDB.auras.snap = on and true or nil end end
+
 -- A copy next to the first one.
 function A.Copy(id)
     local a = A.Get(id)
@@ -362,15 +541,41 @@ function A.NameOf(spell)
     return ask(_G.C_Spell, "GetSpellName", spell) or L["Zauber %d"]:format(spell)
 end
 function A.Known(spell) return type(ask(_G.C_Spell, "GetSpellName", spell)) == "string" end
+A.UNIT_NAME = { player = L["Ich"], pet = L["Begleiter"], target = L["Ziel"], focus = L["Fokus"] }
+A.WHAT_NAME = {
+    power = { health = L["Leben"], power = L["Ressource"], mana = "Mana", rage = L["Wut"], energy = L["Energie"] },
+    spell = { usable = L["einsetzbar"], glow = L["leuchtet auf"], range = L["außer Reichweite"], poor = L["zu wenig Mana, Wut oder Energie"], active = L["läuft oder ist vorgemerkt"] },
+    state = { always = L["Fester Text oder Bild"], fight = L["Im Kampf"], stealth = L["Getarnt"], mount = L["Beritten"], rest = L["In Gasthaus oder Stadt"], move = L["In Bewegung"],
+        attack = L["Autoangriff läuft"], shot = L["Automatischer Schuss läuft"], aggro = L["Aggro vom Ziel"], nopet = L["Kein Begleiter"], pvp = L["Für PvP markiert"],
+        repair = L["Haltbarkeit niedrig"], bags = L["Taschen fast voll"] },
+    list = { all = L["alle"], mine = L["nur eigene"], short = L["nur kurze"], dispel = L["von mir entfernbare"], boss = L["vom Boss"], control = L["Kontrollverlust"],
+        important = L["wichtige"], defensive = L["große Schutzzauber"], steal = L["raubbare"] },
+}
+local ICONS = { combo = "Ability_Rogue_Eviscerate", swing = "INV_Sword_04", gcd = "INV_Misc_PocketWatch_01", totem = "Spell_Nature_EarthBindTotem", list = "Spell_Holy_MagicalSentry",
+    health = "INV_Potion_54", power = "INV_Potion_76", mana = "INV_Potion_76", rage = "Ability_Warrior_InnerRage", energy = "Ability_Rogue_Sprint",
+    always = "INV_Misc_Note_01", fight = "Ability_DualWield", stealth = "Ability_Stealth", mount = "Ability_Mount_RidingHorse", rest = "Spell_Nature_Sleep", move = "Ability_Rogue_Sprint",
+    attack = "INV_Sword_04", shot = "INV_Weapon_Bow_07", aggro = "Ability_Warrior_Taunt", nopet = "Ability_Hunter_BeastCall", pvp = "INV_BannerPVP_02", repair = "Trade_BlackSmithing",
+    bags = "INV_Misc_Bag_08" }
 -- What an aura is called in the list and on the screen: a boss timer's own text, else its spell.
 function A.Title(a)
     if a.say then return a.say end
     if a.kind == "item" then return A.ItemName(a.item) end
     if a.kind == "weapon" then return a.hand == "off" and L["Schildhand: Waffenverzauberung"] or L["Waffenhand: Waffenverzauberung"] end
+    if a.kind == "power" then return ("%s: %s"):format(A.UNIT_NAME[a.unit], A.WHAT_NAME.power[a.what]) end
+    if a.kind == "combo" then return L["Combopunkte"] end
+    if a.kind == "swing" then return a.hand == "ranged" and L["Schwungtimer: Fernkampf"] or a.hand == "off" and L["Schwungtimer: Schildhand"] or L["Schwungtimer: Waffenhand"] end
+    if a.kind == "gcd" then return L["Globale Abklingzeit"] end
+    if a.kind == "totem" then return L["Totem %d"]:format(a.slot) end
+    if a.kind == "spell" then return ("%s: %s"):format(A.NameOf(a.spell), A.WHAT_NAME.spell[a.what]) end
+    if a.kind == "state" then return A.WHAT_NAME.state[a.what] end
+    if a.kind == "list" then return ("%s: %s"):format(A.UNIT_NAME[a.unit], a.harm and L["Schwächungszauber"] or L["Stärkungszauber"]) end
     if a.kind == "cast" then return a.unit == "target" and L["Ziel wirkt gerade"] or a.unit == "focus" and L["Fokus wirkt gerade"] or L["Boss wirkt gerade"] end
     return A.NameOf(a.spell)
 end
 function A.Icon(a)
+    if a.pic then return a.pic end
+    local own = ICONS[a.kind] or a.kind ~= "spell" and ICONS[a.what or ""]
+    if own then return "Interface\\Icons\\" .. own end
     if a.kind == "cast" then return "Interface\\Icons\\Spell_Shadow_ShadowBolt" end
     if a.kind == "item" then
         if a.item <= 19 then return ask(_G, "GetInventoryItemTexture", "player", a.item) or 134400 end
@@ -398,9 +603,21 @@ function A.ItemCooldown(item)
     if len <= 1.5 or from + len <= GetTime() then return 0, 0 end
     return from, len
 end
-function A.PlaySound(key)
+function A.PlaySound(key, channel)
     local s = A.SOUNDS[key]
-    if s and type(PlaySound) == "function" then pcall(PlaySound, s[1], "Master") end
+    if s and type(PlaySound) == "function" then pcall(PlaySound, s[1], channel or "Master") end
+end
+-- Whether there is a value, secret or not: a secret one is never compared or tested, not even with nil.
+function A.There(v)
+    local secret = _G.issecretvalue
+    if type(secret) == "function" and secret(v) then return true end
+    return v ~= nil
+end
+-- What an aura does when it comes: its sound, and its text read out (text: what to read instead of its name, may be secret).
+function A.Alert(a, text)
+    A.PlaySound(a.sound, a.channel)
+    if not a.talk then return end
+    if a.say or not A.There(text) then A.Speak(A.Title(a)) else A.Speak(text) end
 end
 function A.IconOf(spell)
     if spell == 0 then return 134376 end   -- a pocket watch
@@ -451,6 +668,7 @@ local function spellbook()
     for _, b in ipairs(book) do b.id = bookByName[b.name] end
     return book, bookByName
 end
+function A.Book() return (spellbook()) end
 ns.OnEvent("SPELLS_CHANGED", function()
     book, bookByName = nil, nil
     ns.FireSoon("AURAS_BOOK")
@@ -469,7 +687,7 @@ function A.Spells(a)
         local f = familyOf[spell]
         for _, id in ipairs(f and f.ids or {}) do add(id) end
     end
-    family(a.spell)
+    if a.spell > 0 then family(a.spell) end
     for _, id in ipairs(a.more or {}) do family(id) end
     return out, order
 end
@@ -483,7 +701,7 @@ function A.CastSpell(a)
 end
 
 local function fits(kind, id)
-    if kind == "cd" then return true end
+    if kind == "cd" or kind == "spell" or kind == "needs" or kind == "pic" then return true end
     local f = familyOf[id]
     if not f then return false end
     return f.mark == "*" or f.mark == (kind == "buff" and "+" or "-")
@@ -491,7 +709,7 @@ end
 
 -- The auras on unit now (outside a fight; in one they are secret and the list is empty).
 local function active(kind, unit, add)
-    if kind == "cd" then return end
+    if kind ~= "buff" and kind ~= "debuff" then return end
     local get = _G.C_UnitAuras and _G.C_UnitAuras.GetAuraDataByIndex
     if type(get) ~= "function" then return end
     for i = 1, LIM.active do
@@ -529,7 +747,7 @@ function A.Find(kind, unit, text)
     end
     table.sort(own, function(a, b) return ns.Fold(a.name) < ns.Fold(b.name) end)
     for _, b in ipairs(own) do add(b.id, b.name, "book") end
-    if kind ~= "cd" and #want >= 2 then
+    if kind ~= "cd" and kind ~= "spell" and kind ~= "needs" and #want >= 2 then
         local more = {}
         for _, f in ipairs(families) do
             if fits(kind, f.ids[1]) then
@@ -540,6 +758,16 @@ function A.Find(kind, unit, text)
         table.sort(more, function(a, b) return ns.Fold(a[2]) < ns.Fold(b[2]) end)
         for _, m in ipairs(more) do add(m[1], m[2], "class") end
     end
+    return out
+end
+
+-- The pictures for an own icon: those of the spells, and the path or number of a file typed in.
+function A.FindPictures(text)
+    local want = tostring(text or ""):match("^%s*(.-)%s*$")
+    local file = picture(want)
+    if file then return { { id = file, name = tostring(file), icon = file, from = "file" } } end
+    local out = A.Find("pic", "player", text)
+    for _, x in ipairs(out) do x.id = x.icon end
     return out
 end
 
@@ -567,7 +795,7 @@ function A.FindItems(text)
 end
 
 -- What decides whether an aura loads, read once per look at the list: where = world/dungeon/raid/pvp, party = solo/group/raid, role.
-local here = { where = "world", party = "solo" }
+local here = { where = "world", party = "solo", level = 0, zone = "" }
 function A.LookAround()
     local ok, _, kind = pcall(_G.GetInstanceInfo or error)
     kind = ok and ns.Plain(kind) or nil
@@ -576,11 +804,23 @@ function A.LookAround()
     local okR, role = pcall(_G.UnitGroupRolesAssigned or error, "player")
     role = okR and ns.Plain(role) or nil
     role = role == "TANK" and "tank" or role == "HEALER" and "healer" or role == "DAMAGER" and "damage" or nil
-    local moved = here.where ~= where or here.party ~= party or here.role ~= role
-    here.where, here.party, here.role = where, party, role
+    local level = tonumber(ask(_G, "UnitLevel", "player")) or 0
+    -- the zone, the part of it and the instance, folded, each between bars
+    local zone = "|"
+    for _, fn in ipairs({ "GetRealZoneText", "GetSubZoneText", "GetMinimapZoneText" }) do zone = zone .. ns.Fold(ask(_G, fn) or "") .. "|" end
+    local moved = here.where ~= where or here.party ~= party or here.role ~= role or here.level ~= level or here.zone ~= zone
+    here.where, here.party, here.role, here.level, here.zone = where, party, role, level, zone
     return moved
 end
 function A.Place() return here.where end
+-- Whether one of the names in text (a comma between them) is the zone or the part of it one is in.
+function A.InZone(text)
+    for name in text:gmatch("[^,;]+") do
+        name = ns.Fold(name:match("^%s*(.-)%s*$"))
+        if name ~= "" and here.zone:find("|" .. name .. "|", 1, true) then return true end
+    end
+    return false
+end
 -- Whether an aura is loaded: the played character's, switched on with its group, and here is where it belongs. Without a role set every
 -- role counts. Being in a fight is not part of it: that only shows and hides (Gear/AuraShow.lua).
 function A.Loaded(a)
@@ -589,14 +829,19 @@ function A.Loaded(a)
     if g and g.off then return false end
     if a.where ~= "all" and a.where ~= here.where then return false end
     if a.party ~= "any" and a.party ~= here.party then return false end
+    if a.lvMin and here.level < a.lvMin or a.lvMax and here.level > a.lvMax then return false end
+    if a.zone and not A.InZone(a.zone) then return false end
+    if a.needs and not A.CastSpell({ spell = a.needs }) then return false end
     return a.role == "all" or here.role == nil or a.role == here.role
 end
--- Whether any aura asks for the place, the group or the role.
+-- What the auras' conditions ask for: the group or the role, the zone, the level.
 function A.NeedsPlace()
+    local group, zone, level = false, false, false
     for _, a in ipairs(A.List()) do
-        if a.where ~= "all" or a.party ~= "any" or a.role ~= "all" then return true end
+        group = group or a.where ~= "all" or a.party ~= "any" or a.role ~= "all"
+        zone, level = zone or a.zone ~= nil, level or a.lvMin ~= nil or a.lvMax ~= nil
     end
-    return false
+    return group, zone, level
 end
 
 -- Groups (F-396)
@@ -645,7 +890,7 @@ function A.SetGroup(id, key, value)
     -- into a row: it starts where the first one stands
     if key == "way" and g.way == "free" and value ~= "free" then
         local first = A.Members(id)[1]
-        if first then n.x, n.y = first.x, first.y end
+        if first then n.x, n.y, n.anchor, n.anchorTo = first.x, first.y, first.anchor, first.anchorTo end
     elseif key == "way" and value == "free" then
         for k, a in ipairs(A.List()) do
             if a.group == id then
@@ -657,14 +902,17 @@ function A.SetGroup(id, key, value)
         end
     end
     A.Groups()[i] = n
-    changed()
+    changed(nil, key == "shut")
     return true
 end
 -- Moves a whole group: the start of a row, else each of its auras.
 function A.MoveGroup(id, dx, dy)
     local g = A.Group(id)
     if not g then return end
-    g.x, g.y = clamp(g.x + dx, -LIM.place, LIM.place, 0), clamp(g.y + dy, -LIM.place, LIM.place, 0)
+    local m, _, at = {}, A.Group(id)
+    for k, v in pairs(g) do m[k] = v end
+    m.x, m.y = clamp(g.x + dx, -LIM.place, LIM.place, 0), clamp(g.y + dy, -LIM.place, LIM.place, 0)
+    A.Groups()[at] = m
     if g.way == "free" then
         for i, a in ipairs(A.List()) do
             if a.group == id then
@@ -704,7 +952,8 @@ function A.CopyGroup(id)
     if #A.List() + #A.Members(id) > LIM.max then return nil, L["Mehr als %d Auren gehen nicht. Lösche erst eine."]:format(LIM.max) end
     return A.Batch(function()
         local members = A.Members(id)
-        local n, why = A.AddGroup(g.name, { way = g.way, gap = g.gap, x = g.x + 20, y = g.y - 20, off = g.off })
+        local n, why = A.AddGroup(g.name, { way = g.way, gap = g.gap, wrap = g.wrap, scale = g.scale, fade = g.fade, anchor = g.anchor, anchorTo = g.anchorTo,
+            x = g.x + 20, y = g.y - 20, off = g.off })
         if not n then return nil, why end
         for _, a in ipairs(members) do
             local c = A.Copy(a.id)

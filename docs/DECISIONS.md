@@ -8383,3 +8383,18 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Der Nutzer fand die Seiten zu voll; ein Vergleich zeigte die drei Lücken.
 **Folge:** Das Gold jedes Charakters fehlt ("-"), bis man ihn einmal gespielt hat. Neue Dateien: WoW einmal ganz neu starten. Bisher nicht im Spiel geprüft.
 **Durchgesetzt durch:** `tests/test_chars.lua`, `tests/test_chars_page.lua`, `tests/test_char_mail.lua`, `tests/test_recipe_owners.lua`, `tests/test_char_items.lua`.
+
+## D-309 Auras voll einstellbar: was der Client im Kampf selbst anzeigt, mehr nicht
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-405 bis F-407, Spec `docs/specs/2026-12-29-auras-voll.md`; Nutzer im Sprachanruf: "mehr Einstellmöglichkeiten, viel mehr, fast alles", "trotzdem noch relativ lightweight und optimiert", "guck, was am besten für uns ist", "so gut personalisieren wie nur möglich".) Ergänzt D-300, D-304, D-305.
+- **Auswahl:** Ein großes Auren-Addon wurde Einstellung für Einstellung aufgenommen (nur was es kann, kein Code, keine Daten: seine Lizenz passt nicht). Gebaut ist, was im Kampf wirklich geht und wenig kostet. Draußen bleiben eigener Code, fremde Texte einlesen, Chatansagen, 3D-Modelle, Filmstreifen, Auren je Gruppenmitglied.
+- **Geheime Werte** (Leben, Ressource, Punkte, Totems, Aufladungen) gehen ungelesen in Balken, Text und Deckkraft. "Nur unter 20 %" ist eine Stufenkurve, die der Client auswertet; einen Ton kann es dabei nicht geben, die Seite sagt es.
+- **Aurenreihe** statt sortierender Gruppen: Der Client sucht, sortiert und ordnet selbst, auch im Kampf. Gruppen eigener Auren rücken weiter nur nach Geladenem zusammen.
+- **Bedingungen in zwei Arten:** Zone, Stufe und gelernter Zauber laden (ohne sie kein Rahmen); beritten, Ziel, Haltung, Boss und Ähnliches zeigen und verbergen nur, weil sie im Kampf wechseln und jeder neue Rahmen im Kampf für immer bliebe.
+- **Globale Abklingzeit:** Die übliche Zaubernummer dafür fehlt in den Tabellen von Forever; gelesen wird ein Zauber des Zauberbuchs, von dem der Client sagt, dass ihn gerade die globale aufhält.
+- **Schriften, Balken und Töne** nur aus dem Spiel: Auch die Sammlung, mit der andere Addons ihre teilen, ist eine fremde Bibliothek, und die benutzt Amisia nicht.
+- **Wenig Last:** Ereignisse nur für geladene Auren und deren Einheiten, kein OnUpdate außer für eine sichtbare Aura am Mauszeiger und die Wahl eines Rahmens; jeder Teil des Aussehens entsteht erst, wenn eine Aura ihn hat.
+**Grund:** Der Nutzer will alles einstellen können, ohne ein schweres Addon zu laden.
+**Folge:** Einiges folgt nur aus Blizzards Beschreibung und hat dort kein Beispiel (Leuchten ab X Stapeln, Zeitformate, Felder je Combopunkt); bisher nicht im Spiel geprüft.
+**Durchgesetzt durch:** `tests/test_auras_full.lua`, `tests/test_auras_full_review.lua`, `tests/test_auras_fields.lua`.

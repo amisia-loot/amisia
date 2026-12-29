@@ -53,7 +53,7 @@ end
 local function ringDue(r)
     if r.rung or not (r.a.soundAt == "due" or r.a.lead == 0) then return end
     r.rung = true
-    A.PlaySound(r.a.sound)
+    A.Alert(r.a)
 end
 
 local function due(r)
@@ -86,11 +86,11 @@ function plan(r)
         C_Timer.After(r.from - now, function()
             if r.gen ~= mine or running[a.id] ~= r then return end
             show(r)
-            if a.soundAt == "lead" and lead > 0 then A.PlaySound(a.sound) end
+            if a.soundAt == "lead" and lead > 0 then A.Alert(a) end
         end)
     else
         show(r)
-        if a.soundAt == "lead" and lead > 0 and not r.quiet then A.PlaySound(a.sound) end
+        if a.soundAt == "lead" and lead > 0 and not r.quiet then A.Alert(a) end
     end
     r.quiet = nil
     C_Timer.After(r.due - now, function() if r.gen == mine and running[a.id] == r then due(r) end end)

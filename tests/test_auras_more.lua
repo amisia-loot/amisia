@@ -187,7 +187,7 @@ assert(A.Import("hallo") == nil and A.Import("AMISIA-AURAS1:quatsch") == nil and
 local evil = "AMISIA-AURAS1:" .. NS.CommPack({ v = 1, a = { { kind = "buff", spell = 139, size = 1e9, script = "print(1)", say = "|Hx|hKlick|h", st = { font = {}, alpha = "7", x = 1 } }, 5, { kind = "x" } }, g = "x" })
 count, id = A.Import(evil)
 local e = A.Members(id)[1]
-assert(count == 1 and e.size == 128 and e.script == nil and not e.say:find("|", 1, true) and e.st.alpha == 10 and e.st.font == nil and e.st.x == nil)
+assert(count == 1 and e.size == 400 and e.script == nil and not e.say:find("|", 1, true) and e.st.alpha == 10 and e.st.font == nil and e.st.x == nil)
 A.RemoveGroup(id, true)
 
 -- groups: copied, taken apart, deleted with all in it

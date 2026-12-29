@@ -23,7 +23,7 @@ _G.C_Spell = {
     GetSpellCooldownDuration = function(id, noGCD)
         assert(noGCD == true, "without the global cooldown")
         local left = math.max(0, (F.cooldowns[id] or 0) - STUB.clock)
-        return { left = left, IsZero = function() if InCombatLockdown() then return secret(left == 0) end return left == 0 end }
+        return { left = left, EvaluateRemainingDuration = function(_, c) return c:at(left) end, IsZero = function() if InCombatLockdown() then return secret(left == 0) end return left == 0 end }
     end,
 }
 F.book = { { 1244 }, { 139 }, { 25315 }, { 589 }, { 8092 }, { 8102 }, { 772, passive = true }, { 10894, future = true } }
@@ -48,20 +48,52 @@ _G.C_UnitAuras = { GetAuraDataByIndex = function(unit, i, filter)
 end }
 _G.C_DurationUtil = { CreateDuration = function()
     return { SetTimeFromStart = function(self, from, len) assert(type(from) == "number" and type(len) == "number") self.from, self.len = from, len end,
+        EvaluateRemainingDuration = function(self, c) return c:at(math.max(0, self.from + self.len - STUB.clock)) end,
         IsZero = function(self) return self.len == 0 or self.from + self.len <= STUB.clock end }
 end, CreateDurationTextBinding = function()
     local b = {}
     for _, m in ipairs({ "SetToDefaults", "SetFormatter", "SetZeroDurationText", "SetExpiredText", "SetFontString", "SetEnabled", "ClearTextColorCurve" }) do b[m] = function() end end
+    b.SetEnabled = function(self, on) self.on = on end
+    b.SetFormatter = function(self, f) assert(type(f) == "table") self.formatter = f end
     b.SetDuration = function(self, d) self.duration = d end
     b.SetTextColorCurve = function(self, c, p) assert(c.points and p == 0) self.curve = c end
     return b
 end }
 _G.C_StringUtil = { CreateSecondsFormatter = function()
     return { SetDefaultAbbreviation = function() end, SetCanRoundUpLastUnit = function() end, SetDesiredUnitCount = function() end }
+end, CreateNumericRuleFormatter = function()
+    -- the client's rules: the last one whose threshold the number reaches; one format specifier, or one for each component
+    return { SetBreakpoints = function(self, rules)
+        for i, r in ipairs(rules) do
+            assert(type(r.format) == "string" and (i == 1 or r.threshold > rules[i - 1].threshold), "rules go upwards")
+            local _, n = r.format:gsub("%%[%d%.]*[dfs]", "")
+            assert(n == (r.components and #r.components or n), "a specifier for each component")
+        end
+        self.rules = rules
+    end, write = function(self, v)
+        local r
+        for _, x in ipairs(self.rules) do if v >= x.threshold then r = x end end
+        local function round(n, x) if not x.step then return n end return (x.rounding == 1 and math.ceil or x.rounding == 2 and math.floor or function(k) return math.floor(k + 0.5) end)(n / x.step) * x.step end
+        if not r.components then return (r.format:gsub("%%[%d%.]*[dfs]", function(f) return f:format(round(v, r)) end)) end
+        local out = {}
+        for i, c in ipairs(r.components) do
+            local n = c.div and v / c.div or v
+            if c.mod then n = n % c.mod end
+            out[i] = round(n, c)
+        end
+        return r.format:format(unpack(out))
+    end }
 end }
 -- colours over the time left, sounds the client plays for auras, weapon enchantments, items
 Enum.LuaCurveType, Enum.DurationTextBindingProperty = { Step = 1 }, { RemainingDuration = 0 }
-_G.C_CurveUtil = { CreateColorCurve = function()
+local function stepAt(self, x)
+    local y
+    for _, p in ipairs(self.points) do if x >= p[1] then y = p[2] end end
+    return y
+end
+_G.C_CurveUtil = { CreateCurve = function()
+    return { points = {}, SetType = function(self, t) self.type = t end, AddPoint = function(self, x, y) assert(type(x) == "number" and type(y) == "number") self.points[#self.points + 1] = { x, y } end, at = stepAt }
+end, CreateColorCurve = function()
     return { points = {}, SetType = function(self, t) self.type = t end, AddPoint = function(self, x, c) self.points[#self.points + 1] = { x, c } end }
 end }
 _G.CreateColor = _G.CreateColor or function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
@@ -137,6 +169,47 @@ function F.sees(id)
     end
     return r.gone ~= nil and r.gone.clip:IsShown() and r.gone.c:GetWidth() <= 1
 end
+-- F-405: health, power, points and totems, all secret in a fight; what a widget is handed of them is kept in F.values to be looked at
+F.unit = { player = { health = { 80, 100 }, [0] = { 50, 200 }, [4] = { 0, 5 }, kind = 0 } }
+F.values = setmetatable({}, { __mode = "k" })
+local function hide(v) if not InCombatLockdown() then return v end local s = secret(v) F.values[s] = v return s end
+function F.open(v) if type(v) == "table" and secrets[v] then return secrets[v].v end return v end
+STUB.open = F.open
+local function of(u, what) local x = F.unit[u] return x and x[what] or nil end
+_G.CurveConstants = { ScaleTo100 = { at = function(_, x) return x * 100 end } }
+_G.UnitHealth = function(u) return hide((of(u, "health") or { 0 })[1]) end
+_G.UnitHealthMax = function(u) local v = (of(u, "health") or { 0, 0 })[2] if u == "player" or u == "pet" then return v end return hide(v) end
+_G.UnitHealthPercent = function(u, predicted, c) assert(predicted == true) local h = of(u, "health") or { 0, 1 } return hide(c and c:at(h[1] / h[2]) or h[1] / h[2]) end
+_G.UnitPowerType = function(u) return of(u, "kind") or 0 end
+local function power(u, kind) return of(u, kind or of(u, "kind") or 0) or { 0, 0 } end
+_G.UnitPower = function(u, kind) return hide(power(u, kind)[1]) end
+_G.UnitPowerMax = function(u, kind) local v = power(u, kind)[2] if u == "player" then return v end return hide(v) end
+_G.UnitPowerPercent = function(u, kind, unmodified, c) assert(unmodified == false) local p = power(u, kind) local x = p[2] == 0 and 0 or p[1] / p[2] return hide(c and c:at(x) or x) end
+_G.AbbreviateNumbers = function(v) return hide(tostring(F.open(v))) end
+_G.GetComboPoints = function(a, b) assert(a == "player" and b == "target") return hide(F.points or 0) end
+F.totems = {}
+_G.GetTotemInfo = function(slot) local t = F.totems[slot] return hide(t ~= nil), hide(t and t.name or ""), hide(0), hide(0), hide(t and t.icon or 0) end
+_G.GetTotemDuration = function(slot) local t = F.totems[slot] if not t then return nil end local d = C_DurationUtil.CreateDuration() d:SetTimeFromStart(t.at, t.len) return d end
+-- spells: usable, poor, out of range, glowing, running; the client's word on a cooldown (isOnGCD counts only while its event is handled)
+F.usable, F.poor, F.far, F.lit, F.current, F.gcd, F.charges, F.watched = {}, {}, {}, {}, {}, 0, {}, {}
+C_Spell.IsSpellUsable = function(id) return F.usable[id] ~= false and not F.poor[id], F.poor[id] == true end
+C_Spell.IsSpellInRange = function(id, unit) assert(unit == "target") if not F.target then return nil end return not F.far[id] end
+C_Spell.IsCurrentSpell = function(id) return F.current[id] == true end
+C_Spell.EnableSpellRangeCheck = function(id, on) F.watched[id] = on or nil end
+_G.C_SpellActivationOverlay = { IsSpellOverlayed = function(id) return F.lit[id] == true end }
+C_Spell.GetSpellCooldown = function(id)
+    local own = (F.cooldowns[id] or 0) > STUB.clock
+    return { isActive = own or F.gcd > STUB.clock, isOnGCD = not own and F.gcd > STUB.clock, isEnabled = true, startTime = hide(0), duration = hide(0) }
+end
+local cooldownOf = C_Spell.GetSpellCooldownDuration
+C_Spell.GetSpellCooldownDuration = function(id, noGCD)
+    if noGCD == true then return cooldownOf(id, true) end
+    local left = math.max(0, math.max(F.cooldowns[id] or 0, F.gcd) - STUB.clock)
+    return { left = left, global = true, IsZero = function() return left == 0 end }
+end
+C_Spell.GetSpellCharges = function(id) local c = F.charges[id] if not c then return nil end return { currentCharges = hide(c[1]), maxCharges = c[2], isActive = c[1] < c[2] } end
+C_Spell.GetSpellChargeDuration = function(id) return { left = F.charges[id][3], charge = true, IsZero = function() return false end } end
+
 -- casts of others: what the client hides is a string beginning with "secret", which nothing here may look at (ns.Plain drops it)
 local secretBefore = _G.issecretvalue
 _G.issecretvalue = function(v) return type(v) == "string" and v:sub(1, 6) == "secret" or secretBefore ~= nil and secretBefore(v) or false end

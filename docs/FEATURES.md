@@ -116,6 +116,31 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-407 Auras: mehr Ladebedingungen, Bezugspunkte, Einrasten, Rückgängig
+- Version: 2.180.0
+- Status: gebaut
+- Prüfung: Wenn du unter "Anzeige" bei "Bezugspunkt" "Namensschild des Ziels" wählst, dann steht die Aura am Namensschild und wechselt mit dem Ziel; mit "Rahmen wählen ..." hängt sie an dem Rahmen, den du anklickst.
+- Prüfung: Wenn du unter "Laden" eine Zone einträgst, dann ist die Aura nur dort geladen; mit "Beritten: nein" verschwindet sie auf dem Reittier.
+- Prüfung: Wenn du "Rückgängig" anklickst, dann ist die letzte Änderung weg, und "Einrasten" setzt eine gezogene Aura bündig neben eine andere.
+- Notiz: Spec `docs/specs/2026-12-29-auras-voll.md`, DECISIONS D-309. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-406 Auras: viel mehr Einstellungen für Symbol, Balken, Text und Ton
+- Version: 2.180.0
+- Status: gebaut
+- Prüfung: Wenn du bei einer Abklingzeit unter "Anzeige" "Rot, wenn zu weit" einschaltest und dich vom Ziel entfernst, dann wird das Symbol rot.
+- Prüfung: Wenn du unter "Text" bei "Schreibweise" "1:31" wählst und bei "Zehntel unter s" 3, dann steht die Restzeit so da, auch im Kampf.
+- Prüfung: Wenn du unter "Anzeige" "Rund", einen Rahmen und bei "Leuchten" "wie die Aktionsleiste" einstellst, dann sieht das Symbol im Kampf genauso aus wie sein Muster.
+- Notiz: Spec `docs/specs/2026-12-29-auras-voll.md`, DECISIONS D-309. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-405 Auras: neue Auslöser, Aurenreihen, fertige Anzeigen
+- Version: 2.180.0
+- Status: gebaut
+- Prüfung: Wenn du unter Auras "Neue Aura" > "Fertige Anzeigen ..." > "Mein Leben als Balken" anklickst und Schaden bekommst, dann läuft der Balken mit, auch im Kampf und ohne Fehlermeldung.
+- Prüfung: Wenn du dort "Hinrichten: Ziel unter 20 %" anlegst, dann erscheint der Text im Kampf erst, wenn dein Ziel unter 20 % Leben fällt, und vorher nie.
+- Prüfung: Wenn du "Meine Schwächungszauber auf dem Ziel" anlegst und mehrere wirkst, dann stehen sie nebeneinander und rücken im Kampf auf, wenn einer endet.
+- Prüfung: Wenn du "Schwungtimer" anlegst und zuschlägst, dann läuft der Balken bis zum nächsten Schlag. Mit Schurke oder Katze füllt "Combopunkte" je Punkt ein Feld.
+- Notiz: Spec `docs/specs/2026-12-29-auras-voll.md`, DECISIONS D-309. Neue Dateien: WoW einmal ganz neu starten. Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-404 Zielfenster als runder Kompass
 - Version: 2.179.0
 - Status: gebaut

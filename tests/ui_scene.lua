@@ -775,6 +775,8 @@ function S.auras(name, part)
         A.Add("cast", 0, { look = "bar", size = 26, width = 240, sign = "target" })
         NS.BossCast.Seen = function() return { enc = 3488, { sec = 10.2, len = 1.5, done = true, target = true, name = "Infernal Slash" }, { sec = 30.1, len = 6.2, done = true, channel = true, name = "Rain of Chaos" }, { sec = 47, len = 1.1, target = true, name = "Infernal Slash" } } end
         A.Add("buff", 1244, { who = "class", owner = "MAGE", show = "always" })
+        A.Add("power", 0, { unit = "target", look = "bar", cut = "below", limit = 20, note = "Hinrichten", st = { barFade = true, barSpark = true, barParts = 5, border = 1, glow = "proc", move = "pulse", warn = 10 } })
+        A.Add("list", 0, { harm = true, unit = "target", what = "short", more = { 589 }, st = { border = 2, dispel = true, round = true, glow = "still" } })
         NS.AuraShow.Eye(2, true)
     end
     NS.ShowPage("auras")
@@ -1486,6 +1488,9 @@ S.STATES = {
     { page = "auras", name = "auras-load", module = "auras", open = function() S.auras("Schattenwort: Schmerz", "load") end },
     { page = "auras", name = "auras-boss", module = "auras", open = function() S.auras("Infernal Slash", "trigger") end },
     { page = "auras", name = "auras-cast", module = "auras", open = function() S.auras("Boss wirkt gerade", "trigger") end },
+    { page = "auras", name = "auras-power", module = "auras", open = function() S.auras("Ziel: Leben", "look") end },
+    { page = "auras", name = "auras-power-text", module = "auras", open = function() S.auras("Ziel: Leben", "text") end },
+    { page = "auras", name = "auras-list", module = "auras", open = function() S.auras("Ziel: Schwächungszauber", "trigger") end },
     { page = "auras", name = "auras-group", module = "auras", open = function() S.auras("Meine Zauber") end },
     { page = "auras", name = "auras-bosspick", module = "auras", open = function()
         S.auras("Infernal Slash", "trigger")

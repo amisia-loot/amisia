@@ -139,7 +139,7 @@ local art = S.Region(boss.id).art
 local to
 art.fade.SetToAlpha = function(_, v) to = v end
 A.SetLook(boss.id, "alpha", 50)
-assert(to == 0.5)
+assert(to == 1 and S.Region(boss.id).body:GetAlpha() == 0.5, "inside the frame that carries the opacity")
 local under = A.Add("buff", 139, { show = "always", st = { enter = "fade" } })
 assert(S.Region(under.id).slot.art.enters and not S.Region(under.id).underArt.enters, "the faint one under it just stands")
 local cd = A.Add("cd", 8092, { st = { enter = "fade" } })

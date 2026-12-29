@@ -13,29 +13,37 @@ local E = {}
 ns.AuraEdit = E
 
 E.KIND = { buff = L["Stärkungszauber"], debuff = L["Schwächungszauber"], cd = L["Abklingzeit"], boss = L["Boss-Timer"], item = L["Gegenstand"],
-    weapon = L["Waffenverzauberung"], cast = L["Laufender Zauber"] }
+    weapon = L["Waffenverzauberung"], cast = L["Laufender Zauber"], power = L["Leben und Ressource"], combo = L["Combopunkte"], swing = L["Schwungtimer"],
+    gcd = L["Globale Abklingzeit"], totem = L["Totem"], spell = L["Zauber-Zustand"], state = L["Zustand"], list = L["Aurenreihe"] }
 E.SHOW = {
     aura = { { "on", L["wenn er wirkt"] }, { "off", L["wenn er fehlt"] }, { "always", L["immer"] } },
     cd = { { "on", L["wenn bereit"] }, { "off", L["während der Abklingzeit"] }, { "always", L["immer"] } },
     weapon = { { "on", L["wenn sie wirkt"] }, { "off", L["wenn sie fehlt"] }, { "always", L["immer"] } },
+    totem = { { "on", L["wenn es steht"] }, { "off", L["wenn keins steht"] } },
+    state = { { "on", L["wenn es zutrifft"] }, { "off", L["wenn es nicht zutrifft"] } },
 }
-function E.ShowOf(a) return (a.kind == "cd" or a.kind == "item") and E.SHOW.cd or a.kind == "weapon" and E.SHOW.weapon or E.SHOW.aura end
-local LOOK = { { "icon", L["Symbol"] }, { "bar", L["Balken"] } }
-local LOOK_BOSS = { LOOK[1], LOOK[2], { "text", L["Text"] } }
+function E.ShowOf(a) return a.kind == "totem" and E.SHOW.totem or (a.kind == "spell" or a.kind == "state") and E.SHOW.state or (a.kind == "cd" or a.kind == "item") and E.SHOW.cd or a.kind == "weapon" and E.SHOW.weapon or E.SHOW.aura end
+local LOOK = { { "icon", L["Symbol"] }, { "bar", L["Balken"] }, { "text", L["Text"] } }
+local LOOK_LIST = { LOOK[1], LOOK[2] }
 local SOUNDS = { { "none", L["keiner"] }, { "warning", L["Schlachtzugswarnung"] }, { "ready", L["Bereitschaftscheck"] }, { "alarm", L["Wecker"] },
     { "clock", L["Wecker, leise"] }, { "bell", L["Glocke"] }, { "whisper", L["Bosswarnung"] }, { "emote", L["Bossruf"] }, { "ping", L["Kartensignal"] },
-    { "tick", L["Countdown"] }, { "queue", L["Warteschlange"] } }
+    { "tick", L["Countdown"] }, { "queue", L["Warteschlange"] }, { "quest", L["Quest fertig"] }, { "level", L["Stufenaufstieg"] }, { "coin", L["Münzen"] }, { "invite", L["Einladung"] },
+    { "tell", L["Flüstern"] }, { "role", L["Rollenabfrage"] }, { "loot", L["Epische Beute"] } }
 
 local TABS = { { "trigger", L["Auslöser"] }, { "look", L["Anzeige"] }, { "text", L["Text"] }, { "action", L["Aktionen"] }, { "load", L["Laden"] } }
 local tab = "trigger"   -- the part of the fields that shows
 function E.Tab() return tab end
 
--- The fields: { key, part, label, kind, ... }. kind "choice" (values), "toggle", "number" (lim), "line", "place" (key and key2: two steppers),
--- "spells"; look = true: one of A.STYLE; color = the key of a colour beside it; when(a, shape) = shown for that aura.
+-- The fields: { key, part, label, kind, ... }. kind "head" (a heading, shown with the first field under it), "choice" (values), "toggle", "number" (lim),
+-- "line" (max), "place" (key and key2: two steppers), "spells", "pick" (something chosen from the list on the right); look = true: one of A.STYLE;
+-- color = the key of a colour beside it; when(a, shape) = shown for that aura; none = saved as nil.
 local function aura(a) return a.kind == "buff" or a.kind == "debuff" end
+local function isList(a) return a.kind == "list" end
 local function timed(a) return a.kind == "cd" or a.kind == "item" end
 local function isBoss(a) return a.kind == "boss" end
 local function isCast(a) return a.kind == "cast" end
+local function isPower(a) return a.kind == "power" end
+local function client(a) return aura(a) or isList(a) or a.kind == "weapon" end   -- drawn by the client
 local function clocked(a) return a.kind == "boss" and a.src ~= "mods" end   -- goes by its own seconds, at least until a boss mod speaks
 local SIGNS = { { "any", L["jeder Zauber"] }, { "target", L["mit Ziel"] }, { "free", L["ohne Ziel"] }, { "channel", L["kanalisiert"] } }
 local SIGNS_BOSS = { { "none", L["nichts, nur die Uhr"] }, { "any", L["jeder Zauber nahe der Zeit"] }, SIGNS[2], SIGNS[3], SIGNS[4] }
@@ -43,18 +51,46 @@ local SIGNS_BOSS = { { "none", L["nichts, nur die Uhr"] }, { "any", L["jeder Zau
 local function tenths(v) return L["%d,%d s"]:format(math.floor(v / 10), v % 10) end
 local function bar(_, shape) return shape == "bar" end
 local function icon(_, shape) return shape == "icon" end
-local function counted(a, shape) return (aura(a) or a.kind == "item") and shape ~= "text" end
-local function named(a, shape) return shape == "text" or shape == "bar" and not A.Look(a, "barUp") and A.Look(a, "name") or shape == "icon" and A.Look(a, "nameAt") ~= "none" end
-local function hasTime(a) return A.Look(a, "time") end
+local function pictured(a, shape) return shape == "icon" or shape == "bar" and A.Look(a, "barIcon") ~= "none" end
+local function counted(a, shape) return (aura(a) or isList(a) or a.kind == "item" or a.kind == "cd") and shape ~= "text" end
+local function hasTime(a) return A.Look(a, "time") and ns.AuraArt.Timed(a) end
+local function runs(a) return hasTime(a) and a.kind ~= "power" and a.kind ~= "combo" and a.kind ~= "state" end   -- a time, not a number
+local function named(a, shape) return shape == "text" and ns.AuraArt.Named(a) or shape == "bar" and not A.Look(a, "barUp") and A.Look(a, "name") or shape == "icon" and A.Look(a, "nameAt") ~= "none" end
+local function noted(a) return a.note ~= nil end
+local function bordered(a) return A.Look(a, "border") > 0 or A.Look(a, "dispel") end
+local function glows(a) return A.Look(a, "glow") ~= "none" end
+local function own(a) local g = a.group and A.Group(a.group) return not g or g.way == "free" end   -- stands by itself, not in a row
 local OFFSET = L["Vom üblichen Platz nach rechts und nach oben. Mit \"Verschieben\" lässt sich der Text auch mit der Maus ziehen."]
+local ANY = { "any", L["egal"] }
+local YES_NO = { ANY, { "yes", L["ja"] }, { "no", L["nein"] } }
+E.ANCHORS = { { "screen", L["Bildschirm"] }, { "mouse", L["Mauszeiger"] }, { "plate", L["Namensschild des Ziels"] }, { "player", L["Spielerrahmen"] }, { "target", L["Zielrahmen"] }, { "frame", L["Rahmen wählen ..."] } }
+E.ANCHOR_TIP = L["Wovon der Platz zählt. Am Namensschild ist die Aura nur zu sehen, solange das Ziel eins hat. \"Rahmen wählen\" nimmt den Rahmen, auf den du als Nächstes klickst, auch von anderen Addons."]
 local FIELDS = {
-    { "show", "trigger", L["Zu sehen"], "choice", when = function(a) return not isBoss(a) and not isCast(a) end },
-    { "unit", "trigger", L["Auf wem"], "choice", when = function(a) return aura(a) or isCast(a) end,
+    { "what", "trigger", L["Was"], "choice", when = function(a) return A.WHAT[a.kind] ~= nil end },
+    { "harm", "trigger", L["Schädliche"], "toggle", when = isList, tip = L["An: Schwächungszauber. Aus: Stärkungszauber."] },
+    { "show", "trigger", L["Zu sehen"], "choice", when = function(a)
+        return aura(a) or timed(a) or a.kind == "weapon" or a.kind == "totem" or a.kind == "spell" or a.kind == "state" and a.what ~= "always" end },
+    { "unit", "trigger", L["Auf wem"], "choice", when = function(a) return aura(a) or isCast(a) or isPower(a) or isList(a) end,
         tip = L["Auf Ziel und Fokus zählen bei Stärkungszaubern nur Freunde, bei Schwächungszaubern nur Feinde. Mehr erlaubt das Spiel Addons nicht."],
         castTip = L["Der Boss zählt, solange ihn dein Ziel, dessen Ziel, dein Fokus oder eine Namensplakette zeigt."], castName = L["Von wem"] },
+    { "cut", "trigger", L["Wann"], "choice", when = isPower, values = { { "none", L["immer"] }, { "below", L["nur unter"] }, { "above", L["nur ab"] } },
+        tip = L["Zeigt die Aura erst unter oder ab so viel Prozent, auch im Kampf. Ein Ton geht dabei nicht: den Wert kennt nur die Anzeige des Spiels."] },
+    { "limit", "trigger", L["Grenze"], "number", lim = A.LIM.limit, when = function(a) return isPower(a) and a.cut ~= "none" or a.kind == "state" and a.limit ~= nil end,
+        tip = L["Leben, Ressource und Haltbarkeit in Prozent, bei den Taschen freie Plätze."] },
+    { "from", "trigger", L["Ab Punkten"], "number", lim = A.LIM.from, when = function(a) return a.kind == "combo" end, tip = L["Zeigt die Aura erst ab so vielen Combopunkten; 0: immer."] },
+    { "slot", "trigger", L["Totem"], "choice", when = function(a) return a.kind == "totem" end, values = { { 1, L["Feuer"] }, { 2, L["Erde"] }, { 3, L["Wasser"] }, { 4, L["Luft"] } } },
     { "mine", "trigger", L["Nur eigene"], "toggle", when = aura, tip = L["Zählt nur, was du selbst gewirkt hast."] },
-    { "more", "trigger", L["Weitere Zauber"], "spells", when = aura, tip = L["Die Aura zeigt sich, wenn einer davon wirkt. Einen Eintrag wählen entfernt ihn wieder."] },
-    { "hand", "trigger", L["Waffe"], "choice", when = function(a) return a.kind == "weapon" end, values = { { "main", L["Waffenhand"] }, { "off", L["Schildhand"] } } },
+    { "longest", "trigger", L["Höchstens s"], "number", lim = A.LIM.longest, when = function(a) return isList(a) and a.what == "short" end, tip = L["Nur Auren, die insgesamt höchstens so viele Sekunden dauern."] },
+    { "more", "trigger", L["Weitere Zauber"], "spells", when = function(a) return aura(a) or isList(a) end, tip = L["Die Aura zeigt sich, wenn einer davon wirkt. Einen Eintrag wählen entfernt ihn wieder."],
+        castName = L["Zauber"], castTip = L["Nur diese Zauber, oder mit \"Diese nicht\" alle anderen. Einzelne Schwächungszauber auf dir selbst lässt das Spiel nicht aussuchen."] },
+    { "without", "trigger", L["Diese nicht"], "toggle", when = function(a) return isList(a) and a.more ~= nil end },
+    { "order", "trigger", L["Reihenfolge"], "choice", when = isList, values = { { "usual", L["wie im Spiel"] }, { "time", L["nach Restzeit"] }, { "name", L["nach Name"] }, { "new", L["neueste zuerst"] } } },
+    { "back", "trigger", L["Umgekehrt"], "toggle", when = isList },
+    { "max", "trigger", L["Höchstens"], "number", lim = A.LIM.many, when = isList, tip = L["So viele Auren höchstens."] },
+    { "useOnly", "trigger", L["Nur einsetzbar"], "toggle", when = function(a) return a.kind == "cd" end, tip = L["Zeigt die Abklingzeit nur, solange der Zauber auch sonst geht: genug Mana, richtige Haltung, Überwältigen nach einem Ausweichen."] },
+    { "gcd", "trigger", L["Globale mit"], "toggle", when = function(a) return a.kind == "cd" end, tip = L["Lässt auch die globale Abklingzeit über das Symbol laufen."] },
+    { "few", "trigger", L["Nur unter Anzahl"], "number", lim = A.LIM.few, when = function(a) return a.kind == "item" and a.item > 19 end, tip = L["Zeigt den Gegenstand nur, wenn weniger davon in den Taschen sind; 0: immer."] },
+    { "hand", "trigger", L["Waffe"], "choice", when = function(a) return a.kind == "weapon" or a.kind == "swing" end },
     { "src", "trigger", L["Zeiten"], "choice", when = isBoss,
         values = { { "auto", L["automatisch"] }, { "own", L["nur eigene"] }, { "mods", L["nur Bossmod"] } },
         tip = L["Automatisch: Meldet BigWigs oder DBM einen Timer für diese Fähigkeit, gilt der, sonst zählen die Sekunden hier. Bei \"Eigener Timer\" muss dein eigener Text im Timer des Bossmods vorkommen."] },
@@ -71,69 +107,145 @@ local FIELDS = {
     { "onme", "trigger", L["Nur auf mich"], "toggle", when = isCast, tip = L["Zeigt den Zauber nur, wenn du sein Ziel bist. Der Ton kommt trotzdem bei jedem: wen er trifft, sagt das Spiel nur der Anzeige."] },
     { "aim", "trigger", L["Ziel nennen"], "toggle", when = function(a, shape) return isCast(a) and named(a, shape) end, tip = L["Schreibt hinter den Namen des Zaubers, wen er trifft."] },
 
-    { "look", "look", L["Form"], "choice", when = function(a) return timed(a) or isBoss(a) or a.show ~= "off" end },
-    { "x", "look", L["Position"], "place", key2 = "y", tip = L["Von der Bildschirmmitte nach rechts und nach oben. Mit Umschalt in Zehnerschritten."],
-        when = function(a) local g = a.group and A.Group(a.group) return not g or g.way == "free" end },
+    { "hPlace", "look", L["Form und Platz"], "head" },
+    { "look", "look", L["Form"], "choice" },
+    { "x", "look", L["Position"], "place", key2 = "y", tip = L["Von der Bildschirmmitte nach rechts und nach oben. Mit Umschalt in Zehnerschritten."], when = own },
+    { "anchor", "look", L["Bezugspunkt"], "choice", when = own, values = E.ANCHORS, tip = E.ANCHOR_TIP },
     { "size", "look", L["Größe"], "number", lim = A.LIM.size },
     { "wide", "look", L["Breite in %"], "number", look = true, when = icon, tip = L["100: so breit wie hoch. Das Bild wird zugeschnitten, nicht verzerrt."] },
     { "width", "look", L["Länge"], "number", lim = A.LIM.width, when = function(a, shape) return shape == "bar" or shape == "text" and isCast(a) end },
+    { "way", "look", L["Richtung"], "choice", when = isList, values = { { "right", L["nach rechts"] }, { "left", L["nach links"] }, { "down", L["nach unten"] }, { "up", L["nach oben"] } } },
+    { "line", "look", L["Je Zeile"], "number", lim = A.LIM.many, when = isList, tip = L["Nach so vielen beginnt die nächste Zeile oder Spalte."] },
+    { "turn", "look", L["Zeilen andersrum"], "toggle", when = isList, tip = L["Neue Zeilen wachsen nach oben statt nach unten, neue Spalten nach links statt nach rechts."] },
+    { "gap", "look", L["Abstand"], "number", lim = A.LIM.gap, when = function(a, shape) return isList(a) or a.kind == "combo" and shape == "bar" end },
     { "alpha", "look", L["Deckkraft"], "number", look = true },
     { "faint", "look", L["Blass, wenn weg"], "number", look = true, when = function(a) return (aura(a) or a.kind == "weapon") and a.show == "always" end,
         tip = L["So deutlich steht das Symbol da, solange der Zauber nicht wirkt, in Prozent."] },
-    { "zoom", "look", L["Zuschnitt"], "number", look = true, color = "tint", when = function(_, shape) return shape ~= "text" end,
-        tip = L["Schneidet den Rand des Symbols weg, in Prozent. Die Farbe daneben färbt das Symbol ein."] },
-    { "grey", "look", L["Grau"], "toggle", look = true, when = function(_, shape) return shape ~= "text" end },
-    { "swipe", "look", L["Ablaufuhr"], "toggle", look = true, when = icon },
-    { "border", "look", L["Rahmen"], "number", look = true, color = "borderColor" },
-    { "glow", "look", L["Leuchten"], "choice", look = true, color = "glowColor",
-        values = { { "none", L["keins"] }, { "still", L["ruhig"] }, { "pulse", L["pulsierend"] } } },
-    { "enter", "look", L["Einblenden"], "choice", look = true, when = function(a) return not timed(a) and a.show ~= "off" end,
-        values = { { "none", L["sofort"] }, { "fade", L["sanft"] }, { "zoom", L["mit Zoom"] } } },
     { "layer", "look", L["Ebene"], "choice", look = true, values = { { "low", L["hinten"] }, { "mid", L["Mitte"] }, { "high", L["vorn"] } } },
-    { "barTex", "look", L["Balken"], "choice", look = true, color = "barColor", when = bar,
-        values = { { "classic", L["klassisch"] }, { "flat", L["glatt"] }, { "smooth", L["glänzend"] }, { "relief", L["erhaben"] } } },
-    { "barBack", "look", L["Hintergrund"], "number", look = true, when = bar, tip = L["Wie dunkel der leere Teil des Balkens ist, in Prozent."] },
-    { "barIcon", "look", L["Symbol"], "choice", look = true, when = bar, values = { { "left", L["links oder unten"] }, { "right", L["rechts oder oben"] }, { "none", L["keins"] } } },
-    { "barUp", "look", L["Senkrecht"], "toggle", look = true, when = bar },
-    { "barTurn", "look", L["Andere Richtung"], "toggle", look = true, when = bar, tip = L["Der Balken läuft nach der anderen Seite leer."] },
+    { "mouse", "look", L["Tooltip"], "toggle", when = function(a) return aura(a) or isList(a) end, tip = L["Zeigt den Zauber, wenn die Maus darauf steht. Eigene Stärkungszauber entfernt dann ein Rechtsklick, wo das Spiel es erlaubt."] },
 
-    { "say", "text", L["Eigener Text"], "line", tip = L["Steht statt des Namens da, zum Beispiel: Weg von der Gruppe!"] },
-    { "name", "text", L["Name"], "toggle", look = true, when = function(a, shape) return shape == "bar" and not A.Look(a, "barUp") end },
+    { "hIcon", "look", L["Symbol"], "head" },
+    { "pic", "look", L["Bild"], "pick", when = pictured, tip = L["Ein anderes Symbol, oder ein Bild des Spiels über seine Nummer oder seinen Pfad (Interface\\...)."] },
+    { "zoom", "look", L["Zuschnitt"], "number", look = true, color = "tint", when = pictured,
+        tip = L["Schneidet den Rand des Symbols weg, in Prozent. Die Farbe daneben färbt das Symbol ein."] },
+    { "round", "look", L["Rund"], "toggle", look = true, when = icon },
+    { "turnBy", "look", L["Drehung"], "number", look = "turn", when = pictured, tip = L["In Grad, gegen den Uhrzeigersinn."] },
+    { "flip", "look", L["Gespiegelt"], "toggle", look = true, when = pictured },
+    { "add", "look", L["Leuchtend"], "toggle", look = true, when = pictured, tip = L["Mischt das Bild hell in den Hintergrund; Schwarz wird durchsichtig."] },
+    { "grey", "look", L["Grau"], "toggle", look = true, when = pictured },
+    { "greyRun", "look", L["Grau, wenn läuft"], "toggle", look = true, when = function(a, shape) return timed(a) and pictured(a, shape) end, tip = L["Nimmt dem Symbol die Farbe, solange die Abklingzeit läuft."] },
+    { "tintRange", "look", L["Rot, wenn zu weit"], "toggle", look = true, when = function(a, shape) return a.kind == "cd" and pictured(a, shape) end, tip = L["Färbt das Symbol, wenn dein Ziel außer Reichweite des Zaubers ist."] },
+    { "tintPoor", "look", L["Blau ohne Mana"], "toggle", look = true, when = function(a, shape) return a.kind == "cd" and pictured(a, shape) end, tip = L["Färbt das Symbol, wenn Mana, Wut oder Energie nicht reichen."] },
+
+    { "hSwipe", "look", L["Ablaufuhr"], "head" },
+    { "swipe", "look", L["Ablaufuhr"], "toggle", look = true, when = icon },
+    { "swipeDark", "look", L["Deckkraft"], "number", look = true, color = "swipeColor", when = function(a, shape) return shape == "icon" and A.Look(a, "swipe") end },
+    { "swipeTurn", "look", L["Umgekehrt"], "toggle", look = true, when = function(a, shape) return shape == "icon" and A.Look(a, "swipe") end, tip = L["Deckt zu statt auf, oder andersherum."] },
+    { "swipeEdge", "look", L["Helle Kante"], "toggle", look = true, when = function(a, shape) return shape == "icon" and A.Look(a, "swipe") end },
+
+    { "hBar", "look", L["Balken"], "head" },
+    { "barTex", "look", L["Balken"], "choice", look = true, color = "barColor", when = bar,
+        values = { { "classic", L["klassisch"] }, { "flat", L["glatt"] }, { "smooth", L["glänzend"] }, { "relief", L["erhaben"] }, { "raid", L["Schlachtzug"] }, { "raidlow", L["Schlachtzug, flach"] } } },
+    { "barFade", "look", L["Farbverlauf"], "toggle", look = true, color = "barEnd", when = bar, tip = L["Die Farbe geht zum Ende hin in die daneben über, bei Combopunkten von Feld zu Feld."] },
+    { "barBack", "look", L["Hintergrund"], "number", look = true, color = "barBackColor", when = bar, tip = L["Wie dunkel der leere Teil des Balkens ist, in Prozent."] },
+    { "barIcon", "look", L["Symbol"], "choice", look = true, when = bar, values = { { "left", L["links oder unten"] }, { "right", L["rechts oder oben"] }, { "none", L["keins"] } } },
+    { "barGap", "look", L["Abstand Symbol"], "number", look = true, when = function(a, shape) return shape == "bar" and A.Look(a, "barIcon") ~= "none" end },
+    { "barUp", "look", L["Senkrecht"], "toggle", look = true, when = bar },
+    { "barTurn", "look", L["Andere Richtung"], "toggle", look = true, when = function(a, shape) return shape == "bar" and a.kind ~= "combo" end, tip = L["Der Balken läuft nach der anderen Seite leer."] },
+    { "barFill", "look", L["Füllt sich"], "toggle", look = true, when = function(a, shape) return shape == "bar" and not isPower(a) and a.kind ~= "combo" end, tip = L["Der Balken wird voll statt leer."] },
+    { "barSpark", "look", L["Funke"], "toggle", look = true, when = function(a, shape) return shape == "bar" and a.kind ~= "combo" end, tip = L["Ein heller Strich am Ende des Balkens."] },
+    { "barParts", "look", L["Teilstriche"], "number", look = true, when = function(a, shape) return shape == "bar" and a.kind ~= "combo" end, tip = L["Teilt den Balken in so viele gleiche Teile; 0: keine Striche."] },
+
+    { "hEdge", "look", L["Rahmen und Leuchten"], "head" },
+    { "border", "look", L["Rahmen"], "number", look = true, color = "borderColor" },
+    { "borderPad", "look", L["Rahmenabstand"], "number", look = true, when = bordered },
+    { "borderFade", "look", L["Rahmendeckkraft"], "number", look = true, when = bordered },
+    { "dispel", "look", L["Farbe der Art"], "toggle", look = true, when = function(a) return a.kind == "debuff" or isList(a) and a.harm end, tip = L["Der Rahmen zeigt, ob es Magie, Fluch, Krankheit oder Gift ist."] },
+    { "glow", "look", L["Leuchten"], "choice", look = true, color = "glowColor",
+        values = { { "none", L["keins"] }, { "still", L["ruhig"] }, { "pulse", L["pulsierend"] }, { "proc", L["wie die Aktionsleiste"] } } },
+    { "glowSize", "look", L["Leuchtgröße"], "number", look = true, when = glows },
+    { "stacks", "look", L["Leuchten ab"], "number", lim = A.LIM.stacks, when = function(a) return aura(a) and a.show ~= "off" and glows(a) end, tip = L["Leuchtet erst ab so vielen Stapeln, dann ruhig; 0: immer."] },
+
+    { "hMove", "look", L["Bewegung"], "head" },
+    { "enter", "look", L["Einblenden"], "choice", look = true, when = function(a) return not timed(a) and not isPower(a) and (a.show ~= "off" or not client(a)) end,
+        values = { { "none", L["sofort"] }, { "fade", L["sanft"] }, { "zoom", L["mit Zoom"] }, { "slide", L["von oben"] }, { "spin", L["mit Drehung"] } } },
+    { "move", "look", L["Dauernd"], "choice", look = true, values = { { "none", L["ruhig"] }, { "pulse", L["pulsieren"] }, { "bob", L["schweben"] }, { "wobble", L["wackeln"] }, { "blink", L["blinken"] }, { "spin", L["drehen"] } } },
+    { "moveSpeed", "look", L["Tempo in %"], "number", look = true, when = function(a) return A.Look(a, "move") ~= "none" end },
+
+    { "hName", "text", L["Name"], "head" },
+    { "say", "text", L["Eigener Text"], "line", max = A.LIM.say, tip = L["Steht statt des Namens da, zum Beispiel: Weg von der Gruppe!"] },
+    { "name", "text", L["Name"], "toggle", look = true, when = function(a, shape) return shape == "bar" and not A.Look(a, "barUp") or shape == "text" and hasTime(a) end },
     { "nameAt", "text", L["Name"], "choice", look = true, when = icon, values = { { "none", L["keiner"] }, { "below", L["unter dem Symbol"] },
-        { "above", L["über dem Symbol"] }, { "right", L["rechts daneben"] }, { "left", L["links daneben"] } } },
-    { "nameSize", "text", L["Größe des Namens"], "number", look = true, when = named },
+        { "above", L["über dem Symbol"] }, { "right", L["rechts daneben"] }, { "left", L["links daneben"] }, { "mid", L["in der Mitte"] } } },
+    { "nameSide", "text", L["Ausrichtung"], "choice", look = true, when = function(a, shape) return shape == "bar" and named(a, shape) end, values = { { "left", L["links"] }, { "center", L["in der Mitte"] }, { "right", L["rechts"] } } },
+    { "nameSize", "text", L["Namensgröße"], "number", look = true, color = "nameColor", when = named },
     { "nameX", "text", L["Platz des Namens"], "place", key2 = "nameY", look = true, when = named, tip = OFFSET },
-    { "time", "text", L["Restzeit"], "toggle", look = true },
+
+    { "hTime", "text", L["Zeit und Wert"], "head" },
+    { "time", "text", L["Restzeit"], "toggle", look = true, when = function(a) return ns.AuraArt.Timed(a) end, castName = L["Wert"] },
+    { "valueAs", "text", L["Als"], "choice", look = true, when = function(a) return isPower(a) and hasTime(a) end, values = { { "percent", L["Prozent"] }, { "number", L["Zahl"] }, { "both", L["Zahl und Prozent"] } } },
+    { "timeAs", "text", L["Schreibweise"], "choice", look = true, when = runs, values = { { "short", "2m" }, { "clock", "1:31" }, { "secs", "91" } } },
+    { "timeTenths", "text", L["Zehntel unter s"], "number", look = true, when = runs, tip = L["Bleiben weniger Sekunden, stehen Zehntel da; 0: nie."] },
+    { "timeFrom", "text", L["Erst unter s"], "number", look = true, when = runs, tip = L["Die Zeit steht erst da, wenn weniger Sekunden bleiben; 0: immer."] },
     { "timeAt", "text", L["Ort der Zeit"], "choice", look = true, when = function(a, shape) return shape == "icon" and hasTime(a) end, values = { { "center", L["in der Mitte"] },
         { "top", L["oben"] }, { "bottom", L["unten"] }, { "above", L["über dem Symbol"] }, { "below", L["unter dem Symbol"] } } },
     { "timeSize", "text", L["Größe der Zeit"], "number", look = true, when = hasTime },
     { "timeX", "text", L["Platz der Zeit"], "place", key2 = "timeY", look = true, when = hasTime, tip = OFFSET },
-    { "warn", "text", L["Farbe unter s"], "number", look = true, color = "warnColor", when = hasTime,
-        tip = L["Bleiben weniger Sekunden, bekommt die Zeit die Farbe daneben; 0: nie."] },
+    { "warn", "text", L["Farbe unter s"], "number", look = true, color = "warnColor", when = function(a, shape) return runs(a) or isPower(a) and shape == "bar" end,
+        tip = L["Bleiben weniger Sekunden, bekommt die Zeit die Farbe daneben; 0: nie."], castName = L["Farbe unter %"], castTip = L["Unter so viel Prozent bekommt der Balken die Farbe daneben; 0: nie."] },
+
+    { "hCount", "text", L["Stapel, Anzahl"], "head" },
     { "count", "text", L["Stapel, Anzahl"], "toggle", look = true, when = counted },
-    { "countSize", "text", L["Größe der Zahl"], "number", look = true, when = function(a, shape) return counted(a, shape) and A.Look(a, "count") end },
+    { "countAt", "text", L["Ecke"], "choice", look = true, when = function(a, shape) return counted(a, shape) and A.Look(a, "count") end,
+        values = { { "br", L["unten rechts"] }, { "bl", L["unten links"] }, { "tr", L["oben rechts"] }, { "tl", L["oben links"] }, { "mid", L["in der Mitte"] } } },
+    { "countSize", "text", L["Größe der Zahl"], "number", look = true, color = "countColor", when = function(a, shape) return counted(a, shape) and A.Look(a, "count") end },
     { "countX", "text", L["Platz der Zahl"], "place", key2 = "countY", look = true, when = function(a, shape) return counted(a, shape) and A.Look(a, "count") end, tip = OFFSET },
+
+    { "hNote", "text", L["Zusatztext"], "head" },
+    { "note", "text", L["Zusatztext"], "line", max = A.LIM.say, tip = L["Ein weiterer Text neben Name und Zeit, frei zu platzieren."] },
+    { "noteAt", "text", L["Wohin"], "choice", look = true, when = noted, values = { { "above", L["darüber"] }, { "below", L["darunter"] }, { "right", L["rechts daneben"] }, { "left", L["links daneben"] }, { "mid", L["in der Mitte"] } } },
+    { "noteSize", "text", L["Größe"], "number", look = true, color = "noteColor", when = noted },
+    { "noteX", "text", L["Platz"], "place", key2 = "noteY", look = true, when = noted, tip = OFFSET },
+
+    { "hFont", "text", L["Schrift"], "head" },
     { "font", "text", L["Schriftart"], "choice", look = true, color = "textColor",
         values = { { "friz", "Friz Quadrata" }, { "arial", "Arial Narrow" }, { "skurri", "Skurri" }, { "morpheus", "Morpheus" } } },
     { "text", "text", L["Schriftgröße"], "number", look = true, tip = L["Alle Texte zusammen, in Prozent der Größe, die zu Symbol oder Balken passt."] },
     { "outline", "text", L["Umriss"], "choice", look = true, values = { { "none", L["Keiner"] }, { "thin", L["Dünn"] }, { "thick", L["Dick"] } } },
     { "shadow", "text", L["Schatten"], "choice", look = true, values = { { "none", L["Keiner"] }, { "soft", L["fein"] }, { "strong", L["kräftig"] } } },
 
-    { "sound", "action", L["Ton"], "choice", values = SOUNDS, when = function(a) return a.kind ~= "weapon" end },
+    { "sound", "action", L["Ton"], "choice", values = SOUNDS, when = function(a) return a.sound ~= nil end },
+    { "soundMore", "action", L["Ton bei Stapel"], "choice", values = SOUNDS, when = aura, tip = L["Kommt jedes Mal, wenn ein Stapel dazukommt."] },
     { "soundEnd", "action", L["Ton am Ende"], "choice", values = SOUNDS, when = aura },
     { "soundAt", "action", L["Ton kommt"], "choice", values = { { "lead", L["bei der Vorwarnung"] }, { "due", L["wenn es so weit ist"] } },
-        when = function(a) return isBoss(a) and a.sound ~= "none" end },
+        when = function(a) return isBoss(a) and (a.sound ~= "none" or a.talk) end },
+    { "talk", "action", L["Vorlesen"], "toggle", when = function(a) return a.sound ~= nil and not aura(a) end, tip = L["Die Stimme des Spiels liest deinen eigenen Text oder den Namen vor. Stimme und Tempo stellst du in den Optionen des Spiels unter Text zu Sprache ein."] },
+    { "channel", "action", L["Tonkanal"], "choice", when = function(a) return a.sound ~= nil end, none = "Master",
+        values = { { "Master", L["Gesamt"] }, { "SFX", L["Effekte"] }, { "Music", L["Musik"] }, { "Ambience", L["Umgebung"] }, { "Dialog", L["Dialog"] } } },
 
+    { "hLoad", "load", L["Geladen"], "head" },
     { "on", "load", L["Eingeschaltet"], "toggle" },
     { "group", "load", L["Gruppe"], "choice" },
     { "who", "load", L["Für wen"], "choice", values = { { "me", L["diesen Charakter"] }, { "class", L["diese Klasse"] }, { "all", L["alle Charaktere"] } } },
     { "role", "load", L["Rolle"], "choice", values = { { "all", L["alle"] }, { "tank", L["Tank"] }, { "healer", L["Heiler"] }, { "damage", L["Schaden"] } },
         tip = L["Nur mit dieser Rolle in der Gruppe. Ohne eingetragene Rolle zählt jeder."] },
-    { "fight", "load", L["Im Kampf"], "choice", when = function(a) return not isBoss(a) end,
-        values = { { "always", L["immer"] }, { "in", L["nur im Kampf"] }, { "out", L["nur außerhalb"] } } },
     { "where", "load", L["Wo"], "choice", values = { { "all", L["überall"] }, { "world", L["offene Welt"] }, { "dungeon", L["Dungeon"] }, { "raid", L["Schlachtzug"] },
         { "pvp", L["Schlachtfeld"] } } },
+    { "zone", "load", L["Zone"], "line", max = A.LIM.zone, tip = L["Nur in dieser Zone oder diesem Ort, mehrere mit Komma. Leer: überall."] },
     { "party", "load", L["Mit wem"], "choice", values = { { "any", L["egal"] }, { "solo", L["allein"] }, { "group", L["in einer Gruppe"] }, { "raid", L["im Schlachtzug"] } } },
+    { "lvMin", "load", L["Ab Stufe"], "number", lim = A.LIM.level, zero = true, tip = L["0: egal."] },
+    { "lvMax", "load", L["Bis Stufe"], "number", lim = A.LIM.level, zero = true, tip = L["0: egal."] },
+    { "needs", "load", L["Nur gelernt"], "pick", tip = L["Nur, wenn dieser Zauber im Zauberbuch steht, zum Beispiel einer aus deinen Talenten."] },
+
+    { "hGate", "load", L["Nur zu sehen"], "head" },
+    { "fight", "load", L["Im Kampf"], "choice", when = function(a) return not isBoss(a) end,
+        values = { { "always", L["immer"] }, { "in", L["nur im Kampf"] }, { "out", L["nur außerhalb"] } } },
+    { "enc", "load", L["Bei Boss"], "pick", when = function(a) return not isBoss(a) end, tip = L["Nur während des Kampfs gegen diesen Boss."] },
+    { "foe", "load", L["Mit Ziel"], "choice", none = "any", values = { ANY, { "some", L["irgendeins"] }, { "enemy", L["ein Feind"] }, { "friend", L["ein Freund"] }, { "none", L["keins"] } } },
+    { "mount", "load", L["Beritten"], "choice", none = "any", values = YES_NO },
+    { "stealth", "load", L["Getarnt"], "choice", none = "any", values = YES_NO },
+    { "alive", "load", L["Am Leben"], "choice", none = "any", values = YES_NO },
+    { "form", "load", L["Haltung, Gestalt"], "number", lim = A.LIM.form, zero = true, tip = L["Die Nummer auf deiner Haltungsleiste, zum Beispiel 1 für Kampfhaltung oder Bärengestalt; 0: egal."] },
 }
 E.FIELDS = FIELDS
 
@@ -141,9 +253,12 @@ E.FIELDS = FIELDS
 local function soundHint(a)
     if aura(a) then return L["Der erste Ton kommt, wenn der Zauber wirkt, der zweite, wenn er endet, auch im Kampf. Das Spiel spielt sie selbst und achtet dabei nicht darauf, von wem der Zauber ist."] end
     if timed(a) then return L["Der Ton kommt, wenn die Abklingzeit vorbei ist."] end
+    if a.kind == "swing" then return L["Der Ton kommt, wenn der nächste Schlag bereit ist."] end
+    if a.kind == "spell" or a.kind == "state" then return L["Der Ton kommt, sobald die Anzeige erscheint."] end
     if isCast(a) then return L["Der Ton kommt, wenn der Zauber beginnt."] end
     if isBoss(a) then return L["\"Testen\" spielt den Ablauf einmal ohne Boss ab."] end
-    return L["Für Waffenverzauberungen kennt das Spiel keine Töne."]
+    if a.kind == "weapon" then return L["Für Waffenverzauberungen kennt das Spiel keine Töne."] end
+    return L["Hier geht kein Ton: den Wert kennt nur die Anzeige des Spiels, nicht Amisia."]
 end
 
 local picker   -- the client's colour picker was opened for an aura
@@ -256,6 +371,14 @@ end
 
 local function links(e, list, row) W.Row(e, list, T.TAB_GAP, P.INSET_PAD, P.INSET_PAD + row * T.CHIP_H, { point = "BOTTOMLEFT" }) end
 
+-- Whether a field has its second name and explanation (castName, castTip) for a: another caster, another meaning.
+function E.Other(a, key)
+    if key == "time" then return a.kind == "power" or a.kind == "combo" or a.kind == "state" end
+    if key == "warn" then return a.kind == "power" end
+    if key == "more" then return a.kind == "list" end
+    return isCast(a)
+end
+
 function E.Build(f, page)
     local e = W.Inset(f)
     head(e)
@@ -274,15 +397,22 @@ function E.Build(f, page)
     end
     W.Row(e, row, P.TABS_GAP, P.INSET_PAD - T.TAB_PAD, -P.TABS_Y)
     local body = room(e, P.FIELDS_Y)
-    e.fields, e.seconds, e.labels, e.colors = {}, {}, {}, {}
+    e.fields, e.seconds, e.labels, e.colors, e.heads = {}, {}, {}, {}, {}
     for _, x in ipairs(FIELDS) do
         local key, kind = x[1], x[4]
-        local give, w = x.look and look(key) or set(key), x.color and P.FIELD_W - P.SWATCH_ROOM or P.FIELD_W
+        -- key: the field's name here; stored under it, or under x.look when that names a key of A.STYLE
+        local style = x.look and (x.look == true and key or x.look)
+        local give, w = style and look(style) or set(key), x.color and P.FIELD_W - P.SWATCH_ROOM or P.FIELD_W
+        if x.none then give = function(v) set(key)(v ~= x.none and v or nil) end end
+        if x.zero then give = function(v) set(key)(v ~= 0 and v or nil) end end
         local c
-        if kind == "toggle" then
+        if kind == "head" then
+            e.heads[key] = W.Text(body, T.FONT.title, P.LABEL_W + P.FIELD_W)
+            e.heads[key]:SetText(x[3])
+        elseif kind == "toggle" then
             c = W.Toggle(body, key == "on" and function(v) set("off")(not v) end or give)
         elseif kind == "line" then
-            c = line(body, w, give, A.LIM.say)
+            c = line(body, w, give, x.max)
         elseif kind == "place" then
             local lim = x.look and A.STYLE[key][2] or { -A.LIM.place, A.LIM.place }
             c = stepper(body, P.PLACE_W, give, lim)
@@ -292,46 +422,60 @@ function E.Build(f, page)
             e.seconds[key] = c2
         elseif kind == "number" then
             c = W.NumberStepper(body, w, give)
-            local lim = x.lim or A.STYLE[key][2]
+            local lim = x.lim or A.STYLE[style][2]
             c:Configure(lim[1], lim[2], 1)
         elseif kind == "step" then
             c = W.Stepper(body, w, give)
             c:Configure(x.lim[1], x.lim[2], 1, x.fmt)
+        elseif kind == "pick" then
+            c = W.Choice(body, w, function(v)
+                if v == "add" then page.pick(key, "player", page.sel(), key) elseif v == "none" then set(key)(nil) else E.Fill(e, A.Get(page.sel())) end
+            end)
         elseif kind == "spells" then
             c = W.Choice(body, w, function(v)
                 local a = A.Get(page.sel())
                 if not a then return end
-                if v == "add" then return page.pick(a.kind, a.unit, a.id, "more") end
+                if v == "add" then return page.pick(a.kind == "list" and (a.harm and "debuff" or "buff") or a.kind, a.unit, a.id, "more") end
                 if v == "none" then return end
                 local keep = {}
                 for _, id in ipairs(a.more or {}) do if id ~= v then keep[#keep + 1] = id end end
                 A.Set(a.id, "more", keep)
             end)
         else
-            if key == "sound" or key == "soundEnd" then
+            if x.values == SOUNDS then
                 c = W.Choice(body, w, function(v)
                     give(v)
                     A.PlaySound(v)
                 end)
             elseif key == "group" then
                 c = W.Choice(body, w, function(v) give(v ~= 0 and v or nil) end)
+            elseif key == "anchor" then
+                c = W.Choice(body, w, function(v)
+                    local id = page.sel()
+                    if v ~= "frame" then return give(v ~= "screen" and v or nil) end
+                    S.PickFrame(function(name)
+                        if name then A.SetAnchor(id, name) else ns.Refresh() end
+                    end)
+                end)
             else
                 c = W.Choice(body, w, give)
             end
             if x.values then c:SetValues(x.values) end
         end
-        if x.castTip then
-            W.Tooltip(c, x[3], function()
-                local a = A.Get(page.sel())
-                return a and isCast(a) and x.castTip or x.tip
-            end)
-        elseif x.tip then
-            W.Tooltip(c, x[3], x.tip)
+        if c then
+            if x.castTip then
+                W.Tooltip(c, x[3], function()
+                    local a = A.Get(page.sel())
+                    return a and E.Other(a, key) and x.castTip or x.tip
+                end)
+            elseif x.tip then
+                W.Tooltip(c, x[3], x.tip)
+            end
+            local label = W.Text(body, T.FONT.text, P.LABEL_W - 4)
+            label:SetText(x[3])
+            e.labels[key], e.fields[key] = label, c
+            if x.color then e.colors[key] = swatch(body, page.sel, look(x.color)) end
         end
-        local label = W.Text(body, T.FONT.text, P.LABEL_W - 4)
-        label:SetText(x[3])
-        e.labels[key], e.fields[key] = label, c
-        if x.color then e.colors[key] = swatch(body, page.sel, look(x.color)) end
     end
     e.hint = W.Text(body, T.FONT.hint, P.LABEL_W + P.FIELD_W, true)
     e.hint:SetJustifyV("TOP")
@@ -388,6 +532,7 @@ local function fillSeen(e, a, y)
 end
 
 function E.Fill(e, a)
+    if not a then return end
     local shape = S.Look(a)
     e.icon:SetTexture(A.Icon(a))
     e.title:SetText(A.Title(a))
@@ -395,47 +540,72 @@ function E.Fill(e, a)
     e.kind:SetText(foe and ("%s, %s"):format(foe.name, foe.place) or E.KIND[a.kind])
     for key, b in pairs(e.tabs) do b:SetOn(key == tab) end
     e.forAll:SetShown(tab == "look" or tab == "text")
-    e.spell:SetShown(tab == "trigger" and a.kind ~= "weapon" and a.kind ~= "cast")
+    e.spell:SetShown(tab == "trigger" and (aura(a) or timed(a) or isBoss(a) or a.kind == "spell"))
     e.spell:SetText(isBoss(a) and L["Anderer Boss"] or a.kind == "item" and L["Anderer Gegenstand"] or L["Anderer Zauber"])
     W.FitChip(e.spell)
     e.test:SetShown(isBoss(a) and tab == "action")
-    e.fields.look:SetValues((isBoss(a) or isCast(a)) and LOOK_BOSS or LOOK)
+    e.fields.look:SetValues(isList(a) and LOOK_LIST or LOOK)
+    if A.WHAT[a.kind] then
+        local values = {}
+        for _, w in ipairs(A.WHAT[a.kind]) do
+            local harmful = isList(a) and A.LIST_FOR[w]
+            if type(harmful) ~= "boolean" or not isList(a) or harmful == (a.harm == true) then values[#values + 1] = { w, A.WHAT_NAME[a.kind][w] } end
+        end
+        e.fields.what:SetValues(values)
+    end
+    e.fields.hand:SetValues(a.kind == "swing" and { { "main", L["Waffenhand"] }, { "off", L["Schildhand"] }, { "ranged", L["Fernkampf"] } } or { { "main", L["Waffenhand"] }, { "off", L["Schildhand"] } })
     e.fields.sign:SetValues(isBoss(a) and SIGNS_BOSS or SIGNS)
     e.fields.show:SetValues(E.ShowOf(a))
     e.fields.unit:SetValues(isCast(a) and { { "boss", L["Boss"] }, { "target", L["Ziel"] }, { "focus", L["Fokus"] } } or a.kind == "debuff" and { { "target", L["Ziel"] }, { "focus", L["Fokus"] } }
         or { { "player", L["ich"] }, { "pet", L["Begleiter"] }, { "target", L["Ziel"] }, { "focus", L["Fokus"] } })
-    local list = { { "none", a.more and (#a.more == 1 and L["1 weiterer"] or L["%d weitere"]:format(#a.more)) or L["keine"] }, { "add", L["Hinzufügen ..."] } }
-    for _, id in ipairs(a.more or {}) do list[#list + 1] = { id, A.NameOf(id) } end
-    e.fields.more:SetValues(list)
-    list = { { 0, L["keine"] } }
-    for _, g in ipairs(A.Groups()) do list[#list + 1] = { g.id, g.name } end
-    e.fields.group:SetValues(list)
-    local y = 0
-    for _, x in ipairs(FIELDS) do
+    local entries = { { "none", a.more and (#a.more == 1 and L["1 weiterer"] or L["%d weitere"]:format(#a.more)) or L["keine"] }, { "add", L["Hinzufügen ..."] } }
+    for _, id in ipairs(a.more or {}) do entries[#entries + 1] = { id, A.NameOf(id) } end
+    e.fields.more:SetValues(entries)
+    entries = { { 0, L["keine"] } }
+    for _, g in ipairs(A.Groups()) do entries[#entries + 1] = { g.id, g.name } end
+    e.fields.group:SetValues(entries)
+    local boss = a.enc and A.Boss(a.enc)
+    for key, text in pairs({ pic = a.pic and L["eigenes"] or false, needs = a.needs and A.NameOf(a.needs) or false, enc = a.enc and (boss and boss.name or tostring(a.enc)) or false }) do
+        e.fields[key]:SetValues(text and { { "now", text }, { "add", L["Anderes wählen ..."] }, { "none", L["Entfernen"] } } or { { "none", L["egal"] }, { "add", L["Wählen ..."] } })
+    end
+    if not a.pic then e.fields.pic:SetValues({ { "none", L["das des Zaubers"] }, { "add", L["Wählen ..."] } }) end
+    local y, title = 0, nil
+    for _, h in pairs(e.heads) do h:Hide() end
+    for _, x in ipairs(FIELDS) do if x[4] == "head" then title = x[2] == tab and e.heads[x[1]] or nil else
         local key, c, s, c2 = x[1], e.fields[x[1]], e.colors[x[1]], e.seconds[x[1]]
         local on = x[2] == tab and (not x.when or x.when(a, shape)) and true or false
         e.labels[key]:SetShown(on)
-        if x.castName then e.labels[key]:SetText(isCast(a) and x.castName or x[3]) end
+        if x.castName then e.labels[key]:SetText(E.Other(a, key) and x.castName or x[3]) end
         c:SetShown(on)
         if s then s:SetShown(on) end
         if c2 then c2:SetShown(on) end
         if on then
+            if title then
+                y = y - (y < 0 and P.HEAD_GAP or 0)
+                title:ClearAllPoints()
+                title:SetPoint("LEFT", e.body, "TOPLEFT", 0, y - P.FIELD_ROW / 2)
+                title:Show()
+                title, y = nil, y - P.FIELD_ROW
+            end
             local v
             if key == "on" then v = not a.off
             elseif key == "more" then v = "none"
-            elseif key == "group" then v = a.group or 0
-            elseif x.look then v = A.Look(a, key) else v = a[key] end
+            elseif x[4] == "pick" then v = a[key] and "now" or "none"
+            elseif key == "anchor" then v = a.anchor or "screen"
+            elseif key == "group" or x.zero then v = a[key] or 0
+            elseif x.look then v = A.Look(a, x.look == true and key or x.look) else v = a[key] end
+            if v == nil then v = x.none end
             if x[4] == "toggle" then c:SetChecked(v == true) else c:SetValue(v) end
             if c2 then c2:SetValue(x.look and A.Look(a, x.key2) or a[x.key2]) end
             put(e.labels[key], c, e.body, y)
             if s then
-                s:SetValue(A.Look(a, x.color), P.COLOR[a.kind])
+                s:SetValue(A.Look(a, x.color), x.color == "barColor" and P.COLOR[a.kind] or A.Look(a, "textColor"))
                 s:ClearAllPoints()
                 s:SetPoint("LEFT", c, "RIGHT", P.SWATCH_ROOM - P.SWATCH, 0)
             end
             y = y - P.FIELD_ROW
         end
-    end
+    end end
     y = fillSeen(e, a, y)
     e.hint:SetShown(tab == "action")
     if tab == "action" then
@@ -472,13 +642,24 @@ function E.BuildGroup(f, page)
     field("on", L["Eingeschaltet"], W.Toggle(body, function(v) set("off")(not v) end))
     field("name", L["Name"], line(body, P.FIELD_W, set("name"), A.LIM.name))
     local lined = W.Choice(body, P.FIELD_W, set("way"))
-    lined:SetValues({ { "free", L["frei"] }, { "right", L["Reihe nach rechts"] }, { "left", L["Reihe nach links"] }, { "down", L["Spalte nach unten"] }, { "up", L["Spalte nach oben"] } })
+    lined:SetValues({ { "free", L["frei"] }, { "right", L["Reihe nach rechts"] }, { "left", L["Reihe nach links"] }, { "midH", L["Reihe von der Mitte aus"] },
+        { "down", L["Spalte nach unten"] }, { "up", L["Spalte nach oben"] }, { "midV", L["Spalte von der Mitte aus"] } })
     field("way", L["Anordnung"], lined, L["In einer Reihe oder Spalte rücken geladene Auren zusammen; eine, die gerade nur nicht zu sehen ist, behält ihren Platz."])
     field("gap", L["Abstand"], stepper(body, P.FIELD_W, set("gap"), A.LIM.gap))
+    field("wrap", L["Je Zeile"], stepper(body, P.FIELD_W, set("wrap"), A.LIM.wrap), L["Nach so vielen beginnt die nächste Zeile oder Spalte; 0: alles in einer."])
     local x = stepper(body, P.PLACE_W, set("x"), { -A.LIM.place, A.LIM.place })
     e.y = stepper(body, P.PLACE_W, set("y"), { -A.LIM.place, A.LIM.place })
     e.y:SetPoint("LEFT", x, "RIGHT", T.LAYOUT.ITEM_GAP, 0)
     field("x", L["Position"], x, L["Der Platz der ersten Aura, von der Bildschirmmitte nach rechts und nach oben."])
+    local anchor = W.Choice(body, P.FIELD_W, function(v)
+        local id = page.selGroup()
+        if v ~= "frame" then return set("anchor")(v ~= "screen" and v or nil) end
+        S.PickFrame(function(name) if name then A.SetAnchor(id, name, true) else ns.Refresh() end end)
+    end)
+    anchor:SetValues(E.ANCHORS)
+    field("anchor", L["Bezugspunkt"], anchor, E.ANCHOR_TIP)
+    field("scale", L["Größe in %"], stepper(body, P.FIELD_W, set("scale"), A.LIM.scale), L["Macht alle Auren der Gruppe größer oder kleiner."])
+    field("fade", L["Deckkraft"], stepper(body, P.FIELD_W, set("fade"), A.LIM.fade), L["Zusammen mit der Deckkraft jeder Aura."])
     e.hint = W.Text(body, T.FONT.hint, P.LABEL_W + P.FIELD_W, true)
     e.hint:SetJustifyV("TOP")
     e.hint:SetText(L["Solange die Gruppe hier gewählt ist, bewegt Ziehen an einem Muster die ganze Gruppe."])
@@ -505,11 +686,12 @@ function E.FillGroup(e, g)
     e.title:SetText(g.name)
     e.kind:SetText(n == 1 and L["Gruppe, 1 Aura"] or L["Gruppe, %d Auren"]:format(n))
     e.fields.on:SetChecked(not g.off)
-    for _, key in ipairs({ "name", "way", "gap", "x" }) do e.fields[key]:SetValue(g[key]) end
+    for _, key in ipairs({ "name", "way", "gap", "wrap", "x", "scale", "fade" }) do e.fields[key]:SetValue(g[key]) end
+    e.fields.anchor:SetValue(g.anchor or "screen")
     e.y:SetValue(g.y)
     local y, row = 0, g.way ~= "free"
-    for _, key in ipairs({ "on", "name", "way", "gap", "x" }) do
-        local on = row or key ~= "gap" and key ~= "x"
+    for _, key in ipairs({ "on", "name", "way", "gap", "wrap", "x", "anchor", "scale", "fade" }) do
+        local on = row or key ~= "gap" and key ~= "x" and key ~= "wrap" and key ~= "anchor"
         e.labels[key]:SetShown(on)
         e.fields[key]:SetShown(on)
         if on then

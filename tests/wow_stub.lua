@@ -862,6 +862,14 @@ local function region(parent, kind, layer, template)
     end
     f.GetAtlas = function(self) return self.atlas end
     f.SetText = function(self, t) self.text = t end
+    -- the client writes secret values too (STUB.open: a fixture's way to look at one)
+    f.SetFormattedText = function(self, format, ...)
+        local v = { ... }
+        for i = 1, select("#", ...) do v[i] = STUB.open and STUB.open(v[i]) or v[i] end
+        self.text = format:format(unpack(v))
+    end
+    f.SetGradient = function(self, how, from, to) assert((how == "VERTICAL" or how == "HORIZONTAL") and from.r and to.r) self.gradient = { from, to } end
+    f.RemoveMaskTexture = NOOP
     f.GetText = function(self) return self.text end
     f.Show = function(self) self.shown = true end
     f.Hide = function(self) self.shown = false end
@@ -1380,16 +1388,27 @@ STUB.auras = {}
 TEMPLATES.CooldownFrameTemplate = function(f)
     for _, m in ipairs({ "SetHideCountdownNumbers", "SetDrawEdge", "SetDrawBling" }) do f[m] = function() end end
     f.SetReverse = function(self, on) self.reverse = on end
+    f.SetDrawEdge = function(self, on) self.edge = on end
+    f.SetSwipeColor = function(self, r, g, b, a) assert(r and g and b and a) self.swipeColor = { r, g, b, a } end
+    f.SetSwipeTexture = function(self, file, r, g, b, a) assert(r and g and b and a) self.swipeFile, self.swipeColor = file, { r, g, b, a } end
+    f.SetUseCircularEdge = function(self, on) assert(type(on) == "boolean") self.circular = on end
     f.SetCooldownFromDurationObject = function(self, d) self.duration = assert(d, "a duration object") end
 end
 TEMPLATES.DisableUntrustedLayoutScriptsTemplate = function(f) f.layoutScriptsOff = true end
 _G.CustomAuraContainerLayoutDefaults = {}
+local FILTER_WORDS = {}
+for w in ("HELPFUL HARMFUL PLAYER RAID CANCELABLE EXTERNAL_DEFENSIVE CROWD_CONTROL RAID_IN_COMBAT RAID_PLAYER_DISPELLABLE BIG_DEFENSIVE IMPORTANT DISPELLABLE"):gmatch("%S+") do FILTER_WORDS[w] = true end
+local FILTER_KEYS = { includeSpellIDs = "table", excludeSpellIDs = "table", includeDispelTypes = "table", excludeDispelTypes = "table", maxDuration = "number", isBossAura = "boolean",
+    isStealable = "boolean", isFromPlayerOrPlayerPet = "boolean" }
 TEMPLATES.CustomAuraContainerTemplate = function(f, kind)
     assert(kind == "AuraContainer", "CustomAuraContainerTemplate is an AuraContainer")
     f.unit, f.parts = "none", {}
     local function check(filter, options)
-        assert(filter == "HELPFUL" or filter == "HARMFUL" or filter == "HELPFUL|PLAYER" or filter == "HARMFUL|PLAYER", "filter " .. tostring(filter))
+        for word in filter:gmatch("[^|]+") do assert(FILTER_WORDS[word], "filter " .. filter) end
         local ids = options.candidateFilters and options.candidateFilters.includeSpellIDs
+        for k, v in pairs(options.candidateFilters or {}) do assert(FILTER_KEYS[k] == type(v), "candidate filter " .. k) end
+        -- a group may take whatever is there (F-405)
+        if options.many and ids == nil then return nil end
         assert(type(ids) == "table" and next(ids) ~= nil, "includeSpellIDs is a map")
         for id, on in pairs(ids) do assert(type(id) == "number" and on == true, "includeSpellIDs is a map") end
         return ids
@@ -1408,6 +1427,16 @@ TEMPLATES.CustomAuraContainerTemplate = function(f, kind)
         b.anims = {}
         b.AddAuraShownAnimation = function(self, g) assert(not self.anims[g], "added already") self.anims[g] = true end
         b.RemoveAuraShownAnimation = function(self, g) self.anims[g] = nil end
+        b.ClearIcon = function(self) self.Icon = nil end
+        b.SetApplicationBar = function(self, bar, o) assert(bar.kind == "StatusBar" and o.maxApplications and o.minApplications <= o.maxApplications) self.stackBar, self.stackFrom = bar, o.minApplications end
+        b.typed = {}
+        b.AddDispelTypeTexture = function(self, tex, o)
+            assert(type(tex) == "table" and o.style == 3)
+            for _, t in ipairs(self.typed) do assert(t ~= tex, "added already") end
+            self.typed[#self.typed + 1] = tex
+        end
+        b.ClearDispelTypeTextures = function(self) self.typed = {} end
+        b.SetCancelAuraButtons = function(self, s) assert(s == nil or #s > 0, "at least one click token") self.cancel = s end
         if options.initializeFrame then options.initializeFrame(b) end
         for _, m in ipairs({ "SetSize", "SetPoint", "SetAllPoints", "ClearAllPoints", "SetAlpha", "Show", "Hide", "EnableMouse", "CreateTexture" }) do
             local orig = b[m]
@@ -1428,13 +1457,22 @@ TEMPLATES.CustomAuraContainerTemplate = function(f, kind)
     end
     f.AddAuraGroup = function(self, key, filter, options)
         assert(not self.parts[key], "aura group exists")
-        self.parts[key] = { filter = filter, ids = check(filter, options), button = button(options), layout = options.layout }
+        options.many = (options.maxFrameCount or 0) ~= 1
+        assert(options.sortMethod == nil or options.sortMethod >= 0 and options.sortMethod <= 8)
+        self.parts[key] = { filter = filter, ids = check(filter, options), button = button(options), layout = options.layout, many = options.many, want = options.candidateFilters,
+            max = options.maxFrameCount, sort = options.sortMethod, back = options.sortDirection }
         self:UpdateAllAuras()
     end
+    f.SetAuraGroupSortMethod = function(self, key, by, back) self.parts[key].sort, self.parts[key].back = by, back end
+    f.SetAuraGroupMaxFrameCount = function(self, key, n) self.parts[key].max = n self:UpdateAllAuras() end
+    f.SetFlowLayoutAxis = function(self, v) assert(v == 0 or v == 1) self.axis = v end
+    f.SetFlowLayoutAnchorPoint = function(self, v) assert(type(v) == "string") self.corner = v end
+    f.SetFlowLayoutGrowthDirection = function(self, h, v) assert((h == 1 or h == -1) and (v == 1 or v == -1)) self.grow = { h, v } end
+    f.SetFlowLayoutMaximumLineSize = function(self, v) assert(v == nil or type(v) == "number") self.lineSize = v end
     for _, what in ipairs({ "Slot", "Group" }) do
         f["SetAura" .. what .. "FilterString"] = function(self, key, filter) self.parts[key].filter = filter self:UpdateAllAuras() end
         f["SetAura" .. what .. "CandidateFilters"] = function(self, key, c)
-            self.parts[key].ids = check(self.parts[key].filter, { candidateFilters = c })
+            self.parts[key].ids, self.parts[key].want = check(self.parts[key].filter, { candidateFilters = c, many = self.parts[key].many }), c
             self:UpdateAllAuras()
         end
     end
@@ -1459,7 +1497,18 @@ TEMPLATES.CustomAuraContainerTemplate = function(f, kind)
             self.hand.found = STUB.enchants ~= nil and STUB.enchants[self.hand.slot] == true
             self._w = self.hand.found and (self.hand.layout and self.hand.layout.elementWidth or self.hand.button:GetWidth()) or 1
         end
-        for _, p in pairs(self.parts) do
+        for _, p in pairs(self.parts) do if p.many then
+            -- a list: every aura that fits, at most max; by number only what the client lets one ask for
+            local list, harmful = {}, p.filter:find("HARMFUL", 1, true) ~= nil
+            local byNumber = harmful == (STUB.auras[self.unit] ~= nil and STUB.auras[self.unit].enemy == true)
+            for _, a in ipairs(STUB.auras[self.unit] or {}) do
+                local w = p.want or {}
+                local fits = (a.harmful == true) == harmful and (a.mine or not p.filter:find("PLAYER", 1, true)) and (not w.maxDuration or (a.length or math.huge) <= w.maxDuration)
+                    and (not w.isBossAura or a.boss == true) and (not p.ids or byNumber and p.ids[a.id] == true) and not (w.excludeSpellIDs and byNumber and w.excludeSpellIDs[a.id])
+                if fits and #list < (p.max or math.huge) then list[#list + 1] = a end
+            end
+            p.list = list
+        else
             local harmful, own, found = p.filter:find("HARMFUL", 1, true) ~= nil, p.filter:find("PLAYER", 1, true) ~= nil, nil
             for _, a in ipairs(STUB.auras[self.unit] or {}) do
                 if p.ids[a.id] and (a.harmful == true) == harmful and (a.mine or not own) and harmful == (STUB.auras[self.unit].enemy == true) then
@@ -1469,7 +1518,7 @@ TEMPLATES.CustomAuraContainerTemplate = function(f, kind)
             if p.off then found = nil end
             p.found, p.button.shown = found, found ~= nil
             if p.layout then self._w = found and p.layout.elementWidth or 1 end
-        end
+        end end
     end
 end
 TEMPLATES.SecureActionButtonTemplate = function(f, kind)
@@ -1506,6 +1555,8 @@ TEMPLATES.SecureActionButtonTemplate = function(f, kind)
     end
 end
 
+local ANIMATIONS = { Alpha = { "SetFromAlpha", "SetToAlpha" }, Scale = { "SetScaleFrom", "SetScaleTo" }, Translation = { "SetOffset" }, Rotation = { "SetDegrees" },
+    FlipBook = { "SetFlipBookRows", "SetFlipBookColumns", "SetFlipBookFrames" } }
 local frameMethods = { "SetPoint", "SetSize", "SetWidth", "SetHeight", "SetFrameStrata", "SetClampedToScreen", "SetMovable", "EnableMouse",
     "RegisterForDrag", "SetAllPoints", "SetScrollChild", "SetVerticalScroll", "SetMultiLine", "SetMaxLetters", "SetAutoFocus", "SetFontObject",
     "SetCursorPosition", "HighlightText", "SetFocus", "ClearFocus", "EnableMouseWheel", "SetFrameLevel", "SetToplevel", "StartMoving",
@@ -1574,7 +1625,13 @@ function _G.CreateFrame(kind, name, parent, template)
     if kind ~= "GameTooltip" and not f.CreateAnimationGroup then
         f.CreateAnimationGroup = function()
             local g = { SetLooping = function(self, how) self.looping = how end, Play = function(self) self.playing = true end, Stop = function(self) self.playing = false end }
-            g.CreateAnimation = function() return { SetScaleFrom = function() end, SetScaleTo = function() end, SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end } end
+            g.parts = {}
+            g.CreateAnimation = function(self, kind)
+                local a = { kind = kind, SetOrder = function() end, SetTarget = function(me, t) assert(type(t) == "table") me.target = t end, SetDuration = function(me, s) assert(s >= 0) me.length = s end }
+                for _, m in ipairs(ANIMATIONS[kind] or error("no animation " .. tostring(kind))) do a[m] = function(_, v) assert(type(v) == "number", m) end end
+                self.parts[#self.parts + 1] = a
+                return a
+            end
             return g
         end
     end

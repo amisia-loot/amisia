@@ -5,6 +5,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(auras): health, combo points, swing timer and many more displays (F-405)
+
+    New in the module Auras: health and mana, rage or energy of you, your pet, target or focus, also only below so many percent; combo points, swing timer, global cooldown, totems, the state of a spell (usable, lit up, out of range, too little mana) and of you (stealth, mount, aggro, no pet, durability, full bags). A row of auras shows many at once, for example all your debuffs on the target, and closes up in a fight. "Ready made displays" sets up twelve of them with one click.
+
+- feat(auras): far more settings for every display (F-406)
+
+    Own icon or picture, round, turned, mirrored; border gap and opacity, borders in the spell type's colour, three glows with a size and from so many stacks on, lasting movement; bars with a gradient, spark, marks and fill direction; the time as 1:31, with tenths or only at the end; one more free text; a colour for each text. Cooldowns know charges, range and mana colours. New are reading out, the sound channel and a sound for each new stack.
+
+- feat(auras): conditions, anchors, undo (F-407)
+
+    Load by zone, level or a known spell; show only mounted, stealthed, with a target, in a stance or at one boss. Displays can hang on the mouse, the target's nameplate or any frame you click, snap to each other, and groups wrap into lines, grow from the middle and scale as one. "Undo" takes back up to 20 changes, and the look of one aura can be copied to another. Quit WoW fully once after the update, for the module has new files.
+
 ## [v2.179.0](https://github.com/amisia-loot/amisia/releases/tag/v2.179.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.178.0...v2.179.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
