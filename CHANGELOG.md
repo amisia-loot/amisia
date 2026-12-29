@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.178.0](https://github.com/amisia-loot/amisia/releases/tag/v2.178.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.177.0...v2.178.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(characters): clearer pages with pictures to choose what you see (F-398)
 
     The page Characters now shows a few columns at a time: small icons over the list switch between overview, bags and mail, professions and place. A character opens with tiles for its facts and its gear; more icons show its bags and bank as item pictures, professions and cooldowns, mail and raid IDs. New are the hearthstone's place, free bank slots and when a character will be fully rested, and the page Items filters by quality and gear slot.

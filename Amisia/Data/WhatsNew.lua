@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.177.0",
+version="2.178.0",
 versions={
+{"2.178.0",{
+{"F-398","Charaktere übersichtlicher: Symbole wählen den Bereich","Clearer pages with pictures to choose what you see","characters"},
+{"F-399","Post an eigene Charaktere zählt sofort","Mail to your own characters counts at once","characters"},
+{"F-400","Rezept-Tooltip: welcher deiner Charaktere es kennt oder lernen kann","Recipes name your characters","professions"},
+}},
 {"2.177.0",{
 {"F-397","Boss-Fähigkeiten erkennen in Auras","Boss timers follow the boss, and a display of what he is casting","auras"},
 {"F-396","Auras ausgebaut: Gruppen, Laden, mehr Auslöser, freie Texte, Teilen","Groups, load conditions, more triggers, free texts and sharing","auras"},
@@ -24,17 +29,6 @@ versions={
 }},
 {"2.175.2",{
 {"F-390","Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt","The new raid items have their stats","forever"},
-}},
-{"2.175.0",{
-{"F-381","Gildenaufträge: wer es herstellen kann, und Klick im Chat öffnet den Auftrag","Guild orders name who can craft them, and the chat line opens them","professions"},
-{"F-382","Gildenaufträge kommen an, auch wenn der Auftraggeber offline ist","Guild orders reach you while the one who ordered is offline","professions"},
-{"F-384","Offiziere löschen Gildenaufträge","Officers can delete guild orders","professions"},
-{"F-386","SRs: Klassenfilter im Fenster, Suche auf der Seite","A class filter in the SR window and a search on the page Soft-Reserves","all"},
-{"F-388","SR-Fenster: Items sortiert und benannt","The items of the SR window are sorted and say what they are","all"},
-{"F-389","SR-Fenster: eigene Klasse mit einem Klick","One click for your own class in the SR window","all"},
-{"F-387","Set-Marken im SR-Fenster aufklappen","Set tokens in the SR window fold out to their pieces","all"},
-{"F-385","Schnell reservieren und zurücknehmen, auch zu 40","Reserving in an SR round is quick with a full raid too","all"},
-{"F-383","Rezepte aus dem Raid-Trash nennen ihren Raid","25 recipes from the trash of Barrow Deeps and Hyjal Summit name their raid","professions"},
 }},
 },
 }
