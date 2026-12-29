@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.180.0](https://github.com/amisia-loot/amisia/releases/tag/v2.180.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.179.0...v2.180.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(auras): health, combo points, swing timer and many more displays (F-405)
 
     New in the module Auras: health and mana, rage or energy of you, your pet, target or focus, also only below so many percent; combo points, swing timer, global cooldown, totems, the state of a spell (usable, lit up, out of range, too little mana) and of you (stealth, mount, aggro, no pet, durability, full bags). A row of auras shows many at once, for example all your debuffs on the target, and closes up in a fight. "Ready made displays" sets up twelve of them with one click.

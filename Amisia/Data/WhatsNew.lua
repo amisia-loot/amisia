@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.179.0",
+version="2.180.0",
 versions={
+{"2.180.0",{
+{"F-405","Auras: neue Auslöser, Aurenreihen, fertige Anzeigen","Health, combo points, swing timer and many more displays","auras"},
+{"F-406","Auras: viel mehr Einstellungen für Symbol, Balken, Text und Ton","Far more settings for every display","auras"},
+{"F-407","Auras: mehr Ladebedingungen, Bezugspunkte, Einrasten, Rückgängig","Conditions, anchors, undo","auras"},
+}},
 {"2.179.0",{
 {"F-403","Verzauberungs-Tooltip: wer aus der Gilde sie kann","The enchantment tooltip lists who in the guild can do it","gear"},
 {"F-404","Zielfenster als runder Kompass","The target window is a round compass","dungeons"},
@@ -27,9 +32,6 @@ versions={
 {"F-393","Modul Auras: eigene Anzeigen für Zauber","A module for your own auras","auras"},
 {"F-394","Gegenstandsstufe in der Beute der Bosse","The loot of a boss shows each item's level","dungeons"},
 {"F-392","Fähigkeiten der letzten vier Bosse in den Tiefengrabhügeln","Abilities for the last four bosses of the Barrow Deeps","dungeons"},
-}},
-{"2.175.3",{
-{"F-391","Quest-Positionen auf den neuen Karten, Quests der Himmelsgeborenen","Quest givers in Stormwind and Mulgore stand where they stand in Forever","dungeons"},
 }},
 },
 }
