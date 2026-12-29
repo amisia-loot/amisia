@@ -250,5 +250,12 @@ L["voll ausgeruht"] = "fully rested"
 L["voll ausgeruht %s (geschätzt)"] = "fully rested %s (estimate)"
 L["Überblick"] = "Overview"
 L["Post läuft ab"] = "Mail expires"
+L["%d Charaktere"] = "%d characters"
+L["1 Charakter"] = "1 character"
+L["Hemd"] = "Shirt"
+L["Wappenrock##Charaktere"] = "Tabard"
+L["Platz##Charaktere"] = "Slot"
+L["Nichts angelegt."] = "Nothing worn."
+L["Klick auf ein Item: Menü. Umschalt-Klick: Link, Strg-Klick: Anprobe. Klick auf ein Klassensymbol: der Charakter."] = "Click an item: menu. Shift-click: link, Ctrl-click: dressing room. Click a class icon: the character."
 
 end)

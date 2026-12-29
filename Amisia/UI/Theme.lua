@@ -738,6 +738,10 @@ T.CHARS = {
     PLACE_ICONS = { all = "Interface\\Icons\\INV_Misc_GroupLooking", bags = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
         mail = "Interface\\Icons\\INV_Letter_15", worn = "Interface\\Icons\\INV_Chest_Chain_05" },
     ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
+    -- the worn gear as a grid (F-410): a row per slot EQ_H high with its name EQ_LABEL_W wide, a column per character EQ_COL wide
+    -- with the item's icon in its quality's frame and the item level on a dark plate; an empty slot is a dark square
+    EQ_ROWS = 10, EQ_H = 32, EQ_ICON = 28, EQ_COL = 34, EQ_LABEL_W = 96, EQ_HEAD_ICON = 16, EQ_LVL_H = 11,
+    EQ_EMPTY = { 0, 0, 0, 0.45 }, EQ_EDGE = { 0.25, 0.22, 0.18 }, EQ_PLATE = { 0, 0, 0, 0.7 },
     -- raid IDs and cooldowns: the instance INST_W wide
     INST_W = 140, COL_W = 74, LOCK_ROWS = 5, LOCK_H = 30, CD_ROWS = 6, CD_H = 20,
     CD_COLS = { { "who", 6, 160 }, { "what", 172, 190 }, { "when", 368, 216 } },

@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-410 Charaktere: angelegte Ausrüstung aller Charaktere als Raster
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Charaktere > Gegenstände das Symbol "Getragen" wählst, dann siehst du ein Raster: links die Plätze von Kopf bis Wappenrock, je Charakter eine Spalte mit seinem Klassensymbol, in jeder Zelle das Symbol des Items im Rahmen seiner Qualität mit der Itemstufe; ein leerer Platz ist dunkel.
+- Prüfung: Wenn du mit der Maus auf eine Zelle gehst, dann zeigt der Tooltip das Item und den Namen des Charakters; auf dem Klassensymbol stehen Name, Stufe und die durchschnittliche Itemstufe, ein Klick öffnet den Charakter.
+- Prüfung: Wenn du mehr Charaktere hast, als nebeneinander passen, dann blättern die Pfeile rechts neben dem Suchfeld weiter, und oben rechts steht "1 bis 14 von N Charakteren"; ein breiteres Fenster zeigt mehr Spalten.
+- Prüfung: Wenn du dort etwas ins Suchfeld tippst, dann kommt die Liste der getragenen Items zurück; leerst du es, steht wieder das Raster.
+- Notiz: Nutzer im Sprachanruf 2026-12-29 mit einem Bild als Vorbild. Keine neuen gespeicherten Daten: Amisia kennt die angelegten Items jedes Charakters schon und ordnet sie nach ihrer Art den Plätzen zu (trägt jemand nur einen Ring, steht er bei "Finger 1"). Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-409 Ausrüstungsplaner: Itemstufe in jeder Zeile, Vorschläge nach benötigter Stufe ordnen
 - Version: 2.181.0
 - Status: gebaut

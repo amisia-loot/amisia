@@ -1464,6 +1464,10 @@ S.STATES = {
         NS.ShowCharItems("", "Vulo Pala")
         NS.PageFrame("charitems").places.bank:Click()
     end },
+    { page = "charitems", name = "charitems-worn-grid", module = "characters", open = function()
+        NS.ShowCharItems()
+        NS.PageFrame("charitems").places.worn:Click()
+    end },
     { page = "charlocks", name = "charlocks-full", module = "characters", open = function()
         S.characters()
         NS.ShowPage("charlocks")

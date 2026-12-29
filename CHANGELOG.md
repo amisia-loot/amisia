@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(characters): the worn gear of all your characters as a grid (F-410)
+
+    Under Charaktere > Gegenstände the picture "Getragen" now shows a grid: a row per slot from head to tabard, a column per character under its class icon, and in every cell the item's icon in its quality's frame with its item level. The tooltip names the character, a click on the class icon opens it, arrows turn on when more characters wear something than fit, and a wider window shows more. A search text brings the list back.
+
 - fix(gear): enchant squares of weapon, wrist, chest and other slots are back (F-364)
 
     In the gear planner the squares beside a slot went missing where an enchantment exists that nobody can have yet: asking the guild's crafters for it took longer than one frame's share of work, and the slot then stood without its enchantments. The planner and the slot card now show them again, and an error in that calculation is reported instead of hiding the square.
