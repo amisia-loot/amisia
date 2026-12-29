@@ -134,6 +134,25 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du kurz nach dem Login `/reload` machst, dann kommt ein fehlender Raid trotzdem nach, spätestens nach etwa einer halben Stunde mit einem Offizier, der ihn hat.
 - Notiz: DECISIONS D-315, ergänzt F-357. Beide Seiten brauchen diese Version, damit Raids von Raidern ankommen.
 
+### F-414 Charaktere: Taschen, Bank und Post als Symbole nach Art des Items
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Charaktere > Gegenstände "Alle Orte", "Taschen", "Bank" oder "Post" wählst und das Suchfeld leer ist, dann stehen die Items als Symbole da, in Gruppen mit Überschrift ("Handwerkswaren (37)", "Rüstung (12)" ...), in jeder Gruppe die beste Qualität zuerst, mit der Anzahl unten rechts.
+- Prüfung: Wenn du mit der Maus auf ein Symbol gehst, dann nennt der Tooltip das Item und welcher Charakter wie viele davon wo hat; ein Klick öffnet das Menü, Umschalt-Klick verlinkt es.
+- Prüfung: Wenn du oben einen Charakter, "ab blau" oder einen Platz wählst, dann bleiben nur die passenden Symbole stehen.
+- Prüfung: Wenn du etwas ins Suchfeld tippst, dann steht wieder die Liste mit Namen, Anzahl und Besitzern da; leerst du es, kommen die Symbole zurück.
+- Notiz: Nutzer im Sprachanruf 2026-12-29 ("auch irgendwie so 'ne Raster", "besser sortieren und besser anzeigen"). Die Gruppen heißen so, wie das Spiel die Art des Items nennt; ein Item, das nur die Gildenbank hat, ist blasser. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-413 Eigene Notiz als eigenes Fenster, beide Notizfenster nur als Text
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Raid- und Gruppen-Notiz rechts neben "Eigene Notiz" auf "Fenster zeigen" klickst (oder `/amisia notiz eigene` eingibst), dann öffnet sich ein eigenes Fenster nur mit deiner Notiz, und es ändert sich mit, während du schreibst.
+- Prüfung: Wenn die Maus nicht über einem Notizfenster ist, dann steht nur der Text da, ohne Rahmen, Titel und Hintergrund; gehst du mit der Maus darüber, dann erscheinen Rahmen und Knöpfe, und du kannst es verschieben und die Größe ändern.
+- Prüfung: Wenn du ein Fenster mit dem Schloss sperrst, dann bringt die Maus nur noch Schloss und Schließen, und Klicks auf den Text gehen in die Spielwelt.
+- Prüfung: Wenn du beide Fenster verschiebst und `/reload` machst und sie wieder öffnest, dann steht jedes an seiner Stelle.
+- Prüfung: Wenn du in den Einstellungen "Notizfenster: nur der Text" ausschaltest, dann haben beide Fenster wieder Rahmen und Hintergrund.
+- Notiz: DECISIONS D-314 (ändert D-126). Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-410 Charaktere: angelegte Ausrüstung aller Charaktere als Raster
 - Version: 2.181.0
 - Status: gebaut
@@ -2098,7 +2117,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn ein Offizier im Raid unter Raid-Notiz Text mit `{totenkopf} Tank: Name` schreibt und "An Raid senden" klickt, dann sehen die anderen mit Amisia binnen Sekunden die Chatzeile und im Fenster den Totenkopf und den Namen in Klassenfarbe; ihre eigenen Zeilen sind gelb.
-- Prüfung: Wenn du das Fenster verschiebst, die Größe änderst, das Schloss schließt und `/reload` machst, dann steht es an derselben Stelle in derselben Größe, gesperrt, mit derselben Notiz und deiner eigenen Notiz darunter.
+- Prüfung: Wenn du das Fenster verschiebst, die Größe änderst, das Schloss schließt und `/reload` machst, dann steht es an derselben Stelle in derselben Größe, gesperrt, mit derselben Notiz (die eigene Notiz hat seit F-413 ihr eigenes Fenster).
 - Prüfung: Wenn du im Bosskampf `/amisia notiz` eingibst oder im Minimap-Menü "Raid-Notiz" klickst, dann öffnet und schließt sich das Fenster ohne Fehlermeldung und ohne "Aktion blockiert".
 - Prüfung: Wenn du mitten im Abend in den Raid kommst oder `/reload` machst, dann hast du nach spätestens etwa einer Minute die aktuelle Notiz.
 - Prüfung: Wenn ein Raider ohne Offiziersrang, der weder Raidleiter noch Assistent ist, die Seite öffnet, dann kann er die Raid-Notiz nicht senden; ein Assistent kann es.

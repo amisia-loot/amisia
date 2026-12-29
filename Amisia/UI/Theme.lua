@@ -554,7 +554,7 @@ T.DMAPWIN = { W = 360, H = 330, MIN_W = 290, MIN_H = 220, MAX_W = 1000, MAX_H = 
     PAD = 12, TOP = 28, FOOT_Y = 8, GRIP_ROOM = 8 }
 
 -- The window "Raid-Notiz" (F-196, F-198, D-166)
-T.RAIDNOTE = { W = 300, H = 220, EDGE_X = 220, MIN_W = 180, MIN_H = 90, MAX_W = 900, MAX_H = 800, GRIP = 16,
+T.RAIDNOTE = { W = 300, H = 220, OWN_WIN_H = 120, OWN_WIN_GAP = 10, HOVER = 0.1, EDGE_X = 220, MIN_W = 180, MIN_H = 90, MAX_W = 900, MAX_H = 800, GRIP = 16,
     TOP = 24, FROM_H = 16, PAD = 10, BAR = 10, LOCK = 16, LOCK_GAP = 2, LINK_W = 90,
     EDIT_H = 174, OWN_H = 64, GAP = 6, SET_W = 150, NAME_W = 120, COUNT_W = 140, MARK = 20, MARK_GAP = 4 }
 
@@ -739,6 +739,8 @@ T.CHARS = {
     PLACE_ICONS = { all = "Interface\\Icons\\INV_Misc_GroupLooking", bags = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
         mail = "Interface\\Icons\\INV_Letter_15", worn = "Interface\\Icons\\INV_Chest_Chain_05" },
     ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
+    -- bags, bank, mail and all places as icons by the items' kind (F-414): rows of GRID wide icons as in a character's details, at least BAG_ROWS
+    BAG_ROWS = 8, BAG_DIM = 0.45, BAG_K = 10000,
     -- the worn gear as a grid (F-410): a row per slot EQ_H high with its name EQ_LABEL_W wide, a column per character EQ_COL wide
     -- with the item's icon in its quality's frame and the item level on a dark plate; an empty slot is a dark square
     EQ_ROWS = 10, EQ_H = 32, EQ_ICON = 28, EQ_COL = 34, EQ_LABEL_W = 96, EQ_HEAD_ICON = 16, EQ_LVL_H = 11,

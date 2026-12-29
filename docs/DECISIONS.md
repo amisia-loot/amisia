@@ -8412,6 +8412,16 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Folge:** Wer die Wahl bisher mit einem Klick traf, muss umlernen; der Hinweis im Chat sagt es einmal je Sitzung.
 **Durchgesetzt durch:** `tests/test_gear_planner.lua`, `tests/test_goals_picks.lua`, `tests/test_goals_catalog.lua`, `tests/test_planner_class.lua`, `tests/test_gear_nosource.lua`.
 
+## D-314 Eigene Notiz in ihrem eigenen Fenster, Notizfenster zeigen nur ihren Text
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-413; Nutzer mit einem Bild der Seite und des Fensters: "Können wir hier die eigene Notiz als eigenes Fenster machen und das auch komplett den Rahmen also durchsichtig machen, nur den Text auch bei beiden Fenstern hinstellen.") Ändert D-126 und D-138: Die eigene Notiz, im Dungeon die Notiz zu ihm, steht nicht mehr unter der Raid- oder Gruppen-Notiz, sondern im Fenster "Eigene Notiz" mit eigener Stelle, Größe und eigenem Schloss (`settings.ownNoteWindow`).
+- **Nur der Text** (`raidnote.bare`, an): kein Rahmen, kein Grund, kein Titel, keine Absenderzeile; die Schrift bekommt dafür einen Umriss. Mit der Maus darüber erscheint das ganze Fenster an derselben Stelle, der Text verrutscht nicht. Gesperrt bringt die Maus nur Schloss und Schließen.
+- **Öffnen:** Öffnet sich das Fenster einer neuen Notiz von selbst, kommt das eigene mit, wenn es einen Text hat; wer es schließt, behält es zu, solange das andere offen ist. Beim Betreten eines Dungeons öffnet sich jedes der beiden, das etwas zu diesem Dungeon zeigt.
+**Grund:** Im Kampf soll die Notiz wie ein Teil des Bildschirms stehen, nicht wie ein Fenster.
+**Folge:** Ein nicht gesperrtes Fenster fängt Klicks auch dort ab, wo man nur Text sieht; das Schloss hebt das auf.
+**Durchgesetzt durch:** `tests/test_raidnote.lua`, `tests/test_dungeon_notes.lua`.
+
 ## D-315 Jeder Raider mit Amisia liefert seinen Raid; die Aufnahme eines Offiziers geht vor
 
 **Datum:** 2026-12-29

@@ -78,13 +78,39 @@ assert(RN.Send("x") == nil)
 assert(RN.CanEdit() == false, "a raider outside a raid does not write it")
 
 -- the window: shown, the note and the own note, place and size kept, the lock
+_G.GameFontHighlight = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 12, "" end }
 RN.Window.Show()
 local F = _G.AmisiaRaidNote
 assert(F and F:IsShown(), "the window")
-assert(has(F.note.fs:GetText(), "Keine Raid-Notiz") and has(F.note.fs:GetText(), "Meine Zeile"), F.note.fs:GetText())
+assert(has(F.note.fs:GetText(), "Keine Raid-Notiz") and not has(F.note.fs:GetText(), "Meine Zeile"), F.note.fs:GetText())
+-- F-413: the text alone until the mouse is over it, then the frame and the buttons
+local function mouse(f, over)
+    f.IsMouseOver = function() return over end
+    f.scripts.OnUpdate(f, 1)
+end
+local function frame(f) return f.ground:IsShown() and f.edges[1]:IsShown() and f.TitleContainer:IsShown() and f.from:IsShown() end
+local function nothing(f)
+    for _, k in ipairs({ "ground", "TitleContainer", "from", "settings", "grip", "lock", "CloseButton" }) do
+        if f[k]:IsShown() then return false, k end
+    end
+    return not f.edges[1]:IsShown() and not f.edges[4]:IsShown(), "edges"
+end
+assert(nothing(F))
+assert(F.note.fs.fontFlags == "OUTLINE", "outlined: " .. tostring(F.note.fs.fontFile) .. " " .. tostring(F.note.fs.fontFlags))
+mouse(F, true)
+assert(frame(F) and F.grip:IsShown() and F.settings:IsShown() and F.lock:IsShown() and F.CloseButton:IsShown(), "the frame with the mouse")
+-- sizing goes on when the mouse runs ahead of the corner
+F.grip.scripts.OnMouseDown(F.grip, "LeftButton")
+mouse(F, false)
+assert(F.grip:IsShown() and F.grip.scripts.OnUpdate, "still sizing")
+F.grip.scripts.OnMouseUp(F.grip)
+mouse(F, true)
 F.lock:Click()
 assert(AmisiaDB.settings.raidNoteWindow.locked == true and F.mouseEnabled == false, "locked: clicks go through")
-assert(not F.grip:IsShown())
+assert(not F.grip:IsShown() and not F.ground:IsShown() and F.lock:IsShown() and F.CloseButton:IsShown(), "locked: only lock and close")
+mouse(F, false)
+assert(nothing(F), "locked and away")
+mouse(F, true)
 F.lock:Click()
 assert(AmisiaDB.settings.raidNoteWindow.locked == nil and F.mouseEnabled == true)
 AmisiaDB.settings.raidNoteWindow.w, AmisiaDB.settings.raidNoteWindow.h = 5000, 5
@@ -101,6 +127,38 @@ STUB.combat = false
 SlashCmdList.AMISIA("notiz")
 assert(not F:IsShown(), "/amisia notiz closes it")
 
+-- the own note's window (F-413): its own place, live while writing, the switch brings the frames back
+SlashCmdList.AMISIA("notiz eigene")
+local O = _G.AmisiaOwnNote
+assert(O and O:IsShown() and not F:IsShown() and has(O.note.fs:GetText(), "Meine Zeile") and nothing(O), "the own window")
+RN.SetOwn("Neu {stern}")
+assert(has(O.note.fs:GetText(), "UI-RaidTargetingIcon_1"), O.note.fs:GetText())
+RN.SetOwn("")
+assert(has(O.note.fs:GetText(), "Keine eigene Notiz") and not RN.OwnWindow.HasText())
+RN.SetOwn("Meine Zeile")
+mouse(O, true)
+O.lock:Click()
+assert(AmisiaDB.settings.ownNoteWindow.locked and not (AmisiaDB.settings.raidNoteWindow or {}).locked, "each its own lock")
+NS.ResetRaidNotePosition()
+assert(not (AmisiaDB.settings.ownNoteWindow or {}).locked, "reset takes both")
+mouse(O, false)
+NS.Set("raidnote.bare", false)
+assert(frame(O) and O.lock:IsShown() and O.scripts.OnUpdate == nil and O.note.fs.fontFlags ~= "OUTLINE", "with the frame")
+NS.Set("raidnote.bare", true)
+assert(nothing(O))
+-- a new note opens both, in a fight after it; closed alone, the own one stays closed
+RN.OwnWindow.Hide()
+STUB.combat = true
+RN.ShowSoon()
+assert(not F:IsShown() and not O:IsShown(), "held in the fight")
+STUB.combat = false
+STUB.fire("PLAYER_REGEN_ENABLED")
+assert(F:IsShown() and O:IsShown(), "both after the fight")
+RN.OwnWindow.Hide()
+RN.ShowSoon()
+assert(not O:IsShown(), "stays closed beside an open note")
+RN.Window.Hide()
+
 -- a received note with codes shows them as text in the page's field
 AmisiaDB.raidNote.cur = { id = NS.ServerTime(), at = NS.ServerTime(), by = "Vulo", text = "|cffff0000rot|r", h = NS.Checksum("|cffff0000rot|r") }
 -- the page: everyone sees it; without the right the field is read only and there is no send button
@@ -108,6 +166,9 @@ NS.ShowPage("raidnote")
 local p = NS.PageFrame("raidnote")
 assert(p and p:IsShown() and not p.send:IsShown() and p.readOnly, "read only")
 assert(has(p.own.box:GetText(), "Meine Zeile"))
+p.ownShow:Click()
+assert(_G.AmisiaOwnNote:IsShown(), "the page opens the own window")
+p.ownShow:Click()
 assert(p.note.box:GetText() == "||cffff0000rot||r", p.note.box:GetText())
 -- read only shows: grey, no cursor (a click does not focus it)
 assert(p.note.locked and p.note.box.mouseEnabled == false, "locked")
@@ -150,6 +211,6 @@ assert(p.readOnly and p.note.locked, "locked again")
 -- the settings section and the minimap menu entry
 local all = ""
 for _, e in ipairs(NS.MinimapMenuEntries()) do all = all .. e[1] .. "|" end
-assert(has(all, "Raid-Notiz"), all)
+assert(has(all, "Raid-Notiz") and has(all, "Eigene Notiz"), all)
 assert(NS.SettingItem("raidnote.autoShow") and NS.Get("raidnote.font") == 12)
 print("raid note ok")

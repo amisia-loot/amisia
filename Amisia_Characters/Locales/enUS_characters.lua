@@ -256,6 +256,8 @@ L["Hemd"] = "Shirt"
 L["Wappenrock##Charaktere"] = "Tabard"
 L["Platz##Charaktere"] = "Slot"
 L["Nichts angelegt."] = "Nothing worn."
+L["Sonstiges##Charaktere"] = "Other"
+L["Klick: Menü. Umschalt-Klick: Link, Strg-Klick: Anprobe. Ein Suchtext zeigt die Liste mit Namen und Besitzern."] = "Click: menu. Shift-click: link, Ctrl-click: dressing room. A search text shows the list with names and owners."
 L["Klick auf ein Item: Menü. Umschalt-Klick: Link, Strg-Klick: Anprobe. Klick auf ein Klassensymbol: der Charakter."] = "Click an item: menu. Shift-click: link, Ctrl-click: dressing room. Click a class icon: the character."
 
 end)
