@@ -116,6 +116,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-420 Auktionshaus: Kaufmenge einstellen, Levelfenster auch ohne Tour und ohne Berufsfenster
+- Version: 2.182.0
+- Status: gebaut
+- Prüfung: Wenn im Levelfenster am Auktionshaus "64x Gromsblut für ... kaufen" steht, dann steht darüber "Menge" mit einem Feld; tippst du 30 ein oder klickst auf die Pfeile, dann nennt der Knopf gleich "30x Gromsblut" mit dem neuen Preis.
+- Prüfung: Wenn du dann auf den Knopf klickst, dann kauft Amisia genau 30, der Knopf nennt danach das nächste Material, und Gromsblut steht mit 34 Stück weiter auf der Liste und kommt zuletzt wieder dran.
+- Prüfung: Wenn du unter Einstellungen > Berufe "Levelfenster auch am Auktionshaus" einschaltest und das Auktionshaus öffnest, ohne Berufsfenster und ohne Tour, dann kommt das Levelfenster mit "Das fehlt dir noch", den Materialien und "Preise holen"; schließt du das Auktionshaus, geht es wieder weg.
+- Prüfung: Wenn du zwei Berufe unter dem Höchstrang hast, denen etwas aus dem Auktionshaus fehlt, dann wechselt "Anderer Beruf" zwischen ihnen.
+- Prüfung: Wenn du das Fenster dort mit dem X schließt, dann bleibt es bis zum nächsten Öffnen des Auktionshauses weg.
+- Notiz: DECISIONS D-318 (ergänzt D-312). Mehr als fehlt, lässt sich nicht einstellen. Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-418 Levelfenster: Umschalt-Klick auf ein Material sucht und kauft es im Auktionshaus
 - Version: 2.182.0
 - Status: gebaut

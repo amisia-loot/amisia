@@ -6,6 +6,8 @@
 -- What was bought the tour hears by itself (Gear/ProfTour.lua). Nothing is saved, nothing is sent. Event AH_BUY: the button's state changed.
 -- F-418: the same for one material by itself, with a tour or without: Shift-click on a material's row of the levelling window at the open auction house
 -- shows it in the client's list and reads its offers, the next Shift-click buys the amount the row lacks at the price it named (B.ItemState, B.ItemClick).
+-- F-420: fewer than what is missing, as the player set it for this purchase (B.Want); and the same stop without a tour, for the profession the levelling
+-- window shows at the auction house (TR.Auction).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -23,6 +25,8 @@ local open = false    -- the auction house is open
 local offers = {}     -- this visit: [item] = { rows = { { price, pieces }, ... } } cheapest first, or { auction = id, price = buyout }, without the player's own
 local fair = {}       -- this visit: [item] = the lowest price of the middle piece seen: what is left after a purchase does not become "the usual price"
 local settling = {}   -- [item] = the tour's look a purchase was made at: not offered again before the tour counted it
+local want = {}       -- [item] = fewer pieces than are missing, set by the player for the next purchase of it (F-420)
+local partly = {}     -- this visit: [item] = bought with such an amount: its rest is offered after everything else
 local pending         -- the running purchase: { item, n, total, single (its auction), state = "quote" | "buying", serial }
 local word            -- what the last try came to, said in the window until the next click
 local full            -- the skill line whose whole way was asked for at this visit
@@ -38,17 +42,19 @@ local function num(v) return tonumber(ns.Plain(v)) end
 local function changed() ns.Fire("AH_BUY") end
 local function itemName(item) return ns.ItemName and ns.ItemName(item) or tostring(item) end
 
--- The tour's stop at the auction house while it is open, nil otherwise or with the prices switched off.
+-- The stop at the auction house while it is open, of the tour or of the visit without one, its skill line and the look it is from; nil otherwise or with the
+-- prices switched off.
 local function stop()
-    local s = open and A.On() and TR.Active() and TR.Current() or nil
-    return s and s.kind == "auction" and s or nil
+    if not open or not A.On() then return nil end
+    return TR.Auction()
 end
 
 -- A material or recipe item of a profession: only their offers are kept.
 local function ours(item) return #Pr.UsedIn(item) > 0 or R.Tradable(item) end
 
--- What n pieces cost from the cheapest offers, and how many of them there are: pieces, copper.
-local function pick(item, n, limit)
+-- What n pieces cost from the cheapest offers, and how many of them there are: pieces, copper. part: only so many of the n; what is far too dear is still
+-- told by the whole amount (a bait of one cheap piece would make every other offer look dear).
+local function pick(item, n, limit, part)
     local o = offers[item]
     if not o then return 0, 0 end
     if o.auction then
@@ -67,6 +73,7 @@ local function pick(item, n, limit)
     mid = mid or (o.rows[#o.rows] and o.rows[#o.rows][1])
     if not mid then return 0, 0 end
     fair[item] = math.min(fair[item] or mid, mid)
+    n = math.min(n, part or n)
     local got, sum = 0, 0
     for _, r in ipairs(o.rows) do
         if r[1] > fair[item] * B.DEAR then break end
@@ -77,32 +84,56 @@ local function pick(item, n, limit)
     return got, sum
 end
 
--- The window's part for the stop s (Gear/ProfTour.lua TR.State): { action = { kind = "ahread" | "ahbuy", busy, text, item, n, total }, more = { [item] = the
--- grey line under a material }, note }; nil while the auction house is closed.
+-- The amount the next purchase takes of the n missing: pieces, copper, the price of a single thing that is too dear, how many it could be at most.
+local function take(item, n, limit)
+    local got, total, dear = pick(item, n, limit)
+    if want[item] and want[item] < got then
+        local fewer, sum = pick(item, n, limit, want[item])
+        return fewer, sum, nil, got
+    end
+    return got, total, dear, got
+end
+
+-- Sets how many pieces of a material the next purchase takes (F-420): 1 .. what is missing and on offer; that or nil takes all again. The amount goes with
+-- the purchase and with the auction house.
+function B.Want(item, n, max)
+    item, n = tonumber(item), tonumber(n)
+    if not open or not item or (pending and pending.item == item) then return end
+    n = n and math.max(1, math.floor(n)) or nil
+    if n and max and n >= max then n = nil end
+    if want[item] == n then return end
+    want[item] = n
+    changed()
+end
+
+-- The window's part for the stop s (Gear/ProfTour.lua TR.State): { action = { kind = "ahread" | "ahbuy", busy, text, item, n, total, max = the most n can
+-- be }, more = { [item] = the grey line under a material }, note }; nil while the auction house is closed.
 function B.State(s)
-    if not s or s ~= stop() then return nil end
-    local plan = TR.Plan()
+    local now, skill, plan = stop()
+    if not s or s ~= now then return nil end
     for item, at in pairs(settling) do if at ~= plan then settling[item] = nil end end
     local out = { more = {}, unread = {} }
-    local offer, lacking = nil, {}
+    local offer, rest, lacking = nil, nil, {}
     for _, x in ipairs(s.items) do
         if settling[x.item] then
             out.more[x.item] = L["gekauft"]
         elseif not offers[x.item] then
             out.unread[#out.unread + 1] = x
         else
-            local n, total, dear = pick(x.item, x.missing, x.recipe and x.price or nil)
+            local n, total, dear, max = take(x.item, x.missing, x.recipe and x.price or nil)
             if dear then
                 out.more[x.item] = L["kostet jetzt %s: das kaufst du selbst, wenn du willst"]:format(Pr.Money(dear))
             elseif n <= 0 then
                 out.more[x.item] = L["nicht im Angebot"]
                 lacking[#lacking + 1] = itemName(x.item)
             else
-                out.more[x.item] = n < x.missing and L["nur %d im Angebot, zusammen %s"]:format(n, Pr.Money(total)) or L["zusammen %s"]:format(Pr.Money(total))
-                offer = offer or { kind = "ahbuy", item = x.item, n = n, total = total, auction = offers[x.item].auction }
+                out.more[x.item] = B._line(n, total, max, x.missing)
+                local o = { kind = "ahbuy", item = x.item, n = n, total = total, max = max, auction = offers[x.item].auction }
+                if partly[x.item] then rest = rest or o else offer = offer or o end
             end
         end
     end
+    offer = offer or rest
     local notes = {}
     if word then notes[1] = word end
     if pending then
@@ -117,12 +148,12 @@ function B.State(s)
     else
         out.action = { kind = "ahread", text = L["Preise holen"] }
         if #out.unread == 0 and #lacking > 0 then
-            notes[#notes + 1] = L["Nicht im Angebot: %s. \"Überspringen\" geht ohne das weiter."]:format(table.concat(lacking, ", "))
+            notes[#notes + 1] = (TR.Active() and L["Nicht im Angebot: %s. \"Überspringen\" geht ohne das weiter."] or L["Nicht im Angebot: %s."]):format(table.concat(lacking, ", "))
         end
     end
     -- the whole way was asked for: with the new prices another one may be cheaper; the plan never changes by itself (D-277)
     local done = A.Result()
-    local save = done and done.skill == TR.Active() and not done.failed and R.Saving(done.skill) or nil
+    local save = done and done.skill == skill and not done.failed and R.Saving(done.skill) or nil
     if save then notes[#notes + 1] = L["Neu gerechnet wäre der Weg %s billiger: Berufe > Leveln, \"Neu rechnen\"."]:format(Pr.Money(save)) end
     out.note = #notes > 0 and table.concat(notes, " ") or nil
     return out
@@ -137,10 +168,9 @@ end
 -- "Preise holen", with the player's click: the first time of a visit everything the profession's way could use (so the window can say whether the way is
 -- still the cheapest), then the offers of what the stop still lacks; later only those.
 function B.Read()
-    local s = stop()
+    local s, skill = stop()
     if not s or A.Busy() or pending then return false end
     word = nil
-    local skill = TR.Active()
     if full ~= skill and A.FetchProf(skill) then
         full, chain = skill, true
         changed()
@@ -212,7 +242,8 @@ local function done()
     local mine = pending
     if not mine or mine.state ~= "buying" then return end
     pending, offers[mine.item] = nil, nil
-    settling[mine.item] = TR.Plan()
+    if want[mine.item] then want[mine.item], partly[mine.item] = nil, true end
+    settling[mine.item] = select(3, TR.Auction())
     ns.msg((TR.Active() and L["Einkaufstour: %s für %s gekauft."] or L["Gekauft: %s für %s."]):format(mine.n .. "x " .. itemName(mine.item), Pr.Money(mine.paid or mine.total)))
     TR.Soon()
     changed()
@@ -293,12 +324,20 @@ end)
 ns.Listen("PROF_TOUR", function() if pending and pending.tour and pending.state == "quote" and not stop() then drop(nil) end end)
 ns.OnEvent("AUCTION_HOUSE_SHOW", function()
     open, offers, fair, settling, pending, word, full, chain = true, {}, {}, {}, nil, nil, nil, false
+    want, partly = {}, {}
 end)
 ns.OnEvent("AUCTION_HOUSE_CLOSED", function()
     if pending and pending.state == "quote" then pcall(api("CancelCommoditiesPurchase")) end
     open, offers, fair, settling, pending, word, full, chain = false, {}, {}, {}, nil, nil, nil, false
+    want, partly = {}, {}
     changed()
 end)
+
+-- The grey line under a material: what the purchase of n pieces costs, of max on offer and missing ones needed.
+function B._line(n, total, max, missing)
+    if n < max then return L["davon %d für %s"]:format(n, Pr.Money(total)) end
+    return n < missing and L["nur %d im Angebot, zusammen %s"]:format(n, Pr.Money(total)) or L["zusammen %s"]:format(Pr.Money(total))
+end
 
 -- One material by itself (F-418): what the levelling window's row says and does for item, of which n pieces are missing. nil while the auction house is
 -- closed, the prices are switched off or nothing is missing. { more (the row's grey line), tip (the tooltip's), buy = { item, n, total, auction }, busy }.
@@ -309,9 +348,9 @@ function B.ItemState(item, n)
     if not offers[item] then
         return { tip = L["Umschalt-Klick: im Auktionshaus suchen und den Preis für %d Stück holen."]:format(n), busy = pending ~= nil or A.Busy() }
     end
-    local got, total = pick(item, n)
+    local got, total, _, max = take(item, n)
     if got <= 0 then return { more = L["nicht im Angebot"], tip = L["Gerade nicht im Angebot. Umschalt-Klick: noch einmal suchen."], busy = pending ~= nil or A.Busy() } end
-    return { more = got < n and L["nur %d im Angebot, zusammen %s"]:format(got, Pr.Money(total)) or L["zusammen %s"]:format(Pr.Money(total)),
+    return { more = B._line(got, total, max, n),
         tip = L["Umschalt-Klick: %d Stück für %s kaufen. Wird es bis zum Kauf teurer, kauft Amisia nicht."]:format(got, Pr.Money(total)),
         buy = { item = item, n = got, total = total, auction = offers[item].auction }, busy = pending ~= nil or A.Busy() }
 end

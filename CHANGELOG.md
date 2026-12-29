@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(professions): choose how many to buy at the auction house, and the levelling window comes there without a tour (F-420)
+
+    Above the button "Buy 64x ..." stands a field with the amount: type a number, use the arrows (steps of ten with Shift) or the mouse wheel. The button names the new amount and its price at once and buys exactly that; the rest stays on the list and comes up again after the other materials. New setting "Levelling window at the auction house too" (Settings > Professions, off by default): open the auction house and the window shows what your profession still lacks from there, with prices and the button to buy, without the profession window and without a shopping tour. With several professions to level a link goes to the next one.
+
 - feat(professions): Shift-click a material in the levelling window to search and buy it at the auction house (F-418)
 
     With the auction house open, Shift-click a missing material in the levelling window: it appears in the game's own list and Amisia reads what the missing amount costs, shown under the material. The next Shift-click buys exactly that amount at that price; if it got dearer meanwhile, nothing is bought. The row's tooltip says so, a plain click still opens "Woher?". It works with a shopping tour and without one.

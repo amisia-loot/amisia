@@ -861,6 +861,20 @@ L["Klick: Wegpunkt. Das ist der nächste Lehrer, der diese Stufe beibringt; nich
 L["Klick: Wegpunkt. Nicht jeder Lehrer bringt jede Stufe bei."] = "Click: waypoint. Not every trainer teaches every tier."
 L["Ob dieser Lehrer es beibringt, sagen die Daten nicht."] = "The data does not say whether this trainer teaches it."
 
+-- F-420: how many to buy, and the levelling window at the auction house without a tour
+L["Anderer Beruf"] = "Other profession"
+L["Das fehlt dir noch"] = "What you still lack"
+L["Levelfenster auch am Auktionshaus"] = "Levelling window at the auction house too"
+L["Menge"] = "Amount"
+L["Nicht im Angebot: %s."] = "Not on offer: %s."
+L["So viele Stück kauft der nächste Klick. Tipp eine Zahl ein, nimm die Pfeile (mit Umschalt in Zehnerschritten) oder das Mausrad. Der Rest bleibt auf der Liste und kommt nach den anderen Materialien wieder dran."] = "The next click buys this many. Type a number, use the arrows (steps of ten with Shift) or the mouse wheel. The rest stays on the list and comes up again after the other materials."
+L["Zeigt, was dir für deinen nächsten Beruf aus dem Auktionshaus fehlt."] = "Shows what your next profession lacks from the auction house."
+L["davon %d für %s"] = "%d of them for %s"
+L["für den ganzen Weg"] = "for the whole way"
+L["für den nächsten Schritt"] = "for the next step"
+L["von %d"] = "of %d"
+L["Öffnest du das Auktionshaus, zeigt das Levelfenster von selbst, was deinem Beruf von dort noch fehlt, mit Preisen und Knopf zum Kaufen. Dafür brauchst du weder das Berufsfenster noch eine Einkaufstour."] = "When you open the auction house, the levelling window shows by itself what your profession still lacks from there, with prices and a button to buy. You need neither the profession window nor a shopping tour for it."
+
 -- F-418: one material by itself, Shift-click on its row at the open auction house
 L["Am offenen Auktionshaus: Umschalt-Klick holt den Preis, der nächste kauft das Fehlende."] = "At the open auction house: Shift-click gets the price, the next one buys what is missing."
 L["Gekauft: %s für %s."] = "Bought %s for %s."

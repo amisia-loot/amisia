@@ -8477,3 +8477,15 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Wer bei welchem Platz schon versorgt ist, war nirgends auf einen Blick zu sehen.
 **Folge:** Gibt ein Gewinner sein Item ohne Änderung der Vergabe weiter, steht es bei ihm.
 **Durchgesetzt durch:** `tests/test_loot_grid.lua`.
+
+## D-318 Auktionshaus: die Menge stellt der Spieler ein; das Levelfenster kommt dort auch ohne Tour, wenn man es einschaltet
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-420; Nutzer mit einem Bild des Levelfensters am Halt "Auktionshaus": "Können wir auch einstellen, dass wir weniger kaufen und können wir das Fenster auch anzeigen, wenn wir nur das AHA öffnen, ohne das Berufsfenster?") Ergänzt D-312.
+- **Menge:** ein Feld über dem Knopf, von 1 bis zu dem, was fehlt und im Angebot ist. Was getippt ist, gilt sofort; der Knopf nennt Menge und Preis, bevor man klickt, und kauft nur, was er nannte. Die Menge gilt für den nächsten Kauf dieses Materials, nicht für den Weg.
+- **Der Rest** bleibt auf der Liste und wird erst nach allen anderen Materialien wieder angeboten: wer weniger nimmt, will das nächste Material kaufen und nicht gleich noch einmal dasselbe.
+- **Was zu teuer ist,** misst sich weiter an der ganzen fehlenden Menge, nicht an der eingestellten: sonst machte ein einzelnes billiges Lockangebot alle anderen "zu teuer".
+- **Ohne Tour:** neue Einstellung `prof.ahLevel` "Levelfenster auch am Auktionshaus", aus (Fenster, die von selbst aufgehen, schaltet man ein, D-287). Das Fenster zeigt denselben Halt, den eine Tour hätte (`TR.Work`), für den zuletzt gezeigten Beruf unter dem Höchstrang, dem dort etwas fehlt; der Pfeil bleibt, wo er ist, gespeichert wird nichts. Eine laufende Tour und das offene Berufsfenster gehen vor.
+**Grund:** Wer nur einen Teil kaufen wollte, musste es von Hand tun, und wer nur am Auktionshaus stand, sah nichts von seiner Einkaufsliste.
+**Folge:** Gekauft wird jetzt auch ohne gestartete Tour mit dem Knopf, weiter nur auf Klick (ändert "einer gestarteten Tour" in D-312). Bisher nur gegen den nachgebauten Client geprüft.
+**Durchgesetzt durch:** `tests/test_ah_amount.lua`, `tests/test_ah_buy.lua`.

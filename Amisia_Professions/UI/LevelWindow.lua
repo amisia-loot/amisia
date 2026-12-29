@@ -3,6 +3,8 @@
 -- that has a way and stands below its top (prof.levelWindow). It reads only the client window's edge: no hook, no button in it. A plain frame.
 -- Its button crafts the step (F-379, D-289): one click, one series of LS.Crafts pieces. The client takes a new series only from a click, but from any: once the
 -- button was clicked, the next left click into the world goes on with the next step (going), until one moves, fights, or there is nothing to craft.
+-- At the auction house it also comes without a tour and without the client's profession window (F-420, prof.ahLevel, off by default): what a profession still
+-- lacks from there (TR.VisitState). Over the button that buys stands the amount, to buy fewer than are missing.
 -- Place and folded in settings.levelWindow ({ point, x, y, folded }); without a place it stands right of the profession window's outer tabs.
 local ADDON, ns = ...
 ns.Load(function()
@@ -18,7 +20,9 @@ local F
 local open = false          -- an own trade skill is open (TRADE_SKILL_SHOW .. _CLOSE)
 local since = 0             -- when it opened
 local closed = false        -- the player closed the window by its x: it stays away until the profession window opens anew
+local away = false          -- the same for this visit to the auction house (F-420)
 local shown                 -- the skill line on show
+local showing               -- what of it: "tour", "craft" or "auction" (wanted)
 local state                 -- what LS.State said of it
 local nameMissing = false
 local began = {}            -- skill -> the recipe one crafts from its intermediate already (LS.State's main)
@@ -67,6 +71,12 @@ local function place()
     if f then
         local own, its = F:GetEffectiveScale() or 1, f:GetEffectiveScale() or 1
         W.PlaceWindow(F, windowState(), "TOPLEFT", f, "TOPRIGHT", tabsRoom(f) * its / (own > 0 and own or 1) + S.GAP, 0)
+        return
+    end
+    local ah = _G.AuctionHouseFrame
+    if type(ah) == "table" and ah.IsShown and ah:IsShown() then
+        -- right of "Fehlt dir noch", where that is switched on
+        W.PlaceWindow(F, windowState(), "TOPLEFT", ah, "TOPRIGHT", S.GAP + (ns.Get("prof.ahWindow") == true and T.AUCTION.W + S.GAP or 0), 0)
     else
         W.PlaceWindow(F, windowState(), "CENTER", UIParent, "CENTER", S.FAR_X, 0)
     end
@@ -173,6 +183,7 @@ local function run(a)
     elseif a.kind == "ahread" then
         ns.AhBuy.Read()
     elseif a.kind == "ahbuy" then
+        F.amount.step.edit:ClearFocus()   -- a click elsewhere leaves no box: the number typed counts, the keys are the player's again
         ns.AhBuy.Buy(a)
     elseif a.kind == "vendor" then
         AmisiaDB.settings.professions = type(AmisiaDB.settings.professions) == "table" and AmisiaDB.settings.professions or {}
@@ -265,9 +276,51 @@ local function setFolded(on)
 end
 
 local function byHand()
+    away = true
     if ns.ProfTour.Active() then return ns.ProfTour.Stop() end
-    closed = true
+    if showing ~= "auction" then closed = true end   -- the profession window, opened later, brings it again
     if shown then Route.Mark(shown, "window", false) end
+end
+
+-- The amount to buy (F-420): "Menge  < 64 >  von 64". What is typed counts at once, so the button names it before it is clicked; Escape takes it back.
+local function amountRow(inner)
+    local m = CreateFrame("Frame", nil, F)
+    m:SetSize(inner, T.FIELD_H)
+    m.label = W.Text(m, T.FONT.text)
+    m.label:SetPoint("LEFT", 0, 0)
+    m.label:SetText(L["Menge"])
+    local function give(n) if m.item and n then ns.AhBuy.Want(m.item, n, m.max) end end
+    m.step = W.NumberStepper(m, S.AMOUNT_W, give)
+    m.step:SetPoint("LEFT", S.AMOUNT_X, 0)
+    m.of = W.Text(m, T.FONT.text)
+    m.of:SetPoint("LEFT", m.step, "RIGHT", 6, 0)
+    local e = m.step.edit
+    e:HookScript("OnTextChanged", function(self, byPlayer) if byPlayer then give(tonumber(self:GetText())) end end)
+    e:HookScript("OnEscapePressed", function(self) give(tonumber(self.before)) end)
+    e:HookScript("OnEditFocusLost", function() LW.Soon() end)
+    W.Tooltip(e, L["Menge"], L["So viele Stück kauft der nächste Klick. Tipp eine Zahl ein, nimm die Pfeile (mit Umschalt in Zehnerschritten) oder das Mausrad. Der Rest bleibt auf der Liste und kommt nach den anderen Materialien wieder dran."])
+    return m
+end
+
+-- Shows it for the purchase a; nil: there is nothing to choose.
+local function drawAmount(a, y)
+    local m = F.amount
+    local on = a and a.kind == "ahbuy" and not a.busy and not a.auction and (a.max or 0) > 1 or false
+    local item = on and a.item or nil
+    if m.item ~= item then
+        m.item = nil   -- what was typed for the one before is no amount of this one
+        m.step.edit:ClearFocus()
+        m.item = item
+    end
+    m:SetShown(on)
+    if not on then return y end
+    m.max = a.max
+    m.step:Configure(1, a.max, 1)
+    if m.step.edit:HasFocus() then m.step.current = a.n else m.step:SetValue(a.n) end
+    m.of:SetText(GREY .. L["von %d"]:format(a.max) .. "|r")
+    m:ClearAllPoints()
+    m:SetPoint("TOPLEFT", F, "TOPLEFT", T.WINDOW_PAD, y)
+    return y - T.FIELD_H - S.SEC
 end
 
 local function build()
@@ -288,6 +341,7 @@ local function build()
     F.note = W.Text(F, T.FONT.text, inner, true)
     F.next = W.Text(F, T.FONT.hint, inner, true)
     F.act = W.Button(F, "", S.ACT_W, function() run(state and state.action) end)
+    F.amount = amountRow(inner)
     W.Tooltip(F.act, L["Nächster Schritt"], function() return select(2, actionText(state and state.action)) or "" end)
     F.other = W.Link(F, L["Anderes Rezept"], function()
         if not shown then return end
@@ -304,6 +358,9 @@ local function build()
     end)
     F.whole = W.Link(F, L["Ganzer Weg"], function() ns.ShowProfRoute(shown, "steps") end)
     W.FitChip(F.whole)
+    F.switch = W.Link(F, L["Anderer Beruf"], function() ns.ProfTour.Switch() end)
+    W.FitChip(F.switch)
+    W.Tooltip(F.switch, L["Anderer Beruf"], L["Zeigt, was dir für deinen nächsten Beruf aus dem Auktionshaus fehlt."])
     -- the shopping tour (F-377): begun here while a craft is possible too, left stop by stop or as a whole
     F.shop = W.Link(F, L["Einkaufen gehen"], function() ns.ProfTour.Start(shown) end)
     W.FitChip(F.shop)
@@ -434,6 +491,7 @@ local function draw(skill, wait, stale)
     put(F.note, T.WINDOW_PAD, inner, S.LINE, S.SEC)
     F.next:SetText(not wait and st and st.next or "")
     put(F.next, T.WINDOW_PAD, inner, S.LINE, S.SEC)
+    y = drawAmount(not wait and st and st.action or nil, y)
     -- the button that fits, then the two links
     local word = not wait and st and actionText(st.action)
     F.act:SetShown(word ~= nil and word ~= false)
@@ -454,6 +512,9 @@ local function draw(skill, wait, stale)
         W.FitChip(F.other)
         links[1] = F.other
     end
+    local switch = not wait and st and st.switch and true or false
+    F.switch:SetShown(switch)
+    if switch then links[#links + 1] = F.switch end
     local touring = not wait and st and st.kind == "tour"
     local shopping = not wait and st and st.shop and true or false
     F.shop:SetShown(shopping)
@@ -484,10 +545,7 @@ local function show(skill)
 end
 
 -- The profession whose way the window shows now, or nil: an own one with a way, below its top, the switch on, not closed by hand.
-local function wanted()
-    -- a shopping tour needs no profession window
-    local tour = ns.ProfTour.Active()
-    if tour and Pr.Available() and Pr.Rank(tour) then return tour end
+local function crafted()
     if not open or closed or overview() or not ns.Get("prof.levelWindow") or not Pr.Available() then return nil end
     local skill = Pr.OpenSkill()
     local rank, max = Pr.Rank(skill or 0)
@@ -496,9 +554,19 @@ local function wanted()
     if shown ~= skill and rank >= select(2, Route.Caps(skill, max)) then return nil end
     return skill
 end
+-- That profession and what of it is on show: "tour", "craft" or "auction" (the auction house without either).
+local function wanted()
+    -- a shopping tour needs no profession window
+    local tour = ns.ProfTour.Active()
+    if tour and Pr.Available() and Pr.Rank(tour) then return tour, "tour" end
+    local skill = crafted()
+    if skill then return skill, "craft" end
+    skill = not away and ns.ProfTour.Visit() or nil
+    if skill and Pr.Rank(skill) then return skill, "auction" end
+end
 
 refresh = function()
-    local skill = wanted()
+    local skill, what = wanted()
     if not skill then return hide() end
     -- the client's list of known recipes is read half a second after the opening: a plan made before would keep to a recipe that no longer fits
     local early = not Pr.HasSnapshot(skill) and GetTime() - since < S.READ
@@ -508,8 +576,8 @@ refresh = function()
         F.mini:Hide()
         F:Hide()
     end
-    if ns.ProfTour.Active() then early = false end
-    shown = skill
+    if what ~= "craft" then early = false end
+    shown, showing = skill, what
     if early then
         draw(skill, "calc")
         show(skill)
@@ -518,16 +586,16 @@ refresh = function()
     local route, stale
     local function work() route, stale = Route.Get(skill, vendorOn(), true) end
     local function done()
-        if shown ~= skill or wanted() ~= skill then return LW.Soon() end
+        local now, how = wanted()
+        if shown ~= skill or now ~= skill or how ~= what then return LW.Soon() end
         route, stale = Route.Get(skill, vendorOn(), true)
         if not route then
             state = nil
             draw(skill, stale and "fight" or "calc")
             return show(skill)
         end
-        local tour = ns.ProfTour.Active() == skill
-        if tour then
-            state = ns.ProfTour.State()
+        if what ~= "craft" then
+            if what == "tour" then state = ns.ProfTour.State() else state = ns.ProfTour.VisitState() end
             if not state then
                 draw(skill, "calc")
                 return show(skill)
@@ -572,7 +640,7 @@ function LW.Soon(wait)
     end))
 end
 local soon = LW.Soon
-local function whileOpen() if open or ns.ProfTour.Active() then soon() end end
+local function whileOpen() if open or ns.ProfTour.Active() or ns.ProfTour.Visit() then soon() end end
 
 -- While the client's window is there: the overview comes and goes without an event of its own, and closing the window from it tells nothing either.
 -- Only when the window itself is gone the visit is over, and one closed by its x may come again.
@@ -607,7 +675,7 @@ ns.OnEvent("TRADE_SKILL_CLOSE", function()
         if open then return end
         if not host() then closed = false end
         began = {}
-        if ns.ProfTour.Active() then return soon() end
+        if ns.ProfTour.Active() or ns.ProfTour.Visit() then return soon() end
         hide()
     end)
 end)
@@ -632,7 +700,8 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
     if nameMissing and ns.Plain(success) ~= false then whileOpen() end
 end)
 ns.Listen("PROF_SPELL_LOADED", function() if nameMissing then whileOpen() end end)
--- the tour has its own look at things; its end closes the window where no profession is open
+ns.OnEvent("AUCTION_HOUSE_SHOW", function() away = false end)
+-- the tour has its own look at things, and so has the auction house without one; its end closes the window where no profession is open
 ns.Listen("PROF_TOUR", function() soon() end)
 ns.Listen("AH_BUY", whileOpen)
 ns.Listen("PROF_CHANGED", stopAtRank)

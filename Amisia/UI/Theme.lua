@@ -1191,6 +1191,7 @@ T.LEVELWIN = {
     W = 300, H = 220, GAP = 6, FAR_X = 420,
     BAR_Y = 32, NOW_Y = 54, ICON = 32, TEXT_X = 40, LINE = 13, SEC = 6, BOTTOM = 10,
     MATS = 6, MAT_H = 20, MAT_ICON = 16, MAT_SUB_Y = 17, MAT_SUB_H = 12, HAVE_W = 70, HOVER = 0.08, ACT_W = 170,
+    AMOUNT_X = 50, AMOUNT_W = 110,   -- the amount to buy at the auction house (F-420): its field beside the word
     WAIT = 0.15, EVERY = 0.33, READ = 0.8, WATCH = 0.5, CAST_GAP = 1,   -- seconds (CAST_GAP: between two pieces of a series nothing is cast that long at most): before a refresh, between two, for the client's list of known recipes, between two looks at its overview
 }
 

@@ -2,6 +2,8 @@
 -- as stops one after the other: from the alts, the bank, the auction house, the mailbox, the vendors, the trainer. A stop is done when its things are there; the
 -- arrow goes on by itself. It starts with the player's click and ends by it, or when nothing is left. Nothing is sent.
 -- At the stop "Auktionshaus" the levelling window's button reads the prices and buys a material per click (F-411, Gear/AhBuy.lua).
+-- Without a tour the same stop stands in the levelling window while the auction house is open (F-420, prof.ahLevel, off by default): what a profession still
+-- lacks from there, bought in the same way (TR.Visit, TR.Auction). Nothing of it is saved, the arrow stays where it is.
 -- What was bought at the auction house counts as on its way until it is in the bags (the client tells each purchase), three days at most.
 -- AmisiaDB.prof.lists[<character>].tour = { skill, at, skip = { [stop key or "item:<id>"] = true }, old = the waypoint before, point = the one the tour set last,
 -- alts = { [item] = what the alts held at the last look } } and .mail = { [item] = { n, have, at } }.
@@ -35,6 +37,21 @@ function TR.Active()
     return t and tonumber(t.skill) or nil
 end
 function TR.Plan() return TR.Active() and plan and plan.skill == TR.Active() and plan or nil end
+
+-- The auction house without a tour: { skill, none = { [skill] = nothing to buy there }, plan = { skill, stops = { the stop } } }, nil while it is closed.
+local visit
+function TR.Visit() return not TR.Active() and visit and visit.plan and visit.plan.skill or nil end
+-- The stop at the auction house the tour stands at, or that of the visit without a tour: stop, skill line, the look it is from.
+function TR.Auction()
+    if TR.Active() then
+        local s, p = TR.Current(), TR.Plan()
+        if s and s.kind == "auction" then return s, p.skill, p end
+        return nil
+    end
+    local p = visit and visit.plan
+    if p then return p.stops[1], p.skill, p end
+end
+
 -- What the running tour needs of each item ({ [item] = pieces }), for the merchant's and the auction house's window; nil without one for this skill line.
 function TR.NeedFor(skill)
     local p = TR.Plan()
@@ -311,10 +328,68 @@ local function vendorSwitch()
     return type(p) == "table" and p.routeVendor and true or false
 end
 
+-- The visit without a tour: the first profession to level that still lacks something from the auction house, the one shown last first; it stays with the one
+-- it shows as long as that lacks something.
+local function look()
+    local v = visit
+    local skill
+    local list = ns.Get("prof.ahLevel") == true and ns.AhPrices.On() and Pr.Available() and Route.Levelling() or {}
+    for _, s in ipairs(list) do
+        if not v.none[s] and (not skill or s == v.skill) then skill = s end
+    end
+    if not skill then
+        if v.plan then
+            v.plan = nil
+            ns.Fire("PROF_TOUR")
+        end
+        return
+    end
+    v.skill = skill
+    local function work() Route.Get(skill, vendorSwitch(), true) end
+    local function over()
+        if visit ~= v or v.skill ~= skill or TR.Active() then return end
+        local route = Route.Get(skill, vendorSwitch(), true)
+        if not route then return end
+        TR.CountMail()
+        local at
+        for _, s in ipairs(TR.Work(route, {}).stops) do if s.kind == "auction" then at = s end end
+        if not at then
+            v.none[skill] = true
+            return look()
+        end
+        v.plan = { skill = skill, stops = { at } }
+        ns.Fire("PROF_TOUR")
+    end
+    if ns.Slices.Run("profvisit", skill, work, over, function() return visit == v and v.skill == skill and not TR.Active() end) then over() end
+end
+
+-- Whether another profession may lack something from the auction house too, and the change to it (the player's click).
+local function others()
+    local out, mine = {}, visit.skill
+    for _, s in ipairs(Route.Levelling()) do
+        if s ~= mine and not visit.none[s] then out[#out + 1] = s end
+    end
+    -- round by their numbers: Levelling puts the one shown last first, by that order two would take turns and a third never come
+    table.sort(out, function(a, b)
+        if (a > mine) ~= (b > mine) then return a > mine end
+        return a < b
+    end)
+    return out
+end
+function TR.CanSwitch() return TR.Visit() ~= nil and #others() > 0 end
+function TR.Switch()
+    if not TR.CanSwitch() then return end
+    visit.skill = others()[1]
+    look()
+end
+
 -- Looks again what is left; done(plan) at once or some frames later. Keeps the last look while a fight holds the way back.
 function TR.Refresh(done)
     local skill = TR.Active()
-    if not skill then return end
+    if not skill then
+        if visit then look() end
+        return
+    end
     local route
     local function work() route = Route.Get(skill, vendorSwitch(), true) end
     local function over()
@@ -381,6 +456,7 @@ function TR.Stop(finished)
     end
     plan, current = nil, nil
     ns.Slices.Stop("proftour")
+    if visit then visit.plan, visit.none = nil, {} end   -- worked out before the tour
     ns.Fire("PROF_LISTS_CHANGED")
     ns.Fire("PROF_TOUR")
 end
@@ -420,7 +496,7 @@ end
 
 local due, seq = nil, 0
 function TR.Soon(wait)
-    if not TR.Active() then return end
+    if not TR.Active() and not visit then return end
     local at = GetTime() + (wait or TR.WAIT)
     if due and due <= at then return end
     due, seq = at, seq + 1
@@ -467,10 +543,15 @@ ns.OnEvent("AUCTION_HOUSE_SHOW", function()
     auctions, lastHave, arriving = {}, {}, true
     local p = TR.Plan()
     for item in pairs(p and p.need or {}) do lastHave[item] = Route.Have(item) end
+    visit = { none = {} }
+    TR.Soon()
 end)
 ns.OnEvent("AUCTION_HOUSE_CLOSED", function()
     TR.CountMail()
     arriving = false
+    visit = nil
+    ns.Slices.Stop("profvisit")
+    ns.Fire("PROF_TOUR")
 end)
 ns.OnEvent("COMMODITY_PURCHASED", function(item, n) bought(item, n) end)
 ns.OnEvent("ITEM_SEARCH_RESULTS_UPDATED", function(key)
@@ -490,6 +571,30 @@ ns.OnEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(id)
     bought(x[1], x[2])
 end)
 
+-- The rows of a stop's things; buy: what Gear/AhBuy.lua says of the stop at the open auction house.
+local function rows(s, buy)
+    local out = {}
+    for i, x in ipairs(s.items) do
+        local more
+        if buy and buy.more[x.item] then more = buy.more[x.item]
+        elseif s.kind == "auction" then more = x.price and L["gerechnet mit %s je Stück"]:format(Pr.Money(math.floor(x.price + 0.5))) or L["Preis noch unbekannt"]
+        elseif s.kind == "vendor" and x.price then more = L["%s je Stück"]:format(Pr.Money(x.price)) end
+        out[i] = { item = x.item, need = x.missing, bags = 0, bank = 0, twinks = 0, more = more, count = x.missing }
+    end
+    return out
+end
+
+-- The same for the auction house without a tour (F-420); nil when nothing is on show there.
+local SPAN = { step = L["für den nächsten Schritt"], trainer = L["bis zum nächsten Lehrer"], all = L["für den ganzen Weg"] }
+function TR.VisitState()
+    local skill = TR.Visit()
+    local s = skill and TR.Auction()
+    if not s then return nil end
+    local buy = ns.AhBuy.State(s)
+    return { kind = "auction", skill = skill, stop = s, label = L["Auktionshaus"], name = L["Das fehlt dir noch"], sub = SPAN[ns.Get("prof.tourSpan")] or "",
+        icon = {}, mats = rows(s, buy), action = buy and buy.action, note = buy and buy.note, shop = true, switch = TR.CanSwitch() }
+end
+
 -- The state for the levelling window (UI/LevelWindow.lua), in the shape of LevelStep's; nil without a tour or while it is worked out.
 function TR.State()
     local p = TR.Plan()
@@ -506,13 +611,7 @@ function TR.State()
         out.sub = out.sub .. (zone and " · " or "") .. (ns.AhPrices.On() and L["dort Preise holen und per Klick kaufen"] or L["dort kaufst du selbst"])
     end
     if s.kind == "vendor" and ns.Get("prof.tourBuy") then out.sub = out.sub .. (zone and " · " or "") .. L["Amisia kauft beim Ansprechen"] end
-    for i, x in ipairs(s.items) do
-        local more
-        if buy and buy.more[x.item] then more = buy.more[x.item]
-        elseif s.kind == "auction" then more = x.price and L["gerechnet mit %s je Stück"]:format(Pr.Money(math.floor(x.price + 0.5))) or L["Preis noch unbekannt"]
-        elseif s.kind == "vendor" and x.price then more = L["%s je Stück"]:format(Pr.Money(x.price)) end
-        out.mats[i] = { item = x.item, need = x.missing, bags = 0, bank = 0, twinks = 0, more = more, count = x.missing }
-    end
+    out.mats = rows(s, buy)
     if s.kind == "trainer" then
         local names = {}
         if s.tier then names[1] = s.tier.name end

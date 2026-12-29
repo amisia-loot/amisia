@@ -1584,6 +1584,17 @@ S.WINDOWS = {
         return S.level({ kind = "tour", label = NS.L["Einkaufstour, noch %d Halte"]:format(5), name = NS.L["Auktionshaus"], sub = "Sturmwind · " .. NS.L["dort kaufst du selbst"],
             icon = {}, mats = mats, next = NS.L["Danach: %s"]:format(NS.L["Briefkasten"]), action = { kind = "way", point = { map = 1453, x = 0.5, y = 0.5 } } })
     end },
+    -- the auction house without a tour (F-420): the amount over the button, three links
+    { key = "levelwindow-auction", view = "raider", open = function()
+        local mats = {}
+        for i, id in ipairs({ 14047, 2320, 2321 }) do
+            mats[i] = { item = id, need = 1000 + i, bags = 0, bank = 0, twinks = 0, count = 1000 + i, more = NS.L["nur %d im Angebot, zusammen %s"]:format(900 + i, "123g 45s 67c") }
+        end
+        mats[1].more = NS.L["davon %d für %s"]:format(640, "22g 29s 45c")
+        return S.level({ kind = "auction", label = NS.L["Auktionshaus"], name = NS.L["Das fehlt dir noch"], sub = NS.L["für den nächsten Schritt"], icon = {}, mats = mats,
+            note = NS.L["Nicht im Angebot: %s."]:format("Traumblatt"), shop = true, switch = true,
+            action = { kind = "ahbuy", item = 14047, n = 640, max = 1001, total = 222945, text = NS.L["%dx %s für %s kaufen"]:format(640, "Runenstoff", "22g 29s 45c") } })
+    end },
     { key = "levelwindow-shop", view = "raider", open = function()
         return S.level({ kind = "craft", label = NS.L["Jetzt"], name = NS.L["noch etwa %dx %s"]:format(5, "Leinentasche"), sub = NS.L["bis Rang %d"]:format(50), tone = "green",
             icon = { item = 2320 }, recipe = NS.Prof.Recipes(197)[2], mats = { { item = 2320, need = 5, bags = 20, bank = 0, twinks = 0 } }, shop = true,

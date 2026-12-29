@@ -1408,6 +1408,8 @@ ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "pro
       tip = L["Merkt sich, was Berufsmaterialien im Auktionshaus kosten, wenn du dort suchst oder \"Preise holen\" anklickst. Die Berufsroute und die Einkaufsliste rechnen damit, wo kein Händler verkauft. Ohne das bleibt auch das Fenster am Auktionshaus weg."] },
     { key = "prof.ahWindow", type = "toggle", label = L["Fenster am Auktionshaus"], default = false,
       tip = L["Öffnest du das Auktionshaus, steht daneben, was dir für deine Berufe fehlt, mit Knöpfen zum Suchen und um die Preise für einen Beruf zu holen. Ohne das merkt sich Amisia nur still die Preise, die du selbst siehst."] },
+    { key = "prof.ahLevel", type = "toggle", label = L["Levelfenster auch am Auktionshaus"], default = false,
+      tip = L["Öffnest du das Auktionshaus, zeigt das Levelfenster von selbst, was deinem Beruf von dort noch fehlt, mit Preisen und Knopf zum Kaufen. Dafür brauchst du weder das Berufsfenster noch eine Einkaufstour."] },
     { key = "prof.ahTooltip", type = "toggle", label = L["Preis des Auktionshauses im Item-Tooltip"], default = true,
       tip = L["Eine graue Zeile an Berufsmaterialien: der zuletzt gesehene Preis je Stück und wie alt er ist."] },
     { key = "prof.needTooltip", type = "toggle", label = L["Wofür du ein Item brauchst im Item-Tooltip"], default = true,
