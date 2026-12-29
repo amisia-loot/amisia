@@ -4,9 +4,11 @@
 -- slow machines have room; the first call, which builds the index place -> items once, too. The
 -- cached path (nothing changed) costs next to nothing. Every dungeon's info works on the real data.
 -- GitHub's shared runners took 201 to 208 ms at random (three red checks on 2026-12-18), so they get twice the
--- room; the N100's check, which every release runs, keeps the strict limit.
+-- room; the N100's check, which every release runs, keeps the strict limit. Its three long steps side by side pushed one
+-- reading to 208 ms (2026-12-29; about 150 ms alone), so a reading over the limit is taken again, up to TRIES times: a real slowdown fails them all.
 local ON_GITHUB = os.getenv("GITHUB_ACTIONS") == "true"
 local LIMIT = ON_GITHUB and 0.4 or 0.2          -- 4 x 50 ms
+local TRIES = 3
 local CACHED = 0.001       -- per call, with nothing changed
 assert(NS.Gear.Available() and NS.DUNGEON_FACTS, "the real data")
 local n = 0
@@ -30,12 +32,16 @@ for _, class in ipairs({ "WARRIOR", "MAGE", "PRIEST", "HUNTER" }) do
     STUB.class = class
     for _, level in ipairs({ 16, 30, 45, 60 }) do
         STUB.level = level
-        STUB.fire("PLAYER_LEVEL_UP")
-        NS.BisBump()
-        local full, list = timed(function()
-            NS.BisTargets()
-            return NS.DungeonList()
-        end)
+        local full, list
+        for _ = 1, TRIES do
+            STUB.fire("PLAYER_LEVEL_UP")
+            NS.BisBump()
+            full, list = timed(function()
+                NS.BisTargets()
+                return NS.DungeonList()
+            end)
+            if full < LIMIT then break end
+        end
         assert(#list > 0, "dungeons at " .. level)
         assert(full < LIMIT, ("%s %d: full recompute %.1f ms"):format(class, level, full * 1000))
         local nextE = NS.DungeonNext()
