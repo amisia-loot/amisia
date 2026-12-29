@@ -161,8 +161,13 @@ ns.RegisterPanel{ key = "raidnote", label = L["Raid- und Gruppen-Notiz"], sub = 
         f.ownTitle = W.Text(f, T.FONT.title, 300)
         f.ownTitle:SetPoint("TOPLEFT", LAY.TEXT_X, y)
         f.ownTitle:SetText(L["Eigene Notiz"])
+        -- F-413: the own note in its own window
+        f.ownShow = W.Link(f, L["Fenster zeigen"], function() RN.OwnWindow.Toggle() end)
+        W.FitChip(f.ownShow)
+        f.ownShow:SetPoint("RIGHT", f, "TOPRIGHT", 0, y - S.FROM_H / 2)
+        W.Tooltip(f.ownShow, L["Eigene Notiz"], L["Zeigt oder schließt das Fenster mit deiner eigenen Notiz. Auch /amisia notiz eigene."])
         f.ownHint = W.Text(f, T.FONT.hint, 300)
-        f.ownHint:SetPoint("TOPRIGHT", -LAY.TEXT_X, y)
+        f.ownHint:SetPoint("RIGHT", f.ownShow, "LEFT", -S.GAP, 0)
         f.ownHint:SetJustifyH("RIGHT")
         f.ownHint:SetText(L["Nur für dich, wird nie gesendet."])
         y = y - S.FROM_H - S.GAP

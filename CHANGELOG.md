@@ -9,6 +9,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Under Charaktere > Gegenstände the places "Alle Orte", "Taschen", "Bank" and "Post" show icons instead of a long list: a heading per kind of item as the game names it (weapons, armour, consumables, trade goods ...), in each the best quality first, with the count on the icon. The tooltip names who has how many and where; character, quality and slot still filter. A search text brings back the list with names and owners.
 
+- feat(raidnote): your own note in its own window, both note windows as text only (F-413)
+
+    The own note no longer sits under the raid note: it has a window of its own with its own place, size and lock (link "Fenster zeigen" beside "Eigene Notiz", the minimap menu or `/amisia note own`). In a dungeon it shows your note on that dungeon. Both windows now show only their text, without frame and background; the frame and the buttons appear while the mouse is over them. The setting "Note windows: text only" brings the frames back.
+
 - feat(characters): the worn gear of all your characters as a grid (F-410)
 
     Under Charaktere > Gegenstände the picture "Getragen" now shows a grid: a row per slot from head to tabard, a column per character under its class icon, and in every cell the item's icon in its quality's frame with its item level. The tooltip names the character, a click on the class icon opens it, arrows turn on when more characters wear something than fit, and a wider window shows more. A search text brings the list back.

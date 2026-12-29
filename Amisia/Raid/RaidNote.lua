@@ -27,7 +27,7 @@ local lastSend = -1e9
 local asks = {}
 local answered = {}
 local wanted = {}
-local pendingShow = false
+local pendingShow = {}
 local lastTaken = {}
 local stats = { sent = 0, taken = 0, refused = 0 }
 
@@ -535,9 +535,7 @@ local function take(c)
     if ns.Get("raidnote.chat") then
         ns.msg(L["Raid-Notiz von %s (%d Zeilen). Minimap-Menü > Raid-Notiz zeigt sie."]:format(c.by, lineCount(c.text)))
     end
-    if ns.Get("raidnote.autoShow") and RN.Window and not RN.Window.Shown() then
-        if InCombatLockdown() then pendingShow = true else RN.Window.Show() end
-    end
+    if ns.Get("raidnote.autoShow") then RN.ShowSoon() end
 end
 
 local function newer(id, by)
@@ -612,9 +610,7 @@ local function takeParty(c)
     if ns.Get("raidnote.chat") then
         ns.msg(L["Gruppen-Notiz von %s (%d Zeilen). Minimap-Menü > Raid-Notiz zeigt sie."]:format(c.by, lineCount(c.text)))
     end
-    if ns.Get("raidnote.autoShow") and RN.Window and not RN.Window.Shown() then
-        if InCombatLockdown() then pendingShow = true else RN.Window.Show() end
-    end
+    if ns.Get("raidnote.autoShow") then RN.ShowSoon() end
 end
 
 ns.CommOn("TN", function(sender, f, chan)
@@ -699,16 +695,23 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(login, reload)
     members = GetNumGroupMembers() or 0
 end)
 
-function RN.ShowSoon()
-    if not RN.Window or RN.Window.Shown() then return end
-    if InCombatLockdown() then pendingShow = true else RN.Window.Show() end
+-- Opens a note window now, or after the fight. Without win: the note's, and with it the own note's when there is one (F-413).
+function RN.ShowSoon(win)
+    if not win then
+        if not RN.Window or RN.Window.Shown() then return end
+        RN.ShowSoon(RN.Window)
+        if RN.OwnWindow.HasText() then RN.ShowSoon(RN.OwnWindow) end
+    elseif InCombatLockdown() then
+        pendingShow[win] = true
+    elseif not win.Shown() then
+        win.Show()
+    end
 end
 
 ns.OnEvent("PLAYER_REGEN_ENABLED", function()
-    if pendingShow then
-        pendingShow = false
-        if RN.Window and not RN.Window.Shown() then RN.Window.Show() end
-    end
+    local wins = pendingShow
+    pendingShow = {}
+    for win in pairs(wins) do RN.ShowSoon(win) end
 end)
 
 C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker RaidNote", function()
@@ -716,28 +719,39 @@ C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker RaidNote", function()
     if not ok then report(err) end
 end))
 
-ns.RegisterSlash("notiz", { en = "note", desc = L["Raid- und Gruppen-Notiz: das Fenster zeigen oder schließen"],
-    run = function()
-        if RN.Window then RN.Window.Toggle() end
+local function restyle()
+    if not RN.Window then return end
+    RN.Window.Restyle()
+    RN.OwnWindow.Restyle()
+end
+
+ns.RegisterSlash("notiz", { en = "note", args = L["[eigene]"], desc = L["Raid- und Gruppen-Notiz: das Fenster zeigen oder schließen"],
+    run = function(rest)
+        rest = (rest or ""):lower():match("^%s*(%S*)")
+        local win = (rest == "eigene" or rest == "own") and RN.OwnWindow or RN.Window   -- l10n-ok: the German command word
+        if win then win.Toggle() end
     end })
 
 ns.RegisterSettings{ key = "raidnote", label = L["Raid- und Gruppen-Notiz"], order = 17, group = "raid", pages = { "raidnote" }, items = {
     { key = "raidnote.autoShow", type = "toggle", label = L["Bei neuer Raid-Notiz das Fenster öffnen"], default = true,
-      tip = L["Kommt eine neue Raid-Notiz, öffnet sich ihr Fenster von selbst (im Kampf erst danach)."] },
+      tip = L["Kommt eine neue Raid-Notiz, öffnet sich ihr Fenster von selbst, und das deiner eigenen Notiz, wenn du eine hast (im Kampf erst danach)."] },
     { key = "raidnote.chat", type = "toggle", label = L["Chatzeile bei neuer Raid-Notiz"], default = true,
       tip = L["Eine Zeile im Chat, wenn eine neue Raid-Notiz ankommt: von wem und wie viele Zeilen."] },
     { key = "raidnote.party", type = "toggle", label = L["Gruppen-Notiz annehmen"], default = true,
       tip = L["In einer Gruppe nimmt Amisia die Notiz des Gruppenleiters an, auch wenn er nicht in der Gilde ist (nur Text, ohne Links)."] },
     { key = "raidnote.dungeonOpen", type = "toggle", label = L["Fenster beim Betreten eines Dungeons öffnen"], default = true,
       tip = L["Betrittst du einen Dungeon und gibt es eine Gruppen-Notiz oder deine eigene Notiz zu ihm, öffnet sich das Fenster (im Kampf erst danach)."] },
-    { key = "raidnote.font", type = "slider", label = L["Schriftgröße der Raid-Notiz"], default = 12, min = 10, max = 18, step = 1,
-      tip = L["Die Schriftgröße im Fenster Raid-Notiz."],
-      onChange = function() if RN.Window then RN.Window.Restyle() end end },
-    { key = "raidnote.alpha", type = "slider", label = L["Hintergrund der Raid-Notiz (%)"], default = 70, min = 0, max = 100, step = 10,
-      tip = L["Wie dunkel der Hintergrund des Fensters Raid-Notiz ist: 0 durchsichtig, 100 deckend."],
-      onChange = function() if RN.Window then RN.Window.Restyle() end end },
-    { key = "raidnote.resetPos", type = "button", label = L["Fenster Raid-Notiz zurücksetzen"],
-      tip = L["Setzt Stelle, Größe und Schloss des Fensters Raid-Notiz zurück."],
+    { key = "raidnote.bare", type = "toggle", label = L["Notizfenster: nur der Text"], default = true,
+      tip = L["Beide Notizfenster zeigen nur ihren Text, ohne Rahmen und Hintergrund. Mit der Maus darüber erscheinen Rahmen und Knöpfe, gesperrt nur Schloss und Schließen."],
+      onChange = restyle },
+    { key = "raidnote.font", type = "slider", label = L["Schriftgröße der Notizfenster"], default = 12, min = 10, max = 18, step = 1,
+      tip = L["Die Schriftgröße in den Fenstern Raid-Notiz und Eigene Notiz."],
+      onChange = restyle },
+    { key = "raidnote.alpha", type = "slider", label = L["Hintergrund der Notizfenster (%)"], default = 70, min = 0, max = 100, step = 10,
+      tip = L["Wie dunkel der Hintergrund der Notizfenster ist: 0 durchsichtig, 100 deckend. Bei \"nur der Text\" gilt das, solange die Maus darüber ist."],
+      onChange = restyle },
+    { key = "raidnote.resetPos", type = "button", label = L["Notizfenster zurücksetzen"],
+      tip = L["Setzt Stelle, Größe und Schloss der Fenster Raid-Notiz und Eigene Notiz zurück."],
       run = function() if ns.ResetRaidNotePosition then ns.ResetRaidNotePosition() end end },
 } }
 end)

@@ -66,6 +66,10 @@ function ns.MinimapMenuEntries(group)
     if ns.RaidNote and ns.RaidNote.Window then
         e[#e + 1] = { L["Raid-Notiz"], function() ns.RaidNote.Window.Toggle() end, tipTitle = L["Raid-Notiz"],
             tip = L["Das Fenster mit den Cooldowns und Einteilungen der Raidleitung."] }
+        if ns.RaidNote.OwnWindow.HasText() then
+            e[#e + 1] = { L["Eigene Notiz"], function() ns.RaidNote.OwnWindow.Toggle() end, tipTitle = L["Eigene Notiz"],
+                tip = L["Deine eigene Notiz in ihrem Fenster, im Dungeon deine Notiz zu ihm."] }
+        end
     end
     -- F-309: the SR window while a round runs (Forever, Raid/SoftResRound.lua)
     if ns.SRRound and ns.SRRound.Window and ns.SRRound.View() then
