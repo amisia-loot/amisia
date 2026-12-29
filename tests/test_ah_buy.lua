@@ -98,6 +98,14 @@ local word = ("%dx Leinenstoff für %s kaufen"):format(need, Pr.Money(total))
 assert(f.act:GetText() == word and f.act:IsEnabled(), f.act:GetText() .. " / " .. word)
 assert(has(f.rows[1].sub:GetText(), "zusammen " .. Pr.Money(total)), "the price stands at the material, without the own auctions: " .. f.rows[1].sub:GetText())
 assert(#started == 0 and #confirmed == 0, "reading buys nothing")
+-- the material's row says what a Shift-click does (F-418), and a plain click still opens "Woher?"
+local lines, where = {}, 0
+GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+NS.ProfWhereMenu = function() where = where + 1 end
+f.rows[1]:GetScript("OnEnter")(f.rows[1])
+assert(has(table.concat(lines, "|"), ("Umschalt-Klick: %d Stück für %s kaufen"):format(need, Pr.Money(total))), table.concat(lines, "|"))
+f.rows[1]:Click()
+assert(where == 1 and #started == 0, "without Shift the row buys nothing")
 
 -- the click starts the purchase; the binding price is dearer than the button said: nothing is bought, and it is read anew before the next offer
 f.act:Click()
@@ -209,6 +217,42 @@ assert(cancelled == 3 and #confirmed == 0 and not B._pending(), "no purchase wit
 STUB.fire("AUCTION_HOUSE_CLOSED")
 settle()
 
+-- one material by itself, without a tour (F-418): the first Shift-click shows it in the client's list and reads its offers, the second buys what the row named
+OFFERS[LINEN] = { { 30, 500 } }
+started, confirmed, cancelled = {}, {}, 0
+assert(B.ItemState(LINEN, 40) == nil, "not at a closed auction house")
+STUB.fire("AUCTION_HOUSE_SHOW")
+local row = B.ItemState(LINEN, 40)
+assert(B.ItemState(LINEN, 0) == nil and row and not row.buy and has(row.tip, "Preis für 40 Stück holen"), "nothing missing, nothing to buy")
+local shownAt = #asked
+assert(B.ItemClick(LINEN, 40) and #started == 0 and type(asked[shownAt + 1]) == "number", "shown in the client's list, nothing bought yet")
+answer()
+row = B.ItemState(LINEN, 40)
+assert(row.buy and row.buy.n == 40 and row.buy.total == 1200 and has(row.more, "zusammen") and has(row.tip, "40 Stück für"), tostring(row.more))
+assert(not B.ItemClick(LINEN, 40, { n = 40, total = 1000 }) and not B.ItemClick(LINEN, 40, { n = 30, total = 1200 }) and #started == 0, "not what the row said")
+local mailed = TR.Mail(LINEN)
+STUB.messages = {}
+assert(B.ItemClick(LINEN, 40, row.buy) and #started == 1 and started[1][1] == LINEN and started[1][2] == 40)
+assert(B.ItemState(LINEN, 40).busy and not B.ItemClick(LINEN, 40), "one purchase at a time")
+STUB.fire("COMMODITY_PRICE_UPDATED", 30, 1200)
+STUB.fire("COMMODITY_PURCHASED", LINEN, 40)
+STUB.fire("COMMODITY_PURCHASE_SUCCEEDED")
+told = false
+for _, m in ipairs(STUB.messages) do told = told or has(m, "Gekauft: 40x Leinenstoff") end
+assert(#confirmed == 1 and told and TR.Mail(LINEN) == mailed + 40 and not B.ItemState(LINEN, 40).buy, "bought once, on its way, read anew before the next")
+-- dearer at the purchase: nothing bought, said in the chat (no stop's note to say it in)
+assert(B.ItemClick(LINEN, 40))
+answer()
+STUB.messages = {}
+assert(B.ItemClick(LINEN, 40, B.ItemState(LINEN, 40).buy))
+STUB.fire("COMMODITY_PRICE_UPDATED", 60, 2400)
+told = false
+for _, m in ipairs(STUB.messages) do told = told or has(m, "nicht gekauft") end
+assert(#confirmed == 1 and cancelled == 1 and told, "dearer: not bought")
+STUB.fire("AUCTION_HOUSE_CLOSED")
+AmisiaDB.prof.lists = nil
+settle()
+
 -- the prices switched off: the stop is the player's own business as before
 NS.Set("prof.ahPrices", false)
 assert(TR.Start(SKILL))
@@ -237,7 +281,8 @@ assert(B.State(stop).action.kind == "ahread")
 STUB.fire("ITEM_SEARCH_RESULTS_UPDATED", { itemID = RECIPE })
 local st = B.State(stop)
 assert(st.action.kind == "ahbuy" and st.action.auction == 77 and st.action.total == 505 and st.action.n == 1, tostring(st.action.total))
-assert(B.Buy() and #bids == 1 and bids[1][1] == 77 and bids[1][2] == 505 and #started == 3, "by its auction, at its buyout")
+local commodities = #started
+assert(B.Buy() and #bids == 1 and bids[1][1] == 77 and bids[1][2] == 505 and #started == commodities, "by its auction, at its buyout")
 STUB.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 5)
 assert(B._pending(), "another auction's purchase is not this one")
 STUB.fire("AUCTION_HOUSE_PURCHASE_COMPLETED", 77)

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(professions): Shift-click a material in the levelling window to search and buy it at the auction house (F-418)
+
+    With the auction house open, Shift-click a missing material in the levelling window: it appears in the game's own list and Amisia reads what the missing amount costs, shown under the material. The next Shift-click buys exactly that amount at that price; if it got dearer meanwhile, nothing is bought. The row's tooltip says so, a plain click still opens "Woher?". It works with a shopping tour and without one.
+
 ## [v2.181.0](https://github.com/amisia-loot/amisia/releases/tag/v2.181.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.180.0...v2.181.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

@@ -225,13 +225,27 @@ local function matRow(i)
     r.name:SetPoint("TOPLEFT", S.MAT_ICON + 4, -3)
     r.sub = W.Text(r, T.FONT.hint, S.W - 2 * T.WINDOW_PAD - S.MAT_ICON - 4)
     r.sub:SetPoint("TOPLEFT", S.MAT_ICON + 4, -S.MAT_SUB_Y)
-    r:SetScript("OnClick", function(self) if self.item and ns.ProfWhereMenu then ns.ProfWhereMenu(self, self.item) end end)
+    r:SetScript("OnClick", function(self)
+        if not self.item then return end
+        -- Shift at the open auction house (F-418): the price of what is missing, then the purchase; the click itself begins it, the client takes no other
+        if type(IsShiftKeyDown) == "function" and IsShiftKeyDown() and ns.AhBuy.ItemState(self.item, self.lack) then
+            ns.AhBuy.ItemClick(self.item, self.lack, self.offer)
+            return
+        end
+        if ns.ProfWhereMenu then ns.ProfWhereMenu(self, self.item) end
+    end)
     r:SetScript("OnEnter", function(self)
         if not (self.item and GameTooltip) then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local ok = GameTooltip.SetItemByID and pcall(GameTooltip.SetItemByID, GameTooltip, self.item)
         if not ok then GameTooltip:AddLine(itemName(self.item)) end
         GameTooltip:AddLine(L["Klick: woher es kommt (Händler, Sammeln, Drop, Rezept)."], 0.6, 0.6, 0.6, true)
+        local ah = ns.AhBuy.ItemState(self.item, self.lack)
+        if ah and ah.tip then
+            GameTooltip:AddLine(ah.tip, 0.25, 0.75, 0.25, true)
+        elseif (self.lack or 0) > 0 and ns.AhPrices.On() then
+            GameTooltip:AddLine(L["Am offenen Auktionshaus: Umschalt-Klick holt den Preis, der nächste kauft das Fehlende."], 0.6, 0.6, 0.6, true)
+        end
         GameTooltip:Show()
     end)
     r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
@@ -390,6 +404,11 @@ local function draw(skill, wait, stale)
             if m.bank > 0 then more[#more + 1] = L["%d in der Bank"]:format(m.bank) end
             if m.twinks > 0 then more[#more + 1] = L["Twinks: %d"]:format(m.twinks) end
         end
+        -- what a Shift-click at the auction house would buy (F-418): the pieces one has nowhere and that are not on their way
+        r.lack = m.count or math.max(0, m.need - m.bags - m.bank - ns.ProfTour.Mail(m.item))
+        local ah = ns.AhBuy.ItemState(m.item, r.lack)
+        r.offer = ah and ah.buy or nil
+        if ah and ah.more and not m.more then more[#more + 1] = ah.more end
         r.sub:SetText(#more > 0 and (GREY .. table.concat(more, " · ") .. "|r") or "")
         r.sub:SetShown(#more > 0)
         local h = S.MAT_H + (#more > 0 and S.MAT_SUB_H or 0)
@@ -615,7 +634,7 @@ end)
 ns.Listen("PROF_SPELL_LOADED", function() if nameMissing then whileOpen() end end)
 -- the tour has its own look at things; its end closes the window where no profession is open
 ns.Listen("PROF_TOUR", function() soon() end)
-ns.Listen("AH_BUY", function() if ns.ProfTour.Active() then soon() end end)
+ns.Listen("AH_BUY", whileOpen)
 ns.Listen("PROF_CHANGED", stopAtRank)
 for _, name in ipairs({ "PROF_CHANGED", "PROF_LISTS_CHANGED", "AH_PRICES", "SETTING" }) do ns.Listen(name, whileOpen) end
 

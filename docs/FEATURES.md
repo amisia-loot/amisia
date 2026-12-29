@@ -116,6 +116,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-418 Levelfenster: Umschalt-Klick auf ein Material sucht und kauft es im Auktionshaus
+- Version: 2.182.0
+- Status: gebaut
+- Prüfung: Wenn du im Levelfenster mit der Maus auf ein fehlendes Material gehst, dann zeigt der Tooltip das Item und den Hinweis auf den Umschalt-Klick am Auktionshaus.
+- Prüfung: Wenn du bei offenem Auktionshaus mit Umschalt auf das Material klickst, dann steht es in der Trefferliste des Spiels, und unter dem Material steht kurz darauf "zusammen ..." mit dem Preis für die fehlende Menge.
+- Prüfung: Wenn du danach noch einmal mit Umschalt klickst, dann kauft Amisia genau diese Menge zum genannten Preis, und im Chat steht "Gekauft: ...".
+- Prüfung: Wenn du ohne Umschalt klickst, dann kommt wie bisher "Woher?", und es wird nichts gekauft.
+- Notiz: DECISIONS D-312 (ergänzt). Geht mit und ohne Einkaufstour, solange das Levelfenster offen ist. Gekauftes zählt als unterwegs, bis es aus der Post genommen ist. Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-417 Loot-Tabelle: Charaktere und Plätze mit Itemstufe
 - Version: 2.181.0
 - Status: gebaut

@@ -4,6 +4,8 @@
 -- material it then names the binding price, and only when that is what the button said (B.SLACK) Amisia confirms. Nothing is bought without a click, nothing
 -- outside a started tour, never the player's own auctions, no offer far above the others (B.DEAR), no single thing dearer than the way reckoned with.
 -- What was bought the tour hears by itself (Gear/ProfTour.lua). Nothing is saved, nothing is sent. Event AH_BUY: the button's state changed.
+-- F-418: the same for one material by itself, with a tour or without: Shift-click on a material's row of the levelling window at the open auction house
+-- shows it in the client's list and reads its offers, the next Shift-click buys the amount the row lacks at the price it named (B.ItemState, B.ItemClick).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -42,8 +44,8 @@ local function stop()
     return s and s.kind == "auction" and s or nil
 end
 
--- A material or recipe item of a profession: only their offers are kept, and only on a tour.
-local function ours(item) return TR.Active() ~= nil and (#Pr.UsedIn(item) > 0 or R.Tradable(item)) end
+-- A material or recipe item of a profession: only their offers are kept.
+local function ours(item) return #Pr.UsedIn(item) > 0 or R.Tradable(item) end
 
 -- What n pieces cost from the cheapest offers, and how many of them there are: pieces, copper.
 local function pick(item, n, limit)
@@ -162,6 +164,7 @@ local function drop(text)
     if not mine then return end
     if mine.state == "quote" then pcall(api("CancelCommoditiesPurchase")) end
     pending, offers[mine.item], word = nil, nil, text
+    if text and not stop() then ns.msg(text) end   -- no stop's note to say it in
     changed()
 end
 
@@ -176,20 +179,25 @@ function B.Buy(seen)
         changed()
         return false
     end
+    if not B._purchase(o) then return false end
+    pending.tour = true
+    return true
+end
+
+-- Begins the purchase o = { item, n, total, auction } from the click that runs this. false when the client took none.
+function B._purchase(o)
+    local function no(text)
+        word = text
+        if not stop() then ns.msg(text) end
+        changed()
+        return false
+    end
     word = nil
     local money = num(call(_G.GetMoney))
-    if money and o.total > money then
-        word = L["Dafür fehlen dir %s."]:format(Pr.Money(o.total - money))
-        changed()
-        return false
-    end
+    if money and o.total > money then return no(L["Dafür fehlen dir %s."]:format(Pr.Money(o.total - money))) end
     local ok
     if o.auction then ok = pcall(api("PlaceBid"), o.auction, o.total) else ok = pcall(api("StartCommoditiesPurchase"), o.item, o.n) end
-    if not ok then
-        word = L["Das Auktionshaus hat den Kauf nicht angenommen."]
-        changed()
-        return false
-    end
+    if not ok then return no(L["Das Auktionshaus hat den Kauf nicht angenommen."]) end
     pending = { item = o.item, n = o.n, total = o.total, single = o.auction, state = o.auction and "buying" or "quote" }
     local mine = pending
     later(mine, function()
@@ -205,7 +213,7 @@ local function done()
     if not mine or mine.state ~= "buying" then return end
     pending, offers[mine.item] = nil, nil
     settling[mine.item] = TR.Plan()
-    ns.msg(L["Einkaufstour: %s für %s gekauft."]:format(mine.n .. "x " .. itemName(mine.item), Pr.Money(mine.paid or mine.total)))
+    ns.msg((TR.Active() and L["Einkaufstour: %s für %s gekauft."] or L["Gekauft: %s für %s."]):format(mine.n .. "x " .. itemName(mine.item), Pr.Money(mine.paid or mine.total)))
     TR.Soon()
     changed()
 end
@@ -215,7 +223,7 @@ ns.OnEvent("COMMODITY_PRICE_UPDATED", function(_, total)
     local mine = pending
     if not mine or mine.state ~= "quote" then return end
     total = num(total)
-    if not total or total <= 0 or total > mine.total * B.SLACK or not stop() then
+    if not total or total <= 0 or total > mine.total * B.SLACK or (mine.tour and not stop()) then
         return drop(total and total > 0 and L["%s kostet jetzt %s statt %s: nicht gekauft. Hol die Preise neu."]:format(itemName(mine.item), Pr.Money(total), Pr.Money(mine.total))
             or L["Das Auktionshaus hat keinen Preis genannt. Hol die Preise neu."])
     end
@@ -282,7 +290,7 @@ ns.Listen("AH_PRICES", function()
     end
 end)
 -- the tour ended or went on: an offer of the client still open is given back
-ns.Listen("PROF_TOUR", function() if pending and pending.state == "quote" and not stop() then drop(nil) end end)
+ns.Listen("PROF_TOUR", function() if pending and pending.tour and pending.state == "quote" and not stop() then drop(nil) end end)
 ns.OnEvent("AUCTION_HOUSE_SHOW", function()
     open, offers, fair, settling, pending, word, full, chain = true, {}, {}, {}, nil, nil, nil, false
 end)
@@ -291,6 +299,41 @@ ns.OnEvent("AUCTION_HOUSE_CLOSED", function()
     open, offers, fair, settling, pending, word, full, chain = false, {}, {}, {}, nil, nil, nil, false
     changed()
 end)
+
+-- One material by itself (F-418): what the levelling window's row says and does for item, of which n pieces are missing. nil while the auction house is
+-- closed, the prices are switched off or nothing is missing. { more (the row's grey line), tip (the tooltip's), buy = { item, n, total, auction }, busy }.
+function B.ItemState(item, n)
+    item, n = tonumber(item), tonumber(n) or 0
+    if not open or not A.On() or not item or n <= 0 then return nil end
+    if pending and pending.item == item then return { busy = true, more = L["Kauft ..."], tip = L["Kauft ..."] } end
+    if not offers[item] then
+        return { tip = L["Umschalt-Klick: im Auktionshaus suchen und den Preis für %d Stück holen."]:format(n), busy = pending ~= nil or A.Busy() }
+    end
+    local got, total = pick(item, n)
+    if got <= 0 then return { more = L["nicht im Angebot"], tip = L["Gerade nicht im Angebot. Umschalt-Klick: noch einmal suchen."], busy = pending ~= nil or A.Busy() } end
+    return { more = got < n and L["nur %d im Angebot, zusammen %s"]:format(got, Pr.Money(total)) or L["zusammen %s"]:format(Pr.Money(total)),
+        tip = L["Umschalt-Klick: %d Stück für %s kaufen. Wird es bis zum Kauf teurer, kauft Amisia nicht."]:format(got, Pr.Money(total)),
+        buy = { item = item, n = got, total = total, auction = offers[item].auction }, busy = pending ~= nil or A.Busy() }
+end
+
+-- The Shift-click: without the offers of this visit it shows the item in the client's list and reads them; with them it buys what the row named (seen: the
+-- row's buy as drawn; dearer or another amount now buys nothing). true when something was begun.
+function B.ItemClick(item, n, seen)
+    local st = B.ItemState(item, n)
+    if not st or st.busy then return false end
+    if st.buy then
+        if seen and (seen.n ~= st.buy.n or st.buy.total > (seen.total or 0)) then
+            changed()
+            return false
+        end
+        return B._purchase(st.buy)
+    end
+    offers[tonumber(item)] = nil
+    A.Search(item)   -- the client's own list shows it too: the player may as well buy there
+    local ok = A.FetchAmounts({ { tonumber(item), tonumber(n) } }, changed)
+    changed()
+    return ok
+end
 
 -- tests
 function B._pending() return pending end

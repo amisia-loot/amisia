@@ -861,6 +861,13 @@ L["Klick: Wegpunkt. Das ist der nächste Lehrer, der diese Stufe beibringt; nich
 L["Klick: Wegpunkt. Nicht jeder Lehrer bringt jede Stufe bei."] = "Click: waypoint. Not every trainer teaches every tier."
 L["Ob dieser Lehrer es beibringt, sagen die Daten nicht."] = "The data does not say whether this trainer teaches it."
 
+-- F-418: one material by itself, Shift-click on its row at the open auction house
+L["Am offenen Auktionshaus: Umschalt-Klick holt den Preis, der nächste kauft das Fehlende."] = "At the open auction house: Shift-click gets the price, the next one buys what is missing."
+L["Gekauft: %s für %s."] = "Bought %s for %s."
+L["Gerade nicht im Angebot. Umschalt-Klick: noch einmal suchen."] = "Not on offer right now. Shift-click: search once more."
+L["Umschalt-Klick: %d Stück für %s kaufen. Wird es bis zum Kauf teurer, kauft Amisia nicht."] = "Shift-click: buy %d pieces for %s. If it gets dearer before the purchase, Amisia does not buy."
+L["Umschalt-Klick: im Auktionshaus suchen und den Preis für %d Stück holen."] = "Shift-click: search the auction house and get the price for %d pieces."
+
 -- F-411: buying at the auction house on the shopping tour
 L["%dx %s für %s kaufen"] = "Buy %dx %s for %s"
 L["%s ist gerade nicht zu haben. Hol die Preise neu."] = "%s cannot be had right now. Get the prices again."
