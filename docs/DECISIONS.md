@@ -8411,3 +8411,28 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Beim Durchsehen der Liste wurde ein Item mit jedem Klick zur Wahl, die dann die Ziele, das Modell und die Wertung änderte.
 **Folge:** Wer die Wahl bisher mit einem Klick traf, muss umlernen; der Hinweis im Chat sagt es einmal je Sitzung.
 **Durchgesetzt durch:** `tests/test_gear_planner.lua`, `tests/test_goals_picks.lua`, `tests/test_goals_catalog.lua`, `tests/test_planner_class.lua`, `tests/test_gear_nosource.lua`.
+
+## D-315 Jeder Raider mit Amisia liefert seinen Raid; die Aufnahme eines Offiziers geht vor
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-414; Nutzer mit einem Bild der Seite Vergaben: "Hier fehlt RAID 2 von gestern", dann: "Nicht nur Offis sollen einen Raid aufzeichnen, auch Raider. Jeder, der das Addon hat.") Ändert D-260: Dort schickten nur Offiziere.
+- **Raider liefern:** Aufgezeichnet hat jeder Client schon immer. Nun bietet auch ein Mitglied ohne Offiziersrang seine drei neuesten Raids der letzten 10 Tage an (`HM`): 6 bis 10 Minuten nach dem Raid und auf die Frage eines Offiziers. In die Gilde gehen weder Namen noch Items, nur Tag, Instanz, Zahl der Vergaben und ein Fingerabdruck der Teilnehmer. Die Vergaben gehen per Flüstern an den Offizier, der sie holt.
+- **Offizier geht vor:** Geholt wird eine solche Aufnahme nur für eine Gruppe, die kein Offizier aufgenommen hat, und dort die vollste. Kommt später eine von einem Offizier, zählt nur noch diese. Vertrauen in Angaben eines Raiders gibt es weiter nicht (D-18): Die Seite nennt ihn, und wie jede Kopie zählt sie nicht für Plus-Eins und Punkte.
+- **Sehen** können fremde Raids weiter nur Offiziere.
+- **Nichts verpassen:** Die Frage nach dem Login kommt alle 30 Minuten wieder, bis ein Offizier antwortet, auch nach einem `/reload`. Und wer eine Antwort bekommt, bietet dem Antwortenden an, was in dessen Liste fehlt.
+**Grund:** Im Spielstand vom 2026-12-29 lag vom 28.12. nur die eigene Gruppe, von acht Offizieren aufgenommen. Die Ankündigung der anderen Gruppe geht nur einmal hinaus; danach fragte der Client genau einmal, 45 bis 105 Sekunden nach dem Login, und nach einem `/reload` innerhalb von 30 Minuten gar nicht. Wer den Raid hatte und später kam, bot ihn nicht an.
+**Folge:** Ältere Versionen verstehen `HM` nicht und verwerfen es still. Gemessen mit 38 nachgebauten Clients: Nach dem ersten Austausch wird es still. War ein Offizier nur einen Teil des Raids dabei, fehlt der Rest, auch wenn ein Raider ihn hat.
+**Durchgesetzt durch:** `tests/test_guild_raids_late.lua`, `tests/test_guild_raids_raiders.lua`.
+
+## D-316 Loot-Tabelle: Charaktere gegen Plätze, aus den Vergaben aller Gruppen
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-415; Nutzer mit einem Bild der Seite Beute: "irgendwie 'n neuen Tab", "mit Raster", "in welchem Slot wie viele Items und was für Items", "mit Item-Level", "ungefähr so wie auf der Webseite") Eine eigene Seite im Reiter Raid nach dem Vorbild "Slot Coverage" der früheren Webseite (D-251).
+- **Quelle sind die Vergaben**, nicht die Seite Beute: Diese hält nur die letzten 200 geplünderten Items des eigenen Clients, und wer plündert, behält nicht immer.
+- **Je Charakter eine Zeile**, Twinks nicht zusammengefasst; auch wer dabei war und nichts bekam, steht da. Ringe und Schmuck haben je eine Spalte, die Zahl sagt, wie viele es sind.
+- **Set-Marken** stehen beim Platz und mit der Itemstufe des Teils, das der Gewinner dafür bekommt. Rezepte und Questgegenstände stehen unter "Sonstiges" und zählen nicht im Schnitt.
+- **Offiziere** sehen alle, ein Raider seine Charaktere (wie Vergaben und Statistik).
+- **Nur Forever:** Platz und Itemstufe vieler Items stehen nur in den Item-Daten, die TBC und Era nicht laden.
+**Grund:** Wer bei welchem Platz schon versorgt ist, war nirgends auf einen Blick zu sehen.
+**Folge:** Gibt ein Gewinner sein Item ohne Änderung der Vergabe weiter, steht es bei ihm.
+**Durchgesetzt durch:** `tests/test_loot_grid.lua`.

@@ -179,6 +179,7 @@ T.NAV_ICONS = {
     points = own("points"),
     stats = own("stats"),
     lootlog = own("lootlog"),
+    lootgrid = own("lootgrid"),
     raids = own("raids"),
     planner = own("planner"),
     gear = own("gear"),
@@ -929,6 +930,28 @@ T.TALENT = {
     WINDOW = { TOP = 32, BOTTOM = 12, SCALE_STEP = 5 },
 }
 
+
+-- The loot table (F-415): a row per character ROW_H high, the slots' columns from FIRST_X on, as wide as the window allows (COL_MAX at most), an icon ICON wide with
+-- the item level on a plate and the count's badge; LINE_COLS the listed items of an opened character
+T.LOOTGRID = {
+    SEARCH_W = 130, PICK_W = 160, CLASS_W = 120, ROWS = 11, ROW_H = 28, ICON = 24, COL_MAX = 44, FIRST_X = 174, SIGN = 12, SIGN_X = 3,
+    COLS = { { "name", 18, 96 }, { "n", 116, 24, justify = "RIGHT" }, { "avg", 142, 28, justify = "RIGHT" } },
+    LINE_COLS = { { "iSlot", 24, 86 }, { "iName", 114, 216 }, { "iLvl", 332, 26, justify = "RIGHT" }, { "iKind", 366, 24 }, { "iSrc", 394, 134 }, { "iWhen", 534, 54 } },
+    PLATE_H = 11, BADGE_W = 9, TIP_ROWS = 8, HEAD_ICON = 18, HEAD_ALPHA = 0.75,
+    EMPTY = { 0, 0, 0, 0.45 }, EDGE = { 0.25, 0.22, 0.18 }, PLATE = { 0, 0, 0, 0.75 },
+    QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark", PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up",
+    -- the character frame's own slot art; it has none for the cloak and none for what nobody wears
+    HEAD_ART = {
+        HEAD = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head", NECK = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Neck",
+        SHOULDER = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Shoulder", BACK = "Interface\\Icons\\INV_Misc_Cape_02",
+        CHEST = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Chest", WRIST = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Wrists",
+        HANDS = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Hands", WAIST = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Waist",
+        LEGS = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Legs", FEET = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Feet",
+        FINGER = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Finger", TRINKET = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket",
+        MAINHAND = "Interface\\PaperDoll\\UI-PaperDoll-Slot-MainHand", OFFHAND = "Interface\\PaperDoll\\UI-PaperDoll-Slot-SecondaryHand",
+        RANGED = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Ranged", OTHER = "Interface\\Icons\\INV_Misc_Bag_08",
+    },
+}
 
 -- the page "Ausrüstungsplaner" (F-149, D-77, D-71)
 T.PLANNER = {

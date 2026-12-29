@@ -44,6 +44,7 @@ ns.RegisterPanel{ key = "lootlog", label = L["Beute"], sub = L["Die zuletzt gepl
     create = function(parent)
         local f = W.Page(parent)
         local top = f:Bands({ "row", "line" })
+        f:Footer({ "hint" })   -- before the list: it ends above the footer
         f.search = W.SearchBox(f, 150, function(text)
             search = text or ""
             ns.Refresh()
@@ -76,7 +77,14 @@ ns.RegisterPanel{ key = "lootlog", label = L["Beute"], sub = L["Die zuletzt gepl
         W.FitChip(f.clear, 80)
         if f.clear.SetMotionScriptsWhileDisabled then f.clear:SetMotionScriptsWhileDisabled(true) end
         W.Tooltip(f.clear, L["Leeren"], L["Löscht nach einer Rückfrage alle Einträge dieser Seite."])
-        f:Place(1, { f.search, f.quality }, { f.csv, f.clear })
+        local right = { f.csv, f.clear }
+        if ns.ShowLootGrid then   -- the loot table needs the item data (Forever only)
+            f.grid = W.Link(f, L["Loot-Tabelle"], function() ns.ShowLootGrid() end)
+            W.FitChip(f.grid)
+            W.Tooltip(f.grid, L["Loot-Tabelle"], L["Wer für welchen Platz was bekommen hat, mit Itemstufe."])
+            table.insert(right, 1, f.grid)
+        end
+        f:Place(1, { f.search, f.quality }, right)
         f.state = f:Line(2)
         f.head = f:Columns(COLS)
         f.list = f:List(ROWS, ROW_H, function(r)
@@ -103,7 +111,6 @@ ns.RegisterPanel{ key = "lootlog", label = L["Beute"], sub = L["Die zuletzt gepl
         f.csvArea:SetPoint("TOPLEFT", 0, top)
         f.csvArea:SetPoint("BOTTOMRIGHT", 0, f:Bottom())
         f.csvArea:Hide()
-        f:Footer({ "hint" })
         return f
     end,
     refresh = function(f)

@@ -116,6 +116,24 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-415 Loot-Tabelle: Charaktere und Plätze mit Itemstufe
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Raid die Seite "Loot-Tabelle" öffnest (oder auf der Seite Beute auf "Loot-Tabelle" klickst), dann hat jeder Charakter eine Zeile mit der Zahl seiner Items und ihrer mittleren Itemstufe, und je Platz steht das Symbol des besten Items mit seiner Itemstufe; bei mehreren steht oben rechts die Zahl.
+- Prüfung: Wenn du mit der Maus auf eine Zelle gehst, dann zählt der Tooltip alle Items dieses Platzes auf, mit Itemstufe, Boss und Datum; ein Klick auf die Zeile listet alle Items des Charakters darunter.
+- Prüfung: Wenn du auf ein Platzsymbol im Kopf klickst, dann stehen die Charaktere mit den meisten Items dort oben.
+- Prüfung: Wenn du oben einen Raid, eine Klasse oder "4 Wochen" wählst oder einen Namen suchst, dann zeigt die Tabelle nur das.
+- Prüfung: Wenn jemand eine Set-Marke bekam, etwa "Verderbter Helm des Wächters", dann steht sie beim Kopf.
+- Notiz: DECISIONS D-316. Nur auf Forever. Offiziere sehen alle Charaktere aus allen Raidgruppen, Raider ihre eigenen. Das neue Symbol in der Leiste erscheint erst nach einem Neustart des Spiels. Bisher nur gegen den nachgebauten Client und den Spielstand vom 2026-12-29 geprüft.
+
+### F-414 Vergaben: jeder Raider mit Amisia liefert seinen Raid an die Offiziere
+- Version: 2.181.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn in einer Raidgruppe kein Offizier mit Amisia war, aber ein Raider, dann steht sie spätestens eine Viertelstunde, nachdem ihr beide online und außerhalb der Instanz seid, auf der Seite Vergaben, und der Tooltip rechts sagt "Aufgenommen von einem Raider".
+- Prüfung: Wenn du kurz nach dem Login `/reload` machst, dann kommt ein fehlender Raid trotzdem nach, spätestens nach etwa einer halben Stunde mit einem Offizier, der ihn hat.
+- Notiz: DECISIONS D-315, ergänzt F-357. Beide Seiten brauchen diese Version, damit Raids von Raidern ankommen.
+
 ### F-410 Charaktere: angelegte Ausrüstung aller Charaktere als Raster
 - Version: 2.181.0
 - Status: gebaut

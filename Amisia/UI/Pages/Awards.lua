@@ -592,6 +592,7 @@ local function fillSync(O, s, all)
         O.syncHit.tip = { s.lead and L["Raidleitung: %s"]:format(s.lead) or nil, L["Aufgenommen von %s, Stand %s."]:format(s.by or "?", ns.FmtDayTime(s.at or 0)),
                           L["Ändern kann ihn nur ein Offizier, der dabei war. Für Plus-Eins und Punkte zählt er hier nicht."] }
         if not s.lead then O.syncHit.tip = { O.syncHit.tip[2], O.syncHit.tip[3] } end
+        if s.mem then table.insert(O.syncHit.tip, L["Aufgenommen von einem Raider: von dieser Gruppe gibt es keine Aufnahme eines Offiziers."]) end
         return
     end
     if all or not s or not ns.SyncStatus then

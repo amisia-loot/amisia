@@ -1,10 +1,13 @@
 -- The awards of every raid group for every officer (F-357, D-260, docs/specs/2026-12-22-vergaben-aller-gruppen.md). An officer's client offers its
 -- finished recordings to the officers of the guild; the others fetch what they lack, also from an officer who only holds a copy. A copy is
 -- read only and stands apart in AmisiaDB.guildRaids: it never counts for plus-one, points, statistics or hand-overs.
---   HR <id:hash:time,...>     to the GUILD (new or changed recordings), WHISPER (the answer to HQ ?): what the sender holds; no name, no item
---   HQ ? <digest>             to the GUILD after the login: who holds something else than I do?
+--   HR <id:hash:time,...>     to the GUILD (new or changed recordings), WHISPER (the answer to HQ ?): what the sender holds; no name, no item;
+--                             with "+" as second field only what the receiver's own answer lacked
+--   HQ ? <digest>             to the GUILD after the login, every half hour until an officer answers: who holds something else than I do?
 --   HQ <id>                   WHISPER: send me this one
 --   blob HO { the recording } WHISPER, only to the officer who asked
+--   HM <id:hash:time:date:instance:awards:mark,...>  a raider without the officer rank (F-414, D-315): the own newest recordings, to the GUILD after
+--                             the raid, WHISPER as the answer to an officer's HQ ?. An officer fetches one only for a group no officer recorded.
 -- Two recordings are the same raid group when night, instance and at least half of the smaller one's players agree; else they are two groups
 -- of that night, numbered by their start. ns.RaidKey (night and instance) stays the key of the running raid's sync.
 local ADDON, ns = ...
@@ -22,6 +25,10 @@ local LIM = {
     wait = 60, tries = 3, perSender = 10, window = 600,   -- recordings taken from one officer in 10 minutes
     serveGap = 4, serveMax = 40,
     awards = 400, members = 80, future = 600,
+    listQuiet = 30, answerFor = 600,     -- an officer's answer is whole this long after its last message; one belongs to the question of the last 10 minutes
+    -- raiders without the officer rank: later than the officers, so that these have theirs already
+    memberSettle = 360, memberSpread = 240, memberDays = 10, memberMax = 3, memberAnswer = 60, memberGap = 14400,
+    offerQuiet = 120, offerSpread = 60, offers = 300, perOfferer = 6, offersAtOnce = 20,
 }
 GR.LIMITS = LIM
 
@@ -62,13 +69,13 @@ local function changed()
     if ns.RefreshSoon then ns.RefreshSoon() end
 end
 
--- When anything may go: an officer, sharing on, messages, the guild known, outside instances, battlegrounds, the lockdown and a running raid.
-function GR.CanTalk()
+-- When anything may go: sharing on, messages, the guild known, outside instances, battlegrounds, the lockdown and a running raid.
+local function mayTalk()
     if not AmisiaDB or not on() or not ns.CommAvailable() or not ns.CommPacking() or not ns.GuildDataReady() or ns.CommHeld() then return false end
-    if not ns.SelfIsOfficer(true) then return false end
     if type(IsInInstance) == "function" and ns.Plain((IsInInstance())) == true then return false end
     return not ns.InBattlefield() and not (ns.Active and ns.Active() ~= nil)
 end
+function GR.CanTalk() return mayTalk() and ns.SelfIsOfficer(true) end
 local canTalk = GR.CanTalk
 
 -- A recording as it is shared
@@ -108,6 +115,37 @@ local function build(s, empty)
         if #r.m < LIM.members then r.m[#r.m + 1] = { plain(name, 48), CLASSES[class] and class or "" } end
     end
     return r
+end
+
+-- The players of a raid as 128 bits (32 hex): each name sets one. Two recordings of one group share most of them; it names nobody.
+local MARK = 128
+local function markOf(names)
+    local bits, out = {}, {}
+    for name in pairs(names) do
+        -- names that differ in their last letter must not lie side by side: the top 7 of 24 mixed bits
+        local h = tonumber(ns.Checksum(tostring(name):lower()):sub(3, 8), 16)
+        bits[math.floor(h * 10368889 % 16777216 / 131072)] = true
+    end
+    for i = 0, MARK / 4 - 1 do
+        local v = 0
+        for b = 0, 3 do if bits[i * 4 + b] then v = v + 2 ^ b end end
+        out[#out + 1] = ("%x"):format(v)
+    end
+    return table.concat(out)
+end
+-- Whether at least half of the bits of the mark with fewer ones stand in the other.
+local function sameMark(a, b)
+    local na, nb, both = 0, 0, 0
+    for i = 1, MARK / 4 do
+        local x, y = tonumber(a:sub(i, i), 16), tonumber(b:sub(i, i), 16)
+        for _ = 1, 4 do
+            local p, q = x % 2, y % 2
+            na, nb, both = na + p, nb + q, both + p * q
+            x, y = (x - p) / 2, (y - q) / 2
+        end
+    end
+    local less = math.min(na, nb)
+    return less > 0 and both * 2 >= less
 end
 
 local function text(v, max) return type(v) == "string" and #v <= max and not v:find("[%c|]") end
@@ -165,10 +203,10 @@ local running, again = false, false
 local function lookOver(done)
     if running then again = true return end
     local g = store()
-    if not g or not ns.GuildDataReady() or not ns.SelfIsOfficer(true) then return end
+    if not g or not ns.GuildDataReady() then return end
     running = true
     local list, i = {}, 0
-    local from = time() - LIM.shareDays * 86400
+    local from = time() - (ns.SelfIsOfficer(true) and LIM.shareDays or LIM.memberDays) * 86400
     for _, s in ipairs(ns.Sessions()) do
         if s ~= ns.Active() and (tonumber(s.start) or 0) >= from and type(s.id) == "string" and isDate(s.date) then list[#list + 1] = s end
     end
@@ -229,13 +267,13 @@ local function allDigest()
     return ns.Checksum(table.concat(parts, ",")):sub(9, 16)
 end
 
--- sent(entries): what one message carried, once it went.
-local function sendHR(list, chan, target, sent)
+-- sent(entries): what one message carried, once it went. lacking: only what the receiver's answer did not name.
+local function sendHR(list, chan, target, sent, lacking)
     for from = 1, #list, LIM.perHR do
         local parts, part = {}, {}
         for i = from, math.min(#list, from + LIM.perHR - 1) do part[#part + 1] = list[i] parts[#parts + 1] = ("%s:%s:%.0f"):format(list[i].id, list[i].h, list[i].at) end
-        if not ns.CommSend("HR", { table.concat(parts, ",") }, chan, target, { low = true, ttl = 600, when = canTalk,
-            key = ("HR:%s:%d"):format(target or chan, from), sent = sent and function() sent(part) end or nil }) then return false end
+        if not ns.CommSend("HR", { table.concat(parts, ","), lacking and "+" or nil }, chan, target, { low = true, ttl = 600, when = canTalk,
+            key = ("HR%s:%s:%d"):format(lacking and "+" or "", target or chan, from), sent = sent and function() sent(part) end or nil }) then return false end
     end
     return true
 end
@@ -253,9 +291,35 @@ local function announce()
     return sendHR(list, "GUILD", nil, function(part) for _, e in ipairs(part) do e.o.told = e.h end end)
 end
 
+-- A raider's newest recordings as HM: to the GUILD those it has not told yet, by whisper all of them.
+local function sendHM(chan, target)
+    local g = store()
+    if not g or not mayTalk() or ns.SelfIsOfficer(true) then return false end
+    local list, from = {}, time() - LIM.memberDays * 86400
+    for sid, o in pairs(g.own) do
+        local s = ns.RaidById(sid)
+        if s and s ~= ns.Active() and (tonumber(s.start) or 0) >= from and (chan == "WHISPER" or o.told ~= o.h) then list[#list + 1] = { s = s, o = o } end
+    end
+    table.sort(list, function(a, b)
+        if a.s.start ~= b.s.start then return a.s.start > b.s.start end
+        return a.o.id < b.o.id
+    end)
+    local parts, part = {}, {}
+    for i = 1, math.min(#list, LIM.memberMax) do
+        local s, o = list[i].s, list[i].o
+        parts[i] = ("%s:%s:%.0f:%s:%d:%d:%s"):format(o.id, o.h, o.at, (s.date:gsub("%-", "")), math.floor(tonumber(s.instanceID) or 0),
+            math.min(LIM.awards, #(s.awards or {})), markOf(s.members or {}))
+        part[i] = o
+    end
+    if #parts == 0 then return true end
+    return ns.CommSend("HM", { table.concat(parts, ",") }, chan, target, { low = true, ttl = 600, when = mayTalk, key = "HM:" .. (target or chan),
+        sent = chan == "GUILD" and function() for i, o in ipairs(part) do o.told = parts[i]:sub(9, 16) end end or nil })
+end
+
 -- Fetching
+local offers = {}        -- [id] = { h, at, d, i, n, mark, from = raider, heard = GetTime() }: recordings of raiders (F-414)
 local want = {}          -- [id] = { at, from = { names }, tries }
-local pull               -- { id, name, low, at }
+local pull               -- { id, name, low, at, wantAt, mem }
 local takenFrom = {}     -- [lower name] = { GetTime() of each recording taken }
 
 local function need(id, h, at)
@@ -263,6 +327,53 @@ local function need(id, h, at)
     if not g or isOwnId(id) or at <= (tonumber(g.old[id]) or 0) then return false end
     local r = g.list[id]
     return r == nil or (r.h ~= h and at > r.at)
+end
+
+-- The mark of a finished raid or a copy, kept while it lives and has as many players.
+local marks = setmetatable({}, { __mode = "k" })
+local function markFor(s, n, names)
+    local m = marks[s]
+    if not m or m.n ~= n then
+        m = { n = n, mark = markOf(names()) }
+        marks[s] = m
+    end
+    return m.mark
+end
+
+-- Whether the group of offer o is here already: recorded by an officer (own or a copy), or by a raider with as many awards.
+local function covered(o)
+    for _, s in ipairs(ns.Sessions()) do
+        if s.date == o.d and (tonumber(s.instanceID) or 0) == o.i and #(s.awards or {}) > 0
+            and sameMark(markFor(s, ns.MemberCount(s), function() return s.members or {} end), o.mark) then return true end
+    end
+    for _, r in pairs(store().list) do
+        if r.d == o.d and r.i == o.i and #r.a > 0 and (not r.mem or #r.a >= o.n) and sameMark(markFor(r, #r.m, function()
+            local names = {}
+            for _, m in ipairs(r.m) do names[m[1]] = true end
+            return names
+        end), o.mark) then return true end
+    end
+    return false
+end
+
+-- Once the officers' answers are through: the fullest recording of a group no officer has.
+local function pickOffer()
+    if next(offers) == nil or next(want) ~= nil or pull then return end
+    local quiet, list = LIM.offerQuiet + ns.Spread(LIM.offerSpread, me()), {}
+    for id, o in pairs(offers) do if now() - o.heard >= quiet then list[#list + 1] = id end end
+    table.sort(list, function(a, b)
+        if offers[a].n ~= offers[b].n then return offers[a].n > offers[b].n end
+        return a < b
+    end)
+    for i = 1, math.min(#list, LIM.offersAtOnce) do
+        local id = list[i]
+        local o = offers[id]
+        offers[id] = nil
+        if need(id, o.h, o.at) and not covered(o) then
+            want[id] = { at = o.at, h = o.h, from = { o.from }, tries = 0, mem = true }
+            return
+        end
+    end
 end
 
 local function room(low)
@@ -292,7 +403,7 @@ local function nextPull()
             if room(low) then
                 if i > 1 then table.remove(w.from, i) table.insert(w.from, 1, name) end
                 if ns.CommSend("HQ", { id }, "WHISPER", name, { low = true, ttl = 40, when = canTalk, key = "HQ:" .. id }) then
-                    pull = { id = id, name = name, low = low, at = now(), wantAt = w.at }
+                    pull = { id = id, name = name, low = low, at = now(), wantAt = w.at, mem = w.mem }
                 else
                     -- he cannot be reached: the others who hold it are asked next
                     table.remove(w.from, 1)
@@ -304,24 +415,67 @@ local function nextPull()
     end
 end
 
+local askedAt, againAt   -- GetTime() of the last question; when it goes out again (nil: an officer answered)
+local theirs = {}        -- [lower name] = { name, at, ids = { [id] = time } }: an officer's answer while its messages come in
+
 ns.CommOn("HR", function(sender, f, chan)
     if (chan ~= "GUILD" and chan ~= "WHISPER") or not on() then return end
     local name = ns.TrustName(sender)
     if not name or not ns.SelfIsOfficer(true) then return end
     ns.TrustWait(name, "officer", function(ok)
         if not ok then return end
+        if chan == "WHISPER" and f[2] ~= "+" and askedAt and now() - askedAt < LIM.answerFor then
+            againAt = nil
+            local low = name:lower()
+            local t = theirs[low] or { name = name, ids = {} }
+            theirs[low], t.at = t, now()
+            for id, at in f[1]:gmatch("(%x+):%x+:(%d+)") do t.ids[id] = tonumber(at) end
+        end
         local limit = ns.ServerTime() + LIM.future
         for e in (f[1] .. ","):gmatch("([^,]*),") do
             local id, h, at = e:match("^(%x+):(%x+):(%d+)$")
             at = tonumber(at)
             if id and at <= limit and need(id, h, at) and (want[id] or ns.Count(want) < LIM.keepMax) then
                 local w = want[id]
-                if not w or at > w.at then w = { at = at, h = h, from = {}, tries = 0 } want[id] = w end
+                if not w or at > w.at or w.mem then w = { at = at, h = h, from = {}, tries = 0 } want[id] = w end
                 if at == w.at then
                     local known = false
                     for _, n in ipairs(w.from) do if n == name then known = true end end
                     if not known and #w.from < 8 then w.from[#w.from + 1] = name end
                 end
+            end
+        end
+    end)
+end)
+
+-- What an officer's answer lacked goes to him: he may never ask while I am here.
+local function offerBack()
+    for low, t in pairs(theirs) do
+        if now() - t.at >= LIM.listQuiet then
+            theirs[low] = nil
+            local list = {}
+            for _, e in ipairs(holdings()) do if not t.ids[e.id] or t.ids[e.id] < e.at then list[#list + 1] = e end end
+            sendHR(list, "WHISPER", t.name, nil, true)
+        end
+    end
+end
+
+ns.CommOn("HM", function(sender, f, chan)
+    if (chan ~= "GUILD" and chan ~= "WHISPER") or not on() then return end
+    local name = ns.TrustName(sender)
+    if not name or not ns.SelfIsOfficer(true) then return end
+    ns.TrustWait(name, "member", function(ok)
+        if not ok then return end
+        local limit, mine = ns.ServerTime() + LIM.future, 0
+        for _, o in pairs(offers) do if o.from == name then mine = mine + 1 end end
+        for e in (f[1] .. ","):gmatch("([^,]*),") do
+            local id, h, at, d, i, n, mark = e:match("^(%x+):(%x+):(%d+):(%d+):(%d+):(%d+):(%x+)$")
+            at = tonumber(at)
+            local old = id and offers[id]
+            if id and at <= limit and need(id, h, at) and (old and old.from == name and at >= old.at
+                or not old and mine < LIM.perOfferer and ns.Count(offers) < LIM.offers) then
+                if not old then mine = mine + 1 end
+                offers[id] = { h = h, at = at, d = d:gsub("^(%d%d%d%d)(%d%d)(%d%d)$", "%1-%2-%3"), i = tonumber(i), n = tonumber(n), mark = mark, from = name, heard = old and old.heard or now() }
             end
         end
     end)
@@ -333,20 +487,22 @@ ns.CommOnBlob("HO", function(sender, tbl, chan, key)
         stats.unasked = stats.unasked + 1
         return
     end
-    local id, wantAt = pull.id, pull.wantAt
-    ns.TrustWait(name, "officer", function(ok)
+    local id, wantAt, mem = pull.id, pull.wantAt, pull.mem
+    ns.TrustWait(name, mem and "member" or "officer", function(ok)
         local g = store()
         if not pull or pull.id ~= id then return end
         pull = nil
         local w = want[id]
         want[id] = nil
         if not ok or not g or type(tbl) ~= "table" or tbl.id ~= id or not int(tbl.at, 1, ns.ServerTime() + LIM.future) or tbl.at < wantAt
-            or not nameOk(tbl.by) or not check(tbl.r) or not w or not need(id, digest(tbl.r), tbl.at) then
+            or not nameOk(tbl.by) or (mem and tbl.by ~= name) or not check(tbl.r) or not w or not need(id, digest(tbl.r), tbl.at) then
             stats.refused = stats.refused + 1
             return
         end
         local r = tbl.r
         r.h, r.at, r.by, r.via, r.got = digest(r), tbl.at, tbl.by, name, time()
+        -- a raider's recording counts only where no officer has one; an older Amisia hands it on without saying so
+        r.mem = (mem or tbl.mem == true or ns.IsVerifiedOfficer(tbl.by) == false) and true or nil
         g.list[id] = r
         local low = name:lower()
         takenFrom[low] = takenFrom[low] or {}
@@ -362,16 +518,21 @@ local serve, servedAt = {}, 0
 local answeredAt = {}
 
 ns.CommOn("HQ", function(sender, f, chan)
-    if not on() or not ns.SelfIsOfficer(true) then return end
+    if not on() then return end
     local name = ns.TrustName(sender)
     if not name then return end
     ns.TrustWait(name, "officer", function(ok)
         if not ok then return end
-        local low = name:lower()
+        local low, rank = name:lower(), ns.SelfIsOfficer(true)
         if f[1] == "?" then
-            if chan ~= "GUILD" or f[2] == allDigest() then return end
-            if answeredAt[low] and now() - answeredAt[low] < LIM.answerGap then return end
+            if chan ~= "GUILD" or (rank and f[2] == allDigest()) then return end
+            -- the question comes again every half hour; a raider's few recordings need no second telling in four hours
+            if answeredAt[low] and now() - answeredAt[low] < (rank and LIM.answerGap or LIM.memberGap) then return end
             answeredAt[low] = now()
+            if not rank then
+                C_Timer.After(LIM.memberAnswer / 4 + ns.Spread(LIM.memberAnswer, me()), function() sendHM("WHISPER", name) end)
+                return
+            end
             C_Timer.After(1 + ns.Spread(20, me()), function() sendHR(holdings(), "WHISPER", name) end)
         elseif chan == "WHISPER" and #serve < LIM.serveMax then
             for _, e in ipairs(serve) do if e.low == low and e.id == f[1] then return end end
@@ -381,7 +542,7 @@ ns.CommOn("HQ", function(sender, f, chan)
 end)
 
 local function serveOne()
-    if #serve == 0 or now() - servedAt < LIM.serveGap or not canTalk() then return end
+    if #serve == 0 or now() - servedAt < LIM.serveGap or not mayTalk() then return end
     local e = table.remove(serve, 1)
     local g = store()
     local s, o = ownById(e.id)
@@ -391,13 +552,13 @@ local function serveOne()
         if r and s ~= ns.Active() then out = { id = e.id, at = o.at, by = o.by or me(), r = r } end
         -- changed since it was looked over: that hash is announced soon
         if r and digest(r) ~= o.h then out = nil end
-    elseif g.list[e.id] then
+    elseif g.list[e.id] and ns.SelfIsOfficer(true) then
         local r, c = g.list[e.id], {}
         for _, k in ipairs({ "v", "d", "i", "z", "t0", "l", "ld", "a", "g", "m" }) do c[k] = r[k] end
-        out = { id = e.id, at = r.at, by = r.by, r = c }
+        out = { id = e.id, at = r.at, by = r.by, mem = r.mem, r = c }
     end
     servedAt = now()
-    if out and ns.CommSendBlob("HO", KEY .. tonumber(e.id, 16), out, "WHISPER", e.name, { low = true, ttl = 50, when = canTalk, key = "HO:" .. e.low }) then
+    if out and ns.CommSendBlob("HO", KEY .. tonumber(e.id, 16), out, "WHISPER", e.name, { low = true, ttl = 50, when = mayTalk, key = "HO:" .. e.low }) then
         stats.sent = stats.sent + 1
     end
 end
@@ -454,7 +615,7 @@ GR.SameGroup = function(a, b) return sameGroup(namesOf(a), namesOf(b)) end
 -- A copy as the pages read a raid: foreign = true, read only.
 local function asRaid(id, r)
     local s = { id = "g:" .. id, foreign = true, date = r.d, zone = r.z, instanceID = r.i, start = r.t0, last = r.l, lead = r.ld ~= "" and r.ld or nil,
-                by = r.by, at = r.at, members = {}, awards = {}, gone = {}, items = {}, loot = {}, drops = {}, kills = {} }
+                by = r.by, at = r.at, mem = r.mem, members = {}, awards = {}, gone = {}, items = {}, loot = {}, drops = {}, kills = {} }
     for _, m in ipairs(r.m) do s.members[m[1]] = { class = m[2], first = r.t0, last = r.l } end
     for _, a in ipairs(r.a) do
         s.awards[#s.awards + 1] = { id = a[1], name = a[2] ~= "-" and a[2] or nil, item = a[3], t = r.t0 + a[4], kind = a[5], group = a[6] == 1 or nil, changed = a[10],
@@ -546,6 +707,12 @@ local function view()
             end
             home[#home + 1] = s
         end
+        -- a raider's recording fills in only where no officer has one of that group
+        for _, grp in ipairs(groups) do
+            local ranked = false
+            for _, s in ipairs(grp) do if not s.mem then ranked = true end end
+            if ranked then for i = #grp, 1, -1 do if grp[i].mem then table.remove(grp, i) end end end
+        end
         -- a group whose every award was deleted is none
         for i = #groups, 1, -1 do if #union(groups[i]) == 0 then table.remove(groups, i) end end
         for no, grp in ipairs(groups) do
@@ -604,7 +771,8 @@ function GR.More(s) return shown() and s ~= nil and view().more[s] or nil end
 -- The clock
 local askAt, settleAt
 local function soon()
-    settleAt = now() + LIM.settle + ns.Spread(LIM.settleSpread, me())
+    if ns.SelfIsOfficer(true) then settleAt = now() + LIM.settle + ns.Spread(LIM.settleSpread, me())
+    else settleAt = now() + LIM.memberSettle + ns.Spread(LIM.memberSpread, me()) end
 end
 -- a raid over: the own one goes out, and what was missed meanwhile is asked for (an offer that came in a boss fight cannot be read)
 ns.Listen("RECORDING", function(_, old)
@@ -618,25 +786,42 @@ ns.Listen("DATA_CHANGED", function()
     if not (ns.Active and ns.Active()) and not settleAt and not askAt then soon() end
 end)
 ns.Listen("GUILD_DATA", function()
-    want, pull, serve, cache = {}, nil, {}, nil
+    want, offers, theirs, pull, serve, cache = {}, {}, {}, nil, {}, nil
     soon()
 end)
 
 ns.OnEvent("PLAYER_LOGIN", function() askAt = now() + LIM.login + ns.Spread(LIM.loginSpread, me()) end)
 
+-- The question to the guild, half an hour after the last one at the earliest (also over a /reload); it goes out again until an officer answers.
+local function ask()
+    local g = store()
+    if not g then return end
+    local since = time() - (tonumber(g.asked) or 0)
+    if since >= 0 and since < LIM.askEvery then againAt = now() + LIM.askEvery - since return end
+    againAt = now() + LIM.askEvery
+    if ns.CommSend("HQ", { "?", allDigest() }, "GUILD", nil, { low = true, ttl = 300, when = canTalk, key = "HQ" }) then g.asked, askedAt = time(), now() end
+end
+
 function GR.Tick()
-    if askAt and now() >= askAt and canTalk() then
+    if askAt and now() >= askAt and mayTalk() then
         askAt = nil
-        lookOver(function()
-            local g = store()
-            announce()
-            if g and not (int(g.asked, 1) and time() - g.asked < LIM.askEvery and g.asked <= time()) then
-                if ns.CommSend("HQ", { "?", allDigest() }, "GUILD", nil, { low = true, ttl = 300, when = canTalk, key = "HQ" }) then g.asked = time() end
-            end
-        end)
-    elseif settleAt and now() >= settleAt and canTalk() then
+        if ns.SelfIsOfficer(true) then
+            lookOver(function()
+                announce()
+                ask()
+            end)
+        else
+            lookOver(function() sendHM("GUILD") end)
+        end
+    elseif settleAt and now() >= settleAt and mayTalk() then
         settleAt = nil
-        lookOver(announce)
+        lookOver(ns.SelfIsOfficer(true) and announce or function() sendHM("GUILD") end)
+    elseif againAt and now() >= againAt and canTalk() then
+        ask()
+    end
+    if canTalk() then
+        if next(theirs) then offerBack() end
+        pickOffer()
     end
     if next(want) or pull then nextPull() end
     serveOne()
@@ -653,10 +838,10 @@ ns.OnEvent("ADDON_LOADED", function(name)
     if name == ns.ADDON and AmisiaDB then ns.GuildRaidsLoaded(AmisiaDB) end
 end)
 
-table.insert(ns.SYNC_SETTINGS.items, { key = "sync.guildRaids", type = "toggle", officer = true, default = true,
+table.insert(ns.SYNC_SETTINGS.items, { key = "sync.guildRaids", type = "toggle", default = true,
     label = L["Vergaben mit den Offizieren der Gilde teilen"],
-    tip = L["Jeder Offizier sieht auf der Seite Vergaben alle Raids der Gilde, auch die anderer Gruppen. Verschickt wird nach dem Raid, nur an Offiziere. Raids anderer zählen nicht für Plus-Eins und Punkte."] })
+    tip = L["Jeder in der Gilde mit Amisia schickt den Offizieren nach dem Raid, wer was bekommen hat; so fehlt keine Gruppe. Nur Offiziere sehen es, auf den Seiten Vergaben und Loot-Tabelle. Raids anderer zählen nicht für Plus-Eins und Punkte."] })
 ns.RegisterSettings(ns.SYNC_SETTINGS)
 
-GR._test = { want = function() return want end, build = build, check = check, digest = digest, look = function(fn) lookOver(fn or announce) end }
+GR._test = { want = function() return want end, offers = function() return offers end, markOf = markOf, sameMark = sameMark, build = build, check = check, digest = digest, look = function(fn) lookOver(fn or announce) end }
 end)
