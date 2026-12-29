@@ -462,9 +462,11 @@ T.QUESTITEMS = { W = 472, PAD = 18, TOP = 30, HEAD_H = 24, LIST_GAP = 6, ROWS = 
     TEXT_X = 34, LINK_W = 70, SCROLL = 16, BOTTOM_H = 30, SET_W = 100,
     MIN_W = 472, MIN_H = 200, MAX_W = 800, MAX_H = 1000 }   -- the grip
 
--- The target window (F-203, Gear/Map.lua, AmisiaArrow)
-T.TARGETWIN = { W = 250, H = 84, COMPACT_W = 190, SHADE = 0.78, RING = 64, ARROW = 36, PAD = 10, GAP = 10,
-    TOP = 8, LINE_GAP = 2, ETA_GAP = 6, BTN = 16, BTN_GAP = 2 }
+-- The target window (F-203, F-404, Gear/Map.lua, AmisiaArrow): a round dial, under it a card as wide as its text, DIAL to TEXT_MAX;
+-- compact a smaller dial and the distance. LETTERS: how far out the compass letters stand, as a share of the dial.
+T.TARGETWIN = { DIAL = 104, COMPACT_DIAL = 88, HEAD = 18, COMPACT_HEAD = 6, MARK = 10, MARK_IN = 4, ARROW = 34, LETTERS = 0.34, GAP = 6,
+    CARD_H = 58, COMPACT_CARD_H = 20, TEXT_MAX = 200, PAD = 8, TOP = 7, LINE_GAP = 2, ETA_GAP = 6, SHADE = 0.72, EDGE = 0.3, CLOSE = 14,
+    LETTER = { 0.94, 0.92, 0.86 }, NORTH = { 0.94, 0.31, 0.24 } }
 -- The window "Abfahrten" at a dock (F-267, Gear/TransportWindow.lua, AmisiaTransportTimer), the target window's kind
 T.TRANSPORT = { W = 250, MAX_W = 400, SHADE = 0.78, PAD = 10, TOP = 8, HEAD_H = 14, GAP = 4, ROW_H = 16, TIME_W = 86,
     NOTE_GAP = 4, NOTE_H = 24 }

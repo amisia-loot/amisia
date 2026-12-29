@@ -116,6 +116,22 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-404 Zielfenster als runder Kompass
+- Version: 2.179.0
+- Status: gebaut
+- Prüfung: Wenn du mit Strg auf die Weltkarte klickst, dann erscheint ein runder Kompass mit Skala, N in Rot, O, S und W, darüber deine Blickrichtung ("107° O"), darunter Name, groß die Entfernung, Koordinaten und Ort; läufst du hin, steht neben der Entfernung die Zeit.
+- Prüfung: Wenn du dich drehst, dann dreht sich der Kompass flüssig mit, die Buchstaben bleiben aufrecht, und oben steht immer, wohin du schaust.
+- Prüfung: Wenn du mit der Maus darauf gehst, dann erscheint das rote X und der Tooltip nennt die Koordinaten des Ziels und deine eigenen; ohne Maus ist das X weg.
+- Prüfung: Wenn du rechtsklickst und "Kompakt" wählst, dann bleiben ein kleinerer Kompass und die Entfernung; "Ausführlich" holt alles zurück.
+- Notiz: Ergänzt F-203, DECISIONS D-129 (Nachtrag 2026-12-29). Neue Bilder: nach dem Update WoW einmal ganz neu starten.
+
+### F-403 Verzauberungs-Tooltip: wer aus der Gilde sie kann
+- Version: 2.179.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner mit der Maus auf "Deine Wahl" oder eine andere Verzauberung gehst, die jemand kann, dann steht über dem Rezept "Wer es in der Gilde kann:" mit einer Zeile je Mitglied, Skill und "online" oder "abwesend".
+- Prüfung: Wenn sie niemand kann, dann steht dort "Niemand aus der Gilde kann es, soweit bekannt."
+- Notiz: Ergänzt F-363. Bekannt sind nur Mitglieder mit Amisia und die von ihnen weitergegebenen; höchstens acht Zeilen.
+
 ### F-400 Rezept-Tooltip: welcher deiner Charaktere es kennt oder lernen kann
 - Version: 2.178.0
 - Status: gebaut
@@ -3274,7 +3290,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.86.0
 - Status: gebaut
 - Prüfung: Wenn du mit Strg auf die Weltkarte klickst, dann erscheint das Fenster "Ziel" mit "Kartenmarkierung", einem Pfeil im Kompass, der beim Drehen der Figur mitdreht, der Entfernung und den Koordinaten mit Zone; beim Hinlaufen steht neben der Entfernung eine Zeit in Sekunden, die kleiner wird.
-- Prüfung: Wenn du auf "Kompakt" klickst, dann bleiben nur Kompass und Entfernung; nach `/reload` ist es weiter kompakt und an derselben Stelle.
+- Prüfung: Wenn du rechtsklickst und "Kompakt" wählst, dann bleiben nur Kompass und Entfernung; nach `/reload` ist es weiter kompakt und an derselben Stelle.
 - Prüfung: Wenn du auf das X klickst, dann sind Fenster und Markierung weg (auch die gelbe Markierung des Clients auf der Karte).
 - Prüfung: Wenn du auf der Seite Karte eine Zeile anklickst, dann zeigt das Fenster ihren Namen statt "Kartenmarkierung".
 - Prüfung: Wenn du einen Dungeon betrittst oder in den Kampf kommst, dann gibt es keine Lua-Fehler und keine Meldung "Aktion blockiert"; draußen ist das Fenster wieder da.

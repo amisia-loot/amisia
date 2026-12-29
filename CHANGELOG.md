@@ -5,6 +5,14 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(gear): the enchantment tooltip lists who in the guild can do it (F-403)
+
+    Hover an enchantment in the gear planner, also the one you chose, and the tooltip names the guild members who can do it, one line each near the top, with who is online. Before, the names stood in one grey line under the reagents.
+
+- feat(map): the target window is a round compass (F-404)
+
+    The way to your map pin or target now shows on a round compass with a scale, the four directions, a red north and your heading in degrees; it turns smoothly with you. Name, distance, time, coordinates and zone stand on a small card under it; the compact view, in its right-click menu, keeps only the compass and the distance. The X shows only while the mouse is on the window, your own coordinates are in its tooltip. Quit WoW fully once after the update, or the new pictures are missing.
+
 ## [v2.178.0](https://github.com/amisia-loot/amisia/releases/tag/v2.178.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.177.0...v2.178.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

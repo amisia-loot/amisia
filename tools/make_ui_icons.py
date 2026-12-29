@@ -8,7 +8,7 @@ rim so it reads on the dark hub, scaled down to SIZE and written to
 Amisia/Media/Icons/ui/<key>.tga. The keys are those of ns.Theme.NAV_ICONS and T.TAB_ICONS
 ("tab_<group>" for a tab). Also Amisia's own shapes of the item slots: slot_ring (a thin rounded
 frame, white, coloured by the addon) and slot_mask (the rounded icon inside it); boss_ring, the
-target window's dial compass_ring (F-203), the map pin's light, beacon_beam and beacon_ring (F-206), and the
+target window's dial compass_ring and compass_mark (F-203, F-404), the map pin's light, beacon_beam and beacon_ring (F-206), and the
 own point's direction on an instance map, map_wedge (F-290).
 
     python tools/make_ui_icons.py [--preview DIR] [--offline]
@@ -146,32 +146,39 @@ BOSS_RING_STROKE = 4                    # at SIZE px
 
 
 def compass_ring():
-    """The dial of the target window (F-203): a round ring (white, coloured by the addon) with a short
-    tick at east, south and west and a triangle at north pointing inward; the addon turns it with the
-    player's facing, so the triangle points to the world's north."""
+    """The dial of the target window (F-203, F-404) in its own colours: a dark see-through disc with a tick every
+    5 degrees, a longer one every 30 and a red one at north; the addon turns it with the player's facing."""
+    import math
     from PIL import ImageDraw
-    big = SIZE * SHAPE_SCALE
-    img = Image.new('RGBA', (big, big), (255, 255, 255, 0))
+    big = COMPASS * SHAPE_SCALE
+    img = Image.new('RGBA', (big, big), (10, 9, 8, 0))
     d = ImageDraw.Draw(img)
     s = SHAPE_SCALE
-    white = (255, 255, 255, 255)
-    stroke = COMPASS_STROKE * s
-    d.ellipse([stroke // 2, stroke // 2, big - 1 - stroke // 2, big - 1 - stroke // 2], outline=white, width=stroke)
+    d.ellipse([s, s, big - 1 - s, big - 1 - s], fill=(10, 9, 8, 190))
     c = big / 2
-    r = c - stroke
-    tick = COMPASS_TICK * s
-    w = 2 * s
-    # east, south, west: short bars from the ring inward
-    d.rectangle([c + r - tick, c - w, c + r, c + w], fill=white)
-    d.rectangle([c - w, c + r - tick, c + w, c + r], fill=white)
-    d.rectangle([c - r, c - w, c - r + tick, c + w], fill=white)
-    # north: a triangle from the ring inward
-    tri = COMPASS_NORTH * s
-    d.polygon([(c - tri * 0.6, c - r), (c + tri * 0.6, c - r), (c, c - r + tri)], fill=white)
-    return img.resize((SIZE, SIZE), Image.LANCZOS)
+    r = c * 0.95
+    for a in range(0, 360, 5):
+        if a == 0:
+            share, width, colour = 0.15, 8, (235, 70, 55, 255)
+        elif a % 30 == 0:
+            share, width, colour = 0.12, 5, (235, 228, 210, 255)
+        else:
+            share, width, colour = 0.07, 3, (200, 190, 170, 130)
+        x, y = math.sin(math.radians(a)), -math.cos(math.radians(a))
+        d.line([(c + x * r, c + y * r), (c + x * r * (1 - share), c + y * r * (1 - share))], fill=colour, width=width * s // 2)
+    return img.resize((COMPASS, COMPASS), Image.LANCZOS)
 
 
-COMPASS_STROKE, COMPASS_TICK, COMPASS_NORTH = 3, 6, 9    # at SIZE px
+COMPASS = 256
+
+
+def compass_mark():
+    """The fixed mark over the dial, where the player looks (F-404): a triangle pointing down (white, coloured by the addon)."""
+    from PIL import ImageDraw
+    big = 32 * SHAPE_SCALE
+    img = Image.new('RGBA', (big, big), (255, 255, 255, 0))
+    ImageDraw.Draw(img).polygon([(big * 0.06, big * 0.08), (big * 0.94, big * 0.08), (big / 2, big * 0.94)], fill=(255, 255, 255, 255))
+    return img.resize((32, 32), Image.LANCZOS)
 
 
 def beacon_beam():
@@ -236,6 +243,7 @@ SHAPES = {
     'slot_mask': lambda: rounded(True, MASK_INSET, MASK_RADIUS),
     'boss_ring': lambda: circle_ring(BOSS_RING_STROKE),
     'compass_ring': compass_ring,
+    'compass_mark': compass_mark,
     'beacon_beam': beacon_beam,
     'beacon_ring': beacon_ring,
     'map_wedge': map_wedge,

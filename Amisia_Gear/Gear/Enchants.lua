@@ -443,7 +443,39 @@ function E.SourceText(row)
     return text
 end
 
--- The tooltip of a row: name, stats, what it does, what it brings, every source with its reagents (own of needed) and who of the guild can make it; hint: the last line.
+-- Who of the guild can make it, one line each (F-403): by its recipe or as an item; online green, away orange, the others grey.
+local TIP_CRAFTERS = 8
+local function addCrafters(row)
+    local Cr = ns.Crafters
+    if not Cr then return end
+    local list, seen = {}, {}
+    for _, s in ipairs(row.sources) do
+        for _, c in ipairs(s.kind == "r" and Cr.ForSpell(s.id) or s.kind == "i" and Cr.ForItem(s.id) or {}) do
+            if not seen[c.name] then
+                seen[c.name] = true
+                list[#list + 1] = c
+            end
+        end
+    end
+    GameTooltip:AddLine(" ")
+    if #list == 0 then
+        GameTooltip:AddLine(L["Niemand aus der Gilde kann es, soweit bekannt."], 0.6, 0.6, 0.6, true)
+        return
+    end
+    local T = ns.Theme
+    GameTooltip:AddLine(L["Wer es in der Gilde kann:"], 1, 0.82, 0)
+    for i, c in ipairs(list) do
+        if i > TIP_CRAFTERS then
+            GameTooltip:AddLine("  " .. L["+%d weitere"]:format(#list - TIP_CRAFTERS), 0.6, 0.6, 0.6)
+            break
+        end
+        local col = c.online and (c.away and T.ORANGE or T.GREEN) or T.GREY
+        local state = c.own and L["dein Charakter"] or c.online and (c.away and L["abwesend"] or L["online"]) or ""
+        GameTooltip:AddDoubleLine(("  %s%s (%d)|r"):format(col, c.name, c.rank), col .. state .. "|r")
+    end
+end
+
+-- The tooltip of a row: name, stats, what it does, what it brings, who of the guild can make it, every source with its reagents (own of needed); hint: the last line.
 function E.Tooltip(owner, row, hint)
     local GREEN, GREY = { 0.31, 0.82, 0.42 }, { 0.6, 0.6, 0.6 }
     GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
@@ -462,7 +494,8 @@ function E.Tooltip(owner, row, hint)
     elseif row.fx then
         GameTooltip:AddLine(L["Hat einen Effekt, den die Wertung nicht zählt."], GREY[1], GREY[2], GREY[3], true)
     end
-    local Pr, Cr = ns.Prof, ns.Crafters
+    addCrafters(row)
+    local Pr = ns.Prof
     for _, s in ipairs(row.sources) do
         GameTooltip:AddLine(" ")
         if s.kind == "r" then
@@ -479,14 +512,10 @@ function E.Tooltip(owner, row, hint)
                 GameTooltip:AddDoubleLine((icon and ("|T%s:14:14|t "):format(icon) or "  ") .. (itemName(g[1]) or ("#" .. g[1])),
                     ("%d/%d"):format(have, g[2]), 1, 1, 1, c[1], c[2], c[3])
             end
-            local who = Cr and Cr.ForSpell(s.id) or {}
-            if Cr and #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
         else
             GameTooltip:AddLine(L["Gegenstand: %s"]:format(itemName(s.id) or ("#" .. s.id)), 1, 0.82, 0)
             if s.level > 1 then GameTooltip:AddLine("  " .. L["Mindeststufe %d"]:format(s.level), 0.85, 0.85, 0.85) end
             if Pr then GameTooltip:AddLine("  " .. L["in der Tasche: %d"]:format(Pr.Count(s.id)), 0.85, 0.85, 0.85) end
-            local who = Cr and Cr.ForItem(s.id) or {}
-            if Cr and #who > 0 then GameTooltip:AddLine(L["Können: %s"]:format(Cr.Text(who, 6, true)), 0.85, 0.85, 0.85, true) end
         end
     end
     if hint then

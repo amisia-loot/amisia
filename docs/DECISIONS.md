@@ -3653,6 +3653,13 @@ einer Instanz oder in der Kampfsperre erst danach (D-62). Ankommen an der Markie
 übernehmen". Eigene Umsetzung, kein Code, keine Bilder und kein Name des anderen Addons (D-03, D-04). Antworten zur
 Spec `docs/specs/2026-11-14-zielfenster.md`: "Ja, beides", "Ersetzen, immer zeigen", "Passt, bauen".
 
+**Nachtrag 2026-12-29** (F-404, Nutzer: "cleaner, ... moderner", dann ein Bild einer Kompass-App: "In diese Richtung will
+ich"): Aus dem Kärtchen wird ein runder Kompass (`compass_ring`: Skala alle 5 Grad, Norden rot; `compass_mark`: die feste
+Marke oben) mit aufrechten Buchstaben und der Blickrichtung in Grad, darunter eine kleine Karte mit Name, Entfernung,
+Zeit, Koordinaten und Ort (Nutzer: groß alles, klein "nur die Meter" und der Kompass), so breit wie ihr Text. Eigene Zeichnung in Amisias Gold, nichts aus der App. Er dreht sich mit jedem Bild, gerechnet
+wird die Entfernung weiter zehnmal je Sekunde. Das X (`W.ResetButton`) erscheint nur unter der Maus, die eigenen Koordinaten stehen im
+Tooltip, "Kompakt" nur noch im Rechtsklick-Menü und in den Einstellungen.
+
 **Folge:** Nur Forever (die Karte und die Markierung des Clients gibt es nur dort). Keine eigene Art, Markierungen zu
 setzen; keine Liste mehrerer Wegpunkte (das sind die Routen, F-167).
 
