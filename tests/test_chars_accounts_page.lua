@@ -79,11 +79,11 @@ assert(tooltip(function() v.money:GetScript("OnEnter")(v.money) end):find("davon
 NS.ShowCharacter("Vulo Zweitbank")
 local d = NS.PageFrame("characters").detail
 local acc, last
-for _, l in ipairs(d.lines) do
-    if l.label:GetText() == "Account" then acc = l.value:GetText() end
-    if l.label:GetText() == "Zuletzt gesehen" then last = l.value:GetText() end
+for _, l in ipairs(d.info.tiles) do
+    if l:IsShown() and l.label:GetText() == "Account" then acc = l.value:GetText() end
+    if l:IsShown() and l.label:GetText() == "Zuletzt gesehen" then last = l.value:GetText() end
 end
-assert(acc == "Horde" and last, "every fact has its line")
+assert(acc == "Horde" and last, "every fact has its tile")
 entry(C.Menu(r.item), "Accounts ...")[2]()
 assert(NS.CurrentPage() == "characcounts")
 

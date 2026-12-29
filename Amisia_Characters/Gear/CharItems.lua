@@ -257,6 +257,7 @@ local function nameOf(item, ask)
 end
 I.NameOf = nameOf
 function I.NewLook() asked = 0 end
+function I._forgetNames() names = {} end   -- for the tests
 
 function I.Icon(item)
     local api = C_Item and C_Item.GetItemIconByID
@@ -265,8 +266,36 @@ function I.Icon(item)
     return ok and ns.Plain(icon) or nil
 end
 
+-- The items of one place of a character's entry: { { item, n } }, the best quality first, then by name; second: items still without a name.
+function I.PlaceItems(e, place)
+    local out, unnamed = {}, 0
+    for item, n in pairs(type(e) == "table" and parse(e[place]) or EMPTY) do
+        local info = nameOf(item, true)
+        if not info then unnamed = unnamed + 1 end
+        out[#out + 1] = { item = item, n = n, q = info and info.q or 1, low = info and info.low or "\255" }
+    end
+    table.sort(out, function(a, b)
+        if a.q ~= b.q then return a.q > b.q end
+        if a.low ~= b.low then return a.low < b.low end
+        return a.item < b.item
+    end)
+    return out, unnamed
+end
+
+-- The places an item can be worn at, for the page's filter: groups of ns.Gear.GROUP.
+local SLOT = { ["2H"] = "WEAPON", ["1H"] = "WEAPON", MH = "WEAPON", OHW = "WEAPON", SHIELD = "OFFHAND", HELD = "OFFHAND" }
+function I.SlotOf(item)
+    local f = C_Item and C_Item.GetItemInfoInstant
+    if type(f) ~= "function" then return nil end
+    local ok, _, _, _, loc = pcall(f, item)
+    loc = ok and ns.Plain(loc) or nil
+    local group = type(loc) == "string" and ns.Gear.GROUP[(loc:gsub("^INVTYPE_", ""))] or nil
+    return SLOT[group] or group
+end
+
 -- The page's list
--- Items of the shown characters: opts = { text, place = "bags"/"bank"/"mail"/"worn" or nil, char = a name or nil }:
+-- Items of the shown characters: opts = { text, place = "bags"/"bank"/"mail"/"worn" or nil, char = a name or nil,
+-- quality = the lowest one or "grey", slot = I.SlotOf or nil }:
 -- { { item, name (nil: not loaded), q, n, owners, guild = count in the guild bank } } by name; second: items still without a name.
 function I.List(opts)
     local q = ns.SearchIndex.Norm(tostring(opts.text or ""):match("^%s*(.-)%s*$") or "")
@@ -294,7 +323,13 @@ function I.List(opts)
     for _, item in ipairs(order) do
         local info = nameOf(item, true)
         if not info then unnamed = unnamed + 1 end
-        if q == "" or (info and info.low:find(q, 1, true)) then
+        local fits = q == "" or (info and info.low:find(q, 1, true))
+        if fits and opts.quality then
+            local has = info and info.q
+            fits = has and (opts.quality == "grey" and has == 0 or opts.quality ~= "grey" and has >= opts.quality)
+        end
+        if fits and opts.slot then fits = I.SlotOf(item) == opts.slot end
+        if fits then
             local e = { item = item, name = info and info.name, low = info and info.low, q = info and info.q, n = 0, owners = {} }
             for _, o in ipairs((I.Owners(item))) do
                 local n = opts.place and o[opts.place] or (not opts.place and o.n) or nil
@@ -322,19 +357,11 @@ function I.List(opts)
     return out, unnamed
 end
 
--- "Vulo Lager 40 (Bank), Vulo Vultrox 3 (Taschen)", the guild bank last. place: only what is there counts; whole: keep the name colours.
+-- "Vulo Lager 40, Vulo Vultrox 3", the guild bank last; where it lies stands in the tooltip. place: only what is there counts.
 function I.OwnersText(e, place)
     local parts = {}
     for _, o in ipairs(e.owners) do
-        local where
-        if place then
-            where = I.PLACE_TEXT[place]
-        else
-            local only = {}
-            for _, p in ipairs(PLACES) do if o[p] then only[#only + 1] = I.PLACE_TEXT[p] end end
-            where = #only == 1 and only[1] or I.PlacesText(o)
-        end
-        parts[#parts + 1] = ("%s %d (%s)"):format(C.NameText(o.row), place and o[place] or o.n, where)
+        parts[#parts + 1] = ("%s %d"):format(C.NameText(o.row), place and o[place] or o.n)
     end
     if e.guild then parts[#parts + 1] = ns.Theme.GREY .. L["Gildenbank %d"]:format(e.guild) .. "|r" end
     return table.concat(parts, ", ")

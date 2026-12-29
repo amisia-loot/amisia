@@ -36,37 +36,64 @@ local function row(name)
     for i, r in ipairs(v.list.rows) do if r.item and r:IsShown() and r.item.name == name then return r, i end end
 end
 assert(names() == "Vulo Vultrox,Vulo Frost,Vulo Pala,Vulo Klinge,Vuloo,Vulo Stoffe,Vulo Kraut,Vulo Lager", names())
-assert(plain(v.money:GetText()) == "Gold gesamt: 2.626 10 43", plain(v.money:GetText()))
+assert(plain(v.money:GetText()) == "2.626", plain(v.money:GetText()))
+-- the cells of a row in the view that shows
+local function cells(r) return r.views[AmisiaDB.settings.window.chars.view or "main"] end
 local vx, pala, klinge, lager = row("Vulo Vultrox"), row("Vulo Pala"), row("Vulo Klinge"), row("Vulo Lager")
-assert(plain(vx.name:GetText()):match("Vulo Vultrox$") and plain(vx.sub:GetText()):find("Eisenschmiede", 1, true))
-assert(plain(vx.level:GetText()) == "60" and plain(vx.rest:GetText()) == "-" and vx.il:GetText() == "62" and plain(vx.gold:GetText()) == "1.873")
-assert(vx.dur:GetText():find(T.RED, 1, true) and not pala.dur:GetText():find(T.RED, 1, true), "red below 30 %")
-assert(plain(pala.level:GetText()) == "52 (41 %)" and plain(pala.rest:GetText()):find("etwa ", 1, true))
-assert(vx.profs[1]:IsShown() and vx.profs[1].rank:GetText() == "290" and vx.profs[2].rank:GetText() == "300", "the primary professions by name")
-for _, k in ipairs({ "rest", "gold", "free", "dur" }) do assert(plain(klinge[k]:GetText()) == "-", "unknown: " .. k) end
-assert(plain(klinge.level:GetText()) == "37" and klinge.il:GetText() == "34", "what the core knows")
+assert(plain(vx.name:GetText()):match("Vulo Vultrox$") and plain(vx.sub:GetText()) == "gestern", plain(vx.sub:GetText()))
+local c = cells(vx)
+assert(plain(c.level:GetText()) == "60" and plain(c.rest:GetText()) == "-" and c.il:GetText() == "62" and plain(c.gold:GetText()) == "1.873")
+assert(plain(cells(pala).level:GetText()) == "52 (41 %)" and plain(cells(pala).rest:GetText()):find("etwa ", 1, true))
+for _, k in ipairs({ "rest", "gold" }) do assert(plain(cells(klinge)[k]:GetText()) == "-", "unknown: " .. k) end
+assert(plain(cells(klinge).level:GetText()) == "37" and cells(klinge).il:GetText() == "34", "what the core knows")
 assert(tooltip(function() klinge:GetScript("OnEnter")(klinge) end):find("Einmal einloggen, dann kennt Amisia es.", 1, true))
 -- marks: a raid ID; mail that expires
-assert(vx.marks[1]:IsShown() and not vx.marks[2]:IsShown() and vx.marks[1].texture == T.CHARS.MARKS.lock.file)
-assert(lager.marks[1]:IsShown() and lager.marks[1].texture == T.CHARS.MARKS.mail.file)
+local mv, ml = cells(vx).marks, cells(lager).marks
+assert(mv[1]:IsShown() and not mv[2]:IsShown() and mv[1].texture == T.CHARS.MARKS.lock.file)
+assert(ml[1]:IsShown() and ml[1].texture == T.CHARS.MARKS.mail.file)
+-- the pictures over the list: one view at a time, made when it first shows (F-398)
+assert(v.tabs.buttons.main.on and v.tabs.name:GetText() == "Überblick" and vx.views.bags == nil)
+v.tabs.buttons.bags:Click()
+assert(v.tabs.name:GetText() == "Taschen & Post" and v.tabs.buttons.bags.on and not v.tabs.buttons.main.on)
+assert(not vx.views.main:IsShown() and vx.views.bags:IsShown() and v.heads.bags:IsShown() and not v.heads.main:IsShown())
+c = cells(vx)
+assert(plain(c.free:GetText()) == "2 von 80" and plain(c.bank:GetText()) == "41 von 96" and plain(c.mail:GetText()) == "keine", plain(c.bank:GetText()))
+assert(c.dur:GetText():find(T.RED, 1, true) and not cells(pala).dur:GetText():find(T.RED, 1, true), "red below 30 %")
+assert(plain(cells(lager).mail:GetText()):find("^3 Briefe, in ") and cells(lager).mail:GetText():find(T.RED, 1, true), plain(cells(lager).mail:GetText()))
+for _, k in ipairs({ "free", "bank", "dur", "mail" }) do assert(plain(cells(klinge)[k]:GetText()) == "-", "unknown: " .. k) end
+v.heads.bags.cells.bank:Click()
+assert(names():find("^Vulo Vultrox,Vulo Lager,"), "by the free places of the bank: " .. names())
+v.heads.bags.cells.mail:Click()
+assert(AmisiaDB.settings.window.chars.sort == "bank", "the mail does not sort")
+v.tabs.buttons.profs:Click()
+vx = row("Vulo Vultrox")
+c = cells(vx)
+assert(c.prof1.rank:GetText() == "290" and plain(c.prof2.rank:GetText()) == "300" and c.prof2.rank:GetText():find(T.GREEN, 1, true), "the primary professions by name")
+assert(c.cooking:IsShown() and plain(c.cooking.rank:GetText()) == "150" and plain(c.firstaid.rank:GetText()) == "225" and not c.fishing:IsShown())
+v.tabs.buttons.place:Click()
+assert(plain(cells(vx).zone:GetText()) == "Eisenschmiede" and plain(cells(vx).home:GetText()) == "Eisenschmiede" and plain(cells(klinge).home:GetText()) == "-")
+v.heads.place.cells.last:Click()
+assert(names():find("^Vulo Vultrox,Vuloo,Vulo Lager,"), names())
+v.tabs.buttons.main:Click()
+AmisiaDB.settings.window.chars.sort = nil
+NS.Refresh()
+vx, pala, klinge, lager = row("Vulo Vultrox"), row("Vulo Pala"), row("Vulo Klinge"), row("Vulo Lager")
 local tip = tooltip(function() lager:GetScript("OnEnter")(lager) end)
 assert(tip:find("Post läuft ab: 2 Briefe, der erste in ", 1, true) and tip:find("Freie Taschenplätze: 0 von 80", 1, true), tip)
 tip = tooltip(function() v.money:GetScript("OnEnter")(v.money) end)
 assert(tip:find("Zephras: 7 33", 1, true), "the gold per realm: " .. tip)
 
 -- the heads sort, the pinned one stays first; a second click turns the order round
-v.heads.gold:Click()
+v.heads.main.cells.gold:Click()
 assert(names():find("^Vulo Vultrox,Vulo Frost,Vulo Lager,Vulo Pala,"), names())
-v.heads.gold:Click()
+v.heads.main.cells.gold:Click()
 assert(names():find("^Vulo Vultrox,Vulo Klinge,Vulo Kraut,"), names())
-v.heads.name:Click()
+v.heads.main.cells.name:Click()
 assert(names():find("^Vulo Vultrox,Vulo Frost,Vulo Klinge,Vulo Kraut,Vulo Lager,"), names())
-v.heads.last:Click()
-assert(names():find("^Vulo Vultrox,Vuloo,Vulo Lager,"), names())
 local before = names()
-v.heads.marks:Click()
+v.heads.main.cells.marks:Click()
 assert(names() == before, "the marks do not sort")
-v.heads.level:Click()
+v.heads.main.cells.level:Click()
 
 -- the menu: pin, hide, forget; the played one cannot be forgotten
 local function entry(name, text)
@@ -97,28 +124,62 @@ assert(not C.Find("Vulo Kraut") and not names():find("Vulo Kraut", 1, true))
 row("Vulo Vultrox"):Click()
 local d = f.detail
 assert(d:IsShown() and not v:IsShown() and C.Chosen() == "Vulo Vultrox")
-local facts = {}
-for _, l in ipairs(d.lines) do if l.label:GetText() ~= "" then facts[plain(l.label:GetText())] = plain(l.value:GetText()) end end
-assert(facts.Stufe == "60 Krieger" and facts.Gasthaus == "ja, oder Hauptstadt" and facts.Haltbarkeit == "61 %, niedrigste 24 %" and facts.Ort == "Eisenschmiede")
-assert(facts["Taschen frei"] == "2 von 80" and facts.Bank:find("gelesen", 1, true) and not facts.Ausgeruht, "no rest at 60")
-local text = plain(d.text.fs:GetText())
-assert(text:find("Schmiedekunst 300/300", 1, true) and text:find("Hyjalgipfel 4/10, Reset", 1, true) and text:find("Erste Hilfe 225/225", 1, true), text)
-assert(d.worn[1]:IsShown() and d.worn[1].itemID == 17182 and not d.worn[8]:IsShown())
+local function facts()
+    local out = {}
+    for _, t in ipairs(d.info.tiles) do if t:IsShown() then out[plain(t.label:GetText())] = plain(t.value:GetText()) end end
+    return out
+end
+-- the lines of the part that shows, as one text
+local function lines()
+    local out = {}
+    for _, r in ipairs(d.lines.rows) do
+        if r.item and r:IsShown() then out[#out + 1] = plain(r.text:GetText()) .. "/" .. plain(r.sub:GetText()) .. "/" .. plain(r.right:GetText()) end
+    end
+    return table.concat(out, "\n")
+end
+local x = facts()
+assert(x.Stufe == "60 Krieger" and x.Haltbarkeit == "24 %" and x.Ort == "Eisenschmiede" and x.Ruhestein == "Eisenschmiede")
+assert(x["Taschen frei"] == "2 von 80" and x["Bank frei"] == "41 von 96" and not x.Ausgeruht and not x.Account, "no rest at 60")
+assert(d.info.worn[1]:IsShown() and d.info.worn[1].itemID == 17182 and not d.info.worn[8]:IsShown() and not d.lines:IsShown())
+local dt = tooltip(function() for _, t in ipairs(d.info.tiles) do if t.fact and t.fact[1] == "dur" then t:GetScript("OnEnter")(t) end end end)
+assert(dt:find("61 % im Schnitt, niedrigste 24 %", 1, true), dt)
+d.tabs.buttons.profs:Click()
+assert(d.lines:IsShown() and not d.info:IsShown() and lines():find("Schmiedekunst//300/300", 1, true) and lines():find("Erste Hilfe//225/225", 1, true), lines())
+d.tabs.buttons.ids:Click()
+assert(lines():find("Hyjalgipfel/frei ab ", 1, true) and lines():find("/4/10", 1, true), lines())
 d.back:Click()
 assert(v:IsShown() and not d:IsShown())
 row("Vulo Lager"):Click()
-text = plain(d.text.fs:GetText())
-assert(text:find("Runenstoff x60, Erheblicher Manatrank x20", 1, true) and text:find("und weitere im Briefkasten", 1, true), text)
+assert(d.tabs.buttons.ids.on and d.empty:IsShown() and d.empty.title:GetText() == "Noch nicht bekannt", "the part stays chosen from character to character")
+d.tabs.buttons.mail:Click()
+assert(lines():find("Runenstoff x60, Erheblicher Manatrank x20/", 1, true) and lines():find("und weitere im Briefkasten", 1, true), lines())
+-- bags and bank as pictures, a click opens the item's menu
+d.tabs.buttons.items:Click()
+assert(d.grid:IsShown() and not d.lines:IsShown() and d.items:IsShown() and plain(d.grid.rows[1].head:GetText()) == "Taschen (4)")
+local b = d.grid.rows[2].buttons
+assert(b[1].itemID == 12360 and b[1].count:GetText() == "11" and b[4]:IsShown() and not (b[5] and b[5]:IsShown()), tostring(b[1].itemID))
+b[1]:Click()
+assert(AmisiaMenu:IsShown())
+AmisiaMenu:Hide()
+d.tabs.buttons.info:Click()
+assert(facts().Ausgeruht == "150 %")
+NS.ShowCharacter("Vulo Pala")
+local rest = tooltip(function() for _, t in ipairs(d.info.tiles) do if t.fact and t.fact[1] == "rest" then t:GetScript("OnEnter")(t) end end end)
+assert(rest:find("voll ausgeruht", 1, true) or rest:find("voll etwa in ", 1, true), rest)
 NS.ShowTab("characters")
 assert(v:IsShown(), "a click on the tab shows the list again")
 row("Vulo Klinge"):Click()
-text = plain(d.text.fs:GetText())
-assert(text:find("noch nicht bekannt", 1, true) and text:find("Briefkasten noch nie geöffnet", 1, true) and not d.items:IsShown(), text)
+assert(d.info.unknown:GetText():find("Einmal einloggen", 1, true) and not d.items:IsShown() and not d.info.worn[1]:IsShown())
+d.tabs.buttons.mail:Click()
+assert(d.empty:IsShown() and d.empty.title:GetText() == "Briefkasten noch nie geöffnet")
+d.tabs.buttons.items:Click()
+assert(d.empty:IsShown() and not d.grid:IsShown() and not d.items:IsShown())
 
 -- from the details to the items of a character
 row = nil
 NS.ShowCharacter("Vulo Lager")
 d.items:Click()
+AmisiaDB.settings.window.chars.tab = nil
 assert(NS.CurrentPage() == "charitems")
 local p = assert(NS.PageFrame("charitems"))
 assert(#p.list.items > 5 and p.counts:IsShown())
@@ -132,7 +193,15 @@ p.search:SetText("runen")
 p.search:GetScript("OnTextChanged")(p.search, true)
 -- (the second one: the guild bank's cloth of the scene)
 assert(#p.list.items == 2 and p.list.rows[1].n:GetText() == "823", p.list.rows[1].n:GetText())
-assert(plain(p.list.rows[1].who:GetText()):find("^Vulo Lager 660 %(Taschen 200, Bank 400, Post 60%), Vulo Stoffe 100 %(Bank%)"), plain(p.list.rows[1].who:GetText()))
+assert(plain(p.list.rows[1].who:GetText()):find("^Vulo Lager 660, Vulo Stoffe 100"), plain(p.list.rows[1].who:GetText()))
+-- quality and slot (F-398); a jump to the page starts without them
+p.quality.onPick(4)
+assert(#p.list.items == 0 and p.quality:GetValue() == 4)
+p.quality.onPick("all")
+p.slot.onPick("TRINKET")
+assert(AmisiaDB.settings.window.chars.slot == "TRINKET" and #p.list.items == 0)
+NS.ShowCharItems("runen")
+assert(#p.list.items == 2 and p.slot:GetValue() == "all")
 -- a click opens the item's menu, Shift the link
 p.list.rows[1]:Click()
 assert(AmisiaMenu and AmisiaMenu:IsShown(), "the menu")

@@ -5,6 +5,22 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(characters): clearer pages with pictures to choose what you see (F-398)
+
+    The page Characters now shows a few columns at a time: small icons over the list switch between overview, bags and mail, professions and place. A character opens with tiles for its facts and its gear; more icons show its bags and bank as item pictures, professions and cooldowns, mail and raid IDs. New are the hearthstone's place, free bank slots and when a character will be fully rested, and the page Items filters by quality and gear slot.
+
+- feat(characters): mail to your own characters counts at once (F-399)
+
+    Send an item or gold to one of your characters and the item tooltip and the Characters pages show it there right away, not only once that character opens the mailbox. A letter you return to one of them counts too.
+
+- feat(professions): recipes name your characters (F-400)
+
+    The tooltip of a recipe says which of your characters already knows it, who can learn it and who still needs skill for it. Switch it off under Settings > Professions.
+
+- fix(characters): gold and level stay right after the logout (F-292)
+
+    The game answers with no gold and an old level while a character logs out, and Amisia saved that. Now the last real values stay. Gold shows as "-" until you have played each character once more.
+
 ## [v2.177.0](https://github.com/amisia-loot/amisia/releases/tag/v2.177.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.176.0...v2.177.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

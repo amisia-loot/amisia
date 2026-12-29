@@ -3,7 +3,7 @@
 -- is read; changes are gathered (LIM.delay), never in combat, every value through ns.Plain (secret or not loaded leaves the old
 -- value). Bank only while the banker's window is open, mail while the mailbox is. Nothing goes to the guild or export; only an own
 -- account (F-305, CharLinks.lua, CharSync.lua) gets it. Level, item level, guild, professions, IDs and cooldowns are the core's, never kept twice.
--- AmisiaDB.chars = { v = 1, list = { [full name] = e }, gone = { [full name] = epoch } }, at most 50 characters (shape: Chars.lua Check, ARCHITECTURE.md).
+-- AmisiaDB.chars = { v = 2, list = { [full name] = e }, gone = { [full name] = epoch } }, at most 50 characters (shape: Chars.lua Check, ARCHITECTURE.md).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -91,7 +91,7 @@ local function root(create)
     local d = AmisiaDB.chars
     if type(d) ~= "table" then
         if not create then return nil end
-        d = { v = 1, list = {} }
+        d = { v = 2, list = {} }
         AmisiaDB.chars = d
     end
     if type(d.list) ~= "table" then d.list = {} end
@@ -139,7 +139,7 @@ end
 function C.CleanEntry(e, t)
     e.at = math.min(e.at, t)
     e.guid = validGuid(e.guid)
-    e.realm, e.zone = text(e.realm, 64), text(e.zone, 64)
+    e.realm, e.zone, e.home = text(e.realm, 64), text(e.zone, 64), text(e.home, 64)
     e.race = type(e.race) == "string" and #e.race <= 20 and e.race:match("^%a+$") or nil
     if e.faction ~= "A" and e.faction ~= "H" then e.faction = nil end
     if not CLASSES[e.class or ""] then e.class = nil end
@@ -149,7 +149,7 @@ function C.CleanEntry(e, t)
     end
     if not (e.xp and e.xpMax) then e.xp, e.xpMax, e.rested = nil, nil, nil end
     for _, k in ipairs({ "dur", "durAvg" }) do if not whole(e[k], 100) then e[k] = nil end end
-    for _, k in ipairs({ "free", "slots" }) do if not whole(e[k], 999) then e[k] = nil end end
+    for _, k in ipairs({ "free", "slots", "bankFree", "bankSlots" }) do if not whole(e[k], 999) then e[k] = nil end end
     for _, k in ipairs({ "bags", "bank", "worn" }) do e[k] = cleanItems(e[k]) end
     for _, k in ipairs({ "resting", "mailMore", "hidden" }) do e[k] = e[k] == true or nil end
     local mail
@@ -167,7 +167,9 @@ function ns.CharsLoaded(db)
     local d = type(db) == "table" and db.chars
     if d == nil then return end
     if type(d) ~= "table" then db.chars = nil return end
-    d.v = 1
+    -- before v 2 the logout wrote 0 gold over everybody's (D-306): unknown until the next login
+    local noGold = (tonumber(d.v) or 1) < 2
+    d.v = 2
     if d.tipOther ~= true then d.tipOther = nil end
     if type(d.list) ~= "table" then d.list = {} end
     local t = now()
@@ -176,6 +178,7 @@ function ns.CharsLoaded(db)
             d.list[name] = nil
         else
             C.CleanEntry(e, t)
+            if noGold and e.money == 0 then e.money = nil end
         end
     end
     trim(d.list, LIM.max, function(e) return e.at end)
@@ -286,6 +289,8 @@ local function readPlace(e)
     local any = false
     local ok, zone = ask(_G.GetRealZoneText)
     if ok and setOwn(e, "zone", text(zone, 64)) then any = true end
+    local okH, home = ask(_G.GetBindLocation)
+    if okH and setOwn(e, "home", text(home, 64)) then any = true end
     local okR, resting = ask(_G.IsResting)
     if okR and type(_G.IsResting) == "function" then
         resting = (resting == true or resting == 1) or nil
@@ -400,15 +405,19 @@ end
 local dirty = { bags = true, worn = true, dur = true, profs = true }
 local due, tries = false, 0
 
--- Reads what changed into the played character's entry. leaving: the logout (the client says "not resting" then already:
--- the last answer stays). Returns whether it read (false in combat or without a name).
+-- Reads what changed into the played character's entry. leaving: the logout; the client then answers for a character that is
+-- gone already (0 gold, the level of the login, not resting; D-306), so gold, experience and place keep the last answer.
+-- Returns whether it read (false in combat or without a name).
 function C.Collect(leaving)
     if combat() then return false end
     local e, d = ownEntry()
     if not e then return false end
-    local any = readMoney(e)
-    if readXp(e) then any = true end
-    if not leaving and readPlace(e) then any = true end
+    local any = false
+    if not leaving then
+        any = readMoney(e)
+        if readXp(e) then any = true end
+        if readPlace(e) then any = true end
+    end
     if dirty.worn then
         local got = readWorn(e, leaving)
         dirty.worn = got == nil
@@ -469,12 +478,13 @@ function C.ReadBank(closing)
     if not bankOpen or combat() then return false end
     local ids = ns.BankTabs()
     if not ids or #ids == 0 or tabMissing(ids) then return false end
-    local items, places = readBags(ids)
+    local items, places, free = readBags(ids)
     if not items or places == 0 then return false end
     local e = ownEntry()
     if not e or (closing and #items == 0) then return false end
     e.bankAt = now()
     setOwn(e, "bank", pack(items))
+    e.bankSlots, e.bankFree = places, free
     changed(true)
     return true
 end
@@ -580,12 +590,18 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function(_, isReload)
         if line then ns.msg(line) end
     end)
 end)
-for event, part in pairs({ PLAYER_MONEY = false, PLAYER_XP_UPDATE = false, UPDATE_EXHAUSTION = false, PLAYER_LEVEL_UP = false,
+for event, part in pairs({ PLAYER_XP_UPDATE = false, UPDATE_EXHAUSTION = false, PLAYER_LEVEL_UP = false,
         UPDATE_INVENTORY_DURABILITY = "dur",
         SKILL_LINES_CHANGED = "profs" }) do
     ns.OnEvent(event, function() if part then soon(part) else soon() end end)
 end
-for _, event in ipairs({ "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA" }) do
+-- gold at once: the logout cannot read what the last seconds changed
+ns.OnEvent("PLAYER_MONEY", function()
+    local e = not combat() and ownEntry()
+    if e and readMoney(e) then changed(true) end
+    soon()
+end)
+for _, event in ipairs({ "PLAYER_UPDATE_RESTING", "ZONE_CHANGED_NEW_AREA", "HEARTHSTONE_BOUND" }) do
     ns.OnEvent(event, function()
         local e = not combat() and ownEntry()
         if e and readPlace(e) then changed(true) end
@@ -638,6 +654,37 @@ function C.Rested(name, e, t)
     local gain = math.max(0, (t or now()) - e.at) / LIM.restStep * LIM.restGain * (e.resting and 1 or LIM.restOut)
     return math.min(LIM.restMax, part + gain), gain > 0
 end
+
+-- Seconds until a character is fully rested, estimated as C.Rested does; 0 when it is, nil without a reading.
+function C.FullIn(name, e, t)
+    local part = C.Rested(name, e, t)
+    if not part then return nil end
+    return math.max(0, LIM.restMax - part) / (LIM.restGain * (e.resting and 1 or LIM.restOut)) * LIM.restStep
+end
+
+-- Puts a letter { until, copper, "item:count,..." } into another own character's mail (Gear/CharMail.lua): counted until it opens its mailbox.
+-- False for the played one, an unknown one and another account's.
+function C.AddMail(name, letter)
+    local r = C.Find(name)
+    local d = r and not r.me and not r.account and root(true)
+    if not d then return false end
+    local e = d.list[r.name]
+    if type(e) ~= "table" then
+        e = { at = r.at or 0 }
+        d.list[r.name] = e
+    end
+    e.mail = type(e.mail) == "table" and e.mail or {}
+    e.mail[#e.mail + 1] = letter
+    table.sort(e.mail, function(a, b) return a[1] < b[1] end)
+    -- too many: the last to expire goes, not the new one
+    while #e.mail > LIM.mails do
+        table.remove(e.mail, e.mail[#e.mail] == letter and #e.mail - 1 or #e.mail)
+        e.mailMore = true
+    end
+    changed()
+    return true
+end
+C.PackItems = pack
 
 -- Every own character, collected or only known to the core: { { name, me, e = its entry (nil: never collected), class,
 -- level, il, guild, at = last seen, realm, faction, hidden, profs = { { skill, rank, max } }, ids = raid IDs (nil: unknown),
@@ -801,8 +848,8 @@ function C.SeenText(at)
     return days == 1 and L["gestern"] or L["vor %d Tagen"]:format(days)
 end
 
-function C.InText(at)
-    local left = math.max(0, at - now())
+function C.InText(at, t)
+    local left = math.max(0, at - (t or now()))
     if left >= 2 * 86400 then return L["in %d Tagen"]:format(math.floor(left / 86400)) end
     return L["in %d Std."]:format(math.max(1, math.floor(left / 3600)))
 end

@@ -106,12 +106,25 @@ assert(names({ text = "s", char = "Vulo Vultrox" }) == "Runenstoff 20,Schöner H
 assert(names({ place = "bank" }) == "Ruhestein 2,Runenstoff 40,Seidenstoff 7", names({ place = "bank" }))
 assert(names({ place = "mail", text = "leinen" }) == "Leinenstoff 9")
 assert(names({ place = "worn" }) == "Schöner Helm 1")
+-- quality and gear slot (F-398)
+STUB.items[1001].quality, STUB.items[2589].quality = 3, 0
+STUB.items[1001].equipLoc = "INVTYPE_SHIELD"
+for _, id in ipairs({ 14047, 4306, 2589, 6948 }) do STUB.items[id].equipLoc = "" end
+I._forgetNames()
+assert(names({ quality = 3 }) == "Schöner Helm 1" and names({ quality = "grey" }) == "Leinenstoff 10", names({ quality = "grey" }))
+assert(names({ slot = "OFFHAND" }) == "Schöner Helm 1" and I.SlotOf(14047) == nil, names({ slot = "OFFHAND" }))
+STUB.items[1001].equipLoc = "INVTYPE_2HWEAPON"
+assert(I.SlotOf(1001) == "WEAPON")
+local grid = I.PlaceItems({ bags = "2589:4,1001:1,14047:9" }, "bags")
+assert(#grid == 3 and grid[1].item == 1001 and grid[2].item == 14047 and grid[2].n == 9 and grid[3].item == 2589, "the best quality first")
+assert(#I.PlaceItems(nil, "bags") == 0 and #I.PlaceItems({}, "bank") == 0)
 local all, unnamed = I.List({})
 assert(unnamed == 1 and all[#all].item == 777 and all[#all].name == nil, "an item the client does not know yet stands last")
 local e = I.List({ text = "runen" })[1]
-assert(plain(I.OwnersText(e)) == STUB.player .. " 9 (Taschen), Vulo Lager 40 (Bank), Vulo Vultrox (Zephras) 20 (Taschen)", plain(I.OwnersText(e)))
+assert(plain(I.OwnersText(e)) == STUB.player .. " 9, Vulo Lager 40, Vulo Vultrox (Zephras) 20", plain(I.OwnersText(e)))
 e = I.List({ text = "seiden" })[1]
-assert(plain(I.OwnersText(e, "bank")) == "Vulo Lager 7 (Bank)")
+assert(plain(I.OwnersText(e, "bank")) == "Vulo Lager 7")
+assert(I.PlacesText(e.owners[1]):find("Bank 7", 1, true), "where it lies: the tooltip")
 -- the guild bank beside the own ones, never in their sum
 local shown = NS.BankShown
 NS.BankShown = function() return { counts = { [14047] = 300, [2589] = 1 } } end

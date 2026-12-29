@@ -18,6 +18,7 @@ Data\MageScrollData.lua
 Gear\Professions.lua
 Gear\ProfRoute.lua
 Gear\ProfStatus.lua
+Gear\RecipeOwners.lua
 Gear\ProfTrainers.lua
 Gear\Crafters.lua
 Gear\ProfCooldowns.lua

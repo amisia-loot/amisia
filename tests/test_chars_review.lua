@@ -114,7 +114,8 @@ STUB.fire("PLAYER_EQUIPMENT_CHANGED", 1); STUB.fire("BAG_UPDATE_DELAYED"); settl
 assert(e().worn == "" and e().dur == nil and e().durAvg == nil, "nothing worn")
 assert(select(2, I.Owners(1001)) == 1, "once, in the bags: " .. select(2, I.Owners(1001)))
 NS.ShowCharacter(ME)
-assert(not NS.PageFrame("characters").detail.wornHead:GetText():find("nicht bekannt", 1, true), "known: nothing")
+local info = NS.PageFrame("characters").detail.info
+assert(info.unknown:GetText() == "" and not info.worn[1]:IsShown(), "known: nothing")
 NS.ShowCharacter()
 STUB.worn, STUB.bags[0] = worn, { 2589, 6948 }
 STUB.fire("PLAYER_EQUIPMENT_CHANGED", 1); STUB.fire("BAG_UPDATE_DELAYED"); settle()
@@ -196,20 +197,29 @@ p.search:SetText("ding")
 p.search:GetScript("OnTextChanged")(p.search, true)
 assert(p.list.offset == 0, "another search: " .. p.list.offset)
 
--- the details: the names of the items in the mail come later, another character's text starts at its top
+-- the details: the names of the items in the mail come later, another character or part starts at its top
 AmisiaDB.chars.list["Vulo Lager"].mail = { { math.floor(time()) + 86400, 0, "30001:2" } }
 NS.ShowCharacter("Vulo Lager")
 local d = NS.PageFrame("characters").detail
-assert(d.text.fs:GetText():find("Item 30001", 1, true))
+d.tabs.buttons.mail:Click()
+assert(d.lines.rows[1].text:GetText():find("Item 30001", 1, true))
 STUB.tick(5)   -- whatever else refreshes the page is done
 STUB.item(30001, "Spätes Ding", 2)
 STUB.fire("GET_ITEM_INFO_RECEIVED", 30001, true); STUB.tick(1)
-assert(d.text.fs:GetText():find("Spätes Ding", 1, true), "the name once it is there")
-d.text:SetVerticalScroll(40)
+assert(d.lines.rows[1].text:GetText():find("Spätes Ding", 1, true), "the name once it is there")
+local letters = {}
+for i = 1, 40 do letters[i] = { math.floor(time()) + 86400 + i, i, "" } end
+AmisiaDB.chars.list["Vulo Lager"].mail = letters
+C.Touch()
 NS.Refresh()
-assert(d.text:GetVerticalScroll() == 40)
-NS.ShowCharacter(ME)
-assert(d.text:GetVerticalScroll() == 0, "at the top")
+d.lines:GetScript("OnMouseWheel")(d.lines, -9)
+assert(d.lines.offset == 9)
+NS.Refresh()
+assert(d.lines.offset == 9, "a refresh keeps the place")
+d.tabs.buttons.items:Click()
+d.tabs.buttons.mail:Click()
+assert(d.lines.offset == 0, "at the top")
+d.tabs.buttons.info:Click()
 C.SetHidden("Vulo Lager", true)
 
 -- the card with one character

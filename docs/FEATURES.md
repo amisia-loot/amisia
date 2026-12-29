@@ -116,6 +116,31 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-400 Rezept-Tooltip: welcher deiner Charaktere es kennt oder lernen kann
+- Version: 2.178.0
+- Status: gebaut
+- Prüfung: Wenn du mit der Maus auf ein Rezept gehst, dessen Beruf einer deiner Charaktere hat, dann steht dort "Kennt schon", "Kann es lernen" oder "Später, ab ..." mit den Namen und ihrem Skill.
+- Prüfung: Wenn du bei einem Charakter das Berufsfenster noch nie mit Amisia geöffnet hast, dann steht er unter "Skill reicht, Rezepte noch nicht gelesen", und nach dem Öffnen an der richtigen Stelle.
+- Notiz: DECISIONS D-306. Schalter "Deine Charaktere im Rezept-Tooltip" unter Einstellungen > Berufe, an. Nennt nur den Skill, nicht Ruf oder Spezialisierung.
+
+### F-399 Post an eigene Charaktere zählt sofort
+- Version: 2.178.0
+- Status: gebaut
+- Prüfung: Wenn du einem Twink ein Item schickst, dann nennt der Tooltip dieses Items ihn sofort mit "Post", und unter Charaktere steht der Brief bei ihm, ohne dass du umloggst.
+- Prüfung: Wenn du einen Brief per Nachnahme oder an jemand anderen schickst, dann kommt nichts dazu.
+- Prüfung: Wenn der Twink danach seinen Briefkasten öffnet und den Brief leert, dann ist er auch bei Amisia weg.
+- Notiz: Spec `docs/specs/2026-12-29-charaktere-uebersichtlicher.md`, DECISIONS D-306. Nicht für Charaktere anderer Accounts.
+
+### F-398 Charaktere übersichtlicher: Symbole wählen den Bereich
+- Version: 2.178.0
+- Status: gebaut
+- Prüfung: Wenn du den Reiter "Charaktere" öffnest und oben die vier Symbole anklickst, dann wechselt die Liste zwischen Überblick, Taschen & Post, Berufe und Ort, und der Name des Bereichs steht daneben.
+- Prüfung: Wenn du auf einen Charakter klickst, dann siehst du Kacheln mit Symbolen und seine Ausrüstung, und die Symbole darüber zeigen Taschen & Bank als Bilder, Berufe, Post und Raid-IDs.
+- Prüfung: Wenn du dich ausloggst und mit einem anderen Charakter einloggst, dann steht beim ersten sein Gold, nicht 0, und seine richtige Stufe.
+- Prüfung: Wenn du auf der Seite "Gegenstände" "ab blau" und "Kopf" wählst, dann stehen dort nur deine blauen und besseren Helme.
+- Prüfung: Wenn ein Charakter einmal eingeloggt war und seine Bank geöffnet hat, dann stehen bei ihm Ruhestein und freie Bankplätze, und bei "Ausgeruht" im Tooltip, wann er voll ausgeruht ist.
+- Notiz: Spec `docs/specs/2026-12-29-charaktere-uebersichtlicher.md`, DECISIONS D-306. Nach dem Update WoW einmal ganz schließen und neu starten; Gold steht bei jedem Charakter erst wieder, wenn du ihn einmal gespielt hast.
+
 ### F-397 Boss-Fähigkeiten erkennen in Auras
 - Version: 2.177.0
 - Status: gebaut

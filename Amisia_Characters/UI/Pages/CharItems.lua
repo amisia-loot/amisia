@@ -1,7 +1,7 @@
 -- Gegenstände (tab Charaktere, key "charitems", F-293, D-219): every item of the own characters (Gear/CharItems.lua)
 -- with how many and whose (bags, bank, mail, worn) and the guild bank as last counted. Head: search, one character
--- or all, the place. An item click opens its menu, Shift links it, Ctrl dresses it up. State: settings.window.chars
--- (who, place; the search is not kept).
+-- or all, the place (pictures), quality and gear slot (F-398). An item click opens its menu, Shift links it, Ctrl dresses it up. State: settings.window.chars
+-- (who, place, quality, slot; the search is not kept).
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -14,13 +14,26 @@ local page
 local query = ""
 local missing = false   -- items without a name at the last look
 
-local PLACES = { { "all", L["Alle##Orte"] }, { "bags", L["Taschen##Filter"] }, { "bank", L["Bank##Filter"] },
-    { "mail", L["Post##Filter"] }, { "worn", L["Getragen"] } }
+local PLACES = { { "all", L["Alle Orte"], S.PLACE_ICONS.all }, { "bags", L["Taschen##Filter"], S.PLACE_ICONS.bags }, { "bank", L["Bank##Filter"], S.PLACE_ICONS.bank },
+    { "mail", L["Post##Filter"], S.PLACE_ICONS.mail }, { "worn", L["Getragen"], S.PLACE_ICONS.worn } }
+local QUALITIES = { { value = "all", text = L["Alle Qualitäten"] }, { value = "grey", text = L["nur graue"] }, { value = 2, text = L["ab grün"] },
+    { value = 3, text = L["ab blau"] }, { value = 4, text = L["ab lila"] } }
+-- the gear slots by the names of the planner, both rings and trinkets once
+local SLOTS, SLOT_KEYS = { { value = "all", text = L["Alle Plätze##Charaktere"] } }, {}
+for _, x in ipairs(ns.Gear.SLOTS) do
+    local key = x.key == "MAINHAND" and "WEAPON" or x.key:gsub("%d$", "")
+    if not SLOT_KEYS[key] then
+        SLOT_KEYS[key] = true
+        SLOTS[#SLOTS + 1] = { value = key, text = key == "WEAPON" and L["Waffen##Filter"] or x.name }
+    end
+end
 
 local function state()
     local st = C.PageState()
     if not I.PLACE_TEXT[st.place or ""] then st.place = nil end
     if type(st.who) ~= "string" then st.who = nil end
+    if st.quality ~= "grey" and st.quality ~= 2 and st.quality ~= 3 and st.quality ~= 4 then st.quality = nil end
+    if not SLOT_KEYS[st.slot or ""] then st.slot = nil end
     return st
 end
 
@@ -75,7 +88,7 @@ end
 local function build(parent)
     local f = W.Page(parent)
     page = f
-    f:Bands({ "row", "line" })
+    f:Bands({ "row", "row" })
     f.search = W.SearchBox(f, S.SEARCH_W, function(text)
         query = text or ""
         ns.Refresh()
@@ -91,21 +104,28 @@ local function build(parent)
         state().who = v ~= "all" and v or nil
         ns.Refresh()
     end)
-    f.places = {}
-    local right = {}
-    for i, p in ipairs(PLACES) do
-        local b = W.Tab(f, p[2], function()
-            state().place = p[1] ~= "all" and p[1] or nil
-            ns.Refresh()
-        end)
-        W.FitChip(b)
-        f.places[p[1]], right[i] = b, b
-    end
-    f:Place(1, { f.search, f.who }, right)
-    f.counts = f:Line(2)
+    f.tabs = C.IconTabs(f, PLACES, function(key)
+        state().place = key ~= "all" and key or nil
+        ns.Refresh()
+    end)
+    f.places = f.tabs.buttons
+    f.quality = W.Picker(f, S.PICK_W, function(v)
+        state().quality = v ~= "all" and v or nil
+        ns.Refresh()
+    end)
+    f.slot = W.Picker(f, S.PICK_W, function(v)
+        state().slot = v ~= "all" and v or nil
+        ns.Refresh()
+    end)
+    f.quality:SetValues(QUALITIES)
+    f.slot:SetValues(SLOTS)
+    f.counts = W.Text(f, T.FONT.hint, S.COUNT_W)
+    f.counts:SetJustifyH("RIGHT")
+    f:Place(1, f.tabs.items, { f.counts })
+    f:Place(2, { f.search, f.who, f.quality, f.slot })
     f.head = f:Columns({ { "name", S.ITEM_COLS[1][2], S.ITEM_COLS[1][3], "Item" },
         { "n", S.ITEM_COLS[2][2], S.ITEM_COLS[2][3], L["Anzahl"], justify = "RIGHT" },
-        { "who", S.ITEM_COLS[3][2], S.ITEM_COLS[3][3], L["Wer und wo"] } })
+        { "who", S.ITEM_COLS[3][2], S.ITEM_COLS[3][3], L["Wer##Charaktere"] } })
     f:Footer({ "hint" })
     f.list = f:List(S.ITEM_ROWS, S.ITEM_H, buildRow, fillRow, { fill = true })
     f.empty = f:Empty()
@@ -123,11 +143,13 @@ local function refresh(f)
     end
     f.who:SetValues(values)
     f.who:SetValue(st.who or "all")
-    for key, b in pairs(f.places) do b:SetOn(key == (st.place or "all")) end
-    local list, unnamed = I.List({ text = query, place = st.place, char = st.who })
+    f.quality:SetValue(st.quality or "all")
+    f.slot:SetValue(st.slot or "all")
+    f.tabs:Choose(st.place or "all")
+    local list, unnamed = I.List({ text = query, place = st.place, char = st.who, quality = st.quality, slot = st.slot })
     missing = unnamed > 0
     -- another search or choice starts at its top
-    local key = table.concat({ query, st.place or "", st.who or "" }, "\0")
+    local key = table.concat({ query, st.place or "", st.who or "", st.quality or "", st.slot or "" }, "\0")
     if f.shownKey ~= key then f.list.offset = 0 end
     f.shownKey = key
     f.list:SetItems(list)
@@ -158,7 +180,7 @@ W.RefreshOnItemNames(function() return missing end, shown)
 function ns.ShowCharItems(text, who)
     query = tostring(text or "")
     local st = state()
-    st.who, st.place = who, nil
+    st.who, st.place, st.quality, st.slot = who, nil, nil, nil
     if page and page.search then
         page.search:ClearFocus()
         page.search:SetText(query)

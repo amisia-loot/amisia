@@ -8364,3 +8364,15 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Mehr gibt der Client nicht her; so arbeitet auch, wer mehr Aufwand treibt.
 **Folge:** Zwei Bosse zugleich lassen sich nicht trennen. Eine Fähigkeit mit denselben Merkmalen wie eine andere wird verwechselt. Bisher nicht im Spiel geprüft.
 **Durchgesetzt durch:** `tests/test_auras_cast.lua`, `tests/test_auras_boss.lua`, `tests/test_auras_review.lua`.
+
+## D-306 Charaktere: Symbole wählen den Bereich, beim Ausloggen zählt die letzte Antwort
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-398 bis F-400, Spec `docs/specs/2026-12-29-charaktere-uebersichtlicher.md`; Nutzer: "Gold und Paket 1", "mit Icons so anzeigen", "nicht so voll", "übersichtlicher".) Ergänzt D-219.
+- **Wenig auf einmal:** Die Übersicht zeigt je Bereich höchstens fünf Spalten, die Einzelansicht je Bereich nur ein Thema. Den Bereich wählen kleine Spielsymbole (`C.IconTabs`), der Name des gewählten steht daneben, die der anderen im Tooltip. Was selten gebraucht wird (Schnitt der Haltbarkeit, Orte eines Items), steht im Tooltip.
+- **Ausloggen:** Der Client antwortet bei `PLAYER_LOGOUT` für einen Charakter, den es schon nicht mehr gibt: 0 Gold, die Stufe vom Einloggen, keine Erfahrung (Spielstand des Nutzers 2026-12-28: alle acht Charaktere mit 0 Gold). Gold, Stufe, Erfahrung und Ort liest Amisia dann nicht mehr, Gold dafür sofort bei jeder Änderung. Eine alte 0 gilt als unbekannt.
+- **Post an eigene Charaktere** zählt ab der Bestätigung des Versands; nur sichere Hooks, nur lesen. Nicht für Charaktere anderer Accounts: deren Abgleich nähme sie wieder weg.
+- **Rezept-Tooltip** nennt nur den Skill, nicht Ruf oder Spezialisierung; wessen Rezepte nie gelesen wurden, steht getrennt.
+**Grund:** Der Nutzer fand die Seiten zu voll; ein Vergleich zeigte die drei Lücken.
+**Folge:** Das Gold jedes Charakters fehlt ("-"), bis man ihn einmal gespielt hat. Neue Dateien: WoW einmal ganz neu starten. Bisher nicht im Spiel geprüft.
+**Durchgesetzt durch:** `tests/test_chars.lua`, `tests/test_chars_page.lua`, `tests/test_char_mail.lua`, `tests/test_recipe_owners.lua`, `tests/test_char_items.lua`.

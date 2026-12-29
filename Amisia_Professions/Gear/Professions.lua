@@ -1373,6 +1373,8 @@ end)
 ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "prof", pages = { "professions" }, forever = true, items = {
     { key = "prof.reagentTooltip", type = "toggle", label = L["Materialien im Item-Tooltip"], default = false,
       tip = L["Eine graue Zeile an Materialien: für wie viele Rezepte sie gebraucht werden und wie viele davon die Gilde kann."] },
+    { key = "prof.recipeOwners", type = "toggle", label = L["Deine Charaktere im Rezept-Tooltip"], default = true,
+      tip = L["An einem Rezept: welcher deiner Charaktere es schon kennt, wer es lernen kann und wer dafür noch Skill braucht. Welche Rezepte ein Charakter kennt, weiß Amisia, sobald du sein Berufsfenster einmal geöffnet hast."] },
     { key = "prof.favorTooltip", type = "toggle", label = L["Kisten und Aufträge im Item-Tooltip"], default = true,
       tip = L["An Kisten für Händlergunst: womit du sie füllst, wie viel du davon hast und wo du sie abgibst. An Handwerksaufträgen: was der Kunde will, wo er steht, der Ruf und wer aus der Gilde es herstellen kann."] },
     { key = "prof.vendorList", type = "toggle", label = L["Fehlende Materialien am Händler"], default = true,

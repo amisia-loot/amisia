@@ -843,4 +843,13 @@ L["zuletzt %s, jetzt nicht im Angebot oder lange nicht nachgesehen"] = "%s last,
 L["Dazu Rezepte, die zuletzt im Auktionshaus standen, wenn der ganze Weg damit billiger wird. Die Preise holst du dort mit \"Preise für ... holen\". Das Fenster dafür schaltest du unter Einstellungen > Berufe ein: \"Fenster am Auktionshaus\"."] = "Also recipes lately seen at the auction house, when they make the whole way cheaper. You get the prices there with \"Get prices for ...\". Switch its window on under Settings > Professions: \"Window at the auction house\"."
 L["Fenster am Auktionshaus"] = "Window at the auction house"
 L["Öffnest du das Auktionshaus, steht daneben, was dir für deine Berufe fehlt, mit Knöpfen zum Suchen und um die Preise für einen Beruf zu holen. Ohne das merkt sich Amisia nur still die Preise, die du selbst siehst."] = "When you open the auction house, a window beside it lists what your professions still need, with buttons to search and to get the prices for a profession. Without it Amisia only silently remembers the prices you see yourself."
+
+-- Gear/RecipeOwners.lua (F-400)
+L["An einem Rezept: welcher deiner Charaktere es schon kennt, wer es lernen kann und wer dafür noch Skill braucht. Welche Rezepte ein Charakter kennt, weiß Amisia, sobald du sein Berufsfenster einmal geöffnet hast."] = "On a recipe: which of your characters already knows it, who can learn it and who still needs skill for it. Amisia knows a character's recipes once you have opened its profession window."
+L["Deine Charaktere im Rezept-Tooltip"] = "Your characters in the recipe tooltip"
+L["Kann es lernen:"] = "Can learn it:"
+L["Kennt schon:"] = "Already knows it:"
+L["Skill reicht, Rezepte noch nicht gelesen:"] = "Skill is enough, recipes not read yet:"
+L["Später, ab %d:"] = "Later, from %d:"
+
 end)

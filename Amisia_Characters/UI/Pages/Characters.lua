@@ -1,8 +1,9 @@
--- Übersicht (tab Charaktere, key "characters", F-292, D-219): one row per own character (Gear/Chars.lua): class icon,
--- name, last login and place, level, rest, item level, gold, free bag places, durability, professions, marks (raid ID,
--- ready cooldown, expiring mail). A head click sorts, a row click opens the character's details (a view of this page),
--- a right click the menu: pin, hide, forget. Also the card "Charaktere" on the Raid overview and /amisia charaktere.
--- Page state (no settings): settings.window.chars = { sort, desc, pin, hidden, who, place, search }.
+-- Übersicht (tab Charaktere, key "characters", F-292, F-398, D-219, D-306): one row per own character (Gear/Chars.lua) with class icon, name and
+-- last login; pictures over the list choose what stands beside it: main (level, rest, item level, gold, marks: raid ID, ready cooldown,
+-- expiring mail), bags (free places, durability, mail), profs, place. A head click sorts, a row click opens the character's
+-- details (a view of this page, again with pictures: facts, items, professions, mail, raid IDs), a right click the menu: pin,
+-- hide, forget. Also the card "Charaktere" on the Raid overview and /amisia charaktere.
+-- Page state (no settings): settings.window.chars = { sort, desc, pin, hidden, view, tab, who, place, quality, slot }.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -12,8 +13,10 @@ local S = T.CHARS
 local GREY, RED, GREEN, ORANGE = T.GREY, T.RED, T.GREEN, T.ORANGE
 local NONE = GREY .. "-|r"
 
-local SORTS = { name = true, last = true, level = true, rest = true, il = true, gold = true, free = true, dur = true }
-local DOWN = { last = true, level = true, rest = true, il = true, gold = true, free = true }   -- the most first
+local SORTS = { name = true, last = true, level = true, rest = true, il = true, gold = true, free = true, dur = true,
+    bank = true, zone = true, home = true }
+local DOWN = { last = true, level = true, rest = true, il = true, gold = true, free = true, bank = true }   -- the most first
+local TAB_KEYS = { items = true, profs = true, mail = true, ids = true }
 local RED_ICON = { 1, 0.45, 0.4 }
 
 local page
@@ -29,6 +32,8 @@ local function state()
     if not SORTS[d.sort] then d.sort, d.desc = nil, nil end
     d.desc = d.desc == true or nil
     d.hidden = d.hidden == true or nil
+    if d.view == "main" or not S.COLS[d.view or ""] then d.view = nil end
+    if not TAB_KEYS[d.tab or ""] then d.tab = nil end
     if type(d.pin) ~= "string" then d.pin = nil end
     return d
 end
@@ -61,12 +66,9 @@ local function durText(v)
     local s = v .. " %"
     return v < S.LOW and (RED .. s .. "|r") or s
 end
-local function placeText(r)
+local function seenText(r)
     local s = r.me and L["jetzt"] or C.SeenText(r.at)
-    -- another account's: its name, the place stands in the tooltip and the details
-    if r.label then return s .. ", " .. r.label end
-    if r.e and r.e.zone then s = s .. ", " .. r.e.zone end
-    return s
+    return r.label and (s .. ", " .. r.label) or s
 end
 
 local function marksOf(r)
@@ -105,7 +107,7 @@ local function profsOf(r)
     for _, p in ipairs(r.profs) do
         local key = profKey[p.skill]
         if key then
-            out[#out + 1] = { skill = p.skill, rank = p.rank, max = p.max, name = Pr.NAMES[key] or key, icon = Pr.ICONS[key],
+            out[#out + 1] = { key = key, skill = p.skill, rank = p.rank, max = p.max, name = Pr.NAMES[key] or key, icon = Pr.ICONS[key],
                 primary = PRIMARY[p.skill] ~= nil }
         end
     end
@@ -165,7 +167,9 @@ local function value(r, key)
     if key == "il" then return r.il or -1 end
     if key == "gold" then return r.e and r.e.money or -1 end
     if key == "free" then return r.e and r.e.free or -1 end
+    if key == "bank" then return r.e and r.e.bankFree or -1 end
     if key == "dur" then return r.e and r.e.dur or 101 end
+    if key == "zone" or key == "home" then return r.e and r.e[key] or "\255" end
     return nil
 end
 
@@ -202,10 +206,8 @@ local function rowTooltip(self)
     if r.class then about[#about + 1] = className(r.class) end
     if r.guild then about[#about + 1] = "<" .. r.guild .. ">" end
     if #about > 0 then GameTooltip:AddLine(table.concat(about, " "), 0.85, 0.85, 0.85) end
-    if r.label then
-        GameTooltip:AddDoubleLine("Account", r.label, 1, 0.82, 0, 1, 1, 1)
-        if e and e.zone then GameTooltip:AddDoubleLine(L["Ort##Charaktere"], e.zone, 1, 0.82, 0, 1, 1, 1) end
-    end
+    if r.label then GameTooltip:AddDoubleLine("Account", r.label, 1, 0.82, 0, 1, 1, 1) end
+    if e and e.zone then GameTooltip:AddDoubleLine(L["Ort##Charaktere"], e.zone, 1, 0.82, 0, 1, 1, 1) end
     if not e or not e.bags then
         GameTooltip:AddLine(L["Einmal einloggen, dann kennt Amisia es."], 0.88, 0.64, 0.27, true)
     end
@@ -229,41 +231,52 @@ local function rowTooltip(self)
     GameTooltip:Show()
 end
 
-local function buildRow(row)
-    local cols = {}
-    for i, c in ipairs(S.COLS) do
-        cols[i] = { c[1], c[2], c[3], justify = c.justify, cell = not (c[1] == "name" or c[1] == "profs" or c[1] == "marks") }
+-- The columns of a view, made for a row when it first shows: { frame of the view, cells by key }.
+local function cellsOf(row, view)
+    local v = row.views[view]
+    if v then return v end
+    v = CreateFrame("Frame", nil, row)
+    v:SetAllPoints()
+    row.views[view] = v
+    if view == "profs" then
+        for _, c in ipairs(S.COLS.profs) do
+            local p = CreateFrame("Frame", nil, v)
+            p:SetSize(c[3], S.PROF)
+            p:SetPoint("LEFT", c[2], 0)
+            p.icon = p:CreateTexture(nil, "ARTWORK")
+            p.icon:SetSize(S.PROF, S.PROF)
+            p.icon:SetPoint("LEFT")
+            p.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            p.rank = W.Text(p, T.FONT.text, c[3] - S.PROF - S.PROF_GAP)
+            p.rank:SetPoint("LEFT", S.PROF + S.PROF_GAP, 0)
+            v[c[1]] = p
+        end
+        return v
     end
-    W.Cells(row, cols)
+    local cols = {}
+    for i, c in ipairs(S.COLS[view]) do cols[i] = { c[1], c[2], c[3], justify = c.justify, cell = c[1] ~= "marks" } end
+    W.Cells(v, cols)
+    if view == "main" then
+        v.marks = {}
+        for i = 1, 3 do
+            local m = v:CreateTexture(nil, "ARTWORK")
+            m:SetSize(S.MARK, S.MARK)
+            m:SetPoint("LEFT", S.COLS.main[5][2] + (i - 1) * S.MARK_W, 0)
+            v.marks[i] = m
+        end
+    end
+    return v
+end
+
+local function buildRow(row)
+    row.views = {}
     row.icon = row:CreateTexture(nil, "ARTWORK")
     row.icon:SetSize(S.ICON, S.ICON)
     row.icon:SetPoint("LEFT", S.ICON_X, 0)
-    local nc = S.COLS[1]
-    row.name = W.Text(row, T.FONT.body, nc[3])
-    row.name:SetPoint("LEFT", nc[2], S.LINE1_Y)
-    row.sub = W.Text(row, T.FONT.hint, nc[3])
-    row.sub:SetPoint("LEFT", nc[2], S.LINE2_Y)
-    local px, mx
-    for _, c in ipairs(S.COLS) do
-        if c[1] == "profs" then px = c[2] elseif c[1] == "marks" then mx = c[2] end
-    end
-    row.profs, row.marks = {}, {}
-    for i = 1, 2 do
-        local p = row:CreateTexture(nil, "ARTWORK")
-        p:SetSize(S.PROF, S.PROF)
-        p:SetPoint("LEFT", px + (i - 1) * S.PROF_W + (S.PROF_W - S.PROF) / 2, S.PROF_Y)
-        p:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        p.rank = W.Text(row, T.FONT.hint, S.PROF_W)
-        p.rank:SetPoint("LEFT", px + (i - 1) * S.PROF_W, S.RANK_Y)
-        p.rank:SetJustifyH("CENTER")
-        row.profs[i] = p
-    end
-    for i = 1, 3 do
-        local m = row:CreateTexture(nil, "ARTWORK")
-        m:SetSize(S.MARK, S.MARK)
-        m:SetPoint("LEFT", mx + (i - 1) * S.MARK_W, 0)
-        row.marks[i] = m
-    end
+    row.name = W.Text(row, T.FONT.body, S.NAME[3])
+    row.name:SetPoint("LEFT", S.NAME[2], S.LINE1_Y)
+    row.sub = W.Text(row, T.FONT.hint, S.NAME[3])
+    row.sub:SetPoint("LEFT", S.NAME[2], S.LINE2_Y)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     row:SetScript("OnEnter", rowTooltip)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -281,112 +294,353 @@ end
 
 local PIN = "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:8:8:0:0|t"
 
+-- "2 von 80", orange when hardly anything is free; "-" when unknown
+local function roomText(free, all)
+    if not free then return NONE end
+    local s = all and L["%d von %d"]:format(free, all) or tostring(free)
+    return free <= 2 and (ORANGE .. s .. "|r") or s
+end
+
+local function mailShort(e)
+    if not e or not (e.mailAt or e.mail) then return NONE end
+    local mail = C.Mail(e)
+    if #mail == 0 then return GREY .. L["keine"] .. "|r" end
+    local s = C.InText(mail[1][1])
+    s = #mail == 1 and L["1 Brief, %s"]:format(s) or L["%d Briefe, %s"]:format(#mail, s)
+    return mail[1][1] - time() <= C.LIM.mailSoon and (RED .. s .. "|r") or s
+end
+
+local FILL = {
+    main = function(v, r, e)
+        v.level:SetText(levelText(r))
+        v.rest:SetText(restText(r))
+        v.il:SetText(r.il and tostring(r.il) or NONE)
+        v.gold:SetText(e and e.money and C.MoneyText(e.money, true) or NONE)
+        local marks = marksOf(r)
+        for i, m in ipairs(v.marks) do
+            local x = marks[i]
+            m:SetShown(x ~= nil)
+            if x then
+                m:SetTexture(S.MARKS[x.key].file)
+                if x.key == "mail" then m:SetVertexColor(unpack(RED_ICON)) else m:SetVertexColor(1, 1, 1) end
+            end
+        end
+    end,
+    bags = function(v, _, e)
+        v.free:SetText(roomText(e and e.free, e and e.slots))
+        v.bank:SetText(roomText(e and e.bankFree, e and e.bankSlots))
+        v.dur:SetText(durText(e and e.dur))
+        v.mail:SetText(mailShort(e))
+    end,
+    profs = function(v, r)
+        local by, n = {}, 0
+        for _, p in ipairs(profsOf(r)) do
+            if p.primary then
+                n = n + 1
+                by["prof" .. n] = p
+            else
+                by[p.key] = p
+            end
+        end
+        for _, c in ipairs(S.COLS.profs) do
+            local cell, p = v[c[1]], by[c[1]]
+            cell:SetShown(p ~= nil)
+            if p then
+                cell.icon:SetTexture(p.icon)
+                cell.rank:SetText(p.rank >= p.max and p.max > 0 and (GREEN .. p.rank .. "|r") or tostring(p.rank))
+            end
+        end
+    end,
+    place = function(v, r, e)
+        v.zone:SetText(e and e.zone or NONE)
+        v.home:SetText(e and e.home or NONE)
+        v.last:SetText(r.me and L["jetzt"] or (r.at or 0) > 0 and date("%d.%m. %H:%M", r.at) or NONE)
+    end,
+}
+
 local function fillRow(row, r)
-    local e = r.e
+    local view = state().view or "main"
     W.SetClassIcon(row.icon, r.class)
     row.name:SetText((state().pin == r.name and (PIN .. " ") or "") .. C.NameText(r, true))
-    row.sub:SetText(placeText(r))
-    row.level:SetText(levelText(r))
-    row.rest:SetText(restText(r))
-    row.il:SetText(r.il and tostring(r.il) or NONE)
-    row.gold:SetText(e and e.money and C.MoneyText(e.money, true) or NONE)
-    row.free:SetText(e and e.free and (e.free <= 2 and (ORANGE .. e.free .. "|r") or tostring(e.free)) or NONE)
-    row.dur:SetText(durText(e and e.dur))
-    local profs = profsOf(r)
-    for i, p in ipairs(row.profs) do
-        local x = profs[i]
-        x = x and x.primary and x or nil
-        p:SetShown(x ~= nil)
-        p.rank:SetShown(x ~= nil)
-        if x then
-            p:SetTexture(x.icon)
-            p.rank:SetText(tostring(x.rank))
-        end
-    end
-    local marks = marksOf(r)
-    for i, m in ipairs(row.marks) do
-        local x = marks[i]
-        m:SetShown(x ~= nil)
-        if x then
-            m:SetTexture(S.MARKS[x.key].file)
-            if x.key == "mail" then m:SetVertexColor(unpack(RED_ICON)) else m:SetVertexColor(1, 1, 1) end
-        end
-    end
+    row.sub:SetText(seenText(r))
+    local v = cellsOf(row, view)
+    for key, f in pairs(row.views) do f:SetShown(key == view) end
+    FILL[view](v, r, r.e)
     row:SetAlpha(r.hidden and 0.5 or 1)
 end
 
 -- One character
--- The facts on the left: { label, text }.
+-- When a character that is not played now is fully rested; nil at the highest level and without a reading.
+local function fullText(r)
+    local left = C.FullIn(r.name, r.e)
+    if not left then return nil end
+    if left <= 0 then return L["voll ausgeruht"] end
+    if r.me then return nil end
+    return L["voll ausgeruht %s (geschätzt)"]:format(C.InText(time() + left))
+end
+
+-- The tiles of the overview: { icon key, label, text, tooltip }, only what is known.
 local function facts(r)
     local e = r.e or {}
     local out = {}
-    local function add(label, v) out[#out + 1] = { label, v or NONE } end
+    local function add(icon, label, v, tip) if v then out[#out + 1] = { icon, label, v, tip } end end
     local lv = r.level and tostring(r.level)
     if lv and className(r.class) then lv = lv .. " " .. className(r.class) end
-    add(L["Stufe"], lv)
     local pct = xpPercent(r)
-    if pct then add(L["Erfahrung"], L["%d %% (noch %s)"]:format(pct, C.Thousands(e.xpMax - e.xp))) end
-    if (r.level or 0) < C.MaxLevel() then add(L["Ausgeruht"], restText(r)) end
-    add(L["Itemstufe"], r.il and tostring(r.il))
-    add("Gold", e.money and C.MoneyText(e.money))
-    add(L["Taschen frei"], e.free and L["%d von %d"]:format(e.free, e.slots or e.free))
-    add(L["Haltbarkeit"], e.dur and L["%s, niedrigste %s"]:format(durText(e.durAvg), durText(e.dur)))
-    add(L["Ort##Charaktere"], e.zone)
-    add(L["Gasthaus"], r.e and r.e.bags and (e.resting and L["ja, oder Hauptstadt"] or L["nein"]))
-    add(L["Gilde"], r.guild)
-    add("Realm", r.realm and (r.realm .. (r.faction and " " .. S.CRESTS[r.faction] or "")))
-    add(L["Bank"], e.bankAt and L["%s gelesen"]:format(C.SeenText(e.bankAt)) or (GREY .. L["noch nie geöffnet"] .. "|r"))
-    add(L["Post"], e.mailAt and L["%s gelesen"]:format(C.SeenText(e.mailAt)) or (GREY .. L["noch nie geöffnet"] .. "|r"))
-    if r.label then add("Account", r.label) end
-    add(L["Zuletzt gesehen"], r.me and L["jetzt"] or (r.at and r.at > 0 and C.SeenText(r.at) .. ", " .. date("%H:%M", r.at)) or nil)
+    add("level", L["Stufe"], lv, pct and L["Erfahrung: %d %% (noch %s)"]:format(pct, C.Thousands(e.xpMax - e.xp)))
+    if C.Rested(r.name, r.e) then
+        add("rest", L["Ausgeruht"], restText(r), fullText(r))
+    end
+    add("il", L["Itemstufe"], r.il and tostring(r.il))
+    add("gold", "Gold", e.money and C.MoneyText(e.money))
+    add("dur", L["Haltbarkeit"], e.dur and durText(e.dur), e.dur and L["%s im Schnitt, niedrigste %s"]:format(durText(e.durAvg), durText(e.dur)))
+    add("free", L["Taschen frei"], e.free and roomText(e.free, e.slots))
+    add("bank", L["Bank frei"], e.bankFree and roomText(e.bankFree, e.bankSlots) or not e.bankAt and (GREY .. L["noch nie geöffnet"] .. "|r"),
+        e.bankAt and L["%s gelesen"]:format(C.SeenText(e.bankAt)))
+    add("zone", L["Ort##Charaktere"], e.zone, e.bags and (e.resting and L["Im Gasthaus oder in einer Hauptstadt."] or L["Nicht im Gasthaus."]))
+    add("home", L["Ruhestein"], e.home)
+    add("guild", L["Gilde"], r.guild)
+    add("realm", "Realm", r.realm and (r.realm .. (r.faction and " " .. S.CRESTS[r.faction] or "")))
+    add("account", "Account", r.label)
+    add("last", L["Zuletzt gesehen"], r.me and L["jetzt"] or (r.at and r.at > 0 and C.SeenText(r.at) .. ", " .. date("%H:%M", r.at)) or nil)
     return out
 end
 
-local function mailText(m)
-    local parts = {}
-    if m[2] > 0 then parts[#parts + 1] = C.MoneyText(m[2]) end
-    for item, n in m[3]:gmatch("(%d+):(%d+)") do
-        parts[#parts + 1] = W.ItemText(tonumber(item)) .. (n ~= "1" and (" x" .. n) or "")
-    end
-    local soon = m[1] - time() <= C.LIM.mailSoon
-    return ("%s%s|r: %s"):format(soon and RED or GREY, C.InText(m[1]), table.concat(parts, ", "))
-end
+local TABS = { { "info", L["Überblick"], S.TAB_ICONS.info }, { "items", L["Taschen & Bank"], S.TAB_ICONS.items },
+    { "profs", L["Berufe & Abklingzeiten"], S.TAB_ICONS.profs }, { "mail", L["Post"], S.TAB_ICONS.mail }, { "ids", L["Raid-IDs"], S.TAB_ICONS.ids } }
 
-local function doings(r)
+-- The rows of a list part: { icon, text, sub, right, tip = lines }; head = a gold line.
+local function mailLines(r)
     local out = {}
-    local function head(s) out[#out + 1] = (#out > 0 and "\n" or "") .. T.GOLD_TEXT .. s .. "|r" end
-    local function line(s) out[#out + 1] = "  " .. s end
-    local function none(s) line(GREY .. s .. "|r") end
-    head(L["Berufe"])
-    local profs = profsOf(r)
-    for _, p in ipairs(profs) do line(("|T%s:14:14:0:-1|t %s %d/%d"):format(p.icon, p.name, p.rank, p.max)) end
-    if #profs == 0 then none(r.e and r.e.bags and L["keine"] or L["noch nicht bekannt"]) end
-    head(L["Raid-IDs"])
-    for _, x in ipairs(r.ids or {}) do line(ns.RaidIDsName(x.m) .. " " .. ns.RaidIDText(x)) end
-    if not r.ids then none(L["noch nicht bekannt"]) elseif #r.ids == 0 then none(L["alle frei"]) end
-    head(L["Abklingzeiten"])
+    for _, m in ipairs(C.Mail(r.e)) do
+        local parts, icon = {}, nil
+        for item, n in m[3]:gmatch("(%d+):(%d+)") do
+            icon = icon or ns.CharItems.Icon(tonumber(item))
+            parts[#parts + 1] = W.ItemText(tonumber(item)) .. (n ~= "1" and (" x" .. n) or "")
+        end
+        local gold = m[2] > 0 and C.MoneyText(m[2]) or nil
+        local soon = m[1] - time() <= C.LIM.mailSoon
+        out[#out + 1] = { icon = icon or S.FACT_ICONS.gold, text = #parts > 0 and table.concat(parts, ", ") or gold, sub = #parts > 0 and gold or nil,
+            right = (soon and RED or GREY) .. C.InText(m[1]) .. "|r", tip = parts }
+    end
+    if r.e and r.e.mailMore then out[#out + 1] = { text = GREY .. L["und weitere im Briefkasten"] .. "|r" } end
+    return out
+end
+local function idLines(r)
+    local out = {}
+    for _, x in ipairs(r.ids or {}) do
+        out[#out + 1] = { icon = S.TAB_ICONS.ids, text = ns.RaidIDsName(x.m), sub = L["frei ab %s"]:format(ns.Cal.When(x.r)), right = RED .. ("%d/%d"):format(x.k, x.t) .. "|r" }
+    end
+    return out
+end
+local function profLines(r)
+    local out = {}
+    for _, p in ipairs(profsOf(r)) do
+        out[#out + 1] = { icon = p.icon, text = p.name, right = ("%d/%d"):format(p.rank, p.max) }
+    end
     local PC = ns.ProfCooldowns
-    if PC then
+    if not PC then
+        out[#out + 1] = { text = GREY .. L["Die Abklingzeiten brauchen das Modul Berufe (Einstellungen > Module)."] .. "|r" }
+    elseif #r.cds > 0 then
+        out[#out + 1] = { head = L["Abklingzeiten"] }
         for _, l in ipairs(r.cds) do
             local miss = PC.MissingText(r.name, l.spell)
-            line(l.label .. " " .. PC.TimeText(l.at) .. (miss and (" " .. GREY .. "(" .. miss .. ")|r") or ""))
+            out[#out + 1] = { icon = S.FACT_ICONS.last, text = l.label, sub = miss, right = PC.TimeText(l.at) }
         end
-        if #r.cds == 0 then none(L["keine"]) end
-    else
-        none(L["braucht das Modul Berufe"])
     end
-    head(L["Post"])
-    local mail = C.Mail(r.e)
-    for _, m in ipairs(mail) do line(mailText(m)) end
-    if not (r.e and r.e.mailAt) then none(L["Briefkasten noch nie geöffnet"])
-    elseif #mail == 0 then none(L["nichts mit Gold oder Items"]) end
-    if r.e and r.e.mailMore then none(L["und weitere im Briefkasten"]) end
-    return table.concat(out, "\n")
+    return out
+end
+local LINES = { profs = profLines, mail = mailLines, ids = idLines }
+local function emptyText(key, r)
+    if key == "profs" then return L["Keine Berufe"], r.e and r.e.bags and L["Dieser Charakter hat noch keinen Beruf gelernt."] or L["Einmal einloggen, dann kennt Amisia es."] end
+    if key == "ids" then
+        if not r.ids then return L["Noch nicht bekannt"], L["Einmal einloggen, dann kennt Amisia es."] end
+        return L["Alle Raids frei"], L["Dieser Charakter hat keine Raid-ID."]
+    end
+    if key == "mail" then
+        if not (r.e and r.e.mailAt) then return L["Briefkasten noch nie geöffnet"], L["Geh mit %s einmal zum Briefkasten, dann steht hier, was darin liegt."]:format(r.name) end
+        return L["Keine Post"], L["Im Briefkasten liegt nichts mit Gold oder Items."]
+    end
+    return L["Noch nichts bekannt"], L["Amisia merkt sich Taschen und Ausrüstung jedes Charakters, sobald du ihn spielst, seine Bank und seine Post, sobald du sie öffnest."]
+end
+
+local function buildLine(row)
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(S.LINE_ICON, S.LINE_ICON)
+    row.icon:SetPoint("LEFT", S.LINE_X, 0)
+    row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    row.text = W.Text(row, T.FONT.body, S.LINE_W)
+    row.sub = W.Text(row, T.FONT.hint, S.LINE_W)
+    row.sub:SetPoint("LEFT", S.LINE_TEXT_X, S.LINE2_Y)
+    row.right = W.Text(row, T.FONT.body, S.LINE_RIGHT_W)
+    row.right:SetPoint("RIGHT", -T.LAYOUT.TEXT_X, 0)
+    row.right:SetJustifyH("RIGHT")
+    row:SetScript("OnEnter", function(self)
+        local x = self.item
+        if not x or not x.tip or #x.tip < 2 then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        for _, s in ipairs(x.tip) do GameTooltip:AddLine(s, 1, 1, 1) end
+        GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+local function fillLine(row, x)
+    row.icon:SetShown(x.icon ~= nil)
+    if x.icon then row.icon:SetTexture(x.icon) end
+    row.text:ClearAllPoints()
+    row.text:SetPoint("LEFT", x.icon and S.LINE_TEXT_X or S.LINE_X, x.sub and S.LINE1_Y or 0)
+    row.text:SetText(x.head and (T.GOLD_TEXT .. x.head .. "|r") or x.text or "")
+    row.sub:SetText(x.sub or "")
+    row.right:SetText(x.right or "")
+end
+
+-- The grid: rows of item icons, { head = text } between the places
+local function gridColumns()
+    return math.max(1, math.floor(((T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM - S.GRID_X + S.GRID_GAP) / (S.GRID + S.GRID_GAP)))
+end
+local function gridRows(r)
+    local out, n = {}, gridColumns()
+    for _, p in ipairs({ { "bags", L["Taschen##Filter"] }, { "bank", L["Bank##Filter"] } }) do
+        local list, unnamed = ns.CharItems.PlaceItems(r.e, p[1])
+        if unnamed > 0 then missing = true end   -- sorted again once their quality is known
+        if #list > 0 then
+            out[#out + 1] = { head = ("%s (%d)"):format(p[2], #list) }
+            for i = 1, #list, n do
+                local line = {}
+                for k = i, math.min(#list, i + n - 1) do line[#line + 1] = list[k] end
+                out[#out + 1] = line
+            end
+        end
+    end
+    return out
+end
+local function itemButton(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    b.edges = W.Border(b, 1, 1, 1, 1)
+    b:SetScript("OnEnter", function(self) ns.ItemKit.itemTooltip(self, self.itemID) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self)
+        if not ns.ItemKit.modifiedClick(self.itemID) and self.menu then W.Menu(self, ns.SearchIndex.ItemMenu(self.itemID)) end
+    end)
+    return b
+end
+local function setItem(b, item)
+    b.itemID = item
+    b.icon:SetTexture(ns.CharItems.Icon(item) or "Interface\\Icons\\INV_Misc_QuestionMark")
+    local info = ns.CharItems.NameOf(item, true)
+    if not info then missing = true end
+    local c = T.QUALITY_RGB[info and info.q or 1] or T.QUALITY_RGB[1]
+    W.SetBorderColor(b.edges, c[1], c[2], c[3], 1)
+    b:Show()
+end
+local function buildGrid(row)
+    row.head = W.Text(row, T.FONT.head, S.LINE_W)
+    row.head:SetPoint("BOTTOMLEFT", S.GRID_X, S.GRID_GAP)
+    row.buttons = {}
+    row.hover:SetAlpha(0)
+    row.bg:Hide()
+end
+local function fillGrid(row, line)
+    row.head:SetText(line.head or "")
+    for i = 1, line.head and 0 or #line do
+        local b = row.buttons[i]
+        if not b then
+            b = itemButton(row)
+            b.menu = true
+            b:SetSize(S.GRID, S.GRID)
+            b:SetPoint("LEFT", S.GRID_X + (i - 1) * (S.GRID + S.GRID_GAP), 0)
+            b.count = W.Text(b, "NumberFontNormal")
+            b.count:SetPoint("BOTTOMRIGHT", -2, 2)
+            row.buttons[i] = b
+        end
+        setItem(b, line[i].item)
+        b.count:SetText(line[i].n > 1 and tostring(line[i].n) or "")
+    end
+    for i = (line.head and 0 or #line) + 1, #row.buttons do row.buttons[i]:Hide() end
+end
+
+local function buildInfo(d)
+    local f = CreateFrame("Frame", nil, d)
+    f:SetPoint("TOPLEFT", 0, d.top)
+    f:SetPoint("BOTTOMRIGHT", 0, 0)
+    f.tiles = {}
+    for i = 1, S.TILES do
+        local t = CreateFrame("Frame", nil, f)
+        t:SetSize(S.TILE_W, S.TILE_H)
+        W.Flat(t, 1, 1, 1, T.ROW_SHADE[1])
+        t.icon = t:CreateTexture(nil, "ARTWORK")
+        t.icon:SetSize(S.TILE_ICON, S.TILE_ICON)
+        t.icon:SetPoint("LEFT", S.TILE_X, 0)
+        t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        t.label = W.Text(t, T.FONT.hint, S.TILE_W - S.TILE_TEXT_X - S.TILE_X)
+        t.label:SetPoint("LEFT", S.TILE_TEXT_X, S.TILE_LABEL_Y)
+        t.value = W.Text(t, T.FONT.body, S.TILE_W - S.TILE_TEXT_X - S.TILE_X)
+        t.value:SetPoint("LEFT", S.TILE_TEXT_X, S.TILE_VALUE_Y)
+        t:EnableMouse(true)
+        t:SetScript("OnEnter", function(self)
+            local x = self.fact
+            if not x then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(x[2], 1, 0.82, 0)
+            GameTooltip:AddLine(x[3], 1, 1, 1)
+            if x[4] then GameTooltip:AddLine(x[4], 0.85, 0.85, 0.85, true) end
+            GameTooltip:Show()
+        end)
+        t:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        f.tiles[i] = t
+    end
+    W.Grid(f, f.tiles, S.TILE_COLS, S.TILE_GAP, S.TILE_GAP, 0, 0)
+    f.unknown = W.Text(f, T.FONT.hint, T.PAGE_W - 2 * T.LAYOUT.TEXT_X)
+    f.wornHead = W.Text(f, T.FONT.head, T.PAGE_W - 2 * T.LAYOUT.TEXT_X)
+    f.worn = {}
+    for i = 1, 19 do
+        local b = itemButton(f)
+        b:SetSize(S.WORN, S.WORN)
+        b:Hide()
+        f.worn[i] = b
+    end
+    return f
+end
+
+local function fillInfo(f, r)
+    local list = facts(r)
+    for i, t in ipairs(f.tiles) do
+        local x = list[i]
+        t.fact = x
+        t:SetShown(x ~= nil)
+        if x then
+            t.icon:SetTexture(S.FACT_ICONS[x[1]])
+            t.label:SetText(x[2])
+            t.value:SetText(x[3])
+        end
+    end
+    -- the worn gear follows the last row of tiles
+    local y = -math.ceil(#list / S.TILE_COLS) * (S.TILE_H + S.TILE_GAP) - T.LAYOUT.ITEM_GAP
+    f.unknown:ClearAllPoints()
+    f.unknown:SetPoint("TOPLEFT", T.LAYOUT.TEXT_X, y)
+    local known = r.e ~= nil and r.e.bags ~= nil
+    f.unknown:SetText(known and "" or L["Einmal einloggen, dann kennt Amisia es."])
+    f.wornHead:ClearAllPoints()
+    f.wornHead:SetPoint("TOPLEFT", T.LAYOUT.TEXT_X, y)
+    f.wornHead:SetText(known and r.e.worn and r.e.worn ~= "" and L["Angelegt##Charaktere"] or "")
+    local n = 0
+    for item in (known and r.e.worn or ""):gmatch("(%d+):%d+") do
+        n = n + 1
+        local b = f.worn[n]
+        if not b then break end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", T.LAYOUT.TEXT_X + (n - 1) * (S.WORN + S.WORN_GAP), y - T.LAYOUT.COLHEAD_H)
+        setItem(b, tonumber(item))
+    end
+    for i = n + 1, #f.worn do f.worn[i]:Hide() end
 end
 
 local function buildDetail(f)
     local d = W.Page(f, { view = true, head = true, top = 0 })
-    d:Bands({ "row" })
+    d:Bands({ "row", "row" })
     d.back = W.Link(d, L["< Übersicht"], function()
         chosen = nil
         ns.Refresh()
@@ -396,104 +650,77 @@ local function buildDetail(f)
     d.icon.tex = d.icon:CreateTexture(nil, "ARTWORK")
     d.icon.tex:SetAllPoints()
     d.name = W.Text(d, T.FONT.big, 260)
-    d.items = W.Link(d, L["Gegenstände"], function() if chosen then ns.ShowCharItems("", chosen) end end)
+    d.items = W.Link(d, L["In allen Gegenständen suchen"], function() if chosen then ns.ShowCharItems("", chosen) end end)
     d.more = W.Link(d, L["Mehr ..."], function(self)
         local r = C.Find(chosen)
         if r then W.Menu(self, menuOf(r)) end
     end)
     W.Tooltip(d.more, L["Mehr ..."], L["Oben anheften, ausblenden, vergessen."])
     for _, b in ipairs({ d.back, d.items, d.more }) do W.FitChip(b) end
-    d:Place(1, { d.back, d.icon, d.name }, { d.items, d.more })
-    local paneW = (T.PAGE_W - S.PANE_GAP) / 2
-    d.left, d.right = W.Inset(d), W.Inset(d)
-    for i, p in ipairs({ d.left, d.right }) do
-        p.fill(0, 0, 0, 0.25)
-        p:SetWidth(paneW)
-        p:SetPoint("TOPLEFT", (i - 1) * (paneW + S.PANE_GAP), d.top)
-        p:SetPoint("BOTTOMLEFT", (i - 1) * (paneW + S.PANE_GAP), S.WORN_H)
-    end
-    d.lines = {}
-    for i = 1, S.LINES do
-        local y = -S.PANE_PAD - (i - 1) * S.LINE_H
-        local l = { label = W.Text(d.left, T.FONT.head, S.LABEL_W),
-            value = W.Text(d.left, T.FONT.text, paneW - 2 * S.PANE_PAD - S.LABEL_W) }
-        l.label:SetPoint("TOPLEFT", S.PANE_PAD, y)
-        l.value:SetPoint("TOPLEFT", S.PANE_PAD + S.LABEL_W, y)
-        d.lines[i] = l
-    end
-    d.text = W.ScrollText(d.right)
-    d.text:SetPoint("TOPLEFT", S.PANE_PAD, -S.PANE_PAD)
-    d.text:SetPoint("BOTTOMRIGHT", -S.PANE_PAD - T.SCROLL_ROOM, S.PANE_PAD)
-    d.wornHead = W.Text(d, T.FONT.head, T.PAGE_W - 2 * T.LAYOUT.TEXT_X)
-    d.wornHead:SetPoint("BOTTOMLEFT", T.LAYOUT.TEXT_X, S.WORN + 5)
-    d.worn = {}
-    for i = 1, 19 do
-        local b = CreateFrame("Button", nil, d)
-        b:SetSize(S.WORN, S.WORN)
-        b:SetPoint("BOTTOMLEFT", T.LAYOUT.TEXT_X + (i - 1) * (S.WORN + S.WORN_GAP), 0)
-        b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetAllPoints()
-        b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-        b.edges = W.Border(b, 1, 1, 1, 1)
-        b:SetScript("OnEnter", function(self) ns.ItemKit.itemTooltip(self, self.itemID) end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-        b:SetScript("OnClick", function(self) ns.ItemKit.modifiedClick(self.itemID) end)
-        b:Hide()
-        d.worn[i] = b
-    end
+    d.tabs = C.IconTabs(d, TABS, function(key)
+        state().tab = key ~= "info" and key or nil
+        ns.Refresh()
+    end)
+    d:Place(1, { d.back, d.icon, d.name }, { d.more })
+    d.info = buildInfo(d)
+    d.grid = d:List(S.GRID_ROWS, S.GRID + S.GRID_GAP, buildGrid, fillGrid, { fill = true })
+    d.lines = d:List(S.LINE_ROWS, S.LINE_H, buildLine, fillLine, { fill = true })
+    d.empty = d:Empty()
+    W.FollowWidth(d, function() if d:IsVisible() and state().tab == "items" then ns.RefreshSoon() end end)
     return d
 end
 
 local function fillDetail(d, r)
     W.SetClassIcon(d.icon.tex, r.class)
     d.name:SetText(C.NameText(r))
+    local tab = state().tab or "info"
+    d.tabs:Choose(tab)
     local has = r.e ~= nil and not r.hidden and (r.e.bags ~= nil or r.e.bank ~= nil)
-    d.items:SetShown(has)
-    d:Place(1, { d.back, d.icon, d.name }, has and { d.items, d.more } or { d.more })
-    local list = facts(r)
-    for i, l in ipairs(d.lines) do
-        local x = list[i]
-        l.label:SetText(x and x[1] or "")
-        l.value:SetText(x and x[2] or "")
-    end
-    d.text:SetText(doings(r))
-    if d.shownName ~= r.name and d.text.SetVerticalScroll then d.text:SetVerticalScroll(0) end
-    d.shownName = r.name
+    d.items:SetShown(has and tab == "items")
+    d:Place(2, d.tabs.items, has and tab == "items" and { d.items } or {})
     ns.CharItems.NewLook()
     missing = false
-    for _, m in ipairs(C.Mail(r.e)) do
-        for item in m[3]:gmatch("(%d+):%d+") do
-            if not ns.CharItems.NameOf(tonumber(item), true) then missing = true end
+    local list = tab == "items" and gridRows(r) or LINES[tab] and LINES[tab](r) or nil
+    if tab == "mail" then
+        for _, m in ipairs(C.Mail(r.e)) do
+            for item in m[3]:gmatch("(%d+):%d+") do
+                if not ns.CharItems.NameOf(tonumber(item), true) then missing = true end
+            end
         end
     end
-    local n = 0
-    for item in (r.e and r.e.worn or ""):gmatch("(%d+):%d+") do
-        n = n + 1
-        local b = d.worn[n]
-        if not b then break end
-        item = tonumber(item)
-        b.itemID = item
-        b.icon:SetTexture(ns.CharItems.Icon(item) or "Interface\\Icons\\INV_Misc_QuestionMark")
-        local info = ns.CharItems.NameOf(item, true)
-        if not info then missing = true end
-        local c = T.QUALITY_RGB[info and info.q or 1] or T.QUALITY_RGB[1]
-        W.SetBorderColor(b.edges, c[1], c[2], c[3], 1)
-        b:Show()
+    d.info:SetShown(tab == "info")
+    d.grid:SetShown(tab == "items" and #list > 0)
+    d.lines:SetShown(LINES[tab] ~= nil and #list > 0)
+    d.empty:SetShown(list ~= nil and #list == 0)
+    local target = tab == "items" and d.grid or d.lines
+    local key = r.name .. "\0" .. tab
+    if d.shownKey ~= key then d.grid.offset, d.lines.offset = 0, 0 end
+    d.shownKey = key
+    if tab == "info" then
+        fillInfo(d.info, r)
+    else
+        target:SetItems(list)
+        if #list == 0 then d.empty:Set(emptyText(tab, r)) end
     end
-    for i = n + 1, #d.worn do d.worn[i]:Hide() end
-    d.wornHead:SetText(r.e and r.e.worn and L["Angelegt##Charaktere"] or (GREY .. L["Angelegt: noch nicht bekannt"] .. "|r"))
 end
 
 local HEADS = { name = L["Name"], last = L["Zuletzt##Charaktere"], level = L["Stufe"], rest = L["Ruhe##Charaktere"], il = L["iLvl"], gold = "Gold",
-    free = L["Frei##Charaktere"], dur = L["Haltb."], profs = L["Berufe##Spalte"], marks = L["Marken##Charaktere"] }
+    free = L["Taschen frei"], bank = L["Bank frei"], dur = L["Haltb."], mail = L["Post läuft ab"], marks = L["Marken##Charaktere"],
+    zone = L["Ort##Charaktere"], home = L["Ruhestein"], prof1 = L["Berufe"], prof2 = "", cooking = ns.Prof.NAMES.cooking, firstaid = ns.Prof.NAMES.firstaid,
+    fishing = ns.Prof.NAMES.fishing }
 local HEAD_TIPS = {
-    last = L["Wann du den Charakter zuletzt gespielt hast; unter dem Namen steht es mit dem Ort beim Ausloggen."],
     level = L["Die Stufe, unter der höchsten mit der Erfahrung in Prozent."],
     rest = L["Ausgeruht: so viel einer Stufe gibt doppelte Erfahrung für getötete Gegner. \"etwa\" ist hochgerechnet: im Gasthaus oder in einer Hauptstadt 5 % je 8 Stunden, draußen ein Viertel davon, höchstens 150 %."],
     il = L["Die durchschnittliche Itemstufe der angelegten Ausrüstung."],
     free = L["Freie Taschenplätze."],
+    bank = L["Freie Bankplätze, beim letzten Besuch der Bank."],
     dur = L["Die niedrigste Haltbarkeit der angelegten Ausrüstung; unter 30 % rot."],
+    mail = L["Briefe mit Gold oder Items und wann der erste abläuft; rot in höchstens 3 Tagen."],
 }
+local VIEWS = { { "main", L["Überblick"], S.VIEW_ICONS.main, L["Stufe, Ruhe, Itemstufe, Gold und was ansteht."] },
+    { "bags", L["Taschen & Post"], S.VIEW_ICONS.bags, L["Freie Plätze, Haltbarkeit und Briefe."] },
+    { "profs", L["Berufe"], S.VIEW_ICONS.profs, L["Die Berufe mit ihrer Fertigkeit; grün, wer am Ende seiner Stufe ist."] },
+    { "place", L["Ort##Charaktere"], S.VIEW_ICONS.place, L["Wo der Charakter steht, wohin sein Ruhestein führt und wann du ihn zuletzt gespielt hast."] } }
 
 local function sortBy(key)
     if not SORTS[key] then return end
@@ -502,12 +729,39 @@ local function sortBy(key)
     ns.Refresh()
 end
 
+-- The column heads of a view, made when it first shows.
+local function headsOf(v, view)
+    local h = v.heads[view]
+    if not h then
+        local cols = { { S.NAME[1], S.NAME[2], S.NAME[3], HEADS.name } }
+        for i, c in ipairs(S.COLS[view]) do cols[i + 1] = { c[1], c[2], c[3], HEADS[c[1]], justify = c.justify } end
+        h = v:Columns(cols, { sort = sortBy })
+        v.heads[view] = h
+        for key, b in pairs(h.cells) do
+            local tip = SORTS[key] and L["Klicken sortiert, ein zweiter Klick dreht die Reihenfolge um."] or ""
+            if HEAD_TIPS[key] then tip = HEAD_TIPS[key] .. (tip ~= "" and "\n" .. tip or "") end
+            if tip ~= "" then W.Tooltip(b, HEADS[key], tip) end
+        end
+        if view == "main" then
+            W.Tooltip(h.cells.marks, L["Marken##Charaktere"], ("|T%s:14:14|t %s\n|T%s:14:14|t %s\n|T%s:14:14|t %s"):format(S.MARKS.lock.file,
+                L["hat eine Raid-ID"], S.MARKS.ready.file, L["eine Berufs-Abklingzeit ist bereit"], S.MARKS.mail.file,
+                L["Post läuft in höchstens 3 Tagen ab"]))
+        end
+    end
+    for key, x in pairs(v.heads) do x:SetShown(key == view) end
+    return h
+end
+
 local function build(parent)
     local f = W.Page(parent)
     page = f
     f.main = W.Page(f, { view = true, head = true, top = 0 })
     local v = f.main
     v:Bands({ "row" })
+    v.tabs = C.IconTabs(v, VIEWS, function(key)
+        state().view = key ~= "main" and key or nil
+        ns.Refresh()
+    end)
     v.money = W.Link(v, "Gold", function() sortBy("gold") end)
     W.Tooltip(v.money, L["Gold gesamt"], function()
         local _, realms = C.Money()
@@ -524,28 +778,8 @@ local function build(parent)
         ns.Refresh()
     end)
     W.Tooltip(v.hiddenChip, L["Ausgeblendete zeigen##Charaktere"], L["Zeigt auch die Charaktere, die du ausgeblendet hast, blass; ein Rechtsklick blendet sie wieder ein."])
-    v:Place(1, { v.money }, { v.hiddenChip })
-    local cols = {}
-    for _, c in ipairs(S.COLS) do
-        local w = c[3]
-        if c[1] == "name" then
-            w = c[3] / 2 - 4
-            cols[#cols + 1] = { "last", c[2] + c[3] / 2, c[3] / 2, HEADS.last, justify = "RIGHT" }
-        end
-        cols[#cols + 1] = { c[1], c[2], w, HEADS[c[1]], justify = c.justify }
-    end
-    local _, heads = v:Columns(cols, { sort = sortBy })
-    v.heads = heads
-    for key, b in pairs(heads) do
-        if SORTS[key] then
-            local tip = L["Klicken sortiert, ein zweiter Klick dreht die Reihenfolge um."]
-            W.Tooltip(b, HEADS[key], HEAD_TIPS[key] and (HEAD_TIPS[key] .. "\n" .. tip) or tip)
-        end
-    end
-    W.Tooltip(heads.marks, L["Marken##Charaktere"], ("|T%s:14:14|t %s\n|T%s:14:14|t %s\n|T%s:14:14|t %s"):format(S.MARKS.lock.file,
-        L["hat eine Raid-ID"], S.MARKS.ready.file, L["eine Berufs-Abklingzeit ist bereit"], S.MARKS.mail.file,
-        L["Post läuft in höchstens 3 Tagen ab"]))
-    W.Tooltip(heads.profs, L["Berufe"], L["Die Hauptberufe mit ihrer Fertigkeit, alle im Tooltip der Zeile."])
+    v.heads = {}
+    headsOf(v, "main")
     v:Footer({ "hint" })
     v.list = v:List(S.ROWS, S.ROW_H, buildRow, fillRow, { fill = true })
     v.empty = v:Empty()
@@ -563,14 +797,15 @@ local function refresh(f)
     local rows, left = sorted()
     local shown = 0
     for _, x in ipairs(rows) do if x.hidden then shown = shown + 1 end end
-    v.money:SetText(L["Gold gesamt: %s"]:format(C.MoneyText((C.Money()))))
+    v.money:SetText(C.MoneyText((C.Money()), true))
     W.FitChip(v.money)
     v.hiddenChip:SetText(L["Ausgeblendete zeigen (%d)##Charaktere"]:format(left + shown))
     W.FitChip(v.hiddenChip)
     v.hiddenChip:SetOn(st.hidden == true)
     v.hiddenChip:SetShown(left + shown > 0)
-    v:Place(1, { v.money }, { v.hiddenChip })
-    W.MarkSortHead(v.heads, st.sort or "level")
+    v.tabs:Choose(st.view or "main")
+    v:Place(1, v.tabs.items, left + shown > 0 and { v.hiddenChip, v.money } or { v.money })
+    W.MarkSortHead(headsOf(v, st.view or "main").cells, st.sort or "level")
     v.list:SetItems(rows)
     v.empty:Set(L["Noch keine Charaktere"], L["Amisia merkt sich jeden Charakter, sobald du ihn einmal spielst. Dieser steht in ein paar Sekunden hier."])
     v.empty:SetShown(#rows == 0)

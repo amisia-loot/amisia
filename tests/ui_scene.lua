@@ -806,14 +806,14 @@ function S.characters()
     end
     AmisiaDB.chars = { v = 1, list = {
         ["Vulo Vultrox"] = char({ class = "WARRIOR", level = 60, money = 18734210, zone = "Eisenschmiede", resting = true, dur = 24, durAvg = 61,
-            free = 2, slots = 80, worn = "17182:1," .. worn, bags = "6948:1,14047:3,13444:10,12360:2", bank = "12363:4,7076:12,14047:20",
+            free = 2, slots = 80, worn = "17182:1," .. worn, bags = "6948:1,14047:3,13444:10,12360:2", bank = "12363:4,7076:12,14047:20", home = "Eisenschmiede", bankFree = 41, bankSlots = 96,
             bankAt = t - 2 * day, mail = {}, mailAt = t - day }, 5 * 3600),
         ["Vulo Frost"] = char({ class = "MAGE", level = 60, money = 4120533, zone = "Feralas", dur = 88, durAvg = 93, free = 31, slots = 72,
             worn = worn, bags = "6948:1,14047:40,13444:5,13463:8", bank = "13467:30", bankAt = t - 9 * day }, 2 * day),
-        ["Vulo Pala"] = char({ class = "PALADIN", level = 52, money = 812044, xp = 61200, xpMax = 147000, rested = 88000, resting = true, zone = "Gadgetzan",
+        ["Vulo Pala"] = char({ class = "PALADIN", level = 52, money = 812044, xp = 61200, xpMax = 147000, rested = 88000, resting = true, zone = "Gadgetzan", home = "Gadgetzan",
             dur = 47, durAvg = 70, free = 11, slots = 64, worn = worn, bags = "6948:1,2589:7,8170:14" }, 6 * day),
         ["Vulo Lager"] = char({ class = "WARRIOR", level = 1, money = 2450000, xp = 0, xpMax = 400, rested = 600, resting = true, zone = "Sturmwind",
-            dur = 100, durAvg = 100, free = 0, slots = 80, bags = "6948:1,14047:200,12360:11,12363:22", bank = "14047:400,4306:260,2589:180,7076:30",
+            dur = 100, durAvg = 100, free = 0, slots = 80, bags = "6948:1,14047:200,12360:11,12363:22", bank = "14047:400,4306:260,2589:180,7076:30", home = "Sturmwind", bankFree = 1, bankSlots = 48,
             bankAt = t - 3600, mailAt = t - 3600, mailMore = true, mail = { { t + 40 * 3600, 0, "14047:60,13444:20" },
                 { t + 2.6 * day, 150000, "" }, { t + 24 * day, 0, "12360:3" } } }, 3600),
         ["Vulo Stoffe"] = char({ class = "MAGE", level = 1, money = 90312, xp = 120, xpMax = 400, rested = 420, resting = true, zone = "Sturmwind",
@@ -852,6 +852,15 @@ function S.characters()
     NS.Fire("RAIDIDS")
     NS.Fire("PROF_COOLDOWNS")
     NS.GuildCharsLoaded(AmisiaDB)
+end
+
+-- The page Charaktere with a picture chosen: view over the list, or a character's details with tab. The next shot starts at the first ones.
+function S.charView(view, name, tab)
+    S.characters()
+    local st = AmisiaDB.settings.window.chars
+    st.view, st.tab = view, tab
+    NS.ShowCharacter(name)
+    st.view, st.tab = nil, nil
 end
 
 -- Two other accounts (F-305): one paired, one by code.
@@ -1429,6 +1438,15 @@ S.STATES = {
         NS.ShowCharacter()
     end },
     { page = "characters", name = "characters-detail", module = "characters", open = function() NS.ShowCharacter("Vulo Vultrox") end },
+    -- the pictures over the list and in a character's details (F-398)
+    { page = "characters", name = "characters-bags", module = "characters", open = function() S.charView("bags") end },
+    { page = "characters", name = "characters-profs", module = "characters", open = function() S.charView("profs") end },
+    { page = "characters", name = "characters-place", module = "characters", open = function() S.charView("place") end },
+    { page = "characters", name = "characters-detail-items", module = "characters", open = function() S.charView(nil, "Vulo Lager", "items") end },
+    { page = "characters", name = "characters-detail-profs", module = "characters", open = function() S.charView(nil, "Vulo Frost", "profs") end },
+    { page = "characters", name = "characters-detail-mail", module = "characters", open = function() S.charView(nil, "Vulo Lager", "mail") end },
+    { page = "characters", name = "characters-detail-ids", module = "characters", open = function() S.charView(nil, "Vulo Vultrox", "ids") end },
+    { page = "characters", name = "characters-detail-empty", module = "characters", open = function() S.charView(nil, "Vulo Klinge", "mail") end },
     { page = "characters", name = "characters-detail-bank", module = "characters", open = function() NS.ShowCharacter("Vulo Lager") end },
     { page = "characters", name = "characters-detail-unknown", module = "characters", open = function() NS.ShowCharacter("Vulo Klinge") end },
     { page = "charitems", name = "charitems-all", module = "characters", open = function()

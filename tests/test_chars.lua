@@ -1,8 +1,9 @@
 --[[preload
 -- the client of a played character, as Forever has it (STUB.me, changed by the test)
-STUB.me = { money = 12345, rested = 15000, resting = true, zone = "Sturmwind", guid = "Player-1-00000001", dur = {}, inbox = {}, total = nil }
+STUB.me = { money = 12345, rested = 15000, resting = true, zone = "Sturmwind", home = "Goldhain", guid = "Player-1-00000001", dur = {}, inbox = {}, total = nil }
 GetMoney = function() return STUB.me.money end
 GetXPExhaustion = function() return STUB.me.rested end
+GetBindLocation = function() return STUB.me.home end
 IsResting = function() return STUB.me.resting end
 GetRealZoneText = function() return STUB.me.zone end
 UnitGUID = function() return STUB.me.guid end
@@ -38,7 +39,7 @@ local function settle() STUB.tick(6) end
 
 -- the saved table is checked at the load
 local lager = AmisiaDB.chars.list["Vulo Lager"]
-assert(AmisiaDB.chars.v == 1 and lager.bank == "2589:40" and lager.free == nil and lager.money == 500000, tostring(lager.bank))
+assert(AmisiaDB.chars.v == 2 and lager.bank == "2589:40" and lager.free == nil and lager.money == 500000, tostring(lager.bank))
 assert(#lager.mail == 0 and lager.zone == nil and lager.resting == nil and lager.faction == nil and lager.guid == nil)
 assert(AmisiaDB.chars.list["bad|name"] == nil and AmisiaDB.chars.list["Ohne Zeit"] == nil, "broken entries go")
 assert(AmisiaDB.chars.gone["x|y"] == nil and AmisiaDB.chars.gone["Alt Weg"] == 900)
@@ -49,7 +50,7 @@ STUB.tick(2)
 assert(e() == nil, "gathered, not read at once")
 settle()
 assert(e().money == 12345 and e().level == 43 and e().xp == 2500 and e().xpMax == 10000 and e().rested == 15000, "gold, level, XP, rest")
-assert(e().resting == true and e().zone == "Sturmwind" and e().realm == "Immerwacht" and e().faction == "A" and e().race == "Human")
+assert(e().resting == true and e().zone == "Sturmwind" and e().home == "Goldhain" and e().realm == "Immerwacht" and e().faction == "A" and e().race == "Human")
 assert(e().guid == "Player-1-00000001" and e().class == STUB.class)
 assert(e().bags == "2589:25,6948:1,4306:1", "counts per item added up: " .. tostring(e().bags))
 assert(e().slots == 4 and e().free == 2, "places: " .. e().slots .. ", free " .. e().free)
@@ -118,7 +119,7 @@ STUB.bagInfo[6] = { [1] = { count = 15 } }
 STUB.fire("BAG_UPDATE_DELAYED"); settle()
 assert(e().bank == nil and C.ReadBank() == false, "closed: not read")
 STUB.fire("BANKFRAME_OPENED"); STUB.tick(1)
-assert(e().bank == "2589:15,14047:2" and e().bankAt ~= nil, tostring(e().bank))
+assert(e().bank == "2589:15,14047:2" and e().bankAt ~= nil and e().bankSlots == 3 and e().bankFree == 2, tostring(e().bank) .. " " .. tostring(e().bankFree) .. "/" .. tostring(e().bankSlots))
 STUB.bags[7] = {}
 STUB.bags[6] = {}
 STUB.fire("BANKFRAME_CLOSED"); settle()
@@ -172,11 +173,22 @@ STUB.fire("MAIL_INBOX_UPDATE"); STUB.tick(1); STUB.fire("MAIL_CLOSED")
 local t = time()
 assert(#C.Mail(e(), t) == 1 and #C.Mail(e(), t + 3 * 86400) == 0 and C.MailSoon(e(), t) == 1)
 
--- the logout reads once more; "not resting" then is not believed
-STUB.me.money, STUB.me.resting = 777, false
+-- the logout: the client answers for a character that is gone (0 gold, the login's level, not resting): the last state stays (D-306)
+STUB.me.money = 777
+STUB.fire("PLAYER_MONEY")
+assert(e().money == 777, "gold at once")
+local was = { level = STUB.level, xp = STUB.xp, max = e().level }
+STUB.me.money, STUB.me.resting, STUB.level, STUB.xp = 0, false, 40, { 0, 0 }
+STUB.bags[1] = { 4306, 4306 }
 STUB.fire("PLAYER_LOGOUT")
-assert(e().money == 777 and e().resting == true, "the last state, still in the inn")
-STUB.me.resting = true
+assert(e().money == 777 and e().resting == true and e().level == was.max and e().xp == 2600, "gold, level, inn as before")
+assert(e().bags:find("4306:2", 1, true), "the bags once more")
+STUB.me.money, STUB.me.resting, STUB.level, STUB.xp = 777, true, was.level, was.xp
+
+-- a new home
+STUB.me.home = "Dunkelhain"
+STUB.fire("HEARTHSTONE_BOUND")
+assert(e().home == "Dunkelhain")
 
 -- the highest level has no experience and no rest
 STUB.level = 60
@@ -195,6 +207,13 @@ assert(C.Rested("Vulo Lager", alt) == 1.5, "the maximum")
 part, guess = C.Rested(ME, alt)
 assert(part == 0.2 and not guess, "the played one as the client says")
 assert(C.Rested("Vulo Lager", { at = at }) == nil, "never read")
+-- when it is fully rested: 150 % at 5 % per 8 hours, four times as long outside
+local full = { at = at, level = 20, xp = 0, xpMax = 1000, rested = 1000, resting = true }
+assert(math.abs(C.FullIn("Vulo Lager", full) - 80 * 3600) < 5, C.FullIn("Vulo Lager", full))
+full.resting = nil
+assert(math.abs(C.FullIn("Vulo Lager", full) - 320 * 3600) < 20 and C.FullIn("Vulo Lager", { at = at }) == nil)
+full.rested = 1500
+assert(C.FullIn("Vulo Lager", full) == 0)
 
 -- another GUID under the same name: the entry begins afresh
 STUB.me.guid = "Player-1-00000002"
@@ -253,4 +272,11 @@ STUB.tick(1)
 assert(C.ProbeText():find("GetMoney ok", 1, true) and C.ProbeText():find("GetXPExhaustion", 1, true), C.ProbeText())
 -- nothing of it leaves the computer
 for _, s in ipairs(STUB.sent or {}) do assert(not tostring(s.text or s[2] or ""):find("Vulo Lager", 1, true), "sent") end
+-- 0 gold of a file from before v 2 (the old logout wrote it) is unknown; a real 0 of today stays
+local old = { chars = { v = 1, list = { ["Vulo Alt"] = { at = 5, money = 0 }, ["Vulo Reich"] = { at = 5, money = 7 } } } }
+NS.CharsLoaded(old)
+assert(old.chars.v == 2 and old.chars.list["Vulo Alt"].money == nil and old.chars.list["Vulo Reich"].money == 7)
+old.chars.list["Vulo Alt"].money = 0
+NS.CharsLoaded(old)
+assert(old.chars.list["Vulo Alt"].money == 0)
 print("chars ok")

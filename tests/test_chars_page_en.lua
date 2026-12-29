@@ -8,18 +8,21 @@ local C = NS.Chars
 local function plain(s) return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")) end
 NS.ShowCharacter()
 local v = NS.PageFrame("characters").main
-assert(plain(v.money:GetText()) == "Total gold: 2,626 10 43", plain(v.money:GetText()))
-assert(v.heads.rest.label:GetText() == "Rested" and plain(v.list.rows[3].rest:GetText()):find("about ", 1, true))
+assert(plain(v.money:GetText()) == "2,626", plain(v.money:GetText()))
+for _, k in ipairs({ "bags", "profs", "place", "main" }) do v.tabs.buttons[k]:Click() end
+assert(v.heads.main.cells.rest.label:GetText() == "Rested" and plain(v.list.rows[3].views.main.rest:GetText()):find("about ", 1, true))
 for _, name in ipairs({ "Vulo Vultrox", "Vulo Lager", "Vulo Klinge", "Vuloo" }) do
     NS.ShowCharacter(name)
     C.Menu(C.Find(name))
+    for _, b in pairs(NS.PageFrame("characters").detail.tabs.buttons) do b:Click() end
 end
 for _, r in ipairs(v.list.rows) do if r.item then r:GetScript("OnEnter")(r) end end
 assert(C.MailLine():find("Mail expires soon: Vulo Lager (2 letters, the first in ", 1, true), C.MailLine())
 NS.ShowCharItems("", "Vulo Lager")
 local p = NS.PageFrame("charitems")
 for _, b in pairs(p.places) do b:Click() end
-assert(p.places.worn.label:GetText() == "Worn")
+p.places.worn:Click()
+assert(p.tabs.name:GetText() == "Worn")
 NS.ShowCharItems("nothing like it")
 NS.ShowPage("charlocks")
 local q = NS.PageFrame("charlocks")

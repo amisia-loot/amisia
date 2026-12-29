@@ -14,9 +14,11 @@
 Characters\Module.lua
 Locales\enUS_characters.lua
 Gear\Chars.lua
+Gear\CharMail.lua
 Gear\CharLinks.lua
 Gear\CharSync.lua
 Gear\CharItems.lua
+UI\CharTabs.lua
 UI\Pages\Characters.lua
 UI\Pages\CharItems.lua
 UI\Pages\CharLocks.lua

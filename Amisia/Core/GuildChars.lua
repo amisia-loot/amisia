@@ -96,14 +96,14 @@ local function ownIl()
     return validIl(il) and il or nil
 end
 
--- Reads the own character into AmisiaDB.account (class, level, item level, guild, now; profs: ns.AccountReadProfs).
-function ns.GuildCharsReadOwn()
+-- Reads the own character into AmisiaDB.account (class, level, item level, guild, now; profs: ns.AccountReadProfs). newLevel: PLAYER_LEVEL_UP's, UnitLevel still names the old one then.
+function ns.GuildCharsReadOwn(newLevel)
     local a = account()
     local name = ns.UnitFullName("player")
     if not a or not validName(name) then return nil end
     local _, class = UnitClass("player")
     class = ns.Plain(class)
-    local level = plainNum(UnitLevel("player"))
+    local level = plainNum(newLevel) or plainNum(UnitLevel("player"))
     local e = a.chars[name] or {}
     local guid = ns.Plain(UnitGUID and UnitGUID("player"))
     if type(guid) == "string" and guid:find("^Player%-") and #guid <= 64 then
@@ -189,9 +189,10 @@ function ns.AccountChars()
 end
 
 -- At login and entering the world, after a level up and a guild change; after equipment changes at most every 10 s.
-for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "PLAYER_GUILD_UPDATE" }) do
+for _, event in ipairs({ "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "PLAYER_GUILD_UPDATE" }) do
     ns.OnEvent(event, function() ns.GuildCharsReadOwn() end)
 end
+ns.OnEvent("PLAYER_LEVEL_UP", function(level) ns.GuildCharsReadOwn(level) end)
 local equipAt, equipDue
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", function()
     if equipDue then return end

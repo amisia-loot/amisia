@@ -703,17 +703,37 @@ T.DUELS = {
 T.CHARS = {
     -- the item tooltip's lines "Deine Charaktere" and their counts: a light blue that stands out (user 2026-12-19)
     TIP = { 0.4, 0.7, 1 },
-    -- the overview: one row per character
-    ROWS = 10, ROW_H = 34, ICON = 26, ICON_X = 4, LINE1_Y = 7, LINE2_Y = -7,
-    COLS = { { "name", 34, 130 }, { "level", 168, 60 }, { "rest", 230, 60 }, { "il", 292, 32, justify = "RIGHT" },
-        { "gold", 328, 66, justify = "RIGHT" }, { "free", 398, 30, justify = "RIGHT" }, { "dur", 432, 40, justify = "RIGHT" },
-        { "profs", 480, 44 }, { "marks", 530, 50 } },
-    PROF = 15, PROF_W = 22, PROF_Y = 6, RANK_Y = -9, MARK = 14, MARK_W = 17,
+    -- the pictures that choose a part of a page (F-398)
+    TAB = 22, TAB_GAP = 5, TAB_DIM = 0.55, TAB_EDGE = { 0.25, 0.22, 0.18 }, TAB_NAME_GAP = 10, TAB_NAME_W = 150,
+    -- the overview: one row per character, few columns for each picture over it
+    ROWS = 10, ROW_H = 34, ICON = 26, ICON_X = 6, LINE1_Y = 7, LINE2_Y = -7,
+    NAME = { "name", 42, 178 },
+    COLS = {
+        main = { { "level", 230, 84 }, { "rest", 320, 90 }, { "il", 414, 36, justify = "RIGHT" }, { "gold", 456, 68, justify = "RIGHT" }, { "marks", 536, 50 } },
+        bags = { { "free", 230, 84 }, { "bank", 320, 84 }, { "dur", 410, 60 }, { "mail", 476, 112 } },
+        profs = { { "prof1", 230, 64 }, { "prof2", 300, 64 }, { "cooking", 376, 60 }, { "firstaid", 442, 60 }, { "fishing", 508, 60 } },
+        place = { { "zone", 230, 130 }, { "home", 366, 124 }, { "last", 496, 92 } },
+    },
+    VIEW_ICONS = { main = "Interface\\Icons\\INV_Misc_GroupLooking", bags = "Interface\\Icons\\INV_Misc_Bag_08",
+        profs = "Interface\\Icons\\Trade_BlackSmithing", place = "Interface\\Icons\\INV_Misc_Map_01" },
+    PROF = 18, PROF_GAP = 5, MARK = 14, MARK_W = 17,
     LOW = 30,                                      -- durability below this percent is red
-    -- one character: the class icon in the head row
-    HEAD_ICON = 20, PANE_GAP = 8, PANE_PAD = 10, LABEL_W = 92, LINE_H = 18, LINES = 15, WORN = 28, WORN_GAP = 3, WORN_H = 52,
+    -- one character: the class icon in the head row, the pictures under it; the facts as tiles with the worn gear under them, the items as
+    -- a grid of icons, professions, mail and IDs as rows with an icon
+    HEAD_ICON = 20, TILE_COLS = 3, TILE_W = 194, TILE_H = 46, TILE_GAP = 6, TILE_ICON = 28, TILE_X = 6, TILE_TEXT_X = 42, TILE_LABEL_Y = 7, TILE_VALUE_Y = -7,
+    TILES = 15, WORN = 28, WORN_GAP = 3,
+    GRID = 34, GRID_GAP = 6, GRID_X = 4, GRID_ROWS = 6, LINE_ROWS = 8, LINE_H = 34, LINE_ICON = 26, LINE_X = 6, LINE_TEXT_X = 42, LINE_W = 420, LINE_RIGHT_W = 110,
+    TAB_ICONS = { info = "Interface\\Icons\\INV_Misc_Note_01", items = "Interface\\Icons\\INV_Misc_Bag_08", profs = "Interface\\Icons\\Trade_BlackSmithing",
+        mail = "Interface\\Icons\\INV_Letter_15", ids = "Interface\\Icons\\INV_Misc_Head_Dragon_01" },
+    FACT_ICONS = { level = "Interface\\Icons\\INV_Misc_Book_09", rest = "Interface\\Icons\\Spell_Nature_Sleep", il = "Interface\\Icons\\INV_Chest_Chain_05",
+        gold = "Interface\\Icons\\INV_Misc_Coin_01", free = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
+        dur = "Interface\\Icons\\INV_Misc_ArmorKit_17", zone = "Interface\\Icons\\INV_Misc_Map_01", home = "Interface\\Icons\\INV_Misc_Rune_01",
+        guild = "Interface\\Icons\\INV_BannerPVP_02", realm = "Interface\\Icons\\INV_Misc_GroupNeedMore", account = "Interface\\Icons\\INV_Misc_GroupLooking",
+        last = "Interface\\Icons\\INV_Misc_PocketWatch_01" },
     -- the items: the icon, the name, how many, whose
-    ITEM_ROWS = 14, ITEM_H = 24, ITEM_ICON = 20, SEARCH_W = 150, PICK_W = 128,
+    ITEM_ROWS = 14, ITEM_H = 24, ITEM_ICON = 20, SEARCH_W = 170, PICK_W = 136, COUNT_W = 200,
+    PLACE_ICONS = { all = "Interface\\Icons\\INV_Misc_GroupLooking", bags = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
+        mail = "Interface\\Icons\\INV_Letter_15", worn = "Interface\\Icons\\INV_Chest_Chain_05" },
     ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
     -- raid IDs and cooldowns: the instance INST_W wide
     INST_W = 140, COL_W = 74, LOCK_ROWS = 5, LOCK_H = 30, CD_ROWS = 6, CD_H = 20,

@@ -2,7 +2,7 @@
 -- keeps of them and gives them. SavedVariables belong to one account, so accounts hand each other their own characters by whisper
 -- once paired (Gear/CharSync.lua) or as a text to copy and paste. Never in AmisiaDB.account, raidcheck or prof.cd: the guild hears
 -- of the own account's characters only. The code "AmisiaChars1;..." is packed, not encrypted, and holds no key.
--- AmisiaDB.charLinks = { v = 1, id = own mark (8 hex), list = { [id] = { label, at, via, key, since, hidden, list = { [full name] = rec } } } };
+-- AmisiaDB.charLinks = { v = 2, id = own mark (8 hex), list = { [id] = { label, at, via, key, since, hidden, list = { [full name] = rec } } } };
 -- rec: fields of AmisiaDB.chars entries plus il, guild, profs, ids, cds, h = the sender's checksum. Caps LIM.accounts, LIM.chars.
 local ADDON, ns = ...
 ns.Load(function()
@@ -22,8 +22,8 @@ local LIM = {
 K.LIM = LIM
 local PREFIX = "AmisiaChars1"
 
-local FIELDS = { "guid", "realm", "faction", "race", "class", "level", "money", "xp", "xpMax", "rested", "resting", "zone",
-    "dur", "durAvg", "free", "slots", "bags", "bank", "worn", "bankAt", "mailAt", "mailMore" }
+local FIELDS = { "guid", "realm", "faction", "race", "class", "level", "money", "xp", "xpMax", "rested", "resting", "zone", "home",
+    "dur", "durAvg", "free", "slots", "bankFree", "bankSlots", "bags", "bank", "worn", "bankAt", "mailAt", "mailMore" }
 
 local function now() return math.floor(time()) end
 local function whole(v, lo, hi)
@@ -62,7 +62,7 @@ local function root(create)
     local d = db.charLinks
     if type(d) ~= "table" then
         if not create then return nil end
-        d = { v = 1, list = {} }
+        d = { v = 2, list = {} }
         db.charLinks = d
     end
     if type(d.list) ~= "table" then d.list = {} end
@@ -423,7 +423,9 @@ function ns.CharLinksLoaded(db)
     local d = type(db) == "table" and db.charLinks
     if d == nil then return end
     if type(d) ~= "table" then db.charLinks = nil return end
-    d.v = 1
+    -- before v 2 (D-306): 0 gold was the logout's mistake there too, and without the sender's checksum the new fields are asked for once
+    local old = (tonumber(d.v) or 1) < 2
+    d.v = 2
     if not isHex(d.id, 8) then d.id = nil end
     local t, n, out = now(), 0, {}
     for id, a in pairs(type(d.list) == "table" and d.list or {}) do
@@ -437,6 +439,10 @@ function ns.CharLinksLoaded(db)
             for name, rec in pairs(type(a.list) == "table" and a.list or {}) do
                 rec = validName(name) and K.CleanRec(rec, t)
                 if rec and m < LIM.chars then
+                    if old then
+                        rec.h = nil
+                        if rec.money == 0 then rec.money = nil end
+                    end
                     m = m + 1
                     b.list[name] = rec
                     if type(a.hidden) == "table" and a.hidden[name] == true then
