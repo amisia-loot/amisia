@@ -169,6 +169,11 @@ local function run(a)
         end
     elseif a.kind == "tour" then
         ns.ProfTour.Start(shown)
+    -- the tour's stop at the open auction house (F-411): the click itself reads or buys, the client takes a purchase from nothing else
+    elseif a.kind == "ahread" then
+        ns.AhBuy.Read()
+    elseif a.kind == "ahbuy" then
+        ns.AhBuy.Buy(a)
     elseif a.kind == "vendor" then
         AmisiaDB.settings.professions = type(AmisiaDB.settings.professions) == "table" and AmisiaDB.settings.professions or {}
         AmisiaDB.settings.professions.routeVendor = true
@@ -192,6 +197,10 @@ local function actionText(a)
         return L["Wegpunkt"], L["Setzt den Wegpunkt dorthin."]
     elseif a.kind == "tour" then
         return L["Einkaufen gehen"], L["Führt dich mit dem Pfeil von Halt zu Halt: Bank, Auktionshaus, Briefkasten, Händler, Lehrer. An jedem steht, was und wie viel du brauchst."]
+    elseif a.kind == "ahread" then
+        return a.text, L["Fragt ab, was dein Beruf im Auktionshaus kostet: alles, was der Weg gebrauchen könnte, dann die Angebote für die Mengen, die hier stehen. Das sind wenige gezielte Suchen, kein Scan des ganzen Auktionshauses. Danach steht an jedem Material, was es kostet, und der Knopf kauft."]
+    elseif a.kind == "ahbuy" then
+        return a.text, L["Ein Klick kauft dieses eine Material: die billigsten Angebote für die Menge, die hier steht, zum genannten Preis. Wird es bis zum Kauf teurer, kauft Amisia nicht. Eigene Auktionen und Angebote weit über dem üblichen Preis bleiben liegen. Ohne Klick wird nichts gekauft."]
     elseif a.kind == "vendor" then
         return L["Auch Händlerrezepte"], L["Der Weg nimmt dann auch Rezepte, die ein Händler verkauft. Umstellen kannst du es unter Berufe > Leveln."]
     end
@@ -411,8 +420,8 @@ local function draw(skill, wait, stale)
     F.act:SetShown(word ~= nil and word ~= false)
     if word then
         F.act:SetText(word)
-        F.act:SetEnabled(not (st.action.kind == "craft" and (F.left or needs)))
-        W.FitChip(F.act, S.ACT_W)
+        F.act:SetEnabled(not (st.action.kind == "craft" and (F.left or needs)) and not st.action.busy)
+        W.FitChip(F.act, S.ACT_W, inner)
         F.act:ClearAllPoints()
         F.act:SetPoint("TOPLEFT", F, "TOPLEFT", T.WINDOW_PAD, y)
         y = y - T.CHIP_H - S.SEC
@@ -606,6 +615,7 @@ end)
 ns.Listen("PROF_SPELL_LOADED", function() if nameMissing then whileOpen() end end)
 -- the tour has its own look at things; its end closes the window where no profession is open
 ns.Listen("PROF_TOUR", function() soon() end)
+ns.Listen("AH_BUY", function() if ns.ProfTour.Active() then soon() end end)
 ns.Listen("PROF_CHANGED", stopAtRank)
 for _, name in ipairs({ "PROF_CHANGED", "PROF_LISTS_CHANGED", "AH_PRICES", "SETTING" }) do ns.Listen(name, whileOpen) end
 

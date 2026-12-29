@@ -2126,6 +2126,19 @@ function W.SeatMetal(F)
     nine:SetPoint("BOTTOMRIGHT", F, "BOTTOMRIGHT", 0, 0)
 end
 
+-- The least height of window F: what the metal's corners take, top and bottom. Lower than that, the side edges between them turn over and stand out above
+-- the window (the merchant's "Fehlt dir noch" with one row). 0 for a window without the client's metal.
+function W.MetalMinHeight(F)
+    local nine = F.NineSlice
+    -- none, or put away (a folded window is a bar of its own height)
+    if not nine or (nine.IsShown and not nine:IsShown()) then return 0 end
+    local top, bottom = nine.TopLeftCorner, nine.BottomLeftCorner
+    if not (top and bottom and top.GetHeight and bottom.GetHeight and top.GetPoint and bottom.GetPoint) then return T.WINDOW_MIN_H end
+    local up, down = tonumber((select(5, top:GetPoint(1)))) or 0, tonumber((select(5, bottom:GetPoint(1)))) or 0
+    local h = (tonumber(top:GetHeight()) or 0) - up + (tonumber(bottom:GetHeight()) or 0) + down
+    return h > 0 and math.ceil(h) or T.WINDOW_MIN_H
+end
+
 -- The border of a window with a button beside the close button (the client's corner art for two).
 function W.TwoButtonBorder(F)
     if not F.SetBorder then return end
@@ -2353,6 +2366,10 @@ function W.Window(name, width, height, opts)
         function F:SetBorder() end
     end
     F.CloseButton:SetScript("OnClick", function(b) b:GetParent():Hide() end)
+    -- never lower than its metal's corners (W.MetalMinHeight); a window that fits its content reads its real height back
+    local setHeight, setSize = F.SetHeight, F.SetSize
+    function F:SetHeight(h) setHeight(self, math.max(h, W.MetalMinHeight(self))) end
+    function F:SetSize(w, h) setSize(self, w, math.max(h or w, W.MetalMinHeight(self))) end
     F:SetSize(width, height)
     if opts.strata then F:SetFrameStrata(opts.strata) end
     F:SetToplevel(true)

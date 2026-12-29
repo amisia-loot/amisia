@@ -641,3 +641,69 @@ def test_no_open_sources_no_file(monkeypatch):
     for offers in ({}, one):
         monkeypatch.setattr(open_world, 'vendor_offers', lambda *a, o=offers: o)
         assert bp.open_sources() is None, 'main stops then: a build without one of them would take sources back'
+
+
+def test_trainer_tiers_from_the_lists_a_trainer_names(tmp_path):
+    """F-412, D-313: the highest tier a trainer teaches is the highest list with a rank his sym names;
+    a list without the rank row (the cooks' COOKING_ARTISAN) grants none; in the crafts the title caps
+    it; another NPC's sym is not his."""
+    (tmp_path / 'professions').mkdir()
+    (tmp_path / 'zones').mkdir()
+    (tmp_path / 'professions' / 'alchemy.lua').write_text(
+        'root(ROOTS.Professions, prof(ALCHEMY, {\n'
+        '\theader(HEADERS.SpellWithRank, 3101, {\n\t\tsymselector = SymSelector.ALCHEMY_JOURNEYMAN,\n\t\tgroups = {\n'
+        '\t\t\tr(3101, {\n\t\t\t\tlvl = 10,\n\t\t\t\trank = 2,\n\t\t\t}),\n\t\t},\n\t}),\n'
+        '\theader(HEADERS.SpellWithRank, 3464, {\n\t\tsymselector = SymSelector.ALCHEMY_EXPERT,\n\t\tgroups = {\n'
+        '\t\t\tr(3464, {\n\t\t\t\tlvl = 20,\n\t\t\t\trank = 3,\n\t\t\t}),\n\t\t},\n\t}),\n'
+        '\theader(HEADERS.SpellWithRank, 11611, {\n\t\tsymselector = SymSelector.ALCHEMY_ARTISAN,\n\t\tgroups = {\n'
+        '\t\t\tr(11611, {\n\t\t\t\tlvl = 35,\n\t\t\t\trank = 4,\n\t\t\t}),\n\t\t},\n\t}),\n}));\n')
+    (tmp_path / 'professions' / 'cooking.lua').write_text(
+        'root(ROOTS.Professions, prof(COOKING, {\n'
+        '\theader(HEADERS.SpellWithRank, 3102, {\n\t\tsymselector = SymSelector.COOKING_JOURNEYMAN,\n\t\tgroups = {\n'
+        '\t\t\tr(3102, {\n\t\t\t\trank = 2,\n\t\t\t}),\n\t\t},\n\t}),\n'
+        '\theader(HEADERS.SpellWithRank, 18260, {\n\t\tsymselector = SymSelector.COOKING_ARTISAN,\n\t\tgroups = {\n'
+        '\t\t\tr(21175),\n\t\t},\n\t}),\n}));\n')
+    (tmp_path / 'zones' / 'town.lua').write_text(
+        'root(ROOTS.Zones, {\n\tn(PROFESSIONS, {\n\t\tprof(ALCHEMY, {\n'
+        '\t\t\tn(4609, {\n\t\t\t\tsym = {\n\t\t\t\t\tSymSelector.select("ALCHEMY_JOURNEYMAN"),\n\t\t\t\t\t{"pop"},\n\t\t\t\t},\n\t\t\t}),\n'
+        '\t\t\tn(1386, {\n\t\t\t\tsym = {\n\t\t\t\t\tSymSelector.select("ALCHEMY_ARTISAN"),\n\t\t\t\t},\n\t\t\t}),\n'
+        '\t\t\tn(11042, {\n\t\t\t\tsym = {\n\t\t\t\t\tSymSelector.select("ALCHEMY_EXPERT"),\n\t\t\t\t},\n\t\t\t}),\n'
+        '\t\t\tn(5, {\n\t\t\t\tcoord = { 1, 2, 3 },\n\t\t\t}),\n'
+        '\t\t}),\n\t\tprof(COOKING, {\n'
+        '\t\t\tn(3026, {\n\t\t\t\tsym = {\n\t\t\t\t\tSymSelector.select("COOKING_JOURNEYMAN"),\n\t\t\t\t\tSymSelector.select("COOKING_ARTISAN"),\n\t\t\t\t},\n\t\t\t}),\n'
+        '\t\t}),\n\t}),\n\to(77, {\n\t\tsym = {\n\t\t\tSymSelector.select("ALCHEMY_ARTISAN"),\n\t\t},\n\t}),\n});\n')
+    lists = bp.read_tier_lists(str(tmp_path))
+    assert lists['ALCHEMY_ARTISAN'] == {'skill': 171, 'tier': 4, 'spell': 11611, 'rank': True}
+    assert lists['COOKING_ARTISAN']['rank'] is False and lists['COOKING_JOURNEYMAN']['rank'] is True
+    named = bp.read_trainer_lists(str(tmp_path))
+    assert named == {4609: {'ALCHEMY_JOURNEYMAN'}, 1386: {'ALCHEMY_ARTISAN'}, 11042: {'ALCHEMY_EXPERT'},
+                     3026: {'COOKING_JOURNEYMAN', 'COOKING_ARTISAN'}}, 'the object\'s list is nobody\'s, and not the last trainer\'s'
+    tiers, lowered = bp.trainer_tiers({171: [5, 1386, 4609, 11042], 185: [3026]}, lists, named,
+                                      {4609: 'Expert Alchemist', 1386: 'Alchemy Trainer', 11042: 'Expert Alchemist', 3026: 'Master Cook'})
+    assert tiers == {171: {4609: 2, 1386: 4, 11042: 2}, 185: {3026: 2}}, tiers
+    assert lowered == [(11042, 171, 3, 2)], 'an Expert teaches up to Journeyman, whatever the list says'
+
+
+def test_shipped_trainer_tiers():
+    """The shipped data: Doctor Marsh teaches up to Journeyman, Halsey Expert, Rogvar and Kylanna
+    Windwhisper Artisan; nobody in a capital teaches a craft's fourth tier; Annora stands at Uldaman's
+    entrance; cooking, first aid and fishing learn the third tier from a book and the fourth from a quest."""
+    P = lua_load(open(bp.OUT, encoding='utf-8').read())
+    tt = P.TT[171]
+    assert (tt[4609], tt[4611], tt[1386], tt[7948]) == (2, 3, 4, 4)
+    assert P.TT[197][1300] == 1 and tt[11042] == 2, 'the two the title lowers'
+    capitals = {1453, 1454, 1455, 1456, 1457, 1458}
+    for skill in (171, 164, 333, 202, 165, 197):
+        top = [n for n, t in P.TT[skill].items() if t == 4]
+        assert top, skill
+        for n in top:
+            where = P.N[n].split('|')[1]
+            assert int(where.split(':')[0]) not in capitals, (skill, n, where)
+        assert set(P.TT[skill].keys()) <= set(P.TR[skill].values()), 'only trainers of TR'
+    assert [n for n, t in P.TT[333].items() if t == 4] == [11073] and P.N[11073] == 'Annora|1418:6400:4400|'
+    assert dict(P.TS[185].items()) == {3: 'I16072', 4: 'Q6610'}
+    assert dict(P.TS[129].items()) == {3: 'I16084', 4: 'Q6622,Q6624'}
+    assert dict(P.TS[356].items()) == {3: 'I16083', 4: 'Q6607'}
+    for q in (6607, 6610, 6622, 6624):
+        assert P.Q[q] and P.N[int(P.Q[q].split('|')[3])], q
+    assert P.TS[171] is None, 'a tier a trainer teaches needs no other way'

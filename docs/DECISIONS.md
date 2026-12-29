@@ -8412,6 +8412,37 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Folge:** Wer die Wahl bisher mit einem Klick traf, muss umlernen; der Hinweis im Chat sagt es einmal je Sitzung.
 **Durchgesetzt durch:** `tests/test_gear_planner.lua`, `tests/test_goals_picks.lua`, `tests/test_goals_catalog.lua`, `tests/test_planner_class.lua`, `tests/test_gear_nosource.lua`.
 
+## D-312 Auktionshaus: auf der Einkaufstour kauft ein Klick je Material, zum genannten Preis
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-411; Nutzer mit einem Bild des Levelfensters am Halt "Auktionshaus": "Können wir hier noch einen Button hinmachen, dass er dann die Sachen im AH automatisch kauft, wenn es gescannt wurde? Damit er weiß, wie viel es kostet und was wir alles berechnet haben.") Ändert D-280 ("Gekauft wird nichts, auch nicht auf Klick") und den Satz "Im Auktionshaus kauft weiter der Spieler" in D-286.
+- **Nur auf einer gestarteten Tour** und nur am Halt "Auktionshaus", im Levelfenster: das Fenster "Fehlt dir noch" am Auktionshaus (D-287) kauft weiter nicht.
+- **Erst die Preise:** der Knopf heißt "Preise holen", bis die Angebote der Materialien bei diesem Besuch gelesen sind. Der erste Klick fragt den ganzen Beruf ab (`A.FetchProf`), damit das Fenster sagen kann, ob ein anderer Weg mit den neuen Preisen billiger wäre; der Plan ändert sich nicht von selbst (D-277).
+- **Ein Klick, ein Material:** der Client nimmt den Beginn eines Kaufs nur aus einem Klick (`StartCommoditiesPurchase`, `PlaceBid`). Danach nennt er den verbindlichen Preis. Liegt der höchstens 2 % über dem, was auf dem Knopf stand, bestätigt Amisia sofort (`ConfirmCommoditiesPurchase` braucht in Forever keinen Klick); sonst gibt es das Angebot zurück, sagt den neuen Preis und liest neu. So zahlt man, was der Knopf sagte, und D-280s Sorge (der Preis ändert sich zwischen Suche und Kauf) ist erledigt.
+- **Was liegen bleibt:** eigene Auktionen; Angebote über dem Dreifachen dessen, was das mittlere Stück der Menge kostet (ein Lockangebot von 6 Stück zu 500 Gold soll kein Klick mitnehmen), auch nach einem Teilkauf; ein einzelnes Ding (Rezept), das mehr kostet, als der Weg gerechnet hat.
+- **Zu wenig im Angebot** wird gesagt und gekauft, was da ist; den Rest überspringt der Spieler oder holt die Preise später neu.
+- **Nichts doppelt:** während ein Kauf läuft, beginnt kein zweiter, und ein gekauftes Material steht erst wieder zur Wahl, wenn die Tour es gezählt hat. Gezählt wird wie bisher über die Ereignisse des Clients (D-286, "unterwegs").
+- **Kein Bestätigungsfenster:** der Knopf nennt Menge, Material und Preis; das ist die Frage. Anders als beim Händler (D-279) kauft hier nichts von selbst.
+**Grund:** Der Nutzer will die gerechnete Einkaufsliste nicht Material für Material von Hand abtippen. Sein eigenes Addon Vulscan kauft in Forever seit Wochen auf dieselbe Art (Klick, verbindlicher Preis, Bestätigung).
+**Folge:** Bisher nur gegen den nachgebauten Client geprüft. Die Dokumentation des Clients nennt die Ereignisse `COMMODITY_PRICE_UPDATED`, `COMMODITY_PURCHASE_SUCCEEDED` und `COMMODITY_PURCHASED`; bleibt eines aus, sagt das Fenster nach 8 Sekunden "keine Antwort" und kauft nicht noch einmal, bevor neu gelesen ist.
+**Durchgesetzt durch:** `tests/test_ah_buy.lua`, `tests/test_ah_way.lua` (das Fenster am Auktionshaus und der Preisabruf rufen keine Kauffunktion).
+
+## D-313 Lehrer: wer welche Stufe beibringt, steht in den Daten; genannt wird nur, wer es kann
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-412; Nutzer mit einem Bild des Levelfensters, Alchimie 225, "Doctor Marsh, Undercity": "Das ist auch falsch, er kann das nicht. Den Sumpflande, der Meister, Alchemiemeister kann mir das nur beibringen. [...] informier dich mal ganz genau, was im Forever, welcher Lehrer was genau einem beibringen kann. Für alle Berufe.") Ersetzt die Regel "ab der dritten Stufe die Lehrer der Hauptstädte zuerst" und den Hinweis "die Lehrer in den Hauptstädten können am meisten": für die Stufe bis 300 stimmte er bei keinem der sechs Handwerksberufe.
+- **Quelle:** die Forever-Daten von AllTheThings (MIT, schon Quelle, D-03/D-157). Jeder Lehrer nennt dort die Stufenliste, die er lehrt (`SymSelector.select("ALCHEMY_ARTISAN")`); die höchste Liste mit Rangzeile ist seine Stufe (`TT`). Kein neuer Abruf.
+- **Eine Liste ohne Rangzeile zählt nicht:** die Köche nennen `COOKING_ARTISAN` wegen eines Rezepts und lehren doch nur bis 150.
+- **Der Titel begrenzt** in den sechs Handwerksberufen: "Expert Alchemist" lehrt bis Geselle (150), "Artisan" bis Experte (225). Wo die Liste mehr sagt als der Titel, gilt der Titel; das trifft zwei Lehrer (Lawrence Schneider, Sylvanna Forestmoon), und die Daten der Classic-Server sagen dort dasselbe.
+- **Gegenprobe:** für 226 Lehrer, die auch die Daten der Classic-Server kennen, stimmt die höchste Stufe bei 222 überein; zwei der vier Abweichungen behebt die Titelregel, bei Bena Winterhoof hat Classic eine Lücke, bei Katoom (Angeln) bleibt AllTheThings.
+- **Genannt wird nur, wer die Stufe lehrt,** auch wenn ein anderer näher steht: lieber ein weiter Weg als ein vergeblicher. Ein Lehrer einer Stufe lehrt auch die Rezepte der Stufen darunter; so wählt auch "Beim Lehrer lernen" und die Einkaufstour.
+- **Annora** (Verzauberkunst bis 300) steht in Uldaman und hat in den Daten keinen Ort: der Wegpunkt zeigt auf den Seiteneingang im Ödland.
+- **Kochen, Erste Hilfe, Angeln:** die dritte Stufe lehrt ein Buch vom Händler, die vierte eine Quest (`TS`); der Schritt heißt dann "Buch kaufen" oder "Quest machen" und führt zu Händler oder Questgeber.
+- **Ältere Daten ohne `TT`** verhalten sich wie bisher, und das Fenster sagt dann, dass die Daten es nicht wissen.
+**Grund:** Ein Wegpunkt zu einem Lehrer, der die Stufe nicht anbietet, kostet den Spieler den ganzen Weg.
+**Folge:** Keine Stufe ist bisher im Spiel gelesen: der Leser der Lehrer (F-155) merkt sich nur Rezepte, keine Rangstufen. Was Forever anders macht als die Liste, fällt erst im Spiel auf; die Prüfung in F-412 bittet darum, es zu melden. Die Rezepte je Lehrer folgen aus seiner Stufe, sie sind nicht einzeln belegt.
+**Durchgesetzt durch:** `tests/test_trainer_tiers.lua`, `tools/tests/test_build_professions.py`.
+
 ## D-314 Eigene Notiz in ihrem eigenen Fenster, Notizfenster zeigen nur ihren Text
 
 **Datum:** 2026-12-29

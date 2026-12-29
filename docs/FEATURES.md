@@ -153,6 +153,24 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du in den Einstellungen "Notizfenster: nur der Text" ausschaltest, dann haben beide Fenster wieder Rahmen und Hintergrund.
 - Notiz: DECISIONS D-314 (ändert D-126). Bisher nur gegen den nachgebauten Client geprüft.
 
+### F-412 Berufe: der Schritt "Zum Lehrer" nennt nur einen Lehrer, der die Stufe wirklich beibringt
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du mit einem Hordecharakter Alchimie auf 225 hast und das Levelfenster "Fachmann lernen (bis 300)" zeigt, dann steht dort Rogvar in den Sümpfen des Elends (Allianz: Kylanna Windwhisper in Feralas), nicht mehr ein Lehrer in der Hauptstadt.
+- Prüfung: Wenn du bei dem genannten Lehrer stehst, dann bietet er die Stufe auch an. Tut er es nicht, melde Beruf, Stufe und Lehrer.
+- Prüfung: Wenn du Kochen, Erste Hilfe oder Angeln auf 150 hast, dann heißt der Schritt "Buch kaufen" mit dem Händler als Wegpunkt; auf 225 heißt er "Quest machen" mit dem Questgeber.
+- Prüfung: Wenn du unter Berufe > Übersicht bei "Nächste Lehrer" mit der Maus auf den Kartenknopf gehst, dann steht dort "Er lehrt bis Rang ...", und bei einem eigenen Beruf ist es der Lehrer für deine nächste Stufe.
+- Notiz: DECISIONS D-313. Die Stufen von 296 Lehrern stammen aus den Forever-Daten von AllTheThings; im Spiel gelesen ist bisher keine Stufe. Verzauberkunst bis 300 lehrt nur Annora in Uldaman, der Wegpunkt zeigt auf den Seiteneingang im Ödland. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-411 Einkaufstour: im Auktionshaus Preise holen und mit einem Klick je Material kaufen
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du auf einer Einkaufstour am Halt "Auktionshaus" das Auktionshaus öffnest, dann heißt der Knopf im Levelfenster "Preise holen"; nach dem Klick zählt er die Suchen mit, und danach steht unter jedem Material "zusammen ..." mit dem Preis für die ganze Menge.
+- Prüfung: Wenn du dann auf "106x Gromsblut für ... kaufen" klickst, dann kauft Amisia genau dieses Material zum genannten Preis, der Chat sagt "Einkaufstour: ... gekauft", und der Knopf nennt das nächste Material; nach dem letzten zeigt der Pfeil zum Briefkasten.
+- Prüfung: Wenn von einem Material zu wenig im Angebot ist, dann steht dort "nur N im Angebot", der Knopf kauft diese N, und mit "Überspringen" geht die Tour ohne den Rest weiter.
+- Prüfung: Wenn du auf den Knopf nicht klickst, dann wird nichts gekauft, und ohne gestartete Tour gibt es den Knopf nicht.
+- Notiz: DECISIONS D-312 (ändert D-280 und D-286). Der erste Klick eines Besuchs fragt den ganzen Beruf ab; ist der Weg mit den neuen Preisen woanders billiger, steht das im Fenster. Wird ein Material zwischen Preis und Kauf teurer, kauft Amisia nicht und sagt es. Neue Datei: nach dem Update WoW einmal ganz neu starten. Bisher nur gegen den nachgebauten Client geprüft.
+
 ### F-410 Charaktere: angelegte Ausrüstung aller Charaktere als Raster
 - Version: 2.181.0
 - Status: gebaut
@@ -2922,7 +2940,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du dich für ein Schlachtfeld anmeldest, dann geht das schmale Fenster "Gilden-Warteschlange" auf und zeigt das Schlachtfeld mit dem Symbol seines Ehrenabzeichens, links goldenem Rand und deiner Wartezeit wie "0:12 / 5:30" (die Schätzung grau), die jede Sekunde weiterzählt; das Zahnrad oben links vom "-" öffnet seine Einstellungen; auch ohne wartendes Gildenmitglied ist der Rahmen ganz (keine Seitenkante über der Titelleiste, die Ecke hinter "-" und x ist da).
 - Prüfung: Wenn ein Gildenmitglied mit Amisia für dasselbe Schlachtfeld wartet, dann steht es binnen 75 Sekunden unter dem Balken mit seiner Wartezeit.
 - Prüfung: Wenn bei ihm die Warteschlange aufgeht und es "Betreten" klickt, dann steht bei dir erst grün "Aufgegangen", dann 10 Sekunden "Beigetreten".
-- Prüfung: Wenn du die Warteschlange verlässt oder das Schlachtfeld betrittst, dann geht das Fenster zu.
+- Prüfung: Wenn du die Warteschlange verlässt oder das Schlachtfeld betrittst, dann geht das Fenster zu; Escape lässt es offen, das X schließt es.
 - Prüfung: Wenn du unter Einstellungen > Gilde "Eigene Warteschlange mit der Gilde teilen" ausschaltest, dann sehen die anderen dich spätestens nach 180 Sekunden nicht mehr, und du siehst sie weiter.
 - Notiz: Spec docs/specs/2026-11-19-gilden-warteschlange.md (freigegeben 2026-11-19).
 - Notiz: Nachtrag 2026-12-05 (Wunsch mit Bild, D-166 Nachtrag): Symbol je Schlachtfeld (Ehrenabzeichen des Clients, sonst das PvP-Banner), Schätzung als Uhrzeit, 232 statt 250 breit, das Zahnrad in der Titelleiste statt der Zeile "Einstellungen" darunter.

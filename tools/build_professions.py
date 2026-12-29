@@ -355,6 +355,98 @@ def read_structures(base):
     return trainer, favor, spec, blocks
 
 
+# ---------------------------------------------------------------- the trainers' tiers (F-412, D-313)
+_SELECTOR = re.compile(r'symselector\s*=\s*SymSelector\.([A-Z_]+)')
+_HEADER_SPELL = re.compile(r'header\(HEADERS\.SpellWithRank,\s*(\d+)')
+_RANK_ROW = re.compile(r'\brank\s*=\s*(\d)\b')
+_SELECT = re.compile(r'SymSelector\.select\("([A-Z_]+)"\)')
+# the six crafts: the first word of a trainer's title is one tier above what he teaches ("Expert Alchemist"
+# teaches up to Journeyman). Where the download's list says more than the title allows, the title counts
+# (Lawrence Schneider, Sylvanna Forestmoon: the Classic server data agrees with the title).
+CRAFTS = {171, 164, 333, 202, 165, 197}
+TITLE_TIER = {'Journeyman': 1, 'Expert': 2, 'Artisan': 3, 'Master': 4}
+# the rank spells of the tiers no trainer teaches and the download has no list with a rank for: a book
+# (a recipe item of I) or a quest (quest_recipes) teaches them
+TIER_SPELLS = {185: {3: 3413, 4: 18260}, 129: {3: 7924, 4: 10846}, 356: {3: 7732, 4: 18248}}
+# a trainer the download lists without a place, inside an instance: its entrance stands for him
+# (Annora, the only one who teaches Artisan Enchanting, in Uldaman: its side entrance in the Badlands)
+TRAINER_PLACES = {11073: '1418:6400:4400'}
+
+
+def read_tier_lists(base):
+    """{selector: {'skill', 'tier', 'spell', 'rank'}} of the download's profession files: the lists a
+    trainer names (ALCHEMY_ARTISAN), each with its skill line, tier, the header's spell and whether the
+    list holds the rank itself (a row "rank = <tier>"). A list without it teaches recipes of that tier
+    only: the cooks name COOKING_ARTISAN for one recipe and teach no rank beyond Journeyman."""
+    out = {}
+    folder = os.path.join(base, 'professions')
+    if not os.path.isdir(folder):
+        return out
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith('.lua'):
+            continue
+        cur, spell = None, 0
+        for line in _read(os.path.join(folder, name)).split('\n'):
+            h = _HEADER_SPELL.search(line)
+            if h:
+                spell, cur = int(h.group(1)), None
+            m = _SELECTOR.search(line)
+            if m:
+                prof, _, word = m.group(1).rpartition('_')
+                cur = None
+                if prof in ATT_PROF and word in TIERS:
+                    cur = out[m.group(1)] = {'skill': ATT_PROF[prof], 'tier': TIERS[word], 'spell': spell, 'rank': False}
+                continue
+            r = _RANK_ROW.search(line)
+            if cur and r and int(r.group(1)) == cur['tier']:
+                cur['rank'] = True
+    return out
+
+
+def read_trainer_lists(base):
+    """{npc: {selector}}: the lists each NPC of the download's data files names in its sym. An NPC's
+    block ends with the first line that is not indented deeper than its opening."""
+    out = {}
+    for path in att_data.data_files(base):
+        src = _read(path)
+        if 'SymSelector.select' not in src:
+            continue
+        cur = None
+        for line in src.split('\n'):
+            body = line.lstrip('\t ')
+            if not body:
+                continue
+            depth = len(line) - len(body)
+            m = _NPC_OPEN.search(line)
+            if m:
+                cur = (depth, int(m.group(1)))
+                continue
+            if cur and depth <= cur[0]:
+                cur = None
+            if cur:
+                for sel in _SELECT.findall(line):
+                    out.setdefault(cur[1], set()).add(sel)
+    return out
+
+
+def trainer_tiers(trainers, lists, named, titles):
+    """({skill line: {npc: highest tier taught}}, [(npc, skill line, list tier, title tier)] lowered by
+    the title) for the trainers of read_att: the highest list with a rank a trainer names for that skill
+    line, in the crafts never above what his title allows. A trainer of no such list has no entry."""
+    out, lowered = {}, []
+    for sl, ids in sorted(trainers.items()):
+        for nid in ids:
+            best = max([lists[s]['tier'] for s in named.get(nid, ()) if s in lists and lists[s]['skill'] == sl
+                        and lists[s]['rank']] or [0])
+            word = ((titles.get(nid) or '').split() or [''])[0]
+            if best and sl in CRAFTS and TITLE_TIER.get(word, 9) < best:
+                lowered.append((nid, sl, best, TITLE_TIER[word]))
+                best = TITLE_TIER[word]
+            if best:
+                out.setdefault(sl, {})[nid] = best
+    return out, lowered
+
+
 def read_profession_db(base):
     """{recipe item: spell} of the profession db files (item 0 is a trainer line)."""
     out = {}
@@ -454,7 +546,25 @@ def read_att(base, db=None):
             sl = ATT_PROF.get(p)
             if sl:
                 trainers.setdefault(sl, []).append(nid)
+    # a trainer inside an instance has no place in the download: the entrance (TRAINER_PLACES)
+    for nid, where in sorted(TRAINER_PLACES.items()):
+        n = db['npcs'].get(nid)
+        if n and not n['points']:
+            npcs[nid] = (npcs[nid][0], where, npcs[nid][2])
+            for p in sorted(n.get('profs') or ()):
+                sl = ATT_PROF.get(p)
+                if sl and nid not in trainers.setdefault(sl, []):
+                    trainers[sl] = sorted(trainers[sl] + [nid])
+    # F-412: the highest tier each of them teaches, and the rank spell of every tier
+    lists = read_tier_lists(base)
+    tiers, lowered = trainer_tiers(trainers, lists, read_trainer_lists(base),
+                                   {nid: n.get('title') for nid, n in db['npcs'].items()})
+    tier_spells = {sl: dict(v) for sl, v in TIER_SPELLS.items()}
+    for l in lists.values():
+        if l['spell'] and l['rank']:
+            tier_spells.setdefault(l['skill'], {})[l['tier']] = l['spell']
     return {'commit': db.get('commit'), 'trainer': trainer, 'spec': spec, 'favor': favor, 'trainers': trainers,
+            'trainer_tiers': tiers, 'tiers_lowered': lowered, 'tier_spells': tier_spells,
             'profdb': read_profession_db(base),
             'vendors': read_favor_vendors(base), 'sources': sources, 'npcs': npcs, 'quests': quests, 'sold': sold,
             'gathered': db.get('gathered') or {}, 'quest_recipes': quest_recipes, 'itemdb': read_itemdb_ids(base),
@@ -467,6 +577,7 @@ def read_att(base, db=None):
 def empty_att():
     return {'commit': None, 'trainer': {}, 'spec': set(), 'favor': {}, 'trainers': {}, 'profdb': {}, 'vendors': {'A': [], 'H': []}, 'sources': {},
             'npcs': {}, 'quests': {}, 'sold': {}, 'gathered': {}, 'quest_recipes': {}, 'itemdb': set(),
+            'trainer_tiers': {}, 'tiers_lowered': [], 'tier_spells': {},
             'spec_blocks': {}, 'learned': {}, 'trade': empty_trade(), 'base': None}
 
 
@@ -1095,6 +1206,25 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
         if ids:
             TR[sl] = ids
             npcs_used.update(ids)
+    # F-412: the highest tier each trainer teaches (TT), and for a tier none of them teaches the book
+    # (a recipe item of I that teaches the rank spell) or the quests that teach it (TS)
+    TT, TS = {}, {}
+    for sl, ids in TR.items():
+        known_tiers = {n: t for n, t in sorted(((att.get('trainer_tiers') or {}).get(sl) or {}).items()) if n in ids}
+        if known_tiers:
+            TT[sl] = known_tiers
+    for sl, spells in sorted((att.get('tier_spells') or {}).items()):
+        for tier, spell in sorted(spells.items()):
+            if sl not in TT or any(t >= tier for t in TT[sl].values()):
+                continue
+            toks = [f'I{i}' for i in sorted(I) if int(I[i].split(':')[0]) == spell]
+            teaching = sorted(q for q, _at in quest_recipes.get(spell, []) if q in att['quests'])
+            quests_used.update(teaching)
+            toks += [f'Q{q}' for q in teaching]
+            if toks:
+                TS.setdefault(sl, {})[tier] = ','.join(toks)
+    report['trainer tiers'] = {'trainers': sum(len(v) for v in TT.values()), 'without a tier': sum(len(v) for v in TR.values()) - sum(len(v) for v in TT.values()),
+                               'lowered by the title': len(att.get('tiers_lowered') or []), 'tiers by book or quest': sum(len(v) for v in TS.values())}
     # the trainers read in the game: their recipes' learning costs (L), each trainer in N, what the
     # data holds (TD: the reading's time, the addon drops that reading)
     listed = {int(l.split(':')[0]) for lst in R.values() for l in lst}
@@ -1129,7 +1259,7 @@ def combine(client, att, seen=None, cooldowns=None, trainers=None, known=None, s
             where = e['p']
         N[nid] = f'{name}|{where}|{fac}'
 
-    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'IT': IT, 'CD': CD, 'ST': ST, 'STN': STN, 'FN': FN, 'VC': VC, 'EV': EV, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'CAMP': camp_objects(client),
+    return {'P': P, 'R': R, 'I': I, 'G': G, 'V': V, 'RS': RS, 'S': S, 'SP': SP, 'BOP': BOP, 'IT': IT, 'CD': CD, 'ST': ST, 'STN': STN, 'FN': FN, 'VC': VC, 'EV': EV, 'SELF': SELF, 'CDR': CDR, 'N': N, 'Q': Q, 'TR': TR, 'TT': TT, 'TS': TS, 'CAMP': camp_objects(client),
             'FAVOR': favor_info(client, att, R), 'L': L, 'TD': TD, 'client': client['client'], **trade,
             'source': (att.get('commit') or '')[:10], 'report': report}
 
@@ -1439,7 +1569,7 @@ def trade_info(client, att, R, specs, writ_rep, npcs_used, quests_used, extra):
 
 
 def empty():
-    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'IT': [], 'SVC': {}, 'CD': {}, 'ST': {}, 'STN': {}, 'FN': {}, 'VC': {}, 'EV': {}, 'LATER': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'CAMP': [],
+    return {'P': [], 'R': {}, 'I': {}, 'G': {}, 'V': {}, 'RS': {}, 'S': {}, 'SP': {}, 'BOP': [], 'IT': [], 'SVC': {}, 'CD': {}, 'ST': {}, 'STN': {}, 'FN': {}, 'VC': {}, 'EV': {}, 'LATER': {}, 'SELF': {}, 'CDR': {}, 'N': {}, 'Q': {}, 'TR': {}, 'TT': {}, 'TS': {}, 'CAMP': [],
             'FAVOR': {'currency': FAVOR_CURRENCY, 'cert': {}, 'writ': {}, 'vendor': {'A': [], 'H': []}},
             'CRATE': {}, 'WRIT': {}, 'FAVORQ': {}, 'TFAC': {}, 'SPEC': {}, 'QC': {},
             'L': {}, 'TD': {}, 'client': '', 'source': '', 'report': {}}
@@ -1574,6 +1704,9 @@ def render(data, built):
            '-- (in N, 0 none), the quest\'s own start "uiMapID:x:y" or empty.',
            '-- CAMP: "item:skillLine:rank:useSpell:recipeSpell:slots:overItem".',
            '-- TR: [skill line] = { npc, ... } the trainers with a place (AllTheThings\' zone files), each in N.',
+           '-- TT: [skill line] = { [npc] = the highest tier that trainer teaches (1 Apprentice ... 4 Artisan) }, from the tier',
+           '-- lists AllTheThings names for him (F-412); a trainer of TR without an entry teaches no rank. TS: [skill line] =',
+           '-- { [tier] = "I<item>,Q<quest>" } for a tier no trainer teaches: the book (a recipe item of I) or the quests (in Q).',
            '-- L: [spell] = copper a trainer read in the game asks. TD: [npc] = the time of its reading the data holds.',
            '-- F-345: CRATE: [Waylaid Crate] = "tier:made:favor:sealed:npcA.npcH:item:n,item:n,..." (tier 1-4, made 1 for',
            '-- crafted goods, the favor of the sealed crate, its item, the turn-in NPCs in N, 0 unknown; the bundles, one of',
@@ -1630,6 +1763,10 @@ def render(data, built):
     out.append('    Q = ' + _str_map(data['Q'], 3) + ',')
     out.append('    TR = ' + _num_map({sl: '{ ' + ', '.join(str(n) for n in ids) + ' }' for sl, ids in (data.get('TR') or {}).items()},
                                   per_line=1) + ',')
+    out.append('    TT = ' + _num_map({sl: '{ ' + ', '.join(f'[{n}] = {t}' for n, t in sorted(m.items())) + ' }'
+                                       for sl, m in (data.get('TT') or {}).items()}, per_line=1) + ',')
+    out.append('    TS = ' + _num_map({sl: '{ ' + ', '.join(f'[{t}] = "{v}"' for t, v in sorted(m.items())) + ' }'
+                                       for sl, m in (data.get('TS') or {}).items()}, per_line=1) + ',')
     out.append('    CAMP = ' + _str_list(data['CAMP'], 4) + ',')
     out.append('    L = ' + _num_map(data.get('L') or {}, per_line=8) + ',')
     out.append('    TD = ' + _num_map(data.get('TD') or {}, per_line=6) + ',')

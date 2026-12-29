@@ -72,6 +72,8 @@ T.SECTION_GAP = 12    -- after a section of rows (settings)
 T.WINDOW_PAD = 18     -- content of a side window from its left and right edge
 -- the client's window frame (D-242): the x of its left metal in its own portrait window
 T.METAL_LEFT = -13
+-- the least height of a window in the client's metal where its corners cannot be measured (W.MetalMinHeight): the upper corner reaches 58 below the top, the lower 29 above the bottom
+T.WINDOW_MIN_H = 88
 T.GROUND_LEFT = 2
 T.INSET_GROUND = 3    -- the ground of an inset ends under its gold line, not at the art's outer edge
 -- the grip in a window's lower right corner (F-322), inside the metal, SIZE square

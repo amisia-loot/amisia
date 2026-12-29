@@ -855,18 +855,43 @@ end
 
 -- The trainers of a skill line with a place (data TR, each an NPC of N) the own faction may use: own and neutral ones, those in the own capitals first, then the rest of the own faction, then neutral (by id within each). Without a known faction all.
 local CAPITALS = { A = { [1453] = true, [1455] = true, [1457] = true }, H = { [1454] = true, [1456] = true, [1458] = true } }
-function Pr.Trainers(skill)
+-- Whether the data says for this skill line which tier each trainer teaches (TT, F-412, D-313). Without it (older data) every trainer may teach anything.
+function Pr.HasTrainerTiers(skill)
+    local d = data()
+    return d and type(d.TT) == "table" and type(d.TT[skill]) == "table" or false
+end
+-- The highest tier a trainer teaches of a skill line (1 Apprentice ... 4 Artisan); 0: no rank at all (a specialisation's trainer); nil: the data does not say.
+function Pr.TrainerTier(skill, npc)
+    if not Pr.HasTrainerTiers(skill) then return nil end
+    return tonumber(data().TT[skill][tonumber(npc) or 0]) or 0
+end
+-- How a tier is learned that no trainer teaches (TS): { items = { the book, ... }, quests = { quest, ... } }; nil where a trainer teaches it or nothing is known.
+function Pr.TierSource(skill, tier)
+    local d = data()
+    local s = d and type(d.TS) == "table" and type(d.TS[skill]) == "table" and d.TS[skill][tonumber(tier) or 0]
+    if type(s) ~= "string" then return nil end
+    local out = { items = {}, quests = {} }
+    for kind, id in s:gmatch("([IQ])(%d+)") do
+        local list = kind == "I" and out.items or out.quests
+        list[#list + 1] = num(id)
+    end
+    return out
+end
+-- tier: only those who teach that tier (and with it the recipes of the tiers below), where the data says so.
+function Pr.Trainers(skill, tier)
     local d = data()
     local ids = d and d.TR and d.TR[skill]
     if type(ids) ~= "table" then return {} end
     local fac = ns.OwnFaction()
+    tier = Pr.HasTrainerTiers(skill) and tonumber(tier) or nil
     local out = {}
     for _, id in ipairs(ids) do
         local n = Pr.Npc(id)
         local side = n and n.faction ~= "" and n.faction or nil
         if n and n.point and (not fac or not side or side == fac) then
             n.order = (side and CAPITALS[side][n.point.map]) and 1 or side and 2 or 3
-            out[#out + 1] = n
+            n.tier = Pr.TrainerTier(skill, id)
+            if not tier or (n.tier or 0) >= tier then out[#out + 1] = n end
         end
     end
     table.sort(out, function(a, b)
@@ -876,9 +901,9 @@ function Pr.Trainers(skill)
     return out
 end
 
--- The trainer of a skill line nearest to the player (ns.MapNearest: same continent), else the first of Pr.Trainers; nil without one.
-function Pr.NearestTrainer(skill)
-    local list = Pr.Trainers(skill)
+-- The trainer of a skill line nearest to the player (ns.MapNearest: same continent), else the first of Pr.Trainers; nil without one. tier: as Pr.Trainers.
+function Pr.NearestTrainer(skill, tier)
+    local list = Pr.Trainers(skill, tier)
     if #list == 0 then return nil end
     local points, owner = {}, {}
     for _, n in ipairs(list) do
@@ -1398,7 +1423,7 @@ ns.RegisterSettings{ key = "prof", label = L["Berufe"], order = 56, group = "pro
       values = { { "step", L["nächster Schritt"] }, { "trainer", L["bis zum nächsten Lehrer"] }, { "all", L["ganzer Weg"] } },
       tip = L["Für welchen Teil des Wegs \"Einkaufen gehen\" einkauft. Weit voraus bindet mehr Gold, und der Weg kann sich mit neuen Preisen noch ändern."] },
     { key = "prof.tourBuy", type = "toggle", label = L["Auf der Einkaufstour beim Händler von selbst kaufen"], default = true,
-      tip = L["Sprichst du auf einer Einkaufstour einen Händler an, kauft Amisia die Menge, die dort steht, samt Reserve. Ab 1 Gold fragt es vorher. Nur für Gold, nie im Auktionshaus, und nur solange du eine Tour gestartet hast."] },
+      tip = L["Sprichst du auf einer Einkaufstour einen Händler an, kauft Amisia die Menge, die dort steht, samt Reserve. Ab 1 Gold fragt es vorher. Nur für Gold und nur solange du eine Tour gestartet hast. Im Auktionshaus kauft nur dein Klick auf den Knopf im Levelfenster."] },
     { key = "prof.watchChat", type = "toggle", label = L["Chatzeile bei gesuchten Rezepten"], default = true,
       tip = L["Sagt einmal im Chat, wenn jemand aus der Gilde ein Rezept lernt, das du mit der Glocke gesucht hast."] },
     { key = "prof.bopShare", type = "toggle", label = L["Gebundene Materialien mit der Gilde teilen"], default = true,
