@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.177.0](https://github.com/amisia-loot/amisia/releases/tag/v2.177.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.176.0...v2.177.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(auras): boss timers follow the boss, and a display of what he is casting (F-397)
 
     If BigWigs or DBM is running, a boss timer takes over its timer for the chosen ability, with your own place, look and sound. Without them the timer can recognise the ability by itself: by whether the cast has a target, is channelled, and how long it takes. After a fight the settings list what the boss cast and when, so you can see what to choose. The new display "Boss is casting" shows name, icon and time of the running cast of the boss, your target or your focus, if you like only those aimed at you. The game hides which spell it is from addons, so Amisia only shows it and never reads it; instant casts stay invisible.

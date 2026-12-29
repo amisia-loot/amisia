@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.176.0",
+version="2.177.0",
 versions={
+{"2.177.0",{
+{"F-397","Boss-Fähigkeiten erkennen in Auras","Boss timers follow the boss, and a display of what he is casting","auras"},
+{"F-396","Auras ausgebaut: Gruppen, Laden, mehr Auslöser, freie Texte, Teilen","Groups, load conditions, more triggers, free texts and sharing","auras"},
+{"F-395","Boss-Timer im Modul Auras","Boss timers with warning, text and sound","auras"},
+}},
 {"2.176.0",{
 {"F-393","Modul Auras: eigene Anzeigen für Zauber","A module for your own auras","auras"},
 {"F-394","Gegenstandsstufe in der Beute der Bosse","The loot of a boss shows each item's level","dungeons"},
@@ -30,10 +35,6 @@ versions={
 {"F-387","Set-Marken im SR-Fenster aufklappen","Set tokens in the SR window fold out to their pieces","all"},
 {"F-385","Schnell reservieren und zurücknehmen, auch zu 40","Reserving in an SR round is quick with a full raid too","all"},
 {"F-383","Rezepte aus dem Raid-Trash nennen ihren Raid","25 recipes from the trash of Barrow Deeps and Hyjal Summit name their raid","professions"},
-}},
-{"2.174.0",{
-{"F-379","Levelfenster stellt per Klick her","The levelling window crafts the step on a click","professions"},
-{"F-380","Berufsweg nimmt den eigenen Stoff zuerst","The way uses your own materials first where they last to the next trainer","professions"},
 }},
 },
 }
