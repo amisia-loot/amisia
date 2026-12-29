@@ -50,7 +50,7 @@ local shortDate = ns.SoftResShortDate
 local function raidText(s)
     local no = ns.GuildRaids.Number(s)
     return ("%s%s, %s%s"):format(s == ns.Active() and "|TInterface\\AddOns\\Amisia\\Media\\Icons\\dot:12:12:0:0|t " or "",
-        s.zone or "?", shortDate(s.date), no and (" · " .. L["Gruppe %d"]:format(no)) or "")
+        s.zone or "?", shortDate(s.date), no and (" · " .. L["Raid %d"]:format(no)) or "")
 end
 
 -- The raid the page works on: the chosen one, else the recording, else the newest.
@@ -590,9 +590,13 @@ local function fillSync(O, s, all)
         O.sync.color = "grey"
         O.sync:SetTextColor(SYNC_COLOR.grey[1], SYNC_COLOR.grey[2], SYNC_COLOR.grey[3])
         O.syncHit.tip = { s.lead and L["Raidleitung: %s"]:format(s.lead) or nil, L["Aufgenommen von %s, Stand %s."]:format(s.by or "?", ns.FmtDayTime(s.at or 0)),
-                          L["Ändern kann ihn nur ein Offizier, der dabei war. Für Plus-Eins und Punkte zählt er hier nicht."] }
+                          L["Ändern kann ihn nur ein Offizier, der dabei war. Er zählt in der Statistik, aber nicht für Plus-Eins und Punkte."] }
         if not s.lead then O.syncHit.tip = { O.syncHit.tip[2], O.syncHit.tip[3] } end
         if s.mem then table.insert(O.syncHit.tip, L["Aufgenommen von einem Raider: von dieser Gruppe gibt es keine Aufnahme eines Offiziers."]) end
+        if s.filled then
+            table.insert(O.syncHit.tip, s.filled == 1 and L["1 Vergabe stammt von %s: da zeichnete kein Offizier auf."]:format(s.filledBy or "?")
+                or L["%d Vergaben stammen von %s: da zeichnete kein Offizier auf."]:format(s.filled, s.filledBy or "?"))
+        end
         return
     end
     if all or not s or not ns.SyncStatus then

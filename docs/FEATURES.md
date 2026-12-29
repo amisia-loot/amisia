@@ -116,6 +116,17 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-419 Statistik: die Raids aller Gruppen zählen, mehrere Raids eines Abends heißen Raid 1, 2, 3
+- Version: 2.182.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn an einem Abend zwei Zehnergruppen raiden und du als Offizier die Seite Statistik öffnest, dann stehen dort auch die Spieler der anderen Gruppe mit Items, MS, OS und SR, und oben steht zum Beispiel "1 Abend, 2 Raids".
+- Prüfung: Wenn ein Spieler nur in einer der beiden Gruppen war, dann steht seine Teilnahme für den Abend bei 100 %, nicht bei 50 %.
+- Prüfung: Wenn du auf der Seite Vergaben den Raid wählst, dann heißen die Raids eines Abends "Raid 1", "Raid 2", nicht mehr "Gruppe 1", "Gruppe 2".
+- Prüfung: Wenn der Offizier einer Gruppe vor dem Ende geht und ein Raider mit Amisia bleibt, dann stehen die Vergaben danach trotzdem beim Raid, und der Tooltip rechts nennt den Raider, von dem sie stammen.
+- Prüfung: Wenn du einen Spieler der anderen Gruppe würfeln lässt, dann ist sein Plus-Eins nicht höher als vorher: fremde Raids zählen dafür weiter nicht.
+- Notiz: DECISIONS D-317, ändert D-260 und D-315. Bosskills fremder Raids zählen erst für Raids, die mit dieser Version aufgenommen und geteilt wurden. Ein Raider sieht weiter nur, was er selbst aufgenommen hat.
+
 ### F-418 Levelfenster: Umschalt-Klick auf ein Material sucht und kauft es im Auktionshaus
 - Version: 2.182.0
 - Status: gebaut
@@ -633,7 +644,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.166.0
 - Status: gebaut
 - Braucht: Raid
-- Prüfung: Wenn beide Zehnergruppen am selben Abend raiden und in jeder ein Offizier mit Amisia aufnimmt, dann stehen einige Minuten nach dem Raid bei jedem Offizier beide auf der Seite Vergaben als "Gruppe 1" und "Gruppe 2", mit Item, Gewinner und Boss.
+- Prüfung: Wenn beide Zehnergruppen am selben Abend raiden und in jeder ein Offizier mit Amisia aufnimmt, dann stehen einige Minuten nach dem Raid bei jedem Offizier beide auf der Seite Vergaben als "Raid 1" und "Raid 2" (bis 2.181.0 "Gruppe"), mit Item, Gewinner und Boss.
 - Prüfung: Wenn ein Offizier an dem Abend offline war, dann hat er beide Gruppen einige Minuten nach seinem nächsten Login.
 - Prüfung: Wenn du den Raid der anderen Gruppe wählst, dann steht rechts "von <Offizier>, nur ansehen", "Hinzufügen" ist aus, und die Spalte "+1" bleibt leer.
 - Prüfung: Wenn du unter "Alle Raids" ein Item suchst, das nur in der anderen Gruppe fiel, dann findet es die Suche.

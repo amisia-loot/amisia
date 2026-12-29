@@ -1,14 +1,15 @@
 -- The awards of every raid group for every officer (F-357, D-260, docs/specs/2026-12-22-vergaben-aller-gruppen.md). An officer's client offers its
 -- finished recordings to the officers of the guild; the others fetch what they lack, also from an officer who only holds a copy. A copy is
--- read only and stands apart in AmisiaDB.guildRaids: it never counts for plus-one, points, statistics or hand-overs.
+-- read only and stands apart in AmisiaDB.guildRaids: it never counts for plus-one, points or hand-overs; the statistics count it (F-419, D-317).
 --   HR <id:hash:time,...>     to the GUILD (new or changed recordings), WHISPER (the answer to HQ ?): what the sender holds; no name, no item;
 --                             with "+" as second field only what the receiver's own answer lacked
 --   HQ ? <digest>             to the GUILD after the login, every half hour until an officer answers: who holds something else than I do?
 --   HQ <id>                   WHISPER: send me this one
 --   blob HO { the recording } WHISPER, only to the officer who asked
 --   HM <id:hash:time:date:instance:awards:mark,...>  a raider without the officer rank (F-416, D-315): the own newest recordings, to the GUILD after
---                             the raid, WHISPER as the answer to an officer's HQ ?. An officer fetches one only for a group no officer recorded.
--- Two recordings are the same raid group when night, instance and at least half of the smaller one's players agree; else they are two groups
+--                             the raid, WHISPER as the answer to an officer's HQ ?. An officer fetches one for a group no officer recorded,
+--                             and one that holds more awards than the officers' (D-317: it fills in what no officer was there for).
+-- Two recordings are the same raid group when night, instance and at least half of the smaller one's players agree; else they are two raids
 -- of that night, numbered by their start. ns.RaidKey (night and instance) stays the key of the running raid's sync.
 local ADDON, ns = ...
 ns.Load(function()
@@ -24,7 +25,8 @@ local LIM = {
     perHR = 8, answerGap = 600,          -- entries in one HR (nine would pass Comm's 250 bytes); an asker is answered once in 10 minutes
     wait = 60, tries = 3, perSender = 10, window = 600,   -- recordings taken from one officer in 10 minutes
     serveGap = 4, serveMax = 40,
-    awards = 400, members = 80, future = 600,
+    awards = 400, members = 80, kills = 60, future = 600,
+    fillEdge = 60,                       -- a raider's award this close to an officer's recording is the officer's to say
     listQuiet = 30, answerFor = 600,     -- an officer's answer is whole this long after its last message; one belongs to the question of the last 10 minutes
     -- raiders without the officer rank: later than the officers, so that these have theirs already
     memberSettle = 360, memberSpread = 240, memberDays = 10, memberMax = 3, memberAnswer = 60, memberGap = 14400,
@@ -64,6 +66,7 @@ local function store()
 end
 
 local gen = 0
+function GR.Gen() return gen end
 local function changed()
     gen = gen + 1
     if ns.RefreshSoon then ns.RefreshSoon() end
@@ -95,7 +98,8 @@ end
 
 -- The recording of raid s: a the awards { id, winner, item, seconds after the start, kind as shown, group loot 1/0, source, to, note }, g the
 -- ids of deleted ones, m the players { name, class }; the awards end with the seconds to their last change (0: none). nil for a raid without an
--- award, unless it was shared before (empty: its last award was deleted).
+-- award, unless it was shared before (empty: its last award was deleted). k the boss kills { name, seconds after the start } for the statistics
+-- (F-419): not part of the hash, so that every version reckons the same one.
 local function build(s, empty)
     local t0 = math.floor(tonumber(s.start) or 0)
     local r = { v = 1, d = s.date, i = math.floor(tonumber(s.instanceID) or 0), z = plain(s.zone, 80), t0 = t0,
@@ -113,6 +117,12 @@ local function build(s, empty)
     for _, name in ipairs(ns.SortedKeys(s.members or {})) do
         local class = s.members[name].class
         if #r.m < LIM.members then r.m[#r.m + 1] = { plain(name, 48), CLASSES[class] and class or "" } end
+    end
+    r.k = {}
+    for _, k in ipairs(type(s.kills) == "table" and s.kills or {}) do
+        if #r.k < LIM.kills and type(k) == "table" and k.ok and not k.wait then
+            r.k[#r.k + 1] = { plain(k.name, 80), math.max(-86400, math.min(86400 * 7, math.floor((tonumber(k.t) or t0) - t0))) }
+        end
     end
     return r
 end
@@ -179,6 +189,12 @@ local function check(r)
     for _, id in ipairs(r.g) do if not hex(id, 12) then return false end end
     for _, m in ipairs(r.m) do
         if not isList(m, 2) or not nameOk(m[1]) or not (m[2] == "" or CLASSES[m[2]]) then return false end
+    end
+    if r.k ~= nil then
+        if not isList(r.k, LIM.kills) then return false end
+        for _, k in ipairs(r.k) do
+            if not isList(k, 2) or #k ~= 2 or not text(k[1], 80) or not int(k[2], -86400, 86400 * 7) then return false end
+        end
     end
     return true
 end
@@ -340,14 +356,15 @@ local function markFor(s, n, names)
     return m.mark
 end
 
--- Whether the group of offer o is here already: recorded by an officer (own or a copy), or by a raider with as many awards.
+-- Whether the group of offer o is here already with as many awards (deleted ones count: an officer who took one back lacks nothing), own
+-- or a copy. A raider's recording with more is fetched also where an officer recorded: he may have left early (D-317).
 local function covered(o)
     for _, s in ipairs(ns.Sessions()) do
-        if s.date == o.d and (tonumber(s.instanceID) or 0) == o.i and #(s.awards or {}) > 0
+        if s.date == o.d and (tonumber(s.instanceID) or 0) == o.i and #(s.awards or {}) > 0 and #s.awards + #(s.gone or {}) >= o.n
             and sameMark(markFor(s, ns.MemberCount(s), function() return s.members or {} end), o.mark) then return true end
     end
     for _, r in pairs(store().list) do
-        if r.d == o.d and r.i == o.i and #r.a > 0 and (not r.mem or #r.a >= o.n) and sameMark(markFor(r, #r.m, function()
+        if r.d == o.d and r.i == o.i and #r.a > 0 and #r.a + #r.g >= o.n and sameMark(markFor(r, #r.m, function()
             local names = {}
             for _, m in ipairs(r.m) do names[m[1]] = true end
             return names
@@ -356,7 +373,7 @@ local function covered(o)
     return false
 end
 
--- Once the officers' answers are through: the fullest recording of a group no officer has.
+-- Once the officers' answers are through: the fullest recording of a group, where nobody here has as much.
 local function pickOffer()
     if next(offers) == nil or next(want) ~= nil or pull then return end
     local quiet, list = LIM.offerQuiet + ns.Spread(LIM.offerSpread, me()), {}
@@ -554,7 +571,7 @@ local function serveOne()
         if r and digest(r) ~= o.h then out = nil end
     elseif g.list[e.id] and ns.SelfIsOfficer(true) then
         local r, c = g.list[e.id], {}
-        for _, k in ipairs({ "v", "d", "i", "z", "t0", "l", "ld", "a", "g", "m" }) do c[k] = r[k] end
+        for _, k in ipairs({ "v", "d", "i", "z", "t0", "l", "ld", "a", "g", "m", "k" }) do c[k] = r[k] end
         out = { id = e.id, at = r.at, by = r.by, mem = r.mem, r = c }
     end
     servedAt = now()
@@ -622,6 +639,7 @@ local function asRaid(id, r)
                                     src = a[7], to = a[8], note = a[9] ~= "" and a[9] or nil }
     end
     for _, gid in ipairs(r.g) do s.gone[#s.gone + 1] = { id = gid } end
+    for _, k in ipairs(r.k or {}) do s.kills[#s.kills + 1] = { name = k[1], start = r.t0 + k[2], t = r.t0 + k[2], ok = true } end
     return s
 end
 
@@ -659,6 +677,30 @@ local function union(list, skip)
         if not same(a) then
             out[#out + 1] = a
             seen[#seen + 1] = a
+        end
+    end
+    return out
+end
+
+-- The boss kills of several recordings of one group as one list: the same boss within ten minutes is one kill. skip: recordings whose
+-- kills are left out.
+local function kills(list, skip)
+    local seen, out = {}, {}
+    local function same(k)
+        for _, o in ipairs(seen) do
+            if o.name == k.name and math.abs((o.t or 0) - (k.t or 0)) <= 600 then return true end
+        end
+        return false
+    end
+    for _, s in ipairs(skip or {}) do
+        for _, k in ipairs(type(s.kills) == "table" and s.kills or {}) do if type(k) == "table" and k.ok then seen[#seen + 1] = k end end
+    end
+    for _, s in ipairs(list) do
+        for _, k in ipairs(s.kills or {}) do
+            if not same(k) then
+                out[#out + 1] = k
+                seen[#seen + 1] = k
+            end
         end
     end
     return out
@@ -707,11 +749,34 @@ local function view()
             end
             home[#home + 1] = s
         end
-        -- a raider's recording fills in only where no officer has one of that group
+        -- an officer's recording goes first. Where one has the group, a raider's adds only the awards of the time no officer recorded
+        -- (D-317: he came later or left early); in an officer's time his word stands, also for what he deleted.
         for _, grp in ipairs(groups) do
-            local ranked = false
-            for _, s in ipairs(grp) do if not s.mem then ranked = true end end
-            if ranked then for i = #grp, 1, -1 do if grp[i].mem then table.remove(grp, i) end end end
+            local spans = {}
+            for _, s in ipairs(grp) do
+                if not s.mem then spans[#spans + 1] = { (s.start or 0) - LIM.fillEdge, (s.last or s.start or 0) + LIM.fillEdge } end
+            end
+            for i = #grp, 1, -1 do
+                local s = grp[i]
+                if s.mem and #spans > 0 then
+                    local keep = {}
+                    for _, a in ipairs(s.awards) do
+                        local t, inside = a.t or 0, false
+                        for _, sp in ipairs(spans) do if t >= sp[1] and t <= sp[2] then inside = true end end
+                        if not inside then
+                            a.fill = s.by
+                            keep[#keep + 1] = a
+                        end
+                    end
+                    local late = {}
+                    for _, k in ipairs(s.kills) do
+                        local inside = false
+                        for _, sp in ipairs(spans) do if k.t >= sp[1] and k.t <= sp[2] then inside = true end end
+                        if not inside then late[#late + 1] = k end
+                    end
+                    if #keep == 0 then table.remove(grp, i) else s.awards, s.gone, s.kills, s.fill = keep, {}, late, true end
+                end
+            end
         end
         -- a group whose every award was deleted is none
         for i = #groups, 1, -1 do if #union(groups[i]) == 0 then table.remove(groups, i) end end
@@ -723,6 +788,7 @@ local function view()
             end
             -- the fullest copy names the recorder, the newest of equal ones
             table.sort(copies, function(a, b)
+                if (a.fill or false) ~= (b.fill or false) then return not a.fill end
                 if #a.awards ~= #b.awards then return #a.awards > #b.awards end
                 if a.at ~= b.at then return a.at > b.at end
                 return a.id < b.id
@@ -731,7 +797,7 @@ local function view()
                 local extra = { id = "x:" .. own.id, foreign = true, of = own, date = own.date, zone = own.zone, instanceID = own.instanceID, start = own.start,
                                 members = {}, awards = {}, gone = {} }
                 for _, c in ipairs(copies) do for n, m in pairs(c.members) do extra.members[n] = extra.members[n] or m end end
-                extra.awards = union(copies, mine)
+                extra.awards, extra.kills = union(copies, mine), kills(copies, mine)
                 if #extra.awards > 0 then
                     table.sort(extra.awards, byTime)
                     out.more[own] = extra
@@ -741,8 +807,11 @@ local function view()
                 for i = 2, #copies do
                     for n, m in pairs(copies[i].members) do raid.members[n] = raid.members[n] or m end
                 end
-                raid.awards = union(copies)
+                raid.awards, raid.kills = union(copies), kills(copies)
                 table.sort(raid.awards, byTime)
+                for _, a in ipairs(raid.awards) do
+                    if a.fill then raid.filled, raid.filledBy = (raid.filled or 0) + 1, a.fill end
+                end
                 if #groups > 1 then out.no[raid] = no end
                 out.raids[#out.raids + 1] = raid
                 out.byId[raid.id] = raid
@@ -763,7 +832,7 @@ local function shown() return officer() and on() and type(AmisiaDB) == "table" e
 -- The raids of the guild's other groups, newest first; {} for anyone but an officer.
 function GR.Raids() return shown() and view().raids or {} end
 function GR.ById(id) return shown() and view().byId[id] or nil end
--- The group's number of a raid where its night had several, else nil.
+-- The number of a raid where its night had several ("Raid 2"), else nil.
 function GR.Number(s) return shown() and s ~= nil and view().no[s] or nil end
 -- What other officers recorded of an own raid and this client did not: a read-only raid, or nil.
 function GR.More(s) return shown() and s ~= nil and view().more[s] or nil end
@@ -840,7 +909,7 @@ end)
 
 table.insert(ns.SYNC_SETTINGS.items, { key = "sync.guildRaids", type = "toggle", default = true,
     label = L["Vergaben mit den Offizieren der Gilde teilen"],
-    tip = L["Jeder in der Gilde mit Amisia schickt den Offizieren nach dem Raid, wer was bekommen hat; so fehlt keine Gruppe. Nur Offiziere sehen es, auf den Seiten Vergaben und Loot-Tabelle. Raids anderer zählen nicht für Plus-Eins und Punkte."] })
+    tip = L["Jeder in der Gilde mit Amisia schickt den Offizieren nach dem Raid, wer was bekommen hat; so fehlt keine Gruppe. Nur Offiziere sehen es, auf den Seiten Vergaben, Loot-Tabelle und Statistik. Raids anderer zählen nicht für Plus-Eins und Punkte."] })
 ns.RegisterSettings(ns.SYNC_SETTINGS)
 
 GR._test = { want = function() return want end, offers = function() return offers end, markOf = markOf, sameMark = sameMark, build = build, check = check, digest = digest, look = function(fn) lookOver(fn or announce) end }
