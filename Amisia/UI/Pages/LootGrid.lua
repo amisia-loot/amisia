@@ -1,5 +1,6 @@
 -- Loot-Tabelle (key "lootgrid", F-417, D-316): a row per character, a column per slot with the best item it was awarded there, its item level and how many
--- there were; a click on a row lists all of them. Officers see every character, a raider the own ones (as on Vergaben, D-36).
+-- there were; a click on a row lists all of them. Only officers have the page (the user, 2026-12-29); its list would give a raider the own characters only
+-- (as on Vergaben, D-36), should it ever be shown to one.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -322,8 +323,9 @@ local function refresh(f)
         or L["Deine Charaktere. Die Beute anderer sehen nur Offiziere. Klick auf eine Zeile: alle Items des Charakters."])
 end
 
--- Opens the page; with name only that character, opened.
+-- Opens the page; with name only that character, opened. Officers only.
 function ns.ShowLootGrid(name)
+    if not ns.IsOfficerView() then return end
     if type(name) == "string" and name ~= "" then
         query, range, inst, classPick, showCsv = name, "all", "all", "all", false
         open[name:lower()] = true
@@ -333,7 +335,7 @@ function ns.ShowLootGrid(name)
 end
 
 ns.RegisterPanel{ key = "lootgrid", label = L["Loot-Tabelle"], sub = L["Wer für welchen Platz was bekommen hat, mit Itemstufe."],
-    icon = "Interface\\Icons\\INV_Chest_Plate16", order = 33.5, group = "raid", create = create, refresh = refresh }
+    icon = "Interface\\Icons\\INV_Chest_Plate16", order = 33.5, group = "raid", officer = true, create = create, refresh = refresh }
 
-ns.RegisterSlash("loottabelle", { en = "loottable", args = L["[Name]"], desc = L["Seite Loot-Tabelle öffnen"], run = function(rest) ns.ShowLootGrid(rest) end })
+ns.RegisterSlash("loottabelle", { en = "loottable", officer = true, args = L["[Name]"], desc = L["Seite Loot-Tabelle öffnen"], run = function(rest) ns.ShowLootGrid(rest) end })
 end)

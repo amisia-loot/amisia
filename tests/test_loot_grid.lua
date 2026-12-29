@@ -1,5 +1,5 @@
 -- F-417, D-316: the loot table: characters by slot from the own raids and the other group's, tokens on their piece's slot, item levels, several
--- items of one slot, raiders without loot, the filters, the order, a raider's own row.
+-- items of one slot, raiders without loot, the filters, the order; officers only.
 local function has(s, x) return type(s) == "string" and s:find(x, 1, true) ~= nil end
 STUB.guild = { { name = "Vuloo", rank = 1, self = true } }; STUB.rankFlags = { [1] = { [22] = true } }
 STUB.fire("GUILD_ROSTER_UPDATE"); STUB.tick(12); NS.GuildMember("Vuloo")
@@ -88,8 +88,17 @@ NS.ShowLootGrid("Bob Berg")
 assert(#rows() == 3 and has(rows()[1].name:GetText(), "Bob"), #rows())
 f.search:SetText(""); f.search:GetScript("OnEnterPressed")(f.search)
 
--- a raider sees the own characters, and nothing of the other group
+-- the page is the officers' alone (the user, 2026-12-29): no page, no link on Beute, no command for a raider
 NS.IsOfficerView = function() return false end
 NS.UnitFullName = function() return "Bob Berg" end
 NS.Refresh()
-assert(#rows() == 3 and has(rows()[1].name:GetText(), "Bob") and not f.class:IsShown(), #rows())
+NS.ShowPage("lootlog")
+NS.ShowLootGrid("Anna Berg")
+assert(NS.CurrentPage() ~= "lootgrid", "a raider cannot open it: " .. tostring(NS.CurrentPage()))
+local log = NS.PageFrame("lootlog")
+assert(log and log.grid and not log.grid:IsShown(), "no link on Beute")
+NS.IsOfficerView = function() return true end
+NS.Refresh()
+assert(log.grid:IsShown(), "an officer has the link")
+log.grid:Click()
+assert(NS.CurrentPage() == "lootgrid")

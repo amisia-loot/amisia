@@ -124,7 +124,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du auf ein Platzsymbol im Kopf klickst, dann stehen die Charaktere mit den meisten Items dort oben.
 - Prüfung: Wenn du oben einen Raid, eine Klasse oder "4 Wochen" wählst oder einen Namen suchst, dann zeigt die Tabelle nur das.
 - Prüfung: Wenn jemand eine Set-Marke bekam, etwa "Verderbter Helm des Wächters", dann steht sie beim Kopf.
-- Notiz: DECISIONS D-316. Nur auf Forever. Offiziere sehen alle Charaktere aus allen Raidgruppen, Raider ihre eigenen. Das neue Symbol in der Leiste erscheint erst nach einem Neustart des Spiels. Bisher nur gegen den nachgebauten Client und den Spielstand vom 2026-12-29 geprüft.
+- Notiz: DECISIONS D-316. Nur auf Forever. Nur Offiziere sehen die Seite und den Link auf der Seite Beute, mit allen Charakteren aus allen Raidgruppen; in der Raider-Ansicht ist beides weg. Das neue Symbol in der Leiste erscheint erst nach einem Neustart des Spiels. Bisher nur gegen den nachgebauten Client und den Spielstand vom 2026-12-29 geprüft.
 
 ### F-416 Vergaben: jeder Raider mit Amisia liefert seinen Raid an die Offiziere
 - Version: 2.181.0

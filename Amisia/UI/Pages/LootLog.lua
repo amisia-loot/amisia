@@ -114,6 +114,7 @@ ns.RegisterPanel{ key = "lootlog", label = L["Beute"], sub = L["Die zuletzt gepl
         return f
     end,
     refresh = function(f)
+        if f.grid then f.grid:SetShown(ns.IsOfficerView()) end   -- the loot table is the officers' (F-417)
         local list, total = filtered()
         local mode = MODE_TEXT[LL.Mode()] or MODE_TEXT.raid
         if total == 0 then

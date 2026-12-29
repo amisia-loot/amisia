@@ -8472,7 +8472,7 @@ Den größten Anteil haben jetzt die Layoutregeln.
 - **Quelle sind die Vergaben**, nicht die Seite Beute: Diese hält nur die letzten 200 geplünderten Items des eigenen Clients, und wer plündert, behält nicht immer.
 - **Je Charakter eine Zeile**, Twinks nicht zusammengefasst; auch wer dabei war und nichts bekam, steht da. Ringe und Schmuck haben je eine Spalte, die Zahl sagt, wie viele es sind.
 - **Set-Marken** stehen beim Platz und mit der Itemstufe des Teils, das der Gewinner dafür bekommt. Rezepte und Questgegenstände stehen unter "Sonstiges" und zählen nicht im Schnitt.
-- **Offiziere** sehen alle, ein Raider seine Charaktere (wie Vergaben und Statistik).
+- **Nur Offiziere** haben die Seite, den Link auf der Seite Beute und den Befehl (Nutzer am 2026-12-29 vor dem Release: "Diese Loot-Tabelle sehen aber nur Offiziere."). Zuerst gebaut war: Offiziere sehen alle, ein Raider seine Charaktere; so rechnet die Liste weiter, falls sie je einem Raider gezeigt wird.
 - **Nur Forever:** Platz und Itemstufe vieler Items stehen nur in den Item-Daten, die TBC und Era nicht laden.
 **Grund:** Wer bei welchem Platz schon versorgt ist, war nirgends auf einen Blick zu sehen.
 **Folge:** Gibt ein Gewinner sein Item ohne Änderung der Vergabe weiter, steht es bei ihm.
