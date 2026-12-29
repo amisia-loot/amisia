@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Amisia: Auras
 ## Title-deDE: Amisia: Auras
-## Notes: Amisia's aura module, WoW Forever only: your own icons and bars for buffs, debuffs and cooldowns, placed where you want them. Needs Amisia.
-## Notes-deDE: Auren-Modul von Amisia, nur WoW Forever: eigene Symbole und Balken für Stärkungszauber, Schwächungszauber und Abklingzeiten, dort wo du sie haben willst. Braucht Amisia.
+## Notes: Amisia's aura module, WoW Forever only: your own icons and bars for buffs, debuffs, cooldowns and boss timers, placed where you want them. Needs Amisia.
+## Notes-deDE: Auren-Modul von Amisia, nur WoW Forever: eigene Symbole und Balken für Stärkungszauber, Schwächungszauber, Abklingzeiten und Boss-Timer, dort wo du sie haben willst. Braucht Amisia.
 ## Author: mrvulo
 ## Version: 2.176.0
 ## Category: VuloUI
@@ -16,5 +16,11 @@ Auras\Module.lua
 Locales\enUS_auras.lua
 Data\AuraData.lua
 Gear\Auras.lua
+Gear\AuraArt.lua
 Gear\AuraShow.lua
+Gear\BossCast.lua
+Gear\BossMods.lua
+Gear\AuraBoss.lua
+Gear\AuraShare.lua
+UI\AuraEdit.lua
 UI\Pages\Auras.lua

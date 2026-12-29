@@ -1443,10 +1443,22 @@ TEMPLATES.CustomAuraContainerTemplate = function(f, kind)
         self.parts[key].off = not on
         self:UpdateAllAuras()
     end
+    -- a weapon's enchantment: STUB.enchants = { [0] = true (main hand), [1] = true (off hand) }
+    f.AddItemEnchantment = function(self, slot, options)
+        assert(slot == 0 or slot == 1, "an enchantment slot")
+        self.hand = { slot = slot, button = button(options) }
+        self:UpdateAllAuras()
+        return self.hand.button
+    end
+    f.SetItemEnchantmentLayout = function(self, layout) self.hand.layout = layout self:UpdateAllAuras() end
     f.SetAuraGroupLayout = function(self, key, layout) self.parts[key].layout = layout self:UpdateAllAuras() end
     -- by spell only a helpful aura of a friend or a harmful one of an enemy (CanApplyIdentityCandidateFilters)
     f.UpdateAllAuras = function(self)
         self.looks = (self.looks or 0) + 1
+        if self.hand then
+            self.hand.found = STUB.enchants ~= nil and STUB.enchants[self.hand.slot] == true
+            self._w = self.hand.found and (self.hand.layout and self.hand.layout.elementWidth or self.hand.button:GetWidth()) or 1
+        end
         for _, p in pairs(self.parts) do
             local harmful, own, found = p.filter:find("HARMFUL", 1, true) ~= nil, p.filter:find("PLAYER", 1, true) ~= nil, nil
             for _, a in ipairs(STUB.auras[self.unit] or {}) do
@@ -1541,6 +1553,7 @@ function _G.CreateFrame(kind, name, parent, template)
     end
     -- a status bar that runs with a duration object (F-393)
     if kind == "StatusBar" then
+        f.SetOrientation = function(self, o) assert(o == "VERTICAL" or o == "HORIZONTAL") self.orientation = o end
         f.SetReverseFill = function(self, on) self.reverseFill = on end
         f.SetStatusBarTexture = function(self, t)
             assert(not self.handed, "the client may refuse this once it has the bar")
@@ -1561,7 +1574,7 @@ function _G.CreateFrame(kind, name, parent, template)
     if kind ~= "GameTooltip" and not f.CreateAnimationGroup then
         f.CreateAnimationGroup = function()
             local g = { SetLooping = function(self, how) self.looping = how end, Play = function(self) self.playing = true end, Stop = function(self) self.playing = false end }
-            g.CreateAnimation = function() return { SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end } end
+            g.CreateAnimation = function() return { SetScaleFrom = function() end, SetScaleTo = function() end, SetFromAlpha = function() end, SetToAlpha = function() end, SetDuration = function() end } end
             return g
         end
     end

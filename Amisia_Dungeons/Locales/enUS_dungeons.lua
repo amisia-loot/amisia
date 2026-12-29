@@ -204,7 +204,6 @@ L["nichts für dich"] = "nothing for you"
 L["Klick: seine Beute rechts. Rechtsklick: als getötet markieren oder nicht."] = "Click: its loot on the right. Right-click: mark it killed or not."
 
 -- RunTimes.lua, RunTimer.lua, the part Zeiten (F-166)
-L["Zeiten"] = "Times"
 L["Deine Lauf-Zeiten in dieser Instanz: der beste Lauf mit seinen Zwischenzeiten, die beste Zeit je Boss und die letzten Läufe."] = "Your run times in this instance: the best run with its splits, the best time per boss and the latest runs."
 L["Die Uhr läuft ab dem ersten Kampf nach dem Betreten und hält beim letzten Boss; draußen und ausgeloggt läuft sie weiter. Zwischenzeit: seit dem Start. Nicht beendete Läufe zählen nie als Bestzeit. /amisia zeiten zeigt das Fenster."] = "The clock starts with the first fight after entering and stops at the last boss; outside and logged out it keeps running. Split: since the start. Unfinished runs never count as a best time. /amisia times shows the window."
 L["Bester Lauf"] = "Best run"
@@ -581,7 +580,6 @@ L["Amisia kennt die Karte dieser Instanz noch nicht."] = "Amisia does not know t
 -- the journal's table (F-148, D-74)
 L["%d Dungeons"] = "%d dungeons"
 L["1 Dungeon"] = "1 dungeon"
-L["Aktionen"] = "Actions"
 L["Alle Instanzen."] = "All instances."
 L["Gebiet"] = "Territory"
 L["Keine Instanz passt zu Suche und Auswahl."] = "No instance matches the search and choice."
@@ -660,7 +658,6 @@ L["Der Name, unter dem \"Speichern\" die Route ablegt. Ein neuer Name benennt ei
 L["Speichert die Route unter dem Namen im Feld, für alle deine Charaktere."] = "Saves the route under the name in the field, for all your characters."
 L["Laden##Route"] = "Load"
 L["Gespeicherte Routen, die dieser Karte zuerst, und was dir deine Gruppe geschickt hat."] = "Saved routes, this map's first, and what your group sent you."
-L["Teilen"] = "Share"
 L["Schickt die Route an deine Gruppe. Wer Amisia hat, bekommt ein Angebot und sieht sie erst nach \"annehmen\"."] = "Sends the route to your group. Players with Amisia get an offer and see it only after accepting."
 L["Folgen, weiter zum nächsten Stopp, das Ziel als Punkt teilen, die gespeicherte Route löschen."] = "Follow, next stop, share the target as a point, delete the saved route."
 L["Angebot von %s: %s"] = "Offer from %s: %s"

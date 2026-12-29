@@ -5,6 +5,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(auras): boss timers follow the boss, and a display of what he is casting (F-397)
+
+    If BigWigs or DBM is running, a boss timer takes over its timer for the chosen ability, with your own place, look and sound. Without them the timer can recognise the ability by itself: by whether the cast has a target, is channelled, and how long it takes. After a fight the settings list what the boss cast and when, so you can see what to choose. The new display "Boss is casting" shows name, icon and time of the running cast of the boss, your target or your focus, if you like only those aimed at you. The game hides which spell it is from addons, so Amisia only shows it and never reads it; instant casts stay invisible.
+
+- feat(auras): groups, load conditions, more triggers, free texts and sharing (F-396)
+
+    The list now has groups that fold, a search, what is loaded and what is not, and an eye per aura that keeps its pattern on the screen. A group moves as one or lines its auras up in a row or column. The settings are in five parts: Trigger, Display, Text, Actions, Load. New triggers are trinkets and items from your bags, weapon enchantments, your focus and several spells in one aura. Time, stacks and name have their own size and place and can be dragged with the mouse, the last seconds can take another colour, icons can be wide, tinted or grey, bars can stand upright. Sounds play when a spell becomes active, ends or is ready again. Auras load by role, place and group. Share one aura, a group or all of them as a text to copy.
+
+- feat(auras): boss timers with warning, text and sound (F-395)
+
+    A new kind of aura counts down to a boss's ability from the start of the fight: choose the boss and the ability, enter the seconds to the first use and between two, and how early you want to be warned. It shows as an icon, a bar or your own text wherever you put it, for everyone or only tanks, healers or damage dealers, and plays one of the game's sounds if you like. "Test" plays it once without a boss. The timer goes by the clock from the start of the fight.
+
 ## [v2.176.0](https://github.com/amisia-loot/amisia/releases/tag/v2.176.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.175.3...v2.176.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

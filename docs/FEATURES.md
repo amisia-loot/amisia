@@ -116,6 +116,34 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
+### F-397 Boss-Fähigkeiten erkennen in Auras
+- Version: 2.177.0
+- Status: gebaut
+- Prüfung: Wenn BigWigs oder DBM im Raid einen Timer für die gewählte Fähigkeit zeigt, dann läuft dein Boss-Timer auf dieselbe Sekunde ab (bei Umbrinoth: BigWigs).
+- Prüfung: Wenn du "Zeiten" auf "nur eigene" und "Erkennen an" auf "mit Ziel" stellst und Umbrinoth im Ziel hast, dann beginnt die Uhr bei jedem Infernal Slash neu.
+- Prüfung: Wenn der Kampf vorbei ist, dann steht im Reiter "Auslöser" des Boss-Timers unter "Im letzten Kampf gewirkt", was der Boss gewirkt hat, mit Name, Dauer und Ziel.
+- Prüfung: Wenn du "Neue Aura" > "Boss wirkt gerade" anlegst und ein Boss etwas wirkt, dann siehst du Name, Symbol und Restzeit, und die Anzeige ist am Ende des Zaubers weg.
+- Prüfung: Wenn du bei dieser Anzeige "Auf wem" auf "Ziel" stellst und einen zaubernden Gegner anwählst, dann erscheint sein Zauber auch außerhalb von Bosskämpfen.
+- Notiz: Spec `docs/specs/2026-12-29-boss-erkennen.md`, DECISIONS D-305. Sofortzauber sieht kein Addon. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-396 Auras ausgebaut: Gruppen, Laden, mehr Auslöser, freie Texte, Teilen
+- Version: 2.177.0
+- Status: gebaut
+- Prüfung: Wenn du unter Auras "Neue Aura" > "Gruppe" anlegst, zwei Auren hineinlegst und die Anordnung auf "Reihe nach rechts" stellst, dann stehen sie nebeneinander, und Ziehen an einer bewegt beide. Im Reiter "Text" lässt sich bei "Verschieben" auch die Restzeit im Muster ziehen und bleibt dort.
+- Prüfung: Wenn du unter "Laden" bei "Wo" den Schlachtzug wählst, dann steht die Aura draußen unter "Nicht geladen" und erscheint im Raid von selbst.
+- Prüfung: Wenn du bei einem Stärkungszauber unter "Aktionen" einen "Ton am Ende" wählst, dann hörst du ihn, wenn der Zauber endet, auch im Kampf.
+- Prüfung: Wenn du eine Aura für ein Schmuckstück anlegst und es benutzt, dann verschwindet sie und kommt wieder, wenn es bereit ist. Eine Waffenverzauberung auf "wenn sie fehlt" verschwindet mit dem Auftragen des Gifts oder Öls.
+- Prüfung: Wenn du eine Gruppe über "Teilen" kopierst und auf einem anderen Charakter mit "Neue Aura" > "Einfügen ..." einfügst, dann hast du dort dieselben Auren in einer neuen Gruppe.
+- Notiz: Spec `docs/specs/2026-12-29-auras-ausbau.md`, DECISIONS D-304. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-395 Boss-Timer im Modul Auras
+- Version: 2.177.0
+- Status: gebaut
+- Prüfung: Wenn du unter Auras "Neue Aura" > "Boss-Timer" > Umbrinoth > Infernal Slash wählst, unter "Aktionen" einen Ton einstellst und "Testen" anklickst, dann erscheint nach einer Sekunde die Anzeige mit Countdown, der Ton kommt, und nach fünf Sekunden ist sie weg.
+- Prüfung: Wenn du unter "Anzeige" die Form auf "Text" stellst und unter "Text" bei "Eigener Text" etwas eintippst, dann steht dieser Text mit der Restzeit da und lässt sich mit "Verschieben" platzieren.
+- Prüfung: Wenn der Kampf gegen einen Boss beginnt, für den du einen Timer hast, dann erscheint die Anzeige so viele Sekunden vorher, wie du als Vorwarnung eingestellt hast, und verschwindet mit dem Kampfende, auch nach einem Wipe.
+- Notiz: Spec `docs/specs/2026-12-29-boss-timer.md`, DECISIONS D-303. Die Zeiten trägst du ein; wie sich die Uhr nach dem Boss oder einem Bossmod richtet, steht bei F-397.
+
 ### F-394 Gegenstandsstufe in der Beute der Bosse
 - Version: 2.176.0
 - Status: gebaut
@@ -130,7 +158,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du diesen Zauber vor und in einem Kampf wirkst, dann erscheint das Symbol mit Restzeit und verschwindet am Ende, ohne Fehlermeldung.
 - Prüfung: Wenn du bei der Aura "Zu sehen" auf "wenn er fehlt" stellst, dann siehst du das Symbol nur, solange der Zauber nicht auf dir ist, auch im Kampf.
 - Prüfung: Wenn du einen Schwächungszauber als Balken anlegst und im Kampf das Ziel wechselst, dann zeigt der Balken den Stand des neuen Ziels.
-- Prüfung: Wenn du "Verschieben" anklickst, ein Muster an eine andere Stelle ziehst und neu lädst, dann steht die Aura dort. Unter "Aussehen" und "Text" ändern Rahmen, Leuchten, Farbe, Schriftart und Schatten sie sofort; eine Abklingzeit auf "wenn bereit" verschwindet beim Wirken und kommt wieder.
+- Prüfung: Wenn du "Verschieben" anklickst, ein Muster an eine andere Stelle ziehst und neu lädst, dann steht die Aura dort. Unter "Anzeige" und "Text" ändern Rahmen, Leuchten, Farbe, Schriftart und Schatten sie sofort; eine Abklingzeit auf "wenn bereit" verschwindet beim Wirken und kommt wieder.
 - Notiz: Spec `docs/specs/2026-12-28-modul-auras.md`, DECISIONS D-300. Ab Werk aus. Neuer Ordner `Amisia_Auras`: auf dem PC einmal die Verknüpfung anlegen und WoW ganz neu starten. Bisher nur gegen einen nachgebauten Spielbaustein geprüft.
 
 ### F-392 Fähigkeiten der letzten vier Bosse in den Tiefengrabhügeln

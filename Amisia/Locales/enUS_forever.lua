@@ -702,5 +702,9 @@ L["Deine Spezialisierung braucht Dolche"] = "Your specialization needs daggers"
 L["Größe"] = "Size"
 L["Position"] = "Position"
 L["Kopieren"] = "Copy"
+L["Aktionen"] = "Actions"
+L["Teilen"] = "Share"
+L["Eingefügt"] = "Pasted"
+L["Zeiten"] = "Times"
 
 end)

@@ -3,23 +3,41 @@
   "npcs": {
     "259906": {
       "name": "Torment of the Sayaad (Ravus and Darlissa)",
-      "spells": [1292375],
+      "spells": [
+        1292375
+      ],
       "src": "client 1.60.1.71619: the aura of Primal Attraction says 'Drawn towards Ravus.'"
     },
     "259911": {
       "name": "Del'lynar Songwood",
-      "spells": [1297966, 1295764, 1297898, 1295651, 1297904],
+      "spells": [
+        1297966,
+        1295764,
+        1297898,
+        1295651,
+        1297904
+      ],
       "src": "client 1.60.1.71619: each description names Del'lynar"
     },
     "259912": {
       "name": "Sonya Darkhallow",
-      "spells": [1292989, 1305053, 1292396],
+      "spells": [
+        1292989,
+        1305053,
+        1292396
+      ],
       "src": "client 1.60.1.71619: each description says 'The Warden ... her'; Sonya drops Warden's Resolve and the Signet of Darkhallow (LootReserve)"
     },
     "259913": {
       "name": "Umbrinoth",
-      "spells": [1296016, 1295704, 1295767, 1295984],
-      "src": "client 1.60.1.71619: Marks of the Legion and Nether Tear name Umbrinoth; Marks of the Legion marks for Doom and Chaos, which are Mark of Doom (its duration is read from 1295704) and Mark of Chaos"
+      "spells": [
+        1295687,
+        1296016,
+        1295704,
+        1295767,
+        1295984
+      ],
+      "src": "client 1.60.1.71619: Marks of the Legion and Nether Tear name Umbrinoth; Marks of the Legion marks for Doom and Chaos, which are Mark of Doom (its duration is read from 1295704) and Mark of Chaos; Infernal Slash: user, 2026-12-29"
     }
   }
 }

@@ -1,68 +1,111 @@
--- The page Auras (tab Auras, F-393, D-300): left every aura of the list (Gear/Auras.lua), the played character's first, the others'
--- faint below; right the fields of the chosen one, or the spells to choose from for a new one ("Neue Aura") or another spell.
--- While the page shows, the chosen aura stands on the screen as a pattern one can drag; "Verschieben" shows all of them.
--- Also /amisia auras [verschieben].
+-- The page Auras (tab Auras, F-393, F-396, D-300, D-304): on the left the list, groups that fold with their auras under them, first what is
+-- loaded, then the rest, with a search and an eye per row that keeps the aura's pattern on the screen; on the right the fields of the chosen
+-- aura or group (UI/AuraEdit.lua), or the spells, bosses and items to choose from. While the page shows, the chosen one stands on the screen
+-- as a pattern to drag; "Verschieben" shows all of them in front. Also /amisia auras [verschieben].
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
-local A, S = ns.Auras, ns.AuraShow
+local A, S, E = ns.Auras, ns.AuraShow, ns.AuraEdit
 local P = T.AURAS
+local KIND = E.KIND
 
-local KIND = { buff = L["Stärkungszauber"], debuff = L["Schwächungszauber"], cd = L["Abklingzeit"] }
-local UNIT = { player = L["auf dir"], pet = L["auf dem Begleiter"], target = L["auf dem Ziel"] }
-local SHOW = {
-    aura = { { "on", L["wenn er wirkt"] }, { "off", L["wenn er fehlt"] }, { "always", L["immer"] } },
-    cd = { { "on", L["wenn bereit"] }, { "off", L["während der Abklingzeit"] }, { "always", L["immer"] } },
-}
-local LOOK = { { "icon", L["Symbol"] }, { "bar", L["Balken"] } }
-local FIGHT = { { "always", L["immer"] }, { "in", L["nur im Kampf"] }, { "out", L["nur außerhalb"] } }
-local FROM = { now = L["wirkt gerade"], book = L["Zauberbuch"], class = L["Klassenzauber"], id = L["Zauber-ID"] }
+local UNIT = { player = L["auf dir"], pet = L["auf dem Begleiter"], target = L["auf dem Ziel"], focus = L["auf dem Fokus"] }
+local FROM = { now = L["wirkt gerade"], book = L["Zauberbuch"], class = L["Klassenzauber"], id = L["Nummer"], boss = L["des Bosses"], own = L["eigener Text"],
+    worn = L["angelegt"], bag = L["Tasche"] }
 
 local page
-local picker   -- the client's colour picker was opened for an aura
-local sel    -- the id of the chosen aura
-local pick   -- { kind, unit, id = the aura that gets another spell, text } while a spell is chosen
+local sel, selGroup    -- the id of the chosen aura or group
+local pick   -- while something is chosen on the right: { kind, unit, id = the aura that gets it, how = "more", group, text, boss = the encounter }
+local search = ""
 
 local function onPage() return page ~= nil and page:IsVisible() end
 
+local function commit()
+    if not page then return end
+    E.Commit(page.edit)
+    E.Commit(page.group)
+end
 local function choose(id)
-    sel, pick = id, nil
+    commit()
+    sel, selGroup, pick = id, nil, nil
+    ns.Refresh()
+end
+local function chooseGroup(id)
+    commit()
+    sel, selGroup, pick = nil, id, nil
     ns.Refresh()
 end
 
-local function startPick(kind, unit, id)
-    pick = { kind = kind, unit = unit, id = id, text = "" }
+local function startPick(kind, unit, id, how, group)
+    commit()
+    pick = { kind = kind, unit = unit, id = id, how = how, group = group, text = "" }
     if page then page.pick.search:SetText("") end
     ns.Refresh()
 end
 
-local function picked(spell)
+local function picked(value)
     local p = pick
     if not p then return end
+    if p.kind == "boss" and not p.boss then
+        -- the boss first, then its ability
+        p.boss, p.text = value, ""
+        page.pick.search:SetText("")
+        return ns.Refresh()
+    end
     pick = nil
-    if p.id then
-        A.Set(p.id, "spell", spell)
+    local key = p.kind == "item" and "item" or "spell"
+    if p.id and p.how == "more" then
+        local a = A.Get(p.id)
+        local more = {}
+        for _, id in ipairs(a and a.more or {}) do more[#more + 1] = id end
+        more[#more + 1] = value
+        A.Set(p.id, "more", more)
+        sel = p.id
+    elseif p.id then
+        if p.boss then A.Set(p.id, "boss", p.boss) end
+        A.Set(p.id, key, value)
         sel = p.id
     else
-        local a, why = A.Add(p.kind, spell, { unit = p.unit })
-        if a then sel = a.id elseif why then ns.msg(why) end
+        local a, why = A.Add(p.kind, key == "spell" and value or 0, { unit = p.unit, boss = p.boss, item = key == "item" and value or nil, group = p.group })
+        if a then sel, selGroup = a.id, nil elseif why then ns.msg(why) end
     end
     ns.Refresh()
 end
 
-local function newMenu(owner)
-    W.Menu(owner, {
-        { L["Stärkungszauber"], function() startPick("buff", "player") end,
-            tip = L["Ein Zauber, der auf dir, deinem Begleiter oder einem freundlichen Ziel wirkt."] },
-        { L["Schwächungszauber auf dem Ziel"], function() startPick("debuff", "target") end,
-            tip = L["Ein Zauber auf einem feindlichen Ziel. Schwächungszauber auf dir selbst lassen sich nicht einzeln anzeigen, das erlaubt das Spiel Addons nicht."] },
-        { L["Abklingzeit"], function() startPick("cd", "player") end,
+local function newMenu(owner, group)
+    local list = {
+        { L["Stärkungszauber"], function() startPick("buff", "player", nil, nil, group) end,
+            tip = L["Ein Zauber, der auf dir, deinem Begleiter, einem freundlichen Ziel oder Fokus wirkt."] },
+        { L["Schwächungszauber"], function() startPick("debuff", "target", nil, nil, group) end,
+            tip = L["Ein Zauber auf einem feindlichen Ziel oder Fokus. Schwächungszauber auf dir selbst lassen sich nicht einzeln anzeigen, das erlaubt das Spiel Addons nicht."] },
+        { L["Abklingzeit"], function() startPick("cd", "player", nil, nil, group) end,
             tip = L["Ein Zauber aus deinem Zauberbuch: ob er bereit ist und wie lange er noch braucht."] },
-    })
+        { L["Gegenstand"], function() startPick("item", "player", nil, nil, group) end,
+            tip = L["Ein Schmuckstück oder etwas aus den Taschen: ob es bereit ist und wie viele du hast."] },
+        { L["Waffenverzauberung"], function()
+            local a, why = A.Add("weapon", 0, { show = "off", group = group })
+            if a then choose(a.id) elseif why then ns.msg(why) end
+        end, tip = L["Gift, Öl oder Schamanenwaffe: ob die Waffe gerade verzaubert ist."] },
+        { L["Boss-Timer"], function() startPick("boss", "player", nil, nil, group) end,
+            tip = L["Zählt ab Kampfbeginn herunter, wann ein Boss seine Fähigkeit einsetzt, als Symbol, Balken oder Text und auf Wunsch mit Ton."] },
+        { L["Boss wirkt gerade"], function()
+            local a, why = A.Add("cast", 0, { look = "bar", size = 26, width = 240, group = group })
+            if a then choose(a.id) elseif why then ns.msg(why) end
+        end, tip = L["Der laufende Zauber des Bosses, deines Ziels oder deines Fokus: Name, Symbol und Restzeit, auf Wunsch mit Ton."] },
+    }
+    if not group then
+        list[#list + 1] = { L["Gruppe"], function()
+            local g, why = A.AddGroup(L["Neue Gruppe"])
+            if g then chooseGroup(g.id) elseif why then ns.msg(why) end
+        end, tip = L["Fasst Auren zusammen: gemeinsam verschieben, als Reihe anordnen, an- und ausschalten."] }
+        list[#list + 1] = { L["Einfügen ..."], function() E.Paste(chooseGroup) end, tip = L["Auren aus einem geteilten Text."] }
+        list[#list + 1] = { L["Alle teilen ..."], function() E.Share("all") end, tip = L["Alle Auren und Gruppen als Text zum Kopieren."] }
+    end
+    W.Menu(owner, list)
 end
 
--- What an aura does, in one line.
+-- What an aura does, in one line; for one that is not loaded, why.
 local function lineOf(a)
     if not A.Mine(a) then
         local owner = a.owner or "?"
@@ -70,257 +113,164 @@ local function lineOf(a)
         if a.who == "class" then owner = type(names) == "table" and names[owner] or owner end
         return L["für %s"]:format(owner)
     end
-    local parts = { KIND[a.kind] }
-    if a.kind ~= "cd" then parts[2] = UNIT[a.unit] end
-    for _, x in ipairs(SHOW[a.kind == "cd" and "cd" or "aura"]) do
-        if x[1] == a.show then parts[#parts + 1] = x[2] end
+    if a.off then return L["ausgeschaltet"] end
+    if a.kind == "boss" then
+        local b = A.Boss(a.boss)
+        if a.src == "mods" then return L["%s, nach dem Bossmod"]:format(b and b.name or KIND.boss) end
+        if a.every == 0 then return L["%s, nach %d s"]:format(b and b.name or KIND.boss, a.first) end
+        return L["%s, alle %d s"]:format(b and b.name or KIND.boss, a.every)
     end
-    if a.off then parts = { L["ausgeschaltet"], parts[1] } end
+    local parts = { KIND[a.kind] }
+    if a.kind == "cast" then return parts[1] end
+    if a.kind == "buff" or a.kind == "debuff" then parts[2] = UNIT[a.unit] end
+    for _, x in ipairs(E.ShowOf(a)) do if x[1] == a.show then parts[#parts + 1] = x[2] end end
     return table.concat(parts, ", ")
 end
 
+local function hits(a) return search == "" or ns.Fold(A.Title(a)):find(search, 1, true) ~= nil end
+
+-- The rows: { head = text } a heading, { g = group, n = how many } , { a = aura, deep = in a group }.
 local function rows()
-    local mine, other = {}, {}
-    for _, a in ipairs(A.List()) do
-        local t = A.Mine(a) and mine or other
-        t[#t + 1] = a
+    local on, off, nOn, nOff = {}, {}, 0, 0
+    for _, a in ipairs(A.List()) do if A.Loaded(a) then nOn = nOn + 1 else nOff = nOff + 1 end end
+    for _, g in ipairs(A.Groups()) do
+        local members, loaded, found = A.Members(g.id), false, {}
+        local byName = search ~= "" and ns.Fold(g.name):find(search, 1, true) ~= nil
+        for _, a in ipairs(members) do
+            loaded = loaded or A.Loaded(a)
+            if byName or hits(a) then found[#found + 1] = a end
+        end
+        if search == "" or byName or #found > 0 then
+            local t = (loaded or #members == 0 and not g.off) and on or off
+            t[#t + 1] = { g = g, n = #members }
+            if not g.shut or search ~= "" then for _, a in ipairs(found) do t[#t + 1] = { a = a, deep = true } end end
+        end
     end
-    local n = #mine
-    for _, a in ipairs(other) do mine[#mine + 1] = a end
-    return mine, n
+    for _, a in ipairs(A.List()) do
+        if not a.group and hits(a) then
+            local t = A.Loaded(a) and on or off
+            t[#t + 1] = { a = a }
+        end
+    end
+    local out = {}
+    if #on > 0 then
+        out[1] = { head = L["Geladen (%d)"]:format(nOn) }
+        for _, x in ipairs(on) do out[#out + 1] = x end
+    end
+    if #off > 0 then
+        out[#out + 1] = { head = L["Nicht geladen (%d)"]:format(nOff) }
+        for _, x in ipairs(off) do out[#out + 1] = x end
+    end
+    return out
 end
+
+local function rowMenu(r, x)
+    if x.g then
+        local id = x.g.id
+        return W.Menu(r, {
+            { x.g.name, head = true },
+            { x.g.off and L["Einschalten"] or L["Ausschalten"], function() A.SetGroup(id, "off", not x.g.off) end },
+            { L["Neue Aura hier"], function() newMenu(r, id) end },
+            { L["Nach oben"], function() A.Shift(id, -1, true) end },
+            { L["Nach unten"], function() A.Shift(id, 1, true) end },
+            { L["Kopieren"], function()
+                local g, why = A.CopyGroup(id)
+                if g then chooseGroup(g.id) elseif why then ns.msg(why) end
+            end },
+            { L["Teilen"], function() E.Share("group", id) end },
+            { L["Mit Auren löschen"], function() E.RemoveGroup(id, chooseGroup) end },
+        })
+    end
+    local a = x.a
+    local list = {
+        { A.Title(a), head = true },
+        { a.off and L["Einschalten"] or L["Ausschalten"], function() A.Set(a.id, "off", not a.off) end },
+        { L["Nach oben"], function() A.Shift(a.id, -1) end },
+        { L["Nach unten"], function() A.Shift(a.id, 1) end },
+    }
+    for _, g in ipairs(A.Groups()) do
+        if g.id ~= a.group then list[#list + 1] = { L["In Gruppe: %s"]:format(g.name), function() A.Set(a.id, "group", g.id) end } end
+    end
+    if a.group then list[#list + 1] = { L["Aus der Gruppe nehmen"], function() A.Set(a.id, "group", nil) end } end
+    list[#list + 1] = { L["Kopieren"], function()
+        local c, why = A.Copy(a.id)
+        if c then choose(c.id) elseif why then ns.msg(why) end
+    end }
+    list[#list + 1] = { L["Teilen"], function() E.Share("aura", a.id) end }
+    list[#list + 1] = { L["Löschen"], function() E.Remove(a.id, choose) end }
+    return W.Menu(r, list)
+end
+
+local LIST_W = T.LAYOUT.SPLIT_LIST_W - T.SCROLL_ROOM
 
 local function buildRow(r)
     r.icon = r:CreateTexture(nil, "ARTWORK")
     r.icon:SetSize(P.ICON, P.ICON)
-    r.icon:SetPoint("LEFT", P.ICON_X, 0)
-    r.icon:SetTexCoord(P.CROP, 1 - P.CROP, P.CROP, 1 - P.CROP)
-    local w = T.LAYOUT.SPLIT_LIST_W - T.SCROLL_ROOM - P.TEXT_X
-    r.name = W.Text(r, T.FONT.body, w)
-    r.name:SetPoint("LEFT", P.TEXT_X, P.LINE1_Y)
-    r.sub = W.Text(r, T.FONT.hint, w)
-    r.sub:SetPoint("LEFT", P.TEXT_X, P.LINE2_Y)
+    r.fold = CreateFrame("Button", nil, r)
+    r.fold:SetSize(P.FOLD, P.FOLD)
+    r.fold:SetPoint("LEFT", P.ICON_X, 0)
+    r.fold.tex = r.fold:CreateTexture(nil, "ARTWORK")
+    r.fold.tex:SetAllPoints()
+    r.fold:SetScript("OnClick", function() if r.item and r.item.g then A.SetGroup(r.item.g.id, "shut", not r.item.g.shut) end end)
+    r.head = W.Text(r, T.FONT.title, LIST_W - 12)
+    r.head:SetPoint("LEFT", 6, 0)
+    r.name = W.Text(r, T.FONT.body)
+    r.sub = W.Text(r, T.FONT.hint)
+    r.eye = W.IconButton(r, P.EYE, { file = P.EYE_ICON }, function()
+        local a = r.item and r.item.a
+        if not a then return end
+        if S.Locked() then return ns.msg(L["Im Kampf lassen sich Auren nicht verschieben."]) end
+        S.Eye(a.id, not S.HasEye(a.id))
+        ns.Refresh()
+    end)
+    r.eye:SetPoint("RIGHT", -6, 0)
+    W.Tooltip(r.eye, L["Muster zeigen"], L["Lässt das Muster dieser Aura auf dem Bildschirm stehen, auch wenn du eine andere wählst."])
     r.sel = W.SelectBar(r)
-    r:SetScript("OnClick", function(self) if self.item then choose(self.item.id) end end)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(self, button)
+        local x = self.item
+        if not x or x.head then return end
+        if button == "RightButton" then return rowMenu(self, x) end
+        if x.g then chooseGroup(x.g.id) else choose(x.a.id) end
+    end)
 end
 
-local function fillRow(r, a)
-    r.icon:SetTexture(A.IconOf(a.spell))
-    local dim = a.off or not A.Mine(a)
-    if r.icon.SetDesaturated then r.icon:SetDesaturated(dim and true or false) end
-    r.name:SetText(A.NameOf(a.spell))
-    r.sub:SetText(lineOf(a))
+local function fillRow(r, x)
+    local g, a = x.g, x.a
+    r.head:SetShown(x.head ~= nil)
+    r.head:SetText(x.head or "")
+    r.fold:SetShown(g ~= nil)
+    for _, f in ipairs({ r.icon, r.name, r.sub }) do f:SetShown(x.head == nil) end
+    r.eye:SetShown(a ~= nil and A.Mine(a))
+    r.sel:SetShown(not pick and (a ~= nil and a.id == sel or g ~= nil and g.id == selGroup) or false)
+    if x.head then return end
+    local left = g and P.ICON_X + P.FOLD + 4 or P.ICON_X + (x.deep and P.INDENT or 0)
+    r.icon:ClearAllPoints()
+    r.icon:SetPoint("LEFT", left, 0)
+    local w = LIST_W - left - P.ICON - 8 - P.EYE - 12
+    for fs, y in pairs({ [r.name] = P.LINE1_Y, [r.sub] = P.LINE2_Y }) do
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", left + P.ICON + 7, y)
+        fs:SetWidth(w)
+    end
+    local dim
+    if g then
+        dim = g.off == true
+        r.fold.tex:SetTexture(g.shut and P.PLUS or P.MINUS)
+        r.icon:SetTexture(P.GROUP_ICON)
+        r.icon:SetTexCoord(0, 1, 0, 1)
+        r.name:SetText(g.name)
+        r.sub:SetText(g.off and L["ausgeschaltet"] or x.n == 1 and L["1 Aura"] or L["%d Auren"]:format(x.n))
+    else
+        dim = not A.Loaded(a)
+        r.icon:SetTexture(A.Icon(a))
+        r.icon:SetTexCoord(P.CROP, 1 - P.CROP, P.CROP, 1 - P.CROP)
+        r.name:SetText(A.Title(a))
+        r.sub:SetText(lineOf(a))
+        r.eye:SetAlpha(S.HasEye(a.id) and 1 or 0.35)
+    end
+    if r.icon.SetDesaturated then r.icon:SetDesaturated(dim) end
     r.name:SetAlpha(dim and 0.6 or 1)
-    r.sel:SetShown(a.id == sel and not pick)
-end
-
-local function set(key)
-    return function(v) if sel then A.Set(sel, key, v) end end
-end
-local function look(key)
-    return function(v) if sel then A.SetLook(sel, key, v) end end
-end
-
-local function removeAura()
-    local a = sel and A.Get(sel)
-    if not a then return end
-    W.Confirm(L["Aura löschen"], L["Die Aura \"%s\" löschen?"]:format(A.NameOf(a.spell)), L["Löschen"], function()
-        A.Remove(a.id)
-        choose(nil)
-    end)
-end
-
--- A small field in a colour that opens the client's colour picker; fn(six hex digits) with every change, the old colour on cancel.
-local function swatch(parent, fn)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(P.SWATCH, P.SWATCH)
-    b.tex = W.Flat(b, 1, 1, 1, 1, "ARTWORK")
-    W.Border(b, unpack(P.EDGE))
-    -- raw: the saved colour (false: the kind's own), hex: the one it looks like
-    function b:SetValue(raw, hex)
-        self.raw, self.hex = raw, raw or hex
-        self.tex:SetColorTexture(S.Color(self.hex))
-    end
-    b:SetScript("OnClick", function(self)
-        local F = _G.ColorPickerFrame
-        if not (F and F.SetupColorPickerAndShow) then return end
-        local before, id, last = self.raw, sel, self.hex
-        local r, g, bl = S.Color(self.hex)
-        local function give(hex)
-            if sel ~= id or hex == last then return end
-            last = hex
-            fn(hex)
-        end
-        F:SetupColorPickerAndShow({ r = r, g = g, b = bl, hasOpacity = false,
-            swatchFunc = function()
-                local x, y, z = F:GetColorRGB()
-                give(("%02x%02x%02x"):format(math.floor(x * 255 + 0.5), math.floor(y * 255 + 0.5), math.floor(z * 255 + 0.5)))
-            end,
-            cancelFunc = function() if last ~= self.first then give(before) end end })
-        self.first = last
-        picker = true
-        W.LiftDialog(F)
-    end)
-    W.Tooltip(b, L["Farbe"], L["Klicken öffnet die Farbwahl des Spiels."])
-    return b
-end
-
-local TABS = { { "main", L["Allgemein"] }, { "look", L["Aussehen"] }, { "text", L["Text"] } }
-local tab = "main"   -- the part of the fields that shows
-
--- The fields: { key, part, label, kind, ... }. kind "choice" (values), "toggle", "number" (step), "place"; look = true: one of A.STYLE;
--- color = the key of a colour beside it; when(a, bar) = shown for that aura.
-local function isBar(_, bar) return bar end
-local function noBar(_, bar) return not bar end
-local FIELDS = {
-    { "on", "main", L["Eingeschaltet"], "toggle" },
-    { "show", "main", L["Zu sehen"], "choice" },
-    { "unit", "main", L["Auf wem"], "choice", values = { { "player", L["ich"] }, { "pet", L["Begleiter"] }, { "target", L["Ziel"] } },
-        when = function(a) return a.kind == "buff" end,
-        tip = L["Auf dem Ziel zählen nur Freunde: Stärkungszauber eines Gegners darf ein Addon nicht einzeln anzeigen."] },
-    { "mine", "main", L["Nur eigene"], "toggle", when = function(a) return a.kind ~= "cd" end, tip = L["Zählt nur, was du selbst gewirkt hast."] },
-    { "fight", "main", L["Wann"], "choice", values = FIGHT },
-    { "who", "main", L["Für wen"], "choice", values = { { "me", L["diesen Charakter"] }, { "class", L["diese Klasse"] }, { "all", L["alle Charaktere"] } } },
-    { "x", "main", L["Position"], "place", tip = L["Waagerecht von der Bildschirmmitte, nach rechts mehr. Mit Umschalt in Zehnerschritten."] },
-    { "look", "look", L["Form"], "choice", values = LOOK, when = function(a) return a.kind == "cd" or a.show ~= "off" end },
-    { "size", "look", L["Größe"], "number", lim = A.LIM.size },
-    { "width", "look", L["Breite"], "number", lim = A.LIM.width, when = isBar },
-    { "alpha", "look", L["Deckkraft"], "number", look = true },
-    { "faint", "look", L["Blass, wenn weg"], "number", look = true, when = function(a) return a.kind ~= "cd" and a.show == "always" end,
-        tip = L["So deutlich steht das Symbol da, solange der Zauber nicht wirkt, in Prozent."] },
-    { "zoom", "look", L["Zuschnitt"], "number", look = true, tip = L["Schneidet den Rand des Symbols weg, in Prozent."] },
-    { "swipe", "look", L["Ablaufuhr"], "toggle", look = true, when = noBar },
-    { "border", "look", L["Rahmen"], "number", look = true, color = "borderColor" },
-    { "glow", "look", L["Leuchten"], "choice", look = true, color = "glowColor",
-        values = { { "none", L["keins"] }, { "still", L["ruhig"] }, { "pulse", L["pulsierend"] } } },
-    { "barTex", "look", L["Balken"], "choice", look = true, color = "barColor", when = isBar,
-        values = { { "classic", L["klassisch"] }, { "flat", L["glatt"] }, { "smooth", L["glänzend"] }, { "relief", L["erhaben"] } } },
-    { "barBack", "look", L["Hintergrund"], "number", look = true, when = isBar, tip = L["Wie dunkel der leere Teil des Balkens ist, in Prozent."] },
-    { "barIcon", "look", L["Symbol"], "choice", look = true, when = isBar, values = { { "left", L["links"] }, { "right", L["rechts"] }, { "none", L["keins"] } } },
-    { "barTurn", "look", L["Andere Richtung"], "toggle", look = true, when = isBar, tip = L["Der Balken läuft nach rechts leer statt nach links."] },
-    { "time", "text", L["Restzeit"], "toggle", look = true },
-    { "timeAt", "text", L["Ort der Zeit"], "choice", look = true, when = noBar, values = { { "center", L["in der Mitte"] }, { "top", L["oben"] },
-        { "bottom", L["unten"] }, { "above", L["über dem Symbol"] }, { "below", L["unter dem Symbol"] } } },
-    { "count", "text", L["Stapel"], "toggle", look = true, when = function(a) return a.kind ~= "cd" end },
-    { "name", "text", L["Name"], "toggle", look = true, when = isBar },
-    { "font", "text", L["Schriftart"], "choice", look = true, color = "textColor",
-        values = { { "friz", "Friz Quadrata" }, { "arial", "Arial Narrow" }, { "skurri", "Skurri" }, { "morpheus", "Morpheus" } } },
-    { "text", "text", L["Schriftgröße"], "number", look = true, tip = L["In Prozent der Größe, die zu Symbol oder Balken passt."] },
-    { "outline", "text", L["Umriss"], "choice", look = true, values = { { "none", L["Keiner"] }, { "thin", L["Dünn"] }, { "thick", L["Dick"] } } },
-    { "shadow", "text", L["Schatten"], "choice", look = true, values = { { "none", L["Keiner"] }, { "soft", L["fein"] }, { "strong", L["kräftig"] } } },
-}
-
-local function control(e, x)
-    local key, kind = x[1], x[4]
-    local give = x.look and look(key) or set(key)
-    local w = x.color and P.FIELD_W - P.SWATCH_ROOM or P.FIELD_W
-    if kind == "toggle" then
-        return W.Toggle(e, key == "on" and function(v) set("off")(not v) end or give)
-    elseif kind == "choice" then
-        local c = W.Choice(e, w, give)
-        c:SetValues(x.values or SHOW.aura)
-        return c
-    elseif kind == "place" then
-        local c = W.Stepper(e, P.PLACE_W, give)
-        c:Configure(-A.LIM.place, A.LIM.place, 1)
-        return c
-    end
-    local lim = x.lim or A.STYLE[key][2]
-    local c = W.NumberStepper(e, w, give)
-    c:Configure(lim[1], lim[2], 1)
-    return c
-end
-
-local function buildEdit(f)
-    local e = W.Inset(f)
-    e.layoutRole = "detail"
-    e.icon = e:CreateTexture(nil, "ARTWORK")
-    e.icon:SetSize(P.HEAD_ICON, P.HEAD_ICON)
-    e.icon:SetPoint("TOPLEFT", P.INSET_PAD, -P.INSET_PAD)
-    e.icon:SetTexCoord(P.CROP, 1 - P.CROP, P.CROP, 1 - P.CROP)
-    local w = T.PAGE_W - P.INSET_X - 2 * P.INSET_PAD - P.HEAD_ICON - 8
-    e.title = W.Text(e, T.FONT.title, w)
-    e.title:SetPoint("TOPLEFT", e.icon, "TOPRIGHT", 8, 0)
-    e.kind = W.Text(e, T.FONT.hint, w)
-    e.kind:SetPoint("BOTTOMLEFT", e.icon, "BOTTOMRIGHT", 8, 0)
-    e.tabs = {}
-    local row = {}
-    for i, x in ipairs(TABS) do
-        local b = W.Tab(e, x[2], function()
-            tab = x[1]
-            ns.Refresh()
-        end)
-        W.FitChip(b)
-        e.tabs[x[1]], row[i] = b, b
-    end
-    W.Row(e, row, T.TAB_GAP, P.INSET_PAD, -P.TABS_Y)
-    e.fields, e.labels, e.colors = {}, {}, {}
-    for _, x in ipairs(FIELDS) do
-        local key = x[1]
-        local label = W.Text(e, T.FONT.text, P.LABEL_W - 4)
-        label:SetText(x[3])
-        local c = control(e, x)
-        if x.tip then W.Tooltip(c, x[3], x.tip) end
-        e.labels[key], e.fields[key] = label, c
-        if x.color then e.colors[key] = swatch(e, look(x.color)) end
-    end
-    e.y = W.Stepper(e, P.PLACE_W, set("y"))
-    e.y:Configure(-A.LIM.place, A.LIM.place, 1)
-    W.Tooltip(e.y, L["Position"], L["Senkrecht von der Bildschirmmitte, nach oben mehr. Mit Umschalt in Zehnerschritten."])
-    e.spell = W.Link(e, L["Anderer Zauber"], function()
-        local a = sel and A.Get(sel)
-        if a then startPick(a.kind, a.unit, a.id) end
-    end)
-    e.copy = W.Link(e, L["Kopieren"], function()
-        local a, why = A.Copy(sel)
-        if a then choose(a.id) elseif why then ns.msg(why) end
-    end)
-    e.remove = W.Link(e, L["Löschen"], removeAura)
-    W.Row(e, { e.spell, e.copy, e.remove }, T.TAB_GAP, P.INSET_PAD, P.INSET_PAD, { point = "BOTTOMLEFT" })
-    e.forAll = W.Link(e, L["Aussehen für alle übernehmen"], function()
-        local n = A.LookForAll(sel)
-        ns.msg(n == 1 and L["1 Aura sieht jetzt auch so aus."] or L["%d Auren sehen jetzt auch so aus."]:format(n))
-    end)
-    W.Tooltip(e.forAll, L["Aussehen für alle übernehmen"], L["Gibt Farben, Rahmen, Leuchten und Schrift dieser Aura allen anderen dieses Charakters. Form, Größe und Platz bleiben."])
-    W.Row(e, { e.forAll }, T.TAB_GAP, P.INSET_PAD, P.INSET_PAD + T.CHIP_H, { point = "BOTTOMLEFT" })
-    return e
-end
-
-local function fillEdit(e, a)
-    local bar = S.Look(a) == "bar"
-    e.icon:SetTexture(A.IconOf(a.spell))
-    e.title:SetText(A.NameOf(a.spell))
-    e.kind:SetText(KIND[a.kind])
-    for key, b in pairs(e.tabs) do b:SetOn(key == tab) end
-    e.forAll:SetShown(tab ~= "main")
-    e.fields.show:SetValues(a.kind == "cd" and SHOW.cd or SHOW.aura)
-    e.y:SetValue(a.y)
-    local y = -P.FIELDS_Y
-    for _, x in ipairs(FIELDS) do
-        local key, c, s = x[1], e.fields[x[1]], e.colors[x[1]]
-        local on = x[2] == tab and (not x.when or x.when(a, bar))
-        e.labels[key]:SetShown(on)
-        c:SetShown(on)
-        if s then s:SetShown(on) end
-        if on then
-            local v
-            if key == "on" then v = not a.off elseif x.look then v = A.Look(a, key) else v = a[key] end
-            if x[4] == "toggle" then c:SetChecked(v == true) else c:SetValue(v) end
-            e.labels[key]:ClearAllPoints()
-            e.labels[key]:SetPoint("LEFT", e, "TOPLEFT", P.INSET_PAD, y - P.FIELD_ROW / 2)
-            c:ClearAllPoints()
-            c:SetPoint("LEFT", e, "TOPLEFT", P.INSET_PAD + P.LABEL_W, y - P.FIELD_ROW / 2)
-            if s then
-                s:SetValue(A.Look(a, x.color), P.COLOR[a.kind])
-                s:ClearAllPoints()
-                s:SetPoint("LEFT", c, "RIGHT", P.SWATCH_ROOM - P.SWATCH, 0)
-            end
-            y = y - P.FIELD_ROW
-        end
-    end
-    e.y:SetShown(tab == "main")
-    e.y:ClearAllPoints()
-    e.y:SetPoint("LEFT", e.fields.x, "RIGHT", T.LAYOUT.ITEM_GAP, 0)
 end
 
 local function buildPick(f)
@@ -329,7 +279,7 @@ local function buildPick(f)
     local w = T.PAGE_W - P.INSET_X - 2 * P.INSET_PAD
     e.title = W.Text(e, T.FONT.title, w)
     e.title:SetPoint("TOPLEFT", P.INSET_PAD, -P.INSET_PAD)
-    e.search = W.SearchBox(e, w, nil, L["Name oder Zauber-ID"])
+    e.search = W.SearchBox(e, w, nil, L["Name oder Nummer"])
     e.search:SetPoint("TOPLEFT", P.INSET_PAD, -(P.INSET_PAD + 20))
     e.search:HookScript("OnTextChanged", function(self)
         if not pick then return end
@@ -351,9 +301,10 @@ local function buildPick(f)
         r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
         r:SetScript("OnClick", function(self) if self.item then picked(self.item.id) end end)
     end, function(r, x)
-        r.icon:SetTexture(x.icon)
+        -- a boss has no icon, his place stands on the right
+        r.icon:SetTexture(x.icon or P.BOSS_ICON)
         r.name:SetText(x.name)
-        r.from:SetText(FROM[x.from])
+        r.from:SetText(x.place or FROM[x.from])
     end)
     e.list:SetPoint("TOPLEFT", P.INSET_PAD, -(P.INSET_PAD + 48))
     e.list:SetWidth(w - T.SCROLL_ROOM)
@@ -365,10 +316,14 @@ local function buildPick(f)
     end)
     W.Row(e, { e.cancel }, T.TAB_GAP, P.INSET_PAD, P.INSET_PAD, { point = "BOTTOMLEFT" })
     function e:Fill()
-        local found = A.Find(pick.kind, pick.unit, pick.text)
+        local found
+        if pick.kind == "item" then found = A.FindItems(pick.text)
+        elseif pick.kind ~= "boss" then found = A.Find(pick.kind, pick.unit, pick.text)
+        elseif pick.boss then found = A.FindAbilities(pick.boss, pick.text)
+        else found = A.FindBosses(pick.text) end
         self.list:SetItems(found)
         self.none:SetShown(#found == 0)
-        self.none:SetText(pick.text == "" and L["Tippe den Namen des Zaubers oder seine Nummer."] or L["Kein Zauber gefunden. Mit der Zauber-ID geht jeder."])
+        self.none:SetText(pick.text == "" and L["Tippe den Namen oder die Nummer."] or L["Nichts gefunden. Mit der Nummer geht jeder Zauber und jeder Gegenstand."])
     end
     return e
 end
@@ -384,61 +339,80 @@ local function build(parent)
         S.Move(not S.Moving())
     end)
     W.Tooltip(f.move, L["Verschieben"], L["Zeigt alle deine Auren als Muster, auch die gerade nicht sichtbaren. Zieh sie mit der Maus an ihren Platz; ein Rechtsklick auf ein Muster beendet das Verschieben."])
-    f.count = W.Text(f, T.FONT.hint)
+    f.search = W.SearchBox(f, P.SEARCH_W, nil, L["Aura suchen"])
+    f.search:HookScript("OnTextChanged", function(self)
+        local text = ns.Fold((self:GetText() or ""):match("^%s*(.-)%s*$"))
+        if text == search then return end
+        search = text
+        f.list:SetItems(rows())
+    end)
     f.note = f:Line(2)
-    f.list = f:List(P.ROWS, P.ROW_H, buildRow, fillRow, { width = T.LAYOUT.SPLIT_LIST_W - T.SCROLL_ROOM, fill = true })
-    f.empty = f:Empty(T.LAYOUT.SPLIT_LIST_W - T.SCROLL_ROOM)
-    f.edit, f.pick = buildEdit(f), buildPick(f)
-    for _, e in ipairs({ f.edit, f.pick }) do
+    f.list = f:List(P.ROWS, P.ROW_H, buildRow, fillRow, { width = LIST_W, fill = true })
+    f.empty = f:Empty(LIST_W)
+    local ctx = { sel = function() return sel end, choose = choose, pick = startPick, selGroup = function() return selGroup end, chooseGroup = chooseGroup, newMenu = newMenu }
+    f.edit, f.group, f.pick = E.Build(f, ctx), E.BuildGroup(f, ctx), buildPick(f)
+    for _, e in ipairs({ f.edit, f.group, f.pick }) do
         e:SetPoint("TOPLEFT", P.INSET_X, f.top)
         e:SetPoint("BOTTOMRIGHT", 0, 0)
     end
     f:SetScript("OnHide", function()
         S.Choose(nil)
-        if picker and _G.ColorPickerFrame then _G.ColorPickerFrame:Hide() end
-        picker = nil
+        E.Hidden()
     end)
     return f
 end
 
+local function noteText(can)
+    if not can then return "" end
+    if S.Waiting() then return T.ORANGE .. L["Das Spiel sperrt Auren gerade (Kampf): Änderungen gelten danach."] .. "|r" end
+    if S.Moving() then return L["Zieh die Muster an ihren Platz. Rechtsklick auf eines beendet das."] end
+    if pick or not sel and not selGroup then return "" end
+    return L["Was du wählst, steht als Muster auf dem Bildschirm. \"Verschieben\" holt alle Muster vor dieses Fenster."]
+end
+
 local function refresh(f)
     local can = S.Supported()
-    local list, mine = rows()
     if sel and not A.Get(sel) then sel = nil end
-    if not sel and not pick and list[1] and A.Mine(list[1]) then sel = list[1].id end
-    local a = sel and A.Get(sel)
+    if selGroup and not A.Group(selGroup) then selGroup = nil end
+    if not sel and not selGroup and not pick then
+        for _, a in ipairs(A.List()) do if A.Mine(a) then sel = a.id break end end
+    end
+    local a, g = sel and A.Get(sel), selGroup and A.Group(selGroup)
     f.new:SetEnabled(can)
     f.move:SetOn(S.Moving())
-    f.count:SetText(mine == 1 and L["1 Aura"] or L["%d Auren"]:format(mine))
-    f:Place(1, { f.new, f.move }, { f.count })
-    f.note:SetText(not can and "" or S.Waiting() and (T.ORANGE .. L["Das Spiel sperrt Auren gerade (Kampf): Änderungen gelten danach."] .. "|r")
-        or S.Moving() and L["Zieh die Muster an ihren Platz. Rechtsklick auf eines beendet das."]
-        or not pick and a and L["Die gewählte Aura steht als Muster auf dem Bildschirm. \"Verschieben\" holt alle Muster vor dieses Fenster."] or "")
-    f.list:SetItems(list)
-    f.empty:SetShown(#list == 0)
+    f:Place(1, { f.new, f.move }, { f.search })
+    f.note:SetText(noteText(can))
+    f.list:SetItems(rows())
+    f.empty:SetShown(#A.List() == 0 and #A.Groups() == 0)
     if can then
         f.empty:Set(L["Noch keine Auren"], L["Mit \"Neue Aura\" legst du ein Symbol oder einen Balken für einen Zauber an."])
     else
         f.empty:Set(L["Hier nicht möglich"], L["Diesem Spielclient fehlen die Bausteine, mit denen das Spiel Auren im Kampf anzeigt."])
     end
     f.edit:SetShown(not pick and a ~= nil)
+    f.group:SetShown(not pick and g ~= nil)
     f.pick:SetShown(pick ~= nil)
     if pick then
-        f.pick.title:SetText(L["%s wählen"]:format(KIND[pick.kind]))
+        local b = pick.boss and A.Boss(pick.boss)
+        f.pick.title:SetText(b and L["%s: Fähigkeit wählen"]:format(b.name) or pick.kind == "boss" and L["Boss wählen"] or L["%s wählen"]:format(KIND[pick.kind]))
         f.pick:Fill()
     elseif a then
-        fillEdit(f.edit, a)
+        E.Fill(f.edit, a)
+    elseif g then
+        E.FillGroup(f.group, g)
     end
-    S.Choose(not pick and a and A.Mine(a) and a.id or nil)
+    S.Choose(not pick and a and A.Mine(a) and a.id or nil, not pick and g and g.id or nil, E.Tab() == "text")
 end
 
 ns.RegisterPanel{ key = "auras", label = "Auras", sub = L["Eigene Symbole und Balken für Zauber, dort wo du sie haben willst."],
     icon = "Interface\\Icons\\Spell_Holy_MagicalSentry", order = 90, group = "auras", forever = true, create = build, refresh = refresh }
 
-for _, name in ipairs({ "AURAS_CHANGED", "AURAS_MOVING", "AURAS_FREE" }) do
+for _, name in ipairs({ "AURAS_CHANGED", "AURAS_MOVING", "AURAS_FREE", "AURAS_PLACE" }) do
     ns.Listen(name, function() if onPage() then ns.Refresh() end end)
 end
 ns.Listen("AURAS_BOOK", function() if onPage() and pick then ns.Refresh() end end)
+-- a click on a pattern chooses it
+ns.Listen("AURAS_PICKED", function(id) if onPage() then choose(id) end end)
 
 ns.RegisterSlash("auras", { aliases = { "aura", "auren" }, args = L["[verschieben]"], forever = true,
     desc = L["eigene Anzeigen für Zauber; verschieben: ihre Plätze ändern"], run = function(rest)

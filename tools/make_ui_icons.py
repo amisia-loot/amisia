@@ -56,7 +56,7 @@ ICONS = {
     'characters': 'circle-user-round', 'charitems': 'backpack', 'charlocks': 'calendar-clock',
     'characcounts': 'link',
     # Auras (F-393)
-    'auras': 'sun',
+    'auras': 'sun', 'aura_eye': 'eye',
     'mark_lock': 'lock', 'mark_ready': 'hourglass', 'mark_mail': 'mail',
     'settings': 'settings', 'about': 'info', 'feedback': 'message-square',
     # the side windows

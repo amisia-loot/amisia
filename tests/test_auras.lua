@@ -52,7 +52,7 @@ F.auras("player", { { id = 139 } })
 assert(not F.sees(buff.id), "back: hidden")
 F.fight(false)
 local r = S.Region(buff.id)
-assert(r.gone.parts.gone.layout.elementWidth > 64 + 2 * NS.Theme.AURAS.ROOM and r.goneIcon.layoutScriptsOff, "pushed out of the window, on the allowed template")
+assert(r.gone.c.parts.gone.layout.elementWidth > 64 + 2 * NS.Theme.AURAS.ROOM and r.gone.icon.layoutScriptsOff, "pushed out of the window, on the allowed template")
 
 -- a debuff on the target: the target changes in the fight; none, dead or a friend shows nothing, also not "missing"
 local dot = assert(A.Add("debuff", 589))

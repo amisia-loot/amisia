@@ -474,7 +474,6 @@ L["Ein leerer Satz; danach den Namen eintippen."] = "An empty set; then type its
 L["Eine Liste Name=Zahl (Deutsch oder Englisch) oder eine Skalen-Zeile in Klammern, wie Simulationen und Guides sie zum Kopieren anbieten; vor dem Übernehmen eine Vorschau."] = "A list Name=Number (German or English) or a scale line in brackets, as simulations and guides offer it for copying; a preview before taking it."
 L["Eine Liste Name=Zahl oder eine Skalen-Zeile in Klammern, wie Simulationen und Guides sie zum Kopieren anbieten."] = "A list Name=Number or a scale line in brackets, as simulations and guides offer it for copying."
 L["Einen Satz \"%s\" gibt es schon."] = "There is a set \"%s\" already."
-L["Eingefügt"] = "Pasted"
 L["Erkannt: %d Werte (%s)"] = "Recognised: %d values (%s)"
 L["Erkannt: 1 Wert (%s)"] = "Recognised: 1 value (%s)"
 L["Erlaubt sind -10 bis 100."] = "Allowed are -10 to 100."

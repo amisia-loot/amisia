@@ -249,7 +249,7 @@ FOREVER_DIRS = ('Data/', 'Collect/', 'Gear/')
 FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua', 'Raid/GroupLoot.lua', 'Raid/GroupLootWindow.lua',
                  'Raid/SoftResRound.lua', 'Raid/SoftResWatch.lua', 'UI/SoftResWindow.lua', 'UI/SoftResChanges.lua',   # F-309: the SR round reads the raid facts (Data/)
                  'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
-                 'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/LevelWindow.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua'} | {
+                 'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/LevelWindow.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua', 'UI/AuraEdit.lua'} | {
     f'UI/Pages/{p}.lua' for p in ('Gear', 'JournalParts', 'Dungeons', 'RaidJournal', 'Map', 'Professions', 'Quests', 'Talents',
                                   'MageScrolls', 'Duels', 'Tools', 'Planner', 'Characters', 'CharItems', 'CharLocks', 'CharAccounts', 'Auras')}
 # generated data every client reads: the news after an update (F-236, D-168)
@@ -689,7 +689,11 @@ NAMED_HERE = {
                'Raid/ForeignRoll.lua'},
     # D-209: the window mark, the setting and the lead's chat line; comments of its file
     'rclootcouncil': {'Raid/Rolls.lua', 'Raid/RollWindow.lua', 'Raid/ForeignCouncil.lua', 'Locales/enUS_raid2.lua'},
+    # D-305: the tip of the setting "Zeiten"
+    'bigwigs': {'UI/AuraEdit.lua', 'Locales/enUS_auras.lua'},
 }
+# D-305: the one file that listens to its timers has to call it by its name
+NAMED_BRIDGE = {'bigwigs': 'Gear/BossMods.lua'}
 
 
 def _comment_start(line):
@@ -720,6 +724,8 @@ def _named_where_allowed(rel, line, name):
     if name in NAMED_IN_CODE:
         where, start = NAMED_IN_CODE[name]
         return rel == where and line.startswith(start)
+    if NAMED_BRIDGE.get(name) == rel:
+        return True
     if rel not in NAMED_HERE.get(name, ()):
         return False
     low = line.lower()
@@ -742,7 +748,9 @@ def test_other_addons_are_not_named_in_the_addon():
 
 
 def test_the_named_exception_stays_narrow():
-    assert set(NAMED_HERE) == {'gargul', 'rclootcouncil'}
+    assert set(NAMED_HERE) == {'gargul', 'rclootcouncil', 'bigwigs'} and NAMED_BRIDGE == {'bigwigs': 'Gear/BossMods.lua'}
+    assert not _named_where_allowed('Gear/AuraBoss.lua', '-- BigWigs', 'bigwigs')
+    assert not _named_where_allowed('UI/AuraEdit.lua', 'local x = BigWigsLoader', 'bigwigs')
     assert set(NAMED_IN_CODE) == {'fojji', 'foreverdungeonjournal'}
     # D-218: once in each head, beside the licence; nowhere else in the addon, and in no document
     assert NAMED_IN_HEAD == {'foreverdungeonroutes': {'Gear/PosSolve.lua', 'Gear/PosTrack.lua'}}

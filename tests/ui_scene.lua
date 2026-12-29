@@ -739,14 +739,14 @@ end
 -- The module Charaktere (F-292, F-293): eight own characters, two of level 60, one the module never saw (the core knows
 -- it), three bank characters of level 1 (one of the Horde on another realm), with raid IDs, cooldowns, mail and items.
 local charsDone
--- the own auras (F-393): four of them and the client's spells; the row n of the page's list chosen
+-- the own auras (F-393): four of them and the client's spells; the one called name chosen, its fields of part
 local aurasDone = false
-function S.auras(n)
+function S.auras(name, part)
     if not NS.Auras then return end
     if not aurasDone then
         aurasDone = true
         local names = { [139] = "Erneuerung", [589] = "Schattenwort: Schmerz", [8092] = "Gedankenschlag", [1244] = "Machtwort: Seelenstärke",
-            [10060] = "Seele der Macht", [588] = "Inneres Feuer", [17] = "Machtwort: Schild", [586] = "Verblassen" }
+            [10060] = "Seele der Macht", [588] = "Inneres Feuer", [17] = "Machtwort: Schild", [586] = "Verblassen", [1295687] = "Infernal Slash" }
         local book = { 139, 589, 8092, 1244, 588, 17, 586 }
         _G.C_Spell = _G.C_Spell or {}
         local name = C_Spell.GetSpellName
@@ -765,14 +765,25 @@ function S.auras(n)
         _G.UnitExists = _G.UnitExists or function(u) return u == "player" end
         STUB.fire("SPELLS_CHANGED")
         local A = NS.Auras
-        A.Add("buff", 588, { show = "off" })
-        A.Add("debuff", 589, { look = "bar", show = "always", x = -220, y = -140 })
+        local g = A.AddGroup("Meine Zauber", { way = "right" })
+        A.Add("buff", 588, { show = "off", group = g.id })
+        A.Add("debuff", 589, { look = "bar", show = "always", x = -220, y = -140, more = { 8092 }, group = g.id })
         A.Add("cd", 8092, { off = true })
+        A.Add("item", 0, { item = 13 })
+        A.Add("weapon", 0, { show = "off" })
+        A.Add("boss", 1295687, { boss = 3488, sound = "warning", role = "tank", look = "text", sign = "target", long = 15 })
+        A.Add("cast", 0, { look = "bar", size = 26, width = 240, sign = "target" })
+        NS.BossCast.Seen = function() return { enc = 3488, { sec = 10.2, len = 1.5, done = true, target = true, name = "Infernal Slash" }, { sec = 30.1, len = 6.2, done = true, channel = true, name = "Rain of Chaos" }, { sec = 47, len = 1.1, target = true, name = "Infernal Slash" } } end
         A.Add("buff", 1244, { who = "class", owner = "MAGE", show = "always" })
+        NS.AuraShow.Eye(2, true)
     end
     NS.ShowPage("auras")
-    NS.PageFrame("auras").edit.tabs.main:Click()
-    NS.PageFrame("auras").list.rows[n]:Click()
+    local f = NS.PageFrame("auras")
+    if part then f.edit.tabs[part]:Click() end
+    for _, r in ipairs(f.list.rows) do
+        local x = r.item
+        if x and (x.g and x.g.name or x.a and NS.Auras.Title(x.a)) == name then r:GetScript("OnClick")(r, "LeftButton") end
+    end
 end
 
 function S.characters()
@@ -1449,13 +1460,21 @@ S.STATES = {
         NS.ShowPage("overview")
     end },
     -- the module Auras (F-393): the first page, an icon's and a bar's fields, the spells to choose from
-    { page = "auras", name = "auras-icon", module = "auras", open = function() S.auras(1) end },
-    { page = "auras", name = "auras-icon-look", module = "auras", open = function() S.auras(4) NS.PageFrame("auras").edit.tabs.look:Click() end },
-    { page = "auras", name = "auras-icon-text", module = "auras", open = function() S.auras(4) NS.PageFrame("auras").edit.tabs.text:Click() end },
-    { page = "auras", name = "auras-bar-look", module = "auras", open = function() S.auras(2) NS.PageFrame("auras").edit.tabs.look:Click() end },
-    { page = "auras", name = "auras-bar-text", module = "auras", open = function() S.auras(2) NS.PageFrame("auras").edit.tabs.text:Click() end },
+    { page = "auras", name = "auras-trigger", module = "auras", open = function() S.auras("Schattenwort: Schmerz", "trigger") end },
+    { page = "auras", name = "auras-look-bar", module = "auras", open = function() S.auras("Schattenwort: Schmerz", "look") end },
+    { page = "auras", name = "auras-look-icon", module = "auras", open = function() S.auras("Inneres Feuer", "look") end },
+    { page = "auras", name = "auras-text", module = "auras", open = function() S.auras("Inneres Feuer", "text") end },
+    { page = "auras", name = "auras-action", module = "auras", open = function() S.auras("Schattenwort: Schmerz", "action") end },
+    { page = "auras", name = "auras-load", module = "auras", open = function() S.auras("Schattenwort: Schmerz", "load") end },
+    { page = "auras", name = "auras-boss", module = "auras", open = function() S.auras("Infernal Slash", "trigger") end },
+    { page = "auras", name = "auras-cast", module = "auras", open = function() S.auras("Boss wirkt gerade", "trigger") end },
+    { page = "auras", name = "auras-group", module = "auras", open = function() S.auras("Meine Zauber") end },
+    { page = "auras", name = "auras-bosspick", module = "auras", open = function()
+        S.auras("Infernal Slash", "trigger")
+        NS.PageFrame("auras").edit.spell:Click()
+    end },
     { page = "auras", name = "auras-pick", module = "auras", open = function()
-        S.auras(1)
+        S.auras("Inneres Feuer", "trigger")
         NS.PageFrame("auras").edit.spell:Click()
     end },
 }

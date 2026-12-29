@@ -8325,3 +8325,42 @@ beide Sprachen zusammen höchstens 3,6 GB, die ganze Prüfung höchstens 8,9 sta
 Den größten Anteil haben jetzt die Layoutregeln.
 **Durchgesetzt durch:** `tools/tests/test_addon_runner.py::test_the_result_is_the_same_in_one_and_in_several_processes`,
 `tools/tests/test_addon_runner.py::test_processes_are_replaced_until_every_file_ran`, `tools/tests/test_addon_runner.py::test_a_process_that_dies_is_a_failure`.
+
+## D-303 Boss-Timer: eine Uhr ab Kampfbeginn, Zeiten vom Spieler, nie aus Bossmods
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-395, Spec `docs/specs/2026-12-29-boss-timer.md`; Nutzer: "dass man eine Anzeige kriegt oder einen Timer kriegt bei unseren amisia Auras, wann er die Attack macht. Für den Tank", "Position", "Sound auch noch".) Ergänzt D-300.
+- **Uhr statt Erkennen:** Welchen Zauber ein Boss wirkt, ist im Kampf geheim, und die Boss-Zeitleiste des Spiels lädt nur auf Retail (`AllowLoadGameType: standard`). ENCOUNTER_START ist offen; ab da zählt Amisia mit den eigenen Sekunden.
+- **Zeiten** trägt der Spieler ein. Vorgaben nur, wo der Nutzer sie nannte (Infernal Slash bei Umbrinoth, 20 s, 2026-12-29); aus Bossmods nichts, auch keine Zeiten (D-299).
+- **Nach dem Boss richten:** D-305 (das erste, unveröffentlichte "Nach Boss richten" hörte nur auf `boss1` bis `boss4`, die es unter Forever wohl nicht gibt).
+- **Rolle** aus der Gruppe; ohne eingetragene Rolle zählt jeder, lieber eine Anzeige zu viel.
+- Töne nur aus dem Spiel, ab Werk keiner.
+**Grund:** Mehr gibt der Client nicht her; ein Timer von Hand reicht für das, was in festem Abstand kommt.
+**Folge:** Bei "etwa alle 20 Sekunden" wird die Uhr mit der Zeit ungenau; nach `/reload` im Kampf steht sie bis zum nächsten. Bisher nicht im Spiel geprüft. Infernal Slash steht durch die Nennung auch im Dungeon-Journal.
+**Durchgesetzt durch:** `tests/test_auras_boss.lua`, `tests/test_auras_page.lua`.
+
+## D-304 Auras ausgebaut: Gruppen, Laden, Texte zum Teilen; nichts, was Werte im Kampf vergleicht
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-396, Spec `docs/specs/2026-12-29-auras-ausbau.md`; Nutzer: "'n bisschen mehr Funktionen", "mit Übersicht und wie es gestaltet ist, auch 'n bisschen ähnlicher", "alles schön verschieben kann", "trotzdem irgendwie lightweight".) Ergänzt D-300 und D-303.
+- **Nur Geladenes kostet:** Eine Aura, deren Ladebedingung nicht passt, hat keinen Rahmen und hört auf nichts. Rahmen werden wiederverwendet, ein neuer Platz zeichnet nichts neu.
+- **Reihen** rücken nach Geladenem zusammen, nicht nach Sichtbarem: ob ein Zauber wirkt, ist im Kampf geheim.
+- **Töne bei Auren und die Farbe der letzten Sekunden** macht das Spiel (`AddAuraSound`, Farbkurve). Es fragt beim Ton nicht, von wem der Zauber ist; je Aura die ersten 40 Ränge.
+- **Kein eigener Code**, keine Bedingungen über geheime Werte.
+- **Teilen** nur als Text, den man selbst kopiert, nur Daten; jedes Feld geht durch dieselbe Prüfung wie eine Eingabe. Texte anderer Addons liest Amisia nicht.
+**Grund:** Viele Einstellungen, ohne dass jemand für die bezahlt, die er nicht nutzt.
+**Folge:** Bisher nicht im Spiel geprüft.
+**Durchgesetzt durch:** `tests/test_auras_more.lua`, `tests/test_auras_review.lua`, `tests/test_auras_page.lua`.
+
+## D-305 Boss-Fähigkeiten: aus offenen Merkmalen geschlossen, Timer der Bossmods mitgelesen, der Zauber nur angezeigt
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-397, Spec `docs/specs/2026-12-29-boss-erkennen.md`; Nutzer: "Die Grenze kann es doch aber umgehen, oder?", "schauen, wie es funktioniert", dann "Ja" zu allen drei Teilen.) Ergänzt D-303, ändert D-299 nicht.
+- **Lage:** Nummer, Name und Zeiten eines fremden Zaubers sind immer geheim (`SecretWhenUnitSpellCastRestricted`), auch für Bossmods. Offen sind: dass er läuft, seit wann, ob er kanalisiert ist, ob er ein Ziel hat (nicht wer), die laufende Nummer des Zauberbalkens. Sofortzauber sind unsichtbar. Einen geheimen Wert gegen eine Nummer zu halten, lässt der Client auch über Kurven nicht zu.
+- **Erkennen** nur daran, und nur mit dem, was der Spieler einstellt. Keine fertigen Regeln je Boss: Die gibt es nur in Bossmods. Dafür zeigt die Seite nach dem Kampf, was der Boss gewirkt hat; die Namen stehen ungelesen in der Anzeige und nur im Speicher.
+- **Bossmods** (BigWigs, DBM): Amisia liest mit, was sie über ihre Schnittstelle allen Addons melden, und legt nichts davon ab. Genannt werden sie nur in `Gear/BossMods.lua` und im Hinweis der Einstellung "Zeiten". Ab Werk "automatisch": Der erste, der einen passenden Timer meldet, ersetzt für diesen Kampf die eigene Uhr.
+- **Wer der Boss ist:** im Raid Stufe -1, im Dungeon der höchste Elite-Gegner des Kampfs, gesehen über Ziel, Ziel des Ziels, Fokus und Namensplaketten. Kein Abfragen der Ziele aller Mitspieler im Takt: Das kostet im Raid ständig Zeit, und ein Tank hat den Boss im Ziel.
+- **"Boss wirkt gerade"** reicht Name, Symbol und Zeit ungelesen an Text, Bild und Balken weiter.
+**Grund:** Mehr gibt der Client nicht her; so arbeitet auch, wer mehr Aufwand treibt.
+**Folge:** Zwei Bosse zugleich lassen sich nicht trennen. Eine Fähigkeit mit denselben Merkmalen wie eine andere wird verwechselt. Bisher nicht im Spiel geprüft.
+**Durchgesetzt durch:** `tests/test_auras_cast.lua`, `tests/test_auras_boss.lua`, `tests/test_auras_review.lua`.
