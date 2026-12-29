@@ -1,4 +1,4 @@
--- The loot table (F-415, D-316): every character with the items it was awarded, by slot, from all raids of the guild: the own recordings, what other
+-- The loot table (F-417, D-316): every character with the items it was awarded, by slot, from all raids of the guild: the own recordings, what other
 -- officers recorded of them and the other groups' raids (Raid/RaidShare.lua). A set token counts for the slot of the piece it buys. Builds only,
 -- saves nothing; the page is UI/Pages/LootGrid.lua.
 local ADDON, ns = ...

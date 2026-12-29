@@ -931,7 +931,7 @@ T.TALENT = {
 }
 
 
--- The loot table (F-415): a row per character ROW_H high, the slots' columns from FIRST_X on, as wide as the window allows (COL_MAX at most), an icon ICON wide with
+-- The loot table (F-417): a row per character ROW_H high, the slots' columns from FIRST_X on, as wide as the window allows (COL_MAX at most), an icon ICON wide with
 -- the item level on a plate and the count's badge; LINE_COLS the listed items of an opened character
 T.LOOTGRID = {
     SEARCH_W = 130, PICK_W = 160, CLASS_W = 120, ROWS = 11, ROW_H = 28, ICON = 24, COL_MAX = 44, FIRST_X = 174, SIGN = 12, SIGN_X = 3,

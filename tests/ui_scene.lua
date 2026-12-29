@@ -113,7 +113,7 @@ function S.epgp()
         .. "P Vuloo 1240 380\nP Fraktur 985 120\nP Chorf 40 0\nP Anna_Bergmann 1310 640\nP Kimtaro 450 75\nP Bobbington 2200 1500\n#END")
 end
 
--- A raid night with twelve characters and many awards for the loot table (F-415).
+-- A raid night with twelve characters and many awards for the loot table (F-417).
 function S.lootGrid()
     local names = { { "Pentum Gremium", "WARRIOR" }, { "Vulo Vultrox", "PRIEST" }, { "Firez Jr", "MAGE" }, { "Sub Suey", "ROGUE" }, { "Priestulus Priest", "PRIEST" },
         { "Herr Maier", "WARRIOR" }, { "Chain Sy", "SHAMAN" }, { "Jugo Rette", "MAGE" }, { "Corpus Jr", "ROGUE" }, { "Laurent Chlodwig", "PRIEST" }, { "Ziepel Jr", "SHAMAN" }, { "Zdar Jr", "MAGE" } }
@@ -1228,7 +1228,7 @@ S.STATES = {
         NS.Fire("DATA_CHANGED")
         NS.ShowAwards("g:1234567")
     end },
-    -- the loot table (F-415): twelve characters, one of them opened
+    -- the loot table (F-417): twelve characters, one of them opened
     { page = "lootgrid", name = "lootgrid-open", open = function() S.lootGrid(); NS.ShowLootGrid(); NS.PageFrame("lootgrid").list.rows[2]:Click() end },
     { page = "awards", name = "awards-handover", open = function() S.handover(); NS.ShowHandover() end },
     -- a chosen award with its edit panel (officer view; F-354)

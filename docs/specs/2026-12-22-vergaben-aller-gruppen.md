@@ -99,4 +99,4 @@ in derselben Instanz haben außerdem denselben Schlüssel (`Datum:Instanz`) und 
   irgendwie das eine nennst du Gruppe 1, Gruppe 2 oder so ... Also alle Offis alle Items sehen. In allen Gruppen, in allen Raids".
 - 2026-12-22: "Passt, bauen" -> Frage 1: nur Offiziere; Frage 2: jede Gruppe zählt für sich; Frage 3: "Gruppe 1/2" nach Startzeit.
 - 2026-12-29: "Nicht nur Offis sollen einen Raid aufzeichnen, auch Raider. Jeder, der das Addon hat." -> Frage 1 neu entschieden: Auch Raider ohne
-  Rang schicken ihre Aufnahme an die Offiziere; sie gilt, wo kein Offizier aufgenommen hat (F-414, D-315).
+  Rang schicken ihre Aufnahme an die Offiziere; sie gilt, wo kein Offizier aufgenommen hat (F-416, D-315).

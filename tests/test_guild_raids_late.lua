@@ -1,5 +1,5 @@
 --[[clients Vulo_Vultrox Kim_Eisherz Lia_Weide]]
--- F-414, D-315: the other group's raid also comes when its officer logs in after the asker, when a /reload cut the first question off, and by an
+-- F-416, D-315: the other group's raid also comes when its officer logs in after the asker, when a /reload cut the first question off, and by an
 -- officer who sees that another one lacks it.
 local VULO, KIM, LIA = "Vulo Vultrox", "Kim Eisherz", "Lia Weide"
 BUS.setGuild({ { name = VULO, rank = 1 }, { name = KIM, rank = 2 }, { name = LIA, rank = 2 } })

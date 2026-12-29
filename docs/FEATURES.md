@@ -116,7 +116,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du mit "Position" und "Folgen" in einem Dungeon mit mehreren Karten in den nächsten Teil läufst, dann wechselt die Karte mit.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
-### F-415 Loot-Tabelle: Charaktere und Plätze mit Itemstufe
+### F-417 Loot-Tabelle: Charaktere und Plätze mit Itemstufe
 - Version: 2.181.0
 - Status: gebaut
 - Prüfung: Wenn du unter Raid die Seite "Loot-Tabelle" öffnest (oder auf der Seite Beute auf "Loot-Tabelle" klickst), dann hat jeder Charakter eine Zeile mit der Zahl seiner Items und ihrer mittleren Itemstufe, und je Platz steht das Symbol des besten Items mit seiner Itemstufe; bei mehreren steht oben rechts die Zahl.
@@ -126,7 +126,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn jemand eine Set-Marke bekam, etwa "Verderbter Helm des Wächters", dann steht sie beim Kopf.
 - Notiz: DECISIONS D-316. Nur auf Forever. Offiziere sehen alle Charaktere aus allen Raidgruppen, Raider ihre eigenen. Das neue Symbol in der Leiste erscheint erst nach einem Neustart des Spiels. Bisher nur gegen den nachgebauten Client und den Spielstand vom 2026-12-29 geprüft.
 
-### F-414 Vergaben: jeder Raider mit Amisia liefert seinen Raid an die Offiziere
+### F-416 Vergaben: jeder Raider mit Amisia liefert seinen Raid an die Offiziere
 - Version: 2.181.0
 - Status: gebaut
 - Braucht: Gilde

@@ -1,4 +1,4 @@
--- Loot-Tabelle (key "lootgrid", F-415, D-316): a row per character, a column per slot with the best item it was awarded there, its item level and how many
+-- Loot-Tabelle (key "lootgrid", F-417, D-316): a row per character, a column per slot with the best item it was awarded there, its item level and how many
 -- there were; a click on a row lists all of them. Officers see every character, a raider the own ones (as on Vergaben, D-36).
 local ADDON, ns = ...
 ns.Load(function()

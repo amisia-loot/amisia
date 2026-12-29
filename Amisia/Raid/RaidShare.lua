@@ -6,7 +6,7 @@
 --   HQ ? <digest>             to the GUILD after the login, every half hour until an officer answers: who holds something else than I do?
 --   HQ <id>                   WHISPER: send me this one
 --   blob HO { the recording } WHISPER, only to the officer who asked
---   HM <id:hash:time:date:instance:awards:mark,...>  a raider without the officer rank (F-414, D-315): the own newest recordings, to the GUILD after
+--   HM <id:hash:time:date:instance:awards:mark,...>  a raider without the officer rank (F-416, D-315): the own newest recordings, to the GUILD after
 --                             the raid, WHISPER as the answer to an officer's HQ ?. An officer fetches one only for a group no officer recorded.
 -- Two recordings are the same raid group when night, instance and at least half of the smaller one's players agree; else they are two groups
 -- of that night, numbered by their start. ns.RaidKey (night and instance) stays the key of the running raid's sync.
@@ -317,7 +317,7 @@ local function sendHM(chan, target)
 end
 
 -- Fetching
-local offers = {}        -- [id] = { h, at, d, i, n, mark, from = raider, heard = GetTime() }: recordings of raiders (F-414)
+local offers = {}        -- [id] = { h, at, d, i, n, mark, from = raider, heard = GetTime() }: recordings of raiders (F-416)
 local want = {}          -- [id] = { at, from = { names }, tries }
 local pull               -- { id, name, low, at, wantAt, mem }
 local takenFrom = {}     -- [lower name] = { GetTime() of each recording taken }

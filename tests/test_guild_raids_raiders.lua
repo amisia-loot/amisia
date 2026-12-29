@@ -1,5 +1,5 @@
 --[[clients Vulo_Vultrox Kim_Eisherz Rolf_Tal Rita_Tal Fremd_Ling]]
--- F-414, D-315: raiders without the officer rank hand their recordings to the officers: a group without an officer is there too, one officer hands
+-- F-416, D-315: raiders without the officer rank hand their recordings to the officers: a group without an officer is there too, one officer hands
 -- it on, an officer's own recording goes before a raider's, and a raider gets and shows nothing.
 local VULO, KIM, ROLF, RITA, FREMD = "Vulo Vultrox", "Kim Eisherz", "Rolf Tal", "Rita Tal", "Fremd Ling"
 BUS.setGuild({ { name = VULO, rank = 1 }, { name = KIM, rank = 2 }, { name = ROLF, rank = 4 }, { name = RITA, rank = 4 } })

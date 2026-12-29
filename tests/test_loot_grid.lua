@@ -1,4 +1,4 @@
--- F-415, D-316: the loot table: characters by slot from the own raids and the other group's, tokens on their piece's slot, item levels, several
+-- F-417, D-316: the loot table: characters by slot from the own raids and the other group's, tokens on their piece's slot, item levels, several
 -- items of one slot, raiders without loot, the filters, the order, a raider's own row.
 local function has(s, x) return type(s) == "string" and s:find(x, 1, true) ~= nil end
 STUB.guild = { { name = "Vuloo", rank = 1, self = true } }; STUB.rankFlags = { [1] = { [22] = true } }

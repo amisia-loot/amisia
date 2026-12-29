@@ -8415,7 +8415,7 @@ Den größten Anteil haben jetzt die Layoutregeln.
 ## D-315 Jeder Raider mit Amisia liefert seinen Raid; die Aufnahme eines Offiziers geht vor
 
 **Datum:** 2026-12-29
-**Entscheidung:** (F-414; Nutzer mit einem Bild der Seite Vergaben: "Hier fehlt RAID 2 von gestern", dann: "Nicht nur Offis sollen einen Raid aufzeichnen, auch Raider. Jeder, der das Addon hat.") Ändert D-260: Dort schickten nur Offiziere.
+**Entscheidung:** (F-416; Nutzer mit einem Bild der Seite Vergaben: "Hier fehlt RAID 2 von gestern", dann: "Nicht nur Offis sollen einen Raid aufzeichnen, auch Raider. Jeder, der das Addon hat.") Ändert D-260: Dort schickten nur Offiziere.
 - **Raider liefern:** Aufgezeichnet hat jeder Client schon immer. Nun bietet auch ein Mitglied ohne Offiziersrang seine drei neuesten Raids der letzten 10 Tage an (`HM`): 6 bis 10 Minuten nach dem Raid und auf die Frage eines Offiziers. In die Gilde gehen weder Namen noch Items, nur Tag, Instanz, Zahl der Vergaben und ein Fingerabdruck der Teilnehmer. Die Vergaben gehen per Flüstern an den Offizier, der sie holt.
 - **Offizier geht vor:** Geholt wird eine solche Aufnahme nur für eine Gruppe, die kein Offizier aufgenommen hat, und dort die vollste. Kommt später eine von einem Offizier, zählt nur noch diese. Vertrauen in Angaben eines Raiders gibt es weiter nicht (D-18): Die Seite nennt ihn, und wie jede Kopie zählt sie nicht für Plus-Eins und Punkte.
 - **Sehen** können fremde Raids weiter nur Offiziere.
@@ -8427,7 +8427,7 @@ Den größten Anteil haben jetzt die Layoutregeln.
 ## D-316 Loot-Tabelle: Charaktere gegen Plätze, aus den Vergaben aller Gruppen
 
 **Datum:** 2026-12-29
-**Entscheidung:** (F-415; Nutzer mit einem Bild der Seite Beute: "irgendwie 'n neuen Tab", "mit Raster", "in welchem Slot wie viele Items und was für Items", "mit Item-Level", "ungefähr so wie auf der Webseite") Eine eigene Seite im Reiter Raid nach dem Vorbild "Slot Coverage" der früheren Webseite (D-251).
+**Entscheidung:** (F-417; Nutzer mit einem Bild der Seite Beute: "irgendwie 'n neuen Tab", "mit Raster", "in welchem Slot wie viele Items und was für Items", "mit Item-Level", "ungefähr so wie auf der Webseite") Eine eigene Seite im Reiter Raid nach dem Vorbild "Slot Coverage" der früheren Webseite (D-251).
 - **Quelle sind die Vergaben**, nicht die Seite Beute: Diese hält nur die letzten 200 geplünderten Items des eigenen Clients, und wer plündert, behält nicht immer.
 - **Je Charakter eine Zeile**, Twinks nicht zusammengefasst; auch wer dabei war und nichts bekam, steht da. Ringe und Schmuck haben je eine Spalte, die Zahl sagt, wie viele es sind.
 - **Set-Marken** stehen beim Platz und mit der Itemstufe des Teils, das der Gewinner dafür bekommt. Rezepte und Questgegenstände stehen unter "Sonstiges" und zählen nicht im Schnitt.
