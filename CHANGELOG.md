@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(bgqueue): Escape no longer closes the guild queue window (F-227)
+
+    The window "Guild queue" stays open when you press Escape; the X in its corner closes it.
+
 - feat(characters): bags, bank and mail as icons grouped by kind of item (F-414)
 
     Under Charaktere > Gegenstände the places "Alle Orte", "Taschen", "Bank" and "Post" show icons instead of a long list: a heading per kind of item as the game names it (weapons, armour, consumables, trade goods ...), in each the best quality first, with the count on the icon. The tooltip names who has how many and where; character, quality and slot still filter. A search text brings back the list with names and owners.

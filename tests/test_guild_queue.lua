@@ -146,6 +146,7 @@ assert(C(V, "AmisiaGuildQueue:GetHeight() >= NS.Theme.BGQUEUE.MIN_H"), "open: at
 assert(C(V, [[local F = AmisiaGuildQueue
     local p = F.CloseButton:GetPoint(1)
     return p == "TOPRIGHT" and F.TitleContainer.TitleText.justifyH ~= "LEFT"]]), "open: the client's places again")
+assert(C(V, [[for _, n in ipairs(UISpecialFrames) do if n == "AmisiaGuildQueue" then return false end end return true]]), "Escape leaves it open")
 C(V, "AmisiaGuildQueue:Hide()")
 assert(C(V, "NS.GuildQueue.Shown()") == false)
 BUS.tick(2)
