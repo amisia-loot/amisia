@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.179.0](https://github.com/amisia-loot/amisia/releases/tag/v2.179.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.178.0...v2.179.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(gear): the enchantment tooltip lists who in the guild can do it (F-403)
 
     Hover an enchantment in the gear planner, also the one you chose, and the tooltip names the guild members who can do it, one line each near the top, with who is online. Before, the names stood in one grey line under the reagents.

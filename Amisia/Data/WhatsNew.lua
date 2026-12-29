@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.178.0",
+version="2.179.0",
 versions={
+{"2.179.0",{
+{"F-403","Verzauberungs-Tooltip: wer aus der Gilde sie kann","The enchantment tooltip lists who in the guild can do it","gear"},
+{"F-404","Zielfenster als runder Kompass","The target window is a round compass","dungeons"},
+}},
 {"2.178.0",{
 {"F-398","Charaktere übersichtlicher: Symbole wählen den Bereich","Clearer pages with pictures to choose what you see","characters"},
 {"F-399","Post an eigene Charaktere zählt sofort","Mail to your own characters counts at once","characters"},
@@ -26,9 +30,6 @@ versions={
 }},
 {"2.175.3",{
 {"F-391","Quest-Positionen auf den neuen Karten, Quests der Himmelsgeborenen","Quest givers in Stormwind and Mulgore stand where they stand in Forever","dungeons"},
-}},
-{"2.175.2",{
-{"F-390","Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt","The new raid items have their stats","forever"},
 }},
 },
 }
