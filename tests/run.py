@@ -513,6 +513,70 @@ def missing_translations():
     return sorted(out)
 
 
+# A runtime's memory only goes back to the system when its process ends: one process for all files grew to several GB
+# (D-302). So the files run in JOBS processes, each replaced after FILES_PER_PROCESS files.
+JOBS = 2
+FILES_PER_PROCESS = 8
+
+
+def test_files(only=None):
+    """The test files in order, or those whose name holds only."""
+    return [p for p in sorted(glob.glob(os.path.join(ROOT, 'tests', 'test_*.lua'))) if not only or only in os.path.basename(p)]
+
+
+def run_path(path, lang):
+    """Runs one test file in the language lang. Returns ('ok' | 'text' | 'FAIL', the line below its name or None)."""
+    global LOCALE
+    LOCALE = lang
+    with open(path, encoding='utf-8') as fh:
+        source = fh.read()
+    locale, own = file_locale(source)
+    RUNTIMES.clear()
+    err = None
+    try:
+        run_file(source)
+    except Exception as exc:  # noqa: BLE001 - report every failure the same way
+        err = str(exc).strip().splitlines()[0][:500] if str(exc).strip() else repr(exc)
+    missing = missing_translations() if locale != 'deDE' else []
+    if missing:
+        return 'FAIL', ('missing translation: ' + '; '.join(repr(k) for k in missing[:8])
+                        + (f' (+{len(missing) - 8})' if len(missing) > 8 else ''))
+    if err is None:
+        return 'ok', None
+    if locale != 'deDE' and not own and not RUNTIME_ERROR.search(err):
+        return 'text', err
+    return 'FAIL', err
+
+
+def run_part(paths, lang):
+    """[(path, status, line)] of paths, all in one fresh process. When it dies, the files it still owed have failed."""
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures.process import BrokenProcessPool
+    out = []
+    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context('spawn')) as pool:
+        for path in paths:
+            try:
+                out.append((path, *pool.submit(run_path, path, lang).result()))
+            except BrokenProcessPool:
+                out.append((path, 'FAIL', 'not finished: its test process died (out of memory?)'))
+    return out
+
+
+def results(paths, lang, jobs):
+    """(path, status, line) of every file in the order of paths, from up to jobs processes at once. One pool per part,
+    not max_tasks_per_child: with that the pool stood still once its first processes were used up."""
+    if jobs <= 1 or len(paths) <= 1:
+        for path in paths:
+            yield (path, *run_path(path, lang))
+        return
+    from concurrent.futures import ThreadPoolExecutor
+    parts = [paths[i:i + FILES_PER_PROCESS] for i in range(0, len(paths), FILES_PER_PROCESS)]
+    with ThreadPoolExecutor(max_workers=jobs) as threads:
+        for part in threads.map(lambda p: run_part(p, lang), parts):
+            yield from part
+
+
 def main(argv):
     global LOCALE
     args = list(argv[1:])
@@ -523,38 +587,18 @@ def main(argv):
         i = args.index('--locale')
         LOCALE = args[i + 1]
         del args[i:i + 2]
-    only = args[0] if args else None
+    jobs = JOBS
+    if '--jobs' in args:
+        i = args.index('--jobs')
+        jobs = int(args[i + 1])
+        del args[i:i + 2]
     failed = texts = 0
-    for path in sorted(glob.glob(os.path.join(ROOT, 'tests', 'test_*.lua'))):
-        base = os.path.basename(path)
-        if only and only not in base:
-            continue
-        with open(path, encoding='utf-8') as fh:
-            source = fh.read()
-        locale, own = file_locale(source)
-        RUNTIMES.clear()
-        err = None
-        try:
-            run_file(source)
-        except Exception as exc:  # noqa: BLE001 - report every failure the same way
-            err = str(exc).strip().splitlines()[0][:500] if str(exc).strip() else repr(exc)
-        missing = missing_translations() if locale != 'deDE' else []
-        if missing:
-            failed += 1
-            print('FAIL ', base)
-            print('      missing translation: ' + '; '.join(repr(k) for k in missing[:8])
-                  + (f' (+{len(missing) - 8})' if len(missing) > 8 else ''))
-        elif err is None:
-            print('ok   ', base)
-        elif locale != 'deDE' and not own and not RUNTIME_ERROR.search(err):
-            texts += 1
-            print('text ', base)
-            if verbose:
-                print('      ' + err)
-        else:
-            failed += 1
-            print('FAIL ', base)
-            print('      ' + err)
+    for path, status, line in results(test_files(args[0] if args else None), LOCALE, jobs):
+        failed += status == 'FAIL'
+        texts += status == 'text'
+        print(f'{status:<5}', os.path.basename(path), flush=True)
+        if line and (status == 'FAIL' or verbose):
+            print('      ' + line, flush=True)
     if LOCALE != 'deDE':
         print(f'locale {LOCALE}: {failed} failed, {texts} with German text assertions (not counted)')
     return 1 if failed else 0

@@ -8313,3 +8313,15 @@ braucht rund 13 GB (gemessen 2026-12-29), der Rechner hat 16. Das Kernel-Protoko
 **Folge:** Ein Release kann eine Prüfung lang warten (etwa 18 Minuten). Direkt gestartete `tests/run.py` und `tools/ui_layout.py` nehmen die Sperre nicht; wer sie neben
 einer Prüfung startet, muss auf den Speicher achten. Unter Windows gibt es keine Sperre.
 **Durchgesetzt durch:** `tools/tests/test_build_tool.py::test_a_second_check_waits_for_the_first`, `tools/tests/test_build_tool.py::test_the_check_runs_under_the_lock`.
+
+## D-302 Addon-Tests in frischen Prozessen
+
+**Datum:** 2026-12-29
+**Entscheidung:** (Nutzer: "Ja, mach das".) `tests/run.py` führt je acht Testdateien in einem eigenen Prozess aus, zwei Prozesse nebeneinander (`--jobs N`, `--jobs 1` wie
+früher in einem). Die Ergebnisse stehen in der Reihenfolge der Dateien; stirbt ein Prozess, gelten die Dateien, die er noch schuldete, als fehlgeschlagen.
+**Grund:** Der Speicher einer Lua-Umgebung geht erst mit dem Ende des Prozesses ans System zurück; ein Lauf in einem Prozess wuchs auf mehrere GB (D-301). Gemessen auf dem N100:
+beide Sprachen zusammen höchstens 3,6 GB, die ganze Prüfung höchstens 8,9 statt rund 13 GB und 949 statt 1069 Sekunden, bei denselben Ergebnissen aller 546 Dateien in beiden Sprachen.
+**Folge:** Ein eigener Pool je Stück statt `max_tasks_per_child`: damit blieb der Pool stehen, sobald die ersten Prozesse verbraucht waren. Die Speichergrenze aus D-301 bleibt.
+Den größten Anteil haben jetzt die Layoutregeln.
+**Durchgesetzt durch:** `tools/tests/test_addon_runner.py::test_the_result_is_the_same_in_one_and_in_several_processes`,
+`tools/tests/test_addon_runner.py::test_processes_are_replaced_until_every_file_ran`, `tools/tests/test_addon_runner.py::test_a_process_that_dies_is_a_failure`.

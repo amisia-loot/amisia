@@ -120,9 +120,12 @@ python3 tools/build.py perf [--sv FILE] [--rows N]
 - Only one `build.py check` runs at a time on the machine (D-301), the release's and the timer's alike: the second
   says "waiting: another check is running (pid ...)" and starts when the first ends. The lock is
   `~/.cache/amisia-check.lock`; the system frees it when the process ends, so there is nothing to delete by hand.
-  `tests/run.py` and `ui_layout.py` started directly do not take it. One check needs about 13 GB, so the timer's
+  `tests/run.py` and `ui_layout.py` started directly do not take it. One check needs about 9 GB (13 GB before D-302), so the timer's
   service has a memory limit (`MemoryMax`, `MemorySwapMax` in `tools/systemd/amisia-auto-data.service`; after a change
   `systemctl --user daemon-reload`).
+- `tests/run.py [name] [--locale enUS] [--jobs N] [-v]` runs the addon tests in N processes at once (default 2), a fresh one
+  for every 8 files: a Lua runtime's memory only goes back to the system when its process ends (D-302). `--jobs 1` runs
+  them all in one process, as a debugger needs it. A process that dies counts as a failure of the files it still owed.
 - `auto_data.py` runs `build.py data` without `--wago`, so the automatic build also takes the newest copy of
   each table (D-101).
 - Its second trigger (D-103): when the PC's export has nothing to build, at most once a day (the time and
