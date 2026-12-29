@@ -33,6 +33,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     With seven modules the last symbol ran into the language column. The column is wider now and the ones after it moved.
 
+- feat(professions): on a shopping tour the levelling window gets the prices and buys at the auction house, one click per material (F-411)
+
+    At the tour's stop "Auktionshaus" the button in the levelling window now reads "Preise holen" once the auction house is open: one click asks what your profession's way could use and what the amounts of this stop cost. After that every material shows its price for the whole amount, and the button buys one material per click at exactly that price. If it got dearer in the meantime, Amisia does not buy and says so. Your own auctions and offers far above the usual price are left alone, too few on offer is said. Nothing is bought without your click. Quit WoW fully once after the update, for the module has a new file.
+
+- fix(professions): the step "Zum Lehrer" names a trainer who really teaches that tier (F-412)
+
+    Amisia sent you to the nearest trainer in a capital for the next tier, and for the tier up to 300 that was wrong in every crafting profession: an Undead alchemist at 225 was sent to Doctor Marsh in Undercity, who teaches up to 150. The data now knows the highest tier of each of nearly 300 trainers, and the levelling window, the way page and the shopping tour name only one who teaches what you need, such as Rogvar in the Swamp of Sorrows or Kylanna Windwhisper in Feralas. Artisan Enchanting points to Uldaman's side entrance, where Annora stands. Cooking, first aid and fishing show the book to buy for 225 and the quest to do for 300 instead of a trainer.
+
+- fix(professions): the window "Fehlt dir noch" beside a merchant no longer has frame edges sticking out above it
+
+    With a single row the window was lower than the game's frame corners need, so the side edges turned over and stood out at the top. A window is now never lower than its frame allows, and a single row stands in the middle.
+
 ## [v2.180.0](https://github.com/amisia-loot/amisia/releases/tag/v2.180.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.179.0...v2.180.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

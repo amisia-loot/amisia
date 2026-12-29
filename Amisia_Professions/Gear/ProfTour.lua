@@ -1,6 +1,7 @@
 -- The shopping tour for the way of a profession (F-377, D-286, docs/specs/2026-12-25-guenstigster-weg.md): what one part of the way still needs, with its reserve,
 -- as stops one after the other: from the alts, the bank, the auction house, the mailbox, the vendors, the trainer. A stop is done when its things are there; the
 -- arrow goes on by itself. It starts with the player's click and ends by it, or when nothing is left. Nothing is sent.
+-- At the stop "Auktionshaus" the levelling window's button reads the prices and buys a material per click (F-411, Gear/AhBuy.lua).
 -- What was bought at the auction house counts as on its way until it is in the bags (the client tells each purchase), three days at most.
 -- AmisiaDB.prof.lists[<character>].tour = { skill, at, skip = { [stop key or "item:<id>"] = true }, old = the waypoint before, point = the one the tour set last,
 -- alts = { [item] = what the alts held at the last look } } and .mail = { [item] = { n, have, at } }.
@@ -246,7 +247,13 @@ function TR.Work(route, skip)
     service("mail", "M", L["Briefkasten"])
     for _, s in ipairs(byDistance(vendorStops(at.vendor))) do stops[#stops + 1] = s end
     if #learn > 0 or tier then
-        local npc = LS.TierTeacher(route.skill, tier and tier.tier)
+        -- who teaches it (F-412): the tier to learn, else the highest tier of the recipes to learn
+        local ask = tier and tier.tier
+        if not ask then
+            for _, r in ipairs(learn) do ask = math.max(ask or 0, LS.RecipeTier(r) or 0) end
+        end
+        local where = LS.TierWhere(route.skill, ask and ask > 0 and ask or nil)
+        local npc = where and where.npc
         stops[#stops + 1] = { key = "trainer", kind = "trainer", name = npc and npc.name or L["Lehrer"], npc = npc, point = npc and npc.point, items = {}, learn = learn, tier = tier }
     end
     local open = {}
@@ -493,11 +500,16 @@ function TR.State()
         icon = {}, action = s.point and { kind = "way", point = s.point, name = s.name } or nil }
     if #p.stops == 1 then out.label = L["Einkaufstour, letzter Halt"] end
     out.sub = zone or ""
-    if s.kind == "auction" then out.sub = out.sub .. (zone and " · " or "") .. L["dort kaufst du selbst"] end
+    -- at the open auction house the button reads the prices and buys (F-411); with the prices switched off the player buys himself
+    local buy = s.kind == "auction" and ns.AhBuy and ns.AhBuy.State(s) or nil
+    if s.kind == "auction" and not buy then
+        out.sub = out.sub .. (zone and " · " or "") .. (ns.AhPrices.On() and L["dort Preise holen und per Klick kaufen"] or L["dort kaufst du selbst"])
+    end
     if s.kind == "vendor" and ns.Get("prof.tourBuy") then out.sub = out.sub .. (zone and " · " or "") .. L["Amisia kauft beim Ansprechen"] end
     for i, x in ipairs(s.items) do
         local more
-        if s.kind == "auction" then more = x.price and L["gerechnet mit %s je Stück"]:format(Pr.Money(math.floor(x.price + 0.5))) or L["Preis noch unbekannt"]
+        if buy and buy.more[x.item] then more = buy.more[x.item]
+        elseif s.kind == "auction" then more = x.price and L["gerechnet mit %s je Stück"]:format(Pr.Money(math.floor(x.price + 0.5))) or L["Preis noch unbekannt"]
         elseif s.kind == "vendor" and x.price then more = L["%s je Stück"]:format(Pr.Money(x.price)) end
         out.mats[i] = { item = x.item, need = x.missing, bags = 0, bank = 0, twinks = 0, more = more, count = x.missing }
     end
@@ -507,6 +519,7 @@ function TR.State()
         for _, r in ipairs(s.learn) do names[#names + 1] = Pr.RecipeName(r) end
         out.sub = (zone and (zone .. " · ") or "") .. L["lernen: %s"]:format(table.concat(names, ", "))
     end
+    if buy then out.action, out.note = buy.action, buy.note end
     local after = p.stops[2]
     if after and after.key == s.key then after = p.stops[1] end
     out.next = after and L["Danach: %s"]:format(after.name) or nil

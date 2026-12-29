@@ -1,6 +1,6 @@
 -- The auction house's prices of profession materials (F-369, D-280): asked for with one search on the player's click, heard along when he searches
--- himself, kept per realm and faction. The route and the shopping list reckon with them where no vendor sells a thing. Amisia never buys, bids or
--- posts here, never reads the whole auction house, and nothing is sent.
+-- himself, kept per realm and faction. The route and the shopping list reckon with them where no vendor sells a thing. This file never buys, bids or
+-- posts, never reads the whole auction house, and nothing is sent. (Buying on the shopping tour, a click per material: Gear/AhBuy.lua, F-411.)
 -- For a whole profession (F-377, D-286) it asks everything its way could use, in batches of KEYS, then the offers of the chosen way's materials one by one:
 -- what the needed amount costs a piece, not the cheapest offer alone.
 -- AmisiaDB.prices = { ["<realm>|<A/H>"] = { [item] = { { day, copper, gone, unit, pieces }, ... } } }: the last price seen that day (0: not on offer), oldest first;
@@ -510,7 +510,12 @@ end
 ns.OnEvent("COMMODITY_SEARCH_RESULTS_UPDATED", commodity)
 ns.OnEvent("COMMODITY_SEARCH_RESULTS_ADDED", commodity)
 ns.OnEvent("ITEM_SEARCH_RESULTS_UPDATED", function(k)
-    if open and type(k) == "table" then searched(k.itemID, lowest("GetNumItemSearchResults", "GetItemSearchResultInfo", k, "buyoutAmount")) end
+    if not open or type(k) ~= "table" then return end
+    local low = lowest("GetNumItemSearchResults", "GetItemSearchResultInfo", k, "buyoutAmount")
+    -- asked for with an amount (a recipe of the tour's stop, F-411): searched() leaves such a price to the materials' reading
+    local id = tonumber(ns.Plain(k.itemID))
+    if low and id and job and job.want and job.want[id] then A.Note(id, low) end
+    searched(k.itemID, low)
 end)
 ns.OnEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
     if job and job.waiting then ask() elseif wanted then show() end

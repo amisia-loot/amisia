@@ -1065,9 +1065,13 @@ local function stepLines(s)
     if s.kind == "skipped" then
         return L["%d herausgenommen: %s"]:format(#s.list, table.concat(s.names, ", ")), L["Klick: wieder in die Route lassen"]
     elseif s.kind == "trainer" then
-        local npc = page and Pr.NearestTrainer(page.routeSkill)
-        return L["Bei %d: zum Lehrer, %s lernen (bis %d)"]:format(s.at, s.name or L["nächste Stufe"], s.cap),
-            npc and L["Klick: Wegpunkt zum nächsten Lehrer (%s)"]:format(npcPlace(npc)) or L["Kein Lehrer mit bekanntem Ort."]
+        -- who teaches this tier, not just anybody (F-412); a book or a quest where no trainer does
+        local w = page and ns.LevelStep.TierWhere(page.routeSkill, s.tier)
+        local npc = w and w.npc and w.npc.point and w.npc
+        local what = w and w.kind == "book" and L["Bei %d: Buch kaufen, %s lernen (bis %d)"] or w and w.kind == "quest" and L["Bei %d: Quest machen, %s lernen (bis %d)"]
+            or L["Bei %d: zum Lehrer, %s lernen (bis %d)"]
+        return what:format(s.at, s.name or L["nächste Stufe"], s.cap),
+            npc and (w.kind == "trainer" and L["Klick: Wegpunkt zum nächsten Lehrer (%s)"] or L["Klick: Wegpunkt (%s)"]):format(npcPlace(npc)) or L["Kein Lehrer mit bekanntem Ort."]
     elseif s.kind == "buy" and s.own then
         return L["Rezept benutzen: %s"]:format(itemName(s.item)), s.own == "mail" and L["Es ist noch in der Post."] or L["Es liegt in deiner Tasche oder Bank."]
     elseif s.kind == "buy" and s.market then
@@ -1171,10 +1175,14 @@ local function stepTooltip(owner, s)
     elseif s.kind == "trainer" then
         GameTooltip:SetText(L["Zum Lehrer"])
         GameTooltip:AddLine(s.cost and L["Lernkosten: %s"]:format(money(s.cost)) or L["Lernkosten: unbekannt"], 1, 1, 1)
-        local npc = page and Pr.NearestTrainer(page.routeSkill)
+        local w = page and ns.LevelStep.TierWhere(page.routeSkill, s.tier)
+        local npc = w and w.npc and w.npc.point and w.npc
+        if w and w.kind == "book" then GameTooltip:AddLine(L["Kein Lehrer bringt diese Stufe bei: du kaufst ein Buch (%s)."]:format(itemName(w.item)), 1, 1, 1, true) end
+        if w and w.kind == "quest" then GameTooltip:AddLine(L["Kein Lehrer bringt diese Stufe bei: du machst eine Quest (%s)."]:format(Pr.QuestName(w.quest)), 1, 1, 1, true) end
         if npc then
             GameTooltip:AddLine(npcPlace(npc), 1, 1, 1, true)
-            GameTooltip:AddLine(L["Klick: Wegpunkt. Nicht jeder Lehrer bringt jede Stufe bei; die Lehrer in den Hauptstädten können am meisten."], 0.6, 0.6, 0.6, true)
+            GameTooltip:AddLine(w.kind ~= "trainer" and L["Klick: Wegpunkt."] or Pr.HasTrainerTiers(page.routeSkill) and L["Klick: Wegpunkt. Das ist der nächste Lehrer, der diese Stufe beibringt; nicht jeder tut das."]
+                or L["Klick: Wegpunkt. Nicht jeder Lehrer bringt jede Stufe bei."], 0.6, 0.6, 0.6, true)
         end
     elseif s.kind == "buy" then
         GameTooltip:SetText(L["Rezept kaufen: %s"]:format(itemName(s.item)))
@@ -1219,7 +1227,8 @@ local function clickStep(s, row)
         end
         open(1)
     elseif s.kind == "trainer" then
-        local npc = page and Pr.NearestTrainer(page.routeSkill)
+        local w = page and ns.LevelStep.TierWhere(page.routeSkill, s.tier)
+        local npc = w and w.npc
         if not (npc and npc.point) then
             ns.msg(L["Kein Lehrer mit bekanntem Ort."])
             return
@@ -1589,7 +1598,19 @@ local function overviewSections()
     -- the nearest trainer of each profession the own faction may use; one without is left out
     local trainers = {}
     for _, skill in ipairs(Pr.Skills()) do
-        local t = Pr.NearestTrainer(skill)
+        -- of an own profession the one who teaches the tier to learn next (F-412): the nearest may not
+        local tier
+        if Pr.HasTrainerTiers(skill) then
+            local rank, max = Pr.Rank(skill)
+            tier = not rank and 1 or nil
+            for _, c in ipairs(rank and Route.Caps(skill, max) or {}) do
+                if c.cap > (max or 0) then
+                    tier = c.tier
+                    break
+                end
+            end
+        end
+        local t = tier and Pr.NearestTrainer(skill, tier) or Pr.NearestTrainer(skill)
         if t then trainers[#trainers + 1] = { skill = skill, npc = t } end
     end
     if #trainers > 0 then secs[#secs + 1] = { title = L["Nächste Lehrer"], cards = {}, trainers = trainers } end
@@ -1843,8 +1864,9 @@ trainerTable = function(ov)
                 local e = self:GetParent().entry
                 if not e then return "" end
                 local p = e.npc.point
+                local cap = Route.DEFAULT_CAPS[e.npc.tier or 0]
                 return L["Setzt den Wegpunkt zu %s (%d, %d)."]:format(trainerWhere(e.npc), math.floor(p.x * 100 + 0.5),
-                    math.floor(p.y * 100 + 0.5))
+                    math.floor(p.y * 100 + 0.5)) .. (cap and " " .. L["Er lehrt bis Rang %d."]:format(cap) or "")
             end)
             r.cells[k] = c
         end
