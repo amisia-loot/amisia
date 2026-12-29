@@ -1,6 +1,6 @@
 -- The own auctions of each character (F-401, D-308, docs/specs/2026-12-29-charaktere-auktionen-ruf.md): read whenever the client names them
 -- (OWNED_AUCTIONS_UPDATED). Amisia asks for them itself once after the auction house opened and once more LIM.again seconds after the last one was put up or
--- cancelled, only while the client is free, the module Berufe is not looking for prices and the player is not looking at his own auctions (the client
+-- cancelled, only while the client is free, the module Berufe is not looking for prices or buying and the player is not looking at his own auctions (the client
 -- asks itself there, and every answer drops his selection). It never posts, bids, buys or cancels.
 -- Kept as e.ah = "end:item:count:copper,..." (copper: the buyout, else the bid; 0 unknown), e.ahAt = when.
 local ADDON, ns = ...
@@ -101,6 +101,8 @@ local function tryAsk()
     if type(ready) == "function" and select(2, Kit.ask(ready)) ~= true then return end
     local A = ns.AhPrices
     if A and A.Busy and A.Busy() then return end
+    local B = ns.AhBuy
+    if B and B.Buying and B.Buying() then return end   -- an error of this question would be taken for the purchase's
     want = false
     pcall(query, {})
 end
@@ -120,8 +122,10 @@ ns.OnEvent("AUCTION_HOUSE_SHOW", function()
 end)
 ns.OnEvent("AUCTION_HOUSE_CLOSED", function() open, want = false, false end)
 ns.OnEvent("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function() if want then C_Timer.After(0, tryAsk) end end)
--- a price search that ends (the module Berufe) leaves the client free
-ns.Listen("AH_PRICES", function() if want then C_Timer.After(0, tryAsk) end end)
+-- a price search or a purchase that ends (the module Berufe) leaves the client free
+for _, name in ipairs({ "AH_PRICES", "AH_BUY" }) do
+    ns.Listen(name, function() if want then C_Timer.After(0, tryAsk) end end)
+end
 ns.OnEvent("OWNED_AUCTIONS_UPDATED", function()
     want, due = false, due + 1
     C.ReadAuctions()

@@ -17,6 +17,110 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Switch it on under Settings > Modules on every character you want in the list; it only keeps track of characters it is on for. If the tab is gone after the update, this brings it back, and what Amisia already knew of your characters is still there.
 
+- feat(professions): choose how many to buy at the auction house, and the levelling window comes there without a tour (F-420)
+
+    Above the button "Buy 64x ..." stands a field with the amount: type a number, use the arrows (steps of ten with Shift) or the mouse wheel. The button names the new amount and its price at once and buys exactly that; the rest stays on the list and comes up again after the other materials. New setting "Levelling window at the auction house too" (Settings > Professions, off by default): open the auction house and the window shows what your profession still lacks from there, with prices and the button to buy, without the profession window and without a shopping tour. With several professions to level a link goes to the next one.
+
+- feat(raid): the raids of every group count in the statistics, several raids of one night are Raid 1, 2, 3 (F-419)
+
+    An officer's page Statistik now counts the raids of the guild's other groups too: items with their MS, OS and SR split, attendance and bosses. One night in one instance is one raid for attendance, so nobody "missed" the other group's raid; the page shows both numbers ("3 nights, 6 raids"). On the page Vergaben several raids of a night are now called Raid 1, Raid 2, Raid 3 instead of Gruppe. And when a group's officer leaves before the end, the awards a raider with Amisia recorded after that are added, with the raider's name in the tooltip. Plus-one and points still count only your own raids.
+
+- feat(professions): Shift-click a material in the levelling window to search and buy it at the auction house (F-418)
+
+    With the auction house open, Shift-click a missing material in the levelling window: it appears in the game's own list and Amisia reads what the missing amount costs, shown under the material. The next Shift-click buys exactly that amount at that price; if it got dearer meanwhile, nothing is bought. The row's tooltip says so, a plain click still opens "Woher?". It works with a shopping tour and without one.
+
+## [v2.181.0](https://github.com/amisia-loot/amisia/releases/tag/v2.181.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.180.0...v2.181.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
+- feat(raid): loot table: who got what for which slot (F-417)
+
+    A new page under Raid shows a row per character and a column per slot: the best item awarded there with its item level, the number when there were several, the count of all items and their average item level. The tooltip lists every item with boss and date, a click on a row lists them all below it, a click on a slot's symbol sorts by it. Set tokens stand on the slot of their piece. Pick a raid, a class or the last 4 weeks, search for a name or an item, or take it as CSV. Only officers have the page, with every character of all raid groups. The page's new symbol needs a restart of the game.
+
+- feat(raid): every raider with Amisia hands the raid to the officers (F-416)
+
+    Until now a raid group showed up on the page Vergaben only when an officer with Amisia had been in it. Now everyone in the guild with Amisia offers the officers what was recorded; a raider's recording fills in where no officer has one, and an officer's always goes first. Names and items still go only by whisper to officers, and raids of others still count for nothing.
+
+- fix(raid): a missing raid group arrives later too (F-357)
+
+    The page asked the officers for missing raids only once after the login, and not at all when a /reload came within half an hour. It now asks again every half hour until an officer answers, and whoever logs in later offers by itself what the others lack.
+
+- fix(loot): the last row of the page Beute no longer runs into the line below it (F-261)
+
+    The list ended one row too low, over the grey help line.
+
+- fix(bgqueue): Escape no longer closes the guild queue window (F-227)
+
+    The window "Guild queue" stays open when you press Escape; the X in its corner closes it.
+
+- feat(characters): bags, bank and mail as icons grouped by kind of item (F-414)
+
+    Under Charaktere > Gegenstände the places "Alle Orte", "Taschen", "Bank" and "Post" show icons instead of a long list: a heading per kind of item as the game names it (weapons, armour, consumables, trade goods ...), in each the best quality first, with the count on the icon. The tooltip names who has how many and where; character, quality and slot still filter. A search text brings back the list with names and owners.
+
+- feat(raidnote): your own note in its own window, both note windows as text only (F-413)
+
+    The own note no longer sits under the raid note: it has a window of its own with its own place, size and lock (link "Fenster zeigen" beside "Eigene Notiz", the minimap menu or `/amisia note own`). In a dungeon it shows your note on that dungeon. Both windows now show only their text, without frame and background; the frame and the buttons appear while the mouse is over them. The setting "Note windows: text only" brings the frames back.
+
+- feat(characters): the worn gear of all your characters as a grid (F-410)
+
+    Under Charaktere > Gegenstände the picture "Getragen" now shows a grid: a row per slot from head to tabard, a column per character under its class icon, and in every cell the item's icon in its quality's frame with its item level. The tooltip names the character, a click on the class icon opens it, arrows turn on when more characters wear something than fit, and a wider window shows more. A search text brings the list back.
+
+- fix(gear): enchant squares of weapon, wrist, chest and other slots are back (F-364)
+
+    In the gear planner the squares beside a slot went missing where an enchantment exists that nobody can have yet: asking the guild's crafters for it took longer than one frame's share of work, and the slot then stood without its enchantments. The planner and the slot card now show them again, and an error in that calculation is reported instead of hiding the square.
+
+- feat(gear): your pick only with Alt-click or the menu (F-408)
+
+    A plain click on an item in the gear planner no longer makes it your pick. Hold Alt and click, or right-click and take "Als deine Wahl nehmen"; the same again lifts it. Ctrl-click stays the dressing room, Shift-click the link, the star the wish list.
+
+- feat(gear): item level in every row, suggestions ordered by required level (F-409)
+
+    Every row of the gear planner names the item level after the level an item needs. The new chip "Nach Stufe" left of "Alle Plätze" orders the suggestions by the level they need: highest first, lowest first with the second click, by gain again with the third.
+
+- fix(core): the module column of the page Amisia-Versionen fits all symbols (F-237)
+
+    With seven modules the last symbol ran into the language column. The column is wider now and the ones after it moved.
+
+- feat(professions): on a shopping tour the levelling window gets the prices and buys at the auction house, one click per material (F-411)
+
+    At the tour's stop "Auktionshaus" the button in the levelling window now reads "Preise holen" once the auction house is open: one click asks what your profession's way could use and what the amounts of this stop cost. After that every material shows its price for the whole amount, and the button buys one material per click at exactly that price. If it got dearer in the meantime, Amisia does not buy and says so. Your own auctions and offers far above the usual price are left alone, too few on offer is said. Nothing is bought without your click. Quit WoW fully once after the update, for the module has a new file.
+
+- fix(professions): the step "Zum Lehrer" names a trainer who really teaches that tier (F-412)
+
+    Amisia sent you to the nearest trainer in a capital for the next tier, and for the tier up to 300 that was wrong in every crafting profession: an Undead alchemist at 225 was sent to Doctor Marsh in Undercity, who teaches up to 150. The data now knows the highest tier of each of nearly 300 trainers, and the levelling window, the way page and the shopping tour name only one who teaches what you need, such as Rogvar in the Swamp of Sorrows or Kylanna Windwhisper in Feralas. Artisan Enchanting points to Uldaman's side entrance, where Annora stands. Cooking, first aid and fishing show the book to buy for 225 and the quest to do for 300 instead of a trainer.
+
+- fix(professions): the window "Fehlt dir noch" beside a merchant no longer has frame edges sticking out above it
+
+    With a single row the window was lower than the game's frame corners need, so the side edges turned over and stood out at the top. A window is now never lower than its frame allows, and a single row stands in the middle.
+
+## [v2.180.0](https://github.com/amisia-loot/amisia/releases/tag/v2.180.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.179.0...v2.180.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
+- feat(auras): health, combo points, swing timer and many more displays (F-405)
+
+    New in the module Auras: health and mana, rage or energy of you, your pet, target or focus, also only below so many percent; combo points, swing timer, global cooldown, totems, the state of a spell (usable, lit up, out of range, too little mana) and of you (stealth, mount, aggro, no pet, durability, full bags). A row of auras shows many at once, for example all your debuffs on the target, and closes up in a fight. "Ready made displays" sets up twelve of them with one click.
+
+- feat(auras): far more settings for every display (F-406)
+
+    Own icon or picture, round, turned, mirrored; border gap and opacity, borders in the spell type's colour, three glows with a size and from so many stacks on, lasting movement; bars with a gradient, spark, marks and fill direction; the time as 1:31, with tenths or only at the end; one more free text; a colour for each text. Cooldowns know charges, range and mana colours. New are reading out, the sound channel and a sound for each new stack.
+
+- feat(auras): conditions, anchors, undo (F-407)
+
+    Load by zone, level or a known spell; show only mounted, stealthed, with a target, in a stance or at one boss. Displays can hang on the mouse, the target's nameplate or any frame you click, snap to each other, and groups wrap into lines, grow from the middle and scale as one. "Undo" takes back up to 20 changes, and the look of one aura can be copied to another. Quit WoW fully once after the update, for the module has new files.
+
+## [v2.179.0](https://github.com/amisia-loot/amisia/releases/tag/v2.179.0) (2026-12-29)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.178.0...v2.179.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
+- feat(gear): the enchantment tooltip lists who in the guild can do it (F-403)
+
+    Hover an enchantment in the gear planner, also the one you chose, and the tooltip names the guild members who can do it, one line each near the top, with who is online. Before, the names stood in one grey line under the reagents.
+
+- feat(map): the target window is a round compass (F-404)
+
+    The way to your map pin or target now shows on a round compass with a scale, the four directions, a red north and your heading in degrees; it turns smoothly with you. Name, distance, time, coordinates and zone stand on a small card under it; the compact view, in its right-click menu, keeps only the compass and the distance. The X shows only while the mouse is on the window, your own coordinates are in its tooltip. Quit WoW fully once after the update, or the new pictures are missing.
+
 ## [v2.178.0](https://github.com/amisia-loot/amisia/releases/tag/v2.178.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.177.0...v2.178.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

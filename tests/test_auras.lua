@@ -9,7 +9,7 @@ AmisiaDB = { auras = { v = 1, next = 1, list = { "x",
 local F = dofile(ADDON_DIR .. "/../tests/aura_fixture.lua")
 STUB.class = "PRIEST"
 local l = AmisiaDB.auras.list
-assert(#l == 1 and l[1].size == 128 and l[1].x == 0 and l[1].unit == "player" and l[1].show == "on" and AmisiaDB.auras.next == 4, "checked on loading")
+assert(#l == 1 and l[1].size == 400 and l[1].x == 0 and l[1].unit == "player" and l[1].show == "on" and AmisiaDB.auras.next == 4, "checked on loading")
 AmisiaDB.auras = nil
 STUB.fire("PLAYER_LOGIN"); STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(1)
 local A, S = NS.Auras, NS.AuraShow
@@ -236,11 +236,11 @@ A.SetLook(id, "font", "skurri")
 assert(not A.SetLook(id, "nonsense", 1) and not A.SetLook(id, "alpha", 60), "nothing changed")
 local t = S.Region(id).slot.art
 assert(t.time.fontFile:find("SKURRI") and t.time.fontFlags == "THICKOUTLINE" and t.time.shadowX == 2 and t.time.fontSize == math.floor(40 * 0.42 * 1.5 + 0.5))
-assert(#t.edges == 4 and t.edges[1]:IsShown() and t.glow:IsShown() and S.Region(id).slot.button.anims[t.pulse], "border and glow; the client starts the pulse")
+assert(#t.edges == 4 and t.edges[1]:IsShown() and t.glow:IsShown() and S.Region(id).slot.button.anims[t.glow.pulse], "border and glow; the client starts the pulse")
 assert(S.Region(id).slot.button.alpha == 0.6 and t.swipe:GetAlpha() == 0)
 assert(S.Region(many[2].id).slot.art.edges == nil and S.Region(many[2].id).slot.art.glow == nil, "nobody else pays for them")
 A.SetLook(id, "glow", "still")
-assert(t.glow:IsShown() and not S.Region(id).slot.button.anims[t.pulse] and not t.pulse.playing)
+assert(t.glow:IsShown() and not S.Region(id).slot.button.anims[t.glow.pulse] and not t.glow.pulse.playing)
 A.SetLook(id, "text", 100)
 assert(A.Get(id).st.text == nil, "the usual value is not saved")
 A.Set(id, "look", "bar")
@@ -256,7 +256,7 @@ F.auras("player", { { id = 139 } })
 assert(F.sees(id))
 F.fight(false)
 
-for i = 1, 80 do A.Add("cd", 8092) end
+for _ = 1, A.LIM.max do A.Add("cd", 8092) end
 assert(#A.List() == A.LIM.max, "at most")
 assert(errors == 0, "no error")
 print("auras ok")

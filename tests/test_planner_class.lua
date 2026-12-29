@@ -7,6 +7,8 @@
 local Gear = NS.Gear
 local PL = NS.Theme.PLANNER
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
+-- a row is chosen with Alt held (D-310)
+local function alt(row) STUB.alt = true; row:Click(); STUB.alt = false end
 local function plain(t) return (tostring(t or ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function tipOf(fn)
     local out, keepAdd, keepSet = {}, GameTooltip.AddLine, GameTooltip.SetText
@@ -112,7 +114,7 @@ assert(not d.slots.SHIRT.item, "no own shirt")
 -- a click: the paladin's pick, saved for the account; the own pick stays
 f.all:Click()
 assert(has(ids(), "401"), "Alle: up to 60 " .. ids())
-rowOf(402):Click()
+alt(rowOf(402))
 local plans = AmisiaDB.bis.plans
 assert(plans and plans.PALADIN and plans.PALADIN.pick and plans.PALADIN.pick[o.spec].HEAD == 402, "the plan's pick")
 assert(NS.BisPick("HEAD") == 402 and NS.BisSpec() == ownSpec, "the own pick and spec stay")
@@ -140,7 +142,7 @@ for _, r in ipairs(f.list.rows) do if r:IsShown() and r.item and r.item.pickRow 
 pr.del:Click()
 assert(not (plans.PALADIN and plans.PALADIN.pick), "the plan's pick gone")
 assert(NS.BisPick("HEAD") == 402, "the own pick stays")
-rowOf(401):Click()
+alt(rowOf(401))
 assert(plans.PALADIN.pick[o.spec].HEAD == 401)
 
 ---------------------------------------------------------------------------

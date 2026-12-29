@@ -45,7 +45,9 @@ assert(t and t.ours == false, "no waypoint functions: Amisia's own target")
 local a = _G.AmisiaArrow
 assert(a and a:IsShown(), "the arrow shows with a target")
 assert(a.icon and a.icon.texture == "Interface\\AddOns\\Amisia\\Media\\Icons\\arrow", tostring(a.icon and a.icon.texture))
-assert(a.strata == "MEDIUM" and a._w == 250 and a._h == 84, "250 x 84, MEDIUM (F-203)")
+local TW = NS.Theme.TARGETWIN
+local FULL_H, SMALL_H = TW.HEAD + TW.DIAL + TW.GAP + TW.CARD_H, TW.COMPACT_HEAD + TW.COMPACT_DIAL + TW.GAP + TW.COMPACT_CARD_H
+assert(a.strata == "MEDIUM" and a._h == FULL_H and a._w >= TW.DIAL and a._w <= TW.TEXT_MAX + 2 * TW.PAD, "a dial and a card as wide as its text (F-404): " .. tostring(a._w))
 assert(a.ring and a.ring.texture == "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\compass_ring", tostring(a.ring and a.ring.texture))
 local p = a.points and a.points.TOP
 assert(p and p.y == -120 and p.x == 0, "top middle at y -120 to start")
@@ -56,11 +58,22 @@ local bearing = math.atan2(372, -231)
 a.scripts.OnUpdate(a, 0.1)
 assert(a.dist:GetText() == "438 m", tostring(a.dist:GetText()))
 assert(a.icon:IsShown() and near(a.icon.rotation, -bearing), "turned towards the target: " .. tostring(a.icon.rotation))
--- the target's coordinates and zone, the player's own (F-203); no time before he moves
-assert(a.where:GetText() == "47,2 · 33,1  Durotar", tostring(a.where:GetText()))
-assert(a.me:GetText() == "Du 10,0 · 10,0", tostring(a.me:GetText()))
+-- the target's coordinates and zone under the distance; no time before he moves
+assert(a.where:IsShown() and a.where:GetText() == "47,2 · 33,1  Durotar", tostring(a.where:GetText()))
 assert(a.eta:GetText() == "", "no time standing still")
 assert(near(a.ring.rotation or 0, 0), "facing north: the ring's north at the top")
+-- the dial's letters and the heading (F-404): north at the top, east at the right
+local function letter(i) local q = a.letters[i].points.CENTER; return q.x, q.y end
+local far = TW.DIAL * TW.LETTERS
+local nx, ny = letter(1)
+local ex, ey = letter(2)
+assert(a.letters[1]:GetText() == "N" and a.letters[2]:GetText() == "O" and near(nx, 0) and near(ny, far) and near(ex, far) and near(ey, 0), "the letters")
+assert(a.heading:GetText() == "0° N", a.heading:GetText())
+-- facing east (the client counts counterclockwise): east at the top, 90 degrees, at once and not only at the next distance
+STUB.facing = 1.5 * math.pi
+a.scripts.OnUpdate(a, 0.01)
+ex, ey = letter(2)
+assert(near(ex, 0) and near(ey, far) and a.heading:GetText() == "90° O", "facing east: " .. a.heading:GetText())
 STUB.facing = 1
 a.scripts.OnUpdate(a, 0.1)
 assert(near(a.icon.rotation, -(bearing + 1)), "facing taken off")
@@ -149,7 +162,16 @@ GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
 a.scripts.OnEnter(a)
 GameTooltip.AddLine = addLine
 local tip = table.concat(lines, "|")
-assert(has(tip, "Gorn One Eye") and has(tip, "Lederhose der Wildnis") and has(tip, "Durotar 47, 33"), tip)
+assert(has(tip, "Gorn One Eye") and has(tip, "Lederhose der Wildnis") and has(tip, "47,2 · 33,1  Durotar"), tip)
+assert(has(tip, "Du 10,0 · 10,0"), "the player's own coordinates (F-404): " .. tip)
+-- the X waits for the mouse, and stays while the mouse goes from the window to it
+assert(a.close:GetAlpha() == 1, "the mouse on the window shows the X")
+a.IsMouseOver = function() return true end
+a.scripts.OnLeave(a)
+assert(a.close:GetAlpha() == 1, "still over it")
+a.IsMouseOver = function() return false end
+a.scripts.OnLeave(a)
+assert(a.close:GetAlpha() == 0, "gone with the mouse")
 
 -- the menu: clear, show on the world map, hide the arrow
 a.scripts.OnClick(a, "RightButton")
@@ -167,9 +189,10 @@ WorldMapFrame:Hide()
 -- compact by the menu: only the compass and the distance, and back by the switch
 a.scripts.OnClick(a, "RightButton")
 menu.buttons[3]:Click()
-assert(NS.Get("map.compact") == true and a._w == 190 and not a.label:IsShown() and not a.where:IsShown() and a.dist:IsShown(), "compact")
-a.size:Click()
-assert(NS.Get("map.compact") == false and a._w == 250 and a.label:IsShown(), "detailed again")
+assert(NS.Get("map.compact") == true and a._h == SMALL_H and not a.label:IsShown() and not a.heading:IsShown() and not a.where:IsShown() and not a.eta:IsShown() and a.dist:IsShown(), "compact")
+a.scripts.OnClick(a, "RightButton")
+menu.buttons[3]:Click()
+assert(NS.Get("map.compact") == false and a._h == FULL_H and a.label:IsShown() and a.heading:IsShown(), "detailed again")
 a.scripts.OnClick(a, "RightButton")
 menu.buttons[4]:Click()
 assert(NS.Get("map.arrow") == "off" and not a:IsShown(), "arrow hidden by the menu")

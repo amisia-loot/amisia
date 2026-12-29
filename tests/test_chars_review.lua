@@ -187,13 +187,15 @@ for i = 1, 60 do
 end
 AmisiaDB.chars.list["Vulo Lager"].bags = table.concat(many, ",")
 NS.CharsLoaded(AmisiaDB)
-NS.ShowCharItems("", "Vulo Lager")
+-- (the list stands there with a search text, F-414)
+NS.ShowCharItems("ding", "Vulo Lager")
 local p = NS.PageFrame("charitems")
+assert(p.list:IsShown() and #p.list.items == 60)
 p.list:GetScript("OnMouseWheel")(p.list, -30)
 assert(p.list.offset == 30)
 NS.Refresh()
 assert(p.list.offset == 30, "a refresh keeps the place")
-p.search:SetText("ding")
+p.search:SetText("ding 0")
 p.search:GetScript("OnTextChanged")(p.search, true)
 assert(p.list.offset == 0, "another search: " .. p.list.offset)
 

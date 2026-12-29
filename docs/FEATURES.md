@@ -56,7 +56,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du auf seine Zeile klickst, dann siehst du Ort, Gasthaus, Berufe, Raid-IDs, Abklingzeiten, Post mit Ablauf und die angelegte Ausrüstung; ein Rechtsklick auf die Zeile heftet ihn oben an, blendet ihn aus oder vergisst ihn nach einer Rückfrage.
 - Prüfung: Wenn ein Charakter eine Raid-ID oder eine Berufs-Abklingzeit hat, dann steht sie auf der Seite "IDs & Abklingzeiten" mit Reset oder Restzeit.
 - Prüfung: Wenn ein Twink ausgeruht ist und du dich nach einigen Stunden mit ihm einloggst, dann liegt der neue Wert bei "Ruhe" nahe an dem, der vorher mit "etwa" dort stand.
-- Notiz: Spec `docs/specs/2026-12-12-charaktere.md`, DECISIONS D-219. Eigenes Addon `Amisia_Characters`, seit 2.179.0 ab Werk aus (D-307): an unter Einstellungen > Module, dann `/reload`; auch `/amisia charaktere`. Auf der Übersicht im Reiter Raid steht die Karte "Charaktere", nach dem Login eine Chatzeile, wenn Post mit Inhalt in höchstens 3 Tagen abläuft.
+- Notiz: Spec `docs/specs/2026-12-12-charaktere.md`, DECISIONS D-219. Eigenes Addon `Amisia_Characters`, seit 2.182.0 ab Werk aus (D-307): an unter Einstellungen > Module, dann `/reload`; auch `/amisia charaktere`. Auf der Übersicht im Reiter Raid steht die Karte "Charaktere", nach dem Login eine Chatzeile, wenn Post mit Inhalt in höchstens 3 Tagen abläuft.
 - Notiz: Einmal auf dem PC die Verknüpfung des neuen Ordners anlegen und WoW ganz neu starten; `/reload` reicht nicht.
 - Notiz: `/amisia selbsttest` zeigt in der Zeile "Charaktere", was das Spiel zu Gold, Ruhe, Taschen, Bank und Post antwortet.
 
@@ -117,7 +117,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: DECISIONS D-241. 18 Instanzen, 51 Karten. Höhlen des Wehklagens und Forevers neue Dungeons behalten die Spielgrafik; Burg Schattenfang hat keinen Weg.
 
 ### F-402 Ruf und Währungen aller Charaktere
-- Version: 2.179.0
+- Version: 2.182.0
 - Status: gebaut
 - Prüfung: Wenn du unter Charaktere die Seite "Ruf & Währungen" öffnest, dann steht je Fraktion eine Zeile und je Charakter sein Rang in Farbe; die Maus auf dem Rang zeigt den genauen Stand, und er stimmt mit dem Ruffenster des Spiels überein.
 - Prüfung: Wenn du oben auf die Münze klickst, dann stehen dort deine Währungen mit der Summe aller Charaktere.
@@ -125,13 +125,164 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Spec `docs/specs/2026-12-29-charaktere-auktionen-ruf.md`, DECISIONS D-308. Jeder Charakter erscheint, sobald du ihn einmal mit eingeschaltetem Modul gespielt hast. Neue Dateien: WoW einmal ganz neu starten.
 
 ### F-401 Eigene Auktionen je Charakter
-- Version: 2.179.0
+- Version: 2.182.0
 - Status: gebaut
 - Prüfung: Wenn du etwas ins Auktionshaus stellst, ein paar Sekunden wartest und dann Charaktere > Übersicht > Taschen & Post öffnest, dann steht in der Spalte "AH" die Zahl deiner laufenden Auktionen.
 - Prüfung: Wenn du den Charakter anklickst und "Post & Auktionen" wählst, dann stehen dort Item, Anzahl, Sofortkaufpreis und wann die Auktion endet.
 - Prüfung: Wenn du mit einem anderen Charakter auf der Seite Gegenstände das Symbol "Auktionshaus" wählst, dann stehen dort die Items, die gerade verkauft werden, mit dem Namen des Verkäufers.
 - Prüfung: Wenn eine Auktion abgelaufen oder verkauft ist, dann ist die Zahl orange, bis du mit dem Charakter den Briefkasten geöffnet hast.
 - Notiz: DECISIONS D-308. Amisia stellt nichts ein, kauft nichts und bricht nichts ab. Wird etwas verkauft, während du nicht am Auktionshaus bist, zählt es bis zum angegebenen Ende oder deinem nächsten Besuch dort weiter.
+
+### F-420 Auktionshaus: Kaufmenge einstellen, Levelfenster auch ohne Tour und ohne Berufsfenster
+- Version: 2.182.0
+- Status: gebaut
+- Prüfung: Wenn im Levelfenster am Auktionshaus "64x Gromsblut für ... kaufen" steht, dann steht darüber "Menge" mit einem Feld; tippst du 30 ein oder klickst auf die Pfeile, dann nennt der Knopf gleich "30x Gromsblut" mit dem neuen Preis.
+- Prüfung: Wenn du dann auf den Knopf klickst, dann kauft Amisia genau 30, der Knopf nennt danach das nächste Material, und Gromsblut steht mit 34 Stück weiter auf der Liste und kommt zuletzt wieder dran.
+- Prüfung: Wenn du unter Einstellungen > Berufe "Levelfenster auch am Auktionshaus" einschaltest und das Auktionshaus öffnest, ohne Berufsfenster und ohne Tour, dann kommt das Levelfenster mit "Das fehlt dir noch", den Materialien und "Preise holen"; schließt du das Auktionshaus, geht es wieder weg.
+- Prüfung: Wenn du zwei Berufe unter dem Höchstrang hast, denen etwas aus dem Auktionshaus fehlt, dann wechselt "Anderer Beruf" zwischen ihnen.
+- Prüfung: Wenn du das Fenster dort mit dem X schließt, dann bleibt es bis zum nächsten Öffnen des Auktionshauses weg.
+- Notiz: DECISIONS D-318 (ergänzt D-312). Mehr als fehlt, lässt sich nicht einstellen. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-419 Statistik: die Raids aller Gruppen zählen, mehrere Raids eines Abends heißen Raid 1, 2, 3
+- Version: 2.182.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn an einem Abend zwei Zehnergruppen raiden und du als Offizier die Seite Statistik öffnest, dann stehen dort auch die Spieler der anderen Gruppe mit Items, MS, OS und SR, und oben steht zum Beispiel "1 Abend, 2 Raids".
+- Prüfung: Wenn ein Spieler nur in einer der beiden Gruppen war, dann steht seine Teilnahme für den Abend bei 100 %, nicht bei 50 %.
+- Prüfung: Wenn du auf der Seite Vergaben den Raid wählst, dann heißen die Raids eines Abends "Raid 1", "Raid 2", nicht mehr "Gruppe 1", "Gruppe 2".
+- Prüfung: Wenn der Offizier einer Gruppe vor dem Ende geht und ein Raider mit Amisia bleibt, dann stehen die Vergaben danach trotzdem beim Raid, und der Tooltip rechts nennt den Raider, von dem sie stammen.
+- Prüfung: Wenn du einen Spieler der anderen Gruppe würfeln lässt, dann ist sein Plus-Eins nicht höher als vorher: fremde Raids zählen dafür weiter nicht.
+- Notiz: DECISIONS D-317, ändert D-260 und D-315. Bosskills fremder Raids zählen erst für Raids, die mit dieser Version aufgenommen und geteilt wurden. Ein Raider sieht weiter nur, was er selbst aufgenommen hat.
+
+### F-418 Levelfenster: Umschalt-Klick auf ein Material sucht und kauft es im Auktionshaus
+- Version: 2.182.0
+- Status: gebaut
+- Prüfung: Wenn du im Levelfenster mit der Maus auf ein fehlendes Material gehst, dann zeigt der Tooltip das Item und den Hinweis auf den Umschalt-Klick am Auktionshaus.
+- Prüfung: Wenn du bei offenem Auktionshaus mit Umschalt auf das Material klickst, dann steht es in der Trefferliste des Spiels, und unter dem Material steht kurz darauf "zusammen ..." mit dem Preis für die fehlende Menge.
+- Prüfung: Wenn du danach noch einmal mit Umschalt klickst, dann kauft Amisia genau diese Menge zum genannten Preis, und im Chat steht "Gekauft: ...".
+- Prüfung: Wenn du ohne Umschalt klickst, dann kommt wie bisher "Woher?", und es wird nichts gekauft.
+- Notiz: DECISIONS D-312 (ergänzt). Geht mit und ohne Einkaufstour, solange das Levelfenster offen ist. Gekauftes zählt als unterwegs, bis es aus der Post genommen ist. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-417 Loot-Tabelle: Charaktere und Plätze mit Itemstufe
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Raid die Seite "Loot-Tabelle" öffnest (oder auf der Seite Beute auf "Loot-Tabelle" klickst), dann hat jeder Charakter eine Zeile mit der Zahl seiner Items und ihrer mittleren Itemstufe, und je Platz steht das Symbol des besten Items mit seiner Itemstufe; bei mehreren steht oben rechts die Zahl.
+- Prüfung: Wenn du mit der Maus auf eine Zelle gehst, dann zählt der Tooltip alle Items dieses Platzes auf, mit Itemstufe, Boss und Datum; ein Klick auf die Zeile listet alle Items des Charakters darunter.
+- Prüfung: Wenn du auf ein Platzsymbol im Kopf klickst, dann stehen die Charaktere mit den meisten Items dort oben.
+- Prüfung: Wenn du oben einen Raid, eine Klasse oder "4 Wochen" wählst oder einen Namen suchst, dann zeigt die Tabelle nur das.
+- Prüfung: Wenn jemand eine Set-Marke bekam, etwa "Verderbter Helm des Wächters", dann steht sie beim Kopf.
+- Notiz: DECISIONS D-316. Nur auf Forever. Nur Offiziere sehen die Seite und den Link auf der Seite Beute, mit allen Charakteren aus allen Raidgruppen; in der Raider-Ansicht ist beides weg. Das neue Symbol in der Leiste erscheint erst nach einem Neustart des Spiels. Bisher nur gegen den nachgebauten Client und den Spielstand vom 2026-12-29 geprüft.
+
+### F-416 Vergaben: jeder Raider mit Amisia liefert seinen Raid an die Offiziere
+- Version: 2.181.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn in einer Raidgruppe kein Offizier mit Amisia war, aber ein Raider, dann steht sie spätestens eine Viertelstunde, nachdem ihr beide online und außerhalb der Instanz seid, auf der Seite Vergaben, und der Tooltip rechts sagt "Aufgenommen von einem Raider".
+- Prüfung: Wenn du kurz nach dem Login `/reload` machst, dann kommt ein fehlender Raid trotzdem nach, spätestens nach etwa einer halben Stunde mit einem Offizier, der ihn hat.
+- Notiz: DECISIONS D-315, ergänzt F-357. Beide Seiten brauchen diese Version, damit Raids von Raidern ankommen.
+
+### F-414 Charaktere: Taschen, Bank und Post als Symbole nach Art des Items
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Charaktere > Gegenstände "Alle Orte", "Taschen", "Bank" oder "Post" wählst und das Suchfeld leer ist, dann stehen die Items als Symbole da, in Gruppen mit Überschrift ("Handwerkswaren (37)", "Rüstung (12)" ...), in jeder Gruppe die beste Qualität zuerst, mit der Anzahl unten rechts.
+- Prüfung: Wenn du mit der Maus auf ein Symbol gehst, dann nennt der Tooltip das Item und welcher Charakter wie viele davon wo hat; ein Klick öffnet das Menü, Umschalt-Klick verlinkt es.
+- Prüfung: Wenn du oben einen Charakter, "ab blau" oder einen Platz wählst, dann bleiben nur die passenden Symbole stehen.
+- Prüfung: Wenn du etwas ins Suchfeld tippst, dann steht wieder die Liste mit Namen, Anzahl und Besitzern da; leerst du es, kommen die Symbole zurück.
+- Notiz: Nutzer im Sprachanruf 2026-12-29 ("auch irgendwie so 'ne Raster", "besser sortieren und besser anzeigen"). Die Gruppen heißen so, wie das Spiel die Art des Items nennt; ein Item, das nur die Gildenbank hat, ist blasser. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-413 Eigene Notiz als eigenes Fenster, beide Notizfenster nur als Text
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Raid- und Gruppen-Notiz rechts neben "Eigene Notiz" auf "Fenster zeigen" klickst (oder `/amisia notiz eigene` eingibst), dann öffnet sich ein eigenes Fenster nur mit deiner Notiz, und es ändert sich mit, während du schreibst.
+- Prüfung: Wenn die Maus nicht über einem Notizfenster ist, dann steht nur der Text da, ohne Rahmen, Titel und Hintergrund; gehst du mit der Maus darüber, dann erscheinen Rahmen und Knöpfe, und du kannst es verschieben und die Größe ändern.
+- Prüfung: Wenn du ein Fenster mit dem Schloss sperrst, dann bringt die Maus nur noch Schloss und Schließen, und Klicks auf den Text gehen in die Spielwelt.
+- Prüfung: Wenn du beide Fenster verschiebst und `/reload` machst und sie wieder öffnest, dann steht jedes an seiner Stelle.
+- Prüfung: Wenn du in den Einstellungen "Notizfenster: nur der Text" ausschaltest, dann haben beide Fenster wieder Rahmen und Hintergrund.
+- Notiz: DECISIONS D-314 (ändert D-126). Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-412 Berufe: der Schritt "Zum Lehrer" nennt nur einen Lehrer, der die Stufe wirklich beibringt
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du mit einem Hordecharakter Alchimie auf 225 hast und das Levelfenster "Fachmann lernen (bis 300)" zeigt, dann steht dort Rogvar in den Sümpfen des Elends (Allianz: Kylanna Windwhisper in Feralas), nicht mehr ein Lehrer in der Hauptstadt.
+- Prüfung: Wenn du bei dem genannten Lehrer stehst, dann bietet er die Stufe auch an. Tut er es nicht, melde Beruf, Stufe und Lehrer.
+- Prüfung: Wenn du Kochen, Erste Hilfe oder Angeln auf 150 hast, dann heißt der Schritt "Buch kaufen" mit dem Händler als Wegpunkt; auf 225 heißt er "Quest machen" mit dem Questgeber.
+- Prüfung: Wenn du unter Berufe > Übersicht bei "Nächste Lehrer" mit der Maus auf den Kartenknopf gehst, dann steht dort "Er lehrt bis Rang ...", und bei einem eigenen Beruf ist es der Lehrer für deine nächste Stufe.
+- Notiz: DECISIONS D-313. Die Stufen von 296 Lehrern stammen aus den Forever-Daten von AllTheThings; im Spiel gelesen ist bisher keine Stufe. Verzauberkunst bis 300 lehrt nur Annora in Uldaman, der Wegpunkt zeigt auf den Seiteneingang im Ödland. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-411 Einkaufstour: im Auktionshaus Preise holen und mit einem Klick je Material kaufen
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du auf einer Einkaufstour am Halt "Auktionshaus" das Auktionshaus öffnest, dann heißt der Knopf im Levelfenster "Preise holen"; nach dem Klick zählt er die Suchen mit, und danach steht unter jedem Material "zusammen ..." mit dem Preis für die ganze Menge.
+- Prüfung: Wenn du dann auf "106x Gromsblut für ... kaufen" klickst, dann kauft Amisia genau dieses Material zum genannten Preis, der Chat sagt "Einkaufstour: ... gekauft", und der Knopf nennt das nächste Material; nach dem letzten zeigt der Pfeil zum Briefkasten.
+- Prüfung: Wenn von einem Material zu wenig im Angebot ist, dann steht dort "nur N im Angebot", der Knopf kauft diese N, und mit "Überspringen" geht die Tour ohne den Rest weiter.
+- Prüfung: Wenn du auf den Knopf nicht klickst, dann wird nichts gekauft, und ohne gestartete Tour gibt es den Knopf nicht.
+- Notiz: DECISIONS D-312 (ändert D-280 und D-286). Der erste Klick eines Besuchs fragt den ganzen Beruf ab; ist der Weg mit den neuen Preisen woanders billiger, steht das im Fenster. Wird ein Material zwischen Preis und Kauf teurer, kauft Amisia nicht und sagt es. Neue Datei: nach dem Update WoW einmal ganz neu starten. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-410 Charaktere: angelegte Ausrüstung aller Charaktere als Raster
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du unter Charaktere > Gegenstände das Symbol "Getragen" wählst, dann siehst du ein Raster: links die Plätze von Kopf bis Wappenrock, je Charakter eine Spalte mit seinem Klassensymbol, in jeder Zelle das Symbol des Items im Rahmen seiner Qualität mit der Itemstufe; ein leerer Platz ist dunkel.
+- Prüfung: Wenn du mit der Maus auf eine Zelle gehst, dann zeigt der Tooltip das Item und den Namen des Charakters; auf dem Klassensymbol stehen Name, Stufe und die durchschnittliche Itemstufe, ein Klick öffnet den Charakter.
+- Prüfung: Wenn du mehr Charaktere hast, als nebeneinander passen, dann blättern die Pfeile rechts neben dem Suchfeld weiter, und oben rechts steht "1 bis 14 von N Charakteren"; ein breiteres Fenster zeigt mehr Spalten.
+- Prüfung: Wenn du dort etwas ins Suchfeld tippst, dann kommt die Liste der getragenen Items zurück; leerst du es, steht wieder das Raster.
+- Notiz: Nutzer im Sprachanruf 2026-12-29 mit einem Bild als Vorbild. Keine neuen gespeicherten Daten: Amisia kennt die angelegten Items jedes Charakters schon und ordnet sie nach ihrer Art den Plätzen zu (trägt jemand nur einen Ring, steht er bei "Finger 1"). Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-409 Ausrüstungsplaner: Itemstufe in jeder Zeile, Vorschläge nach benötigter Stufe ordnen
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner einen Platz wählst, dann steht in jeder Zeile hinter "Stufe N" die Itemstufe, zum Beispiel "Stufe 39 · iLvl 44 · Das Scharlachrote Kloster".
+- Prüfung: Wenn du links neben "Alle Plätze" auf "Nach Stufe" klickst, dann stehen die Items mit der höchsten benötigten Stufe oben und der Knopf heißt "Stufe absteigend"; der zweite Klick dreht es um ("Stufe aufsteigend"), der dritte ordnet wieder nach Zuwachs.
+- Prüfung: Wenn du die Ordnung gewählt hast und `/reload` machst, dann gilt sie noch.
+- Notiz: Nutzer im Sprachanruf 2026-12-29. Gespeichert in `settings.bis.planSort`. In "Alle Plätze" ordnet der Knopf die besten Items jedes Platzes unter sich. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-408 Ausrüstungsplaner: eigene Wahl nur noch mit Alt-Klick oder über das Menü
+- Version: 2.181.0
+- Status: gebaut
+- Prüfung: Wenn du in den Vorschlägen eine Zeile anklickst, dann ändert sich deine Wahl nicht, und im Chat steht einmal der Hinweis auf den Alt-Klick.
+- Prüfung: Wenn du eine Zeile mit gedrückter Alt-Taste anklickst, dann steht sie oben als "Deine Wahl"; ein zweiter Alt-Klick hebt sie auf.
+- Prüfung: Wenn du eine Zeile mit rechts anklickst, dann steht im Menü oben "Als deine Wahl nehmen" und bei deiner Wahl "Wahl entfernen".
+- Notiz: DECISIONS D-310 (ändert D-55 und D-77). Strg-Klick bleibt die Anprobe, Umschalt-Klick der Link, der Stern die Wunschliste. Die Verzauberungsliste wählt weiter mit einem Klick. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-407 Auras: mehr Ladebedingungen, Bezugspunkte, Einrasten, Rückgängig
+- Version: 2.180.0
+- Status: gebaut
+- Prüfung: Wenn du unter "Anzeige" bei "Bezugspunkt" "Namensschild des Ziels" wählst, dann steht die Aura am Namensschild und wechselt mit dem Ziel; mit "Rahmen wählen ..." hängt sie an dem Rahmen, den du anklickst.
+- Prüfung: Wenn du unter "Laden" eine Zone einträgst, dann ist die Aura nur dort geladen; mit "Beritten: nein" verschwindet sie auf dem Reittier.
+- Prüfung: Wenn du "Rückgängig" anklickst, dann ist die letzte Änderung weg, und "Einrasten" setzt eine gezogene Aura bündig neben eine andere.
+- Notiz: Spec `docs/specs/2026-12-29-auras-voll.md`, DECISIONS D-309. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-406 Auras: viel mehr Einstellungen für Symbol, Balken, Text und Ton
+- Version: 2.180.0
+- Status: gebaut
+- Prüfung: Wenn du bei einer Abklingzeit unter "Anzeige" "Rot, wenn zu weit" einschaltest und dich vom Ziel entfernst, dann wird das Symbol rot.
+- Prüfung: Wenn du unter "Text" bei "Schreibweise" "1:31" wählst und bei "Zehntel unter s" 3, dann steht die Restzeit so da, auch im Kampf.
+- Prüfung: Wenn du unter "Anzeige" "Rund", einen Rahmen und bei "Leuchten" "wie die Aktionsleiste" einstellst, dann sieht das Symbol im Kampf genauso aus wie sein Muster.
+- Notiz: Spec `docs/specs/2026-12-29-auras-voll.md`, DECISIONS D-309. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-405 Auras: neue Auslöser, Aurenreihen, fertige Anzeigen
+- Version: 2.180.0
+- Status: gebaut
+- Prüfung: Wenn du unter Auras "Neue Aura" > "Fertige Anzeigen ..." > "Mein Leben als Balken" anklickst und Schaden bekommst, dann läuft der Balken mit, auch im Kampf und ohne Fehlermeldung.
+- Prüfung: Wenn du dort "Hinrichten: Ziel unter 20 %" anlegst, dann erscheint der Text im Kampf erst, wenn dein Ziel unter 20 % Leben fällt, und vorher nie.
+- Prüfung: Wenn du "Meine Schwächungszauber auf dem Ziel" anlegst und mehrere wirkst, dann stehen sie nebeneinander und rücken im Kampf auf, wenn einer endet.
+- Prüfung: Wenn du "Schwungtimer" anlegst und zuschlägst, dann läuft der Balken bis zum nächsten Schlag. Mit Schurke oder Katze füllt "Combopunkte" je Punkt ein Feld.
+- Notiz: Spec `docs/specs/2026-12-29-auras-voll.md`, DECISIONS D-309. Neue Dateien: WoW einmal ganz neu starten. Bisher nur gegen den nachgebauten Client geprüft.
+
+### F-404 Zielfenster als runder Kompass
+- Version: 2.179.0
+- Status: gebaut
+- Prüfung: Wenn du mit Strg auf die Weltkarte klickst, dann erscheint ein runder Kompass mit Skala, N in Rot, O, S und W, darüber deine Blickrichtung ("107° O"), darunter Name, groß die Entfernung, Koordinaten und Ort; läufst du hin, steht neben der Entfernung die Zeit.
+- Prüfung: Wenn du dich drehst, dann dreht sich der Kompass flüssig mit, die Buchstaben bleiben aufrecht, und oben steht immer, wohin du schaust.
+- Prüfung: Wenn du mit der Maus darauf gehst, dann erscheint das rote X und der Tooltip nennt die Koordinaten des Ziels und deine eigenen; ohne Maus ist das X weg.
+- Prüfung: Wenn du rechtsklickst und "Kompakt" wählst, dann bleiben ein kleinerer Kompass und die Entfernung; "Ausführlich" holt alles zurück.
+- Notiz: Ergänzt F-203, DECISIONS D-129 (Nachtrag 2026-12-29). Neue Bilder: nach dem Update WoW einmal ganz neu starten.
+
+### F-403 Verzauberungs-Tooltip: wer aus der Gilde sie kann
+- Version: 2.179.0
+- Status: gebaut
+- Prüfung: Wenn du im Ausrüstungsplaner mit der Maus auf "Deine Wahl" oder eine andere Verzauberung gehst, die jemand kann, dann steht über dem Rezept "Wer es in der Gilde kann:" mit einer Zeile je Mitglied, Skill und "online" oder "abwesend".
+- Prüfung: Wenn sie niemand kann, dann steht dort "Niemand aus der Gilde kann es, soweit bekannt."
+- Notiz: Ergänzt F-363. Bekannt sind nur Mitglieder mit Amisia und die von ihnen weitergegebenen; höchstens acht Zeilen.
 
 ### F-400 Rezept-Tooltip: welcher deiner Charaktere es kennt oder lernen kann
 - Version: 2.178.0
@@ -520,7 +671,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.166.0
 - Status: gebaut
 - Braucht: Raid
-- Prüfung: Wenn beide Zehnergruppen am selben Abend raiden und in jeder ein Offizier mit Amisia aufnimmt, dann stehen einige Minuten nach dem Raid bei jedem Offizier beide auf der Seite Vergaben als "Gruppe 1" und "Gruppe 2", mit Item, Gewinner und Boss.
+- Prüfung: Wenn beide Zehnergruppen am selben Abend raiden und in jeder ein Offizier mit Amisia aufnimmt, dann stehen einige Minuten nach dem Raid bei jedem Offizier beide auf der Seite Vergaben als "Raid 1" und "Raid 2" (bis 2.181.0 "Gruppe"), mit Item, Gewinner und Boss.
 - Prüfung: Wenn ein Offizier an dem Abend offline war, dann hat er beide Gruppen einige Minuten nach seinem nächsten Login.
 - Prüfung: Wenn du den Raid der anderen Gruppe wählst, dann steht rechts "von <Offizier>, nur ansehen", "Hinzufügen" ist aus, und die Spalte "+1" bleibt leer.
 - Prüfung: Wenn du unter "Alle Raids" ein Item suchst, das nur in der anderen Gruppe fiel, dann findet es die Suche.
@@ -844,7 +995,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du im Ausrüstungsplaner über der Liste auf das Wappen des Kriegers klickst (deine Klasse steht vorne, das gewählte Wappen hat einen Goldrand; dieselbe Wahl auch über deinen Namen oben links) und daneben "Schutz" wählst, dann steht über der Liste "Plan für: Krieger · Schutz" in Kriegerfarbe.
 - Prüfung: Wenn du "Magier" wählst, dann steht kein Plattenteil in der Liste, und das Modell trägt nur die Ziele des Magiers, nichts von deiner Ausrüstung.
-- Prüfung: Wenn du dort einen Vorschlag anklickst, dann steht er oben als "Deine Wahl" und in seiner Zeile "gewählt", das Modell trägt ihn, und nach `/reload` (auch auf einem Twink) mit derselben Klasse steht die Wahl wieder da.
+- Prüfung: Wenn du dort einen Vorschlag mit gedrückter Alt-Taste anklickst (seit F-408), dann steht er oben als "Deine Wahl" und in seiner Zeile "gewählt", das Modell trägt ihn, und nach `/reload` (auch auf einem Twink) mit derselben Klasse steht die Wahl wieder da.
 - Prüfung: Wenn du "Meine (Name)" wählst, dann zeigt der Planer wieder deinen Charakter mit "angelegt", Wertung und deinen Wahlen, unverändert.
 - Prüfung: Wenn eine andere Klasse gewählt ist, dann sind Ziele und Wunschliste grau mit dem Tooltip "Nur für deinen Charakter.", und ein Item-Tooltip in den Taschen zeigt weiter deine eigenen Upgrades.
 - Notiz: Spec `docs/specs/2026-12-02-planer-andere-klasse.md`, DECISIONS D-188. Gespeichert in `AmisiaDB.bis.plans` (für alle Charaktere); die gewählte Klasse nur bis `/reload`.
@@ -1681,7 +1832,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Prüfung: Wenn du den Reiter Ausrüstung öffnest, dann siehst du zuerst den Ausrüstungsplaner: links dein Modell auf dem Bild der Anprobe (beim breiteren Fenster breiter) mit acht Plätzen links (mit Hemd und Wappenrock), acht rechts und den Waffen darunter, oben dein Name, deine Stufe und die Spezialisierung zum Wählen.
 - Prüfung: Wenn du einen Platz anklickst, dann zeigt die Liste rechts seine Vorschläge mit Symbol, Name in Qualitätsfarbe (Questbelohnung mit gelbem "!"), "Stufe 25 · Dungeon - Boss", "Stufe 32 · Schneiderei 150" oder "Quest: Titel", Zuwachs in Prozent ("neu" ohne angelegtes Item), Quellsymbol (Beruf: sein Symbol) und grauem Stern; "Quellen" schaltet Quellen ab; "Alle" oder andere Stufen zeigen die Items dieses Bereichs, "Alle Items suchen ..." findet Items nach Namen. Ein epischer Weltdrop (als Schattenpriester ab Stufe 57 in der Haupthand "Hand von Edgar dem Seltsamen") steht dort mit orangem "Weltdrop" hinter dem Namen und im Tooltip "Epischer Weltdrop: ..."; dein Ziel am Modell bleibt ein gezielt erreichbares Item; "Optionen" > "Epische Weltdrops vorschlagen" schaltet das aus.
-- Prüfung: Wenn du eine Zeile anklickst, dann wird sie deine Wahl für den Platz und steht am Modell; ein zweiter Klick hebt sie auf, "Zurücksetzen" fragt erst und nimmt dann alle deine Wahlen weg; der Stern wird beim Klick gold und das Item steht unter "Wunschliste".
+- Prüfung: Wenn du eine Zeile mit gedrückter Alt-Taste anklickst (seit F-408), dann wird sie deine Wahl für den Platz und steht am Modell; ein zweiter Alt-Klick hebt sie auf, "Zurücksetzen" fragt erst und nimmt dann alle deine Wahlen weg; der Stern wird beim Klick gold und das Item steht unter "Wunschliste".
 - Prüfung: Wenn du "Ziele" wählst, dann stehen "N/17 Ziele", der Balken, die Filter und deine Plätze nach Abschnitt; ein Klick auf einen Platz zeigt seine Vorschläge, oben "Deine Wahl" mit X und "Übernehmen". Unter dem Modell wechseln "Ziele | Angelegt | Wunsch" (Wunsch: je Platz dein wichtigster Wunsch, angelegt grün umrandet, in der Tasche mit gelbem Punkt; ohne Wunsch das Angelegte; rechts öffnet sich die Wunschliste nach Quelle, z. B. "Stratholme · 2 Wünsche" vor "Lederverarbeitung · 1 Wunsch", Erhaltene unter "Schon da"), die Wertung zeigt im Tooltip das Beste und die Wertänderungen; das Quadrat neben einem Platz listet die Verzauberungen.
 - Prüfung: Wenn du links unter den Seiten auf "Dungeon-Sets" (oder Raid-, PvP-, Handwerks-, Welt-Sets, Ruf) klickst, dann stehen rechts die Sets dieser Art; ein Klick öffnet ein Set, der Reiter "Vorschläge" führt zurück.
 - Notiz: Spec docs/specs/2026-11-08-hub-reiter.md; D-77. Im Spiel prüfen: der Hintergrund der Anprobe deiner Rasse und das Warnzeichen. Seit 2026-11-20 epische Weltdrops in den Vorschlägen (`bis.epicWorld`, D-59 Nachtrag).
@@ -2031,7 +2182,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Braucht: Raid
 - Prüfung: Wenn ein Offizier im Raid unter Raid-Notiz Text mit `{totenkopf} Tank: Name` schreibt und "An Raid senden" klickt, dann sehen die anderen mit Amisia binnen Sekunden die Chatzeile und im Fenster den Totenkopf und den Namen in Klassenfarbe; ihre eigenen Zeilen sind gelb.
-- Prüfung: Wenn du das Fenster verschiebst, die Größe änderst, das Schloss schließt und `/reload` machst, dann steht es an derselben Stelle in derselben Größe, gesperrt, mit derselben Notiz und deiner eigenen Notiz darunter.
+- Prüfung: Wenn du das Fenster verschiebst, die Größe änderst, das Schloss schließt und `/reload` machst, dann steht es an derselben Stelle in derselben Größe, gesperrt, mit derselben Notiz (die eigene Notiz hat seit F-413 ihr eigenes Fenster).
 - Prüfung: Wenn du im Bosskampf `/amisia notiz` eingibst oder im Minimap-Menü "Raid-Notiz" klickst, dann öffnet und schließt sich das Fenster ohne Fehlermeldung und ohne "Aktion blockiert".
 - Prüfung: Wenn du mitten im Abend in den Raid kommst oder `/reload` machst, dann hast du nach spätestens etwa einer Minute die aktuelle Notiz.
 - Prüfung: Wenn ein Raider ohne Offiziersrang, der weder Raidleiter noch Assistent ist, die Seite öffnet, dann kann er die Raid-Notiz nicht senden; ein Assistent kann es.
@@ -2836,7 +2987,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du dich für ein Schlachtfeld anmeldest, dann geht das schmale Fenster "Gilden-Warteschlange" auf und zeigt das Schlachtfeld mit dem Symbol seines Ehrenabzeichens, links goldenem Rand und deiner Wartezeit wie "0:12 / 5:30" (die Schätzung grau), die jede Sekunde weiterzählt; das Zahnrad oben links vom "-" öffnet seine Einstellungen; auch ohne wartendes Gildenmitglied ist der Rahmen ganz (keine Seitenkante über der Titelleiste, die Ecke hinter "-" und x ist da).
 - Prüfung: Wenn ein Gildenmitglied mit Amisia für dasselbe Schlachtfeld wartet, dann steht es binnen 75 Sekunden unter dem Balken mit seiner Wartezeit.
 - Prüfung: Wenn bei ihm die Warteschlange aufgeht und es "Betreten" klickt, dann steht bei dir erst grün "Aufgegangen", dann 10 Sekunden "Beigetreten".
-- Prüfung: Wenn du die Warteschlange verlässt oder das Schlachtfeld betrittst, dann geht das Fenster zu.
+- Prüfung: Wenn du die Warteschlange verlässt oder das Schlachtfeld betrittst, dann geht das Fenster zu; Escape lässt es offen, das X schließt es.
 - Prüfung: Wenn du unter Einstellungen > Gilde "Eigene Warteschlange mit der Gilde teilen" ausschaltest, dann sehen die anderen dich spätestens nach 180 Sekunden nicht mehr, und du siehst sie weiter.
 - Notiz: Spec docs/specs/2026-11-19-gilden-warteschlange.md (freigegeben 2026-11-19).
 - Notiz: Nachtrag 2026-12-05 (Wunsch mit Bild, D-166 Nachtrag): Symbol je Schlachtfeld (Ehrenabzeichen des Clients, sonst das PvP-Banner), Schätzung als Uhrzeit, 232 statt 250 breit, das Zahnrad in der Titelleiste statt der Zeile "Einstellungen" darunter.
@@ -3291,7 +3442,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Version: 2.86.0
 - Status: gebaut
 - Prüfung: Wenn du mit Strg auf die Weltkarte klickst, dann erscheint das Fenster "Ziel" mit "Kartenmarkierung", einem Pfeil im Kompass, der beim Drehen der Figur mitdreht, der Entfernung und den Koordinaten mit Zone; beim Hinlaufen steht neben der Entfernung eine Zeit in Sekunden, die kleiner wird.
-- Prüfung: Wenn du auf "Kompakt" klickst, dann bleiben nur Kompass und Entfernung; nach `/reload` ist es weiter kompakt und an derselben Stelle.
+- Prüfung: Wenn du rechtsklickst und "Kompakt" wählst, dann bleiben nur Kompass und Entfernung; nach `/reload` ist es weiter kompakt und an derselben Stelle.
 - Prüfung: Wenn du auf das X klickst, dann sind Fenster und Markierung weg (auch die gelbe Markierung des Clients auf der Karte).
 - Prüfung: Wenn du auf der Seite Karte eine Zeile anklickst, dann zeigt das Fenster ihren Namen statt "Kartenmarkierung".
 - Prüfung: Wenn du einen Dungeon betrittst oder in den Kampf kommst, dann gibt es keine Lua-Fehler und keine Meldung "Aktion blockiert"; draußen ist das Fenster wieder da.

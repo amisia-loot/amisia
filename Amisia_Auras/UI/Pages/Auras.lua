@@ -11,7 +11,7 @@ local P = T.AURAS
 local KIND = E.KIND
 
 local UNIT = { player = L["auf dir"], pet = L["auf dem Begleiter"], target = L["auf dem Ziel"], focus = L["auf dem Fokus"] }
-local FROM = { now = L["wirkt gerade"], book = L["Zauberbuch"], class = L["Klassenzauber"], id = L["Nummer"], boss = L["des Bosses"], own = L["eigener Text"],
+local FROM = { now = L["wirkt gerade"], book = L["Zauberbuch"], class = L["Klassenzauber"], id = L["Nummer"], boss = L["des Bosses"], own = L["eigener Text"], file = L["Datei"],
     worn = L["angelegt"], bag = L["Tasche"] }
 
 local page
@@ -47,6 +47,12 @@ end
 local function picked(value)
     local p = pick
     if not p then return end
+    if p.how == "pic" or p.how == "needs" or p.how == "enc" then
+        -- one field of the chosen aura
+        pick, sel = nil, p.id
+        A.Set(p.id, p.how, value)
+        return ns.Refresh()
+    end
     if p.kind == "boss" and not p.boss then
         -- the boss first, then its ability
         p.boss, p.text = value, ""
@@ -73,28 +79,50 @@ local function picked(value)
     ns.Refresh()
 end
 
+-- An aura made at once, without a list to choose from.
+local function made(a, why)
+    if a then choose(a.id) elseif why then ns.msg(why) end
+end
+local function presets(owner, group)
+    local list = { { L["Fertige Anzeigen"], head = true } }
+    for _, x in ipairs(A.Presets()) do list[#list + 1] = { x[1], function() made(x[3](group)) end, tip = x[2] } end
+    W.Menu(owner, list)
+end
+
 local function newMenu(owner, group)
     local list = {
+        { L["Fertige Anzeigen ..."], function() presets(owner, group) end, tip = L["Eingestellte Auren zum Anklicken: Lebensbalken, Combopunkte, Schwungtimer, Hinrichten und mehr."] },
+        { L["Zauber"], head = true },
         { L["Stärkungszauber"], function() startPick("buff", "player", nil, nil, group) end,
             tip = L["Ein Zauber, der auf dir, deinem Begleiter, einem freundlichen Ziel oder Fokus wirkt."] },
         { L["Schwächungszauber"], function() startPick("debuff", "target", nil, nil, group) end,
             tip = L["Ein Zauber auf einem feindlichen Ziel oder Fokus. Schwächungszauber auf dir selbst lassen sich nicht einzeln anzeigen, das erlaubt das Spiel Addons nicht."] },
         { L["Abklingzeit"], function() startPick("cd", "player", nil, nil, group) end,
             tip = L["Ein Zauber aus deinem Zauberbuch: ob er bereit ist und wie lange er noch braucht."] },
+        { L["Zauber-Zustand"], function() startPick("spell", "player", nil, nil, group) end,
+            tip = L["Ob ein Zauber einsetzbar ist, aufleuchtet, außer Reichweite ist oder das Mana fehlt."] },
+        { L["Aurenreihe"], function() made(A.Add("list", 0, { harm = true, unit = "target", what = "mine", group = group })) end,
+            tip = L["Viele Auren auf einmal nebeneinander, zum Beispiel alle deine Schwächungszauber auf dem Ziel. Die Reihe rückt auch im Kampf zusammen."] },
         { L["Gegenstand"], function() startPick("item", "player", nil, nil, group) end,
             tip = L["Ein Schmuckstück oder etwas aus den Taschen: ob es bereit ist und wie viele du hast."] },
-        { L["Waffenverzauberung"], function()
-            local a, why = A.Add("weapon", 0, { show = "off", group = group })
-            if a then choose(a.id) elseif why then ns.msg(why) end
-        end, tip = L["Gift, Öl oder Schamanenwaffe: ob die Waffe gerade verzaubert ist."] },
+        { L["Waffenverzauberung"], function() made(A.Add("weapon", 0, { show = "off", group = group })) end, tip = L["Gift, Öl oder Schamanenwaffe: ob die Waffe gerade verzaubert ist."] },
+        { L["Charakter"], head = true },
+        { L["Leben und Ressource"], function() made(A.Add("power", 0, { look = "bar", size = 20, width = 220, group = group })) end,
+            tip = L["Leben, Mana, Wut oder Energie von dir, Begleiter, Ziel oder Fokus, auch erst unter so viel Prozent."] },
+        { L["Combopunkte"], function() made(A.Add("combo", 0, { look = "bar", size = 14, width = 200, group = group, st = { barIcon = "none", time = false } })) end, tip = L["Ein Feld je Punkt, oder die Zahl."] },
+        { L["Schwungtimer"], function() made(A.Add("swing", 0, { look = "bar", size = 14, width = 200, group = group })) end, tip = L["Läuft bis zum nächsten Schlag oder Schuss."] },
+        { L["Globale Abklingzeit"], function() made(A.Add("gcd", 0, { look = "bar", size = 8, width = 200, group = group, st = { barIcon = "none", time = false, name = false } })) end,
+            tip = L["Läuft nach jedem Zauber, bis der nächste geht."] },
+        { L["Totem"], function() made(A.Add("totem", 0, { group = group })) end, tip = L["Ob das Totem eines Elements steht und wie lange noch."] },
+        { L["Zustand"], function() made(A.Add("state", 0, { what = "fight", group = group })) end,
+            tip = L["Im Kampf, getarnt, beritten, Aggro, kein Begleiter, Haltbarkeit, volle Taschen, oder ein fester Text."] },
+        { L["Boss"], head = true },
         { L["Boss-Timer"], function() startPick("boss", "player", nil, nil, group) end,
             tip = L["Zählt ab Kampfbeginn herunter, wann ein Boss seine Fähigkeit einsetzt, als Symbol, Balken oder Text und auf Wunsch mit Ton."] },
-        { L["Boss wirkt gerade"], function()
-            local a, why = A.Add("cast", 0, { look = "bar", size = 26, width = 240, group = group })
-            if a then choose(a.id) elseif why then ns.msg(why) end
-        end, tip = L["Der laufende Zauber des Bosses, deines Ziels oder deines Fokus: Name, Symbol und Restzeit, auf Wunsch mit Ton."] },
+        { L["Boss wirkt gerade"], function() made(A.Add("cast", 0, { look = "bar", size = 26, width = 240, group = group })) end, tip = L["Der laufende Zauber des Bosses, deines Ziels oder deines Fokus: Name, Symbol und Restzeit, auf Wunsch mit Ton."] },
     }
     if not group then
+        list[#list + 1] = { L["Ordnen und teilen"], head = true }
         list[#list + 1] = { L["Gruppe"], function()
             local g, why = A.AddGroup(L["Neue Gruppe"])
             if g then chooseGroup(g.id) elseif why then ns.msg(why) end
@@ -121,7 +149,12 @@ local function lineOf(a)
         return L["%s, alle %d s"]:format(b and b.name or KIND.boss, a.every)
     end
     local parts = { KIND[a.kind] }
-    if a.kind == "cast" then return parts[1] end
+    if a.kind == "cast" or a.kind == "combo" or a.kind == "swing" or a.kind == "gcd" or a.kind == "state" then return parts[1] end
+    if a.kind == "list" then return ("%s, %s"):format(parts[1], A.WHAT_NAME.list[a.what]) end
+    if a.kind == "power" then
+        if a.cut ~= "none" then parts[2] = (a.cut == "below" and L["nur unter %d %%"] or L["nur ab %d %%"]):format(a.limit) end
+        return table.concat(parts, ", ")
+    end
     if a.kind == "buff" or a.kind == "debuff" then parts[2] = UNIT[a.unit] end
     for _, x in ipairs(E.ShowOf(a)) do if x[1] == a.show then parts[#parts + 1] = x[2] end end
     return table.concat(parts, ", ")
@@ -192,10 +225,9 @@ local function rowMenu(r, x)
         if g.id ~= a.group then list[#list + 1] = { L["In Gruppe: %s"]:format(g.name), function() A.Set(a.id, "group", g.id) end } end
     end
     if a.group then list[#list + 1] = { L["Aus der Gruppe nehmen"], function() A.Set(a.id, "group", nil) end } end
-    list[#list + 1] = { L["Kopieren"], function()
-        local c, why = A.Copy(a.id)
-        if c then choose(c.id) elseif why then ns.msg(why) end
-    end }
+    list[#list + 1] = { L["Aussehen kopieren"], function() A.CopyLook(a.id) end }
+    if A.HasLook() then list[#list + 1] = { L["Aussehen einfügen"], function() A.PasteLook(a.id) end } end
+    list[#list + 1] = { L["Kopieren"], function() made(A.Copy(a.id)) end }
     list[#list + 1] = { L["Teilen"], function() E.Share("aura", a.id) end }
     list[#list + 1] = { L["Löschen"], function() E.Remove(a.id, choose) end }
     return W.Menu(r, list)
@@ -318,6 +350,8 @@ local function buildPick(f)
     function e:Fill()
         local found
         if pick.kind == "item" then found = A.FindItems(pick.text)
+        elseif pick.kind == "pic" then found = A.FindPictures(pick.text)
+        elseif pick.kind == "enc" then found = A.FindBosses(pick.text)
         elseif pick.kind ~= "boss" then found = A.Find(pick.kind, pick.unit, pick.text)
         elseif pick.boss then found = A.FindAbilities(pick.boss, pick.text)
         else found = A.FindBosses(pick.text) end
@@ -339,6 +373,16 @@ local function build(parent)
         S.Move(not S.Moving())
     end)
     W.Tooltip(f.move, L["Verschieben"], L["Zeigt alle deine Auren als Muster, auch die gerade nicht sichtbaren. Zieh sie mit der Maus an ihren Platz; ein Rechtsklick auf ein Muster beendet das Verschieben."])
+    f.snap = W.TabCheck(f, L["Einrasten"], function()
+        A.SetSnap(not A.Snap())
+        ns.Refresh()
+    end)
+    W.Tooltip(f.snap, L["Einrasten"], L["Beim Loslassen rückt eine Aura an die Kanten und Mitten der anderen und an die Bildschirmmitte, wenn sie nahe daran liegt."])
+    f.undo = W.Link(f, L["Rückgängig"], function()
+        commit()
+        A.Undo()
+    end)
+    W.Tooltip(f.undo, L["Rückgängig"], L["Nimmt die letzte Änderung zurück, bis zu 20 Schritte seit dem Einloggen."])
     f.search = W.SearchBox(f, P.SEARCH_W, nil, L["Aura suchen"])
     f.search:HookScript("OnTextChanged", function(self)
         local text = ns.Fold((self:GetText() or ""):match("^%s*(.-)%s*$"))
@@ -380,7 +424,10 @@ local function refresh(f)
     local a, g = sel and A.Get(sel), selGroup and A.Group(selGroup)
     f.new:SetEnabled(can)
     f.move:SetOn(S.Moving())
-    f:Place(1, { f.new, f.move }, { f.search })
+    f.snap:SetOn(A.Snap())
+    f.snap:SetShown(#A.List() > 0)
+    f.undo:SetShown(A.CanUndo())
+    f:Place(1, { f.new, f.move, f.snap, f.undo }, { f.search })
     f.note:SetText(noteText(can))
     f.list:SetItems(rows())
     f.empty:SetShown(#A.List() == 0 and #A.Groups() == 0)
@@ -394,7 +441,8 @@ local function refresh(f)
     f.pick:SetShown(pick ~= nil)
     if pick then
         local b = pick.boss and A.Boss(pick.boss)
-        f.pick.title:SetText(b and L["%s: Fähigkeit wählen"]:format(b.name) or pick.kind == "boss" and L["Boss wählen"] or L["%s wählen"]:format(KIND[pick.kind]))
+        f.pick.title:SetText(b and L["%s: Fähigkeit wählen"]:format(b.name) or (pick.kind == "boss" or pick.kind == "enc") and L["Boss wählen"] or pick.kind == "pic" and L["Symbol wählen: Zauber, Nummer oder Interface\\..."]
+            or pick.kind == "needs" and L["Gelernten Zauber wählen"] or L["%s wählen"]:format(KIND[pick.kind]))
         f.pick:Fill()
     elseif a then
         E.Fill(f.edit, a)

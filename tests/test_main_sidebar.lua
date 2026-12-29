@@ -124,7 +124,7 @@ assert(navAll():match(" bgqueue$") and not navAll():find(" layer", 1, true), nav
 -- the raid tab in the order of a raid night , the officer windows under
 -- their pages (Aufstellung and Raid-Check need the guild rights the test lacks)
 NS.ShowTab("raid")
-assert(navAll() == "overview softres softres raidnote rolls rolls awards raidlog points stats lootlog raids", navAll())
+assert(navAll() == "overview softres softres raidnote rolls rolls awards raidlog points stats lootlog lootgrid raids", navAll())
 assert(row("win", "rolls") and row("win", "softres"), "the roll window and the soft-reserve import")
 NS.ShowTab("guild")
 local bank, members, cal, duels = NS.Panel("bank"), NS.Panel("members"), NS.Panel("calendar"), NS.Panel("duels")

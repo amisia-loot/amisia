@@ -90,8 +90,15 @@ assert(me.ver:GetText() == own and me.dot:IsShown())
 assert(me.mods[4]:IsShown() and me.mods[4].texture == T.VERSIONS.MOD_ART.quests.file, "Quests fourth")
 assert(me.mods[5]:IsShown() and me.mods[5].texture == T.TAB_ICONS.characters.file, "Charaktere fifth (F-292)")
 assert(me.mods[6]:IsShown() and me.mods[6].texture == T.VERSIONS.MOD_ART.professions.file, "Berufe sixth (F-370)")
-assert(T.VERSIONS.COLS[3][1] == "mods" and 5 * T.VERSIONS.MOD_ICON + 4 * T.VERSIONS.MOD_GAP <= T.VERSIONS.COLS[3][3],
-    "four symbols fit the column")
+-- every module's symbol fits the column, with room before the next one
+do
+    local n, V = #NS.MODULE_ADDONS, T.VERSIONS
+    assert(V.COLS[3][1] == "mods" and n * V.MOD_ICON + (n - 1) * V.MOD_GAP <= V.COLS[3][3], "all " .. n .. " symbols fit the column")
+    assert(V.COLS[3][2] + V.COLS[3][3] < V.COLS[4][2], "and end before the language")
+    local lastCol = V.COLS[#V.COLS]
+    assert(lastCol[2] + lastCol[3] <= T.PAGE_W - T.SCROLL_ROOM, "the last column ends inside the page")
+    for i = 2, #V.COLS do assert(V.COLS[i - 1][2] + V.COLS[i - 1][3] <= V.COLS[i][2], "no column over the next: " .. V.COLS[i][1]) end
+end
 -- the members without a hello: grey, "nichts gehört" (nobody asked yet)
 local lia, li = row("Lia")
 assert(li.dot:IsShown() and has(li.name:GetText(), T.GREY) and has(li.ver:GetText(), "-"))

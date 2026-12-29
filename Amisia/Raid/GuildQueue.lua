@@ -717,7 +717,7 @@ end
 
 local function build()
     if F then return F end
-    F = W.Window("AmisiaGuildQueue", S.W, S.FOLD_H, { title = L["Gilden-Warteschlange"], strata = "MEDIUM",
+    F = W.Window("AmisiaGuildQueue", S.W, S.FOLD_H, { title = L["Gilden-Warteschlange"], strata = "MEDIUM", escape = false,
         onDragStop = function(f) W.SaveWindowPlace(f, state()) end })
     F.rows = {}
     F.minBtn = buildMinButton()

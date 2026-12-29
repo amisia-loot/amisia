@@ -121,6 +121,27 @@ GameTooltip.AddLine = keep
 tipText = table.concat(tipText, "|")
 assert(GameTooltip:IsShown() and has(tipText, "Strength +5") and has(tipText, "Bringt dir") and has(tipText, "Rezept:"), tipText)
 r41.scripts.OnLeave(r41)
+-- who of the guild can make it (F-403): a line each, above the recipe; nobody known: says so
+do
+    local realCr, add, double = NS.Crafters, GameTooltip.AddLine, GameTooltip.AddDoubleLine
+    local function tip(list)
+        local out = {}
+        NS.Crafters = { ForSpell = function(id) return id == 101 and list or {} end, ForItem = function() return {} end, Has = function() return true end }
+        GameTooltip.AddLine = function(_, t) out[#out + 1] = plain(t) end
+        GameTooltip.AddDoubleLine = function(_, l, r) out[#out + 1] = plain(l) .. "=" .. plain(r) end
+        E.Tooltip(r41, e41)
+        GameTooltip.AddLine, GameTooltip.AddDoubleLine, NS.Crafters = add, double, realCr
+        return table.concat(out, "|")
+    end
+    local t = tip({ { name = "Anna", rank = 300, online = true }, { name = "Bob", rank = 290, online = true, away = true }, { name = "Cora", rank = 280 } })
+    assert(has(t, "Wer es in der Gilde kann:|  Anna (300)=online|  Bob (290)=abwesend|  Cora (280)=|"), t)
+    assert(t:find("Anna", 1, true) < t:find("Rezept:", 1, true), "above the recipe: " .. t)
+    local many = {}
+    for i = 1, 11 do many[i] = { name = "N" .. i, rank = 300 } end
+    t = tip(many)
+    assert(has(t, "N8 (300)") and not has(t, "N9 (300)") and has(t, "+3 weitere"), t)
+    assert(has(tip({}), "Niemand aus der Gilde kann es, soweit bekannt."), "nobody known")
+end
 -- the profession's symbol: the way to its source
 local clicked
 local oldClick = E.Click

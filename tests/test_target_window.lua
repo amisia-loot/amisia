@@ -1,7 +1,7 @@
 -- The target window on Forever (F-203, review): the client's waypoint events come inside the call
 -- (USER_WAYPOINT_UPDATED is synchronous), so arriving or clearing in a fight, a target where the player
--- stands and a pin reached in a fight must each give one line and leave no pin behind; compact cuts the
--- distance to the card. (test_map_waypoint.lua loads Map.lua a second time for its /reload; this file
+-- stands and a pin reached in a fight must each give one line and leave no pin behind; the width
+-- follows the text (F-404). (test_map_waypoint.lua loads Map.lua a second time for its /reload; this file
 -- does not, so one copy of the module runs.)
 local Map = NS.Map
 assert(Map.ClientWaypoints(), "the client has the user waypoint")
@@ -62,12 +62,20 @@ assert(wp.point ~= nil, "not in the fight")
 STUB.combat = false
 STUB.fire("PLAYER_REGEN_ENABLED")
 assert(wp.point == nil, "the arrived pin went after the fight")
--- compact: the distance is cut to the card
+-- F-404: the card is as wide as its text, at least the dial, at most TEXT_MAX, only growing for one target
+local TW = NS.Theme.TARGETWIN
+local function textFits() return AmisiaArrow._w == AmisiaArrow.dist._w + 2 * TW.PAD end
 NS.Set("map.compact", true)
 C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(1411, 0.3, 0.3))
-assert(AmisiaArrow._w == 190 and AmisiaArrow.dist._w == 190 - 10 - 64 - 10 - 10, tostring(AmisiaArrow.dist._w))
+assert(textFits() and AmisiaArrow._w == TW.COMPACT_DIAL, "compact: " .. tostring(AmisiaArrow._w))
 NS.Set("map.compact", false)
-assert(AmisiaArrow.dist._w == 250 - 10 - 64 - 10 - 10, "detailed: the room right of the compass")
+local wide = AmisiaArrow._w
+assert(textFits() and wide >= TW.DIAL, "detailed: " .. tostring(wide))
+NS.MapSetPoint({ map = 1411, x = 0.5, y = 0.5 }, "Ein Ort mit einem ganz besonders langen Namen im hohen Norden", "V:Gorn One Eye", 201)
+assert(textFits() and AmisiaArrow._w == TW.TEXT_MAX + 2 * TW.PAD, "a long name: at most TEXT_MAX, " .. tostring(AmisiaArrow._w))
+NS.MapClearTarget()
+C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(1411, 0.3, 0.3))
+assert(AmisiaArrow._w == wide, "another target: narrow again, " .. tostring(AmisiaArrow._w))
 C_Map.ClearUserWaypoint()
 
 -- F-203, later: easier to reach. The saved old "auto" goes once (migration 7), so the pin shows the window

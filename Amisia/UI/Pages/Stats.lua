@@ -35,8 +35,8 @@ local COLS = {
 local HEAD_TIP = {
     name = L["Ein Spieler mit allen Charakteren (Twinks zählen für ihren Main)."],
     items = L["Vergebene Items, ohne Bank und Entzaubern."],
-    perRaid = L["Items pro Raid, bei dem der Spieler da war."],
-    rate = L["Raids da (Ersatzbank zählt als da) von den Raids seit dem ersten Auftauchen."],
+    perRaid = L["Items pro Raid-Abend, an dem der Spieler da war."],
+    rate = L["Abende da (Ersatzbank zählt als da) von den Raid-Abenden seit dem ersten Auftauchen. Mehrere Raids an einem Abend in derselben Instanz zählen als einer."],
     bosses = L["Bosskills, bei denen der Spieler dabei war."],
     streak = L["Die längste Reihe von Raids ohne Fehlen."],
     last = L["Das Datum des letzten Items."],
@@ -70,9 +70,10 @@ ns.Listen("RECORDING", invalidate)
 
 local function dataStamp()
     local act = ns.Active and ns.Active()
-    local n = #ns.Sessions()
-    if not act then return ("%d|%d"):format(n, math.floor(time() / 60)) end
-    return ("%d|%s|%d|%d|%d|%d"):format(n, tostring(act.last), ns.MemberCount(act), type(act.kills) == "table" and #act.kills or 0,
+    -- with the raids of the guild's other groups, which only an officer has (F-419)
+    local n = ("%d|%s"):format(#ns.Sessions(), ns.StatsSources())
+    if not act then return ("%s|%d"):format(n, math.floor(time() / 60)) end
+    return ("%s|%s|%d|%d|%d|%d"):format(n, tostring(act.last), ns.MemberCount(act), type(act.kills) == "table" and #act.kills or 0,
         type(act.awards) == "table" and #act.awards or 0, math.floor(time() / 60))
 end
 
@@ -96,7 +97,7 @@ local function build()
     for _, p in ipairs(full.all) do
         if (not class or p.class == class) and (not role or p.role == role) then shown[#shown + 1] = p end
     end
-    local res = { from = full.from, phase = full.phase, awards = full.awards, raids = full.raids, all = full.all, players = shown }
+    local res = { from = full.from, phase = full.phase, awards = full.awards, raids = full.raids, runs = full.runs, all = full.all, players = shown }
     ns.StatsSort(res.players, sortCol, sortDesc)
     local rows = res.players
     if not officer then
@@ -285,6 +286,10 @@ local function refresh(f)
     f:Place(2, { f.class, f.role, { f.info, fill = true } }, { f.csv }, { shown = true })
 
     local info = L["%d %s"]:format(res.raids, plural(res.raids, L["Raid"], L["Raids"]))
+    -- several groups on one evening: the evenings count for attendance, each group's raid for the loot
+    if (res.runs or 0) > res.raids then
+        info = res.raids == 1 and L["1 Abend, %d Raids"]:format(res.runs) or L["%d Abende, %d Raids"]:format(res.raids, res.runs)
+    end
     if range == "phase" and res.phase then
         info = info .. " · " .. L["Phase seit %s (%s)"]:format(ns.FmtDay(res.phase.from), res.phase.zone)
     end
@@ -337,7 +342,8 @@ local function refresh(f)
     pick = pick or rows[1]
     chosen = pick and pick.key or nil
     f.list:SetItems(rows)
-    f.empty:SetShown(#ns.Sessions() == 0)
+    -- an officer who recorded nothing still has the raids of the other groups
+    f.empty:SetShown(#ns.Sessions() == 0 and #res.all == 0)
     f.hint:SetText(officer and L["Klick auf eine Zeile: Wochen des Spielers. Maus über eine Zeile: seine Charaktere."]
         or L["Deine Zahlen. Die Zahlen anderer Spieler sehen nur Offiziere; die Ruhmeshalle sehen alle."])
     f.detail:SetText(detailText(pick))

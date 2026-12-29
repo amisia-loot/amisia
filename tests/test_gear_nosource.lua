@@ -8,6 +8,8 @@
 local Gear, NSR = NS.Gear, NS.GearNoSource
 assert(NSR, "the module loads")
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
+-- a row is chosen with Alt held (D-310)
+local function alt(row) STUB.alt = true; row:Click(); STUB.alt = false end
 local function plain(t) return (tostring(t or ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 local function tipOf(fn)
     local out, keep = {}, GameTooltip.AddLine
@@ -85,7 +87,7 @@ assert(NSR.On() and AmisiaDB.settings.bis.noSource == true, "the choice is remem
 assert(ids() == "pick,274998,501,274995,502,more2", "by gain: " .. ids())
 local row = rowOf(274998)
 assert(has(plain(row.name:GetText()), "Schattenlichtathame"), plain(row.name:GetText()))
-assert(plain(row.sub:GetText()) == "Stufe 40 · Quelle unbekannt", plain(row.sub:GetText()))
+assert(plain(row.sub:GetText()) == "Stufe 40 · iLvl 45 · Quelle unbekannt", plain(row.sub:GetText()))
 assert(has(plain(row.gain:GetText()), "%"), "its gain: " .. plain(row.gain:GetText()))
 assert(not row.src:IsShown() and row.srcQ:IsShown() and plain(row.srcQ:GetText()) == "?", "a grey ? for the symbol")
 assert(has(row.srcQ:GetText(), "ff9d9d9d") or has(row.srcQ:GetText(), "|c"), "grey")
@@ -98,11 +100,11 @@ assert(rowOf(501).src:IsShown() and not rowOf(501).srcQ:IsShown(), "a sourced ro
 assert(not has(plain(rowOf(501).sub:GetText()), "Quelle unbekannt"))
 more = moreRow()
 assert(plain(more.name:GetText()) == "ohne bekannte Quelle ausblenden", plain(more.name:GetText()))
--- a click on the row makes it the own pick, as any other
-row:Click()
+-- an Alt-click on the row makes it the own pick, as any other
+alt(row)
 assert(NS.BisPick("MAINHAND") == 274998, "the own pick")
 row = rowOf(274998)
-row:Click()
+alt(row)
 assert(NS.BisPick("MAINHAND") == nil)
 
 -- the wish star: on the wish list with "Quelle unbekannt"

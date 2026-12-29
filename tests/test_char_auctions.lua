@@ -77,6 +77,16 @@ assert(STUB.ah.asked == 2)
 NS.AhPrices.Busy = busy
 NS.Fire("AH_PRICES"); STUB.tick(0.1)
 assert(STUB.ah.asked == 3, "once the search has ended")
+-- and so does a purchase
+local buying = NS.AhBuy.Buying
+assert(buying() == false)
+NS.AhBuy.Buying = function() return true end
+STUB.fire("AUCTION_CANCELED", 1); STUB.tick(4)
+assert(STUB.ah.asked == 3, "not while a purchase waits for its answer")
+NS.AhBuy.Buying = buying
+NS.Fire("AH_BUY"); STUB.tick(0.1)
+assert(STUB.ah.asked == 4, "once it is over")
+STUB.ah.asked = 3
 -- the client asks itself at a cancel, or the player looks at his auctions: Amisia does not
 STUB.fire("AUCTION_CANCELED", 1); STUB.tick(1); STUB.fire("OWNED_AUCTIONS_UPDATED"); STUB.tick(5)
 assert(STUB.ah.asked == 3)

@@ -186,10 +186,11 @@ d.items:Click()
 AmisiaDB.settings.window.chars.tab = nil
 assert(NS.CurrentPage() == "charitems")
 local p = assert(NS.PageFrame("charitems"))
-assert(#p.list.items > 5 and p.counts:IsShown())
-for _, e in ipairs(p.list.items) do assert(#e.owners == 1 and e.owners[1].row.name == "Vulo Lager") end
+-- (without a search text the items stand as icons, F-414: p.items is what is shown)
+assert(p.icons:IsShown() and not p.list:IsShown() and #p.items > 5 and p.counts:IsShown())
+for _, e in ipairs(p.items) do assert(#e.owners == 1 and e.owners[1].row.name == "Vulo Lager") end
 p.places.mail:Click()
-assert(#p.list.items == 3, "its mail: " .. #p.list.items)
+assert(#p.items == 3, "its mail: " .. #p.items)
 p.places.all:Click()
 -- typing searches at once, over everyone
 NS.ShowCharItems()

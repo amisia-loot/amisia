@@ -7,8 +7,28 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.178.0",
+version="2.181.0",
 versions={
+{"2.181.0",{
+{"F-417","Loot-Tabelle: Charaktere und Plätze mit Itemstufe","Loot table: who got what for which slot","all"},
+{"F-416","Vergaben: jeder Raider mit Amisia liefert seinen Raid an die Offiziere","Every raider with Amisia hands the raid to the officers","all"},
+{"F-414","Charaktere: Taschen, Bank und Post als Symbole nach Art des Items","Bags, bank and mail as icons grouped by kind of item","characters"},
+{"F-413","Eigene Notiz als eigenes Fenster, beide Notizfenster nur als Text","Your own note in its own window, both note windows as text only","all"},
+{"F-410","Charaktere: angelegte Ausrüstung aller Charaktere als Raster","The worn gear of all your characters as a grid","characters"},
+{"F-408","Ausrüstungsplaner: eigene Wahl nur noch mit Alt-Klick oder über das Menü","Your pick only with Alt-click or the menu","gear"},
+{"F-409","Ausrüstungsplaner: Itemstufe in jeder Zeile, Vorschläge nach benötigter Stufe ordnen","Item level in every row, suggestions ordered by required level","gear"},
+{"F-411","Einkaufstour: im Auktionshaus Preise holen und mit einem Klick je Material kaufen","On a shopping tour the levelling window gets the prices and buys at the auction house, one click per material","professions"},
+{"F-412","Berufe: der Schritt \"Zum Lehrer\" nennt nur einen Lehrer, der die Stufe wirklich beibringt","The step \"Zum Lehrer\" names a trainer who really teaches that tier","professions"},
+}},
+{"2.180.0",{
+{"F-405","Auras: neue Auslöser, Aurenreihen, fertige Anzeigen","Health, combo points, swing timer and many more displays","auras"},
+{"F-406","Auras: viel mehr Einstellungen für Symbol, Balken, Text und Ton","Far more settings for every display","auras"},
+{"F-407","Auras: mehr Ladebedingungen, Bezugspunkte, Einrasten, Rückgängig","Conditions, anchors, undo","auras"},
+}},
+{"2.179.0",{
+{"F-403","Verzauberungs-Tooltip: wer aus der Gilde sie kann","The enchantment tooltip lists who in the guild can do it","gear"},
+{"F-404","Zielfenster als runder Kompass","The target window is a round compass","dungeons"},
+}},
 {"2.178.0",{
 {"F-398","Charaktere übersichtlicher: Symbole wählen den Bereich","Clearer pages with pictures to choose what you see","characters"},
 {"F-399","Post an eigene Charaktere zählt sofort","Mail to your own characters counts at once","characters"},
@@ -18,17 +38,6 @@ versions={
 {"F-397","Boss-Fähigkeiten erkennen in Auras","Boss timers follow the boss, and a display of what he is casting","auras"},
 {"F-396","Auras ausgebaut: Gruppen, Laden, mehr Auslöser, freie Texte, Teilen","Groups, load conditions, more triggers, free texts and sharing","auras"},
 {"F-395","Boss-Timer im Modul Auras","Boss timers with warning, text and sound","auras"},
-}},
-{"2.176.0",{
-{"F-393","Modul Auras: eigene Anzeigen für Zauber","A module for your own auras","auras"},
-{"F-394","Gegenstandsstufe in der Beute der Bosse","The loot of a boss shows each item's level","dungeons"},
-{"F-392","Fähigkeiten der letzten vier Bosse in den Tiefengrabhügeln","Abilities for the last four bosses of the Barrow Deeps","dungeons"},
-}},
-{"2.175.3",{
-{"F-391","Quest-Positionen auf den neuen Karten, Quests der Himmelsgeborenen","Quest givers in Stormwind and Mulgore stand where they stand in Forever","dungeons"},
-}},
-{"2.175.2",{
-{"F-390","Raid-Beute am richtigen Boss, vier fehlende Teile ergänzt","The new raid items have their stats","forever"},
 }},
 },
 }

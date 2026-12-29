@@ -113,6 +113,31 @@ function S.epgp()
         .. "P Vuloo 1240 380\nP Fraktur 985 120\nP Chorf 40 0\nP Anna_Bergmann 1310 640\nP Kimtaro 450 75\nP Bobbington 2200 1500\n#END")
 end
 
+-- A raid night with twelve characters and many awards for the loot table (F-417).
+function S.lootGrid()
+    local names = { { "Pentum Gremium", "WARRIOR" }, { "Vulo Vultrox", "PRIEST" }, { "Firez Jr", "MAGE" }, { "Sub Suey", "ROGUE" }, { "Priestulus Priest", "PRIEST" },
+        { "Herr Maier", "WARRIOR" }, { "Chain Sy", "SHAMAN" }, { "Jugo Rette", "MAGE" }, { "Corpus Jr", "ROGUE" }, { "Laurent Chlodwig", "PRIEST" }, { "Ziepel Jr", "SHAMAN" }, { "Zdar Jr", "MAGE" } }
+    local d, pool = NS.Data("GEAR"), {}
+    for id, row in pairs(d.I) do if row[5] == 4 and (row[7] or 0) >= 60 and NS.Gear.GROUP[row[1]] then pool[#pool + 1] = id end end
+    table.sort(pool)
+    local t = math.floor(STUB.now) - 90000
+    local s = { id = "lootgrid", date = date("%Y-%m-%d", t), zone = "Die Tiefengrabhügel", instanceID = 3052, start = t, last = t + 7200, members = {}, loot = {}, items = {},
+        drops = {}, awards = {}, gone = {}, kills = {}, bench = {}, outside = {} }
+    for i, n in ipairs(names) do
+        s.members[n[1]] = { class = n[2], first = t, last = t }
+        for k = 1, i == 12 and 0 or math.max(1, 15 - i) do
+            local id = pool[(i * 37 + k * 53) % #pool + 1]
+            STUB.item(id, "Verderbtes Fundstück " .. id, 4)
+            s.awards[#s.awards + 1] = { id = ("%012x"):format(i * 100 + k), name = n[1], item = id, t = t + k * 300, kind = k % 3 == 0 and "OS" or "MS", src = "Khalith die Schreckensspinnerin", to = "player" }
+        end
+    end
+    -- the slots and levels of the item data, not the stub's one helmet
+    C_Item.GetItemInfoInstant = function() return nil end
+    C_Item.GetDetailedItemLevelInfo = function(id) local row = NS.Gear.Item(id) return row and row[7] end
+    table.insert(AmisiaDB.sessions, 1, s)
+    NS.Fire("DATA_CHANGED")
+end
+
 -- Awarded items still in the own bags (the trade helper, Handover.lua): Anna's belt with 72 minutes
 -- and Fraktur's helm with 25 minutes to trade.
 function S.handover()
@@ -775,6 +800,8 @@ function S.auras(name, part)
         A.Add("cast", 0, { look = "bar", size = 26, width = 240, sign = "target" })
         NS.BossCast.Seen = function() return { enc = 3488, { sec = 10.2, len = 1.5, done = true, target = true, name = "Infernal Slash" }, { sec = 30.1, len = 6.2, done = true, channel = true, name = "Rain of Chaos" }, { sec = 47, len = 1.1, target = true, name = "Infernal Slash" } } end
         A.Add("buff", 1244, { who = "class", owner = "MAGE", show = "always" })
+        A.Add("power", 0, { unit = "target", look = "bar", cut = "below", limit = 20, note = "Hinrichten", st = { barFade = true, barSpark = true, barParts = 5, border = 1, glow = "proc", move = "pulse", warn = 10 } })
+        A.Add("list", 0, { harm = true, unit = "target", what = "short", more = { 589 }, st = { border = 2, dispel = true, round = true, glow = "still" } })
         NS.AuraShow.Eye(2, true)
     end
     NS.ShowPage("auras")
@@ -1211,6 +1238,8 @@ S.STATES = {
         NS.Fire("DATA_CHANGED")
         NS.ShowAwards("g:1234567")
     end },
+    -- the loot table (F-417): twelve characters, one of them opened
+    { page = "lootgrid", name = "lootgrid-open", open = function() S.lootGrid(); NS.ShowLootGrid(); NS.PageFrame("lootgrid").list.rows[2]:Click() end },
     { page = "awards", name = "awards-handover", open = function() S.handover(); NS.ShowHandover() end },
     -- a chosen award with its edit panel (officer view; F-354)
     { page = "awards", name = "awards-edit", open = function()
@@ -1476,6 +1505,10 @@ S.STATES = {
         NS.ShowCharItems("", "Vulo Pala")
         NS.PageFrame("charitems").places.bank:Click()
     end },
+    { page = "charitems", name = "charitems-worn-grid", module = "characters", open = function()
+        NS.ShowCharItems()
+        NS.PageFrame("charitems").places.worn:Click()
+    end },
     { page = "charlocks", name = "charlocks-full", module = "characters", open = function()
         S.characters()
         NS.ShowPage("charlocks")
@@ -1500,6 +1533,9 @@ S.STATES = {
     { page = "auras", name = "auras-load", module = "auras", open = function() S.auras("Schattenwort: Schmerz", "load") end },
     { page = "auras", name = "auras-boss", module = "auras", open = function() S.auras("Infernal Slash", "trigger") end },
     { page = "auras", name = "auras-cast", module = "auras", open = function() S.auras("Boss wirkt gerade", "trigger") end },
+    { page = "auras", name = "auras-power", module = "auras", open = function() S.auras("Ziel: Leben", "look") end },
+    { page = "auras", name = "auras-power-text", module = "auras", open = function() S.auras("Ziel: Leben", "text") end },
+    { page = "auras", name = "auras-list", module = "auras", open = function() S.auras("Ziel: Schwächungszauber", "trigger") end },
     { page = "auras", name = "auras-group", module = "auras", open = function() S.auras("Meine Zauber") end },
     { page = "auras", name = "auras-bosspick", module = "auras", open = function()
         S.auras("Infernal Slash", "trigger")
@@ -1561,6 +1597,17 @@ S.WINDOWS = {
         end
         return S.level({ kind = "tour", label = NS.L["Einkaufstour, noch %d Halte"]:format(5), name = NS.L["Auktionshaus"], sub = "Sturmwind · " .. NS.L["dort kaufst du selbst"],
             icon = {}, mats = mats, next = NS.L["Danach: %s"]:format(NS.L["Briefkasten"]), action = { kind = "way", point = { map = 1453, x = 0.5, y = 0.5 } } })
+    end },
+    -- the auction house without a tour (F-420): the amount over the button, three links
+    { key = "levelwindow-auction", view = "raider", open = function()
+        local mats = {}
+        for i, id in ipairs({ 14047, 2320, 2321 }) do
+            mats[i] = { item = id, need = 1000 + i, bags = 0, bank = 0, twinks = 0, count = 1000 + i, more = NS.L["nur %d im Angebot, zusammen %s"]:format(900 + i, "123g 45s 67c") }
+        end
+        mats[1].more = NS.L["davon %d für %s"]:format(640, "22g 29s 45c")
+        return S.level({ kind = "auction", label = NS.L["Auktionshaus"], name = NS.L["Das fehlt dir noch"], sub = NS.L["für den nächsten Schritt"], icon = {}, mats = mats,
+            note = NS.L["Nicht im Angebot: %s."]:format("Traumblatt"), shop = true, switch = true,
+            action = { kind = "ahbuy", item = 14047, n = 640, max = 1001, total = 222945, text = NS.L["%dx %s für %s kaufen"]:format(640, "Runenstoff", "22g 29s 45c") } })
     end },
     { key = "levelwindow-shop", view = "raider", open = function()
         return S.level({ kind = "craft", label = NS.L["Jetzt"], name = NS.L["noch etwa %dx %s"]:format(5, "Leinentasche"), sub = NS.L["bis Rang %d"]:format(50), tone = "green",

@@ -70,7 +70,19 @@ local function nearest(list)
     return point and owner[point] or (list and list[1]) or nil
 end
 
--- Who teaches a recipe: the trainers the data names for it (own side or neutral), else the nearest of the profession and true (whether he does is open).
+-- The trainer tier of a recipe's list (its source token T1..T4), nil for a recipe of no such list.
+local function recipeTier(r)
+    local tier
+    for _, tok in ipairs(r and r.src or {}) do
+        local t = tonumber(tostring(tok):match("^T([1-4])$"))
+        if t then tier = tier and math.min(tier, t) or t end
+    end
+    return tier
+end
+LS.RecipeTier = recipeTier
+
+-- Who teaches a recipe: the trainers the data names for it (own side or neutral), else the nearest of the profession who teaches the recipe's tier; true where
+-- the data does not say which trainer teaches what (whether he does is open then).
 local function teacher(r)
     local mine, list = ns.OwnFaction and ns.OwnFaction(), {}
     for _, id in ipairs(r.trainers or {}) do
@@ -78,19 +90,50 @@ local function teacher(r)
         if n and n.point and (not mine or not n.faction or n.faction == "" or n.faction == mine) then list[#list + 1] = n end
     end
     if #list > 0 then return nearest(list) end
-    return Pr.NearestTrainer(r.skill), true
+    local tier = recipeTier(r)
+    return Pr.NearestTrainer(r.skill, tier), not (tier and Pr.HasTrainerTiers(r.skill))
 end
 
--- Who teaches the next tier: from the third one on those in the capitals first, a village trainer may not know it.
+-- Who teaches a tier (F-412, D-313): the nearest trainer of the own side or a neutral one whom the data names for that tier; nobody else, however near. Data
+-- without the trainers' tiers: as before, from the third tier on those in the capitals first.
 local function tierTeacher(skill, tier)
+    tier = tonumber(tier)
+    if Pr.HasTrainerTiers(skill) then return Pr.NearestTrainer(skill, tier) end
     local list = {}
-    if (tonumber(tier) or 0) >= 3 then
+    if (tier or 0) >= 3 then
         for _, n in ipairs(Pr.Trainers(skill)) do if n.order == 1 then list[#list + 1] = n end end
     end
     return nearest(list) or Pr.NearestTrainer(skill)
 end
 
 LS.TierTeacher = tierTeacher
+
+-- Where a tier is learned: { kind = "trainer", npc } | { kind = "book", item, npc (who sells it), price } | { kind = "quest", quest, npc (its giver),
+-- point } | nil. Cooking, first aid and fishing have a book for the third tier and a quest for the fourth; no trainer teaches those.
+function LS.TierWhere(skill, tier)
+    local npc = tierTeacher(skill, tier)
+    if npc then return { kind = "trainer", npc = npc } end
+    local src = Pr.TierSource(skill, tier)
+    if not src then return nil end
+    local mine = ns.OwnFaction and ns.OwnFaction()
+    local function own(side) return not mine or not side or side == "" or side == mine end
+    for _, item in ipairs(src.items) do
+        local price, vendors = Route.RecipePrice(item)
+        local list = {}
+        for _, n in ipairs(vendors or {}) do if n.point then list[#list + 1] = n end end
+        if #list > 0 then return { kind = "book", item = item, npc = nearest(list), price = price } end
+    end
+    for _, id in ipairs(src.quests) do
+        local q = Pr.Quest(id)
+        if q and own(q.faction) then
+            local giver = q.giver and Pr.Npc(q.giver) or nil
+            local point = q.point or giver and giver.point
+            return { kind = "quest", quest = id, npc = { id = q.giver, name = giver and giver.name or nil, point = point }, point = point }
+        end
+    end
+    if src.items[1] then return { kind = "book", item = src.items[1] } end
+    return nil
+end
 
 -- Whether a trainer or vendor recipe follows a gap, so it is no end of the way.
 local function goesOn(route, i)
@@ -150,7 +193,7 @@ local function learn(out, list, guess)
     if guess then
         out.note = L["Lehrer unbestätigt. Kennt er es nicht, nimm ein anderes Rezept."]
     elseif open and npc then
-        out.note = L["Kennt er es nicht: die Lehrer in den Hauptstädten können am meisten."]
+        out.note = L["Ob dieser Lehrer es beibringt, sagen die Daten nicht."]
     end
     return out
 end
@@ -235,10 +278,23 @@ local function stateOf(skill, route, vendor, main)
     end
     out.next = after(route, i, vendor)
     if s.kind == "trainer" then
-        local npc = tierTeacher(skill, s.tier)
-        out.note = npc and L["Kennt er es nicht: die Lehrer in den Hauptstädten können am meisten."] or nil
+        -- only a trainer who teaches this tier; cooking, first aid and fishing learn the upper ones from a book or a quest (F-412)
+        local w = LS.TierWhere(skill, s.tier)
+        local npc = w and w.npc
         out.kind, out.label, out.name = "trainer", L["Zum Lehrer"], L["%s lernen (bis %d)"]:format(s.name or L["nächste Stufe"], s.cap)
-        out.sub, out.action = placeName(npc) or L["Kein Lehrer mit bekanntem Ort."], way(npc)
+        local parts = {}
+        if w and w.kind == "book" then
+            out.label, out.icon = L["Buch kaufen"], { item = w.item }
+            parts[1] = ns.ItemName and ns.ItemName(w.item) or ("Item " .. w.item)
+            if w.price and w.price > 0 then parts[#parts + 1] = Pr.Money(w.price) end
+        elseif w and w.kind == "quest" then
+            out.label = L["Quest machen"]
+            parts[1] = Pr.QuestName(w.quest)
+        elseif not Pr.HasTrainerTiers(skill) and npc then
+            out.note = L["Ob dieser Lehrer es beibringt, sagen die Daten nicht."]
+        end
+        parts[#parts + 1] = npc and npc.point and placeName(npc) or (w and w.kind ~= "trainer" and L["Ort unbekannt"] or L["Kein Lehrer mit bekanntem Ort."])
+        out.sub, out.action = table.concat(parts, " · "), way(npc)
         return out
     end
     if s.kind == "gap" then

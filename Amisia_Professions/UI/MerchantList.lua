@@ -207,7 +207,13 @@ refresh = function()
     local several = n > 1
     F.list:Fit(math.min(M.ROWS, #rows))
     F.list:SetItems(rows)
-    F:SetHeight(M.LIST_Y + math.min(M.ROWS, #rows) * M.ROW_H + (several and M.FOOT_H or 0) + M.BOTTOM)
+    local h = M.LIST_Y + math.min(M.ROWS, #rows) * M.ROW_H + (several and M.FOOT_H or 0) + M.BOTTOM
+    F:SetHeight(h)
+    -- one row alone is lower than the window's metal lets it be (W.MetalMinHeight): the row stands in the middle of what is left
+    local room = math.max(0, math.floor(((F:GetHeight() or h) - h) / 2))
+    F.list:ClearAllPoints()
+    F.list:SetPoint("TOPLEFT", T.WINDOW_PAD, -M.LIST_Y - room)
+    F.list:SetPoint("TOPRIGHT", -T.WINDOW_PAD - T.SCROLL_ROOM, -M.LIST_Y - room)
     F.all:SetShown(several)
     F.all:SetText(L["Alles kaufen (%s)"]:format(Pr.Money(F.plan.cost)))
     F.all:SetEnabled(not N.Running())

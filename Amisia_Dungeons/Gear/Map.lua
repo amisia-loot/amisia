@@ -669,9 +669,11 @@ end
 
 local ARROW_TEX = "Interface\\AddOns\\Amisia\\Media\\Icons\\arrow"
 local RING_TEX = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\compass_ring"
+local MARK_TEX = "Interface\\AddOns\\Amisia\\Media\\Icons\\ui\\compass_mark"
 local TICK = 0.1                  -- seconds between two updates of the window
 local SLOW = 1                    -- yards a second: slower than this, no time to the target
 local SMOOTH = 1                  -- seconds: the speed follows the last second or so
+local TURN = 0.002                -- radians: a smaller turn of the player is not drawn
 local JUMP = 60                   -- yards a second: faster than any mount, a jump
 local arrow                       -- the frame, made the first time it is needed
 
@@ -750,29 +752,75 @@ end
 
 local function compact() return ns.Get("map.compact") and true or false end
 
-local function placeEta(f)
+-- The card is as wide as its longest line, at least the dial (F-404). It only grows while the target stays the same, so a shorter distance moves nothing.
+local function fullWidth(fs)
+    local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth()
+    return math.ceil(tonumber(w) or 0)
+end
+
+local function fit(f)
     local S = ns.Theme.TARGETWIN
-    local w = f.dist.GetStringWidth and f.dist:GetStringWidth() or 0
-    f.eta:ClearAllPoints()
-    f.eta:SetPoint("BOTTOMLEFT", f.dist, "BOTTOMLEFT", math.floor((tonumber(w) or 0) + 0.5) + S.ETA_GAP, 1)
+    local small = compact()
+    local dist = fullWidth(f.dist)
+    local need = dist
+    if not small then
+        local eta = fullWidth(f.eta)
+        -- the distance stands in the middle, the time beside it
+        if eta > 0 then need = need + 2 * (S.ETA_GAP + eta) end
+        need = math.max(need, fullWidth(f.label), fullWidth(f.where))
+        f.eta:ClearAllPoints()
+        f.eta:SetPoint("BOTTOMLEFT", f.dist, "BOTTOM", math.floor(dist / 2 + 0.5) + S.ETA_GAP, 1)
+    end
+    need = math.min(S.TEXT_MAX, math.max(need, (small and S.COMPACT_DIAL or S.DIAL) - 2 * S.PAD, f.textW or 0))
+    if need == f.textW then return end
+    f.textW = need
+    f:SetWidth(need + 2 * S.PAD)
+    f.card:SetWidth(need + 2 * S.PAD)
+    f.label:SetWidth(need)
+    f.dist:SetWidth(need)
+    f.where:SetWidth(need)
+end
+
+local SHORT = { N_("N##Kompass"), N_("NO##Kompass"), N_("O##Kompass"), N_("SO##Kompass"), N_("S##Kompass"), N_("SW##Kompass"), N_("W##Kompass"), N_("NW##Kompass") }
+
+-- Turns the dial, its letters and the arrow with the player's facing (nil: north up, no heading), F-404.
+local function turn(f, face)
+    local S = ns.Theme.TARGETWIN
+    local dial = compact() and S.COMPACT_DIAL or S.DIAL
+    f.face = face
+    if f.ring.SetRotation then f.ring:SetRotation(face and -face or 0) end
+    for i, fs in ipairs(f.letters) do
+        local a = (i - 1) * math.pi / 2 + (face or 0)
+        fs:SetPoint("CENTER", f.ring, "CENTER", math.sin(a) * dial * S.LETTERS, math.cos(a) * dial * S.LETTERS)
+    end
+    if face then
+        local deg = math.floor(math.deg(-face) + 0.5) % 360
+        f.heading:SetText(("%d° %s"):format(deg, L[SHORT[math.floor(deg / 45 + 0.5) % 8 + 1]]))
+        if f.bearing then f.icon:SetRotation(-(f.bearing + face)) end
+    else
+        f.heading:SetText("")
+    end
 end
 
 local function layout(f)
     local S = ns.Theme.TARGETWIN
     local small = compact()
-    f:SetSize(small and S.COMPACT_W or S.W, S.H)
-    for _, fs in ipairs({ f.label, f.eta, f.where, f.me }) do fs:SetShown(not small) end
+    local dial, head, card = small and S.COMPACT_DIAL or S.DIAL, small and S.COMPACT_HEAD or S.HEAD, small and S.COMPACT_CARD_H or S.CARD_H
+    f:SetHeight(head + dial + S.GAP + card)
+    f.ring:SetSize(dial, dial)
+    f.ring:SetPoint("TOP", 0, -head)
+    f.card:SetHeight(card)
+    for _, r in ipairs({ f.heading, f.label, f.eta, f.where, f.ground }) do r:SetShown(not small) end
+    for _, e in ipairs(f.edges) do e:SetShown(not small) end
     f.dist:ClearAllPoints()
-    f.dist:SetWidth((small and S.COMPACT_W or S.W) - S.PAD - S.RING - S.GAP - S.PAD)
-    if f.dist.SetWordWrap then f.dist:SetWordWrap(false) end
     if small then
-        f.dist:SetPoint("LEFT", f.ring, "RIGHT", S.GAP, 0)
+        f.dist:SetPoint("CENTER", f.card, "CENTER", 0, 0)
     else
-        f.dist:SetPoint("TOPLEFT", f.label, "BOTTOMLEFT", 0, -S.LINE_GAP)
+        f.dist:SetPoint("TOP", f.label, "BOTTOM", 0, -S.LINE_GAP)
     end
-    f.size:SetNormalTexture(small and "Interface\\Buttons\\UI-Panel-BiggerButton-Up" or "Interface\\Buttons\\UI-Panel-SmallerButton-Up")
-    f.size:SetPushedTexture(small and "Interface\\Buttons\\UI-Panel-BiggerButton-Down" or "Interface\\Buttons\\UI-Panel-SmallerButton-Down")
-    placeEta(f)
+    f.textW = nil
+    fit(f)
+    turn(f, f.face)
 end
 
 -- The pin's or Amisia's arrival: the line once, and with map.autoClear the target goes (the client's
@@ -796,20 +844,23 @@ local function arrowUpdate(f, dt)
         f:Hide()
         return
     end
-    local key = ("%d:%.4f:%.4f"):format(t.map, t.x, t.y)
-    if f.key ~= key then f.key, f.lastD, f.speed = key, nil, nil end
-    f.label:SetText(t.label or "?")
-    f.where:SetText(("%s  %s"):format(xyText(t.x, t.y), zoneName(t.map)))
-    f.me:SetText(me.x and (L["Du %s"]):format(xyText(me.x, me.y)) or "")
+    local key = ("%d:%.4f:%.4f:%s"):format(t.map, t.x, t.y, t.label or "?")
+    if f.key ~= key then
+        f.key, f.lastD, f.speed, f.textW = key, nil, nil, nil
+        f.label:SetText(t.label or "?")
+        f.where:SetText(("%s  %s"):format(xyText(t.x, t.y), zoneName(t.map)))
+    end
     local face = facing(f.icon)
-    if f.ring.SetRotation then f.ring:SetRotation(face and -face or 0) end
+    f.bearing = nil
     local d = Map.Distance(t, me)
     if not d then
+        turn(f, face)
         f.icon:Hide()
         f.eta:SetText("")
         f.lastD, f.speed = nil, nil
         f.dist:SetText(L["Anderer Kontinent"])
         f.dist:SetTextColor(0.6, 0.6, 0.6)
+        fit(f)
         return
     end
     if d < ARRIVE then
@@ -820,10 +871,12 @@ local function arrowUpdate(f, dt)
             ns.MapCheckArrival()
             if ns.MapTarget() ~= t then return end      -- cleared: MAP_TARGET hid the window
         end
+        turn(f, face)
         f.icon:Hide()
         f.eta:SetText("")
         f.dist:SetText(L["Angekommen"])
         f.dist:SetTextColor(0.3, 0.9, 0.3)
+        fit(f)
         return
     end
     if f.lastD and dt and dt > 0 then
@@ -837,8 +890,9 @@ local function arrowUpdate(f, dt)
     f.eta:SetText(f.speed and f.speed > SLOW and etaText(d / f.speed) or "")
     local text = distText(d)
     local bearing = Map.Bearing(t, me)
+    f.bearing = bearing
+    turn(f, face)
     if bearing and face then
-        f.icon:SetRotation(-(bearing + face))
         f.icon:Show()
     else
         f.icon:Hide()
@@ -847,7 +901,7 @@ local function arrowUpdate(f, dt)
     end
     f.dist:SetText(text)
     f.dist:SetTextColor(1, 0.82, 0)
-    placeEta(f)
+    fit(f)
 end
 
 local function clearShown()
@@ -888,58 +942,74 @@ local function arrowTooltip(f)
     GameTooltip:AddLine(t.label or "?", 1, 0.82, 0)
     local item = itemText(t.item)
     if item then GameTooltip:AddLine(item, 1, 1, 1) end
-    GameTooltip:AddLine(("%s %s"):format(zoneName(t.map), Map.Coords(t)), 0.7, 0.7, 0.7)
+    GameTooltip:AddLine(("%s  %s"):format(xyText(t.x, t.y), zoneName(t.map)), 0.7, 0.7, 0.7)
+    local me = Map.PlayerPosition()
+    if me and me.x then GameTooltip:AddLine((L["Du %s"]):format(xyText(me.x, me.y)), 0.7, 0.7, 0.7) end
     GameTooltip:AddLine(L["Ziehen: verschieben. Rechtsklick: mehr."], 0.6, 0.6, 0.6)
     GameTooltip:Show()
+end
+
+-- The X shows only while the mouse is on the window or on the X itself.
+local function hover(f, on)
+    f.close:SetAlpha((on or f:IsMouseOver()) and 1 or 0)
 end
 
 local function makeArrow()
     local W, T = ns.W, ns.Theme
     local S = T.TARGETWIN
     local f = CreateFrame("Button", "AmisiaArrow", UIParent)
-    f:SetSize(S.W, S.H)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
     f:RegisterForClicks("RightButtonUp")
-    W.Flat(f, 0, 0, 0, S.SHADE)
-    W.Border(f, T.GOLD[1], T.GOLD[2], T.GOLD[3], 0.5)
     f.ring = f:CreateTexture(nil, "ARTWORK")
-    f.ring:SetSize(S.RING, S.RING)
-    f.ring:SetPoint("LEFT", S.PAD, 0)
     f.ring:SetTexture(RING_TEX)
-    f.ring:SetVertexColor(T.GOLD[1], T.GOLD[2], T.GOLD[3])
+    f.mark = f:CreateTexture(nil, "OVERLAY")
+    f.mark:SetSize(S.MARK, S.MARK)
+    f.mark:SetPoint("BOTTOM", f.ring, "TOP", 0, -S.MARK_IN)
+    f.mark:SetTexture(MARK_TEX)
+    f.mark:SetVertexColor(W.GOLD[1], W.GOLD[2], W.GOLD[3])
     f.icon = f:CreateTexture(nil, "OVERLAY")
     f.icon:SetSize(S.ARROW, S.ARROW)
     f.icon:SetPoint("CENTER", f.ring, "CENTER", 0, 0)
     f.icon:SetTexture(ARROW_TEX)
     f.icon:SetVertexColor(W.GOLD[1], W.GOLD[2], W.GOLD[3])
-    local textW = S.W - S.PAD - S.RING - S.GAP - S.PAD
-    f.label = W.Text(f, T.FONT.head, textW - 2 * (S.BTN + S.BTN_GAP))
-    f.label:SetPoint("TOPLEFT", S.PAD + S.RING + S.GAP, -S.TOP)
-    f.dist = W.Text(f, T.FONT.big)
-    f.eta = W.Text(f, T.FONT.hint)
-    f.where = W.Text(f, T.FONT.hint, textW)
-    f.where:SetPoint("TOPLEFT", f.dist, "BOTTOMLEFT", 0, -S.LINE_GAP)
-    f.me = W.Text(f, T.FONT.hint, textW)
-    f.me:SetPoint("TOPLEFT", f.where, "BOTTOMLEFT", 0, -1)
-    local ok, close = pcall(CreateFrame, "Button", nil, f, "UIPanelCloseButton")
-    if not ok or not close then close = CreateFrame("Button", nil, f) end
-    close:SetSize(S.BTN + 4, S.BTN + 4)
-    close:SetPoint("TOPRIGHT", 0, 0)
-    close:SetScript("OnClick", clearShown)
-    W.Tooltip(close, L["Ziel löschen"], L["Löscht Amisias Ziel, sonst die Kartenmarkierung des Clients."])
-    f.close = close
-    f.size = CreateFrame("Button", nil, f)
-    f.size:SetSize(S.BTN, S.BTN)
-    f.size:SetPoint("RIGHT", close, "LEFT", -S.BTN_GAP, 0)
-    f.size:SetHighlightTexture("Interface\\Buttons\\UI-Panel-MinimizeButton-Highlight", "ADD")
-    f.size:SetScript("OnClick", toggleCompact)
-    W.Tooltip(f.size, L["Kompakt"], L["Nur Kompass und Entfernung, oder wieder alles."])
+    f.heading = W.Text(f, T.FONT.text)
+    f.heading:SetPoint("TOP", 0, 0)
+    f.letters = {}
+    for i = 1, 4 do
+        local fs = W.Text(f, T.FONT.text)
+        local c = i == 1 and S.NORTH or S.LETTER
+        fs:SetText(L[SHORT[2 * i - 1]])
+        fs:SetTextColor(c[1], c[2], c[3])
+        f.letters[i] = fs
+    end
+    f.card = CreateFrame("Frame", nil, f)
+    f.card:SetPoint("TOP", f.ring, "BOTTOM", 0, -S.GAP)
+    f.ground = W.Flat(f.card, 0, 0, 0, S.SHADE)
+    f.edges = W.Border(f.card, T.GOLD[1], T.GOLD[2], T.GOLD[3], S.EDGE)
+    f.label = W.Text(f.card, T.FONT.text)
+    f.label:SetPoint("TOP", 0, -S.TOP)
+    f.label:SetJustifyH("CENTER")
+    f.dist = W.Text(f.card, T.FONT.big)
+    f.dist:SetJustifyH("CENTER")
+    f.eta = W.Text(f.card, T.FONT.hint)
+    f.where = W.Text(f.card, T.FONT.hint)
+    f.where:SetPoint("BOTTOM", 0, S.TOP)
+    f.where:SetJustifyH("CENTER")
+    f.close = W.ResetButton(f, S.CLOSE, clearShown)
+    f.close:SetPoint("TOPRIGHT", f.ring, "TOPRIGHT", 0, 0)
+    f.close:SetAlpha(0)
+    W.Tooltip(f.close, L["Ziel löschen"], L["Löscht Amisias Ziel, sonst die Kartenmarkierung des Clients."])
+    f.close:HookScript("OnEnter", function() hover(f, true) end)
+    f.close:HookScript("OnLeave", function() hover(f) end)
     f.wait = 0
     f:SetScript("OnUpdate", ns.Perf.Wrap("OnUpdate Map arrow", function(self, elapsed)
+        -- the dial turns with every frame, the distance follows ten times a second
+        local face = facing(self.icon)
+        if face and self.face and math.abs(face - self.face) > TURN then turn(self, face) end
         self.wait = self.wait + (elapsed or 0)
         if self.wait < TICK - 1e-9 then return end
         local dt = self.wait
@@ -962,8 +1032,15 @@ local function makeArrow()
     f:SetScript("OnClick", function(self, button)
         if button == "RightButton" then arrowMenu(self) end
     end)
-    f:SetScript("OnEnter", arrowTooltip)
-    f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    f:SetScript("OnEnter", function(self)
+        hover(self, true)
+        arrowTooltip(self)
+    end)
+    f:SetScript("OnLeave", function(self)
+        hover(self)
+        GameTooltip:Hide()
+    end)
+    f:SetScript("OnHide", function(self) self.close:SetAlpha(0) end)
     f:Hide()
     layout(f)
     arrowPlace(f)
@@ -1090,7 +1167,7 @@ ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, g
       values = { { "on", L["Immer"] }, { "auto", L["Nur ohne Pfeil des Clients"] }, { "off", L["Aus"] } },
       tip = L["Ein kleines Fenster mit Kompass, Entfernung, Zeit und Koordinaten für dein Ziel und die Kartenmarkierung des Clients (Strg + Klick auf die Weltkarte). Nur ohne Pfeil des Clients: nur für Ziele, die der Client nicht selbst anzeigen kann."] },
     { key = "map.compact", type = "toggle", label = L["Zielfenster kompakt"], default = false,
-      tip = L["Nur Kompass und Entfernung. Auch mit dem Knopf oben rechts im Fenster."] },
+      tip = L["Nur Kompass und Entfernung. Auch per Rechtsklick auf das Fenster."] },
     { key = "map.autoClear", type = "toggle", label = L["Ziel beim Ankommen löschen"], default = true, tip = L["Bist du am Ziel angekommen, verschwinden Ziel und Pfeil."] },
     { key = "map.beacon", type = "toggle", label = L["Lichtsäule an der Kartenmarkierung"], default = true,
       onChange = function() if ns.MapBeacon then ns.MapBeacon.Follow(); ns.MapBeacon.Update() end end,

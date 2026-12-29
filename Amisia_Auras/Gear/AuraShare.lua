@@ -13,6 +13,8 @@ local function plain(a, group)
     local out = {}
     for k, v in pairs(a) do out[k] = v end
     out.id, out.owner, out.who, out.off = nil, nil, nil, nil
+    -- without the word a new debuff would count only one's own again
+    if a.kind == "debuff" then out.mine = a.mine or false end
     out.group = group
     return out
 end
@@ -22,7 +24,7 @@ function A.Export(what, id)
     local data = { v = 1, a = {}, g = {} }
     local at = {}
     local function group(g)
-        data.g[#data.g + 1] = { name = g.name, way = g.way, gap = g.gap, x = g.x, y = g.y }
+        data.g[#data.g + 1] = { name = g.name, way = g.way, gap = g.gap, x = g.x, y = g.y, wrap = g.wrap, scale = g.scale, fade = g.fade, anchor = g.anchor, anchorTo = g.anchorTo }
         at[g.id] = #data.g
     end
     if what == "aura" then
@@ -53,7 +55,8 @@ function A.Import(text)
             local g = type(data.g) == "table" and data.g[i]
             if type(g) ~= "table" then g = {} end
             local made
-            made, why = A.AddGroup(ns.CleanNote(g.name, A.LIM.name) or L["Eingefügt"], { way = g.way, gap = g.gap, x = g.x, y = g.y })
+            made, why = A.AddGroup(ns.CleanNote(g.name, A.LIM.name) or L["Eingefügt"], { way = g.way, gap = g.gap, x = g.x, y = g.y, wrap = g.wrap, scale = g.scale, fade = g.fade,
+                anchor = g.anchor, anchorTo = g.anchorTo })
             groups[i] = made and made.id or false
             first = first or groups[i] or nil
         end

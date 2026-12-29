@@ -246,7 +246,7 @@ def test_the_module_map_has_every_toc_file(arch):
 # ---------------------------------------------------------------- decision guards
 # the Forever parts (D-57): exactly these files load on Forever only; tests/test_tbc_raid.lua loads the rest alone
 FOREVER_DIRS = ('Data/', 'Collect/', 'Gear/')
-FOREVER_FILES = {'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua', 'Raid/GroupLoot.lua', 'Raid/GroupLootWindow.lua',
+FOREVER_FILES = {'Raid/LootGrid.lua', 'UI/Pages/LootGrid.lua', 'Core/Duels.lua', 'Raid/Handover.lua', 'Raid/TradeAnnounce.lua', 'Raid/GroupLoot.lua', 'Raid/GroupLootWindow.lua',
                  'Raid/SoftResRound.lua', 'Raid/SoftResWatch.lua', 'UI/SoftResWindow.lua', 'UI/SoftResChanges.lua',   # F-309: the SR round reads the raid facts (Data/)
                  'UI/GearDoll.lua', 'UI/SlotCard.lua', 'UI/DuelInfo.lua',
                  'UI/ItemKit.lua', 'UI/MerchantList.lua', 'UI/AuctionList.lua', 'UI/LevelWindow.lua', 'UI/DungeonMapView.lua', 'UI/DungeonMapPlayer.lua', 'UI/AuraEdit.lua', 'UI/CharTabs.lua'} | {

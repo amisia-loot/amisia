@@ -677,6 +677,11 @@ local VALID = {
         local id, h, at = e:match("^([0-9a-f]+):([0-9a-f]+):(%d+)$")
         return id ~= nil and #id == 7 and #h == 8 and isNum(at, 1, 4294967295)
     end) end,
+    -- a raider's recordings (F-416): HM <id:hash:epoch:yyyymmdd:instance:awards:players as 32 hex,...> (3 at most)
+    HM = function(f) return #f >= 1 and commaList(f[1], 3, function(e)
+        local id, h, at, d, i, n, mark = e:match("^([0-9a-f]+):([0-9a-f]+):(%d+):(%d+):(%d+):(%d+):([0-9a-f]+)$")
+        return id ~= nil and #id == 7 and #h == 8 and isNum(at, 1, 4294967295) and #d == 8 and isNum(i, 0, 999999) and isNum(n, 1, 400) and #mark == 32
+    end) end,
     HQ = function(f) return #f >= 1 and ((f[1] == "?" and isHex(f[2], 8)) or (isHex(f[1], 7) and f[1]:match("^[0-9a-f]+$") ~= nil)) end,
     -- the officers' points book (Raid/PointsBook.lua, F-372): KD ? <digest> | L | W <part> <parts> <week:digest,...|->
     KD = function(f)

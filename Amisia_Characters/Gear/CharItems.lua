@@ -288,6 +288,17 @@ function I.PlaceItems(e, place)
     return out, unnamed
 end
 
+-- Where an item is worn, without "INVTYPE_" ("CHEST", "FINGER", "2HWEAPON"): the client's word, else the gear data's; nil when neither knows.
+local function equipLoc(item)
+    local f = C_Item and C_Item.GetItemInfoInstant
+    local ok, _, _, _, loc = false, nil, nil, nil, nil
+    if type(f) == "function" then ok, _, _, _, loc = pcall(f, item) end
+    loc = ok and ns.Plain(loc) or nil
+    if type(loc) == "string" and loc ~= "" then return (loc:gsub("^INVTYPE_", "")) end
+    local row = ns.Gear and ns.Gear.Item and ns.Gear.Item(item)
+    return row and type(row[1]) == "string" and row[1] or nil
+end
+
 -- The places an item can be worn at, for the page's filter: groups of ns.Gear.GROUP.
 local SLOT = { ["2H"] = "WEAPON", ["1H"] = "WEAPON", MH = "WEAPON", OHW = "WEAPON", SHIELD = "OFFHAND", HELD = "OFFHAND" }
 function I.SlotOf(item)
@@ -297,6 +308,82 @@ function I.SlotOf(item)
     loc = ok and ns.Plain(loc) or nil
     local group = type(loc) == "string" and ns.Gear.GROUP[(loc:gsub("^INVTYPE_", ""))] or nil
     return SLOT[group] or group
+end
+
+-- An item's kind, for the groups of the page's icons (F-414): the client's class number, its subclass number and its own word for
+-- the class ("Handwerkswaren"); 99 and "Sonstiges" where the client does not know the item. I.KIND_ORDER: the classes in the
+-- order of the groups (weapons, armour, consumables, trade goods, reagents, recipes, quest items, bags, the rest by number).
+I.KIND_ORDER = { [2] = 1, [4] = 2, [0] = 3, [7] = 4, [5] = 5, [9] = 6, [12] = 7, [1] = 8, [11] = 9, [6] = 10, [13] = 11, [15] = 12 }
+function I.KindOf(item)
+    local f = C_Item and C_Item.GetItemInfoInstant
+    if type(f) == "function" then
+        local ok, _, kind, _, _, _, class, sub = pcall(f, item)
+        class, kind = ok and tonumber(ns.Plain(class)) or nil, ok and ns.Plain(kind) or nil
+        if class then
+            return class, ok and tonumber(ns.Plain(sub)) or 0, type(kind) == "string" and kind ~= "" and kind or L["Sonstiges##Charaktere"]
+        end
+    end
+    return 99, 0, L["Sonstiges##Charaktere"]
+end
+
+-- The worn gear by slot (F-410): the slots in the order of the character window, and which of them an item of an equip location
+-- takes (the first free one: the second ring, the weapon in the off hand).
+I.WORN_SLOTS = { "HEAD", "NECK", "SHOULDER", "SHIRT", "CHEST", "WAIST", "LEGS", "FEET", "WRIST", "HANDS", "FINGER1", "FINGER2",
+    "TRINKET1", "TRINKET2", "BACK", "MAINHAND", "OFFHAND", "RANGED", "TABARD" }
+local WORN_AT = { HEAD = { "HEAD" }, NECK = { "NECK" }, SHOULDER = { "SHOULDER" }, BODY = { "SHIRT" }, CHEST = { "CHEST" }, ROBE = { "CHEST" },
+    WAIST = { "WAIST" }, LEGS = { "LEGS" }, FEET = { "FEET" }, WRIST = { "WRIST" }, HAND = { "HANDS" }, FINGER = { "FINGER1", "FINGER2" },
+    TRINKET = { "TRINKET1", "TRINKET2" }, CLOAK = { "BACK" }, WEAPON = { "MAINHAND", "OFFHAND" }, ["2HWEAPON"] = { "MAINHAND" },
+    WEAPONMAINHAND = { "MAINHAND" }, WEAPONOFFHAND = { "OFFHAND" }, SHIELD = { "OFFHAND" }, HOLDABLE = { "OFFHAND" },
+    RANGED = { "RANGED" }, RANGEDRIGHT = { "RANGED" }, THROWN = { "RANGED" }, RELIC = { "RANGED" }, TABARD = { "TABARD" } }
+local WORN, wornN = {}, 0
+-- What a character's entry wears: { [slot of I.WORN_SLOTS] = item }. The saved text names the items in the order of the character
+-- window without their slots (Gear/Chars.lua), so each goes where its kind is worn; one the client does not know yet is left out
+-- and asked again next time.
+function I.WornBySlot(e)
+    local text = type(e) == "table" and e.worn or nil
+    if type(text) ~= "string" or text == "" then return EMPTY end
+    if WORN[text] then return WORN[text] end
+    local out, whole = {}, true
+    for item, n in text:gmatch("(%d+):(%d+)") do
+        item = tonumber(item)
+        local at = WORN_AT[equipLoc(item) or ""]
+        if not at then whole = false end
+        for _ = 1, math.min(tonumber(n), 2) do
+            for _, key in ipairs(at or EMPTY) do
+                if not out[key] then
+                    out[key] = item
+                    break
+                end
+            end
+        end
+    end
+    if whole then
+        if wornN >= LIM.parsed then WORN, wornN = {}, 0 end
+        WORN[text], wornN = out, wornN + 1
+    end
+    return out
+end
+
+-- An item's level: the client's, else the gear data's; nil when neither knows it.
+function I.ItemLevel(item)
+    local lvl
+    local f = C_Item and C_Item.GetDetailedItemLevelInfo
+    if type(f) == "function" then
+        local ok, v = pcall(f, item)
+        lvl = ok and tonumber(ns.Plain(v)) or nil
+    end
+    if not (lvl and lvl > 0) then
+        local g = C_Item and C_Item.GetItemInfo
+        if type(g) == "function" then
+            local ok, _, _, _, v = pcall(g, item)
+            lvl = ok and tonumber(ns.Plain(v)) or nil
+        end
+    end
+    if not (lvl and lvl > 0) then
+        local row = ns.Gear and ns.Gear.Item and ns.Gear.Item(item)
+        lvl = row and tonumber(row[7]) or nil
+    end
+    return lvl and lvl > 0 and lvl or nil
 end
 
 -- The page's list

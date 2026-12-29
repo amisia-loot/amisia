@@ -3653,6 +3653,13 @@ einer Instanz oder in der Kampfsperre erst danach (D-62). Ankommen an der Markie
 übernehmen". Eigene Umsetzung, kein Code, keine Bilder und kein Name des anderen Addons (D-03, D-04). Antworten zur
 Spec `docs/specs/2026-11-14-zielfenster.md`: "Ja, beides", "Ersetzen, immer zeigen", "Passt, bauen".
 
+**Nachtrag 2026-12-29** (F-404, Nutzer: "cleaner, ... moderner", dann ein Bild einer Kompass-App: "In diese Richtung will
+ich"): Aus dem Kärtchen wird ein runder Kompass (`compass_ring`: Skala alle 5 Grad, Norden rot; `compass_mark`: die feste
+Marke oben) mit aufrechten Buchstaben und der Blickrichtung in Grad, darunter eine kleine Karte mit Name, Entfernung,
+Zeit, Koordinaten und Ort (Nutzer: groß alles, klein "nur die Meter" und der Kompass), so breit wie ihr Text. Eigene Zeichnung in Amisias Gold, nichts aus der App. Er dreht sich mit jedem Bild, gerechnet
+wird die Entfernung weiter zehnmal je Sekunde. Das X (`W.ResetButton`) erscheint nur unter der Maus, die eigenen Koordinaten stehen im
+Tooltip, "Kompakt" nur noch im Rechtsklick-Menü und in den Einstellungen.
+
 **Folge:** Nur Forever (die Karte und die Markierung des Clients gibt es nur dort). Keine eigene Art, Markierungen zu
 setzen; keine Liste mehrerer Wegpunkte (das sind die Routen, F-167).
 
@@ -8396,3 +8403,122 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Beides sah man bisher nur mit dem jeweiligen Charakter.
 **Folge:** Eine neue Fraktion oder Währung fehlt, solange ihre Überschrift bei jedem Charakter zugeklappt ist; die Seite sagt es. Bisher nicht im Spiel geprüft.
 **Durchgesetzt durch:** `tests/test_char_auctions.lua`, `tests/test_char_rep.lua`, `tests/test_chars_page.lua`.
+
+## D-309 Auras voll einstellbar: was der Client im Kampf selbst anzeigt, mehr nicht
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-405 bis F-407, Spec `docs/specs/2026-12-29-auras-voll.md`; Nutzer im Sprachanruf: "mehr Einstellmöglichkeiten, viel mehr, fast alles", "trotzdem noch relativ lightweight und optimiert", "guck, was am besten für uns ist", "so gut personalisieren wie nur möglich".) Ergänzt D-300, D-304, D-305.
+- **Auswahl:** Ein großes Auren-Addon wurde Einstellung für Einstellung aufgenommen (nur was es kann, kein Code, keine Daten: seine Lizenz passt nicht). Gebaut ist, was im Kampf wirklich geht und wenig kostet. Draußen bleiben eigener Code, fremde Texte einlesen, Chatansagen, 3D-Modelle, Filmstreifen, Auren je Gruppenmitglied.
+- **Geheime Werte** (Leben, Ressource, Punkte, Totems, Aufladungen) gehen ungelesen in Balken, Text und Deckkraft. "Nur unter 20 %" ist eine Stufenkurve, die der Client auswertet; einen Ton kann es dabei nicht geben, die Seite sagt es.
+- **Aurenreihe** statt sortierender Gruppen: Der Client sucht, sortiert und ordnet selbst, auch im Kampf. Gruppen eigener Auren rücken weiter nur nach Geladenem zusammen.
+- **Bedingungen in zwei Arten:** Zone, Stufe und gelernter Zauber laden (ohne sie kein Rahmen); beritten, Ziel, Haltung, Boss und Ähnliches zeigen und verbergen nur, weil sie im Kampf wechseln und jeder neue Rahmen im Kampf für immer bliebe.
+- **Globale Abklingzeit:** Die übliche Zaubernummer dafür fehlt in den Tabellen von Forever; gelesen wird ein Zauber des Zauberbuchs, von dem der Client sagt, dass ihn gerade die globale aufhält.
+- **Schriften, Balken und Töne** nur aus dem Spiel: Auch die Sammlung, mit der andere Addons ihre teilen, ist eine fremde Bibliothek, und die benutzt Amisia nicht.
+- **Wenig Last:** Ereignisse nur für geladene Auren und deren Einheiten, kein OnUpdate außer für eine sichtbare Aura am Mauszeiger und die Wahl eines Rahmens; jeder Teil des Aussehens entsteht erst, wenn eine Aura ihn hat.
+**Grund:** Der Nutzer will alles einstellen können, ohne ein schweres Addon zu laden.
+**Folge:** Einiges folgt nur aus Blizzards Beschreibung und hat dort kein Beispiel (Leuchten ab X Stapeln, Zeitformate, Felder je Combopunkt); bisher nicht im Spiel geprüft.
+**Durchgesetzt durch:** `tests/test_auras_full.lua`, `tests/test_auras_full_review.lua`, `tests/test_auras_fields.lua`.
+
+## D-310 Eigene Wahl im Ausrüstungsplaner nur mit Alt-Klick oder über das Menü
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-408; Nutzer im Sprachanruf: "dass das nicht direkt als meine Wahl ausgewählt wird", "am besten noch mit STRG oder so was oder mit 'ner anderen Tastenkombination", "sonst, wenn ich auf irgend 'n Item klicke, dann ist direkt schon meine Auswahl, das will ich nicht".) Ändert D-55 (Nachtrag D-80) und D-77: Ein einfacher Klick auf eine Item-Zeile des Ausrüstungsplaners (Vorschläge, "Alle Plätze", Teile eines Sets, Suche, Item-Link oder ID) wählt nichts mehr.
+- **Alt-Klick** macht das Item zur eigenen Wahl seines Platzes, ein zweiter hebt sie auf (`ns.BisSetPick` wie bisher, auch im Plan einer anderen Klasse).
+- **Menü:** Der Rechtsklick hat als ersten Eintrag "Als deine Wahl nehmen", bei der eigenen Wahl "Wahl entfernen".
+- **Nicht Strg:** Strg-Klick ist im ganzen Spiel die Anprobe und bleibt es hier, Umschalt-Klick der Link (`K.modifiedClick`).
+- **Hinweis:** Der erste einfache Klick einer Sitzung schreibt eine Zeile in den Chat, der Tooltip der Zeile und die Fußzeile nennen den Alt-Klick.
+- **Unverändert:** der Stern (Wunschliste), das rote X und "Übernehmen" bei "Deine Wahl", "Übernehmen" eines Sets, und die Verzauberungsliste, in der ein Klick das Ziel des Platzes wählt (F-364): dort gibt es nichts anderes anzuklicken.
+**Grund:** Beim Durchsehen der Liste wurde ein Item mit jedem Klick zur Wahl, die dann die Ziele, das Modell und die Wertung änderte.
+**Folge:** Wer die Wahl bisher mit einem Klick traf, muss umlernen; der Hinweis im Chat sagt es einmal je Sitzung.
+**Durchgesetzt durch:** `tests/test_gear_planner.lua`, `tests/test_goals_picks.lua`, `tests/test_goals_catalog.lua`, `tests/test_planner_class.lua`, `tests/test_gear_nosource.lua`.
+
+## D-312 Auktionshaus: auf der Einkaufstour kauft ein Klick je Material, zum genannten Preis
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-411; Nutzer mit einem Bild des Levelfensters am Halt "Auktionshaus": "Können wir hier noch einen Button hinmachen, dass er dann die Sachen im AH automatisch kauft, wenn es gescannt wurde? Damit er weiß, wie viel es kostet und was wir alles berechnet haben.") Ändert D-280 ("Gekauft wird nichts, auch nicht auf Klick") und den Satz "Im Auktionshaus kauft weiter der Spieler" in D-286.
+- **Nur im Levelfenster:** mit dem Knopf am Halt "Auktionshaus" einer gestarteten Tour, und seit F-418 (Nutzer am 2026-12-29 mit einem Bild der Materialzeilen: "dass ich da drauf drücken kann mit Shift oder so und das dann direkt kaufen") mit Umschalt-Klick auf die Zeile eines Materials, mit Tour oder ohne: der erste Umschalt-Klick zeigt es in der Liste des Spiels und liest die Angebote, der zweite kauft die fehlende Menge zum genannten Preis. Für beide Wege gilt alles Folgende. Das Fenster "Fehlt dir noch" am Auktionshaus (D-287) kauft weiter nicht.
+- **Erst die Preise:** der Knopf heißt "Preise holen", bis die Angebote der Materialien bei diesem Besuch gelesen sind. Der erste Klick fragt den ganzen Beruf ab (`A.FetchProf`), damit das Fenster sagen kann, ob ein anderer Weg mit den neuen Preisen billiger wäre; der Plan ändert sich nicht von selbst (D-277).
+- **Ein Klick, ein Material:** der Client nimmt den Beginn eines Kaufs nur aus einem Klick (`StartCommoditiesPurchase`, `PlaceBid`). Danach nennt er den verbindlichen Preis. Liegt der höchstens 2 % über dem, was auf dem Knopf stand, bestätigt Amisia sofort (`ConfirmCommoditiesPurchase` braucht in Forever keinen Klick); sonst gibt es das Angebot zurück, sagt den neuen Preis und liest neu. So zahlt man, was der Knopf sagte, und D-280s Sorge (der Preis ändert sich zwischen Suche und Kauf) ist erledigt.
+- **Was liegen bleibt:** eigene Auktionen; Angebote über dem Dreifachen dessen, was das mittlere Stück der Menge kostet (ein Lockangebot von 6 Stück zu 500 Gold soll kein Klick mitnehmen), auch nach einem Teilkauf; ein einzelnes Ding (Rezept), das mehr kostet, als der Weg gerechnet hat.
+- **Zu wenig im Angebot** wird gesagt und gekauft, was da ist; den Rest überspringt der Spieler oder holt die Preise später neu.
+- **Nichts doppelt:** während ein Kauf läuft, beginnt kein zweiter, und ein gekauftes Material steht erst wieder zur Wahl, wenn die Tour es gezählt hat. Gezählt wird wie bisher über die Ereignisse des Clients (D-286, "unterwegs").
+- **Kein Bestätigungsfenster:** der Knopf nennt Menge, Material und Preis; das ist die Frage. Anders als beim Händler (D-279) kauft hier nichts von selbst.
+**Grund:** Der Nutzer will die gerechnete Einkaufsliste nicht Material für Material von Hand abtippen. Sein eigenes Addon Vulscan kauft in Forever seit Wochen auf dieselbe Art (Klick, verbindlicher Preis, Bestätigung).
+**Folge:** Bisher nur gegen den nachgebauten Client geprüft. Die Dokumentation des Clients nennt die Ereignisse `COMMODITY_PRICE_UPDATED`, `COMMODITY_PURCHASE_SUCCEEDED` und `COMMODITY_PURCHASED`; bleibt eines aus, sagt das Fenster nach 8 Sekunden "keine Antwort" und kauft nicht noch einmal, bevor neu gelesen ist.
+**Durchgesetzt durch:** `tests/test_ah_buy.lua`, `tests/test_ah_way.lua` (das Fenster am Auktionshaus und der Preisabruf rufen keine Kauffunktion).
+
+## D-313 Lehrer: wer welche Stufe beibringt, steht in den Daten; genannt wird nur, wer es kann
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-412; Nutzer mit einem Bild des Levelfensters, Alchimie 225, "Doctor Marsh, Undercity": "Das ist auch falsch, er kann das nicht. Den Sumpflande, der Meister, Alchemiemeister kann mir das nur beibringen. [...] informier dich mal ganz genau, was im Forever, welcher Lehrer was genau einem beibringen kann. Für alle Berufe.") Ersetzt die Regel "ab der dritten Stufe die Lehrer der Hauptstädte zuerst" und den Hinweis "die Lehrer in den Hauptstädten können am meisten": für die Stufe bis 300 stimmte er bei keinem der sechs Handwerksberufe.
+- **Quelle:** die Forever-Daten von AllTheThings (MIT, schon Quelle, D-03/D-157). Jeder Lehrer nennt dort die Stufenliste, die er lehrt (`SymSelector.select("ALCHEMY_ARTISAN")`); die höchste Liste mit Rangzeile ist seine Stufe (`TT`). Kein neuer Abruf.
+- **Eine Liste ohne Rangzeile zählt nicht:** die Köche nennen `COOKING_ARTISAN` wegen eines Rezepts und lehren doch nur bis 150.
+- **Der Titel begrenzt** in den sechs Handwerksberufen: "Expert Alchemist" lehrt bis Geselle (150), "Artisan" bis Experte (225). Wo die Liste mehr sagt als der Titel, gilt der Titel; das trifft zwei Lehrer (Lawrence Schneider, Sylvanna Forestmoon), und die Daten der Classic-Server sagen dort dasselbe.
+- **Gegenprobe:** für 226 Lehrer, die auch die Daten der Classic-Server kennen, stimmt die höchste Stufe bei 222 überein; zwei der vier Abweichungen behebt die Titelregel, bei Bena Winterhoof hat Classic eine Lücke, bei Katoom (Angeln) bleibt AllTheThings.
+- **Genannt wird nur, wer die Stufe lehrt,** auch wenn ein anderer näher steht: lieber ein weiter Weg als ein vergeblicher. Ein Lehrer einer Stufe lehrt auch die Rezepte der Stufen darunter; so wählt auch "Beim Lehrer lernen" und die Einkaufstour.
+- **Annora** (Verzauberkunst bis 300) steht in Uldaman und hat in den Daten keinen Ort: der Wegpunkt zeigt auf den Seiteneingang im Ödland.
+- **Kochen, Erste Hilfe, Angeln:** die dritte Stufe lehrt ein Buch vom Händler, die vierte eine Quest (`TS`); der Schritt heißt dann "Buch kaufen" oder "Quest machen" und führt zu Händler oder Questgeber.
+- **Ältere Daten ohne `TT`** verhalten sich wie bisher, und das Fenster sagt dann, dass die Daten es nicht wissen.
+**Grund:** Ein Wegpunkt zu einem Lehrer, der die Stufe nicht anbietet, kostet den Spieler den ganzen Weg.
+**Folge:** Keine Stufe ist bisher im Spiel gelesen: der Leser der Lehrer (F-155) merkt sich nur Rezepte, keine Rangstufen. Was Forever anders macht als die Liste, fällt erst im Spiel auf; die Prüfung in F-412 bittet darum, es zu melden. Die Rezepte je Lehrer folgen aus seiner Stufe, sie sind nicht einzeln belegt.
+**Durchgesetzt durch:** `tests/test_trainer_tiers.lua`, `tools/tests/test_build_professions.py`.
+
+## D-314 Eigene Notiz in ihrem eigenen Fenster, Notizfenster zeigen nur ihren Text
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-413; Nutzer mit einem Bild der Seite und des Fensters: "Können wir hier die eigene Notiz als eigenes Fenster machen und das auch komplett den Rahmen also durchsichtig machen, nur den Text auch bei beiden Fenstern hinstellen.") Ändert D-126 und D-138: Die eigene Notiz, im Dungeon die Notiz zu ihm, steht nicht mehr unter der Raid- oder Gruppen-Notiz, sondern im Fenster "Eigene Notiz" mit eigener Stelle, Größe und eigenem Schloss (`settings.ownNoteWindow`).
+- **Nur der Text** (`raidnote.bare`, an): kein Rahmen, kein Grund, kein Titel, keine Absenderzeile; die Schrift bekommt dafür einen Umriss. Mit der Maus darüber erscheint das ganze Fenster an derselben Stelle, der Text verrutscht nicht. Gesperrt bringt die Maus nur Schloss und Schließen.
+- **Öffnen:** Öffnet sich das Fenster einer neuen Notiz von selbst, kommt das eigene mit, wenn es einen Text hat; wer es schließt, behält es zu, solange das andere offen ist. Beim Betreten eines Dungeons öffnet sich jedes der beiden, das etwas zu diesem Dungeon zeigt.
+**Grund:** Im Kampf soll die Notiz wie ein Teil des Bildschirms stehen, nicht wie ein Fenster.
+**Folge:** Ein nicht gesperrtes Fenster fängt Klicks auch dort ab, wo man nur Text sieht; das Schloss hebt das auf.
+**Durchgesetzt durch:** `tests/test_raidnote.lua`, `tests/test_dungeon_notes.lua`.
+
+## D-315 Jeder Raider mit Amisia liefert seinen Raid; die Aufnahme eines Offiziers geht vor
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-416; Nutzer mit einem Bild der Seite Vergaben: "Hier fehlt RAID 2 von gestern", dann: "Nicht nur Offis sollen einen Raid aufzeichnen, auch Raider. Jeder, der das Addon hat.") Ändert D-260: Dort schickten nur Offiziere.
+- **Raider liefern:** Aufgezeichnet hat jeder Client schon immer. Nun bietet auch ein Mitglied ohne Offiziersrang seine drei neuesten Raids der letzten 10 Tage an (`HM`): 6 bis 10 Minuten nach dem Raid und auf die Frage eines Offiziers. In die Gilde gehen weder Namen noch Items, nur Tag, Instanz, Zahl der Vergaben und ein Fingerabdruck der Teilnehmer. Die Vergaben gehen per Flüstern an den Offizier, der sie holt.
+- **Offizier geht vor:** Geholt wird eine solche Aufnahme nur für eine Gruppe, die kein Offizier aufgenommen hat, und dort die vollste. Kommt später eine von einem Offizier, zählt nur noch diese. Vertrauen in Angaben eines Raiders gibt es weiter nicht (D-18): Die Seite nennt ihn, und wie jede Kopie zählt sie nicht für Plus-Eins und Punkte.
+- **Sehen** können fremde Raids weiter nur Offiziere.
+- **Nichts verpassen:** Die Frage nach dem Login kommt alle 30 Minuten wieder, bis ein Offizier antwortet, auch nach einem `/reload`. Und wer eine Antwort bekommt, bietet dem Antwortenden an, was in dessen Liste fehlt.
+**Grund:** Im Spielstand vom 2026-12-29 lag vom 28.12. nur die eigene Gruppe, von acht Offizieren aufgenommen. Die Ankündigung der anderen Gruppe geht nur einmal hinaus; danach fragte der Client genau einmal, 45 bis 105 Sekunden nach dem Login, und nach einem `/reload` innerhalb von 30 Minuten gar nicht. Wer den Raid hatte und später kam, bot ihn nicht an.
+**Folge:** Ältere Versionen verstehen `HM` nicht und verwerfen es still. Gemessen mit 38 nachgebauten Clients: Nach dem ersten Austausch wird es still. War ein Offizier nur einen Teil des Raids dabei, fehlt der Rest, auch wenn ein Raider ihn hat.
+**Durchgesetzt durch:** `tests/test_guild_raids_late.lua`, `tests/test_guild_raids_raiders.lua`.
+
+## D-316 Loot-Tabelle: Charaktere gegen Plätze, aus den Vergaben aller Gruppen
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-417; Nutzer mit einem Bild der Seite Beute: "irgendwie 'n neuen Tab", "mit Raster", "in welchem Slot wie viele Items und was für Items", "mit Item-Level", "ungefähr so wie auf der Webseite") Eine eigene Seite im Reiter Raid nach dem Vorbild "Slot Coverage" der früheren Webseite (D-251).
+- **Quelle sind die Vergaben**, nicht die Seite Beute: Diese hält nur die letzten 200 geplünderten Items des eigenen Clients, und wer plündert, behält nicht immer.
+- **Je Charakter eine Zeile**, Twinks nicht zusammengefasst; auch wer dabei war und nichts bekam, steht da. Ringe und Schmuck haben je eine Spalte, die Zahl sagt, wie viele es sind.
+- **Set-Marken** stehen beim Platz und mit der Itemstufe des Teils, das der Gewinner dafür bekommt. Rezepte und Questgegenstände stehen unter "Sonstiges" und zählen nicht im Schnitt.
+- **Nur Offiziere** haben die Seite, den Link auf der Seite Beute und den Befehl (Nutzer am 2026-12-29 vor dem Release: "Diese Loot-Tabelle sehen aber nur Offiziere."). Zuerst gebaut war: Offiziere sehen alle, ein Raider seine Charaktere; so rechnet die Liste weiter, falls sie je einem Raider gezeigt wird.
+- **Nur Forever:** Platz und Itemstufe vieler Items stehen nur in den Item-Daten, die TBC und Era nicht laden.
+**Grund:** Wer bei welchem Platz schon versorgt ist, war nirgends auf einen Blick zu sehen.
+**Folge:** Gibt ein Gewinner sein Item ohne Änderung der Vergabe weiter, steht es bei ihm.
+**Durchgesetzt durch:** `tests/test_loot_grid.lua`.
+
+## D-317 Raids anderer Gruppen zählen in der Statistik; ein Abend ist ein Raid für die Teilnahme; Raider füllen, was kein Offizier aufnahm
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-419; Nutzer: "jeder, der das Add-on hat und der Gilde ist, zeichnet die Vergabe mit auf", "dass auch nichts doppelt ist", "als Raid 1, Raid 2 benannt. Oder Raid 3", "in den Statistics alles so perfekt einsortiert", auf die Frage, ob fremde Raids in der Statistik zählen sollen: "Ja, bauen") Ändert D-260 ("sie zählen nirgends") und D-315 ("geholt nur für eine Gruppe, die kein Offizier aufgenommen hat").
+- **Statistik zählt mit:** `ns.StatsBuild` nimmt neben den eigenen Raids die Kopien (`GuildRaids.Raids`) und was andere von einem eigenen Raid mehr haben (`GuildRaids.More`). Plus-Eins, Punkte, Übergabe und Export zählen sie weiter nicht: Die entscheiden über Loot, und geprüft sind die Angaben nicht.
+- **Ein Abend, ein Raid:** Für Teilnahme, Serie und "Items pro Raid" ist ein Abend in einer Instanz ein Raid, egal in welcher Gruppe ein Spieler war. Sonst hätte jeder die Hälfte der Raids "verpasst". Die Seite nennt beide Zahlen ("3 Abende, 6 Raids").
+- **Name:** Mehrere Raids eines Abends heißen "Raid 1", "Raid 2", "Raid 3", nach dem Beginn (vorher "Gruppe").
+- **Bosskills** reisen mit der Aufnahme (`k`, Name und Zeit). Sie stehen nicht in der Prüfsumme, damit alte und neue Versionen dieselbe rechnen; eine ältere Version reicht sie nicht weiter.
+- **Raider füllen Lücken:** Hat ein Offizier die Gruppe aufgenommen, gilt in seiner Zeit (Beginn bis Ende seiner Aufnahme, je eine Minute Rand) nur sein Wort, auch für Gelöschtes. Aus der Aufnahme eines Raiders kommen nur Vergaben und Kills außerhalb dieser Zeit dazu; die Seite Vergaben nennt den Raider. Geholt wird eine Aufnahme eines Raiders nun auch, wenn sie mehr Vergaben hat als die der Offiziere (Gelöschtes mitgezählt).
+**Grund:** Mit zwei Zehnergruppen zeigte die Statistik eines Offiziers nur die eigene Gruppe. Und ging der Offizier einer Gruppe früher, fehlte der Rest des Raids, obwohl ein Raider ihn hatte.
+**Folge:** Ein Offizier oder Raider könnte erfundene Vergaben in die Statistik bringen; sie stehen mit seinem Namen da und entscheiden über kein Item. Offiziere und Raider sehen verschiedene Zahlen: Ein Raider hat nur die eigenen Raids. Zwei Durchgänge derselben Gruppe am selben Abend in derselben Instanz zählen als ein Abend. Je Gruppe und Abend holt ein Offizier bis zu eine Aufnahme eines Raiders mehr als bisher.
+**Durchgesetzt durch:** `tests/test_guild_raids_stats.lua`, `tests/test_guild_raids_raiders.lua`, `tests/test_stats.lua`.
+
+## D-318 Auktionshaus: die Menge stellt der Spieler ein; das Levelfenster kommt dort auch ohne Tour, wenn man es einschaltet
+
+**Datum:** 2026-12-29
+**Entscheidung:** (F-420; Nutzer mit einem Bild des Levelfensters am Halt "Auktionshaus": "Können wir auch einstellen, dass wir weniger kaufen und können wir das Fenster auch anzeigen, wenn wir nur das AHA öffnen, ohne das Berufsfenster?") Ergänzt D-312.
+- **Menge:** ein Feld über dem Knopf, von 1 bis zu dem, was fehlt und im Angebot ist. Was getippt ist, gilt sofort; der Knopf nennt Menge und Preis, bevor man klickt, und kauft nur, was er nannte. Die Menge gilt für den nächsten Kauf dieses Materials, nicht für den Weg.
+- **Der Rest** bleibt auf der Liste und wird erst nach allen anderen Materialien wieder angeboten: wer weniger nimmt, will das nächste Material kaufen und nicht gleich noch einmal dasselbe.
+- **Was zu teuer ist,** misst sich weiter an der ganzen fehlenden Menge, nicht an der eingestellten: sonst machte ein einzelnes billiges Lockangebot alle anderen "zu teuer".
+- **Ohne Tour:** neue Einstellung `prof.ahLevel` "Levelfenster auch am Auktionshaus", aus (Fenster, die von selbst aufgehen, schaltet man ein, D-287). Das Fenster zeigt denselben Halt, den eine Tour hätte (`TR.Work`), für den zuletzt gezeigten Beruf unter dem Höchstrang, dem dort etwas fehlt; der Pfeil bleibt, wo er ist, gespeichert wird nichts. Eine laufende Tour und das offene Berufsfenster gehen vor.
+**Grund:** Wer nur einen Teil kaufen wollte, musste es von Hand tun, und wer nur am Auktionshaus stand, sah nichts von seiner Einkaufsliste.
+**Folge:** Gekauft wird jetzt auch ohne gestartete Tour mit dem Knopf, weiter nur auf Klick (ändert "einer gestarteten Tour" in D-312). Bisher nur gegen den nachgebauten Client geprüft.
+**Durchgesetzt durch:** `tests/test_ah_amount.lua`, `tests/test_ah_buy.lua`.

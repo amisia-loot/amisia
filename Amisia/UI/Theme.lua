@@ -72,6 +72,8 @@ T.SECTION_GAP = 12    -- after a section of rows (settings)
 T.WINDOW_PAD = 18     -- content of a side window from its left and right edge
 -- the client's window frame (D-242): the x of its left metal in its own portrait window
 T.METAL_LEFT = -13
+-- the least height of a window in the client's metal where its corners cannot be measured (W.MetalMinHeight): the upper corner reaches 58 below the top, the lower 29 above the bottom
+T.WINDOW_MIN_H = 88
 T.GROUND_LEFT = 2
 T.INSET_GROUND = 3    -- the ground of an inset ends under its gold line, not at the art's outer edge
 -- the grip in a window's lower right corner (F-322), inside the metal, SIZE square
@@ -179,6 +181,7 @@ T.NAV_ICONS = {
     points = own("points"),
     stats = own("stats"),
     lootlog = own("lootlog"),
+    lootgrid = own("lootgrid"),
     raids = own("raids"),
     planner = own("planner"),
     gear = own("gear"),
@@ -318,8 +321,9 @@ T.VERSIONS = {
     MOD_ICON = 12, MOD_GAP = 2,                    -- a module's symbol and the room between two
     MOD_ART = { quests = own("quests"), professions = own("tab_prof") },   -- a module without a tab of its own, or with a tab of another key
     -- the columns: key, x, width on the list (the name's text starts at NAME_X, after the mark)
-    COLS = { { "name", 20, 136 }, { "ver", 160, 46 }, { "mods", 208, 82 }, { "lang", 292, 68 }, { "view", 362, 70 },
-        { "where", 436, 44 }, { "last", 484, 100 } },
+    -- mods: room for the symbols of all seven modules and one more (8 x MOD_ICON + 7 x MOD_GAP = 110)
+    COLS = { { "name", 20, 136 }, { "ver", 160, 46 }, { "mods", 208, 110 }, { "lang", 322, 62 }, { "view", 388, 62 },
+        { "where", 454, 44 }, { "last", 502, 88 } },
     VERSIONS = 3,                                  -- the summary names the most common versions, the rest as a count
 }
 
@@ -463,9 +467,11 @@ T.QUESTITEMS = { W = 472, PAD = 18, TOP = 30, HEAD_H = 24, LIST_GAP = 6, ROWS = 
     TEXT_X = 34, LINK_W = 70, SCROLL = 16, BOTTOM_H = 30, SET_W = 100,
     MIN_W = 472, MIN_H = 200, MAX_W = 800, MAX_H = 1000 }   -- the grip
 
--- The target window (F-203, Gear/Map.lua, AmisiaArrow)
-T.TARGETWIN = { W = 250, H = 84, COMPACT_W = 190, SHADE = 0.78, RING = 64, ARROW = 36, PAD = 10, GAP = 10,
-    TOP = 8, LINE_GAP = 2, ETA_GAP = 6, BTN = 16, BTN_GAP = 2 }
+-- The target window (F-203, F-404, Gear/Map.lua, AmisiaArrow): a round dial, under it a card as wide as its text, DIAL to TEXT_MAX;
+-- compact a smaller dial and the distance. LETTERS: how far out the compass letters stand, as a share of the dial.
+T.TARGETWIN = { DIAL = 104, COMPACT_DIAL = 88, HEAD = 18, COMPACT_HEAD = 6, MARK = 10, MARK_IN = 4, ARROW = 34, LETTERS = 0.34, GAP = 6,
+    CARD_H = 58, COMPACT_CARD_H = 20, TEXT_MAX = 200, PAD = 8, TOP = 7, LINE_GAP = 2, ETA_GAP = 6, SHADE = 0.72, EDGE = 0.3, CLOSE = 14,
+    LETTER = { 0.94, 0.92, 0.86 }, NORTH = { 0.94, 0.31, 0.24 } }
 -- The window "Abfahrten" at a dock (F-267, Gear/TransportWindow.lua, AmisiaTransportTimer), the target window's kind
 T.TRANSPORT = { W = 250, MAX_W = 400, SHADE = 0.78, PAD = 10, TOP = 8, HEAD_H = 14, GAP = 4, ROW_H = 16, TIME_W = 86,
     NOTE_GAP = 4, NOTE_H = 24 }
@@ -551,7 +557,7 @@ T.DMAPWIN = { W = 360, H = 330, MIN_W = 290, MIN_H = 220, MAX_W = 1000, MAX_H = 
     PAD = 12, TOP = 28, FOOT_Y = 8, GRIP_ROOM = 8 }
 
 -- The window "Raid-Notiz" (F-196, F-198, D-166)
-T.RAIDNOTE = { W = 300, H = 220, EDGE_X = 220, MIN_W = 180, MIN_H = 90, MAX_W = 900, MAX_H = 800, GRIP = 16,
+T.RAIDNOTE = { W = 300, H = 220, OWN_WIN_H = 120, OWN_WIN_GAP = 10, HOVER = 0.1, EDGE_X = 220, MIN_W = 180, MIN_H = 90, MAX_W = 900, MAX_H = 800, GRIP = 16,
     TOP = 24, FROM_H = 16, PAD = 10, BAR = 10, LOCK = 16, LOCK_GAP = 2, LINK_W = 90,
     EDIT_H = 174, OWN_H = 64, GAP = 6, SET_W = 150, NAME_W = 120, COUNT_W = 140, MARK = 20, MARK_GAP = 4 }
 
@@ -737,6 +743,12 @@ T.CHARS = {
     PLACE_ICONS = { all = "Interface\\Icons\\INV_Misc_GroupLooking", bags = "Interface\\Icons\\INV_Misc_Bag_08", bank = "Interface\\Icons\\INV_Box_01",
         mail = "Interface\\Icons\\INV_Letter_15", ah = "Interface\\Icons\\INV_Misc_Coin_02", worn = "Interface\\Icons\\INV_Chest_Chain_05" },
     ITEM_COLS = { { "name", 30, 176 }, { "n", 208, 40, justify = "RIGHT" }, { "who", 258, 326 } },
+    -- bags, bank, mail and all places as icons by the items' kind (F-414): rows of GRID wide icons as in a character's details, at least BAG_ROWS
+    BAG_ROWS = 8, BAG_DIM = 0.45, BAG_K = 10000,
+    -- the worn gear as a grid (F-410): a row per slot EQ_H high with its name EQ_LABEL_W wide, a column per character EQ_COL wide
+    -- with the item's icon in its quality's frame and the item level on a dark plate; an empty slot is a dark square
+    EQ_ROWS = 10, EQ_H = 32, EQ_ICON = 28, EQ_COL = 34, EQ_LABEL_W = 96, EQ_HEAD_ICON = 16, EQ_LVL_H = 11,
+    EQ_EMPTY = { 0, 0, 0, 0.45 }, EQ_EDGE = { 0.25, 0.22, 0.18 }, EQ_PLATE = { 0, 0, 0, 0.7 },
     -- raid IDs and cooldowns: the instance INST_W wide
     INST_W = 140, COL_W = 74, REP_W = 210, REP_SUM_W = 60, REP_ROWS = 14, REP_H = 24, REP_ICON = 18,
     -- the standings 1 hated to 8 exalted
@@ -763,14 +775,22 @@ T.AURAS = {
     OUTLINE = { none = "", thin = "OUTLINE", thick = "THICKOUTLINE" }, EDGE = { 0.89, 0.72, 0.34, 0.9 },
     GLOW_TEX = "Interface\\Buttons\\ButtonHilight-Square",
     BARS = { classic = "Interface\\TargetingFrame\\UI-StatusBar", flat = "Interface\\Buttons\\WHITE8X8",
-        smooth = "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill", relief = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar" },
-    COLOR = { buff = "408ce6", debuff = "cc4033", cd = "d9a633", boss = "c0451f", item = "7a5cc0", weapon = "3f9e8f", cast = "d98a1f" }, TEXT = 0.8,
+        smooth = "Interface\\TargetingFrame\\UI-TargetingFrame-BarFill", relief = "Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar",
+        raid = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill", raidlow = "Interface\\RaidFrame\\Raid-Bar-Resource-Fill" },
+    COLOR = { buff = "408ce6", debuff = "cc4033", cd = "d9a633", boss = "c0451f", item = "7a5cc0", weapon = "3f9e8f", cast = "d98a1f",
+        power = "3f9a50", combo = "e0b030", swing = "b8b8b8", gcd = "e8e0c0", totem = "3a78c8", spell = "d9a633", state = "c0a060", list = "408ce6" }, TEXT = 0.8,
+    -- F-405: the power of a unit by the client's number (mana, rage, focus, energy); the width of a value in letters' heights; what stands on a bar
+    POWER = { [0] = "3f6fe0", [1] = "c8342c", [2] = "d08038", [3] = "e0c838" }, VALUE_W = { percent = 2.6, number = 3.2, both = 6.4 }, SPARK = "Interface\\CastingBar\\UI-CastingBar-Spark",
+    RANGE = { 1, 0.25, 0.2 }, POOR = { 0.35, 0.5, 1 }, TYPED_MIN = 2, TYPED_STYLE = 3, TYPED_PATTERN = { 0.2, 0.6, 1 }, SLIDE = 40, UNITS = { { 60, "m" }, { 3600, "h" }, { 86400, "d" } },
+    MOVE = { SCALE = 1.15, BOB = 8, WOBBLE = 10, BLINK = 0.25 }, SNAP = 6,
+    SAMPLE = { percent = "73 %", number = "4210", both = "4210 (73 %)" },
+    PROC = { ATLAS = "UI-HUD-ActionBar-Proc-Loop-Flipbook", ROWS = 6, COLS = 5, FRAMES = 30, TIME = 1, OUT = 0.2 },
     -- the page: the list of auras, the inset with an aura's fields or the spells to choose from
     CROP = 0.07, ROWS = 11, ROW_H = 34, ICON = 24, ICON_X = 5, TEXT_X = 36, INDENT = 14, LINE1_Y = 7, LINE2_Y = -8, EYE = 16, FOLD = 14, SEARCH_W = 160,
     PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up", EYE_ICON = own("aura_eye").file,
     INSET_X = 306, INSET_PAD = 10, HEAD_ICON = 28, TABS_Y = 46, TABS_GAP = 3, FIELDS_Y = 72, FIELDS_BOTTOM = 54, FIELD_ROW = 23, LABEL_W = 92, FIELD_W = 168, PLACE_W = 81, SEEN = 25, SEEN_H = 14,
     SHARE_W = 460, SHARE_H = 300, GROUP_ICON = "Interface\\Icons\\INV_Misc_Bag_08",
-    SWATCH = 18, SWATCH_ROOM = 24, SPELL_ROWS = 12, SPELL_H = 24, SPELL_ICON = 18, FROM_W = 90,
+    SWATCH = 18, SWATCH_ROOM = 24, HEAD_GAP = 8, SPELL_ROWS = 12, SPELL_H = 24, SPELL_ICON = 18, FROM_W = 90,
     BOSS_ICON = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull",
 }
 
@@ -919,6 +939,28 @@ T.TALENT = {
     WINDOW = { TOP = 32, BOTTOM = 12, SCALE_STEP = 5 },
 }
 
+
+-- The loot table (F-417): a row per character ROW_H high, the slots' columns from FIRST_X on, as wide as the window allows (COL_MAX at most), an icon ICON wide with
+-- the item level on a plate and the count's badge; LINE_COLS the listed items of an opened character
+T.LOOTGRID = {
+    SEARCH_W = 130, PICK_W = 160, CLASS_W = 120, ROWS = 11, ROW_H = 28, ICON = 24, COL_MAX = 44, FIRST_X = 174, SIGN = 12, SIGN_X = 3,
+    COLS = { { "name", 18, 96 }, { "n", 116, 24, justify = "RIGHT" }, { "avg", 142, 28, justify = "RIGHT" } },
+    LINE_COLS = { { "iSlot", 24, 86 }, { "iName", 114, 216 }, { "iLvl", 332, 26, justify = "RIGHT" }, { "iKind", 366, 24 }, { "iSrc", 394, 134 }, { "iWhen", 534, 54 } },
+    PLATE_H = 11, BADGE_W = 9, TIP_ROWS = 8, HEAD_ICON = 18, HEAD_ALPHA = 0.75,
+    EMPTY = { 0, 0, 0, 0.45 }, EDGE = { 0.25, 0.22, 0.18 }, PLATE = { 0, 0, 0, 0.75 },
+    QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark", PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up",
+    -- the character frame's own slot art; it has none for the cloak and none for what nobody wears
+    HEAD_ART = {
+        HEAD = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Head", NECK = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Neck",
+        SHOULDER = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Shoulder", BACK = "Interface\\Icons\\INV_Misc_Cape_02",
+        CHEST = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Chest", WRIST = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Wrists",
+        HANDS = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Hands", WAIST = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Waist",
+        LEGS = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Legs", FEET = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Feet",
+        FINGER = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Finger", TRINKET = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Trinket",
+        MAINHAND = "Interface\\PaperDoll\\UI-PaperDoll-Slot-MainHand", OFFHAND = "Interface\\PaperDoll\\UI-PaperDoll-Slot-SecondaryHand",
+        RANGED = "Interface\\PaperDoll\\UI-PaperDoll-Slot-Ranged", OTHER = "Interface\\Icons\\INV_Misc_Bag_08",
+    },
+}
 
 -- the page "Ausrüstungsplaner" (F-149, D-77, D-71)
 T.PLANNER = {
@@ -1154,6 +1196,7 @@ T.LEVELWIN = {
     W = 300, H = 220, GAP = 6, FAR_X = 420,
     BAR_Y = 32, NOW_Y = 54, ICON = 32, TEXT_X = 40, LINE = 13, SEC = 6, BOTTOM = 10,
     MATS = 6, MAT_H = 20, MAT_ICON = 16, MAT_SUB_Y = 17, MAT_SUB_H = 12, HAVE_W = 70, HOVER = 0.08, ACT_W = 170,
+    AMOUNT_X = 50, AMOUNT_W = 110,   -- the amount to buy at the auction house (F-420): its field beside the word
     WAIT = 0.15, EVERY = 0.33, READ = 0.8, WATCH = 0.5, CAST_GAP = 1,   -- seconds (CAST_GAP: between two pieces of a series nothing is cast that long at most): before a refresh, between two, for the client's list of known recipes, between two looks at its overview
 }
 

@@ -5,9 +5,10 @@
 -- Right the tabs Vorschläge | Ziele | Wunschliste, "Optionen", the search box (names, or an item link/id: that item as the own
 -- pick), the slot's level range and the list (icon, name, "Stufe N · source", gain, source symbol, wish star). Vorschläge starts
 -- with "Deine Wahl" and may end with "+ N weitere ohne bekannte Quelle" (Gear/NoSource.lua, F-175, D-107, setting bis.noSource).
--- A row click makes the item the own pick of its slot (again: lifts it). The side bar's marks are the catalog's set categories
+-- An Alt-click on a row, or its menu, makes the item the own pick of its slot (again: lifts it; a plain click does nothing, D-310).
+-- The side bar's marks are the catalog's set categories
 -- (Gear/Catalog.lua). State in settings.bis (planSlot, planTab, planLo, planHi, planFilter, planDoll, slotFilter: "all" = every
--- slot, F-252); the class crests and "Alle Plätze" (D-190); set category, open set and search text only in memory. Nothing is sent.
+-- slot, F-252; planSort: "down" or "up" = the suggestions by the level they need, F-409); the class crests, "Alle Plätze" (D-190) and the chip of that order; set category, open set and search text only in memory. Nothing is sent.
 -- F-257 (D-188): a click on the own name lists the nine classes; another class makes the page that class's plan (ns.BisWithPlan:
 -- spec, weapon plan and picks in AmisiaDB.bis.plans, no ownership); Ziele, Wunschliste, score, enchant squares, stars and row
 -- menus go. The class is kept in memory only: after /reload the own one.
@@ -119,6 +120,28 @@ end
 
 -- The slot filter over the list (F-252): "all" shows every slot's best ones by slot (settings.bis.slotFilter), nil the chosen slot alone; the second ring and trinket share the first one's symbol and group.
 local function allSlots() return state().slotFilter == "all" end
+-- The order of the suggestions (F-409): "down" the highest needed level first, "up" the lowest, nil by gain (settings.bis.planSort).
+local SORT_NEXT = { down = "up" }
+local function levelSort()
+    local s = state().planSort
+    return (s == "down" or s == "up") and s or nil
+end
+-- list in that order: a copy, rows of one level stay in the order of their gain, rows without an item at the end.
+local function byLevel(list, dir)
+    if not dir then return list end
+    local out, at = {}, {}
+    for i, e in ipairs(list) do out[i], at[e] = e, i end
+    table.sort(out, function(a, b)
+        if (a.id ~= nil) ~= (b.id ~= nil) then return a.id ~= nil end
+        local x, y = a.id and (a.level or levelOf(a.id)) or 0, b.id and (b.level or levelOf(b.id)) or 0
+        if x ~= y then
+            if dir == "up" then return x < y end
+            return x > y
+        end
+        return at[a] < at[b]
+    end)
+    return out
+end
 local SECOND = { FINGER2 = true, TRINKET2 = true }
 
 local function wished(id)
@@ -448,13 +471,14 @@ local function listRows(res, o, chosen, lo, hi)
             if not SECOND[sl.key] then
                 local shown = suggestions(res, o, sl.key, lo, hi)
                 rows[#rows + 1] = { slotHead = sl.key, label = sl.name, count = #shown }
-                local n = 0
+                -- the best ones of the slot, among themselves in the chosen order
+                local best = {}
                 for _, e in ipairs(shown) do
-                    if n >= PL.ALL_N then break end
-                    if e.id then
-                        n = n + 1
-                        rows[#rows + 1] = setmetatable({ allView = true }, { __index = e })
-                    end
+                    if #best >= PL.ALL_N then break end
+                    if e.id then best[#best + 1] = e end
+                end
+                for _, e in ipairs(byLevel(best, levelSort())) do
+                    rows[#rows + 1] = setmetatable({ allView = true }, { __index = e })
                 end
             end
         end
@@ -466,7 +490,7 @@ local function listRows(res, o, chosen, lo, hi)
         local ownSet = Gear.OwnOn(o.class, o.spec, o.kind) and select(2, Gear.OwnPick(o.class, o.spec))
         if ownSet and ns.OwnWeights and ns.OwnWeights.AllZero(ownSet) then shown, extra = { { note = L["Alle Gewichte sind 0."] } }, {} end
         if #extra > 0 and NSR.On() then shown = NSR.Merge(shown, extra) end
-        for _, e in ipairs(shown) do rows[#rows + 1] = e end
+        for _, e in ipairs(byLevel(shown, levelSort())) do rows[#rows + 1] = e end
         title = ns.BIS_SLOT_NAME[chosen] or chosen
         if #rows == 1 then rows[2] = { note = noSuggestion(res, chosen, lo, hi) } end
         if #extra > 0 then rows[#rows + 1] = { more = #extra, on = NSR.On() } end
@@ -565,6 +589,9 @@ local function subOf(e, o, rec)
     if e.slotName then parts[#parts + 1] = e.slotName end
     local quest = rec and rec[1] == "Q" and not e.owned and e.gain
     if (e.level or 0) > 0 and not quest then parts[#parts + 1] = L["Stufe %d"]:format(e.level) end
+    local row = e.id and Gear.Item(e.id)
+    local il = row and tonumber(row[7]) or 0
+    if il > 0 then parts[#parts + 1] = L["iLvl %d"]:format(il) end
     local src
     if e.owned then
         src = K.OWNED_TEXT[e.owned]
@@ -641,7 +668,7 @@ local function fillPickRow(r, e)
         r.del:Show()
     else
         r.name:SetText(GREY .. L["Keine eigene Wahl: Amisia nimmt das Beste."] .. "|r")
-        r.sub:SetText(GREY .. L["Klick auf eine Zeile: deine Wahl für diesen Platz."] .. "|r")
+        r.sub:SetText(GREY .. L["Alt-Klick auf eine Zeile: deine Wahl für diesen Platz."] .. "|r")
     end
     r.take.id = e.take
     r.take:SetShown(e.take ~= nil)
@@ -930,12 +957,25 @@ local function rowTip(self)
         GameTooltip:AddLine(L["Eingereiht, als wäre er 10 Prozent schwächer; nie ein automatisches Ziel."], 0.85, 0.85, 0.85, true)
     end
     if e.pickSlot then
-        GameTooltip:AddLine(L["Klick: deine Wahl für %s. Rechtsklick: Menü."]:format(ns.BIS_SLOT_NAME[e.pickSlot] or e.pickSlot),
+        GameTooltip:AddLine(L["Alt-Klick: deine Wahl für %s. Rechtsklick: Menü."]:format(ns.BIS_SLOT_NAME[e.pickSlot] or e.pickSlot),
             0.6, 0.6, 0.6, true)
     end
     GameTooltip:Show()
 end
 
+-- Makes a row's item the pick of its slot, or lifts it when it is.
+local function togglePick(e)
+    local slot = e.pickSlot
+    if not slot then
+        ns.msg(e.why or L["Das kann dein Charakter nicht tragen."])
+        return
+    end
+    local ok, why = ns.BisSetPick(slot, (ns.BisPick(slot) ~= e.id) and e.id or nil)
+    if not ok and why then ns.msg(why) end
+    if ok and e.linkRow then query = "" ns.Refresh() end
+end
+
+local pickHinted = false   -- the chat line about the Alt-click, once a session
 local function rowClick(self, button)
     local e = self.item
     if not e or e.note or e.header or e.wishHead or e.enchHead or e.enchItem then return end
@@ -993,18 +1033,26 @@ local function rowClick(self, button)
         return
     end
     if button == "RightButton" then
-        if not planned() then W.Menu(self, K.menuEntries({ id = e.id, wished = wished(e.id) }, ns.BisOpts())) end
+        if not planned() then
+            local entries = K.menuEntries({ id = e.id, wished = wished(e.id) }, ns.BisOpts())
+            if e.pickSlot then
+                table.insert(entries, 1, { ns.BisPick(e.pickSlot) == e.id and L["Wahl entfernen"] or L["Als deine Wahl nehmen"],
+                    function() togglePick(e) end })
+            end
+            W.Menu(self, entries)
+        end
         return
     end
     if K.modifiedClick(e.id) then return end
-    local slot = e.pickSlot
-    if not slot then
-        ns.msg(e.why or L["Das kann dein Charakter nicht tragen."])
+    -- only Alt chooses (D-310): a plain click while looking around changed the choice by accident
+    if not (IsAltKeyDown and IsAltKeyDown()) then
+        if not pickHinted then
+            pickHinted = true
+            ns.msg(L["Alt-Klick macht ein Item zu deiner Wahl, Rechtsklick öffnet das Menü."])
+        end
         return
     end
-    local ok, why = ns.BisSetPick(slot, (ns.BisPick(slot) ~= e.id) and e.id or nil)
-    if not ok and why then ns.msg(why) end
-    if ok and e.linkRow then query = "" ns.Refresh() end
+    togglePick(e)
 end
 
 -- "Übernehmen" of a simulation's set: the picks are per spec, so one of another spec asks first and changes to it.
@@ -1142,7 +1190,8 @@ local function enchAll()
     local o = ns.BisOpts and ns.BisOpts() or nil
     for _, sl in ipairs(Gear.SLOTS) do
         ns.Pause()
-        local ok, v = pcall(E and E.ForSlot or function() end, sl.key, o)
+        local ok, v
+        if E then ok, v = E.Safe(sl.key, o) end
         by[sl.key] = ok and v or false
     end
     enchKey, enchBy = k, by
@@ -1575,15 +1624,20 @@ end
 -- The row over the list on the tab Vorschläge (not while searching or showing sets): the class crests (F-257: the own class first, the planned one in a gold frame, others dimmed) and at the right end "Alle Plätze" (F-252). The crests shrink in a narrow window.
 local function placeClassBar(f, on)
     f.slotAll:SetShown(on and not planMember)
+    f.sortLvl:SetShown(on and not planMember)
     for _, b in ipairs(f.classIcons) do b:SetShown(on) end
     local lw = leftW()
     if on then
         f.slotAll:SetOn(allSlots())
+        local dir = levelSort()
+        f.sortLvl.label:SetText(dir == "down" and L["Stufe absteigend"] or dir == "up" and L["Stufe aufsteigend"] or L["Nach Stufe"])
+        W.FitChip(f.sortLvl)
+        f.sortLvl:SetOn(dir ~= nil)
         local _, mine = UnitClass("player")
         local shown = not planMember and (planClass or mine) or nil
         local n = #f.classIcons
         local right = (T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM
-        local room = right - lw - PL.GAP - (planMember and 0 or (f.slotAll:GetWidth() + PL.GAP))
+        local room = right - lw - PL.GAP - (planMember and 0 or (f.slotAll:GetWidth() + f.sortLvl:GetWidth() + 2 * PL.GAP))
         local size = math.max(PL.SLOTS_MIN, math.min(PL.SLOTS_ICON, math.floor((room - (n - 1) * PL.SLOTS_GAP) / n)))
         local y = f.top
         local items = {}
@@ -1598,6 +1652,8 @@ local function placeClassBar(f, on)
         W.Row(f, items, PL.SLOTS_GAP, lw + PL.GAP, y)
         f.slotAll:ClearAllPoints()
         f.slotAll:SetPoint("TOPRIGHT", f, "TOPLEFT", right, y - math.floor((LAY.ROW_H - T.CHIP_H) / 2))
+        f.sortLvl:ClearAllPoints()
+        f.sortLvl:SetPoint("RIGHT", f.slotAll, "LEFT", -PL.GAP, 0)
     end
     local top = f.top - (on and (LAY.ROW_H + LAY.GAP) or 0)
     if f.listTop ~= top then
@@ -1942,7 +1998,7 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
             return planMember and L["Nur für deinen Charakter."] or L["Alle Plätze auf einmal füllen: das Beste für eine Stufe, Pre-Raid, ein Set der Simulation oder eine eingefügte BiS-Liste. Danach kannst du jeden Platz ändern. Zuletzt: Zurücksetzen."]
         end)
         f:Footer({ { "help", help = true } })
-        f.help:SetText(L["Klick auf einen Platz: seine Vorschläge. Klick auf eine Zeile: deine Wahl für den Platz, nochmal: aufheben. Stern: Wunschliste. Das Quadrat neben einem Platz: die Verzauberung."])
+        f.help:SetText(L["Klick auf einen Platz: seine Vorschläge. Alt-Klick auf eine Zeile: deine Wahl für den Platz, nochmal: aufheben. Stern: Wunschliste. Das Quadrat neben einem Platz: die Verzauberung."])
         f.list = W.List(f, PL.MIN_ROWS, PL.ROW_H, buildRow, fillRow)
         f.slotAll = W.Tab(f, L["Alle Plätze"], function()
             local st = state()
@@ -1952,6 +2008,14 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         end)
         W.FitChip(f.slotAll)
         W.Tooltip(f.slotAll, L["Alle Plätze"], L["Die besten Items jedes Platzes, nach Platz. Klick auf einen Platz am Modell: nur seine Vorschläge."])
+        f.sortLvl = W.Tab(f, L["Nach Stufe"], function()
+            local st = state()
+            local dir = levelSort()
+            st.planSort = not dir and "down" or SORT_NEXT[dir]
+            ns.Refresh()
+        end)
+        W.FitChip(f.sortLvl)
+        W.Tooltip(f.sortLvl, L["Nach benötigter Stufe"], L["Ordnet die Vorschläge nach der Stufe, die ein Item braucht: ein Klick die höchste zuerst, der zweite die niedrigste zuerst, der dritte wieder nach Zuwachs."])
         f.classIcons = {}
         local _, mine = UnitClass("player")
         local order = { mine }
