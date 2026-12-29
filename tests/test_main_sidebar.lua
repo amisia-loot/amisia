@@ -66,7 +66,7 @@ assert(NS.CurrentPage() == "quests" and W.tab == "dungeons" and W.pages.dungeons
 -- a click on a tab opens its last page
 F.tabs.raid:Click()
 assert(NS.CurrentPage() == "awards" and W.tab == "raid", NS.CurrentPage())
-assert(navAll() == "overview softres raidnote awards raidlog stats lootlog lootgrid", navAll())
+assert(navAll() == "overview softres raidnote awards raidlog stats lootlog", navAll())
 F.tabs.dungeons:Click()
 assert(NS.CurrentPage() == "quests", "the tab remembers its page: " .. NS.CurrentPage())
 -- Ausrüstung and Talente: the side windows right under their pages

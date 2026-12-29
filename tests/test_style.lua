@@ -490,7 +490,7 @@ end
 assert(MF.sideTabs == nil and MF.clampInsets == nil, "nothing hangs out of the frame")
 NS.Set("ui.view", "raider")
 NS.ShowPage("overview")
-assert(navAll() == "overview softres raidnote awards raidlog stats lootlog lootgrid", navAll())
+assert(navAll() == "overview softres raidnote awards raidlog stats lootlog", navAll())
 assert(MF.navHead.name:GetText() == "Raid" and MF.navHead.icon:IsShown() and MF.navHead.name.font == "GameFontNormalLarge")
 local tabsOf = {}
 for _, g in ipairs({ "gear", "dungeons", "prof", "talents", "guild", "amisia" }) do NS.ShowTab(g); tabsOf[#tabsOf + 1] = navAll() end
