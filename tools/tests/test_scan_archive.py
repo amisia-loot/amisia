@@ -40,6 +40,22 @@ def test_absorb_loses_nothing_and_the_file_wins():
     assert sa.absorb(arch, {}) == {'items': 0, 'changed': 0, 'sources': 0, 'suffix': 0}
 
 
+def test_a_note_that_may_name_a_player_is_not_taken_over():
+    """Until 2.182 a chest opened with a player targeted was noted as his drop."""
+    arch = sa.empty()
+    arch['npcs']['deDE'] = {5: 'Kampfeber\tWildtier'}
+    arch['sources'][9] = ['Drop: Altbestand @Durotar']
+    notes = ['Drop: Fremder @Stratholme #party:329', 'Haendler: Fremder @Mulgore', 'Drop: Kampfeber @Mulgore', 'Drop: ? @Mulgore',
+             'Drop: Zwei Worte @Mulgore', 'Drop: Nachtsauger', 'Drop: Scherbenwelpe [77] @Mulgore', 'Drop: Scherbenwelpe @Durotar']
+    kept = notes[2:]
+    s = sa.absorb(arch, sv(sources={1: notes, 2: notes[:1], 9: ['Drop: Altbestand @Durotar']}))
+    assert arch['sources'] == {1: kept, 9: ['Drop: Altbestand @Durotar']} and s['sources'] == len(kept)
+    # nor from another branch's archive
+    other = sa.empty()
+    other['sources'] = {1: notes, 3: notes[:2]}
+    assert sa.join(arch, other) == 0 and 3 not in arch['sources'] and arch['sources'][1] == kept
+
+
 def test_a_low_character_does_not_lower_a_quests_level():
     """The client names a scaling quest's level for the character who asks; everything else of the new line counts."""
     def scan(line):

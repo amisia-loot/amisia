@@ -97,7 +97,7 @@ LFG_SKIP_TYPES = ('4', '5')
 # rares: the dungeon's rare mobs, [NPC id, English name] each (AllTheThings, rares_of; F-180, D-112).
 # final: the encounter id of the boss that ends a run (the hand facts name the boss) where it is not the last of the
 # order, as a summoned or rare boss stands after it (Isalien, Tsu'zee), or where the other bosses may be left alive (F-328).
-# bonus: the encounter ids of the bonus bosses, a raid's bosses its clear does not need (F-343, D-250): from the
+# bonus: the encounter ids of the bonus bosses, the bosses a clear does not need (F-343, D-250: a raid's extra boss, a dungeon's summoned one): from the
 # client's DungeonEncounter Flags bit BONUS_FLAG, or named by the hand facts; never the run's end (Runs.Final skips them).
 # coins: the currencies the addon saw the character gain inside, [currency id, the client's name] each (F-265).
 # also: the other creatures of a boss's fight, [NPC id, the boss's NPC id] each: their loot is the boss's (D-263); from

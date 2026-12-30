@@ -122,7 +122,7 @@ def test_blackrock_spire_hosts_two_dungeons():
     # the rares of the half (F-180) may follow the part
     assert 'aliases = { "Blackrock Spire" }, part = "Blackrock Spire"' in text
     assert re.search(r'\{ key = "ubrs", name = "Upper Blackrock Spire", kind = "party", lvl = 53, inst = 229, (order = \{[^}]*\}, enc = \{[^}]*\}, '
-                     r'(npcs = \{[^}]*\}, )?(lv = \{[^}]*\}, )?)?part = "Blackrock Spire"( \}|, rares = |, keys = \{ \{ item = 12344, )', text)
+                     r'(final = 3069, bonus = \{ 3070 \}, )(npcs = \{[^}]*\}, )?(lv = \{[^}]*\}, )?)?part = "Blackrock Spire"( \}|, rares = |, keys = \{ \{ item = 12344, )', text)
     # each half only its own bosses of the instance's order (att_wing, D-106; before: one shared order with false)
     c = client()['dungeons']
     # Mor Grayhoof (encounter 3761, build 1.60.1.71346) is summoned in Halycon's den: ATT files him under the lower half
@@ -296,7 +296,7 @@ def test_no_loot_table_and_no_link():
         assert not set(e) - {'key', 'name', 'kind', 'src', 'min', 'max', 'size', 'inst', 'area', 'from', 'bosses',
                               'aliases', 'part', 'bosses_src', 'aliases_src', 'inst_src', 'order', 'order_src', 'enc',
                               'enc_src', 'boss_alias', 'boss_alias_src', 'boss_with', 'att_wing', 'att_wing_src', 'min_src', 'max_src',
-                              'wing', 'part_area', 'part_area_src', 'wing_maps', 'final', 'entrance', 'entrance_src'}, e
+                              'wing', 'part_area', 'part_area_src', 'wing_maps', 'final', 'bonus', 'entrance', 'entrance_src'}, e
         # a boss alias names another boss name, never an NPC id (the ids come from AllTheThings, D-100)
         assert all(isinstance(a, str) and isinstance(b, str) for a, b in (e.get('boss_alias') or {}).items()), e
     assert 'http' not in text and 'www.' not in text

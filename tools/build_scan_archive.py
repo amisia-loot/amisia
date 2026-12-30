@@ -11,7 +11,8 @@ SavedVariables of 2026-10-07 were 2.3 MB and cost about 7 MB of Lua memory at ev
 - `update` (the default; `build.py data` runs it first) merges the scan of the SavedVariables
   (`--sv`, default `~/addons/_SavedVariables/Amisia.lua` and an installed Forever client's file) into
   `tools/scan_archive.json` (committed): an item's line of the SavedVariables replaces the archive's
-  (newer wins), notes and suffixes are joined, nothing is ever dropped. With the client table
+  (newer wins), notes and suffixes are joined, nothing is ever dropped; only a note that may name a
+  player (`player_note`) is not taken over. With the client table
   ItemSparse in `--wago` it also keeps the ids the client knows (as ranges). Then it writes the marker.
 - The marker `Amisia_Gear/Data/ScanDone.lua` (lazy, `ns.Data("SCAN_DONE")`) says what the archive
   holds: per item id a hash of its line, per item the hashes of its notes, the ids the client's
@@ -175,6 +176,26 @@ def keep_level(old, line):
     return '\t'.join(now)
 
 
+# a collector note with a name and a place, but no id behind the name
+NAMED_NOTE = re.compile(r'(?:Drop|Haendler): (\S+) @')
+ID_NOTE = re.compile(r'(?:Drop|Haendler): (.+?) \[-?\d+\]')
+
+
+def npc_names(arch, notes=()):
+    """Every name known as an NPC's: the NPC scans' and those the archive's notes and notes give with an id."""
+    out = {line.split('\t')[0] for part in arch['npcs'].values() for line in part.values()}
+    for have in list(arch['sources'].values()) + [list(notes)]:
+        out.update(m.group(1) for m in map(ID_NOTE.match, have) if m)
+    return out
+
+
+def player_note(note, names):
+    """Whether a note may name a player: until 2.182 the addon took the target's name for a chest's (D-25: no player names
+    are kept). One word, no id, and no NPC is known by it; "?" is no name."""
+    m = NAMED_NOTE.match(note)
+    return bool(m) and m.group(1) != '?' and m.group(1) not in names
+
+
 def absorb(arch, db):
     """Merges the scan of one SavedVariables table into the archive: an item line of the file replaces
     the archive's (the file is newer), notes and suffixes are joined (a suffix's stats of the file win).
@@ -193,6 +214,8 @@ def absorb(arch, db):
         elif old != line:
             stats['changed'] += 1
         arch['items'][k] = line
+    came = [n for _, v in _pairs(scan.get('sources')) for n in (v if isinstance(v, list) else [v]) if isinstance(n, str)]
+    names = npc_names(arch, came)
     for k, notes in _pairs(scan.get('sources')):
         k = _id(k)
         if not k:
@@ -200,7 +223,7 @@ def absorb(arch, db):
         have = arch['sources'].setdefault(k, [])
         for note in (notes if isinstance(notes, list) else [notes]):
             note = str(note).strip() if isinstance(note, str) else ''
-            if note and note not in have:
+            if note and note not in have and not player_note(note, names):
                 have.append(note)
                 stats['sources'] += 1
         if not have:
@@ -258,9 +281,10 @@ def join(arch, other):
         if k not in arch['items']:
             arch['items'][k] = line
             n += 1
+    names = npc_names(arch, [x for v in other['sources'].values() for x in v])
     for k, notes in other['sources'].items():
         have = arch['sources'].setdefault(k, [])
-        new = [x for x in notes if x not in have]
+        new = [x for x in notes if x not in have and not player_note(x, names)]
         have.extend(new)
         n += len(new)
         if not have:
