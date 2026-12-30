@@ -612,7 +612,8 @@ refresh = function()
             row.up:SetText(up)
         else
             local plus = ns.PlusLabel(r, e.name)
-            row.kind:SetText((e.rank or e.kind or "") .. (plus and (" " .. plus) or ""))
+            local kind = e.rank or e.kind or ""
+            row.kind:SetText((kind == "MU" and L["Minor##Wurf"] or ns.RollWord(kind)) .. (plus and (" " .. plus) or ""))
             row.value:SetText(tostring(e.value))
             row.up:SetText(info and rollerText(info, e.name) or "")
         end
@@ -819,9 +820,11 @@ end
 
 function ns.ShowRollFrame()
     if not F then build() end
+    local opens = not F:IsShown()
     F:Show()
     F:Raise()
     refresh()
+    if opens and ns.RollWindowAside then ns.RollWindowAside() end
 end
 
 function ns.ToggleRollFrame()

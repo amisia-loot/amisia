@@ -1,5 +1,5 @@
 -- Rolls: one round at a time. Results are read from system chat through RANDOM_ROLL_RESULT, so every roll's range is known:
--- 1-100 mainspec, 1-99 offspec. Order: reserved, MS, OS, higher roll (rolls.plusOrder: fewer plus-ones first among MS). DKP/EPGP
+-- 1-100 mainspec, 1-99 offspec, since F-426 1-98 minor upgrade (MU) and 1-97 disenchant (DE). Order: reserved, MS, MU, OS, DE, higher roll (rolls.plusOrder: fewer plus-ones first among MS). DKP/EPGP
 -- guilds take bids or need/greed instead (PointsRounds.lua). A Gargul round (RollWatch.lua, B1) is only watched (r.foreign).
 -- rolls.announceEnglish adds an English announcement (B4).
 local ADDON, ns = ...
@@ -28,6 +28,14 @@ local function inGroup(name)
     return ns.InGroup(name)
 end
 
+-- F-426: the upper end of each kind's roll. MU and DE only in an own round, not in a tie-break or a watched one.
+local HIGH = { MS = 100, OS = 99, MU = 98, DE = 97 }
+ns.ROLL_HIGH = HIGH
+local WORD = { MU = L["Minor Upgrade"], DE = L["Diss"] }
+
+-- The kind as the result names it: MS, OS and SR as they are, the two others in words.
+function ns.RollWord(kind) return WORD[kind] or kind end
+
 local function kindOf(low, high, r)
     -- a watched round of another addon with its own ranges (D-209)
     if r and r.ranges then
@@ -39,6 +47,9 @@ local function kindOf(low, high, r)
     end
     if low == 1 and high == 100 then return "MS" end
     if low == 1 and high == 99 then return "OS" end
+    if low == 1 and not (r and (r.only or r.foreign)) then
+        if high == HIGH.MU then return "MU" elseif high == HIGH.DE then return "DE" end
+    end
     return nil
 end
 
@@ -66,9 +77,11 @@ local function keyIn(r, set, name)
     return nil
 end
 
-local RANK = { MS = 2, OS = 1 }
+-- A reservation is for wearing the item: one who only wants it disenchanted stands last with it too.
+local RANK = { SR = 5, MS = 4, MU = 3, OS = 2, DE = 1 }
+ns.ROLL_RANK = RANK
 local function rankOf(r, e)
-    if reservedIn(r, e.name) then return 3 end
+    if e.kind ~= "DE" and reservedIn(r, e.name) then return RANK.SR end
     return RANK[e.kind] or 0
 end
 
@@ -93,7 +106,7 @@ local function sameStanding(r, a, b)
     return true
 end
 
--- Entries of a round in winning order, each with .rank "SR", "MS" or "OS". With rolls.plusOrder fewer plus-one ranks first
+-- Entries of a round in winning order, each with .rank "SR", "MS", "MU", "OS" or "DE". With rolls.plusOrder fewer plus-one ranks first
 -- among MS rolls; reservations stay first, offspec untouched.
 function ns.RollRanking(r)
     if r.mode and ns.PointsRanking then return ns.PointsRanking(r) end
@@ -110,7 +123,7 @@ function ns.RollRanking(r)
         if a.value ~= b.value then return a.value > b.value end
         return a.t < b.t
     end)
-    for _, e in ipairs(list) do e.rank = rankOf(r, e) == 3 and "SR" or e.kind end
+    for _, e in ipairs(list) do e.rank = rankOf(r, e) == RANK.SR and "SR" or e.kind end
     return list
 end
 
@@ -131,7 +144,8 @@ end
 local function standingOf(r, e)
     if r.mode and ns.PointsResultText then return ns.PointsResultText(r, e) end
     local plus = ns.PlusLabel(r, e.name)
-    return plus and ("%d, %s, %s"):format(e.value, e.rank, plus) or ("%d, %s"):format(e.value, e.rank)
+    local word = ns.RollWord(e.rank)
+    return plus and ("%d, %s, %s"):format(e.value, word, plus) or ("%d, %s"):format(e.value, word)
 end
 
 local function placesOf(r)
@@ -496,8 +510,7 @@ ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
     C_Timer.After(0, noteLockdown)
 end)
 
-local RANGE = L["Wurf 1-100 (MS) oder 1-99 (OS)."]
-local HIGH = { MS = 100, OS = 99 }
+local RANGE = L["Wurf 1-100 (MS), 1-99 (OS), 1-98 (MU) oder 1-97 (DE)."]
 
 local function handRound()
     if current and not current.done then return current end
@@ -562,14 +575,15 @@ function ns.RollNextWinner(r)
     return nil
 end
 
--- Enters a roll by hand into the running round or the last finished one (up to 10 minutes): kind "MS" (1-100) or "OS"
--- (1-99), replacing a roll of the same name (points round: the bid, or need/greed with no number). A finished round is
+-- Enters a roll by hand into the running round or the last finished one (up to 10 minutes): kind "MS" (1-100), "OS"
+-- (1-99), "MU" (1-98) or "DE" (1-97), replacing a roll of the same name (points round: the bid, or need/greed with no number). A finished round is
 -- decided anew and marked dirty; announced only through ns.AnnounceRollResult.
 function ns.AddManualRoll(name, value, kind)
     local r = handRound()
     if not r then return nil, L["Keine Runde."] end
     kind = tostring(kind or "MS"):upper()
     local high = HIGH[kind]
+    if (r.only or r.foreign) and (kind == "MU" or kind == "DE") then high = nil end
     value = tonumber(value)
     if not r.mode and (not high or not value or value % 1 ~= 0 or value < 1 or value > high) then return nil, RANGE end
     local typed = ns.FullName(ns.Plain(name))
@@ -790,6 +804,8 @@ end
 
 -- MS, OS or SR for an award: what the recipient reserved, rolled or said in the newest round of this item that knows the
 -- name (ns.RoundsOf), "-" when none. A tie-break (r.only) is a plain /roll: its kind is that of the round they tied in.
+-- F-426: second a note for the award: a minor upgrade is a win for the mainspec ("MS"), an item to disenchant has no kind ("-") and so
+-- never counts as a plus-one.
 function ns.RollKind(item, name)
     local tieKind
     for _, r in ipairs(ns.RoundsOf(item)) do
@@ -799,12 +815,13 @@ function ns.RollKind(item, name)
             local e = key and r.rolls[key]
             if e then kind = e.kind == "OS" and "OS" or "MS" end
         else
-            if reservedIn(r, name) then
+            local key = keyIn(r, r.rolls, name)
+            local e = key and r.rolls[key]
+            if reservedIn(r, name) and not (e and e.kind == "DE") then
                 kind = "SR"
             else
-                local key = keyIn(r, r.rolls, name)
-                local e = key and r.rolls[key]
                 if e and e.kind then kind = e.kind end
+                if kind == "MU" then return "MS", WORD.MU elseif kind == "DE" then return "-", WORD.DE end
             end
         end
         if kind then

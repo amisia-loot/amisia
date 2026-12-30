@@ -2616,6 +2616,25 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn zu einem Item weder Leiche noch Boss bekannt ist, dann steht als Quelle der Raid (z. B. "Hyjalgipfel") statt "?".
 - Notiz: 2026-12-14, Nutzer mit Bild der Vergaben: "immer die richtige quelle anzeigen und kein ? hier ist alles von ony"; DECISIONS D-228. Erweitert F-283.
 
+### F-426 Würfel-Fenster: "Minor Upgrade" und "Diss"
+- Version: 2.183.0
+- Status: gebaut
+- Prüfung: Wenn du `/amisia wuerfeln test` eingibst, dann steht unter Mainspec der Knopf "Minor Upgrade" und unter Offspec "Diss" mit dem Entzauber-Symbol.
+- Braucht: Gruppe
+- Prüfung: Wenn in einer Runde einer "Offspec" und einer "Minor Upgrade" klickt, dann gewinnt "Minor Upgrade", auch mit der kleineren Zahl; "Diss" gewinnt nur, wenn sonst keiner würfelt.
+- Prüfung: Wenn du als Lootleitung das Item an den Gewinner mit "Diss" vergibst, dann steht "Diss" als Notiz in der Vergabe, und sein Plus-Eins steigt nicht.
+- Notiz: DECISIONS D-325. Die Knöpfe erscheinen nur, wenn die Lootleitung mindestens diese Version hat.
+
+### F-425 Würfel-Fenster minimieren, mehrere Items nacheinander
+- Version: 2.183.0
+- Status: gebaut
+- Prüfung: Wenn du `/amisia wuerfeln test` eingibst und auf das rote Minus links neben dem X klickst, dann bleibt eine kleine Leiste mit Item, Restzeit und "Vorn: ..."; ein Klick darauf öffnet das Fenster wieder, Ziehen verschiebt sie.
+- Prüfung: Wenn das Fenster minimiert ist und das nächste Item verrollt wird, dann geht das große Fenster von selbst wieder auf.
+- Braucht: Gruppe
+- Prüfung: Wenn das Ergebnis des letzten Items noch dasteht und das nächste verrollt wird, dann steht das neue oben, darunter nach einer goldenen Linie das Ergebnis, und die Knöpfe sind eine halbe Sekunde grau.
+- Prüfung: Wenn du als Lootleitung eine Runde startest, dann stehen "Würfeln" und "Amisia Rolls" nebeneinander und nicht übereinander.
+- Notiz: DECISIONS D-324. Nutzer 2026-12-30 mit einem Bild des Fensters: "Können wir bei dem Fenster einen Minimier-Button hinzufügen?"
+
 ### F-303 Würfel-Fenster: wer vorn liegt, Tasten gleich groß
 - Version: 2.143.0
 - Status: gebaut

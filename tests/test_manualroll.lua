@@ -12,7 +12,7 @@ local function roll(name, v, lo, hi) STUB.fire("CHAT_MSG_SYSTEM", (RANDOM_ROLL_R
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 local function lastChat() return STUB.chat[#STUB.chat] and STUB.chat[#STUB.chat].text end
 local function lastMsg() return STUB.messages[#STUB.messages] end
-local RANGE = "Wurf 1-100 (MS) oder 1-99 (OS)."
+local RANGE = "Wurf 1-100 (MS), 1-99 (OS), 1-98 (MU) oder 1-97 (DE)."
 
 ---------------------------------------------------------------------------
 -- into the running round

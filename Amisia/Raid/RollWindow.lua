@@ -1,6 +1,6 @@
 -- Roll window for raiders (D-38, spec docs/specs/2026-10-08-loot-abend.md Teil 3): when the loot lead starts a round (Rolls.lua) it
--- sends WS into the raid; every Amisia client shows a small window with the item, hints and buttons. "Mainspec"/"Offspec" roll
--- through the client (RandomRoll 1-100, 1-99; the number only ever comes from the server line); "Passen", bids and need/greed go
+-- sends WS into the raid; every Amisia client shows a small window with the item, hints and buttons. "Mainspec"/"Offspec" and
+-- under them "Minor Upgrade"/"Diss" (F-426) roll through the client (RandomRoll 1-100, 1-99, 1-98, 1-97; the number only ever comes from the server line); "Passen", bids and need/greed go
 -- as an addon whisper (WA) to the lead. A round counts only from the verified loot lead in the own group; a tie-break shows only
 -- to those tied; buttons wait in the chat lockdown. Shows who leads (D-227) and Gargul rounds (rollwin.foreign). Wire format:
 -- docs/ARCHITECTURE.md. Saved: settings rollwin, settings.rollWindow.
@@ -27,6 +27,10 @@ local LEAD_NAMES = 2
 local RANK_EVERY = 0.5
 local TOP = T.TITLE_H + 6
 local MAX_ROWS = 3
+local ROUND_GAP = 10                      -- between two rounds, a line in its middle
+local GUARD = 0.5                         -- s the buttons rest when another round takes their place under the mouse
+local ASIDE_GAP = 8
+local MINI_W = 320
 local MAX_OPTIONS = 4
 local MAX_ITEM = 120
 local MAX_RESERVERS, MAX_TIE = 8, 10
@@ -41,12 +45,14 @@ local ANSWER_GAP = 2.2
 local FULL_TTL = 10
 local TICK = 0.1
 local TEST_ITEM = 6948
+local MORE_KINDS = "2"                    -- WS field 7 of a roll round (F-426): the lead counts two more kinds, MU and DE; older clients skip it
 local SINCE = "2.17.0"
+local SHARD = "|TInterface\\Icons\\INV_Enchant_Disenchant:14:14:0:0:64:64:5:59:5:59|t "
 local BAR_COLOR = { 0.89, 0.62, 0.18 }
 local GREEN, ORANGE, GREY, GOLD = T.GREEN, T.ORANGE, T.GREY, T.GOLD_TEXT
 
 -- Shown rounds, newest first: { rid, item, link, secs, art "R"|"B"|"N", sealed, tie, reservers, min, cost, costOS, lead,
--- leadRaw, own, test, startAt, endsAt, choice ("MS"/"OS"/"P"/"N"/"G"/"B"), amount, rolled, done, result, closeAt, hints = {
+-- leadRaw, own, test, startAt, endsAt, more (the lead counts MU and DE), choice ("MS"/"OS"/"MU"/"DE"/"P"/"N"/"G"/"B"), amount, rolled, done, result, closeAt, hints = {
 -- text, mine }, foreign, fnote, rolls = { { name, class, value, kind, rank } } (read here, best on top: noteRoll) }
 local rounds = {}
 local F
@@ -221,6 +227,27 @@ local function windowState()
     return AmisiaDB.settings.rollWindow
 end
 
+-- F-425: the window hangs by its top: rounds come and go below, so the buttons on top stay where they are. left, top in screen px.
+local function seat(left, top)
+    local e, ui = F:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    F:ClearAllPoints()
+    F:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left / e, (top - (UIParent:GetTop() or UIParent:GetHeight() or 0) * ui) / e)
+end
+
+-- left, top, right, bottom of a frame in screen px; nil while it has no place.
+local function rect(f)
+    local left, top, e = f:GetLeft(), f:GetTop(), f:GetEffectiveScale()
+    if not (left and top and e and e > 0) then return nil end
+    return left * e, top * e, (left + f:GetWidth()) * e, (top - f:GetHeight()) * e
+end
+
+local function pinTop()
+    local point = F:GetPoint(1)
+    if type(point) == "string" and point:sub(1, 3) == "TOP" then return end
+    local left, top = rect(F)
+    if left then seat(left, top) end
+end
+
 local function place()
     if not F then return end
     F:ClearAllPoints()
@@ -230,14 +257,27 @@ local function place()
     else
         F:SetPoint("TOP", UIParent, "TOP", 0, -160)
     end
+    pinTop()
 end
 
 local function savePlace(f)
-    local st = windowState()
-    if not st then return end
-    local point, _, _, x, y = f:GetPoint(1)
-    if type(point) == "string" and tonumber(x) and tonumber(y) then
-        st.point, st.x, st.y = point, math.floor(x + 0.5), math.floor(y + 0.5)
+    pinTop()
+    W.SaveWindowPlace(f, windowState())
+end
+
+-- F-425: the loot lead's big window "Amisia Rolls" lies in a higher layer and would cover the buttons: when either opens and they meet, this
+-- one moves beside it (left, else right, else it stays). Not saved: without the big window it opens at its own place again.
+function ns.RollWindowAside()
+    local big = ns.RollFrame
+    if not (F and F:IsShown() and big and big:IsShown()) then return end
+    local l, t, r, b = rect(F)
+    local bl, bt, br, bb = rect(big)
+    if not l or not bl or l >= br or r <= bl or t <= bb or b >= bt then return end
+    local gap, w = ASIDE_GAP * F:GetEffectiveScale(), r - l
+    if bl - gap - w >= 0 then
+        seat(bl - gap - w, t)
+    elseif br + gap + w <= (UIParent:GetWidth() or 0) * UIParent:GetEffectiveScale() then
+        seat(br + gap, t)
     end
 end
 
@@ -252,7 +292,7 @@ local function applyScale()
 end
 
 local function canAct(r)
-    return r and not r.done and now() < r.endsAt and not locked()
+    return r and not r.done and now() < r.endsAt and now() >= (r.safeAt or 0) and not locked()
 end
 
 local function ownRound(r)
@@ -298,7 +338,7 @@ local function roll(r, kind)
     if not canAct(r) then return end
     if r.practice then
         -- F-279: a practice round draws the number here; no /roll reaches the chat
-        local value = math.random(1, kind == "MS" and 100 or 99)
+        local value = math.random(1, ns.ROLL_HIGH[kind])
         r.choice, r.rolled = kind, value
         local cur = ownRound(r)
         local my = me()
@@ -313,10 +353,8 @@ local function roll(r, kind)
     local g = r.ranges and r.ranges[kind]
     if g then
         RandomRoll(g.min, g.max)
-    elseif kind == "MS" then
-        RandomRoll(1, 100)
     else
-        RandomRoll(1, 99)
+        RandomRoll(1, ns.ROLL_HIGH[kind])
     end
     refresh()
 end
@@ -389,6 +427,10 @@ local function buildRow(i)
     row.time:SetJustifyH("RIGHT")
     row.ms = button(row, L["Mainspec"], function(r) roll(r, "MS") end)
     row.os = button(row, L["Offspec"], function(r) roll(r, "OS") end)
+    row.mu = button(row, L["Minor Upgrade"], function(r) roll(r, "MU") end)
+    W.Tooltip(row.mu, L["Minor Upgrade"], L["Nur eine kleine Verbesserung für deine Mainspec: würfelt 1-98. Zählt nach Mainspec und vor Offspec."])
+    row.de = button(row, SHARD .. L["Diss"], function(r) roll(r, "DE") end)
+    W.Tooltip(row.de, L["Diss"], L["Du willst das Item nur zum Entzaubern: würfelt 1-97. Gewinnt nur, wenn es sonst niemand haben will."])
     row.need = button(row, L["Bedarf"], function(r) answer(r, "N") end)
     row.greed = button(row, L["Gier"], function(r) answer(r, "G") end)
     row.bidEdit = W.LineEdit(row, BUTTON_W)
@@ -404,44 +446,80 @@ local function buildRow(i)
     row.leader = W.Text(row, T.FONT.body, WIDTH - 2 * PAD)
     row.leader:SetPoint("TOPLEFT", PAD, UNDER_BAR)
     row.leader:SetJustifyH("CENTER")
+    if i > 1 then
+        row.rule = W.GoldRule(row, 0.6)
+        row.rule:SetPoint("TOPLEFT", PAD, ROUND_GAP / 2)
+        row.rule:SetPoint("TOPRIGHT", -PAD, ROUND_GAP / 2)
+    end
     row:Hide()
     return row
+end
+
+-- Closed: the rounds shown are over for this window.
+local function closeRounds()
+    rounds = {}
+    if ticker then ticker:Cancel(); ticker = nil end
+end
+
+local show
+-- The minimize button and its bar (F-425). The bar holds for the rounds it was folded with: the next item opens the window again, where
+-- the bar is (its 20 s would be easily missed).
+local folding
+local function buildMini()
+    F.mini = W.MiniBar(F, "AmisiaRollMiniBar", { title = L["Würfeln"], width = MINI_W,
+        closeTip = L["Schließt die Leiste; beim nächsten Item geht das Fenster wieder auf."],
+        moved = function(right, top)
+            if not (right and top) then return end
+            local e = F:GetEffectiveScale()
+            seat((right - F:GetWidth()) * e, top * e)
+            savePlace(F)
+        end,
+        back = function() show(true) end })
+    F.minBtn = W.MinButton(F, function()
+        folding = true
+        F.mini:Fold()
+        folding = nil
+        refresh()
+    end)
+    F:HookScript("OnShow", function() F.mini:Hide() end)
+    F.mini.close:HookScript("OnClick", closeRounds)
 end
 
 local function build()
     F = W.Window("AmisiaRollWindow", WIDTH, TOP + ROW_H + 4, { title = L["Würfeln"], strata = "DIALOG", escape = false,
         onDragStop = savePlace, resize = W.ScaleSetting("rollwin.scale") })
     F:SetScript("OnHide", function(self)
-        if self:IsShown() then return end   -- only the interface is hidden (Alt+Z): the round goes on
-        rounds = {}
-        if ticker then ticker:Cancel(); ticker = nil end
+        if self:IsShown() or folding then return end   -- only the interface is hidden (Alt+Z), or folded: the round goes on
+        closeRounds()
     end)
     for i = 1, MAX_ROWS do rows[i] = buildRow(i) end
     F.rows = rows
     -- Way to its switches (D-166).
     F.settings = W.SettingsLink(F, "rollwin")
     F.settings:SetPoint("BOTTOMRIGHT", -PAD, FOOT_Y)
-    place()
+    buildMini()
     applyScale()
 end
 
 -- The status line of a round: result, what this client did, lockdown, clock end. The word of a roll: another loot addon's
 -- label, else Mainspec or Offspec.
+local KIND_WORD = { MS = L["Mainspec"], OS = L["Offspec"], MU = L["Minor Upgrade"], DE = L["Diss"], SR = L["Reserviert"] }
 local function rollWord(r)
     local g = r.ranges and r.ranges[r.choice]
-    return g and g.label or (r.choice == "MS" and L["Mainspec"] or L["Offspec"])
+    return g and g.label or KIND_WORD[r.choice]
 end
+local function isRoll(choice) return choice == "MS" or choice == "OS" or choice == "MU" or choice == "DE" end
 
 local function statusOf(r)
     if r.done then
         local mine = ""
-        if (r.choice == "MS" or r.choice == "OS") and r.rolled then
+        if isRoll(r.choice) and r.rolled then
             mine = GREY .. L[" · Du: %s %d"]:format(rollWord(r), r.rolled) .. "|r"
         end
         return GOLD .. (r.result or L["Runde vorbei."]) .. "|r" .. mine
     end
     local parts = {}
-    if r.choice == "MS" or r.choice == "OS" then
+    if isRoll(r.choice) then
         local word = rollWord(r)
         parts[#parts + 1] = r.rolled and L["Gewürfelt: %s %d"]:format(word, r.rolled) or L["Gewürfelt: %s"]:format(word)
     elseif r.choice == "P" then
@@ -501,13 +579,13 @@ local function leaderText(r)
     for i = 1, math.min(#list, LEAD_NAMES) do names[i] = ns.ClassColored(list[i].name, list[i].class) end
     local who = table.concat(names, ", ") .. (#list > LEAD_NAMES and (" +%d"):format(#list - LEAD_NAMES) or "")
     local g = r.ranges and r.ranges[best.kind]
-    local kind = best.rank == "SR" and L["Reserviert"] or (g and g.label) or (best.kind == "MS" and L["Mainspec"] or L["Offspec"])
+    local kind = best.rank == "SR" and KIND_WORD.SR or (g and g.label) or KIND_WORD[best.kind]
     return L["Vorn: %s %d (%s)"]:format(who, best.value, kind)
 end
 
--- The shown items under each other from y: PER_LINE per line, one width, lines centered; four stand two by two. Returns
--- the offset under the last line.
-local function placeButtons(row, items, y)
+-- The shown items under each other from y: PER_LINE per line, one width, lines centered; four stand two by two. columns: each under the
+-- one above it instead (from the left end of a full line). Returns the offset under the last line.
+local function placeButtons(row, items, y, columns)
     local shown = {}
     for _, b in ipairs(items) do if b:IsShown() then shown[#shown + 1] = b end end
     local lines = math.max(1, math.ceil(#shown / PER_LINE))
@@ -515,7 +593,8 @@ local function placeButtons(row, items, y)
     for i = 1, lines do
         local line = {}
         for k = (i - 1) * each + 1, math.min(i * each, #shown) do line[#line + 1] = shown[k] end
-        local w = #line * BUTTON_W + math.max(0, #line - 1) * BUTTON_GAP
+        local n = columns and PER_LINE or #line
+        local w = n * BUTTON_W + math.max(0, n - 1) * BUTTON_GAP
         for k, b in ipairs(line) do
             local low = math.floor((T.BUTTON_H - (b:GetHeight() or T.BUTTON_H)) / 2)
             if low > 0 then line[k] = { b, y = y - low } end
@@ -526,12 +605,8 @@ local function placeButtons(row, items, y)
     return y
 end
 
-local function fillRow(row, r)
-    row.r = r
-    if row.bidFor ~= r then
-        row.bidFor = r
-        row.bidEdit:SetText("")
-    end
+-- The round's item in its quality colour, its name asked for once.
+local function itemLabel(r)
     if not r.name then
         local name, link, quality, icon = itemInfo(r.item, not r.asked)
         r.asked = true
@@ -539,7 +614,32 @@ local function fillRow(row, r)
     end
     local color = r.quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[r.quality]
     local label = (r.name or ("Item " .. tostring(ns.ItemID(r.item) or "?"))) .. (r.copies and (" (%dx)"):format(r.copies) or "")
-    row.name:SetText(color and color.hex and (color.hex .. label .. "|r") or label)
+    return color and color.hex and (color.hex .. label .. "|r") or label
+end
+
+local function rollsCount(r) return r.art == "R" or r.tie ~= nil end
+
+-- The bar: the newest round still running, else the newest result.
+local function fillBar()
+    local r = rounds[1]
+    for _, o in ipairs(rounds) do
+        if not o.done then r = o break end
+    end
+    F.mini.name:SetText(itemLabel(r))
+    F.mini.logo:SetTexture(r.icon or 134400)
+    local left = r.endsAt - now()
+    if r.done or left <= 0 then return F.mini.page:SetText(statusOf(r)) end
+    local text = rollsCount(r) and leaderText(r) or statusOf(r)
+    F.mini.page:SetText(("%d s"):format(math.ceil(left)) .. (text ~= "" and " · " .. text or ""))
+end
+
+local function fillRow(row, r)
+    row.r = r
+    if row.bidFor ~= r then
+        row.bidFor = r
+        row.bidEdit:SetText("")
+    end
+    row.name:SetText(itemLabel(r))
     row.icon:SetTexture(r.icon or 134400)
     row.hint:SetText(r.hints and r.hints.text or "")
     local left = math.max(0, r.endsAt - now())
@@ -547,12 +647,15 @@ local function fillRow(row, r)
     row.fill:SetWidth(math.max(1, row.fillW * frac))
     row.fill:SetShown(frac > 0)
     row.time:SetText(r.done and "" or ("%d s"):format(math.ceil(left)))
-    local rolling = r.art == "R" or r.tie ~= nil
+    local rolling = rollsCount(r)
     local act = canAct(r)
-    local rolled = r.choice == "MS" or r.choice == "OS"
+    local rolled = isRoll(r.choice)
+    local more = r.more and not r.done
     local ranges = r.ranges
     row.ms:SetShown(rolling and not r.done and (not ranges or ranges.MS ~= nil))
     row.os:SetShown(rolling and not r.done and (not ranges or ranges.OS ~= nil))
+    row.mu:SetShown(more)
+    row.de:SetShown(more)
     if row.ranged ~= r or row.rangedRev ~= r.rev then
         row.ranged, row.rangedRev = r, r.rev
         row.ms:SetText(ranges and ranges.MS and ranges.MS.label or L["Mainspec"])
@@ -580,6 +683,8 @@ local function fillRow(row, r)
     -- in a bid round)
     row.ms:SetEnabled(act and not rolled)
     row.os:SetEnabled(act and not rolled)
+    row.mu:SetEnabled(act and not rolled)
+    row.de:SetEnabled(act and not rolled)
     row.pass:SetEnabled(act and not rolled and r.choice ~= "P" and r.choice ~= "B")
     row.need:SetEnabled(act)
     row.greed:SetEnabled(act)
@@ -588,6 +693,7 @@ local function fillRow(row, r)
     if rolling and not r.done then row.leader:SetText(leaderText(r)) end
     local under = placeButtons(row, { row.ms, row.os, row.need, row.greed, row.bidEdit, row.bidBtn,
         row.opts[1], row.opts[2], row.opts[3], row.opts[4], row.pass }, UNDER_BAR - (rolling and LEAD_H or 0))
+    if more then under = placeButtons(row, { row.mu, row.de }, under - BUTTON_GAP, true) end
     local statusY = r.done and DONE_Y or under - STATUS_GAP
     row.bar:SetShown(not r.done)
     row.status:ClearAllPoints()
@@ -607,14 +713,24 @@ refresh = function()
     end
     rounds = keep
     if #rounds == 0 then
+        F.mini:Hide()
         if F:IsShown() then F:Hide() end
+        closeRounds()
         return
     end
+    if F.mini:IsShown() then return fillBar() end
     local y = TOP
     for i = 1, MAX_ROWS do
         local row = rows[i]
-        if rounds[i] then
-            fillRow(row, rounds[i])
+        local r = rounds[i]
+        if r then
+            if i > 1 then y = y + ROUND_GAP end
+            -- a round that comes to where another's buttons were: a click meant for that one must not roll here
+            if r.y ~= y then
+                if r.y or r.over then r.safeAt = t + GUARD end
+                r.y = y
+            end
+            fillRow(row, r)
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", 0, -y)
             y = y + row:GetHeight()
@@ -626,16 +742,22 @@ refresh = function()
     F:SetHeight(y + T.CHIP_H + FOOT_Y)
 end
 
-local function show()
+-- stay: at the place it has (from the bar), not the saved one.
+show = function(stay)
     if not F then build() end
     applyScale()
-    if not F:IsShown() then F:Show() end
+    local opens = not F:IsShown()
+    if opens then
+        if not (stay or F.mini:IsShown()) then place() end
+        F:Show()
+    end
     -- a new round brings the window to the front, also when already open: over the main window (W.AboveMain), otherwise in its
     -- own layer, so the game's questions (bind on pickup) stay on top
     W.AboveMain(F)
     F:Raise()
     if not ticker then ticker = C_Timer.NewTicker(TICK, ns.Perf.Wrap("Ticker RollWindow", refresh)) end
     refresh()
+    if opens and not stay then ns.RollWindowAside() end
 end
 
 local function dropRunning()
@@ -657,6 +779,7 @@ local function startRound(f, lead, leadRaw, opts, arrived)
                 own = opts.own, test = opts.test, foreign = opts.foreign, fnote = opts.note, practice = opts.practice }
     if r.art ~= "B" then r.min = nil end
     if flags:find("T", 1, true) then r.tie = splitNames(f[9]) end
+    r.more = r.art == "R" and not r.tie and not r.foreign and f[7] == MORE_KINDS or nil
     -- F-274: the copies of the item (field 10, 2-5).
     local copies = tonumber(f[10])
     if copies and copies >= 2 and copies <= 5 then r.copies = math.floor(copies) end
@@ -665,6 +788,7 @@ local function startRound(f, lead, leadRaw, opts, arrived)
     -- another loot addon's round (D-209): its name, ranges, answers and how an answer goes back
     r.foreignAddon, r.ranges, r.options, r.answerFn, r.onRolled = opts.addon, opts.ranges, opts.options, opts.answerFn, opts.onRolled
     r.key = opts.key
+    r.over = F and F:IsShown() and #rounds > 0 or nil
     if not opts.keep then dropRunning() end
     if r.tie and not among(r.tie, me()) then
         refresh()
@@ -725,7 +849,7 @@ local function resultText(winner, res, how, more)
     elseif kind == "GREED" then
         what = L["Gier"]
     elseif kind and tonumber(value) then
-        what = ("%d, %s"):format(tonumber(value), kind)
+        what = ("%d, %s"):format(tonumber(value), ns.RollWord(kind))
     end
     if what then return L["Gewinner: %s (%s)"]:format(winner, what) .. tail end
     return L["Gewinner: %s"]:format(winner) .. tail
@@ -772,7 +896,7 @@ end
 local function wsFields(r)
     local art = r.mode == "bid" and "B" or (r.mode == "pr" and "N") or "R"
     local flags = (r.only and "T" or "") .. (r.seal and "S" or "")
-    local f7 = r.mode == "bid" and amount(r.min or 0) or (r.mode == "pr" and amount(r.cost)) or "-"
+    local f7 = r.mode == "bid" and amount(r.min or 0) or (r.mode == "pr" and amount(r.cost)) or (not r.only and MORE_KINDS) or "-"
     local f8 = r.mode == "pr" and amount(r.costOS) or "-"
     local fields = { r.wid, itemString(r.link) or ("item:" .. tostring(r.item)), tostring(r.seconds), art,
                      flags ~= "" and flags or "-", "-", f7, f8, "-" }
@@ -1164,7 +1288,13 @@ ns.CommOn("WF", function(sender, f, chan)
 end)
 
 local function kindIn(r, low, high)
-    if not r.ranges then return (low == 1 and high == 100 and "MS") or (low == 1 and high == 99 and "OS") or nil end
+    if not r.ranges then
+        if low ~= 1 then return nil end
+        for k, top in pairs(ns.ROLL_HIGH) do
+            if high == top and (r.more or k == "MS" or k == "OS") then return k end
+        end
+        return nil
+    end
     for _, k in ipairs({ "MS", "OS" }) do
         local g = r.ranges[k]
         if g and low == g.min and high == g.max then return k end
@@ -1172,17 +1302,16 @@ local function kindIn(r, low, high)
     return nil
 end
 
-local RANK = { SR = 3, MS = 2, OS = 1 }
-
 -- A roll read in round r, as the lead counts it (Rolls.lua): a raider's first one, in a tie-break only of those tied, before
--- the clock is over; reserved first, then mainspec, then the number.
+-- the clock is over; reserved first, then the kinds in their order (ns.ROLL_RANK), then the number.
 local function noteRoll(r, name, class, value, kind)
     if r.own or now() >= r.endsAt or (r.tie and not among(r.tie, name)) then return end
     r.rolls = r.rolls or {}
     for _, e in ipairs(r.rolls) do
         if ns.SameNameInGroup(e.name, name) then return end
     end
-    local e = { name = name, class = class, value = value, kind = kind, rank = among(r.reservers, name) and "SR" or kind }
+    local RANK = ns.ROLL_RANK
+    local e = { name = name, class = class, value = value, kind = kind, rank = kind ~= "DE" and among(r.reservers, name) and "SR" or kind }
     local at = #r.rolls + 1
     for i, o in ipairs(r.rolls) do
         if RANK[e.rank] > RANK[o.rank] or (e.rank == o.rank and value > o.value) then at = i break end
@@ -1235,7 +1364,7 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
             local kind = kindIn(r, low, high)
             if kind then
                 noteRoll(r, me(), select(2, UnitClass("player")), value, kind)
-                if r.choice ~= "MS" and r.choice ~= "OS" then r.choice = kind end
+                if not isRoll(r.choice) then r.choice = kind end
                 if r.choice == kind then
                     r.rolled = value
                     if r.onRolled then
@@ -1255,7 +1384,7 @@ ns.OnEvent("ADDON_RESTRICTION_STATE_CHANGED", function()
     C_Timer.After(0, refresh)
 end)
 ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
-    if not (F and F:IsShown()) then return end
+    if #rounds == 0 then return end
     for _, r in ipairs(rounds) do
         if not r.name and not r.done then
             local ok, hints = pcall(hintsOf, r)
@@ -1274,7 +1403,7 @@ function ns.RollWindowTest(link, art)
     local my = me()
     local item = itemString(link) or ("item:" .. TEST_ITEM)
     local f = { "7e57", item, tostring(math.max(5, math.min(120, math.floor(tonumber(ns.Get("rolls.seconds")) or 20)))), art, "-", okName(my) and my or "-",
-                art == "B" and "10" or (art == "N" and "50") or "-", art == "N" and "25" or "-", "-" }
+                art == "B" and "10" or (art == "N" and "50") or MORE_KINDS, art == "N" and "25" or "-", "-" }
     local r = startRound(f, nil, nil, { test = true })
     return r and F or nil
 end
@@ -1283,7 +1412,7 @@ ns._rollWindow = { start = startRound, finish = endRound, rounds = function() re
 
 ns.RegisterSettings{ key = "rollwin", label = L["Würfel-Fenster"], order = 21, group = "raid", pages = { "rolls", "overview" }, items = {
     { key = "rollwin.enabled", type = "toggle", label = L["Würfel-Fenster zeigen, wenn die Lootleitung eine Runde startet"], default = true,
-      tip = L["Ein kleines Fenster mit dem Item und den Knöpfen Mainspec (1-100), Offspec (1-99) und Passen. Gewürfelt wird über das Spiel, Passen geht nur an die Lootleitung."] },
+      tip = L["Ein kleines Fenster mit dem Item und den Knöpfen Mainspec (1-100), Offspec (1-99), Minor Upgrade (1-98), Diss (1-97) und Passen. Gewürfelt wird über das Spiel, Passen geht nur an die Lootleitung."] },
     { key = "rollwin.onlyMine", type = "toggle", label = L["Nur zeigen, wenn reserviert, Upgrade oder Wunsch"], default = false, tip = L["Das Würfel-Fenster geht nur für Items auf, die du reserviert hast, die ein Upgrade für dich sind oder auf deiner Wunschliste stehen."] },
     { key = "rollwin.sound", type = "toggle", label = L["Ton, wenn das Fenster aufgeht"], default = true, tip = L["Spielt einen kurzen Ton, wenn eine Runde das Würfel-Fenster öffnet."] },
     { key = "rollwin.foreign", type = "toggle", label = L["Fenster auch bei Runden anderer Loot-Addons"], default = true,

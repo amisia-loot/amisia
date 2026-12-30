@@ -910,14 +910,20 @@ end
 
 local function commit(a)
     local to = ns.IsSpecialName(a.name) or "player"
-    local kind = "-"
+    local kind, note = "-", a.note
     if to == "player" then
-        kind = a.kind or (ns.RollKind and ns.RollKind(a.item, a.name)) or "-"
+        kind = a.kind
+        if not kind and ns.RollKind then
+            local said
+            kind, said = ns.RollKind(a.item, a.name)
+            note = note or said
+        end
+        kind = kind or "-"
     end
     -- the dialog's tick (false: the rule), else the round's
     local plus = a.plus
     if plus == nil and ns.RollPlus then plus = ns.RollPlus(a.item, kind) end
-    local ok, why = ns.AddAwardTo(ns.Active(), { name = a.name, item = a.item, kind = kind, src = a.src, t = time(), to = to, note = a.note,
+    local ok, why = ns.AddAwardTo(ns.Active(), { name = a.name, item = a.item, kind = kind, src = a.src, t = time(), to = to, note = note,
                                                  plus = plus or nil })
     -- DKP or EPGP: the amount of the dialog, else the bid or the cost of the item's points round
     if ok and to == "player" and ns.PointsSession and ns.PointsSession(ns.Active()) then

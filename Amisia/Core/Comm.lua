@@ -605,6 +605,7 @@ local VALID = {
     MQ = function(f) return #f >= 1 and isNum(f[1], 0, 4294967295) end,
     -- the roll window (RollWindow.lua): WS <round id> <item string> <seconds> <R|B|N> <flags T/S|->
     -- <reservers|-> [<min bid or price|->] [<price offspec|->] [<tie names|->] [<copies 2-5>]; WE <round id> <D|X>
+    -- (field 7 of a roll round: "2" while the lead counts minor upgrade and disenchant, F-426)
     -- <winner|-> [<result>] [<further winners>] (F-274); WA <round id> <P|N|G|B> [<bid>]; WF <round id> (bags full, F-247)
     WS = function(f)
         if #f < 6 or not isHex(f[1], 4) or type(f[2]) ~= "string" or #f[2] > 120 or not f[2]:match("^item:%d+[%-%d:]*$") then return false end

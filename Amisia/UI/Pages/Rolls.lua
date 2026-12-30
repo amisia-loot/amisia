@@ -17,7 +17,7 @@ local function roundLine(r)
         if r.tie then who = who .. "  " .. L["|cffe0a344Gleichstand: %s|r"]:format(table.concat(r.tie, ", ")) end
     elseif r.winner then
         local plus = ns.PlusLabel(r, r.winner)
-        who = ("|cff4fbf7a%s|r (%s%s)"):format(r.winner, list[1] and list[1].rank or "?", plus and (", " .. plus) or "")
+        who = ("|cff4fbf7a%s|r (%s%s)"):format(r.winner, list[1] and ns.RollWord(list[1].rank) or "?", plus and (", " .. plus) or "")
         if r.tie then who = who .. "  " .. L["|cffe0a344Gleichstand: %s|r"]:format(table.concat(r.tie, ", ")) end
     elseif r.tie then
         who = L["|cffe0a344Gleichstand: %s|r"]:format(table.concat(r.tie, ", "))

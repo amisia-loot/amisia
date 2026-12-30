@@ -8611,3 +8611,29 @@ Vorher galt bei wenig Angebot das teuerste als Maß, und ein Lockangebot rutscht
 **Grund:** 57 von 70 Spielern hatten eine ältere Version; der eigene Hinweis des Addons (`sync.outdatedWarn`) kommt nur einmal je Version.
 **Folge:** Der freundliche Text mit CurseForge erscheint erst bei Spielern, die 2.183.0 oder neuer haben. Der alte Text nennt den Abgleich als Grund, obwohl er noch ginge. Wer offline ist oder Amisia nicht hat, bekommt nichts. Im Spiel noch nicht geprüft.
 **Durchgesetzt durch:** `tests/test_version_note.lua`.
+
+## D-324 Würfel-Fenster: die Leiste gilt nur bis zum nächsten Item, ein Klick trifft nie das falsche Item
+
+**Datum:** 2026-12-30
+**Entscheidung:** (F-425; Nutzer: "Können wir bei dem Fenster einen Minimier-Button hinzufügen?", "wenn das Fenster noch da ist und das nächste schon verrollt wird, dass die nicht irgendwie überlappen") Ergänzt D-38 und D-227.
+- **Minimiert** (`W.MinButton`, `W.MiniBar` wie F-323) bleibt eine Leiste mit Item, Restzeit und wer vorn liegt, am Ende mit dem Gewinner. Das nächste Item öffnet das große Fenster wieder; "minimiert" wird nicht gespeichert, anders als bei den Lauf-Zeiten (F-324). Das X der Leiste beendet die Runde hier wie das X des Fensters.
+- **Trennung:** 10 px und eine goldene Linie zwischen zwei Runden.
+- **Klicksperre:** Kommt eine Runde an den Platz, an dem gerade die Knöpfe einer anderen standen, ruhen ihre Knöpfe 0,5 s (`GUARD`). Ein Wurf zählt nur einmal und lässt sich nicht zurücknehmen.
+- **Fester oberer Rand:** Das Fenster hängt immer an seiner oberen Kante; ein an der Mitte oder unten gespeicherter Platz wird beim Öffnen umgerechnet. Vorher wuchs es dort nach oben, und die Knöpfe rutschten unter der Maus weg.
+- **Neben "Amisia Rolls":** Das große Fenster der Lootleitung liegt in einer höheren Ebene und verdeckte an den Standardplätzen den rechten Teil von "Würfeln". Treffen sie sich beim Öffnen, rückt "Würfeln" links daneben, sonst rechts, sonst bleibt es. Der verschobene Platz wird nicht gespeichert.
+**Grund:** Eine Runde dauert meist 20 s; eine Leiste, die über mehrere Items bliebe, übersieht man leicht.
+**Folge:** Im Spiel noch nicht geprüft.
+**Durchgesetzt durch:** `tests/test_roll_window_mini.lua`.
+
+## D-325 Würfeln: "Minor Upgrade" (1-98) und "Diss" (1-97), nur wenn die Lootleitung sie zählt
+
+**Datum:** 2026-12-30
+**Entscheidung:** (F-426; Nutzer mit einem Bild des Fensters: "noch 'n Button adden oder 2, direkt unter Main Spec Minor Upgrade und unter Off-Spec Diss, und dann das Entzauberungs-Icon") Ergänzt D-38 und D-227.
+- **Zahl:** wie bisher nur vom Server, die Art steckt im Bereich: `/roll 98` ist Minor Upgrade (`MU`), `/roll 97` Diss (`DE`). Das geht auch ohne Amisia.
+- **Reihenfolge** (`ns.ROLL_RANK`): Reserviert, Mainspec, Minor Upgrade, Offspec, Diss, dann die Zahl. Wer reserviert hat und "Diss" klickt, steht damit auch hinten: reserviert wird zum Tragen.
+- **Nur mit neuer Lootleitung:** Eine ältere zählt die Bereiche nicht. Deshalb schickt die Lootleitung in Feld 7 von `WS` eine "2" (in einer Würfelrunde sonst unbenutzt, ältere Clients lesen darüber hinweg); ohne sie fehlen die Knöpfe. Ein neuer Buchstabe in den Flags hätte bei älteren Clients das ganze Fenster verhindert.
+- **Nicht** im Stechen, in Punkterunden und in Runden anderer Loot-Addons.
+- **Vergabe:** Die gespeicherten Arten bleiben MS, OS, SR und "-", damit Abgleich und ältere Clients sie verstehen. Minor Upgrade wird "MS" mit der Notiz "Minor Upgrade" und zählt als Plus-Eins wie Mainspec (der Haken ändert es), Diss wird "-" mit der Notiz "Diss" und zählt nie.
+- **Rote Tasten (D-67):** Das Fenster darf jetzt fünf haben statt drei; alle sind gleichrangige Antworten auf dieselbe Frage.
+**Folge:** Die Ansage im Chat nennt die beiden Bereiche nicht. Im Spiel noch nicht geprüft.
+**Durchgesetzt durch:** `tests/test_roll_kinds.lua`.

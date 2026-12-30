@@ -20,7 +20,7 @@ local GetItemIconByID = C_Item.GetItemIconByID
 
 local D
 local pointsOn             -- forward
-local st = {}                -- s, item, link, winner, kind, note, pts, ptsTyped, plusOn (the tick once clicked)
+local st = {}                -- s, item, link, winner, kind, note, pts, ptsTyped, plusOn (the tick once clicked), rollNote (the note the round gave)
 local lootOpen = false
 
 -- Helpers
@@ -237,6 +237,17 @@ end
 
 local refresh
 
+-- The winner's kind and note (F-426) from the item's round; MS when it says nothing.
+local function kindFromRoll()
+    local kind, note = "-", nil
+    if st.item then kind, note = ns.RollKind(st.item, st.winner) end
+    if kind == "-" and not note then kind = "MS" end
+    st.kind = kind
+    -- a typed note stays; the one of another winner goes
+    if st.note == nil or st.note == st.rollNote then st.note = note end
+    st.rollNote = note
+end
+
 local function setItem(x)
     local id = ns.ItemID(x) or tonumber(x)
     if not id then return false end
@@ -251,8 +262,7 @@ local function setItem(x)
     if r then
         -- F-274: a round with copies offers the first winner who has no copy yet
         st.winner = (ns.RollNextWinner and ns.RollNextWinner(r)) or r.winner
-        st.kind = ns.RollKind(id, st.winner)
-        if st.kind == "-" then st.kind = "MS" end
+        kindFromRoll()
     end
     return true
 end
@@ -430,7 +440,7 @@ refresh = function()
     elseif r then
         local e = r.rolls[r.winner]
         local list = ns.RollRanking(r)
-        D.roll:SetText(("Roll: %s %d (%s) · +1: %d"):format(r.winner, e and e.value or 0, (list[1] and list[1].rank) or "?", ns.PlusCount(r.winner)))
+        D.roll:SetText(("Roll: %s %d (%s) · +1: %d"):format(r.winner, e and e.value or 0, (list[1] and ns.RollWord(list[1].rank)) or "?", ns.PlusCount(r.winner)))
     else
         D.roll:SetText(st.item and L["Kein Roll-Ergebnis für dieses Item."] or "")
     end
@@ -471,8 +481,7 @@ function ns.ShowAwardDialog(item, s, winner)
     if item ~= nil then setItem(item) end
     if winner then
         st.winner = winner
-        st.kind = st.item and ns.RollKind(st.item, winner) or "-"
-        if st.kind == "-" then st.kind = "MS" end
+        kindFromRoll()
     end
     D:Show()
     refresh()

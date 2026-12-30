@@ -5,6 +5,18 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(rolls): the roll window has "Minor upgrade" and "Disenchant" (F-426)
+
+    Two more buttons stand under Main spec and Off spec. "Minor upgrade" rolls 1-98 and counts after main spec and before off spec; "Disenchant" rolls 1-97 and only wins when nobody else wants the item. The award of a minor upgrade is a main spec win with the note "Minor upgrade"; an item to disenchant raises no plus-one. The buttons show when the loot lead has this version. Without Amisia, /roll 98 and /roll 97 do the same.
+
+- feat(rolls): the roll window folds to a small bar (F-425)
+
+    The red minus beside the x folds the window "Roll" to a bar with the item, the seconds left and who leads; when the round ends, the bar names the winner. A click opens the window again, a drag moves the bar. The next item opens the big window by itself, so no roll is missed.
+
+- fix(rolls): several items one after another no longer get in each other's way (F-425)
+
+    A line now parts the running item from the results below it. When another item takes the place of the last one, the buttons rest for half a second, so a click meant for the first item does not roll for the second. The window grows downwards only, wherever you put it, so the buttons stay under the mouse. For the loot lead it opens beside the big window "Amisia Rolls" and no longer under it.
+
 - feat(guild): the author can tell players with an old version to update (F-424)
 
     On the page "Amisia versions" the author's character has the link "Update note". Amisia first asks the guild for its versions, then shows everyone who is online with an older one a line in the chat window that there is a new version on CurseForge, at most once in 12 hours per player. It is no whisper. Versions before 2.183.0 show their own fixed text "Your version is too old ... Please update" instead. Nobody else sees the link.

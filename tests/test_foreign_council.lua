@@ -107,7 +107,8 @@ assert(byKey["1"].art == "C" and byKey["1"].o1 == "BiS" and byKey["1"].o2 == "Up
 assert(byKey["2"].roll and byKey["2"].addon == "rclc", "session 2: a roll")
 msgs = decoded(KIM, from)
 assert(msgs[1] and msgs[1][1] == "lootAck", "Kim acknowledges the table")
--- Kim answers session 1 with "BiS"
+-- Kim answers session 1 with "BiS" (the buttons rest a moment after the second row came, F-425)
+BUS.tick(0.6)
 from = #BUS.sent + 1
 C(KIM, [[for i, row in ipairs(AmisiaRollWindow.rows) do
     if row.r and row.r.key and row.r.key:match(":1$") then row.opts[1]:Click() end
