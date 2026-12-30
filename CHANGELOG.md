@@ -29,6 +29,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     With the auction house open, Shift-click a missing material in the levelling window: it appears in the game's own list and Amisia reads what the missing amount costs, shown under the material. The next Shift-click buys exactly that amount at that price; if it got dearer meanwhile, nothing is bought. The row's tooltip says so, a plain click still opens "Woher?". It works with a shopping tour and without one.
 
+- data(data): add the save file of 2026-12-29 22:45
+
+    The latest save data is built in: 16 more boss and mob kills for the drop chances, twelve of them from Barrow Deeps and four from Zul'Farrak, 21 more items seen at the auction house, who takes back 22 more quests, and small corrections to a few positions on the dungeon maps.
+
 ## [v2.181.0](https://github.com/amisia-loot/amisia/releases/tag/v2.181.0) (2026-12-29)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.180.0...v2.181.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
