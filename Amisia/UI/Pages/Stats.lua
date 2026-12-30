@@ -35,8 +35,8 @@ local COLS = {
 local HEAD_TIP = {
     name = L["Ein Spieler mit allen Charakteren (Twinks zählen für ihren Main)."],
     items = L["Vergebene Items, ohne Bank und Entzaubern."],
-    perRaid = L["Items pro Raid-Abend, an dem der Spieler da war."],
-    rate = L["Abende da (Ersatzbank zählt als da) von den Raid-Abenden seit dem ersten Auftauchen. Mehrere Raids an einem Abend in derselben Instanz zählen als einer."],
+    perRaid = L["Items pro Raid, bei dem der Spieler da war."],
+    rate = L["Raids da (Ersatzbank zählt als da) von allen seit dem ersten Auftauchen. Alle Gruppen einer Instanz in einer ID-Woche zählen als ein Raid, auch wenn eine an einem zweiten Abend weitermacht."],
     bosses = L["Bosskills, bei denen der Spieler dabei war."],
     streak = L["Die längste Reihe von Raids ohne Fehlen."],
     last = L["Das Datum des letzten Items."],
@@ -286,10 +286,8 @@ local function refresh(f)
     f:Place(2, { f.class, f.role, { f.info, fill = true } }, { f.csv }, { shown = true })
 
     local info = L["%d %s"]:format(res.raids, plural(res.raids, L["Raid"], L["Raids"]))
-    -- several groups on one evening: the evenings count for attendance, each group's raid for the loot
-    if (res.runs or 0) > res.raids then
-        info = res.raids == 1 and L["1 Abend, %d Raids"]:format(res.runs) or L["%d Abende, %d Raids"]:format(res.raids, res.runs)
-    end
+    -- several groups, or a raid that went on another evening: one raid for attendance, each recording for the loot
+    if (res.runs or 0) > res.raids then info = info .. " · " .. L["%d mit allen Gruppen"]:format(res.runs) end
     if range == "phase" and res.phase then
         info = info .. " · " .. L["Phase seit %s (%s)"]:format(ns.FmtDay(res.phase.from), res.phase.zone)
     end

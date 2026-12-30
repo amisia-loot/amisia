@@ -28,6 +28,7 @@ STUB.instance = inst
 group(B)
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 assert(NS.Active() ~= first and NS.Active().instanceID == first.instanceID and NS.Active().date == first.date, "another group: another raid")
+NS.GuildRaids.LIMITS.guildMin = 0
 STUB.guild = { { name = "Vuloo", rank = 1, self = true } }; STUB.rankFlags = { [1] = { [22] = true } }
 STUB.fire("GUILD_ROSTER_UPDATE"); STUB.tick(12); NS.GuildMember("Vuloo")
 local second = NS.Active()

@@ -6,6 +6,7 @@ BUS.setGuild({ { name = VULO, rank = 1 }, { name = KIM, rank = 2 }, { name = LIA
 for _, n in ipairs(CLIENTS) do C(n, [[STUB.rankFlags = { [1] = { [22] = true }, [2] = { [22] = true } }
     STUB.instance = { name = "Durotar", type = "none", id = 0 }; STUB.combat = false
     if NS.CRAFTERS_LIMITS then NS.CRAFTERS_LIMITS.helloMin = 1e9 end
+    NS.GuildRaids.LIMITS.guildMin = 0   -- the made-up groups do not stand in the roster (D-319: test_guild_raids_random.lua)
     NS.GuildRaids.LIMITS.perSender = 100; STUB.fire("GUILD_ROSTER_UPDATE"); return true]]) end
 local T0 = C(VULO, "NS.ServerTime()") - 40 * 86400
 -- raid k (a day each) of the players starting with p; awards { id, name, item, seconds }

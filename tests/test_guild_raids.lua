@@ -9,6 +9,7 @@ C(BOB, "STUB.officer = false")
 for _, n in ipairs(CLIENTS) do C(n, [[STUB.rankFlags = { [1] = { [22] = true }, [2] = { [22] = true } }
     STUB.instance = { name = "Durotar", type = "none", id = 0 }; STUB.combat = false
     if NS.CRAFTERS_LIMITS then NS.CRAFTERS_LIMITS.helloMin = 1e9 end
+    NS.GuildRaids.LIMITS.guildMin = 0   -- the made-up groups do not stand in the roster (D-319: test_guild_raids_random.lua)
     STUB.item(278927, "Geläuterte Schleife", 4); STUB.item(278942, "Grabseidenmantelung", 4); STUB.item(278669, "Schwarzschlundhäcksler", 4)
     STUB.fire("GUILD_ROSTER_UPDATE"); return true]]) end
 local T0 = C(VULO, "NS.ServerTime()") - 7200

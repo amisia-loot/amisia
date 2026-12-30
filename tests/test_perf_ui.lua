@@ -16,6 +16,7 @@ STUB.playerRaidIndex = 1
 STUB.fire("PLAYER_ENTERING_WORLD")
 STUB.fire("GUILD_ROSTER_UPDATE")
 STUB.tick(2)
+NS.GuildRaids.LIMITS.guildMin = 0   -- raids of two and four players (D-319)
 NS.Set("ui.view", "officer")
 
 local function raid(id, ago)

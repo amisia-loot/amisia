@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(raid): attendance counts lockouts, and random runs stay out of the guild's raids (F-421)
+
+    When one group finished its raid on a second evening, everybody else lost attendance for a raid they could not join. Now every group and evening of an instance in one lockout week is one raid for attendance, streak and items per raid. Bosses of the other groups' older raids count too, read from their awards. A raid is only handed to the officers, shown and counted when at least 5 of its players are in the guild, so a raider's random run no longer turns up. "Unknown" is no longer listed as a player, and a boss two clients name in different languages counts once.
+
 - feat(characters): your auctions on every character (F-401)
 
     Amisia remembers what each character has up at the auction house, for how much and until when: as a number in the overview, in the character's part Mail & auctions, and as a place in the item search and tooltip. The number turns orange when an auction has ended and the mailbox has not been opened since. Amisia never posts, buys or cancels.
@@ -23,7 +27,7 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 - feat(raid): the raids of every group count in the statistics, several raids of one night are Raid 1, 2, 3 (F-419)
 
-    An officer's page Statistik now counts the raids of the guild's other groups too: items with their MS, OS and SR split, attendance and bosses. One night in one instance is one raid for attendance, so nobody "missed" the other group's raid; the page shows both numbers ("3 nights, 6 raids"). On the page Vergaben several raids of a night are now called Raid 1, Raid 2, Raid 3 instead of Gruppe. And when a group's officer leaves before the end, the awards a raider with Amisia recorded after that are added, with the raider's name in the tooltip. Plus-one and points still count only your own raids.
+    An officer's page Statistik now counts the raids of the guild's other groups too: items with their MS, OS and SR split, attendance and bosses. All groups of an instance in one lockout week are one raid for attendance, so nobody "missed" the other group's raid; the page shows both numbers ("9 raids · 12 with every group"). On the page Vergaben several raids of a night are now called Raid 1, Raid 2, Raid 3 instead of Gruppe. And when a group's officer leaves before the end, the awards a raider with Amisia recorded after that are added, with the raider's name in the tooltip. Plus-one and points still count only your own raids.
 
 - feat(professions): Shift-click a material in the levelling window to search and buy it at the auction house (F-418)
 

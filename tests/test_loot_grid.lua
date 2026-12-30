@@ -6,6 +6,7 @@ STUB.fire("GUILD_ROSTER_UPDATE"); STUB.tick(12); NS.GuildMember("Vuloo")
 STUB.officer = true
 NS.Set("ui.view", "officer")
 local LG = NS.LootGrid
+NS.GuildRaids.LIMITS.guildMin = 0
 local function item(id, name, q, loc, lvl)
     STUB.item(id, name, q)
     local it = STUB.items[id]

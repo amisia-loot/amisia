@@ -9,6 +9,7 @@
 --   HM <id:hash:time:date:instance:awards:mark,...>  a raider without the officer rank (F-416, D-315): the own newest recordings, to the GUILD after
 --                             the raid, WHISPER as the answer to an officer's HQ ?. An officer fetches one for a group no officer recorded,
 --                             and one that holds more awards than the officers' (D-317: it fills in what no officer was there for).
+-- Only a raid with at least LIM.guildMin guild members is offered, taken and counted (D-319): a random run stays with who recorded it.
 -- Two recordings are the same raid group when night, instance and at least half of the smaller one's players agree; else they are two raids
 -- of that night, numbered by their start. ns.RaidKey (night and instance) stays the key of the running raid's sync.
 local ADDON, ns = ...
@@ -26,6 +27,8 @@ local LIM = {
     wait = 60, tries = 3, perSender = 10, window = 600,   -- recordings taken from one officer in 10 minutes
     serveGap = 4, serveMax = 40,
     awards = 400, members = 80, kills = 60, future = 600,
+    guildMin = 5,                        -- guild members a raid needs to be the guild's (D-319)
+    killSpread = 30,                     -- two recordings name one kill within this many seconds, in whatever language
     fillEdge = 60,                       -- a raider's award this close to an officer's recording is the officer's to say
     listQuiet = 30, answerFor = 600,     -- an officer's answer is whole this long after its last message; one belongs to the question of the last 10 minutes
     -- raiders without the officer rank: later than the officers, so that these have theirs already
@@ -203,9 +206,42 @@ end
 -- (the end of the checksum: its first digits are the same for texts that differ only in their last sign)
 local function ownId(g, sid) return ns.Checksum(g.me .. "|" .. sid):sub(10, 16) end
 
--- Whether raid s is this guild's: recorded in it; one from before F-355 when at least half of its players stand in the roster.
+-- Whether at least LIM.guildMin of the players (names as keys) stand in the guild's roster: true, false, or nil while it cannot be read.
+-- A yes stays with x (x.ours): players may leave the guild later.
+local function enough(x, members)
+    if x.ours then return true end
+    local n = 0
+    for name in pairs(members or {}) do
+        local member = ns.IsVerifiedMember(name)
+        if member == nil then return nil end
+        if member then n = n + 1 end
+    end
+    if n < LIM.guildMin then return false end
+    x.ours = true
+    return true
+end
+
+local function playersOf(r)
+    local out = {}
+    for _, m in ipairs(r.m) do out[m[1]] = true end
+    return out
+end
+
+-- Whether an own raid counts in the statistics and the loot table: not one of another guild and no random run. Without a guild or while the
+-- roster cannot be read every raid does.
+function GR.Counts(s)
+    if not ns.InGuild() then return true end
+    return not ns.OtherGuildRaid(s) and enough(s, s.members) ~= false
+end
+
+-- Whether raid s is this guild's: recorded in it with enough of its members (nil: not known yet); one from before F-355 when at least half of
+-- its players stand in the roster, or once did (it is in own).
 local function ofGuild(s)
-    if type(s.guild) == "string" then return s.guild == ns.GuildDataName() end
+    if type(s.guild) == "string" and s.guild ~= ns.GuildDataName() then return false end
+    local ok = enough(s, s.members)
+    if not ok or type(s.guild) == "string" then return ok end
+    local g = store()
+    if g and g.own[s.id] then return true end
     local n, inside = 0, 0
     for name in pairs(s.members or {}) do
         n = n + 1
@@ -236,7 +272,13 @@ local function lookOver(done)
             if again then again = false lookOver(done) end
             return
         end
-        local r = ofGuild(s) and build(s, g.own[s.id] ~= nil) or nil
+        local mine = ofGuild(s)
+        local r = mine and build(s, g.own[s.id] ~= nil) or nil
+        -- an older version offered random runs too
+        if mine == false and g.own[s.id] then
+            g.own[s.id] = nil
+            changed()
+        end
         if r then
             local h, o = digest(r), g.own[s.id]
             if type(o) ~= "table" or o.h ~= h then
@@ -517,6 +559,13 @@ ns.CommOnBlob("HO", function(sender, tbl, chan, key)
             return
         end
         local r = tbl.r
+        r.ours = nil
+        -- a random run, from an older Amisia: not asked for again unless it changes
+        if enough(r, playersOf(r)) == false then
+            stats.refused = stats.refused + 1
+            g.old[id] = tbl.at
+            return
+        end
         r.h, r.at, r.by, r.via, r.got = digest(r), tbl.at, tbl.by, name, time()
         -- a raider's recording counts only where no officer has one; an older Amisia hands it on without saying so
         r.mem = (mem or tbl.mem == true or ns.IsVerifiedOfficer(tbl.by) == false) and true or nil
@@ -632,7 +681,7 @@ GR.SameGroup = function(a, b) return sameGroup(namesOf(a), namesOf(b)) end
 -- A copy as the pages read a raid: foreign = true, read only.
 local function asRaid(id, r)
     local s = { id = "g:" .. id, foreign = true, date = r.d, zone = r.z, instanceID = r.i, start = r.t0, last = r.l, lead = r.ld ~= "" and r.ld or nil,
-                by = r.by, at = r.at, mem = r.mem, members = {}, awards = {}, gone = {}, items = {}, loot = {}, drops = {}, kills = {} }
+                by = r.by, at = r.at, mem = r.mem, noKills = r.k == nil or nil, members = {}, awards = {}, gone = {}, items = {}, loot = {}, drops = {}, kills = {} }
     for _, m in ipairs(r.m) do s.members[m[1]] = { class = m[2], first = r.t0, last = r.l } end
     for _, a in ipairs(r.a) do
         s.awards[#s.awards + 1] = { id = a[1], name = a[2] ~= "-" and a[2] or nil, item = a[3], t = r.t0 + a[4], kind = a[5], group = a[6] == 1 or nil, changed = a[10],
@@ -682,13 +731,15 @@ local function union(list, skip)
     return out
 end
 
--- The boss kills of several recordings of one group as one list: the same boss within ten minutes is one kill. skip: recordings whose
+-- The boss kills of several recordings of one group as one list: the same boss within ten minutes is one kill, and so is what two clients of
+-- different languages name differently at the same moment. skip: recordings whose
 -- kills are left out.
 local function kills(list, skip)
     local seen, out = {}, {}
     local function same(k)
         for _, o in ipairs(seen) do
-            if o.name == k.name and math.abs((o.t or 0) - (k.t or 0)) <= 600 then return true end
+            local apart = math.abs((o.t or 0) - (k.t or 0))
+            if apart <= LIM.killSpread or (o.name == k.name and apart <= 600) then return true end
         end
         return false
     end
@@ -704,6 +755,51 @@ local function kills(list, skip)
         end
     end
     return out
+end
+
+-- The dungeon facts' (English) name of a boss of instance inst that a recording names in some language, else nil: by the facts, by the name the NPC
+-- scan has for them, by the encounter ids of the own kills.
+local bossNames, bossNamesN = {}, nil
+function GR.Boss(name, inst)
+    inst = tonumber(inst)
+    if type(name) ~= "string" or not inst then return nil end
+    if bossNamesN ~= #ns.Sessions() then bossNames, bossNamesN = {}, #ns.Sessions() end
+    local map = bossNames[inst]
+    if not map then
+        local byEnc = {}
+        map = {}
+        for _, e in ipairs(ns.DUNGEON_FACTS and ns.DUNGEON_FACTS.list or {}) do
+            if e.inst == inst then
+                for i, b in ipairs(type(e.order) == "table" and e.order or {}) do
+                    map[b] = b
+                    if ns.BossShown then map[ns.BossShown(b, inst)] = b end
+                    if type(e.enc) == "table" and e.enc[i] then byEnc[e.enc[i]] = b end
+                end
+            end
+        end
+        for _, s in ipairs(ns.Sessions()) do
+            for _, k in ipairs(tonumber(s.instanceID) == inst and type(s.kills) == "table" and s.kills or {}) do
+                if type(k) == "table" and k.name and byEnc[k.enc] then map[k.name] = byEnc[k.enc] end
+            end
+        end
+        bossNames[inst] = map
+    end
+    return map[name]
+end
+
+-- The kills of a group whose recorders all had an Amisia that sent none (before F-419): every boss an award of raid came from, by whichever copy
+-- names it as one, at the time of its first award.
+local function killsFromAwards(raid, copies)
+    for _, c in ipairs(copies) do if not c.noKills then return end end
+    local here, first = {}, {}
+    for _, a in ipairs(raid.awards) do here[a.id] = true end
+    for _, c in ipairs(copies) do
+        for _, a in ipairs(c.awards) do
+            local boss = here[a.id] and GR.Boss(a.src, raid.instanceID)
+            if boss and (not first[boss] or a.t < first[boss].t) then first[boss] = { name = a.src, t = a.t, start = a.t, ok = true, guess = true } end
+        end
+    end
+    for _, boss in ipairs(ns.SortedKeys(first)) do raid.kills[#raid.kills + 1] = first[boss] end
 end
 
 local function byTime(a, b)
@@ -724,11 +820,12 @@ local function view()
         nights[k] = nights[k] or {}
         table.insert(nights[k], s)
     end
-    -- only what is shared too, so that every officer counts the same groups: a finished raid of this guild with an award
+    -- only what is shared too, so that every officer counts the same groups: a finished raid of this guild. One without an award is no group by
+    -- itself (below), but what others recorded of it belongs to it.
     for _, s in ipairs(sessions) do
-        if s ~= ns.Active() and #(s.awards or {}) > 0 and not ns.OtherGuildRaid(s) and ofGuild(s) then add(s) end
+        if s ~= ns.Active() and next(s.members or {}) ~= nil and not ns.OtherGuildRaid(s) and ofGuild(s) then add(s) end
     end
-    for id, r in pairs(g.list) do if #r.a > 0 or #r.g > 0 then add(asRaid(id, r)) end end
+    for id, r in pairs(g.list) do if (#r.a > 0 or #r.g > 0) and enough(r, playersOf(r)) then add(asRaid(id, r)) end end
     local out = { gen = gen, n = #sessions, db = AmisiaDB.guildRaids, active = ns.Active(), raids = {}, no = {}, more = {}, byId = {} }
     for _, list in pairs(nights) do
         -- the same order on every client that holds the same recordings
@@ -807,8 +904,11 @@ local function view()
                 for i = 2, #copies do
                     for n, m in pairs(copies[i].members) do raid.members[n] = raid.members[n] or m end
                 end
+                local all = {}
+                for i, c in ipairs(copies) do all[i] = { id = c.id, noKills = c.noKills, awards = c.awards } end
                 raid.awards, raid.kills = union(copies), kills(copies)
                 table.sort(raid.awards, byTime)
+                killsFromAwards(raid, all)
                 for _, a in ipairs(raid.awards) do
                     if a.fill then raid.filled, raid.filledBy = (raid.filled or 0) + 1, a.fill end
                 end
@@ -909,7 +1009,7 @@ end)
 
 table.insert(ns.SYNC_SETTINGS.items, { key = "sync.guildRaids", type = "toggle", default = true,
     label = L["Vergaben mit den Offizieren der Gilde teilen"],
-    tip = L["Jeder in der Gilde mit Amisia schickt den Offizieren nach dem Raid, wer was bekommen hat; so fehlt keine Gruppe. Nur Offiziere sehen es, auf den Seiten Vergaben, Loot-Tabelle und Statistik. Raids anderer zählen nicht für Plus-Eins und Punkte."] })
+    tip = L["Jeder in der Gilde mit Amisia schickt den Offizieren nach dem Raid, wer was bekommen hat; so fehlt keine Gruppe. Raids mit weniger als 5 aus der Gilde bleiben bei dir. Nur Offiziere sehen es, auf den Seiten Vergaben, Loot-Tabelle und Statistik. Raids anderer zählen nicht für Plus-Eins und Punkte."] })
 ns.RegisterSettings(ns.SYNC_SETTINGS)
 
 GR._test = { want = function() return want end, offers = function() return offers end, markOf = markOf, sameMark = sameMark, build = build, check = check, digest = digest, look = function(fn) lookOver(fn or announce) end }

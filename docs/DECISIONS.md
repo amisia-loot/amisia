@@ -8523,3 +8523,15 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Wer nur einen Teil kaufen wollte, musste es von Hand tun, und wer nur am Auktionshaus stand, sah nichts von seiner Einkaufsliste.
 **Folge:** Gekauft wird jetzt auch ohne gestartete Tour mit dem Knopf, weiter nur auf Klick (ändert "einer gestarteten Tour" in D-312). Bisher nur gegen den nachgebauten Client geprüft.
 **Durchgesetzt durch:** `tests/test_ah_amount.lua`, `tests/test_ah_buy.lua`.
+
+## D-319 Teilnahme zählt je Raid-ID, nicht je Abend; ein Raid der Gilde braucht 5 Gildenmitglieder
+
+**Datum:** 2026-12-30
+**Entscheidung:** (F-421; Nutzer mit einem Bild der Statistik, in dem er bei 90 % (9/10) stand: "Ich war bei 100% von allen Raids dabei", "bei allen Raidern, dass es alles genau stimmt"; zu den Aufnahmen der Raider: "nur übermittelt, wenn mindestens 5 Guild-Mitglieder oder so da mit drin sind. Nicht, dass irgendwie ein Raider random gegangen ist und das dann auch aufgezeichnet wird") Ändert D-317 ("ein Abend ist ein Raid für die Teilnahme") und D-315.
+- **Eine ID, ein Raid:** Alle Gruppen und Abende einer Instanz zwischen zwei wöchentlichen Resets zählen für Teilnahme, Serie und "Items pro Raid" als ein Raid. Wer in einer Gruppe war, ist in der ID und kann beim zweiten Abend der anderen gar nicht mit.
+- **Kürzere IDs:** Tötet dieselbe Gruppe in der Woche einen Boss noch einmal, beginnt ein neuer Raid. Das gilt nur für aufgezeichnete Kills, nicht für aus Vergaben erschlossene. Nennt der Client keinen Reset, zählt wie bisher der Abend.
+- **5 aus der Gilde:** Ein Raid wird nur angeboten, angenommen, gezeigt und gezählt, wenn mindestens 5 seiner Spieler im Gildenroster stehen. Das gilt für Raider und Offiziere, und auch beim Empfänger, weil ältere Versionen alles schicken. Ein Ja bleibt gemerkt (`ours`), damit ein Raid nicht verschwindet, wenn Spieler die Gilde verlassen. Die eigene Aufnahme eines Zufallsraids bleibt auf der Seite Vergaben, zählt aber nicht in Statistik und Loot-Tabelle.
+- **Bosse ohne Kills:** Aufnahmen aus Versionen vor F-419 nennen keine Kills. Für sie zählt jeder Boss, von dem eine Vergabe stammt.
+**Grund:** Eine Gruppe beendete ihren Raid vom 21.12. am 22.12.; seit D-317 fehlte dieser Abend allen anderen. Und ein Raider reichte jeden Raid ein, auch ohne die Gilde: geprüft wurde nur seine eigene Gilde.
+**Folge:** Wer nur an einem von zwei Abenden einer ID da war, steht auf "da". Zwei verschiedene Gruppen, die in derselben Woche zwei verschiedene kurze IDs machen, zählen als ein Raid. Ein Boss ohne eine einzige Vergabe fehlt bei alten fremden Aufnahmen.
+**Durchgesetzt durch:** `tests/test_stats_lockouts.lua`, `tests/test_guild_raids_random.lua`.

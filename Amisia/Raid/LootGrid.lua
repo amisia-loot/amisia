@@ -74,7 +74,7 @@ end
 local function raids()
     local out, officer = {}, ns.IsOfficerView()
     for _, s in ipairs(ns.Sessions()) do
-        if type(s) == "table" and not ns.OtherGuildRaid(s) then
+        if type(s) == "table" and not ns.OtherGuildRaid(s) and ns.GuildRaids.Counts(s) then
             out[#out + 1] = { s = s, raid = s }
             local more = officer and ns.GuildRaids.More(s)
             if more then out[#out + 1] = { s = more, raid = s } end

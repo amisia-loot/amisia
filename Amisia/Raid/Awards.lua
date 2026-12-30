@@ -523,7 +523,7 @@ local function newestSession()
 end
 
 -- Start of the ID week: a week before the next weekly reset, or nil when the client cannot say.
-local function weekStart()
+function ns.WeekStart()
     local api = C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset
     if type(api) ~= "function" then return nil end
     local left = api()
@@ -535,7 +535,7 @@ end
 local function plusSessions(scope)
     scope = scope or ns.Get("rolls.plusScope")
     if scope == "week" then
-        local from = weekStart()
+        local from = ns.WeekStart()
         if from then
             local out = {}
             for _, s in ipairs(ns.Sessions()) do

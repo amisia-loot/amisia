@@ -143,16 +143,26 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du das Fenster dort mit dem X schließt, dann bleibt es bis zum nächsten Öffnen des Auktionshauses weg.
 - Notiz: DECISIONS D-318 (ergänzt D-312). Mehr als fehlt, lässt sich nicht einstellen. Bisher nur gegen den nachgebauten Client geprüft.
 
+### F-421 Statistik: eine Raid-ID zählt als ein Raid, Zufallsraids bleiben draußen
+- Version: 2.182.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn du als Offizier die Seite Statistik mit "Alle Raids" öffnest, dann steht Vulo Vultrox bei der Teilnahme auf 100 % (9/9) und bei der Serie auf 9, und oben steht "9 Raids · 12 mit allen Gruppen".
+- Prüfung: Wenn eine Gruppe ihren Raid an einem zweiten Abend vor dem ID-Reset fortsetzt, dann sinkt die Teilnahme der anderen Gruppe dadurch nicht.
+- Prüfung: Wenn du bei Spielern der anderen Gruppe auf "Bosse" schaust, dann zählen auch die Bosse ihrer Raids vom 14.12. und 21.12. mit.
+- Prüfung: Wenn ein Raider mit Amisia in einen Zufallsraid mit weniger als 5 aus der Gilde geht, dann taucht dieser Raid danach bei den Offizieren weder unter Vergaben noch in der Statistik auf.
+- Notiz: DECISIONS D-319, ändert D-317. Nachgerechnet am Spielstand vom 2026-12-30: 9 Raids, 47 Spieler, Teilnahme und Serie stimmen mit einer unabhängigen Rechnung aus den Rohdaten überein. Im Spiel noch nicht geprüft.
+
 ### F-419 Statistik: die Raids aller Gruppen zählen, mehrere Raids eines Abends heißen Raid 1, 2, 3
 - Version: 2.182.0
 - Status: gebaut
 - Braucht: Gilde
-- Prüfung: Wenn an einem Abend zwei Zehnergruppen raiden und du als Offizier die Seite Statistik öffnest, dann stehen dort auch die Spieler der anderen Gruppe mit Items, MS, OS und SR, und oben steht zum Beispiel "1 Abend, 2 Raids".
+- Prüfung: Wenn an einem Abend zwei Zehnergruppen raiden und du als Offizier die Seite Statistik öffnest, dann stehen dort auch die Spieler der anderen Gruppe mit Items, MS, OS und SR, und oben steht zum Beispiel "1 Raid · 2 mit allen Gruppen".
 - Prüfung: Wenn ein Spieler nur in einer der beiden Gruppen war, dann steht seine Teilnahme für den Abend bei 100 %, nicht bei 50 %.
 - Prüfung: Wenn du auf der Seite Vergaben den Raid wählst, dann heißen die Raids eines Abends "Raid 1", "Raid 2", nicht mehr "Gruppe 1", "Gruppe 2".
 - Prüfung: Wenn der Offizier einer Gruppe vor dem Ende geht und ein Raider mit Amisia bleibt, dann stehen die Vergaben danach trotzdem beim Raid, und der Tooltip rechts nennt den Raider, von dem sie stammen.
 - Prüfung: Wenn du einen Spieler der anderen Gruppe würfeln lässt, dann ist sein Plus-Eins nicht höher als vorher: fremde Raids zählen dafür weiter nicht.
-- Notiz: DECISIONS D-317, ändert D-260 und D-315. Bosskills fremder Raids zählen erst für Raids, die mit dieser Version aufgenommen und geteilt wurden. Ein Raider sieht weiter nur, was er selbst aufgenommen hat.
+- Notiz: DECISIONS D-317, ändert D-260 und D-315. Bosskills fremder Raids reisen erst mit dieser Version mit, bei älteren gelten die Bosse der Vergaben (F-421). Ein Raider sieht weiter nur, was er selbst aufgenommen hat.
 
 ### F-418 Levelfenster: Umschalt-Klick auf ein Material sucht und kauft es im Auktionshaus
 - Version: 2.182.0

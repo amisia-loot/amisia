@@ -7,6 +7,7 @@ BUS.setGuild({ { name = VULO, rank = 1 }, { name = KIM, rank = 2 }, { name = ROL
 for _, n in ipairs(CLIENTS) do C(n, [[STUB.rankFlags = { [1] = { [22] = true }, [2] = { [22] = true } }
     STUB.instance = { name = "Durotar", type = "none", id = 0 }; STUB.combat = false
     if NS.CRAFTERS_LIMITS then NS.CRAFTERS_LIMITS.helloMin = 1e9 end
+    NS.GuildRaids.LIMITS.guildMin = 0   -- the made-up groups do not stand in the roster (D-319: test_guild_raids_random.lua)
     STUB.fire("GUILD_ROSTER_UPDATE"); return true]]) end
 C(ROLF, "STUB.officer = false")
 local T0 = C(VULO, "NS.ServerTime()") - 86400
@@ -77,4 +78,4 @@ assert(C(VULO, [[local T = NS.GuildRaids._test; local r = T.build(NS.Sessions()[
 -- 6. the page says both numbers
 C(VULO, "NS.ShowStats()")
 local info = C(VULO, "return NS.PageFrame('stats').info:GetText()")
-assert(info == "1 Abend, 2 Raids", tostring(info))
+assert(info == "1 Raid · 2 mit allen Gruppen", tostring(info))

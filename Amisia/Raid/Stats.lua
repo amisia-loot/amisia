@@ -1,7 +1,8 @@
 -- Loot statistics: per player from the saved raids and awards, every character counted together (Alts.lua: an alt counts for
 -- its main). Items won, attendance (bench counts as there), last item, bosses, streak, items per week; the hall of fame picks the
 -- best of each. Only numbers the recordings hold. For an officer the raids of the guild's other groups count too (F-419, D-317):
--- the read-only copies of Raid/RaidShare.lua. One evening in one instance is one raid for attendance, however many groups went.
+-- the read-only copies of Raid/RaidShare.lua. One lockout week of an instance is one raid for attendance, however many groups and evenings
+-- it took (D-319); a random run without the guild counts nowhere.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -26,15 +27,20 @@ end
 -- Every raid that counts, oldest first: the own ones, what others recorded of an own raid and this client did not, and the raids of
 -- the guild's other groups (both {} or nil for anyone but an officer).
 local function sessions()
-    local out, GR = {}, ns.GuildRaids
+    local out, GR, act = {}, ns.GuildRaids, ns.Active and ns.Active()
     for _, s in ipairs(ns.Sessions()) do
-        if type(s) == "table" then
+        if type(s) == "table" and (not GR or GR.Counts(s)) then
             out[#out + 1] = s
             local more = GR and GR.More(s)
             if more then out[#out + 1] = more end
         end
     end
-    for _, s in ipairs(GR and GR.Raids() or {}) do out[#out + 1] = s end
+    for _, s in ipairs(GR and GR.Raids() or {}) do
+        -- the running raid, which another officer has left already, stands above
+        if not (act and act.date == s.date and tonumber(act.instanceID) == tonumber(s.instanceID) and GR.SameGroup(act.members or {}, s.members)) then
+            out[#out + 1] = s
+        end
+    end
     for i, s in ipairs(out) do out[i] = { s, i } end
     table.sort(out, function(a, b)
         local x, y = a[1].start or 0, b[1].start or 0
@@ -42,6 +48,61 @@ local function sessions()
         return a[2] < b[2]
     end)
     for i, e in ipairs(out) do out[i] = e[1] end
+    return out
+end
+
+-- Whether a group of raids a stands in raids b too and killed a boss in both: a lockout holds each boss once, so b is a new one (an instance
+-- that resets more often than the week).
+local function killedAgain(a, b)
+    local GR = ns.GuildRaids
+    if not GR then return false end
+    local function bosses(s)
+        local out = {}
+        for _, k in ipairs(type(s.kills) == "table" and s.kills or {}) do
+            if type(k) == "table" and k.ok and not k.wait and not k.guess and k.name then out[GR.Boss(k.name, s.instanceID) or k.name] = true end
+        end
+        return out
+    end
+    for _, x in ipairs(a) do
+        local killed = bosses(x)
+        for _, y in ipairs(next(killed) and b or {}) do
+            for name in pairs(bosses(y)) do
+                if killed[name] and GR.SameGroup(x.members or {}, y.members or {}) then return true end
+            end
+        end
+    end
+    return false
+end
+
+-- The recordings (oldest first) as the raids that count for attendance: { { recordings, start, m = {} }, ... }. One evening in one instance is one;
+-- a later evening of the same lockout week belongs to it (a group that goes on, or another group's evening; D-319). Without a known weekly reset an
+-- evening stands alone, and so does a raid without a date.
+local function lockouts(all)
+    local evenings, byNight = {}, {}
+    for _, s in ipairs(all) do
+        local place = tostring(tonumber(s.instanceID) or s.zone or "?")
+        local key = type(s.date) == "string" and (s.date .. ":" .. place) or s
+        local n = byNight[key]
+        if not n then
+            n = { start = s.start or 0, m = {}, place = key ~= s and place or nil }
+            byNight[key] = n
+            evenings[#evenings + 1] = n
+        end
+        n[#n + 1] = s
+    end
+    local reset = ns.WeekStart()
+    if not reset then return evenings end
+    local out, last = {}, {}
+    for _, n in ipairs(evenings) do
+        local key = n.place and ("%d:%s"):format(math.floor((n.start - reset) / WEEK), n.place)
+        local before = key and last[key]
+        if before and not killedAgain(before, n) then
+            for _, s in ipairs(n) do before[#before + 1] = s end
+        else
+            out[#out + 1] = n
+            if key then last[key] = n end
+        end
+    end
     return out
 end
 
@@ -84,7 +145,7 @@ function ns.StatsBuild(opts)
     local known = {}
     local function findPlayer(name)
         name = ns.FullName(ns.Plain(name))
-        if not name then return nil end
+        if not name or ns.NoName(name) then return nil end
         local key = tostring(ns.MainOf(name) or name):lower()
         local p = byKey[key]
         if not p then
@@ -139,46 +200,35 @@ function ns.StatsBuild(opts)
         if not p.class or ns.SameName(name, p.name) then p.class = class end
     end
 
-    -- The evenings: one evening in one instance is one raid for attendance, whichever of its groups a player was in. A raid without
-    -- a date stands alone.
-    local nights, nightOf = {}, {}
-    for _, s in ipairs(all) do
-        local key = type(s.date) == "string" and (s.date .. ":" .. tostring(tonumber(s.instanceID) or s.zone or "?")) or s
-        local n = nightOf[key]
-        if not n then
-            n = { start = s.start or 0, m = {}, chars = {} }
-            nightOf[key] = n
-            nights[#nights + 1] = n
-        end
-        local m = n.m
-        for name, mem in pairs(type(s.members) == "table" and s.members or {}) do
-            local p, full = playerOf(name)
-            if p then
-                noteClass(p, full, mem.class)
-                local was = m[p]
-                if was == "here" then
-                elseif mem.late and (was == nil or was == "late") then
-                    m[p] = "late"
-                else
-                    m[p] = "here"
-                end
-                local c = charOf(p, full)
-                if n.start >= from and not n.chars[c] then
-                    n.chars[c] = true
-                    c.raids = c.raids + 1
+    -- One raid for attendance is one lockout of an instance, whichever of its groups and evenings a player was in
+    local nights = lockouts(all)
+    for _, n in ipairs(nights) do
+        local m, chars = n.m, {}
+        for _, s in ipairs(n) do
+            for name, mem in pairs(type(s.members) == "table" and s.members or {}) do
+                local p, full = playerOf(name)
+                if p then
+                    noteClass(p, full, mem.class)
+                    -- what others recorded of an own raid (s.of) does not say who was late
+                    if m[p] ~= "here" and not (s.of and m[p] == "late") then m[p] = mem.late and m[p] ~= "bench" and "late" or "here" end
+                    local c = charOf(p, full)
+                    if n.start >= from and not chars[c] then
+                        chars[c] = true
+                        c.raids = c.raids + 1
+                    end
                 end
             end
-        end
-        for name, e in pairs(type(s.bench) == "table" and s.bench or {}) do
-            local p, full = playerOf(name)
-            if p then
-                noteClass(p, full, type(e) == "table" and e.class or nil)
-                if not m[p] then m[p] = "bench" end
+            for name, e in pairs(type(s.bench) == "table" and s.bench or {}) do
+                local p, full = playerOf(name)
+                if p then
+                    noteClass(p, full, type(e) == "table" and e.class or nil)
+                    if not m[p] then m[p] = "bench" end
+                end
             end
         end
     end
 
-    -- raids: the evenings in the range; runs: the raids in them, each group counted
+    -- raids: the lockouts in the range; runs: the recorded raids in them, each group and evening counted
     local res = { from = from, phase = phase, awards = {}, raids = 0, runs = 0 }
     for _, n in ipairs(nights) do
         for p in pairs(n.m) do

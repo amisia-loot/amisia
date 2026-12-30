@@ -236,6 +236,11 @@ function ns.ServerTime()
     return math.floor(t or time())
 end
 
+-- Whether a name is the client's stand-in for a player whose data had not arrived ("Unknown"; another client's may be in another language).
+function ns.NoName(name)
+    return name == "Unknown" or name == "Unbekannt" or name == rawget(_G, "UNKNOWNOBJECT") or name == rawget(_G, "UNKNOWN") -- l10n-ok: the client's words
+end
+
 -- A text for a search: lower case, German capitals folded too (lower() leaves Ä, Ö, Ü bytes as they are). nil and other values give "".
 local FOLD = { ["Ä"] = "ä", ["Ö"] = "ö", ["Ü"] = "ü" } -- l10n-ok: case folding, not text
 function ns.Fold(s)
