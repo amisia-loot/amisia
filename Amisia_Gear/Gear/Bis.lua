@@ -791,16 +791,19 @@ function ns.BisOwnHit()
     return melee and melee + mod, spell and spell + smod, mod, smod
 end
 
+-- The same with the hit from talents where the client's modifier does not count it (as Gear/Model.lua): melee, spell.
+function ns.BisHitNow(o)
+    local melee, spell, mod, smod = ns.BisOwnHit()
+    local t = ns.OwnTalents and o.class and o.spec and Gear.Available() and ns.OwnTalents.Own(o.class, o.spec, o.level) or {}
+    return melee and melee - mod + math.max(mod, t.hit or 0), spell and spell - smod + math.max(smod, t.shit or 0)
+end
+
 local capCache, capKeyOf
 -- The hit still useful per row (bis.hitCap): the cap minus the own hit without the item worn in that row, { [row] = { HIT = %, SHIT = % } }; nil when off or unknown (hit then counts without a cap).
 function ns.BisHitCaps(o)
     if not ns.Get("bis.hitCap") then return nil end   -- l10n-ok: setting key
-    local melee, spell, mod, smod = ns.BisOwnHit()
+    local melee, spell = ns.BisHitNow(o)
     if not melee and not spell then return nil end
-    -- hit from talents, where the client's modifier does not count it (as Gear/Model.lua)
-    local t = ns.OwnTalents and o.class and o.spec and Gear.Available() and ns.OwnTalents.Own(o.class, o.spec, o.level) or {}
-    melee = melee and melee - mod + math.max(mod, t.hit or 0)
-    spell = spell and spell - smod + math.max(smod, t.shit or 0)
     local w = worn()
     local hitCap, spellCap = ns.BisHitCap(o)
     local key = table.concat({ tostring(w), tostring(o.level), tostring(melee), tostring(spell), tostring(hitCap),

@@ -388,6 +388,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du bei Umbrinoth mit der Maus auf "Weltenbrechergürtel" zeigst, dann stehen seine Werte da, und der Planer bietet ihn als Gürtel an.
 - Notiz: DECISIONS D-297. Werte der vier neuen Teile und der beiden Questwaffen seit dem Scan vom 2026-12-28 (ab 2.175.2).
 
+### F-422 SR-Fenster: die besten Upgrades für dich
+- Version: 2.182.0
+- Status: gebaut
+- Prüfung: Wenn im SR-Fenster eine Runde mit 2 SRs läuft und du neben der Klasse auf "Beste Upgrades" klickst, dann stehen oben mit "1." und "2." die beiden Items des Raids, die deiner Spezialisierung am meisten bringen, darunter etwas dunkler die weiteren Upgrades.
+- Prüfung: Wenn du mit der Maus auf eine Zeile gehst, dann nennt der Tooltip den Gewinn, das eigene Item, das es ersetzt, und ob es in der BiS-Liste von WoWSims steht.
+- Prüfung: Wenn du ein besseres Item in den Taschen oder auf der Bank hast als angelegt, dann wird mit diesem verglichen.
+- Prüfung: Wenn du in der Liste "Reservieren" klickst, dann bleibt die Zeile an ihrem Platz und zeigt "Zurücknehmen".
+- Prüfung: Wenn du das Fenster mit dieser Ansicht schließt und nach `/reload` wieder öffnest, dann zeigt es sie gleich wieder.
+- Notiz: DECISIONS D-320. Braucht das Modul Ausrüstung. Neue Datei: WoW einmal ganz neu starten. Mit dem Spielstand vom 2026-12-30 (Schattenpriester) nachgerechnet, im Spiel noch nicht geprüft.
+
 ### F-389 SR-Fenster: eigene Klasse mit einem Klick
 - Version: 2.175.0
 - Status: gebaut

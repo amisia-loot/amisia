@@ -8535,3 +8535,16 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Eine Gruppe beendete ihren Raid vom 21.12. am 22.12.; seit D-317 fehlte dieser Abend allen anderen. Und ein Raider reichte jeden Raid ein, auch ohne die Gilde: geprüft wurde nur seine eigene Gilde.
 **Folge:** Wer nur an einem von zwei Abenden einer ID da war, steht auf "da". Zwei verschiedene Gruppen, die in derselben Woche zwei verschiedene kurze IDs machen, zählen als ein Raid. Ein Boss ohne eine einzige Vergabe fehlt bei alten fremden Aufnahmen.
 **Durchgesetzt durch:** `tests/test_stats_lockouts.lua`, `tests/test_guild_raids_random.lua`.
+
+## D-320 Beste Upgrades im SR-Fenster: Gewichte und BiS-Listen von WoWSims, gerechnet gegen alles, was man besitzt
+
+**Datum:** 2026-12-30
+**Entscheidung:** (F-422; Nutzer: "dass es berechnet wird, welche 2 Items am besten, die sollen ganz nach oben mir angezeigt werden, auch als Filter neben Klasse", "nach dem Spec und den Items, die man im Inventar und angelegt hat ... nach den Listen von Wow-Sims für jeden jeweiligen Spec") Ergänzt D-233 und D-296.
+- **Punkte je Wert:** die Vorlage der Simulation für die Spezialisierung (`SIM`; Raid-Ausrüstung vor Pre-BiS, mit angelegter Zweihandwaffe deren eigene Vorlage), auch wenn im Planer eine andere Wertung gewählt ist. Magier, Hexenmeister und einige Heiler haben dort keine Vorlage: für sie gelten Amisias Gewichte für Raids, die BiS-Listen aber trotzdem.
+- **Liste und Gewinn:** Im selben Platz geht ein Item der BiS-Sets (`SETS`, ohne Pre-BiS) vor, und wer es hat, bekommt für den Platz nichts anderes vorgeschlagen. Zwischen den Plätzen entscheidet der Gewinn, sonst stünde ein BiS-Gürtel mit 3 Punkten vor einer Waffe mit 60.
+- **Ganze Ausrüstung statt Slot:** Verglichen wird mit dem Besten aus Angelegtem, Taschen und Bank, mit Ringpaaren, Zweihand gegen beide Hände, Setboni und der Treffergrenze eines Raidbosses.
+- **Das zweite Item:** Ein reserviertes Item droppt nur manchmal. Ein zweites für denselben Platz zählt darum noch zu drei Vierteln (`DROPS` = 0,25, eine runde Schätzung), nicht voll und nicht gar nicht.
+- **Nur ein Vorschlag:** Amisia reserviert nichts von selbst und sendet nichts davon. Hard-Reserves und Rezepte fehlen in der Liste.
+**Grund:** Die Punkte sind über alle Plätze vergleichbar; die Prozente des Planers sind es bei eigenen Gewichten nicht, sie messen nur den einen Platz.
+**Folge:** Die Zahlen können von denen im Tooltip abweichen, wenn dort eine andere Wertung gewählt ist. Effekte ohne gemessenen Wert zählen nicht; steht ein solches Item in der BiS-Liste, kommt es am Ende mit "Wert unbekannt".
+**Durchgesetzt durch:** `tests/test_sr_best.lua`.

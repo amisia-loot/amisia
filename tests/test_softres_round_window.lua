@@ -39,10 +39,10 @@ assert(F.close:IsShown() and F.finish:IsShown() and not F.reopen:IsShown() and n
 
 -- the left list: own SRs, all SRs, the raid's name, its bosses
 local cats = F.cats.items
-assert(cats[1].kind == "mine" and cats[2].kind == "all" and cats[3].kind == "head", "views first")
-assert(cats[4].kind == "boss" and cats[4].label == "Chillhowl", "then the bosses")
+assert(cats[1].kind == "mine" and cats[2].kind == "all" and cats[3].kind == "best" and cats[4].kind == "head", "views first")
+assert(cats[5].kind == "boss" and cats[5].label == "Chillhowl", "then the bosses")
 -- a boss with loot: its items with "Reservieren"
-F.cats.rows[4]:Click()
+F.cats.rows[5]:Click()
 assert(#F.items.items > 0, "Chillhowl's loot")
 local row = F.items.rows[1]
 assert(row.act.label:GetText() == "Reservieren", row.act.label:GetText())
@@ -207,7 +207,7 @@ s.go:Click()
 assert(AmisiaDB.softres.hard[hrItem] ~= nil and NS.HardReserveText(hrItem) == "HR", "a hard reserve of the round")
 local ok, why = R.Request("+", hrItem)
 assert(ok == false and why == R.RESULT.HARD, "nobody reserves it, not even the host")
-F.cats.rows[4]:Click()
+F.cats.rows[5]:Click()
 for i, e in ipairs(F.items.items) do
     if e.id == hrItem then
         local row = F.items.rows[i]
@@ -318,7 +318,7 @@ F.search:SetText("")
 F.search:GetScript("OnEnterPressed")(F.search)
 F.cats.rows[1]:Click()
 assert(not F.filter:IsShown(), "no filter over the own SRs")
-F.cats.rows[4]:Click()
+F.cats.rows[5]:Click()
 assert(F.filter:IsShown() and F.filter:GetText() == "Klasse: alle", F.filter:GetText())
 local loot = R.Loot("barrow")
 local function count(class) local n = 0 for _, id in ipairs(loot.bosses[1].items) do if R.ForClass(id, class) then n = n + 1 end end return n end
@@ -349,7 +349,7 @@ menu[2][2]()
 local lighter = 0
 for _, id in ipairs(loot.bosses[1].items) do if R.ForClass(id, OWN) and R.IsLighter(id, OWN) then lighter = lighter + 1 end end
 assert(lighter > 0 and #F.items.items == total and has(F.filter:GetText(), "Klasse: "), "nothing is hidden: " .. #F.items.items)
-assert(F.cats.items[4].count == count(OWN) - lighter, "the boss counts what is for the class, without lighter armour")
+assert(F.cats.items[5].count == count(OWN) - lighter, "the boss counts what is for the class, without lighter armour")
 -- F-389: first what is for the class, then its lighter armour, then the rest; the last two dimmed, all of it to reserve
 F.items:Fit(40)
 local dims, steps = NS.Theme.SRROUND.DIM, {}
@@ -380,7 +380,7 @@ F.search:SetText("|cffa335ee|Hitem:900001::::::::60:::::|h[Kette des Frostes]|h|
 F.search:GetScript("OnEnterPressed")(F.search)
 assert(#F.items.items == 1, "a linked item shows whatever the class")
 menu[1][2]()
-F.cats.rows[5]:Click()
+F.cats.rows[6]:Click()
 assert(#F.items.items == #loot.bosses[1].items, "all again")
 
 ---------------------------------------------------------------------------

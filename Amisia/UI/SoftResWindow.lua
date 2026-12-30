@@ -20,7 +20,7 @@ R.Window = RW
 local F, startF
 local place, buildGrip
 local xF, xAdd -- the window "Eigene Items" and its add (further down)
-local chosen = { kind = "mine" } -- the shown view: { kind = mine/all/search/boss/trash/extra/recipe, i = index }
+local chosen = { kind = "mine" } -- the shown view: { kind = mine/all/best/search/boss/trash/extra/recipe, i = index }
 local search = ""
 local onlyClass                 -- the class filter (F-386); nil: every class. The own class is kept (settings.srOwnClass), another until /reload
 local unfolded = {}             -- the set tokens whose pieces show (F-387), kept until /reload
@@ -101,7 +101,45 @@ local function ownClass()
     return ns.Plain(own)
 end
 
+-- F-422: the view "Beste Upgrades" (ns.RaidBest of the module Ausrüstung): the round's items that bring the own character the most, on top
+-- as many as it has SRs. Kept (settings.srBest) as the view the window opens with.
+local beforeBest = { kind = "mine" }
+local function keepBest(on)
+    AmisiaDB.settings = AmisiaDB.settings or {}
+    AmisiaDB.settings.srBest = on or nil
+end
+local function setBest(on)
+    if on then
+        if chosen.kind ~= "raiders" and chosen.kind ~= "best" then beforeBest = chosen end
+        chosen = { kind = "best" }
+    else
+        chosen = beforeBest
+    end
+    keepBest(on)
+    RW.Refresh()
+end
+
+-- The answer of ns.RaidBest.Rank for the round's loot without recipes and hard reserves; nil without the module or a spec.
+local function bestOf(v)
+    if not ns.RaidBest then return nil end
+    local loot, rows = R.Loot(v.key), {}
+    local function add(ids, boss)
+        for _, id in ipairs(ids or {}) do
+            if not (v.hard and v.hard[id]) then rows[#rows + 1] = { id = id, boss = boss } end
+        end
+    end
+    for _, b in ipairs(loot.bosses) do add(b.items, b.name) end
+    add(loot.trash, L["Trash##SR"])
+    add(v.extra, L["Eigene Items"])
+    return ns.RaidBest.Rank(rows, v.max or 1)
+end
+
 local function setClass(class)
+    -- "Beste Upgrades" is for the own spec alone: a class shows in the list before it ("Meine SRs" has no filter: the first boss)
+    if chosen.kind == "best" then
+        chosen = beforeBest.kind ~= "mine" and beforeBest or { kind = "boss", i = 1 }
+        keepBest(false)
+    end
     onlyClass = class
     AmisiaDB.settings = AmisiaDB.settings or {}
     AmisiaDB.settings.srOwnClass = class ~= nil and class == ownClass() or nil
@@ -131,6 +169,7 @@ local function categories(v)
         for _, names in pairs(v.items or {}) do n = n + #names end
         out[#out + 1] = { kind = "all", label = L["Alle SRs"], count = n }
     end
+    if ns.RaidBest then out[#out + 1] = { kind = "best", label = L["Beste Upgrades"] } end
     if search ~= "" then out[#out + 1] = { kind = "search", label = L["Suche"] } end
     out[#out + 1] = { kind = "head", label = R.RaidName(v.key) }
     local loot = R.Loot(v.key)
@@ -218,6 +257,8 @@ local function buildCat(r)
     r:SetScript("OnClick", function(self)
         local e = self.item
         if not e or e.kind == "head" then return end
+        if e.kind == "best" then return setBest(true) end
+        keepBest(false)
         chosen = { kind = e.kind, i = e.i }
         RW.Refresh()
     end)
@@ -280,6 +321,21 @@ local function indent(r, step, plus, right)
     r.who:SetPoint("RIGHT", -(right + 12), 0)
 end
 
+-- Why an item stands in "Beste Upgrades", for its tooltip.
+local function bestLines(x, res)
+    local out = {}
+    if x.rank then out[1] = T.GOLD_TEXT .. L["Empfehlung %d für deine SRs"]:format(x.rank) .. "|r" end
+    if x.gain then
+        out[#out + 1] = GREEN .. ns.RaidBest.GainText(res, x.gain) .. "|r "
+            .. (x.old and L["statt %s"]:format(W.ItemText(x.old)) or L["(Platz ist leer)"])
+    else
+        out[#out + 1] = L["Der Wert des Effekts ist nicht bekannt."]
+    end
+    if x.item ~= x.id then out[#out + 1] = L["Set-Marke für %s"]:format(W.ItemText(x.item)) end
+    if x.bis then out[#out + 1] = L["Steht in der BiS-Liste von WoWSims für %s."]:format(res.spec) end
+    return out
+end
+
 local function buildItem(r)
     r.icon = CreateFrame("Button", nil, r)
     r.icon:SetSize(S.ICON, S.ICON)
@@ -309,6 +365,10 @@ local function buildItem(r)
         if not e or e.raider then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetHyperlink(W.ItemLink(e.id))
+        if e.best then
+            GameTooltip:AddLine(" ")
+            for _, line in ipairs(bestLines(e.best, e.res)) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
+        end
         GameTooltip:Show()
     end
     -- a dimmed row shows in full under the mouse
@@ -376,7 +436,7 @@ local function fillItem(r, e)
     r.icon.tex:SetTexture(itemIcon(e.id))
     local c = T.QUALITY_RGB[R.Quality(e.id) or 1] or T.QUALITY_RGB[1]
     W.SetBorderColor(r.icon.edges, c[1], c[2], c[3], 1)
-    r.name:SetText(W.ItemText(e.id))
+    r.name:SetText((e.best and e.best.rank and T.GOLD_TEXT .. e.best.rank .. ".|r " or "") .. W.ItemText(e.id))
     if e.token then r.fold:SetNormalTexture(e.unfolded and S.MINUS or S.PLUS) end
     if e.piece then
         r.who:SetText(ns.ClassColored(ns.SoftResClassName(e.piece.class), e.piece.class) .. (e.spec ~= "" and (GREY .. " · " .. e.spec .. "|r") or ""))
@@ -397,7 +457,11 @@ local function fillItem(r, e)
     else
         r.who:SetText(#e.names > 0 and whoText(e.names) or (GREY .. L["noch niemand"] .. "|r"))
     end
-    if e.kind and e.kind ~= "" then r.who:SetText(GREY .. e.kind .. " · |r" .. (r.who:GetText() or "")) end
+    if e.best then
+        local x = e.best
+        r.who:SetText((x.gain and GREEN .. ns.RaidBest.GainText(e.res, x.gain) .. "|r" or GREY .. L["Wert unbekannt"] .. "|r")
+            .. (x.bis and T.GOLD_TEXT .. " · BiS|r" or "") .. GREY .. " · " .. x.boss .. " · |r" .. (r.who:GetText() or ""))
+    elseif e.kind and e.kind ~= "" then r.who:SetText(GREY .. e.kind .. " · |r" .. (r.who:GetText() or "")) end
     -- shown as done at once (F-385); only an answer that takes long is worth a word
     if e.waits then r.who:SetText(GREY .. L["wartet ..."] .. "|r " .. (r.who:GetText() or "")) end
     local again = e.dup and e.mineN > 0 and e.left > 0
@@ -517,6 +581,10 @@ local function refresh()
     W.FitChip(F.filter)
     F.filter:SetShown(chosen.kind ~= "raiders" and chosen.kind ~= "mine")
     F.own:SetShown(F.filter:IsShown())
+    F.best:SetShown(ns.RaidBest ~= nil and chosen.kind ~= "raiders")
+    F.best:SetOn(chosen.kind == "best")
+    F.best:ClearAllPoints()
+    if F.filter:IsShown() then F.best:SetPoint("LEFT", F.filter, "RIGHT", T.CHIP_GAP, 0) else F.best:SetPoint("TOPLEFT", S.ITEM_X, S.FILTER_Y) end
     W.SetClassIcon(F.own.tex, onlyClass or ownClass())
     F.own.tex:SetDesaturated(onlyClass == nil)
     F.own.tex:SetAlpha(onlyClass and 1 or 0.6)
@@ -532,12 +600,16 @@ local function refresh()
         F.empty:SetText("")
         return
     end
-    for _, id in ipairs(itemIds(v)) do
+    local res = chosen.kind == "best" and bestOf(v) or nil
+    local best, ids = {}, chosen.kind == "best" and {} or itemIds(v)
+    for i, x in ipairs(res and res.list or {}) do best[x.id], ids[i] = x, x.id end
+    for _, id in ipairs(ids) do
         local mineN = R.MineCount(v, id)
         rows[#rows + 1] = { id = id, names = v.items and v.items[id] or {}, mineN = mineN, waits = v.pending and v.pending[id] ~= nil and GetTime() - v.pending[id].t >= WAITS,
             open = v.open and not v.locked, left = v.left or 0, max = v.max or 0, dup = v.dup, hidden = v.hidden, host = v.host,
             hard = v.hard and v.hard[id] and true or nil, kind = R.KindText(id),
-            fits = (mineN > 0 or chosen.kind == "mine") and 1 or fits(id) }
+            best = best[id], res = res,
+            fits = (mineN > 0 or chosen.kind == "mine") and 1 or best[id] and (best[id].rank and 1 or 2) or fits(id) }
         local pieces = R.Pieces(id)
         if #pieces > 0 then
             local row = rows[#rows]
@@ -558,6 +630,9 @@ local function refresh()
             emptyText = L["Du hast noch nichts reserviert. Links einen Boss wählen."]
         elseif chosen.kind == "all" then
             emptyText = L["Noch hat niemand reserviert."]
+        elseif chosen.kind == "best" then
+            emptyText = not res and L["Für deine Spezialisierung kann Amisia nichts berechnen."]
+                or res.loading and L["Die Werte der Items kommen noch ..."] or L["Kein Upgrade für dich: Was du hast, ist mindestens so gut."]
         elseif chosen.kind == "search" then
             emptyText = L["Nichts gefunden."]
         else
@@ -687,6 +762,18 @@ local function build()
     F.filter = W.FramedLink(F, filterText(), filterMenu)
     F.filter:SetPoint("LEFT", F.own, "RIGHT", T.CHIP_GAP, 0)
     W.Tooltip(F.filter, L["Klasse"], L["Was die Klasse tragen und brauchen kann, steht oben, dazu ihre Set-Marken. Der Rest steht abgedunkelt darunter und bleibt reservierbar. Rezepte und Anderes sind für alle."])
+
+    F.best = W.FramedLink(F, L["Beste Upgrades"], function() setBest(chosen.kind ~= "best") end)
+    W.Tooltip(F.best, L["Beste Upgrades"], function()
+        local v = R.View()
+        local res = v and bestOf(v)
+        local text = L["Die Items dieses Raids, die dir am meisten bringen, verglichen mit dem, was du trägst, in den Taschen und auf der Bank hast. Oben stehen so viele, wie du SRs hast. Reservieren musst du selbst."]
+        if not res then return text end
+        local basis = res.sim and L["Werte: Simulation WoWSims."] or L["Werte: Amisias Gewichtung für Raids, WoWSims hat keine für die Spezialisierung."]
+        if res.sets then basis = basis .. " " .. L["Im selben Platz geht die BiS-Liste von WoWSims vor."] end
+        return text .. "\n\n" .. L["Gerechnet für: %s"]:format(res.who) .. "\n" .. basis
+    end)
+    if ns.RaidBest and AmisiaDB.settings and AmisiaDB.settings.srBest == true then chosen = { kind = "best" } end
 
     F.cats = W.List(F, S.CAT_ROWS, S.CAT_ROW_H, buildCat, fillCat)
     F.cats:SetPoint("TOPLEFT", pad, S.CAT_Y)

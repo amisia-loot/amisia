@@ -25,6 +25,7 @@ Gear\OwnWeights.lua
 Gear\WeightsFrame.lua
 Gear\NoSource.lua
 Gear\Compare.lua
+Gear\RaidBest.lua
 Gear\Catalog.lua
 Gear\Enchants.lua
 Gear\Templates.lua

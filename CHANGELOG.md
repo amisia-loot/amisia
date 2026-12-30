@@ -9,6 +9,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     When one group finished its raid on a second evening, everybody else lost attendance for a raid they could not join. Now every group and evening of an instance in one lockout week is one raid for attendance, streak and items per raid. Bosses of the other groups' older raids count too, read from their awards. A raid is only handed to the officers, shown and counted when at least 5 of its players are in the guild, so a raider's random run no longer turns up. "Unknown" is no longer listed as a player, and a boss two clients name in different languages counts once.
 
+- feat(raid): the SR window shows your best upgrades (F-422)
+
+    A new button beside the class filter lists the raid's items that bring your spec the most, with as many on top as you have SRs. Amisia compares them with what you wear and have in your bags and bank, using the values and BiS lists of the WoWSims simulation. Every row says how much it brings, and its tooltip which of your items it replaces. Reserving stays up to you.
+
 - feat(characters): your auctions on every character (F-401)
 
     Amisia remembers what each character has up at the auction house, for how much and until when: as a number in the overview, in the character's part Mail & auctions, and as a place in the item search and tooltip. The number turns orange when an auction has ended and the mailbox has not been opened since. Amisia never posts, buys or cancels.

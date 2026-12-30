@@ -1954,6 +1954,23 @@ S.WINDOWS = {
         for _, r in ipairs(F.items.rows) do if r:IsShown() and r.item and r.item.token then r.fold:Click() break end end
         return F
     end },
+    -- the best upgrades of the round (F-422), a class with a long name beside the button
+    { key = "srwindow-best", view = "officer", open = function()
+        local R = NS.SRRound
+        STUB.leader = true
+        _G.LOCALIZED_CLASS_NAMES_MALE = { WARLOCK = "Hexenmeister" }
+        if not R.Hosted() then R.Start({ key = "hyjal", max = 2 }) end
+        R.Window.Show()
+        local F = AmisiaSRRoundFrame
+        for _, r in ipairs(F.cats.rows) do if r.item and r.item.kind == "boss" then r:Click() break end end
+        local menu, keep = nil, NS.W.Menu
+        NS.W.Menu = function(_, list) menu = list end
+        F.filter:Click()
+        NS.W.Menu = keep
+        for _, e in ipairs(menu) do if e[1]:find("Hexenmeister", 1, true) then e[2]() end end
+        F.best:Click()
+        return F
+    end },
     -- the bar of a break another one announced (F-361): the longest line
     { key = "breakbar", view = "raider", open = function()
         NS.PullTimer.BreakNow = function() return 3599, 3600, "Fraktur Winterkirsch", NS end
