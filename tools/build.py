@@ -120,7 +120,6 @@ WAGO = os.path.expanduser('~/addons/_wago')
 SNAPSHOTS = '/tmp/amisia-snapshots'
 NODE_DIRS = (os.path.expanduser('~/.local/node/bin'),)
 LUAPARSE_DIRS = (os.path.join(ROOT, 'node_modules'), os.path.expanduser('~/addons/VuloForeverUI/tools/node_modules'))
-TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
 RELEASE_SUBJECT = re.compile(r'^Amisia (\d+\.\d+\.\d+): ')
 REPO_URL = 'https://github.com/amisia-loot/amisia'
 # the release zip: built by every release, uploaded to CurseForge, never committed (.gitignore; D-251)
@@ -1032,7 +1031,7 @@ def release(root, version, summary=None, push=True, copy=True, check=None, day=N
         say(f'{os.path.relpath(zpath, root)}: {n} files')
         subjects = commits_since_release(root)
         update_changelog(root, version, current, day or time.strftime('%Y-%m-%d'))
-        message = f'Amisia {version}: {summary or default_summary(subjects)}\n\n{TRAILER}\n'
+        message = f'Amisia {version}: {summary or default_summary(subjects)}\n'
         git(root, 'add', '--', *touched)
         p = subprocess.run(['git', 'commit', '-q', '-F', '-'], cwd=root, input=message, text=True,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)

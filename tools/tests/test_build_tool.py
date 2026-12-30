@@ -259,7 +259,7 @@ def test_release(repo):
     assert build.toc_version(root) == '1.1.0'
     subject = head(root)
     assert subject == 'Amisia 1.1.0: Core: x is two; Notes for the next steps; Changelog notes'
-    assert head(root, '%B').rstrip().endswith(build.TRAILER)
+    assert 'co-authored-by' not in head(root, '%B').lower()  # the user's rule: no such line (D-31)
     assert sh(root, 'git', 'status', '--porcelain') == '', 'everything committed'
     # the zip in dist/, never committed (D-251); CurseForge's upload reads it from there
     assert build.ZIP_REL == 'dist/Amisia.zip' == curseforge.ZIP_REL

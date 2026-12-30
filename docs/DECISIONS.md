@@ -504,8 +504,9 @@ Reviews, Korrekturen) oder `sonnet-medium` (einfache Aufgaben); nie Fable. Lange
 "alles selbst, keine Sub-Agenten/Helfer/Workflows". Jeder Auftrag nennt D-03.
 **Grund:** Wunsch des Nutzers; verschachtelte Agenten starben mit ihrem Auftraggeber (verlorene
 Arbeit, halbe Worktrees).
-**Folge:** Commits enden mit `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
-**Nicht maschinell geprüft**
+**Folge:** Commits, Pull Requests und Release-Texte tragen keine Zeile über Claude als Mitautor und keinen Hinweis
+auf ein Werkzeug (Nutzer am 2026-12-30: "will ich nie iwo sehen"; vorher endeten Commits mit so einer Zeile).
+**Durchgesetzt durch:** `tools/tests/test_build_tool.py` (der Release-Commit); der Rest nicht maschinell.
 
 ## D-32 Gruppen- und Gildentests erst nach dem Start
 

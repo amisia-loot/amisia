@@ -93,7 +93,6 @@ WORKTREE = os.path.expanduser('~/addons/.amisia-auto')
 SETTLE = 300            # seconds without a change before a build counts as complete
 BUILD = re.compile(r'^_export\.(\d+\.\d+\.\d+\.\d+)\.txt$')
 TALENT_BUILD = re.compile(r'^build="(\d+\.\d+\.\d+\.\d+)"', re.M)
-TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
 FETCHED = os.path.expanduser('~/addons/_cache/wago')   # tools/client_tables.FETCHED, fetch_tables.OUT
 PRODUCT = 'wowf'                                       # fetch_tables.PRODUCT
 DAILY = 24 * 3600                                      # seconds between two looks at wago.tools
@@ -493,7 +492,7 @@ def build_branch(args, newest, on_main, trigger):
             if changed:
                 git('add', '-A', *present(args.worktree, SV_PATHS), cwd=args.worktree)
                 msg = (f'Daten für Client-Build {newest} (automatisch gebaut, Prüfung '
-                       f'{"grün" if rc == 0 else "rot"})\n\n{TRAILER}\n')
+                       f'{"grün" if rc == 0 else "rot"})\n')
                 subprocess.run(['git', 'commit', '-q', '-F', '-'], cwd=args.worktree, input=msg, text=True, check=True)
                 commit = git('rev-parse', '--short', 'HEAD', cwd=args.worktree).strip()
             if rc == 0:
@@ -700,7 +699,7 @@ def data_on_branch(args, head, data_args, branch, title, on_main, prefix):
         tables = data_build(read(os.path.join(args.worktree, TALENT_DATA)))
         rc, out = run([py, 'tools/build.py', 'check'], args.worktree)
         git('add', '-A', *present(args.worktree, SV_PATHS), cwd=args.worktree)
-        msg = f'{title} (automatisch gebaut, Prüfung {"grün" if rc == 0 else "rot"})\n\n{TRAILER}\n'
+        msg = f'{title} (automatisch gebaut, Prüfung {"grün" if rc == 0 else "rot"})\n'
         subprocess.run(['git', 'commit', '-q', '--allow-empty', '-F', '-'], cwd=args.worktree, input=msg, text=True,
                        check=True)
         commit = git('rev-parse', '--short', 'HEAD', cwd=args.worktree).strip()

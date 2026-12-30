@@ -16,7 +16,7 @@
 - Chat announcements go to `RAID_WARNING` when the player is leader or assistant, else `RAID`, else `PARTY`, else nowhere.
 - Export header stays `#AMISIA 1`.
 - Roll ranges: `1-100` = MS, `1-99` = OS, anything else invalid.
-- Commit messages: English, no third-party addon names, end with `Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>`.
+- Commit messages: English, no third-party addon names, no attribution line.
 - Tests run with `python addon/tests/run.py` from the repo root; syntax check with `node addon/tests/syntax.cjs`.
 
 ---
