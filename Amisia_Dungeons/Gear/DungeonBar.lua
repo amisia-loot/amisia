@@ -237,6 +237,7 @@ function entriesOf.bosses(k)
     end
     if marked then
         full[#full + 1] = { text = GOLD .. L["Markierungen löschen"] .. "|r", note = "",
+            keep = true,
             run = function() for _, sk in ipairs(keys) do ns.BossMarks.Clear(sk) end end }
     end
     return full
@@ -295,8 +296,8 @@ function entriesOf.route()
         end
         out[#out + 1] = { text = text, note = note }
     end
-    out[#out + 1] = { text = GOLD .. L["Weiter zum nächsten Stopp"] .. "|r", note = "", run = function() say(ns.Routes.Next()) end }
-    out[#out + 1] = { text = GOLD .. L["Folgen beenden"] .. "|r", note = "", run = function() ns.Routes.StopFollow() end }
+    out[#out + 1] = { text = GOLD .. L["Weiter zum nächsten Stopp"] .. "|r", note = "", keep = true, run = function() say(ns.Routes.Next()) end }
+    out[#out + 1] = { text = GOLD .. L["Folgen beenden"] .. "|r", note = "", keep = true, run = function() ns.Routes.StopFollow() end }
     return out
 end
 
@@ -372,11 +373,16 @@ local function fillList()
         list:Hide()
         return
     end
-    -- more than fit: the last row says so and opens the page (F-212, a long note)
+    -- more than fit: a row says so and opens the page (F-212, a long note); the actions at the end (keep) stay
     if #entries > S.MAX_ROWS then
-        local last = entries[S.MAX_ROWS]
-        entries[S.MAX_ROWS] = { text = GREY .. L["... mehr auf der Seite (Klick)"] .. "|r", wide = true,
-            run = last.run or function() if ns.ShowDungeon then ns.ShowDungeon(key, open == "note" and "note" or nil) end end }
+        local kept = {}
+        while entries[#entries].keep do table.insert(kept, 1, table.remove(entries)) end
+        local at = S.MAX_ROWS - #kept
+        local run = open == "note" and entries[at].run
+            or function() if ns.ShowDungeon then ns.ShowDungeon(key) end end
+        entries[at] = { text = GREY .. L["... mehr auf der Seite (Klick)"] .. "|r", wide = true, run = run }
+        for i, e in ipairs(kept) do entries[at + i] = e end
+        for i = S.MAX_ROWS + 1, #entries do entries[i] = nil end
     end
     local n = math.min(#entries, S.MAX_ROWS)
     for i = 1, n do
@@ -442,7 +448,7 @@ local function clicked(which, button)
         local _, ck = DBar.Clock(key)
         local TW = ns.RunTimer
         if not (ck and TW) then return end
-        if TW.Shown() then TW.Hide() else TW.Show(ck) end
+        if TW.Shown() then TW.Close() else TW.Show(ck) end
         return
     end
     if which == "route" and button == "RightButton" then

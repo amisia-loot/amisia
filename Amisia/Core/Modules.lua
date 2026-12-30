@@ -79,11 +79,20 @@ function ns.SetModuleEnabled(key, on)
     return true
 end
 
--- The state of a module in a word: "an", "aus", "fehlt", "nur WoW Forever"; "an nach /reload" when the AddOn list says otherwise than what runs.
+-- The name of the module that info's module needs and that is switched off (the client then does not load it), else nil.
+local function lacks(info)
+    local m = moduleOf(info.key)
+    local need = m and m.needs and ns.ModuleInfo(m.needs)
+    return need and not need.enabled and ns.ModuleName(m.needs) or nil
+end
+
+-- The state of a module in a word: "an", "aus", "fehlt", "nur WoW Forever"; "an nach /reload" when the AddOn list says otherwise than what runs, "an, braucht ..." while a module it needs is off.
 function ns.ModuleStateText(info)
     if not info.here then return L["nur WoW Forever"] end
     if not info.installed then return L["fehlt##Modul"] end
     local word = info.enabled and L["an"] or L["aus"]
+    local need = info.enabled and lacks(info)
+    if need then return word .. ", " .. L["braucht %s"]:format(need) end
     if info.enabled ~= info.loaded then return L["%s nach /reload"]:format(word) end
     return word
 end
@@ -152,7 +161,8 @@ local function clicked(key, on)
     if not ok then ns.msg(why) end
     ns.Refresh()
     local info = ok and ns.ModuleInfo(key)
-    if info and info.enabled ~= info.loaded then reloadAsk(key, on) end
+    -- without the module it needs a reload would not bring it: the row says so instead
+    if info and info.enabled ~= info.loaded and not (info.enabled and lacks(info)) then reloadAsk(key, on) end
 end
 
 -- A row as the settings page's: the module's name, the client's check box, a grey hint after it.
@@ -187,15 +197,14 @@ local function fillRow(key)
         r.control:SetChecked(usable and info.enabled)
         if r.control.SetEnabled then r.control:SetEnabled(usable) end
         local hint = ""
-        local m = moduleOf(key)
-        local need = m and m.needs and ns.ModuleInfo(m.needs)
+        local need = lacks(info)
         if not info.here then
             hint = L["nur auf WoW Forever"]
         elseif not info.installed then
             hint = L["nicht installiert"]
-        elseif need and not need.enabled then
+        elseif need then
             -- the client loads it only with the module it needs (F-253: Quests needs Dungeons & Raids)
-            hint = L["braucht %s"]:format(ns.ModuleName(m.needs))
+            hint = L["braucht %s"]:format(need)
         elseif info.enabled ~= info.loaded then
             hint = L["gilt nach dem Neuladen"]
         elseif info.version and info.version ~= ns.VERSION then

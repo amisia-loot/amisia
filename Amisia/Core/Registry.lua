@@ -95,6 +95,17 @@ function ns.Int(v, lo, hi)
     return type(v) == "number" and v == math.floor(v) and v >= (lo or -math.huge) and v <= (hi or math.huge)
 end
 
+-- Whether v is a list 1..n of at most max entries.
+function ns.IsList(v, max)
+    if type(v) ~= "table" then return false end
+    local n = 0
+    for k in pairs(v) do
+        if type(k) ~= "number" then return false end
+        n = n + 1
+    end
+    return n <= max and n == #v
+end
+
 -- The keys of t in sorted order.
 function ns.SortedKeys(t)
     local out = {}
@@ -418,10 +429,12 @@ function ns.SettingsSection(word)
     return nil
 end
 
--- Whether a settings item matches a search text (plain, lower case, not empty): label, tip, path or choice names. Used by the settings page and the main window's search.
+-- Whether a settings item matches a search text (case and umlauts do not matter, Search.Norm): label, tip, path or choice names. Used by the settings page and the main window's search.
 function ns.SettingHits(it, query)
+    local norm = ns.SearchIndex.Norm
+    query = norm(query)
     local function hit(text)
-        return type(text) == "string" and ns.Fold(text):find(query, 1, true) ~= nil
+        return type(text) == "string" and norm(text):find(query, 1, true) ~= nil
     end
     if query == "" or hit(it.label) or hit(it.tip) or hit(it.key) then return true end
     for _, c in ipairs(it.values or {}) do if hit(c[2]) then return true end end

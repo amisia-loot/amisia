@@ -388,6 +388,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du bei Umbrinoth mit der Maus auf "Weltenbrechergürtel" zeigst, dann stehen seine Werte da, und der Planer bietet ihn als Gürtel an.
 - Notiz: DECISIONS D-297. Werte der vier neuen Teile und der beiden Questwaffen seit dem Scan vom 2026-12-28 (ab 2.175.2).
 
+### F-423 Gründliche Prüfung des ganzen Addons
+- Version: 2.182.0
+- Status: gebaut
+- Prüfung: Wenn du mit zwei Einhandwaffen spielst und mit der Maus auf eine Einhandwaffe gehst, die besser ist als deine Nebenhand, dann sagt der Tooltip "Upgrade", und der Planer sagt dasselbe.
+- Prüfung: Wenn du ein Fenster von Amisia offen hast (Vergabe, Würfeln, Schlangen der Gilde) und zweimal Alt+Z drückst, dann ist es danach unverändert wieder da.
+- Prüfung: Wenn du auf der Einkaufstour am offenen Auktionshaus beim Halt "Briefkasten" stehst, dann bietet ein Shift-Klick auf ein Material keinen Kauf mehr an.
+- Prüfung: Wenn du auf der Karte eine Markierung setzt, das Verfolgen mit einem Klick darauf beendest und dann kämpfst, dann kommt die Lichtsäule nach dem Kampf nicht von selbst wieder.
+- Prüfung: Wenn an einem Abend zwei Gildentermine stehen und du im Kalender den zweiten wählst und "Anmelden ..." klickst, dann meldet dich Amisia beim zweiten an.
+- Notiz: DECISIONS D-321, D-322. Alle Dateien gelesen, rund 150 Funde, jeder behobene Fehler hat einen Test (`tests/test_audit_*.lua`). Die Fehler der Dungeonläufe stehen bei F-254.
+
 ### F-422 SR-Fenster: die besten Upgrades für dich
 - Version: 2.182.0
 - Status: gebaut
@@ -1036,12 +1046,12 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Notiz: Keine Spec (eine Prüfzeile). Verglichen wird `C_Item.GetItemCount` (sonst `GetItemCount`, ohne Bank) mit der Summe der Stapel aus `C_Container.GetContainerItemInfo` in den Taschen 0 bis 4, für den ersten Gegenstand, der nicht angelegt ist. Davon hängen die Zahlen der Berufe, der Magier-Schriftrollen und der Hinweis "in der Bank oder den Taschen" ab.
 
 ### F-254 Neuer Lauf nach einem Zurücksetzen durch andere
-- Version: 2.121.0
+- Version: 2.182.0
 - Status: gebaut
-- Prüfung: Wenn du in einem 5er-Dungeon einen Mob anvisierst und `/amisia selbsttest` eingibst, dann steht unter "Client" "Dungeon-Kopie (zoneUID): Lauf in Kopie N; zuletzt N (Karte ...)"; bitte die Zeile schicken.
-- Prüfung: Wenn ein anderes Gruppenmitglied den Dungeon zurücksetzt (du bekommst keine Chatzeile) und ihr wieder hineingeht, dann zählt die Dungeon-Leiste ab dem ersten anvisierten Mob wieder "Bosse 0/N", und der Selbsttest nennt eine andere Kopie und "1 neue Kopien seit dem Login".
-- Prüfung: Wenn du ohne Zurücksetzen hinaus- und wieder hineingehst, dann bleiben die Kills des Laufs stehen und die Kopie gleich.
-- Notiz: DECISIONS D-182. Keine Spec (klein). Ungewiss: ob die zoneUID der Kreaturen auf Forever je Kopie gleich bleibt und nach einem Zurücksetzen wechselt; das zeigt die Selbsttest-Zeile. Nicht auf Karten mehrerer Dungeons (Scharlachrotes Kloster, Blackrock Spire: D-106), nicht in Raids, nicht in der offenen Welt.
+- Prüfung: Wenn du einen 5er-Dungeon mit mehreren Bossen machst, dann bleiben alle Haken bis zum Ende stehen, und unter "Zeiten" steht danach ein einziger Lauf mit allen Bossen.
+- Prüfung: Wenn ein anderes Gruppenmitglied den Dungeon zurücksetzt (du bekommst keine Chatzeile), ihr wieder hineingeht und der erste Boss noch einmal stirbt, dann zählt die Dungeon-Leiste ab ihm wieder "Bosse 1/N", und die Uhr läuft seit dem ersten Kampf.
+- Prüfung: Wenn du die Seite "Zeiten" der Todesminen öffnest, dann ist die falsche Bestzeit von 0:19 weg.
+- Notiz: DECISIONS D-321 (ersetzt D-182). Die erste Fassung las die zoneUID der Kreaturen; die Spieldaten zeigten, dass sie auf Forever je Kopie nicht gleich bleibt, und Läufe zerfielen in Stücke.
 
 ### F-253 Quests als eigenes Modul "Amisia: Quests"
 - Version: 2.122.0

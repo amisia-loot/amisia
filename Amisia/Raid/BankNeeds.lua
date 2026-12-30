@@ -7,7 +7,8 @@
 -- GN <rev> <part> <parts> <set by> <id:min:target,...|->  an officer's list, in parts of 8
 -- GQ <rev>   "who has a newer list?" after login; officers answer GN by whisper, members answer an asking officer with pledges
 -- GP <itemID> <count> <epoch>  a pledge (count 0 takes it back), first-hand only
--- Stored in AmisiaDB.bankNeeds = { rev, by, list = { [id] = { min, target } } } and AmisiaDB.bankPledges = { { name, item, count, t } }.
+-- Stored in AmisiaDB.bankNeeds = { rev, by, list = { [id] = { min, target } } }, AmisiaDB.bankPledges = { { name, item, count, t } } and
+-- AmisiaDB.bankPledgesDone = { ["lower name:item"] = t }: pledges an officer ticked off here.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -110,6 +111,7 @@ local function prunePledges()
         most[#most] = nil
         total = total - 1
     end
+    for k, t in pairs(DB.bankPledgesDone) do if type(t) ~= "number" or t < limit then DB.bankPledgesDone[k] = nil end end
     keep = {}
     for _, p in ipairs(out) do
         if p.gone then p.gone = nil else keep[#keep + 1] = p end
@@ -123,6 +125,7 @@ function ns.BankNeedsLoaded(root)
     local n = type(root.bankNeeds) == "table" and root.bankNeeds or {}
     root.bankNeeds = { rev = math.min(tonumber(n.rev) or 0, now() + FUTURE), by = type(n.by) == "string" and n.by or nil, list = cleanList(n.list) }
     root.bankPledges = type(root.bankPledges) == "table" and root.bankPledges or {}
+    root.bankPledgesDone = type(root.bankPledgesDone) == "table" and root.bankPledgesDone or {}
     prunePledges()
 end
 
@@ -258,6 +261,8 @@ local function findPledge(name, id)
     end
 end
 
+local function doneKey(name, id) return name:lower() .. ":" .. id end
+
 -- Stores a pledge (count 0 removes it); t decides between two of the same name and item. Returns true when something changed.
 local function storePledge(name, id, n, t)
     local p, i = findPledge(name, id)
@@ -316,7 +321,10 @@ function ns.RemovePledge(name, id)
     local p, i = findPledge(name, tonumber(id))
     if not p then return false end
     table.remove(DB.bankPledges, i)
-    if ns.SameName(name, me()) and inGuild() and ns.CommReady and ns.CommReady() then
+    if not ns.SameName(name, me()) then
+        -- its member sends it again after every login (GQ); only a newer one counts then
+        DB.bankPledgesDone[doneKey(p.name, p.item)] = p.t
+    elseif inGuild() and ns.CommReady and ns.CommReady() then
         sendPledge({ item = p.item, count = 0, t = now() }, "GUILD")
     end
     changed()
@@ -335,6 +343,7 @@ ns.CommOn("GP", function(sender, f)
     if n > 0 and (needs().rev or 0) > 0 and not needs().list[id] then return end
     ns.TrustWait(name, "member", function(ok)
         if not ok then return end
+        if n > 0 and t <= (DB.bankPledgesDone[doneKey(name, id)] or 0) then return end
         local before = findPledge(name, id)
         local had = before and before.count
         if not storePledge(name, id, n, t) then return end

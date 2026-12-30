@@ -260,6 +260,11 @@ _G.GetCursorInfo = function() return nil end
 assert(#X.items.items == 3 and STUB.cursor == nil, "dropped on the window")
 X.items.rows[2].remove:Click()
 assert(#X.items.items == 2 and X.items.items[2].id == 900022, "Entfernen")
+X.box:SetFocus()
+X.box:SetText("900021")
+X.box:GetScript("OnEnterPressed")(X.box)
+assert(#X.items.items == 3 and X.box:GetText() == "", "Enter adds it too")
+X.items.rows[3].remove:Click()
 X.done:Click()
 assert(not X:IsShown() and AmisiaDB.settings.srExtra.barrow[1] == 900020 and AmisiaDB.settings.srExtra.barrow[2] == 900022,
     "kept for the raid")

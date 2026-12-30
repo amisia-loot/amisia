@@ -72,7 +72,6 @@ local function thing(kind, id)
     thingMemo[key] = t
     return t
 end
-QS.Thing = thing
 
 local function itemName(id)
     local name = plain(call(C_Item and C_Item.GetItemInfo, id))

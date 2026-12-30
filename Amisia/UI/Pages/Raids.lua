@@ -133,7 +133,6 @@ ns.RegisterPanel{ key = "raids", label = L["Raid-Archiv"], sub = L["Alle aufgeze
         end)
         W.FitChip(f.del, 100)
         W.FitChip(f.all)
-        if f.del.SetMotionScriptsWhileDisabled then f.del:SetMotionScriptsWhileDisabled(true) end
         W.Tooltip(f.del, L["Löschen##Knopf"], L["Löscht die angekreuzten Raids aus Amisia, nach einer Rückfrage. Zuerst Raids in der Liste ankreuzen."])
         f:Place(1, { { f.pageText, fill = true } }, { f.all, f.del })
         local _, heads = f:Columns(COLS)

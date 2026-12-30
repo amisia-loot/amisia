@@ -174,7 +174,7 @@ local function bestOf(col)
     return ns.BisFor(o.class, o.spec, o.level, o)
 end
 
--- What the results were computed for: the BiS stamp (gear, talents, settings, item data) and the window's choices. A reopen or click that changes none computes nothing.
+-- What the results were computed for: the score stamp (talents, settings, item data; what is worn or owned changes no result) and the window's choices. A reopen or click that changes none computes nothing.
 local computedKey
 local function computeKey()
     local g = settings()
@@ -182,7 +182,7 @@ local function computeKey()
     local src = {}
     for k, v in pairs(g.sources) do src[#src + 1] = tostring(k) .. "=" .. tostring(v) end
     table.sort(src)
-    return table.concat({ tostring(ns.BisStamp()), tostring(g.view), tostring(g.col), tostring(g.class), tostring(spec),
+    return table.concat({ tostring(ns.BisScoreStamp()), tostring(g.view), tostring(g.col), tostring(g.class), tostring(spec),
         tostring(ns.Get("bis.kind")), tostring(g.faction), table.concat(src, ","),   -- l10n-ok: setting key
         tostring(UnitLevel and UnitLevel("player")) }, "|")
 end
@@ -202,13 +202,27 @@ local function compute(force)
 end
 
 -- The equipped item's score, when the window shows the player's own class.
-local function equippedScore(slot, col)
+local function slotScore(slot, col)
     local g = settings()
     local _, myClass = UnitClass("player")
     if g.class ~= myClass or not GetInventoryItemLink then return nil, nil end
     local link = GetInventoryItemLink("player", slot.inv)
     if not link then return nil, nil end
     return Gear.ScoreLink(link, slot.key, opts(col)), link
+end
+
+local PAIR = { FINGER1 = "FINGER2", FINGER2 = "FINGER1", TRINKET1 = "TRINKET2", TRINKET2 = "TRINKET1" }
+local BY_KEY = {}
+for _, sl in ipairs(Gear.SLOTS) do BY_KEY[sl.key] = sl end
+
+-- What the suggestion id of a row stands against, as ns.UpgradeOf counts it: the weaker of two worn rings or trinkets, both hands for a
+-- two-hander (two). nil when it is worn already (in either row of a pair), nothing is worn there or the class is another.
+local function equippedScore(slot, col, id, two)
+    local mine = slotScore(slot, col)
+    if not mine or ns.BisOwned(id) == "worn" then return nil end
+    if PAIR[slot.key] then return math.min(mine, slotScore(BY_KEY[PAIR[slot.key]], col) or mine) end
+    if two and slot.key == "MAINHAND" then return mine + (slotScore(BY_KEY.OFFHAND, col) or 0) end
+    return mine
 end
 
 -- Overview
@@ -336,10 +350,9 @@ local function fillOverview()
                 local row = Gear.Item(e[1])
                 b.lvl:SetText(row and row[4] > 0 and row[4] or "")
                 b.empty:Hide()
-                local mine, link = nil, nil
-                if c == myCol then mine, link = equippedScore(slot, c) end
+                local mine = c == myCol and equippedScore(slot, c, e[1], res.plan == "2H") or nil
                 if mine and own and ns.PlayStyle.Blocks(e[1], own) then mine = nil end
-                if ns.Get("bis.upgradeDot") and mine and ns.BisIsUpgrade(e[2] - mine, mine) and link and ns.ItemID(link) ~= e[1] then b.up:Show() else b.up:Hide() end   -- l10n-ok: setting key
+                if ns.Get("bis.upgradeDot") and mine and ns.BisIsUpgrade(e[2] - mine, mine) then b.up:Show() else b.up:Hide() end   -- l10n-ok: setting key
                 if g.class == myClass and ns.BisOwned and ns.BisOwned(e[1]) then b.own:Show() else b.own:Hide() end
             else
                 b.id, b.score = nil, nil
@@ -478,8 +491,8 @@ local function fillList()
             local row = Gear.Item(e[1])
             b.lvl:SetText(row and row[4] > 0 and row[4] or "-")
             b.src:SetText(bestSourceText(e[1], o, e.pick))
-            local mine, link = equippedScore(slot, g.col)
-            if mine and link and ns.ItemID(link) ~= e[1] then
+            local mine = equippedScore(slot, g.col, e[1], res.plan == "2H")
+            if mine then
                 local gain = e[2] - mine
                 b.score:SetText(gain >= 1 and ("|cff4fd06a+%d|r"):format(math.floor(gain + 0.5)) or ("%.0f"):format(e[2]))
                 b.note = L["Angelegt: %.0f, dieses Item: %.0f%s"]:format(mine, e[2],

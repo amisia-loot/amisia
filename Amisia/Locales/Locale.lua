@@ -75,7 +75,7 @@ ns.MODULE_ADDONS = { { key = "gear", addon = "Amisia_Gear", forever = true },
                      { key = "talents", addon = "Amisia_Talents", forever = true },
                      -- F-253, D-187: needs Dungeons & Raids (its TOC's Dependencies)
                      { key = "quests", addon = "Amisia_Quests", forever = true, needs = "dungeons" },
-                     -- F-292, D-219: the own characters; on from the start, needs the core only
+                     -- F-292, D-219: the own characters; off from the start (D-307), needs the core only
                      { key = "characters", addon = "Amisia_Characters", forever = true },
                      -- F-370, D-281: the professions; on from the start, needs the core only
                      { key = "professions", addon = "Amisia_Professions", forever = true },

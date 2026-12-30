@@ -60,17 +60,21 @@ end
 
 local function settingRate() return ns.Get("tools.npcRate") or 5 end
 
+-- The ids that still wait for their second ask are asked again on the next start.
+local function park(q)
+    for id, w in pairs(waiting) do
+        if running == "A" and w.index and w.index < q.a then q.a = w.index end
+        if running == "B" and q.b and id < q.b then q.b = id end
+    end
+end
+
 -- how: "done", "instance", "stop"; fires SCAN_ENDED ("npcs", how, phase) for "Alles Fehlende scannen" (F-188)
 local function finish(why, how)
-    local was = running
+    local was, q = running, NS_.DB()
+    park(q)
     running = nil
     pausedIn = how == "instance" or nil
     if ticker then ticker:Cancel(); ticker = nil end
-    local q = NS_.DB()
-    for id, w in pairs(waiting) do
-        if was == "A" and w.index and w.index < q.a then q.a = w.index end
-        if was == "B" and q.b and id < q.b then q.b = id end
-    end
     waiting, again, misses = {}, {}, {}
     if SB.Busy() == "npcs" then SB.SetBusy(nil) end
     q.at = time()
@@ -80,6 +84,11 @@ local function finish(why, how)
     if ns.Refresh then ns.Refresh() end
     ns.Fire("SCAN_ENDED", "npcs", how, was)
 end
+
+-- a /reload or logout during the scan
+ns.OnEvent("PLAYER_LOGOUT", function()
+    if running == "A" or running == "B" then park(NS_.DB()) end
+end)
 
 -- "name\ttitle\trank\tkind", the empty ones at the end left out.
 local function store(id, name, sub, rank, kind)

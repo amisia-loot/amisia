@@ -132,10 +132,6 @@ local function nextOf(idx, qid)
     if type(v) == "number" then return { v } end
     return v
 end
-function Q.Next(qid)
-    local idx = ns.QuestIndex()
-    return idx and nextOf(idx, qid) or {}
-end
 
 -- A record with named fields (tooltip and tests): id, zone, name, min, fac, classes, races, skill, giver, points, start, pre,
 -- alt, rewards (lists), need (how many of pre, nil for all), breadcrumb, repeatable, classic. Before the index exists only this

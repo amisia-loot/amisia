@@ -32,11 +32,6 @@ function NSR.SetOn(on)
     if ns.Refresh then ns.Refresh() end
 end
 
-function NSR.Row(id)
-    local d = NSR.Data(false)
-    return d and type(d.I) == "table" and d.I[id] or nil
-end
-
 -- Whether an item has no source in the gear data (no row, or a row without sources): its wish and row say "Quelle unbekannt".
 function NSR.Unknown(id)
     local row = Gear.Item(id)
@@ -98,7 +93,7 @@ function NSR.For(slot, o, res, lo, hi, key)
     local sourced = g and g.I or {}
     for id, row in pairs(d.I) do
         if not sourced[id] and passes(id, row, o, slot, groups, lo, hi, level) then
-            local gain, _, mine, score = ns.BisGain(id, o)
+            local gain, _, mine, score = ns.BisGain(id, o, slot)
             if type(gain) == "number" and type(score) == "number" and score > 0 then
                 local owned = ns.BisOwned(id)
                 rows[#rows + 1] = { id = id, slotKey = slot, level = math.max(1, tonumber(row[4]) or 0), owned = owned,

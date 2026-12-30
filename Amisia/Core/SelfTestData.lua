@@ -247,7 +247,6 @@ local function readQuest(q)
     q.tag = type(info) == "table" and ns.Plain(info.tagID) or nil
     q.tagName = type(info) == "table" and ns.Plain(info.tagName) or nil
     q.group = questApi("GetSuggestedGroupSize") and pcallPlain(questApi("GetSuggestedGroupSize"), q.id) or nil
-    q.haveNow = pcallPlain(questApi("HaveQuestData"), q.id)
     q.tips = {}
     for _, route in ipairs(ROUTES) do
         local lines, why, _, raw = SB().Lines(SB().QuestLink(q.id), route, DT.ALL_LINES)

@@ -24,7 +24,7 @@ local MAX_XP = 1e9           -- experience of one run at most (F-180)
 local MAX_COPPER = 1e11      -- money of one run at most (copper)
 local MAX_REP = 1e7          -- reputation of one run at most (F-235)
 local MAX_RARES = 40         -- rare kills kept per clock
-RT.MAX_RUNS, RT.MAX_INST, RT.AWAY, RT.MAX_LIVE = MAX_RUNS, MAX_INST, AWAY, MAX_LIVE
+RT.MAX_RUNS, RT.AWAY = MAX_RUNS, AWAY
 
 local function now() return time() end
 
@@ -58,7 +58,6 @@ local function cleanRun(r)
     return { at = math.floor(at), t = t, s = s, n = size and math.floor(size) or 1, c = c, d = r.d == true or nil,
         x = x and math.floor(x) or nil, g = g and math.floor(g) or nil, v = v and math.floor(v) or nil, f = f and math.floor(f) or nil }
 end
-RT.CleanRun = cleanRun
 
 local function cleanSeg(seg)
     local out = {}
@@ -78,8 +77,70 @@ local function lastAt(rec)
     return t
 end
 
+local function segments(s)
+    local list = {}
+    for enc, secs in pairs(s) do list[#list + 1] = { enc = enc, t = secs } end
+    table.sort(list, function(a, b)
+        if a.t ~= b.t then return a.t < b.t end
+        return a.enc < b.enc
+    end)
+    local out, before = {}, 0
+    for _, x in ipairs(list) do
+        out[x.enc] = x.t - before
+        before = x.t
+    end
+    return out
+end
+
+-- Whether a finished run of key with the splits s may be the best one and give segments: a boss besides the last one was timed
+-- too (one who joined at the last boss has seconds), and it did not end at a boss that is a bonus boss now. Not asked of an
+-- instance with one boss, nor of a tribute run in Dire Maul North, where the guards stay alive (D-243).
+local ALONE = { dmnorth = true }
+local function counts(key, s)
+    local encs = ns.Runs.Encounters(key)
+    if not encs or ALONE[key] then return true end
+    local bonus, final = ns.Runs.Bonus(key), ns.Runs.Final(key)
+    local n, all, last = 0, 0, nil
+    for _, id in ipairs(encs) do
+        if not bonus[id] then
+            all = all + 1
+            if s[id] then n = n + 1 end
+        end
+        if s[id] and (not last or s[id] > s[last]) then last = id end
+    end
+    if last and bonus[last] and not s[final] then return false end
+    return all <= 1 or n > 1
+end
+
+local function copyRun(r)
+    local s = {}
+    for enc, secs in pairs(r.s) do s[enc] = secs end
+    return { at = r.at, t = r.t, s = s, n = r.n, c = r.c, d = true }
+end
+
+-- Finished runs from before that rule (rec: { best, seg, runs }): they stay in the history as not finished, best run and
+-- segments are made again from the finished ones left. A record without such a run stays as it is.
+local function recount(key, rec)
+    local bad = false
+    for _, r in ipairs(rec.runs) do
+        if r.d and not counts(key, r.s) then r.d, bad = nil, true end
+    end
+    if rec.best and not counts(key, rec.best.s) then rec.best, bad = nil, true end
+    if not bad then return end
+    rec.seg = {}
+    local function take(r)
+        if not rec.best or r.t < rec.best.t then rec.best = copyRun(r) end
+        for enc, secs in pairs(segments(r.s)) do
+            local had = rec.seg[enc]
+            if not had or secs < had.t then rec.seg[enc] = { t = secs, at = r.at, c = r.c } end
+        end
+    end
+    if rec.best then take(rec.best) end
+    for _, r in ipairs(rec.runs) do if r.d then take(r) end end
+end
+
 -- Shapes AmisiaDB.runTimes (ADDON_LOADED): every field checked, bad entries dropped, the history
--- 20 per instance (newest first), 60 instances (the latest), a best only from a finished run.
+-- 20 per instance (newest first), 60 instances (the latest), a best only from a finished run that counts.
 function RT.Loaded()
     if not AmisiaDB then return nil end
     local src = AmisiaDB.runTimes
@@ -98,6 +159,7 @@ function RT.Loaded()
             local best = cleanRun(rec.best)
             if best and not best.d then best = nil end
             local x = { nm = plainName(rec.nm), best = best, seg = cleanSeg(rec.seg), runs = runs }
+            recount(key, x)
             if best or #runs > 0 or next(x.seg) then
                 out.inst[key] = x
                 keep[#keep + 1] = key
@@ -193,7 +255,6 @@ local function keyFor(inst, enc)
     end
     return first
 end
-RT.KeyFor = keyFor
 
 local function groupSize()
     local n = type(GetNumGroupMembers) == "function" and tonumber(ns.Plain(GetNumGroupMembers())) or 0
@@ -234,7 +295,9 @@ function RT.Diff(d)
 end
 
 local clock = {}   -- [character] = GetTime() at the start (this session; the live display only)
-RT.lastDone = nil  -- the run just ended here: { k, run, prev (the best total before), best = true when new }
+-- the run just ended here: { k, run, prev (the best total before), best = true when new, nm, rk, over = true at the last boss,
+-- i and entry (its instance and ns.Runs.entry), at }
+RT.lastDone = nil
 
 local function changed(what) ns.Fire("RUNTIMES", what) end
 
@@ -247,29 +310,15 @@ local function instRec(t, key)
     return rec
 end
 
-local function segments(s)
-    local list = {}
-    for enc, secs in pairs(s) do list[#list + 1] = { enc = enc, t = secs } end
-    table.sort(list, function(a, b)
-        if a.t ~= b.t then return a.t < b.t end
-        return a.enc < b.enc
-    end)
-    local out, before = {}, 0
-    for _, x in ipairs(list) do
-        out[x.enc] = x.t - before
-        before = x.t
-    end
-    return out
-end
-RT.Segments = segments
-
-local function finish(t, c, done)
+-- over: the last boss died; else the run ended before it.
+local function finish(t, c, over)
     local l = t.live[c]
     if not l then return nil end
+    local done = over and counts(l.k, l.s)
     t.live[c] = nil
     clock[c] = nil
     local total = 0
-    if done then
+    if over then
         total = now() - l.at
     else
         for _, secs in pairs(l.s) do
@@ -285,9 +334,7 @@ local function finish(t, c, done)
     local newBest = false
     if done then
         if not prev or run.t < prev then
-            local s = {}
-            for enc, secs in pairs(run.s) do s[enc] = secs end
-            rec.best = { at = run.at, t = run.t, s = s, n = run.n, c = c, d = true }
+            rec.best = copyRun(run)
             newBest = true
         end
         for enc, secs in pairs(segments(run.s)) do
@@ -303,7 +350,8 @@ local function finish(t, c, done)
         table.sort(keys, function(a, b) return lastAt(t.inst[a]) > lastAt(t.inst[b]) end)
         for i = MAX_INST + 1, #keys do t.inst[keys[i]] = nil end
     end
-    RT.lastDone = { k = l.k, run = run, prev = prev, best = newBest, nm = l.nm, rk = l.rk or {} }
+    RT.lastDone = { k = l.k, run = run, prev = prev, best = newBest, nm = l.nm, rk = l.rk or {},
+        over = over, i = l.i, entry = ns.Runs.entry, at = now() }
     if done then
         local name = l.nm or RT.Name(l.k)
         if prev then
@@ -312,7 +360,7 @@ local function finish(t, c, done)
             ns.msg(L["%s in %s (erste gemessene Zeit)."]:format(name, RT.Fmt(run.t)))
         end
     end
-    changed(done and "done" or "end")
+    changed(over and "done" or "end")
     return run
 end
 
@@ -591,12 +639,12 @@ ns.OnEvent("ADDON_LOADED", function(name)
 end)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() RT.Check() end)
 ns.OnEvent("ZONE_CHANGED_NEW_AREA", function() RT.Check() end)
--- Another copy of the dungeon noticed only within or after the entry's first fight (no target and no name plate
--- before it): the old clock ends, and the new run's starts at that fight, not at the next one (F-324).
+-- Another copy of the dungeon, noticed at its first boss killed again (Runs.lua, F-254): the old clock ends, and the new
+-- run's starts at this entry's first fight (F-324).
 local copies = 0
 ns.Listen("RUN", function()
     RT.Check()
-    local _, _, seen = ns.Runs.CopyInfo()
+    local seen = ns.Runs.copies
     if seen == copies then return end
     copies = seen
     local t, c = store(), me()

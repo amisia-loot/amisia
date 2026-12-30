@@ -276,12 +276,12 @@ function SA.NewBuild()
     return false
 end
 
--- Scans that finished before stamps came (F-188) count as finished under this build and lists.
+-- Quest and NPC scans that finished before stamps came (F-188) count as finished under this build and lists. The gear
+-- scan does not: s.done stands after any item run, a small range too.
 function SA.Adopt()
     local s = scanDB()
     if not s then return end
     local stamp = SB.Stamp()
-    if s.done and s.gear == nil then s.gear = stamp end
     local q = type(s.quests) == "table" and s.quests or nil
     if q and q.done and q.stamp == nil then q.stamp = stamp end
     local n = type(s.npcs) == "table" and s.npcs or nil

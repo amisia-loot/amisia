@@ -21,7 +21,6 @@ local LIST_W = S.W - 2 * S.PAD - S.SCROLL
 local GROUP_TITLE = { safe = L["Sicher überflüssig"], likely = L["Wahrscheinlich überflüssig"], unclear = L["Unklar"],
     keep = L["Behalten##Questgegenstände"] }
 local GROUP_COLOR = { safe = GREEN, likely = YELLOW, unclear = GREY, keep = GREY }
-QW.GROUP_TITLE = GROUP_TITLE
 
 local F
 
@@ -48,12 +47,6 @@ local function iconOf(id)
     local ok, icon = false, nil
     if type(f) == "function" then ok, icon = pcall(f, id) end
     return ok and ns.Plain(icon) or 134400
-end
-
-local function nameOf(e)
-    local name = ns.ItemName(e.id)
-    if name:match("^Item %d+$") and e.link then name = e.link:match("%[(.-)%]") or name end
-    return name
 end
 
 local function rowTip(r)
@@ -122,7 +115,7 @@ local function fillRow(r, x)
     r.icon:SetTexture(iconOf(e.id))
     r.icon:Show()
     local count = e.count > 1 and (" x%d"):format(e.count) or ""
-    r.name:SetText(nameOf(e) .. GREY .. count .. "|r")
+    r.name:SetText(QI.NameOf(e.id, e.link) .. GREY .. count .. "|r")
     r.name:Show()
     local sub
     if e.pending then

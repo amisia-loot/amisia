@@ -1334,6 +1334,12 @@ end
 
 local function hasHit(s) return s.HIT or s.MHIT or s.SHIT end
 
+-- The hit still useful for a new item of a group (opts.cap): a ring, a trinket and a two-hander have an entry of their own, by what they replace.
+function Gear.CapOf(caps, group)
+    if not caps then return nil end
+    return caps[group] or caps[CAP_ROW[group] or ""]
+end
+
 local function scoreOf(kept, id, s, w, level, place, class, cap)
     if cap and hasHit(s) then return Gear.Score(s, w, level, place, class, cap) end
     local byId = kept[id]
@@ -1603,7 +1609,7 @@ function Gear.Best(opts)
     local B = ns.BIS
     local ef = type(B) == "table" and type(B.EF) == "table" and B.EF or nil
     local function score(id, st, place, group)
-        local cap = caps and caps[CAP_ROW[group] or ""]
+        local cap = Gear.CapOf(caps, group)
         local sc = st.SC
         st = Gear.FxStats(id, st, class, opts.spec, level, place)
         local v = scoreOf(scores, id, st, w, level, place, class, cap)
@@ -1820,9 +1826,9 @@ function Gear.Best(opts)
     -- weapons: a two-hander against the best main hand plus the best off hand; the plan says which off hands count (DW: weapons, SHIELD: shields and held items) or forces the two-hander
     local plan = opts.plan or "auto"
     if plan == "DW" and not dual then plan = "auto" end
-    local function offList(want)
+    local function offList(want, whole)
         local out = {}
-        local bestMH = lists.MH[1]
+        local bestMH = not whole and lists.MH[1]
         for _, e in ipairs(lists.OH) do
             if (not bestMH or e[1] ~= bestMH[1]) and (want == nil or (want == "DW") == (e.weapon == true)) then
                 out[#out + 1] = e
@@ -1848,6 +1854,8 @@ function Gear.Best(opts)
     elseif mainPick or offPick then use2H = false
     else use2H = best2H ~= nil and best2H[2] >= (oneHand or 0) end
     res.planWanted = plan
+    -- the off hands with the best main hand among them, for an own pick that changes the main hand
+    res.offAll = offList((plan == "DW" or plan == "SHIELD") and plan or nil, true)
     if use2H then
         res.plan = "2H"
         res.MAINHAND = lists["2H"]

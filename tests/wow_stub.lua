@@ -1393,6 +1393,7 @@ TEMPLATES.CooldownFrameTemplate = function(f)
     f.SetSwipeTexture = function(self, file, r, g, b, a) assert(r and g and b and a) self.swipeFile, self.swipeColor = file, { r, g, b, a } end
     f.SetUseCircularEdge = function(self, on) assert(type(on) == "boolean") self.circular = on end
     f.SetCooldownFromDurationObject = function(self, d) self.duration = assert(d, "a duration object") end
+    f.Clear = function(self) self.duration = nil end
 end
 TEMPLATES.DisableUntrustedLayoutScriptsTemplate = function(f) f.layoutScriptsOff = true end
 _G.CustomAuraContainerLayoutDefaults = {}

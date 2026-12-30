@@ -32,30 +32,12 @@ local inPvP = ns.InPvPInstance
 
 local function enabled() return ns.Get("rolls.foreignCouncil") ~= false end
 
-local function ownCopy()
-    local f = C_AddOns and C_AddOns.IsAddOnLoaded or _G.IsAddOnLoaded
-    if type(f) ~= "function" then return false end
-    local ok, loaded = pcall(f, ADDON_NAME)
-    return ok and ns.Plain(loaded) == true
-end
+local function ownCopy() return ns.AddonLoaded(ADDON_NAME) end
 
 local function groupChan()
     if IsInRaid() then return "RAID" end
     if IsInGroup() then return "PARTY" end
     return nil
-end
-
-local function clean(s, max)
-    if type(s) ~= "string" then return nil end
-    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("%c", " ")
-    local out, n = {}, 0
-    for ch in s:gmatch("[%z\1-\127\192-\253][\128-\191]*") do
-        n = n + 1
-        if n > (max or MAX_TEXT) then break end
-        out[n] = ch
-    end
-    s = table.concat(out):match("^%s*(.-)%s*$")
-    return s ~= "" and s or nil
 end
 
 local function send(command, data, chan, target)
@@ -64,14 +46,6 @@ local function send(command, data, chan, target)
     local parts = ns.Wire.PackAce(command, data or {})
     if not parts then return nil end
     return ns.CommSendForeign(PREFIX, parts, chan, target, { ttl = 30 })
-end
-
-local function lootBoss(sender)
-    if not IsInGroup() or inPvP() then return nil end
-    local name = ns.TrustName and ns.TrustName(sender) or ns.FullName(sender)
-    if not name or not ns.InMyGroup(name) then return nil end
-    if not (ns.IsLootBossName and ns.IsLootBossName(name)) then return nil end
-    return name
 end
 
 -- A value of a mldb table under its plain or short key ("|8" buttons, "|11" responses, "|12" timeout, "|14" default, "|5" numButtons, "|15" text).
@@ -94,7 +68,7 @@ local function readMldb(m, name)
     if type(def) == "table" then
         for i = 1, 10 do
             local b = def[i]
-            local text = clean(field(b, "text"))
+            local text = ns.ForeignText(field(b, "text"), MAX_TEXT)
             if text then labels[i] = text end
         end
     end
@@ -350,7 +324,7 @@ local function handler(text, chan, sender)
     if type(command) ~= "string" or type(data) ~= "table" then return end
     if LEAD_ONLY[command] then
         if chan == "WHISPER" or ownCopy() then return end
-        local name = lootBoss(sender)
+        local name = ns.ForeignLead(sender)
         if not name then return end
         if command == "mldb" then
             readMldb(data[1], name)

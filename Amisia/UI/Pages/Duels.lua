@@ -35,10 +35,7 @@ local function state()
     return d
 end
 
-local function className(c)
-    local names = ns.Gear and ns.Gear.CLASS_NAMES
-    return c and names and names[c] or c
-end
+local function className(c) return ns.DuelInfo.ClassName(c) end
 
 local function classLine(c, tree) return ns.DuelInfo.ClassLine(c, tree) end
 
@@ -317,7 +314,7 @@ local function build(parent)
     local _, bh = f.boardView:Columns(cols, { sort = function(key)
         if key == "rank" or key == "class" then return end
         local st = state()
-        if st.sort == key then st.desc = (not st.desc) or nil else st.sort, st.desc = key, nil end
+        if (st.sort or "rate") == key then st.desc = (not st.desc) or nil else st.sort, st.desc = key, nil end
         ns.Refresh()
     end })
     f.boardHeads = bh

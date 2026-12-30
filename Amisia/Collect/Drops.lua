@@ -451,7 +451,6 @@ local function mergeOne(d, r, today)
     if r.day < cur.day then cur.day, changed = r.day, true end
     if not cur.mine and r.o < cur.o then cur.o, changed = r.o, true end
     if cur.enc == nil and r.enc ~= nil then cur.enc, changed = r.enc, true end
-    if cur.npc == 0 and r.npc > 0 and cur.src == r.src then cur.npc, changed = r.npc, true end
     return changed and "merged" or "same"
 end
 

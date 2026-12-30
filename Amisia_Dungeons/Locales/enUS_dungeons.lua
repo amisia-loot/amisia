@@ -54,8 +54,6 @@ L["Alle Schritte erledigt."] = "All steps done."
 L["Annehmen:"] = "Accept:"
 L["Belohnung:"] = "Reward:"
 L["Die Quests des Dungeons mit Stufe, Weg (erledigte Schritte der Vorquests) und Start. Klick auf eine Quest zeigt ihren Questweg: jeden Schritt mit Annehmen, Abgeben, Voraussetzung und Karte."] = "The dungeon's quests with level, path (done steps of the pre-quests) and start. Click a quest to see its quest path: every step with accept, hand in, requirement and map."
-L["Für den nächsten Schritt kennt Amisia keinen Ort."] = "Amisia knows no place for the next step."
-L["Für diese Quest kennt Amisia keinen Abgabeort."] = "Amisia knows no turn-in place for this quest."
 L["Gegenstand %d"] = "Item %d"
 L["Gegenstand %s aufheben oder benutzen"] = "Pick up or use the item %s"
 L["Gegenstand %s aufheben oder benutzen, fällt von %s"] = "Pick up or use the item %s, dropped by %s"
@@ -1001,7 +999,7 @@ L["Set-Marke: %s"] = "Set token: %s"
 L["Klick: zeigt oder verbirgt die Set-Teile, für die diese Marke ist."] = "Click: shows or hides the set pieces this token is for."
 -- a bonus boss in the journal and the dungeon bar (F-343)
 L["Bonus-Boss"] = "Bonus boss"
-L["Bonus-Boss: Der Raid gilt auch ohne ihn als geschafft, die Laufzeit endet beim letzten Boss davor."] = "Bonus boss: the raid counts as cleared without it; the run time ends at the last boss before it."
+L["Bonus-Boss: Der Lauf gilt auch ohne ihn als geschafft, die Laufzeit endet beim letzten Boss davor."] = "Bonus boss: the run counts as cleared without it; the run time ends at the last boss before it."
 -- the part Quests of a dungeon (F-350)
 L["Verfügbar"] = "Available"
 -- (also the page Quests' groups, F-353: the module Quests loads after this one)

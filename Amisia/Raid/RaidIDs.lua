@@ -178,7 +178,8 @@ function ns.RaidIDsReadOwn()
         table.sort(parts)
         return table.concat(parts, ",")
     end
-    return old == nil and #ids > 0 or (old ~= nil and shape(old.ids) ~= shape(ids))
+    -- without the ones past their reset: the same progress in a new ID is a change
+    return old == nil and #ids > 0 or (old ~= nil and shape(cleanIds(old.ids, t)) ~= shape(ids))
 end
 
 local function fields(name, rec)

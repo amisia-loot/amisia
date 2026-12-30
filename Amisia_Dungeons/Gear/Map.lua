@@ -75,7 +75,7 @@ function ns.MapKeyOf(rec)
 end
 
 local parsed = {}        -- key -> list of points, parsed once
-local unknownMaps = {}   -- uiMapIDs the client does not know, noted once per session
+local unknownMaps = {}   -- uiMapIDs the client does not know, asked once per session
 local placeCache = {}    -- item id -> { gen, wish, map, gear, list }: ns.MapItemPlaces with the page's filters
 local whereCache = {}    -- item id (or "id|key") -> { list, m, cx, cy, text, line }: the nearest place as text
 
@@ -115,8 +115,6 @@ function ns.MapPoints(key)
     parsed[key] = list
     return list
 end
-
-function Map.UnknownMaps() return unknownMaps end
 
 function Map.Giver(key)
     local map = ns.Data("MAP")
@@ -187,6 +185,7 @@ local function inInstance()
     local inside = ns.Plain(IsInInstance())
     return inside and true or false
 end
+Map.InInstance = inInstance
 
 local function worldOf(map, x, y)
     if not (C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D) then return nil end
@@ -439,7 +438,10 @@ local function clearPending()
     if not t or not Map.ClientSafe() then return end
     pendingClear = nil
     local now = ns.MapTarget()
-    if now and now.ours and waypointAt(now) then return end
+    if now and waypointAt(now) then
+        now.ours = true
+        return
+    end
     if Map.ClientWaypoints() and waypointAt(t) then clearWaypoint() end
 end
 ns.OnEvent("PLAYER_REGEN_ENABLED", clearPending)
@@ -1170,7 +1172,7 @@ ns.RegisterSettings{ key = "map", label = L["Karte und Wegpunkt"], order = 48, g
       tip = L["Nur Kompass und Entfernung. Auch per Rechtsklick auf das Fenster."] },
     { key = "map.autoClear", type = "toggle", label = L["Ziel beim Ankommen löschen"], default = true, tip = L["Bist du am Ziel angekommen, verschwinden Ziel und Pfeil."] },
     { key = "map.beacon", type = "toggle", label = L["Lichtsäule an der Kartenmarkierung"], default = true,
-      onChange = function() if ns.MapBeacon then ns.MapBeacon.Follow(); ns.MapBeacon.Update() end end,
+      onChange = function() if ns.MapBeacon then ns.MapBeacon.Follow(true); ns.MapBeacon.Update() end end,
       tip = L["Über der Kartenmarkierung (Strg + Klick auf die Weltkarte oder ein Ziel von Amisia) steht eine goldene Lichtsäule mit Name und Entfernung, solange der Ort im Bild ist. Dafür verfolgt Amisia die Markierung; ein Klick auf die Markierung auf der Karte beendet das Verfolgen."] },
     { key = "map.beaconDrop", type = "slider", label = L["Fuß der Lichtsäule tiefer (m)"], default = 0, min = 0, max = 10, step = 0.5,
       onChange = function() if ns.MapBeacon then ns.MapBeacon.Update() end end,

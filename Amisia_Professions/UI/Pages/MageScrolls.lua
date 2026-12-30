@@ -92,7 +92,8 @@ local function fillRow(r, e)
         r.name:SetText(LABEL .. e.label .. "|r")
     elseif e.scroll then
         local s = e.scroll
-        local name = MS.ItemName(s.item, s.name)
+        local name, _, known = MS.ItemName(s.item, s.name)
+        if not known then nameMissing = true end
         r.name:SetText(color(COLORS[MS.Color(s, (MS.Rank()))] or COLORS.none, name))
         local n = MS.Count(s.item)
         if n > 0 then r.mark:SetText(GREEN .. "x" .. n .. "|r") end

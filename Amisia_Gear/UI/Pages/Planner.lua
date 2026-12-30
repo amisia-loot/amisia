@@ -149,8 +149,9 @@ local function wished(id)
     return c ~= nil and type(c.wish) == "table" and c.wish[id] ~= nil
 end
 
--- The slot a row's item becomes the own pick of: the chosen one when it fits there (both rings, both trinkets), else the item's own.
-local function pickSlot(slotKey, chosen)
+-- The slot a row's item becomes the own pick of: the chosen one when it fits there (both rings, both trinkets, the main hand for a one-hander), else the item's own.
+local function pickSlot(slotKey, chosen, id)
+    if slotKey == "OFFHAND" and chosen == "MAINHAND" and ns.BisGroup(id) == "1H" then return chosen end
     if slotKey and (NORM[slotKey] or slotKey) == (NORM[chosen] or chosen) then return chosen end
     return slotKey
 end
@@ -246,7 +247,7 @@ end
 -- The rows: suggestions, wishes, search hits, sets
 
 local function measured(id, o, slotKey)
-    local gain, sk, mine = ns.BisGain(id, o)
+    local gain, sk, mine = ns.BisGain(id, o, slotKey)
     local owned = ns.BisOwned(id)
     local e = { id = id, level = levelOf(id), owned = owned }
     if type(gain) == "number" then
@@ -337,8 +338,9 @@ local function wishRows(o)
         local text = key == "~owned" and L["Schon da"] or key == "~unknown" and L["Quelle unbekannt"] or label[key]
         rows[#rows + 1] = { wishHead = true, label = text, count = #g, art = art[key] }
         for _, w in ipairs(g) do
-            local e = measured(w.id, o, w.slotKey)
-            e.slotName, e.rec = w.slot, w.rec
+            local e = measured(w.id, o)
+            e.slotKey = e.slotKey or w.slotKey
+            e.slotName, e.rec = ns.BIS_SLOT_NAME[e.slotKey] or w.slot, w.rec
             rows[#rows + 1] = e
         end
     end
@@ -346,9 +348,14 @@ local function wishRows(o)
 end
 
 -- The suggestions of a slot in the level range: up to the own level the slot's ranking (own sources, exclusions, play style, ns.BisRanking), above it the same calculation at the range's top (ns.BisFor); with bis.epicWorld both with epic world drops (marked world, ranked lower, D-59); kept per slot and range until the targets or the choice change. The first non-world-drop is the slot's best on the range ("BiS", F-252).
-local memo = { rows = {} }
+local memo = { rows = {}, gen = 0 }
+-- a number for the targets res, a new one for each new table (its address may come back)
+local function genOf(res)
+    if memo.res ~= res then memo.res, memo.rows, memo.gen = res, {}, memo.gen + 1 end
+    return memo.gen
+end
 local function suggestions(res, o, slot, lo, hi)
-    if memo.res ~= tostring(res) then memo.res, memo.rows = tostring(res), {} end
+    genOf(res)
     local key = table.concat({ slot, lo, hi }, "|")
     if memo.rows[key] then return memo.rows[key] end
     local rows = {}
@@ -485,7 +492,7 @@ local function listRows(res, o, chosen, lo, hi)
         title = L["Alle Plätze"]
     else
         rows[1] = pickRow(res, chosen)
-        local extra = NSR and NSR.For(chosen, o, res, lo, hi, tostring(res)) or {}
+        local extra = NSR and NSR.For(chosen, o, res, lo, hi, genOf(res)) or {}
         local shown = suggestions(res, o, chosen, lo, hi)
         local ownSet = Gear.OwnOn(o.class, o.spec, o.kind) and select(2, Gear.OwnPick(o.class, o.spec))
         if ownSet and ns.OwnWeights and ns.OwnWeights.AllZero(ownSet) then shown, extra = { { note = L["Alle Gewichte sind 0."] } }, {} end
@@ -498,7 +505,7 @@ local function listRows(res, o, chosen, lo, hi)
     for _, e in ipairs(rows) do
         -- a link or id becomes the chosen slot's pick (refused with the reason when it does not fit); whether it is the pick now is read here, in the plan's scope (a row filled later while scrolling is outside it)
         if e.id then
-            e.pickSlot = e.linkRow and chosen or ((e.allView or e.exact) and e.slotKey) or pickSlot(e.slotKey, chosen)
+            e.pickSlot = e.linkRow and chosen or ((e.allView or e.exact) and e.slotKey) or pickSlot(e.slotKey, chosen, e.id)
             e.ownPick = ns.BisPick(e.pickSlot) == e.id
         end
     end
@@ -1808,7 +1815,7 @@ local function memberRefresh(f)
     f.list:SetItems(rows)
 end
 
-ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dein Modell mit allen Plätzen, Vorschläge je Platz, deine Wahl per Klick."],
+ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dein Modell mit allen Plätzen, Vorschläge je Platz, deine Wahl per Alt-Klick."],
     order = 49, group = "gear",
     available = function() return Gear.Available() end,
     create = function(parent)
@@ -1873,7 +1880,7 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
             query = text or ""
             ns.Refresh()
         end, L["Item suchen ..."])
-        W.Tooltip(f.search, L["Item suchen ..."], L["Ein Name sucht alle Items; ein Item-Link (Shift-Klick) oder eine ID: ein Klick macht es zu deiner Wahl für den gewählten Platz."])
+        W.Tooltip(f.search, L["Item suchen ..."], L["Ein Name sucht alle Items; ein Item-Link (Shift-Klick) oder eine ID: Alt-Klick auf die Zeile macht es zu deiner Wahl für den gewählten Platz."])
         f.search:HookScript("OnTextChanged", function(self, user)
             if not user then return end
             local text = self:GetText()
@@ -1966,7 +1973,6 @@ ns.RegisterPanel{ key = "planner", label = L["Ausrüstungsplaner"], sub = L["Dei
         f.doll = DK.buildDoll(f.panel, PL.DOLL, { onChoose = choose, decorate = decorate })
         f.doll:SetPoint("TOPLEFT", PL.PAD, -PL.DOLL_Y)
         f.doll.SetDollWidth(leftW() - 2 * PL.PAD)
-        f.doll.doneEdge = true
         -- "Vorlagen" (F-239): a whole set of own picks in one go; its last entry "Zurücksetzen" takes every own pick away
         f.tpl = W.Button(f.panel, L["Vorlagen"], PL.RESET_W, inPlan(function(self)
             local out = ns.GearTemplates.MenuEntries()
@@ -2156,7 +2162,6 @@ ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(id)
     namesDue = true
     C_Timer.After(query:find("%S") and 1 or 0.3, function()
         namesDue = false
-        memo.key = nil
         if onPage() then ns.Refresh() end
     end)
 end)

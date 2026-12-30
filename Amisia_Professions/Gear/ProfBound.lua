@@ -217,22 +217,15 @@ function B.Take(sender, f)
 end
 
 -- When PB may go (as PC: sharing on, a guild, no lockdown, not inside an instance or a battleground).
-local function inside()
-    if type(IsInInstance) == "function" and ns.Plain((IsInInstance())) == true then return true end
-    local _, kind = GetInstanceInfo()
-    kind = ns.Plain(kind)
-    if kind ~= nil and kind ~= "none" then return true end
-    return ns.InBattlefield and ns.InBattlefield() or false
-end
 local wasInside, outAt = false, nil
 local function away()
-    if inside() then
+    if ns.Prof.Inside() then
         wasInside, outAt = true, nil
         return true
     end
     if wasInside then
         wasInside = false
-        outAt = GetTime() + LIM.outWait + LIM.outSpread / 2
+        outAt = GetTime() + LIM.outWait + ns.Spread(LIM.outSpread, "PB" .. (myName() or ""))
     end
     if outAt and GetTime() >= outAt then outAt = nil end
     return outAt ~= nil

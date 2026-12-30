@@ -481,6 +481,12 @@ function TW.Hide()
     F.mini:Hide()
 end
 
+-- Closed by the player (the dungeon bar's "Zeit"): stays closed for this run, as with its x.
+function TW.Close()
+    closedByHand()
+    TW.Hide()
+end
+
 function TW.Shown() return F ~= nil and F:IsShown() and shownKey or nil end
 
 function TW.Started(kind)

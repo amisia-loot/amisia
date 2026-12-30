@@ -39,7 +39,7 @@ local function pickItem(text)
     end
     local n = GetNumLootItems and GetNumLootItems() or 0
     if n > 0 and GetLootSlotLink then
-        local threshold = tonumber(ns.Plain(_G.GetLootThreshold and _G.GetLootThreshold())) or 2
+        local threshold = ns.LootThreshold() or 2
         for slot = 1, n do
             local link = ns.Plain(GetLootSlotLink(slot))
             local q = GetLootSlotInfo and ns.Plain((select(5, GetLootSlotInfo(slot))))

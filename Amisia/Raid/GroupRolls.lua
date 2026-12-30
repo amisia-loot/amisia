@@ -317,7 +317,14 @@ local function readDrop(enc, key)
     local hk = enc .. ":" .. key
     local e
     for _, x in ipairs(c.rolls) do
-        if x.hk == hk then e = x end
+        if x.hk == hk and x.item == item then e = x end
+    end
+    -- the drop's key is the handle START_LOOT_ROLL gave: also an entry the chat line or LOOT_ROLLS_COMPLETE closed already
+    if not e then
+        for i = #c.rolls, 1, -1 do
+            local x = c.rolls[i]
+            if x.item == item and x.handle == key and not x.hk and time() - x.t <= MATCH_FOR then e = x break end
+        end
     end
     if not e then
         for i = #c.rolls, 1, -1 do

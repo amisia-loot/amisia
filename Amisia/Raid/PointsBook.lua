@@ -39,23 +39,12 @@ local KNOWN = {}
 for _, k in ipairs(SETTINGS) do KNOWN[k] = true end
 local MAX_SUM, MAX_AMOUNT = 9999999, 999999
 
-local stats = { sent = 0, taken = 0, refused = 0 }
-function PB.Stats() return stats end
-
 local int = ns.Int
 local function now() return GetTime() end
 local function hex(v, n) return type(v) == "string" and #v == n and v:match("^[0-9a-f]+$") ~= nil end
 local function nameOk(v) return type(v) == "string" and ns.PointsCleanName(v) == v end
 local function textOk(v, max) return type(v) == "string" and #v <= max and not v:find("[%c|]") end
-local function isList(v, max)
-    if type(v) ~= "table" then return false end
-    local n = 0
-    for k in pairs(v) do
-        if type(k) ~= "number" then return false end
-        n = n + 1
-    end
-    return n <= max and n == #v
-end
+local isList = ns.IsList
 local function weekOf(t) return math.max(1, math.floor(t / WEEK)) end
 local function limitTime() return ns.ServerTime() + LIM.future end
 
@@ -879,12 +868,11 @@ local function take(tbl, name)
     local any, alts, cfg = false, false, false
     local function each(list, max, fn)
         if list == nil then return end
-        if not isList(list, max) then stats.refused = stats.refused + 1 return end
+        if not isList(list, max) then return end
         for _, r in ipairs(list) do
             local ok = fn(p, r, name)
-            if ok == nil then stats.refused = stats.refused + 1 elseif ok then
+            if ok then
                 any = true
-                stats.taken = stats.taken + 1
                 if fn == takeAlt then alts = true elseif fn == takeCfg then cfg = true end
             end
         end
@@ -1205,10 +1193,7 @@ local seq, servedAt = 0, 0
 local function sendBlob(tbl, name, opts)
     seq = seq + 1
     opts.key = ("KB:%d"):format(seq)
-    if ns.CommSendBlob("KB", KEY .. tbl.w, tbl, "WHISPER", name, opts) then
-        stats.sent = stats.sent + 1
-        return true
-    end
+    if ns.CommSendBlob("KB", KEY .. tbl.w, tbl, "WHISPER", name, opts) then return true end
     local n = tbl.r and #tbl.r or 0
     if n < 2 then return false end
     local a, b = { w = tbl.w, p = tbl.p, r = {} }, { w = tbl.w, p = tbl.p, r = {} }

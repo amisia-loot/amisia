@@ -202,6 +202,8 @@ function W.Button(parent, label, width, onClick, opts)
     b:SetSize(width or T.BUTTON_W, (opts and opts.height) or T.BUTTON_H)
     b:SetText(label or "")
     if onClick then b:SetScript("OnClick", onClick) end
+    -- the tooltip says why it is greyed
+    if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
     if opts and opts.green then W.GreenButton(b) end
     if opts and opts.yellow then W.TintButton(b, T.YELLOW_BUTTON) end
     return b
@@ -257,6 +259,8 @@ end
 function W.Tab(parent, label, onClick, opts)
     local b = CreateFrame("Button", nil, parent)
     b.isTab = true
+    -- the tooltip says why it is greyed
+    if b.SetMotionScriptsWhileDisabled then b:SetMotionScriptsWhileDisabled(true) end
     -- a chip's width is no limit for a word (a cap only through W.FitChip's maxW)
     b:SetHeight(T.CHIP_H)
     local x = T.TAB_PAD
@@ -783,6 +787,18 @@ function W.SetClassIcon(tex, class)
     end
 end
 
+-- The tooltip of button b while it has a text b.tip, under the button's own word.
+function W.TipButton(b)
+    b:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(self:GetText(), 1, 0.82, 0)
+        GameTooltip:AddLine(self.tip, 0.85, 0.85, 0.85, true)
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
 -- text may be a function(frame) returning the text when the tooltip shows. A chip of the template and a picker keep their own hover scripts (hooked, never replaced).
 function W.Tooltip(frame, title, text)
     local set = (frame.styled or frame.arrow) and frame.HookScript and frame.HookScript or frame.SetScript
@@ -860,6 +876,14 @@ function W.ItemIcon(id)
         icon = id and type(f) == "function" and ns.Plain(f(id)) or nil
     end
     return icon and T.ITEM_ICON:format(icon) or ""
+end
+
+-- An item's icon as a texture's file, the question mark when nobody knows one.
+function W.ItemTexture(id)
+    -- TBC and Era load no item library
+    local icon = ns.Gear and ns.Gear.Icon and ns.Gear.Icon(id)
+        or C_Item and C_Item.GetItemIconByID and ns.Plain(C_Item.GetItemIconByID(id)) or nil
+    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
 -- Icon and name of an item, the name in its quality colour.
@@ -962,7 +986,7 @@ function W.Stepper(parent, width, onChange)
     return f
 end
 
--- Enter or leaving box e hands its text to onCommit once. With restore, Escape puts back what the box held at focus, without a commit. hook: the focus scripts are added to the template's (a search box shows its clear button and hint through them).
+-- Enter or leaving box e hands its text to onCommit once; leaving it only after typing (e.typed) or with another text than at focus (e.before): an untouched old text must not undo what changed meanwhile. With restore, Escape puts back what the box held at focus, without a commit. hook: the focus scripts are added to the template's (a search box shows its clear button and hint through them).
 local function wireCommit(e, onCommit, restore, hook)
     local function commit(self)
         if self.committing then return end
@@ -977,17 +1001,24 @@ local function wireCommit(e, onCommit, restore, hook)
         self:ClearFocus()
         self.committing = false
     end
-    local function before(self) self.before = self:GetText() end
+    local function before(self) self.before, self.typed = self:GetText(), nil end
+    local function lost(self)
+        if self.committing then return end
+        if self.typed or self:GetText() ~= self.before then return commit(self) end
+        -- the page skipped the box while it had the focus: its value now
+        if onCommit then ns.RefreshSoon() end
+    end
+    e:HookScript("OnTextChanged", function(self, user) if user then self.typed = true end end)
     -- the focus goes first, so a refresh from the commit may write the stored value back into the box
     e:SetScript("OnEnterPressed", function(self)
         leave(self)
         commit(self)
     end)
     if hook then
-        e:HookScript("OnEditFocusLost", commit)
+        e:HookScript("OnEditFocusLost", lost)
         e:HookScript("OnEditFocusGained", before)
     else
-        e:SetScript("OnEditFocusLost", commit)
+        e:SetScript("OnEditFocusLost", lost)
         -- replaces the template's (it would mark the whole text)
         e:SetScript("OnEditFocusGained", before)
     end
@@ -2004,10 +2035,10 @@ local function pickerPanel()
     function picker:Fill(keep)
         local owner = self.owner
         if not owner then return end
-        local q = (self.filter:GetText() or ""):lower():match("^%s*(.-)%s*$")
+        local q = ns.Fold((self.filter:GetText() or ""):match("^%s*(.-)%s*$"))
         local shown = {}
         for _, e in ipairs(owner.values or {}) do
-            if q == "" or tostring(e.text or ""):lower():find(q, 1, true) then shown[#shown + 1] = e end
+            if q == "" or ns.Fold(tostring(e.text or "")):find(q, 1, true) then shown[#shown + 1] = e end
         end
         if owner.freeText then shown[#shown + 1] = { free = true, text = owner.freeText } end
         self.shown = shown

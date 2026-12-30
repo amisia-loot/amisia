@@ -380,7 +380,6 @@ assert(has(P.preview:GetText(), "Ersetzt den Satz \"Eingefügt\""), P.preview:Ge
 P:Hide()
 -- every weight 0: the line says so
 assert(OW.Save("PRIEST", "shadow", "Leer", {}, { pick = true }))
-NS.WeightsRefresh()
 assert(F.zero:IsShown(), "Alle Gewichte sind 0.")
 F:Hide()
 

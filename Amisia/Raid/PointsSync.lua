@@ -244,7 +244,7 @@ ns.CommOn("KQ", function(sender, f, chan)
     end)
 end)
 
-local function int(v, lo, hi) return type(v) == "number" and v == math.floor(v) and v >= lo and v <= hi end
+local int = ns.Int
 local function idOk(v) return type(v) == "string" and #v == 12 and v:match("^%x+$") ~= nil end
 local function byOk(v) return v == "" or (type(v) == "string" and ns.PointsCleanName(v) == v) end
 

@@ -50,7 +50,7 @@ end
 -- What the rows are built from: the same seen list, roster, group, questions and view give the same rows.
 local function buildKey(roster)
     local keeper = ns.SyncKeeperName and ns.SyncKeeperName() or ""
-    return table.concat({ tostring(ns.VersionSeenRev()), tostring(roster), tostring(#ns.GroupRoster()),
+    return table.concat({ tostring(ns.VersionSeenRev()), tostring(roster), table.concat(ns.GroupRoster(), ","),
         tostring(ns.HomeRaid()), tostring(ns.VersionAnswered("raid")), tostring(ns.VersionAnswered("guild")),
         tostring(ns.IsOfficerView()), tostring(keeper), tostring(ns.Get("sync.versionCheck")) }, "|")
 end
@@ -185,7 +185,7 @@ end
 
 -- What a row shows
 local MOD_NAMES = { gear = L["Ausrüstung"], dungeons = L["Dungeons & Raids"], talents = L["Talente"], quests = L["Quests##Modul"],
-    characters = L["Charaktere"] }
+    characters = L["Charaktere"], professions = L["Berufe"], auras = "Auras" }
 
 local function lastText(at)
     if type(at) ~= "number" then return "-" end
@@ -323,17 +323,6 @@ local function setButton(b, enabled, tip)
     b.tip = tip
 end
 
-local function tipButton(b)
-    b:SetScript("OnEnter", function(self)
-        if not self.tip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(self:GetText(), 1, 0.82, 0)
-        GameTooltip:AddLine(self.tip, 0.85, 0.85, 0.85, true)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
-
 local function ask(where)
     local ok, why = ns.VersionAsk(where)
     if not ok and why then ns.msg(why) end
@@ -361,8 +350,8 @@ local function buildPage(parent)
     f.askRaid = W.Link(f, L["Raid fragen"], function() ask("raid") end)
     W.FitChip(f.askGuild)
     W.FitChip(f.askRaid)
-    tipButton(f.askGuild)
-    tipButton(f.askRaid)
+    W.TipButton(f.askGuild)
+    W.TipButton(f.askRaid)
     f:Place(1, { f.tabs.all, f.tabs.online, f.tabs.old, f.tabs.none }, { f.askRaid, f.askGuild })
     f.summary = f:Line(2)
     f.newer = f:Line(3)

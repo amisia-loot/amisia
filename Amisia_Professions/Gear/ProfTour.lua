@@ -60,6 +60,7 @@ end
 
 -- The mail
 local lastHave = {}    -- what was held when the auction house opened: a purchase may be in the bags before the client tells of it
+local arrivals = 0     -- counts the openings of mailbox and auction house
 local arriving = false -- the mailbox or the auction house is open: only then a fuller bag is mail that came (what a vendor sold or a mob dropped is none)
 local function entry(item)
     local l = saved(false)
@@ -186,7 +187,7 @@ local function byDistance(stops)
 end
 
 -- need: what the merchant's and the auction house's windows go by: what is left out of bank and mail by a skip is asked for on top, as they count both.
--- buy: { [item] = { n, price } } at vendors. left: { [item] = pieces } nobody will bring: bound, or its stop skipped.
+-- buy: { [item] = { n, price, alts = pieces the alts send } } at vendors. left: { [item] = pieces } nobody will bring: bound, or its stop skipped.
 -- The stops still to make for a way: { { key, kind, name, point, items = { { item, need, bags, bank, twinks, missing, price, recipe } }, learn = { recipe }, tier } }.
 function TR.Work(route, skip)
     local rank = Pr.Rank(route.skill) or 0
@@ -209,9 +210,11 @@ function TR.Work(route, skip)
         if bags < n and x.bank > 0 and not skip.bank then put("bank", math.min(n - bags, x.bank)) end
         if mail > 0 and have < n and not skip.mail then put("mail", math.min(n - have, mail)) end
         local short = n - (skip.bank and bags or have) - (skip.mail and 0 or mail)
+        local alts = 0
         if x.twinks > 0 and short > 0 and not skip.twinks then
-            put("twinks", math.min(short, x.twinks))
-            short = short - x.twinks
+            alts = x.twinks
+            put("twinks", math.min(short, alts))
+            short = short - alts
         end
         if short <= 0 then return end
         local market = e.market
@@ -222,7 +225,7 @@ function TR.Work(route, skip)
         end
         if e.price and (not market or e.price <= market) then
             put("vendor", short, { price = e.price, vendors = e.vendors })
-            buy[item] = { n = short, price = e.price }
+            buy[item] = { n = short, price = e.price, alts = alts }
             total = total + e.price * short
         elseif type(ns.PROF_BOP) == "table" and ns.PROF_BOP[item] then
             left[item] = short   -- bound: nobody sells it, "Woher?" names its places
@@ -323,11 +326,6 @@ local function leftText(list)
     return table.concat(out, ", ")
 end
 
-local function vendorSwitch()
-    local p = AmisiaDB and AmisiaDB.settings and AmisiaDB.settings.professions
-    return type(p) == "table" and p.routeVendor and true or false
-end
-
 -- The visit without a tour: the first profession to level that still lacks something from the auction house, the one shown last first; it stays with the one
 -- it shows as long as that lacks something.
 local function look()
@@ -345,10 +343,10 @@ local function look()
         return
     end
     v.skill = skill
-    local function work() Route.Get(skill, vendorSwitch(), true) end
+    local function work() Route.Get(skill, Route.VendorOn(), true) end
     local function over()
         if visit ~= v or v.skill ~= skill or TR.Active() then return end
-        local route = Route.Get(skill, vendorSwitch(), true)
+        local route = Route.Get(skill, Route.VendorOn(), true)
         if not route then return end
         TR.CountMail()
         local at
@@ -383,15 +381,17 @@ function TR.Switch()
     look()
 end
 
+local announce         -- the done of a look still under way: a later look that takes its place calls it
 -- Looks again what is left; done(plan) at once or some frames later. Keeps the last look while a fight holds the way back.
 function TR.Refresh(done)
     local skill = TR.Active()
+    announce = done or announce
     if not skill then
         if visit then look() end
         return
     end
     local route
-    local function work() route = Route.Get(skill, vendorSwitch(), true) end
+    local function work() route = Route.Get(skill, Route.VendorOn(), true) end
     local function over()
         if TR.Active() ~= skill then return end
         -- the profession was dropped (an empty book only means it is not loaded yet)
@@ -399,7 +399,7 @@ function TR.Refresh(done)
             if #Pr.Own() > 0 then TR.Stop() end
             return
         end
-        route = Route.Get(skill, vendorSwitch(), true)
+        route = Route.Get(skill, Route.VendorOn(), true)
         if not route then return end
         local t = tour()
         TR.CountMail()
@@ -408,7 +408,9 @@ function TR.Refresh(done)
         altsHold(t, new.need)
         plan = new
         Route.Mark(skill, "window", true)
-        if done then done(new) end
+        local say = announce
+        announce = nil
+        if say then say(new) end
         if #new.stops == 0 then return TR.Stop(new) end
         point()
         ns.Fire("PROF_TOUR")
@@ -454,7 +456,7 @@ function TR.Stop(finished)
             ns.msg(L["Einkaufstour fertig: für %s ist alles da."]:format(Pr.Name(t.skill)))
         end
     end
-    plan, current = nil, nil
+    plan, current, announce = nil, nil, nil
     ns.Slices.Stop("proftour")
     if visit then visit.plan, visit.none = nil, {} end   -- worked out before the tour
     ns.Fire("PROF_LISTS_CHANGED")
@@ -487,7 +489,7 @@ end
 function TR.Short(item)
     local p = TR.Plan()
     local n = p and p.buy[item] and p.need[item]
-    return n and math.max(0, n - Route.Have(item) - ns.ProfNeeds.Coming(item)) or 0
+    return n and math.max(0, n - p.buy[item].alts - Route.Have(item) - ns.ProfNeeds.Coming(item)) or 0
 end
 function TR.Buying()
     local p = TR.Plan()
@@ -512,11 +514,13 @@ local function soon() TR.Soon() end
 ns.OnEvent("BAG_UPDATE_DELAYED", function() TR.CountMail() end)
 ns.OnEvent("MAIL_SHOW", function()
     TR.CountMail()
-    arriving = true
+    arriving, arrivals = true, arrivals + 1
 end)
 ns.OnEvent("MAIL_CLOSED", function()
+    local mine = arrivals
     C_Timer.After(1, function()   -- the last pieces may still be on their way into the bags
         TR.CountMail()
+        if mine ~= arrivals then return end   -- opened again meanwhile
         arriving = false
     end)
 end)
@@ -540,7 +544,7 @@ ns.OnEvent("PLAYER_ENTERING_WORLD", function() TR.Soon(TR.LOGIN) end)
 local auctions = {}
 ns.OnEvent("AUCTION_HOUSE_SHOW", function()
     TR.CountMail()
-    auctions, lastHave, arriving = {}, {}, true
+    auctions, lastHave, arriving, arrivals = {}, {}, true, arrivals + 1
     local p = TR.Plan()
     for item in pairs(p and p.need or {}) do lastHave[item] = Route.Have(item) end
     visit = { none = {} }
@@ -571,15 +575,16 @@ ns.OnEvent("AUCTION_HOUSE_PURCHASE_COMPLETED", function(id)
     bought(x[1], x[2])
 end)
 
--- The rows of a stop's things; buy: what Gear/AhBuy.lua says of the stop at the open auction house.
+-- The rows of a stop's things; lack: what is still to be bought of it (nothing of what lies in the bank, at the alts or in the mail); buy: what Gear/AhBuy.lua says of the stop at the open auction house.
 local function rows(s, buy)
-    local out = {}
+    local out, shop = {}, s.kind == "auction" or s.kind == "vendor"
     for i, x in ipairs(s.items) do
         local more
         if buy and buy.more[x.item] then more = buy.more[x.item]
         elseif s.kind == "auction" then more = x.price and L["gerechnet mit %s je Stück"]:format(Pr.Money(math.floor(x.price + 0.5))) or L["Preis noch unbekannt"]
         elseif s.kind == "vendor" and x.price then more = L["%s je Stück"]:format(Pr.Money(x.price)) end
-        out[i] = { item = x.item, need = x.missing, bags = 0, bank = 0, twinks = 0, more = more, count = x.missing }
+        out[i] = { item = x.item, need = x.missing, bags = 0, bank = 0, twinks = 0, more = more, count = x.missing,
+            lack = shop and x.missing or 0 }
     end
     return out
 end

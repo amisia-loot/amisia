@@ -560,6 +560,11 @@ aus, damit getrimmte und volle Datei dieselben Daten bauen.
 `tools/tests/test_scan_archive.py::test_absorb_loses_nothing_and_the_file_wins`,
 `tools/tests/test_scan_archive.py::test_the_committed_marker_is_current`, `tests/test_scan_trim.lua`.
 
+**Nachtrag 2026-12-30:** Bis 2.181 schrieb das Addon beim Öffnen einer Truhe oder eines Erzvorkommens den Namen des Ziels als Quelle auf, auch wenn das
+Ziel ein Spieler war. Das ist behoben; 35 solche Notizen sind aus dem Archiv entfernt. `build_scan_archive.py` übernimmt
+keine Notiz ohne NPC-Nummer mehr, deren einzelnes Wort kein NPC trägt (`player_note`, D-25). Durchgesetzt durch `tests/test_audit_collect_records.lua`,
+`tools/tests/test_scan_archive.py::test_a_note_that_may_name_a_player_is_not_taken_over`.
+
 ## D-35 Features mit Status und Prüfungen, Specs vor größeren Features, Fehler aus dem Spiel
 
 **Datum:** 2026-10-08
@@ -2759,6 +2764,9 @@ Schlüssels), `tools/tests/test_build_questitems.py` (Client-Tabellen, eigene Zu
 Questklasse, Datei), `tools/tests/test_att_data.py::test_the_items_a_quest_works_with`, `tests/ui_scene.lua`
 (Fenster `questitems`).
 
+**Nachtrag 2026-12-30:** Ist die Seite Quests ausgeschaltet (`quests.enabled`), weiß niemand, welche Quest wiederholbar ist. Dann ist nichts "sicher überflüssig",
+sondern höchstens "wahrscheinlich" (`tests/test_quest_items.lua`).
+
 ## D-106 Ein Dungeon je Flügel: das Scharlachrote Kloster als vier Dungeons, eine Regel für alle Instanzen mehrerer Dungeons
 
 **Datum:** 2026-11-10
@@ -3806,6 +3814,10 @@ Kamerawinkel `FOV`), zwischen `BEAM_MIN` und `BEAM_MAX`, Breiten und Ring im Ver
 Boden hin aus (dieselbe Textur umgedreht, keine neue Datei); und der Regler `map.beaconDrop` ("Fuß der Lichtsäule
 tiefer (m)", 0) setzt den Fuß um so viele Meter tiefer, aus der Nähe auf dem Bildschirm weiter als aus der Ferne. Der
 Standard bleibt 0, bis ein Wert im Spiel gefunden ist. Die Folge "gleich groß in jeder Entfernung" gilt nicht mehr.
+
+**Nachtrag 2026-12-30:** Der Klick, mit dem der Spieler das Verfolgen beendet, gilt jetzt auch nach einem Kampf oder Ladebildschirm, bis zur nächsten Markierung.
+Verfolgt der Client gerade etwas anderes (eine Quest, einen Flugmeister der Positionssuche), verdrängt nur eine neue Markierung das, und die Säule steht nicht auf
+dessen Punkt (`tests/test_audit_dungeonmap_beacon.lua`).
 
 ## D-133 Fenster öffnen über dem Hauptfenster; Deckkraft des Hauptfensters
 
@@ -5537,6 +5549,8 @@ und es bleibt wie vorher). Eine Kreatur, die aus einer anderen Kopie mitkommt, w
 Objekte, andere Karte, geheimer Wert, neue Kopie über Plakette und Beute, Zeile des Clients, `/reload`, gespeichertes
 Feld, Weltwechsel, Kloster, Raid, offene Welt), `tests/test_selftest.lua` (die Zeile).
 
+**Nachtrag 2026-12-30:** Ersetzt durch D-321: die zoneUID ist auf Forever je Kopie nicht gleich.
+
 ## D-183 Skalen-Zeilen anderer Werkzeuge für die eigenen Gewichte einfügen, keine Kopie in deren Format
 
 **Datum:** 2026-12-02
@@ -6963,6 +6977,12 @@ bereinigt jeder Client einmal je Login still und gleich (`ns.CarryFix`); was sch
 Spielstand vom 20.12.: 7 von 10 Gruppenbeute-Vergaben an Flori Jr ersetzt, 3 nie weitergegebene bleiben. Durchgesetzt durch
 `tests/test_group_awards_carry.lua`.
 
+**Nachtrag 2026-12-30:** Eine Vergabe nimmt niemandem mehr die Gruppenbeute weg, wenn schon feststeht, wessen Stück sie weitergab: die markierte Vergabe
+(`carriedBy`), ein freier Grabstein desselben Items oder ein Gewinn des Plündermeisters über Gruppenbeute (`nb`) aus den 2 Stunden davor. Eine von Hand
+zurückgeholte Vergabe bleibt. `ns.CarryFix` lässt Raids in Ruhe, deren Buch von einem anderen Client kam: der Abgleich trägt `carriedBy` nicht, und ein Client ohne
+dieses Wissen löschte beim nächsten Login einem zweiten Gewinner sein Item. Im Zweifel bleibt eine Vergabe stehen. Ein Drop zählt einmal, welche Meldung auch
+zuerst kommt (`tests/test_audit_loot_group.lua`).
+
 ## D-232 Wege, Bossorte und Durchgänge der Karten aus zwei GPL-Addons, über Weltkoordinaten geprüft
 
 **Datum:** 2026-12-14
@@ -7172,6 +7192,10 @@ Abgleich kennt nicht jede Vergabe). Jeder alte Raid lässt sich nach einer Rück
 für Tests und Fehl-Importe). Ohne aktuelle Liste führt "Zu den alten Raids" oben auf der Seite direkt dorthin. Wer sich ausserhalb
 einer Gruppe einloggt (kein /reload) und noch eine eigene laufende Runde hat, wird gefragt, ob sie endet; dann geht ihre Liste
 sofort zu den alten Raids.
+
+**Nachtrag 2026-12-30:** Auch eine Liste, die im Raid war und von der Liste einer anderen Runde ersetzt wird, während die Gruppe zusammenbleibt (zwei Raids an
+einem Abend), geht nach "Alte Raids". Nicht beim Import, nicht bei derselben Runde und nicht, wenn die neue Liste alles aus der alten enthält
+(`ns.SoftResReplaced`, `tests/test_audit_softres_lists.lua`).
 
 ## D-239 Raid-Beute der Forever-Raids aus den Loot-Tabellen von LootReserve
 
@@ -8448,6 +8472,9 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Folge:** Bisher nur gegen den nachgebauten Client geprüft. Die Dokumentation des Clients nennt die Ereignisse `COMMODITY_PRICE_UPDATED`, `COMMODITY_PURCHASE_SUCCEEDED` und `COMMODITY_PURCHASED`; bleibt eines aus, sagt das Fenster nach 8 Sekunden "keine Antwort" und kauft nicht noch einmal, bevor neu gelesen ist.
 **Durchgesetzt durch:** `tests/test_ah_buy.lua`, `tests/test_ah_way.lua` (das Fenster am Auktionshaus und der Preisabruf rufen keine Kauffunktion).
 
+**Nachtrag 2026-12-30:** Das mittlere Stück, an dem "zu teuer" gemessen wird, ist das der fehlenden Menge oder, wenn weniger im Angebot ist, das des Angebots.
+Vorher galt bei wenig Angebot das teuerste als Maß, und ein Lockangebot rutschte durch (`tests/test_audit_profroute_buy.lua`).
+
 ## D-313 Lehrer: wer welche Stufe beibringt, steht in den Daten; genannt wird nur, wer es kann
 
 **Datum:** 2026-12-29
@@ -8548,3 +8575,26 @@ Den größten Anteil haben jetzt die Layoutregeln.
 **Grund:** Die Punkte sind über alle Plätze vergleichbar; die Prozente des Planers sind es bei eigenen Gewichten nicht, sie messen nur den einen Platz.
 **Folge:** Die Zahlen können von denen im Tooltip abweichen, wenn dort eine andere Wertung gewählt ist. Effekte ohne gemessenen Wert zählen nicht; steht ein solches Item in der BiS-Liste, kommt es am Ende mit "Wert unbekannt".
 **Durchgesetzt durch:** `tests/test_sr_best.lua`.
+
+## D-321 Neue Kopie eines Dungeons: ein Boss stirbt ein zweites Mal; die zoneUID zählt nicht mehr; Bestzeit nur mit mehr als dem letzten Boss
+
+**Datum:** 2026-12-30
+**Entscheidung:** (Prüfung des ganzen Addons) Ersetzt die Prüfung aus D-182 (F-254) und ergänzt D-96 und D-243:
+- **Kopie:** Amisia liest die zoneUID der Kreaturen nicht mehr. Ein neuer Lauf beginnt, wenn ein Boss, der im Lauf schon tot ist, bei einem späteren Betreten noch einmal stirbt (`R.Kill`, `R.entry`; `R.copies` zählt sie). `ENCOUNTER_END` und `BOSS_KILL` desselben Kills sind einer, ein von Hand markierter Boss darf noch sterben. Die Uhr des neuen Laufs zählt ab dem ersten Kampf dieses Betretens. `run.zuid` fällt beim Laden weg, die Zeile im Selbsttest auch.
+- **Bestzeit:** Ein beendeter Lauf zählt für Bestzeit und Strecken nur, wenn außer dem letzten Boss noch einer eine Zeit hat; ausgenommen Instanzen mit nur einem Boss und Düsterbruch Nord (Tribut-Lauf, D-243). Sonst steht er als "nicht beendet" im Verlauf. Beim Laden verlieren alte Läufe dieser Art ihre Bestzeit; Bestzeit und Strecken entstehen neu aus den übrigen beendeten Läufen. Instanzen ohne solche Läufe bleiben, wie sie sind.
+- **Letzter Boss:** Untere Schwarzfelsspitze endet mit Overlord Wyrmthalak, die Obere mit General Drakkisath, Stratholme mit Baron Rivendare. Mor Grayhoof, Lord Valthalak, Jarien und Sothos und Isalien (Düsterbruch Ost) werden beschworen und sind Bonus-Bosse (D-250): Sie zählen nicht in "n/m".
+- **Beute des letzten Bosses:** Gold, Beutewert, Ruf, XP und Rare zählen bis 5 Minuten nach ihm in den beendeten Lauf, solange die Figur in der Instanz bleibt.
+**Grund:** D-182 ließ offen, ob die zoneUID je Kopie gleich bleibt. Der Spielstand vom 2026-12-30 zeigt: nein. An einem Raidabend trägt jeder Boss eine andere Server- und zoneUID (Hyjal am 2026-12-23 um 22:53:42 Uhr 35217/14723057, um 22:53:50 Uhr 26128/3962372). Seit dem 2026-12-02 zerfielen fast alle Läufe in Dungeons mit eigener Karte in Stücke mit null bis zwei Bossen (Scholomance am 2026-12-23: 11 Einträge mit demselben Start), die Haken der Bosse verschwanden, und Stücke mit nur dem letzten Boss wurden Bestzeiten (Todesminen 0:19, Scholomance 0:39, Zul'Farrak 0:40). Karten mehrerer Dungeons, auf denen die Prüfung aus war, blieben ganz. Acht Läufe der Oberen Schwarzfelsspitze, die mit Drakkisath endeten, galten als nicht beendet.
+**Folge:** Ein Zurücksetzen durch einen anderen fällt erst auf, wenn ein Boss zum zweiten Mal stirbt; bis dahin zeigt die Seite die alten Haken. Ein Lauf nur durch die lebende Seite von Stratholme endet nicht von selbst. Alte Läufe, die nach der neuen Regel fertig wären, bleiben "nicht beendet".
+**Durchgesetzt durch:** `tests/test_run_copy.lua`, `tests/test_audit_dungeonui_runs.lua`, `tests/test_bonus_boss.lua`, `tools/tests/test_build_dungeons.py`.
+
+## D-322 Eine Einhandwaffe wird auch mit der Nebenhand verglichen
+
+**Datum:** 2026-12-30
+**Entscheidung:** (Prüfung des ganzen Addons) Wer zwei Waffen führen kann, bekommt eine Einhandwaffe für beide Hände bewertet; es zählt die Hand mit dem größeren Gewinn (`evaluate`, `offHandOpen`, `betterHand` in `Gear/Bis.lua`).
+- **Wann:** in der Waffenhand liegt ein Einhänder, die Nebenhand trägt eine Waffe oder ist leer. Mit Schild oder Nebenhand-Gegenstand, mit Zweihandwaffe, mit dem Waffenplan "Zweihand" oder "Schild" und bei leerer Nebenhand einer Spezialisierung, die blockt, bleibt es bei der Waffenhand.
+- **Fest:** Waffen nur für die Waffenhand oder nur für die Nebenhand behalten ihre Hand, eine angelegte Waffe die ihre, eine eigene Wahl und ein BiS-Vorschlag auch.
+- **Treffergrenze:** Ringe und Schmuckstücke rechnen mit dem Platz, den der schwächere der beiden angelegten lässt, Zweihandwaffen mit dem beider Hände (`Gear.CapOf`): so viel Treffer fehlt wirklich noch, wenn das Item ihn ersetzt.
+**Grund:** Der Planer nannte eine Waffe ein Upgrade für die Nebenhand, während Tooltip, Taschenpfeil, Beutehinweis und Würfelfenster bei derselben Waffe "kein Upgrade" sagten. Ringe und Schmuckstücke verglich Amisia schon immer mit dem schwächeren.
+**Folge:** Kämpfer mit zwei Waffen sehen mehr Upgrades als bisher. Im Spiel noch nicht geprüft.
+**Durchgesetzt durch:** `tests/test_audit_gear_offhand.lua`, `tests/test_audit_gear_hit.lua`, `tests/test_audit_gear_picks.lua`.

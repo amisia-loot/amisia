@@ -52,17 +52,24 @@ function ns.InLootWindow(id)
     return false
 end
 
+-- The loot slot to hand item id out from: the first that holds it, one whose hand-out is still on its way (ns.PendingAward) only when no other does.
+function ns.LootSlotOf(id)
+    local first
+    for i = 1, (GetNumLootItems and GetNumLootItems() or 0) do
+        if ns.ItemID(ns.Plain(GetLootSlotLink(i))) == id then
+            if not ns.PendingAward(i) then return i end
+            first = first or i
+        end
+    end
+    return first
+end
+
 -- F-273, F-274: the open loot window. With id: how many slots hold that item (a round's copies, 0 while shut). Without: how
 -- many items at or above the loot threshold lie there (no money/currency), nil while shut.
 function ns.LootWindowCount(id)
     local slots = GetNumLootItems and tonumber(GetNumLootItems()) or 0
     if slots == 0 and not lootOpen then return id and 0 or nil end
-    local threshold = 0
-    if not id and type(_G.GetLootThreshold) == "function" then
-        local ok, v = pcall(_G.GetLootThreshold)
-        v = ok and ns.Plain(v) or nil
-        if type(v) == "number" then threshold = v end
-    end
+    local threshold = not id and ns.LootThreshold() or 0
     local n = 0
     for i = 1, slots do
         local link = ns.Plain(GetLootSlotLink(i))
@@ -88,10 +95,7 @@ function ns.AwardFromRoll(name, item, link)
         ns.msg(L["Lootfenster öffnen und Master Loot nutzen, oder /amisia award %s %s"]:format(name, link or tostring(item)))
         return
     end
-    local slot
-    for i = 1, (GetNumLootItems and GetNumLootItems() or 0) do
-        if ns.ItemID(ns.Plain(GetLootSlotLink(i))) == item then slot = i break end
-    end
+    local slot = ns.LootSlotOf(item)
     if not slot then
         ns.msg(L["Das Item liegt nicht mehr im Lootfenster."])
         return
@@ -241,12 +245,7 @@ local function pendingItems(fresh)
     local t = GetTime()
     if not fresh and pendCache and t - pendAt < PEND_KEEP then return pendCache end
     local out, at = {}, {}
-    local threshold = 2
-    if type(_G.GetLootThreshold) == "function" then
-        local ok, v = pcall(_G.GetLootThreshold)
-        v = ok and ns.Plain(v) or nil
-        if type(v) == "number" then threshold = v end
-    end
+    local threshold = ns.LootThreshold() or 2
     for i = 1, (GetNumLootItems and tonumber(GetNumLootItems()) or 0) do
         local link = ns.Plain(GetLootSlotLink(i))
         local id = type(link) == "string" and ns.ItemID(link)
@@ -277,7 +276,6 @@ local function pendingItems(fresh)
     pendCache, pendAt = out, t
     return out
 end
-ns.RollPending = pendingItems
 
 local function startPending(e)
     if not e then return end
@@ -839,6 +837,7 @@ end
 ns.Listen("NEED", function() refresh() end)
 ns.Listen("LOOT_PRIO", function() refresh() end)
 ns.Listen("LOOT_WINDOW", function() pendCache = nil; refresh() end)
+ns.Listen("DATA_CHANGED", function() pendCache = nil; refresh() end)   -- an award from the bags takes its item off the list
 local bagDue = false
 ns.OnEvent("BAG_UPDATE_DELAYED", function()
     if bagDue or not (F and F:IsShown()) then return end

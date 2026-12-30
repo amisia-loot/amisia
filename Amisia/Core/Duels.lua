@@ -222,12 +222,6 @@ function D.ClassOf(name)
     return d and type(name) == "string" and d.cls[name] or nil
 end
 
--- The talent tree (1-3) of a name of the duels, nil when not known.
-function D.SpecOf(name)
-    local d = db()
-    return d and type(name) == "string" and d.spec[name] or nil
-end
-
 -- The name of a class's talent tree (the client's own text), nil without one.
 function D.TreeName(class, tree)
     if not class or not tree or not ns.Talents or not ns.Talents.Class(class) then return nil end

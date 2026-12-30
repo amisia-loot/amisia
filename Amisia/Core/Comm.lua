@@ -30,7 +30,7 @@ local SET_TTL = 30          -- seconds a part set waits for its next part
 local SETS_PER_SENDER = 3
 local DONE_KEEP = 60        -- seconds a finished set is remembered (late doubles start nothing)
 local RECV_WINDOW, RECV_MAX = 10, 40
-local BYTE_WINDOW, BYTE_MAX = 60, 20480
+local BYTE_WINDOW, BYTE_MAX = 60, 32768   -- above what a sender's own allowance lets out in a minute (BYTE_BURST + 60 * BYTE_REFILL)
 local IGNORE_FOR = 60
 local OPEN_PARTS, OPEN_BYTES = 90, 18000   -- parts and Base64 bytes of the open sets of one sender
 local OUTSIDER_FOR = 60     -- seconds the data parts of a sender outside the guild are dropped unread
@@ -877,16 +877,7 @@ local function channelOk(chan, target, anyone)
 end
 
 -- Battlegrounds and arenas: nothing is sent.
-local function inPvP()
-    local _, kind = GetInstanceInfo()
-    if kind == "pvp" or kind == "arena" then return true end
-    local pvp = _G.C_PvP
-    if type(pvp) == "table" and type(pvp.IsActiveBattlefield) == "function" then
-        local ok, on = pcall(pvp.IsActiveBattlefield)
-        if ok and ns.Plain(on) then return true end
-    end
-    return false
-end
+local function inPvP() return ns.InPvPInstance() or ns.InBattlefield() end
 
 -- The lockdown
 local function restricted()
@@ -976,7 +967,9 @@ local function attempt(i)
             local okSent, err = pcall(e.sent)
             if not okSent then report(err) end
         end
-        debugLine("> " .. e.chan .. (e.chan == "WHISPER" and (" " .. tostring(e.target)) or "") .. " " .. e.desc)
+        if ns.Get("sync.debug") then
+            debugLine("> " .. e.chan .. (e.chan == "WHISPER" and (" " .. tostring(e.target)) or "") .. " " .. (e.desc or e.kind))
+        end
         return true
     elseif result == 3 or result == 8 then
         stats.throttled = stats.throttled + 1
@@ -1059,6 +1052,7 @@ pump = function(force)
     queue = keep
     for _, e in ipairs(fell) do lose(e) end
     if #queue == 0 then
+        held = false   -- nothing polls the lockdown any more; ns.CommHeld asks the client itself
         stopTicker()
         return
     end
@@ -1166,7 +1160,7 @@ function ns.CommSend(kind, fields, chan, target, opts)
     if not text then return nil, parts end
     local ok, why = channelOk(chan, target, opts and opts.anyone)
     if not ok then return nil, why end
-    enqueue({ entry(kind, text, chan, target, opts or {}, describe(kind, parts)) }, opts and opts.key)
+    enqueue({ entry(kind, text, chan, target, opts or {}, ns.Get("sync.debug") and describe(kind, parts) or nil) }, opts and opts.key)
     return true
 end
 
@@ -1248,10 +1242,10 @@ function ns.CommSendBlob(art, key, tbl, chan, target, opts)
     if #chunks > (ART_PARTS[art] or MAX_PARTS) then return nil, L["Daten zu groß."] end
     seq = seq % 999999 + 1
     opts = opts or {}
-    local list, bytes = {}, 0
+    local list, bytes, debug = {}, 0, ns.Get("sync.debug")
     for i, c in ipairs(chunks) do
         local fields = { art, key, tostring(seq), tostring(i), tostring(#chunks), c }
-        list[i] = entry("BL", ns.SYNC_PROTO .. "BL\t" .. table.concat(fields, "\t"), chan, target, opts, describe("BL", fields))
+        list[i] = entry("BL", ns.SYNC_PROTO .. "BL\t" .. table.concat(fields, "\t"), chan, target, opts, debug and describe("BL", fields) or nil)
         bytes = bytes + cost(list[i])
     end
     enqueue(list, opts.key)
@@ -1506,7 +1500,7 @@ local function onMessage(prefix, text, chan, sender)
     ns.NoteSender(sender)
     if ns.GuildDataKind(kind == "BL" and fields[1] or kind) and not ns.GuildDataReady() then return end
     stats.received = stats.received + 1
-    debugLine("< " .. sender .. " " .. describe(kind, fields))
+    if ns.Get("sync.debug") then debugLine("< " .. sender .. " " .. describe(kind, fields)) end
     local gapKey = (kind == "RQ" and fields[5] == "G") and "RQG" or (kind == "QW" and queueNews(fields)) and "QWP"
         or (kind == "BQ" and fields[1]:sub(1, 1) ~= "?") and "BQL"
         -- F-240: the whispered answer to a PH (a 4th field) has its own gap beside the guild's announcement
@@ -1570,13 +1564,15 @@ local function lineName(text, global)
 end
 
 local function dropWhispers(k)
+    local fell = {}
     for i = #queue, 1, -1 do
         local e = queue[i]
         if e.chan == "WHISPER" and nameKey(e.target) == k then
             stats.dropped = stats.dropped + 1
-            table.remove(queue, i)
+            fell[#fell + 1] = table.remove(queue, i)
         end
     end
+    for _, e in ipairs(fell) do lose(e) end
 end
 
 -- Whether a system line is the server's answer to a whisper of Amisia's to an offline player; and that name's key (lower case, no realm; F-221).

@@ -34,11 +34,6 @@ local function windowState()
     return AmisiaDB.settings.levelWindow
 end
 
-local function vendorOn()
-    local p = AmisiaDB and AmisiaDB.settings and AmisiaDB.settings.professions
-    return type(p) == "table" and p.routeVendor and true or false
-end
-
 -- The client's window while it is on the screen.
 local function host()
     local f = _G.ProfessionsFrame
@@ -462,7 +457,7 @@ local function draw(skill, wait, stale)
             if m.twinks > 0 then more[#more + 1] = L["Twinks: %d"]:format(m.twinks) end
         end
         -- what a Shift-click at the auction house would buy (F-418): the pieces one has nowhere and that are not on their way
-        r.lack = m.count or math.max(0, m.need - m.bags - m.bank - ns.ProfTour.Mail(m.item))
+        r.lack = m.lack or math.max(0, m.need - m.bags - m.bank - ns.ProfTour.Mail(m.item))
         local ah = ns.AhBuy.ItemState(m.item, r.lack)
         r.offer = ah and ah.buy or nil
         if ah and ah.more and not m.more then more[#more + 1] = ah.more end
@@ -584,11 +579,11 @@ refresh = function()
         return LW.Soon(S.READ)
     end
     local route, stale
-    local function work() route, stale = Route.Get(skill, vendorOn(), true) end
+    local function work() route, stale = Route.Get(skill, Route.VendorOn(), true) end
     local function done()
         local now, how = wanted()
         if shown ~= skill or now ~= skill or how ~= what then return LW.Soon() end
-        route, stale = Route.Get(skill, vendorOn(), true)
+        route, stale = Route.Get(skill, Route.VendorOn(), true)
         if not route then
             state = nil
             draw(skill, stale and "fight" or "calc")
@@ -601,10 +596,9 @@ refresh = function()
                 return show(skill)
             end
             draw(skill, nil, stale)
-            nameMissing = nameMissing or false
             return show(skill)
         end
-        state = LS.State(skill, route, vendorOn(), began[skill])
+        state = LS.State(skill, route, Route.VendorOn(), began[skill])
         -- the button of a missing material starts the tour; else a link does, while something of this part is still to be had
         state.shop = not (state.action and state.action.kind == "tour") and ns.ProfTour.Open(skill, route) > 0 or nil
         began[skill] = state.main

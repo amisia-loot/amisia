@@ -1,7 +1,7 @@
 -- Drop exchange: guild members share drop records (Drops.lua) quietly, pulling only what they miss. DV announces (per week of the last four
 -- checksum and count); a different week asks that sender (DQ), gets its buckets (DI), asks for the differing ones (DR, up to 12, per bucket the ids it
 -- has with an items digest); the answer is a DK blob with only the missing or different records (a big one in two halves). Both sides pull,
--- neither pushes: an unasked blob is dropped, a request takes one answer. A busy sender says DW. Lowest queue priority, guild only, never in an
+-- neither pushes: an unasked blob is dropped, a request takes one answer (an empty blob when nothing is missing). A busy sender says DW. Lowest queue priority, guild only, never in an
 -- instance, combat, lockdown or while a raid syncs, fixed caps. Records merge (Drops.lua), never overwrite; only boss and instance names travel.
 -- Who shares (F-189, D-121): members heard announcing or asking, in memory for the session only (40 at most, never saved or sent: D-25); "Jetzt
 -- abgleichen" announces now (once a minute at most), pulls the waiting members and reports who answered. Drop protocol 2 (1 checked ids only):
@@ -27,7 +27,7 @@ local L = {
     askerShare = 3,                     -- one asker gets at most a third of that
     peerKeep = 1800, peersMax = 10,     -- announcements heard and not pulled yet
     pullJitter = 30,                    -- a pull starts 0 to 30 s after the announcement
-    serveMax = 12, servePerAsker = 2, serveKeep = 1200,   -- requests waiting for their blob
+    serveMax = 12, servePerAsker = 2, serveKeep = 570,   -- requests waiting for their blob (below askKeep)
     servePeers = 2, activeKeep = 120,   -- askers served at once (seen within 120 s)
     busyWait = 120,                     -- what a busy client tells an asker to wait
     originMax = 600, senderMax = 1500,  -- new records per origin and per sender in a session
@@ -64,6 +64,9 @@ local learned = 0         -- records new to this client from the exchange this s
 -- A sender is asked again only after the gap.
 local keyedAt = {}
 local KEY_GAP = 61
+-- Checksum pairs (sender's, own) of a bucket or week that were asked once and gave nothing: a sender holding less is not
+-- asked again at each of its announcements. Session only, no names.
+local settled, nSettled = {}, 0
 
 local function now() return GetTime() end
 
@@ -352,12 +355,24 @@ end
 -- Pulling: DQ, DI, DR, and the DK blob
 local nextWeek, nextDR, startNext
 
--- The weeks an announcement holds that differ from the own.
+local function settle(key)
+    if settled[key] then return end
+    if nSettled >= 4096 then settled, nSettled = {}, 0 end
+    settled[key] = true
+    nSettled = nSettled + 1
+end
+local function bucketKey(key, theirs)
+    local b = indexNow().buckets[key]
+    return ("%s=%s:%s"):format(key, theirs, b and b.hash or "-")
+end
+local function weekKey(w, theirs) return ("%d=%s:%s"):format(w, theirs, indexNow().weeks[w].hash) end
+
+-- The weeks an announcement holds that differ from the own, without those that gave nothing before.
 local function wantsOf(weeks)
     local ix, out = indexNow(), {}
     for w = 0, 3 do
         local t, m = weeks[w], ix.weeks[w]
-        if t and t.n > 0 and (t.h ~= m.hash or t.n ~= m.n) then out[#out + 1] = w end
+        if t and t.n > 0 and (t.h ~= m.hash or t.n ~= m.n) and not settled[weekKey(w, t.h)] then out[#out + 1] = w end
     end
     return out
 end
@@ -429,6 +444,14 @@ startNext = function()
 end
 
 nextWeek = function()
+    if pull.diff then
+        local all = true
+        for _, x in ipairs(pull.diff) do
+            if not settled[bucketKey(x.key, x.h)] then all = false break end
+        end
+        if all then settle(weekKey(pull.w, pull.weeks[pull.w].h)) end
+        pull.diff = nil
+    end
     pull.wi = pull.wi + 1
     local w = pull.wants[pull.wi]
     if not w then
@@ -491,7 +514,7 @@ nextDR = function()
         if nb > 0 and (len + add > L.drChars or cnt + dr.cnt > L.drRecords) then break end
         table.remove(pull.drs, 1)
         fields[#fields + 1], fields[#fields + 2] = dr.key, field
-        keys[dr.key] = { known = known, cnt = dr.cnt }
+        keys[dr.key] = { known = known, cnt = dr.cnt, h = dr.h }
         if star then stars[#stars + 1] = dr.key end
         len, cnt, nb = len + add, cnt + dr.cnt, nb + 1
     end
@@ -555,7 +578,7 @@ ns.CommOn("DI", function(sender, f, chan)
         pull.got = pull.got + 1
     end
     if pull.got < n then return end
-    local ix, today, drs = indexNow(), ns.DropsToday(), {}
+    local ix, today, drs, diff = indexNow(), ns.DropsToday(), {}, {}
     for p = 1, n do
         if pull.parts[p] ~= "-" then
             for e in (pull.parts[p] .. ","):gmatch("([^,]*),") do
@@ -565,7 +588,9 @@ ns.CommOn("DI", function(sender, f, chan)
                     local key = ns.DropsDate(day) .. ":" .. inst
                     local mine = ix.buckets[key]
                     if not mine or mine.hash ~= h:lower() or #mine.ids ~= cnt then
-                        drs[#drs + 1] = { key = key, cnt = cnt }
+                        local x = { key = key, cnt = cnt, h = h:lower() }
+                        diff[#diff + 1] = x
+                        if not settled[bucketKey(key, x.h)] then drs[#drs + 1] = x end
                     end
                 end
             end
@@ -575,7 +600,7 @@ ns.CommOn("DI", function(sender, f, chan)
         local k = math.random(j)
         drs[j], drs[k] = drs[k], drs[j]
     end
-    pull.drs, pull.stage = drs, "DR"
+    pull.drs, pull.diff, pull.stage = drs, diff, "DR"
     nextDR()
 end)
 
@@ -596,7 +621,7 @@ end)
 
 -- A blob checked whole: { v = 1, m = 1 when a second half follows, r = { { h, npc, inst, diff, day, o, enc, { id, n, ... }, src } },
 -- n = { [npc] = name }, z = { [inst] = { kind, name } }, e = { [enc] = name } }; every record of a bucket of the request, not
--- more per bucket than the sender counted. Returns the records and the names, or nil.
+-- more per bucket than the sender counted (r empty: nothing the asker lacks). Returns the records and the names, or nil.
 local function size(t)
     local n = 0
     for _ in pairs(t) do n = n + 1 end
@@ -617,7 +642,7 @@ end
 local function checkBlob(tbl, ask)
     if type(tbl) ~= "table" or tbl.v ~= 1 or type(tbl.r) ~= "table" or (tbl.m ~= nil and tbl.m ~= 1) then return nil end
     local n = #tbl.r
-    if n < 1 or n > L.blobRecords or size(tbl.r) ~= n then return nil end
+    if n > L.blobRecords or size(tbl.r) ~= n then return nil end
     local maxItems, maxCount = ns.DROPS_MAX_ITEMS, ns.DROPS_MAX_COUNT
     local today, out, per = ns.DropsToday(), {}, {}
     for i = 1, n do
@@ -688,8 +713,10 @@ ns.CommOnBlob("DK", function(sender, tbl, chan, key)
             stats.listed = stats.listed + 1
         elseif ask.recs >= ask.max then
             stats.capped = stats.capped + 1
+            ask.gave = true
         elseif d and not d.k[r.h] and ((originNew[r.o] or 0) >= L.originMax or (senderNew[low] or 0) >= L.senderMax) then
             stats.capped = stats.capped + 1
+            ask.gave = true
         else
             ask.recs = ask.recs + 1
             if d and not d.k[r.h] then
@@ -708,10 +735,17 @@ ns.CommOnBlob("DK", function(sender, tbl, chan, key)
     answered(low)
     changed()
     ns.DropsLearnNames(names, zones, encs)
-    if d then d.heard = time() end
+    if d and #recs > 0 then d.heard = time() end
+    if n.new + n.merged > 0 then ask.gave = true end
     ask.blobs = ask.blobs + 1
     local done = tbl.m == nil or ask.blobs >= 2
-    if done then asked[akey] = nil end
+    if done then
+        asked[akey] = nil
+        -- the whole answer brought nothing: these buckets are not asked again while both sides stay as they are
+        if not ask.gave then
+            for k, x in pairs(ask.keys) do settle(bucketKey(k, x.h)) end
+        end
+    end
     if pull and pull.stage == "DK" and pull.akey == akey then
         if done then nextDR() else pull.deadline = now() + L.drWait end
     end
@@ -787,6 +821,13 @@ ns.CommOn("DQ", function(sender, f, chan)
     end)
 end)
 
+-- Nothing the asker lacks: an empty blob at once, or it would wait drWait for every request (older clients drop it and wait).
+local function sendNothing(name, low, key)
+    if not afford(200, low) then return end
+    local ok, _, bytes = ns.CommSendBlob("DK", key, { v = 1, r = {} }, "WHISPER", name, { low = true, when = canTalk })
+    if ok then charge(bytes or 200, low) end
+end
+
 ns.CommOn("DR", function(sender, f, chan)
     fromMember(sender, chan, function(name)
         local low = name:lower()
@@ -804,7 +845,7 @@ ns.CommOn("DR", function(sender, f, chan)
                 end
             end
         end
-        if #ids == 0 then return end
+        if #ids == 0 then return sendNothing(name, low, f[1]) end
         local key, mine = f[1], 0
         for i = #serve, 1, -1 do
             local s = serve[i]
@@ -933,7 +974,7 @@ local function serveOne()
     if more then
         local rest = {}
         for j = math.ceil(#s.ids / 2) + 1, #s.ids do rest[#rest + 1] = s.ids[j] end
-        s.ids, s.rest, s.at = rest, true, t
+        s.ids, s.rest = rest, true
     else
         table.remove(serve, i)
     end

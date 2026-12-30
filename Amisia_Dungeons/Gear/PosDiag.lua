@@ -212,7 +212,10 @@ function P.OnEvent(t, word, a, b)
         if test and test.stage == "run" and cur.run.kind == "test" then watch(t) end
         return
     end
-    if word == "returned" and test then test.returned = true end
+    if word == "returned" and test then
+        test.returned = true
+        test.chosen = test.chosen or a == false     -- somebody chose another target: nothing had to come back
+    end
     if word == "fix" then
         if type(a) == "table" and (not live or seldom("fix", t, 1)) then
             line("F", t, a.x, a.y, a.z, deg(a.yaw or 0), deg(a.pitch or 0), a.rms, a.n, a.r, a.free, b and 1 or 0)
@@ -703,6 +706,7 @@ end
 
 local function checkBack()
     if test.open then return "open" end
+    if test.chosen then return "none" end
     local a, b = test.before, P.Note()
     if not a or not b then return nil end
     if not follows(a) then return follows(b) and "no" or "none" end
@@ -810,7 +814,7 @@ end
 ns.OnEvent("PLAYER_LOGOUT", cutOff)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() if test then cutOff() end end)
 
-D._CAP, D._RUNS = CAP, RUNS
+D._CAP = CAP
 function D._reset()
     if test then P.Want("test", false) end
     quit()

@@ -164,16 +164,7 @@ end
 local function text(v, max) return type(v) == "string" and #v <= max and not v:find("[%c|]") end
 local function nameOk(v) return text(v, 48) and ns.FullName(v) == v end
 local function isDate(v) return type(v) == "string" and v:match("^%d%d%d%d%-%d%d%-%d%d$") ~= nil end
--- A list 1..n of at most max entries.
-local function isList(v, max)
-    if type(v) ~= "table" then return false end
-    local n = 0
-    for k in pairs(v) do
-        if type(k) ~= "number" then return false end
-        n = n + 1
-    end
-    return n <= max and n == #v
-end
+local isList = ns.IsList
 
 local SPAN = 400 * 86400   -- an award may be entered or changed long after the raid
 -- A shared recording checked whole; one bad field drops it.

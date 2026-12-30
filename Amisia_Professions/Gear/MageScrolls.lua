@@ -118,14 +118,7 @@ function MS.Count(item)
     return tonumber(ns.Plain(call(f, item, true))) or 0
 end
 
-function MS.Known(spell)
-    if not spell or spell == 0 then return nil end
-    if type(_G.IsPlayerSpell) == "function" then return ns.Plain(call(_G.IsPlayerSpell, spell)) == true end
-    local book = _G.C_SpellBook
-    if type(book) == "table" and type(book.IsSpellKnown) == "function" then return ns.Plain(call(book.IsSpellKnown, spell)) == true end
-    if type(_G.IsSpellKnown) == "function" then return ns.Plain(call(_G.IsSpellKnown, spell)) == true end
-    return nil
-end
+MS.Known = ns.Prof.SpellKnown
 
 local asked = {}
 function MS.ItemName(id, fallback)
@@ -156,7 +149,6 @@ function MS.QuestDone(q)
     if v then doneMemo[q] = v end   -- "not done" may still change: right after the turn-in the client's answer lags
     return v
 end
-ns.OnEvent("QUEST_TURNED_IN", function() doneMemo = {} end)
 
 function MS.QuestName(q, fallback)
     local Ql = _G.C_QuestLog

@@ -194,8 +194,8 @@ function C.Set(sid)
     return nil
 end
 
-local function entry(id, o)
-    local gain, slotKey, mine = ns.BisGain(id, o)
+local function entry(id, o, slot)
+    local gain, slotKey, mine = ns.BisGain(id, o, slot)
     local owned = ns.BisOwned(id)
     local e = { id = id, level = levelOf(id), owned = owned }
     if type(gain) == "number" then
@@ -213,7 +213,7 @@ function C.Pieces(sid, o)
     o = o or ns.BisOpts()
     local out = {}
     for i, id in ipairs(s.items) do
-        out[i] = entry(id, o)
+        out[i] = entry(id, o, s.slots and s.slots[i])
         if s.cat == "sim" then
             -- each piece stands for its slot (the second ring stays the second one)
             out[i].slotKey, out[i].exact, out[i].slotName = s.slots[i], true, ns.BIS_SLOT_NAME[s.slots[i]]

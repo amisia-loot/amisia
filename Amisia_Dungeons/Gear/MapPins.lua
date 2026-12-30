@@ -453,6 +453,7 @@ local function showPin(pin, entry)
         pin.icon:SetSize(22, 22)
     elseif (key == "I:" or key == "N:") and W.HasAtlas(DUNGEON_ATLAS) then
         pin.icon:SetAtlas(DUNGEON_ATLAS)
+        pin.icon:SetTexCoord(0, 1, 0, 1)
         pin.icon:SetSize(22, 22)
         bare = true
     elseif key == "Z:" and W.HasAtlas(STEP_ATLAS) then

@@ -573,7 +573,7 @@ local BTEXT = {
     ups = L["%d Upgrades"], oneUp = L["1 Upgrade"],
     of = L["Boss %d von %d"], killed = L["getötet"],
     bonus = L["Bonus-Boss"],
-    bonusTip = L["Bonus-Boss: Der Raid gilt auch ohne ihn als geschafft, die Laufzeit endet beim letzten Boss davor."],
+    bonusTip = L["Bonus-Boss: Der Lauf gilt auch ohne ihn als geschafft, die Laufzeit endet beim letzten Boss davor."],
     none = L["Für diesen Boss kennt Amisia keine Beute."],
     noneForYou = L["Von diesem Boss kennt Amisia keine Beute für dich."],
     nothingForYou = L["nichts für dich"],
@@ -2252,7 +2252,7 @@ local SIDE_ART = {
 }
 local MAP_ART = "Interface\\WorldMap\\UI-World-Icon"
 local SORT_UP, SORT_DOWN = " |TInterface\\Buttons\\Arrow-Up-Up:10:10:0:-2|t", " |TInterface\\Buttons\\Arrow-Down-Up:10:10:0:2|t"
-local function hasFile(path) return not (GetFileIDFromPath and GetFileIDFromPath(path) == nil) end
+local hasFile = JP.HasFile
 
 local zoneOf = {}
 local function instanceZone(key)
@@ -2585,8 +2585,9 @@ local function buildTable(B, top, ctx)
             local f = key and ctx.sorts[key]
             for _, g in ipairs(order) do
                 if f then
+                    for _, x in ipairs(g.list) do x.v = f(x.e) end   -- once each: some count quests or keys
                     table.sort(g.list, function(a, b)
-                        local x, y = f(a.e), f(b.e)
+                        local x, y = a.v, b.v
                         if x ~= y then
                             if desc then return x > y end
                             return x < y
@@ -3706,14 +3707,17 @@ local function refresh(B)
     hereCtx(B.table.ctx)
     local filtered = applyFilter(B, shown, true)
     local cards = state().dview ~= "table"
-    if cards then
+    local detail = view == "detail" and e ~= nil
+    -- in the detail they are hidden: filled on the way back
+    if detail then
+        B.table.ctx.chosen = B.chosen
+    elseif cards then
         B.cards:SetEntries(filtered, B.chosen, nextE and nextE.key or nil)
     else
         B.table:SetEntries(filtered, B.chosen, nextE and nextE.key or nil)
     end
     if e and not e.computed then e = ns.DungeonInfo(e.key) or e end
     B.entry = e
-    local detail = view == "detail" and e ~= nil
     if not detail and B.wasDetail and B.chosen then
         if cards then B.cards:ShowKey(B.chosen) else B.table:RowOf(B.chosen) end
     end
@@ -3785,8 +3789,19 @@ local function refresh(B)
         return
     end
     B.pathView:Hide()
+    if not detail then
+        if not e then
+            B.header:SetHeaderText("")
+            showBosses(B, nil)
+            B.way:SetEnabled(false)
+        end
+        B.hint:SetText((cards and L["Klick auf eine Karte: Bild, Bosse, Beute und Quests des Dungeons. Oben rechts die Schlüssel (grau: fehlt; Maus darauf: wie du ihn bekommst), unten rechts die offenen Quests, oben links die Währungen, die es dort schon gab."]
+            or L["Klick auf eine Zeile: Bild, Bosse, Beute und Quests des Dungeons. Klick auf einen Spaltenkopf: sortieren, auf einen Stufenbereich: auf- und zuklappen."])
+            .. " " .. L["Je Lauf: Zuwachs der Upgrades mal Dropchance, ohne Mitbewerber in der Gruppe. Wert: offene Dungeon-Quests plus zwei Läufe."])
+        return
+    end
     local allHidden = false
-    if e and part == "quests" then
+    if part == "quests" then
         local rows
         if ns.GroupQuests then ns.GroupQuests.Look(e.key) end
         rows, status = questItems(e.key)
@@ -3795,32 +3810,28 @@ local function refresh(B)
         if allHidden then B.doneEmpty:Set(L["Alle Quests erledigt (ausgeblendet)."], "") end
         B.doneEmpty:SetShown(allHidden)
         B.way:SetEnabled(ns.DungeonEntrance(e.key) ~= nil)
-    elseif e and part == "wish" then
+    elseif part == "wish" then
         B.header:SetHeaderText(L["Wunschliste"])
         B.detail:SetItems(wishItems(e))
         B.way:SetEnabled(ns.DungeonEntrance(e.key) ~= nil)
-    elseif e and part == "map" then
+    elseif part == "map" then
         B.header:SetHeaderText(L["Karte"])
         JP.FillMap(B, e)
         B.way:SetEnabled(ns.DungeonEntrance(e.key) ~= nil)
-    elseif e and part == "access" then
+    elseif part == "access" then
         B.header:SetHeaderText(L["Zugang"])
         JP.FillAccess(B, e)
         B.way:SetEnabled(ns.DungeonEntrance(e.key) ~= nil)
-    elseif e and part == "times" then
+    elseif part == "times" then
         B.header:SetHeaderText(L["Zeiten"])
         B.way:SetEnabled(ns.DungeonEntrance(e.key) ~= nil)
-    elseif e and part == "note" then
+    elseif part == "note" then
         B.header:SetHeaderText(L["Notiz##Dungeon"])
         B.way:SetEnabled(ns.DungeonEntrance(e.key) ~= nil)
-    elseif e then
+    else
         B.header:SetHeaderText(L["Bosse"])
         showBosses(B, e)
         B.way:SetEnabled(ns.DungeonEntrance(e.key) ~= nil)
-    else
-        B.header:SetHeaderText("")
-        showBosses(B, nil)
-        B.way:SetEnabled(false)
     end
     local hint
     if part == "quests" then
@@ -3845,13 +3856,6 @@ local function refresh(B)
         hint = L["Je Lauf: Zuwachs der Upgrades mal Dropchance, ohne Mitbewerber in der Gruppe. Wert: offene Dungeon-Quests plus zwei Läufe."]
         if e and e.computed and #B.bossView.list.items == 0 then hint = L["In diesem Dungeon gibt es nichts mehr für dich."] .. " " .. hint end
         hint = hint .. " " .. DTEXT.bossHint .. " " .. DTEXT.itemHint
-    end
-    if not detail and cards then
-        hint = L["Klick auf eine Karte: Bild, Bosse, Beute und Quests des Dungeons. Oben rechts die Schlüssel (grau: fehlt; Maus darauf: wie du ihn bekommst), unten rechts die offenen Quests, oben links die Währungen, die es dort schon gab."] .. " " ..
-            L["Je Lauf: Zuwachs der Upgrades mal Dropchance, ohne Mitbewerber in der Gruppe. Wert: offene Dungeon-Quests plus zwei Läufe."]
-    elseif not detail then
-        hint = L["Klick auf eine Zeile: Bild, Bosse, Beute und Quests des Dungeons. Klick auf einen Spaltenkopf: sortieren, auf einen Stufenbereich: auf- und zuklappen."] .. " " ..
-            L["Je Lauf: Zuwachs der Upgrades mal Dropchance, ohne Mitbewerber in der Gruppe. Wert: offene Dungeon-Quests plus zwei Läufe."]
     end
     B.hint:SetText(hint)
 end
@@ -3939,8 +3943,8 @@ end)
 
 ns.DungeonJournalKit = { buildArt = buildArt, fillArt = fillArt, buildDetail = buildDetail,
     buildTable = buildTable, levelText = levelText, questCell = questCell, questCount = questCount, accessOf = accessOf,
-    addTableTip = addTableTip, instanceZone = instanceZone, instanceSide = instanceSide, wishItems = wishItems, WISH_HINT = WISH_HINT, MAP_HINT = MAP_HINT, ACCESS_HINT = ACCESS_HINT,
-    buildFilter = buildFilter, holdHere = holdHere, hereCtx = hereCtx, applyFilter = applyFilter, runBadge = runBadge, newHere = newHere, ART_H = ART_H, itemHint = DTEXT.itemHint, bossHint = DTEXT.bossHint, signed = signed,
+    addTableTip = addTableTip, instanceZone = instanceZone, wishItems = wishItems, WISH_HINT = WISH_HINT, MAP_HINT = MAP_HINT, ACCESS_HINT = ACCESS_HINT,
+    buildFilter = buildFilter, holdHere = holdHere, applyFilter = applyFilter, runBadge = runBadge, newHere = newHere, ART_H = ART_H, itemHint = DTEXT.itemHint, bossHint = DTEXT.bossHint, signed = signed,
     buildBossView = buildBossView, showBosses = showBosses, placeParts = placeParts }
 
 ns.RegisterPanel{ key = "dungeons", label = "Dungeons", sub = L["Was dir jeder Dungeon bringt: Bosse, Beute und Quests."], icon = ICON, order = 51, group = "dungeons",

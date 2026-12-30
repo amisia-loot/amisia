@@ -201,11 +201,16 @@ function P.s(s)
     return r
 end
 
+-- Items that would take the text past maxLen stay out (the highest ids): a longer record could not be read back.
 function F.s(r)
     local items = {}
+    local len = #tostring(r.day) + #tostring(r.own or 0) + #r.pos + #r.name + 4
     for _, id in ipairs(sortedKeys(r.items)) do
         local it = r.items[id]
-        items[#items + 1] = ("%d:%d:%s:%s"):format(id, it.price, it.flags, it.rep)
+        local text = ("%d:%d:%s:%s"):format(id, it.price, it.flags, it.rep)
+        len = len + #text + (#items > 0 and 1 or 0)
+        if len > L.maxLen then break end
+        items[#items + 1] = text
     end
     return table.concat({ r.day, r.own or 0, r.pos, table.concat(items, ","), r.name }, ";")
 end

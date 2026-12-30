@@ -607,18 +607,23 @@ function ns.SoftResRoster(group)
     return sortedKeys(s.members or {}), L["letzter Raid, %s"]:format(ns.FmtDay(s.start or time())), classes
 end
 
-local function distance(a, b)
+-- Letters to change from a to b; with max any number above it may stand for "more than max".
+local function distance(a, b, max)
     if a == b then return 0 end
     local la, lb = #a, #b
+    if max and math.abs(la - lb) > max then return max + 1 end
     local prev = {}
     for j = 0, lb do prev[j] = j end
     for i = 1, la do
         local cur = { [0] = i }
+        local least = i
         local ca = a:byte(i)
         for j = 1, lb do
             local cost = (ca == b:byte(j)) and 0 or 1
             cur[j] = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
+            if cur[j] < least then least = cur[j] end
         end
+        if max and least > max then return max + 1 end
         prev = cur
     end
     return prev[lb]
@@ -699,14 +704,17 @@ function ns.SoftResCheck(sr, roster, classes)
     -- names not in the raid: suggestions among raiders without a reservation; the same class allows one letter more and comes first
     local done = {}
     for _, u in ipairs(out.unclear) do done[u.name] = true end
+    local lows, firsts = {}, {}
+    for i, r in ipairs(#lost > 0 and out.missing or {}) do lows[i], firsts[i] = r:lower(), firstName(r) end
     for _, name in ipairs(lost) do
         out.absent[#out.absent + 1] = name
         if not done[name] then
-            local low, sug, want = name:lower(), {}, wants(name)
-            for _, r in ipairs(out.missing) do
-                local d = (#name >= 4 and #r >= 4) and distance(low, r:lower()) or 99
-                local same = want ~= nil and classes[r:lower()] == want
-                if d <= (same and 3 or 2) or firstName(name) == firstName(r) then
+            local low, first, sug, want = name:lower(), firstName(name), {}, wants(name)
+            for i, r in ipairs(out.missing) do
+                local namesake = first == firsts[i]
+                local d = (#name >= 4 and #r >= 4) and distance(low, lows[i], not namesake and 3 or nil) or 99
+                local same = want ~= nil and classes[lows[i]] == want
+                if d <= (same and 3 or 2) or namesake then
                     sug[#sug + 1] = { r = r, d = d, s = same and 0 or 1 }
                 end
             end
@@ -764,7 +772,7 @@ function ns.RenameReserve(from, to, remember)
     to = ns.FullName(to)
     if not sr or type(from) ~= "string" or not to or from == to then return 0 end
     local lowFrom, lowTo = from:lower(), to:lower()
-    local n, listName = 0, nil
+    local n, listName, touched = 0, nil, {}
     for item, names in pairs(sr.byItem or {}) do
         local at, has
         for i, name in ipairs(names) do
@@ -773,6 +781,7 @@ function ns.RenameReserve(from, to, remember)
         end
         if at then
             n = n + 1
+            touched[n] = item
             local old = names[at]
             listName = listName or old
             local count = timesOf(sr, item, old)
@@ -844,6 +853,8 @@ function ns.RenameReserve(from, to, remember)
         AmisiaDB.srAliases = AmisiaDB.srAliases or {}
         AmisiaDB.srAliases[from:lower()] = to
     end
+    -- an own round: its window and the raid hear the new name
+    if ns.SRRound then ns.SRRound.Touched(touched) end
     ns.MarkSoftResLoot()
     if ns.Refresh then ns.Refresh() end
     return n
@@ -1300,11 +1311,13 @@ function ns.SoftResCheckLines()
     return out
 end
 
+-- An item as a link for the chat, its name in brackets until the client knows it.
 local function chatLink(id)
     local _, link = GetItemInfo(id)
     if type(link) == "string" and link:find("|Hitem:", 1, true) then return link end
     return "[" .. ns.ItemName(id) .. "]"
 end
+ns.ItemChatLink = chatLink
 
 local NOBODY = L["niemand"]
 
@@ -1710,7 +1723,6 @@ end })
 -- there (tooltips, loot window, rolls), the page shows it under "Alte Raids" and an officer loads it again. An own running SR
 -- round ends by itself after 12 h and is never set aside.
 local LIST_HOURS, MAX_HISTORY, OUT_GRACE = 14, 10, 120
-ns.SOFTRES_LIST_HOURS = LIST_HOURS
 
 function ns.SoftResExpired(sr, now)
     if type(sr) ~= "table" or type(sr.round) == "table" then return false end
@@ -1733,9 +1745,7 @@ local function raidOf(sr)
     return s and s.zone or nil
 end
 
-function ns.SoftResArchive()
-    local sr = AmisiaDB and AmisiaDB.softres
-    if type(sr) ~= "table" then return false end
+local function fileOld(sr)
     sr.raid = sr.raid or raidOf(sr)
     local list = {}
     for _, e in ipairs(ns.SoftResHistory()) do
@@ -1745,6 +1755,28 @@ function ns.SoftResArchive()
                             count = tonumber(sr.count) or 0, from = sr.from, list = sr })
     while #list > MAX_HISTORY do table.remove(list) end
     AmisiaDB.softresHistory = list
+    return list[1]
+end
+
+-- A list that was in a raid goes to the old raids too when another round's list takes its place while the group stays together (two raids
+-- in one evening). new: the list that comes. Not for the same round, nor when new holds all of old (a round that goes on with it).
+-- Returns the entry made, or nil.
+function ns.SoftResReplaced(old, new)
+    if type(old) ~= "table" or not old.used or (tonumber(old.count) or 0) == 0 or old == new or old.at == new.at then return nil end
+    for item, names in pairs(old.byItem or {}) do
+        local there = {}
+        for _, name in ipairs(new.byItem[item] or {}) do there[name:lower()] = true end
+        for _, name in ipairs(names) do
+            if not there[name:lower()] then return fileOld(old) end
+        end
+    end
+    return nil
+end
+
+function ns.SoftResArchive()
+    local sr = AmisiaDB and AmisiaDB.softres
+    if type(sr) ~= "table" then return false end
+    fileOld(sr)
     AmisiaDB.softres = nil
     ns.MarkSoftResLoot()
     if ns.SoftResImportChanged then ns.SoftResImportChanged() end

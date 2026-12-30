@@ -77,6 +77,8 @@ local function validBossKey(k)
     return type(k) == "string" and #k <= 64 and (k:find("^%d+$") ~= nil or k:find("^n:[^|%c]+$") ~= nil)
 end
 
+N.ValidKey, N.ValidBossKey = validKey, validBossKey   -- the boss marks use the same keys (BossMarks.lua)
+
 -- Shapes AmisiaDB.dungeonNotes (ADDON_LOADED): keys and texts checked and cleaned, an entry without
 -- any text dropped, the MAX_NOTES newest.
 function N.Loaded()
@@ -271,13 +273,10 @@ function N.HereKey()
     local k, sure, keys = R.Here()
     if not k then return nil end
     if N.Has(k) then return k end
-    if sure == false and keys then
-        for _, c in ipairs(keys) do
-            if N.Has(c) then return c end
-        end
-        return nil
+    for _, c in ipairs(sure == false and keys or {}) do
+        if N.Has(c) then return c end
     end
-    return N.Has(k) and k or nil
+    return nil
 end
 
 function N.ChatLine(dkey)

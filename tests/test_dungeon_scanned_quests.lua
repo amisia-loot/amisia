@@ -78,19 +78,13 @@ assert(Dn.QuestXP(questOf(95454)) == nil, "no XP anywhere: none")
 ---------------------------------------------------------------------------
 -- the quest path, the waypoint, the map steps, the dungeon bar
 ---------------------------------------------------------------------------
-local p = NS.DungeonQuestPath("deadmines", 95262)
+local p = Dn.QuestPath(questOf(95262), "deadmines")
 assert(p and #p.steps == 1 and p.steps[1].scanned, "one step, marked as the scan's")
 local s = p.steps[1]
 assert(s.accept.kind == "unknown" and s.accept.point == nil and s.accept.text == L["Ort unbekannt; Amisia lernt ihn, sobald du die Quest siehst"], s.accept.text)
 assert(s.turnIn.known == false and s.turnIn.point == nil)
 assert(s.objective == "Begebt Euch in die Todesminen.")
 assert(Dn.QuestStepTarget(s) == nil, "no place for the next step")
-local ok, why = NS.DungeonQuestWaypoint(95262, true, "accept", "deadmines")
-assert(ok == nil and type(why) == "string", "no waypoint without a place")
-ok, why = NS.DungeonQuestWaypoint(95262, true, "turnin", "deadmines")
-assert(ok == nil and type(why) == "string")
-ok = NS.DungeonQuestWaypoint(95262, true)
-assert(ok == nil, "no goal either")
 NS.Set("map.pinsQuests", true)
 for _, place in ipairs(NS.DungeonQuestSteps()) do
     assert(place.qid ~= 95262 and place.qid ~= 95454, "a quest without a place gives no map step")

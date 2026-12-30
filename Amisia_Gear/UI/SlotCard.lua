@@ -41,7 +41,7 @@ end
 local function gainOf(e)
     if e.worn then return GREEN .. L["angelegt"] .. "|r" end
     if e.switch then return L["Wechsel"] end
-    local u = ns.UpgradeOf(e.id)
+    local u = ns.UpgradeOf(e.id, nil, card.slot)
     if not u then return "" end
     return ((u.up and GREEN) or GREY) .. ns.UpgradePctText(u) .. "|r"
 end
@@ -57,6 +57,7 @@ local function fillRow(r, e, o)
         .. (e.world and ("  " .. T.ORANGE .. L["Weltdrop"] .. "|r") or ""))
     r.src:SetText(e.owned and K().OWNED_TEXT[e.owned] or K().sourceText(e.id, o, e.pick))
     r.gain:SetText(gainOf(e))
+    if not ns.ItemInfo(e.id) then card.nameless = true end
     r:Show()
 end
 
@@ -156,6 +157,7 @@ local function fill()
     card.empty:ClearAllPoints()
     card.empty:SetPoint("TOPLEFT", C.PAD, -top)
     local list = ns.BisRanking(card.slot, C.ROWS)
+    card.nameless = false
     local n = 0
     for i = 1, C.ROWS do
         fillRow(card.rows[i], list[i], o)
@@ -255,4 +257,14 @@ local function fillSoon()
 end
 ns.Listen("BIS_CHANGED", fillSoon)
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", fillSoon)
+-- item names the client did not have when the card was filled (UI/ItemKit.lua does this for the pages)
+local namesDue = false
+ns.OnEvent("GET_ITEM_INFO_RECEIVED", function(_, success)
+    if not (card and card:IsShown() and card.nameless) or namesDue or ns.Plain(success) == false then return end
+    namesDue = true
+    C_Timer.After(0.3, function()
+        namesDue = false
+        fill()
+    end)
+end)
 end)

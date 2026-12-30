@@ -53,13 +53,7 @@ local function entrancesOf(data, facts)
     local out, byKey = {}, {}
     for _, f in ipairs(facts or {}) do
         if type(f) == "table" and type(f.key) == "string" then
-            local keys = {}
-            -- a wing's own door first, as ns.DungeonEntrance
-            if f.wing and f.name then keys[#keys + 1] = "N:" .. f.name end
-            if type(f.inst) == "number" then keys[#keys + 1] = "I:" .. f.inst end
-            if f.name then keys[#keys + 1] = "N:" .. f.name end
-            for _, a in ipairs(type(f.aliases) == "table" and f.aliases or {}) do keys[#keys + 1] = "N:" .. a end
-            for _, k in ipairs(keys) do
+            for _, k in ipairs(ns.Dungeons.EntranceKeys(f)) do
                 local points = ns.MapPoints(k)
                 if #points > 0 then
                     local e = byKey[k]
@@ -547,10 +541,7 @@ end)
 local last          -- { m, x, y, at } the last place outdoors
 local summonedAt    -- GetTime() of the last summon offer
 
-local function inInstance()
-    if not IsInInstance then return false end
-    return ns.Plain(IsInInstance()) and true or false
-end
+local inInstance = Map.InInstance
 
 -- The player's place outdoors, kept with the time; nothing inside an instance.
 function Map.SamplePlace()

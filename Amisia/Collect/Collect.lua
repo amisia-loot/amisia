@@ -173,6 +173,12 @@ local function nameOfGUID(guid)
     return nil
 end
 
+-- The target's name where the source or merchant itself gives none; never a player's (a chest opened with a raider targeted).
+local function targetName()
+    if UnitIsPlayer and ns.Plain(UnitIsPlayer("target")) then return nil end
+    return ns.Plain((UnitName("target")))
+end
+
 -- Bags and equipment
 local containerLink = C_Container and C_Container.GetContainerItemLink
 local containerSlots = C_Container and C_Container.GetContainerNumSlots
@@ -208,7 +214,7 @@ end)
 -- Merchants
 ns.OnEvent("MERCHANT_SHOW", function()
     if not enabled() or not GetMerchantNumItems or not GetMerchantItemLink then return end
-    local who = ns.Plain((UnitName("npc"))) or ns.Plain((UnitName("target"))) or "?"
+    local who = ns.Plain((UnitName("npc"))) or targetName() or "?"
     local npc = ns.NpcID(ns.Plain(UnitGUID("npc")))
     local note = "Haendler: " .. who .. (npc and (" [" .. npc .. "]") or "") .. placeTag()   -- l10n-ok: a stored source note build_scan.py parses
     for i = 1, GetMerchantNumItems() or 0 do
@@ -266,7 +272,7 @@ ns.OnEvent("LOOT_OPENED", function()
         local src = GetLootSourceInfo and ns.Plain((GetLootSourceInfo(slot))) or nil
         if link and not (type(src) == "string" and src:find("^Item%-")) then
             local npc = ns.NpcID(src)
-            local who = nameOfGUID(src) or (not npc and ns.Plain((UnitName("target")))) or nil
+            local who = nameOfGUID(src) or (src == nil and targetName()) or nil   -- a chest or node (GameObject) is not the target
             if who or npc then
                 ns.NoteItem(link, "Drop: " .. (who or "?") .. (npc and (" [" .. npc .. "]") or "") .. place)   -- l10n-ok: a stored source note
             else

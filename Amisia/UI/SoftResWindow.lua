@@ -33,18 +33,10 @@ local RESULT_TEXT = {
     [RES.DUP] = L["Das Item hast du schon reserviert."],
     [RES.CLOSED] = L["Die SR-Runde ist geschlossen."],
     [RES.ITEM] = L["Dieses Item ist nicht reservierbar."],
-    [RES.RAID] = L["Du bist nicht im Raid der Lootleitung."],
     [RES.NOTRES] = L["Das Item hattest du nicht reserviert."],
     [RES.BUSY] = L["Zu viele Anfragen, kurz warten."],
     [RES.HARD] = L["Das Item ist eine Hard-Reserve: niemand kann es reservieren."],
 }
-
-local function itemIcon(id)
-    -- TBC and Era load no item library
-    local icon = ns.Gear and ns.Gear.Icon and ns.Gear.Icon(id)
-        or C_Item and C_Item.GetItemIconByID and ns.Plain(C_Item.GetItemIconByID(id)) or nil
-    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
-end
 
 local function classOf(name)
     local ok, class = ns.InGroup(name)
@@ -325,7 +317,7 @@ end
 local function bestLines(x, res)
     local out = {}
     if x.rank then out[1] = T.GOLD_TEXT .. L["Empfehlung %d für deine SRs"]:format(x.rank) .. "|r" end
-    if x.gain then
+    if x.gain and ns.RaidBest then
         out[#out + 1] = GREEN .. ns.RaidBest.GainText(res, x.gain) .. "|r "
             .. (x.old and L["statt %s"]:format(W.ItemText(x.old)) or L["(Platz ist leer)"])
     else
@@ -433,7 +425,7 @@ local function fillItem(r, e)
     if e.raider then return fillRaider(r, e) end
     r.icon.tex:SetTexCoord(0, 1, 0, 1)
     r.act:Show()
-    r.icon.tex:SetTexture(itemIcon(e.id))
+    r.icon.tex:SetTexture(W.ItemTexture(e.id))
     local c = T.QUALITY_RGB[R.Quality(e.id) or 1] or T.QUALITY_RGB[1]
     W.SetBorderColor(r.icon.edges, c[1], c[2], c[3], 1)
     r.name:SetText((e.best and e.best.rank and T.GOLD_TEXT .. e.best.rank .. ".|r " or "") .. W.ItemText(e.id))
@@ -459,7 +451,7 @@ local function fillItem(r, e)
     end
     if e.best then
         local x = e.best
-        r.who:SetText((x.gain and GREEN .. ns.RaidBest.GainText(e.res, x.gain) .. "|r" or GREY .. L["Wert unbekannt"] .. "|r")
+        r.who:SetText((x.gain and ns.RaidBest and GREEN .. ns.RaidBest.GainText(e.res, x.gain) .. "|r" or GREY .. L["Wert unbekannt"] .. "|r")
             .. (x.bis and T.GOLD_TEXT .. " · BiS|r" or "") .. GREY .. " · " .. x.boss .. " · |r" .. (r.who:GetText() or ""))
     elseif e.kind and e.kind ~= "" then r.who:SetText(GREY .. e.kind .. " · |r" .. (r.who:GetText() or "")) end
     -- shown as done at once (F-385); only an answer that takes long is worth a word
@@ -589,6 +581,10 @@ local function refresh()
     F.own.tex:SetDesaturated(onlyClass == nil)
     F.own.tex:SetAlpha(onlyClass and 1 or 0.6)
     if onlyClass then W.SetBorderColor(F.own.edges, W.GOLD[1], W.GOLD[2], W.GOLD[3], 1) else W.SetBorderColor(F.own.edges, 0.3, 0.3, 0.3, 1) end
+    -- another view starts at its top, a refresh of the same one keeps the place
+    local shown = table.concat({ chosen.kind, chosen.i or "", chosen.kind == "search" and search or "", onlyClass or "" }, "|")
+    if F.shownView ~= shown then F.items.offset = 0 end
+    F.shownView = shown
     local rows = {}
     if chosen.kind == "raiders" then
         local kindOf = ns.SRWatch and ns.SRWatch.Kinds() or nil
@@ -933,8 +929,11 @@ function RW.AskFinishOld(round)
 end
 
 function RW.AskTakeover(t)
-    W.Confirm(L["SR-Runde übernehmen"], L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]
-        :format(t.fromName or "?", R.RaidName(t.key), t.count or 0), L["Übernehmen"], function()
+    local text = L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]:format(t.fromName or "?", R.RaidName(t.key), t.count or 0)
+    local sr = AmisiaDB.softres
+    local own = sr and not sr.from and tonumber(sr.count) or 0
+    if own > 0 then text = text .. "\n" .. L["Deine geladene Liste (%d Reservierungen) wird dabei ersetzt."]:format(own) end
+    W.Confirm(L["SR-Runde übernehmen"], text, L["Übernehmen"], function()
             local ok, why = R.AcceptHandover()
             if ok then RW.Show() elseif why then ns.msg(why) end
         end, function() if R.Taking() == t then R.DeclineHandover() end end, L["Ablehnen"])
@@ -975,16 +974,19 @@ if type(ChatEdit_InsertLink) == "function" then
     hooksecurefunc("ChatEdit_InsertLink", ns.Perf.Wrap("Hook ChatEdit_InsertLink SR", onInsertLink))
 end
 
--- item names arrive later: the open window shows them
-local due = false
-ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
-    if due or not (F and F:IsShown()) then return end
-    due = true
-    C_Timer.After(0.5, function()
-        due = false
-        refresh()
+-- item names arrive later: the open window shows them, once per burst
+local function onItemNames(isShown, fill)
+    local due = false
+    ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
+        if due or not isShown() then return end
+        due = true
+        C_Timer.After(0.5, function()
+            due = false
+            fill()
+        end)
     end)
-end)
+end
+onItemNames(RW.Shown, refresh)
 
 -- The window "Hard-Reserves wählen" (AmisiaSRHardPicker): the raid's bosses, trash and recipes left, items with a chip "HR" right;
 -- "Fertig" keeps the choice for the start window and this raid (settings.srHard[raid key] = { item ids }).
@@ -1002,7 +1004,6 @@ local function savedHard(key)
     end
     return set
 end
-RW.SavedHard = savedHard
 
 local function pickGroups()
     local loot = R.Loot(pick.key)
@@ -1080,7 +1081,7 @@ local function buildPick()
         end)
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end, function(r, e)
-        r.icon:SetTexture(itemIcon(e.id))
+        r.icon:SetTexture(W.ItemTexture(e.id))
         r.name:SetText(W.ItemText(e.id))
         r.hr:SetOn(pick.sel[e.id] == true)
         r.hr.label:SetText(pick.sel[e.id] and L["HR##Markierung"] or L["HR setzen"])
@@ -1101,9 +1102,7 @@ local function buildPick()
     W.FitChip(none, S.BUTTON_MIN)
     none:SetPoint("RIGHT", done, "LEFT", -T.CHIP_GAP, 0)
     pickF.none = none
-    ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
-        if pickF:IsShown() then C_Timer.After(0.5, pickRefresh) end
-    end)
+    onItemNames(function() return pickF:IsShown() end, pickRefresh)
 end
 
 -- Opens the choice of hard reserves for the raid key; onDone after "Fertig".
@@ -1207,11 +1206,10 @@ local function buildExtra()
         end } })
     xF:SetPoint("CENTER", 0, 40)
     local pad = T.WINDOW_PAD
-    xF.box = W.LineEdit(xF, S.ADD_BOX, function(self)
-        local text = self:GetText()
-        if (text or ""):match("^%s*$") then return end
+    xF.box = W.LineEdit(xF, S.ADD_BOX, function(text)
+        if text:match("^%s*$") then return end
         xAdd(readItem(text))
-        self:SetText("")
+        xF.box:SetText("")
     end)
     xF.box:SetPoint("TOPLEFT", pad, S.ADD_Y)
     xF.add = W.FramedLink(xF, L["Hinzufügen"], function()
@@ -1253,7 +1251,7 @@ local function buildExtra()
         r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         xTakesDrops(r)
     end, function(r, e)
-        r.icon:SetTexture(itemIcon(e.id))
+        r.icon:SetTexture(W.ItemTexture(e.id))
         r.name:SetText(W.ItemText(e.id))
     end)
     xF.items:SetPoint("TOPLEFT", pad, S.XLIST_Y)
@@ -1271,9 +1269,7 @@ local function buildExtra()
     done:SetPoint("BOTTOMRIGHT", -pad, S.BUTTON_Y)
     xF.done = done
     xTakesDrops(xF)
-    ns.OnEvent("GET_ITEM_INFO_RECEIVED", function()
-        if xF:IsShown() then C_Timer.After(0.5, xRefresh) end
-    end)
+    onItemNames(function() return xF:IsShown() end, xRefresh)
 end
 
 -- Opens the own items of the raid key (ids: the list to start from); onDone(ids) after "Fertig".

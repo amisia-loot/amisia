@@ -177,20 +177,6 @@ local refused           -- the game refused AddEvent for Amisia: no more tries u
 
 local finish
 
--- The text of a client error (a global string's name, as the client's popup shows it).
-local function errorText(name, extra)
-    name = plain(name)
-    local text = type(name) == "string" and _G[name]
-    if type(text) == "string" and text ~= "" then
-        if extra ~= nil and text:find("%%") then
-            local ok, s = pcall(string.format, text, plain(extra))
-            if ok then text = s end
-        end
-        return ns.Cal.Clean(text, 200)
-    end
-    return type(name) == "string" and ns.Cal.Clean(name, 200) or nil
-end
-
 local function onEvent(_, event, ...)
     local j = job
     if not j then return end
@@ -198,7 +184,7 @@ local function onEvent(_, event, ...)
         local who, what = ...
         if ns.OwnAddon(plain(who)) then j.blocked = j.blocked or tostring(plain(what) or "?") end
     elseif ERRORS[event] then
-        j.error = j.error or errorText(...) or event
+        j.error = j.error or ns.Cal.ErrorText(...) or event
         if j.called then finish(j, false, "error") end
     elseif event == "CALENDAR_NEW_EVENT" then
         local isCopy = ...

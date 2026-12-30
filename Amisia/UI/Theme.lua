@@ -278,7 +278,6 @@ T.MEMBERS = {
     CLASS_W = 130, PROF_W = 130, SEARCH_W = 140,   -- the head row's dropdowns and the search box
     ICON = 36, ICON_X = 6,                         -- the round class icon (T.CLASS_ICON), centred on the row
     LINE1_Y = -8, LINE2_Y = -26,                   -- the two lines of text below the row's top
-    GAP = 8,                                       -- between two columns (was 4)
     NAME_X = 48, NAME_W = 112,                     -- the name (T.FONT.body), under it class and rank
     INDENT = 14,                                   -- an alt under its main: class icon and name this far right (F-210)
     LEVEL_X = 168, LEVEL_W = 26,                   -- the level, its own column on the first line
@@ -306,7 +305,7 @@ T.CALLS = {
     ACTION_Y = -42,                                -- the action's centre below the row's top
     FULL = "|cff4fbf7a",                           -- "voll"
     -- the form: field widths
-    ART_W = 130, DUNGEON_W = 280, LEVEL_W = 100, TIME_MODE_W = 110, TIME_W = 60, ROLE_W = 90, LABEL_GAP = 6,
+    ART_W = 130, DUNGEON_W = 280, LEVEL_W = 100, TIME_MODE_W = 110, TIME_W = 60, ROLE_W = 90,
     -- the creator's view: column heads (x, width on the list) and rows
     MINE_ROWS = 14, MINE_ROW_H = 22,
     COLS = { { "name", 6, 170 }, { "level", 180, 44 }, { "role", 228, 80 }, { "il", 312, 50 }, { "status", 366, 110 } },
@@ -344,23 +343,13 @@ T.MAPPAGE = {
 -- the quest journal of a dungeon (F-138), whose run planner (F-139) still uses these
 T.DJOURNAL = {
     ART_Y = 26, CONTENT_Y = 78,
-    ROWS = 9, ROW_H = 37, LIST_W = 232, DETAIL_X = 248,
-    -- a card of the list: the state mark, title
-    MARK = 16, MARK_X = 6, MARK_Y = -4, TEXT_X = 26, LINE1_Y = -5, LINE2_Y = -21, RIGHT_PAD = 6,
+    ROWS = 9, ROW_H = 37,
     -- the inset: its mark, title and info line; the scrolling body below BODY_Y
     PAD = 8, ICON = 20, TITLE_X = 34, TITLE_Y = -8, INFO_Y = -28, BODY_Y = 46,
     SECTION_GAP = 8,           -- between the parts of the body
     LABEL_H = 16,              -- a gold label line ("Belohnung:", "Questweg:")
-    BOX_PAD = 6,               -- the next step's text inside its box
-    TILE_H = 34, TILE_ICON = 28, TILE_GAP = 4, TILE_TEXT_X = 34,
-    -- the run planner (F-139): the run's sum in the image
-    RUN_W = 200, RUN_X = 6, RUN_Y = -8, BAR_H = 6, BAR_Y = 10,
-    XP_COLOR = { 0.58, 0.0, 0.55 }, GAIN_COLOR = { 0.0, 0.39, 0.88 }, BAR_BG = { 0, 0, 0, 0.6 },
-    WORTH_H = 2, WORTH_Y = 3,
-    LVL_W = 110, LVL_H = 6, LVL_ROW = 16, LVL_GAP = 8,
-    LVL_LOW = { 0.75, 0.3, 0.2, 0.9 }, LVL_OK = { 0.31, 0.82, 0.42, 0.9 }, LVL_GREY = { 0.5, 0.5, 0.5, 0.9 },
-    STOP_X = 10, NODE = 14, NODE_TEXT_X = 20, LINK_W = 2, DONE_H = 20,
-    PLAN_W = 96,               -- "Lauf planen" in the planner's image, left of "Alle auf Karte"
+    -- the run planner (F-139): its stops
+    STOP_X = 10, NODE = 14, NODE_TEXT_X = 20, LINK_W = 2,
 }
 
 -- The part Quests of a dungeon (F-350, Pages/Dungeons.lua), a list over the whole width
@@ -786,7 +775,7 @@ T.AURAS = {
     SAMPLE = { percent = "73 %", number = "4210", both = "4210 (73 %)" },
     PROC = { ATLAS = "UI-HUD-ActionBar-Proc-Loop-Flipbook", ROWS = 6, COLS = 5, FRAMES = 30, TIME = 1, OUT = 0.2 },
     -- the page: the list of auras, the inset with an aura's fields or the spells to choose from
-    CROP = 0.07, ROWS = 11, ROW_H = 34, ICON = 24, ICON_X = 5, TEXT_X = 36, INDENT = 14, LINE1_Y = 7, LINE2_Y = -8, EYE = 16, FOLD = 14, SEARCH_W = 160,
+    CROP = 0.07, ROWS = 11, ROW_H = 34, ICON = 24, ICON_X = 5, INDENT = 14, LINE1_Y = 7, LINE2_Y = -8, EYE = 16, FOLD = 14, SEARCH_W = 160,
     PLUS = "Interface\\Buttons\\UI-PlusButton-Up", MINUS = "Interface\\Buttons\\UI-MinusButton-Up", EYE_ICON = own("aura_eye").file,
     INSET_X = 306, INSET_PAD = 10, HEAD_ICON = 28, TABS_Y = 46, TABS_GAP = 3, FIELDS_Y = 72, FIELDS_BOTTOM = 54, FIELD_ROW = 23, LABEL_W = 92, FIELD_W = 168, PLACE_W = 81, SEEN = 25, SEEN_H = 14,
     SHARE_W = 460, SHARE_H = 300, GROUP_ICON = "Interface\\Icons\\INV_Misc_Bag_08",
@@ -1140,9 +1129,6 @@ T.RAIDCAL = {
     EMPTY_Y = 40,         -- the empty state below the list's top
     BOTTOM = 14,          -- the button row from the window's bottom edge
     BUTTON_W = 110,       -- "Anmelden ..." / "Ändern ..." and "Zur Aufstellung" (at least; FitChip)
-    -- the new event's form in the day's inset (F-217)
-    FORM_LABEL_H = 14, FORM_GAP = 6, TIME_W = 60, DESC_H = 70, FORM_BUTTON_W = 90,
-    DISCORD_H = 150,      -- the Discord text to copy
 }
 
 -- the page Feedback (F-130, UI/Pages/Feedback.lua)

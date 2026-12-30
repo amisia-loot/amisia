@@ -29,6 +29,14 @@ local function valueText(it, v)
     return tostring(v)
 end
 
+-- What is typed in a row counts before a reset, not after it.
+local function dropFocus()
+    for _, r in pairs(rows) do
+        local c = r.control
+        if c and c.HasFocus and c:HasFocus() then c:ClearFocus() end
+    end
+end
+
 local function makeRow(it)
     -- a custom item (the loot rules' editor) builds its own frame and sets its height when filled
     if it.type == "custom" then
@@ -82,7 +90,7 @@ local function makeRow(it)
     end
     if it.type ~= "button" and it.type ~= "desc" then
         -- the client's reset button (a chip's atlas carries a dropdown arrow, at 20 px it read "x >")
-        r.reset = W.ResetButton(r, T.RESET, function() touched = path; ns.Reset(path); ns.Refresh() end)
+        r.reset = W.ResetButton(r, T.RESET, function() dropFocus(); touched = path; ns.Reset(path); ns.Refresh() end)
         -- right beside its control (D-57); without one where the widest control would end
         if r.control then
             r.reset:SetPoint("LEFT", r.control, "RIGHT", RESET_GAP, 0)
@@ -122,9 +130,10 @@ end
 
 local headers = {}
 
--- Whether text holds the search text (plain, any case).
+-- Whether text holds the search text (case and umlauts do not matter).
 local function hit(text)
-    return type(text) == "string" and ns.Fold(text):find(query, 1, true) ~= nil
+    local norm = ns.SearchIndex.Norm
+    return type(text) == "string" and norm(text):find(norm(query), 1, true) ~= nil
 end
 
 -- An item matches by label, tip or choice names (ns.SettingHits, shared with the main window's search); a section by its name.
@@ -280,6 +289,7 @@ ns.RegisterPanel{ key = "settings", label = L["Einstellungen"], sub = L["Alles, 
             local list = shownSections()
             W.Confirm(L["Zurücksetzen"], L["Alle Einstellungen in %s auf den Standard setzen?"]:format(sectionNames(list)),
                 L["Zurücksetzen"], function()
+                    dropFocus()
                     local n = ns.ResetSections(list)
                     ns.msg(L["%d Einstellungen auf den Standard gesetzt."]:format(n))
                 end)

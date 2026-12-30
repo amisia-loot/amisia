@@ -90,6 +90,11 @@ wear({ [16] = 932 })
 text, by = rank({ 931 }, 1)
 local both = 10 * 50 + 10 * 48 * 0.25
 assert(by[931] == nil or math.abs(by[931].gain - (600 - both)) < 0.01, "a two-hander against both hands")
+-- an off-hand for which the worn two-hander goes: that one is what it replaces, the slot is not empty
+wear({ [16] = 931 })
+gear(934, "Nebenhand", "WEAPONOFFHAND", dps(200), 0, 2)
+text, by = rank({ 934 }, 1)
+assert(by[934] and by[934].slot == "OFFHAND" and by[934].old == 931, "the two-hander goes: " .. tostring(by[934] and by[934].old))
 
 -- hit over the cap counts nothing: 1 % left of the sheet's 8 %
 STUB.bags = {}

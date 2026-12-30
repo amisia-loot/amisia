@@ -411,7 +411,8 @@ end
 local function build()
     F = W.Window("AmisiaRollWindow", WIDTH, TOP + ROW_H + 4, { title = L["Würfeln"], strata = "DIALOG", escape = false,
         onDragStop = savePlace, resize = W.ScaleSetting("rollwin.scale") })
-    F:SetScript("OnHide", function()
+    F:SetScript("OnHide", function(self)
+        if self:IsShown() then return end   -- only the interface is hidden (Alt+Z): the round goes on
         rounds = {}
         if ticker then ticker:Cancel(); ticker = nil end
     end)

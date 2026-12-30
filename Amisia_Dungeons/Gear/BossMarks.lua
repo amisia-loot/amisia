@@ -13,10 +13,7 @@ B.MAX_CHARS, B.MAX_BOSSES = 100, 60
 B.FILE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
 B.ICON = "|T" .. B.FILE .. ":13:13|t"
 
-local function validKey(k) return type(k) == "string" and #k >= 1 and #k <= 40 and k:find("^[%w_:%-]+$") ~= nil end
-local function validBoss(k)
-    return type(k) == "string" and #k <= 64 and (k:find("^%d+$") ~= nil or k:find("^n:[^|%c]+$") ~= nil)
-end
+local validKey, validBoss = ns.DungeonNotes.ValidKey, ns.DungeonNotes.ValidBossKey
 
 -- Shapes AmisiaDB.bossMarks (ADDON_LOADED): names and keys checked, whatever holds no mark dropped.
 function B.Loaded()

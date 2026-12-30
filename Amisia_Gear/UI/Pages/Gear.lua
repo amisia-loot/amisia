@@ -569,28 +569,28 @@ local function compareLines(o, list, wornLink, slotKey)
     local c = cached()
     local first = list[1]
     if not first then return {} end
-    local key = "cmp|" .. first.id .. "|" .. (list[2] and list[2].id or 0) .. "|" .. tostring(wornLink)
+    local key = "cmp|" .. slotKey .. "|" .. first.id .. "|" .. (list[2] and list[2].id or 0) .. "|" .. tostring(wornLink)
     if c.explain[key] then return c.explain[key] end
     local lines = {}
     for _, n in ipairs(noteParts(first, o, slotKey)) do lines[#lines + 1] = GREY .. n .. "|r" end
     local second = list[2]
     if second then
         -- the options themselves: their random suffix and set bonus share count as in the ranking
-        local cmp = ns.BisCompare(first, second, o, { L["Option 1"], L["Option 2"] })
+        local cmp = ns.BisCompare(first, second, o, { L["Option 1"], L["Option 2"] }, slotKey)
         if cmp then
             lines[#lines + 1] = cmp.text
             for i = 1, math.min(4, #cmp.lines) do lines[#lines + 1] = "  " .. cmp.lines[i] end
         end
     end
     if wornLink and not first.worn then
-        local cmp = ns.BisCompare(first, wornLink, o, { L["Option 1"], L["das Angelegte"] })
+        local cmp = ns.BisCompare(first, wornLink, o, { L["Option 1"], L["das Angelegte"] }, slotKey)
         if cmp then
             lines[#lines + 1] = cmp.text
             for i = 1, math.min(4, #cmp.lines) do lines[#lines + 1] = "  " .. cmp.lines[i] end
         end
     end
     if not first.worn and ns.BisExplainModel then
-        local m = ns.BisExplainModel(first.id, o)
+        local m = ns.BisExplainModel(first.id, o, slotKey)
         for i, line in ipairs(m) do lines[#lines + 1] = (i == 1 and "" or "  ") .. line end
     end
     c.explain[key] = lines
@@ -615,7 +615,7 @@ local function explainText(o, res, slotKey, e)
         out[#out + 1] = (slotKey == "OFFHAND" and res.plan == "2H") and L["Die Zweihandwaffe belegt beide Hände."]
             or L["Für diesen Slot gibt es keine Option in den Daten."]
     else
-        local lines, scored = ns.BisExplain(e.id, o)
+        local lines, scored = ns.BisExplain(e.id, o, slotKey)
         if #lines <= 1 then
             out[#out + 1] = lines[1] or ""
         else
@@ -986,7 +986,7 @@ local function fillWish(V)
         V.clean:SetEnabled(owned)
     end
     if #list == 0 then
-        V.hint:SetText(L["Noch keine Wünsche. Wunsch-Knopf in Ziele oder Hier, oder ein Item in der Suche oben links anklicken."])
+        V.hint:SetText(L["Noch keine Wünsche. Der Wunsch-Knopf steht in Ziele, in Hier und in der Suche oben an jedem Item."])
     else
         V.hint:SetText(L["%d von %d Wünschen. Ein Klick auf die Priorität ändert sie."]:format(#list, ns.BIS_MAX_WISH or 50))
     end

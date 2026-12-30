@@ -199,7 +199,6 @@ local function quiet()
     if ns.Active and ns.Active() ~= nil then return false end
     return not inHisGuild(Fi.Author())
 end
-Fi.CanTalk = quiet
 
 local todo, todoGen            -- { { key, digest, day } } the newest first; the state of the collectors they were read at
 local preparing = false

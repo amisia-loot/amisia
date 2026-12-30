@@ -227,7 +227,16 @@ local function noteWindow(def)
 
     ns.Listen("RAIDNOTE", refresh)
     ns.Listen("DUNGEON_NOTES", refresh)
-    ns.OnEvent("GROUP_ROSTER_UPDATE", function() if RW.Shown() then refresh() end end)
+    -- the roster comes in bursts and a long note is dear to draw: one refresh 0.5 s after the first
+    local rosterPending = false
+    ns.OnEvent("GROUP_ROSTER_UPDATE", function()
+        if rosterPending or not RW.Shown() then return end
+        rosterPending = true
+        C_Timer.After(0.5, function()
+            rosterPending = false
+            refresh()
+        end)
+    end)
     return RW
 end
 

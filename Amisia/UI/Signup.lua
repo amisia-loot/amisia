@@ -11,7 +11,7 @@ local CW = S.W - 2 * PAD
 local GREY, GREEN, ORANGE = T.GREY, T.GREEN, T.ORANGE
 
 local F -- the window, built on first use
-local cur -- the night chosen in the window
+local cur, curKey -- the night and the date (ns.SignupTermKey) chosen in the window
 local role -- the role chosen in the window
 
 local STATE_COLOR = { A = GREEN, V = ORANGE, X = GREY }
@@ -62,22 +62,16 @@ ns.RegisterCard{ key = "signup", order = 15, available = function() return ns.Ge
     end
     c.line2:SetText(table.concat(more, "\n"))
     -- "Ändern" when the player has a sign-up for the date the card shows first
-    local first = terms[1].night
-    c:SetAction(ns.SignupOf()[first] and L["Ändern##Anmeldung"] or L["Anmelden"], function() ns.ShowSignup(first) end)
+    local first, key = terms[1].night, ns.SignupTermKey(terms[1])
+    c:SetAction(ns.SignupOf()[first] and L["Ändern##Anmeldung"] or L["Anmelden"], function() ns.ShowSignup(first, key) end)
     -- part I: who comes, for everyone in the guild
-    c:SetAction2(L["Raid-Kalender"], function() ns.ShowRaidCalendar(first) end)
+    c:SetAction2(L["Raid-Kalender"], function() ns.ShowRaidCalendar(first, key) end)
 end }
 
 -- The window
 local refresh
 
-local function termNow()
-    local terms = ns.SignupTerms() or {}
-    for _, t in ipairs(terms) do
-        if t.night == cur then return t end
-    end
-    return nil
-end
+local function termNow() return ns.SignupTermAt(cur, curKey) end
 
 local function send(status)
     local t = termNow()
@@ -94,12 +88,14 @@ local function build()
         onShow = function(self) if self.Raise then self:Raise() end refresh() end })
     F:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
     -- "Raid-Kalender" beside the date picker: the raid calendar window (part I) at the chosen date
-    F.calOpen = W.Link(F, L["Raid-Kalender"], function() ns.ShowRaidCalendar(cur) end)
+    F.calOpen = W.Link(F, L["Raid-Kalender"], function() ns.ShowRaidCalendar(cur, curKey) end)
     local calW = W.FitChip(F.calOpen)
     F.calOpen:SetPoint("TOPRIGHT", -PAD, -(S.PICK_Y - (T.BUTTON_H - T.FIELD_H) / 2))
     W.Tooltip(F.calOpen, L["Raid-Kalender"], L["Wer zu den Terminen kommt: angemeldet, vorläufig, abgemeldet, mit Rolle und Notiz."])
     F.pick = W.Picker(F, CW - calW - T.LAYOUT.ITEM_GAP, function(v)
-        cur = v
+        for _, t in ipairs(ns.SignupTerms() or {}) do
+            if ns.SignupTermKey(t) == v then cur, curKey = t.night, v break end
+        end
         local rec = ns.SignupOf()[cur]
         role = rec and rec.r or role
         F.note:SetText(rec and rec.w or "")
@@ -194,19 +190,19 @@ refresh = function()
     if not F or not F:IsShown() then return end
     local terms = ns.SignupTerms() or {}
     local values = {}
-    for _, t in ipairs(terms) do values[#values + 1] = { value = t.night, text = ns.SignupTermText(t) } end
+    for _, t in ipairs(terms) do values[#values + 1] = { value = ns.SignupTermKey(t), text = ns.SignupTermText(t) } end
     F.pick:SetValues(values)
     -- only once the dates are read: before, the night ns.ShowSignup(night) was given stays chosen
     if ns.SignupTerms() and not termNow() then
         local t = ns.SignupNextTerm()
-        cur = t and t.night or nil
+        cur, curKey = t and t.night or nil, t and ns.SignupTermKey(t) or nil
         -- another night now: its own role and note, not the ones of the night before (a click sends them)
         local r = cur and ns.SignupOf()[cur]
         role = r and r.r or nil
         F.note:SetText(r and r.w or "")
     end
-    F.pick:SetValue(cur)
     local t = termNow()
+    F.pick:SetValue(t and ns.SignupTermKey(t) or cur)
     local rec = t and ns.SignupOf()[t.night]
     role = role or (rec and rec.r) or ns.SignupDefaultRole()
     for _, b in ipairs(F.roles) do b:SetOn(b.role == role) end
@@ -231,10 +227,10 @@ refresh = function()
     layout()
 end
 
--- Opens the window at night (default: the next date); the dates are read first when they are not.
-function ns.ShowSignup(night)
+-- Opens the window at night (default: the next date), at the date of that key when the night has two; the dates are read first when they are not.
+function ns.ShowSignup(night, key)
     if not F then build() end
-    if night then cur = night end
+    if night then cur, curKey = night, key end
     local rec = cur and ns.SignupOf()[cur]
     role = rec and rec.r or nil
     F.note:SetText(rec and rec.w or "")

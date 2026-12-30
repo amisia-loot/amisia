@@ -13,7 +13,11 @@ assert(type(f.bonus) == "table" and #f.bonus == 1 and f.bonus[1] == 3488, "Umbri
 assert(R.IsBonus("barrow", 9) and not R.IsBonus("barrow", 8), "only the 9th boss is a bonus boss")
 assert(R.Final("barrow") == 3490, "Sonya Darkhallow ends a run, not Umbrinoth behind her")
 for _, e in ipairs(NS.DUNGEON_FACTS.list) do
-    if e.key ~= "barrow" then assert(e.bonus == nil, e.key .. " has no bonus boss") end
+    if e.kind == "raid" and e.key ~= "barrow" then assert(e.bonus == nil, e.key .. " has no bonus boss") end
+end
+-- the summoned bosses of four dungeons, after the one who ends the run (audit 2026-12-30)
+for key, last in pairs({ lbrs = 275, ubrs = 3069, strat = 484, dmeast = 346 }) do
+    assert(#R.Fact(key).bonus == 1 and R.Final(key) == last, key .. " ends before its summoned boss")
 end
 -- an ordinary raid still ends with the last of its order
 local hy = R.Encounters("hyjal")

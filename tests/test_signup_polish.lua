@@ -24,7 +24,7 @@ assert(card().button:GetText() == "Anmelden", "no sign-up yet: Anmelden")
 -- the window opened from the card, nothing shown under the note hint
 card().button:Click()
 local F = NS._signupUI.frame()
-assert(F:IsShown() and F.pick:GetValue() == terms[1].night, "the card opens the window at its first date")
+assert(F:IsShown() and F.pick:GetValue() == terms[1].id, "the card opens the window at its first date")
 -- the y offset (down from the window's top) of a frame placed with TOPLEFT/TOPRIGHT on the window
 local function top(f)
     local _, _, _, _, y = f:GetPoint(1)
@@ -49,7 +49,7 @@ NS.Refresh()
 assert(card().button:GetText() == "Ändern", "signed up: Ändern")
 F:Hide()
 card().button:Click()
-assert(F:IsShown() and F.pick:GetValue() == terms[1].night)
+assert(F:IsShown() and F.pick:GetValue() == terms[1].id)
 
 -- another character of the account with a sign-up: one line under the note hint, then the rest
 AmisiaDB.signup.chars["Vulo Hunt"] = { [terms[1].night] = { s = "A", r = "T", t = time() } }

@@ -232,9 +232,11 @@ D.back:Click()
 assert(D.table:IsShown() and not D.detail:IsShown(), "back to the table")
 rows = cardsOf()
 rows.deadmines:Click()
+D.back:Click()   -- the rows are filled only while they show
 rows = cardsOf()
 assert(AmisiaDB.settings.bis.dungeon == "deadmines" and rows.deadmines.artFrame.edges[1].color[4] == 0.95
     and rows.thanes.artFrame.edges[1].color[4] < 0.9)
+rows.deadmines:Click()
 assert(D.header.ButtonText:GetText() == "Bosse" and D.way:IsEnabled())
 D.way:Click()
 assert(STUB.waypoint.point and STUB.waypoint.point.uiMapID == 1436, "the waypoint to the entrance")

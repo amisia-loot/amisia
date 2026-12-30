@@ -168,6 +168,12 @@ expect(7008, "unclear", "none")
 expect(7009, "needed", "log")
 expect(7010, "needed", "startopen")
 expect(7011, "unclear", "away")   -- repeatable: never done, though the flag says so
+-- the page switched off: nothing says that 512 is repeatable, so nothing is sure (audit 2026-12-30)
+NS.Set("quests.enabled", false)
+expect(7011, "likely", "data")
+expect(7003, "likely", "data")
+assert(QI.SafeCount() == 0)
+NS.Set("quests.enabled", true)
 expect(7012, "likely", "data")    -- the data file's O counts as data, never as sure
 expect(7013, "unclear", "away")   -- 514 not done yet (and in no log: the stub's log is only read for objectives)
 

@@ -762,16 +762,9 @@ function PC.Fields()
 end
 
 -- When PC may go: sharing on, messages, a guild, no lockdown; never inside an instance or a battleground, and 5 to 15 s after leaving one (as the crafter exchange).
-local function inside()
-    if type(IsInInstance) == "function" and ns.Plain((IsInInstance())) == true then return true end
-    local _, kind = GetInstanceInfo()
-    kind = ns.Plain(kind)
-    if kind ~= nil and kind ~= "none" then return true end
-    return ns.InBattlefield and ns.InBattlefield() or false
-end
 local wasInside, outAt = false, nil
 local function away()
-    if inside() then
+    if ns.Prof.Inside() then
         wasInside, outAt = true, nil
         return true
     end

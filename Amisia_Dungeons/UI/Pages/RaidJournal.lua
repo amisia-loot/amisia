@@ -225,9 +225,10 @@ local function refresh(B)
     B.chosen = e and e.key or nil
     B.table.ctx.here = ns.Runs.Here()
     local filtered = J.applyFilter(B, list, false)
-    B.table:SetEntries(filtered, B.chosen, nextE and nextE.key or nil)
-    B.entry = e
     local detail = view == "detail" and e ~= nil
+    -- the hidden rows are filled on the way back
+    if not detail then B.table:SetEntries(filtered, B.chosen, nextE and nextE.key or nil) end
+    B.entry = e
     if not detail and B.wasDetail and B.chosen then B.table:RowOf(B.chosen) end
     B.wasDetail = detail
     for _, f in ipairs(B.startParts) do f:SetShown(not detail) end
@@ -256,25 +257,25 @@ local function refresh(B)
         B.noteView:SetShown(part == "note")
     end
     B.way:SetEnabled(e ~= nil and ns.DungeonEntrance(e.key) ~= nil)
-    if e and part == "wish" then
+    if not detail then
+        B.header:SetHeaderText("")
+        if not e then J.showBosses(B, nil) end
+    elseif part == "wish" then
         B.header:SetHeaderText(L["Wunschliste"])
         B.detail:SetItems(J.wishItems(e))
-    elseif e and part == "map" then
+    elseif part == "map" then
         B.header:SetHeaderText(L["Karte"])
         JP.FillMap(B, e)
-    elseif e and part == "access" then
+    elseif part == "access" then
         B.header:SetHeaderText(L["Zugang"])
         JP.FillAccess(B, e)
-    elseif e and part == "times" then
+    elseif part == "times" then
         B.header:SetHeaderText(L["Zeiten"])
-    elseif e and part == "note" then
+    elseif part == "note" then
         B.header:SetHeaderText(L["Notiz##Dungeon"])
-    elseif e then
+    else
         B.header:SetHeaderText(L["Bosse"])
         J.showBosses(B, e)
-    else
-        B.header:SetHeaderText("")
-        J.showBosses(B, nil)
     end
     JP.FillRun(B, detail and e or nil, part == "bosses")
     JP.FillTimes(B, detail and e or nil, detail and part == "times")

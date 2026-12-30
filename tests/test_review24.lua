@@ -91,16 +91,16 @@ STUB.maps[1436] = { name = "Westfall", mapType = 3 }
 NS.Map._reset()
 local entrance, key = NS.DungeonEntrance("deadmines")
 assert(entrance and key, "the mines have an entrance in the map data")
-assert(NS.DungeonQuestWaypoint(99020), "the entrance")
-local t = NS.MapTarget()
-assert(t.label == "The Deadmines (Eingang)", t.label)
+local Dn = NS.Dungeons
+local a = Dn.QuestAccept(Dn.QuestNode(99020))
+local t = a.point
+assert(a.label == "The Deadmines (Eingang)", a.label)
 assert(t.map == entrance.map and t.x == entrance.x and t.y == entrance.y,
     ("the entrance's point, not the giver's: %s %s %s"):format(tostring(t.map), tostring(t.x), tostring(t.y)))
 -- no entrance known: the giver's point inside, named as the giver
 assert(NS.DungeonEntrance("thanes") == nil)
-assert(NS.DungeonQuestWaypoint(99021), "the giver's point as the fallback")
-t = NS.MapTarget()
+a = Dn.QuestAccept(Dn.QuestNode(99021))
+t = a.point
 assert(t.map == 1436 and math.abs(t.x - 0.425) < 1e-6 and math.abs(t.y - 0.717) < 1e-6, "the giver's point")
-assert(t.label == "Questgeber Halls Giver (im Dungeon)", t.label)
-NS.MapClearTarget()
+assert(a.label == "Questgeber Halls Giver (im Dungeon)", a.label)
 assert(has("x", "x"))

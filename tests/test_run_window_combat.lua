@@ -76,7 +76,7 @@ combat(true); STUB.fire("ENCOUNTER_END", encs[#encs], "Boss", 1, 5, 1); same(tru
 combat(false); same(true, "the run is done")
 combat(true); combat(false); same(true, "trash after the end")
 
--- the dungeon reset by another member, noticed only within the next entry's first fight (no target before it): the
+-- the dungeon reset by another member, noticed at the first boss killed again in the next entry (F-254): the
 -- window stays, the new run's clock counts from that fight
 local function enter()
     for _, i in ipairs({ { name = "", type = "none", id = 0 }, { name = "Zul'Farrak", type = "party", id = 209 } }) do
@@ -85,13 +85,12 @@ local function enter()
     end
 end
 for _, folded in ipairs({ true, false }) do
-    local zone = folded and 50 or 60
-    local function see(n) NS.Runs._seeCopy(("Creature-0-3110-209-%d-7267-00002E7CF2"):format(zone + n), "target") end
-    enter(); see(1)
-    combat(true); combat(false); same(folded, "the old copy")
+    local function boss() STUB.fire("ENCOUNTER_END", 594, "Boss", 1, 5, 1) end
+    enter(); NS.Runs.Reset()
+    combat(true); boss(); combat(false); same(folded, "the old copy")
     local old = RT.Live().at
     enter(); STUB.tick(60)
-    combat(true); STUB.tick(5); see(2); same(folded, "a new copy within the fight")
+    combat(true); STUB.tick(5); boss(); same(folded, "a new copy within the fight")
     local l, secs = RT.Live()
     assert(l and l.at > old and secs >= 5 and secs < 30, "the new run's clock from the fight's start: " .. tostring(secs))
     combat(false); same(folded, "after that fight")

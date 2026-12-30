@@ -131,5 +131,22 @@ NS.OLD_MODULES_LOADED.Amisia_Raid = nil
 STUB.addons.Amisia_Dungeons.enabled = false
 NS.ShowSettingsSection("modules")
 assert(qr.hint:GetText():find("braucht Dungeons & Raids", 1, true), qr.hint:GetText())
-STUB.addons.Amisia_Dungeons.enabled = nil
+-- switched on while Dungeons & Raids is off (audit 2026-12-30): no reload question that would not bring it, but it stays switched on
+C:Hide()
+NS.MODULES.quests, NS.MODULES.dungeons = nil, nil
+STUB.addons.Amisia_Quests.enabled = false
+NS.ShowSettingsSection("modules")
+qr.control:SetChecked(true)
+qr.control:GetScript("OnClick")(qr.control)
+assert(STUB.addons.Amisia_Quests.enabled == true and not C:IsShown(), "on, no question")
+assert(qr.hint:GetText():find("braucht Dungeons & Raids", 1, true), qr.hint:GetText())
+assert(NS.ModuleStateText(NS.ModuleInfo("quests")) == "an, braucht Dungeons & Raids", NS.ModuleStateText(NS.ModuleInfo("quests")))
+local dr = NS.SettingsRows()["modules.dungeons"]
+dr.control:SetChecked(true)
+dr.control:GetScript("OnClick")(dr.control)
+assert(C:IsShown() and C.text:GetText():find("Dungeons & Raids ist nach dem Neuladen an", 1, true), "the needed module asks")
+assert(NS.ModuleStateText(NS.ModuleInfo("quests")) == "an nach /reload")
+C:Hide()
+NS.MODULES.quests, NS.MODULES.dungeons = true, true
+STUB.addons.Amisia_Dungeons.enabled, STUB.addons.Amisia_Quests.enabled = nil, nil
 print("modules ok")

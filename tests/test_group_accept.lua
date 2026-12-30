@@ -96,4 +96,20 @@ assert(ACC == 5, "waits for the roster")
 STUB.guild = keep
 STUB.fire("GUILD_ROSTER_UPDATE"); STUB.tick(11)
 assert(ACC == 6, "accepted once the roster is there")
+
+-- the roster comes only after another invite: AcceptGroup would take that one, so nothing is accepted
+local wait, held = NS.TrustWait, nil
+NS.TrustWait = function(name, need, fn) if name == "Anna Bergmann" then held = fn else return wait(name, need, fn) end end
+NS.Set("invites.accept", true)
+STUB.friends = {}
+invite("Anna Bergmann")
+local first = assert(held, "waits for the roster")
+invite("Zora Fremd")
+local n = ACC
+first(true)
+assert(ACC == n, "the stranger's invite is not Anna's")
+invite("Anna Bergmann")
+held(true)
+assert(ACC == n + 1, "Anna's own invite is accepted")
+NS.TrustWait = wait
 print("group accept ok")

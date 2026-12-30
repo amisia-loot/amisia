@@ -167,14 +167,13 @@ local function rows()
     local on, off, nOn, nOff = {}, {}, 0, 0
     for _, a in ipairs(A.List()) do if A.Loaded(a) then nOn = nOn + 1 else nOff = nOff + 1 end end
     for _, g in ipairs(A.Groups()) do
-        local members, loaded, found = A.Members(g.id), false, {}
+        local members, found = A.Members(g.id), {}
         local byName = search ~= "" and ns.Fold(g.name):find(search, 1, true) ~= nil
         for _, a in ipairs(members) do
-            loaded = loaded or A.Loaded(a)
             if byName or hits(a) then found[#found + 1] = a end
         end
         if search == "" or byName or #found > 0 then
-            local t = (loaded or #members == 0 and not g.off) and on or off
+            local t = A.GroupLoaded(g) and on or off
             t[#t + 1] = { g = g, n = #members }
             if not g.shut or search ~= "" then for _, a in ipairs(found) do t[#t + 1] = { a = a, deep = true } end end
         end

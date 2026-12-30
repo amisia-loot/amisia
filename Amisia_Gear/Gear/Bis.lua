@@ -84,8 +84,7 @@ local function cleanRun(r)
     r.at = tonumber(r.at)
     r.left = tonumber(r.left)
     r.reset = tonumber(r.reset)
-    r.zuid = tonumber(r.zuid)
-    if r.zuid and (r.zuid < 1 or r.zuid > 2147483647 or r.zuid ~= math.floor(r.zuid)) then r.zuid = nil end
+    r.zuid = nil   -- the copy number of F-254's first check, no longer kept
     if r.name ~= nil and type(r.name) ~= "string" then r.name = nil end
     if not (type(r.here) == "string" and #r.here <= 40 and r.here:match("^[%w_%-]+$")) then r.here = nil end
     if not (type(r.door) == "string" and #r.door <= 40 and r.door:match("^[%w_%-]+$")) then r.door = nil end
@@ -799,7 +798,9 @@ function ns.BisHitNow(o)
 end
 
 local capCache, capKeyOf
--- The hit still useful per row (bis.hitCap): the cap minus the own hit without the item worn in that row, { [row] = { HIT = %, SHIT = % } }; nil when off or unknown (hit then counts without a cap).
+-- The hit still useful per row (bis.hitCap): the cap minus the own hit without the item worn in that row, { [row] = { HIT = %, SHIT = % } };
+-- nil when off or unknown (hit then counts without a cap). For a new item (Gear.CapOf) also FINGER and TRINKET, the room of the
+-- weaker one worn, which it replaces, and 2H, the room without both hands.
 function ns.BisHitCaps(o)
     if not ns.Get("bis.hitCap") then return nil end   -- l10n-ok: setting key
     local melee, spell = ns.BisHitNow(o)
@@ -807,19 +808,34 @@ function ns.BisHitCaps(o)
     local w = worn()
     local hitCap, spellCap = ns.BisHitCap(o)
     local key = table.concat({ tostring(w), tostring(o.level), tostring(melee), tostring(spell), tostring(hitCap),
-        tostring(spellCap) }, "|")
+        tostring(spellCap), tostring(o.spec), tostring(o.kind), scoreStamp }, "|")
     if capKeyOf == key then return capCache end
-    local caps = {}
+    local caps, hit, partial = {}, {}, false
+    local function room(m, sp)
+        return { HIT = melee and math.max(0, hitCap - (melee - m)) or nil, SHIT = spell and math.max(0, spellCap - (spell - sp)) or nil }
+    end
     for _, sl in ipairs(Gear.SLOTS) do
         local link = w.links[sl.inv]
-        local s = link and Gear.ReadStats(link) or {}
+        local s = link and Gear.ReadStats(link) or nil
+        if link and not s then partial = true end
+        s = s or {}
         -- worn hit converted as Gear.lua's terms do: generic hit at the melee rate for the melee side, at the spell rate for the spell side
         local m = ((s.HIT or 0) + (s.MHIT or 0)) * Gear.RatingPerPoint("HIT", o.level)
         local sp = ((s.HIT or 0) + (s.SHIT or 0)) * Gear.RatingPerPoint("SHIT", o.level)
-        caps[sl.key] = { HIT = melee and math.max(0, hitCap - (melee - m)) or nil,
-            SHIT = spell and math.max(0, spellCap - (spell - sp)) or nil }
+        caps[sl.key], hit[sl.key] = room(m, sp), { m, sp }
     end
-    capCache, capKeyOf = caps, key
+    -- the weaker one as context() finds it: each scored with the room of its own row
+    local so = Gear.Copy(o)
+    so.cap = caps
+    local function score(k) return Gear.ScoreLink(w.links[SLOT_INV[k]], k, so) or 0 end
+    local weaker = {}
+    for _, group in ipairs({ "FINGER", "TRINKET" }) do
+        local a, b = group .. "1", group .. "2"
+        weaker[group] = caps[score(a) <= score(b) and a or b]
+    end
+    caps.FINGER, caps.TRINKET = weaker.FINGER, weaker.TRINKET
+    caps["2H"] = room(hit.MAINHAND[1] + hit.OFFHAND[1], hit.MAINHAND[2] + hit.OFFHAND[2])
+    if not partial then capCache, capKeyOf = caps, key end
     return caps
 end
 
@@ -1089,8 +1105,52 @@ local function pickState(o, id, slotKey, against)
     return pick, pickWorn
 end
 
+-- (a block of its own: Lua allows a function 200 locals)
+local evaluate
+do
+-- Whether a one-hander is held against the off hand too: two weapons can be wielded and nothing else is in the way (a two-hander, a
+-- shield or held item worn or planned; an empty off hand of a spec that blocks waits for its shield).
+local function offHandOpen(o)
+    if o.plan == "2H" or o.plan == "SHIELD" or not Gear.CanDualWield(o.class, o.level, o.spec) then return false end
+    local links = worn().links
+    local mh, oh = ns.BisGroup(ns.ItemID(links[16]) or 0), links[17]
+    if not mh or mh == "2H" then return false end
+    if oh then
+        local g = ns.BisGroup(ns.ItemID(oh) or 0)
+        return g == "1H" or g == "OHW"
+    end
+    local sp = Gear.SpecInfo(o.class, o.spec)
+    return o.plan == "DW" or not (sp and type(sp.p) == "table" and sp.p.block)
+end
+
+-- Fills in what an evaluated item is worth in one row (kind: the weapon's place); plain: the item's own stats, no link's.
+local function rate(ev, o, slotKey, kind, plain)
+    local id, group = ev.id, ev.group
+    ev.slotKey, ev.kind = slotKey, kind
+    ev.s = Gear.FxStats(id, ev.raw, o.class, o.spec, o.level, kind)
+    ev.cap = Gear.CapOf(o.cap, kind == "OH" and "OHW" or group)
+    ev.score = (plain and Gear.ScoreKept or Gear.Score)(ev.s, ev.w, o.level, kind, o.class, ev.cap)
+    ev.gain, ev.mine, ev.switch, ev.against = gainFor(slotKey, group, id, ev.score, context(o))
+    ev.wrong = Gear.WrongWeapon(o.class, o.spec, o.level, group, ev.classID, ev.sub) and not worn().ids[id] or nil
+    if ev.wrong then ev.gain, ev.switch = nil, true end
+    ev.pick, ev.pickWorn = pickState(o, id, slotKey, ev.against)
+    ev.own, ev.ownWorn = ownState(o, id, slotKey, ev.against)
+    return ev
+end
+
+-- Which hand counts for a one-hander rated in both: the one it is a pick of, else the larger gain (none where a worn pick stands).
+local function betterHand(o, mh, oh)
+    if mh.switch or oh.switch then return mh end
+    if o.own and o.own.OFFHAND == mh.id then return oh end
+    if o.own and o.own.MAINHAND == mh.id then return mh end
+    if (mh.pick ~= nil) ~= (oh.pick ~= nil) then return mh.pick and mh or oh end
+    local function gain(e) return (e.pickWorn or e.ownWorn) and math.min(e.gain, 0) or e.gain end
+    return gain(oh) > gain(mh) and oh or mh
+end
+
 -- Everything about one item for the own character: { id, s, w, kind, group, slotKey, score, gain, mine, switch, pick, pickWorn } or { reason, code }.
-local function evaluate(item, o)
+-- slot (optional): "MAINHAND" or "OFFHAND", the hand a one-hander is asked for; else the hand it brings more in (offHandOpen).
+evaluate = function(item, o, slot)
     if not Gear.Available() then return { reason = L["Für diesen Client gibt es keine Ausrüstungsdaten."], code = "nodata" } end
     local id = tonumber(item) or ns.ItemID(item)
     if not id then return { reason = L["Kein Item."], code = "noitem" } end
@@ -1112,25 +1172,27 @@ local function evaluate(item, o)
     if s.CLASSES and not s.CLASSES[o.class] then return cannot end
     local w = Gear.Weights(o.class, o.spec, o.kind, o.level)
     if not w then return { id = id, reason = L["Keine Gewichtung."], code = "noweights" } end
-    local kind = KIND_OF[group]
-    local slotKey = SLOT_OF[group]
-    local raw = s
-    s = Gear.FxStats(id, raw, o.class, o.spec, o.level, kind)
-    local cap = o.cap and o.cap[Gear.CAP_ROW[group] or slotKey]
-    local score = (plain and Gear.ScoreKept or Gear.Score)(s, w, o.level, kind, o.class, cap)
-    local gain, mine, switch, against = gainFor(slotKey, group, id, score, context(o))
-    local wrong = Gear.WrongWeapon(o.class, o.spec, o.level, group, classID, sub or 0) and not worn().ids[id] or nil
-    if wrong then gain, switch = nil, true end
-    local pick, pickWorn = pickState(o, id, slotKey, against)
-    local own, ownWorn = ownState(o, id, slotKey, against)
-    return { id = id, s = s, raw = raw, w = w, kind = kind, group = group, slotKey = slotKey, score = score, gain = gain, mine = mine,
-        switch = switch, wrong = wrong, classID = classID, sub = sub or 0, row = row, against = against, cap = cap, pick = pick, pickWorn = pickWorn, own = own, ownWorn = ownWorn }
+    local ev = { id = id, raw = s, w = w, group = group, classID = classID, sub = sub or 0, row = row }
+    local both = false
+    if group == "1H" and slot ~= "MAINHAND" then
+        local at = worn().ids[id]
+        if slot == "OFFHAND" and Gear.CanDualWield(o.class, o.level, o.spec) or not slot and at == 17 then
+            return rate(ev, o, "OFFHAND", "OH", plain)
+        end
+        both = not slot and not at and offHandOpen(o)
+    end
+    local other = both and Gear.Copy(ev)
+    rate(ev, o, SLOT_OF[group], KIND_OF[group], plain)
+    if other then return betterHand(o, ev, rate(other, o, "OFFHAND", "OH", plain)) end
+    return ev
+end
 end
 
 -- What an item (id or link; a link counts its random suffix) brings the own character: gain, slotKey, mine, score; or
 -- nil, reason (German), code ("switch" with the slot as 4th value, "nodata", "noitem", "notgear", "class", "loading", "nostats", "noweights").
-function ns.BisGain(item, opts)
-    local ev = evaluate(item, opts)
+-- slot (here and below): the hand a one-hander is asked for, as evaluate takes it.
+function ns.BisGain(item, opts, slot)
+    local ev = evaluate(item, opts, slot)
     if ev.reason then return nil, ev.reason, ev.code end
     if ev.switch then return nil, ev.wrong and L["Braucht Dolche"] or L["Waffenwechsel"], "switch", ev.slotKey end
     -- a worn BiS pick or own pick is the row's target: nothing else is an upgrade there
@@ -1275,9 +1337,9 @@ end
 -- { gain, pct, mine, score, slotKey, up, against = { worn links }, weaker, later, pick, pickWorn } or nil, reason (German), code as ns.BisGain.
 -- pct: gain in percent of the worn score, nil for an empty slot; weaker: a ring or trinket compared with the weaker of the two worn;
 -- later: the level the item needs when above the own (then no upgrade yet); pick: the item is the BiS pick (an upgrade until worn); pickWorn: a pick is worn in the compared row.
-function ns.UpgradeOf(item, opts)
+function ns.UpgradeOf(item, opts, slot)
     local o = opts or ns.BisOpts()
-    local ev = evaluate(item, o)
+    local ev = evaluate(item, o, slot)
     if ev.reason then return nil, ev.reason, ev.code end
     if ev.switch then return nil, ev.wrong and L["Braucht Dolche"] or L["Waffenwechsel"], "switch", ev.slotKey end
     local mine = ev.mine or 0
@@ -1333,12 +1395,12 @@ function ns.UpgradeShort(u)
 end
 
 -- The model's answer for an item on the own values (D-54): "Gesamt: +1,6 % Schaden (deine Werte vom Charakterbogen)", then the main values with what the exchange moves ("Angriffskraft: 300 -> 310"); {} without the model.
-function ns.BisExplainModel(item, opts)
+function ns.BisExplainModel(item, opts, slot)
     local o = opts or ns.BisOpts()
     -- the sheet is the own character's: not for the simulation of another class or level
     local own = ns.BisOpts()
     if o.class ~= own.class or o.level ~= own.level then return {} end
-    local ev = evaluate(item, o)
+    local ev = evaluate(item, o, slot)
     if ev.reason or ev.switch then return {} end
     local mc, c = modelChange(ev, o, o.spec)
     if not mc then return {} end
@@ -1351,9 +1413,9 @@ function ns.BisExplainModel(item, opts)
 end
 
 -- The score of an item explained as German lines: what it scores against what is worn, then every part ("30 Stärke x 2,0 = 60"), largest first, then the notes. Second value: how many parts.
-function ns.BisExplain(item, opts)
+function ns.BisExplain(item, opts, slot)
     local o = opts or ns.BisOpts()
-    local ev = evaluate(item, o)
+    local ev = evaluate(item, o, slot)
     if ev.reason then return { ev.reason } end
     local sp = Gear.SpecInfo(o.class, o.spec)
     local who = (sp and L[sp.name] or tostring(o.spec)) .. (o.guessed and L[" (geraten)"] or "")
@@ -1378,9 +1440,9 @@ end
 
 -- The parts of a score by key (the item's stats for the options), and the evaluation. item: an id, a link or an option of
 -- ns.BisTargets / Gear.Best ({ id, score, suffix, setb }): an option counts the random suffix and the share of the set bonus its ranking counted.
-local function partsOf(item, o)
+local function partsOf(item, o, slot)
     local opt = type(item) == "table" and item or nil
-    local ev = evaluate(opt and (opt.id or opt[1]) or item, o)
+    local ev = evaluate(opt and (opt.id or opt[1]) or item, o, slot)
     if ev.reason then return nil, ev end
     if opt and (opt.suffix or opt.setb) then
         local s = ev.s
@@ -1404,11 +1466,11 @@ end
 
 -- a against b (ids, links or options, see partsOf): { lines = { "+24 Stärke (+48)", ... } largest first, diff = score a minus b,
 -- text = "Option 1 liegt 21 vorn, vor allem durch Stärke." } or nil, reason. names (optional): { "Option 1", "Option 2" } for the sentence.
-function ns.BisCompare(a, b, opts, names)
+function ns.BisCompare(a, b, opts, names, slot)
     local o = opts or ns.BisOpts()
-    local pa, ea = partsOf(a, o)
+    local pa, ea = partsOf(a, o, slot)
     if not pa then return nil, ea.reason end
-    local pb, eb = partsOf(b, o)
+    local pb, eb = partsOf(b, o, slot)
     if not pb then return nil, eb.reason end
     local rows = {}
     local keys = {}
@@ -1546,7 +1608,7 @@ local function ownEntry(slotKey, id, o, list)
         return e
     end
     local place = Gear.WeaponPlace(slotKey, group)
-    local cap = o.cap and o.cap[Gear.CAP_ROW[group] or slotKey]
+    local cap = Gear.CapOf(o.cap, place == "OH" and "OHW" or group)
     local v = Gear.Score(Gear.FxStats(id, s, o.class, o.spec, o.level, place), w, o.level, place, o.class, cap)
     local variants = o.suffix ~= "base" and Gear.SuffixStats(id)
     if variants then
@@ -1603,12 +1665,22 @@ local function applyOwn(best, o)
     if two ~= (best.plan == "2H") then
         if two then MH, OH = best.altMainhand or {}, {} else MH, OH = best.altMainhand or {}, best.altOffhand or {} end
     end
+    -- an own weapon is in one hand only, and the off hands follow the main hand it leaves (Gear.Best's go with its own best one)
+    local MHrank = MH
+    if own and not two and best.offAll then
+        if own.MAINHAND then
+            OH = without(best.offAll, own.MAINHAND ~= own.OFFHAND and own.MAINHAND or nil)
+        elseif own.OFFHAND then
+            MH = without(MH, own.OFFHAND)
+            OH = without(best.offAll, MH[1] and MH[1][1])
+        end
+    end
     local out = { plan = two and "2H" or "1H", rank = {} }
     for _, sl in ipairs(Gear.SLOTS) do
         local k = sl.key
         local base = (k == "MAINHAND" and MH) or (k == "OFFHAND" and OH) or best[k] or {}
         out[k] = base
-        out.rank[k] = (k == "FINGER2" and (best.FINGER1 or {})) or (k == "TRINKET2" and (best.TRINKET1 or {})) or base
+        out.rank[k] = (k == "FINGER2" and (best.FINGER1 or {})) or (k == "TRINKET2" and (best.TRINKET1 or {})) or (k == "MAINHAND" and MHrank) or base
     end
     if not own then return out end
     for k, id in pairs(own) do
@@ -1616,7 +1688,6 @@ local function applyOwn(best, o)
             out[k] = front(markOwn(ownEntry(k, id, o, out.rank[k]), o), out[k])
         end
     end
-    if own.MAINHAND and own.OFFHAND ~= own.MAINHAND then out.OFFHAND = without(out.OFFHAND, own.MAINHAND) end
     for _, pair in ipairs({ { "FINGER1", "FINGER2" }, { "TRINKET1", "TRINKET2" } }) do
         local a, b = pair[1], pair[2]
         local pa, pb = own[a], own[b]
@@ -1875,9 +1946,9 @@ function ns.BisSummary(res, o)
                 out.score = out.score + cur
             else
                 out.score = out.score + first.score
-                adds[#adds + 1] = first
-                if rowLink[k] then drops[#drops + 1] = rowLink[k] end
-                if k == "MAINHAND" and res.plan == "2H" and links[17] then drops[#drops + 1] = links[17] end
+                adds[#adds + 1] = { first, k }
+                if rowLink[k] then drops[#drops + 1] = { rowLink[k], k } end
+                if k == "MAINHAND" and res.plan == "2H" and links[17] then drops[#drops + 1] = { links[17], "OFFHAND" } end
             end
         elseif k == "OFFHAND" and res.plan == "2H" then
             if mainFellBack then out.score = out.score + cur end
@@ -1889,8 +1960,8 @@ function ns.BisSummary(res, o)
     out.gain = out.score - out.now
     out.best = bestAt(o)
     local diff = {}
-    local function addParts(item, sign)
-        local by, ev = partsOf(item, o)
+    local function addParts(e, sign)
+        local by, ev = partsOf(e[1], o, e[2])
         if not by then return end
         if sign > 0 and select(2, Gear.EffectNote(ev.id, o.class, o.spec, o.level, ev.kind)) == false then out.fx = out.fx + 1 end
         for key, p in pairs(by) do
@@ -1908,7 +1979,7 @@ function ns.BisSummary(res, o)
         end
     end
     for _, e in ipairs(adds) do addParts(e, 1) end
-    for _, link in ipairs(drops) do addParts(link, -1) end
+    for _, e in ipairs(drops) do addParts(e, -1) end
     for _, d in pairs(diff) do
         if math.abs(d.points) >= 0.5 then
             local sign = d.points >= 0 and "+" or "-"
@@ -2140,14 +2211,14 @@ ns.OnEvent("SKILL_LINES_CHANGED", function()
     skills = nil
     if old == nil or not sameSkills(old, ns.BisSkills() or false) then bump() end
 end)
--- the window sizes and other ui.* settings change no result; an own pick changes no score, only the targets (D-55)
+-- the window sizes and other ui.* settings change no result; an own pick changes no score, only the targets (D-55), a wish neither
 ns.Listen("SETTING", function(path)
     if type(path) == "string" and path:find("^ui%.") then return end
     bumpAll()
 end)
 ns.Listen("BIS_CHANGED", function(kind)
     guess = nil
-    if kind == "pick" or kind == "style" then bump() else bumpAll() end
+    if kind == "pick" or kind == "style" or kind == "wish" then bump() else bumpAll() end
 end)
 Gear.OnData(bumpAll)
 local suffixNoted = Gear.SuffixNoted
@@ -2180,8 +2251,18 @@ local function warmTargets()
         warmPending = false
         warmAt = GetTime and GetTime() or 0
         if ns.BisTargetsCached() then return end
-        local ok, err = pcall(ns.BisTargets)
-        if not ok then ns.ReportError(err) end
+        -- in slices (D-247); an error ends them unsaid, so the work is then done once more to report it
+        local through
+        local function done()
+            if through then return end
+            local ok, err = pcall(ns.BisTargets)
+            if not ok then ns.ReportError(err) end
+        end
+        if ns.Slices.Run("bisWarm", 1, function()
+            through = false
+            ns.BisTargets()
+            through = true
+        end, done) then done() end
     end)
 end
 
@@ -2462,7 +2543,7 @@ function ns.WishAdd(item, prio, note)
         if prio ~= nil then e.prio = clampPrio(prio) end
         if note ~= nil then e.note = ns.CleanNote(note, NOTE_MAX) or "" end
     end
-    ns.Fire("BIS_CHANGED")
+    ns.Fire("BIS_CHANGED", "wish")
     return e
 end
 
@@ -2471,7 +2552,7 @@ function ns.WishRemove(item)
     local id = tonumber(item) or ns.ItemID(item)
     if not c or not id or not c.wish[id] then return nil end
     c.wish[id] = nil
-    ns.Fire("BIS_CHANGED")
+    ns.Fire("BIS_CHANGED", "wish")
     return true
 end
 
@@ -2481,7 +2562,7 @@ function ns.WishSetPrio(item, prio)
     local e = c and id and c.wish[id]
     if not e then return nil end
     e.prio = clampPrio(prio)
-    ns.Fire("BIS_CHANGED")
+    ns.Fire("BIS_CHANGED", "wish")
     return e
 end
 
@@ -2526,7 +2607,7 @@ local function cleanWishes()
         c.wish[id] = nil
         ns.msg(L["%s von deiner Wunschliste genommen, du hast das Item."]:format(itemName(id)))
     end
-    ns.Fire("BIS_CHANGED")
+    ns.Fire("BIS_CHANGED", "wish")
 end
 ns.BisOnOwned(cleanWishes)
 
@@ -2539,7 +2620,7 @@ ns.OnEvent("CHAT_MSG_LOOT", function(text)
     if c and c.wish[id] and ns.Get("bis.wishAutoRemove") then   -- l10n-ok: setting key
         c.wish[id] = nil
         ns.msg(L["%s von deiner Wunschliste genommen, du hast das Item."]:format(itemName(id)))
-        ns.Fire("BIS_CHANGED")
+        ns.Fire("BIS_CHANGED", "wish")
     end
     if c and keepId(id, c) then scanBags() end
 end)
@@ -2815,7 +2896,8 @@ ns.OnEvent("START_LOOT_ROLL", guarded(function(rollID)
 end))
 
 local function eachLink(text, fn)
-    for link in text:gmatch("|c%x%x%x%x%x%x%x%x|Hitem:.-|h|r") do fn(link) end
+    -- the colour is |cffa335ee or a named one, |cnIQ4:
+    for link in text:gmatch("|c[^|]+|Hitem:.-|h|r") do fn(link) end
 end
 
 -- The loot lead's announcement: a numbered item line in the raid chat ("1. [Item] SR: ..."), or a raid warning with an item link (a roll start). Secret text (a boss fight on Forever) is skipped.
@@ -2926,7 +3008,7 @@ ns.RegisterSettings{ key = "bis", label = L["Ausrüstung und Wünsche"], order =
 }}
 
 local function splitItem(rest)
-    local s, e = rest:find("|c%x%x%x%x%x%x%x%x|Hitem:.-|h|r")
+    local s, e = rest:find("|c[^|]+|Hitem:.-|h|r")
     if not s then s, e = rest:find("|Hitem:.-|h.-|h") end
     if s then return rest:sub(s, e), rest:sub(e + 1):match("^%s*(.-)%s*$") end
     local id, more = rest:match("^(%d+)%s*(.-)%s*$")

@@ -565,7 +565,7 @@ local function sideHeads(f, top)
     f.sideHeads = { fa, fb }
     -- with sort the heads are buttons; their labels carry the text
     f.openHead, f.benchHead = a.a.label, b.b.label
-    f.openBtn, f.benchBtn = a.a, b.b
+    f.benchBtn = b.b
     for _, h in ipairs({ { a.a, "open" }, { b.b, "bench" } }) do
         dropTargets[#dropTargets + 1] = { frame = h[1], target = function() return { to = h[2] } end }
     end
@@ -730,8 +730,10 @@ end
 local function loadSet()
     local s = setChosen()
     if not s then return end
+    -- the night asked about: another one can be picked behind the question
+    local key = curNight()
     overGroups(L["Vorlage laden"], function()
-        local placed, added, over, absent = ns.LineupLoadSet(s.name, curNight())
+        local placed, added, over, absent = ns.LineupLoadSet(s.name, key)
         if not placed then
             ns.msg(added)
             return
@@ -743,8 +745,9 @@ local function loadSet()
 end
 
 local function fromRaid()
+    local key = curNight()
     overGroups(L["Aus dem Raid übernehmen"], function()
-        local placed, added, over, absent = ns.LineupFromRaid(curNight())
+        local placed, added, over, absent = ns.LineupFromRaid(key)
         if not placed then
             ns.msg(added)
             return
@@ -805,10 +808,19 @@ local function buildMatch(row)
         chip:Hide()
         row.chips[c] = chip
     end
-    row.edit = W.LineEdit(row, 130, function(text)
+    local function take(text)
         local it = row.item
         text = (text or ""):match("^%s*(.-)%s*$")
-        if it and text ~= "" then say(ns.LineupConfirm(curNight(), it.i, text)) end
+        if it and it.e.n:lower() == row.editFor and text ~= "" then say(ns.LineupConfirm(curNight(), it.i, text)) end
+    end
+    row.edit = W.LineEdit(row, 130, take)
+    -- a hidden field loses its focus too: only one still there a frame later was left by the officer (Amisia remembers the name)
+    row.edit:SetScript("OnEditFocusLost", function(self)
+        if self.committing then return end
+        local text, who = self:GetText(), row.editFor
+        C_Timer.After(0, function()
+            if self:IsVisible() and not self:HasFocus() and row.editFor == who and self:GetText() == text then take(text) end
+        end)
     end)
     row.edit:SetPoint("LEFT", ACT_X, 0)
     row.edit:Hide()
@@ -840,7 +852,15 @@ local function fillMatch(row, it)
     local e = it.e
     local p = page.people[e.n:lower()]
     for _, c in ipairs(row.chips) do c:Hide() end
-    row.edit:Hide()
+    -- the name being typed for this entry stays; a row with another entry drops it without a commit
+    local typing = e.x == "u" and not e.a and row.edit:HasFocus() and row.editFor == e.n:lower()
+    if not typing then
+        row.edit.committing = true
+        row.edit:ClearFocus()
+        row.edit:Hide()
+        row.edit.committing = false
+        row.editFor = nil
+    end
     row.r:SetText(roleText(e))
     row.src:SetText(sourceText(e, page.calLost))
     local name = classColored(e.n, e.c, e.a or (e.x ~= nil and e.x ~= "l"))
@@ -874,8 +894,11 @@ local function fillMatch(row, it)
         end
         placeChips(row)
     elseif e.x == "u" then
-        row.edit:SetText("")
-        row.edit:Show()
+        if not typing then
+            row.editFor = e.n:lower()
+            row.edit:SetText("")
+            row.edit:Show()
+        end
     elseif e.x == "g" and not ns.Get("lineup.guests") then
         row.act:SetText(GREY .. L["nur mit \"Gäste einladen\""] .. "|r")
     elseif it.alt then
@@ -1249,14 +1272,14 @@ local function buildTools(f)
     W.Tooltip(f.rolesLink, L["Rollen##Aufstellung"], L["Haupttanks, Assistenten und Plündermeister nach Namenslisten im Raid setzen (als Raidleiter)."])
     W.Tooltip(f.setsBtn, L["Vorlagen"], L["Gespeicherte Aufstellungen: die Gruppen einer Nacht unter einem Namen ablegen und an einem anderen Abend wieder laden."])
     f.moreBtn = W.Link(f, L["Mehr"], function(self)
-        local c = ns.LineupCounts(curNight())
+        local key = curNight()
+        local c = ns.LineupCounts(key)
         local inRaid = #ns.LineupRaidRows() > 0
         W.Menu(self, {
             { L["Aus dem Raid übernehmen"], inRaid and fromRaid or nil,
               tip = L["Setzt jeden Raider in die Gruppe, in der er im Raid steht. Wer in der Liste fehlt, kommt dazu. Im Spiel ändert das nichts."] },
             { L["Gruppen leeren"], (c.placed + c.bench > 0) and function()
                 W.Confirm(L["Gruppen leeren"], L["Alle aus den Gruppen und vom Ersatz nehmen? Die Liste bleibt."], L["Leeren"], function()
-                    local key = curNight()
                     ns.msg(L["Gruppen geleert: %d Spieler stehen jetzt unter \"Nicht eingeteilt\"."]:format(ns.LineupClear(key)))
                     selName, pending = nil, nil
                     ns.Refresh()
@@ -1264,7 +1287,7 @@ local function buildTools(f)
             end or nil },
             { L["Liste leeren"], (#(f.list or {}) > 0) and function()
                 W.Confirm(L["Liste leeren"], L["Alle Namen dieser Nacht aus der Liste nehmen? Anmeldungen aus dem Kalender und aus Amisia kommen beim nächsten Abgleich wieder."], L["Leeren"], function()
-                    ns.msg(L["Liste geleert: %d Namen entfernt."]:format(ns.LineupEmpty(curNight())))
+                    ns.msg(L["Liste geleert: %d Namen entfernt."]:format(ns.LineupEmpty(key)))
                     selName, pending = nil, nil
                     ns.Refresh()
                 end)

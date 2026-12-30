@@ -163,36 +163,28 @@ assert(NS.Dungeons.QuestStatusText(rs) == "Questdaten fehlen noch.")
 ---------------------------------------------------------------------------
 STUB.maps[1436] = { name = "Westfall", mapType = 3 }
 NS.Map._reset()
-assert(NS.DungeonQuestWaypoint(999001), "the giver's point")
-assert(STUB.waypoint.point and STUB.waypoint.point.uiMapID == 1436 and NS.MapTarget().label == "Questgeber Thane Giver",
-    NS.MapTarget() and NS.MapTarget().label)
-assert(near(NS.MapTarget().x, 0.5633))
+local Dn = NS.Dungeons
+local function accept(qid) return Dn.QuestAccept(Dn.QuestNode(qid)) end
+local a = accept(999001)
+assert(a.point.map == 1436 and a.label == "Questgeber Thane Giver" and near(a.point.x, 0.5633), "the giver's point: " .. tostring(a.label))
 -- a start inside without a known entrance: the giver's point inside, named as the giver (the
 -- entrance case is in test_review24.lua)
 assert(NS.DungeonEntrance("thanes") == nil)
-assert(NS.DungeonQuestWaypoint(999005) and NS.MapTarget().label == "Questgeber Halls Giver (im Dungeon)", NS.MapTarget().label)
-assert(near(NS.MapTarget().x, 0.425) and near(NS.MapTarget().y, 0.717) and NS.MapTarget().map == 1436)
-local ok, reason = NS.DungeonQuestWaypoint(999010)
-assert(not ok and reason == "Diese Quest startet durch ein Item.", tostring(reason))
-ok, reason = NS.DungeonQuestWaypoint(999003)
-assert(not ok and reason == "Für diese Quest kennt Amisia keinen Startort.", tostring(reason))
--- what the collector saw stands in: the giver's place of a quest the data has no usable point for,
--- and a quest the data does not know at all, with the giver's name
+a = accept(999005)
+assert(a.label == "Questgeber Halls Giver (im Dungeon)", tostring(a.label))
+assert(near(a.point.x, 0.425) and near(a.point.y, 0.717) and a.point.map == 1436)
+a = accept(999010)
+assert(a.kind == "item" and not a.point, "started by an item")
+assert(not accept(999003).point, "no place known")
 local D0 = NS.DropsToday()
 -- only what this client saw itself: a giver heard from the guild gives no waypoint (one member
 -- could send everyone anywhere; the collector cannot tell how many senders agree)
 assert(NS.CollectPut("q", 999003, D0 .. ";0;555;1436:3000:4000;0;;;;0;10;H;0;Gehoerter Geber;;;Horde Detour", "heard") == "new")
-assert(NS.CollectPut("q", 999051, D0 .. ";0;557;1436:1500:2500;0;;;;0;10;A;0;Gehoerter Geber;;;Gehoerte Quest", "heard") == "new")
-ok, reason = NS.DungeonQuestWaypoint(999003)
-assert(not ok and reason == "Für diese Quest kennt Amisia keinen Startort.", "a heard giver's point is no waypoint: " .. tostring(reason))
-ok, reason = NS.DungeonQuestWaypoint(999051)
-assert(not ok and reason == "Für diese Quest kennt Amisia keinen Startort.", "a heard quest's giver is no waypoint: " .. tostring(reason))
+assert(not accept(999003).point, "a heard giver's point is no waypoint")
 -- what this client saw itself goes before the data: the name and the place of the giver (F-135)
 assert(NS.CollectPut("q", 999003, D0 .. ";0;555;1436:3000:4000;0;;;;0;10;H;0;Gesehener Geber;;;Horde Detour", "own"))
-assert(NS.DungeonQuestWaypoint(999003) and NS.MapTarget().label == "Questgeber Gesehener Geber" and near(NS.MapTarget().x, 0.3), NS.MapTarget().label)
-assert(NS.CollectPut("q", 999050, D0 .. ";0;556;1436:1200:3400;0;;;;0;10;A;0;Neuer Geber;;;Neue Quest", "own") == "new")
-assert(NS.DungeonQuestWaypoint(999050) and NS.MapTarget().label == "Questgeber Neuer Geber" and near(NS.MapTarget().y, 0.34), NS.MapTarget().label)
-NS.MapClearTarget()
+a = accept(999003)
+assert(a.point and a.label == "Questgeber Gesehener Geber" and near(a.point.x, 0.3), tostring(a.label))
 
 ---------------------------------------------------------------------------
 -- the page: the sort chips, the chain on top, the quests part with its waypoint

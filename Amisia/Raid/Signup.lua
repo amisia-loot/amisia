@@ -201,6 +201,22 @@ local function termOf(night, id)
     return nil
 end
 
+-- A date by itself (a night can have two): its event id, else start and title.
+function ns.SignupTermKey(t) return t.id or (tostring(t.at) .. "\t" .. tostring(t.title)) end
+
+-- The date of night with that key; without a key, or once it is gone, the night's first raid, else its first date.
+function ns.SignupTermAt(night, key)
+    local any, raid
+    for _, t in ipairs(terms or {}) do
+        if t.night == night then
+            if key and ns.SignupTermKey(t) == key then return t end
+            any = any or t
+            if t.raid then raid = raid or t end
+        end
+    end
+    return raid or any
+end
+
 function ns.SignupTermText(t)
     return ("%s %s"):format(ns.Cal.When(t.at), t.title or "?")
 end

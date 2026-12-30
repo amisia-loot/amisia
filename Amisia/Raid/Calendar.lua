@@ -85,6 +85,20 @@ local function isGuildEvent(info)
     return ct == "GUILD_EVENT"
 end
 
+-- The text of a client error (a global string's name, as the client's popup shows it).
+function Cal.ErrorText(name, extra)
+    name = plain(name)
+    local text = type(name) == "string" and _G[name]
+    if type(text) == "string" and text ~= "" then
+        if extra ~= nil and text:find("%%") then
+            local ok, s = pcall(string.format, text, plain(extra))
+            if ok then text = s end
+        end
+        return Cal.Clean(text, 200)
+    end
+    return type(name) == "string" and Cal.Clean(name, 200) or nil
+end
+
 -- The event to take from a list of { info = GetGuildEventInfo }: the first guild event of the raid type, else the first; nil if none.
 function Cal.PickTarget(list)
     local any
@@ -208,7 +222,7 @@ local busyAt = 0        -- since when (GetTime)
 local quietUntil = 0    -- calendar events until then come from the own read
 
 local CHANGE = { CALENDAR_UPDATE_EVENT_LIST = true, CALENDAR_UPDATE_GUILD_EVENTS = true, CALENDAR_UPDATE_INVITE_LIST = true,
-                 CALENDAR_UPDATE_EVENT = true, CALENDAR_NEW_EVENT = true, CALENDAR_EVENT_ALARM = false }
+                 CALENDAR_UPDATE_EVENT = true, CALENDAR_NEW_EVENT = true }
 
 local function onEvent(event, ...)
     if waiter and waiter.want[event] then
@@ -262,7 +276,8 @@ end
 function Cal.Hold(on) held = on and true or false end
 
 -- Loads the guild events (OpenCalendar) and calls fn(list) with Cal.Events(), or fn(nil, why) ("off": no calendar). An already
--- loaded list comes at once (OpenCalendar still asks for the newest state; a change comes as CALENDAR_CHANGED).
+-- loaded list comes at once (OpenCalendar still asks for the newest state; a change comes as CALENDAR_CHANGED). While a load waits,
+-- others wait with it; during another wait fn(list, "busy"): an empty list says nothing then.
 function Cal.Load(fn)
     if not Cal.Available() then return fn(nil, "off") end
     unstick()
@@ -271,8 +286,19 @@ function Cal.Load(fn)
         pcall(C_Calendar.OpenCalendar)
         return fn(Cal.Events())
     end
-    if waiter then return fn(Cal.Events()) end
-    wait({ "CALENDAR_UPDATE_GUILD_EVENTS", "CALENDAR_UPDATE_EVENT_LIST" }, function() fn(Cal.Events()) end)
+    if waiter and waiter.loads then
+        waiter.loads[#waiter.loads + 1] = fn
+        return
+    end
+    if waiter then return fn(Cal.Events(), "busy") end
+    local loads = { fn }
+    wait({ "CALENDAR_UPDATE_GUILD_EVENTS", "CALENDAR_UPDATE_EVENT_LIST" }, function()
+        for _, f in ipairs(loads) do
+            local ok, err = pcall(f, Cal.Events())
+            if not ok then ns.ReportError(err) end
+        end
+    end)
+    waiter.loads = loads
     pcall(C_Calendar.OpenCalendar)
 end
 
@@ -391,7 +417,8 @@ function Cal.CanReadMonth()
     return true
 end
 
-local function setMonth()
+-- The month the client's calendar has set: index y * 12 + m - 1, y, m; nil if unknown.
+function Cal.MonthSet()
     local info = call("GetMonthInfo", 0)
     local y, m = type(info) == "table" and plain(info.year), type(info) == "table" and plain(info.month)
     if type(y) ~= "number" or type(m) ~= "number" then return nil end
@@ -444,7 +471,7 @@ end
 function Cal.Month(y, m, fn)
     if not Cal.CanReadMonth() then return fn(nil, "off") end
     unstick()
-    local cur, cy, cm = setMonth()
+    local cur, cy, cm = Cal.MonthSet()
     if not cur then return fn(nil, "off") end
     local off = y * 12 + (m - 1) - cur
     if off >= -1 and off <= 1 then return fn(Cal.ReadMonth(off, y, m)) end
@@ -469,7 +496,7 @@ function Cal.Month(y, m, fn)
         finished = true
         if waiter and waiter.token == token then waiter = nil end
         C_Timer.After(0, function()
-            if setMonth() ~= y * 12 + (m - 1) then
+            if Cal.MonthSet() ~= y * 12 + (m - 1) then
                 back()
                 return fn(nil, "window")
             end

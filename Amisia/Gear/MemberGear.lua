@@ -114,7 +114,6 @@ local function ownState()
     local _, class = UnitClass("player")
     return { at = now, lvl = lvl, class = class, spec = spec, items = items }
 end
-MG.Own = ownState
 ns.OnEvent("PLAYER_EQUIPMENT_CHANGED", function() C_Timer.After(1, function() pcall(ownState) end) end)
 
 -- Checking a state from another client

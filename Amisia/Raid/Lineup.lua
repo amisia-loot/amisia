@@ -125,7 +125,8 @@ local function lineWords(s)
         if w == "," then
             if #out > 0 and out[#out] ~= "," then out[#out + 1] = w end
         else
-            w = w:gsub("^[%-%.'´`]+", ""):gsub("[%-%.'´`]+$", "")
+            -- no "´" here: its bytes are also the end of "ô" (cleanLine has taken it out)
+            w = w:gsub("^[%-%.'`]+", ""):gsub("[%-%.'`]+$", "")
             if w ~= "" and not w:find("%d") then out[#out + 1] = w end
         end
     end
@@ -458,9 +459,9 @@ end
 
 local function firstOf(name) return name:match("^(%S+)") or name end
 
--- Everyone Amisia can tell apart: { people = { { name, class, online, level, guild } }, full = {}, first = {}, guild = bool (guild roster readable) }.
+-- Everyone Amisia can tell apart: { people = { { name, class, online, level, guild } }, lower = { [lower name] = person }, guild = bool (guild roster readable) }.
 local function knownPeople()
-    local k = { people = {}, full = {}, first = {}, lower = {}, guild = false }
+    local k = { people = {}, lower = {}, guild = false }
     local function add(name, class, online, level, guild)
         name = ns.FullName(name)
         if not name then return end
@@ -474,11 +475,6 @@ local function knownPeople()
         p = { name = name, class = (class ~= "" and class) or nil, online = online and true or false, level = level, guild = guild }
         k.lower[low] = p
         k.people[#k.people + 1] = p
-        local key, fk = norm(name), norm(firstOf(name))
-        k.full[key] = k.full[key] or {}
-        table.insert(k.full[key], p)
-        k.first[fk] = k.first[fk] or {}
-        table.insert(k.first[fk], p)
     end
     local g = ns.GuildRoster and ns.GuildRoster()
     if g then
@@ -490,6 +486,18 @@ local function knownPeople()
     for _, r in ipairs(ns.BenchGroupRows and (ns.BenchGroupRows()) or {}) do add(r.name, r.class, r.online, nil, false) end
     for _, f in ipairs(ns.BenchFriendRows and ns.BenchFriendRows() or {}) do add(f.name, f.class, f.online, nil, false) end
     return k
+end
+
+-- k.full and k.first ([normed name / first name] = people), made for the first match only: most callers look up k.lower.
+local function indexPeople(k)
+    k.full, k.first = {}, {}
+    for _, p in ipairs(k.people) do
+        local key, fk = norm(p.name), norm(firstOf(p.name))
+        k.full[key] = k.full[key] or {}
+        table.insert(k.full[key], p)
+        k.first[fk] = k.first[fk] or {}
+        table.insert(k.first[fk], p)
+    end
 end
 
 local function names(list)
@@ -504,6 +512,7 @@ end
 
 -- The match of one list name: status (nil found, "l" likely, "a" ambiguous, "u" unknown, "g" guest), the person (found, likely), the options (ambiguous).
 local function matchName(k, name, oneWordOnly)
+    if not k.full then indexPeople(k) end
     local key = norm(name)
     local hit = k.full[key]
     if hit and #hit == 1 then
@@ -634,7 +643,11 @@ end
 -- group). notify: a placed player who signs off gets the officer one chat line.
 local function settle(e, notify)
     local st, t = statementOf(e)
-    if not st then return end
+    if not st then
+        -- a row added by hand whose calendar mark went: the calendar's status goes with it
+        if e.st then e.st, e.t, e.m, e.a = nil, nil, nil, nil end
+        return
+    end
     local was = e.st
     e.st, e.t = st, (t and t > 0) and t or nil
     e.m = st == "V" or nil
@@ -952,15 +965,24 @@ function ns.LineupRematch(night)
     if not n then return nil end
     if ns.RequestGuildRoster then ns.RequestGuildRoster() end
     local k = knownPeople()
+    local function other(i, name)
+        for j, o in ipairs(n.list) do
+            if j ~= i and o.n:lower() == name:lower() then return true end
+        end
+        return false
+    end
     for i, e in ipairs(n.list) do
         if e.x and e.x ~= "l" then
             local copy = { n = e.n, s = e.s, c = e.c }
             matchEntry(k, copy)
-            e.n, e.s, e.x, e.o = copy.n, copy.s, copy.x, copy.o
-            if copy.c then e.c = copy.c end
-            if e.q then e.r = nil end
-            settleRole(e, night)
-            n.list[i] = cleanEntry(e)
+            -- a character already on the list: the row stays unclear, never two rows of one name
+            if not other(i, copy.n) then
+                e.n, e.s, e.x, e.o = copy.n, copy.s, copy.x, copy.o
+                if copy.c then e.c = copy.c end
+                if e.q then e.r = nil end
+                settleRole(e, night)
+                n.list[i] = cleanEntry(e)
+            end
         end
     end
     local line = summary(n.list, 0, k.guild)
@@ -1707,7 +1729,8 @@ function ns.LineupCalendar(ev, invites, quiet)
     end
     n.cal = { id = ev.id, at = ev.at, title = calTitle(ev.title), read = now }
     local k = knownPeople()
-    local seen = {}
+    local seen, invited = {}, {}
+    for _, inv in ipairs(invites or {}) do invited[(cleanName(inv.name) or ""):lower()] = true end
     local c = { all = 0, A = 0, V = 0, X = 0, E = 0, I = 0, O = 0 }
     for _, inv in ipairs(invites or {}) do
         local name = cleanName(inv.name)
@@ -1723,6 +1746,10 @@ function ns.LineupCalendar(ev, invites, quiet)
                 if not (gone and gone.k == code) and #n.list < MAX_SIGNUPS then
                     e = { n = name, c = CLASSES[inv.class] and inv.class or nil, f = "K" }
                     matchEntry(k, e)
+                    -- a similar name that has an invite of its own is somebody else
+                    if e.n:lower() ~= name:lower() and invited[e.n:lower()] then
+                        e.n, e.s, e.o, e.c, e.x = name, nil, nil, CLASSES[inv.class] and inv.class or nil, "u"
+                    end
                     -- the calendar's spelling is the game's: a name the roster lacks is a guest (no roster yet: taken as it is)
                     if e.x == "u" then e.x = k.guild and "g" or nil end
                     local other = findEntry(n, e.n:lower())
@@ -1801,7 +1828,7 @@ function ns.LineupCalendarAgain(night, fn)
         end)
     end
     local list = ns.Cal.Events()
-    if #list > 0 then go(list) else ns.Cal.Load(function(l) go(l, true) end) end
+    if #list > 0 then go(list) else ns.Cal.Load(function(l, why) go(l, why ~= "busy") end) end
     return true
 end
 
@@ -1825,12 +1852,16 @@ function ns.LineupBench(night)
     if not n or not ns.BenchAdd then return nil, L["Niemand auf Ersatz."] end
     local people = ns.LineupPeople()
     local added, left, any = {}, 0, false
+    local target = ns.BenchTarget()
     for _, e in ipairs(n.list) do
         if (e.b or e.v) and not e.a then
             any = true
             local p = people[e.n:lower()]
             if ns.LineupPlaceable(e) and (e.x == nil or e.x == "l" or e.x == "g") and p and p.online then
-                local ok, key = ns.BenchAdd(nil, e.n, { note = L["Aufstellung##Notiz"], class = e.c })
+                -- his own note ("ab 21 Uhr") stays
+                local there = ns.IsBenched(target, e.n)
+                local note = not (there and there.note) and L["Aufstellung##Notiz"] or nil
+                local ok, key = ns.BenchAdd(nil, e.n, { note = note, class = e.c })
                 if ok then added[#added + 1] = key else left = left + 1 end
             else
                 left = left + 1
@@ -1851,11 +1882,15 @@ end
 ns.LineupBenchMessage = benchMessage
 
 ns.Listen("RECORDING", function(s)
-    if not s or not ns.Get("lineup.autoBench") or not ns.LineupAllowed() then return end
+    -- once per recording: RECORDING comes again on every return into the raid
+    if not s or s.autoBench or not ns.Get("lineup.autoBench") or not ns.LineupAllowed() then return end
     local n = ns.LineupNight(tonight(), false)
     if not n then return end
     local added, left = ns.LineupBench(tonight())
-    if added and #added > 0 then ns.msg(benchMessage(added, left)) end
+    if added and #added > 0 then
+        s.autoBench = true
+        ns.msg(benchMessage(added, left))
+    end
 end)
 
 ns.RegisterSettings{ key = "lineup", label = L["Raid-Aufstellung"], order = 30, group = "raid", pages = { "lineup" }, officer = true,

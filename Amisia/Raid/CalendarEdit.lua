@@ -47,13 +47,8 @@ function CE.Available(what)
     return has(CE.FUNCS) and has(what == "remove" and CE.FUNCS_REMOVE or CE.FUNCS_EDIT)
 end
 
--- Finding an event of the sheet in the client's day list. The month the client's calendar has set: index y * 12 + m - 1, y, m; nil if unknown.
-local function setMonth()
-    local info = call("GetMonthInfo", 0)
-    local y, m = type(info) == "table" and plain(info.year), type(info) == "table" and plain(info.month)
-    if type(y) ~= "number" or type(m) ~= "number" then return nil end
-    return y * 12 + (m - 1), y, m
-end
+-- Finding an event of the sheet in the client's day list.
+local setMonth = Cal.MonthSet
 
 -- Whether item (a sign-up date or ns.Cal.ReadMonth event) can be changed at all: no guild call, a kind the sheet shows.
 function CE.IsEvent(item)
@@ -202,20 +197,6 @@ local session           -- { item, what, stage ("find", "month", "opening", "ope
 local said              -- the game's answers about the event the last session opened (CE.Said)
 local refused           -- the game refused a write for Amisia: no more tries until /reload
 
--- The text of a client error (a global string's name, as the client's popup shows it).
-local function errorText(name, extra)
-    name = plain(name)
-    local text = type(name) == "string" and _G[name]
-    if type(text) == "string" and text ~= "" then
-        if extra ~= nil and text:find("%%") then
-            local ok, s = pcall(string.format, text, plain(extra))
-            if ok then text = s end
-        end
-        return Cal.Clean(text, 200)
-    end
-    return type(name) == "string" and Cal.Clean(name, 200) or nil
-end
-
 local onEvent
 
 local function listen(on)
@@ -256,7 +237,6 @@ function CE.Said()
     return L["Antwort des Spiels bei offenem Termin: ändern %s, löschen %s, bearbeitbar %s."]:format(
         L[ANSWER_WORD[said.edit]], L[ANSWER_WORD[said.remove]], L[ANSWER_WORD[said.open]])
 end
-function CE.Busy() return session ~= nil end
 function CE.Refused() return refused end
 
 -- Ends the session without a change. A write still running is not stopped (the game has it; its answer ends the session). An event
@@ -357,7 +337,7 @@ onEvent = function(event, ...)
         if j and ns.OwnAddon(plain(who)) then j.blocked = j.blocked or tostring(plain(what) or "?") end
     elseif ERRORS[event] then
         if j then
-            j.error = j.error or errorText(...) or event
+            j.error = j.error or Cal.ErrorText(...) or event
             if j.called then finishJob(s, false, "error", j.error) end
         end
     elseif event == "PLAYER_REGEN_DISABLED" then

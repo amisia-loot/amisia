@@ -33,13 +33,20 @@ local function clockNow()
     return type(GetTime) == "function" and GetTime() or 0
 end
 
--- The running clock of the character while it stands in that clock's instance, else nil.
+local AFTER = 300      -- seconds after the last boss in which its loot still counts
+
+-- What gains are counted into while the character stands in its instance: the running clock, or shortly after the last boss
+-- (it is looted once the clock ended) the run just finished; with the instance and the record whose rk holds the rares.
 local function counting()
     local RT = ns.RunTimes
     local l = RT and RT.Live()
-    if not l then return nil end
-    if RT.InstanceNow() ~= l.i then return nil end
-    return l
+    if l then
+        if RT.InstanceNow() ~= l.i then return nil end
+        return l, l.i, l
+    end
+    local d = RT and RT.lastDone
+    if not (d and d.over and d.entry == ns.Runs.entry and time() - d.at <= AFTER) or RT.InstanceNow() ~= d.i then return nil end
+    return d.run, d.i, d
 end
 
 -- Quest rewards: taken off the next step, or off the step just counted
@@ -112,7 +119,6 @@ local function xpStep(count)
     -- several levels at once or a level down: not knowable, nothing counted
     add("x", d)
 end
-RG.XPStep = xpStep
 
 -- Whether the character earns no XP: the level cap (GetMaxPlayerLevel, a bar of 0) or XP turned off.
 function RG.Capped()
@@ -144,7 +150,6 @@ local function moneyStep(count)
     if not (was and count) or cur <= was or RG.Busy() then return end
     add("g", cur - was)
 end
-RG.MoneyStep = moneyStep
 
 -- Rares seen dead
 -- The NPC id in a creature's GUID ("Creature-0-3110-0-47-644-00002E7CF2" -> 644), or nil.
@@ -158,24 +163,24 @@ local function npcOf(guid)
 end
 RG.NpcOf = npcOf
 
--- Whether npc is a rare of a dungeon on the map of clock l (a map of several: any of them; the clock's
+-- Whether npc is a rare of a dungeon on instance map inst (a map of several: any of them; the clock's
 -- key is a guess until the first kill, D-106).
-local function rareOfMap(l, npc)
-    for _, key in ipairs(ns.Runs.KeysOf(l.i)) do
+local function rareOfMap(inst, npc)
+    for _, key in ipairs(ns.Runs.KeysOf(inst)) do
         if ns.RunTimes.IsRare(key, npc) then return true end
     end
     return false
 end
 
 local function rareDead(npc)
-    local l = npc and counting()
-    if not l or not rareOfMap(l, npc) then return end
-    l.rk = type(l.rk) == "table" and l.rk or {}
-    if l.rk[npc] then return end
-    l.rk[npc] = true
+    if not npc then return end
+    local _, inst, rec = counting()
+    if not inst or not rareOfMap(inst, npc) then return end
+    rec.rk = type(rec.rk) == "table" and rec.rk or {}
+    if rec.rk[npc] then return end
+    rec.rk[npc] = true
     ns.Fire("RUNTIMES", "rare")
 end
-RG.RareDead = rareDead
 
 local function seeUnit(unit)
     -- the cheap question first: UNIT_HEALTH of the target comes often in a fight
@@ -188,7 +193,6 @@ local function meetUnit(unit)
     RG.Learn(unit)
     seeUnit(unit)
 end
-RG.SeeUnit = seeUnit
 
 -- A loot window: the corpses it comes from (GetLootSourceInfo: GUID, count, GUID, count, ...).
 local function seeLoot()
@@ -232,7 +236,6 @@ local function sellPrice(id)
     if not ok or ns.Plain(name) == nil then return nil end
     return math.max(0, math.floor(plainNum(price) or 0))
 end
-RG.SellPrice = sellPrice
 
 local function addValue(l, d)
     if d <= 0 then return end
@@ -257,21 +260,21 @@ local function onLoot(text)
         if #pending < MAX_PENDING then pending[#pending + 1] = { id = id, n = n, l = l, at = clockNow() } end
     end
 end
-RG.OnLoot = onLoot
 
 -- An item's data arrived: the items looted before it count now (into the clock they were looted in,
--- while that clock still runs).
+-- while that clock runs or its run is the one just ended).
 local function itemArrived(id)
     id = plainNum(id)
     if not id or #pending == 0 then return end
     local price = sellPrice(id)
     if not price then return end
-    local live = ns.RunTimes.Live()
+    local live, d = ns.RunTimes.Live(), ns.RunTimes.lastDone
+    local run = live or d and d.run
     for i = #pending, 1, -1 do
         local p = pending[i]
         if p.id == id then
             table.remove(pending, i)
-            if p.l == live and clockNow() - (p.at or 0) <= PENDING_AGE then addValue(p.l, price * p.n) end
+            if p.l == run and clockNow() - (p.at or 0) <= PENDING_AGE then addValue(p.l, price * p.n) end
         end
     end
 end
@@ -306,7 +309,6 @@ local function repGain(text)
     end
     return nil
 end
-RG.RepGain = repGain
 
 local function onFaction(text)
     text = ns.Plain(text)
@@ -322,7 +324,6 @@ local function onFaction(text)
     if #repRecent > 20 then table.remove(repRecent, 1) end
     ns.Fire("RUNTIMES", "gain")
 end
-RG.OnFaction = onFaction
 
 -- A quest turned in: the reputation counted just before it was the quest's.
 local function repQuest()
@@ -583,7 +584,6 @@ local function learnCoin(id)
     end
     if C_Timer and C_Timer.After then C_Timer.After(OWE + 0.1, commit) else commit() end
 end
-RG.LearnCoin = learnCoin
 
 -- CURRENCY_DISPLAY_UPDATE (currency id, amount, change): a rise; CHAT_MSG_CURRENCY: the own line with
 -- the currency's link ("Ihr erhaltet: [...]")
@@ -596,7 +596,6 @@ local function onCurrencyLine(text)
     local id = type(text) == "string" and text:match("|Hcurrency:(%d+)")
     if id then learnCoin(tonumber(id)) end
 end
-RG.OnCurrency, RG.OnCurrencyLine = onCurrency, onCurrencyLine
 
 -- Events
 -- A world entered (also after a /reload): the readings start again from here, nothing counted.
@@ -604,7 +603,6 @@ local function sync()
     xpStep(false)
     moneyStep(false)
 end
-RG.Sync = sync
 
 ns.OnEvent("PLAYER_ENTERING_WORLD", function() bar, purse = nil, nil; sync() end)
 ns.OnEvent("PLAYER_XP_UPDATE", function() xpStep(true) end)
@@ -645,7 +643,13 @@ ns.Listen("RUNTIMES", function(what)
     if what == "start" then
         owe, recent, pending, repRecent = {}, {}, {}, {}
         sync()
-    elseif what == "done" or what == "end" then
+    elseif what == "done" then
+        -- the clock's record became the run's: what still waits or may be taken back goes there
+        local run = ns.RunTimes.lastDone.run
+        for _, list in ipairs({ pending, recent, repRecent }) do
+            for _, p in pairs(list) do p.l = run end
+        end
+    elseif what == "end" then
         pending = {}
     end
 end)

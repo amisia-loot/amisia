@@ -173,8 +173,6 @@ do
     end
     local fix, why = S.Solve(samples, g, I)
     assert(not fix and why == "radius", "cannot be told: " .. tostring(why))
-    assert(S.Radius({ x = cam.x, y = cam.y, z = cam.z, yaw = cam.yaw, pitch = cam.pitch }, samples, g) > 1000,
-        "and the uncertainty says so")
 end
 
 -- unreadable numbers and empty lists
@@ -272,8 +270,7 @@ do
             local cam, nodes, I = scene("ragefire", 2, 1, 18, { yaw = seed, pitch = rad(12), noise = noise, seed = seed })
             local g, samples = geometry(cam), sim.Samples(cam, nodes)
             local fix = assert(S.Solve(samples, g, I, nil, { maxRms = 20, maxRmsEdge = 20, maxRadius = 1000 }))
-            local r = S.Radius(fix, samples, g)
-            assert(math.abs(r - fix.r) < 1e-6 * r, "the fix carries the same number")
+            local r = fix.r
             sum, count = sum + r, count + 1
             if away(fix, cam) <= r then inside = inside + 1 end
         end
@@ -281,6 +278,4 @@ do
         last = sum
     end
     assert(inside >= 0.85 * count, "the place lies within it: " .. inside .. " of " .. count)
-    assert(S.Radius(nil, {}, {}) == math.huge and S.Radius({ x = 0, y = 0, z = 0, yaw = 0, pitch = 0 }, {},
-        S.Geometry(1920, 1080, 90, 16)) == math.huge, "unknown without markers")
 end

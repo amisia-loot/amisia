@@ -1107,6 +1107,12 @@ function R.Mark(skill, who, on)
     if routes[skill] then ns.Fire("PROF_LISTS_CHANGED") end
 end
 
+-- The switch "auch Händler" of the way: recipes a vendor sells too.
+function R.VendorOn()
+    local p = AmisiaDB and AmisiaDB.settings and AmisiaDB.settings.professions
+    return type(p) == "table" and p.routeVendor and true or false
+end
+
 -- The switch "Auktionshaus" of the way: on until the player turns it off; without prices it changes nothing.
 function R.MarketOn()
     local p = AmisiaDB and AmisiaDB.settings and AmisiaDB.settings.professions

@@ -209,20 +209,6 @@ local function sectionClient(R)
         return "WERT", showAll(name, kind, diff, diffName, id)
     end)
     check(R, "GetRealZoneText", function() return "WERT", show(call("GetRealZoneText")) end)
-    -- F-254 (D-182): the copy of the dungeon the run learned from a creature's zoneUID, to check in the game that
-    -- it stays the same in one copy and changes after a reset
-    if ns.Runs and ns.Runs.CopyInfo then
-        check(R, L["Dungeon-Kopie (zoneUID)"], function()
-            local mine, last, resets, why = ns.Runs.CopyInfo()
-            local lastText = last and L["zuletzt %d (Karte %d, Server %s, NPC %s, %s, vor %d s)"]:format(last.zuid, last.map,
-                show(last.server), show(last.npc), tostring(last.source), math.max(0, time() - (last.at or time())))
-                or L["noch keine Kreatur gelesen"]
-            local state = (why == "outside" and L["nicht in einem 5er-Dungeon"]) or (why == "several" and L["Karte mehrerer Dungeons: keine Prüfung"])
-                or (why == "quiet" and L["nach einem Weltwechsel: kurz keine Prüfung"])
-                or (mine and L["Lauf in Kopie %d"]:format(mine)) or L["Lauf ohne Kopie"]
-            return "WERT", L["%s; %s; %d neue Kopien seit dem Login"]:format(state, lastText, resets or 0)
-        end)
-    end
 end
 
 -- Lockdowns at the time of the test

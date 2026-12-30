@@ -196,7 +196,9 @@ local function put(c, fit, e, owned)
             if g and (not gain or g > gain) then gain, out, at = g, new, slot end
         end
     end
-    return gain, out, at, at and fit[at]
+    -- an off-hand in the place of a two-hander takes that one away
+    local mh = fit.MAINHAND
+    return gain, out, at, at and (at == "OFFHAND" and mh and mh.group == "2H" and mh or fit[at])
 end
 
 -- What is worn and what lies in bags (as links, with their suffix) and bank, as items; { [id] = true } of all; whether stats are missing.
@@ -265,7 +267,7 @@ end
 -- What a row's item is for the spec: itself, for a set token the piece of the spec (R.Pieces of the SR round).
 local function pieceFor(c, id)
     local TT = ns.TierTokens
-    if not (TT and TT.Pieces and TT.Pieces(id)) then return id end
+    if not TT or not TT.Pieces or not TT.Pieces(id) then return id end
     local p = TT.Piece(id, c.class, c.spec)
     return p and p.id or nil
 end

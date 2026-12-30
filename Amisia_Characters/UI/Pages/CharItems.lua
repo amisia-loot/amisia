@@ -92,10 +92,6 @@ end
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 -- The icons of bags, bank, mail and all places (F-414)
-local function iconColumns()
-    return math.max(1, math.floor(((T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM - S.GRID_X + S.GRID_GAP) / (S.GRID + S.GRID_GAP)))
-end
-
 -- The list's items as rows: { head = "Handwerkswaren (37)" }, then lines of at most as many items as fit; the kinds in
 -- I.KIND_ORDER, in a kind the best quality first, then by subclass (cloth with cloth) and name.
 local function iconRows(list)
@@ -115,7 +111,7 @@ local function iconRows(list)
         if x ~= y then return x < y end
         return a.class < b.class
     end)
-    local out, n = {}, iconColumns()
+    local out, n = {}, C.GridColumns()
     for _, g in ipairs(groups) do
         table.sort(g.items, function(a, b)
             local x, y = a.q or -1, b.q or -1
@@ -139,14 +135,6 @@ local function countText(n)
     if n <= 1 then return "" end
     if n >= S.BAG_K then return ("%dk"):format(math.floor(n / 1000)) end
     return tostring(n)
-end
-
-local function buildIconRow(row)
-    row.head = W.Text(row, T.FONT.head, S.LINE_W)
-    row.head:SetPoint("BOTTOMLEFT", S.GRID_X, S.GRID_GAP)
-    row.buttons = {}
-    row.hover:SetAlpha(0)
-    row.bg:Hide()
 end
 
 local function iconButton(row, i)
@@ -199,7 +187,7 @@ local function buildIcons(f)
     local v = W.Page(f, { view = true })
     -- the footer is the page's: its room stays free
     v.Bottom = function() return f:Bottom() end
-    v.list = v:List(S.BAG_ROWS, S.GRID + S.GRID_GAP, buildIconRow, fillIconRow, { fill = true })
+    v.list = v:List(S.BAG_ROWS, S.GRID + S.GRID_GAP, C.BuildGridRow, fillIconRow, { fill = true })
     v:Hide()
     return v
 end

@@ -28,8 +28,6 @@ local NO_HIT = L["Für dein Level hat kein Dungeon noch Upgrades für dich."]
 local NO_ENTRANCE = L["Für diesen Dungeon kennt Amisia keinen Eingang."]
 local NO_MAP = L["Keine Kartendaten für diesen Client."]
 local NO_QUESTS = L["Questdaten fehlen noch."]
-local NO_START = L["Für diese Quest kennt Amisia keinen Startort."]
-local ITEM_START = L["Diese Quest startet durch ein Item."]
 local CHAIN_END = L["Danach hat kein Dungeon mehr Upgrades für dich."]
 local CHAIN_STEPS = 5
 local MAX_CHAIN = 30      -- pre-quest levels walked at most
@@ -189,13 +187,16 @@ local function questDone(qid)
     return ok and ns.Plain(done) == true
 end
 
-local function questGone(r)
-    if type(r) ~= "table" or type(r[13]) ~= "table" then return false end
+-- The done quest that excludes a quest of the quest data (field 13); nil while it is still possible.
+local function goneBy(r)
+    if type(r) ~= "table" or type(r[13]) ~= "table" then return nil end
     for _, a in ipairs(r[13]) do
-        if questDone(a) then return true end
+        if questDone(a) then return a end
     end
-    return false
+    return nil
 end
+
+local function questGone(r) return goneBy(r) ~= nil end
 
 local function questActive(qid)
     local Q = _G.C_QuestLog
@@ -1421,16 +1422,21 @@ local function factOf(key)
     return nil
 end
 
-function ns.DungeonEntrance(key)
-    local e = factOf(key)
-    if not e or not ns.HasData("MAP") or not ns.MapPoints then return nil end
+-- The map keys an entrance of fact e may stand under, first to last: a wing's own door (Dire Maul has three, F-328), the
+-- instance, the name, the aliases.
+function D.EntranceKeys(e)
     local keys = {}
-    -- a wing's own door first (Dire Maul has three, F-328), else the instance's
     if e.wing and e.name then keys[#keys + 1] = "N:" .. e.name end
     if type(e.inst) == "number" then keys[#keys + 1] = "I:" .. e.inst end
     if e.name then keys[#keys + 1] = "N:" .. e.name end
     for _, a in ipairs(type(e.aliases) == "table" and e.aliases or {}) do keys[#keys + 1] = "N:" .. a end
-    for _, k in ipairs(keys) do
+    return keys
+end
+
+function ns.DungeonEntrance(key)
+    local e = factOf(key)
+    if not e or not ns.HasData("MAP") or not ns.MapPoints then return nil end
+    for _, k in ipairs(D.EntranceKeys(e)) do
         local points = ns.MapPoints(k)
         if #points > 0 then return ns.MapNearest(points), k end
     end
@@ -1457,14 +1463,6 @@ local function questFits(r, o)
     if (r[4] == "A" or r[4] == "H") and o.faction and r[4] ~= o.faction then return false end
     if (r[5] or 0) > 0 and o.class and not Gear.HasClassBit(r[5], o.class) then return false end
     return true
-end
-
-local function goneBy(r)
-    if type(r) ~= "table" or type(r[13]) ~= "table" then return nil end
-    for _, a in ipairs(r[13]) do
-        if questDone(a) then return a end
-    end
-    return nil
 end
 
 local function textOr(v) return type(v) == "string" and v ~= "" and v or nil end
@@ -1990,73 +1988,6 @@ function D.QuestPathShort(path)
     return ("%d/%d"):format(path.done, path.total)
 end
 
-function ns.DungeonQuestPath(dkey, qid)
-    for _, q in ipairs((ns.DungeonQuests(dkey))) do
-        if q.qid == qid then return D.QuestPath(q, dkey) end
-    end
-    return nil
-end
-
--- Where a quest leads now: a dungeon quest in the log, not ready, leads to its entrance; else the quest giver (nearest
--- point; own observation first), or the entrance for a giver inside. point, label, map key; or nil and why.
-local function questGoal(qid)
-    local dq = questData()
-    local r = dq and qid and dq.Q[qid] or nil
-    if r and r[11] and questActive(qid) and not questReady(qid) then
-        local point, mapKey = ns.DungeonEntrance(r[11])
-        if point then
-            local e = factOf(r[11])
-            return point, L["%s (Eingang)"]:format(e and D.Name(e) or "Dungeon"), mapKey
-        end
-    end
-    if r and (r[6] == "X" or (type(r[15]) == "table" and #r[15] > 0)) then
-        local a = D.QuestAccept(questNode(qid, r), r[11])
-        if a.point then return a.point, a.label, "Q:" .. qid end
-        return nil, ITEM_START
-    end
-    local Map = ns.Map
-    if not Map or not Map.ParsePoints then return nil, NO_MAP end
-    local seenGiver, seenPoint
-    if ns.CollectQuestOwnStart and qid then seenGiver, seenPoint = ns.CollectQuestOwnStart(qid) end
-    local map = ns.Data("MAP")
-    local giver = seenGiver or (r and r[7]) or (map and map.G and qid and map.G["Q:" .. qid]) or (r and r[1]) or "?"
-    if r and r[6] == "I" then
-        local point = ns.DungeonEntrance(r[11])
-        if point then
-            local e = factOf(r[11])
-            return point, L["%s (Eingang)"]:format(e and D.Name(e) or "Dungeon"), "Q:" .. qid
-        end
-    end
-    local points = seenPoint and Map.ParsePoints(seenPoint) or {}
-    if #points == 0 then points = Map.ParsePoints(r and r[8]) end
-    if #points == 0 and qid then points = ns.MapPoints("Q:" .. qid) end
-    if #points == 0 then return nil, NO_START end
-    local label = (r and r[6] == "I") and L["Questgeber %s (im Dungeon)"]:format(giver) or L["Questgeber %s"]:format(giver)
-    return ns.MapNearest(points), label, "Q:" .. qid
-end
-
--- Sets the map target to where a quest leads now (questGoal) and, with open, shows it on the world map; "accept" or
--- "turnin": where the quest is taken or handed in (dkey: the path's dungeon, for a giver inside). Client waypoint and
--- world map only where Map.ClientSafe allows (D-62). true, or nil and why.
-function ns.DungeonQuestWaypoint(qid, open, what, dkey)
-    qid = tonumber(qid)
-    local point, label, key
-    if what == "accept" or what == "turnin" then
-        local dq = questData()
-        local r = dq and qid and dq.Q[qid] or nil
-        local n = questNode(qid, r)
-        local info = what == "accept" and D.QuestAccept(n, dkey or (r and r[11])) or D.QuestTurnIn(n)
-        point, label, key = info.point, info.label, "Q:" .. tostring(qid)
-        if not point then return nil, what == "accept" and NO_START or L["Für diese Quest kennt Amisia keinen Abgabeort."] end
-    else
-        point, label, key = questGoal(qid)
-        if not point then return nil, label end
-    end
-    local ok, why = ns.MapSetPoint(point, label, key)
-    if ok and open and ns.MapShowOnWorldMap then ns.MapShowOnWorldMap(point) end
-    return ok, why
-end
-
 -- A quest of the quest data as a node (title, done, active, level, start; D.QuestState reads it), or
 -- nil for a quest the data lacks (the keys' steps on the journal's part Zugang, D-72).
 function D.QuestNode(qid)
@@ -2065,18 +1996,6 @@ function D.QuestNode(qid)
     if not r then return nil end
     return questNode(qid, r)
 end
-
--- Sets the map target to the next step of a quest path (D.QuestStepTarget) and shows it on the world
--- map (outside instances and combat, D-62). true, or nil and why.
-function ns.DungeonPathWaypoint(path)
-    if not path or not path.next then return nil, L["Alle Schritte erledigt."] end
-    local point, label = D.QuestStepTarget(path.next)
-    if not point then return nil, L["Für den nächsten Schritt kennt Amisia keinen Ort."] end
-    local ok, why = ns.MapSetPoint(point, label, "Q:" .. tostring(path.next.node.qid))
-    if ok and ns.MapShowOnWorldMap then ns.MapShowOnWorldMap(point) end
-    return ok, why
-end
-
 
 local stepsKey, stepsRes, stepsWatch, stepsGen = nil, nil, nil, 0
 

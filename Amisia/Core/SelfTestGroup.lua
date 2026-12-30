@@ -176,7 +176,6 @@ local function sectionFunctions(P)
             v("IsInGroup"), v("IsInRaid"), v("UnitIsGroupLeader", "player"), v("UnitIsGroupAssistant", "player"),
             v("C_PartyInfo.CanInvite"), v("C_PartyInfo.AllowedToDoPartyConversion", true))
     end)
-    -- F-185: whether a creature's GUID reads and splits into its zone id (Forever only)
     for _, name in ipairs(GT.TEMPLATES) do
         local t = rawget(_G, name)
         if type(t) == "string" and not isSecret(t) then

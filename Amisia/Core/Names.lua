@@ -192,6 +192,15 @@ function ns.LootMethod()
     return true, ns.Plain(method), ns.Plain(partyID), ns.Plain(raidID)
 end
 
+-- The group's loot threshold (item quality), nil when the client does not tell it.
+function ns.LootThreshold()
+    local api = _G.C_PartyInfo
+    local get = type(api) == "table" and api.GetLootThreshold or _G.GetLootThreshold
+    if type(get) ~= "function" then return nil end
+    local ok, q = pcall(get)
+    return ok and tonumber(ns.Plain(q)) or nil
+end
+
 -- Whether this client is in a raid of its own (not an instance group).
 function ns.HomeRaid()
     if _G.LE_PARTY_CATEGORY_HOME then return IsInRaid(LE_PARTY_CATEGORY_HOME) and true or false end
@@ -221,7 +230,7 @@ function ns.InBattlefield()
     local pvp = _G.C_PvP
     if type(pvp) ~= "table" or type(pvp.IsActiveBattlefield) ~= "function" then return false end
     local ok, on = pcall(pvp.IsActiveBattlefield)
-    return ok and ns.Plain(on) == true
+    return ok and ns.Plain(on) and true or false
 end
 
 -- The own faction as the data writes it ("A", "H"), nil when the client tells none.

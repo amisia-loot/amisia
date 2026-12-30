@@ -133,22 +133,6 @@ local function planFromTree(text)
     return { slots = slots, groups = groups }
 end
 
--- The nesting of a JSON text is deeper than max (strings left out), counted before the client reads it.
-local function tooDeep(json, max)
-    if ns.JsonTooDeep then return ns.JsonTooDeep(json, max) end
-    local bare = json:gsub("\\.", ""):gsub('"[^"]*"', "")
-    local depth = 0
-    for c in bare:gmatch("[%[{%]}]") do
-        if c == "[" or c == "{" then
-            depth = depth + 1
-            if depth > max then return true end
-        else
-            depth = depth - 1
-        end
-    end
-    return false
-end
-
 -- The start of an event as a Unix time in seconds (milliseconds are taken too); nil when no sensible moment.
 function CB.Start(data)
     local n = type(data) == "table" and tonumber(data.startTime)
@@ -171,7 +155,7 @@ function CB.Read(text)
         -- from the "{" to the last "}": what a browser copies around the object stays out
         local last = #text - (text:reverse():find("}", 1, true) or 1) + 1
         text = text:sub(at, last)
-        if tooDeep(text, CB.MAX_DEPTH) then return nil, "big" end
+        if ns.JsonTooDeep(text, CB.MAX_DEPTH) then return nil, "big" end
         local ok, read = pcall(C_EncodingUtil.DeserializeJSON, text)
         if not ok or type(read) ~= "table" then return nil, "not" end
         data = read
@@ -193,7 +177,7 @@ function CB.ReadPlan(text)
         if not CB.Available() then return nil, "api" end
         local last = #text - (text:reverse():find("}", 1, true) or 1) + 1
         text = text:sub(at, last)
-        if tooDeep(text, CB.MAX_DEPTH) then return nil, "big" end
+        if ns.JsonTooDeep(text, CB.MAX_DEPTH) then return nil, "big" end
         local ok, read = pcall(C_EncodingUtil.DeserializeJSON, text)
         if not ok or type(read) ~= "table" then return nil, "not" end
         data = read

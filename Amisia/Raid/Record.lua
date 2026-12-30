@@ -90,7 +90,6 @@ local function lateCutoff(t)
     if not midnight then return nil end
     return midnight + mins * 60 + ((mins * 60 < nightStart()) and (24 * 60 * 60) or 0)
 end
-ns.LateCutoff = lateCutoff
 
 local function lateAfter(s)
     if not s or not s.lateAt then return nil end
@@ -237,7 +236,9 @@ end
 
 local function stopRecording()
     if not active then return end
-    snapshotRoster()
+    -- once the recorder is outside, the players around him are not the raid's
+    local isRaid, _, instanceID = raidInstance()
+    if isRaid and instanceID == active.instanceID then snapshotRoster() end
     msg(L["Aufnahme beendet: %s, %d Raider."]:format(active.zone, ns.MemberCount(active)))
     local old = active
     active = nil

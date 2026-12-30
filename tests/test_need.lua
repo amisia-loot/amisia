@@ -131,7 +131,7 @@ end
 local need = C(VULO, "NS.NeedOf(301)")
 assert(#need.up == 1 and need.up[1].name == KIM and need.up[1].pct == kPct and need.up[1].slot == "HEAD"
     and math.abs(need.up[1].total - kT / 10) < 1e-9 and not need.up[1].alt, "Kim's upgrade")
-assert(#need.wish == 0 and need.none == 2 and need.missing == 1 and need.asked == 4, "two without upgrade, Bob without answer")
+assert(#need.wish == 0 and need.none == 2 and need.missing == 1, "two without upgrade, Bob without answer")
 need = C(VULO, "NS.NeedOf(304)")
 assert(#need.up == 1 and need.up[1].pct == 999 and #need.wish == 1 and need.wish[1].name == ANNA and need.wish[1].prio == 3)
 local text301 = ("Kim Eisherz %s (Kopf) · 2 ohne Upgrade · 1 ohne Antwort"):format(kText)

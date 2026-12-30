@@ -389,23 +389,12 @@ ns.OnEvent("ADDON_LOADED", function(name)
 end)
 
 -- Sending
-local inPvP = function()
-    local ok, _, kind = pcall(GetInstanceInfo)
-    if ok and (kind == "pvp" or kind == "arena") then return true end
-    local pvp = _G.C_PvP
-    if type(pvp) == "table" and type(pvp.IsActiveBattlefield) == "function" then
-        local okB, on = pcall(pvp.IsActiveBattlefield)
-        if okB and ns.Plain(on) then return true end
-    end
-    return false
-end
-
 -- Whether a report may go now: messages work, no combat, lockdown, battleground or arena; a retry also not in any instance. false and the reason otherwise.
 function Fb.CanSend(retry)
     if not ns.CommAvailable() then return false, L["Addon-Nachrichten sind nicht verfügbar."] end
     if InCombatLockdown() then return false, L["Im Kampf."] end
     if ns.CommHeld() then return false, L["Kampfsperre."] end
-    if inPvP() then return false, L["Im Schlachtfeld oder in der Arena."] end
+    if ns.InPvPInstance() or ns.InBattlefield() then return false, L["Im Schlachtfeld oder in der Arena."] end
     if retry then
         local ok, inside = pcall(IsInInstance)
         if ok and inside then return false, L["In einer Instanz."] end

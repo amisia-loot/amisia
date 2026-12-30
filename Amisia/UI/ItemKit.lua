@@ -63,7 +63,8 @@ end
 
 -- A worn item's name in the colour of its link.
 function K.linkText(link)
-    local color = link:match("^|c(%x%x%x%x%x%x%x%x)")
+    -- the client may name the colour (|cnIQ4:): then the quality's
+    local color = link:match("^|c(%x%x%x%x%x%x%x%x)") or QUALITY[ns.LinkQuality(link) or -1]
     local name = link:match("|h%[(.-)%]|h")
     if name then return color and ("|c%s%s|r"):format(color, name) or name end
     local id = ns.ItemID(link)

@@ -130,8 +130,54 @@ local remove
 -- seconds before: the own player's first, else the winner with most group loot in that raid, then the newest. The group-loot
 -- award goes to the tombstones with carriedBy = the award's id.
 local CARRY_FOR = 2 * 3600       -- an item looted to be handed out stays tradeable this long
-local function carried(s, item, t)
-    if not ns.GroupAward then return nil end
+
+local function byTime(x, y)
+    if x.t ~= y.t then return x.t < y.t end
+    if x.asked ~= y.asked then return y.asked == true end   -- the one asked for comes last within a second
+    return x.id < y.id
+end
+
+-- Whether the copy hand-out id (at t) gave away is known already, so no other raider's group loot may go for it: its group-loot award is
+-- marked (carriedBy; the sync does not carry the mark), or a tombstone of the item or a win of the master looter over group loot (e.nb)
+-- lies in the CARRY_FOR before it that no earlier hand-out needs.
+local function settled(s, item, t, id)
+    local live, hands, done, free = { [id] = true }, { { id = id, t = t, asked = true } }, {}, {}
+    for _, x in ipairs(s.awards or {}) do
+        if x.item == item then
+            if ns.GroupAward(x) then
+                if x.carriedBy then done[x.carriedBy] = true end
+            elseif x.id ~= id then
+                live[x.id] = true
+                hands[#hands + 1] = { id = tostring(x.id), t = tonumber(x.t) or 0 }
+            end
+        end
+    end
+    for _, x in ipairs(s.gone or {}) do
+        if x.item == item and ns.GroupAward(x) then
+            if x.carriedBy and live[x.carriedBy] then done[x.carriedBy] = true else free[#free + 1] = tonumber(x.t) or 0 end
+        end
+    end
+    for _, e in ipairs(s.rolls or {}) do
+        if e.nb and e.item == item then free[#free + 1] = tonumber(e.t) or 0 end
+    end
+    if done[id] then return true end
+    table.sort(hands, byTime)
+    table.sort(free)
+    for _, h in ipairs(hands) do
+        if not done[h.id] then
+            local hit
+            for i, at in ipairs(free) do
+                if at <= h.t and h.t - at <= CARRY_FOR then hit = i break end
+            end
+            if hit then table.remove(free, hit) end
+            if h.id == id then return hit ~= nil end
+        end
+    end
+    return false
+end
+
+local function carried(s, item, t, id)
+    if not ns.GroupAward or settled(s, item, t, id) then return nil end
     local me = ns.UnitFullName("player")
     local wins, cands = {}, {}
     for _, x in ipairs(s.awards or {}) do
@@ -139,7 +185,8 @@ local function carried(s, item, t)
             local k = x.name:lower()
             wins[k] = (wins[k] or 0) + 1
             local xt = tonumber(x.t) or 0
-            if x.item == item and xt <= t and t - xt <= CARRY_FOR then cands[#cands + 1] = x end
+            -- one with carriedBy was brought back on purpose
+            if x.item == item and not x.carriedBy and xt <= t and t - xt <= CARRY_FOR then cands[#cands + 1] = x end
         end
     end
     local best, bestScore
@@ -178,7 +225,7 @@ function ns.AddAwardTo(s, f)
     if a.src == "?" and f.id == nil then a.src = ns.AwardBoss(s, a) or "?" end
     s.gone = s.gone or {}
     -- group loot that was only handed on goes: this award takes its place (taken back with it); synced awards too, quietly, so every client agrees
-    local carry = not (ns.GroupAward and ns.GroupAward(a)) and carried(s, item, t) or nil
+    local carry = not (ns.GroupAward and ns.GroupAward(a)) and carried(s, item, t, a.id) or nil
     if carry then
         remove(s, carry.id)
         carry.carriedBy = a.id
@@ -215,20 +262,21 @@ function ns.AddAwardTo(s, f)
 end
 
 -- Raids from before F-342 (or an older sync): once per login the awards of the last CARRY_DAYS days get the same, quietly
--- on every client. An award whose group loot went already is skipped.
+-- on every client. An award whose group loot went already is skipped, and a raid whose book came from another client: its keeper settled it,
+-- this client may not know whose copy went.
 local CARRY_DAYS = 30
 function ns.CarryFix(s)
     if type(s) ~= "table" or type(s.awards) ~= "table" or not ns.GroupAward then return 0 end
-    local done = {}
-    for _, g in ipairs(s.gone or {}) do if g.carriedBy then done[g.carriedBy] = true end end
+    local keeper = type(s.sync) == "table" and s.sync.keeper
+    if keeper and not ns.SameName(keeper, ns.UnitFullName("player")) then return 0 end
     local list = {}
     for _, a in ipairs(s.awards) do
-        if not ns.GroupAward(a) and tonumber(a.item) and not done[a.id] then list[#list + 1] = a end
+        if not ns.GroupAward(a) and tonumber(a.item) then list[#list + 1] = a end
     end
     table.sort(list, function(x, y) return (tonumber(x.t) or 0) < (tonumber(y.t) or 0) end)
     local n = 0
     for _, a in ipairs(list) do
-        local carry = carried(s, a.item, tonumber(a.t) or 0)
+        local carry = carried(s, a.item, tonumber(a.t) or 0, a.id)
         if carry then
             remove(s, carry.id)
             carry.carriedBy = a.id
@@ -453,7 +501,11 @@ function ns.UndoAward()
                 if done then
                     reports[1] = { "delete", { id = e.id } }
                     -- the group loot it had taken the place of comes back (F-342)
-                    if e.carried and revive(e.s, e.carried) then reports[2] = { "restore", { id = e.carried } } end
+                    local back = e.carried and revive(e.s, e.carried)
+                    if back then
+                        back.carriedBy = nil
+                        reports[2] = { "restore", { id = e.carried } }
+                    end
                     if ns.RollAddonAwardGone then
                         local ok, err = pcall(ns.RollAddonAwardGone, e.id)
                         if not ok then ns.ReportError(err) end

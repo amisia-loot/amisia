@@ -19,8 +19,6 @@ local MAX_INFLATED = 65536
 local MAX_DEPTH = 12
 local MAX_ENTRIES = 500
 
-Wire.MAX_DEPTH, Wire.MAX_ENTRIES = MAX_DEPTH, MAX_ENTRIES
-
 local POW2 = {}
 for i = 0, 31 do POW2[i] = 2 ^ i end
 

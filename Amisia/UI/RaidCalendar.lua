@@ -18,7 +18,7 @@ local WHITE = "|cffffffff"
 local RC = ns.RaidCal
 
 local F -- the window, built on first use
-local cur -- the night shown
+local cur, curKey -- the night and the date (ns.SignupTermKey) shown
 local ticker -- the poll while the window is open
 
 local ROLES = { "T", "H", "M", "R" }
@@ -89,12 +89,7 @@ local function setClassIcon(icon, class)
     end
 end
 
-local function termNow()
-    for _, t in ipairs(ns.SignupTerms() or {}) do
-        if t.night == cur then return t end
-    end
-    return nil
-end
+local function termNow() return ns.SignupTermAt(cur, curKey) end
 
 -- The place (AmisiaDB.settings.calendarWindow)
 local function windowState()
@@ -194,8 +189,8 @@ local refresh
 local reader = Reader({ shown = function() return F ~= nil and F:IsShown() end, term = termNow,
     refresh = function() refresh() end })
 
-local function choose(night)
-    cur = night
+local function choose(t)
+    cur, curKey = t.night, ns.SignupTermKey(t)
     reader.Reset()
     refresh()
     reader.Read(false)
@@ -236,7 +231,7 @@ local function buildDate(r)
     r.own:SetPoint("TOPRIGHT", -R.DATE_X, -(R.DAY_Y - 1))
     r.title = W.Text(r, T.FONT.text, DATE_TEXT_W)
     r.title:SetPoint("TOPLEFT", R.DATE_X, -R.TITLE_Y)
-    r:SetScript("OnClick", function(self) if self.item then choose(self.item.night) end end)
+    r:SetScript("OnClick", function(self) if self.item then choose(self.item) end end)
 end
 
 -- The own state: the sign-up from Amisia, else the calendar's status, else "noch offen".
@@ -261,7 +256,7 @@ local function fillDate(r, t)
     local used = (r.day:GetStringWidth() or 0) + R.TIME_GAP + (r.time:GetStringWidth() or 0) + T.LAYOUT.ITEM_GAP
     r.own:Set(text, color, math.max(40, DATE_TEXT_W - used))
     r.title:SetText(t.raid and (WHITE .. t.title .. "|r") or (GREY .. t.title .. "|r"))
-    if t.night == cur then r.sel:Show() else r.sel:Hide() end
+    if t == termNow() then r.sel:Show() else r.sel:Hide() end
 end
 
 -- The participants (right)
@@ -464,7 +459,7 @@ local function build()
 
     -- the bottom: the read's state left, the red buttons right
     F.signup = W.Button(F, L["Anmelden ..."], R.BUTTON_W, function()
-        if cur then ns.ShowSignup(cur) end
+        if cur then ns.ShowSignup(cur, curKey) end
     end)
     F.lineup = W.Link(F, L["Zur Aufstellung"], function()
         if cur and ns.ShowLineup then ns.ShowLineup("match", cur) end
@@ -473,10 +468,10 @@ local function build()
     W.Tooltip(F.lineup, L["Zur Aufstellung"], L["Öffnet die Seite Aufstellung mit der Nacht dieses Termins (nur Offiziere)."])
     -- the main window's calendar page at this date; this window closes (the page shows the same)
     F.page = W.Link(F, L["Im Kalender zeigen"], function()
-        local night = cur
+        local night, t = cur, termNow()
         if not night or not ns.ShowCalendar then return end
         F:Hide()
-        ns.ShowCalendar(night)
+        ns.ShowCalendar(night, t)
         local main = _G.AmisiaFrame
         if main and main.Raise then main:Raise() end
     end)
@@ -541,7 +536,7 @@ refresh = function()
     local terms = ns.SignupTerms()
     if terms and not termNow() then
         local t = ns.SignupNextTerm()
-        cur = t and t.night or nil
+        cur, curKey = t and t.night or nil, t and ns.SignupTermKey(t) or nil
     end
     F.dates:SetItems(terms or {})
     local t = termNow()
@@ -579,11 +574,11 @@ refresh = function()
     bottomRow(t ~= nil and ns.LineupAllowed ~= nil and ns.LineupAllowed() or false, t ~= nil)
 end
 
--- Opens the window at night (default: the next date) in front of the other windows; the dates are read first when they are not.
-function ns.ShowRaidCalendar(night)
+-- Opens the window at night (default: the next date; key: that date of the night) in front of the other windows; the dates are read first when they are not.
+function ns.ShowRaidCalendar(night, key)
     if not F then build() end
-    if night and night ~= cur then
-        cur = night
+    if night and (night ~= cur or (key and key ~= curKey)) then
+        cur, curKey = night, key
         reader.Reset()
     end
     if F:IsShown() then
@@ -614,9 +609,8 @@ ns.RegisterSlash("kalender", { en = "calendar", desc = L["Raid-Kalender: die Ter
 end })
 
 -- What the calendar page (UI/Pages/Calendar.lua) shares with this window: the reader, the participant row, the own state of a date and its day text, the role icons.
-ns.RaidCalView = { Reader = Reader, BuildRow = buildRow, FillRow = fillRow, Tooltip = tooltip, OwnState = ownState,
-    DayText = dayText, RGB = RGB, CODE_COLOR = CODE_COLOR, GROUP_COLOR = GROUP_COLOR, GROUP_WORD = GROUP_WORD,
-    TYPE_TEXTURE = TYPE_TEXTURE }
+ns.RaidCalView = { Reader = Reader, BuildRow = buildRow, FillRow = fillRow, OwnState = ownState,
+    DayText = dayText, RGB = RGB, GROUP_COLOR = GROUP_COLOR, GROUP_WORD = GROUP_WORD }
 
 -- for the tests
 ns._raidCalUI = { frame = function() return F end }

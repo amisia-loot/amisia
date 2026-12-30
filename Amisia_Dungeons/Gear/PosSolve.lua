@@ -1,6 +1,6 @@
 -- Where the player stands, from the screen points of the client's navigation marker (ns.PosSolve, F-290, D-218). Adapted from
 -- ForeverDungeonRoutes 1.7.0, Projection.lua, Copyright (c) 2026 Checkov23, GPL-3.0-or-later (Amisia: GPL-3.0, LICENSE; see
--- LICENSES/THIRD-PARTY.md). New: first-place search, second-place check, uncertainty (S.Radius), solution rules.
+-- LICENSES/THIRD-PARTY.md). New: first-place search, second-place check, uncertainty, solution rules.
 -- Pure arithmetic (PosTrack.lua reads the client). World: x north, y west, z up, yards; yaw 0 looks north and grows west, pitch
 -- grows downwards. Screen: from bottom left, y up. Doubtful solutions give nil and a word: "few", "none", "rms", "radius",
 -- "ambiguous". Shapes of q, sample, hint, opts, fix: see the function comments below.
@@ -326,16 +326,6 @@ local function take(ws, samples, g, edges)
         end
     end
     return seen, free
-end
-
-function S.Radius(fix, samples, g)
-    if not (fix and samples and g) then return huge end
-    local ws = borrow()
-    ws.work, ws.async = 0, nil
-    take(ws, samples, g, true)
-    local _, r = judge(ws, { fix.x, fix.y, fix.z, fix.yaw, fix.pitch }, ws.use, g)
-    giveBack(ws)
-    return r
 end
 
 local function within(q, hint)

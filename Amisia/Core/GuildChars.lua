@@ -389,7 +389,7 @@ local function noteMain(idx, m)
     return nil
 end
 
--- The main a note of a member names (for the tests and the tooltip): roster is ns.GuildRoster's list.
+-- The main a note of a member names (for the tests): roster is ns.GuildRoster's list.
 function ns.GuildCharsNoteMain(roster, m)
     return noteMain(rosterIndex(roster), m)
 end

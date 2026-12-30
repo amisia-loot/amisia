@@ -391,7 +391,6 @@ end
 
 -- The side bar: one row each, packed as the auction house's category list, NAV_ROW_H high; it scrolls (wheel, bar) and scrolls the open page into view when it changed.
 -- F.navOrder holds what is shown, top to bottom ({ button = row, entry = what it shows }).
--- F.navOrder holds what is shown, top to bottom ({ button = row, entry = what it shows }).
 local function updateNav(byGroup)
     local entries = navEntries(byGroup)
     for i, e in ipairs(entries) do
@@ -1010,12 +1009,7 @@ local function build()
     head:SetPoint("TOPRIGHT", -M.FRAME_X, -M.FRAME_TOP)
     head:SetHeight(M.HEAD_H - 1)
     head:EnableMouse(true)
-    head:RegisterForDrag("LeftButton")
-    head:SetScript("OnDragStart", function() F:StartMoving() end)
-    head:SetScript("OnDragStop", function()
-        F:StopMovingOrSizing()
-        savePosition()
-    end)
+    dragMoves(head)
     head.ground = W.Flat(head, H.HEAD_BG[1], H.HEAD_BG[2], H.HEAD_BG[3], H.HEAD_BG[4])
     local pic = H.BANNER
     if not (GetFileIDFromPath and GetFileIDFromPath(pic.file) == nil) then
@@ -1340,9 +1334,13 @@ local function refreshPage(p, frame)
         if ns.Perf.on then ok, err = ns.Perf.PCall(ns.Perf.Label("Refresh ", p.key), p.refresh, frame) else ok, err = pcall(p.refresh, frame) end
         if not ok then reportError(err) end
     end
+    -- per page: another one may wait by now
+    if frame and frame.waits then
+        frame.waits = nil
+        frame:SetAlpha(1)
+    end
     if frame and F.waiting == frame then
         F.waiting = nil
-        frame:SetAlpha(1)
         F.wait:Hide()
     end
     -- the side bar after the page: its marks come from what the page shows now (D-74)
@@ -1364,7 +1362,7 @@ local function showWaiting(frame)
         F.wait:SetPoint("CENTER")
         F.wait:SetText(L["Amisia rechnet ..."])
     end
-    F.waiting = frame
+    F.waiting, frame.waits = frame, true
     frame:SetAlpha(0)
     F.wait:Show()
 end
@@ -1400,6 +1398,7 @@ function ns.Refresh()
         end
         frame.filled = true
     else
+        F.began = nil
         ns.Slices.Stop("page")
     end
     refreshPage(p, frame)

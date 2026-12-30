@@ -148,7 +148,7 @@ function P.BossMenu(B, owner, e)
 end
 
 local V = ns.DungeonMapView
-P.TURN, P.CutTile, P.TileMap, P.Floors = V.TURN, V.CutTile, V.TileMap, V.Floors
+P.TURN = V.TURN
 
 -- The map view on B from top (a SetPoint offset) to the page's bottom.
 function P.BuildMap(B, top)
@@ -224,7 +224,6 @@ local function keySteps(k)
     local list = (faction == "Alliance" and k.stepsA) or (faction == "Horde" and k.stepsH) or nil
     return type(list) == "table" and list or {}
 end
-P.KeySteps = keySteps
 
 -- The client's title of a quest (its language), else the dungeon quest data's, else the data's English.
 local function questTitle(qid, s)
@@ -379,7 +378,6 @@ local function placeLine(e)
     end
     return e.giver and (e.giver .. " · " .. where) or where
 end
-P.PlaceLine = placeLine
 
 -- Wegpunkt (open false) or Weltkarte (open true) for a step row's item: Amisia's target, the client's waypoint and
 -- world map only where Map.ClientSafe allows (ns.MapSetPoint and ns.MapShowOnWorldMap keep D-62, D-64).
@@ -394,7 +392,6 @@ local function goStep(e, open)
     if ok and open and ns.MapShowOnWorldMap then ns.MapShowOnWorldMap(e.point) end
     K.say(ok, why)
 end
-P.GoStep = goStep
 
 local function newBadge(parent)
     local A = D.ACCESS
@@ -436,6 +433,7 @@ local function setMark(t, e)
 end
 
 local function hasFile(path) return not (GetFileIDFromPath and GetFileIDFromPath(path) == nil) end
+P.HasFile = hasFile
 
 -- The keys view on B from top: rows ROW_H high: a key (icon, name with NÖTIG/OPTIONAL, what it opens, who needs it, have or
 -- not), the line over its steps, each step (mark, title, where, what to do, Wegpunkt and Weltkarte; a click sets the waypoint).

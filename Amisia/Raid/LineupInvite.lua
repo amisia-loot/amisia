@@ -568,7 +568,7 @@ ns.OnEvent("CHAT_MSG_SYSTEM", function(text)
     end
 end)
 
-ns.OnEvent("GROUP_ROSTER_UPDATE", function()
+local function onRoster()
     local night = run and run.night or tonight()
     if not nights[night] then return end
     local joined = sync(night)
@@ -577,6 +577,17 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
         if run.converting and homeRaid() then run.converting = nil end
         schedule(0.2)
     end
+end
+-- a running invite reads every change at once; without one a burst of them is read once
+local rosterPending = false
+ns.OnEvent("GROUP_ROSTER_UPDATE", function()
+    if run then return onRoster() end
+    if rosterPending then return end
+    rosterPending = true
+    C_Timer.After(0.2, function()
+        rosterPending = false
+        onRoster()
+    end)
 end)
 
 ns.OnEvent("PLAYER_REGEN_DISABLED", function()

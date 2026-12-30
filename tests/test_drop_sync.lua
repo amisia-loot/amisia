@@ -298,7 +298,7 @@ local forged = {
     blob(good, ", n = { [213450] = 'Faldrim|cff0000' }"),                                             -- a bar in a name
     blob(good, ", z = { [2834] = { 'pvp', 'Halle' } }"),                                              -- a bad kind
     "{ v = 2, r = { " .. good .. " } }",                                                              -- another version
-    "{ v = 1, r = {} }",                                                                              -- empty
+    "{ v = 1, r = {}, m = 2 }",                                                                       -- a bad mark (r = {} alone: nothing missing)
 }
 -- thirty-one items in one record
 local many = {}

@@ -159,7 +159,6 @@ end)
 check("3 a quest is no pre-quest of itself", function()
     fixture()
     assert(st(30).status == "open", text(st(30)))
-    assert(#NS.Quests.Next(30) == 0, "nor its own follow-up")
     assert(NS.QuestChain(30) == nil, "no chain of one")
 end)
 

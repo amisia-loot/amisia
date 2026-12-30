@@ -32,6 +32,25 @@ local function call(fn, ...)
     return a, b, c, d, e, f, g, h, i, j, k
 end
 
+-- Whether the character is inside an instance or a battleground: no profession message goes out there (D-12).
+function Pr.Inside()
+    if type(IsInInstance) == "function" and ns.Plain((IsInInstance())) == true then return true end
+    local _, kind = GetInstanceInfo()
+    kind = ns.Plain(kind)
+    if kind ~= nil and kind ~= "none" then return true end
+    return ns.InBattlefield and ns.InBattlefield() or false
+end
+
+-- Whether the client says the own character knows a spell; nil where it cannot tell.
+function Pr.SpellKnown(spell)
+    if not spell or spell == 0 then return nil end
+    if type(_G.IsPlayerSpell) == "function" then return ns.Plain(call(_G.IsPlayerSpell, spell)) == true end
+    local book = _G.C_SpellBook
+    if type(book) == "table" and type(book.IsSpellKnown) == "function" then return ns.Plain(call(book.IsSpellKnown, spell)) == true end
+    if type(_G.IsSpellKnown) == "function" then return ns.Plain(call(_G.IsSpellKnown, spell)) == true end
+    return nil
+end
+
 -- Reading the data
 local cache = { data = nil, recipes = {}, bySpell = nil, items = {}, camp = nil }
 local function fresh()

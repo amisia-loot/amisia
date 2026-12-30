@@ -117,7 +117,7 @@ local tip = tipOf("Fraktur")
 assert(has(tip, "Version " .. own) and has(tip, "Module: Ausrüstung, Dungeons & Raids, Talente"), tip)
 assert(has(tip, "Spielsprache: Deutsch") and has(tip, "Ansicht: Offizier") and has(tip, "Gesehen in der Gilde"), tip)
 assert(has(tip, "Zuletzt gesehen: "), tip)
-assert(has(tipOf("Chorf"), "Älter als die neueste gesehene Version.") and has(tipOf("Chorf"), "Module: Ausrüstung\n"), tipOf("Chorf"))
+assert(has(tipOf("Chorf"), "Älter als die neueste gesehene Version.") and has(tipOf("Chorf"), "Module: Ausrüstung, Berufe\n"), tipOf("Chorf"))
 assert(has(tipOf("Vuloo"), "Das bist du."))
 assert(has(tipOf("Lia"), "nichts gehört") and has(tipOf("Lia"), "in 30 Tagen kein Hallo") and has(tipOf("Lia"), "online"), tipOf("Lia"))
 -- the row's tooltip in the game

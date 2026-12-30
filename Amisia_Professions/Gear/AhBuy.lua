@@ -62,15 +62,16 @@ local function pick(item, n, limit, part)
         if limit and o.price > limit * B.SLACK then return 0, 0, o.price end
         return 1, o.price
     end
-    local seen, mid = 0, nil
+    -- (fewer on offer than needed: the middle piece of those)
+    local all, seen, mid = 0, 0, nil
+    for _, r in ipairs(o.rows) do all = all + r[2] end
     for _, r in ipairs(o.rows) do
         seen = seen + r[2]
-        if seen * 2 >= n then
+        if seen * 2 >= math.min(n, all) then
             mid = r[1]
             break
         end
     end
-    mid = mid or (o.rows[#o.rows] and o.rows[#o.rows][1])
     if not mid then return 0, 0 end
     fair[item] = math.min(fair[item] or mid, mid)
     n = math.min(n, part or n)

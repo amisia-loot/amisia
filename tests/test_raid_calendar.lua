@@ -184,7 +184,7 @@ assert(cal.opens == opens + 1, "after the fight the poll reads again")
 assert(F.signup:GetText() == "Ändern ...", F.signup:GetText())
 F.signup:Click()
 local S = NS._signupUI.frame()
-assert(S:IsShown() and S.pick:GetValue() == N1)
+assert(S:IsShown() and S.pick:GetValue() == NS.SignupTerms()[1].id)
 -- the sign-up window in the same strata, in front of the calendar; clicked again while open: to the front again
 assert(S.strata == "FULLSCREEN" and S.toplevel and (S.raised or 0) >= 1, "the sign-up window above the main window: " .. tostring(S.strata))
 local sr = S.raised

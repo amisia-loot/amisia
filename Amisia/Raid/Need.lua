@@ -369,14 +369,14 @@ end
 ns.AmisiaInGroup = expected
 
 -- Who needs an item of the current loot: { up = { { name, gain, pct, total, alt, slot } } (best first; alt: an older
--- Amisia sent only the slot percent), wish = { { name, prio } }, none, asked, missing, without = { names }, at }; nil
+-- Amisia sent only the slot percent), wish = { { name, prio } }, none, missing, without = { names }, at }; nil
 -- when not asked in the last 30 minutes.
 function ns.NeedOf(item)
     sweep()
     local id = tonumber(item) or ns.ItemID(item)
     local n = id and needs[id]
     if not n then return nil end
-    local out = { up = {}, wish = {}, none = 0, asked = 0, missing = 0, without = {}, at = n.t }
+    local out = { up = {}, wish = {}, none = 0, missing = 0, without = {}, at = n.t }
     local answered = {}
     for _, a in pairs(n.answers) do
         answered[#answered + 1] = a.name
@@ -390,7 +390,6 @@ function ns.NeedOf(item)
     end
     table.sort(out.up, byPct)
     table.sort(out.wish, byPrio)
-    local count = #answered
     for _, name in ipairs(expected()) do
         local hit = false
         for _, a in ipairs(answered) do
@@ -398,11 +397,9 @@ function ns.NeedOf(item)
         end
         if not hit then
             out.without[#out.without + 1] = name
-            count = count + 1
         end
     end
     out.missing = #out.without
-    out.asked = count
     return out
 end
 

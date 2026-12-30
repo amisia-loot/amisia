@@ -79,7 +79,7 @@ function A.Note(item, copper)
     local last = list[#list]
     copper = math.floor(copper)
     if type(last) == "table" and last[1] == today() then
-        if last[2] == copper then return true end
+        if last[2] == copper and not (copper > 0 and last[3]) then return true end   -- (on offer again after it was sold out)
         -- sold out in the evening does not undo what it cost at noon
         if copper > 0 or last[2] == 0 then last[2] = copper else last[3] = 1 end
         -- one cheaper offer says nothing about an amount; a dearer one says that the cheap ones are gone
@@ -319,8 +319,7 @@ function A.FetchProf(skill)
     if not open or job or prof or not A.On() then return false end
     local items = R.Wanted(skill)
     if #items == 0 then return false end
-    local saved = AmisiaDB.settings and AmisiaDB.settings.professions
-    local vendor = type(saved) == "table" and saved.routeVendor and true or false
+    local vendor = R.VendorOn()
     local function compare(after)
         local fresh, kept
         local function work() fresh, kept = R.Compare(skill, vendor) end

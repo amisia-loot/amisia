@@ -2,6 +2,7 @@
 -- beside it, the others dim; the name of each in its tooltip. C.IconTabs(parent, { { key, label, icon, tip } }, onPick) gives
 -- { buttons by key, items = for page:Place, Choose(key) }.
 -- C.CharColumns: the columns of a table with one character each (IDs & Abklingzeiten, Ruf & Währungen), as many as fit, arrows turn on.
+-- C.GridColumns, C.BuildGridRow: the grid of item icons.
 local ADDON, ns = ...
 ns.Load(function()
 local L = ns.L
@@ -107,6 +108,18 @@ function C.CharColumns(page, label, firstW)
         page.range:SetText(L["%d bis %d von %d Charakteren"]:format(math.min(first + 1, #all), math.min(first + n, #all), #all))
     end
     return m
+end
+
+-- A grid of item icons (Gegenstände, a character's bags): how many stand in a line, and its empty row (a head, buttons made when needed).
+function C.GridColumns()
+    return math.max(1, math.floor(((T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM - S.GRID_X + S.GRID_GAP) / (S.GRID + S.GRID_GAP)))
+end
+function C.BuildGridRow(row)
+    row.head = W.Text(row, T.FONT.head, S.LINE_W)
+    row.head:SetPoint("BOTTOMLEFT", S.GRID_X, S.GRID_GAP)
+    row.buttons = {}
+    row.hover:SetAlpha(0)
+    row.bg:Hide()
 end
 
 -- The pinned character first, then the highest level, then by name.

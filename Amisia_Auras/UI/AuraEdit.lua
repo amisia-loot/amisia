@@ -191,7 +191,7 @@ local FIELDS = {
         { "top", L["oben"] }, { "bottom", L["unten"] }, { "above", L["über dem Symbol"] }, { "below", L["unter dem Symbol"] } } },
     { "timeSize", "text", L["Größe der Zeit"], "number", look = true, when = hasTime },
     { "timeX", "text", L["Platz der Zeit"], "place", key2 = "timeY", look = true, when = hasTime, tip = OFFSET },
-    { "warn", "text", L["Farbe unter s"], "number", look = true, color = "warnColor", when = function(a, shape) return runs(a) or isPower(a) and shape == "bar" end,
+    { "warn", "text", L["Farbe unter s"], "number", look = true, color = "warnColor", when = function(a, shape) return runs(a) or isPower(a) and shape == "bar" and not A.Look(a, "barFade") end,
         tip = L["Bleiben weniger Sekunden, bekommt die Zeit die Farbe daneben; 0: nie."], castName = L["Farbe unter %"], castTip = L["Unter so viel Prozent bekommt der Balken die Farbe daneben; 0: nie."] },
 
     { "hCount", "text", L["Stapel, Anzahl"], "head" },

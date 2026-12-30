@@ -143,3 +143,11 @@ STUB.fire("OWNED_AUCTIONS_UPDATED")
 run = C.Auctions(e())
 assert(#run == 100 and run[1][1] <= time() + 9870)
 print("char auctions ok")
+
+-- a cancelled one goes at once, by the client's number of it: closed before the next reading, its item is not counted here and in the mail
+STUB.ah.list = { auction(14047, 20, 5000, { auctionID = 71 }), auction(14047, 20, 5000, { auctionID = 72 }) }
+STUB.fire("AUCTION_HOUSE_SHOW"); STUB.fire("OWNED_AUCTIONS_UPDATED")
+STUB.fire("AUCTION_CANCELED", 99); STUB.fire("AUCTION_CANCELED")
+assert(#C.Auctions(e()) == 2, "an unknown number changes nothing")
+STUB.fire("AUCTION_CANCELED", 71); STUB.fire("AUCTION_CANCELED", 71); STUB.fire("AUCTION_HOUSE_CLOSED")
+assert(#C.Auctions(e()) == 1 and select(2, I.Owners(14047)) == 40, "one of two alike, the other character's 20 beside it")

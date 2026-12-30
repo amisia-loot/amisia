@@ -225,18 +225,18 @@ assert(#got == 42, "heard again after 60 s")
 fresh()
 got = {}
 local long = "1HI\t" .. string.rep("x", 240)
-for i = 1, 80 do
+for i = 1, 130 do
     recv("Amisia", long, "RAID", "Fraktur")
-    STUB.tick(0.5)
+    STUB.tick(0.4)
 end
 recv("Amisia", "1HI\t2.1.0\t1\t-\t-", "RAID", "Fraktur")
-assert(#got == 1, "under 20 KB a minute: still heard")
+assert(#got == 1, "under 32 KB a minute: still heard")
 for i = 1, 5 do
     recv("Amisia", long, "RAID", "Fraktur")
-    STUB.tick(0.5)
+    STUB.tick(0.4)
 end
 recv("Amisia", "1HI\t2.1.0\t1\t-\t-", "RAID", "Fraktur")
-assert(#got == 1, "over 20 KB a minute: ignored")
+assert(#got == 1, "over 32 KB a minute: ignored")
 assert(NS.CommStats().limited > 0)
 
 ---------------------------------------------------------------------------

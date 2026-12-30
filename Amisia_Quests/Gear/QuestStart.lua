@@ -24,7 +24,7 @@ local LOGIN_MAX = 3      -- start items already in the bags at login shown at mo
 local MAX_QUEUE = 10     -- items waiting at most
 local THROTTLE = 0.5     -- seconds between two reads of the bags
 local LATE = 1           -- a refusal this many seconds after a click on the icon counts for it
-QS.LOGIN_DELAY, QS.LOGIN_MAX, QS.MAX_QUEUE, QS.THROTTLE = LOGIN_DELAY, LOGIN_MAX, MAX_QUEUE, THROTTLE
+QS.LOGIN_DELAY = LOGIN_DELAY
 
 local int = ns.Int
 local report = ns.ReportError
@@ -70,7 +70,6 @@ local function quiet()
     if encounter or (ns.AddOnRestricted and ns.AddOnRestricted(1)) then return false end
     return true
 end
-QS.Quiet = quiet
 
 
 -- The client's quest mark of a bag slot: answered (true when the client said anything for the slot), the
@@ -164,12 +163,6 @@ function ns.ResetQuestStartPosition()
     local st = windowState()
     if st then st.point, st.x, st.y = nil, nil, nil end
     place()
-end
-
-local function nameOf(e)
-    local name = ns.ItemName(e.id)
-    if name:match("^Item %d+$") and e.link then name = e.link:match("%[(.-)%]") or name end
-    return name
 end
 
 local function iconOf(id)
@@ -284,7 +277,7 @@ end
 local function fill(e)
     F.entry, F.count, F.informs = e, #queue, refused or not B
     local n = #queue
-    local name = nameOf(e)
+    local name = QI.NameOf(e.id, e.link)
     F:SetTitle(n > 1 and TEXT.count:format(name, 1, n) or name)
     F.slot.icon:SetTexture(iconOf(e.id))
     local c = qualityOf(e)

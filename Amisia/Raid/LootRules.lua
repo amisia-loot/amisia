@@ -404,20 +404,12 @@ local function slotQuality(slot, link)
     return q
 end
 
-local function lootThreshold()
-    local fn = _G.GetLootThreshold
-    if type(fn) ~= "function" then return 0 end
-    local ok, v = pcall(fn)
-    v = ok and ns.Plain(v) or nil
-    return type(v) == "number" and v or 0
-end
-
 -- Whether the rules hand this item out by themselves here (automatic mode, item or player rule, at or above the loot
 -- threshold): the loot announcement then leaves it out.
 function ns.LootRuleTakes(id, q)
     id = tonumber(id)
     if not id or ns.Get("lootrules.mode") ~= "auto" or whyNot() then return false end
-    if q and q < lootThreshold() then return false end
+    if q and q < (ns.LootThreshold() or 0) then return false end
     local e = decide(id, q)
     return e.name ~= nil and not e.blocked and (e.rule.k == "i" or e.rule.k == "p")
 end
@@ -426,7 +418,7 @@ end
 -- currency, quest items and items below the loot threshold are left out.
 function ns.LootRulesPlan()
     local out = {}
-    local threshold = lootThreshold()
+    local threshold = (ns.LootThreshold() or 0)
     for slot = 1, (GetNumLootItems and GetNumLootItems() or 0) do
         local link = ns.Plain(GetLootSlotLink(slot))
         local id = ns.ItemID(link)

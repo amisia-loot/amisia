@@ -21,13 +21,14 @@ local lastStart = {}
 
 local inPvP = ns.InPvPInstance
 
-local function cleanNote(s)
+-- Text of another addon made safe to show: no colours, bars or control characters, at most max characters (default NOTE_MAX); nil when nothing is left.
+function ns.ForeignText(s, max)
     if type(s) ~= "string" then return nil end
     s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("%c", " "):match("^%s*(.-)%s*$")
     local out, n = {}, 0
     for ch in s:gmatch("[%z\1-\127\192-\253][\128-\191]*") do
         n = n + 1
-        if n > NOTE_MAX then break end
+        if n > (max or NOTE_MAX) then break end
         out[n] = ch
     end
     s = table.concat(out):match("^%s*(.-)%s*$")
@@ -51,7 +52,7 @@ function ns.ParseForeignRollStart(text)
     if not item then return nil end
     local after = rest:sub(#link + 1):gsub("^%s*zu würfeln", "")   -- l10n-ok: the end of Gargul's German line
     local note = after:match("^%s*%-%s*(.-)%s*$")
-    return { link = link, item = item, secs = math.max(5, math.min(120, secs)), note = cleanNote(note) }
+    return { link = link, item = item, secs = math.max(5, math.min(120, secs)), note = ns.ForeignText(note) }
 end
 
 function ns.IsForeignRollStop(text)

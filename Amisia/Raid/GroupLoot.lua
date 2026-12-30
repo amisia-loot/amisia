@@ -81,14 +81,6 @@ local function groupMethod()
     return method == GROUP or method == NBG
 end
 
-local function threshold()
-    local api = _G.C_PartyInfo
-    local get = type(api) == "table" and api.GetLootThreshold or _G.GetLootThreshold
-    if type(get) ~= "function" then return nil end
-    local ok, q = pcall(get)
-    return ok and tonumber(ns.Plain(q)) or nil
-end
-
 -- The same mode of another loot addon on this client (ForeignRoll.lua): two would click on one roll.
 local function foreignRuns() return ns.ForeignMasterRuns ~= nil and ns.ForeignMasterRuns() end
 
@@ -200,7 +192,7 @@ local function begin()
     end
     ns.msg(L["Du bist Plündermeister für %s. Die Raider mit Amisia werden gefragt, ob sie automatisch passen. Deine Beute verteilst du mit Alt-Klick in den Taschen."]
         :format(GL.QualityText(run.q)))
-    local th = threshold()
+    local th = ns.LootThreshold()
     if th and th > tonumber(run.q:sub(1, 1)) then
         ns.msg(L["Achtung: Das Spiel lässt erst ab einer höheren Qualität würfeln. Stell die Beuteschwelle im Porträt-Menü auf %s."]
             :format(GL.QualityName(tonumber(run.q:sub(1, 1)))))

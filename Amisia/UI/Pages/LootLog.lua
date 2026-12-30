@@ -75,7 +75,6 @@ ns.RegisterPanel{ key = "lootlog", label = L["Beute"], sub = L["Die zuletzt gepl
             end)
         end)
         W.FitChip(f.clear, 80)
-        if f.clear.SetMotionScriptsWhileDisabled then f.clear:SetMotionScriptsWhileDisabled(true) end
         W.Tooltip(f.clear, L["Leeren"], L["Löscht nach einer Rückfrage alle Einträge dieser Seite."])
         local right = { f.csv, f.clear }
         if ns.ShowLootGrid then   -- the loot table needs the item data (Forever only)

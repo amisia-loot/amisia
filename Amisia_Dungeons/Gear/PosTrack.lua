@@ -1256,6 +1256,8 @@ frame:SetScript("OnEvent", function(_, event, ...)
     else
         local s = S or pending
         local quest, watched = ...
+        -- (questLogIndex, questID) on the classic clients, (questID) on others
+        if event == "QUEST_ACCEPTED" then quest = num(ns.Plain(watched)) or quest end
         if s and s.saved then upkeep(s.saved, event, ns.Plain(quest), ns.Plain(watched)) end
     end
 end)

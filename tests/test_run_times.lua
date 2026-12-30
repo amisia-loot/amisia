@@ -110,7 +110,7 @@ assert(t.best.t == 200 and t.seg[E1].t == 60 and t.seg[E2].t == 80 and t.seg[E4]
 assert(has(W.result:GetText(), "Neue Bestzeit! -0:40") and W.sub:GetText() == "Bestzeit vorher 4:00", W.result:GetText())
 resetInside()
 STUB.messages = {}
-fight(); STUB.tick(300); kill(E4)
+fight(); STUB.tick(100); kill(E1); STUB.tick(200); kill(E4)
 assert(said("Halle der Thane in 5:00 (Bestzeit 3:20, +1:40)."), STUB.messages[#STUB.messages])
 assert(has(W.result:GetText(), NS.Theme.RED) and has(W.result:GetText(), "+1:40 zur Bestzeit"), W.result:GetText())
 assert(times().best.t == 200, "the best stays")
@@ -190,7 +190,7 @@ NS.Set("runtimes.raids", true)
 enter(THANES)
 for _ = 1, 25 do
     resetInside()
-    fight(); STUB.tick(100); kill(E4)
+    fight(); STUB.tick(60); kill(E1); STUB.tick(40); kill(E4)
 end
 assert(#times().runs == 20, "20 runs kept: " .. #times().runs)
 assert(times().runs[1].at > times().runs[20].at, "newest first")

@@ -22,7 +22,7 @@ local VERIFY = 3         -- seconds the bag update may take after a deletion
 local LATE = 1           -- a refusal this many seconds after the delete counts for it
 -- the windows during which nothing is deleted (bags may be part of another window's flow)
 local BUSY_FRAMES = { "BankFrame", "MailFrame", "MerchantFrame", "TradeFrame", "GuildBankFrame" }
-QI.MAX_LINKS, QI.MAX_KEEP, QI.MAX_QUESTS, QI.VERIFY = MAX_LINKS, MAX_KEEP, MAX_QUESTS, VERIFY
+QI.MAX_LINKS, QI.VERIFY = MAX_LINKS, VERIFY
 QI.GROUPS = { "safe", "likely", "unclear" }
 
 local int = ns.Int
@@ -355,7 +355,11 @@ function QI.Classify(e)
             end
         end
     end
-    if sure and allDone then return "safe", sure.kind == "S" and "start" or "seen", sure.q, "done" end
+    if sure and allDone then
+        -- the page switched off: nobody says whether the quest is repeatable, so nothing is sure
+        if ns.Get("quests.enabled") == false then return "likely", "data", sure.q, "done" end
+        return "safe", sure.kind == "S" and "start" or "seen", sure.q, "done"
+    end
     if allSettled then
         local done
         for _, l in ipairs(links) do if l.state == "done" then done = done or l end end
@@ -366,7 +370,6 @@ function QI.Classify(e)
 end
 
 local STATE_TEXT = { done = L["abgeschlossen"], log = L["im Log"], away = L["nicht im Log"], notmine = L["nicht für dich"] }
-QI.STATE_TEXT = STATE_TEXT
 
 function QI.ReasonText(reason, q)
     local name = q and QI.QuestName(q)
@@ -575,11 +578,13 @@ local function fresh(id)
     return nil
 end
 
-local function itemName(id, e)
+-- An item's name, from its link while the client has not loaded it.
+function QI.NameOf(id, link)
     local name = ns.ItemName(id)
-    if name:match("^Item %d+$") and e and e.link then name = e.link:match("%[(.-)%]") or name end
+    if name:match("^Item %d+$") and link then name = link:match("%[(.-)%]") or name end
     return name
 end
+local function itemName(id, e) return QI.NameOf(id, e and e.link) end
 
 -- Deletes one stack of item id: only a sure item, only inside a click. Returns true when the client was
 -- asked to delete (the bag update says whether it did).

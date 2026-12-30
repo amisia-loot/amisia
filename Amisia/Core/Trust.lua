@@ -229,14 +229,14 @@ find = function(name)
     return nil
 end
 
--- A guild member: { name, rank, guid, online, class (token or "") }; nil when not in the guild; nil,
+-- A guild member: { name, rank, guid, online, away, class (token or "") }; nil when not in the guild; nil,
 -- "unknown" when the roster cannot be read (empty or the lockdown).
 function ns.GuildMember(name)
     local list = readable(false)
     if not list then return nil, "unknown" end
     local m = find(name)
     if not m then return nil end
-    return { name = m.name, rank = m.rank, guid = m.guid, online = m.online, class = m.class or "" }
+    return { name = m.name, rank = m.rank, guid = m.guid, online = m.online, away = m.away, class = m.class or "" }
 end
 
 -- The guild roster for reading only: { { name, rank, guid, online, class, level, className, rankName, zone, note, officerNote (only when

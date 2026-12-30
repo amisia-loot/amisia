@@ -59,7 +59,7 @@ NS.BisBump()
 local function questOf(dkey, qid)
     for _, q in ipairs((NS.DungeonQuests(dkey))) do if q.qid == qid then return q end end
 end
-local function path(dkey, qid) return NS.DungeonQuestPath(dkey, qid) end
+local function path(dkey, qid) return Dn.QuestPath(questOf(dkey, qid), dkey) end
 local function titles(p)
     local out = {}
     for _, s in ipairs(p.steps) do out[#out + 1] = s.node.qid end
@@ -122,7 +122,7 @@ STUB.fire("QUEST_TURNED_IN", 501)
 -- a quest no longer possible: the quest that closed it
 STUB.questsDone[505] = true
 STUB.fire("QUEST_TURNED_IN", 505)
-local q503 = NS.DungeonQuestPath("deadmines", 500).steps[2]
+local q503 = path("deadmines", 500).steps[2]
 assert(q503.node.qid == 502, "the closed quest is not the chosen one")
 STUB.questsDone[502] = nil
 -- 503 itself as the only possibility: its step says why it is gone
@@ -177,31 +177,15 @@ p = path("deadmines", 500)
 assert(p.steps[2].objective == nil and p.steps[2].turnIn.text == "noch unbekannt", "heard texts are not shown")
 
 ---------------------------------------------------------------------------
--- the waypoints of a step: accept and turn-in; the next step; D-62 in an instance
+-- where a step leads: accept and turn-in; the next step
 ---------------------------------------------------------------------------
-NS.MapClearTarget()
-WorldMapFrame:Hide()
-assert(NS.DungeonQuestWaypoint(501, true, "turnin"))
-assert(NS.MapTarget().label == "Abgabe Abgeberin" and NS.MapTarget().map == 1453 and WorldMapFrame:IsShown(), NS.MapTarget().label)
-WorldMapFrame:Hide()
-assert(NS.DungeonQuestWaypoint(504, false, "accept", "deadmines") and NS.MapTarget().label == "Questgeber Herald")
-local ok, why = NS.DungeonQuestWaypoint(502, true, "turnin")
-assert(not ok and why == "Für diese Quest kennt Amisia keinen Abgabeort.", tostring(why))
-assert(NS.DungeonPathWaypoint(path("deadmines", 500)) and NS.MapTarget().label == "Questgeber Wurzelgeber", NS.MapTarget().label)
-WorldMapFrame:Hide()
--- in an instance: Amisia's own target only, no client waypoint, no world map
-NS.MapClearTarget()
-STUB.waypoint = {}
-STUB.instance = { name = "Die Todesminen", type = "party", id = 36 }
-STUB.inInstance = true
-local isIn = _G.IsInInstance
-_G.IsInInstance = function() return true, "party" end
-assert(NS.DungeonQuestWaypoint(501, true, "accept"))
-assert(NS.MapTarget().label == "Questgeber Wurzelgeber" and not STUB.waypoint.point and not WorldMapFrame:IsShown(), "D-62")
-_G.IsInInstance = isIn
-STUB.instance = { name = "Westfall", type = "none", id = 0 }
-STUB.inInstance = nil
-NS.MapClearTarget()
+local ti = Dn.QuestTurnIn(Dn.QuestNode(501))
+assert(ti.label == "Abgabe Abgeberin" and ti.point.map == 1453, tostring(ti.label))
+local ac = Dn.QuestAccept(Dn.QuestNode(504), "deadmines")
+assert(ac.point and ac.label == "Questgeber Herald", tostring(ac.label))
+assert(Dn.QuestTurnIn(Dn.QuestNode(502)).point == nil, "no turn-in place known")
+local np, nl = Dn.QuestStepTarget(path("deadmines", 500).next)
+assert(np and nl == "Questgeber Wurzelgeber", tostring(nl))
 
 ---------------------------------------------------------------------------
 -- rows as the generated data writes them (trailing nils dropped, [17] and [18] always numbers)

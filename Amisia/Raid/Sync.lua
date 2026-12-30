@@ -392,7 +392,7 @@ end
 
 local function text(v, max) return type(v) == "string" and #v <= max and not v:find("[%c|]") end
 local function nameOk(v) return text(v, 48) and ns.FullName(v) ~= nil end
-local function int(v, lo, hi) return type(v) == "number" and v == math.floor(v) and v >= lo and v <= hi end
+local int = ns.Int
 local function idOk(v) return type(v) == "string" and #v == 12 and v:match("^%x+$") ~= nil end
 local function noteOk(v, max) return v == "" or (type(v) == "string" and ns.CleanNote(v, max) == v) end
 local function flag(v) return v == 0 or v == 1 end
@@ -528,7 +528,10 @@ end
 local relayer, firstWishes
 local journalToWishes
 
-local function apply(s, sp, so, from)
+local apply
+do
+local listed = setmetatable({}, { __mode = "k" })   -- kills a keeper's snapshot named: one entered by hand goes when he deleted it
+function apply(s, sp, so, from)
     local t0 = sp.t0
     local n = so and so.n or {}
     local first = type(s.sync) ~= "table" or not s.sync.keeper or not ns.SameName(s.sync.keeper, from)
@@ -588,6 +591,7 @@ local function apply(s, sp, so, from)
         end
     end
     local newB, addKills
+    local named = {}
     if so then
         newB = {}
         local count = 0
@@ -606,11 +610,17 @@ local function apply(s, sp, so, from)
         end
         addKills = {}
         for _, r in ipairs(so.x) do
-            local found = false
+            -- of two alike (entered twice) each header names one
+            local found
             for _, k in ipairs(s.kills or {}) do
-                if sameKill(k, r) then found = true break end
+                if sameKill(k, r) then
+                    found = k
+                    if not named[k] then break end
+                end
             end
-            if not found then
+            if found then
+                listed[found], named[found] = true, true
+            else
                 addKills[#addKills + 1] = { enc = r[1], name = r[2], start = r[3], t = r[4], ok = r[5] == 1, size = r[6], diff = r[7],
                                             src = r[8], n = r[9], who = {} }
             end
@@ -637,7 +647,17 @@ local function apply(s, sp, so, from)
         for k in pairs(s.bench) do s.bench[k] = nil end
         for k, v in pairs(newB) do s.bench[k] = v end
         s.kills = s.kills or {}
-        for _, k in ipairs(addKills) do s.kills[#s.kills + 1] = k end
+        -- not from a new keeper, who may have missed it, nor from a list cut at its limit
+        if not first and #so.x < MAX_KILLS then
+            for i = #s.kills, 1, -1 do
+                local k = s.kills[i]
+                if k.src == "hand" and listed[k] and not named[k] then table.remove(s.kills, i) end
+            end
+        end
+        for _, k in ipairs(addKills) do
+            s.kills[#s.kills + 1] = k
+            listed[k] = true
+        end
         table.sort(s.kills, function(x, y)
             if (x.t or 0) ~= (y.t or 0) then return (x.t or 0) < (y.t or 0) end
             return (x.start or x.t or 0) < (y.start or y.t or 0)
@@ -659,6 +679,7 @@ local function apply(s, sp, so, from)
     if role == "follower" then flush() end
     ns.Fire("DATA_CHANGED")
     ns.Fire("SYNC_STATE")
+end
 end
 
 local function stFields(s, key, claim)
@@ -870,6 +891,7 @@ update = function()
     role, roleKey, keeperName = newRole, key, k
     if oldRole == "keeper" and (newRole ~= "keeper" or key ~= oldKey) then
         sendToken, sendFirst, takeover = nil, nil, nil
+        deferred = {}   -- their senders ask the next keeper
     end
     if newRole == "follower" and keptKey and keptKey == key then
         keptKey = nil

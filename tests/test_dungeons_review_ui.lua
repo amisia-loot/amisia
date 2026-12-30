@@ -46,6 +46,7 @@ local D = NS.PageFrame("dungeons")
 assert(NS.DungeonNext().key == "thanes" and D.chosen == "thanes")
 -- the bosses on the left (F-154): one row here, so the thanes and the ruins scroll
 local BL = D.bossView.list
+D.table:RowOf("thanes"):Click()   -- the bosses are filled only while the detail shows
 BL:Fit(1)
 assert(#BL.items > BL.rowCount, "the thanes need the scroll bar: " .. #BL.items)
 

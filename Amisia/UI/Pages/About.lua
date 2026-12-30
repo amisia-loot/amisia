@@ -9,17 +9,6 @@ local refreshAt, refreshPending
 
 local function colored(color, text) return color .. text .. "|r" end
 
-local function tipButton(b)
-    b:SetScript("OnEnter", function(self)
-        if not self.tip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(self:GetText(), 1, 0.82, 0)
-        GameTooltip:AddLine(self.tip, 0.85, 0.85, 0.85, true)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-end
-
 ns.RegisterPanel{ key = "about", label = L["Über und Befehle"], sub = L["Version, Befehle und Selbsttest."], icon = "Interface\\Icons\\INV_Misc_QuestionMark", order = 910, group = "amisia",
     create = function(parent)
         local f = W.Page(parent)
@@ -30,7 +19,7 @@ ns.RegisterPanel{ key = "about", label = L["Über und Befehle"], sub = L["Versio
         f.selfTest = W.Button(f, L["Selbsttest"], 110, function() if ns.ShowSelfTest then ns.ShowSelfTest() end end)
         W.FitChip(f.selfTest, 110)
         f.selfTest.tip = L["Prüft Namen, Sperren, Gildenränge, Atlanten, Vorlagen und Client-Funktionen und zeigt einen Bericht zum Kopieren. Sendet nichts."]
-        tipButton(f.selfTest)
+        W.TipButton(f.selfTest)
         -- F-236: the news of the last versions (UI/WhatsNew.lua), any time (D-167)
         f.news = W.Link(f, L["Neuigkeiten"], function() if ns.ShowWhatsNew then ns.ShowWhatsNew(nil) end end)
         W.FitChip(f.news)

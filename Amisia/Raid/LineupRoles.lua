@@ -191,14 +191,6 @@ local function masterNow(rows)
     return true, nil
 end
 
-local function thresholdNow()
-    local api = _G.C_PartyInfo
-    local get = (type(api) == "table" and api.GetLootThreshold) or _G.GetLootThreshold
-    if type(get) ~= "function" then return nil end
-    local ok, q = pcall(get)
-    return ok and tonumber(ns.Plain(q)) or nil
-end
-
 local function step(block, f, ...)
     if block == "tanks" then tankAt = GetTime() end
     if type(f) ~= "function" then return nil end
@@ -326,7 +318,7 @@ local function mlStep(cfg, rows, names, fresh)
         res.done = true
     end
     if refused.ml then return res end
-    local now = thresholdNow()
+    local now = ns.LootThreshold()
     if now ~= q then
         local ok = setThreshold(q)
         if ok == nil then res.qMissing = true elseif not ok then res.qFailed = true else res.qDone = true end

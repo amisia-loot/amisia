@@ -1528,12 +1528,20 @@ local function progressLines(p)
     return out
 end
 
+-- What prepare worked out for the refresh right after it ([skill] = Status.Progress, false for none); empty after it: bags and reputation change it.
+local progress = {}
+local function progressOf(skill)
+    local p = progress[skill]
+    if p == nil then return Status.Progress(skill) end
+    return p or nil
+end
+
 local function overviewSections()
     local own = {}
     for _, p in ipairs(Pr.Own()) do
         if Pr.Key(p.skill) then
             local skill, known = p.skill, Pr.KnownCount(p.skill)
-            local prog = Status.Progress(skill)
+            local prog = progressOf(skill)
             own[#own + 1] = { icon = profIcon(skill), name = Pr.Name(skill),
                 sub = known and L["Rang %d/%d · %d bekannt"]:format(p.rank, p.max, known) or L["Rang %d/%d"]:format(p.rank, p.max),
                 short = known and L["%d/%d · %d bekannt"]:format(p.rank, p.max, known) or nil,
@@ -1909,7 +1917,6 @@ local function buildOverview(f)
     -- F-262: at most every 30 minutes (Crafters.lua)
     ov.scan = W.Button(ov, L["Gilde abfragen"], nil, function() Cr.AskGuild() end)
     W.FitChip(ov.scan)
-    if ov.scan.SetMotionScriptsWhileDisabled then ov.scan:SetMotionScriptsWhileDisabled(true) end
     W.Tooltip(ov.scan, L["Gilde abfragen"], function()
         local text = L["Fragt alle Gildenmitglieder mit Amisia nach ihren Rezepten; die Antworten kommen in der nächsten Minute. Höchstens alle 30 Minuten. Wer Amisia nicht hat, bleibt unsichtbar: kein Addon kann fremde Berufe lesen."]
         local left, queued = Cr.ScanWait()
@@ -2198,7 +2205,7 @@ local function fillHead(f, v, m, n, mats)
         local known = Pr.KnownCount(v)
         local skill = rank and L["Dein Skill: %d/%d"]:format(rank, max or 0) or L["Nicht erlernt"]
         local recipes = known and L["%d Rezepte, %d bekannt"]:format(all, known) or recipesText(all)
-        local prog = rank and m == RECIPES and Status.Progress(v)
+        local prog = rank and m == RECIPES and progressOf(v)
         if prog and prog.ready > 0 then recipes = recipes .. ", " .. L["%d jetzt lernbar"]:format(prog.ready) end
         if prog and prog.find + prog.source > 0 then recipes = recipes .. ", " .. L["%d zu finden"]:format(prog.find + prog.source) end
         if m == MAT then
@@ -2942,10 +2949,11 @@ end
 -- Recipes of every profession and who knows them, parsed in slices before the overview counts them (D-247); the plan of a route alike.
 local function prepare()
     local v = view()
+    progress = {}
     if routeShown(v) then Route.Get(v, state().routeVendor and true or false) end
-    if type(v) == "number" and Pr.Rank(v) then Status.Progress(v) end
+    if type(v) == "number" and Pr.Rank(v) then progress[v] = Status.Progress(v) or false end
     if v ~= OVERVIEW then return end
-    for _, p in ipairs(Pr.Own()) do Status.Progress(p.skill) end
+    for _, p in ipairs(Pr.Own()) do progress[p.skill] = Status.Progress(p.skill) or false end
     for _, skill in ipairs(Pr.Skills()) do
         Pr.Recipes(skill)
         ns.Pause()
@@ -2988,7 +2996,7 @@ local function refresh(f)
         fillTabs(f, v, nil, false)
         f.shownView = v
         refreshCooldowns(f)
-        f.hint:SetText(L["Abklingzeiten ab 20 Stunden. Amisia liest sie beim Einloggen, beim Öffnen des Berufsfensters und nach dem Herstellen. Klick auf ein Gildenmitglied: Flüstern oder Einladen."])
+        f.hint:SetText(L["Abklingzeiten ab einer Stunde, die der Gilde ab 20 Stunden. Amisia liest sie beim Einloggen, beim Öffnen des Berufsfensters und nach dem Herstellen. Klick auf ein Gildenmitglied: Flüstern oder Einladen."])
         dataLine(f)
         return
     end
@@ -3511,7 +3519,11 @@ if type(ChatEdit_InsertLink) == "function" then
 end
 
 ns.RegisterPanel{ key = "professions", label = L["Berufe"], sub = L["Rezepte, der Weg zum nächsten Skill und die Hersteller der Gilde."], icon = ICON, order = 57, group = "prof",
-    available = function() return Pr.Available() end, create = create, refresh = refresh, prepare = prepare,
+    available = function() return Pr.Available() end, create = create, prepare = prepare,
+    refresh = function(f)
+        refresh(f)
+        progress = {}
+    end,
     jumps = function() return marks() end, jump = function(_, key) openView(key) end }
 
 -- Opens the page; what: a profession (German name or key, a prefix is enough), "übersicht", "lager" or "gunst"; order { sender, id }: the guild order to mark (F-381).

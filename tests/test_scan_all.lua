@@ -234,10 +234,11 @@ lists("1.60.1.70100")
 AmisiaDB.scan.gear, AmisiaDB.scan.quests.stamp, AmisiaDB.scan.npcs.stamp = nil, nil, nil
 assert(not SA.NewBuild(), "never finished: nothing new to say")
 
--- scans finished before the stamps came count as this build's (adopted at login)
+-- quest scans finished before the stamps came count as this build's (adopted at login); the gear scan does not, scan.done
+-- stands after any item run
 AmisiaDB.scan.done, AmisiaDB.scan.quests.done = time(), time()
 SA.Adopt()
-assert(AmisiaDB.scan.gear == SB.Stamp() and AmisiaDB.scan.quests.stamp == SB.Stamp())
+assert(AmisiaDB.scan.gear == nil and AmisiaDB.scan.quests.stamp == SB.Stamp())
 lists("1.60.1.70205")
 
 ---------------------------------------------------------------------------

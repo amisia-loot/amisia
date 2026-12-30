@@ -95,7 +95,7 @@ assert(got == "Tipp" and commits == 2, "leaving commits")
 le:SetFocus(); le:SetText("Quatsch"); le.scripts.OnEscapePressed(le)
 assert(le:GetText() == "Tipp" and commits == 2 and not le:HasFocus(), "Escape restores without a commit")
 le:SetText("Von aussen"); le:SetFocus(); le:ClearFocus()
-assert(got == "Von aussen" and commits == 3)
+assert(got == "Tipp" and commits == 2, "left untouched: nothing to commit")
 
 -- picker: a list with a filter, an optional free-text entry at the end
 local picked, free

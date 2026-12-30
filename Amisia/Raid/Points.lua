@@ -45,9 +45,7 @@ local function cleanName(raw)
 end
 ns.PointsCleanName = cleanName
 
-local function int(v, lo, hi)
-    return type(v) == "number" and v == math.floor(v) and v >= lo and v <= hi
-end
+local int = ns.Int
 
 local function fire() ns.Fire("POINTS") end
 local noteRunningRaid

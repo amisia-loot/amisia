@@ -962,16 +962,27 @@ function A.CopyGroup(id)
         return n
     end)
 end
--- An aura or a group one step up (-1) or down (1) among its neighbours.
+-- Whether a group stands among the loaded ones in the page's list: one of its auras is loaded, or it is empty and on.
+function A.GroupLoaded(g)
+    local members = A.Members(g.id)
+    for _, a in ipairs(members) do if A.Loaded(a) then return true end end
+    return #members == 0 and not g.off
+end
+-- An aura or a group one step up (-1) or down (1) among its neighbours: those the page shows beside it (auras outside groups and the groups
+-- stand apart by being loaded or not). The ones in between keep their order.
 function A.Shift(id, step, group)
     local list = group and A.Groups() or A.List()
     local me, i
     if group then me, i = A.Group(id) else me, i = A.Get(id) end
     if not me then return false end
+    local function beside(x)
+        if group then return A.GroupLoaded(x) == A.GroupLoaded(me) end
+        return x.group == me.group and (me.group ~= nil or A.Loaded(x) == A.Loaded(me))
+    end
     local k = i + step
-    while list[k] and not group and list[k].group ~= me.group do k = k + step end
+    while list[k] and not beside(list[k]) do k = k + step end
     if not list[k] then return false end
-    list[i], list[k] = list[k], list[i]
+    table.insert(list, k, table.remove(list, i))
     changed(id)
     return true
 end

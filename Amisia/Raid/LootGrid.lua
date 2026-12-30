@@ -95,13 +95,17 @@ function LG.Build(opts)
     local res = { chars = {}, raids = 0, items = 0, zones = {}, classes = {}, slots = {} }
     for _, k in ipairs(LG.SLOTS) do res.slots[k] = { items = 0, chars = 0 } end
     local all, known, zones, seen, counted = {}, {}, {}, {}, {}
+    local byFirst = {}   -- [lower first name] = its characters: ns.SameName never joins two others
     local function charOf(raw)
         if type(raw) ~= "string" or raw == "" or raw == "-" then return nil end
         if known[raw] ~= nil then return known[raw] or nil end
         local name = ns.FullName(raw)
         local c
         if name and not NOBODY[name:lower()] then
-            for _, o in ipairs(all) do
+            local first = name:match("^%S+"):lower()
+            local list = byFirst[first] or {}
+            byFirst[first] = list
+            for _, o in ipairs(list) do
                 if ns.SameName(o.name, name) then
                     if #name > #o.name then o.name = name end
                     c = o
@@ -110,7 +114,7 @@ function LG.Build(opts)
             end
             if not c then
                 c = { name = name, raids = 0, items = {}, by = {}, n = 0 }
-                all[#all + 1] = c
+                all[#all + 1], list[#list + 1] = c, c
             end
         end
         known[raw] = c or false

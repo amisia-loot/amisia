@@ -14,6 +14,7 @@ local function className(c)
     local names = ns.Gear and ns.Gear.CLASS_NAMES
     return c and names and names[c] or c
 end
+I.ClassName = className
 
 local colored = ns.ClassColored
 

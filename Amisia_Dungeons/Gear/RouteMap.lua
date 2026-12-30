@@ -84,7 +84,6 @@ local function stopMenu(pin)
     end, tip = L["Sagt Zone und Koordinaten im Gruppenchat; Amisia in der Gruppe kann den Punkt als Ziel nehmen."] }
     W.Menu(pin, entries)
 end
-RM.StopMenu = stopMenu
 
 local function pinTooltip(pin)
     local r = R.Shown()
@@ -204,7 +203,6 @@ local function cursorAt()
     if x < 0 or x > 1 or y < 0 or y > 1 then return nil end
     return x, y
 end
-RM.CursorAt = cursorAt
 
 local function stopNear(x, y)
     if not x or not seen.w or not seen.scale or seen.scale <= 0 then return nil end
@@ -327,7 +325,6 @@ local function loadEntries()
     if #out == 0 then out[1] = { L["Keine gespeicherten Routen."] } end
     return out
 end
-RM.LoadEntries = loadEntries
 
 local function say(ok, why) if not ok and why then ns.msg(why) end end
 
@@ -350,10 +347,20 @@ local function moreEntries()
     if #out == 0 then out[1] = { L["Erst Stopps setzen."] } end
     return out
 end
-RM.MoreEntries = moreEntries
+
+-- The place of the stop being named (bar.labelStop) in the route, nil without one: by the stop, not by its number, which
+-- changes when others are moved or deleted meanwhile.
+local function labelIndex()
+    local cur = R.Current()
+    for i, s in ipairs(bar.labelStop and cur and cur.stops or {}) do
+        if s == bar.labelStop then return i end
+    end
+    return nil
+end
 
 local function infoText()
-    if bar.labelFor then return L["Name für Stopp %d, Enter:"]:format(bar.labelFor) end
+    local i = labelIndex()
+    if i then return L["Name für Stopp %d, Enter:"]:format(i) end
     local n = #R.Offers() + #R.PointOffers()
     local offerText = n > 0 and (n == 1 and L["1 Angebot"] or L["%d Angebote"]:format(n)) or nil
     local cur = R.Current()
@@ -393,16 +400,18 @@ local function refreshBar()
     bar.clear:SetEnabled(cur ~= nil and (#cur.stops > 0 or #cur.lines > 0))
     bar.share:SetEnabled(cur ~= nil and (#cur.stops > 0 or #cur.lines > 0))
     bar.save:SetEnabled(cur ~= nil and (#cur.stops > 0 or #cur.lines > 0))
-    if not bar.name:HasFocus() and not bar.labelFor then bar.name:SetText(cur and cur.name or "") end
+    local gone = bar.labelStop and not labelIndex()
+    if gone then bar.labelStop = nil end
+    if gone or not bar.name:HasFocus() and not bar.labelStop then bar.name:SetText(cur and cur.name or "") end
     layoutBar()
 end
 RM.RefreshBar = refreshBar
 
 local function commitName(text)
-    local i = bar.labelFor
-    if i then
-        bar.labelFor = nil
-        R.SetLabel(i, text)
+    if bar.labelStop then
+        local i = labelIndex()
+        bar.labelStop = nil
+        if i then R.SetLabel(i, text) end
         refreshBar()
         return
     end
@@ -413,7 +422,8 @@ function RM.LabelStop(i)
     local cur = R.Current()
     local s = cur and cur.stops[i]
     if not (bar and s) then return end
-    bar.labelFor = i
+    bar.name:ClearFocus()   -- a route's name still being typed is no label
+    bar.labelStop = s
     bar.name:SetText(s.l or "")
     layoutBar()
     bar.name:SetFocus()
@@ -444,13 +454,24 @@ local function makeBar()
     -- Escape while a stop is named ends the naming: else the field kept the label and "Speichern" or the
     -- next Enter took it as the route's name
     bar.name:HookScript("OnEscapePressed", function()
-        if bar.labelFor then
-            bar.labelFor = nil
+        bar.labelStop = nil
+        refreshBar()
+    end)
+    -- the same when the field is left with the label unchanged (no commit comes)
+    bar.name:HookScript("OnEditFocusLost", function(self)
+        if bar.labelStop and not self.committing then
+            bar.labelStop = nil
             refreshBar()
         end
     end)
     bar.save = W.Link(bar, L["Speichern"], function()
-        local ok, why = R.Save(bar.name:GetText())
+        local name = bar.name:GetText()
+        if bar.labelStop then       -- the box holds a stop's label: that is taken first, the route keeps its name
+            bar.name:ClearFocus()
+            if bar.labelStop then commitName(name) end
+            name = nil
+        end
+        local ok, why = R.Save(name)
         if ok then ns.msg(L["Route \"%s\" gespeichert."]:format(why)) else say(ok, why) end
     end)
     bar.load = W.Link(bar, L["Laden##Route"], function(self) W.Menu(self, loadEntries(), { width = P.MENU_W }) end)

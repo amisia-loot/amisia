@@ -287,6 +287,4 @@ assert(mark == "FEHLER" and has(value, "keine Zahl vom Client"), tostring(value)
 C_Item.GetItemCount = keepCount
 R = ST.Run()
 assert(has(R.text, "Anzahl in den Taschen: "), "the line in the report")
--- F-254: the line of the dungeon copy (with the dungeon module)
-assert(has(R.text, "Dungeon-Kopie (zoneUID): nicht in einem 5er-Dungeon; noch keine Kreatur gelesen; 0 neue Kopien seit dem Login"), "the copy line")
 STUB.bags, STUB.bagInfo, STUB.worn = {}, {}, {}

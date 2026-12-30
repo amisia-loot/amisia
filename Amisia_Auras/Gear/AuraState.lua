@@ -346,7 +346,7 @@ function V.Shows(a) return (KINDS[a.kind].shows(a)) end
 function V.Draw(r) KINDS[r.a.kind].draw(r) end
 -- The display's own swipe ran out.
 function V.Done(a) if a.kind == "gcd" then gcd = nil end end
-V.Step, V.There = step, there
+V.Step = step
 
 -- The conditions of any aura
 local function form()

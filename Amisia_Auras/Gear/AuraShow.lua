@@ -430,7 +430,23 @@ local function cooldownLook(r, d)
     return d
 end
 
+-- Nothing runs any more: a frame used before keeps the swipe and bar of the aura it showed. Clearing may count as an end for the client: nothing
+-- is said of it (r.clearing, until the next frame).
+local function stopTime(r)
+    if r.ran then
+        r.ran, r.clearing = nil, true
+        r.art.swipe:Clear()
+        C_Timer.After(0, function() r.clearing = nil end)
+    end
+    r.art.bar:SetMinMaxValues(0, 1)
+    r.art.bar:SetValue(0)
+    if r.binding then
+        r.binding:SetEnabled(false)
+        r.art.time:SetText("")
+    end
+end
 local function runTime(r, d)
+    r.ran = true
     r.art.swipe:SetCooldownFromDurationObject(d, true)
     if R.Shape(r.a) == "bar" then
         r.art.bar:SetTimerDuration(d, Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate or 0, direction(r.a))
@@ -501,7 +517,7 @@ local function castLook(r, c)
     -- whether it is oneself stays secret: it goes into the alpha unread
     if on then r.body:SetAlphaFromBoolean(_G.PlayerIsSpellTarget(c.unit), alphaOf(a), 0) else r.body:SetAlpha(alphaOf(a)) end
     local d = ns.BossCast.Duration(c)
-    if d then runTime(r, d) end
+    if d then runTime(r, d) else stopTime(r) end
 end
 
 local function showOwn(r, a)
@@ -528,6 +544,7 @@ local function showOwn(r, a)
             r.real = nil
         end
         r.art.swipe:SetScript("OnCooldownDone", function()
+            if r.clearing then return end
             if r.a.kind ~= "cast" then return C_Timer.After(0, r.done) end
             local c = r.cast
             C_Timer.After(0, function() ns.BossCast.Expire(c) end)
@@ -541,6 +558,8 @@ local function showOwn(r, a)
         r.binding:SetEnabled(false)   -- until a time runs
         r.art.time:SetText("")
     end
+    -- a cooldown or an item sets its own time right after
+    if not isTimed(a) then stopTime(r) end
     r.cast = a.kind == "cd" and A.CastSpell(a) or nil
     r.art.icon:SetTexture(a.pic or r.cast and A.IconOf(r.cast) or A.Icon(a))
     local n = a.kind == "item" and A.ItemCount(a.item) or nil
@@ -999,7 +1018,9 @@ local function needs()
     end
 end
 
+local dead = {}   -- [unit] = whether it was at its last health event
 local function unitChanged(unit, same)
+    if not same then dead[unit] = nil end
     for _, g in pairs(groups) do
         if g.unit == unit then
             g.holder:SetShown(shows(g))
@@ -1017,7 +1038,7 @@ local function unitChanged(unit, same)
 end
 
 -- A burst of cooldown events is one look, on the next frame.
-local cdSoon, dead = false, {}
+local cdSoon = false
 local function lookCooldowns()
     cdSoon = false
     cooldowns(cooldown)
@@ -1326,7 +1347,8 @@ ns.Listen("AURAS_BOOK", function()
     for _, a in ipairs(A.List()) do any = any or a.needs ~= nil end
     for _, r in pairs(regions) do
         if r.a.kind == "cd" then r.stale = r.cast ~= A.CastSpell(r.a) or nil elseif r.sort == "aura" or r.sort == "list" and r.a.more then r.stale = not sameSet(r.spells, (A.Spells(r.a))) or nil end
-        any = any or r.stale
+        -- the range of a spell's state is watched by the number the book gives
+        any = any or r.stale or r.a.kind == "spell"
     end
     if any then S.Apply() end
 end)

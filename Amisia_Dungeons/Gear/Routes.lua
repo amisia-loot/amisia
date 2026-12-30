@@ -21,8 +21,7 @@ local PENDING_TTL, MAX_PENDING = 150, 6
 local CHUNK, MAX_PARTS, MAX_BODY = 220, 24, 6000
 local ARRIVE, NEAR = 15, 40   -- yards: arrived at a stop; near enough when the target went by itself
 local TICK = 0.5
-R.MAX_STOPS, R.MAX_LINES, R.MAX_POINTS, R.MAX_ROUTES = MAX_STOPS, MAX_LINES, MAX_POINTS, MAX_ROUTES
-R.NAME_MAX, R.LABEL_MAX, R.SHARE_GAP, R.OFFER_TTL, R.MAX_OFFERS = NAME_MAX, LABEL_MAX, SHARE_GAP, OFFER_TTL, MAX_OFFERS
+R.NAME_MAX = NAME_MAX
 
 local function changed(what) ns.Fire("ROUTES", what) end
 
@@ -225,7 +224,7 @@ local function editable(map)
         if not isEmpty(cur) then
             return nil, L["Diese Route gehört zur Karte %s. Erst \"Leeren\" oder dorthin wechseln."]:format(zone(cur.map))
         end
-        cur.map = map
+        cur.map, cur.from = map, nil
     end
     return cur
 end

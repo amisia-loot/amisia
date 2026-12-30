@@ -228,7 +228,7 @@ _G.C_Traits = { GetNodeInfo = function(config, id)
     if config == 7 then return { ranksPurchased = priestTree[id] == 3 and 1 or 0 } end
     if config == -1 then return { ranksPurchased = inspectRanks[lockTree[id]] or 0 } end
 end }
-assert(D.LearnOwnSpec(true) and D.SpecOf("Vuloo") == 3, "the own tree from the live talents")
+assert(D.LearnOwnSpec(true) and AmisiaDB.duels.spec["Vuloo"] == 3, "the own tree from the live talents")
 assert(D.All()[1].ls == nil and D.Dominant({ 0, 5, 5 }) == 2 and D.Dominant({ 0, 0, 0 }) == nil, "dominant")
 
 local inspects, cleared = {}, 0
@@ -251,15 +251,15 @@ assert(#inspects == 1 and inspects[1] == "target", "after combat the duellist in
 NotifyInspect("mouseover")
 inspectRanks[2] = 2
 STUB.fire("INSPECT_READY", "Player-1-77")
-assert(D.SpecOf("Tuoppi Foreverpvp") == nil and cleared == 0, "a foreign request in between: the answer is not Amisia's")
+assert(AmisiaDB.duels.spec["Tuoppi Foreverpvp"] == nil and cleared == 0, "a foreign request in between: the answer is not Amisia's")
 -- tried again after INSPECT_RETRY, then the answer counts
 STUB.tick(121)
 STUB.fire("PLAYER_TARGET_CHANGED"); STUB.tick(1)
 assert(#inspects == 3 and inspects[3] == "target", #inspects)
 STUB.fire("INSPECT_READY", "Player-1-99")
-assert(D.SpecOf("Tuoppi Foreverpvp") == nil, "another character's answer")
+assert(AmisiaDB.duels.spec["Tuoppi Foreverpvp"] == nil, "another character's answer")
 STUB.fire("INSPECT_READY", "Player-1-77")
-assert(D.SpecOf("Tuoppi Foreverpvp") == 2 and cleared == 1, "the tree with the most points, the inspect cleared")
+assert(AmisiaDB.duels.spec["Tuoppi Foreverpvp"] == 2 and cleared == 1, "the tree with the most points, the inspect cleared")
 assert(D.All()[1].ws == 2, "the rows carry the tree")
 -- once a session
 STUB.tick(200)

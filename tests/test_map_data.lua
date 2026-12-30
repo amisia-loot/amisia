@@ -95,7 +95,6 @@ assert(#pts == 2, "two good points: " .. #pts)
 assert(pts[1].map == 1453 and near(pts[1].x, 0.5097) and near(pts[1].y, 0.417) and pts[2].map == 1454 and pts[2].x == 1 and pts[2].y == 0)
 assert(NS.MapPoints("V:A") == pts, "parsed once and kept")
 assert(#NS.MapPoints("V:B") == 0 and #NS.MapPoints("Q:1") == 0)
-assert(Map.UnknownMaps()[99999], "the unknown map is noted for the session")
 
 ---------------------------------------------------------------------------
 -- the places of an item: the page's filters, the faction, the wish fallback

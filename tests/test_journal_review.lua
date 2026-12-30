@@ -96,7 +96,7 @@ STUB.instance = { name = "Hall of Thanes", type = "party", id = 3065 }
 STUB.fire("PLAYER_ENTERING_WORLD")
 local floors = R.Floors(3065)
 assert(floors and floors[1] == 8001 and floors[2] == 8002, "the top floor first: " .. table.concat(floors or {}, ","))
-assert(#NS.JournalParts.Floors("thanes") == 2, "the map part takes the learned floors")
+assert(#NS.DungeonMapView.Floors("thanes") == 2, "the map part takes the learned floors")
 AmisiaDB.floors[3065] = { 8001, "x" }
 AmisiaDB.floors.bad = { 1 }
 R.Migrate(AmisiaDB)

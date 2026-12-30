@@ -436,7 +436,6 @@ refresh = function()
     end
     F.zero:SetShown(set ~= nil and OW.AllZero(set))
 end
-ns.WeightsRefresh = function() refresh() end
 
 local function build()
     F = W.Window("AmisiaWeightsFrame", WT.W, WT.H, { title = L["Gewichte"],
@@ -457,6 +456,12 @@ local function build()
     W.Tooltip(F.setLink, L["Satz"], L["Deine Sätze dieser Spezialisierung; ein Klick wählt einen. Die Gewichtung \"Eigene\" rechnet mit dem gewählten."])
     F.nameBox = W.LineEdit(F, WT.NAME_W, commitName)
     F.nameBox:SetMaxLetters(OW.MAX_NAME * 2)
+    -- left with the name unchanged: the naming ends too (no commit comes)
+    F.nameBox:HookScript("OnEditFocusLost", function(self)
+        if self.committing or not renaming then return end
+        renaming = false
+        refresh()
+    end)
     F.nameBox:Hide()
     F.newLink = W.Link(F, L["Neu"], newSet)
     W.Tooltip(F.newLink, L["Neu"], L["Ein leerer Satz; danach den Namen eintippen."])

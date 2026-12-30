@@ -844,7 +844,6 @@ end))
 function ns.CollectSyncStats()
     local out = {}
     for k, v in pairs(stats) do out[k] = v end
-    out.crHour = hourCount()
     return out
 end
 

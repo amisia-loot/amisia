@@ -75,6 +75,9 @@ assert(qw({ sender = V, chan = "GUILD" }) == 1, "2 s after the change")
 assert(lastQW(V):match("^1QW\t1\t2:W:%d+$"), lastQW(V))
 BUS.tick(3)
 assert(rows(V)[1].right == "0:06|cff8f86a3 / 5:30|r", "counts every second: " .. tostring(rows(V)[1].right))
+-- the interface hidden around it (Alt+Z, a cinematic) runs OnHide of the shown window: not closed by the player
+C(V, "AmisiaGuildQueue:GetScript('OnHide')(AmisiaGuildQueue); NS.GuildQueue.Tick()")
+assert(C(V, "NS.GuildQueue.Shown()") == true, "still there after the interface was hidden")
 for _, name in ipairs({ K, Li, A }) do
     local m = C(name, "NS.GuildQueue.Get('" .. V .. "')")
     assert(m and m.entries[2] and m.entries[2].s == "W", name .. " has Vulo waiting")

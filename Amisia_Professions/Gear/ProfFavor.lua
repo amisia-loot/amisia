@@ -53,7 +53,6 @@ local function point(s)
     if not m then return nil end
     return { map = num(m), x = num(x) / 10000, y = num(y) / 10000 }
 end
-PF.Point = point
 
 local function questDone(q)
     local Ql = _G.C_QuestLog
@@ -69,16 +68,8 @@ local function onQuest(q)
     if type(_G.GetQuestLogIndexByID) == "function" then return (tonumber(ns.Plain(call(_G.GetQuestLogIndexByID, q))) or 0) > 0 end
     return false
 end
-PF.OnQuest = onQuest
 
-function PF.Known(spell)
-    if not spell or spell == 0 then return nil end
-    if type(_G.IsPlayerSpell) == "function" then return ns.Plain(call(_G.IsPlayerSpell, spell)) == true end
-    local book = _G.C_SpellBook
-    if type(book) == "table" and type(book.IsSpellKnown) == "function" then return ns.Plain(call(book.IsSpellKnown, spell)) == true end
-    if type(_G.IsSpellKnown) == "function" then return ns.Plain(call(_G.IsSpellKnown, spell)) == true end
-    return nil
-end
+PF.Known = ns.Prof.SpellKnown
 
 -- Crates
 -- The turn-in NPC of the own faction (both sides without one: the Alliance's first) as Prof.Npc gives it.
@@ -432,7 +423,6 @@ local function repGain(text)
     end
     return nil
 end
-PF.RepGain = repGain
 
 local function clock() return type(GetTime) == "function" and GetTime() or 0 end
 local turned      -- { writ, at } the writ quest turned in last, while its gain is awaited
@@ -515,7 +505,6 @@ local function itemLine(item, n, have)
     local c = have >= n and GREEN or RED
     return ("%dx %s %s(%d)|r"):format(n, name, c, have)
 end
-PF.ItemLine = itemLine
 
 local function npcText(npc)
     if not npc then return nil end

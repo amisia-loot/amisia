@@ -359,11 +359,39 @@ ns.OnEvent("ZONE_CHANGED_INDOORS", zoneSoon)
 ns.OnEvent("ZONE_CHANGED", zoneSoon)
 ns.OnEvent("PLAYER_ENTERING_WORLD", zoneSoon)
 
-local repPending = false
+-- The own standings with every faction an item asks for: a kill's reputation changes a result only with a new standing. nil while the
+-- gear data is not built (it is not built for this).
+local facsOf, facs
+local function standings()
+    local d = ns.DataLoaded("GEAR") and ns.Data("GEAR")
+    if not d then return nil end
+    if facsOf ~= d then
+        facsOf, facs = d, {}
+        local seen = {}
+        for id in pairs(type(d.RP) == "table" and d.RP or {}) do
+            local fac = Gear.ItemRep(id)
+            if fac and not seen[fac] then
+                seen[fac] = true
+                facs[#facs + 1] = fac
+            end
+        end
+    end
+    local out = {}
+    for i, fac in ipairs(facs) do out[i] = tostring((PS.Standing(fac))) end
+    return table.concat(out, ",")
+end
+
+local repPending, repWas = false, nil
 ns.OnEvent("UPDATE_FACTION", function()
     if repPending or not PS.On("now") then return end
     repPending = true
-    local function go() repPending = false; changed() end
+    local function go()
+        repPending = false
+        local now = standings()
+        if now and now == repWas then return end
+        repWas = now
+        changed()
+    end
     if C_Timer and C_Timer.After then C_Timer.After(1, go) else go() end
 end)
 

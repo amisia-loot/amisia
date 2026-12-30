@@ -5,6 +5,86 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(dungeons): a dungeon run stays one run, with a true best time (F-254)
+
+    Since 2.121 Amisia took a number in the game's creature ids for the copy of the dungeon, but on Forever that number changes at nearly every boss. So the ticks of killed bosses vanished, one run became up to eleven, and a piece with only the last boss became the "best time" (Deadmines in 19 seconds). Now a new run only begins when a boss dies a second time after you entered again. A run in which only the last boss was killed is no best time any more, and the wrong best times are cleaned once from the runs still in the history. Upper and Lower Blackrock Spire and Stratholme end with Drakkisath, Wyrmthalak and Baron Rivendare; summoned bosses count as bonus bosses. Gold, loot, reputation and XP of the last boss now count too.
+
+- fix(dungeons): the dungeon bar keeps its actions, the pages open faster (F-168)
+
+    Long lists of the bar always show "Next stop" and "Stop following", and "... more" opens the page. The run window you closed with "Time" stays closed for that run. The pages Dungeons and Raids no longer fill cards and rows nobody sees, which also hitched while typing a note.
+
+- fix(gear): with two weapons a one-hander also counts for the off hand (F-115)
+
+    Tooltip, bag arrow, drop notice and roll window only compared a one-hander with the main hand and said "no upgrade" where the planner said the opposite. Now both hands are compared, except with a shield, a held item or a two-hander. Hit up to the cap is counted right for rings, trinkets and two-handers, your own weapon pick no longer shows up in both hands, and the green dot of the gear table respects rings worn the other way round.
+
+- fix(gear): drop notices react to loot announcements and raid warnings again
+
+    The game writes item links with a named colour now, which Amisia did not read there. The same broke the priority in /amisia wish and the quality colour of worn items on the gear page. Marking wishes, reopening the gear table, reputation gains and the first tooltip after a change no longer make the game stutter.
+
+- fix(professions): the shopping tour never buys too much and leaves bait offers alone (F-411)
+
+    A Shift-click at the open auction house no longer offers to buy again what is already in the mail, in the bank or with an alt, and the vendor no longer sells you the pieces your alts are to send. When less than half of what you need is on offer, a far too dear offer is now left alone as well. A material back on offer at the same price on the same day no longer counts as sold out, and letters from a mailbox closed and quickly opened again are counted.
+
+- fix(raid): group loot is recorded once, and nobody loses an award (F-342)
+
+    One drop could be written down twice with two awards, and handing out a second copy could remove another raider's own win, at some clients only after the next login. Two copies given out quickly now leave from two loot slots, so the book names the right winners. The list of items still to roll drops an item as soon as it is awarded.
+
+- fix(raid): players outside no longer join the raid when it ends
+
+    When the recorder left the instance, group members standing where he came out were added as late raiders, which changed attendance and points. A boss entered by hand and deleted again now also goes at the other officers, and a change held during a change of the leading officer is no longer applied hours later. The loot table opens and searches faster.
+
+- fix(raid): the award dialog, the roll window and the guild queue survive Alt+Z
+
+    Hiding the interface or a cinematic emptied the award dialog, ended a running roll round in the window and closed the guild queue window for good.
+
+- fix(softres): the SR round keeps old lists, starts views at the top and stays quick (F-309)
+
+    With two raids in one evening the first raid's list goes to "Old raids" instead of being lost. Another boss, view or search shows its top, so the best upgrades are always in sight. A corrected name reaches the raid at once, taking over a round says when it replaces your own loaded list, and new reservations keep coming when a raider goes offline while he is being sent the list. In a 40-player raid the window redraws more than ten times as fast.
+
+- fix(calendar): two guild events on one evening are kept apart
+
+    The sign-up window and the raid calendar always took the first event of the evening, so signing up could go to the wrong one.
+
+- fix(lineup): names being typed, bench notes and similar names
+
+    A name typed for an unknown sign-up is no longer wiped by a refresh or remembered half typed. Entering the bench automatically happens once per recording and keeps a raider's own note. Matching again never makes two rows of one character, a guest whose name is one letter off a member stays a guest, names ending in "ô" are read whole, and clearing a list acts on the night you were asked about. Roster changes cost about half after invites.
+
+- fix(sync): exchanges no longer stall
+
+    Data exchange could stay paused after a boss fight, and an officer who sent a lot in one minute was ignored by everybody for the next. A new raid ID with last week's progress is reported again after a reset while you stay online. A bank pledge you ticked off stays away after the next login. Guild members with nothing new answer the drop exchange at once instead of letting the others wait for minutes.
+
+- fix(map): the light over the map pin respects your choice (F-206)
+
+    After every fight it took the tracking back, even when you had stopped it or followed a quest. It no longer stands on another target's marker, and setting the same target again in a fight keeps its pin.
+
+- fix(routes): saving a route keeps its name, a ship ride ends at a dungeon's door (F-167)
+
+    Saving while naming a stop stored the route under the stop's name, and saving an emptied route on another map could remove a route there. Entering a dungeon or battleground ends the ride, so no wrong arrival window shows afterwards.
+
+- fix(auras): reused icons start clean (F-393)
+
+    A new icon could show the running time or bar of one you had removed. "Up" and "Down" now always move an entry visibly, "missing" goes away when the target dies in one hit, and "out of range" works right after the login. A cancelled auction is no longer counted twice in the character search.
+
+- fix(talents): an exported build no longer comes back over your new points
+
+    Leaving the box with the build code wrote the old build back. The same kept a setting from being reset while its field had the focus. Pages clicked through quickly right after the login no longer stay empty, greyed-out links say why again, and the page Versions names all modules.
+
+- fix(professions): guild crafters stay complete
+
+    Recipes a newer client sent were lost for good at an older one, and a crafter dropped once was never asked again. Holders of bound reagents show as away, scroll names change to your language when the game knows them.
+
+- fix(quests): no quest item counts as surely unneeded with the page Quests switched off (F-173)
+
+    Without the quest data nobody can tell a repeatable quest, whose item you may need again.
+
+- fix(collect): player names never end up as an item's source
+
+    Opening a chest or ore while a player was your target noted that player as the source. The old notes are gone from the data. A /reload during the NPC scan no longer skips NPCs, and very large vendors are kept.
+
+- refactor(addon): unused and doubled code removed
+
+    The whole addon was read once more, file by file. About a hundred unused functions and values are gone, helpers that existed two to six times exist once, and every repaired fault has a test that keeps it repaired.
+
 - fix(raid): attendance counts lockouts, and random runs stay out of the guild's raids (F-421)
 
     When one group finished its raid on a second evening, everybody else lost attendance for a raid they could not join. Now every group and evening of an instance in one lockout week is one raid for attendance, streak and items per raid. Bosses of the other groups' older raids count too, read from their awards. A raid is only handed to the officers, shown and counted when at least 5 of its players are in the guild, so a raider's random run no longer turns up. "Unknown" is no longer listed as a player, and a boss two clients name in different languages counts once.
@@ -36,6 +116,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 - feat(professions): Shift-click a material in the levelling window to search and buy it at the auction house (F-418)
 
     With the auction house open, Shift-click a missing material in the levelling window: it appears in the game's own list and Amisia reads what the missing amount costs, shown under the material. The next Shift-click buys exactly that amount at that price; if it got dearer meanwhile, nothing is bought. The row's tooltip says so, a plain click still opens "Woher?". It works with a shopping tour and without one.
+
+- data(data): add the save file of 2026-12-30 11:50
+
+    Five more kills for the drop chances and small corrections to 52 quests, and the newest AllTheThings data.
 
 - data(data): add the save file of 2026-12-29 22:45
 

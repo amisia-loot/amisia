@@ -529,11 +529,8 @@ local function fillLine(row, x)
 end
 
 -- The grid: rows of item icons, { head = text } between the places
-local function gridColumns()
-    return math.max(1, math.floor(((T.PAGE_W_NOW or T.PAGE_W) - T.SCROLL_ROOM - S.GRID_X + S.GRID_GAP) / (S.GRID + S.GRID_GAP)))
-end
 local function gridRows(r)
-    local out, n = {}, gridColumns()
+    local out, n = {}, C.GridColumns()
     for _, p in ipairs({ { "bags", L["Taschen##Filter"] }, { "bank", L["Bank##Filter"] } }) do
         local list, unnamed = ns.CharItems.PlaceItems(r.e, p[1])
         if unnamed > 0 then missing = true end   -- sorted again once their quality is known
@@ -569,13 +566,6 @@ local function setItem(b, item)
     local c = T.QUALITY_RGB[info and info.q or 1] or T.QUALITY_RGB[1]
     W.SetBorderColor(b.edges, c[1], c[2], c[3], 1)
     b:Show()
-end
-local function buildGrid(row)
-    row.head = W.Text(row, T.FONT.head, S.LINE_W)
-    row.head:SetPoint("BOTTOMLEFT", S.GRID_X, S.GRID_GAP)
-    row.buttons = {}
-    row.hover:SetAlpha(0)
-    row.bg:Hide()
 end
 local function fillGrid(row, line)
     row.head:SetText(line.head or "")
@@ -697,7 +687,7 @@ local function buildDetail(f)
     end)
     d:Place(1, { d.back, d.icon, d.name }, { d.more })
     d.info = buildInfo(d)
-    d.grid = d:List(S.GRID_ROWS, S.GRID + S.GRID_GAP, buildGrid, fillGrid, { fill = true })
+    d.grid = d:List(S.GRID_ROWS, S.GRID + S.GRID_GAP, C.BuildGridRow, fillGrid, { fill = true })
     d.lines = d:List(S.LINE_ROWS, S.LINE_H, buildLine, fillLine, { fill = true })
     d.empty = d:Empty()
     W.FollowWidth(d, function() if d:IsVisible() and state().tab == "items" then ns.RefreshSoon() end end)

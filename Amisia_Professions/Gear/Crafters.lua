@@ -6,7 +6,7 @@
 -- F-240 (D-174): a client that heard no sender today asks once (PH) 60 to 120 s after login; answerers whisper their PV and pass on
 -- crafters that sent themselves within relayDays (PQ format R, never chains; via/relay = true). Messages, caps and data shapes:
 -- docs/ARCHITECTURE.md. Protocol 1: older clients drop PV, PH and format R as unknown.
--- AmisiaDB.crafters = { v = 1, src = { [lower sender] = { d = digest, at = day, f = "L", x = left one out } }, c = { [name] = { via, self, relay, seen, p = { [skill] = { r, m, h, b | l } } } } }
+-- AmisiaDB.crafters = { v = 1, src = { [lower sender] = { d = digest, at = day, f = "L", x = left one out } }, c = { [name] = { via, self, relay, seen, p = { [skill] = { r, m, h, b | l, i = own index checksum the list l was cut to } } } } }
 -- AmisiaDB.prof.guild = { [own character] = guild name } (which guild an own character's recipes go to)
 local ADDON, ns = ...
 ns.Load(function()
@@ -144,6 +144,17 @@ function Cr.Bytes(c)
     return n
 end
 
+-- Drops a crafter, and the digests that would keep it from being pulled again: its own and that of who named it.
+local function forget(s, name)
+    local c = s.c[name]
+    s.c[name] = nil
+    local via = type(c) == "table" and not c.relay and c.via
+    for _, who in ipairs({ name, via or nil }) do
+        local src = type(who) == "string" and s.src[who:lower()]
+        if type(src) == "table" then src.d = nil end
+    end
+end
+
 -- Drops what is malformed, not heard of for keepDays, and above storeMax the oldest. Returns how many went.
 function Cr.Prune()
     local s = store(false)
@@ -164,7 +175,7 @@ function Cr.Prune()
         if ok then
             list[#list + 1] = { name = name, seen = c.seen }
         else
-            s.c[name] = nil
+            forget(s, name)
             gone = gone + 1
         end
     end
@@ -182,7 +193,7 @@ function Cr.Prune()
         local left = #list
         for i = 1, #list do
             if left <= LIM.storeMax and bytes <= LIM.storeBytes then break end
-            s.c[list[i].name] = nil
+            forget(s, list[i].name)
             gone, left, bytes = gone + 1, left - 1, bytes - list[i].bytes
         end
     end
@@ -356,26 +367,12 @@ end
 Cr._toBits, Cr._fromBits = toBits, fromBits
 
 -- When the exchange may talk
-local function battlefield()
-    local pvp = _G.C_PvP
-    if type(pvp) ~= "table" or type(pvp.IsActiveBattlefield) ~= "function" then return false end
-    local ok, on = pcall(pvp.IsActiveBattlefield)
-    return ok and ns.Plain(on) == true
-end
-
-local function inside()
-    if type(IsInInstance) == "function" and ns.Plain((IsInInstance())) == true then return true end
-    local _, kind = GetInstanceInfo()
-    kind = ns.Plain(kind)
-    if kind ~= nil and kind ~= "none" then return true end
-    return battlefield()
-end
 
 -- Whether the character is inside an instance or battleground, or left one only moments ago (5 to 15 s, so a group
 -- leaving a dungeon does not talk at once). What wanted to go waits.
 local wasInside, outAt = false, nil
 local function away()
-    if inside() then
+    if ns.Prof.Inside() then
         wasInside, outAt = true, nil
         return true
     end
@@ -664,7 +661,7 @@ local function sameAccount(senderName, name)
     return ns.SameName(ms or senderName, mn or name)
 end
 
--- The spells of a list kept: only those of the own recipe index of the profession (nil without an index).
+-- The spells of a list kept: only those of the own recipe index of the profession (nil without an index); second: the index.
 local function knownList(skill, l)
     local ix = indexOf(skill)
     if not ix then return nil end
@@ -679,13 +676,14 @@ local function knownList(skill, l)
         spell = tonumber(spell)
         if inIx[spell] and #out < #ix.list then out[#out + 1] = spell end
     end
-    return table.concat(out, ",")
+    return table.concat(out, ","), ix
 end
 
 local function apply(senderName, low, list, tbl)
     local s = store(true)
     local d, mismatch, names = today(), false, {}
     local foreign, unread = false, false
+    local fits   -- a list answer: whether the sender has the own recipe index in every profession it names (nil: names none)
     local own = {}
     for _, c in ipairs(Cr.Own()) do own[c.name:lower()] = true end
     -- what this sender gave already (a cut answer keeps it): counted against the caps per sender
@@ -699,9 +697,10 @@ local function apply(senderName, low, list, tbl)
         local cl = x.name:lower()
         if tbl.f == "L" then
             for skill, p in pairs(x.p) do
-                local l = knownList(skill, p.l)
+                local l, ix = knownList(skill, p.l)
                 if l then
-                    p.l = l
+                    p.l, p.i = l, ix.hash
+                    fits = fits ~= false and ix.hash == p.h
                 else
                     x.p[skill] = nil
                     stats.unknown = stats.unknown + 1
@@ -747,12 +746,14 @@ local function apply(senderName, low, list, tbl)
     if not tbl.m then
         for name, c in pairs(s.c) do
             if not names[name] and type(c) == "table" and type(c.via) == "string" and c.via:lower() == low and not c.relay then
-                s.c[name] = nil
+                forget(s, name)
             end
         end
     end
     local src = s.src[low] or {}
     s.src[low] = { d = tbl.d:lower(), at = d, f = (mismatch or src.f == "L" or tbl.f == "L") and "L" or nil }
+    -- the same data on both sides again: bitsets from now on (a cut answer does not say it of all)
+    if fits and not tbl.m then s.src[low].f = nil end
     -- x: a character was left out as nobody the sender is known to be; another list of alts asks again
     s.src[low].x = foreign or nil
     -- other data, a cut answer, or the roster not readable yet: pulled again at the next announcement
@@ -1106,10 +1107,12 @@ end
 
 -- Who can make what
 local index               -- { gen, bySpell = { [spell] = { [name] = { rank, own } } }, byItem }
-local function stale(low)
+local function stale(low, cut)
     local s = store(false)
     if s and s.src[low] then
-        s.src[low].d, s.src[low].f = nil, "L"
+        s.src[low].d = nil
+        -- a cut list: the sender may well have the new data too, so the format stays
+        if not cut then s.src[low].f = "L" end
     end
 end
 
@@ -1349,13 +1352,14 @@ replyDue = function()
 end
 ns.OnEvent("GUILD_ROSTER_UPDATE", function() rosterAt = nil end)
 
+-- The spells of a stored profession, nil for a bitset of another index; second, true: a list cut to an index that is no longer the own one.
 local function decode(skill, p)
+    local ix = indexOf(skill)
     if p.l then
         local out = {}
         for id in p.l:gmatch("%d+") do out[#out + 1] = tonumber(id) end
-        return out
+        return out, p.i ~= nil and ix ~= nil and p.i ~= ix.hash
     end
-    local ix = indexOf(skill)
     if not ix then return {} end
     if ix.hash ~= p.h then return nil end
     return fromBits(ix, p.b)
@@ -1396,7 +1400,8 @@ local function build()
             if not own[name:lower()] and type(c) == "table" and type(c.p) == "table" then
                 ns.Pause()
                 for skill, p in pairs(c.p) do
-                    local spells = decode(skill, p)
+                    local spells, cut = decode(skill, p)
+                    if cut and not c.relay then stale(c.via:lower(), true) end
                     if not spells then
                         -- the bitset fits other data: that sender is asked for lists next time (not a passer, F-240)
                         if not c.relay then stale(c.via:lower()) end
@@ -1453,10 +1458,10 @@ function Cr.Has(spell)
     return false
 end
 
--- Who can make an item: the crafters of every recipe that makes it (the highest rank per name).
-function Cr.ForItem(item)
+-- Who can make an item: the crafters of every recipe that makes it (the highest rank per name). keep: from the index as it was built last.
+function Cr.ForItem(item, keep)
     item = tonumber(item)
-    local ix = build()
+    local ix = keep and index or build()
     if not ix.byItem then
         ix.byItem = {}
         if ns.Prof and ns.HasData("PROFESSIONS") then
@@ -1516,18 +1521,19 @@ local function anyone()
 end
 
 -- The tooltip line of an item ("Kann herstellen: Anna (300), Bob (275)"), or nil; kept per item for 30 s and while
--- nothing changes (TIP_CACHE_MAX items). Builds the profession data only out of combat.
+-- nothing changes (TIP_CACHE_MAX items). Builds the profession data only out of combat; in combat an index once built stays.
 local TIP_CACHE_MAX = 200
 local tipCache, tipGen, tipN, tipOwn = {}, -1, 0, nil
 function Cr.TooltipLine(item)
     item = tonumber(item)
     if not item or not AmisiaDB or not anyone() then return nil end
     local mineNow = Cr.Own()
-    if tipGen ~= gen or tipOwn ~= mineNow then tipCache, tipGen, tipN, tipOwn = {}, gen, 0, mineNow end
+    local fight = type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
+    if (tipGen ~= gen or tipOwn ~= mineNow) and not (fight and index) then tipCache, tipGen, tipN, tipOwn = {}, gen, 0, mineNow end
     local hit = tipCache[item]
     if hit and now() - hit.at < 30 then return hit.line or nil end
-    if not dataBuilt() and type(InCombatLockdown) == "function" and InCombatLockdown() then return nil end
-    local list = Cr.ForItem(item)
+    if not dataBuilt() and fight then return nil end
+    local list = Cr.ForItem(item, fight)
     local line = #list > 0 and L["Kann herstellen: %s"]:format(Cr.Text(list, 4)) or false
     if not hit then
         if tipN >= TIP_CACHE_MAX then tipCache, tipN = {}, 0 end

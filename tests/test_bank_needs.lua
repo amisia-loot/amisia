@@ -129,6 +129,15 @@ assert(C(VULO, "#NS.BankPledgeList()") == 1)
 -- the officer ticks a pledge off: local only
 C(VULO, "NS.RemovePledge('Kim Eisherz', 61001)")
 assert(C(VULO, "#NS.BankPledgeList()") == 0 and C(KIM, "#NS.BankPledgeList()") == 1, "ticked off on the officer's side only")
+-- the member sends it again when the officer asks after his next login: it stays ticked off, a newer pledge counts
+C(VULO, "NS.BankNeedsLoaded(AmisiaDB); NS.AskBankNeeds()")
+BUS.tick(40)
+assert(BUS.count({ kind = "GP", sender = KIM, chan = "WHISPER" }) == 1, "Kim answered with the pledge")
+assert(C(VULO, "#NS.BankPledgeList()") == 0, "a ticked-off pledge does not come back")
+C(KIM, "NS.PledgeBankNeed(61001, 10)")
+BUS.tick(2)
+assert(C(VULO, "#NS.BankPledgeList()") == 1, "a newer pledge of the same material counts")
+C(VULO, "AmisiaDB.bankPledges = {}")
 
 ---------------------------------------------------------------------------
 -- asking after a login: members get the list from an officer, officers get the members' pledges
@@ -140,7 +149,7 @@ BUS.tick(10)
 assert(BUS.count({ kind = "GQ", sender = KIM, chan = "GUILD" }) >= 1)
 assert(C(KIM, "NS.BankNeeds().list[61001] and NS.BankNeeds().list[61001].min") == 40, "an officer answered with the list")
 assert(BUS.count(function(m) return m.kind == "GN" and m.chan == "WHISPER" and m.target == KIM end) >= 1, "by whisper")
--- the officer asks: Kim's own pledge comes back to him
+-- the officer asks: a pledge of Kim he does not have comes to him
 C(VULO, "NS.AskBankNeeds()")
 BUS.tick(10)
 local p = C(VULO, "return NS.BankPledgeList()")

@@ -196,6 +196,19 @@ assert(run.kind == "fight" and run.read.ok > 60 and run.read.secret == 0 and sai
 assert(#D.Parse(run.lines).K == run.read.ok + run.read.none and #D.Parse(run.lines).S == 0)
 run = fight(true)
 assert(run.read.secret > 60 and run.read.ok <= 1 and run.secret:find("GetCenter"), tostring(run.read.ok))
+-- the player follows another quest while the test waits: nothing had to come back, so nothing is said about it
+fresh({})
+for _, q in ipairs({ 77, 78 }) do STUB.questsActive[q], STUB.questWatched[q] = true, true end
+C_SuperTrack.SetSuperTrackedQuestID(77)
+assert(D.Start(true))
+for _ = 1, 60 do step(1 / 60) end
+C_SuperTrack.SetSuperTrackedQuestID(78)
+STUB.combat = true
+for _ = 1, 60 * 16 do step(1 / 60) end
+STUB.combat = nil
+play()
+assert(T.quest == 78 and runs()[1].back == "none" and not said("Dein verfolgtes Ziel"), all())
+STUB.questsActive[78], STUB.questWatched[78] = nil, nil
 -- no fight comes
 fresh({ inst = RFC, x = 0.8, y = -8.2, z = -15, pitch = 20 })
 assert(D.Start(true))

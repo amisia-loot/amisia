@@ -580,8 +580,15 @@ local function fresh()
     if ns.BisBumpResults then ns.BisBumpResults() end
 end
 -- a read that is due runs a moment later by itself, so a kept tooltip line is made again (the read bumps Bis.lua's stamp)
+-- (one timer at a time: every comparison asks while the read is due)
+local readDue = false
 readSoon = function(wait)
-    if C_Timer and C_Timer.After then C_Timer.After(wait, fresh) end
+    if readDue or not (C_Timer and C_Timer.After) then return end
+    readDue = true
+    C_Timer.After(wait, function()
+        readDue = false
+        fresh()
+    end)
 end
 function Model.MarkDirty()
     dirtyAt = now()
@@ -593,7 +600,7 @@ function Model.Sheet(form)
     return sheets[form or "caster"]
 end
 function Model.SheetCount() return sheetN end
-function Model._reset() sheets, dirtyAt, sheetN = {}, 0, 0 end
+function Model._reset() sheets, dirtyAt, sheetN, readDue = {}, 0, 0, false end
 
 -- A state for spec p from the raw sheet and the worn items. Talents and buffs that raise an attribute by a percentage show as the ratio of the sheet's value to base plus gear (1 to 1.2; under 1.02 counts as 1).
 local function fromSheet(class, p, raw, worn)

@@ -18,6 +18,7 @@ local LIM = {
 local BAND = { [0] = 1800, 7200, 43200, 172800 }
 
 local open, want, due = false, false, 0
+local ids = {}   -- [the client's number of an auction] = its part of e.ah, from the last reading
 
 local function api(key) return type(_G.C_AuctionHouse) == "table" and _G.C_AuctionHouse[key] or nil end
 
@@ -28,7 +29,7 @@ function C.ReadAuctions()
     if not n then return false end
     -- nothing, but the client says there is more to come: no answer yet
     if n == 0 and select(2, Kit.ask(api("HasFullOwnedAuctionResults"))) == false then return false end
-    local t, rows, sold = math.floor(time()), {}, {}
+    local t, rows, sold, numbers = math.floor(time()), {}, {}, {}
     for i = 1, n do
         local ok, a = Kit.ask(api("GetOwnedAuctionInfo"), i)
         if not ok or type(a) ~= "table" then return false end
@@ -41,7 +42,10 @@ function C.ReadAuctions()
         if item > 0 and count > 0 and status ~= 0 then
             sold[#sold + 1] = { t, item, math.floor(count), copper }
         elseif item > 0 and count > 0 and left then
-            rows[#rows + 1] = { t + math.max(1, math.floor(left)), item, math.floor(count), copper }
+            local row = { t + math.max(1, math.floor(left)), item, math.floor(count), copper }
+            rows[#rows + 1] = row
+            local id = tonumber(ns.Plain(a.auctionID))
+            if id then numbers[id] = row end
         end
     end
     local e = Kit.entry()
@@ -66,12 +70,31 @@ function C.ReadAuctions()
         return x[2] < y[2]
     end)
     local out = {}
-    local function put(x) out[#out + 1] = ("%.0f:%.0f:%.0f:%.0f"):format(x[1], x[2], x[3], x[4]) end
+    local function part(x) return ("%.0f:%.0f:%.0f:%.0f"):format(x[1], x[2], x[3], x[4]) end
+    local function put(x) out[#out + 1] = part(x) end
     for i = math.max(1, #ended - LIM.ended + 1), #ended do put(ended[i]) end
     for i = 1, math.min(#rows, LIM.max - #out) do put(rows[i]) end
     e.ah, e.ahAt = table.concat(out, ","), t
+    ids = {}
+    for id, row in pairs(numbers) do ids[id] = part(row) end
     Kit.changed()
     return true
+end
+
+-- A cancelled auction goes at once: the next reading may be a visit away, and its item comes back by mail. Without a known number nothing changes.
+local function cancelled(id)
+    id = tonumber(ns.Plain(id))
+    local gone = id and ids[id]
+    local e = gone and Kit.entry()
+    if not e then return end
+    ids[id] = nil
+    local out = {}
+    for x in (e.ah or ""):gmatch("[^,]+") do
+        if x == gone then gone = nil else out[#out + 1] = x end
+    end
+    if gone then return end
+    e.ah = table.concat(out, ",")
+    Kit.changed()
 end
 
 -- The auctions of an entry: the running ones, then those that ended since its mailbox was last open (sold, or back in the mail), each { end, item, count, copper }.
@@ -130,6 +153,7 @@ ns.OnEvent("OWNED_AUCTIONS_UPDATED", function()
     want, due = false, due + 1
     C.ReadAuctions()
 end)
+ns.OnEvent("AUCTION_CANCELED", cancelled)
 for _, event in ipairs({ "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_CANCELED" }) do
     ns.OnEvent(event, function() if open then askSoon(LIM.again) end end)
 end

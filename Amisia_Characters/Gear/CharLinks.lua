@@ -32,9 +32,7 @@ local function whole(v, lo, hi)
     return v and v == math.floor(v) and v >= lo and v <= hi and v or nil
 end
 local function isHex(v, n) return type(v) == "string" and #v == n and v:find("^%x+$") ~= nil end
-local function validName(v)
-    return type(v) == "string" and v ~= "" and #v <= 48 and not v:find("[%c,:|%d]") and ns.FullName(v) == v
-end
+local validName = C.ValidName
 
 function K.Hex(n)
     local out = {}

@@ -904,7 +904,15 @@ ns.OnEvent("PLAYER_LOGIN", function()
         end))
     end
 end)
-ns.OnEvent("PLAYER_ENTERING_WORLD", function() TT.Step(nil) TT.Fit(nil) end)
+ns.OnEvent("PLAYER_ENTERING_WORLD", function()
+    -- an instance ends the ride (no sample in there would), a crossing's loading screen does not
+    if Map.InInstance() then
+        endRide()
+        TT.FitReset()
+    end
+    TT.Step(nil)
+    TT.Fit(nil)
+end)
 ns.OnEvent("PLAYER_DEAD", function()
     endRide()
     TT.FitReset()

@@ -30,18 +30,6 @@ local function quality(id)
     return q or 1
 end
 
-local function itemIcon(id)
-    -- TBC and Era load no item library
-    local icon = ns.Gear and ns.Gear.Icon and ns.Gear.Icon(id)
-        or C_Item and C_Item.GetItemIconByID and ns.Plain(C_Item.GetItemIconByID(id)) or nil
-    return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
-end
-
-local function itemLink(id)
-    local _, link = GetItemInfo(id)
-    return link or ("item:" .. tostring(id))
-end
-
 -- The text in the box is the loaded list (or empty, which shows the loaded list): reminders and the post act on the loaded list only.
 local function onLoaded() return model ~= nil and model.same end
 
@@ -85,7 +73,7 @@ local function buildRow(r)
         b:SetScript("OnEnter", function(self)
             if not self.item then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetHyperlink(itemLink(self.item))
+            GameTooltip:SetHyperlink(W.ItemLink(self.item))
             if self.extra then GameTooltip:AddLine(self.extra, 0.89, 0.72, 0.34, true) end
             GameTooltip:Show()
         end)
@@ -108,7 +96,7 @@ local function setIcons(r, items)
         local it = items[i]
         if it then
             b.item, b.extra = it.item, it.extra
-            b.tex:SetTexture(itemIcon(it.item))
+            b.tex:SetTexture(W.ItemTexture(it.item))
             local c = QCOLOR[quality(it.item)] or QCOLOR[1]
             W.SetBorderColor(b.edges, c[1], c[2], c[3], 1)
             if more > 0 and i == S.ICONS then

@@ -24,22 +24,12 @@ local st = {}                -- s, item, link, winner, kind, note, pts, ptsTyped
 local lootOpen = false
 
 -- Helpers
-local function shortDate(iso)
-    local y, m, d = tostring(iso or ""):match("^(%d+)%-(%d+)%-(%d+)$")
-    if not d then return tostring(iso or "?") end
-    return ns.FmtDay(time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 }))
-end
-
 -- The loot slot of the item in the open loot window, when master loot has candidates for it. Only for the
 -- running recording; for another raid the dialog enters the award directly.
 local function lootSlot(item)
     if not item or not st.s or st.s ~= ns.Active() or not lootOpen or type(GiveMasterLoot) ~= "function" or type(GetMasterLootCandidate) ~= "function" then return nil end
-    for i = 1, (GetNumLootItems and GetNumLootItems() or 0) do
-        if ns.ItemID(ns.Plain(GetLootSlotLink(i))) == item then
-            return ns.Plain(GetMasterLootCandidate(i, 1)) and i or nil
-        end
-    end
-    return nil
+    local i = ns.LootSlotOf(item)
+    return i and ns.Plain(GetMasterLootCandidate(i, 1)) and i or nil
 end
 
 -- The candidate index of a name for a loot slot: exactly one fits, else nil (true when several fit).
@@ -272,7 +262,8 @@ local function build()
     -- a dialog in the client's frame without a portrait; everything below starts at y -32, under the title bar
     D = W.Window("AmisiaAwardDialog", WIDTH, HEIGHT, { title = L["Vergabe"], strata = "FULLSCREEN_DIALOG" })
     D:SetPoint("CENTER", 0, 107)
-    D:SetScript("OnHide", function() st = {} end)
+    -- also runs when the whole interface is hidden (Alt+Z): the dialog comes back then
+    D:SetScript("OnHide", function(self) if not self:IsShown() then st = {} end end)
 
     D.icon = D:CreateTexture(nil, "ARTWORK")
     D.icon:SetSize(22, 22)
@@ -427,7 +418,7 @@ refresh = function()
         if not D.itemEdit:HasFocus() then D.itemEdit:SetText("") end
         D.icon:SetTexture("Interface\\Icons\\INV_Misc_QuestionMark")
     end
-    D.raidText:SetText(("Raid: %s, %s"):format(s.zone or "?", shortDate(s.date)))
+    D.raidText:SetText(("Raid: %s, %s"):format(s.zone or "?", ns.SoftResShortDate(s.date)))
     D.winner:SetValues(names(s, slot, st.item), L["Anderer Name"])
     D.winner:SetValue(st.winner)
     for _, k in ipairs(KINDS) do D.kinds[k]:SetOn(st.kind == k) end

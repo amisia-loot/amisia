@@ -34,11 +34,27 @@ local function ask(fn)
     return ns.Plain(v)
 end
 
-local function tracking()
+local KIND = Enum and Enum.SuperTrackingType or {}
+local PIN, CORPSE = KIND.UserWaypoint or 1, KIND.Corpse or 2
+
+local function pinFollowed()
     local S = _G.C_SuperTrack
-    if not (S and type(S.IsSuperTrackingUserWaypoint) == "function") then return false end
-    return ask(S.IsSuperTrackingUserWaypoint) == true
+    return ask(S and S.IsSuperTrackingUserWaypoint) == true
 end
+
+-- What leads the client's following (Enum.SuperTrackingType); nil for nothing or a client that does not tell.
+local function leads()
+    local S = _G.C_SuperTrack
+    return ask(S and S.GetHighestPrioritySuperTrackingType)
+end
+
+-- The pin can stay followed under a quest or a flight master (Gear/PosTrack.lua): the navigation frame is theirs then.
+local function otherLeads()
+    local kind = leads()
+    return kind ~= nil and kind ~= PIN
+end
+
+local function tracking() return pinFollowed() and not otherLeads() end
 
 -- Whether the light should show at all: the setting, the client's pin followed, a navigation frame.
 function B.Wanted()
@@ -198,21 +214,31 @@ function B.Shown() return f ~= nil and f:IsShown() and f:GetAlpha() > 0 end
 -- Following the pin (see the head): reached = the client said the place is reached (no following
 -- until a new pin), lastFollow = when Amisia last followed it, waiting = a follow is planned.
 local reached, lastFollow, waiting = false, nil, false
+-- fresh = a new pin not followed yet (it goes before a followed quest), followed = the pin was followed at the last look,
+-- stopped = the player stopped it (no following until a new pin), clearedAt = the client's last ClearAllSuperTracked
+local fresh, followed, stopped, clearedAt = false, false, false, nil
 
 local function hasPin()
     local M = _G.C_Map
     return M and type(M.HasUserWaypoint) == "function" and ask(M.HasUserWaypoint) == true or false
 end
 
--- Follows the client's pin when the light wants it and nothing else holds it back; true when it did.
-function B.Follow()
-    if not ns.Get("map.beacon") or reached then return false end
+-- Follows the client's pin when the light wants it and nothing else holds it back; true when it did. anew: as a new pin
+-- (the setting was switched).
+function B.Follow(anew)
+    if anew then fresh, stopped = true, false end
+    if not ns.Get("map.beacon") or reached or stopped then return false end
     -- D-62: super tracking only where the client allows it safely (not in an instance, a fight or the lockdown);
     -- after the fight PLAYER_REGEN_ENABLED, after the instance PLAYER_ENTERING_WORLD follow again
     if ns.Map and ns.Map.ClientSafe and not ns.Map.ClientSafe() then return false end
     local S = _G.C_SuperTrack
     if not (S and type(S.SetSuperTrackedUserWaypoint) == "function") then return false end
-    if not hasPin() or tracking() then return false end
+    if not hasPin() then return false end
+    if tracking() then
+        fresh = false
+        return false
+    end
+    if not fresh and otherLeads() then return false end
     local now = GetTime()
     if lastFollow and now - lastFollow < T.BEACON.REFOLLOW then
         if not waiting then
@@ -224,7 +250,7 @@ function B.Follow()
         end
         return false
     end
-    lastFollow = now
+    lastFollow, fresh = now, false
     pcall(S.SetSuperTrackedUserWaypoint, true)
     return true
 end
@@ -237,28 +263,53 @@ local function followSoon()
     end)
 end
 
-for _, e in ipairs({ "NAVIGATION_FRAME_CREATED", "NAVIGATION_FRAME_DESTROYED", "SUPER_TRACKING_CHANGED" }) do
+-- The pin is followed no more: the player's choice, unless the client cleared everything (the hook below, which may run
+-- after the event), a new pin is on its way or the way to the corpse leads.
+local function watchStop()
+    local was = followed
+    followed = pinFollowed()
+    if followed then stopped = false end
+    if followed or not was or fresh then return end
+    C_Timer.After(0, function()
+        if fresh or pinFollowed() or not hasPin() or leads() == CORPSE then return end
+        if clearedAt and GetTime() - clearedAt < T.BEACON.REFOLLOW then return end
+        stopped = true
+    end)
+end
+
+for _, e in ipairs({ "NAVIGATION_FRAME_CREATED", "NAVIGATION_FRAME_DESTROYED" }) do
     ns.OnEvent(e, function() B.Update() end)
 end
+ns.OnEvent("SUPER_TRACKING_CHANGED", function()
+    watchStop()
+    B.Update()
+end)
 ns.OnEvent("USER_WAYPOINT_UPDATED", function()
-    reached = false
+    reached, stopped, fresh = false, false, true
     B.Update()
     followSoon()
 end)
+-- what a loading screen ends is nobody's choice
+ns.OnEvent("PLAYER_LEAVING_WORLD", function() followed = false end)
 ns.OnEvent("PLAYER_ENTERING_WORLD", function()
+    followed = pinFollowed()
     B.Update()
     followSoon()
 end)
 ns.OnEvent("PLAYER_REGEN_ENABLED", followSoon)
 ns.OnEvent("NAVIGATION_DESTINATION_REACHED", function() reached = true end)
 if _G.C_SuperTrack and type(_G.C_SuperTrack.ClearAllSuperTracked) == "function" and hooksecurefunc then
-    hooksecurefunc(_G.C_SuperTrack, "ClearAllSuperTracked", function() followSoon() end)
+    hooksecurefunc(_G.C_SuperTrack, "ClearAllSuperTracked", function()
+        clearedAt = GetTime()
+        followSoon()
+    end)
 end
 ns.Listen("MAP_TARGET", function() if f and f:IsShown() then fill() end end)
 
 function B._reset()
     nav, acc, laid = nil, 0, nil
     reached, lastFollow, waiting = false, nil, false
+    fresh, followed, stopped, clearedAt = false, false, false, nil
     if f then f:Hide() end
 end
 end)

@@ -732,7 +732,8 @@ local function build()
         end
     end)
     F:HookScript("OnHide", function()
-        if not hiding then
+        -- still shown: only the interface around it was hidden (Alt+Z, a cinematic)
+        if not hiding and not F:IsShown() then
             manual = nil
             dismissed = ownSig()
         end

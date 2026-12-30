@@ -483,7 +483,7 @@ P.Want("journal", true)
 cam.x, cam.y, cam.z, cam.yaw = -250, 120, -20, 1
 STUB.moving = true
 local worst = 0
-for _ = 1, 60 * 8 do
+for _ = 1, 60 * 12 do     -- 2 to 9 s, by where in its rounds the search stands
     STUB.frame(1 / 60, P.frame)
     local f = P.Fix()
     if f.live then worst = math.max(worst, math.min(off(), math.sqrt((f.x - 0.8) ^ 2 + (f.y + 8.2) ^ 2))) end
@@ -593,3 +593,6 @@ frames(10)
 assert(P.State() == "track", "back on its way: " .. tostring(P.State()))
 STUB.moving = true; frames(1); STUB.moving = nil
 assert(P.State() == "track", "and the first step too: " .. tostring(P.State()))
+
+-- a new quest in the classic payload (log index, quest)
+upkeep(function() STUB.fire("QUEST_ACCEPTED", 4, 78) end, 78, "the classic payload: log index, quest", false)

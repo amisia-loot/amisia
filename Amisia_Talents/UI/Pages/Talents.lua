@@ -272,7 +272,7 @@ local function arrow(tree, P, srcBtn, dstBtn, src, dst)
         end
     end
     if a.head.SetRotation then a.head:SetRotation(TURN[a.dir]) end
-    a.src, a.dst = src[F.NODE], dst[F.NODE]
+    a.src = src[F.NODE]
     return a
 end
 
@@ -438,7 +438,6 @@ local function paintArt(f, cls)
             end
             bg:Show()
         else
-            bg.atlas = nil
             bg:Hide()
         end
     end
@@ -542,7 +541,14 @@ local function buildView(parent, P, opts)
 
     f.codeLabel = W.Text(f, Theme.FONT.text, 34)
     f.codeLabel:SetText("Code")
-    f.code = W.LineEdit(f, 200, function(text) onCode(f, text) end)
+    local function showCode(box) if S.plan then box:SetText(T.Encode(S.plan)) end end
+    -- the plan may have changed while the box had the focus: its untouched old code must not come back
+    f.code = W.LineEdit(f, 200, function(text)
+        if text == f.code.before and not f.code.typed then return showCode(f.code) end
+        onCode(f, text)
+    end)
+    f.code:HookScript("OnEditFocusLost", function(self) if not self.committing then showCode(self) end end)
+    f.code:HookScript("OnEscapePressed", showCode)
     f.code:HookScript("OnEditFocusGained", function(self) self:HighlightText() end)
     W.Tooltip(f.code, L["Build-Code"], L["Zum Teilen kopieren (Strg+C). Einen Code oder einen Build-Link von talentsforever.com oder wowforevertalents.com einfügen und Enter drücken übernimmt ihn."])
     local steppers = { { f.levelLabel }, { f.level, gap = 2 }, { f.talentedLabel, gap = 10 }, { f.talented, gap = 2 } }
@@ -679,6 +685,7 @@ end
 local function importBox(v)
     v.code:SetText("")
     v.code:SetFocus()
+    v.code.before, v.code.typed = "", nil   -- also when it had the focus already
     say(L["Code oder Build-Link einfügen und Enter drücken."])
 end
 
@@ -687,6 +694,7 @@ local function exportBox(v)
     if not S.plan then return end
     v.code:SetText(T.Encode(S.plan))
     v.code:SetFocus()
+    v.code.before, v.code.typed = v.code:GetText(), nil   -- also when it had the focus already
     v.code:HighlightText()
     say(L["Der Code ist markiert: Strg+C kopiert ihn."])
 end

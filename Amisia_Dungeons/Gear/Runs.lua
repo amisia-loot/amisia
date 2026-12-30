@@ -3,8 +3,8 @@
 -- after FRESH seconds outside, in a raid when its raid ID ran out. Kept per character in AmisiaDB.bis.chars[name].run (Bis.lua checks
 -- it); npc marks bosses without an encounter (D-152). Multi-dungeon maps (F-174, D-106) are one run; run.here names the dungeon of
 -- the last kill (R.Here: sure from the first kill, before it by the entry door run.door, else a guess). A reset the client did not
--- tell (F-254, D-182): the first creature GUID's zoneUID is the run's copy (run.zuid); another zoneUID ends the run and starts a
--- new one. R.CopyInfo is for the self-test. The pages show n/m and ticks and refresh on "RUN".
+-- tell (F-254): a boss of the run killed again in a later entry is another copy, a new run begins (R.copies counts them; the GUIDs'
+-- zoneUID tells no copy, Forever scrambles it). The pages show n/m and ticks and refresh on "RUN".
 local ADDON, ns = ...
 ns.Load(function()
 
@@ -14,17 +14,23 @@ ns.Runs = R
 local FRESH = 30 * 60       -- outside longer than this: the next entry is a fresh instance
 local RAID_WEEK = 7 * 24 * 3600
 local MAX_ENC = 40          -- encounters kept per run at most (and as many NPC kills)
-local MAX_ZUID = 2147483647 -- a zoneUID above this is no number of the client
-local QUIET = 10            -- seconds after a world move (SHARD_TRANSFER) in which no creature tells a copy
 
 local function now() return time() end
 
 -- The facts of a dungeon or raid key (DungeonData.lua): inst, order, enc (encounter ids in the
 -- game's order, lined up with order), maps, keys; nil for an unknown key.
+local placeOf = {}   -- [key] = its place in the list when last found (the pages ask hundreds of times)
 function R.Fact(dkey)
     local F = ns.DUNGEON_FACTS
-    for _, e in ipairs(type(F) == "table" and type(F.list) == "table" and F.list or {}) do
-        if e.key == dkey then return e end
+    local list = type(F) == "table" and type(F.list) == "table" and F.list or nil
+    if not list or dkey == nil then return nil end
+    local e = list[placeOf[dkey] or 0]
+    if e and e.key == dkey then return e end
+    for i, x in ipairs(list) do
+        if x.key == dkey then
+            placeOf[dkey] = i
+            return x
+        end
     end
     return nil
 end
@@ -41,10 +47,14 @@ local function lockEnd(inst)
     return st == "locked" and type(x) == "table" and tonumber(x.r) or nil
 end
 
+-- memory: [encounter id] = R.entry of its kill, "hand" for a mark by hand
+local killedIn = {}
+R.copies = 0        -- new runs begun by a second kill (R.Kill) since login
+
 local function fresh(r, inst, name)
+    killedIn = {}
     if r.inst ~= inst then r.door = nil end
     r.inst, r.name, r.enc, r.npc, r.at, r.left, r.reset, r.here = inst, name, {}, {}, now(), nil, nil, nil
-    r.zuid = nil
 end
 
 -- Floors of the instances (D-72): Forever's client tables list no dungeon floors, so the character learns them inside
@@ -184,9 +194,7 @@ end
 -- entry (D-72). lastInst: the instance of the last world, nil outside.
 R.entry = 0
 local lastInst
--- the kind of the last world ("party" in a 5-player dungeon) and whether its map hosts several dungeons
--- (D-106): the copy check (F-254) asks these first, so it costs nothing outside a dungeon
-local lastKind, lastSeveral
+local lastSeveral   -- whether the map of the last world hosts several dungeons (D-106)
 
 -- Entering or leaving a world: a new run for another instance or after a long time outside; the time it was left. Login
 -- and reload (PLAYER_ENTERING_WORLD): the character stands where it stood, the last kill's dungeon stays known; any
@@ -203,7 +211,6 @@ function R.Update(login, reload)
         end
         changed()
     end
-    lastKind = inst and kind or nil
     local run = charRun(inst ~= nil)
     if not run then return end
     if entered then
@@ -215,8 +222,8 @@ function R.Update(login, reload)
     if inst then
         local stale
         if kind == "raid" then
-            -- a raid's kills last while its raid ID does; without a known one (the raid module off, the ID not
-            -- read before leaving) a week at most, the longest lockout
+            -- a raid's kills last while its raid ID does and no other instance is entered (D-72); without a known ID
+            -- (the raid module off, the ID not read before leaving) a week at most, the longest lockout
             if run.reset then
                 stale = now() > run.reset
             else
@@ -257,6 +264,14 @@ function R.Kill(enc)
     local keys = R.KeysOf(inst)
     local here = #keys > 1 and keyOfEncounter(keys, enc) or nil
     if here and ns.Map and ns.Map.LearnDoor then ns.Map.LearnDoor(here) end
+    -- the boss lives again: another member reset the instance, and only that one got the client's line (F-254). ENCOUNTER_END
+    -- and BOSS_KILL both tell one kill, in the same entry.
+    if run.enc[enc] and killedIn[enc] ~= R.entry and killedIn[enc] ~= "hand" then
+        fresh(run, inst, select(3, instanceNow()) or run.name)
+        R.copies = R.copies + 1
+        changed()
+    end
+    killedIn[enc] = R.entry
     local n = 0
     for _ in pairs(run.enc) do n = n + 1 end
     if not run.enc[enc] and n < MAX_ENC then
@@ -366,6 +381,7 @@ function R.Mark(dkey, i, on)
         fresh(run, f.inst, select(3, instanceNow()))
     end
     run.enc[encs[i]] = on and true or nil
+    killedIn[encs[i]] = on and "hand" or nil
     changed()
     return true
 end
@@ -433,71 +449,10 @@ local function seenDead(npc)
         end
     end
 end
-R._seenDead = seenDead
-
--- Instance map, zoneUID and server part of a creature GUID ("Creature-0-<server>-<map>-<zoneUID>-<npc>-<spawn>", also
--- "Vehicle-") and its NPC id; nil for anything else (players, pets, objects, a secret value).
-local function copyOf(guid)
-    guid = ns.Plain(guid)
-    if type(guid) ~= "string" or #guid > 80 then return nil end
-    local kind, server, map, zone, npc = guid:match("^(%a+)%-%d+%-(%d+)%-(%d+)%-(%d+)%-(%d+)%-%x+$")
-    if kind ~= "Creature" and kind ~= "Vehicle" then return nil end
-    map, zone = tonumber(map), tonumber(zone)
-    if not map or map < 1 or not zone or zone < 1 or zone > MAX_ZUID then return nil end
-    return map, zone, tonumber(server), tonumber(npc)
-end
-R._copyOf = copyOf
-
-local copy = { resets = 0 }   -- memory: the last creature read (zuid, map, server, npc, source, at), new copies seen
-local quietUntil = 0
-
--- A creature (its GUID, read from source) seen in the instance the character stands in: in a 5-player dungeon of
--- one dungeon per map, the run's copy is learned or, when it differs, the run starts afresh.
-local function seeCopy(guid, source)
-    if lastKind ~= "party" or not lastInst then return end
-    local map, zuid, server, npc = copyOf(guid)
-    if map ~= lastInst then return end
-    copy.zuid, copy.map, copy.server, copy.npc, copy.source, copy.at = zuid, map, server, npc, source, now()
-    -- a map of several dungeons: each wing may be a copy of its own (D-106); the old rules hold there
-    if lastSeveral or GetTime() < quietUntil then return end
-    local run = charRun(false)
-    if not (run and run.inst == lastInst) then return end
-    if run.zuid == nil then
-        run.zuid = zuid
-        return
-    end
-    if run.zuid == zuid then return end
-    fresh(run, lastInst, select(3, instanceNow()) or run.name)
-    run.zuid = zuid
-    copy.resets = copy.resets + 1
-    changed()
-end
-R._seeCopy = seeCopy
-
--- For the self-test: the run's copy (zoneUID or nil), the last creature read ({ zuid, map, server, npc, source, at } or
--- nil), how many new copies ended a run since login, and why no check runs here (nil: it runs; "outside", "several", "quiet").
-function R.CopyInfo()
-    local run = charRun(false)
-    local mine = run and lastInst and run.inst == lastInst and run.zuid or nil
-    local why = nil
-    if lastKind ~= "party" then
-        why = "outside"
-    elseif lastSeveral then
-        why = "several"
-    elseif GetTime() < quietUntil then
-        why = "quiet"
-    end
-    return mine, copy.zuid and copy or nil, copy.resets, why
-end
 
 local function seeUnit(unit)
     if ns.Plain(call(UnitIsDead, unit)) ~= true then return end
     seenDead(npcOf(call(UnitGUID, unit)))
-end
-
-local function seeNew(unit, source, dead)
-    if lastKind == "party" then seeCopy(call(UnitGUID, unit), source) end
-    if dead then seeUnit(unit) end
 end
 
 local function seeLoot()
@@ -507,28 +462,16 @@ local function seeLoot()
         local src = { pcall(_G.GetLootSourceInfo, slot) }
         if src[1] then
             for i = 2, math.min(#src, 21), 2 do
-                seeCopy(src[i], "loot")
                 seenDead(npcOf(src[i]))
             end
         end
     end
 end
 
-ns.OnEvent("PLAYER_TARGET_CHANGED", function() seeNew("target", "target", true) end)
+ns.OnEvent("PLAYER_TARGET_CHANGED", function() seeUnit("target") end)
 ns.OnEvent("UNIT_HEALTH", function(unit) if ns.Plain(unit) == "target" then seeUnit("target") end end)
-ns.OnEvent("UPDATE_MOUSEOVER_UNIT", function() seeNew("mouseover", "mouseover", true) end)
-ns.OnEvent("NAME_PLATE_UNIT_ADDED", function(unit)
-    if lastKind ~= "party" then return end
-    unit = ns.Plain(unit)
-    if type(unit) == "string" then seeNew(unit, "nameplate", false) end
-end)
+ns.OnEvent("UPDATE_MOUSEOVER_UNIT", function() seeUnit("mouseover") end)
 ns.OnEvent("LOOT_OPENED", seeLoot)
--- a world move (restart of the server's world): the copy is learned again, the creatures in view are the old ones
-ns.OnEvent("SHARD_TRANSFER", function()
-    quietUntil = GetTime() + QUIET
-    local run = charRun(false)
-    if run then run.zuid = nil end
-end)
 
 -- The client's "<instance> has been reset." (INSTANCE_RESET_SUCCESS) as a pattern: the instance's
 -- name, or nil for another line.

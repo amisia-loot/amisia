@@ -276,12 +276,6 @@ local MONTH_AGAIN = 120 -- seconds: a month is read again after this long
 local MONTH_DIRTY = 2 -- after a change in the calendar: the set month and its neighbours this soon
 local MONTH_FAR = 30 -- a month the client has to set (SetAbsMonth) at most this often
 
-local function setIndex()
-    local info = ns.Cal.call("GetMonthInfo", 0)
-    local y, m = type(info) == "table" and ns.Plain(info.year), type(info) == "table" and ns.Plain(info.month)
-    return type(y) == "number" and type(m) == "number" and monthIndex(y, m) or nil
-end
-
 -- Reads the shown month when it was never read, is old, or the calendar changed since.
 local function askMonth()
     if not view.y or monthAsking or not IsInGuild() or not ns.Cal.CanReadMonth() then return end
@@ -293,7 +287,7 @@ local function askMonth()
         local soon = mo.far and MONTH_FAR or MONTH_DIRTY
         if not (age > MONTH_AGAIN or (mo.dirty and age >= soon)) then return end
     end
-    local set = setIndex()
+    local set = ns.Cal.MonthSet()
     local far = not set or math.abs(i - set) > 1
     local y, m = view.y, view.m
     monthAsking = i
@@ -619,15 +613,15 @@ local function editBlocker()
     return nil
 end
 
--- Opens the page at a night (default: the next date, else today).
-function ns.ShowCalendar(night)
+-- Opens the page at a night (default: the next date, else today), at term (a date of ns.SignupTerms) when given.
+function ns.ShowCalendar(night, term)
     if night then
         local y, m = night:match("^(%d+)%-(%d+)")
         if y then showMonth(tonumber(y), tonumber(m)) end
         if mode == "edit" or editWait or removeAsking then endEdit() end
         dayError = nil
         chosen, chosenTerm, chosenAuto = night, nil, false
-        chosenKey = nil
+        chosenKey = term and termKey(term) or nil
     end
     ns.ShowPage("calendar")
 end
@@ -968,7 +962,7 @@ local function build(parent)
     f.status = W.Text(f, T.FONT.hint)
     f.signup = W.Button(f, L["Anmelden ..."], C.BUTTON_W, function()
         local t = currentTerm()
-        if t and ns.ShowSignup then ns.ShowSignup(t.night) end
+        if t and ns.ShowSignup then ns.ShowSignup(t.night, ns.SignupTermKey(t)) end
     end)
     f.lineup = W.Link(f, L["Zur Aufstellung"], function()
         local t = currentTerm()

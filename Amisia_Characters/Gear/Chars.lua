@@ -40,6 +40,7 @@ end
 local function validName(v)
     return type(v) == "string" and v ~= "" and #v <= 48 and not v:find("[%c,:|%d]") and ns.FullName(v) == v
 end
+C.ValidName = validName
 local function validGuid(v) return type(v) == "string" and #v <= 64 and v:find("^Player%-%d+%-%x+$") ~= nil and v or nil end
 
 -- What a client function answers, every value plain: ok, then up to 13 values (a secret one is nil). ok is false

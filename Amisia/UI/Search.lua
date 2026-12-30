@@ -513,15 +513,6 @@ local function pageHits(q)
     return out
 end
 
--- A setting by its label, tip, key or a choice's text (as ns.SettingHits, with the umlauts folded).
-local function settingHit(it, q)
-    if hit(it.label, q) or hit(it.tip, q) or hit(it.key, q) then return true end
-    for _, c in ipairs(type(it.values) == "table" and it.values or {}) do
-        if type(c) == "table" and hit(c[2], q) then return true end
-    end
-    return false
-end
-
 local function settingHits(q)
     local out = {}
     -- the sections first: by their name or their tab's
@@ -540,7 +531,7 @@ local function settingHits(q)
         if ns.Visible(section) then
             for _, it in ipairs(section.items) do
                 if #out >= M.RES_MAX then return out end
-                if it.key and it.label and it.type ~= "desc" and ns.Visible(it) and settingHit(it, q) then
+                if it.key and it.label and it.type ~= "desc" and ns.Visible(it) and ns.SettingHits(it, q) then
                     -- "label · Section": a sub-switch ("Ton", "Fenster zeigen") keeps its context (D-166); the label first, so a narrow row cuts the section, not the switch
                     out[#out + 1] = { text = it.label .. " · " .. section.label,
                         tip = it.tip,

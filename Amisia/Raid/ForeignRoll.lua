@@ -17,7 +17,6 @@ local START, STOP, AWARD = 10, 11, 35
 local GAP = 0.5                -- at most two starts a second per sender
 local MAX_JOIN = 20            -- senders with an unfinished message at once
 local ITEM_WAIT = 10           -- seconds an unknown item may take to load
-local NOTE_MAX = 60
 local MAX_RANGE = 1000000
 local MAX_AWARDS = 25          -- award entries read from one message
 
@@ -30,12 +29,15 @@ local inPvP = ns.InPvPInstance
 
 local function enabled() return ns.Get("rolls.foreignRoll") ~= false end
 
-local function ownCopy()
+-- Whether addon name runs on this client itself.
+function ns.AddonLoaded(name)
     local f = C_AddOns and C_AddOns.IsAddOnLoaded or _G.IsAddOnLoaded
     if type(f) ~= "function" then return false end
-    local ok, loaded = pcall(f, ADDON_NAME)
+    local ok, loaded = pcall(f, name)
     return ok and ns.Plain(loaded) == true
 end
+
+local function ownCopy() return ns.AddonLoaded(ADDON_NAME) end
 
 -- Whether the other addon's own master looter over group loot runs on this client (F-301): its raiders roll by themselves then, so GroupLoot.lua keeps its hands off.
 function ns.ForeignMasterRuns()
@@ -83,7 +85,6 @@ local function sayKeys()
     ns.msg(L["%s nutzt dieselben Tasten wie Amisia: %s. Ein Klick startet dann beide. Abschalten dort: /gl, Settings, Shortcut Keys, auf \"Disabled\" stellen (oder in Amisia: Einstellungen, Roll-Runden und Vergaben)."]
         :format(ADDON_NAME, table.concat(clash, ", ")))
 end
-ns.ForeignKeysSay = sayKeys
 
 local keysDue = false
 local function sayKeysSoon(wait)
@@ -104,19 +105,6 @@ local function groupChan()
     return nil
 end
 
-local function cleanNote(s)
-    if type(s) ~= "string" then return nil end
-    s = s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|", ""):gsub("%c", " ")
-    local out, n = {}, 0
-    for ch in s:gmatch("[%z\1-\127\192-\253][\128-\191]*") do
-        n = n + 1
-        if n > NOTE_MAX then break end
-        out[n] = ch
-    end
-    s = table.concat(out):match("^%s*(.-)%s*$")
-    return s ~= "" and s or nil
-end
-
 -- The ranges of a start: { MS = { label, min, max }, OS = { ... } } (first range without / with the offspec flag), nil if none Amisia can offer.
 local function rangesOf(list)
     if type(list) ~= "table" then return nil end
@@ -129,7 +117,7 @@ local function rangesOf(list)
                 local kind = os and "OS" or "MS"
                 out = out or {}
                 if not out[kind] then
-                    out[kind] = { label = cleanNote(type(label) == "string" and label or nil) or kind, min = lo, max = hi }
+                    out[kind] = { label = ns.ForeignText(type(label) == "string" and label or nil) or kind, min = lo, max = hi }
                 end
             end
         end
@@ -137,7 +125,8 @@ local function rangesOf(list)
     return out
 end
 
-local function lootBoss(sender)
+-- The sender as the group spells him when he may lead a round of another loot addon here, else nil (ForeignCouncil.lua too).
+function ns.ForeignLead(sender)
     if not IsInGroup() or inPvP() then return nil end
     local name = ns.TrustName and ns.TrustName(sender) or ns.FullName(sender)
     if not name or not ns.InMyGroup(name) then return nil end
@@ -162,8 +151,8 @@ local function onStart(b, sender, name)
     lastStart[key] = t
     local seq = (startSeq[key] or 0) + 1
     startSeq[key] = seq
-    local s = { item = id, secs = math.max(5, math.min(120, math.floor(secs))), note = cleanNote(b.note),
-                ranges = rangesOf(b.SupportedRolls), via = "comm" }
+    local s = { item = id, secs = math.max(5, math.min(120, math.floor(secs))), note = ns.ForeignText(b.note),
+                ranges = rangesOf(b.SupportedRolls) }
     local itemString = "item:" .. id
     local function go(arrived)
         if startSeq[key] ~= seq or not enabled() then return true end
@@ -202,7 +191,7 @@ local function handler(text, chan, sender)
     whole, nJoins = ns.Wire.JoinFrom(joins, nJoins, MAX_JOIN, chan .. ":" .. sender:lower(), text)
     if not whole then return end
     -- only three actions matter, and only from the loot lead: everything else is left unread
-    local name = lootBoss(sender)
+    local name = ns.ForeignLead(sender)
     if not name then return end
     local msg = ns.Wire.UnpackSerial(whole)
     if type(msg) ~= "table" then return end

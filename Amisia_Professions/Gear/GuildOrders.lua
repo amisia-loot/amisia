@@ -189,16 +189,9 @@ local function spread(salt)
     return (n % 1000) / 1000
 end
 
-local function inside()
-    if type(IsInInstance) == "function" and ns.Plain((IsInInstance())) == true then return true end
-    local _, kind = GetInstanceInfo()
-    kind = ns.Plain(kind)
-    if kind ~= nil and kind ~= "none" then return true end
-    return ns.InBattlefield and ns.InBattlefield() or false
-end
 local wasInside, outAt = false, nil
 local function away()
-    if inside() then
+    if ns.Prof.Inside() then
         wasInside, outAt = true, nil
         return true
     end

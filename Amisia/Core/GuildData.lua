@@ -9,7 +9,7 @@ ns.Load(function()
 local KEEP_DAYS, KEEP_MAX = 180, 5   -- parked guilds: how long unused, how many at most
 
 -- What belongs to a guild, and the messages (and blob arts) that carry it.
-local KEYS = { "bank", "bankLog", "bankNeeds", "bankPledges", "lootRules", "prio", "points", "guildCall", "guildRaids" }
+local KEYS = { "bank", "bankLog", "bankNeeds", "bankPledges", "bankPledgesDone", "lootRules", "prio", "points", "guildCall", "guildRaids" }
 local KINDS = {}
 for kind in ("GN GQ GP BE BC BQ BH MR MQ LV LQ KV KQ KC EA EX EJ EQ LC KS HR HM HQ HO KD KG KB"):gmatch("%u%u") do KINDS[kind] = true end
 

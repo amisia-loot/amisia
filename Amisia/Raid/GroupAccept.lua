@@ -64,7 +64,8 @@ function GA.Request(raw)
     end
     if not ns.InGuild() then return end
     ns.TrustWait(name, "member", function(member)
-        if member and guildMember(name) then accept(name, "guild") end
+        -- AcceptGroup takes whatever invite is open: by now it may be someone else's
+        if member and lastName == name:lower() and guildMember(name) then accept(name, "guild") end
     end)
 end
 

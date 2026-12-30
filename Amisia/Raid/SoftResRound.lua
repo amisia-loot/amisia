@@ -11,12 +11,7 @@ local R = {}
 ns.SRRound = R
 
 local GetItemInfo = C_Item.GetItemInfo
-
-local function chatLink(id)
-    local _, link = GetItemInfo(id)
-    if type(link) == "string" and link:find("|Hitem:", 1, true) then return link end
-    return "[" .. ns.ItemName(id) .. "]"
-end
+local chatLink = ns.ItemChatLink
 
 local MAX_SR = 5
 local MAX_ITEM = 9999999
@@ -31,6 +26,7 @@ local WHOLE_TIME = 1.2            -- about so long the group's list takes for ev
 local ASK_COLLECT, ASK_MANY, WHOLE_GAP = 1.5, 3, 5   -- askers within this many seconds; from so many on the group gets the list once; at most every
 local MAX_NAME = 48
 
+-- RAID (5) is never sent; its number stays taken
 R.RESULT = { OK = 0, FULL = 1, DUP = 2, CLOSED = 3, ITEM = 4, RAID = 5, NOTRES = 6, BUSY = 7, HARD = 8, LOST = 9 }
 local RES = R.RESULT
 
@@ -44,7 +40,6 @@ local function listName(raw)
     if not n or #n > MAX_NAME or n:find("[%d,;:=|%c]") then return nil end
     return n:sub(1, 1):upper() .. n:sub(2)
 end
-R.ListName = listName
 
 local function raidRank(name)
     if not ns.HomeGroup() then return nil end
@@ -61,7 +56,6 @@ local function chan()
     if ns.HomeGroup() then return "PARTY" end
     return nil
 end
-R.Channel = chan
 
 function R.CanHost()
     if not ns.FOREVER or not ns.HomeGroup() then return false end
@@ -133,7 +127,6 @@ local function recipeProf(id)
     end
     return sub, PROF_NAMES[sub] or name or L["Rezepte"]
 end
-R.RecipeProf = recipeProf
 ns.Listen("DROPS_CHANGED", function() lootCache = {} end)
 -- The set pieces of a token: { { id, class, list = spec keys } }; empty for any other item (or without the module Dungeons & Raids).
 function R.Pieces(token)
@@ -569,7 +562,6 @@ local function isOpen(round)
     if not round or not round.open then return false end
     return not round.ends or ns.ServerTime() < round.ends
 end
-R.IsOpen = isOpen
 
 local lastSS
 local ssSoon = false
@@ -584,8 +576,6 @@ local ASKED_GAP = 10
 local ASKED_SAME_GAP = 120
 local ROUND_TTL = 12 * 3600        -- a round older than this ends by itself
 local reqTimes = {}
-local stats = { ss = 0, si = 0, sa = 0, taken = 0, refused = 0 }
-function R.Stats() return stats end
 
 local function flags(round)
     local f = (round.dup and "d" or "") .. (round.hidden and "h" or "")
@@ -640,7 +630,6 @@ local function sendSS(force, key)
         out()
     else
         lastSS = { t = t, sig = sig }
-        stats.ss = stats.ss + 1
         sendSO(round)
     end
 end
@@ -674,11 +663,7 @@ local function sendSI(sr, round, ids, channel, target, full, head, adds)
         end
         siOut = siOut + 1
         local function out() siOut = math.max(0, siOut - 1) end
-        if ns.CommSend(kind, fields, channel, target, { ttl = 120, first = LANE, sent = out, lost = out }) then
-            stats.si = stats.si + 1
-        else
-            out()
-        end
+        if not ns.CommSend(kind, fields, channel, target, { ttl = 120, first = LANE, sent = out, lost = out }) then out() end
     end
     local function flush(force)
         if #batch == 0 and not force then return end
@@ -837,6 +822,13 @@ local function changed(sr, item, added)
     if ns.Refresh then ns.Refresh() end
 end
 
+-- The entries of items changed from outside (ns.RenameReserve): the own round tells it.
+function R.Touched(items)
+    local round, sr = hosted()
+    if not round then return end
+    for _, item in ipairs(items) do changed(sr, item) end
+end
+
 local function sayRaid(text, english)
     ns.Say(text, "RAID", nil, { ttl = 120 })
     if english and ns.GERMAN and ns.Get("rolls.announceEnglish") then ns.Say(english, "RAID", nil, { ttl = 120 }) end
@@ -870,6 +862,7 @@ function R.Start(o)
     else
         sr = { version = 3, date = date("%Y-%m-%d"), byItem = {}, raw = "", count = 0, times = {}, renamed = {}, reminded = {},
                src = "round", notes = {}, classes = {}, plus = {}, hard = {}, at = t }
+        prevList.filed = ns.SoftResReplaced(old, sr)
         AmisiaDB.softres = sr
         if old and ns.SoftResShareCleared and hidden then ns.SoftResShareCleared(old) end
     end
@@ -1017,6 +1010,9 @@ function R.Cancel()
     giving = nil
     if prevList and not prevList.kept then
         AmisiaDB.softres = prevList.list
+        for i, e in ipairs(prevList.filed and ns.SoftResHistory() or {}) do
+            if e == prevList.filed then table.remove(ns.SoftResHistory(), i) break end
+        end
     elseif prevList then
         for _, id in ipairs(prevList.added) do sr.hard[id] = nil end
         sr.hidden, sr.date, sr.at = prevList.hidden, prevList.date or sr.date, prevList.at or sr.at
@@ -1071,12 +1067,7 @@ function R.Handle(name, op, item)
     if name ~= me() and limited(name) then return RES.BUSY, 0, itemsOf(sr, name) end
     local ok, res, did, which, added = pcall(apply, sr, round, name, op, item)
     if not ok then report(res); res = RES.CLOSED end
-    if did then
-        stats.taken = stats.taken + 1
-        changed(sr, which, added)
-    elseif res ~= RES.OK then
-        stats.refused = stats.refused + 1
-    end
+    if did then changed(sr, which, added) end
     local mine = itemsOf(sr, name)
     return res, math.max(0, round.max - #mine), mine
 end
@@ -1084,10 +1075,8 @@ end
 local function sendSA(target, round, sr, name, item, res, left, mine)
     local list = #mine > 0 and table.concat(mine, ",") or "-"
     if #list > 200 then list = list:sub(1, 200):gsub(",[^,]*$", "") end
-    if ns.CommSend("SA", { tostring(round.id), tostring(item or 0), tostring(res), tostring(left), list,
-                           round.none and round.none[name] and "1" or "0" }, "WHISPER", target, { ttl = 60, first = LANE }) then
-        stats.sa = stats.sa + 1
-    end
+    ns.CommSend("SA", { tostring(round.id), tostring(item or 0), tostring(res), tostring(left), list,
+                        round.none and round.none[name] and "1" or "0" }, "WHISPER", target, { ttl = 60, first = LANE })
 end
 
 -- Who asked for the whole list: a few get it by whisper; when many ask at once (a list a whole raid lost) it goes to the group once, not to each (F-385).
@@ -1791,6 +1780,38 @@ function R.View()
              locked = open and viewLocked() or false }
 end
 
+-- f(name) -> how many of entries (name -> number) are his, as ns.SameNameIn(entry, name, list) says it for a name of list, without comparing
+-- every entry with every name.
+local function tally(entries, list)
+    local exact, first, bare, carry = {}, {}, {}, {}
+    for x, n in pairs(entries) do
+        x = ns.FullName(x)
+        if x then
+            local low = x:lower()
+            local f = low:match("^(%S+)")
+            exact[low] = (exact[low] or 0) + n
+            first[f] = (first[f] or 0) + n
+            if low == f then bare[f] = (bare[f] or 0) + n end
+        end
+    end
+    for _, x in ipairs(list) do
+        x = ns.FullName(x)
+        if x then
+            local f = x:lower():match("^(%S+)")
+            carry[f] = (carry[f] or 0) + 1
+        end
+    end
+    return function(name)
+        name = ns.FullName(name)
+        if not name then return 0 end
+        local low = name:lower()
+        local f = low:match("^(%S+)")
+        -- by the first name alone only where one side has no surname, and one of the list carries it
+        if low == f and carry[f] == 1 then return first[f] or 0 end
+        return (exact[low] or 0) + (low ~= f and carry[f] == 1 and bare[f] or 0)
+    end
+end
+
 -- The group's members and how far each is with the shown round (host: everyone; raider: from the entries, not in a hidden
 -- round): { { name, class, n, none, state = full/none/part/open } }, open ones first, then by name; and how many are done.
 -- nil when it cannot be told.
@@ -1803,18 +1824,17 @@ function R.Raiders(v)
     local round = hosted()
     local self = me()
     local out, done = {}, 0
+    local entries, nones = {}, {}
+    for _, names in pairs(v.items or {}) do
+        for _, x in ipairs(names) do entries[x] = (entries[x] or 0) + 1 end
+    end
+    for x in pairs(round and round.none or {}) do nones[x] = 1 end
+    local countOf, noneOf = tally(entries, list), tally(nones, list)
     for k, name in ipairs(list) do
-        local n = 0
-        for _, names in pairs(v.items or {}) do
-            for _, x in ipairs(names) do
-                if ns.SameNameIn(x, name, list) then n = n + 1 end
-            end
-        end
+        local n = countOf(name)
         local none = false
         if round then
-            for x in pairs(round.none or {}) do
-                if ns.SameNameIn(x, name, list) then none = true end
-            end
+            none = noneOf(name) > 0
         elseif self and ns.SameName(name, self) then
             none = v.none and true or false
         end
@@ -2157,6 +2177,7 @@ function R.BecomeHost(t)
         sr.round.late = mode == "l" and next(sr.round.base) ~= nil and true or nil
     end
     sr.hidden = sr.round.hidden
+    ns.SoftResReplaced(AmisiaDB.softres, sr)
     AmisiaDB.softres = sr
     prevList, lastSS, hashCache, handedTo = nil, nil, nil, nil
     view = nil
@@ -2295,6 +2316,7 @@ local function syncLive()
         if #uniq > 0 then list.byItem[id] = uniq end
     end
     for id in pairs(view.hard or {}) do list.hard[id] = { to = "", note = "" } end
+    ns.SoftResReplaced(sr, list)
     AmisiaDB.softres = list
     liveChanged()
 end

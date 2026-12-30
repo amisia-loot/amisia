@@ -68,7 +68,6 @@ local r = NS.Quests.Record(21)
 assert(r.name == "Skirmish at Echo Ridge" and r.min == 5 and r.fac == "A" and r.giver == 197 and r.start == "O")
 assert(r.pre[1] == 15 and r.rewards[1] == 5001 and r.rewards[2] == 5002 and not r.alt)
 assert(NS.Quests.Record(54).breadcrumb and NS.Quests.Record(400).repeatable and NS.Quests.Record(600).classic)
-assert(NS.Quests.Next(7)[1] == 15 and NS.Quests.Next(15)[1] == 21 and #NS.Quests.Next(21) == 1, "the follow-ups")
 
 ---------------------------------------------------------------------------
 -- status and reasons

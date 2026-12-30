@@ -159,7 +159,6 @@ function RC.Own()
     local ok, a = pcall(RR.Auras, "player")
     if ok then
         o.cons = RC.Classify(a.all)
-        o.secret = a.secret
     end
     local threshold = ns.Get("raidcheck.durability") or 30
     local worn = {}
@@ -247,7 +246,7 @@ function RC.ParseAnswer(f)
             c.food.id = id
         end
     end
-    return { at = math.floor(time()), q = f[1], dur = tonumber(f[2]), below = tonumber(f[3]) or 0,
+    return { at = math.floor(time()), dur = tonumber(f[2]), below = tonumber(f[3]) or 0,
              ilvl = tonumber(f[4]) and tonumber(f[4]) / 10 or nil, empty = parseList(f[5]), unench = parseList(f[6]),
              free = tonumber(f[7]), cons = c, heard = true }
 end
