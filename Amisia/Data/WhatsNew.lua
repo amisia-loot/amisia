@@ -7,8 +7,20 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.181.0",
+version="2.182.0",
 versions={
+{"2.182.0",{
+{"F-422","SR-Fenster: die besten Upgrades für dich","The SR window shows your best upgrades","all"},
+{"F-401","Eigene Auktionen je Charakter","Your auctions on every character","characters"},
+{"F-402","Ruf und Währungen aller Charaktere","Reputation and currencies of all characters on one page","characters"},
+{"F-292","Modul Charaktere: alle eigenen Charaktere auf einer Seite","The module Characters is off by default","characters"},
+{"F-420","Auktionshaus: Kaufmenge einstellen, Levelfenster auch ohne Tour und ohne Berufsfenster","Choose how many to buy at the auction house, and the levelling window comes there without a tour","professions"},
+{"F-419","Statistik: die Raids aller Gruppen zählen, mehrere Raids eines Abends heißen Raid 1, 2, 3","The raids of every group count in the statistics, several raids of one night are Raid 1, 2, 3","all"},
+{"F-418","Levelfenster: Umschalt-Klick auf ein Material sucht und kauft es im Auktionshaus","Shift-click a material in the levelling window to search and buy it at the auction house","professions"},
+{"F-421","Statistik: eine Raid-ID zählt als ein Raid, Zufallsraids bleiben draußen","Attendance counts lockouts, and random runs stay out of the guild's raids","all"},
+{"F-423","Gründliche Prüfung des ganzen Addons","Gründliche Prüfung des ganzen Addons","forever"},
+{"F-254","Neuer Lauf nach einem Zurücksetzen durch andere","A dungeon run stays one run, with a true best time","dungeons"},
+}},
 {"2.181.0",{
 {"F-417","Loot-Tabelle: Charaktere und Plätze mit Itemstufe","Loot table: who got what for which slot","all"},
 {"F-416","Vergaben: jeder Raider mit Amisia liefert seinen Raid an die Offiziere","Every raider with Amisia hands the raid to the officers","all"},
@@ -33,11 +45,6 @@ versions={
 {"F-398","Charaktere übersichtlicher: Symbole wählen den Bereich","Clearer pages with pictures to choose what you see","characters"},
 {"F-399","Post an eigene Charaktere zählt sofort","Mail to your own characters counts at once","characters"},
 {"F-400","Rezept-Tooltip: welcher deiner Charaktere es kennt oder lernen kann","Recipes name your characters","professions"},
-}},
-{"2.177.0",{
-{"F-397","Boss-Fähigkeiten erkennen in Auras","Boss timers follow the boss, and a display of what he is casting","auras"},
-{"F-396","Auras ausgebaut: Gruppen, Laden, mehr Auslöser, freie Texte, Teilen","Groups, load conditions, more triggers, free texts and sharing","auras"},
-{"F-395","Boss-Timer im Modul Auras","Boss timers with warning, text and sound","auras"},
 }},
 },
 }

@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.182.0](https://github.com/amisia-loot/amisia/releases/tag/v2.182.0) (2026-12-30)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.181.0...v2.182.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - fix(dungeons): a dungeon run stays one run, with a true best time (F-254)
 
     Since 2.121 Amisia took a number in the game's creature ids for the copy of the dungeon, but on Forever that number changes at nearly every boss. So the ticks of killed bosses vanished, one run became up to eleven, and a piece with only the last boss became the "best time" (Deadmines in 19 seconds). Now a new run only begins when a boss dies a second time after you entered again. A run in which only the last boss was killed is no best time any more, and the wrong best times are cleaned once from the runs still in the history. Upper and Lower Blackrock Spire and Stratholme end with Drakkisath, Wyrmthalak and Baron Rivendare; summoned bosses count as bonus bosses. Gold, loot, reputation and XP of the last boss now count too.
