@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- fix(guild): the update note counts a player as told only once it went out (F-424)
+
+    A note that waited in the queue and fell there, for example in a boss fight, still counted as sent, and the player got none for 12 hours. Now such a player can be told again at once. The chat line and the question say how many were already told in the last 12 hours, and the tooltip of a row on the page "Amisia versions" says when that player got the note. Only the author sees this.
+
 ## [v2.183.0](https://github.com/amisia-loot/amisia/releases/tag/v2.183.0) (2026-12-30)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.182.0...v2.183.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

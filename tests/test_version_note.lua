@@ -83,6 +83,41 @@ NS.Refresh()
 assert(not f.note:IsEnabled() and has(f.note.tip, "gesperrt"), tostring(f.note.tip))
 STUB.chatLock = false
 
+-- a note caught in the queue by a lockdown falls after 5 minutes: nobody counts as told, the next click tries again
+STUB.tick(2)
+AmisiaDB.sync.told = {}
+local msgs, keepMsg = {}, NS.msg
+NS.msg = function(t) msgs[#msgs + 1] = t end
+hello("Chorf Zwei", "2.173.0", "deDE"); STUB.tick(1)
+local function click() NS.Refresh(); f.note:Click(); AmisiaConfirmFrame.ok:Click(); STUB.tick(17.05) end
+local before = #sent
+C_ChatInfo.SendAddonMessage = function() return 3 end   -- the client throttles: everything waits
+click()
+assert(next(AmisiaDB.sync.told) == nil and #sent == before, "nothing went out, nobody is told")
+assert(#NS.VersionNoteTargets() < 2, "the first one waits in the queue: no second note for it")
+STUB.tick(700)
+C_ChatInfo.SendAddonMessage = function(prefix, text, chan, target)
+    if chan == "WHISPER" then sent[#sent + 1] = { text = text, target = target } end
+    return send(prefix, text, chan, target)
+end
+STUB.tick(60)
+assert(next(AmisiaDB.sync.told) == nil and #NS.VersionNoteTargets() == 2, "both may get it again")
+click(); STUB.tick(20)
+assert(AmisiaDB.sync.told["Chorf Zwei"] and AmisiaDB.sync.told["Anna Bergmann"], "told once it went")
+
+-- one more comes online: the line says how many were told before, the row's tooltip when
+hello("Upda Ted", "2.105.0", "deDE"); STUB.tick(1)
+NS.Refresh(); f.note:Click()
+assert(has(AmisiaConfirmFrame.text:GetText(), "benachrichtigt: 2."), AmisiaConfirmFrame.text:GetText())
+AmisiaConfirmFrame.ok:Click(); STUB.tick(30)
+assert(has(msgs[#msgs], "geht an 1 Spieler. Schon in den letzten 12 Stunden benachrichtigt: 2."), msgs[#msgs])
+local seenTip
+for _, r in ipairs(NS.VersionsPageRows()) do
+    if r.name == "Chorf Zwei" then for _, l in ipairs(NS.VersionsTooltipLines(r)) do seenTip = seenTip or has(l[1], "Update-Hinweis bekommen") end end
+end
+assert(seenTip, "the tooltip names it")
+NS.msg = keepMsg
+
 -- on load: an entry older than a day and broken ones go
 AmisiaDB.sync.told = { A = time() - 90000, B = "x", C = time() - 60 }
 NS.VersionLoaded(AmisiaDB)

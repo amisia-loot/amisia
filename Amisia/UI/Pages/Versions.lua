@@ -244,6 +244,8 @@ function ns.VersionsTooltipLines(r)
     else
         add(r.where == "raid" and L["Gesehen im Raid"] or L["Gesehen in der Gilde"], grey, grey, grey)
         if type(r.at) == "number" then add(L["Zuletzt gesehen: %s"]:format(ns.FmtDayTime(r.at)), grey, grey, grey) end
+        local told = ns.Feedback and ns.Feedback.IsAuthor() and AmisiaDB.sync and AmisiaDB.sync.told
+        if told and told[r.name] then add(L["Update-Hinweis bekommen: %s"]:format(ns.FmtDayTime(told[r.name])), 0.31, 0.75, 0.48) end
     end
     return out
 end
@@ -322,6 +324,7 @@ local NOTE_WAIT = 17      -- seconds the answers to the guild question get
 local NOTE_GAP = 3        -- seconds between two players: at most two addon messages each
 local NOTE_AGAIN = 12 * 3600
 local noting = false
+local waiting = {}        -- name -> true: the note lies in the queue
 
 local function isAuthor() return ns.Feedback ~= nil and ns.Feedback.IsAuthor() end
 
@@ -335,7 +338,7 @@ function ns.VersionNoteTargets()
             local at = told[r.name]
             if at and t - at < NOTE_AGAIN then
                 before = before + 1
-            else
+            elseif not waiting[r.name] then
                 out[#out + 1] = { name = r.name, v = r.v }
             end
         end
@@ -343,24 +346,36 @@ function ns.VersionNoteTargets()
     return out, newest, before
 end
 
+-- Told counts from the moment the note went out: one that falls in a boss fight's lockdown may be sent again.
+local function sendNote(e, newest)
+    local function over() waiting[e.name] = nil end
+    waiting[e.name] = true
+    if not ns.VersionSendNote(e.name, e.v, newest, function()
+        over()
+        if not AmisiaDB.sync then return end
+        AmisiaDB.sync.told = AmisiaDB.sync.told or {}
+        AmisiaDB.sync.told[e.name] = time()
+    end, over) then over() end
+end
+
 local function sendNotes()
     noting = false
-    local list, newest = ns.VersionNoteTargets()
+    local list, newest, before = ns.VersionNoteTargets()
     if ns.CommHeld() then
         ns.msg(L["Update-Hinweis nicht verschickt: Der Chat ist gerade gesperrt (Bosskampf)."])
+    elseif #list == 0 and before > 0 then
+        ns.msg(L["Alle mit älterer Version, die online sind, wurden in den letzten 12 Stunden schon benachrichtigt: %d."]:format(before))
     elseif #list == 0 then
         ns.msg(L["Update-Hinweis: Alle, die online sind, sind auf dem neuesten Stand."])
     else
         for i, e in ipairs(list) do
             C_Timer.After((i - 1) * NOTE_GAP, function()
-                if ns.VersionSendNote(e.name, e.v, newest) and AmisiaDB.sync then
-                    AmisiaDB.sync.told = AmisiaDB.sync.told or {}
-                    AmisiaDB.sync.told[e.name] = time()
-                end
+                sendNote(e, newest)
                 if i == #list then ns.Refresh() end
             end)
         end
-        ns.msg(L["Update-Hinweis geht an %d Spieler."]:format(#list))
+        ns.msg(L["Update-Hinweis geht an %d Spieler."]:format(#list)
+            .. (before > 0 and " " .. L["Schon in den letzten 12 Stunden benachrichtigt: %d."]:format(before) or ""))
     end
     ns.Refresh()
 end
@@ -376,8 +391,9 @@ local function startNotes()
 end
 
 local function confirmNotes()
-    local list, newest = ns.VersionNoteTargets()
-    W.Confirm(L["Update-Hinweis"], L["Online mit einer älteren Version als %s: %d. Amisia fragt erst die Gilde nach den Versionen und zeigt dann jedem, der noch eine alte hat, einen Hinweis in seinem Chatfenster."]:format(newest, #list),
+    local list, newest, before = ns.VersionNoteTargets()
+    W.Confirm(L["Update-Hinweis"], L["Online mit einer älteren Version als %s: %d. Amisia fragt erst die Gilde nach den Versionen und zeigt dann jedem, der noch eine alte hat, einen Hinweis in seinem Chatfenster."]:format(newest, #list)
+        .. (before > 0 and " " .. L["Schon in den letzten 12 Stunden benachrichtigt: %d."]:format(before) or ""),
         L["Hinweis senden"], startNotes)
 end
 

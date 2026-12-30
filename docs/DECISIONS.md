@@ -8611,6 +8611,7 @@ Vorher galt bei wenig Angebot das teuerste als Maß, und ein Lockangebot rutscht
 **Grund:** 57 von 70 Spielern hatten eine ältere Version; der eigene Hinweis des Addons (`sync.outdatedWarn`) kommt nur einmal je Version.
 **Folge:** Der freundliche Text mit CurseForge erscheint erst bei Spielern, die 2.183.0 oder neuer haben. Der alte Text nennt den Abgleich als Grund, obwohl er noch ginge. Wer offline ist oder Amisia nicht hat, bekommt nichts. Im Spiel noch nicht geprüft.
 **Durchgesetzt durch:** `tests/test_version_note.lua`.
+**Nachtrag 2026-12-30:** Als benachrichtigt gilt ein Spieler erst, wenn die Nachricht wirklich hinausging (`opts.sent`), nicht schon in der Warteschlange: Dort verfällt sie nach 5 Minuten, etwa in der Sperre eines Bosskampfs. Chatzeile und Rückfrage nennen auch die schon Benachrichtigten, der Tooltip der Zeile die Zeit. Versionen vor 2.183.0 zeigen ihren Text nur einmal je Sitzung; ein zweiter Hinweis bliebe bei ihnen bis zum nächsten Einloggen oder `/reload` stumm.
 
 ## D-324 Würfel-Fenster: die Leiste gilt nur bis zum nächsten Item, ein Klick trifft nie das falsche Item
 

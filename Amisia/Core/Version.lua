@@ -250,10 +250,11 @@ local NOTE_SINCE = "2.183.0" -- the first version that knows UN
 
 -- Sends it to name, who runs version v. Older versions know no UN and only fixed texts: a hello with a higher minimum protocol and "L" makes them say
 -- "Deine Version ist zu alt für den Abgleich mit ... Bitte aktualisieren." (once per session), and the true hello right after it puts their entry of this client straight.
-function ns.VersionSendNote(name, v, newest)
+-- sent runs once the note really went out, lost when it fell while waiting (a boss fight's lockdown).
+function ns.VersionSendNote(name, v, newest, sent, lost)
     if not (ns.Feedback and ns.Feedback.IsAuthor()) then return nil end
-    if ns.CompareVersion(v, NOTE_SINCE) >= 0 then return ns.CommSend("UN", { newest }, "WHISPER", name, { ttl = 300 }) end
-    local ok, why = ns.CommSend("HI", { ns.VERSION, tostring(ns.SYNC_PROTO + 1), "L", "-", ownModules(), ownLang() }, "WHISPER", name, { ttl = 300 })
+    if ns.CompareVersion(v, NOTE_SINCE) >= 0 then return ns.CommSend("UN", { newest }, "WHISPER", name, { ttl = 300, sent = sent, lost = lost }) end
+    local ok, why = ns.CommSend("HI", { ns.VERSION, tostring(ns.SYNC_PROTO + 1), "L", "-", ownModules(), ownLang() }, "WHISPER", name, { ttl = 300, sent = sent, lost = lost })
     if not ok then return nil, why end
     return ns.CommSend("HI", { ns.VERSION, tostring(ns.SYNC_MIN_PROTO), ownFlags(), ownKey(), ownModules(), ownLang() }, "WHISPER", name, { ttl = 600 })
 end
