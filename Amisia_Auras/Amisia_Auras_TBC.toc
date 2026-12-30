@@ -4,7 +4,7 @@
 ## Notes: Amisia's aura module, WoW Forever only: your own icons and bars for buffs, debuffs, cooldowns and boss timers, placed where you want them. Needs Amisia.
 ## Notes-deDE: Auren-Modul von Amisia, nur WoW Forever: eigene Symbole und Balken für Stärkungszauber, Schwächungszauber, Abklingzeiten und Boss-Timer, dort wo du sie haben willst. Braucht Amisia.
 ## Author: mrvulo
-## Version: 2.182.0
+## Version: 2.183.0
 ## Category: VuloUI
 ## IconTexture: Interface\AddOns\Amisia\Media\Icons\Amisia_Auras
 ## Dependencies: Amisia

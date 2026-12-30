@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.183.0](https://github.com/amisia-loot/amisia/releases/tag/v2.183.0) (2026-12-30)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.182.0...v2.183.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(rolls): the roll window has "Minor upgrade" and "Disenchant" (F-426)
 
     Two more buttons stand under Main spec and Off spec. "Minor upgrade" rolls 1-98 and counts after main spec and before off spec; "Disenchant" rolls 1-97 and only wins when nobody else wants the item. The award of a minor upgrade is a main spec win with the note "Minor upgrade"; an item to disenchant raises no plus-one. The buttons show when the loot lead has this version. Without Amisia, /roll 98 and /roll 97 do the same.

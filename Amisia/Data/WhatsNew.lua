@@ -7,8 +7,13 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.182.0",
+version="2.183.0",
 versions={
+{"2.183.0",{
+{"F-426","Würfel-Fenster: \"Minor Upgrade\" und \"Diss\"","The roll window has \"Minor upgrade\" and \"Disenchant\"","all"},
+{"F-425","Würfel-Fenster minimieren, mehrere Items nacheinander","The roll window folds to a small bar","all"},
+{"F-424","Update-Hinweis an Spieler mit alter Version (nur Ersteller)","The author can tell players with an old version to update","all"},
+}},
 {"2.182.0",{
 {"F-422","SR-Fenster: die besten Upgrades für dich","The SR window shows your best upgrades","all"},
 {"F-401","Eigene Auktionen je Charakter","Your auctions on every character","characters"},
@@ -40,11 +45,6 @@ versions={
 {"2.179.0",{
 {"F-403","Verzauberungs-Tooltip: wer aus der Gilde sie kann","The enchantment tooltip lists who in the guild can do it","gear"},
 {"F-404","Zielfenster als runder Kompass","The target window is a round compass","dungeons"},
-}},
-{"2.178.0",{
-{"F-398","Charaktere übersichtlicher: Symbole wählen den Bereich","Clearer pages with pictures to choose what you see","characters"},
-{"F-399","Post an eigene Charaktere zählt sofort","Mail to your own characters counts at once","characters"},
-{"F-400","Rezept-Tooltip: welcher deiner Charaktere es kennt oder lernen kann","Recipes name your characters","professions"},
 }},
 },
 }
