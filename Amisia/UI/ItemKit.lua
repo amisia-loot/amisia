@@ -105,6 +105,40 @@ function K.modifiedClick(id)
     return true
 end
 
+-- F-427: whether the dressing room shows item id (a ring, a token or a recipe it does not).
+function K.dressable(id)
+    if not id or type(DressUpLink) ~= "function" then return false end
+    local f = C_Item and C_Item.IsDressableItemByID
+    if type(f) ~= "function" then return true end
+    local ok, yes = pcall(f, id)
+    return ok and ns.Plain(yes) == true
+end
+
+-- Item id in the client's dressing room, for a click in the window win: the dressing room comes into win's layer (it would open under it),
+-- win moves beside it when they meet and goes back (back()) once it closes. False when the item cannot be tried on.
+local dressStrata, dressBack
+function K.tryOn(id, win, back)
+    if not K.dressable(id) then return false end
+    pcall(DressUpLink, K.linkOf(id))
+    local d = _G.DressUpFrame
+    if type(d) ~= "table" or not win or not d.IsShown or not d:IsShown() then return true end
+    if not d.amisiaDressHooked then
+        d.amisiaDressHooked = true
+        d:HookScript("OnHide", function(self)
+            if self:IsShown() then return end   -- only the interface is hidden (Alt+Z)
+            if dressStrata then self:SetFrameStrata(dressStrata) end
+            local home = dressBack
+            dressStrata, dressBack = nil, nil
+            if home then home() end
+        end)
+    end
+    dressStrata = dressStrata or d:GetFrameStrata()
+    d:SetFrameStrata(win:GetFrameStrata())
+    if d.Raise then d:Raise() end
+    if W.MoveAside(win, d) then dressBack = back end
+    return true
+end
+
 -- An item's tooltip at owner; true when Amisia wrote it from its scan because the client has nothing yet.
 -- Once the item loads, the owner's OnEnter rebuilds the tooltip with the page's lines (F-334).
 function K.itemTooltip(owner, id)

@@ -1582,6 +1582,38 @@ function W.PlaceWindow(f, st, ...)
     end
 end
 
+-- Puts the top left corner of f at left, top (screen px).
+function W.SeatAt(f, left, top)
+    local e, ui = f:GetEffectiveScale(), UIParent:GetEffectiveScale()
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left / e, (top - (UIParent:GetTop() or UIParent:GetHeight() or 0) * ui) / e)
+end
+
+-- left, top, right, bottom of a frame in screen px; nil while it has no place.
+function W.ScreenRect(f)
+    local left, top, e = f:GetLeft(), f:GetTop(), f:GetEffectiveScale()
+    if not (left and top and e and e > 0) then return nil end
+    return left * e, top * e, (left + f:GetWidth()) * e, (top - f:GetHeight()) * e
+end
+
+-- F-425, F-427: where the shown windows f and other meet, f moves beside other: left of it, else right, else it stays. True when it moved; the place is not saved.
+local ASIDE_GAP = 8
+function W.MoveAside(f, other)
+    if not (f and f:IsShown() and other and other:IsShown()) then return false end
+    local l, t, r, b = W.ScreenRect(f)
+    local ol, ot, right, ob = W.ScreenRect(other)
+    if not l or not ol or l >= right or r <= ol or t <= ob or b >= ot then return false end
+    local gap, w = ASIDE_GAP * f:GetEffectiveScale(), r - l
+    if ol - gap - w >= 0 then
+        W.SeatAt(f, ol - gap - w, t)
+    elseif right + gap + w <= (UIParent:GetWidth() or 0) * UIParent:GetEffectiveScale() then
+        W.SeatAt(f, right + gap, t)
+    else
+        return false
+    end
+    return true
+end
+
 -- Keeps the place of the window f (after a drag) in st, in whole pixels.
 function W.SaveWindowPlace(f, st)
     if not st then return end

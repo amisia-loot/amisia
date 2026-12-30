@@ -328,6 +328,13 @@ local function bestLines(x, res)
     return out
 end
 
+-- F-427: the dressing room beside the window; closed, the window goes back to its own place.
+local function tryOn(id)
+    return ns.ItemKit.tryOn(id, F, function()
+        if F then W.PlaceWindow(F, place(), "CENTER", UIParent, "CENTER", 0, 40) end
+    end)
+end
+
 local function buildItem(r)
     r.icon = CreateFrame("Button", nil, r)
     r.icon:SetSize(S.ICON, S.ICON)
@@ -361,6 +368,7 @@ local function buildItem(r)
             GameTooltip:AddLine(" ")
             for _, line in ipairs(bestLines(e.best, e.res)) do GameTooltip:AddLine(line, 0.85, 0.85, 0.85, true) end
         end
+        if ns.ItemKit.dressable(e.id) then GameTooltip:AddLine(L["Klick auf das Symbol oder Strg-Klick: Anprobe"], 0.6, 0.6, 0.6, true) end
         GameTooltip:Show()
     end
     -- a dimmed row shows in full under the mouse
@@ -373,9 +381,20 @@ local function buildItem(r)
     r.icon:SetScript("OnEnter", function(self) r:SetAlpha(1) enter(self) end)
     r.icon:SetScript("OnLeave", leave)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.icon:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.icon:SetScript("OnClick", function(_, button)
+        local e = r.item
+        if not e or e.raider then return end
+        if button ~= "RightButton" and not e.token and not (IsShiftKeyDown and IsShiftKeyDown()) and tryOn(e.id) then return end
+        r:GetScript("OnClick")(r, button)
+    end)
     r:SetScript("OnClick", function(self, button)
         local e = self.item
         if not e or e.raider then return end
+        if button ~= "RightButton" and IsControlKeyDown and IsControlKeyDown() then
+            tryOn(e.id)
+            return
+        end
         if IsShiftKeyDown and IsShiftKeyDown() then
             local _, link = GetItemInfo(e.id)
             if link then W.InsertLink(link) end

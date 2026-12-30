@@ -398,6 +398,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn an einem Abend zwei Gildentermine stehen und du im Kalender den zweiten wählst und "Anmelden ..." klickst, dann meldet dich Amisia beim zweiten an.
 - Notiz: DECISIONS D-321, D-322. Alle Dateien gelesen, rund 150 Funde, jeder behobene Fehler hat einen Test (`tests/test_audit_*.lua`). Die Fehler der Dungeonläufe stehen bei F-254.
 
+### F-427 SR-Fenster: Anprobe
+- Version: 2.184.0
+- Status: gebaut
+- Prüfung: Wenn du im SR-Fenster auf das Symbol einer Rüstung oder Waffe klickst, dann geht die Anprobe des Spiels mit dem Teil an deinem Charakter auf, neben dem SR-Fenster und nicht darunter.
+- Prüfung: Wenn du mit Strg auf die Zeile klickst, dann passiert dasselbe; reserviert wird dabei nichts.
+- Prüfung: Wenn du die Anprobe schließt, dann steht das SR-Fenster wieder an seinem Platz.
+- Prüfung: Wenn du bei einer Set-Marke auf das Plus und dann auf das Symbol eines Teils klickst, dann wird dieses Teil anprobiert; bei einem Ring oder Schmuckstück fehlt der Hinweis im Tooltip, und es geht nichts auf.
+- Notiz: Wunsch aus der Gilde, vom Nutzer 2026-12-30 mit einem Bild der Nachricht ("Im SR-Fenster die "Anprobe" Funktion bitte einbauen"). `ns.ItemKit.tryOn`, `W.MoveAside` (auch das Würfel-Fenster, F-425).
+
 ### F-422 SR-Fenster: die besten Upgrades für dich
 - Version: 2.182.0
 - Status: gebaut

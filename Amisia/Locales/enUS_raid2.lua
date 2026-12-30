@@ -2208,6 +2208,7 @@ L["SR-Runde jetzt bei %s: '!sr [Item]' an %s flüstern."] = "SR round now with %
 L["SR-Runde übernehmen"] = "Take the SR round over"
 L["Übergeben..."] = "Hand over..."
 L["nicht erreichbar"] = "unreachable"
+L["Klick auf das Symbol oder Strg-Klick: Anprobe"] = "Click the icon or Ctrl-click: dressing room"
 L["Schließt die Leiste; die Seite Soft-Reserves öffnet das Fenster wieder."] = "Closes the bar; the Soft-Reserves page opens the window again."
 L["Aus dem Raid kann übernehmen:"] = "In the raid, can take it over:"
 L["Aus der Gruppe kann übernehmen:"] = "In the group, can take it over:"

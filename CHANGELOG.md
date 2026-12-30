@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): try items on from the SR window (F-427)
+
+    A click on an item's icon in the SR window, or a Ctrl-click on its row, opens the game's dressing room with that item on your character. The dressing room stands beside the SR window, not under it; when you close it, the SR window goes back to its place. The tooltip says when an item can be tried on. Trying on reserves nothing. For a set token, open the plus and try on the piece.
+
 - fix(guild): the update note counts a player as told only once it went out (F-424)
 
     A note that waited in the queue and fell there, for example in a boss fight, still counted as sent, and the player got none for 12 hours. Now such a player can be told again at once. The chat line and the question say how many were already told in the last 12 hours, and the tooltip of a row on the page "Amisia versions" says when that player got the note. Only the author sees this.

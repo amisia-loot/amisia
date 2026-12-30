@@ -29,7 +29,6 @@ local TOP = T.TITLE_H + 6
 local MAX_ROWS = 3
 local ROUND_GAP = 10                      -- between two rounds, a line in its middle
 local GUARD = 0.5                         -- s the buttons rest when another round takes their place under the mouse
-local ASIDE_GAP = 8
 local MINI_W = 320
 local MAX_OPTIONS = 4
 local MAX_ITEM = 120
@@ -227,25 +226,12 @@ local function windowState()
     return AmisiaDB.settings.rollWindow
 end
 
--- F-425: the window hangs by its top: rounds come and go below, so the buttons on top stay where they are. left, top in screen px.
-local function seat(left, top)
-    local e, ui = F:GetEffectiveScale(), UIParent:GetEffectiveScale()
-    F:ClearAllPoints()
-    F:SetPoint("TOPLEFT", UIParent, "TOPLEFT", left / e, (top - (UIParent:GetTop() or UIParent:GetHeight() or 0) * ui) / e)
-end
-
--- left, top, right, bottom of a frame in screen px; nil while it has no place.
-local function rect(f)
-    local left, top, e = f:GetLeft(), f:GetTop(), f:GetEffectiveScale()
-    if not (left and top and e and e > 0) then return nil end
-    return left * e, top * e, (left + f:GetWidth()) * e, (top - f:GetHeight()) * e
-end
-
+-- F-425: the window hangs by its top: rounds come and go below, so the buttons on top stay where they are.
 local function pinTop()
     local point = F:GetPoint(1)
     if type(point) == "string" and point:sub(1, 3) == "TOP" then return end
-    local left, top = rect(F)
-    if left then seat(left, top) end
+    local left, top = W.ScreenRect(F)
+    if left then W.SeatAt(F, left, top) end
 end
 
 local function place()
@@ -267,19 +253,7 @@ end
 
 -- F-425: the loot lead's big window "Amisia Rolls" lies in a higher layer and would cover the buttons: when either opens and they meet, this
 -- one moves beside it (left, else right, else it stays). Not saved: without the big window it opens at its own place again.
-function ns.RollWindowAside()
-    local big = ns.RollFrame
-    if not (F and F:IsShown() and big and big:IsShown()) then return end
-    local l, t, r, b = rect(F)
-    local bl, bt, br, bb = rect(big)
-    if not l or not bl or l >= br or r <= bl or t <= bb or b >= bt then return end
-    local gap, w = ASIDE_GAP * F:GetEffectiveScale(), r - l
-    if bl - gap - w >= 0 then
-        seat(bl - gap - w, t)
-    elseif br + gap + w <= (UIParent:GetWidth() or 0) * UIParent:GetEffectiveScale() then
-        seat(br + gap, t)
-    end
-end
+function ns.RollWindowAside() W.MoveAside(F, ns.RollFrame) end
 
 function ns.ResetRollWindowPosition()
     local st = windowState()
@@ -471,7 +445,7 @@ local function buildMini()
         moved = function(right, top)
             if not (right and top) then return end
             local e = F:GetEffectiveScale()
-            seat((right - F:GetWidth()) * e, top * e)
+            W.SeatAt(F, (right - F:GetWidth()) * e, top * e)
             savePlace(F)
         end,
         back = function() show(true) end })
