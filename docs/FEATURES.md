@@ -2915,6 +2915,15 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du im Raid "Raid fragen" klickst, dann stehen nach 10 Sekunden die Raidmitglieder ohne Amisia grau mit "kein Amisia?".
 - Notiz: DECISIONS D-170, Spec `docs/specs/2026-11-25-amisia-versionen.md` (Nutzer 2026-11-25: "Eigene Seite"). Alle Clients (Reiter Gilde, auch TBC/Era); die Liste auf "Über und Befehle" ist jetzt eine Zeile mit Link.
 
+### F-424 Update-Hinweis an Spieler mit alter Version (nur Ersteller)
+- Version: 2.183.0
+- Status: gebaut
+- Braucht: Gilde
+- Prüfung: Wenn du mit Vulo Vultrox Gilde > Amisia-Versionen öffnest, dann steht rechts oben vor "Raid fragen" der Link "Update-Hinweis"; auf einem anderen Charakter fehlt er.
+- Prüfung: Wenn du ihn klickst und "Anflüstern" bestätigst, dann flüstert Amisia nach etwa 17 Sekunden jeden an, der online ist und noch eine alte Version hat, deutschen Clients auf Deutsch, anderen auf Englisch.
+- Prüfung: Wenn du gleich danach mit der Maus auf den Link gehst, dann ist er grau und nennt, wie viele schon angeschrieben wurden.
+- Notiz: DECISIONS D-323. Jeder Spieler höchstens einmal in 12 Stunden.
+
 ### F-345 Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen
 - Version: 2.162.0
 - Status: gebaut

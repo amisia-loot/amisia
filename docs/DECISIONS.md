@@ -8598,3 +8598,16 @@ Vorher galt bei wenig Angebot das teuerste als Maß, und ein Lockangebot rutscht
 **Grund:** Der Planer nannte eine Waffe ein Upgrade für die Nebenhand, während Tooltip, Taschenpfeil, Beutehinweis und Würfelfenster bei derselben Waffe "kein Upgrade" sagten. Ringe und Schmuckstücke verglich Amisia schon immer mit dem schwächeren.
 **Folge:** Kämpfer mit zwei Waffen sehen mehr Upgrades als bisher. Im Spiel noch nicht geprüft.
 **Durchgesetzt durch:** `tests/test_audit_gear_offhand.lua`, `tests/test_audit_gear_hit.lua`, `tests/test_audit_gear_picks.lua`.
+
+## D-323 Update-Hinweis: nur der Ersteller flüstert Spieler mit alter Version an, sichtbar im Chat
+
+**Datum:** 2026-12-30
+**Entscheidung:** (F-424; Nutzer: "Button hinmachen, aber nur für Vulo Vultrox ... dass sie im Chat eine Nachricht bekommen, es gibt eine neue Version des Add-ons, also nur wenn sie noch nicht die neueste Version haben, update bitte auf CurseForge") Ergänzt D-170.
+- **Wer:** Den Link "Update-Hinweis" auf der Seite Amisia-Versionen gibt es nur auf den Charakteren in `Fb.AUTHORS`. Andere sehen ihn nicht, auch Offiziere nicht.
+- **Weg:** ein normales Flüstern, keine Addon-Nachricht. Die alten Versionen, um die es geht, kennen eine neue Nachrichtenart nicht.
+- **An wen:** online, mit gemeldeter Version, älter als die neueste (die eigene oder `ns.VersionNewer`). Vor dem Verschicken fragt Amisia die Gilde und wartet 17 s: Das Hallo nach dem Login fällt binnen 30 Minuten nach dem letzten aus, wer gerade aktualisiert hat, stünde sonst noch als veraltet da.
+- **Wie oft:** höchstens einmal in 12 Stunden je Spieler (`AmisiaDB.sync.told`), 1,5 s Abstand, nie in der Chatsperre eines Bosskampfs, immer mit Rückfrage.
+- **Sprache:** Deutsch an deutsche Clients, sonst Englisch, nach der Sprache aus dem Hallo.
+**Grund:** 57 von 70 Spielern hatten eine ältere Version; der eigene Hinweis des Addons (`sync.outdatedWarn`) kommt nur einmal je Version und geht im Chat unter.
+**Folge:** Wer offline ist, bekommt nichts; wer Amisia nicht hat, auch nicht. Im Spiel noch nicht geprüft.
+**Durchgesetzt durch:** `tests/test_version_note.lua`.

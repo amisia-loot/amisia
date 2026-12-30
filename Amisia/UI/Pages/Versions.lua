@@ -317,6 +317,75 @@ local function fillRow(row, r)
     row.last:SetText(lastText(r.at))
 end
 
+-- The update note (F-424, D-323): only on the author's character. One whisper to every member who is online with an older version, after a guild question so that nobody is told who has updated since; each player at most once in 12 hours (AmisiaDB.sync.told).
+local NOTE_WAIT = 17      -- seconds the answers to the guild question get
+local NOTE_GAP = 1.5      -- seconds between two whispers
+local NOTE_AGAIN = 12 * 3600
+local noting = false
+
+-- By the client language of the reader, not the author's: German for a German client, else English. %s: the reader's version, the newest.
+local NOTE_DE = "Hey! Dein Amisia hat etwas Staub angesetzt: Du hast %s, aktuell ist %s. Bitte kurz über CurseForge aktualisieren und das Spiel neu starten, dann passt im Raid wieder alles zusammen. Danke! :)" -- l10n-ok: the reader's language
+local NOTE_EN = "Hey! Your Amisia addon has gathered some dust: you have %s, the latest is %s. Please update it via CurseForge and restart the game, so everything fits together in the raid again. Thanks! :)" -- l10n-ok: the reader's language
+
+local function isAuthor() return ns.Feedback ~= nil and ns.Feedback.IsAuthor() end
+
+-- Who gets the note now: { { name, v, lc } }, the newest version, and how many were left out because they were told already.
+function ns.VersionNoteTargets()
+    local newest = ns.VersionNewer() or ns.VERSION
+    local told = type(AmisiaDB) == "table" and type(AmisiaDB.sync) == "table" and AmisiaDB.sync.told or {}
+    local out, before, t = {}, 0, time()
+    for _, r in ipairs(build()) do
+        if r.v and r.online and not r.self and ns.CompareVersion(r.v, newest) < 0 then
+            local at = told[r.name]
+            if at and t - at < NOTE_AGAIN then
+                before = before + 1
+            else
+                out[#out + 1] = { name = r.name, v = r.v, lc = r.lc }
+            end
+        end
+    end
+    return out, newest, before
+end
+
+local function sendNotes()
+    noting = false
+    local list, newest = ns.VersionNoteTargets()
+    if ns.ChatLocked() then
+        ns.msg(L["Update-Hinweis nicht verschickt: Der Chat ist gerade gesperrt (Bosskampf)."])
+    elseif #list == 0 then
+        ns.msg(L["Update-Hinweis: Alle, die online sind, sind auf dem neuesten Stand."])
+    else
+        for i, e in ipairs(list) do
+            C_Timer.After((i - 1) * NOTE_GAP, function()
+                local text = (e.lc == "deDE" and NOTE_DE or NOTE_EN):format(e.v, newest)
+                if ns.Say(text, "WHISPER", e.name, { ttl = 600 }) and AmisiaDB.sync then
+                    AmisiaDB.sync.told = AmisiaDB.sync.told or {}
+                    AmisiaDB.sync.told[e.name] = time()
+                end
+                if i == #list then ns.Refresh() end
+            end)
+        end
+        ns.msg(L["Update-Hinweis geht an %d Spieler."]:format(#list))
+    end
+    ns.Refresh()
+end
+
+-- Asks the guild first; when it was asked in the last 5 minutes, only the rest of its answers is waited for.
+local function startNotes()
+    if noting or not isAuthor() then return end
+    noting = true
+    local asked = ns.VersionAsk("guild")
+    if not asked and ns.VersionAnswered("guild") then return sendNotes() end
+    C_Timer.After(NOTE_WAIT, sendNotes)
+    ns.Refresh()
+end
+
+local function confirmNotes()
+    local list, newest = ns.VersionNoteTargets()
+    W.Confirm(L["Update-Hinweis"], L["Online mit einer älteren Version als %s: %d. Amisia fragt erst die Gilde nach den Versionen und flüstert dann jedem, der noch eine alte hat."]:format(newest, #list),
+        L["Anflüstern"], startNotes)
+end
+
 -- The page
 local function setButton(b, enabled, tip)
     b:SetEnabled(enabled)
@@ -352,7 +421,14 @@ local function buildPage(parent)
     W.FitChip(f.askRaid)
     W.TipButton(f.askGuild)
     W.TipButton(f.askRaid)
-    f:Place(1, { f.tabs.all, f.tabs.online, f.tabs.old, f.tabs.none }, { f.askRaid, f.askGuild })
+    local links = { f.askRaid, f.askGuild }
+    if isAuthor() then
+        f.note = W.Link(f, L["Update-Hinweis"], confirmNotes)
+        W.FitChip(f.note)
+        W.TipButton(f.note)
+        table.insert(links, 1, f.note)
+    end
+    f:Place(1, { f.tabs.all, f.tabs.online, f.tabs.old, f.tabs.none }, links)
     f.summary = f:Line(2)
     f.newer = f:Line(3)
     f:Footer({ "data" })
@@ -401,6 +477,20 @@ local function refreshLinks(f)
     end
 end
 
+local function refreshNote(f)
+    if not f.note then return end
+    if noting then return setButton(f.note, false, L["Fragt gerade die Gilde nach den Versionen."]) end
+    if ns.ChatLocked() then return setButton(f.note, false, L["Chat ist gerade gesperrt (Bosskampf). Nach dem Kampf erneut."]) end
+    local list, newest, before = ns.VersionNoteTargets()
+    if #list > 0 then
+        setButton(f.note, true, L["Flüstert allen, die online sind und nicht %s haben, dass es auf CurseForge eine neue Version gibt: jetzt %d. Jeder bekommt es höchstens einmal in 12 Stunden."]:format(newest, #list))
+    elseif before > 0 then
+        setButton(f.note, false, L["Alle mit älterer Version, die online sind, wurden in den letzten 12 Stunden schon angeschrieben: %d."]:format(before))
+    else
+        setButton(f.note, false, L["Niemand mit einer älteren Version ist online."])
+    end
+end
+
 local rosterAskedAt -- when the page last asked the client for the guild roster
 
 local function refresh(f)
@@ -409,6 +499,7 @@ local function refresh(f)
         rosterAskedAt = GetTime()
         if ns.RequestGuildRoster then ns.RequestGuildRoster() end
     end
+    refreshNote(f)
     local rows = build()
     local shown, n = shownRows(rows)
     for k, tab in pairs(f.tabs) do

@@ -64,6 +64,7 @@ for i = 1, 5 do assert(items[i].v, "Amisia first: " .. names()) end
 assert(items[6].name == "Lia" and items[7].name == "Kimtaro", names())
 assert(f.summary:GetText() == ("5 mit Amisia · 3× %s · 1× 2.105.0 · 1× 2.100.0 · 2 veraltet"):format(own), f.summary:GetText())
 assert(not f.newer:IsShown(), "no newer version")
+assert(f.note == nil, "the update note is the author's alone (F-424)")
 assert(has(f.data:GetText(), "vergisst ein Hallo nach 30 Tagen"), f.data:GetText())
 
 -- a row: the online mark, the name in class colour, version, modules, language, view, where, last

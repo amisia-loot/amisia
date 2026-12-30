@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(guild): the author can tell players with an old version to update (F-424)
+
+    On the page "Amisia versions" the author's character has the link "Update note". Amisia first asks the guild for its versions, then whispers everyone who is online with an older one that there is a new version on CurseForge, in German or English after the reader's game language, at most once in 12 hours per player. Nobody else sees the link.
+
 ## [v2.182.0](https://github.com/amisia-loot/amisia/releases/tag/v2.182.0) (2026-12-30)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.181.0...v2.182.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

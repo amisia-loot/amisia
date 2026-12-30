@@ -387,6 +387,12 @@ function ns.VersionLoaded(DB)
         if e.lc ~= nil and not langOf(e.lc) then e.lc = nil end
     end
     if d.warned ~= nil and type(d.warned) ~= "string" then d.warned = nil end
+    -- whom the author's update note reached (F-424): 12 hours count, a day is kept
+    if d.told ~= nil and type(d.told) ~= "table" then d.told = nil end
+    for name, at in pairs(d.told or {}) do
+        if type(name) ~= "string" or type(at) ~= "number" or t - at > 86400 then d.told[name] = nil end
+    end
+    if d.told and not next(d.told) then d.told = nil end
     if d.helloAt ~= nil and type(d.helloAt) ~= "number" then d.helloAt = nil end
 end
 
