@@ -2007,7 +2007,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3210:3790"
+    "points": "1454:3200:3790"
    },
    "5066": {
     "name": "A Call to Arms: The Plaguelands!",
@@ -2248,7 +2248,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3210:3790"
+    "points": "1454:3200:3790"
    },
    "6567": {
     "name": "The Champion of the Horde",
@@ -2258,7 +2258,7 @@
     ],
     "preGroup": [],
     "giver": "Thrall",
-    "points": "1454:3210:3790"
+    "points": "1454:3200:3790"
    },
    "6568": {
     "name": "The Testament of Rexxar",
@@ -2389,7 +2389,7 @@
    "4949": {
     "name": "Thrall",
     "src": "e",
-    "points": "1454:3210:3790"
+    "points": "1454:3200:3790"
    },
    "5411": {
     "name": "Krinkle Goodsteel",
