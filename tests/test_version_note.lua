@@ -1,7 +1,8 @@
 -- The author's update note (F-424, D-323): the link "Update-Hinweis" on the page Amisia-Versionen only for the author; a
--- confirmed click asks the guild, waits for the answers and whispers everyone online with an older version, German to a
--- German client, else English, one line under 255 bytes, 1.5 s apart; who updated meanwhile, is offline or runs the
--- newest gets nothing; nobody twice in 12 hours; nothing in the chat lockdown.
+-- confirmed click asks the guild, waits for the answers and reaches everyone online with an older version by addon
+-- message, never by a chat line: UN from 2.183.0 on, two hellos to older ones (the second true again); who updated
+-- meanwhile, is offline or runs the newest gets nothing; nobody twice in 12 hours; nothing in the lockdown. The
+-- receiving side: UN only from the author, by whisper, naming a newer version; one line in the own chat window.
 local function has(t, part) return type(t) == "string" and t:find(part, 1, true) ~= nil end
 
 STUB.player = "Vulo Vultrox"
@@ -17,22 +18,24 @@ STUB.guild = {
 STUB.fire("PLAYER_ENTERING_WORLD"); STUB.tick(2)
 STUB.fire("GUILD_ROSTER_UPDATE"); STUB.tick(11)
 local own = NS.VERSION
+NS.VERSION = "2.190.0"
+own = NS.VERSION
 local function hello(from, v, lang)
     STUB.fire("CHAT_MSG_ADDON", "Amisia", ("1HI\t%s\t1\t-\t-\trg\t%s"):format(v, lang), "GUILD", from, "", 0, 0, "", 0)
 end
 hello("Fraktur Eins", own, "deDE")
 hello("Chorf Zwei", "2.173.0", "deDE")
-hello("Anna Bergmann", "2.105.0", "frFR")
+hello("Anna Bergmann", "2.183.0", "frFR")
 hello("Upda Ted", "2.105.0", "deDE")
 hello("Moe Weg", "2.105.0", "deDE")
 STUB.tick(1)
 
-local function whispers()
-    local out = {}
-    for _, m in ipairs(STUB.chat) do
-        if m.chan == "WHISPER" then out[#out + 1] = m end
-    end
-    return out
+-- the addon messages to one player after the own answers: { text, target }
+local sent = {}
+local send = C_ChatInfo.SendAddonMessage
+C_ChatInfo.SendAddonMessage = function(prefix, text, chan, target)
+    if chan == "WHISPER" then sent[#sent + 1] = { text = text, target = target } end
+    return send(prefix, text, chan, target)
 end
 
 NS.ShowPage("versions")
@@ -43,30 +46,29 @@ assert(f.note:IsEnabled() and has(f.note.tip, "jetzt 3"), tostring(f.note.tip))
 -- the click asks first; nothing goes out before the answers had their time
 f.note:Click()
 assert(AmisiaConfirmFrame:IsShown() and has(AmisiaConfirmFrame.text:GetText(), own .. ": 3."), AmisiaConfirmFrame.text:GetText())
-assert(#whispers() == 0)
+assert(#sent == 0)
 AmisiaConfirmFrame.ok:Click()
 assert(not f.note:IsEnabled() and has(f.note.tip, "Fragt gerade"), tostring(f.note.tip))
 STUB.tick(5)
-assert(#whispers() == 0, "waits for the answers")
+assert(#sent == 0, "waits for the answers")
 hello("Upda Ted", own, "deDE")
-STUB.tick(12.5)
-assert(#whispers() == 1, "one at a time: " .. #whispers())
-STUB.tick(5)
-local w = whispers()
-assert(#w == 2, "the two still outdated: " .. #w)
+STUB.tick(20)
+assert(#STUB.chat == 0, "no whisper, no chat line")
 local by = {}
-for _, m in ipairs(w) do
-    by[m.target] = m.text
-    assert(#m.text <= 255, "one chat line: " .. #m.text)
-    assert(has(m.text, own) and has(m.text, "CurseForge"), m.text)
+for _, m in ipairs(sent) do
+    by[m.target] = by[m.target] or {}
+    table.insert(by[m.target], m.text)
 end
-assert(has(by["Chorf Zwei"], "Du hast 2.173.0"), "German client: German")
-assert(has(by["Anna Bergmann"], "you have 2.105.0"), "any other client: English")
+local old, new = by["Chorf Zwei"], by["Anna Bergmann"]
+assert(#sent == 3 and #old == 2 and #new == 1, "the two still outdated: " .. #sent)
+assert(new[1] == "1UN\t" .. own, new[1])
+assert(old[1]:find("^1HI\t" .. own:gsub("%.", "%%.") .. "\t2\tL\t"), old[1])
+assert(old[2]:find("^1HI\t" .. own:gsub("%.", "%%.") .. "\t1\t") and not old[2]:match("^1HI\t[^\t]+\t1\t(%u*)"):find("L"), "the true hello last: " .. old[2])
 
 -- not again within 12 hours, again after them
 STUB.tick(1.2)
 NS.Refresh()
-assert(not f.note:IsEnabled() and has(f.note.tip, "angeschrieben: 2"), tostring(f.note.tip))
+assert(not f.note:IsEnabled() and has(f.note.tip, "benachrichtigt: 2"), tostring(f.note.tip))
 for name in pairs(AmisiaDB.sync.told) do AmisiaDB.sync.told[name] = time() - 12 * 3600 end
 NS.Refresh()
 assert(f.note:IsEnabled() and has(f.note.tip, "jetzt 2"))
@@ -76,7 +78,7 @@ f.note:Click()
 AmisiaConfirmFrame.ok:Click()
 STUB.chatLock = true
 STUB.tick(25)
-assert(#whispers() == 2, "nothing in the lockdown")
+assert(#sent == 3, "nothing in the lockdown")
 NS.Refresh()
 assert(not f.note:IsEnabled() and has(f.note.tip, "gesperrt"), tostring(f.note.tip))
 STUB.chatLock = false
@@ -85,3 +87,25 @@ STUB.chatLock = false
 AmisiaDB.sync.told = { A = time() - 90000, B = "x", C = time() - 60 }
 NS.VersionLoaded(AmisiaDB)
 assert(AmisiaDB.sync.told.C and not AmisiaDB.sync.told.A and not AmisiaDB.sync.told.B)
+
+---------------------------------------------------------------------------
+-- the reader
+---------------------------------------------------------------------------
+STUB.player = "Chorf Zwei"
+NS.ShowPage("versions")
+local lines = {}
+NS.msg = function(t) lines[#lines + 1] = t end
+local function note(from, chan, v)
+    STUB.tick(61)
+    lines = {}
+    STUB.fire("CHAT_MSG_ADDON", "Amisia", "1UN\t" .. v, chan, from, "", 0, 0, "", 0)
+    STUB.tick(1)
+    return #lines, lines[1]
+end
+local n, text = note("Vulo Vultrox", "WHISPER", "2.191.0")
+assert(n == 1 and has(text, "neue Version von Amisia: 2.191.0. Du hast noch 2.190.0.") and has(text, "CurseForge"), tostring(text))
+assert(note("Fraktur Eins", "WHISPER", "2.191.0") == 0, "only from the author")
+assert(note("Vulo Vultrox", "GUILD", "2.191.0") == 0, "only to one player")
+assert(note("Vulo Vultrox", "WHISPER", own) == 0, "nothing newer: no line")
+assert(note("Vulo Vultrox", "WHISPER", "9.9.9|cff") == 0, "a broken version is refused")
+assert(NS.VersionSendNote("Fraktur Eins", "2.100.0", "2.191.0") == nil, "nobody else sends one")

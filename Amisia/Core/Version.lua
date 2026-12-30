@@ -245,6 +245,29 @@ ns.CommOn("VQ", function(sender, fields, chan)
     end)
 end)
 
+-- The author's update note (F-424, D-323): a line of Amisia in the reader's chat window, never a whisper.
+local NOTE_SINCE = "2.183.0" -- the first version that knows UN
+
+-- Sends it to name, who runs version v. Older versions know no UN and only fixed texts: a hello with a higher minimum protocol and "L" makes them say
+-- "Deine Version ist zu alt für den Abgleich mit ... Bitte aktualisieren." (once per session), and the true hello right after it puts their entry of this client straight.
+function ns.VersionSendNote(name, v, newest)
+    if not (ns.Feedback and ns.Feedback.IsAuthor()) then return nil end
+    if ns.CompareVersion(v, NOTE_SINCE) >= 0 then return ns.CommSend("UN", { newest }, "WHISPER", name, { ttl = 300 }) end
+    local ok, why = ns.CommSend("HI", { ns.VERSION, tostring(ns.SYNC_PROTO + 1), "L", "-", ownModules(), ownLang() }, "WHISPER", name, { ttl = 300 })
+    if not ok then return nil, why end
+    return ns.CommSend("HI", { ns.VERSION, tostring(ns.SYNC_MIN_PROTO), ownFlags(), ownKey(), ownModules(), ownLang() }, "WHISPER", name, { ttl = 600 })
+end
+
+ns.CommOn("UN", function(sender, f, chan)
+    if chan ~= "WHISPER" or not (ns.Feedback and ns.Feedback.AuthorNamed(sender)) then return end
+    if ns.CompareVersion(f[1], ns.VERSION) <= 0 then return end
+    local name = ns.TrustName(sender)
+    if not name then return end
+    ns.TrustWait(name, "member", function(ok)
+        if ok then ns.msg(L["Hey! Es gibt eine neue Version von Amisia: %s. Du hast noch %s. Bitte kurz über CurseForge aktualisieren und das Spiel neu starten, dann passt im Raid wieder alles zusammen. Danke! :)"]:format(f[1], ns.VERSION)) end
+    end)
+end)
+
 -- What was seen
 -- A number that grows with every change of the seen list made here (Need.lua keeps its raiders-with-Amisia list while it stays).
 local seenRev = 0

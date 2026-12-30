@@ -2920,8 +2920,8 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Status: gebaut
 - Braucht: Gilde
 - Prüfung: Wenn du mit Vulo Vultrox Gilde > Amisia-Versionen öffnest, dann steht rechts oben vor "Raid fragen" der Link "Update-Hinweis"; auf einem anderen Charakter fehlt er.
-- Prüfung: Wenn du ihn klickst und "Anflüstern" bestätigst, dann flüstert Amisia nach etwa 17 Sekunden jeden an, der online ist und noch eine alte Version hat, deutschen Clients auf Deutsch, anderen auf Englisch.
-- Prüfung: Wenn du gleich danach mit der Maus auf den Link gehst, dann ist er grau und nennt, wie viele schon angeschrieben wurden.
+- Prüfung: Wenn du ihn klickst und "Hinweis senden" bestätigst, dann steht nach etwa 17 Sekunden bei jedem, der online ist und noch eine alte Version hat, eine Zeile von Amisia im Chatfenster (kein Flüstern): vor 2.183.0 "Deine Version ist zu alt ... Bitte aktualisieren.", danach der Hinweis auf CurseForge.
+- Prüfung: Wenn du gleich danach mit der Maus auf den Link gehst, dann ist er grau und nennt, wie viele schon benachrichtigt wurden.
 - Notiz: DECISIONS D-323. Jeder Spieler höchstens einmal in 12 Stunden.
 
 ### F-345 Händlergunst: Kisten, Handwerksaufträge und Berufs-Spezialisierungen

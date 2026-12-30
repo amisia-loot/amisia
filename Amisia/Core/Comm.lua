@@ -37,7 +37,7 @@ local OUTSIDER_FOR = 60     -- seconds the data parts of a sender outside the gu
 local BIG_FOR = 600         -- seconds nothing packed is read of a sender whose data unpacked to too much
 -- seconds between two handled messages per sender; apart: a new keeper's gathering (RQ "G"), a guild queue state with
 -- a popped/joined/declined battleground (QWP, F-227), a guild bank pull by whisper (BQL, F-238)
-local KIND_GAP = { UH = 3, VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10, GW = 5, JA = 30, JO = 2, JX = 10 }
+local KIND_GAP = { UH = 3, UN = 60, VQ = 300, RQ = 20, RQG = 20, UQ = 5, NW = 10, DV = 60, CV = 60, LV = 8, LQ = 15, SV = 8, KV = 8, KQ = 15, PV = 60, PVW = 60, PQ = 60, PH = 300, GQ = 30, MQ = 30, WS = 1, AQ = 30, XQ = 10, XA = 10, IQ = 300, RO = 30, RX = 10, QR = 10, NV = 8, AC = 300, PC = 60, PB = 300, OQ = 300, EA = 10, EQ = 300, TQ = 30, QW = 10, QWP = 1, BQ = 10, BQL = 10, ZQ = 60, AR = 10, GW = 5, JA = 30, JO = 2, JX = 10 }
 -- the same per first field: a drop question per week, a drop request per bucket; a source question per kind, a source
 -- request per kind and bucket; a roll window answer and bags-full note per round; a raid sign-up per night; raid IDs
 -- per character; a soft-reserve question per list; a feedback answer per report id; group quest state per dungeon; a
@@ -407,6 +407,8 @@ local VALID = {
     HI = function(f) return #f >= 4 and f[1]:match("^%d+%.%d+%.%d+$") and isNum(f[2], 0, 9) and isFlags(f[3], "OL")
                          and (f[4] == "-" or isKey(f[4])) end,
     VQ = function(f) return #f >= 1 and isHex(f[1], 4) end,
+    -- the author's update note (F-424): UN <newest version>
+    UN = function(f) return #f >= 1 and #f[1] <= 12 and f[1]:match("^%d+%.%d+%.%d+$") ~= nil end,
     ST = function(f) return #f >= 4 and isKey(f[1]) and isNum(f[2], 0, 999999) and isHex(f[3], 16) and isFlags(f[4], "KM") end,
     RQ = function(f) return #f >= 3 and isKey(f[1]) and isNum(f[2], 0, 999999) and (f[3] == "P" or f[3] == "O" or f[3] == "PO") end,
     BL = function(f)
