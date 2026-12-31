@@ -5,6 +5,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+## [v2.184.0](https://github.com/amisia-loot/amisia/releases/tag/v2.184.0) (2026-12-31)
+
+[Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.183.0...v2.184.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
+
 - feat(softres): try items on from the SR window (F-427)
 
     A click on an item's icon in the SR window, or a Ctrl-click on its row, opens the game's dressing room with that item on your character. The dressing room stands beside the SR window, not under it; when you close it, the SR window goes back to its place. The tooltip says when an item can be tried on. Trying on reserves nothing. For a set token, open the plus and try on the piece.

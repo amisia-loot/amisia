@@ -7,8 +7,11 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.183.0",
+version="2.184.0",
 versions={
+{"2.184.0",{
+{"F-427","SR-Fenster: Anprobe","Try items on from the SR window","all"},
+}},
 {"2.183.0",{
 {"F-426","Würfel-Fenster: \"Minor Upgrade\" und \"Diss\"","The roll window has \"Minor upgrade\" and \"Disenchant\"","all"},
 {"F-425","Würfel-Fenster minimieren, mehrere Items nacheinander","The roll window folds to a small bar","all"},
@@ -41,10 +44,6 @@ versions={
 {"F-405","Auras: neue Auslöser, Aurenreihen, fertige Anzeigen","Health, combo points, swing timer and many more displays","auras"},
 {"F-406","Auras: viel mehr Einstellungen für Symbol, Balken, Text und Ton","Far more settings for every display","auras"},
 {"F-407","Auras: mehr Ladebedingungen, Bezugspunkte, Einrasten, Rückgängig","Conditions, anchors, undo","auras"},
-}},
-{"2.179.0",{
-{"F-403","Verzauberungs-Tooltip: wer aus der Gilde sie kann","The enchantment tooltip lists who in the guild can do it","gear"},
-{"F-404","Zielfenster als runder Kompass","The target window is a round compass","dungeons"},
 }},
 },
 }
