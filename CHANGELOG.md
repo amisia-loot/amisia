@@ -13,6 +13,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     A note that waited in the queue and fell there, for example in a boss fight, still counted as sent, and the player got none for 12 hours. Now such a player can be told again at once. The chat line and the question say how many were already told in the last 12 hours, and the tooltip of a row on the page "Amisia versions" says when that player got the note. Only the author sees this.
 
+- data(data): add the save file of 2026-12-30 23:04 and the newest open sources
+
+    The latest save data is built in: 11 more boss kills for the drop chances, 19 more item sources, and small corrections to a few boss positions on the dungeon and raid maps and to a few quest givers.
+
 ## [v2.183.0](https://github.com/amisia-loot/amisia/releases/tag/v2.183.0) (2026-12-30)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.182.0...v2.183.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)
