@@ -492,6 +492,10 @@ end
 
 -- The window
 local function stateText(v)
+    local lost = not v and R.Lost()
+    if lost then
+        return T.GOLD_TEXT .. R.RaidName(lost.key) .. "|r · " .. ORANGE .. L["Lootleitung %s ist weg, die SR-Runde lässt sich übernehmen."]:format(lost.hostName) .. "|r"
+    end
     if not v then
         return GREY .. L["Keine SR-Runde. Die Lootleitung startet sie auf der Seite Soft-Reserves, in der Gruppe oder im Raid."] .. "|r"
     end
@@ -549,6 +553,9 @@ local function refresh()
     F.cancel:SetShown(host and R.CanCancel() or false)
     F.extra:SetShown(host and true or false)
     F.give:SetShown(host and not R.Giving() and true or false)
+    local lost = R.Lost()
+    F.take:SetShown(lost ~= nil)
+    F.take:SetEnabled(lost ~= nil and not lost.busy)
     F.close:SetShown(host and v.open and true or false)
     F.reopen:SetShown(host and not v.open and true or false)
     F.finish:SetShown(host and true or false)
@@ -565,7 +572,7 @@ local function refresh()
     elseif chosen.kind == "raiders" then
         chosen = { kind = "mine" }
     end
-    W.Row(F, { F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
+    W.Row(F, { F.take, F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.finish, F.none }, T.CHIP_GAP, T.WINDOW_PAD, S.BUTTON_Y,
         { point = "BOTTOMRIGHT", right = true, shown = true })
     if not v then
         F.hint:SetText("")
@@ -872,7 +879,10 @@ local function build()
         W.Menu(self, RW.HandoverMenu(), { width = S.GIVE_W })
     end)
     W.Tooltip(F.give, L["Übergeben..."], L["Gibt die Runde an einen anderen, der sie weiterführt (er bestätigt). Danach nimmt er die SRs an, schließt und beendet sie."])
-    for _, b in ipairs({ F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b, S.BUTTON_MIN) end
+    -- F-428: only while the round's host is offline or out of the group
+    F.take = W.FramedLink(F, L["Runde übernehmen"], function() RW.AskTakeLost() end)
+    W.Tooltip(F.take, L["Runde übernehmen"], L["Die Lootleitung ist offline oder hat die Gruppe verlassen: du führst ihre SR-Runde mit allen Reservierungen weiter."])
+    for _, b in ipairs({ F.take, F.start, F.give, F.extra, F.cancel, F.close, F.reopen, F.none }) do W.FitChip(b, S.BUTTON_MIN) end
     W.FitChip(F.finish, 110)
     W.Tooltip(F.cancel, L["Abbrechen##SR"], L["Falscher Raid? Bricht die Runde ab, die Liste davor kommt zurück, und das Startfenster geht wieder auf."])
     W.Tooltip(F.close, L["SRs schließen"], L["Keine Änderungen mehr. Die Raider sehen \"Geschlossen\"; im Raidchat steht, wie viele reserviert haben."])
@@ -947,11 +957,31 @@ function RW.AskFinishOld(round)
         end, nil, L["Weiterlaufen lassen"])
 end
 
-function RW.AskTakeover(t)
-    local text = L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]:format(t.fromName or "?", R.RaidName(t.key), t.count or 0)
+-- A list of his own is replaced by the round he takes: the question says so ("": none).
+local function ownListGoes()
     local sr = AmisiaDB.softres
     local own = sr and not sr.from and tonumber(sr.count) or 0
-    if own > 0 then text = text .. "\n" .. L["Deine geladene Liste (%d Reservierungen) wird dabei ersetzt."]:format(own) end
+    return own > 0 and "\n" .. L["Deine geladene Liste (%d Reservierungen) wird dabei ersetzt."]:format(own) or ""
+end
+
+-- F-428: the host is gone; what this client heard of his round is what goes on.
+function RW.AskTakeLost()
+    local lost = R.Lost()
+    if not lost or lost.busy then return end
+    local text = (lost.why == "left" and L["%s hat die Gruppe verlassen. Die SR-Runde (%s, %d Reservierungen) übernehmen?"]
+        or L["%s ist offline. Die SR-Runde (%s, %d Reservierungen) übernehmen?"]):format(lost.hostName, R.RaidName(lost.key), lost.known)
+    if lost.known < lost.count then
+        text = text .. "\n" .. L["Bei dir sind nur %d von %d Reservierungen angekommen, der Rest fehlt danach."]:format(lost.known, lost.count)
+    end
+    W.Confirm(L["SR-Runde übernehmen"], text .. ownListGoes(), L["Übernehmen"], function()
+        local ok, why = R.TakeOver()
+        if ok then RW.Show() elseif why then ns.msg(why) end
+    end)
+end
+
+function RW.AskTakeover(t)
+    local text = L["%s übergibt dir die SR-Runde (%s, %d Reservierungen). Übernehmen?"]:format(t.fromName or "?", R.RaidName(t.key), t.count or 0)
+        .. ownListGoes()
     W.Confirm(L["SR-Runde übernehmen"], text, L["Übernehmen"], function()
             local ok, why = R.AcceptHandover()
             if ok then RW.Show() elseif why then ns.msg(why) end

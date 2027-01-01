@@ -1935,6 +1935,16 @@ S.WINDOWS = {
         NS.SRRound.Window.Show()
         return AmisiaSRRoundFrame
     end },
+    -- the round of a host who left can be taken over (F-428), a long name
+    { key = "srwindow-lost", view = "officer", open = function()
+        local R = NS.SRRound
+        local keep = R.Lost
+        STUB.leader = true
+        R.Lost = function() return { hostName = "Fraktur Winterkirsch", key = "hyjal", why = "left", count = 23, known = 23, busy = false } end
+        NS.SRRound.Window.Show()
+        R.Lost = keep
+        return AmisiaSRRoundFrame
+    end },
     -- the class filter and a set token folded out (F-386..F-388), in a running round with reservations
     { key = "srwindow-class", view = "officer", open = function()
         local R = NS.SRRound

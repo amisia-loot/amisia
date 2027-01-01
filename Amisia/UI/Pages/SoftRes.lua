@@ -509,7 +509,7 @@ ns.RegisterPanel{ key = "softres", label = L["Soft-Reserves"], sub = L["Die Rese
         f.check:SetText(line)
         f.take:SetShown(offer and true or false)
         local R = ns.SRRound
-        f.window:SetShown(R and R.Window and R.View() ~= nil or false)
+        f.window:SetShown(R and R.Window and (R.View() or R.Lost()) ~= nil or false)
         f.round:SetShown(R and R.Window and not R.Hosted() and R.CanHost() or false)
         f.round:SetEnabled(not (R and R.OtherHost and R.OtherHost()))
         f.views.items:Show(); f.views.raider:Show(); f.views.old:Show()

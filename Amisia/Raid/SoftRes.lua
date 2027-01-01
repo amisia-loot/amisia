@@ -474,6 +474,7 @@ function ns.MigrateSoftRes(DB)
     if type(sr.from) ~= "string" or sr.from == "" then sr.from = nil end
     if type(sr.hash) ~= "string" or not sr.hash:match("^%x+$") or #sr.hash ~= 16 then sr.hash = nil end
     if sr.live ~= true then sr.live = nil end
+    if type(sr.began) ~= "number" or sr.began < 1 then sr.began = nil end
     if sr.used ~= true then sr.used = nil end
     if type(sr.raid) ~= "string" or sr.raid == "" then sr.raid = nil end
     local r = sr.round
@@ -1763,6 +1764,8 @@ end
 -- Returns the entry made, or nil.
 function ns.SoftResReplaced(old, new)
     if type(old) ~= "table" or not old.used or (tonumber(old.count) or 0) == 0 or old == new or old.at == new.at then return nil end
+    -- F-428: the same round under another host
+    if ns.SRRound and ns.SRRound.Continues(old.at, new.at) then return nil end
     for item, names in pairs(old.byItem or {}) do
         local there = {}
         for _, name in ipairs(new.byItem[item] or {}) do there[name:lower()] = true end
@@ -1802,7 +1805,7 @@ function ns.SoftResRestoreOld(i)
     local sr = e.list
     sr.at, sr.date, sr.live, sr.used = ns.ServerTime(), date("%Y-%m-%d"), nil, nil
     -- a list loaded again is a list, never a running round (one kept aside with its round by an older version)
-    sr.round = nil
+    sr.round, sr.began = nil, nil
     AmisiaDB.softres = sr
     ns.MigrateSoftRes(AmisiaDB)
     ns.MarkSoftResLoot()
@@ -1824,7 +1827,7 @@ end
 function ns.SoftResHistoryGot(e, item)
     local out = {}
     if type(e) ~= "table" or not ns.AwardsOfItem then return out end
-    local from = (tonumber(e.list and e.list.at) or (tonumber(e.aside) or 0) - LIST_HOURS * 3600) - 3600
+    local from = (tonumber(e.list and (e.list.began or e.list.at)) or (tonumber(e.aside) or 0) - LIST_HOURS * 3600) - 3600
     local to = (tonumber(e.aside) or ns.ServerTime()) + 600
     for _, a in ipairs(ns.AwardsOfItem(item)) do
         if a.t >= from and a.t <= to then out[#out + 1] = a.to == "player" and a.name or (a.to == "de" and L["Entzaubern"] or "Bank") end

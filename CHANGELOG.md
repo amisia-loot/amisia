@@ -5,6 +5,14 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 ## Unreleased
 
+- feat(softres): take over an SR round whose loot lead is gone (F-428)
+
+    If the player who runs the SR round goes offline or leaves the group, an officer, the raid leader or the master looter now finds "Take over round" in the SR window and leads it on with every reservation. Nobody has to reserve again. When the old loot lead comes back, their Amisia follows the new one. As long as the loot lead is there, nothing changes: the round still changes hands only by "Hand over...". A hidden round cannot be taken over, but its loot lead no longer blocks a new round while offline.
+
+- fix(awards): items to hand over stay listed for four hours on Forever (F-076)
+
+    Amisia reckoned with two hours of trade time, so an awarded item left the list "Still to hand over" and its warnings too early. The time left still comes from the item's tooltip.
+
 ## [v2.184.0](https://github.com/amisia-loot/amisia/releases/tag/v2.184.0) (2026-12-31)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.183.0...v2.184.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

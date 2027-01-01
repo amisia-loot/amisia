@@ -2770,6 +2770,16 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn unter "Alte Raids" ein reserviertes Item vergeben wurde, dann steht daneben "bekam: <Name>"; "Entfernen" löscht einen alten Raid nach einer Rückfrage; wer sich mit einer noch laufenden eigenen Runde ausserhalb einer Gruppe einloggt, wird gefragt, ob sie endet.
 - Notiz: Spec docs/specs/2026-12-17-alte-raids.md, DECISIONS D-238 (mit Nachtrag: bekam, Entfernen, Link, Login-Frage). Die letzten 10 Raids.
 
+### F-428 SR-Runde übernehmen, wenn die Lootleitung weg ist
+- Version: 2.185.0
+- Status: gebaut
+- Braucht: Raid
+- Prüfung: Wenn der Leiter einer offenen SR-Runde offline geht, dann steht bei dir als Offizier im SR-Fenster "Runde übernehmen", und nach etwa 20 s sagt eine Chatzeile, dass du übernehmen kannst.
+- Prüfung: Wenn du klickst und "Übernehmen" bestätigst, dann führst du nach etwa 3 s die Runde, "Alle SRs" zeigt alle Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <du>".
+- Prüfung: Wenn der alte Leiter zurückkommt, dann sagt sein Chat "<du> hat sie übernommen, während du weg warst", und er reserviert wie jeder Raider.
+- Prüfung: Wenn der Leiter da ist, dann gibt es "Runde übernehmen" nirgends, und "Übergeben..." geht wie bisher.
+- Notiz: Spec docs/specs/2027-01-01-sr-uebernahme.md, DECISIONS D-327. Verdeckte Runden lassen sich nicht übernehmen; offline sperrt ihr Leiter keine neue Runde mehr. Der alte Leiter gibt nur mit dieser Version von selbst auf.
+
 ### F-317 SR-Runde übergeben
 - Version: 2.154.2
 - Status: gebaut

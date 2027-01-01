@@ -7169,6 +7169,9 @@ nach 20 s sagt eine Zeile, dass die Übergabe nicht zustande kam. Ja geht nur bi
 verpasste (im Kampf länger als seine 30 s gehalten, kurz weg), behielt die Liste sonst als einfache Liste bis zu ihrem Ablauf. Es nimmt
 nur die Liste dieses Leiters von diesem Zeitpunkt weg. Durchgesetzt durch `tests/test_softres_review_fixes.lua`.
 
+**Nachtrag 2027-01-01 (F-428, D-327):** Ist der Leiter offline oder nicht mehr in der Gruppe, kann ein anderer die Runde ohne ihn
+übernehmen. Alles hier gilt unverändert, solange er da ist.
+
 ## D-238 Alte Raids statt einer abgelaufenen Liste
 
 **Datum:** 2026-12-17
@@ -8638,3 +8641,36 @@ Vorher galt bei wenig Angebot das teuerste als Maß, und ein Lockangebot rutscht
 - **Rote Tasten (D-67):** Das Fenster darf jetzt fünf haben statt drei; alle sind gleichrangige Antworten auf dieselbe Frage.
 **Folge:** Die Ansage im Chat nennt die beiden Bereiche nicht. Im Spiel noch nicht geprüft.
 **Durchgesetzt durch:** `tests/test_roll_kinds.lua`.
+
+## D-326 Handelszeit: vier Stunden auf Forever
+
+**Datum:** 2027-01-01
+**Entscheidung:** (Nutzer 2027-01-01: "Mach 1 und 2") `ns.TRADE_SECS` (Core/Registry.lua) ist auf Forever vier Stunden, auf TBC und Era zwei. Daran hängen, wie lange eine Vergabe
+unter "Noch zu übergeben" stehen kann (D-39). Nicht daran hängt, wie lange danach eine Übergabe die Gruppenbeute desselben Items ersetzt (F-342):
+das bleiben zwei Stunden. Im echten Spielstand lagen dazwischen 2 bis 6 Minuten, und ein längeres Fenster könnte eine echte zweite Kopie streichen.
+**Grund:** Mit zwei Stunden fiel ein vergebenes Item nach 2:10 h aus der Liste, samt den Warnungen, obwohl es noch handelbar war.
+**Folge:** Die vier Stunden sind im Spiel noch nicht selbst gemessen. Zu lang schadet in der Liste nichts: Ob eine Kopie handelbar ist und wie lange
+noch, sagt weiter nur ihre Tooltipzeile.
+**Durchgesetzt durch:** `tests/test_handover.lua`.
+
+## D-327 SR-Runde übernehmen, nur wenn die Lootleitung weg ist
+
+**Datum:** 2027-01-01
+**Entscheidung:** (F-428, Spec `docs/specs/2027-01-01-sr-uebernahme.md`; Nutzer: "will ich das trotzdem auch noch so lassen, wie es bei uns ist. Nur
+das noch dazu machen, falls passiert, dass irgendwie offline ist und gesperrt ist") Ergänzt D-237, ändert es nicht. Ist der Leiter einer SR-Runde
+offline oder nicht mehr in der Gruppe, kann ein Offizier, der Raidleiter oder der Plündermeister sie ohne ihn weiterführen.
+- **Neue, höhere Nummer** statt derselben wie bei der Übergabe: Sonst holte sich der alte Leiter mit seinem gespeicherten Stand die Raider beim
+  Zurückkommen wieder. So folgen auch Raider mit älterem Amisia dem Neuen.
+- **`SU` als eigene Nachricht:** Ältere Clients lehnen ein weiteres Feld in `SS` ab.
+- **Drei Sekunden Einspruch** vor der Übernahme, damit zwei Klicks zugleich nicht zwei Leiter machen; überhören sie sich doch, gibt der mit der
+  kleineren Nummer auf.
+- **Meldet sich der Leiter in diesen drei Sekunden**, behält er die Runde, auch wenn die Gruppenliste ihn noch als offline zeigt.
+- **`AmisiaDB.srTook`** merkt sich zwölf Stunden bei jedem, welche Runden übernommen wurden, getrennt von der Liste: Auch nach Löschen, einer neuen
+  Runde oder `/reload` geht die alte nicht wieder auf. Ist auch der Neue weg, sagt es dem Zurückkehrenden ein anderer, der eine Runde führen dürfte.
+- **Wer durchgehend da war, gibt nicht auf**, egal was `SU` behauptet: aufgeben kann nur ein Client, der seine Runde aus dem Spielstand geladen oder
+  die Gruppe seit ihrem Start verlassen hat.
+- **Alte Raids:** Die übernommene Runde ist dieselbe Liste (`R.Continues`), ihre Vergaben zählen ab dem Start der ersten Runde (`softres.began`).
+- **Verdeckte Runden** nicht: Ihre Einträge kennt nur der Leiter. Offline sperrt er dafür keine neue Runde mehr.
+**Folge:** Stürzt das Spiel des Leiters ab, ohne zu speichern, und er ist vor einer Übernahme wieder online, führt die Runde niemand; nach 8 Minuten ist
+sie weg, wie bisher.
+**Durchgesetzt durch:** `tests/test_softres_takeover.lua`, `tests/test_softres_takeover_cases.lua`, `tests/test_softres_takeover_faults.lua`.

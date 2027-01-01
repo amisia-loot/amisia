@@ -72,7 +72,7 @@ function ns.MinimapMenuEntries(group)
         end
     end
     -- F-309: the SR window while a round runs (Forever, Raid/SoftResRound.lua)
-    if ns.SRRound and ns.SRRound.Window and ns.SRRound.View() then
+    if ns.SRRound and ns.SRRound.Window and (ns.SRRound.View() or ns.SRRound.Lost()) then
         e[#e + 1] = { L["SR-Fenster"], function() ns.SRRound.Window.Toggle() end, tipTitle = L["SR-Fenster"],
             tip = L["Das Fenster der SR-Runde: Items reservieren und sehen, wer was will."] }
     end

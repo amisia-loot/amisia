@@ -526,6 +526,12 @@ local VALID = {
         return k == "z" or k == "?"
     end,
     SK = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and isNum(f[2], 1, 999999) and (f[3] == "ok" or f[3] == "no") end,
+    -- F-428, the round of a host who is gone: SU <round id> w (the sender wants to take it over) / <new round id> t|x <ids of the
+    -- rounds it took over, comma> <its host|-> <times handed over> (it runs in their place, it has ended). Of its own, as SO: an older
+    -- client passes over it
+    SU = function(f) return #f >= 2 and isNum(f[1], 1, 4e9) and (f[2] == "w" or #f >= 5 and (f[2] == "t" or f[2] == "x")
+        and #f[3] <= 120 and f[3]:match("^%d+[%d,]*$") ~= nil and #f[4] >= 1 and #f[4] <= 48 and not f[4]:find("[%d,;:=|%c]")
+        and isNum(f[5], 0, 999)) end,
     -- the raid note (F-196): NV <note id> <hash> <lines>; NQ <note id> <own hash>|-
     NV = function(f) return #f >= 3 and isNum(f[1], 1, 4e9) and isHex(f[2], 16) and isNum(f[3], 1, 120) end,
     NQ = function(f) return #f >= 2 and isNum(f[1], 1, 4e9) and (f[2] == "-" or isHex(f[2], 16)) end,

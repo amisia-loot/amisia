@@ -450,3 +450,19 @@ assert(NS.HandedOver(s, c1) and not NS.HandedOver(s, c2), "Anna's award is done:
 assert(said("Übergeben: ") and not said("vergeben ist es an"), table.concat(STUB.messages, "\n"))
 l = list()
 assert(#l == 1 and l[1].a == c2 and l[1].copy.guid == "Item-9-R1", "Fraktur keeps the copy still here")
+
+---------------------------------------------------------------------------
+-- the trade time on Forever is four hours (D-326): an award of three hours ago still waits, one of more than four does not
+---------------------------------------------------------------------------
+emptyBags()
+bags()
+local d1 = NS.AddAwardTo(s, { name = "Anna Bergmann", item = 40003, kind = "MS", src = "Illidan Stormrage", t = time() - 3 * 3600 })
+STUB.bags[0] = { i3 }
+STUB.bagInfo[0] = { [1] = { guid = "Item-9-R9", trade = "55 Min." } }
+bags()
+local there = false
+for _, e in ipairs(list()) do there = there or e.a == d1 end
+assert(there, "three hours after the award it is still to hand over")
+d1.t = time() - 4 * 3600 - 660
+bags()
+for _, e in ipairs(list()) do assert(e.a ~= d1, "past the trade time it is gone") end

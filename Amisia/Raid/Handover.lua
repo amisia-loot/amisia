@@ -11,8 +11,7 @@ ns.Load(function()
 local L = ns.L
 local W, T = ns.W, ns.Theme
 
-local TRADE_SECS = 7200                    -- the client's trade time of a looted item
-local AWARD_WINDOW = TRADE_SECS + 600      -- an older award has no tradeable copy any more
+local AWARD_WINDOW = ns.TRADE_SECS + 600   -- an older award has no tradeable copy any more
 local KEEP_SECS = 3 * 86400                -- the "übergeben" marks are kept this long
 local MAX_SAVED = 200
 local WARN_EARLY, WARN_LATE = 1800, 600    -- the warnings: 30 and 10 minutes left

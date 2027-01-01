@@ -593,6 +593,73 @@ local function sendSO(round, target)
     end
 end
 
+-- F-428: the rounds whose hosts were gone and that another took over: AmisiaDB.srTook = { { id = the new round's, ids = { the rounds it
+-- runs in place of, oldest first }, by = its host, hand = how often it was handed over since, over = it has ended, mine = this client took
+-- or led it } }. Kept apart from the list and over a /reload: an old host back hours later must not start his round again.
+local MAX_TOOK = 8
+local SU_EVERY = 50
+local suAt = -1e9
+
+local function tookList()
+    local out, t = {}, ns.ServerTime()
+    for _, e in ipairs(type(AmisiaDB.srTook) == "table" and AmisiaDB.srTook or {}) do
+        if type(e) == "table" and type(e.id) == "number" and type(e.ids) == "table" and t - e.id < ROUND_TTL then out[#out + 1] = e end
+    end
+    while #out > MAX_TOOK do table.remove(out, 1) end
+    AmisiaDB.srTook = #out > 0 and out or nil
+    return out
+end
+
+local function holdsId(list, id)
+    for _, x in ipairs(type(list) == "table" and list or {}) do if x == id then return true end end
+    return false
+end
+
+-- The entry of the round id itself, and the newest one that took id over.
+local function tookEntry(id)
+    for _, e in ipairs(tookList()) do if e.id == id then return e end end
+    return nil
+end
+local function takenBy(id)
+    local hit
+    for _, e in ipairs(tookList()) do
+        if holdsId(e.ids, id) and (not hit or e.id > hit.id) then hit = e end
+    end
+    return hit
+end
+
+local function noteTook(id, ids, by)
+    local e = tookEntry(id)
+    if not e then
+        e = { id = id }
+        local list = tookList()
+        list[#list + 1] = e
+        AmisiaDB.srTook = list
+    end
+    e.ids, e.by = ids, by
+    return e
+end
+
+-- Whether the list of the time newAt goes on with the one of oldAt, and when the first of its rounds began.
+function R.Continues(oldAt, newAt)
+    local e = tonumber(newAt) and tookEntry(newAt)
+    return e ~= nil and holdsId(e.ids, oldAt)
+end
+function R.Began(at)
+    local e = tonumber(at) and tookEntry(at)
+    return e and e.ids[1] or nil
+end
+
+-- Goes before an SS of such a round: whoever still runs one of the rounds it took gives it up.
+local function sendSU(e, force)
+    if not chan() or (not force and now() - suAt < SU_EVERY) then return end
+    suAt = now()
+    local round = hosted()
+    local running = not e.over and round ~= nil and round.id == e.id and not round.over
+    ns.CommSend("SU", { tostring(e.id), running and "t" or "x", table.concat(e.ids, ","), e.by or "-", tostring(e.hand or 0) }, chan(), nil,
+        { ttl = 60, key = "SU", first = LANE })
+end
+
 local flushSI, entriesDue
 local ssOut = 0                   -- SS that wait in the send queue
 local function sendSS(force, key)
@@ -625,6 +692,11 @@ local function sendSS(force, key)
     local gone = false
     local function out() if not gone then gone = true; ssOut = math.max(0, ssOut - 1) end end
     ns.CommCancel(key or "SS")
+    local took = tookEntry(round.id)
+    if took then
+        if round.over then took.over = true end
+        sendSU(took, force)
+    end
     ssOut = key and ssOut + 1 or 1
     if not ns.CommSend("SS", fields, channel, nil, { ttl = 60, key = key or "SS", first = LANE, sent = out, lost = out }) then
         out()
@@ -1218,11 +1290,74 @@ local view
 local askedAt
 local pendingOpen = false
 local warnedOf
+-- F-428, a host who is gone (offline or out of the group): another may take his round over, under a new, higher round id.
+local orphan                       -- the last view of a round whose host left, or stayed offline until it was dropped
+local claiming                     -- this client is about to take one over: { id, v, by = the one who goes first }
+local stayed                       -- the id of the round this client started or took in this session and never left the group with
+local TELL_GAP = 5
+local toldAt = -1e9
+
+-- Whether the game shows a group member as offline; a name not found or a value the client hides counts as online.
+local function offline(name)
+    if not name or not ns.HomeGroup() then return false end
+    for i = 1, GetNumGroupMembers() or 0 do
+        local raw, _, _, _, _, _, _, online = GetRaidRosterInfo(i)
+        local n = ns.FullName(ns.Plain(raw))
+        if n and ns.SameNameInGroup(n, name) then return type(online) == "nil" or ns.Plain(online) == false end
+    end
+    return false
+end
+
+local heardAt = {}                 -- [id of an entry] = when its SU was last heard
+
+-- The entry that stands in for the round id here: over, this client's own, or the round held now with its host there; nil: the round id counts.
+local function replacing(id)
+    local e = takenBy(id)
+    if e and (e.over or e.mine or (view and view.id == e.id and ns.InMyGroup(e.by) and not offline(e.by))) then return e end
+    return nil
+end
+
+-- Says again that e took another's round over (its host is back, or a second one wants it). The one who took it at once; when that round
+-- is over and he may be gone, another who could lead a round, a few seconds later and only if nobody said it.
+local function tellTaken(e)
+    if now() - toldAt < TELL_GAP then return end
+    if e.mine then
+        toldAt = now()
+        local round = hosted()
+        if not round or round.id ~= e.id then sendSU(e, true) end
+        if round then sendSS(true) end
+    elseif e.over and R.CanHost() then
+        toldAt = now()
+        local since = now()
+        C_Timer.After(2 + math.random() * 6, function()
+            if (heardAt[e.id] or -1e9) < since then sendSU(e, true) end
+        end)
+    end
+end
+
+-- The held round goes. One whose host is gone is kept aside, so it can still be taken over.
+local function dropView()
+    local v = view
+    view = nil
+    if ns.HomeGroup() and (not ns.InMyGroup(v.hostName) or offline(v.hostName)) then
+        orphan = v
+    end
+    ns.Fire("SRROUND", "view")
+end
+
+-- Out of the group, or its host is: the held round goes.
+local function checkView()
+    if not ns.HomeGroup() then orphan, stayed = nil, nil end
+    -- in a boss fight the names are secret: who cannot be read has not left
+    if view and not InCombatLockdown() and not ns.CommHeld() and (not ns.HomeGroup() or not ns.InMyGroup(view.hostName)) then dropView() end
+end
 
 -- The name of another loot lead whose round this client holds (heard, not ended), or nil: a new round of this client waits
 -- until that one is over.
 function R.OtherHost()
     if not view or hosted() then return nil end
+    -- F-428: a hidden round cannot be taken over (only its host knows the entries), so it holds nobody up once he is offline
+    if view.hidden and offline(view.hostName) then return nil end
     return view.hostName
 end
 
@@ -1322,10 +1457,88 @@ local function mayHost(name, fn)
     ns.TrustWait(name, "officer", function(ok) fn(ok and ns.InMyGroup(name) and true or false) end)
 end
 
+-- Another runs the own round now (ended: ran it to its end) while this client was away: it is his, the list here a copy.
+local function giveUp(to, id, ended)
+    local round, sr = hosted()
+    ns.CommCancel("SS")
+    siDue, ackDue, giving = {}, {}, nil
+    -- who joined late and followed this round hears that it is over
+    if ended then round.open, round.over = nil, true; sendSS(true) end
+    handedTo = not ended and { name = to, id = round.id, at = now() } or nil
+    local took = tookEntry(round.id)
+    if took and took.id ~= id then took.mine = nil end
+    sr.began = sr.began or round.id
+    sr.round = nil
+    sr.from, sr.live, sr.src, sr.at = to, not ended or nil, "shared", id
+    prevList, lastSS, hashCache = nil, nil, nil
+    gen = gen + 1
+    ns.MarkSoftResLoot()
+    ns.msg(ended and L["SR-Runde: %s hat sie übernommen, während du weg warst, und inzwischen beendet."]:format(to)
+        or L["SR-Runde: %s hat sie übernommen, während du weg warst."]:format(to))
+    ns.Fire("SRROUND", "state")
+    if ns.Refresh then ns.Refresh() end
+end
+
+ns.CommOn("SU", function(sender, f)
+    if not ns.FOREVER then return end
+    local name, id = listName(sender), tonumber(f[1])
+    if not name then return end
+    mayHost(name, function(ok)
+        if not ok then return end
+        local own = hosted()
+        local self = (me() or ""):lower()
+        if f[2] == "w" then
+            local e = takenBy(id)
+            if own and own.id == id then
+                sendSS(true)               -- the host is here after all
+            elseif e and e.mine then
+                tellTaken(e)
+            elseif claiming and claiming.id == id and name:lower() < self then
+                claiming.by = name         -- two at the same moment: the first by name goes on
+            end
+            return
+        end
+        local ids, hand = {}, tonumber(f[5]) or 0
+        for x in f[3]:gmatch("%d+") do
+            x = tonumber(x)
+            if x < id then ids[#ids + 1] = x end
+        end
+        if #ids == 0 then return end
+        local by = f[2] == "t" and name or f[4] ~= "-" and listName(f[4]) or name
+        local mine = own and tookEntry(own.id)
+        if own and own.id == id and f[2] == "x" then return end     -- it runs here
+        if own and (mine or own.id == id) and f[2] == "t" then
+            -- two lead the same round: both took it over without hearing each other, or one is back with a save from before he handed it on.
+            -- The raiders follow the higher id, so does this client; with the same id the one it was handed to last
+            local both = own.id == id
+            for _, x in ipairs(ids) do both = both or mine ~= nil and holdsId(mine.ids, x) end
+            if both and not holdsId(ids, own.id) then
+                local held = mine and mine.hand or 0
+                local his = id > own.id or id == own.id and (hand > held or hand == held and name:lower() < self)
+                if not his then
+                    if mine then tellTaken(mine) end
+                    return
+                end
+                local e = noteTook(id, ids, by)
+                e.hand, e.over, e.mine = hand, nil, nil
+                return giveUp(by, id)
+            end
+        end
+        local e = noteTook(id, ids, by)
+        e.hand, heardAt[id] = math.max(e.hand or 0, hand), now()
+        if f[2] == "x" then e.over = true end
+        if not own or not holdsId(ids, own.id) then return end
+        -- a host who was here all the time keeps his round, whoever says so
+        if stayed == own.id then return sendSS(true) end
+        giveUp(by, id, f[2] == "x")
+    end)
+end)
+
 ns.CommOn("SS", function(sender, f)
     if not ns.FOREVER then return end
     local host = listName(sender)
     if not host then return end
+    if f[6] == "x" and orphan and orphan.id == tonumber(f[1]) and ns.SameNameIn(host, orphan.hostName, ns.GroupRoster()) then orphan = nil end
     if f[6] == "x" and f[9] == "d" then
         local at = tonumber(f[1])
         if not ns.InMyGroup(host) then return end
@@ -1341,6 +1554,12 @@ ns.CommOn("SS", function(sender, f)
     check(host, function(ok)
         if not ok then return end
         local id = tonumber(f[1])
+        local e = f[6] ~= "x" and replacing(id)
+        if e then return tellTaken(e) end
+        if f[6] == "x" then
+            e = tookEntry(id)
+            if e and not e.mine and ns.SameNameIn(host, e.by, ns.GroupRoster()) then e.over = true end
+        end
         local own = hosted()
         if own and id > own.id and f[6] ~= "x" and warnedOf ~= id then
             warnedOf = id
@@ -1357,6 +1576,7 @@ ns.CommOn("SS", function(sender, f)
         local fresh = not view or view.id ~= id or not fromHost(sender)
         if fresh then
             view = { host = sender, hostName = host, id = id, items = {}, mine = {}, left = nil, pending = {}, hard = {}, extra = {} }
+            orphan = nil
         end
         local fl = f[4]
         view.key, view.max = f[2], tonumber(f[3])
@@ -1772,7 +1992,7 @@ function R.View()
     end
     local items, mine, left = expected()
     local open = view.open and (not view.ends or ns.ServerTime() < view.ends)
-    local stale = open and view.heard and t - view.heard > SS_OPEN_EVERY * 2.5 or false
+    local stale = open and (view.heard and t - view.heard > SS_OPEN_EVERY * 2.5 or offline(view.hostName)) or false
     return { host = false, stale = stale, hostName = view.hostName, key = view.key, max = view.max, dup = view.dup, hidden = view.hidden,
              ends = view.ends, open = open, items = items, mine = mine, left = left, none = view.none,
              pending = view.pending, result = view.result, count = view.count, hard = view.hard or {}, extra = view.extra or {},
@@ -1874,10 +2094,7 @@ C_Timer.NewTicker(1, ns.Perf.Wrap("Ticker SoftResRound", function()
         view.open = false
         ns.Fire("SRROUND", "view")
     end
-    if view and view.heard and now() - view.heard > SS_CLOSED_EVERY * 2 then
-        view = nil
-        ns.Fire("SRROUND", "view")
-    end
+    if view and view.heard and now() - view.heard > SS_CLOSED_EVERY * 2 then dropView() end
 end))
 
 local members = 0
@@ -1885,13 +2102,11 @@ ns.OnEvent("GROUP_ROSTER_UPDATE", function()
     local n = GetNumGroupMembers() or 0
     if n > members and lastSS then lastSS.sig = nil; lastSS.t = 0 end
     members = n
-    if view and not InCombatLockdown() and (not ns.HomeGroup() or not ns.InMyGroup(view.hostName)) then
-        view = nil
-        ns.Fire("SRROUND", "view")
-    end
+    checkView()
 end)
 
 ns.OnEvent("PLAYER_REGEN_ENABLED", function()
+    checkView()                       -- a host who left during the fight
     if pendingOpen then
         pendingOpen = false
         local v = R.View()
@@ -2039,6 +2254,8 @@ ns.CommOn("SK", function(sender, f)
     ns.CommCancel("SS")
     siDue = {}
     handedTo = { name = to, id = round.id, at = now() }
+    local took = tookEntry(round.id)
+    if took then took.mine, took.by = nil, to end
     sr.round = nil
     sr.from, sr.live, sr.src = to, true, "shared"
     prevList, lastSS, hashCache = nil, nil, nil
@@ -2144,11 +2361,10 @@ function R.AcceptHandover()
     return true
 end
 
-function R.BecomeHost(t)
-    if taking ~= t or hosted() then return false end
-    taking = nil
+-- This client leads the round t from now on (handed to it, or taken over); v: how it heard the round until now.
+local function leadRound(t, v)
     local sr = { version = 3, date = date("%Y-%m-%d"), raw = "", byItem = {}, times = {}, renamed = {}, reminded = {}, src = "round",
-                 notes = {}, classes = {}, plus = {}, hard = {}, at = t.id, count = 0 }
+                 notes = {}, classes = {}, plus = {}, hard = {}, at = t.id, count = 0, began = R.Began(t.id) }
     for item, names in pairs(t.items) do
         local uniq, seen = {}, {}
         for _, x in ipairs(names) do
@@ -2169,11 +2385,11 @@ function R.BecomeHost(t)
                  hidden = fl:find("h", 1, true) and true or nil, ends = t.ends, open = t.open or nil, none = t.none,
                  extra = #t.extra > 0 and t.extra or nil }
     -- F-360: a round that was open again stays that for its new host; he compares with what he took over
-    local mode = view and view.id == t.id and view.mode
+    local mode = v and v.mode
     if mode and t.open then
-        local held = mode == "l" and view.base
+        local held = mode == "l" and v.base
         sr.round.base = held or snapshot(hostItems(sr))
-        sr.round.reopened = (view.reopened or 1) + (held and 0 or 1)
+        sr.round.reopened = (v.reopened or 1) + (held and 0 or 1)
         sr.round.late = mode == "l" and next(sr.round.base) ~= nil and true or nil
     end
     sr.hidden = sr.round.hidden
@@ -2195,11 +2411,135 @@ function R.BecomeHost(t)
     return true
 end
 
+function R.BecomeHost(t)
+    if taking ~= t or hosted() then return false end
+    taking = nil
+    -- F-428: a round that was taken over before stays that; the count says who has it last
+    local e = tookEntry(t.id)
+    if e then e.by, e.hand, e.mine, e.over = me(), (e.hand or 0) + 1, true, nil end
+    return leadRound(t, view and view.id == t.id and view or nil)
+end
+
 function R.DeclineHandover()
     local t = taking
     taking = nil
     if t then ns.CommSend("SK", { tostring(t.id), tostring(t.n), "no" }, "WHISPER", t.from, { ttl = 30 }) end
 end
+
+-- Taking a round over whose host is gone (F-428, spec docs/specs/2027-01-01-sr-uebernahme.md, D-327): only while the game shows him offline
+-- or he left the group; as long as he is there, the round changes hands only by his own offer (above).
+local CLAIM_WAIT = 3               -- seconds for an objection: the host himself, one who took it already, another who clicked too
+local HINT_AFTER = 20
+local BACK_FOR = 90                -- a host back in the group this long without a word of his round has ended it
+
+-- The heard round this player could take over now and why ("offline", "left"), or nil.
+local function takeable()
+    if not ns.FOREVER or hosted() or not ns.HomeGroup() then return nil end
+    if not (ns.IsOfficerView() or isMasterLooter() or (ns.HomeRaid() and ns.Plain(UnitIsGroupLeader("player")) == true)) then return nil end
+    local v = view or orphan
+    if not v or v.hidden or ns.ServerTime() - v.id > ROUND_TTL then return nil end
+    if offline(v.hostName) then return v, "offline" end
+    if v == orphan and #ns.GroupRoster() > 0 and not ns.InMyGroup(v.hostName) then return v, "left" end
+    return nil
+end
+
+local function openNow(v) return v.open and (not v.ends or ns.ServerTime() < v.ends) or false end
+
+-- For the window: { hostName, key, why, count (what the host announced), known (the reservations this client has) }, or nil.
+function R.Lost()
+    local v, why = takeable()
+    if not v then return nil end
+    local known = 0
+    for _, names in pairs(v.items) do known = known + #names end
+    return { hostName = v.hostName, key = v.key, why = why, count = math.max(v.count or 0, known), known = known, busy = claiming ~= nil }
+end
+
+-- Raiders outside the guild take a round only from the raid's lead, an assistant or the master looter.
+local function needsAssist()
+    if isMasterLooter() or not me() or (raidRank(me()) or 0) >= 1 then return false end
+    for _, n in ipairs(ns.GroupRoster()) do
+        if ns.IsVerifiedMember(n) == false then return true end
+    end
+    return false
+end
+
+local function takeNow(c)
+    local v = takeable()
+    if c.by then
+        ns.msg(L["SR-Runde: %s übernimmt sie gerade."]:format(c.by))
+    elseif v ~= c.v or (v == view and v.heard and v.heard > c.t) then
+        ns.msg(L["SR-Runde nicht übernommen: %s führt sie."]:format(view and view.hostName or c.v.hostName))
+    elseif ns.CommHeld() then
+        ns.msg(L["SR-Runde nicht übernommen: im Bosskampf nicht möglich."])
+    else
+        local before, ids = tookEntry(v.id), {}
+        for _, id in ipairs(before and before.ids or {}) do ids[#ids + 1] = id end
+        ids[#ids + 1] = v.id
+        -- the first stays: it says when the raid's list began
+        while #ids > MAX_TOOK do table.remove(ids, 2) end
+        local id = math.max(ns.ServerTime(), v.id + 1)
+        noteTook(id, ids, me()).mine = true
+        local open = openNow(v)
+        taking = nil
+        leadRound({ id = id, key = v.key, max = v.max, flags = v.dup and "d" or "-", ends = open and v.ends or nil,
+                    open = open, items = v.items, hard = v.hard or {}, extra = cleanIds(v.extra), none = {} }, v)
+        if needsAssist() then
+            ns.msg(L["Raider außerhalb der Gilde sehen deine SR-Runde erst, wenn du Assistent bist."])
+        end
+    end
+    ns.Fire("SRROUND", "state")
+end
+
+-- Takes the round over: asks the group, and without an objection leads it CLAIM_WAIT later. Returns true, or nil and the reason.
+function R.TakeOver()
+    local v = takeable()
+    if not v then return nil, L["Die Lootleitung ist wieder da, oder die SR-Runde ist vorbei."] end
+    if ns.CommHeld() then return nil, L["Im Bosskampf nicht möglich."] end
+    if claiming then return true end
+    local c = { id = v.id, v = v, t = now() }
+    claiming = c
+    ns.CommSend("SU", { tostring(v.id), "w" }, chan(), nil, { ttl = CLAIM_WAIT, first = LANE })
+    C_Timer.After(CLAIM_WAIT, function()
+        if claiming ~= c then return end
+        claiming = nil
+        takeNow(c)
+    end)
+    ns.Fire("SRROUND", "state")
+    return true
+end
+
+ns.Listen("SRROUND", function(what)
+    if what ~= "start" then return end
+    view, orphan, claiming = nil, nil, nil
+    local round = hosted()
+    stayed = round and round.id or nil
+end)
+
+-- Who could take the round over hears it once, in the chat and only while it is open: a short drop of the host says nothing.
+local lostId, lostSince, hintedId
+C_Timer.NewTicker(5, ns.Perf.Wrap("Ticker SR host gone", function()
+    checkView()
+    if not view and not orphan then lostId = nil return end
+    if orphan and not ns.CommHeld() then
+        if not ns.InMyGroup(orphan.hostName) or offline(orphan.hostName) then
+            orphan.back = nil
+        else
+            orphan.back = orphan.back or now()
+            if now() - orphan.back > BACK_FOR then orphan = nil end
+        end
+    end
+    local v, why = takeable()
+    local id = v and v.id or nil
+    if id ~= lostId then
+        lostId, lostSince = id, now()
+        ns.Fire("SRROUND", "state")
+        if ns.Refresh then ns.Refresh() end
+    end
+    if not v or hintedId == id or not openNow(v) or now() - lostSince < HINT_AFTER or ns.CommHeld() then return end
+    hintedId = id
+    ns.msg((why == "left" and L["%s hat die Gruppe verlassen, die SR-Runde läuft noch. Du kannst sie übernehmen: SR-Fenster, \"Runde übernehmen\"."]
+        or L["%s ist offline, die SR-Runde läuft noch. Du kannst sie übernehmen: SR-Fenster, \"Runde übernehmen\"."]):format(v.hostName))
+end))
 
 -- The question (D-237 addendum 2026-12-17): only when the group's leader changes and the new one also leads the loot (master
 -- looter, or no master looter) and may take it; never at a join or another roster change.
@@ -2300,7 +2640,7 @@ local function syncLive()
     if not view.hash or view.hash ~= viewHash() then return end
     local list = { version = 3, date = date("%Y-%m-%d"), raw = "", byItem = {}, times = {}, renamed = {}, reminded = {},
                    src = "shared", from = view.hostName, at = view.id, notes = {}, classes = {}, plus = {}, hard = {},
-                   count = 0, live = true, used = true, raid = R.RaidName(view.key) }
+                   count = 0, live = true, used = true, raid = R.RaidName(view.key), began = R.Began(view.id) }
     for id, names in pairs(view.items or {}) do
         local uniq, seen = {}, {}
         for _, n in ipairs(names) do

@@ -26,6 +26,8 @@ local function gameOf()
 end
 ns.GAME = gameOf()
 ns.FOREVER = ns.GAME == "forever"
+-- How long a looted bound item can be traded within the raid: four hours on Forever, two elsewhere (D-326).
+ns.TRADE_SECS = (ns.FOREVER and 4 or 2) * 3600
 ns.GAME_NAMES = { forever = "WoW Forever", tbc = "TBC Anniversary", era = "Classic Era" }
 
 -- The modules (F-202, D-130; F-228, D-158): "gear" (Amisia_Gear), "dungeons" (Amisia_Dungeons), "talents" (Amisia_Talents), "quests"

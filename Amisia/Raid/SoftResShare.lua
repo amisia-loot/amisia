@@ -351,6 +351,7 @@ ns.CommOnBlob("SR", function(sender, tbl, chan, key)
         end
         wanted[name] = nil
         sr.from, sr.hash = name, want.h
+        sr.began = ns.SRRound and ns.SRRound.Began(sr.at) or nil
         -- a client running its own SR round (F-309) gets an offer only: taking it would end the round unasked
         local own = AmisiaDB.softres
         if offerOnly() or (own and not own.from and type(own.round) == "table") then
