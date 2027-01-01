@@ -3033,7 +3033,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 - Prüfung: Wenn du auf Berufe > Abklingzeiten die Glocke einer eigenen Zeile ausschaltest, dann kommt für sie kein Hinweis, und die Login-Zeile nennt sie nicht.
 - Prüfung: Wenn eine eigene Abklingzeit läuft, dann steht über "Deine Charaktere" "Als Nächstes: <Abklingzeit> (<Name>) in ..." mit der kürzesten Restzeit.
 - Prüfung: Wenn du unter Einstellungen > Berufe "Abklingzeit bereit: mit Ton" ausschaltest, dann kommen Chatzeile und Banner ohne Ton.
-- Notiz: seit 2.185.0 steht in der Chatzeile und der Login-Zeile das Symbol vor der Abklingzeit, und nur ihr Name ist grün (Nutzer mit Bild, 2027-01-01).
+- Notiz: seit 2.185.0 steht in der Chatzeile und der Login-Zeile das Symbol vor der Abklingzeit, und nur ihr Name ist grün; sind mehrere bereit, steht nach dem Login jede auf einer eigenen Zeile (Nutzer mit Bildern, 2027-01-01).
 - Notiz: Spec docs/specs/2026-11-28-abklingzeit-hinweise.md (freigegeben 2026-11-28); DECISIONS D-175. Ein Twink bekommt nur die Chatzeile; was offline bereit wurde, sagt weiter nur die Login-Zeile.
 
 ### F-232 Berufs-Abklingzeiten (eigene Charaktere und Gilde)

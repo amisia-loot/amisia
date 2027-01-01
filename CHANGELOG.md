@@ -7,11 +7,11 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
 - feat(softres): take over an SR round whose loot lead is gone (F-428)
 
-    If the player who runs the SR round goes offline or leaves the group, an officer, the raid leader or the master looter now finds "Take over round" in the SR window and leads it on with every reservation. Nobody has to reserve again. When the old loot lead comes back, their Amisia follows the new one. As long as the loot lead is there, nothing changes: the round still changes hands only by "Hand over...". A hidden round cannot be taken over, but its loot lead no longer blocks a new round while offline.
+    If the player who runs the SR round goes offline or leaves the group, an officer, the raid leader or the master looter now finds "Take over round" in the SR window and leads it on with every reservation. Nobody has to reserve again. When the old loot lead comes back, their Amisia follows the new one. As long as the loot lead is there, nothing changes: the round still changes hands only by "Hand over...". A hidden round cannot be taken over, but its loot lead no longer blocks a new round while offline. After a login the SR window also has every reservation within a few seconds instead of up to fifteen.
 
 - feat(professions): the chat line of a ready cooldown shows its symbol (F-241)
 
-    When you log in or a cooldown gets ready, the chat line now has the cooldown's symbol in front of its name, and the name is green.
+    When you log in or a cooldown gets ready, the chat line now has the cooldown's symbol in front of its name, and the name is green. Several ready cooldowns stand on a line each, so a symbol always stays beside its name.
 
 - fix(awards): items to hand over stay listed for four hours on Forever (F-076)
 

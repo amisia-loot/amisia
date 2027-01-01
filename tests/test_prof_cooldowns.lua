@@ -118,7 +118,7 @@ local line = PC.LoginLine()
 -- each with its symbol, only the name in green
 local potion = PC.LineIcon(2330) .. "|cff4fbf7aSchwacher Heiltrank|r"
 assert(has(PC.LineIcon(2330), "|T"), "a symbol")
-assert(line == "bereit: " .. potion .. " (Vulo Sturmwind), " .. potion .. " (Vulo Zweit).", tostring(line))
+assert(line == "bereit:\n" .. potion .. " (Vulo Sturmwind)\n" .. potion .. " (Vulo Zweit)", "one line each: " .. tostring(line))
 -- before the recipes stand ready the item a recipe makes is known for the lines of their own (Mooncloth's spell has another symbol)
 do
     local loaded, icon, recipe = NS.DataLoaded, NS.W.ItemIcon, NS.Prof.Recipe

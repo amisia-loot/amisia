@@ -928,7 +928,9 @@ function PC.LoginLine()
         end
     end
     if #parts == 0 then return nil end
-    return L["bereit: %s."]:format(table.concat(parts, ", "))
+    if #parts == 1 then return L["bereit: %s."]:format(parts[1]) end
+    -- one line each: in a running text the line broke between a symbol and its name
+    return L["bereit:"] .. "\n" .. table.concat(parts, "\n")
 end
 
 local entered = false

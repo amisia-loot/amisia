@@ -1294,6 +1294,7 @@ local warnedOf
 local orphan                       -- the last view of a round whose host left, or stayed offline until it was dropped
 local claiming                     -- this client is about to take one over: { id, v, by = the one who goes first }
 local stayed                       -- the id of the round this client started or took in this session and never left the group with
+local loadedAt, JUST_IN = now(), 60
 local TELL_GAP = 5
 local toldAt = -1e9
 
@@ -1591,7 +1592,9 @@ ns.CommOn("SS", function(sender, f)
         swapWhole()
         takeBase()
         deriveMine()
-        if fresh then
+        if fresh and now() - loadedAt < JUST_IN then
+            checkLater(0.3, 1.5)       -- just logged in: he asks alone, the raid does not
+        elseif fresh then
             checkLater(2, 12)
         elseif (view.hidden and view.left == nil) or (view.hash and view.hash ~= viewHash()) then
             checkLater(3, 6)

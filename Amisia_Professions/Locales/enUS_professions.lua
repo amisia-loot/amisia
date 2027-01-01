@@ -181,6 +181,7 @@ L["Keine Abklingzeiten bekannt. Öffne einmal dein Berufsfenster."] = "No cooldo
 L["Transmutation"] = "Transmute"
 L["bereit"] = "ready"
 L["bereit: %s."] = "ready: %s."
+L["bereit:"] = "ready:"
 L["in %d Min."] = "in %d min"
 L["in %d Std. %d Min."] = "in %d h %d min"
 L["Als Nächstes: %s (%s) %s"] = "Next: %s (%s) %s"
