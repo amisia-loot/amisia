@@ -3,7 +3,9 @@
 -- the own lines name what their recipe lacks (PROF_CD_REAGENTS against the bags and bank, an alt's as it saved
 -- them) in the login line, the alert and on the tab, nothing when all is there or the counts are unknown.
 local PC = NS.ProfCooldowns
-local function has(text, part) return type(text) == "string" and text:find(part, 1, true) ~= nil end
+-- the chat lines as they read, without symbols and colours (the symbols: below the login line in test_prof_cooldowns.lua)
+local function plain(text) return type(text) == "string" and text:gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or text end
+local function has(text, part) return type(text) == "string" and plain(text):find(part, 1, true) ~= nil end
 local function said(part)
     local n = 0
     for _, m in ipairs(STUB.messages) do if has(m, part) then n = n + 1 end end
@@ -99,9 +101,9 @@ assert(PC.Missing("Kim Zweit", 2330) == nil, "no bags saved: unknown")
 -- the alert names it
 e[3321] = time() + 5
 STUB.tick(10)
-assert(said("Transmutation ist bereit (Vulo Sturmwind).|r Es fehlt: 4× Kupferbarren, 1× Schwaches Flussmittel.") == 1,
+assert(said("Transmutation ist bereit (Vulo Sturmwind). Es fehlt: 4× Kupferbarren, 1× Schwaches Flussmittel.") == 1,
     "the alert names what is missing (nothing in the bank now)")
-assert(said("Hingebungsvolles Studium ist bereit (Vulo Sturmwind).|r") == 1, "the study alerts like the others")
+assert(said("Hingebungsvolles Studium ist bereit (Vulo Sturmwind).") == 1, "the study alerts like the others")
 print("prof cooldowns study ok")
 
 ---------------------------------------------------------------------------

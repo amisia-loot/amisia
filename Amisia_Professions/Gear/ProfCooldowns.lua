@@ -139,11 +139,14 @@ end
 -- Symbols (D-276): a recipe's is that of the item it makes, else its spell's; "" when the client has none. A line of several recipes has one of its
 -- own: the transmutes the Philosopher's Stone every one of them needs.
 local CATEGORY_ITEM = { [310] = 9149 }
+-- what a line of its own makes, for the chat before the recipes stand ready (the spell's symbol is another one)
+local MADE = { [11479] = 3577, [11480] = 6037, [18560] = 14342 }
 function PC.RecipeIcon(spell)
     -- the recipes only where they stand ready or their own page is open: other pages do not build them for a symbol (D-28)
     local ready = ns.DataLoaded("PROFESSIONS") or (ns.CurrentPage() == "professions" and not InCombatLockdown())
     local r = ready and ns.Prof.Recipe(spell)
-    local icon = r and (r.item or 0) > 0 and ns.W.ItemIcon(r.item) or ""
+    local item = r and r.item or MADE[spell] or 0
+    local icon = item > 0 and ns.W.ItemIcon(item) or ""
     if icon ~= "" then return icon end
     local api = _G.C_Spell
     local tex = ns.Plain(call(type(api) == "table" and api.GetSpellTexture or _G.GetSpellTexture, spell))
@@ -153,6 +156,11 @@ function PC.LineIcon(spell)
     local c = PC.Info(spell)
     local icon = c and CATEGORY_ITEM[c] and ns.W.ItemIcon(CATEGORY_ITEM[c]) or ""
     return icon ~= "" and icon or PC.RecipeIcon(spell)
+end
+
+-- A ready line's name in the chat: its symbol, the name in green.
+local function readyName(line)
+    return PC.LineIcon(line.spell) .. "|cff4fbf7a" .. line.label .. "|r"
 end
 
 -- The saved tables
@@ -470,7 +478,7 @@ end
 local itemName = ns.ItemName
 PC.ItemName = itemName
 
--- icons: with the items' symbols (the pages; the chat and the banner go without).
+-- icons: with the items' symbols (the pages; the chat goes without).
 function PC.MissingText(name, spell, icons)
     local m = PC.Missing(name, spell)
     if not m or #m == 0 then return nil end
@@ -582,8 +590,7 @@ function PC.CheckAlerts()
         if on and not PC.Muted(d.char.name, d.line.group) then
             n = n + 1
             local miss = PC.MissingText(d.char.name, d.line.spell)
-            ns.msg("|cff4fbf7a" .. L["%s ist bereit (%s)."]:format(d.line.label, d.char.name) .. "|r"
-                .. (miss and (" " .. miss .. ".") or ""))
+            ns.msg(L["%s ist bereit (%s)."]:format(readyName(d.line), d.char.name) .. (miss and (" " .. miss .. ".") or ""))
             if d.char.current then mine[#mine + 1] = d.line.label end
         end
     end
@@ -917,7 +924,7 @@ function PC.LoginLine()
     for _, r in ipairs(PC.OwnReady()) do
         if not PC.Muted(r.name, r.group) then
             local miss = PC.MissingText(r.name, r.spell)
-            parts[#parts + 1] = miss and ("%s (%s; %s)"):format(r.label, r.name, miss) or ("%s (%s)"):format(r.label, r.name)
+            parts[#parts + 1] = miss and ("%s (%s; %s)"):format(readyName(r), r.name, miss) or ("%s (%s)"):format(readyName(r), r.name)
         end
     end
     if #parts == 0 then return nil end

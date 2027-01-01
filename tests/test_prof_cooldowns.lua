@@ -115,7 +115,19 @@ local own = PC.Own()
 assert(#own == 2 and own[1].name == "Vulo Sturmwind" and own[1].current and own[2].name == "Vulo Zweit", "other realm and faction left out")
 assert(#own[1].lines == 2 and own[1].lines[1].label == "Schwacher Heiltrank" and own[1].lines[2].label == "Transmutation")
 local line = PC.LoginLine()
-assert(line == "bereit: Schwacher Heiltrank (Vulo Sturmwind), Schwacher Heiltrank (Vulo Zweit).", tostring(line))
+-- each with its symbol, only the name in green
+local potion = PC.LineIcon(2330) .. "|cff4fbf7aSchwacher Heiltrank|r"
+assert(has(PC.LineIcon(2330), "|T"), "a symbol")
+assert(line == "bereit: " .. potion .. " (Vulo Sturmwind), " .. potion .. " (Vulo Zweit).", tostring(line))
+-- before the recipes stand ready the item a recipe makes is known for the lines of their own (Mooncloth's spell has another symbol)
+do
+    local loaded, icon, recipe = NS.DataLoaded, NS.W.ItemIcon, NS.Prof.Recipe
+    NS.DataLoaded = function() return false end
+    NS.Prof.Recipe = function() error("not built for a symbol") end
+    NS.W.ItemIcon = function(item) return "<" .. item .. ">" end
+    assert(PC.RecipeIcon(18560) == "<14342>", PC.RecipeIcon(18560))
+    NS.DataLoaded, NS.W.ItemIcon, NS.Prof.Recipe = loaded, icon, recipe
+end
 assert(has(PC.TimeText(time() + 14 * 3600 + 20 * 60), "in 14 Std. 20 Min."))
 assert(has(PC.TimeText(time() + 59), "in 1 Min."))
 assert(has(PC.TimeText(time() - 5), "bereit"))

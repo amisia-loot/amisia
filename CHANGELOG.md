@@ -9,6 +9,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     If the player who runs the SR round goes offline or leaves the group, an officer, the raid leader or the master looter now finds "Take over round" in the SR window and leads it on with every reservation. Nobody has to reserve again. When the old loot lead comes back, their Amisia follows the new one. As long as the loot lead is there, nothing changes: the round still changes hands only by "Hand over...". A hidden round cannot be taken over, but its loot lead no longer blocks a new round while offline.
 
+- feat(professions): the chat line of a ready cooldown shows its symbol (F-241)
+
+    When you log in or a cooldown gets ready, the chat line now has the cooldown's symbol in front of its name, and the name is green.
+
 - fix(awards): items to hand over stay listed for four hours on Forever (F-076)
 
     Amisia reckoned with two hours of trade time, so an awarded item left the list "Still to hand over" and its warnings too early. The time left still comes from the item's tooltip.

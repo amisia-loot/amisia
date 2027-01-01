@@ -3,7 +3,9 @@
 -- the addon loaded; in combat it waits and comes once; a line switched off (prof.cdMute) says nothing and the
 -- login line leaves it out; "Als Nächstes" names the shortest time left; the sound setting; the load check.
 local PC = NS.ProfCooldowns
-local function has(text, part) return type(text) == "string" and text:find(part, 1, true) ~= nil end
+-- the chat lines as they read, without symbols and colours (the symbols: below the login line in test_prof_cooldowns.lua)
+local function plain(text) return type(text) == "string" and text:gsub("|T.-|t ?", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") or text end
+local function has(text, part) return type(text) == "string" and plain(text):find(part, 1, true) ~= nil end
 local function said(part)
     local n = 0
     for _, m in ipairs(STUB.messages) do if has(m, part) then n = n + 1 end end
