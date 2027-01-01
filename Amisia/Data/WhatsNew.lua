@@ -7,8 +7,12 @@ local _, ns = ...
 
 ns.LazyData("WHATSNEW", [=[
 return {
-version="2.184.0",
+version="2.185.0",
 versions={
+{"2.185.0",{
+{"F-428","SR-Runde übernehmen, wenn die Lootleitung weg ist","Take over an SR round whose loot lead is gone","all"},
+{"F-241","Hinweis, wenn eine Berufs-Abklingzeit bereit wird","The chat line of a ready cooldown shows its symbol","professions"},
+}},
 {"2.184.0",{
 {"F-427","SR-Fenster: Anprobe","Try items on from the SR window","all"},
 }},
@@ -39,11 +43,6 @@ versions={
 {"F-409","Ausrüstungsplaner: Itemstufe in jeder Zeile, Vorschläge nach benötigter Stufe ordnen","Item level in every row, suggestions ordered by required level","gear"},
 {"F-411","Einkaufstour: im Auktionshaus Preise holen und mit einem Klick je Material kaufen","On a shopping tour the levelling window gets the prices and buys at the auction house, one click per material","professions"},
 {"F-412","Berufe: der Schritt \"Zum Lehrer\" nennt nur einen Lehrer, der die Stufe wirklich beibringt","The step \"Zum Lehrer\" names a trainer who really teaches that tier","professions"},
-}},
-{"2.180.0",{
-{"F-405","Auras: neue Auslöser, Aurenreihen, fertige Anzeigen","Health, combo points, swing timer and many more displays","auras"},
-{"F-406","Auras: viel mehr Einstellungen für Symbol, Balken, Text und Ton","Far more settings for every display","auras"},
-{"F-407","Auras: mehr Ladebedingungen, Bezugspunkte, Einrasten, Rückgängig","Conditions, anchors, undo","auras"},
 }},
 },
 }
