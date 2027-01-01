@@ -17,6 +17,10 @@ heading "Unreleased" with the change itself; `build.py release` turns them into 
 
     Amisia reckoned with two hours of trade time, so an awarded item left the list "Still to hand over" and its warnings too early. The time left still comes from the item's tooltip.
 
+- data(data): add the save file of 2026-12-31 21:16 and the newest open sources
+
+    The latest save data is built in: 20 more boss kills for the drop chances, 7 more quest names, and small corrections to item sources, quest givers and a dungeon entrance.
+
 ## [v2.184.0](https://github.com/amisia-loot/amisia/releases/tag/v2.184.0) (2026-12-31)
 
 [Full Changelog](https://github.com/amisia-loot/amisia/compare/v2.183.0...v2.184.0) [Previous Releases](https://github.com/amisia-loot/amisia/releases)

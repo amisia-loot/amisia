@@ -2772,7 +2772,7 @@ Prüfungen der neuen Version. `tools/tests/test_features.py` prüft das Format.
 
 ### F-428 SR-Runde übernehmen, wenn die Lootleitung weg ist
 - Version: 2.185.0
-- Status: gebaut
+- Status: im Spiel geprüft (2027-01-01)
 - Braucht: Raid
 - Prüfung: Wenn der Leiter einer offenen SR-Runde offline geht, dann steht bei dir als Offizier im SR-Fenster "Runde übernehmen", und nach etwa 20 s sagt eine Chatzeile, dass du übernehmen kannst.
 - Prüfung: Wenn du klickst und "Übernehmen" bestätigst, dann führst du nach etwa 3 s die Runde, "Alle SRs" zeigt alle Reservierungen, und im Raidchat steht "SR-Runde jetzt bei <du>".
